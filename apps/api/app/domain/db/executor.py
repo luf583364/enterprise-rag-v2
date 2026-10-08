@@ -44,6 +44,16 @@ class DatabaseSlotNotConfigured(SqlExecutionError):
         super().__init__("db_slot_not_configured", f"database slot is not configured: {db_slot}")
 
 
+class UnavailableGovernedSqlExecutor:
+    """Explicit refusal adapter; never opens an unqualified database provider."""
+
+    def execute(self, query: SqlQuery, *, cancellation_token: SqlCancellationToken | None = None):
+        raise SqlExecutionError(
+            "governed_database_executor_unavailable",
+            "database driver does not provide the required governed execution controls",
+        )
+
+
 class InMemorySqlExecutor:
     """Fake executor keyed by (query_type, param) -> rows. For tests/dev only."""
 

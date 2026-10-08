@@ -1,7 +1,7 @@
 /** Internal Execution binding. Frontend must not use this to grant scope or route. */
 export interface GoalExecutionResolutionV1 {
   schema_version: "goal-execution-resolution.v1";
-  target: "conversation" | "document" | "record_lookup" | "business_analysis" | "legacy_hybrid";
+  target: "conversation" | "document" | "record_lookup" | "business_analysis" | "legacy_hybrid" | "knowledge_record" | "web_search";
   goal_ids: string[];
   route_plan_id: string;
   route_plan_revision: number;

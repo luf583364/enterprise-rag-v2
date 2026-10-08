@@ -40,6 +40,36 @@ describe("SseParser", () => {
     expect(second[0]).toMatchObject({ type: "answer_delta", content: "hello" });
   });
 
+  it("accepts safe public web citations and rejects unsafe legacy links", () => {
+    const publicWeb = {
+      citation_id: "web-1",
+      source_type: "public_web",
+      file_name: "Python 官方文档",
+      source_span: "https://docs.python.org/3/",
+      preview_text: "Python documentation.",
+    };
+    const parser = new SseParser();
+    const events = parser.feed(
+      'event: start\ndata: {"type":"start","request_id":"r1","session_id":"s1","timestamp":"t"}\n\n' +
+        `event: citations\ndata: ${JSON.stringify({ type: "citations", items: [publicWeb] })}\n\n`,
+    );
+
+    expect(events[1]).toMatchObject({ type: "citations", items: [publicWeb] });
+
+    for (const source_span of ["http://example.com", "https://user:secret@example.com"]) {
+      const unsafe = new SseParser();
+      expect(() =>
+        unsafe.feed(
+          'event: start\ndata: {"type":"start","request_id":"r1","session_id":"s1","timestamp":"t"}\n\n' +
+            `event: citations\ndata: ${JSON.stringify({
+              type: "citations",
+              items: [{ ...publicWeb, source_span }],
+            })}\n\n`,
+        ),
+      ).toThrow("Invalid legacy Citation item");
+    }
+  });
+
   it("rejects payloads whose type does not match the SSE event name", () => {
     const parser = new SseParser();
 

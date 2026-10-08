@@ -18,6 +18,17 @@ from app.domain.knowledge_base.evidence_lineage import KnowledgeBaseEvidenceLine
 EvidenceSource = Literal["table_fact", "chunk"]
 
 
+class ResourceRetrievalTraceV1(BaseModel):
+    """Internal per-resource performance trace; never projected to Delivery."""
+
+    kb_id: str
+    candidate_count: int = Field(default=0, ge=0)
+    dense_latency_ms: int = Field(default=0, ge=0)
+    lexical_latency_ms: int = Field(default=0, ge=0)
+    hybrid_latency_ms: int = Field(default=0, ge=0)
+    total_latency_ms: int = Field(default=0, ge=0)
+
+
 class EvidenceItem(BaseModel):
     text: str
     score: float = 0.0
@@ -76,6 +87,23 @@ class EvidencePack(BaseModel):
     selected_source_count: int = 0
     max_chunks_per_source: int = 0
     embedding_fingerprint: str = ""
+    embedding_call_count: int = Field(default=0, ge=0, le=1)
+    embedding_latency_ms: int = Field(default=0, ge=0)
+    dense_latency_ms: int = Field(default=0, ge=0)
+    lexical_latency_ms: int = Field(default=0, ge=0)
+    hybrid_latency_ms: int = Field(default=0, ge=0)
+    rerank_strategy: Literal["none", "per_resource", "global"] = "none"
+    rerank_invocation_count: int = Field(default=0, ge=0)
+    rerank_queue_wait_ms: int = Field(default=0, ge=0)
+    rerank_inference_ms: int = Field(default=0, ge=0)
+    rrf_latency_ms: int = Field(default=0, ge=0)
+    dedup_latency_ms: int = Field(default=0, ge=0)
+    coverage_latency_ms: int = Field(default=0, ge=0)
+    retrieval_total_latency_ms: int = Field(default=0, ge=0)
+    resource_traces: list[ResourceRetrievalTraceV1] = Field(
+        default_factory=list,
+        exclude=True,
+    )
     searched_resource_ids: list[str] = Field(default_factory=list)
     hit_resource_ids: list[str] = Field(default_factory=list)
     failed_resource_ids: list[str] = Field(default_factory=list)

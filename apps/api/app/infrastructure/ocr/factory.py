@@ -36,6 +36,12 @@ def build_pdf_text_parser(settings: Settings) -> PdfTextParser:
 
 
 def build_ocr_engine(settings: Settings) -> OcrEngine | None:
+    if settings.flags.network_modes_v1:
+        from app.infrastructure.llm.model_runtime_scope import PurposeOcrProxy
+
+        # Published tasks resolve at use time; startup must not initialize an
+        # unrelated legacy OCR model or trigger its optional model downloads.
+        return PurposeOcrProxy()
     provider = settings.ocr_provider.strip().lower()
     if not provider:
         return None

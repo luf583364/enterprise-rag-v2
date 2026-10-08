@@ -3,7 +3,13 @@ import { computed, onBeforeUnmount, ref, watch } from "vue";
 
 import AppIcon from "@/components/AppIcon.vue";
 import type { ChatMessage, TraceState } from "@/stores/chat";
-import type { CitationItem, RouteTerminalStage } from "@/types/events";
+import type { RouteTerminalStage } from "@/types/events";
+import {
+  citationPreview,
+  citationWebUrl,
+  groupCitationSources,
+  type SourceCitation as CitationItem,
+} from "@/utils/citationSources";
 
 const props = defineProps<{
   bound: boolean;
@@ -32,15 +38,10 @@ const ROUTE_LABELS: Record<NonNullable<TraceState["route"]>["route"], string> = 
   hybrid: "混合检索",
   clarify: "需要澄清",
 };
-const SOURCE_TYPE_LABELS: Record<CitationItem["source_type"], string> = {
-  table_fact: "表格事实",
-  chunk: "文档片段",
-  db_row: "数据库记录",
-};
 
 const now = ref(Date.now());
 let timer: ReturnType<typeof setInterval> | null = null;
-const citations = computed<CitationItem[]>(() => props.latestAssistant?.citations ?? []);
+const citations = computed<CitationItem[]>(() => props.latestAssistant?.answerView?.citations ?? props.latestAssistant?.citations ?? []);
 const routeLabel = computed(() => {
   const disposition = props.trace.route?.flags?.route_plan_disposition;
   if (disposition === "reject") return "请求已终止";
@@ -131,6 +132,11 @@ const isDatabaseRoute = computed(
 const panelIsStreaming = computed(
   () => props.isStreaming && props.latestAssistant?.status === "streaming",
 );
+const terminalClarification = computed(
+  () =>
+    props.trace.route?.route === "clarify" ||
+    props.trace.route?.flags?.route_plan_disposition === "clarify",
+);
 const terminalFailure = computed(
   () =>
     Boolean(
@@ -153,6 +159,7 @@ const terminalFailureStage = computed<RouteTerminalStage | null>(() => {
 const terminalSuccess = computed(
   () =>
     !terminalFailure.value &&
+    !terminalClarification.value &&
     !panelIsStreaming.value &&
     (props.latestAssistant?.status === "complete" || props.trace.latencyMs !== null),
 );
@@ -263,6 +270,9 @@ const processStatus = computed(() => {
   if (terminalFailure.value) {
     return { label: "失败", tone: "error" };
   }
+  if (terminalClarification.value) {
+    return { label: "等待补充", tone: "clarify" };
+  }
   if (panelIsStreaming.value) {
     return { label: "处理中", tone: "active" };
   }
@@ -286,24 +296,9 @@ const badCaseHint = computed(() => {
   return "";
 });
 const sourceGroups = computed<CitationSourceGroup[]>(() => {
-  const groups = new Map<string, CitationSourceGroup>();
-  for (const item of citations.value) {
-    const key = sourceKey(item);
-    const existing = groups.get(key);
-    if (existing) {
-      existing.items.push(item);
-      existing.count += 1;
-      continue;
-    }
-    groups.set(key, {
-      key,
-      title: sourceTitle(item),
-      meta: sourceMeta(item),
-      count: 1,
-      items: [item],
-    });
-  }
-  return [...groups.values()];
+  return groupCitationSources(citations.value).map((group) => ({
+    ...group, meta: sourceMeta(group.items[0]), count: group.items.length,
+  }));
 });
 function sourceGroupForCitation(citationId?: string | null): CitationSourceGroup | null {
   if (!citationId) return null;
@@ -342,31 +337,13 @@ function stopTimer(): void {
   timer = null;
 }
 
-function sourceKey(item: CitationItem): string {
-  return item.file_name || item.table_id || item.file_id || item.source_type || item.citation_id;
-}
-
-function sourceTitle(item: CitationItem): string {
-  if (item.file_name) {
-    return item.file_name;
-  }
-  if (item.table_id) {
-    return `表格 ${item.table_id}`;
-  }
-  if (item.source_type === "table_fact") {
-    return "表格事实";
-  }
-  if (item.file_id) {
-    return `文档 ${item.file_id.slice(0, 8)}...`;
-  }
-  return SOURCE_TYPE_LABELS[item.source_type] || item.citation_id;
-}
-
 function sourceMeta(item: CitationItem): string {
   const meta: string[] = [];
-  if (item.page) meta.push(`第 ${item.page} 页`);
-  if (item.source_span) meta.push(item.source_span);
-  if (item.score !== null && item.score !== undefined) {
+  if ("page" in item && item.page) meta.push(`第 ${item.page} 页`);
+  if (item.source_type !== "public_web" && "source_span" in item && item.source_span) {
+    meta.push(item.source_span);
+  }
+  if ("score" in item && item.score !== null && item.score !== undefined) {
     meta.push(`相关度 ${item.score.toFixed(2)}`);
   }
   return meta.join(" · ");
@@ -519,13 +496,25 @@ function sourceMeta(item: CitationItem): string {
               {{ group.count }} 个引用<template v-if="group.meta"> · {{ group.meta }}</template>
             </small>
             <div v-if="activeSourceGroup?.key === group.key" class="source-detail-list">
-              <p v-for="item in group.items" :key="item.citation_id">
-                <b>{{ item.citation_id }}</b>
-                <span v-if="sourceMeta(item)">{{ sourceMeta(item) }}</span>
-                {{ item.preview_text || "暂无片段预览。" }}
-              </p>
+              <details v-for="(item, itemIndex) in group.items" :key="item.citation_id" class="citation-detail">
+                <summary>
+                  <b>引用 {{ itemIndex + 1 }}</b>
+                  <span v-if="sourceMeta(item)">{{ sourceMeta(item) }}</span>
+                  <span class="citation-excerpt">{{ citationPreview(item) || "暂无片段预览。" }}</span>
+                  <span class="citation-expand-label">展开原文</span>
+                </summary>
+                <p class="citation-full-text">{{ citationPreview(item) || "暂无片段预览。" }}</p>
+                <small class="citation-identity">引用编号：{{ item.citation_id }}</small>
+              </details>
             </div>
-            <p v-else-if="group.items[0]?.preview_text">{{ group.items[0].preview_text }}</p>
+            <p v-else-if="group.items[0] && citationPreview(group.items[0])">{{ citationPreview(group.items[0]) }}</p>
+            <a
+              v-if="group.items[0] && citationWebUrl(group.items[0])"
+              class="web-source-link"
+              :href="citationWebUrl(group.items[0]) ?? undefined"
+              target="_blank"
+              rel="noopener noreferrer"
+            >打开网页</a>
           </div>
         </article>
       </div>
@@ -546,10 +535,10 @@ function sourceMeta(item: CitationItem): string {
 }
 
 .evidence-card {
-  border: 1px solid rgba(31, 35, 32, 0.08);
+  border: 1px solid var(--c-border);
   border-radius: 18px;
-  background: rgba(255, 255, 252, 0.92);
-  box-shadow: 0 16px 40px rgba(36, 35, 31, 0.05);
+  background: var(--panel-bg);
+  box-shadow: var(--panel-shadow-soft);
   padding: 18px;
 }
 
@@ -563,7 +552,7 @@ function sourceMeta(item: CitationItem): string {
 
 .panel-head h2 {
   margin: 0;
-  color: #242621;
+  color: var(--c-text);
   font-size: 16px;
   font-weight: 750;
   line-height: 1.35;
@@ -571,7 +560,7 @@ function sourceMeta(item: CitationItem): string {
 
 .collapse-text,
 .latency {
-  color: #7b7b72;
+  color: var(--c-text-sub);
   font-size: 12px;
 }
 
@@ -594,23 +583,28 @@ function sourceMeta(item: CitationItem): string {
 }
 
 .status-pill--done {
-  background: #e4f2ea;
-  color: #2f7b5d;
+  background: var(--c-success-soft);
+  color: var(--c-success);
 }
 
 .status-pill--active {
-  background: #edf6f1;
-  color: #2f6d55;
+  background: var(--c-brand-soft);
+  color: var(--c-brand-link);
 }
 
 .status-pill--error {
-  background: #fae8e5;
-  color: #a4463a;
+  background: var(--c-danger-soft);
+  color: var(--c-danger);
+}
+
+.status-pill--clarify {
+  background: var(--c-warning-soft);
+  color: var(--c-warning);
 }
 
 .status-pill--idle {
-  background: #f1efe9;
-  color: #77776f;
+  background: var(--c-surface-2);
+  color: var(--c-text-muted);
 }
 
 .latency.active {
@@ -618,8 +612,8 @@ function sourceMeta(item: CitationItem): string {
   align-items: center;
   min-height: 22px;
   border-radius: 999px;
-  background: #edf6f1;
-  color: #2f6d55;
+  background: var(--c-brand-soft);
+  color: var(--c-brand-link);
   padding: 0 9px;
   font-weight: 750;
 }
@@ -630,7 +624,7 @@ function sourceMeta(item: CitationItem): string {
   gap: 12px;
   align-items: center;
   border-radius: 14px;
-  background: #fbfaf6;
+  background: var(--c-surface-soft);
   padding: 12px;
 }
 
@@ -648,13 +642,13 @@ function sourceMeta(item: CitationItem): string {
 }
 
 .kb-copy strong {
-  color: #232620;
+  color: var(--c-text);
   font-size: 14px;
   font-weight: 750;
 }
 
 .kb-copy span {
-  color: #76766d;
+  color: var(--c-text-sub);
   font-size: 12px;
 }
 
@@ -662,13 +656,13 @@ function sourceMeta(item: CitationItem): string {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  color: #928a73;
+  color: var(--c-text-muted);
   font-size: 12px;
   font-weight: 700;
 }
 
 .connect-state.active {
-  color: #2f7b5d;
+  color: var(--c-success);
 }
 
 .connect-dot {
@@ -691,13 +685,13 @@ function sourceMeta(item: CitationItem): string {
 }
 
 .overview-list dt {
-  color: #85857b;
+  color: var(--c-text-muted);
   font-size: 12px;
 }
 
 .overview-list dd {
   margin: 0;
-  color: #292a25;
+  color: var(--c-text);
   font-size: 15px;
   font-weight: 750;
 }
@@ -706,10 +700,10 @@ function sourceMeta(item: CitationItem): string {
   display: inline-flex;
   align-items: center;
   min-height: 22px;
-  border: 1px solid #cfe4d8;
+  border: 1px solid var(--c-border);
   border-radius: 999px;
-  background: #eef7f1;
-  color: #2f7057;
+  background: var(--c-brand-soft);
+  color: var(--c-brand-link);
   padding: 0 8px;
   font-size: 12px;
   font-weight: 750;
@@ -726,12 +720,12 @@ function sourceMeta(item: CitationItem): string {
   grid-template-columns: 22px minmax(0, 1fr) auto;
   align-items: center;
   gap: 9px;
-  color: #77776f;
+  color: var(--c-text-muted);
   font-size: 13px;
 }
 
 .step-row small {
-  color: #8b8b82;
+  color: var(--c-text-muted);
   font-size: 12px;
 }
 
@@ -741,33 +735,36 @@ function sourceMeta(item: CitationItem): string {
   width: 18px;
   height: 18px;
   border-radius: 999px;
-  background: #f0eee8;
-  color: #aaa49a;
+  background: var(--c-surface-2);
+  color: var(--c-text-muted);
 }
 
-.step-row.done,
+.step-row.done {
+  color: var(--c-success);
+}
+
 .step-row.active {
-  color: #2f6d55;
+  color: var(--c-brand-link);
 }
 
 .step-row.failed {
-  color: #a84943;
+  color: var(--c-danger);
 }
 
 .step-row.done .step-icon {
-  background: #e1f0e7;
-  color: #2f7b5d;
+  background: var(--c-success-soft);
+  color: var(--c-success);
 }
 
 .step-row.failed .step-icon {
-  background: #f9e7e4;
-  color: #a84943;
+  background: var(--c-danger-soft);
+  color: var(--c-danger);
 }
 
 .step-row.active .step-icon {
-  background: #e8f2ee;
-  color: #2f7b5d;
-  box-shadow: 0 0 0 4px rgba(47, 109, 85, 0.1);
+  background: var(--c-brand-soft);
+  color: var(--c-brand-link);
+  box-shadow: 0 0 0 4px rgba(var(--c-brand-rgb), 0.1);
 }
 
 .pulse-dot {
@@ -803,7 +800,7 @@ function sourceMeta(item: CitationItem): string {
 .empty-state,
 .badcase-hint {
   margin: 4px 0 0;
-  color: #7b7b72;
+  color: var(--c-text-sub);
   font-size: 12px;
   line-height: 1.6;
 }
@@ -811,9 +808,9 @@ function sourceMeta(item: CitationItem): string {
 .resource-trace {
   display: grid;
   gap: 9px;
-  border: 1px solid rgba(47, 109, 85, 0.14);
+  border: 1px solid rgba(var(--c-brand-rgb), 0.14);
   border-radius: 12px;
-  background: #f5faf7;
+  background: var(--c-surface-soft);
   padding: 11px;
 }
 
@@ -831,14 +828,14 @@ function sourceMeta(item: CitationItem): string {
 }
 
 .resource-trace strong {
-  color: #315f4d;
+  color: var(--c-brand-link);
   font-size: 12px;
 }
 
 .resource-trace span,
 .resource-trace small,
 .resource-trace p {
-  color: #747a73;
+  color: var(--c-text-sub);
   font-size: 11px;
   line-height: 1.45;
 }
@@ -853,7 +850,7 @@ function sourceMeta(item: CitationItem): string {
   align-items: center;
   gap: 8px;
   min-height: 27px;
-  border-top: 1px solid rgba(47, 109, 85, 0.1);
+  border-top: 1px solid rgba(var(--c-brand-rgb), 0.1);
   padding-top: 5px;
 }
 
@@ -876,22 +873,22 @@ function sourceMeta(item: CitationItem): string {
 
 .resource-trace-list span {
   overflow: hidden;
-  color: #3f4741;
+  color: var(--c-text);
   font-weight: 700;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .resource-state--hit {
-  color: #2f7b5d !important;
+  color: var(--c-success) !important;
 }
 
 .resource-state--failed {
-  color: #a4463a !important;
+  color: var(--c-danger) !important;
 }
 
 .trace-error {
-  color: #a4463a;
+  color: var(--c-danger);
 }
 
 .trace-grid {
@@ -909,14 +906,14 @@ function sourceMeta(item: CitationItem): string {
 }
 
 .trace-grid dt {
-  color: #8a887e;
+  color: var(--c-text-muted);
   font-size: 12px;
 }
 
 .trace-grid dd {
   min-width: 0;
   margin: 0;
-  color: #3f423b;
+  color: var(--c-text);
   font-size: 12px;
   font-weight: 650;
   overflow: hidden;
@@ -927,8 +924,8 @@ function sourceMeta(item: CitationItem): string {
 .badcase-hint {
   border: 1px solid rgba(190, 125, 44, 0.18);
   border-radius: 10px;
-  background: #fff6e8;
-  color: #9a5d16;
+  background: var(--c-warning-soft);
+  color: var(--c-warning);
   padding: 8px 10px;
 }
 
@@ -950,13 +947,13 @@ function sourceMeta(item: CitationItem): string {
 }
 
 .source-row.active {
-  border-color: rgba(47, 109, 85, 0.22);
-  background: #f4faf7;
+  border-color: rgba(var(--c-brand-rgb), 0.22);
+  background: var(--c-brand-soft);
 }
 
 .source-row.preview {
-  border-color: rgba(47, 109, 85, 0.16);
-  background: rgba(237, 246, 241, 0.72);
+  border-color: rgba(var(--c-brand-rgb), 0.16);
+  background: rgba(var(--c-brand-rgb), 0.06);
 }
 
 .source-index {
@@ -965,15 +962,15 @@ function sourceMeta(item: CitationItem): string {
   width: 20px;
   height: 20px;
   border-radius: 7px;
-  background: #edf3ef;
-  color: #3c6d58;
+  background: var(--c-brand-soft);
+  color: var(--c-brand-link);
   font-size: 12px;
   font-weight: 800;
 }
 
 .source-row strong {
   display: block;
-  color: #2c2d29;
+  color: var(--c-text);
   font-size: 13px;
   font-weight: 750;
   line-height: 1.45;
@@ -983,9 +980,17 @@ function sourceMeta(item: CitationItem): string {
 .source-row p {
   display: block;
   margin: 3px 0 0;
-  color: #7b7b72;
+  color: var(--c-text-sub);
   font-size: 12px;
   line-height: 1.55;
+}
+
+.web-source-link {
+  display: inline-block;
+  margin-top: 6px;
+  color: var(--c-brand-link);
+  font-size: 12px;
+  font-weight: 750;
 }
 
 .source-detail-list {
@@ -994,13 +999,21 @@ function sourceMeta(item: CitationItem): string {
   margin-top: 9px;
 }
 
-.source-detail-list p {
+.citation-detail {
   margin: 0;
-  border: 1px solid rgba(31, 35, 32, 0.08);
+  border: 1px solid var(--c-border);
   border-radius: 10px;
-  background: #fffefa;
+  background: var(--c-surface-soft);
   padding: 9px 10px;
 }
+.citation-detail summary { cursor: pointer; list-style-position: inside; }
+.citation-detail summary:focus-visible { outline: var(--focus-outline); outline-offset: 3px; }
+.citation-detail summary b { display: inline; }
+.source-detail-list .citation-excerpt { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; color: var(--c-text-sub); font-size: 12px; line-height: 1.65; }
+.citation-detail[open] .citation-excerpt, .citation-detail[open] .citation-expand-label { display: none; }
+.source-detail-list .citation-expand-label { color: var(--c-brand-link); margin-top: 6px; }
+.source-detail-list .citation-full-text { margin: 10px 0 0; padding-top: 10px; border-top: 1px solid var(--c-border); white-space: pre-wrap; overflow-wrap: anywhere; color: var(--c-text-sub); }
+.source-detail-list .citation-identity { overflow-wrap: anywhere; }
 
 .source-detail-list b,
 .source-detail-list span {
@@ -1008,13 +1021,13 @@ function sourceMeta(item: CitationItem): string {
 }
 
 .source-detail-list b {
-  color: #2f6d55;
+  color: var(--c-brand-link);
   font-size: 12px;
 }
 
 .source-detail-list span {
   margin: 2px 0 4px;
-  color: #8b887d;
+  color: var(--c-text-muted);
   font-size: 11px;
 }
 </style>

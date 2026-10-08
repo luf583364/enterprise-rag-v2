@@ -265,14 +265,14 @@ export type AccessReviewCategory =
 
 export interface AuthorizationExplainRequest {
   user_id: string;
-  resource_type: "KNOWLEDGE_BASE";
+  resource_type: "KNOWLEDGE_BASE" | "DATABASE_SOURCE";
   resource_id: string;
   action: "QUERY";
 }
 
 export interface AuthorizationExplainResponse {
   actor_id: string;
-  resource_type: "KNOWLEDGE_BASE";
+  resource_type: "KNOWLEDGE_BASE" | "DATABASE_SOURCE";
   resource_id: string;
   action: "QUERY";
   decision: AuthorizationDecision;

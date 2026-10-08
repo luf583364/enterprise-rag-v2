@@ -740,7 +740,7 @@ function closeReportPreview(): void {
   width: 100%;
   border: 1px solid var(--c-border);
   border-radius: 18px;
-  background: rgba(255, 254, 250, 0.96);
+  background: var(--panel-bg);
   box-shadow: var(--panel-shadow);
   padding: clamp(18px, 3vw, 28px);
 }
@@ -778,7 +778,7 @@ function closeReportPreview(): void {
   display: flex;
   align-items: center;
   gap: 6px;
-  color: var(--c-brand);
+  color: var(--c-brand-link);
   font-size: 11px;
   font-weight: 800;
   letter-spacing: 0.08em;
@@ -810,7 +810,7 @@ function closeReportPreview(): void {
 .analysis-card__summary {
   border: 1px solid var(--c-border);
   border-radius: 12px;
-  background: rgba(47, 109, 85, 0.035);
+  background: rgba(var(--c-brand-rgb), 0.035);
   padding: 12px 14px;
 }
 
@@ -830,7 +830,7 @@ function closeReportPreview(): void {
 .analysis-card__summary summary {
   width: fit-content;
   cursor: pointer;
-  color: var(--c-brand);
+  color: var(--c-brand-link);
   font-size: 12px;
   font-weight: 700;
 }
@@ -887,7 +887,7 @@ function closeReportPreview(): void {
 .analysis-card__pager button {
   border: 1px solid var(--c-border-strong);
   border-radius: 8px;
-  background: #fff;
+  background: var(--c-surface);
   padding: 7px 11px;
   color: var(--c-text);
   font-weight: 700;
@@ -921,9 +921,9 @@ function closeReportPreview(): void {
   width: min(1240px, 94vw);
   max-height: min(780px, 88vh);
   overflow: hidden;
-  border: 1px solid rgba(47, 109, 85, 0.18);
+  border: 1px solid rgba(var(--c-brand-rgb), 0.18);
   border-radius: 18px;
-  background: #fffefa;
+  background: var(--c-surface-soft);
   box-shadow: 0 24px 68px rgba(22, 28, 23, 0.26);
   padding: 22px;
 }
@@ -944,7 +944,7 @@ function closeReportPreview(): void {
 }
 
 .analysis-detail-modal__head p {
-  color: var(--c-brand);
+  color: var(--c-brand-link);
   font-size: 11px;
   font-weight: 800;
   letter-spacing: 0.08em;
@@ -970,7 +970,7 @@ function closeReportPreview(): void {
   height: 32px;
   border: 1px solid var(--c-border-strong);
   border-radius: 9px;
-  background: #fff;
+  background: var(--c-surface);
   color: var(--c-text-sub);
   font-size: 22px;
   line-height: 1;
@@ -978,7 +978,7 @@ function closeReportPreview(): void {
 
 .analysis-detail-modal__head button:hover:not(:disabled) {
   border-color: var(--c-brand);
-  color: var(--c-brand);
+  color: var(--c-brand-link);
 }
 
 .analysis-detail-modal__loading {
@@ -1007,9 +1007,9 @@ function closeReportPreview(): void {
 .analysis-card__knowledge {
   display: grid;
   gap: 10px;
-  border: 1px solid rgba(47, 109, 85, 0.25);
+  border: 1px solid rgba(var(--c-brand-rgb), 0.25);
   border-radius: 14px;
-  background: linear-gradient(135deg, rgba(47, 109, 85, 0.08), rgba(47, 109, 85, 0.02));
+  background: linear-gradient(135deg, rgba(var(--c-brand-rgb), 0.08), rgba(var(--c-brand-rgb), 0.02));
   padding: 15px 16px;
 }
 
@@ -1024,7 +1024,7 @@ function closeReportPreview(): void {
 
 .analysis-card__knowledge > header span {
   justify-content: flex-start;
-  color: var(--c-brand);
+  color: var(--c-brand-link);
   font-weight: 800;
 }
 
@@ -1058,7 +1058,7 @@ function closeReportPreview(): void {
 .analysis-card__knowledge li {
   display: grid;
   gap: 5px;
-  border-top: 1px solid rgba(47, 109, 85, 0.16);
+  border-top: 1px solid rgba(var(--c-brand-rgb), 0.16);
   padding-top: 9px;
 }
 
@@ -1095,7 +1095,7 @@ function closeReportPreview(): void {
   flex: none;
   border: 1px solid var(--c-border-strong);
   border-radius: 9px;
-  background: #fff;
+  background: var(--c-surface);
   color: var(--c-text);
   padding: 8px 13px;
   font-weight: 700;
@@ -1103,7 +1103,7 @@ function closeReportPreview(): void {
 
 .analysis-card__meta button:hover {
   border-color: var(--c-brand);
-  color: var(--c-brand);
+  color: var(--c-brand-link);
 }
 
 .analysis-card__export-action {
@@ -1131,13 +1131,13 @@ function closeReportPreview(): void {
   height: 13px;
   border-radius: 50%;
   background: var(--c-brand);
-  box-shadow: 0 0 0 7px rgba(47, 109, 85, 0.12);
+  box-shadow: 0 0 0 7px rgba(var(--c-brand-rgb), 0.12);
   animation: pulse 1.3s ease-in-out infinite;
 }
 
 @keyframes pulse {
   50% {
-    box-shadow: 0 0 0 11px rgba(47, 109, 85, 0.04);
+    box-shadow: 0 0 0 11px rgba(var(--c-brand-rgb), 0.04);
   }
 }
 

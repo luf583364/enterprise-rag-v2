@@ -15,6 +15,7 @@ from app.domain.agent_run.execution_result import (
     ConversationContextPayload,
     DocumentExcerptsPayload,
     ExecutionResultBatch,
+    PublicWebResultsPayloadV1,
     RequirementBinding,
     ToolResultEnvelope,
 )
@@ -27,6 +28,7 @@ from app.domain.evidence.candidates import (
     DocumentSupportContent,
     EvidenceCandidate,
     MetricObservationContent,
+    PublicWebSupportContentV1,
 )
 from app.domain.query_routing.hashing import canonical_sha256
 
@@ -134,28 +136,71 @@ class DocumentExcerptsNormalizer:
                 envelope,
                 batch,
                 binding,
-                content=DocumentSupportContent(
-                    excerpt_id=excerpt.excerpt_id,
-                    source_type=excerpt.source_type,
-                    text=excerpt.text,
-                    knowledge_base_id=excerpt.knowledge_base_id,
-                    file_id=excerpt.file_id,
-                    file_name=excerpt.file_name,
-                    page=excerpt.page,
-                    sheet_name=excerpt.sheet_name,
-                    table_id=excerpt.table_id,
-                    row_id=excerpt.row_id,
-                    source_span=excerpt.source_span,
-                    retrieval_score=excerpt.retrieval_score,
-                    embedding_fingerprint=payload.embedding_fingerprint,
-                    knowledge_base_lineage=excerpt.knowledge_base_lineage,
-                ),
-                item_identity=excerpt.excerpt_id,
+                content=content,
+                item_identity=content.excerpt_id,
                 normalizer_key=self.key,
             )
             for binding in envelope.requirement_bindings
-            for excerpt in payload.excerpts
+            for content in document_support_contents(payload)
         )
+
+
+def document_support_contents(
+    payload: DocumentExcerptsPayload,
+) -> tuple[DocumentSupportContent, ...]:
+    """Shared content mapping only; never grants scope or admits Evidence."""
+    return tuple(
+        DocumentSupportContent(
+            **excerpt.model_dump(),
+            embedding_fingerprint=payload.embedding_fingerprint,
+        )
+        for excerpt in payload.excerpts
+    )
+
+
+class PublicWebResultsNormalizer:
+    key: NormalizerKey = ("public_web_results", "v1")
+
+    def normalize(
+        self,
+        envelope: ToolResultEnvelope,
+        batch: ExecutionResultBatch,
+    ) -> tuple[EvidenceCandidate, ...]:
+        payload = envelope.payload
+        if not isinstance(payload, PublicWebResultsPayloadV1):
+            raise EvidenceNormalizationError("PAYLOAD_TYPE_MISMATCH")
+        candidates: list[EvidenceCandidate] = []
+        for binding in envelope.requirement_bindings:
+            for result in payload.results:
+                limitations: list[str] = []
+                if payload.status != "complete":
+                    limitations.append("PUBLIC_WEB_SEARCH_PARTIAL")
+                if result.fetch_status == "snippet_only":
+                    limitations.append("PUBLIC_WEB_SNIPPET_ONLY")
+                elif result.fetch_status == "failed":
+                    limitations.extend(("PUBLIC_WEB_FETCH_FAILED", "PUBLIC_WEB_SNIPPET_ONLY"))
+                candidates.append(
+                    _candidate(
+                        envelope,
+                        batch,
+                        binding,
+                        content=PublicWebSupportContentV1(
+                            rank=result.rank,
+                            source_id=result.source_id,
+                            url=result.url,
+                            title=result.title,
+                            snippet=result.snippet,
+                            fetched_text=result.fetched_text,
+                            fetched_at=result.fetched_at,
+                            fetch_status=result.fetch_status,
+                            content_hash=result.content_hash,
+                        ),
+                        item_identity=result.source_id,
+                        normalizer_key=self.key,
+                        limitation_codes=tuple(limitations),
+                    )
+                )
+        return tuple(candidates)
 
 
 class AttachmentChunkFactsNormalizer:
@@ -420,6 +465,7 @@ def default_normalizer_registry() -> EvidenceNormalizerRegistry:
             AttachmentChunkFactsNormalizer(),
             AttachmentTargetedRetrievalNormalizer(),
             DocumentExcerptsNormalizer(),
+            PublicWebResultsNormalizer(),
             ConversationContextNormalizer(),
         )
     )

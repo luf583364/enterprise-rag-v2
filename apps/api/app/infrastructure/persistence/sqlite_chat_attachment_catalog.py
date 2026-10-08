@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from dataclasses import asdict
+from dataclasses import asdict, replace
 from datetime import UTC, datetime, timedelta
 
 from sqlalchemy import and_, or_, select, text
@@ -158,18 +158,77 @@ class SqliteChatAttachmentCatalog:
             publish_in_session(session, row)
             session.commit()
 
+    def original_uploaded(self, ref: str, actor_id: str) -> None:
+        with self._sessions() as session:
+            session.execute(text("BEGIN IMMEDIATE"))
+            row = session.get(Row, ref)
+            _require_writer(session, row, actor_id)
+            if row.source_job_id is not None:
+                raise ChatAttachmentNotFound(ref)
+            row.state, row.cleanup_after, row.updated_at = "uploaded", None, utc_now()
+            row.revision += 1
+            audit_in_session(session, actor_id, "ATTACHMENT_UPLOADED", ref)
+            session.commit()
+
+    def begin_completion(self, record: ChatAttachmentRecord, job_id: str | None) -> None:
+        with self._sessions() as session:
+            session.execute(text("BEGIN IMMEDIATE"))
+            require_session(session, record.actor_id, record.session_id)
+            row = session.get(Row, record.attachment_ref)
+            if row is None or row.actor_id != record.actor_id or row.state != "uploaded":
+                raise ChatAttachmentNotFound(record.attachment_ref)
+            original = entry(row).record
+            if replace(record, content_truncated=original.content_truncated) != original:
+                raise ChatAttachmentNotFound(record.attachment_ref)
+            if job_id is not None:
+                job = session.get(ChatAttachmentJobRow, job_id)
+                if (
+                    job is None
+                    or job.actor_id != record.actor_id
+                    or job.session_id != record.session_id
+                    or job.status != "processing"
+                    or job.deadline_at <= utc_now()
+                    or job.content_sha256 != row.content_sha256
+                    or job.size_bytes != row.size_bytes
+                    or job.source_attachment_ref is not None
+                    and job.source_attachment_ref != record.attachment_ref
+                ):
+                    raise ChatAttachmentNotFound("attachment job no longer active")
+            row.state, row.source_job_id = "staging", job_id
+            row.cleanup_after = (datetime.now(UTC) + timedelta(minutes=10)).isoformat()
+            row.updated_at = utc_now()
+            row.content_truncated = record.content_truncated
+            row.revision += 1
+            audit_in_session(
+                session, record.actor_id, "ATTACHMENT_PROCESSING_STARTED", record.attachment_ref
+            )
+            session.commit()
+
+    def completion_failed(self, ref: str, actor_id: str, *, source_job_id: str | None) -> bool:
+        with self._sessions() as session:
+            session.execute(text("BEGIN IMMEDIATE"))
+            row = session.get(Row, ref)
+            if row is None or row.actor_id != actor_id or row.source_job_id != source_job_id:
+                return False
+            if row.state == "delete_pending":
+                row.cleanup_after = None
+                session.commit()
+                return True
+            if row.state == "staging":
+                require_session(session, actor_id, row.source_session_id)
+                row.state, row.cleanup_after, row.source_job_id = "uploaded", None, None
+                row.content_truncated = False
+                row.updated_at = utc_now()
+                row.revision += 1
+                audit_in_session(session, actor_id, "ATTACHMENT_PROCESSING_FAILED", ref)
+                session.commit()
+                return True
+            return False
+
     def require_writable(self, ref: str, actor_id: str) -> None:
         with self._sessions() as session:
             row = session.get(Row, ref)
-            if (
-                row is None
-                or row.actor_id != actor_id
-                or row.state != "staging"
-                or row.cleanup_after is None
-                or row.cleanup_after <= utc_now()
-            ):
-                raise ChatAttachmentNotFound("attachment writer revoked or expired")
-            require_session(session, actor_id, row.source_session_id)
+            _require_writer(session, row, actor_id)
 
     def get(self, ref: str, actor_id: str, *, live: bool = True) -> CatalogEntry | None:
         with self._sessions() as session:
@@ -205,7 +264,12 @@ class SqliteChatAttachmentCatalog:
                         Row.actor_id == SessionRow.owner_actor_id,
                     ),
                 )
-                .where(Row.actor_id == actor_id, Row.state.in_(("ready", "unavailable")))
+                .where(
+                    Row.actor_id == actor_id,
+                    Row.state.in_(
+                        ("uploaded",) if status == "uploaded" else ("ready", "unavailable")
+                    ),
+                )
             )
             if session_id:
                 query = query.where(Row.source_session_id == session_id)
@@ -350,7 +414,7 @@ class SqliteChatAttachmentCatalog:
         with self._sessions() as session:
             session.execute(text("BEGIN IMMEDIATE"))
             row = session.get(Row, ref)
-            if row and row.actor_id == actor_id and row.state == "ready":
+            if row and row.actor_id == actor_id and row.state in {"ready", "uploaded"}:
                 row.state, row.updated_at = "unavailable", utc_now()
                 row.revision += 1
                 session.commit()
@@ -382,3 +446,15 @@ class SqliteChatAttachmentCatalog:
         with self._sessions() as session:
             audit_in_session(session, actor_id, action, ref)
             session.commit()
+
+
+def _require_writer(session: Session, row: Row | None, actor_id: str) -> None:
+    if (
+        row is None
+        or row.actor_id != actor_id
+        or row.state != "staging"
+        or row.cleanup_after is None
+        or row.cleanup_after <= utc_now()
+    ):
+        raise ChatAttachmentNotFound("attachment writer revoked or expired")
+    require_session(session, actor_id, row.source_session_id)

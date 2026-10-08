@@ -15,6 +15,7 @@ import {
 } from "@/api/reportExport";
 import { useAuthStore } from "@/stores/auth";
 import { resolveDeliveryBlockComponent } from "./blockRegistry";
+import type { SourceCitation } from "@/utils/citationSources";
 import type {
   AnswerBlockV1,
   AnswerBlockV2,
@@ -36,7 +37,7 @@ const props = withDefaults(
     errorMessage: "",
   },
 );
-const emit = defineEmits<{ action: [action: DeliveryActionV1] }>();
+const emit = defineEmits<{ action: [action: DeliveryActionV1]; openSource: [citation: SourceCitation] }>();
 
 const orderedBlocks = computed(() => {
   const blocks = [...(props.viewModel?.blocks ?? [])].sort((left, right) => left.order - right.order);
@@ -264,6 +265,7 @@ async function waitForArtifact(
           :citations="viewModel.citations"
           v-bind="documentBlockProps(block)"
           @action="handleAction($event)"
+          @open-source="emit('openSource', $event)"
         />
       </div>
       <footer v-if="isAttachmentDocument && (viewModel.status !== 'ready' || dataAsOf)" class="document-status" :role="viewModel.status === 'failed' ? 'alert' : 'status'">

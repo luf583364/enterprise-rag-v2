@@ -27,7 +27,6 @@ from app.application.knowledge_base_profile_index_builder import (
 from app.application.knowledge_base_profile_semantic_index import (
     FileSystemKnowledgeBaseProfileSemanticIndex,
 )
-from app.application.knowledge_base_reranker import StructuredKnowledgeBaseReranker
 from app.application.knowledge_base_semantic_selector import KnowledgeBaseSemanticSelector
 from app.application.knowledge_scope_registry_provider import StaticScopeRegistryProvider
 from app.application.route_plan_service import RoutePlanningResult
@@ -106,7 +105,7 @@ def test_two_approved_kbs_follow_semantic_mainline_to_one_evidence_and_citation_
 
     assert decision.plan.selector_version == AUTHORIZED_RESOURCE_SEMANTIC_SELECTOR_VERSION
     assert decision.plan.eligible_resource_ids == AUTHORIZED_KBS
-    assert decision.plan.selected_resource_ids == ("kb-procurement", "kb-policy")
+    assert decision.plan.selected_resource_ids == ("kb-policy", "kb-procurement")
     assert decision.plan.outcome == "selected"
     assert decision.knowledge_base_snapshot is not None
     assert tuple(ref.kb_id for ref in decision.knowledge_base_snapshot.knowledge_bases) == (
@@ -116,9 +115,7 @@ def test_two_approved_kbs_follow_semantic_mainline_to_one_evidence_and_citation_
     assert {
         ref.profile_index_version_id for ref in decision.knowledge_base_snapshot.knowledge_bases
     } == {PROFILE_INDEX_ID}
-    assert runtime.rerank_generator.calls == 1
-    assert UNAUTHORIZED_KB not in runtime.rerank_generator.prompts[0]
-    assert PRIVATE_SENTINELS[-1] not in runtime.rerank_generator.prompts[0]
+    assert runtime.rerank_generator.calls == 0
 
     assert set(runtime.retrieval.calls) == set(decision.plan.selected_resource_ids)
     assert UNAUTHORIZED_KB not in runtime.retrieval.calls
@@ -128,23 +125,23 @@ def test_two_approved_kbs_follow_semantic_mainline_to_one_evidence_and_citation_
         "kb-procurement": "release-kb-procurement",
     }
     assert [item.kb_id for item in result.evidence.items] == [
-        "kb-procurement",
         "kb-policy",
+        "kb-procurement",
     ]
     assert all(abs(item.score - (1 / 61)) < 1e-12 for item in result.evidence.items)
     assert all(item.retrieval_score == 999.0 for item in result.evidence.items)
-    assert result.evidence.searched_resource_ids == ["kb-procurement", "kb-policy"]
-    assert result.evidence.hit_resource_ids == ["kb-procurement", "kb-policy"]
+    assert result.evidence.searched_resource_ids == ["kb-policy", "kb-procurement"]
+    assert result.evidence.hit_resource_ids == ["kb-policy", "kb-procurement"]
     assert result.resource_routing_decision is decision
 
     assert trace is not None
     assert trace.selector_version == AUTHORIZED_RESOURCE_SEMANTIC_SELECTOR_VERSION
     assert [item.name for item in trace.selected_resources] == [
-        "Procurement payments",
         "Corporate policies",
+        "Procurement payments",
     ]
-    assert trace.searched_resource_ids == ["kb-procurement", "kb-policy"]
-    assert trace.hit_resource_ids == ["kb-procurement", "kb-policy"]
+    assert trace.searched_resource_ids == ["kb-policy", "kb-procurement"]
+    assert trace.hit_resource_ids == ["kb-policy", "kb-procurement"]
     assert len(citations) == 2
 
     public_payload = json.dumps(
@@ -265,7 +262,6 @@ def _runtime(tmp_path: Path) -> _Runtime:
         snapshot_pinning_enabled=True,
         semantic_routing_enabled=True,
         semantic_selector=KnowledgeBaseSemanticSelector(semantic_index),
-        reranker=StructuredKnowledgeBaseReranker(rerank_generator),
         clock=lambda: NOW,
     )
     return _Runtime(

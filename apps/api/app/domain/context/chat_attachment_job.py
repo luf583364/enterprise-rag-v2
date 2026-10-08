@@ -5,6 +5,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Literal, Protocol
 
+from app.domain.network_policy.contracts import ResolvedNetworkContextV1
+
 ChatAttachmentJobStatus = Literal["queued", "processing", "ready", "failed"]
 ChatAttachmentJobStage = Literal[
     "queued",
@@ -37,6 +39,18 @@ class ChatAttachmentJobRecord:
     expires_at: str
     worker_lease_expires_at: str | None
     revision: int
+    source_attachment_ref: str | None = None
+    network_context: ResolvedNetworkContextV1 | None = None
+
+    def __post_init__(self) -> None:
+        if (self.source_attachment_ref is None) != (self.network_context is None):
+            raise ValueError("original-file jobs require a retained network context")
+        if self.network_context is not None and (
+            self.network_context.actor_id != self.actor_id
+            or self.network_context.conversation_session_id != self.session_id
+            or not self.source_attachment_ref
+        ):
+            raise ValueError("job and retained network context ownership differ")
 
 
 @dataclass(frozen=True)

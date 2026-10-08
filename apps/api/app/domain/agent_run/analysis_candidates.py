@@ -6,7 +6,7 @@ from datetime import date
 from decimal import Decimal
 from typing import Literal
 
-from pydantic import Field, field_validator, model_validator
+from pydantic import Field, field_validator, model_serializer, model_validator
 
 from app.domain.agent_run.claims import ClaimScopeV2, EvidenceReferenceV2, StatementKindV2
 from app.domain.agent_run.execution_result_v2 import AnalyticsDimensionCoordinateV1
@@ -62,6 +62,7 @@ class CandidateClaimV1(ContractModel):
     claim_id: ContractId
     statement_kind: StatementKindV2
     text: str = Field(min_length=1, max_length=16_000)
+    dimension_id: NonEmptyStr | None = None
     scope: ClaimScopeV2
     evidence_ids: tuple[ContractId, ...] = Field(default_factory=tuple, max_length=256)
     verification_mode: CandidateVerificationMode
@@ -71,6 +72,13 @@ class CandidateClaimV1(ContractModel):
     calculation_ref: ContractId | None = None
     comparison_matrix_ref: ContractId | None = None
     premise_claim_ids: tuple[ContractId, ...] = Field(default_factory=tuple, max_length=256)
+
+    @model_serializer(mode="wrap")
+    def _serialize_optional_dimension(self, handler):
+        payload = handler(self)
+        if self.dimension_id is None:
+            payload.pop("dimension_id", None)
+        return payload
 
     @model_validator(mode="after")
     def _candidate_is_closed(self) -> "CandidateClaimV1":

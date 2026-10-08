@@ -348,6 +348,26 @@ def test_ingestion_stays_pending_until_verified_collection_is_query_active():
     assert facts.all("kb-1") == []
 
 
+def test_candidate_ingestion_does_not_resolve_live_query_collection():
+    def live_collection(_kb_id: str) -> str:
+        raise AssertionError("candidate ingestion must not inspect the live embedding space")
+
+    service = IngestionService(
+        ParserRouter(parsers=[_RawTableParser()]),
+        InMemoryVectorStore(),
+        InMemoryTableFactRepository(),
+        collection="staging",
+        query_collection_resolver=live_collection,
+        mapping_resolution=_resolution(),
+    )
+
+    result = service.ingest(_job(), path="", publish_facts=False)
+
+    assert result.job.status is IngestionStatus.pending_activation
+    assert result.artifact_identity.verified_collection == "staging"
+    assert result.unpublished_facts
+
+
 class _ProseOnlyParser:
     def supports(self, _content_type: str, _file_name: str) -> bool:
         return True

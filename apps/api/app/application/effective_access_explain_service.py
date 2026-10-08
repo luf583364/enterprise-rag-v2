@@ -14,7 +14,7 @@ from app.domain.authorization.effective_access_explain import (
 )
 from app.domain.identity.departments import Department, UserDepartmentMembership
 from app.domain.identity.ports import ResourceAuthorizationStorePort
-from app.domain.knowledge_base.access_grants import KnowledgeBaseAccessGrant
+from app.domain.knowledge_base.access_grants import KnowledgeBaseAccessGrant, ResourceType
 from app.domain.knowledge_base.errors import KnowledgeBaseSnapshotError
 from app.infrastructure.persistence.department_membership_store import DepartmentMembershipStore
 from app.infrastructure.persistence.identity_store import IdentityStore
@@ -49,6 +49,8 @@ class EffectiveAccessExplainService:
         governance: SqliteKnowledgeBaseGovernanceStore,
         availability: SqliteAuthorizedKnowledgeBaseSnapshotSource,
         clock: Callable[[], datetime] | None = None,
+        database_source_ids: tuple[str, ...] = (),
+        available_database_source_ids: tuple[str, ...] | None = None,
     ) -> None:
         if runtime_mode not in {"legacy", "shadow", "enforce"}:
             raise ValueError("invalid_resource_authorization_runtime_mode")
@@ -59,6 +61,12 @@ class EffectiveAccessExplainService:
         self._governance = governance
         self._availability = availability
         self._clock = clock or (lambda: datetime.now(UTC))
+        self._database_source_ids = frozenset(database_source_ids)
+        self._available_database_source_ids = frozenset(
+            database_source_ids
+            if available_database_source_ids is None
+            else available_database_source_ids
+        )
 
     def explain(
         self,
@@ -70,8 +78,16 @@ class EffectiveAccessExplainService:
         action: str,
     ) -> EffectiveAccessExplanation:
         self._require(actor)
-        if resource_type != "KNOWLEDGE_BASE" or action != "QUERY":
+        is_database = resource_type == "DATABASE_SOURCE"
+        if (
+            resource_type not in {"KNOWLEDGE_BASE", "DATABASE_SOURCE"}
+            or action != "QUERY"
+            or (is_database and not self._database_source_ids)
+        ):
             raise EffectiveAccessExplainUnsupported("effective_access_explain_target_unsupported")
+        required_capability = (
+            "business.analytics.execute" if is_database else self._REQUIRED_CAPABILITY
+        )
         now = self._aware_now()
         user = self._identities.get_user(user_id)
         formal = self._identities.roles.resolve_user_authorization(user_id, now=now)
@@ -80,28 +96,47 @@ class EffectiveAccessExplainService:
             user is not None
             and user.status.value == "ACTIVE"
             and user.is_active
-            and self._REQUIRED_CAPABILITY in formal.capability_keys
+            and required_capability in formal.capability_keys
         )
         comparison = self._resource_authorization.compare_v1_and_v2(
             actor_id=user_id,
             evaluated_at=now,
         )
-        v1_allowed = resource_id in comparison.v1_knowledge_base_ids
+        v1_allowed = not is_database and resource_id in comparison.v1_knowledge_base_ids
         v2_resource = next(
             (
                 item
                 for item in comparison.v2.authorized_resources
-                if item.resource_id == resource_id
+                if item.resource_id == resource_id and item.resource_type.value == resource_type
             ),
             None,
         )
         v2_allowed = v2_resource is not None
         effective_source = "V2" if self._runtime_mode == "enforce" else "V1"
         effective_resource_allowed = v2_allowed if effective_source == "V2" else v1_allowed
-        grants = self._grants(resource_id)
-        sources = self._sources(v2_resource.sources if v2_resource is not None else (), grants)
+        grants = self._grants(resource_id, ResourceType(resource_type))
+        resource_sources = v2_resource.sources if v2_resource is not None else ()
+        assignments = (
+            self._identities.roles.list_user_role_assignments(user_id)
+            if any(source.source_kind.value == "SUPER_ADMIN_ROLE" for source in resource_sources)
+            else ()
+        )
+        sources = self._sources(resource_sources, grants, assignments)
         memberships = self._memberships_for(user_id, sources, now)
-        available, availability_reason = self._availability_for(resource_id)
+        available, availability_reason = (
+            (
+                resource_id in self._available_database_source_ids,
+                None
+                if resource_id in self._available_database_source_ids
+                else (
+                    "DATABASE_SOURCE_DISABLED"
+                    if resource_id in self._database_source_ids
+                    else "DATABASE_SOURCE_NOT_REGISTERED"
+                ),
+            )
+            if is_database
+            else self._availability_for(resource_id)
+        )
         reasons: list[str] = []
         if not capability_allowed:
             reasons.append("FUNCTION_NOT_ALLOWED")
@@ -123,7 +158,7 @@ class EffectiveAccessExplainService:
             runtime_mode=self._runtime_mode,
             authorization_revision=comparison.v2.authorization_revision,
             account_status=account_status,
-            functional_capability=self._REQUIRED_CAPABILITY,
+            functional_capability=required_capability,
             functional_capability_allowed=capability_allowed,
             roles=tuple(ExplainedRole(role.role_id, role.key, role.name) for role in formal.roles),
             memberships=memberships,
@@ -137,18 +172,28 @@ class EffectiveAccessExplainService:
             evaluated_at=now,
         )
 
-    def _grants(self, resource_id: str) -> tuple[KnowledgeBaseAccessGrant, ...]:
+    def _grants(
+        self, resource_id: str, resource_type: ResourceType
+    ) -> tuple[KnowledgeBaseAccessGrant, ...]:
         try:
-            return self._governance.list_grants(resource_id)
+            return (
+                self._governance.list_grants(resource_id)
+                if resource_type is ResourceType.KNOWLEDGE_BASE
+                else self._governance.list_grants(resource_id, resource_type=resource_type)
+            )
         except Exception:
             # The formal comparator remains authoritative for authorization;
             # unavailable descriptive metadata must not change its decision.
             return ()
 
     def _sources(
-        self, sources, grants: tuple[KnowledgeBaseAccessGrant, ...]
+        self,
+        sources,
+        grants: tuple[KnowledgeBaseAccessGrant, ...],
+        assignments=(),
     ) -> tuple[ExplainedGrantSource, ...]:
         by_id = {grant.grant_id: grant for grant in grants}
+        roles_by_id = {assignment.assignment_id: assignment for assignment in assignments}
         return tuple(
             ExplainedGrantSource(
                 source_kind=source.source_kind.value,
@@ -159,15 +204,23 @@ class EffectiveAccessExplainService:
                 membership_type=source.membership_type,
                 status=by_id.get(source.grant_id).status.value
                 if source.grant_id in by_id
+                else "ACTIVE"
+                if source.grant_id in roles_by_id
                 else None,
                 valid_from=by_id.get(source.grant_id).valid_from
                 if source.grant_id in by_id
+                else roles_by_id[source.grant_id].valid_from
+                if source.grant_id in roles_by_id
                 else None,
                 valid_until=by_id.get(source.grant_id).valid_until
                 if source.grant_id in by_id
+                else roles_by_id[source.grant_id].valid_until
+                if source.grant_id in roles_by_id
                 else None,
                 grant_reason=by_id.get(source.grant_id).grant_reason
                 if source.grant_id in by_id
+                else roles_by_id[source.grant_id].reason
+                if source.grant_id in roles_by_id
                 else None,
             )
             for source in sources

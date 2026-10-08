@@ -3,13 +3,16 @@
 from __future__ import annotations
 
 import json
+import logging
 import math
+import time
 from typing import Annotated, Protocol
 
 from pydantic import Field, StringConstraints, ValidationError, field_validator
 
 from app.domain.generation.generator import Generator
 from app.domain.knowledge_base.profile_routing import KnowledgeBaseProfileMatch
+from app.domain.network_policy.errors import EgressPolicyDenied
 from app.domain.query_routing.query_envelope import ContractId, ContractModel
 from app.domain.retrieval.evidence import EvidencePack
 
@@ -26,6 +29,7 @@ ReasonCode = Annotated[
 ]
 _MODEL_REASON_CODES = frozenset({"SEMANTIC_PRIMARY", "SEMANTIC_RELATED"})
 _APPROVED_REASON_CODES = _MODEL_REASON_CODES | {"SEMANTIC_PROFILE_SINGLE"}
+logger = logging.getLogger(__name__)
 
 
 class KnowledgeBaseRerankResult(ContractModel):
@@ -119,18 +123,43 @@ class StructuredKnowledgeBaseReranker:
             )
 
         prompt = _build_prompt(query=query, candidates=candidates, max_selected=max_selected)
+        started = time.monotonic()
+        usage = {}
         try:
             raw = self._generator.generate(
                 prompt,
                 EvidencePack(query=query, items=[]),
                 max_tokens=512,
+                usage_sink=usage,
             )
+        except EgressPolicyDenied:
+            raise
         except Exception as exc:
+            logger.warning(
+                "knowledge resource selection provider failed exception_chain=%s http_status=%s "
+                "elapsed_ms=%s candidate_count=%s prompt_chars=%s",
+                *_safe_exception_facts(exc),
+                int((time.monotonic() - started) * 1000),
+                len(candidates),
+                len(prompt),
+            )
             raise KnowledgeBaseRerankerError("MODEL_RESOURCE_SELECTION_UNAVAILABLE") from exc
         try:
             payload = json.loads(str(raw))
             envelope = _KnowledgeBaseRerankEnvelope.model_validate(payload)
         except (json.JSONDecodeError, TypeError, ValueError, ValidationError) as exc:
+            logger.warning(
+                "knowledge resource selection JSON invalid exception_type=%s finish_reason=%s "
+                "elapsed_ms=%s candidate_count=%s response_chars=%s completion_tokens=%s",
+                type(exc).__name__,
+                _safe_finish_reason(usage),
+                int((time.monotonic() - started) * 1000),
+                len(candidates),
+                len(raw) if isinstance(raw, str) else 0,
+                usage.get("completion_tokens")
+                if type(usage.get("completion_tokens")) is int
+                else None,
+            )
             raise KnowledgeBaseRerankerError("MODEL_RESOURCE_SELECTION_INVALID") from exc
 
         selections = envelope.selections
@@ -147,6 +176,28 @@ class StructuredKnowledgeBaseReranker:
         ):
             raise KnowledgeBaseRerankerError("MODEL_RESOURCE_SELECTION_INVALID")
         return tuple(sorted(selections, key=lambda item: (-item.confidence, item.kb_id)))
+
+
+def _safe_exception_facts(exc: BaseException | None) -> tuple[str, int | None]:
+    """Only types/status are operational facts; exception messages may contain data."""
+    names, status, seen = [], None, set()
+    while exc is not None and id(exc) not in seen and len(names) < 6:
+        seen.add(id(exc))
+        names.append(type(exc).__name__)
+        code = getattr(exc, "code", None)
+        if type(code) is int and 100 <= code <= 599:
+            status = code
+        exc = exc.__cause__ or exc.__context__
+    return ">".join(names), status
+
+
+def _safe_finish_reason(usage: dict[str, object]) -> str:
+    value = usage.get("finish_reason")
+    return (
+        value
+        if isinstance(value, str) and value in {"stop", "length", "tool_calls", "content_filter"}
+        else "unknown"
+    )
 
 
 def _build_prompt(
@@ -180,5 +231,8 @@ def _build_prompt(
         "kb_id、confidence、matched_needs、reason_codes。只能选择输入候选，最多选择 "
         f"{max_selected} 个；confidence 为 0 到 1，reason_codes 使用大写下划线标识。\n"
         "Allowed reason_codes: SEMANTIC_PRIMARY, SEMANTIC_RELATED.\n"
+        "matched_needs 和 reason_codes 必须是字符串数组，即使只有一项也不能输出字符串。"
+        'JSON 结构：{"selections":[{"kb_id":"输入候选ID","confidence":0.9,'
+        '"matched_needs":["匹配需求"],"reason_codes":["SEMANTIC_PRIMARY"]}]}。\n'
         f"DATA={data}"
     )

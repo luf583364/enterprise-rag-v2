@@ -1,8 +1,9 @@
 import { createPinia, setActivePinia } from "pinia";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { BusinessMessagePayload } from "@shared/business";
 import type { AnswerViewModelV1 } from "@shared/answer-view-model";
+import type { ExecutionTaskProgressV2 } from "@shared/events";
 import type { ChatEvent } from "@/types/events";
 import type { IdentityUser } from "@/types/identity";
 import type { MessageDTO } from "@/types/sessions";
@@ -37,6 +38,7 @@ import { useAuthStore } from "./auth";
 import { useSessionsStore } from "./sessions";
 
 describe("dialogue business result isolation", () => {
+  afterEach(() => { vi.restoreAllMocks(); });
   beforeEach(() => {
     setActivePinia(createPinia());
     appendMessage.mockReset();
@@ -73,6 +75,53 @@ describe("dialogue business result isolation", () => {
     expect(store.messages[1].attachmentAnalysisRequest).toEqual({
       message: "分析附件", attachment_refs: ["att-a", "att-b"],
     });
+  });
+
+  it("keeps request-bound task progress on the active assistant", async () => {
+    const progress: ExecutionTaskProgressV2 = {
+      schema_version: "execution-task-progress.v2",
+      request_id: "dialogue-progress",
+      agent_run_id: "run-1",
+      sequence: 4,
+      plan_revision: 1,
+      phase: "analysis",
+      status: "running",
+      nodes: [],
+    };
+    runBusinessTurn.mockImplementationOnce(async ({ sessionId }, options) => {
+      options.onChatEvent?.({
+        type: "start",
+        request_id: progress.request_id,
+        session_id: sessionId,
+        timestamp: "2026-09-20T00:00:00Z",
+      });
+      options.onChatEvent?.({ type: "task_progress", progress });
+      return payload(sessionId);
+    });
+    const store = useDialogueStore();
+
+    await store.sendMessage("分析附件");
+
+    expect(store.messages[1].executionProgress).toEqual(progress);
+  });
+
+  it.each([false, true])("resumes only an unexpired clarification (expired=%s)", async (expired) => {
+    const now = Date.parse("2026-09-10T09:00:00Z");
+    const clock = vi.spyOn(Date, "now").mockReturnValue(now);
+    const credential = { pending_route_state_id: "pending-test", resume_token: "x".repeat(32) };
+    runBusinessTurn.mockImplementationOnce(async ({ sessionId }, options) => {
+      options.onChatEvent({
+        type: "route", route: "clarify", reason: "ROUTE_PLAN_CLARIFY", flags: {},
+        clarification: { ...credential, expires_at: new Date(now + 60_000).toISOString(), attempt: 1, max_attempts: 2 },
+      });
+      return payload(sessionId);
+    });
+    const store = useDialogueStore();
+    await store.sendMessage("查询订单");
+    clock.mockReturnValue(now + (expired ? 60_000 : 30_000));
+    await store.sendMessage("查询牌号 T03 的订单/销售记录");
+    expect(runBusinessTurn.mock.calls[1][0].clarificationResume).toEqual(expired ? undefined : credential);
+    expect(JSON.stringify(appendMessage.mock.calls)).not.toContain(credential.resume_token);
   });
 
   it("keeps structured results isolated when sessions switch", async () => {
@@ -361,14 +410,12 @@ describe("dialogue business result isolation", () => {
     expect(store.messages[1].status).toBe("complete");
   });
 
-  it("passes the selected routing preference to the backend orchestrator", async () => {
+  it("leaves routing preference to the backend orchestrator", async () => {
     const store = useDialogueStore();
-    store.setRoutingPreference("knowledge");
-
     await store.sendMessage("分析2020年销售额");
 
     expect(runBusinessTurn).toHaveBeenCalledWith(
-      expect.objectContaining({ routingPreference: "knowledge" }),
+      expect.not.objectContaining({ routingPreference: expect.anything() }),
       expect.any(Object),
     );
   });
@@ -437,10 +484,8 @@ describe("dialogue business result isolation", () => {
     );
   });
 
-  it("never carries manual knowledge scope state into an ordinary dialogue turn", async () => {
+  it("never carries knowledge scope state into an ordinary dialogue turn", async () => {
     const store = useDialogueStore();
-    store.setRoutingPreference("knowledge");
-
     await store.sendMessage("产品如何安装？");
     const request = runBusinessTurn.mock.calls.at(-1)?.[0] as Record<string, unknown>;
     for (const field of [

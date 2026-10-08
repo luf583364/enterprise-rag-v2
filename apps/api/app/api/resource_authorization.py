@@ -9,6 +9,7 @@ from fastapi import APIRouter, Depends, HTTPException, Path, status
 
 from app.api.auth import require_session_capability
 from app.application.effective_capability_service import AuthorizationContext
+from app.application.container import get_container
 from app.application.resource_authorization_service import (
     ResourceAuthorizationForbidden,
     ResourceAuthorizationService,
@@ -41,6 +42,14 @@ def get_resource_authorization_service(
     return _resource_authorization_service(
         settings.database_url,
         settings.canonical_organization_id,
+        settings.flags.enterprise_resource_authorization_v1,
+        tuple(
+            source.source_id
+            for source in get_container().database_authorization_sources
+            if source.status == "enabled"
+        )
+        if settings.flags.enterprise_resource_authorization_v1
+        else (),
     )
 
 
@@ -48,6 +57,8 @@ def get_resource_authorization_service(
 def _resource_authorization_service(
     database_url: str,
     canonical_organization_id: str,
+    enterprise_resource_authorization_enabled: bool = False,
+    database_source_ids: tuple[str, ...] = (),
 ) -> ResourceAuthorizationService:
     if database_url.startswith("sqlite:///"):
         path = FileSystemPath(database_url[len("sqlite:///") :])
@@ -59,6 +70,8 @@ def _resource_authorization_service(
         SqliteResourceAuthorizationStore(
             make_session_factory(engine),
             canonical_organization_id=canonical_organization_id,
+            enterprise_resource_authorization_enabled=enterprise_resource_authorization_enabled,
+            database_source_ids=database_source_ids,
         )
     )
 

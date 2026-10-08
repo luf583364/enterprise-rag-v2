@@ -1,15 +1,16 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { Paperclip } from "@lucide/vue";
+import "@/styles/floatingDrawer.css";
 
 import ChatContainer from "@/components/ChatContainer.vue";
 import SessionRail from "@/components/SessionRail.vue";
 import ChatEvidencePanel from "@/components/chat-home/ChatEvidencePanel.vue";
 import DialogueComposer from "@/components/dialogue/DialogueComposer.vue";
 import SessionAttachmentDrawer from "@/components/dialogue/SessionAttachmentDrawer.vue";
-import DialogueWorkspaceSettings from "@/components/dialogue/DialogueWorkspaceSettings.vue";
 import { requestAnalyticsCapabilities } from "@/api/business";
+import { networkGrantsApi } from "@/api/networkGrants";
 import {
   cancelChatAttachmentJob,
   createChatAttachmentJob,
@@ -19,6 +20,8 @@ import {
   getChatAttachmentJob,
   listChatAttachments,
   uploadChatAttachment,
+  uploadChatAttachmentOriginal,
+  processChatAttachmentOriginal,
 } from "@/api/chatAttachments";
 import { useResizableRail } from "@/composables/useResizableRail";
 import { useDialogueStore } from "@/stores/dialogue";
@@ -31,8 +34,9 @@ import type {
   ChatAttachmentJobV1,
   DialogueSubmitPayload,
 } from "@/types/chatAttachments";
-import type { CitationItem } from "@/types/events";
+import type { SourceCitation as CitationItem } from "@/utils/citationSources";
 import type { RequestedAnalysisOutputRefV2 } from "@shared/chat";
+import type { AnswerMethod } from "@shared/networkPolicy";
 import { buildDialoguePersonalization } from "@/utils/dialoguePersonalization";
 import { chatAttachmentJobError } from "@/utils/chatAttachmentJobPresentation";
 import { validateUploadFile } from "@/utils/uploadFileValidation";
@@ -44,6 +48,24 @@ const route = useRoute();
 const router = useRouter();
 const draft = ref("");
 const evidenceDrawerOpen = ref(false);
+const evidenceDrawerRef = ref<HTMLElement | null>(null);
+let evidenceReturnFocus: HTMLElement | null = null;
+watch(evidenceDrawerOpen, async (open) => {
+  if (open) {
+    evidenceReturnFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    await nextTick();
+    evidenceDrawerRef.value?.focus();
+  } else if (evidenceReturnFocus?.isConnected) evidenceReturnFocus.focus();
+});
+function onEvidenceDrawerKeydown(event: KeyboardEvent): void {
+  if (event.key === "Escape") { evidenceDrawerOpen.value = false; event.stopPropagation(); }
+  if (event.key !== "Tab") return;
+  const controls = [...(evidenceDrawerRef.value?.querySelectorAll<HTMLElement>('button, summary, a[href], [tabindex="0"]') ?? [])].filter(item => item.getClientRects().length);
+  const first = controls[0], last = controls.at(-1);
+  if (event.shiftKey && (document.activeElement === first || document.activeElement === evidenceDrawerRef.value)) {
+    event.preventDefault(); last?.focus();
+  } else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first?.focus(); }
+}
 const selectedCitationId = ref<string | null>(null);
 const previewCitationId = ref<string | null>(null);
 const selectedEvidenceMessageId = ref<string | null>(null);
@@ -52,6 +74,7 @@ const attachmentDrawerOpen = ref(false);
 const sessionAttachments = ref<ChatAttachmentItem[]>([]);
 const attachmentListLoading = ref(false);
 const attachmentListError = ref("");
+const attachmentGrantError = ref("");
 const deletingAttachmentRef = ref<string | null>(null);
 const attachmentPreparationBusy = ref(false);
 const examples = ref<string[]>([]);
@@ -59,6 +82,7 @@ const selectedHistoricalAnalysisRef = ref<RequestedAnalysisOutputRefV2 | null>(n
 const attachmentControllers = new Map<string, AbortController>();
 let attachmentListRequest = 0;
 let viewActive = true;
+let initialNetworkRecoveryPending = true;
 const workspaceRail = useResizableRail({
   storageKey: "app_workspace_sidebar_width",
   cssVar: "--workspace-sidebar-w",
@@ -84,7 +108,14 @@ const historySyncMessage = computed(
 );
 const submissionError = computed(() => dialogue.submissionError);
 const workspaceLocked = computed(
-  () => dialogue.inputLocked || attachmentUploadBusy.value || historySyncBlocked.value,
+  () => dialogue.inputLocked || attachmentUploadBusy.value || historySyncBlocked.value || dialogue.networkBlocked,
+);
+const networkVisible = computed(() => Boolean(dialogue.networkBinding || dialogue.networkAvailability) ||
+  ["loading", "ready", "error"].includes(dialogue.networkState));
+const answerModelOptions = computed(() =>
+  dialogue.networkAvailability?.methods.find(
+    item => item.answer_method === dialogue.networkBinding?.answer_method,
+  )?.answer_model_options ?? [],
 );
 const canUseAnalytics = computed(() => auth.hasCapability("business.analytics.execute"));
 const canUseKnowledge = computed(() => auth.hasCapability("knowledge.query.execute"));
@@ -116,21 +147,21 @@ const selectedKnowledgeName = "已授权企业知识";
 const evidenceIsStreaming = computed(
   () => dialogue.isStreaming && evidenceAssistant.value?.status === "streaming",
 );
-const composerHint = computed(() => {
-  if (dialogue.routingPreference === "analytics") {
-    return "已提交经营数据偏好；后端理解大脑会结合授权和能力决定实际处理路径。";
-  }
-  if (dialogue.routingPreference === "knowledge") {
-    return "已提交企业知识偏好；系统会在当前账号获授权且已发布的知识中自动检索。";
-  }
-  return "问题会直接提交给后端理解大脑统一路由；需要知识时才会在授权资源内检索。";
-});
+const composerHint = "问题会直接提交给后端统一路由；需要知识时才会在授权资源内检索。";
+const composerNetworkError = computed(() => attachmentGrantError.value || dialogue.networkError);
 
 watch(
   () => sessions.activeDialogueSessionId,
-  (sessionId) => {
+  (sessionId, previousSessionId) => {
     clearComposerAttachments();
+    if (previousSessionId && previousSessionId !== sessionId) {
+      selectedHistoricalAnalysisRef.value = null;
+      sessionStorage.removeItem("report-analysis-selection-v1");
+    }
     dialogue.selectSession(sessionId);
+    if (previousSessionId && previousSessionId !== sessionId) {
+      void dialogue.loadNetworkAvailability();
+    }
     evidenceDrawerOpen.value = false;
     selectedCitationId.value = null;
     previewCitationId.value = null;
@@ -141,6 +172,15 @@ watch(
   { immediate: true },
 );
 
+watch(
+  () => [dialogue.networkState, dialogue.networkBinding] as const,
+  ([state, binding]) => {
+    if (!initialNetworkRecoveryPending || !viewActive || ["unknown", "loading"].includes(state)) return;
+    initialNetworkRecoveryPending = false;
+    if (state === "ready" && !binding) void ensureDefaultAnswerMethod();
+  },
+  { immediate: true },
+);
 watch(() => auth.identityRevision, () => {
   draft.value = "";
   clearComposerAttachments();
@@ -148,6 +188,7 @@ watch(() => auth.identityRevision, () => {
   sessionAttachments.value = [];
   attachmentListLoading.value = false;
   attachmentListError.value = "";
+  attachmentGrantError.value = "";
   attachmentPreparationBusy.value = false;
   deletingAttachmentRef.value = null;
   examples.value = [];
@@ -167,12 +208,41 @@ function captureWorkspaceRequest(sessionId = sessions.activeDialogueSessionId): 
   return () => viewActive && revision === auth.identityRevision && sessionId === sessions.activeDialogueSessionId;
 }
 
-function createNewSession(): void {
-  if (historySyncBlocked.value) return;
+async function createNewSession(): Promise<void> {
+  if (sessions.isHydrating || dialogue.inputLocked || attachmentUploadBusy.value) return;
+  if (dialogue.networkState === "ready") {
+    const method = dialogue.networkBinding?.answer_method ?? dialogue.networkAvailability?.default_answer_method;
+    if (method && await dialogue.createConversation(method)) draft.value = "";
+    return;
+  }
+  if (dialogue.networkState === "error" || dialogue.networkBinding) return;
   const session = sessions.createSession("dialogue");
   dialogue.selectSession(session.id);
   draft.value = "";
   selectedHistoricalAnalysisRef.value = null;
+}
+
+async function ensureDefaultAnswerMethod(): Promise<void> {
+  if (
+    dialogue.networkState !== "ready" ||
+    dialogue.networkBinding
+  ) return;
+  const method = dialogue.networkAvailability?.default_answer_method;
+  if (method) await dialogue.changeAnswerMethod(method);
+}
+
+async function changeAnswerMethod(method: AnswerMethod): Promise<void> {
+  if (attachmentPreparationBusy.value) return;
+  if (await dialogue.changeAnswerMethod(method)) {
+    clearComposerAttachments();
+    selectedHistoricalAnalysisRef.value = null;
+    sessionStorage.removeItem("report-analysis-selection-v1");
+  }
+}
+
+async function changeAnswerModel(modelEntryId: string): Promise<void> {
+  if (attachmentPreparationBusy.value) return;
+  if (await dialogue.changeAnswerModel(modelEntryId)) clearComposerAttachments();
 }
 
 function selectSession(sessionId: string): void {
@@ -217,13 +287,13 @@ function consumeHomeQuestion(): void {
 
 async function reanalyzeAttachment(message: ChatMessage): Promise<void> {
   if (dialogue.inputLocked) return;
-  const view = message.answerView;
-  if (view?.schema_version !== "answer-view-model.v1") return;
   if (message.attachmentAnalysisRequest) {
     await dialogue.sendMessage(message.attachmentAnalysisRequest.message,
       message.attachmentAnalysisRequest.attachment_refs, undefined, true);
     return;
   }
+  const view = message.answerView;
+  if (view?.schema_version !== "answer-view-model.v1") return;
   const index = dialogue.messages.findIndex((item) => item.id === message.id);
   const question = dialogue.messages.slice(0, index).reverse().find((item) => item.role === "user");
   const refs = [...new Set(view.citations
@@ -236,13 +306,19 @@ async function submit(message: string): Promise<void> {
   if (historySyncBlocked.value) return;
   const isCurrent = captureWorkspaceRequest();
   const active = sessions.activeSessionFor("dialogue");
-  requestGeneratedTitle(active.id, active.title, message);
+  const bound = Boolean(dialogue.networkBinding);
+  const firstTurn = !hasMessages.value;
+  if (!bound) requestGeneratedTitle(active.id, active.title, message);
   evidenceDrawerOpen.value = false;
   selectedCitationId.value = null;
   previewCitationId.value = null;
   selectedEvidenceMessageId.value = null;
   const analysisRef = selectedHistoricalAnalysisRef.value ?? undefined;
-  if (!(await dialogue.sendMessage(message, [], analysisRef)) && isCurrent()) {
+  const accepted = await dialogue.sendMessage(message, [], analysisRef);
+  if (bound && accepted && dialogue.messagesBySession[active.id]?.at(-1)?.status === "complete") {
+    requestGeneratedTitle(active.id, active.title, message, firstTurn);
+  }
+  if (!accepted && isCurrent()) {
     draft.value = message;
   } else if (isCurrent()) {
     selectedHistoricalAnalysisRef.value = null;
@@ -251,19 +327,49 @@ async function submit(message: string): Promise<void> {
 }
 
 async function submitWithAttachments(payload: DialogueSubmitPayload): Promise<void> {
-  if (historySyncBlocked.value) return;
+  if (historySyncBlocked.value || composerAttachments.value.some((item) => item.originalRef && item.status !== "ready")) return;
   const isCurrent = captureWorkspaceRequest();
   const attachmentRefs = [...payload.attachmentRefs];
   const submittedAttachments = [...composerAttachments.value];
+  attachmentGrantError.value = "";
+  try {
+    const controller = new AbortController();
+    for (const originalRef of new Set(
+      submittedAttachments
+        .filter((item) => item.attachmentRef && attachmentRefs.includes(item.attachmentRef))
+        .map((item) => item.originalRef)
+        .filter((value): value is string => Boolean(value)),
+    )) {
+      await ensureOriginalAttachmentGrants(
+        originalRef,
+        ["attachment_analysis"],
+        controller.signal,
+      );
+      if (!isCurrent()) return;
+    }
+  } catch (error) {
+    if (!isCurrent()) return;
+    draft.value = payload.message;
+    attachmentGrantError.value = error instanceof Error
+      ? `附件分析授权未完成：${error.message}`
+      : "附件分析授权未完成，请重试";
+    return;
+  }
   clearComposerAttachments();
   const active = sessions.activeSessionFor("dialogue");
-  requestGeneratedTitle(active.id, active.title, payload.message);
+  const bound = Boolean(dialogue.networkBinding);
+  const firstTurn = !hasMessages.value;
+  if (!bound) requestGeneratedTitle(active.id, active.title, payload.message);
   evidenceDrawerOpen.value = false;
   selectedCitationId.value = null;
   previewCitationId.value = null;
   selectedEvidenceMessageId.value = null;
   const analysisRef = selectedHistoricalAnalysisRef.value ?? undefined;
-  if (!(await dialogue.sendMessage(payload.message, attachmentRefs, analysisRef)) && isCurrent()) {
+  const accepted = await dialogue.sendMessage(payload.message, attachmentRefs, analysisRef);
+  if (bound && accepted && dialogue.messagesBySession[active.id]?.at(-1)?.status === "complete") {
+    requestGeneratedTitle(active.id, active.title, payload.message, firstTurn);
+  }
+  if (!accepted && isCurrent()) {
     draft.value = payload.message;
     // The server rejected the turn before it accepted any attachment reference.
     // Keep the already uploaded drafts available for a deliberate retry.
@@ -307,9 +413,11 @@ async function retryHistorySync(): Promise<void> {
   await dialogue.retryHistoryLoad();
 }
 
-function requestGeneratedTitle(sessionId: string, currentTitle: string, firstMessage: string): void {
+function requestGeneratedTitle(
+  sessionId: string, currentTitle: string, firstMessage: string, firstTurn = !hasMessages.value,
+): void {
   if (
-    hasMessages.value ||
+    !firstTurn ||
     !(currentTitle === "普通对话" || currentTitle.startsWith("智能对话 "))
   ) {
     return;
@@ -320,6 +428,7 @@ function requestGeneratedTitle(sessionId: string, currentTitle: string, firstMes
 async function handleFilesSelected(files: File[]): Promise<void> {
   // 没有选择文件、工作区不可操作或已有准备任务时，不再启动新的上传流程。
   if (!files.length || workspaceLocked.value || attachmentPreparationBusy.value) return;
+  attachmentGrantError.value = "";
   const validFiles: File[] = [];
   // 先逐个校验：不合规的文件立即显示错误，合规文件留待后续上传。
   for (const file of files) {
@@ -489,8 +598,11 @@ async function removeSessionAttachment(item: ChatAttachmentItem): Promise<void> 
 }
 
 async function ensureAttachmentSession(): Promise<string | null> {
+  if (dialogue.networkBlocked) return null;
   const isCurrent = captureWorkspaceRequest();
   let active = sessions.activeSessionFor("dialogue");
+  const binding = dialogue.networkBinding;
+  if (binding) return binding.session_id === active.id ? active.id : null;
   const persisted = await sessions.ensurePersistedSession(active.id);
   if (!isCurrent()) return null;
   if (persisted) return active.id;
@@ -511,6 +623,8 @@ async function uploadAttachment(
   const controller = new AbortController();
   attachmentControllers.set(draft.id, controller);
   draft.sessionId = targetSessionId;
+  const binding = dialogue.networkBinding;
+  draft.networkBindingRevision = binding?.session_id === targetSessionId ? binding.revision : undefined;
   try {
     const options = {
       apiKey: auth.normalizedApiKey,
@@ -522,6 +636,18 @@ async function uploadAttachment(
       },
     };
     const capability = await getChatAttachmentCapability(targetSessionId, options);
+    if (!isCurrent() || controller.signal.aborted) return;
+    if (capability.mode === "original_job_v1") {
+      if (draft.networkBindingRevision === undefined) throw new Error("请重新打开当前回答方式后上传文件");
+      const original = await uploadChatAttachmentOriginal(targetSessionId, file, options);
+      if (!isCurrent() || controller.signal.aborted) return;
+      const current = composerAttachments.value.find((item) => item.id === draft.id);
+      if (!current) return;
+      current.originalRef = original.attachment_ref;
+      current.networkBindingRevision = draft.networkBindingRevision;
+      await processOriginalAttachment(current, controller, isCurrent);
+      return;
+    }
     if (capability.mode === "async_job_v1") {
       const job = await createChatAttachmentJob(
         targetSessionId,
@@ -589,16 +715,36 @@ async function pollAttachmentJob(
     if (!current) return;
     if (job.status === "ready") {
       if (!job.attachment_ref) throw new Error("附件处理完成但未返回可用引用");
+      if (current.originalRef) {
+        try {
+          await ensureOriginalAttachmentGrants(
+            current.originalRef,
+            ["attachment_analysis"],
+            controller.signal,
+          );
+        } catch (error) {
+          if (!isCurrent() || controller.signal.aborted) return;
+          current.status = "error";
+          current.error = `文件已解析，${error instanceof Error ? error.message : "分析授权未完成"}`;
+          current.canRefreshJob = true;
+          current.canReprocess = false;
+          return;
+        }
+      }
       current.attachmentRef = job.attachment_ref;
       current.progress = 100;
       current.status = "ready";
       current.canRefreshJob = false;
+      current.canReprocess = false;
       return;
     }
     if (job.status === "failed") {
       current.status = "error";
-      current.error = chatAttachmentJobError(job.error_code);
+      current.error = current.originalRef
+        ? `原件已保存，${chatAttachmentJobError(job.error_code)}`
+        : chatAttachmentJobError(job.error_code);
       current.canRefreshJob = false;
+      current.canReprocess = Boolean(current.originalRef);
       return;
     }
     current.status = "processing";
@@ -625,11 +771,21 @@ async function pollAttachmentJob(
 
 async function retryComposerAttachment(attachmentId: string): Promise<void> {
   const current = composerAttachments.value.find((item) => item.id === attachmentId);
-  if (!current?.jobId || !current.sessionId || current.attachmentRef) return;
+  if (!current?.sessionId || current.attachmentRef || (!current.canRefreshJob && !current.canReprocess)) return;
+  const isCurrent = captureWorkspaceRequest(current.sessionId);
+  if (!isCurrent()) return;
   const controller = new AbortController();
   attachmentControllers.get(attachmentId)?.abort();
   attachmentControllers.set(attachmentId, controller);
-  const isCurrent = captureWorkspaceRequest(current.sessionId);
+  if (current.canReprocess) {
+    try {
+      await processOriginalAttachment(current, controller, isCurrent);
+    } finally {
+      if (attachmentControllers.get(attachmentId) === controller) attachmentControllers.delete(attachmentId);
+    }
+    return;
+  }
+  if (!current.jobId) return;
   current.status = "processing";
   current.error = undefined;
   current.canRefreshJob = false;
@@ -649,6 +805,84 @@ async function retryComposerAttachment(attachmentId: string): Promise<void> {
     if (attachmentControllers.get(attachmentId) === controller) {
       attachmentControllers.delete(attachmentId);
     }
+  }
+}
+
+async function processOriginalAttachment(
+  current: ChatAttachmentDraft,
+  controller: AbortController,
+  isCurrent: () => boolean,
+): Promise<void> {
+  if (!current.originalRef || !current.sessionId || current.networkBindingRevision === undefined || !isCurrent()) return;
+  current.status = "processing";
+  current.canReprocess = false;
+  current.canRefreshJob = false;
+  current.error = undefined;
+  try {
+    await ensureOriginalAttachmentGrants(current.originalRef, ["ocr"], controller.signal);
+    if (!isCurrent() || controller.signal.aborted) return;
+    const job = await processChatAttachmentOriginal(current.originalRef, {
+      schema_version: "chat-attachment-process.v1",
+      session_id: current.sessionId,
+      client_correlation_id: `attachment-process-${crypto.randomUUID()}`,
+      expected_network_binding_revision: current.networkBindingRevision,
+    }, { apiKey: auth.normalizedApiKey, signal: controller.signal });
+    if (!isCurrent() || controller.signal.aborted) return;
+    current.jobId = job.job_id;
+    current.jobStage = job.stage;
+    await pollAttachmentJob(current.sessionId, current.id, job, controller, isCurrent);
+  } catch (error) {
+    if (!isCurrent() || controller.signal.aborted) return;
+    current.status = "error";
+    current.error = `原件已保存，${error instanceof Error ? error.message : "处理未完成，请稍后重试"}`;
+    current.canReprocess = true;
+  }
+}
+
+type ManagedAttachmentPurpose = "ocr" | "attachment_analysis";
+
+async function ensureOriginalAttachmentGrants(
+  originalRef: string,
+  purposes: readonly ManagedAttachmentPurpose[],
+  signal: AbortSignal,
+): Promise<void> {
+  if (!auth.hasCapability("network.egress_grant.manage")) return;
+  const sourceId = `original:${originalRef}`;
+  const [resolved, recipients, grants] = await Promise.all([
+    networkGrantsApi.source("attachment", sourceId, signal),
+    networkGrantsApi.recipients(signal),
+    networkGrantsApi.list("attachment", sourceId, undefined, signal),
+  ]);
+  const now = Date.now();
+  for (const purpose of purposes) {
+    const matches = recipients.items.filter((item) => item.purposes.includes(purpose));
+    if (matches.length !== 1) {
+      throw new Error(`当前${purpose === "ocr" ? " OCR" : "附件分析"}接收服务不唯一，请检查模型配置`);
+    }
+    const recipient = matches[0];
+    const authorized = grants.items.some((grant) =>
+      grant.status === "ACTIVE" &&
+      grant.source_version === resolved.source.version &&
+      grant.content_hash === resolved.source.content_hash &&
+      grant.destination_id === recipient.destination_id &&
+      grant.destination_revision === recipient.destination_revision &&
+      grant.purpose === purpose &&
+      (!grant.expires_at || Date.parse(grant.expires_at) > now),
+    );
+    if (authorized) continue;
+    await networkGrantsApi.create({
+      source_kind: "attachment",
+      source_id: resolved.source.source_id,
+      source_version: resolved.source.version,
+      content_hash: resolved.source.content_hash,
+      destination_id: recipient.destination_id,
+      destination_revision: recipient.destination_revision,
+      purpose,
+      reason: purpose === "ocr"
+        ? "用户在对话中上传并确认用于文字识别"
+        : "用户在对话中上传并确认用于附件分析",
+      expires_at: new Date(now + 15 * 60_000).toISOString(),
+    }, signal);
   }
 }
 
@@ -728,6 +962,8 @@ function frozenMessageTrace(message: ChatMessage | null): TraceState {
 }
 
 onMounted(async () => {
+  await dialogue.loadNetworkAvailability();
+  if (!viewActive) return;
   consumeHomeQuestion();
   if (!canUseAnalytics.value) return;
   const revision = auth.identityRevision;
@@ -750,7 +986,7 @@ onMounted(async () => {
       create-label="新建业务对话"
       :sessions="dialogueSessions"
       :active-session-id="sessions.activeDialogueSessionId"
-      :actions-locked="workspaceLocked"
+      :actions-locked="dialogue.inputLocked || attachmentUploadBusy || sessions.isHydrating || dialogue.networkChanging"
       :navigation-locked="attachmentUploadBusy"
       :unread-session-ids="dialogue.unreadSessionIds"
       @create="createNewSession"
@@ -771,13 +1007,6 @@ onMounted(async () => {
         >
           <Paperclip :size="16" :stroke-width="1.8" />
         </button>
-      </template>
-      <template #controls>
-        <DialogueWorkspaceSettings
-          :routing-preference="dialogue.routingPreference"
-          :disabled="workspaceLocked"
-          @update:routing-preference="dialogue.setRoutingPreference"
-        />
       </template>
     </SessionRail>
     <div
@@ -823,11 +1052,21 @@ onMounted(async () => {
         </Transition>
         <DialogueComposer
           v-model="draft"
-          :disabled="dialogue.inputLocked || attachmentPreparationBusy"
+          :disabled="dialogue.inputLocked || attachmentPreparationBusy || dialogue.networkBlocked"
+          :network-visible="networkVisible"
+          :answer-method="dialogue.networkBinding?.answer_method"
+          :answer-methods="dialogue.networkAvailability?.methods ?? []"
+          :answer-model-id="dialogue.networkBinding?.answer_model_entry_id"
+          :answer-models="answerModelOptions"
+          :network-busy="dialogue.networkChanging || dialogue.networkState === 'loading' || attachmentPreparationBusy"
+          :network-error="composerNetworkError"
           :busy="dialogue.isStreaming"
           :attachments="composerAttachments"
           :placeholder="dialogueGuide.placeholder"
           :hint="composerHint"
+          @answer-method="changeAnswerMethod"
+          @answer-model="changeAnswerModel"
+          @refresh-network="dialogue.loadNetworkAvailability"
           @files-selected="handleFilesSelected"
           @remove-attachment="removeComposerAttachment"
           @retry-attachment="retryComposerAttachment"
@@ -859,11 +1098,21 @@ onMounted(async () => {
         <DialogueComposer
           v-model="draft"
           class="empty-dialogue-composer"
-          :disabled="dialogue.inputLocked || attachmentPreparationBusy"
+          :disabled="dialogue.inputLocked || attachmentPreparationBusy || dialogue.networkBlocked"
+          :network-visible="networkVisible"
+          :answer-method="dialogue.networkBinding?.answer_method"
+          :answer-methods="dialogue.networkAvailability?.methods ?? []"
+          :answer-model-id="dialogue.networkBinding?.answer_model_entry_id"
+          :answer-models="answerModelOptions"
+          :network-busy="dialogue.networkChanging || dialogue.networkState === 'loading' || attachmentPreparationBusy"
+          :network-error="composerNetworkError"
           :busy="dialogue.isStreaming"
           :attachments="composerAttachments"
           :placeholder="dialogueGuide.placeholder"
           :hint="composerHint"
+          @answer-method="changeAnswerMethod"
+          @answer-model="changeAnswerModel"
+          @refresh-network="dialogue.loadNetworkAvailability"
           @files-selected="handleFilesSelected"
           @remove-attachment="removeComposerAttachment"
           @retry-attachment="retryComposerAttachment"
@@ -872,20 +1121,26 @@ onMounted(async () => {
       </section>
     </main>
 
+    <Teleport to="body">
     <div
-      class="evidence-backdrop"
+      class="evidence-backdrop workspace-drawer-backdrop"
       :class="{ open: evidenceDrawerOpen }"
       @click="evidenceDrawerOpen = false"
     />
-    <aside class="evidence-column" :class="{ 'drawer-open': evidenceDrawerOpen }">
+    <aside ref="evidenceDrawerRef" class="evidence-column workspace-drawer" :class="{ 'drawer-open': evidenceDrawerOpen }" role="dialog" aria-modal="true" aria-labelledby="evidence-drawer-title" tabindex="-1" @keydown="onEvidenceDrawerKeydown">
+      <header class="evidence-drawer-header workspace-drawer-header">
+        <div><h2 id="evidence-drawer-title">{{ selectedCitationId ? "引用详情" : "处理过程" }}</h2><p>查看本次回答的来源与依据</p></div>
       <button
-        class="drawer-close"
+        class="drawer-close workspace-drawer-close"
         type="button"
         title="关闭引用来源"
+        aria-label="关闭引用来源"
         @click="evidenceDrawerOpen = false"
       >
         ×
       </button>
+      </header>
+      <div class="evidence-drawer-body">
       <ChatEvidencePanel
         compact
         :bound="true"
@@ -896,7 +1151,9 @@ onMounted(async () => {
         :selected-citation-id="selectedCitationId"
         :highlight-citation-id="previewCitationId"
       />
+      </div>
     </aside>
+    </Teleport>
 
     <SessionAttachmentDrawer
       :open="attachmentDrawerOpen"
@@ -943,7 +1200,7 @@ onMounted(async () => {
 }
 
 .workspace-rail-resizer:hover::after {
-  background: rgba(47, 109, 85, 0.34);
+  background: rgba(var(--c-brand-rgb), 0.34);
 }
 
 .session-attachment-trigger {
@@ -961,7 +1218,7 @@ onMounted(async () => {
 
 .session-attachment-trigger:hover:not(:disabled),
 .session-attachment-trigger.active {
-  border-color: rgba(47, 123, 93, 0.24);
+  border-color: rgba(var(--c-brand-rgb), 0.24);
   background: var(--c-brand-soft);
 }
 
@@ -1048,14 +1305,15 @@ onMounted(async () => {
 
 .eyebrow {
   margin: 0;
-  color: #2f6d55;
+  color: var(--c-brand-link);
   font-size: 13px;
   font-weight: 800;
 }
 
 h1 {
   margin: 0;
-  color: #242621;
+  color: var(--c-text);
+  font-family: var(--font-display);
   font-size: 38px;
   font-weight: 800;
   line-height: 1.2;
@@ -1064,7 +1322,7 @@ h1 {
 .subtitle {
   max-width: 760px;
   margin: 0;
-  color: #6f6f66;
+  color: var(--c-text-sub);
   font-size: 15px;
   line-height: 1.7;
 }
@@ -1084,7 +1342,7 @@ h1 {
   width: 100%;
   border: 1px solid var(--c-border);
   border-radius: 7px;
-  background: rgba(255, 254, 250, 0.78);
+  background: var(--panel-bg);
   padding: 14px;
 }
 
@@ -1114,10 +1372,10 @@ h1 {
 
 .example-grid button {
   min-height: 58px;
-  border: 1px solid rgba(31, 35, 32, 0.1);
-  border-radius: 7px;
-  background: #fffefa;
-  color: #30322d;
+  border: var(--panel-border);
+  border-radius: 12px;
+  background: var(--c-surface-soft);
+  color: var(--c-text);
   padding: 0 16px;
   font-size: 14px;
   font-weight: 700;
@@ -1125,8 +1383,8 @@ h1 {
 }
 
 .example-grid button:hover {
-  border-color: rgba(47, 123, 93, 0.22);
-  background: #edf6f1;
+  border-color: rgba(var(--c-brand-rgb), 0.22);
+  background: var(--c-brand-soft);
 }
 
 .empty-dialogue-composer {
@@ -1142,17 +1400,6 @@ h1 {
 }
 
 .evidence-column {
-  position: fixed;
-  top: 0;
-  right: 0;
-  bottom: 0;
-  z-index: 40;
-  width: min(430px, 92vw);
-  min-height: 0;
-  overflow-y: auto;
-  background: #f7f5ef;
-  box-shadow: -16px 0 42px rgba(36, 35, 31, 0.16);
-  padding: 16px;
   opacity: 0;
   pointer-events: none;
   transform: translateX(16px);
@@ -1163,6 +1410,11 @@ h1 {
   visibility: hidden;
 }
 
+.evidence-drawer-header h2 { margin: 0; font-size: 17px; color: var(--c-text); }
+.evidence-drawer-header p { margin: 4px 0 0; font-size: 12px; color: var(--c-text-muted); }
+.evidence-drawer-body { flex: 1; min-height: 0; padding: var(--drawer-content-padding); overflow: hidden; }
+.evidence-drawer-body :deep(.evidence-panel) { overscroll-behavior: contain; scrollbar-gutter: stable; }
+
 .evidence-column.drawer-open {
   opacity: 1;
   pointer-events: auto;
@@ -1171,25 +1423,7 @@ h1 {
   visibility: visible;
 }
 
-.drawer-close {
-  display: grid;
-  place-items: center;
-  width: 28px;
-  height: 28px;
-  margin-bottom: 8px;
-  border: 1px solid rgba(31, 35, 32, 0.12);
-  border-radius: 8px;
-  background: #fffefa;
-  color: #3f423b;
-  font-size: 16px;
-  line-height: 1;
-}
-
 .evidence-backdrop {
-  position: fixed;
-  inset: 0;
-  z-index: 39;
-  background: rgba(20, 20, 17, 0.28);
   opacity: 0;
   pointer-events: none;
   transition: opacity 0.2s ease;

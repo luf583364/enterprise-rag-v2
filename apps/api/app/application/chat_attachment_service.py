@@ -6,7 +6,9 @@ import io
 import json
 import tempfile
 import zipfile
+from dataclasses import replace
 from datetime import UTC, datetime
+from hashlib import sha256
 from pathlib import Path, PurePosixPath, PureWindowsPath
 from typing import Callable
 from uuid import uuid4
@@ -20,6 +22,7 @@ from app.domain.context.attachment_analysis import project_attachment_manifest
 from app.domain.ingestion.parsers.base import ParsedDocument
 from app.domain.ingestion.parsers.router import ParserRouter, UnsupportedDocument
 from app.domain.ingestion.normalization import resolve_parser_identity
+from app.domain.network_policy.errors import EgressPolicyDenied
 
 CHAT_ATTACHMENT_CONTEXT_BEGIN = "<<<CHAT_ATTACHMENT_CONTEXT_V1_BEGIN>>>"
 CHAT_ATTACHMENT_CONTEXT_END = "<<<CHAT_ATTACHMENT_CONTEXT_V1_END>>>"
@@ -30,6 +33,20 @@ MAX_CHAT_ATTACHMENT_BYTES = 50 * 1024 * 1024
 MAX_EXTRACTED_CHARS = 200_000
 MAX_CONTEXT_CHARS = 48_000
 MAX_CONTEXT_CHARS_PER_ATTACHMENT = 20_000
+
+_POLICY_ERROR_CODES = {
+    "purpose_model_unavailable": "ATTACHMENT_MODEL_UNAVAILABLE",
+    "egress_destination_denied": "ATTACHMENT_MODEL_UNAVAILABLE",
+    "network_modes_unavailable": "ATTACHMENT_MODEL_UNAVAILABLE",
+    "network_policy_unavailable": "ATTACHMENT_MODEL_UNAVAILABLE",
+    "egress_source_denied": "ATTACHMENT_SOURCE_AUTHORIZATION_REQUIRED",
+    "network_permission_denied": "ATTACHMENT_ACCOUNT_PERMISSION_DENIED",
+}
+
+
+def attachment_policy_error_code(code: str) -> str:
+    return _POLICY_ERROR_CODES.get(code, "ATTACHMENT_MODEL_ACCESS_DENIED")
+
 
 _MIME_BY_SUFFIX = {
     ".png": "image/png",
@@ -53,6 +70,76 @@ class ChatAttachmentService:
         self._store = store
         self._parsers = parser_router
 
+    def save_original(
+        self,
+        *,
+        actor_id: str,
+        session_id: str,
+        file_name: str | None,
+        content_type: str | None,
+        data: bytes,
+    ) -> ChatAttachmentRecord:
+        safe_name, suffix, canonical_type = _validate_upload(file_name, content_type, data)
+        if not callable(getattr(self._store, "save_original", None)):
+            raise ChatAttachmentRejected(
+                "ATTACHMENT_ORIGINAL_STORAGE_UNAVAILABLE",
+                "original-file processing requires the attachment catalog",
+                status_code=503,
+            )
+        record = _upload_record(actor_id, session_id, safe_name, canonical_type, len(data))
+        self._store.save_original(record, original=data, suffix=suffix)
+        return record
+
+    def read_original(self, attachment_ref: str, *, actor_id: str, session_id: str):
+        return self._store.read_owned_uploaded_original(
+            attachment_ref,
+            actor_id=actor_id,
+            session_id=session_id,
+        )
+
+    def process_original(
+        self,
+        attachment_ref: str,
+        *,
+        actor_id: str,
+        session_id: str,
+        expected_content_hash: str,
+        on_stage: Callable[[str], None] | None = None,
+        source_job_id: str | None = None,
+    ) -> ChatAttachmentRecord:
+        record, data = self.read_original(attachment_ref, actor_id=actor_id, session_id=session_id)
+        if sha256(data).hexdigest() != expected_content_hash:
+            raise ChatAttachmentRejected(
+                "ATTACHMENT_SOURCE_VERSION_CHANGED",
+                "attachment original changed",
+                status_code=409,
+            )
+        return self.upload(
+            actor_id=actor_id,
+            session_id=session_id,
+            file_name=record.file_name,
+            content_type=record.content_type,
+            data=data,
+            on_stage=on_stage,
+            source_job_id=source_job_id,
+            _uploaded_record=record,
+        )
+
+    def abort_original_processing(
+        self,
+        attachment_ref: str,
+        *,
+        actor_id: str,
+        session_id: str,
+        source_job_id: str,
+    ) -> None:
+        self._store.abort_uploaded_completion(
+            attachment_ref,
+            actor_id=actor_id,
+            session_id=session_id,
+            source_job_id=source_job_id,
+        )
+
     def upload(
         self,
         *,
@@ -63,11 +150,37 @@ class ChatAttachmentService:
         data: bytes,
         on_stage: Callable[[str], None] | None = None,
         source_job_id: str | None = None,
+        _uploaded_record: ChatAttachmentRecord | None = None,
     ) -> ChatAttachmentRecord:
         if on_stage is not None:
             on_stage("validating")
         safe_name, suffix, canonical_type = _validate_upload(file_name, content_type, data)
-        attachment_ref = f"att_{uuid4().hex}"
+        record = _uploaded_record or _upload_record(
+            actor_id,
+            session_id,
+            safe_name,
+            canonical_type,
+            len(data),
+        )
+        if (
+            record.actor_id,
+            record.session_id,
+            record.file_name,
+            record.content_type,
+            record.size_bytes,
+        ) != (
+            actor_id,
+            session_id,
+            safe_name,
+            canonical_type,
+            len(data),
+        ):
+            raise ChatAttachmentRejected(
+                "ATTACHMENT_SOURCE_VERSION_CHANGED",
+                "attachment original changed",
+                status_code=409,
+            )
+        attachment_ref = record.attachment_ref
         with tempfile.TemporaryDirectory(prefix="chat-attachment-") as temporary_dir:
             path = Path(temporary_dir) / f"source{suffix}"
             path.write_bytes(data)
@@ -90,6 +203,12 @@ class ChatAttachmentService:
                 ) from exc
             except ChatAttachmentRejected:
                 raise
+            except EgressPolicyDenied as exc:
+                raise ChatAttachmentRejected(
+                    attachment_policy_error_code(exc.code),
+                    "attachment processing is not authorized for the configured model",
+                    status_code=403,
+                ) from exc
             except Exception as exc:
                 raise ChatAttachmentRejected(
                     "ATTACHMENT_PARSE_FAILED",
@@ -113,27 +232,25 @@ class ChatAttachmentService:
             parser_version=parser_version,
             max_chars=MAX_EXTRACTED_CHARS,
         )
-        record = ChatAttachmentRecord(
-            attachment_ref=attachment_ref,
-            actor_id=actor_id,
-            session_id=session_id,
-            file_name=safe_name,
-            content_type=canonical_type,
-            size_bytes=len(data),
-            source_type="image" if canonical_type.startswith("image/") else "document",
-            content_truncated=content_truncated,
-            created_at=datetime.now(UTC).isoformat(),
-        )
+        record = replace(record, content_truncated=content_truncated)
         if on_stage is not None:
             on_stage("persisting")
-        self._store.save(
-            record,
-            original=data,
-            suffix=suffix,
-            extracted_text=stored_text,
-            analysis_manifest_json=analysis_manifest.model_dump_json(),
-            source_job_id=source_job_id,
-        )
+        if _uploaded_record is not None:
+            self._store.complete_uploaded(
+                record,
+                extracted_text=stored_text,
+                analysis_manifest_json=analysis_manifest.model_dump_json(),
+                source_job_id=source_job_id,
+            )
+        else:
+            self._store.save(
+                record,
+                original=data,
+                suffix=suffix,
+                extracted_text=stored_text,
+                analysis_manifest_json=analysis_manifest.model_dump_json(),
+                source_job_id=source_job_id,
+            )
         return record
 
     def build_model_context(
@@ -229,6 +346,20 @@ class ChatAttachmentService:
 
     def delete_session_attachments(self, *, actor_id: str, session_id: str) -> int:
         return self._store.delete_session_owned(actor_id=actor_id, session_id=session_id)
+
+
+def _upload_record(actor_id: str, session_id: str, file_name: str, content_type: str, size: int):
+    return ChatAttachmentRecord(
+        attachment_ref=f"att_{uuid4().hex}",
+        actor_id=actor_id,
+        session_id=session_id,
+        file_name=file_name,
+        content_type=content_type,
+        size_bytes=size,
+        source_type="image" if content_type.startswith("image/") else "document",
+        content_truncated=False,
+        created_at=datetime.now(UTC).isoformat(),
+    )
 
 
 def attach_context_to_message(message: str, context: str) -> str:

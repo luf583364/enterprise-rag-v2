@@ -388,6 +388,23 @@ def test_attachment_analysis_preserves_transient_provider_reason_for_safe_retry_
     assert result.reason_codes == ("ATTACHMENT_SEMANTIC_PROPOSAL_PROVIDER_UNAVAILABLE",)
 
 
+def test_attachment_analysis_preserves_provider_timeout_reason() -> None:
+    request = _two_chunk_request()
+    result = AttachmentFullTextAnalysisCoordinator(
+        strategy=AttachmentSemanticAnalysisStrategy(
+            _QueueCompletion(RuntimeError("MODEL_PROVIDER_TIMEOUT"))
+        ),
+        verifier=ClaimVerifierV2(),
+    ).analyze(
+        request,
+        produced_at=NOW + timedelta(seconds=3),
+    )
+
+    assert result.outcome == "refused"
+    assert result.artifact is None
+    assert result.reason_codes == ("ATTACHMENT_SEMANTIC_PROPOSAL_TIMEOUT",)
+
+
 def test_real_semantic_components_preserve_full_bundle_closure() -> None:
     request = _two_chunk_request()
     first_id, second_id = (item.evidence_id for item in request.evidence.items)

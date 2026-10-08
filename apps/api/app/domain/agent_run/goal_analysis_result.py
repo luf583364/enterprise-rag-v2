@@ -1,0 +1,179 @@
+"""Sealed per-Goal verified knowledge Analysis results."""
+
+from datetime import datetime
+from typing import Literal
+
+from pydantic import Field, model_validator
+
+from app.domain.agent_run.analysis import AnalysisBudget
+from app.domain.agent_run.claims import ClaimRejectionV2, VerifiedClaimV2
+from app.domain.query_routing.hashing import canonical_sha256
+from app.domain.query_routing.query_envelope import ContractId, ContractModel, NonEmptyStr
+from app.domain.query_routing.goal_registry import GoalOutputIntent
+
+
+class GoalAnalysisResultV1(ContractModel):
+    ordinal: int = Field(ge=1, le=32)
+    goal_id: ContractId
+    requirement_id: ContractId
+    standalone_query: NonEmptyStr
+    output_intent: GoalOutputIntent
+    subject_ids: tuple[ContractId, ...] = ()
+    depends_on_goal_ids: tuple[ContractId, ...] = ()
+    outcome: Literal["verified", "refused", "failed"]
+    allocated_budget: AnalysisBudget | None = None
+    candidate_set_hash: str | None = Field(default=None, pattern=r"^[0-9a-f]{64}$")
+    verified_claims: tuple[VerifiedClaimV2, ...] = ()
+    rejected_claims: tuple[ClaimRejectionV2, ...] = ()
+    evidence_ids: tuple[ContractId, ...] = ()
+    citation_ids: tuple[ContractId, ...] = ()
+    limitation_codes: tuple[NonEmptyStr, ...] = ()
+    reason_codes: tuple[NonEmptyStr, ...] = Field(min_length=1, max_length=32)
+    elapsed_ms: int = Field(ge=0)
+
+    @model_validator(mode="after")
+    def _closed(self):
+        refs = {ref.evidence_id for claim in self.verified_claims for ref in claim.evidence_refs}
+        rejected_refs = {
+            evidence_id for claim in self.rejected_claims for evidence_id in claim.evidence_ids
+        }
+        if (
+            len(self.evidence_ids) != len(set(self.evidence_ids))
+            or len(self.citation_ids) != len(set(self.citation_ids))
+            or len(self.evidence_ids) != len(self.citation_ids)
+            or len(self.subject_ids) != len(set(self.subject_ids))
+            or len(self.depends_on_goal_ids) != len(set(self.depends_on_goal_ids))
+            or self.goal_id in self.depends_on_goal_ids
+            or not refs <= set(self.evidence_ids)
+            or not rejected_refs <= set(self.evidence_ids)
+            or len(self.reason_codes) != len(set(self.reason_codes))
+            or len(self.limitation_codes) != len(set(self.limitation_codes))
+        ):
+            raise ValueError("Goal Analysis result Evidence closure mismatch")
+        if self.outcome == "verified":
+            if not self.verified_claims or self.candidate_set_hash is None:
+                raise ValueError("verified Goal Analysis requires verified Claims")
+        elif self.verified_claims:
+            raise ValueError("non-verified Goal Analysis cannot carry verified Claims")
+        if (
+            (self.candidate_set_hash is None) != (self.allocated_budget is None)
+            or self.candidate_set_hash is None
+            and self.rejected_claims
+        ):
+            raise ValueError("Goal Analysis candidate metadata mismatch")
+        return self
+
+
+class GoalAnalysisBatchV1(ContractModel):
+    schema_version: Literal["goal-analysis-batch.v1"] = "goal-analysis-batch.v1"
+    request_id: ContractId
+    trace_id: ContractId
+    actor_id: ContractId
+    release_id: ContractId
+    route_hash: str = Field(pattern=r"^[0-9a-f]{64}$")
+    grant_hash: str = Field(pattern=r"^[0-9a-f]{64}$")
+    analysis_request_hash: str = Field(pattern=r"^[0-9a-f]{64}$")
+    handoff_at: datetime
+    budget_ceiling: AnalysisBudget
+    outcome: Literal["verified", "refused", "partial", "failed"]
+    entries: tuple[GoalAnalysisResultV1, ...] = Field(min_length=1, max_length=32)
+    elapsed_ms: int = Field(ge=0)
+    content_hash: str = Field(pattern=r"^[0-9a-f]{64}$")
+
+    @classmethod
+    def build(cls, **values: object) -> "GoalAnalysisBatchV1":
+        payload = {"schema_version": "goal-analysis-batch.v1", **values}
+        normalized = cls.model_construct(**payload).model_dump(mode="json")
+        return cls(**payload, content_hash=canonical_sha256(normalized))
+
+    @model_validator(mode="after")
+    def _closed(self):
+        outcomes = {entry.outcome for entry in self.entries}
+        expected = (
+            "refused"
+            if "refused" in outcomes
+            else "failed"
+            if "verified" not in outcomes
+            else "partial"
+            if outcomes != {"verified"}
+            else "verified"
+        )
+        budgets = tuple(
+            entry.allocated_budget for entry in self.entries if entry.allocated_budget is not None
+        )
+        if (
+            self.request_id != self.trace_id
+            or self.handoff_at.tzinfo is None
+            or self.handoff_at.utcoffset() is None
+            or tuple(entry.ordinal for entry in self.entries)
+            != tuple(range(1, len(self.entries) + 1))
+            or len({entry.goal_id for entry in self.entries if entry.goal_id is not None})
+            != sum(entry.goal_id is not None for entry in self.entries)
+            or len({entry.requirement_id for entry in self.entries}) != len(self.entries)
+            or self.outcome != expected
+            or sum(item.max_claims for item in budgets) > self.budget_ceiling.max_claims
+            or sum(item.max_comparison_cells for item in budgets)
+            > self.budget_ceiling.max_comparison_cells
+            or sum(item.max_output_tokens for item in budgets)
+            > self.budget_ceiling.max_output_tokens
+            or sum(item.max_duration_ms for item in budgets) > self.budget_ceiling.max_duration_ms
+            or self.content_hash
+            != canonical_sha256(self.model_dump(mode="json", exclude={"content_hash"}))
+        ):
+            raise ValueError("Goal Analysis batch is not closed")
+        known = {entry.goal_id for entry in self.entries}
+        dependencies = {entry.goal_id: entry.depends_on_goal_ids for entry in self.entries}
+        if any(not set(items) <= known for items in dependencies.values()):
+            raise ValueError("Goal Analysis dependency is unknown")
+        visiting: set[str] = set()
+        visited: set[str] = set()
+
+        def visit(goal_id: str) -> None:
+            if goal_id in visiting:
+                raise ValueError("Goal Analysis dependency graph is cyclic")
+            if goal_id in visited:
+                return
+            visiting.add(goal_id)
+            for dependency_id in dependencies[goal_id]:
+                visit(dependency_id)
+            visiting.remove(goal_id)
+            visited.add(goal_id)
+
+        for goal_id in dependencies:
+            visit(goal_id)
+        return self
+
+
+class GoalAnalysisResultV2(GoalAnalysisResultV1):
+    goal_id: ContractId | None
+    outcome: Literal["verified", "refused", "failed", "unsupported", "blocked"]
+
+    @model_validator(mode="after")
+    def _terminal_is_fact_free(self):
+        if (
+            (self.goal_id is None and self.outcome != "unsupported")
+            or self.outcome in {"unsupported", "blocked"}
+            and (
+                self.allocated_budget is not None
+                or self.candidate_set_hash is not None
+                or self.verified_claims
+                or self.rejected_claims
+                or self.evidence_ids
+                or self.citation_ids
+            )
+            or self.goal_id is None
+            and (self.subject_ids or self.depends_on_goal_ids)
+        ):
+            raise ValueError("terminal Goal Analysis cannot carry facts or a fabricated Goal")
+        return self
+
+
+class GoalAnalysisBatchV2(GoalAnalysisBatchV1):
+    schema_version: Literal["goal-analysis-batch.v2"] = "goal-analysis-batch.v2"
+    entries: tuple[GoalAnalysisResultV2, ...] = Field(min_length=1, max_length=32)
+
+    @classmethod
+    def build(cls, **values: object) -> "GoalAnalysisBatchV2":
+        payload = {"schema_version": "goal-analysis-batch.v2", **values}
+        normalized = cls.model_construct(**payload).model_dump(mode="json")
+        return cls(**payload, content_hash=canonical_sha256(normalized))

@@ -26,6 +26,11 @@ from app.api.auth import (
 )
 from app.application.container import Container, get_container
 from app.application.effective_capability_service import AuthorizationContext
+from app.application.goal_report_artifact_service import (
+    GoalReportArtifactDenied,
+    GoalReportArtifactUnavailable,
+)
+from app.domain.reporting.goal_report_artifact import GoalReportHtmlArtifactRefV1
 from app.application.report_access_policy import ReportAccessDenied, ReportAccessPolicy
 from app.application.report_artifact_scope_authorizer import (
     ReportArtifactScopeAuthorizer,
@@ -101,6 +106,105 @@ REPORT_PREVIEW_CSP = (
     "script-src 'none'; connect-src 'none'; frame-ancestors 'self'; base-uri 'none'; "
     "form-action 'none'"
 )
+
+
+def _read_goal_artifact(container, actor, report_snapshot_id, *, action, format="html"):
+    started = time.perf_counter()
+    service = getattr(container, "report_service", None)
+    if service is None:
+        raise HTTPException(503, detail="GOAL_REPORT_ARTIFACT_UNAVAILABLE")
+    try:
+        stored = service.read_goal_report_html(
+            report_snapshot_id, actor, action=action, format=format
+        )
+    except GoalReportArtifactUnavailable as exc:
+        raise HTTPException(503, detail=str(exc)) from None
+    except (GoalReportArtifactDenied, KeyError):
+        _audit_report_event(
+            container,
+            actor,
+            report_id=report_snapshot_id,
+            action=action,
+            outcome="denied",
+            reason="GOAL_REPORT_CURRENT_SCOPE_DENIED",
+            row_count=0,
+            started=started,
+            release_id=getattr(container, "release_id", None),
+        )
+        raise HTTPException(404, detail="GOAL_REPORT_NOT_AVAILABLE") from None
+    except ReportSnapshotIntegrityError:
+        _audit_report_event(
+            container,
+            actor,
+            report_id=report_snapshot_id,
+            action=action,
+            outcome="error",
+            reason=REPORT_INTEGRITY_ERROR_CODE,
+            row_count=0,
+            started=started,
+            release_id=getattr(container, "release_id", None),
+        )
+        raise HTTPException(409, detail=REPORT_INTEGRITY_ERROR_CODE) from None
+    _audit_report_event(
+        container,
+        actor,
+        report_id=report_snapshot_id,
+        action=action,
+        outcome="ok",
+        reason="GOAL_REPORT_HTML_READY",
+        row_count=0,
+        started=started,
+        release_id=stored.snapshot.input.composite.grant.release_id,
+    )
+    return stored
+
+
+@router.get("/goal-artifacts/{report_snapshot_id}", response_model=GoalReportHtmlArtifactRefV1)
+def get_goal_report_artifact(
+    report_snapshot_id: str,
+    container: Container = Depends(get_container),
+    actor: AuthorizationContext = Depends(require_report_read),
+):
+    return _read_goal_artifact(container, actor, report_snapshot_id, action="report.read").artifact
+
+
+@router.get("/goal-artifacts/{report_snapshot_id}/preview")
+def preview_goal_report_artifact(
+    report_snapshot_id: str,
+    container: Container = Depends(get_container),
+    actor: AuthorizationContext = Depends(require_report_read),
+):
+    stored = _read_goal_artifact(container, actor, report_snapshot_id, action="report.preview")
+    return HTMLResponse(
+        stored.canonical_html,
+        headers={
+            "Content-Security-Policy": REPORT_PREVIEW_CSP,
+            "Cache-Control": "no-store",
+            "X-Content-Type-Options": "nosniff",
+        },
+    )
+
+
+@router.get("/goal-artifacts/{report_snapshot_id}/export")
+def export_goal_report_artifact(
+    report_snapshot_id: str,
+    format: str = Query(default="html"),
+    container: Container = Depends(get_container),
+    actor: AuthorizationContext = Depends(require_report_export),
+):
+    stored = _read_goal_artifact(
+        container, actor, report_snapshot_id, action="report.export", format=format
+    )
+    return Response(
+        stored.canonical_html,
+        media_type="text/html",
+        headers={
+            "Content-Disposition": f'attachment; filename="{stored.artifact.report_snapshot_id}.html"',
+            "Content-Security-Policy": REPORT_PREVIEW_CSP,
+            "Cache-Control": "no-store",
+            "X-Content-Type-Options": "nosniff",
+        },
+    )
 
 
 @router.get("/analysis-outputs", response_model=HistoricalAnalysisListResponse)

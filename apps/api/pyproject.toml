@@ -73,6 +73,7 @@ include = ["app*"]
 
 [tool.pytest.ini_options]
 testpaths = ["app/tests"]
+pythonpath = ["../.."]
 addopts = "-q"
 
 [tool.ruff]

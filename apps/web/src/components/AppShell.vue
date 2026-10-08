@@ -6,28 +6,23 @@ import {
   Activity,
   Bell,
   BookOpen,
+  CalendarClock,
   ChevronLeft,
   ChevronRight,
   House,
+  FileDown,
   MessageSquare,
   LogOut,
   Settings,
+  UsersRound,
 } from "@lucide/vue";
 
 import { useAuthStore } from "@/stores/auth";
 import { useResizableRail } from "@/composables/useResizableRail";
-import {
-  consoleNavigationForCapabilities,
-  isPrimaryNavigationActive,
-  primaryNavigationForCapabilities,
-} from "@/navigation/registry";
-import type {
-  ConsoleAreaId,
-  ConsoleNavigationArea,
-  PrimaryNavigationIcon,
-  PrimaryNavigationItem,
-} from "@/navigation/registry";
+import { isPrimaryNavigationActive, primaryNavigationForCapabilities } from "@/navigation/registry";
+import type { PrimaryNavigationIcon, PrimaryNavigationItem } from "@/navigation/registry";
 import ConsoleIcon from "@/modules/console/components/ConsoleIcon.vue";
+import ThemePicker from "@/components/ui/ThemePicker.vue";
 import { useDialogueStore } from "@/stores/dialogue";
 import { useSessionsStore } from "@/stores/sessions";
 import brandSealUrl from "@/assets/dhe-brand-seal-sidebar.png";
@@ -44,7 +39,16 @@ const SIDEBAR_COLLAPSED_KEY = "app_primary_sidebar_collapsed";
 const PRIMARY_WIDTH_KEY = "app_primary_sidebar_width_v2";
 const PRIMARY_COLLAPSE_THRESHOLD = 150;
 const PRIMARY_MAX_WIDTH = 320;
-const collapsed = ref(window.localStorage.getItem(SIDEBAR_COLLAPSED_KEY) === "true");
+const compactMedia = window.matchMedia("(max-width: 1099px)");
+const compactViewport = ref(compactMedia.matches);
+const collapsed = ref(
+  compactViewport.value || window.localStorage.getItem(SIDEBAR_COLLAPSED_KEY) === "true",
+);
+function onViewportChange(event: MediaQueryListEvent): void {
+  compactViewport.value = event.matches;
+  if (event.matches) collapsed.value = true;
+}
+compactMedia.addEventListener("change", onViewportChange);
 const primarySidebarWidth = ref(readPrimarySidebarWidth());
 const workspaceRail = useResizableRail({
   storageKey: "app_workspace_sidebar_width",
@@ -61,25 +65,14 @@ const isAuthRoute = computed(() => route.meta.layout === "auth");
 const isConsoleRoute = computed(() => route.path.startsWith("/admin"));
 const displayUserName = computed(() => auth.user?.display_name || auth.user?.username || "未登录");
 const avatarLetter = computed(() => displayUserName.value.slice(0, 1).toUpperCase());
-const visibleNavigationGroups = computed(() =>
-  primaryNavigationForCapabilities(auth.capabilities),
+const displayUserRole = computed(() =>
+  auth.accessContext?.roles.some((role) => role.key === "super_admin")
+    ? "超级管理员"
+    : auth.user?.department ||
+      { admin: "系统管理员", analyst: "分析人员", viewer: "只读用户" }[auth.user?.role ?? "viewer"],
 );
-const consoleNavigationMenus = computed<Record<ConsoleAreaId, ConsoleNavigationArea>>(() => ({
-  operations: consoleNavigationForCapabilities("operations", auth.capabilities),
-  governance: consoleNavigationForCapabilities("governance", auth.capabilities),
-}));
-const visibleNavigationEntries = computed(() =>
-  visibleNavigationGroups.value.flatMap((group) =>
-    group.items.map((item) => ({
-      item,
-      menu:
-        item.id === "operations" || item.id === "governance"
-          ? consoleNavigationMenus.value[item.id]
-          : null,
-    })),
-  ),
-);
-const openNavigationMenu = ref<ConsoleAreaId | null>(null);
+const visibleNavigationGroups = computed(() => primaryNavigationForCapabilities(auth.capabilities));
+const openNavigationMenu = ref<string | null>(null);
 const appShellStyle = computed(() => ({
   "--primary-sidebar-w": `${primarySidebarWidth.value}px`,
   ...workspaceRail.style.value,
@@ -89,7 +82,11 @@ const primaryIcons: Record<PrimaryNavigationIcon, VueComponent> = {
   dialogue: MessageSquare,
   knowledge: BookOpen,
   operations: Activity,
-  governance: Settings,
+  organization: UsersRound,
+  platform: Settings,
+  exports: FileDown,
+  schedules: CalendarClock,
+  notifications: Bell,
 };
 
 // P1-2: pull server-persisted sessions in once per app load, then point the
@@ -174,34 +171,40 @@ function resizePrimaryRail(event: KeyboardEvent): void {
   window.localStorage.setItem(PRIMARY_WIDTH_KEY, String(primarySidebarWidth.value));
 }
 
-function toggleNavigationMenu(area: ConsoleAreaId): void {
-  if (collapsed.value) collapsed.value = false;
+function toggleNavigationMenu(area: string): void {
+  if (collapsed.value) {
+    collapsed.value = false;
+    openNavigationMenu.value = area;
+    return;
+  }
   openNavigationMenu.value = openNavigationMenu.value === area ? null : area;
 }
 
 function closeNavigationMenu(): void {
+  const triggerId = openNavigationMenu.value;
   openNavigationMenu.value = null;
+  if (triggerId) document.getElementById(`navigation-trigger-${triggerId}`)?.focus();
 }
 
-function activeConsoleAreaForRoute(): ConsoleAreaId | null {
+function activeConsoleAreaForRoute(): string | null {
   return (
-    visibleNavigationEntries.value.find(
-      ({ item, menu }) => menu !== null && isNavigationActive(item),
-    )?.menu?.id ?? null
+    visibleNavigationGroups.value
+      .flatMap((group) => group.items)
+      .find((item) => item.children && isNavigationActive(item))?.id ?? null
   );
 }
 
-async function navigateToConsoleItem(to: string): Promise<void> {
-  if (route.path === to) return;
-  await router.push(to);
+function onNavigationClick(): void {
+  if (compactViewport.value) collapsed.value = true;
 }
 
 onBeforeUnmount(() => {
   cleanupPrimaryResize();
+  compactMedia.removeEventListener("change", onViewportChange);
 });
 
 watch(
-  () => route.path,
+  [() => route.path, visibleNavigationGroups],
   () => {
     openNavigationMenu.value = activeConsoleAreaForRoute();
   },
@@ -258,22 +261,39 @@ async function signOut(): Promise<void> {
   <div
     v-else
     class="app-shell"
-    :class="{ 'sidebar-collapsed': collapsed, 'obs-mode': isConsoleRoute }"
+    :class="{
+      'sidebar-collapsed': collapsed,
+      'obs-mode': isConsoleRoute,
+      'compact-viewport': compactViewport,
+    }"
     :style="appShellStyle"
   >
-    <aside class="sidebar" :class="{ collapsed, 'has-open-menu': openNavigationMenu }">
+    <button
+      v-if="compactViewport && !collapsed"
+      class="sidebar-backdrop"
+      type="button"
+      aria-label="关闭导航"
+      @click="collapsed = true"
+    />
+    <aside
+      class="sidebar"
+      :class="{ collapsed }"
+      @keydown.esc="compactViewport ? (collapsed = true) : closeNavigationMenu()"
+    >
       <div class="brand-row">
         <button class="brand-mark" type="button" title="首页" @click="openHome">
           <img :src="brandSealUrl" alt="DHE 品牌标识">
         </button>
         <div class="brand-copy">
-          <strong class="brand-name">DHE · 企业知识中枢</strong>
-          <span class="brand-subtitle">知识与经营协同</span>
+          <strong class="brand-name">DHE 企业智能助手</strong>
+          <span class="brand-subtitle">企业工作台</span>
         </div>
         <button
           class="collapse-btn"
           type="button"
           :title="collapsed ? '展开侧边栏' : '折叠侧边栏'"
+          :aria-label="collapsed ? '展开侧边栏' : '折叠侧边栏'"
+          :aria-expanded="!collapsed"
           @click="collapsed = !collapsed"
         >
           <ChevronRight v-if="collapsed" :size="15" />
@@ -282,83 +302,90 @@ async function signOut(): Promise<void> {
       </div>
 
       <nav class="menu-section" aria-label="一级导航">
-        <div
-          v-for="entry in visibleNavigationEntries"
-          :key="entry.item.id"
-          class="menu-entry"
-          data-primary-navigation-menu
+        <section
+          v-for="group in visibleNavigationGroups"
+          :key="group.id"
+          class="menu-group"
+          :aria-label="group.title"
         >
-          <button
-            v-if="entry.menu"
-            class="menu-item menu-trigger"
-            :class="{
-              active: isNavigationActive(entry.item),
-              expanded: openNavigationMenu === entry.menu.id,
-            }"
-            type="button"
-            :title="collapsed ? entry.item.label : undefined"
-            :aria-label="collapsed ? entry.item.label : undefined"
-            aria-haspopup="menu"
-            :aria-expanded="openNavigationMenu === entry.menu.id"
-            @click.stop="toggleNavigationMenu(entry.menu.id)"
-            @keydown.esc="closeNavigationMenu"
+          <h2 class="menu-group-title">{{ group.title }}</h2>
+          <div
+            v-for="item in group.items"
+            :key="item.id"
+            class="menu-entry"
+            data-primary-navigation-menu
           >
-            <span class="item-icon" aria-hidden="true">
-              <component :is="primaryIcons[entry.item.icon]" :size="18" />
-            </span>
-            <span class="item-text">{{ entry.item.label }}</span>
-            <ChevronRight class="menu-chevron" :size="15" aria-hidden="true" />
-          </button>
-
-          <RouterLink
-            v-else
-            :to="entry.item.to"
-            class="menu-item"
-            :class="{ active: isNavigationActive(entry.item) }"
-            :title="collapsed ? entry.item.label : undefined"
-            :aria-label="collapsed ? entry.item.label : undefined"
-            :aria-current="isNavigationActive(entry.item) ? 'page' : undefined"
-          >
-            <span class="item-icon" aria-hidden="true">
-              <component :is="primaryIcons[entry.item.icon]" :size="18" />
-            </span>
-            <span class="item-text">{{ entry.item.label }}</span>
-          </RouterLink>
-
-          <Transition name="navigation-submenu">
-            <section
-              v-if="entry.menu && openNavigationMenu === entry.menu.id"
-              class="navigation-submenu"
-              role="menu"
-              :aria-label="`${entry.item.label}功能菜单`"
-              @keydown.esc="closeNavigationMenu"
+            <button
+              v-if="item.children"
+              :id="`navigation-trigger-${item.id}`"
+              class="menu-item menu-trigger"
+              :class="{
+                active: isNavigationActive(item),
+                expanded: !collapsed && openNavigationMenu === item.id,
+              }"
+              type="button"
+              :title="collapsed ? item.label : undefined"
+              :aria-label="collapsed ? item.label : undefined"
+              :aria-controls="`navigation-${item.id}`"
+              :aria-expanded="!collapsed && openNavigationMenu === item.id"
+              @click.stop="toggleNavigationMenu(item.id)"
+              @keydown.esc.stop="closeNavigationMenu"
             >
-              <div
-                v-for="group in entry.menu.groups"
-                :key="group.title"
-                class="submenu-group"
+              <span class="item-icon" aria-hidden="true">
+                <component :is="primaryIcons[item.icon]" :size="18" />
+              </span>
+              <span class="item-text">{{ item.label }}</span>
+              <ChevronRight class="menu-chevron" :size="15" aria-hidden="true" />
+            </button>
+
+            <RouterLink
+              v-else
+              :to="item.to"
+              class="menu-item"
+              :class="{ active: isNavigationActive(item) }"
+              :title="collapsed ? item.label : undefined"
+              :aria-label="collapsed ? item.label : undefined"
+              :aria-current="isNavigationActive(item) ? 'page' : undefined"
+              @click="onNavigationClick"
+            >
+              <span class="item-icon" aria-hidden="true">
+                <component :is="primaryIcons[item.icon]" :size="18" />
+              </span>
+              <span class="item-text">{{ item.label }}</span>
+            </RouterLink>
+
+            <Transition name="navigation-submenu">
+              <section
+                v-if="!collapsed && item.children && openNavigationMenu === item.id"
+                :id="`navigation-${item.id}`"
+                class="navigation-submenu"
+                :aria-label="`${item.label}功能菜单`"
+                @keydown.esc.stop="closeNavigationMenu"
               >
-                <p>{{ group.title }}</p>
-                <button
-                  v-for="item in group.items"
-                  :key="item.id"
+                <RouterLink
+                  v-for="child in item.children"
+                  :key="child.id"
+                  :to="child.to"
                   class="submenu-item"
-                  :class="{ active: route.path === item.to || route.path.startsWith(`${item.to}/`) }"
-                  role="menuitem"
-                  type="button"
-                  :aria-current="route.path === item.to || route.path.startsWith(`${item.to}/`) ? 'page' : undefined"
-                  @click.stop="navigateToConsoleItem(item.to)"
+                  :class="{
+                    active: route.path === child.to || route.path.startsWith(`${child.to}/`),
+                  }"
+                  :aria-current="
+                    route.path === child.to || route.path.startsWith(`${child.to}/`)
+                      ? 'page'
+                      : undefined
+                  "
+                  @click="onNavigationClick"
                 >
                   <span class="submenu-icon" aria-hidden="true">
-                    <ConsoleIcon :name="item.icon" :size="17" />
+                    <ConsoleIcon :name="child.icon" :size="17" />
                   </span>
-                  <span>{{ item.label }}</span>
-                  <ChevronRight :size="14" aria-hidden="true" />
-                </button>
-              </div>
-            </section>
-          </Transition>
-        </div>
+                  <span>{{ child.label }}</span>
+                </RouterLink>
+              </section>
+            </Transition>
+          </div>
+        </section>
       </nav>
 
       <footer class="sidebar-footer">
@@ -371,12 +398,7 @@ async function signOut(): Promise<void> {
             <span class="user-avatar" aria-hidden="true">{{ avatarLetter }}</span>
             <span v-if="!collapsed" class="user-info">
               <strong>{{ displayUserName }}</strong>
-              <span>{{
-                auth.user?.department ||
-                  { admin: "系统管理员", analyst: "分析人员", viewer: "只读用户" }[
-                    auth.user?.role ?? "viewer"
-                  ]
-              }}</span>
+              <span>{{ displayUserRole }}</span>
             </span>
           </RouterLink>
           <button
@@ -392,7 +414,7 @@ async function signOut(): Promise<void> {
       </footer>
     </aside>
     <div
-      v-if="!collapsed"
+      v-if="!collapsed && !compactViewport"
       class="primary-rail-resizer"
       role="separator"
       tabindex="0"
@@ -417,6 +439,7 @@ async function signOut(): Promise<void> {
       </div>
       <header class="app-topbar">
         <div class="topbar-actions">
+          <ThemePicker />
           <button
             v-if="auth.hasCapability('report.read')"
             class="notification-button"
@@ -454,18 +477,18 @@ async function signOut(): Promise<void> {
 .app-shell {
   --chat-sidebar-w: var(--primary-sidebar-w, var(--sidebar-w));
   --chat-sidebar-collapsed: 64px;
-  --side-ink: #242621;
-  --side-muted: #77776f;
-  --side-soft: #f1efe8;
-  --side-line: rgba(31, 35, 32, 0.09);
-  --green: #2f6d55;
-  --green-soft: #e8f2ee;
+  --side-ink: var(--c-text);
+  --side-muted: var(--c-text-sub);
+  --side-soft: var(--c-surface-2);
+  --side-line: var(--c-border);
+  --green: var(--c-brand-link);
+  --green-soft: var(--c-brand-soft);
 
   min-height: 100vh;
   height: 100vh;
   display: flex;
   align-items: stretch;
-  background: #f7f5ef;
+  background: var(--c-bg);
   overflow: hidden;
 }
 
@@ -481,8 +504,8 @@ async function signOut(): Promise<void> {
   height: 100vh;
   border-right: 1px solid var(--side-line);
   background:
-    radial-gradient(circle at 16% 20%, rgba(136, 188, 162, 0.11), transparent 31%),
-    rgba(255, 254, 250, 0.88);
+    radial-gradient(circle at 16% 20%, rgba(var(--c-brand-rgb), 0.05), transparent 31%),
+    var(--panel-bg);
   color: var(--side-ink);
   padding: 20px 16px 16px;
   box-shadow: 10px 0 34px rgba(36, 35, 31, 0.025);
@@ -514,7 +537,7 @@ async function signOut(): Promise<void> {
 }
 
 .primary-rail-resizer:hover::after {
-  background: rgba(47, 109, 85, 0.34);
+  background: rgba(var(--c-brand-rgb), 0.34);
 }
 
 .sidebar.collapsed {
@@ -549,10 +572,12 @@ async function signOut(): Promise<void> {
   content: "";
   position: absolute;
   inset: 0;
-  background:
+  background: var(
+    --workspace-ambient,
     radial-gradient(circle at 12% 26%, rgba(125, 181, 153, 0.16), transparent 24%),
     radial-gradient(circle at 84% 8%, rgba(202, 171, 119, 0.12), transparent 27%),
-    radial-gradient(circle at 58% 84%, rgba(255, 254, 248, 0.76), transparent 35%);
+    radial-gradient(circle at 58% 84%, rgba(255, 254, 248, 0.76), transparent 35%)
+  );
 }
 
 .workspace-grid {
@@ -614,6 +639,50 @@ async function signOut(): Promise<void> {
   left: 46%;
 }
 
+/* Only the existing decorative orbits and dots move; content and grid stay still. */
+@media (prefers-reduced-motion: no-preference) {
+  .workspace-orbit-a {
+    animation: workspace-orbit-a-drift 56s ease-in-out infinite alternate;
+  }
+  .workspace-orbit-b {
+    animation: workspace-orbit-b-drift 68s ease-in-out infinite alternate;
+  }
+  .workspace-node {
+    animation: workspace-node-breathe 14s ease-in-out infinite alternate;
+  }
+  .workspace-node-b {
+    animation-delay: -5s;
+  }
+  .workspace-node-c {
+    animation-delay: -9s;
+  }
+}
+
+@keyframes workspace-orbit-a-drift {
+  from {
+    transform: rotate(-12deg) translate(0, 0);
+  }
+  to {
+    transform: rotate(-12deg) translate(3px, 2px);
+  }
+}
+@keyframes workspace-orbit-b-drift {
+  from {
+    transform: rotate(13deg) translate(0, 0);
+  }
+  to {
+    transform: rotate(13deg) translate(-3px, -2px);
+  }
+}
+@keyframes workspace-node-breathe {
+  from {
+    opacity: 0.75;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
 .app-topbar {
   position: relative;
   z-index: 8;
@@ -623,9 +692,9 @@ async function signOut(): Promise<void> {
   gap: 20px;
   flex: 0 0 var(--app-topbar-h, 50px);
   min-height: var(--app-topbar-h, 50px);
-  padding: 0 clamp(20px, 2vw, 36px);
-  border-bottom: 1px solid rgba(31, 35, 32, 0.075);
-  background: rgba(255, 254, 250, 0.78);
+  padding: 0 var(--workspace-pad-x);
+  border-bottom: 1px solid var(--c-border);
+  background: var(--panel-bg);
   box-shadow: none;
   backdrop-filter: blur(14px);
 }
@@ -658,14 +727,14 @@ async function signOut(): Promise<void> {
   right: 7px;
   width: 5px;
   height: 5px;
-  border: 1px solid #fffefa;
+  border: 1px solid var(--c-surface-soft);
   border-radius: 50%;
   background: var(--green);
 }
 
 .notification-button:hover,
 .topbar-profile:hover {
-  background: rgba(47, 109, 85, 0.07);
+  background: rgba(var(--c-brand-rgb), 0.07);
   color: var(--green);
 }
 
@@ -684,7 +753,7 @@ async function signOut(): Promise<void> {
   width: 30px;
   height: 30px;
   border-radius: 50%;
-  background: #dceae3;
+  background: var(--c-brand-soft);
   color: var(--green);
   font-size: 11px;
   font-weight: 800;
@@ -738,6 +807,7 @@ async function signOut(): Promise<void> {
   gap: 10px;
   min-height: 50px;
   padding: 0 2px;
+  flex-shrink: 0;
 }
 
 .brand-mark {
@@ -791,7 +861,10 @@ async function signOut(): Promise<void> {
 }
 
 .brand-subtitle {
-  display: none;
+  display: block;
+  color: var(--side-muted);
+  font-size: 11px;
+  line-height: 1.4;
 }
 
 .collapse-btn {
@@ -814,9 +887,38 @@ async function signOut(): Promise<void> {
 .menu-section {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 26px;
   flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  scrollbar-width: thin;
   padding-top: 2px;
+}
+
+.menu-group {
+  display: grid;
+  flex-shrink: 0;
+  gap: 2px;
+}
+
+.menu-group-title {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 0 7px 11px;
+  color: var(--green);
+  font-size: 13px;
+  line-height: 22px;
+  font-weight: 650;
+  letter-spacing: 0.025em;
+}
+
+.menu-group-title::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: var(--c-border-strong);
 }
 
 .menu-entry {
@@ -825,31 +927,47 @@ async function signOut(): Promise<void> {
 }
 
 .menu-item {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 12px;
   width: 100%;
-  min-height: 48px;
+  min-height: 42px;
   border: 0;
-  border-radius: 10px;
+  border-radius: 6px;
   background: transparent;
-  color: #3f423b;
+  color: var(--side-ink);
   padding: 0 13px;
   text-align: left;
   font-size: 14px;
   text-decoration: none;
 }
 
+.menu-item:focus-visible,
+.collapse-btn:focus-visible {
+  outline: var(--focus-outline);
+  outline-offset: -2px;
+}
+
+.menu-item.active::before {
+  content: "";
+  position: absolute;
+  inset: 7px auto 7px 0;
+  width: 3px;
+  border-radius: 2px;
+  background: var(--green);
+}
+
 .menu-item:hover {
-  background: rgba(47, 109, 85, 0.055);
-  color: #1f211d;
+  background: rgba(var(--c-brand-rgb), 0.055);
+  color: var(--side-ink);
 }
 
 .menu-item.active {
-  background: rgba(218, 235, 226, 0.72);
+  background: var(--c-brand-soft);
   color: var(--green);
   font-weight: 760;
-  box-shadow: inset 0 0 0 1px rgba(47, 109, 85, 0.045);
+  box-shadow: inset 0 0 0 1px rgba(var(--c-brand-rgb), 0.045);
 }
 
 .menu-trigger {
@@ -857,14 +975,16 @@ async function signOut(): Promise<void> {
 }
 
 .menu-trigger.expanded {
-  background: rgba(218, 235, 226, 0.88);
+  background: var(--c-brand-soft);
   color: var(--green);
 }
 
 .menu-chevron {
   flex: none;
   opacity: 0.48;
-  transition: transform 160ms ease, opacity 160ms ease;
+  transition:
+    transform 160ms ease,
+    opacity 160ms ease;
 }
 
 .menu-trigger.expanded .menu-chevron {
@@ -877,7 +997,7 @@ async function signOut(): Promise<void> {
   width: 18px;
   display: inline-flex;
   justify-content: center;
-  color: currentColor;
+  color: var(--green);
 }
 
 .item-text {
@@ -889,55 +1009,40 @@ async function signOut(): Promise<void> {
 }
 
 .navigation-submenu {
+  display: grid;
+  gap: 2px;
   position: relative;
   width: calc(100% - 18px);
   max-height: 680px;
   margin: 5px 0 2px 18px;
   overflow: hidden;
-  border-left: 1px solid rgba(47, 109, 85, 0.18);
+  border-left: 1px solid rgba(var(--c-brand-rgb), 0.18);
   padding: 5px 0 5px 10px;
-}
-
-.submenu-group {
-  display: grid;
-  gap: 2px;
-}
-
-.submenu-group + .submenu-group {
-  margin-top: 8px;
-  padding-top: 8px;
-  border-top: 1px solid rgba(31, 35, 32, 0.05);
-}
-
-.submenu-group > p {
-  margin: 0;
-  padding: 3px 8px 5px;
-  color: #929087;
-  font-size: 10px;
-  font-weight: 650;
 }
 
 .submenu-item {
   display: grid;
-  grid-template-columns: 26px minmax(0, 1fr) auto;
+  grid-template-columns: 18px minmax(0, 1fr);
   align-items: center;
   gap: 7px;
   min-height: 36px;
   border: 0;
   border-radius: 8px;
   background: transparent;
-  color: #565950;
+  color: var(--side-ink);
   padding: 0 7px;
   font-size: 13px;
   font-family: inherit;
   text-align: left;
   text-decoration: none;
-  transition: background 120ms ease, color 120ms ease;
+  transition:
+    background 120ms ease,
+    color 120ms ease;
 }
 
 .submenu-item:hover,
 .submenu-item.active {
-  background: rgba(47, 109, 85, 0.075);
+  background: rgba(var(--c-brand-rgb), 0.075);
   color: var(--green);
 }
 
@@ -946,22 +1051,23 @@ async function signOut(): Promise<void> {
 }
 
 .submenu-item:focus-visible {
-  outline: 2px solid rgba(30, 126, 96, 0.5);
+  outline: var(--focus-outline);
   outline-offset: 2px;
 }
 
 .submenu-icon {
   display: grid;
   place-items: center;
-  width: 26px;
-  height: 26px;
-  border-radius: 7px;
-  background: rgba(47, 109, 85, 0.055);
+  width: 18px;
+  color: var(--green);
 }
 
 .navigation-submenu-enter-active,
 .navigation-submenu-leave-active {
-  transition: max-height 210ms ease, opacity 150ms ease, transform 180ms ease;
+  transition:
+    max-height 210ms ease,
+    opacity 150ms ease,
+    transform 180ms ease;
 }
 
 .navigation-submenu-enter-from,
@@ -972,6 +1078,7 @@ async function signOut(): Promise<void> {
 }
 
 .sidebar-footer {
+  flex-shrink: 0;
   display: grid;
   gap: 8px;
   border-top: 1px solid var(--side-line);
@@ -1015,7 +1122,7 @@ async function signOut(): Promise<void> {
 
 .user-row:focus-within,
 .user-row:hover {
-  background: #f1efe8;
+  background: var(--side-soft);
 }
 
 .user-profile {
@@ -1035,8 +1142,8 @@ async function signOut(): Promise<void> {
   width: 28px;
   height: 28px;
   border-radius: 999px;
-  background: #1f211d;
-  color: #fffdf8;
+  background: var(--c-text);
+  color: var(--c-surface-soft);
   font-size: 12px;
   font-weight: 700;
 }
@@ -1061,8 +1168,8 @@ async function signOut(): Promise<void> {
 }
 
 .sign-out:hover {
-  background: #fffdf8;
-  color: #9f493c;
+  background: var(--c-surface-soft);
+  color: var(--c-danger);
 }
 
 .user-info strong,
@@ -1084,7 +1191,8 @@ async function signOut(): Promise<void> {
 }
 
 .sidebar.collapsed .brand-copy,
-.sidebar.collapsed .item-text {
+.sidebar.collapsed .item-text,
+.sidebar.collapsed .menu-group-title {
   display: none;
 }
 
@@ -1113,30 +1221,23 @@ async function signOut(): Promise<void> {
   padding: 0;
 }
 
-/* 1100–1439px: give the QA three-column workspace room by auto-narrowing
-   the primary rail to icons-only. Full navigation stays at 1440px+. */
-@media (max-width: 1099px) {
-  .sidebar:not(.collapsed) {
-    flex-basis: var(--chat-sidebar-collapsed);
-    width: var(--chat-sidebar-collapsed);
-    align-items: center;
-    padding: 16px 8px 14px;
-  }
+.sidebar-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 9;
+  border: 0;
+  background: rgba(36, 38, 33, 0.16);
+}
 
-  .sidebar:not(.collapsed) .brand-copy,
-  .sidebar:not(.collapsed) .collapse-btn,
-  .sidebar:not(.collapsed) .item-text,
-  .sidebar:not(.collapsed) .menu-chevron,
-  .sidebar:not(.collapsed) .api-key-row,
-  .sidebar:not(.collapsed) .user-info {
-    display: none;
-  }
+.compact-viewport:not(.sidebar-collapsed) {
+  padding-left: var(--chat-sidebar-collapsed);
+}
 
-  .sidebar:not(.collapsed) .menu-item {
-    justify-content: center;
-    width: 42px;
-    padding: 0;
-  }
+.compact-viewport .sidebar:not(.collapsed) {
+  position: fixed;
+  left: 0;
+  width: min(var(--primary-sidebar-w), calc(100vw - 48px));
+  background: var(--c-surface-soft);
 }
 
 @media (max-width: 720px) {
@@ -1151,7 +1252,11 @@ async function signOut(): Promise<void> {
 
 @media (prefers-reduced-motion: reduce) {
   .route-page-enter-active,
-  .route-page-leave-active {
+  .route-page-leave-active,
+  .navigation-submenu-enter-active,
+  .navigation-submenu-leave-active,
+  .menu-chevron,
+  .sidebar {
     transition: none;
   }
 

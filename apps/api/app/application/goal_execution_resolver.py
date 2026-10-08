@@ -2,23 +2,41 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from datetime import date, datetime
 from typing import Literal
 
 
 from app.domain.agent_run.policy import GOAL_CAPABILITY_REQUIREMENTS
+from app.domain.agent_run.models import ContextPacket
+from app.domain.agent_run.resolver import ResolvedGoalsV1
+from app.application.authorized_scope_service import (
+    GoalDocumentAuthorizationDecisionV1,
+    GoalDocumentAuthorizationDecisionV2,
+    GoalDocumentSubjectFinalAuthorizationV1,
+)
+from app.application.multi_goal_route_plan_validator import MultiGoalRoutePlanValidator
+from app.application.route_clarification_service import MultiGoalClarificationTransition
 from app.domain.query_routing.hashing import canonical_sha256
+from app.domain.query_routing.continuation_route_plan import RoutePlanV4, RoutePlanV5
+from app.domain.query_routing.original_goal_context import OriginalGoalRoutingContextV1
+from app.domain.query_routing.pending_state import PendingRouteStateV2, PendingRouteStateV5
 from app.domain.query_routing.query_envelope import QueryEnvelope, RequestedResources
-from app.domain.query_routing.route_plan import RoutePlan
+from app.domain.query_routing.route_plan import RoutePlan, RoutePlanV3
 from app.domain.query_routing.route_plan_validator import RoutePlanValidator
-from app.domain.query_routing.scope_grant import AuthorizedScopeGrant
+from app.domain.query_routing.scope_grant import (
+    AuthorizedScopeGrant,
+    AuthorizedScopeGrantV3,
+    has_structured_file_lookup_binding,
+)
 
 
 from app.domain.agent_run.goal_execution_resolution import (
     ExecutionResolutionError,
     ExecutionTarget,
     GoalExecutionResolution,
+    GoalExecutionResolutionV2,
+    GoalCapabilityBindingV1,
     LEGACY_ROUTE_BY_TARGET,
     target_for_goal_types,
 )
@@ -31,10 +49,183 @@ class GoalExecutionResolver:
         *,
         clock: Callable[[], datetime],
         structured_file_lookup_enabled: bool = False,
+        legacy_hybrid_enabled: bool = True,
+        knowledge_record_enabled: bool = False,
+        document_full_text_goal_enabled: bool = False,
+        multi_goal_order_lookup_enabled: bool = False,
     ) -> None:
         self._validator = validator
         self._clock = clock
         self._structured_file_lookup_enabled = structured_file_lookup_enabled
+        self._legacy_hybrid_enabled = legacy_hybrid_enabled
+        self._knowledge_record_enabled = knowledge_record_enabled
+        self._document_full_text_goal_enabled = document_full_text_goal_enabled
+        self._multi_goal_order_lookup_enabled = multi_goal_order_lookup_enabled
+
+    def resolve_v3_bindings(
+        self,
+        *,
+        plan: RoutePlanV3,
+        grant: AuthorizedScopeGrantV3,
+        envelope: QueryEnvelope,
+        packet: ContextPacket,
+        resolved: ResolvedGoalsV1,
+        goal_ids: Mapping[str, str],
+        validator: MultiGoalRoutePlanValidator,
+        available_capability_ids: frozenset[str],
+        document_decision: GoalDocumentAuthorizationDecisionV1
+        | GoalDocumentAuthorizationDecisionV2
+        | None = None,
+        pending_state: PendingRouteStateV2 | None = None,
+        previous_pending_state: PendingRouteStateV2 | PendingRouteStateV5 | None = None,
+        transition: MultiGoalClarificationTransition | None = None,
+        original_context: OriginalGoalRoutingContextV1 | None = None,
+        final_authorization: GoalDocumentSubjectFinalAuthorizationV1 | None = None,
+    ) -> GoalExecutionResolutionV2:
+        """Bind each verified v3 instance without authorizing or compiling a tool call."""
+
+        if plan.schema_version not in {"route-plan.v3", "route-plan.v4", "route-plan.v5"}:
+            raise ExecutionResolutionError("ROUTE_PLAN_VERSION_UNSUPPORTED")
+        if (plan.disposition == "clarify") != (pending_state is not None):
+            raise ExecutionResolutionError("PENDING_STATE_REQUIRED")
+        try:
+            verified = (
+                validator.validate_v5(
+                    plan,
+                    grant=grant,
+                    envelope=envelope,
+                    original=original_context,
+                    previous_pending_state=previous_pending_state,
+                    final_authorization=final_authorization,
+                )
+                if type(plan) is RoutePlanV5
+                else validator.validate_v4(
+                    plan,
+                    grant=grant,
+                    envelope=envelope,
+                    original=original_context,
+                    previous_pending_state=previous_pending_state,
+                    document_decision=document_decision,
+                )
+                if type(plan) is RoutePlanV4
+                else validator.validate_v3(
+                    plan,
+                    grant=grant,
+                    envelope=envelope,
+                    packet=packet,
+                    resolved=resolved,
+                    goal_ids=goal_ids,
+                    document_decision=document_decision,
+                    pending_state=pending_state,
+                    previous_pending_state=previous_pending_state,
+                    transition=transition,
+                )
+            )
+        except (TypeError, ValueError) as exc:
+            raise ExecutionResolutionError("ROUTE_PLAN_INVALID") from exc
+        if verified.disposition not in {"proceed", "clarify"} or grant.scope_outcome != "full":
+            raise ExecutionResolutionError("ROUTE_PLAN_NOT_EXECUTABLE")
+        now = self._clock()
+        if now < grant.issued_at or now >= grant.expires_at:
+            raise ExecutionResolutionError("SCOPE_GRANT_EXPIRED")
+        if pending_state is not None and (
+            pending_state.status != "open" or now >= pending_state.expires_at
+        ):
+            raise ExecutionResolutionError("PENDING_STATE_EXPIRED")
+        grants_by_goal = {item.goal_id: item for item in grant.goal_grants}
+        if set(grants_by_goal) != {goal.goal_id for goal in verified.goals}:
+            raise ExecutionResolutionError("SCOPE_GRANT_GOAL_MISMATCH")
+        bindings = []
+        pending_by_goal = (
+            {item.goal_id: item for item in pending_state.goal_states}
+            if pending_state is not None
+            else {}
+        )
+        for goal in verified.goals:
+            instance = grants_by_goal[goal.goal_id]
+            if instance.outcome != "authorized" or instance.goal_type != goal.goal_type:
+                raise ExecutionResolutionError("SCOPE_GRANT_GOAL_MISMATCH")
+            if (
+                goal.output_intent == "document_catalog"
+                and goal.goal_type != "knowledge.question_answer"
+            ):
+                raise ExecutionResolutionError("GOAL_CATALOG_TYPE_UNSUPPORTED")
+            full_text = (
+                goal.goal_type == "knowledge.question_answer"
+                and goal.output_intent == "summary"
+                and self._document_full_text_goal_enabled
+                and bool(instance.document_ids)
+                and "knowledge_document_full_text" in instance.authorized_capability_ids
+            )
+            unsupported_knowledge_intent = goal.goal_type == "knowledge.question_answer" and (
+                goal.output_intent in {"comparison", "export", "report"}
+                or goal.output_intent == "summary"
+                and not full_text
+            )
+            required = (
+                frozenset({"knowledge_catalog"})
+                if goal.output_intent == "document_catalog"
+                else frozenset({"knowledge_document_full_text"})
+                if full_text
+                else GOAL_CAPABILITY_REQUIREMENTS.get(goal.goal_type)
+            )
+            if required is None or not required.issubset(instance.authorized_capability_ids):
+                raise ExecutionResolutionError("SCOPE_GRANT_CAPABILITY_MISMATCH")
+            pending_goal = pending_by_goal.get(goal.goal_id)
+            if pending_goal is not None and pending_goal.status != "ready":
+                disposition = pending_goal.status
+                capability_ids: tuple[str, ...] = ()
+            elif (
+                unsupported_knowledge_intent
+                or goal.output_intent == "export"
+                or goal.goal_type == "business.order.lookup"
+                and (
+                    not self._multi_goal_order_lookup_enabled
+                    or goal.output_intent not in {"answer", "list"}
+                )
+            ):
+                disposition = "unavailable"
+                capability_ids = ()
+            elif goal.goal_type == "delivery.report_request":
+                disposition = "delivery_only"
+                capability_ids: tuple[str, ...] = ()
+            elif not required:
+                disposition = "analysis_only"
+                capability_ids = ()
+            elif required.issubset(available_capability_ids):
+                disposition = "candidate"
+                capability_ids = tuple(sorted(required))
+            else:
+                disposition = "unavailable"
+                capability_ids = ()
+            bindings.append(
+                GoalCapabilityBindingV1(
+                    goal_id=goal.goal_id,
+                    requirement_id=goal.requirement_id,
+                    ordinal=goal.ordinal,
+                    goal_type=goal.goal_type,
+                    goal_grant_hash=canonical_sha256(instance),
+                    capability_ids=capability_ids,
+                    disposition=disposition,
+                )
+            )
+        return GoalExecutionResolutionV2.build(
+            request_id=envelope.request_context.request_id,
+            trace_id=envelope.request_context.trace_id,
+            actor_id=envelope.actor_context.actor_id,
+            route_plan_id=verified.route_plan_id,
+            route_plan_revision=verified.revision,
+            route_plan_hash=canonical_sha256(verified),
+            route_disposition=verified.disposition,
+            pending_state_id=(pending_state.pending_state_id if pending_state else None),
+            pending_state_hash=(pending_state.state_hash if pending_state else None),
+            grant_id=grant.grant_id,
+            grant_hash=grant.grant_hash,
+            release_id=grant.release_id,
+            capability_registry_version=grant.capability_registry_version,
+            bindings=tuple(bindings),
+            unmapped_requirements=verified.unmapped_requirements,
+        )
 
     def resolve(
         self,
@@ -44,7 +235,7 @@ class GoalExecutionResolver:
         envelope: QueryEnvelope,
     ) -> GoalExecutionResolution:
         try:
-            validated = self._validator.validate(plan)
+            validated = self._validator.validate(plan, grant=grant)
         except (TypeError, ValueError) as exc:
             raise ExecutionResolutionError("ROUTE_PLAN_INVALID") from exc
         if validated.disposition != "proceed":
@@ -119,10 +310,8 @@ class GoalExecutionResolver:
         elif plan_resources != envelope.requested_resources:
             raise ExecutionResolutionError("ROUTE_PLAN_RESOURCE_INTENT_MISMATCH")
         knowledge_goal_requested = "knowledge.question_answer" in requested
-        structured_file_lookup_requested = _structured_file_lookup_requested(
-            requested,
-            plan_resources,
-            enabled=self._structured_file_lookup_enabled,
+        structured_file_lookup_requested = (
+            self._structured_file_lookup_enabled and has_structured_file_lookup_binding(grant)
         )
         if knowledge_goal_requested:
             resource_checks = (
@@ -146,6 +335,8 @@ class GoalExecutionResolver:
         target = target_for_goal_types(
             requested,
             structured_file_lookup=structured_file_lookup_requested,
+            legacy_hybrid_enabled=self._legacy_hybrid_enabled,
+            knowledge_record_enabled=self._knowledge_record_enabled,
         )
         route = LEGACY_ROUTE_BY_TARGET[target]
         if grant.workspace != _workspace_for_target(
@@ -221,28 +412,13 @@ def _workspace_for_target(
 ) -> Literal["knowledge", "business", "hybrid", "conversation"]:
     if target == "document":
         return "business" if structured_file_lookup else "knowledge"
+    if target == "web_search":
+        return "knowledge"
     if target in {"record_lookup", "business_analysis"}:
         return "business"
-    if target == "legacy_hybrid":
+    if target in {"legacy_hybrid", "knowledge_record"}:
         return "hybrid"
     return "conversation"
-
-
-def _structured_file_lookup_requested(
-    goal_types: set[str],
-    resources: RequestedResources,
-    *,
-    enabled: bool,
-) -> bool:
-    """Select the file-backed execution capability from explicit scope only."""
-
-    return (
-        enabled
-        and goal_types == {"business.order.lookup"}
-        and bool(
-            resources.knowledge_base_ids or resources.document_ids or resources.attachment_refs
-        )
-    )
 
 
 def _plan_time_range(plan: RoutePlan) -> tuple[date | None, date | None]:

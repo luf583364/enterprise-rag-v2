@@ -6,12 +6,13 @@ Start the enterprise-rag-v2 API and web development servers together.
 
 .DESCRIPTION
 Uses the repository's checked-in development conventions:
-- API: apps/api/.venv/Scripts/python.exe -m app.main (127.0.0.1:5100)
+- API: apps/api/.venv/Scripts/python.exe -m app.main --no-reload (127.0.0.1:5100)
 - Web: npm run dev (127.0.0.1:5173)
 
-The script upgrades the local database to the current Alembic head before it
-starts a new API process. Existing listeners are retained instead of being
-killed, so running it again is safe.
+Every start checks the local database against the current Alembic head.
+Pending upgrades are backed up and rehearsed before the live database changes.
+Healthy repository-owned API processes are reused; -RestartApi explicitly
+restarts them. Unidentified listeners are never stopped or reused.
 
 .EXAMPLE
 .\start-dev.ps1
@@ -25,7 +26,9 @@ param(
     [switch]$SkipMigrations,
     [switch]$NoBrowser,
     [switch]$LauncherMode,
-    [switch]$StructuredOutput
+    [switch]$StructuredOutput,
+    [switch]$RestartApi,
+    [ValidateRange(30, 600)][int]$ApiTimeoutSeconds = 120
 )
 
 Set-StrictMode -Version Latest
@@ -147,7 +150,7 @@ function Start-DevelopmentTerminal {
             '-Command', $terminalCommand
         )
         Start-Process -FilePath 'powershell.exe' -WorkingDirectory $WorkingDirectory `
-            -ArgumentList $arguments | Out-Null
+            -ArgumentList $arguments -WindowStyle Hidden | Out-Null
         return
     }
 
@@ -165,6 +168,18 @@ function Start-DevelopmentTerminal {
         -RedirectStandardOutput $stdoutPath -RedirectStandardError $stderrPath
 }
 
+$rootBytes = [System.Text.Encoding]::UTF8.GetBytes($repositoryRoot.ToLowerInvariant())
+$rootHash = [System.BitConverter]::ToString([System.Security.Cryptography.SHA256]::Create().ComputeHash($rootBytes)).Replace('-', '')
+$startupMutex = [System.Threading.Mutex]::new($false, "Local\DHE-Startup-$rootHash")
+$ownsStartupMutex = $false
+try {
+    try { $ownsStartupMutex = $startupMutex.WaitOne(0) }
+    catch [System.Threading.AbandonedMutexException] { $ownsStartupMutex = $true }
+    if (-not $ownsStartupMutex) {
+        Write-LauncherEvent -State 'ENVIRONMENT_ERROR' -Status 'error' `
+            -Message 'Another startup is already running for this repository.' -Service 'environment' -ErrorCode 'ENVIRONMENT_ERROR'
+        throw 'Another startup is in progress.'
+    }
 Write-LauncherEvent -State 'CHECKING_ENVIRONMENT' -Status 'running' `
     -Message 'Checking the local development environment.' -Service 'environment'
 try {
@@ -190,81 +205,136 @@ catch {
 Write-LauncherEvent -State 'CHECKING_ENVIRONMENT' -Status 'success' `
     -Message 'The local development environment check passed.' -Service 'environment'
 
-$apiAlreadyRunning = Test-LocalPortOpen -Port 5100
-if ($apiAlreadyRunning) {
-    if ($LauncherMode) {
-        Write-LauncherEvent -State 'CHECKING_DATABASE' -Status 'running' `
-            -Message 'Checking the database revision.' -Service 'database'
-        if ($SkipMigrations) {
-            Write-LauncherEvent -State 'CHECKING_DATABASE' -Status 'success' `
-                -Message 'The database revision check was skipped by explicit request.' -Service 'database' `
-                -Metadata @{ skipped = $true }
-        }
-        else {
-            Push-Location -LiteralPath $apiRoot
-            try {
-                & $python -m alembic current --check-heads
-                if ($LASTEXITCODE -ne 0) {
-                    Write-LauncherEvent -State 'MIGRATION_ERROR' -Status 'error' `
-                        -Message 'The database is not at the current Alembic head. Stop the service and run the migration.' `
-                        -Service 'database' -ErrorCode 'MIGRATION_ERROR'
-                    throw "Database revision check failed with exit code: $LASTEXITCODE"
-                }
-            }
-            finally {
-                Pop-Location
-            }
-            Write-LauncherEvent -State 'CHECKING_DATABASE' -Status 'success' `
-                -Message 'The database revision check passed.' -Service 'database'
-        }
-    }
+# Only exact repository-owned Python launch roots may be stopped. A bare port
+# listener is never sufficient proof of ownership.
+function Get-OwnedApiRoots {
+    $pattern = '^\s*"?' + [regex]::Escape($python) + '"?\s+-m\s+app\.main(?:\s+--no-reload)?\s*$'
+    return @(Get-CimInstance Win32_Process -Filter "Name='python.exe'" |
+        Where-Object { $_.CommandLine -match $pattern })
+}
 
-    Write-LauncherEvent -State 'STARTING_API' -Status 'success' `
-        -Message 'An existing API service was detected and will be reused.' -Service 'api' `
-        -Metadata @{ reused = $true; created = $false }
-    Write-Host 'Backend is already running on 127.0.0.1:5100; keeping the existing process.' -ForegroundColor Yellow
-    Write-LauncherEvent -State 'WAITING_FOR_API' -Status 'running' `
-        -Message 'Waiting for the API health check.' -Service 'api'
-    try {
-        Wait-ForHttpEndpoint -Uri 'http://127.0.0.1:5100/readyz' -Name 'Backend'
+function Get-OwnedApiTreeIds {
+    param([array]$Roots)
+    $processes = @(Get-CimInstance Win32_Process)
+    $ownedIds = [System.Collections.Generic.HashSet[int]]::new()
+    foreach ($root in $Roots) { [void]$ownedIds.Add([int]$root.ProcessId) }
+    do {
+        $changed = $false
+        foreach ($item in $processes) {
+            if ($ownedIds.Contains([int]$item.ParentProcessId) -and $ownedIds.Add([int]$item.ProcessId)) { $changed = $true }
+        }
+    } while ($changed)
+    return ,$ownedIds
+}
+
+function Assert-OwnedApiListener {
+    param([array]$Roots)
+    if (-not (Test-LocalPortOpen -Port 5100)) { return }
+    $ownedIds = Get-OwnedApiTreeIds -Roots $Roots
+    $listeners = @(Get-NetTCPConnection -LocalPort 5100 -State Listen -ErrorAction Stop)
+    if ($listeners.Count -eq 0) { throw 'Unable to identify the listener on port 5100.' }
+    foreach ($listener in $listeners) {
+        if (-not $ownedIds.Contains([int]$listener.OwningProcess)) {
+            throw 'Port 5100 is occupied by an unidentified process; refusing to reuse it.'
+        }
     }
-    catch {
+}
+
+function Stop-OwnedApiTrees {
+    param([array]$Roots)
+    $ownedIds = Get-OwnedApiTreeIds -Roots $Roots
+    # Stop reloader parents first so children cannot be respawned during migration.
+    foreach ($root in $Roots) { Stop-Process -Id $root.ProcessId -Force -ErrorAction SilentlyContinue }
+    foreach ($ownedId in $ownedIds) { Stop-Process -Id $ownedId -Force -ErrorAction SilentlyContinue }
+    $deadline = (Get-Date).AddSeconds(10)
+    while ((Get-Date) -lt $deadline) {
+        if (-not (Test-LocalPortOpen -Port 5100)) { return }
+        Start-Sleep -Milliseconds 200
+    }
+    throw 'Port 5100 is still occupied; refusing migration while a service may be using the database.'
+}
+
+Write-LauncherEvent -State 'CHECKING_DATABASE' -Status 'running' `
+    -Message 'Checking the database revision and local API process.' -Service 'database'
+try {
+    $needsMigration = $false
+    if (-not $SkipMigrations) {
+        Push-Location -LiteralPath $apiRoot
+        try {
+            & $python -m app.prepare_database --check
+            $migrationCode = $LASTEXITCODE
+            if ($migrationCode -notin @(0, 10)) { throw "Database check failed: $migrationCode" }
+            $needsMigration = $migrationCode -eq 10
+        } finally { Pop-Location }
+    }
+    $ownedRoots = @(Get-OwnedApiRoots)
+    Assert-OwnedApiListener -Roots $ownedRoots
+    $legacyReloaders = @($ownedRoots | Where-Object { $_.CommandLine -notmatch '--no-reload' })
+    if ($needsMigration -or $legacyReloaders.Count -gt 0 -or $RestartApi) {
+        if ($ownedRoots.Count -gt 0) {
+            Write-Host 'Stopping repository-owned API processes before database preparation...'
+            Stop-OwnedApiTrees -Roots $ownedRoots
+        }
+        if (Test-LocalPortOpen -Port 5100) {
+            throw 'Port 5100 belongs to an unidentified process. Automatic migration/restart refused.'
+        }
+    }
+    if ($needsMigration) {
+        Write-LauncherEvent -State 'CHECKING_DATABASE' -Status 'running' `
+            -Message 'Backing up and upgrading the local database.' -Service 'database'
+        Push-Location -LiteralPath $apiRoot
+        try {
+            & $python -m app.prepare_database
+            if ($LASTEXITCODE -ne 0) { throw "Database preparation failed: $LASTEXITCODE" }
+        } finally { Pop-Location }
+    }
+} catch {
+    $startupFailure = [string]$_.Exception.Message
+    if ($startupFailure -like '*Port 5100*') {
+        Write-LauncherEvent -State 'API_START_ERROR' -Status 'error' `
+            -Message 'Port 5100 is already in use. Stop the existing API process and retry.' `
+            -Service 'api' -ErrorCode 'API_START_ERROR'
+    } else {
+        Write-LauncherEvent -State 'MIGRATION_ERROR' -Status 'error' `
+            -Message 'Database preparation failed. See the detailed log and preserved backup.' `
+            -Service 'database' -ErrorCode 'MIGRATION_ERROR'
+    }
+    throw
+}
+Write-LauncherEvent -State 'CHECKING_DATABASE' -Status 'success' `
+    -Message $(if ($SkipMigrations) { 'Database migration skipped by explicit request.' } else { 'The database is at the current revision.' }) `
+    -Service 'database' -Metadata @{ skipped = [bool]$SkipMigrations }
+
+$apiAlreadyRunning = Test-LocalPortOpen -Port 5100
+$ownedRoots = @(Get-OwnedApiRoots)
+if ($apiAlreadyRunning -or $ownedRoots.Count -gt 0) {
+    if ($ownedRoots.Count -eq 0) {
+        Write-LauncherEvent -State 'API_START_ERROR' -Status 'error' `
+            -Message 'Port 5100 is occupied by an unidentified service.' -Service 'api' -ErrorCode 'API_START_ERROR'
+        throw 'Refusing to reuse an unidentified listener on port 5100.'
+    }
+    Write-LauncherEvent -State 'STARTING_API' -Status 'success' `
+        -Message 'Reusing the repository-owned API process.' -Service 'api' `
+        -Metadata @{ reused = $true; created = $false }
+    Write-LauncherEvent -State 'WAITING_FOR_API' -Status 'running' `
+        -Message 'Waiting for API initialization and local model warmup.' -Service 'api'
+    try {
+        Wait-ForHttpEndpoint -Uri 'http://127.0.0.1:5100/readyz' -Name 'Backend' -TimeoutSeconds $ApiTimeoutSeconds
+    } catch {
         Write-LauncherEvent -State 'API_TIMEOUT' -Status 'error' `
-            -Message 'The API did not pass its health check before the timeout.' -Service 'api' `
-            -ErrorCode 'API_TIMEOUT'
+            -Message 'The API did not become ready. Retry will restart the owned failed process.' `
+            -Service 'api' -ErrorCode 'API_TIMEOUT'
+        Stop-OwnedApiTrees -Roots @(Get-OwnedApiRoots)
         throw
     }
     Write-LauncherEvent -State 'WAITING_FOR_API' -Status 'success' `
         -Message 'The API service is ready.' -Service 'api' -Metadata @{ reused = $true }
-}
-else {
-    Write-LauncherEvent -State 'CHECKING_DATABASE' -Status 'running' `
-        -Message 'Checking the database revision.' -Service 'database'
-    if (-not $SkipMigrations) {
-        Write-Host 'Upgrading the local database to Alembic head...' -ForegroundColor Cyan
-        Push-Location -LiteralPath $apiRoot
-        try {
-            & $python -m alembic upgrade head
-            if ($LASTEXITCODE -ne 0) {
-                Write-LauncherEvent -State 'MIGRATION_ERROR' -Status 'error' `
-                    -Message 'The database migration failed. See the detailed log.' -Service 'database' `
-                    -ErrorCode 'MIGRATION_ERROR'
-                throw "Database migration failed with exit code: $LASTEXITCODE"
-            }
-        }
-        finally {
-            Pop-Location
-        }
-    }
-    Write-LauncherEvent -State 'CHECKING_DATABASE' -Status 'success' `
-        -Message $(if ($SkipMigrations) { 'The database migration was skipped by explicit request.' } else { 'The database is at the current revision.' }) `
-        -Service 'database' -Metadata @{ skipped = [bool]$SkipMigrations }
-
+} else {
     Write-LauncherEvent -State 'STARTING_API' -Status 'running' `
         -Message 'Starting the API service.' -Service 'api'
     try {
         $apiProcess = Start-DevelopmentTerminal -Title 'enterprise-rag-v2 API' `
-            -WorkingDirectory $apiRoot -Command "& '$python' -m app.main" -LogName 'api'
+            -WorkingDirectory $apiRoot -Command "& '$python' -m app.main --no-reload" -LogName 'api'
     }
     catch {
         Write-LauncherEvent -State 'API_START_ERROR' -Status 'error' `
@@ -280,12 +350,13 @@ else {
     Write-LauncherEvent -State 'WAITING_FOR_API' -Status 'running' `
         -Message 'Waiting for the API health check.' -Service 'api'
     try {
-        Wait-ForHttpEndpoint -Uri 'http://127.0.0.1:5100/readyz' -Name 'Backend'
+        Wait-ForHttpEndpoint -Uri 'http://127.0.0.1:5100/readyz' -Name 'Backend' -TimeoutSeconds $ApiTimeoutSeconds
     }
     catch {
         Write-LauncherEvent -State 'API_TIMEOUT' -Status 'error' `
             -Message 'The API did not pass its health check before the timeout.' -Service 'api' `
             -ErrorCode 'API_TIMEOUT'
+        Stop-OwnedApiTrees -Roots @(Get-OwnedApiRoots)
         throw
     }
     Write-LauncherEvent -State 'WAITING_FOR_API' -Status 'success' `
@@ -356,3 +427,8 @@ Write-Host ''
 Write-Host 'Development environment is running:' -ForegroundColor Green
 Write-Host '  Frontend: http://127.0.0.1:5173/login'
 Write-Host '  Backend:  http://127.0.0.1:5100/healthz'
+
+} finally {
+    if ($ownsStartupMutex) { $startupMutex.ReleaseMutex() }
+    $startupMutex.Dispose()
+}

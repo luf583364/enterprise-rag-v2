@@ -20,13 +20,17 @@ from app.infrastructure.rerank.cross_encoder import CrossEncoderConfig, CrossEnc
 
 
 def build_reranker(settings: Settings, app_config: AppConfig | None = None) -> Reranker | None:
-    if settings.app_env == "test":
-        return None
     cfg = reranker_config(app_config)
     if not cfg.get("enabled", False):
         return None
     model_path = str(cfg.get("model_path") or "").strip()
     if not model_path or not Path(model_path).exists():
+        if settings.flags.network_modes_v1:
+            from app.infrastructure.llm.model_runtime_scope import PurposeRerankProxy
+
+            return PurposeRerankProxy()
+        return None
+    if settings.app_env == "test":
         return None
     device = str(cfg.get("device") or "").strip().lower()
     return CrossEncoderReranker(

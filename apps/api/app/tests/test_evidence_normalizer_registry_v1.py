@@ -53,6 +53,7 @@ def test_default_registry_is_complete_and_keyed_only_by_payload_contract() -> No
         ("business_records", "v1"),
         ("conversation_context", "v1"),
         ("document_excerpts", "v1"),
+        ("public_web_results", "v1"),
     )
     assert payload_contract_key("aggregate_metrics.v1") == ("aggregate_metrics", "v1")
     with pytest.raises(EvidenceNormalizationError) as caught:

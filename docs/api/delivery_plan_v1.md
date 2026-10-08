@@ -46,7 +46,7 @@ CitationCatalogV1
 CitationCatalogItemV1
   evidence_id: ContractId
   citation_id: ContractId
-  source_type: "table_fact" | "chunk" | "db_row" | "analytics_snapshot" | "temporary_attachment"
+  source_type: "table_fact" | "chunk" | "db_row" | "analytics_snapshot" | "temporary_attachment" | "public_web"
   file_id: ContractId | null
   file_name: string | null
   page: integer | null
@@ -59,6 +59,8 @@ Catalog 由 Evidence 层的唯一 Citation Mapper 产生。Delivery 只能按 Ev
 Frontend 只按 `citation_id` 展示，不得二次匹配。
 
 `temporary_attachment` 只扩展 `source_type`，附件引用放入现有 `file_id` 定位槽。该 source type 明确表示临时上传附件，不得解释为知识库文件或 chunk。由于没有新增默认为 null 的 DTO 字段，旧 Catalog 的 JSON 和 hash 保持不变。
+
+`public_web` 复用现有定位槽：`file_name` 是搜索结果标题，`source_span` 是已验证的无凭据 HTTPS URL，`preview_text` 是搜索摘要或受限正文预览。它不新增 DTO 字段；摘要级 Evidence 必须保留其 limitation，不能表述为已读取网页原文。
 
 ## 4. DeliveryPlannerPort
 

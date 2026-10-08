@@ -10,6 +10,13 @@ from app.domain.agent_run.evidence import (
     EvidenceDuplicateGroup,
     GovernedEvidenceItem,
 )
+from app.domain.agent_run.execution_result import (
+    Freshness,
+    RuntimeRef,
+    SourceProvenance,
+    TemporalScope,
+)
+from app.domain.evidence.candidates import CandidateContent
 from app.domain.query_routing.hashing import canonical_sha256
 from app.domain.query_routing.query_envelope import ContractModel
 
@@ -89,18 +96,46 @@ def deduplicate_evidence(
 def _semantic_key(item: GovernedEvidenceItem) -> str:
     candidate = item.candidate
     binding = candidate.requirement_binding
+    return evidence_semantic_key(
+        requirement_id=binding.requirement_id,
+        evidence_kind=binding.evidence_kind,
+        subject_refs=binding.subject_refs,
+        entity_refs=candidate.entity_refs,
+        temporal_scope=candidate.temporal_scope,
+        freshness=candidate.freshness,
+        provenance=candidate.provenance,
+        content=candidate.content,
+        grant_hash=candidate.scope_grant_ref.grant_hash,
+        runtime_ref=candidate.runtime_ref,
+    )
+
+
+def evidence_semantic_key(
+    *,
+    requirement_id: str,
+    evidence_kind: str,
+    subject_refs: tuple[str, ...],
+    entity_refs: tuple[str, ...],
+    temporal_scope: TemporalScope,
+    freshness: Freshness,
+    provenance: tuple[SourceProvenance, ...],
+    content: CandidateContent,
+    grant_hash: str,
+    runtime_ref: RuntimeRef,
+) -> str:
+    """One semantic identity projection shared by legacy and Goal Evidence."""
     return canonical_sha256(
         {
-            "requirement_id": binding.requirement_id,
-            "evidence_kind": binding.evidence_kind,
-            "subject_refs": binding.subject_refs,
-            "entity_refs": candidate.entity_refs,
-            "temporal_scope": candidate.temporal_scope.model_dump(mode="json"),
-            "freshness": candidate.freshness.model_dump(mode="json"),
-            "provenance": tuple(source.model_dump(mode="json") for source in candidate.provenance),
-            "content": candidate.content.model_dump(mode="json"),
-            "grant_hash": candidate.scope_grant_ref.grant_hash,
-            "runtime_data_profile_id": candidate.runtime_ref.runtime_data_profile_id,
-            "runtime_data_profile_version": (candidate.runtime_ref.runtime_data_profile_version),
+            "requirement_id": requirement_id,
+            "evidence_kind": evidence_kind,
+            "subject_refs": subject_refs,
+            "entity_refs": entity_refs,
+            "temporal_scope": temporal_scope.model_dump(mode="json"),
+            "freshness": freshness.model_dump(mode="json"),
+            "provenance": tuple(source.model_dump(mode="json") for source in provenance),
+            "content": content.model_dump(mode="json"),
+            "grant_hash": grant_hash,
+            "runtime_data_profile_id": runtime_ref.runtime_data_profile_id,
+            "runtime_data_profile_version": runtime_ref.runtime_data_profile_version,
         }
     )

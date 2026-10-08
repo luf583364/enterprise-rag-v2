@@ -62,6 +62,10 @@ conversation ownership is checked by the attachment service. Administrative
 debugging and offline evaluation use their dedicated trusted contracts rather
 than this ordinary-chat compatibility field.
 
+For a server-validated `web_search` answer method, the ingress boundary emits
+an empty `RequestedResources(selection_mode=auto)`. Public web search cannot
+inherit the ordinary chat `all_authorized` internal-resource scope.
+
 ### DeliveryPreference
 
 ```text

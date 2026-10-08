@@ -72,7 +72,7 @@ function statusLabel(value: QualityCheckStatus): string {
 .quality-layout { display: grid; grid-template-columns: minmax(0, 1.65fr) minmax(310px, .75fr); gap: var(--console-section-gap); }
 .quality-main, .quality-evidence { padding: 24px; background: var(--console-card-bg); border: 1px solid var(--console-border); border-radius: var(--console-card-radius); box-shadow: var(--console-card-shadow-soft); }
 .quality-header, .evidence-title, .evidence-item > div { display: flex; align-items: flex-start; justify-content: space-between; gap: 18px; }
-.eyebrow { color: var(--console-primary); font-size: 11px; font-weight: 800; letter-spacing: .12em; }
+.eyebrow { color: var(--console-primary-ink); font-size: 11px; font-weight: 800; letter-spacing: .12em; }
 h2 { margin: 7px 0 6px; font-size: 24px; } h3 { margin: 0; font-size: 17px; }
 p { margin: 0; color: var(--console-text-secondary); }
 blockquote { margin: 22px 0; padding: 17px 18px; color: var(--console-text-primary); background: var(--console-primary-soft); border: 0; border-left: 4px solid var(--console-primary); border-radius: 0 10px 10px 0; font-size: 15px; line-height: 1.65; }
@@ -86,7 +86,7 @@ blockquote { margin: 22px 0; padding: 17px 18px; color: var(--console-text-prima
 .check-grid p { margin-top: 7px; font-size: 12px; line-height: 1.5; }
 .evidence-title { margin-bottom: 14px; }.evidence-title p { margin-top: 4px; font-size: 12px; }
 .evidence-item { padding: 13px 0; border-top: 1px solid var(--console-border); }
-.evidence-item strong { font-size: 13px; }.evidence-item code, .badcase-link code { color: var(--console-primary); font-family: var(--font-mono); font-size: 10px; }
+.evidence-item strong { font-size: 13px; }.evidence-item code, .badcase-link code { color: var(--console-primary-ink); font-family: var(--font-mono); font-size: 10px; }
 .evidence-item p { margin-top: 7px; font-size: 12px; line-height: 1.55; }
 .evidence-item small { display: block; margin-top: 8px; color: var(--console-text-muted); }
 .empty-evidence { padding: 30px 14px; color: var(--console-text-muted); background: var(--console-surface-subtle); border-radius: 9px; text-align: center; }

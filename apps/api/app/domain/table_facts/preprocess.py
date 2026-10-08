@@ -7,7 +7,8 @@ applying:
     inherited instead of left blank (the ZT7 case);
   - title-row detection (a row merged across all columns / a lone non-empty
     cell) → `title_candidates`, never mistaken for a data row;
-  - header-row detection (first multi-value row after titles).
+  - header-row detection (first multi-value row after leading titles), retaining
+    multiple rows when explicit merge geometry proves a header spans them.
 
 If the table already carries structured `rows` and no `raw_matrix`, it is
 returned unchanged — existing structured fixtures/parsers keep working.
@@ -33,12 +34,19 @@ def preprocess_table(table: ParsedTable) -> ParsedTable:
     if header_idx is None:
         return table.model_copy(update={"title_candidates": _merge_titles(table, titles)})
 
-    headers = [normalize_header(matrix[header_idx][c]) for c in range(ncols)]
+    header_indices = _header_rows(header_idx, matrix, table.merged_ranges)
+    headers = [
+        " / ".join(
+            dict.fromkeys(normalize_header(matrix[r][c]) for r in header_indices if matrix[r][c])
+        )
+        for c in range(ncols)
+    ]
     headers = _dedupe_headers(headers)
 
     span_prefix = _span_prefix(table)
     rows: list[ParsedTableRow] = []
-    for r in range(header_idx + 1, len(matrix)):
+    data_row_start = header_indices[-1] + 1
+    for r in range(data_row_start, len(matrix)):
         if r in title_rows or _is_blank_row(matrix[r]):
             continue
         cells = {headers[c]: matrix[r][c] for c in range(ncols) if headers[c]}
@@ -55,8 +63,8 @@ def preprocess_table(table: ParsedTable) -> ParsedTable:
         update={
             "headers": headers,
             "rows": rows,
-            "header_row_indices": [header_idx],
-            "data_row_start": header_idx + 1,
+            "header_row_indices": header_indices,
+            "data_row_start": data_row_start,
             "title_candidates": _merge_titles(table, titles),
         }
     )
@@ -78,8 +86,12 @@ def _forward_fill_merges(matrix: list[list[str]], merges: list[MergedRange], nco
 def _detect_title_rows(
     matrix: list[list[str]], merges: list[MergedRange], ncols: int
 ) -> tuple[set[int], list[str]]:
-    """A title row is merged across the full width, or has a single non-empty
-    cell. Returns (row indices, title texts)."""
+    """Only leading captions are table titles, including expanded OCR merges.
+
+    A sparse row inside the body is still source data, never a new global title.
+    Some OCR providers expand a full-width caption into identical cell values
+    without preserving its merge geometry.
+    """
     full_width_rows = {
         m.row_start
         for m in merges
@@ -89,11 +101,31 @@ def _detect_title_rows(
     titles: list[str] = []
     for r, row in enumerate(matrix):
         non_empty = [c for c in row if c]
-        if r in full_width_rows or len(non_empty) == 1:
+        if not non_empty:
+            continue
+        if r in full_width_rows or len(set(non_empty)) == 1:
             if non_empty:
                 title_rows.add(r)
                 titles.append(non_empty[0])
+        else:
+            break
     return title_rows, titles
+
+
+def _header_rows(first: int, matrix: list[list[str]], merges: list[MergedRange]) -> list[int]:
+    """Keep explicit vertical header spans; do not guess from business words.
+
+    A header cell spanning two rows proves that the adjacent cells on both rows
+    belong to the header. Repeated values from a merge are deduplicated per
+    column, while hierarchical names retain their original reading order.
+    """
+    last = first
+    while True:
+        extended = max([last] + [m.row_end for m in merges if first <= m.row_start <= last])
+        extended = min(extended, len(matrix) - 1)
+        if extended == last:
+            return list(range(first, last + 1))
+        last = extended
 
 
 def _detect_header_row(matrix: list[list[str]], title_rows: set[int]) -> int | None:

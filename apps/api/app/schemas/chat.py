@@ -8,6 +8,7 @@ from uuid import UUID
 from pydantic import BaseModel, Field, model_validator
 
 from app.domain.workspace.models import WorkspaceMode
+from app.domain.network_policy.contracts import AnswerMethod
 from app.domain.query_routing.pending_state import PendingRouteResume
 from app.domain.query_routing.query_envelope import AnalysisOutputArtifactRefV2
 from app.schemas.events import CitationItem, RouteClarificationEvent
@@ -19,6 +20,9 @@ class ChatTurn(BaseModel):
 
 
 class ChatRequest(BaseModel):
+    network_contract_version: Literal["network-policy.v1"] | None = None
+    answer_method: AnswerMethod | None = None
+    expected_network_binding_revision: int | None = Field(default=None, strict=True, ge=0)
     attachment_analysis_refresh: bool = False
     message: str
     session_id: str = "default"
@@ -46,6 +50,24 @@ class ChatRequest(BaseModel):
     execution_progress_version: Literal["execution-task-progress.v2"] | None = None
     expected_session_revision: int | None = Field(default=None, ge=0)
     clarification_resume: PendingRouteResume | None = None
+
+    @model_validator(mode="before")
+    @classmethod
+    def _network_request_rejects_unknown_fields(cls, value: object) -> object:
+        if (
+            isinstance(value, dict)
+            and any(
+                key in value
+                for key in (
+                    "network_contract_version",
+                    "answer_method",
+                    "expected_network_binding_revision",
+                )
+            )
+            and set(value) - cls.model_fields.keys()
+        ):
+            raise ValueError("network_request_invalid")
+        return value
 
     @model_validator(mode="after")
     def _validate_resource_scope(self) -> "ChatRequest":

@@ -12,6 +12,9 @@ from app.application.authorized_knowledge_base_snapshot_service import (
     AuthorizedKnowledgeBaseSnapshotCapture,
 )
 from app.application.knowledge_base_reranker import KnowledgeBaseRerankResult
+from app.application.knowledge_base_semantic_selector import (
+    KnowledgeBaseSemanticSelectorError,
+)
 from app.domain.agent_run.resource_selection import (
     AUTHORIZED_RESOURCE_SEMANTIC_SELECTOR_VERSION,
 )
@@ -369,27 +372,12 @@ def test_semantic_scoped_mode_rejects_a_match_outside_the_explicit_kb_scope() ->
     assert semantic.calls[0]["allowed_kb_ids"] == ("kb-hr",)
 
 
-def test_semantic_multi_candidate_uses_one_reranker_call_before_authoritative_plan() -> None:
+def test_semantic_multi_candidate_keeps_frozen_profile_index_order() -> None:
     candidates = (
         _profile_match("kb-hr", score=0.8),
         _profile_match("kb-procurement", score=0.7),
     )
-    reranker = _FakeReranker(
-        (
-            KnowledgeBaseRerankResult(
-                kb_id="kb-procurement",
-                confidence=0.95,
-                matched_needs=("采购",),
-                reason_codes=("SEMANTIC_PRIMARY",),
-            ),
-            KnowledgeBaseRerankResult(
-                kb_id="kb-hr",
-                confidence=0.6,
-                matched_needs=("制度",),
-                reason_codes=("SEMANTIC_RELATED",),
-            ),
-        )
-    )
+    reranker = _FakeReranker(())
     envelope = _envelope(RequestedResources(selection_mode="auto"))
 
     decision = _semantic_service(
@@ -403,9 +391,9 @@ def test_semantic_multi_candidate_uses_one_reranker_call_before_authoritative_pl
         ),
     )
 
-    assert len(reranker.calls) == 1
-    assert decision.plan.selected_resource_ids == ("kb-procurement", "kb-hr")
-    assert decision.plan.candidates[0].score == 950_000
+    assert reranker.calls == []
+    assert decision.plan.selected_resource_ids == ("kb-hr", "kb-procurement")
+    assert decision.plan.candidates[0].score == 900_000
 
 
 def test_semantic_routing_uses_exact_per_kb_profile_index_versions() -> None:
@@ -452,35 +440,86 @@ def test_semantic_zero_candidate_returns_typed_plan_without_lexical_fanout() -> 
     assert decision.plan.selector_version == AUTHORIZED_RESOURCE_SEMANTIC_SELECTOR_VERSION
 
 
-def test_semantic_routing_missing_reader_or_model_fails_closed_without_lexical_fallback() -> None:
+def test_semantic_routing_missing_reader_uses_bounded_authorized_fanout() -> None:
     envelope = _envelope(RequestedResources(selection_mode="auto"))
     routing = _routing(
         envelope,
         _grant(("kb-hr", "kb-procurement")),
     )
 
-    with pytest.raises(
-        AuthorizedResourceRoutingError,
-        match="RESOURCE_ROUTING_SEMANTIC_UNAVAILABLE",
-    ):
-        _semantic_service(semantic=None, reranker=_FakeReranker(())).select(
-            envelope=envelope,
-            route_planning=routing,
-        )
+    decision = _semantic_service(semantic=None, reranker=_FakeReranker(())).select(
+        envelope=envelope,
+        route_planning=routing,
+    )
 
-    with pytest.raises(
-        AuthorizedResourceRoutingError,
-        match="RESOURCE_ROUTING_SEMANTIC_UNAVAILABLE",
-    ):
-        _semantic_service(
-            semantic=_FakeSemanticSelector(
-                (
-                    _profile_match("kb-hr", score=0.8),
-                    _profile_match("kb-procurement", score=0.7),
-                )
-            ),
-            reranker=None,
-        ).select(envelope=envelope, route_planning=routing)
+    assert decision.plan.selector_version != AUTHORIZED_RESOURCE_SEMANTIC_SELECTOR_VERSION
+    assert decision.plan.max_selected == 3
+    assert set(decision.plan.selected_resource_ids) == {"kb-hr", "kb-procurement"}
+    assert "RESOURCE_SELECTION_SEMANTIC_DEGRADED" in decision.plan.reason_codes
+
+
+def test_semantic_routing_does_not_require_profile_chat_reranker() -> None:
+    envelope = _envelope(RequestedResources(selection_mode="auto"))
+    routing = _routing(envelope, _grant(("kb-hr", "kb-procurement")))
+    decision = _semantic_service(
+        semantic=_FakeSemanticSelector(
+            (
+                _profile_match("kb-hr", score=0.8),
+                _profile_match("kb-procurement", score=0.7),
+            )
+        ),
+        reranker=None,
+    ).select(envelope=envelope, route_planning=routing)
+
+    assert decision.plan.selected_resource_ids == ("kb-hr", "kb-procurement")
+    assert decision.plan.selector_version == AUTHORIZED_RESOURCE_SEMANTIC_SELECTOR_VERSION
+    assert "RESOURCE_SELECTION_SEMANTIC_DEGRADED" not in decision.plan.reason_codes
+
+
+def test_semantic_index_failure_falls_back_to_authorized_fanout() -> None:
+    class UnavailableSemanticSelector:
+        def select(self, **_values: object) -> tuple[KnowledgeBaseProfileMatch, ...]:
+            raise KnowledgeBaseSemanticSelectorError(
+                "KNOWLEDGE_BASE_SEMANTIC_SELECTION_UNAVAILABLE"
+            )
+
+    envelope = _envelope(RequestedResources(selection_mode="auto"))
+    decision = _semantic_service(
+        semantic=UnavailableSemanticSelector(),
+        reranker=_FakeReranker(()),
+    ).select(
+        envelope=envelope,
+        route_planning=_routing(envelope, _grant(("kb-hr", "kb-procurement"))),
+    )
+
+    assert set(decision.plan.selected_resource_ids) == {"kb-hr", "kb-procurement"}
+    assert "RESOURCE_SELECTION_SEMANTIC_DEGRADED" in decision.plan.reason_codes
+
+
+def test_semantic_fallback_stays_inside_knowledge_skill_scope_limit() -> None:
+    class UnavailableSemanticSelector:
+        def select(self, **_values: object) -> tuple[KnowledgeBaseProfileMatch, ...]:
+            raise KnowledgeBaseSemanticSelectorError(
+                "KNOWLEDGE_BASE_SEMANTIC_SELECTION_UNAVAILABLE"
+            )
+
+    kb_ids = tuple(f"kb-{index}" for index in range(5))
+    service, _resolver, _snapshot = _mainline_service(
+        kb_ids,
+        kb_ids,
+        profile_index_version_by_kb={kb_id: f"profile-index-{kb_id}" for kb_id in kb_ids},
+        semantic=UnavailableSemanticSelector(),
+    )
+    envelope = _envelope(RequestedResources(selection_mode="auto"))
+    routing = _routing(envelope, _grant(kb_ids))
+
+    decision = service.select(envelope=envelope, route_planning=routing)
+    scope = decision.to_knowledge_scope(grant=routing.grant, envelope=envelope)
+
+    assert decision.plan.max_selected == 3
+    assert len(decision.plan.selected_resource_ids) == 3
+    assert tuple(source.kb_id for source in scope.sources) == decision.plan.selected_resource_ids
+    assert "RESOURCE_SELECTION_SEMANTIC_DEGRADED" in decision.plan.reason_codes
 
 
 def test_mainline_semantic_routing_narrows_the_candidate_snapshot() -> None:
@@ -813,7 +852,6 @@ def _mainline_service(
         snapshot_pinning_enabled=True,
         semantic_routing_enabled=semantic is not None,
         semantic_selector=semantic,
-        reranker=_FakeReranker(()),
         eligible_knowledge_base_resolver=resolver,
         clock=lambda: NOW,
     )
@@ -868,7 +906,6 @@ def _semantic_service(
         snapshot_pinning_enabled=True,
         semantic_routing_enabled=True,
         semantic_selector=semantic,
-        reranker=reranker,
         clock=lambda: NOW,
     )
 

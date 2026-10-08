@@ -17,6 +17,74 @@ from app.infrastructure.vector.memory_store import InMemoryVectorStore
 _COLLECTION = "kb_default"
 
 
+@pytest.mark.parametrize("raw", [False, True])
+def test_document_scope_filters_recall_before_rerank_and_preserves_top_k(raw):
+    from app.application.knowledge_base_access_guard import KnowledgeBaseSourceBinding
+    from app.domain.retrieval.evidence import EvidenceItem, EvidencePack
+    from app.domain.knowledge_base.errors import KnowledgeBaseSnapshotError
+
+    records = InMemoryVectorStore()
+    records.upsert(
+        _COLLECTION,
+        [
+            VectorRecord(
+                id=f"chunk-{doc}", text="差旅制度", metadata={"kb_id": "kb1", "file_id": doc}
+            )
+            for doc in ("allowed", "unrelated")
+        ],
+    )
+    planner = RetrievalPlanner(InMemoryTableFactRepository(), records, collection=_COLLECTION)
+
+    class Reranker:
+        def __init__(self):
+            self.calls = []
+
+        def rerank(self, query, items):
+            self.calls.append(items)
+            assert {item.file_id for item in items} == {"allowed"}
+            return items
+
+    reranker = Reranker()
+    service = RetrievalService(planner, reranker=reranker)
+    kwargs = {"source_bindings": (KnowledgeBaseSourceBinding("source", "kb1", ("allowed",)),)}
+    result = (
+        service.retrieve_raw("差旅制度", "kb1", **kwargs)
+        if raw
+        else service.retrieve(
+            "差旅制度",
+            "kb1",
+            top_k=1,
+            **kwargs,
+        )
+    )
+    pack = result.pack if raw else result
+    assert {item.file_id for item in pack.items} == {"allowed"}
+    assert len(reranker.calls) == (0 if raw else 1)
+
+    class LeakingPlanner:
+        def plan(self, query, kb, **options):
+            assert options["metadata_filter"]["file_id"] == "allowed"
+            return EvidencePack(
+                query=query,
+                items=[
+                    EvidenceItem(
+                        text="must not enter a reranker",
+                        kb_id=kb,
+                        file_id="unrelated",
+                        source_type="chunk",
+                    )
+                ],
+            )
+
+    service = RetrievalService(LeakingPlanner(), reranker=reranker)
+    method = service.retrieve_raw if raw else service.retrieve
+    with pytest.raises(KnowledgeBaseSnapshotError, match="DOCUMENT_SCOPE_VIOLATION"):
+        method("差旅制度", "kb1", **kwargs)
+    assert len(reranker.calls) == (0 if raw else 1)
+    with pytest.raises(KnowledgeBaseSnapshotError, match="DOCUMENT_SCOPE_CONFLICT"):
+        method("差旅制度", "kb1", metadata_filter={"file_id": "unrelated"}, **kwargs)
+
+
 def _fact(row_id: str, company: str, model: str) -> TableFact:
     return TableFact(
         fact_id=f"f1:t1:{row_id}",
@@ -52,6 +120,16 @@ def _planner() -> RetrievalPlanner:
         ],
     )
     return RetrievalPlanner(repo, store, collection=_COLLECTION)
+
+
+def test_cached_retrieval_service_records_current_request_embedding_identity():
+    current = ["published-space-one"]
+    service = RetrievalService(_planner(), embedding_fingerprint=lambda: current[0])
+    first = service.retrieve("新创碳谷生产什么型号", "kb1")
+    current[0] = "published-space-two"
+    second = service.retrieve("新创碳谷生产什么型号", "kb1")
+    assert first.embedding_fingerprint == "published-space-one"
+    assert second.embedding_fingerprint == "published-space-two"
 
 
 def test_planner_detects_company_and_table_fact_is_first_and_isolated():

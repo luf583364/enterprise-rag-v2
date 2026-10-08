@@ -74,6 +74,7 @@ class CitationCatalogItemV1(ContractModel):
         "db_row",
         "analytics_snapshot",
         "temporary_attachment",
+        "public_web",
     ]
     file_id: ContractId | None = None
     file_name: NonEmptyStr | None = None
@@ -84,9 +85,13 @@ class CitationCatalogItemV1(ContractModel):
     score: float | None = None
 
     @model_validator(mode="after")
-    def _temporary_attachment_has_locator(self) -> "CitationCatalogItemV1":
+    def _source_has_required_locator(self) -> "CitationCatalogItemV1":
         if self.source_type == "temporary_attachment" and self.file_id is None:
             raise ValueError("temporary attachment Citation requires file_id locator")
+        if self.source_type == "public_web" and (
+            self.file_name is None or self.source_span is None
+        ):
+            raise ValueError("public web Citation requires title and URL locators")
         return self
 
 

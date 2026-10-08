@@ -45,7 +45,7 @@ const icons = [Sparkles, BarChart3, LineChart, LineChart, LineChart, BarChart3];
   border: 1px solid var(--c-border);
   border-radius: 18px;
   background:
-    radial-gradient(circle at 50% 0%, rgba(47, 109, 85, 0.12), transparent 42%),
+    radial-gradient(circle at 50% 0%, rgba(var(--c-brand-rgb), 0.12), transparent 42%),
     var(--c-surface-soft);
   padding: clamp(28px, 5vw, 58px) clamp(18px, 4vw, 48px);
   text-align: center;
@@ -58,13 +58,13 @@ const icons = [Sparkles, BarChart3, LineChart, LineChart, LineChart, BarChart3];
   height: 52px;
   border-radius: 15px;
   background: var(--c-brand);
-  color: #fff;
-  box-shadow: 0 12px 28px rgba(47, 109, 85, 0.2);
+  color: var(--c-on-brand);
+  box-shadow: 0 12px 28px rgba(var(--c-brand-rgb), 0.2);
 }
 
 .empty-state__eyebrow {
   margin: 18px 0 0;
-  color: var(--c-brand);
+  color: var(--c-brand-link);
   font-size: 11px;
   font-weight: 800;
   letter-spacing: 0.11em;
@@ -97,7 +97,7 @@ h2 {
   min-height: 48px;
   border: 1px solid var(--c-border);
   border-radius: 12px;
-  background: rgba(255, 255, 255, 0.78);
+  background: color-mix(in srgb, var(--c-surface) 78%, transparent);
   color: var(--c-text);
   padding: 11px 14px;
   text-align: left;
@@ -105,12 +105,12 @@ h2 {
 
 .empty-state__questions button svg {
   flex: none;
-  color: var(--c-brand);
+  color: var(--c-brand-link);
 }
 
 .empty-state__questions button:hover {
-  border-color: rgba(47, 109, 85, 0.38);
-  background: #fff;
+  border-color: rgba(var(--c-brand-rgb), 0.38);
+  background: var(--c-surface);
   box-shadow: var(--panel-shadow-soft);
   transform: translateY(-1px);
 }

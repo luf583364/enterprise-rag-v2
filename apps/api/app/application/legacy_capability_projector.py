@@ -14,6 +14,7 @@ from app.application.tool_payload_adapters import (
 from app.domain.agent_run.execution_result import ToolPayload
 from app.domain.analytics.statistical import StructuredAnalysisResult
 from app.domain.db.models import DbResultDTO
+from app.domain.db.result_status import classify_db_result
 from app.domain.evidence.citation_mapper import (
     canonical_citations_from_business_records,
     canonical_citations_from_document_excerpts,
@@ -97,6 +98,7 @@ class LegacyCapabilityProjector:
                 raise TypeError("business_lookup requires DbResultDTO")
             payload = db_result_to_business_records(result)
             status, accesses = _db_status(result)
+            disposition = classify_db_result(result)
             dimensions = _db_dimensions(payload)
             return CanonicalCapabilityProjection(
                 capability_id=capability_id,
@@ -107,9 +109,11 @@ class LegacyCapabilityProjector:
                 data_access_count=accesses,
                 data_as_of=None,
                 index_version=None,
-                warning_codes=tuple(sorted(set(result.warnings))),
+                warning_codes=((disposition.error_code,) if disposition.error_code else ()),
                 limitation_codes=(
-                    ("SOURCE_FRESHNESS_NOT_EXPOSED",) if status == "completed" else ()
+                    ("SOURCE_FRESHNESS_NOT_EXPOSED", *disposition.limitation_codes)
+                    if status == "completed"
+                    else ()
                 ),
             )
         if capability_id == "knowledge_search":
@@ -203,17 +207,9 @@ class LegacyCapabilityProjector:
 
 
 def _db_status(result: DbResultDTO) -> tuple[PipelineResultStatus, int]:
-    warnings = set(result.warnings)
-    if warnings & {"executor_failure", "database_error", "database_unavailable"}:
-        return "failed", 1
-    if warnings & {
-        "access_denied",
-        "query_not_allowed",
-        "no_db_slots",
-        "driver_waybill_lookup_disabled",
-    }:
-        return "denied", 0
-    return "completed", 1
+    disposition = classify_db_result(result)
+    status = disposition.status if disposition.status in {"denied", "failed"} else "completed"
+    return status, disposition.data_access_count
 
 
 def _db_dimensions(payload: ToolPayload) -> tuple[SafeResultDimensionProjection, ...]:

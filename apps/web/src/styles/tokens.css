@@ -4,10 +4,15 @@
   --c-surface-2: #f1efe8;
   --c-surface-hover: #f1efe8;
   --c-brand: #2f6d55;
+  --c-brand-rgb: 47, 109, 85;
+  --c-on-brand: #ffffff;
   --c-brand-hover: #255a46;
   --c-brand-deep: #1c4636;
   --c-brand-soft: #e8f2ee;
   --c-brand-link: #2f6d55;
+  --c-interactive-hover: #d9ebe3;
+  --c-interactive-border: #8cbba6;
+  --c-interactive-shadow-rgb: 47, 109, 85;
   --c-surface-soft: #fffefa;
   --c-border: #e8e3d8;
   --c-border-strong: #d9d2c1;
@@ -40,6 +45,7 @@
     -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei",
     "Hiragino Sans GB", "Helvetica Neue", sans-serif;
   --font-mono: ui-monospace, "SF Mono", "Cascadia Mono", Consolas, monospace;
+  --font-display: "Noto Serif SC", "Source Han Serif SC", "Songti SC", "STSong", "SimSun", serif;
 
   --sidebar-w: 232px;
   --sidebar-w-collapsed: 64px;
@@ -47,11 +53,15 @@
   --workspace-sidebar-w-collapsed: 60px;
   --topbar-h: 56px;
   --app-topbar-h: 50px;
-  --workspace-content-max: 1440px;
-  --workspace-max: 1880px;
-  --workspace-wide: 1680px;
-  --workspace-readable: 1280px;
-  --workspace-pad-x: clamp(24px, 2.6vw, 48px);
+  /* 工作区统一随窗口扩展；导航与内容、内容与屏幕边缘保留同等留白。 */
+  --workspace-content-max: 100%;
+  --workspace-max: var(--workspace-content-max);
+  --workspace-wide: var(--workspace-content-max);
+  --workspace-readable: var(--workspace-content-max);
+  --workspace-pad-x: clamp(24px, 4vw, 160px);
+  /* 对话保持可读行宽，消息列表、输入框和空会话使用同一宽度来源。 */
+  --chat-content-width: clamp(1040px, 62vw, 1680px);
+  --chat-start-width: var(--chat-content-width);
   --workspace-pad-y: clamp(20px, 2vw, 34px);
   --workspace-gap: 16px;
   --workspace-gap-lg: 20px;

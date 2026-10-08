@@ -12,6 +12,8 @@ from app.domain.identity.models import UserRole
 
 BUSINESS_ANALYTICS_CAPABILITY: Final[str] = "business.analytics.execute"
 KNOWLEDGE_QUERY_CAPABILITY: Final[str] = "knowledge.query.execute"
+SUPER_ADMIN_ROLE_KEY: Final[str] = "super_admin"
+ALL_RESOURCE_QUERY_CAPABILITY: Final[str] = "authorization.resource.query_all"
 AUDIT_READ_CAPABILITY: Final[str] = "system.audit.read"
 BADCASE_READ_CAPABILITY: Final[str] = "system.badcase.read"
 BADCASE_MANAGE_CAPABILITY: Final[str] = "system.badcase.manage"
@@ -53,6 +55,55 @@ def _capability(
 
 
 CAPABILITY_CATALOG: Final[tuple[CapabilityDefinition, ...]] = (
+    _capability(
+        "model_access.read",
+        "model_access",
+        "查看模型连接",
+        "查看脱敏模型配置与发布记录",
+        CapabilityRiskLevel.MEDIUM,
+    ),
+    _capability(
+        "model_access.manage",
+        "model_access",
+        "配置模型连接",
+        "编辑连接、密钥与用途；不授予资料外发权",
+        CapabilityRiskLevel.HIGH,
+    ),
+    _capability(
+        "model_access.publish",
+        "model_access",
+        "启用模型配置",
+        "显式发布、停用与回退模型版本",
+        CapabilityRiskLevel.CRITICAL,
+    ),
+    _capability(
+        "network.external_model.use",
+        "network",
+        "使用云端模型",
+        "调用获准云端用途，仍检查资料版本许可",
+        CapabilityRiskLevel.HIGH,
+    ),
+    _capability(
+        "network.web_search.use",
+        "network",
+        "使用联网搜索",
+        "搜索已准入关键词，不授予内部资料外发权",
+        CapabilityRiskLevel.HIGH,
+    ),
+    _capability(
+        "network.egress_grant.manage",
+        "network",
+        "审批资料外发",
+        "设置具体资料版本、接收方及用途许可",
+        CapabilityRiskLevel.CRITICAL,
+    ),
+    _capability(
+        ALL_RESOURCE_QUERY_CAPABILITY,
+        "authorization",
+        "超级管理员全部资源查询",
+        "仅由显式超级管理员角色启用全部知识库及已登记数据库查询；不绕过审计、只读或证据校验",
+        CapabilityRiskLevel.CRITICAL,
+    ),
     _capability(
         "identity.user.read",
         "identity",
@@ -376,6 +427,16 @@ ROLE_CAPABILITY_KEYS: Final[Mapping[UserRole, frozenset[str]]] = MappingProxyTyp
         UserRole.ADMIN: ADMIN_CAPABILITY_KEYS_V1,
         UserRole.ANALYST: _ANALYST_CAPABILITIES,
         UserRole.VIEWER: _VIEWER_CAPABILITIES,
+    }
+)
+
+# Deliberately separate from the frozen admin compatibility role. Existing
+# administrator accounts gain nothing until this additional role is assigned.
+SUPER_ADMIN_CAPABILITY_KEYS: Final[frozenset[str]] = ADMIN_CAPABILITY_KEYS_V1 | frozenset(
+    {
+        ALL_RESOURCE_QUERY_CAPABILITY,
+        REPORT_SCHEDULE_MANAGE_CAPABILITY,
+        REPORT_TEMPLATE_MANAGE_CAPABILITY,
     }
 )
 

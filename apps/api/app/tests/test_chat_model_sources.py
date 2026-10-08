@@ -1,0 +1,504 @@
+"""Owned SQLite history and typed Evidence source projection, without live models."""
+
+from dataclasses import replace
+
+import pytest
+
+from app.application.chat_model_sources import (
+    ChatModelSources,
+    NETWORK_MESSAGE_SOURCES_KEY,
+    StoredModelSourcesV1,
+    message_source,
+)
+from app.application.model_evidence_scope import (
+    current_model_evidence,
+    model_evidence_observer,
+    model_evidence_scope,
+)
+from app.application.network_policy_service import NetworkPolicyError
+from app.application.server_memory_service import PreparedServerMemory
+from app.application.session_message_service import SessionMessageService
+from app.domain.network_policy.contracts import ResolvedNetworkContextV1
+from app.domain.context.conversation_outcome import (
+    CONVERSATION_OUTCOME_KEY,
+    stored_conversation_outcome,
+)
+from app.domain.agent_run.execution_result import (
+    AttachmentChunkFactV1,
+    AttachmentChunkFactsPayloadV1,
+    Freshness,
+    ToolResultEnvelope,
+)
+from app.domain.agent_run.evidence import EvidenceRequirementSpec
+from app.domain.retrieval.evidence import EvidenceItem, EvidencePack
+from app.infrastructure.persistence.sqlite_session_message_store import SqliteSessionMessageStore
+from app.schemas.chat import ChatRequest
+from app.schemas.events import TableEvent
+from app.tests import _evidence_ingress_fixtures as ingress
+from app.tests._analysis_v2_fixtures import metric_envelope, requirement
+from app.tests._evidence_bundle_fixtures import admit, assembler
+from app.tests.test_network_mode_context import _call
+from app.tests.test_network_source_service import (
+    sources as source_fixture,
+    configured as shared_configured,
+    harness as shared_harness,
+)
+
+sources = source_fixture
+configured = shared_configured
+harness = shared_harness
+
+
+@pytest.fixture
+def chat(sources, monkeypatch):
+    h = sources
+    h.messages = SessionMessageService(
+        SqliteSessionMessageStore(h.sessions), owned_mode=True, actor_id=h.actor.actor_id
+    )
+    h.owner_checks = 0
+
+    def owned():
+        h.owner_checks += 1
+        h.messages.current_revision(h.context.conversation_session_id)
+
+    h.owned = owned
+    old_refs = ingress.refs
+
+    def refs():
+        request, plan, grant, runtime = old_refs()
+        request = type(request).model_validate(
+            request.model_dump()
+            | {
+                "request_id": h.context.request_id,
+                "trace_id": h.context.request_id,
+                "actor_id": h.context.actor_id,
+            }
+        )
+        runtime = type(runtime).model_validate(
+            runtime.model_dump()
+            | {
+                "release_id": h.context.release_id,
+                "runtime_data_profile_version": h.context.data_profile_version,
+                "source_binding_version": h.context.source_binding_version,
+            }
+        )
+        return request, plan, grant, runtime
+
+    monkeypatch.setattr(ingress, "refs", refs)
+    h.prepared = prepare(h, "Initial question", "correlation-1")
+    return h
+
+
+def prepare(h, text, correlation):
+    revision = h.messages.current_revision(h.context.conversation_session_id)
+    started = h.messages.begin_turn(
+        h.context.conversation_session_id,
+        correlation_id=correlation,
+        role="user",
+        content=text,
+        expected_revision=revision,
+        lease_seconds=60,
+    )
+    return PreparedServerMemory(
+        mode="primary",
+        request=ChatRequest(
+            message=text,
+            session_id=h.context.conversation_session_id,
+            history=started.context_history,
+        ),
+        correlation_id=correlation,
+        user_revision=started.session_revision,
+        user_message=started.user_message,
+        history_messages=started.history_messages,
+    )
+
+
+def collector(h, prepared=None, context=None, attachments=()):
+    return ChatModelSources(
+        context or h.context,
+        prepared or h.prepared,
+        h.sources,
+        require_owned=h.owned,
+        attachments=attachments,
+    )
+
+
+def complete(h, first, *, metadata=None):
+    content = "A grounded synthetic answer"
+    saved = metadata if metadata is not None else first.completed_sources(content)
+    h.messages.complete_turn(
+        h.context.conversation_session_id,
+        correlation_id=h.prepared.correlation_id,
+        content=content,
+        citations=None,
+        request_id=h.context.request_id,
+        expected_revision=h.prepared.user_revision,
+        structured_result={NETWORK_MESSAGE_SOURCES_KEY: saved},
+    )
+    return prepare(h, "Follow up", "correlation-2")
+
+
+def document_pack(h):
+    return EvidencePack(
+        query="query",
+        items=[
+            EvidenceItem(
+                text="Document evidence",
+                source_type="chunk",
+                kb_id=h.lineage.kb_id,
+                file_id=h.lineage.document_id,
+                index_version=h.lineage.document_index_version_id,
+                knowledge_base_lineage=h.lineage,
+            )
+        ],
+    )
+
+
+def metrics():
+    envelope = metric_envelope(
+        suffix="one", subjects=("product",), requirement_id="metric", metric_id="count", value=12
+    )
+    return assembler().assemble_bundle(
+        admit(envelope), (requirement("metric", ("product",)),), built_at=ingress.NOW
+    )
+
+
+@pytest.mark.parametrize("purpose", ["answer", "document_rerank"])
+def test_pinned_document_lineage_uses_source_file_version_and_rechecks_access(chat, purpose):
+    h = chat
+    selected = collector(h).for_model(purpose, document_pack(h))
+    assert h.document_source in selected.input_sources
+    assert selected.document_lineages == (h.lineage,)
+    assert h.owner_checks == 1
+    h.readable = False
+    with pytest.raises(NetworkPolicyError, match="source_version_changed"):
+        collector(h).for_model(purpose, document_pack(h))
+
+
+@pytest.mark.parametrize("purpose", ["answer", "document_rerank"])
+def test_legacy_evidence_without_lineage_is_explicitly_denied(chat, purpose):
+    pack = EvidencePack(
+        query="q",
+        items=[EvidenceItem(text="Unknown", source_type="chunk", kb_id="kb-1", file_id="doc-1")],
+    )
+    with pytest.raises(NetworkPolicyError, match="source_lineage_unresolved"):
+        collector(chat).for_model(purpose, pack)
+
+
+@pytest.mark.parametrize("purpose", ["query_rewrite", "query_understanding"])
+def test_requested_attachment_is_not_a_query_model_source_before_evidence(chat, purpose):
+    h = chat
+    binding = h.attachments.resolve(
+        actor_id=h.actor.actor_id,
+        session_id=h.context.conversation_session_id,
+        attachment_refs=("att-1",),
+    ).manifest_bindings[0]
+    model_sources = collector(h, attachments=(binding,))
+    selected = model_sources.for_model(purpose, None)
+    source = h.sources.attachment_source(binding)
+    assert source not in selected.input_sources
+    assert selected.attachment_bindings == ()
+    assert selected.input_sources == (model_sources.user_source,)
+
+
+def test_explicit_attachment_request_isolates_attachment_derived_history(chat):
+    h = chat
+    binding = h.attachments.resolve(
+        actor_id=h.actor.actor_id,
+        session_id=h.context.conversation_session_id,
+        attachment_refs=("att-1",),
+    ).manifest_bindings[0]
+    first = collector(h)
+    saved = first.completed_sources("A grounded synthetic answer")
+    saved["sources"]["input_sources"].append(
+        h.sources.attachment_source(binding).model_dump(mode="json")
+    )
+    saved["sources"]["attachment_bindings"].append(binding.model_dump(mode="json"))
+    prepared = complete(h, first, metadata=saved)
+
+    model_sources = collector(h, prepared, attachments=(binding,))
+    selected = model_sources.for_model("query_rewrite", None)
+
+    assert model_sources.safe_history == []
+    assert selected.input_sources == (model_sources.user_source,)
+
+
+def test_attachment_evidence_resolves_exact_manifest_and_never_uses_chunk_hash(chat):
+    h = chat
+    resolved = h.attachments.resolve(
+        actor_id=h.actor.actor_id,
+        session_id=h.context.conversation_session_id,
+        attachment_refs=("att-1",),
+    )
+    binding = resolved.manifest_bindings[0]
+    payload = AttachmentChunkFactsPayloadV1(
+        excerpts=(
+            AttachmentChunkFactV1(
+                chunk_id="chunk-attachment",
+                segment_id="segment-1",
+                attachment_ref="att-1",
+                file_name="att-1.txt",
+                text="Synthetic attachment paragraph",
+                content_hash="f" * 64,
+                source_content_hash=binding.content_hash,
+                manifest_hash=binding.manifest_hash,
+                manifest_schema_version="attachment-analysis-manifest.v1",
+                chunk_manifest_hash="d" * 64,
+                parser_name="synthetic",
+                parser_version="v1",
+                chunker_version="attachment-structural-chunker.v1",
+                chunk_target_tokens=2000,
+                token_estimate=12,
+            ),
+        ),
+        manifest_set_hash=resolved.manifest_set_hash,
+        chunk_manifest_hashes=("d" * 64,),
+        total_chunks=1,
+        processed_chunks=1,
+    )
+    envelope = ingress.result(
+        payload=payload,
+        tool_call_id="attachment-call",
+        node_id="attachment-node",
+        capability_id="attachment_full_text_analysis.v1",
+        source_kind="temporary_attachment",
+        source_id="temporary-chat-attachment-store-v1",
+        requirement_id="attachment-requirement",
+        evidence_kind="temporary_attachment",
+        subject_refs=("att-1",),
+    )
+    value = envelope.model_dump()
+    value["provenance"][0]["source_version"] = resolved.manifest_set_hash
+    value["provenance"][0]["snapshot_id"] = None
+    value["provenance"] = (
+        *value["provenance"],
+        value["provenance"][0] | {"source_version": payload.excerpts[0].chunker_version},
+    )
+    value["freshness"] = Freshness(
+        status="not_applicable", reason_code="ATTACHMENT_CONTENT_FRESHNESS_NOT_APPLICABLE"
+    ).model_dump()
+    envelope = ToolResultEnvelope.model_validate(value)
+    bundle = assembler().assemble_bundle(
+        admit(envelope),
+        (
+            EvidenceRequirementSpec(
+                requirement_id="attachment-requirement",
+                evidence_kind="temporary_attachment",
+                subject_refs=("att-1",),
+                minimum_distinct_items=1,
+            ),
+        ),
+        built_at=ingress.NOW,
+    )
+    assert len(bundle.items) == 1
+    with model_evidence_scope(bundle):
+        selected = collector(h, attachments=(binding,)).for_model("attachment_analysis", None)
+        with pytest.raises(NetworkPolicyError, match="source_lineage_unresolved"):
+            collector(h).for_model("attachment_analysis", None)
+    source = next(item for item in selected.input_sources if item.kind == "attachment")
+    assert source.content_hash == binding.content_hash and source.content_hash != "f" * 64
+    assert source.version == binding.manifest_hash
+
+
+def test_stored_assistant_keeps_document_parents_in_the_next_owned_turn(chat):
+    h = chat
+    first = collector(h)
+    first.for_model("answer", document_pack(h))
+    next_prepared = complete(h, first)
+    next_context = ResolvedNetworkContextV1.model_validate(
+        h.context.model_dump() | {"request_id": "next-request"}
+    )
+    second = collector(h, next_prepared, next_context)
+    selected = second.for_model("answer", None)
+    assistant = next(
+        message for message in next_prepared.history_messages if message.role == "assistant"
+    )
+    fact = next(
+        item for item in selected.conversation_sources if item.source == message_source(assistant)
+    )
+    assert h.document_source in fact.parents
+    assert message_source(h.prepared.user_message) in fact.parents
+    assert h.document_source in selected.input_sources
+    assert selected.document_lineages == (h.lineage,)
+    h.readable = False
+    with pytest.raises(NetworkPolicyError):
+        h.sources.source_authorizations(
+            _call(h, next_context, second.user_source),
+            document_lineages=selected.document_lineages,
+            conversation_sources=selected.conversation_sources,
+        )
+
+
+@pytest.mark.parametrize(
+    "field,value",
+    [
+        ("workspace_id", "other"),
+        ("conversation_session_id", "other"),
+        ("data_profile_version", "other"),
+    ],
+)
+def test_saved_assistant_context_cannot_be_replayed_across_bindings(chat, field, value):
+    h = chat
+    first = collector(h)
+    saved = first.completed_sources("A grounded synthetic answer")
+    saved["context"][field] = value
+    saved = StoredModelSourcesV1.model_validate(saved).model_dump(mode="json")
+    prepared = complete(h, first, metadata=saved)
+    with pytest.raises(NetworkPolicyError, match="network_context_changed"):
+        collector(h, prepared)
+
+
+@pytest.mark.parametrize("metadata", [{}, {"schema_version": "unknown"}])
+def test_missing_or_invalid_assistant_provenance_is_isolated_not_guessed(chat, metadata):
+    first = collector(chat)
+    selected = collector(chat, complete(chat, first, metadata=metadata))
+    assert selected.safe_history == []
+    assert selected.base.input_sources == (selected.user_source,)
+
+
+def test_refused_completed_turn_does_not_reuse_its_text_or_document_lineage(chat):
+    first = collector(chat)
+    first.for_model("answer", document_pack(chat))
+    saved = first.completed_sources("A governed refusal")
+    chat.messages.complete_turn(
+        chat.context.conversation_session_id,
+        correlation_id=chat.prepared.correlation_id,
+        content="A governed refusal",
+        citations=None,
+        request_id=chat.context.request_id,
+        expected_revision=chat.prepared.user_revision,
+        structured_result={
+            NETWORK_MESSAGE_SOURCES_KEY: saved,
+            CONVERSATION_OUTCOME_KEY: stored_conversation_outcome(
+                "refused", reason_codes=("SOURCE_ACCESS_DENIED",)
+            ),
+        },
+    )
+
+    prepared = prepare(chat, "Independent next question", "correlation-refused-next")
+    selected = collector(chat, prepared)
+
+    assert prepared.history_messages == ()
+    assert selected.safe_history == []
+    assert selected.base.input_sources == (selected.user_source,)
+    assert selected.base.document_lineages == ()
+
+
+@pytest.mark.parametrize(
+    "field,value",
+    [("recipient_set_hash", "b" * 64), ("network_binding_revision", 2)],
+)
+def test_previous_network_binding_history_is_isolated(chat, field, value):
+    first = collector(chat)
+    saved = first.completed_sources("A grounded synthetic answer")
+    saved["context"][field] = value
+    metadata = StoredModelSourcesV1.model_validate(saved).model_dump(mode="json")
+    selected = collector(chat, complete(chat, first, metadata=metadata))
+    assert selected.safe_history == []
+    assert selected.base.input_sources == (selected.user_source,)
+
+
+def test_changed_assistant_text_hash_is_rejected(chat):
+    first = collector(chat)
+    saved = first.completed_sources("different content")
+    prepared = complete(chat, first, metadata=saved)
+    with pytest.raises(NetworkPolicyError, match="network_context_changed"):
+        collector(chat, prepared)
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        {"role": "assistant"},
+        {"delivery_status": "complete"},
+        {"ordinal": 99},
+        {"content": "other"},
+        {"idempotency_key": "turn:old:user"},
+    ],
+)
+def test_current_user_source_must_be_the_actual_pending_server_turn(chat, change):
+    prepared = replace(chat.prepared, user_message=replace(chat.prepared.user_message, **change))
+    with pytest.raises(NetworkPolicyError, match="network_context_required"):
+        collector(chat, prepared)
+
+
+@pytest.mark.parametrize(
+    "field,value",
+    [
+        ("request_id", "other"),
+        ("actor_id", "other"),
+        ("release_id", "other"),
+        ("data_profile_version", "other"),
+        ("source_binding_version", "other"),
+    ],
+)
+def test_governed_bundle_must_match_request_actor_and_runtime_versions(chat, field, value):
+    bundle = metrics()
+    context = ResolvedNetworkContextV1.model_validate(chat.context.model_dump() | {field: value})
+    # Actor mismatch is rejected before Evidence projection by owned history.
+    with pytest.raises(NetworkPolicyError):
+        selected = collector(chat, context=context)
+        with model_evidence_scope(bundle):
+            selected.for_model("answer", None)
+
+
+def test_typed_metric_evidence_and_multiple_tables_retain_distinct_database_roots(chat):
+    selected = collector(chat)
+    bundle = metrics()
+    with model_evidence_observer(selected.observe_bundle), model_evidence_scope(bundle):
+        assert current_model_evidence() is bundle
+        actual = selected.for_model("answer", None)
+        assert any(source.kind == "database_record" for source in actual.input_sources)
+    assert current_model_evidence() is None
+    from app.schemas.events import TableSourceMeta
+
+    source = TableSourceMeta(
+        source_kind="database", source_profile="smoke", source_id="database-fixture"
+    )
+    selected.observe_event(TableEvent(columns=["count"], rows=[[1]], source=source))
+    selected.observe_event(TableEvent(columns=["count"], rows=[[2]], source=source))
+    saved = StoredModelSourcesV1.model_validate(selected.completed_sources("Tables"))
+    roots = [source for source in saved.sources.input_sources if source.kind == "database_record"]
+    assert len(roots) == 3 and len({source.source_id for source in roots}) == 3
+
+
+def test_table_without_source_does_not_become_admitted_user_input(chat):
+    selected = collector(chat)
+    selected.observe_event(TableEvent(columns=["count"], rows=[[1]]))
+    saved = StoredModelSourcesV1.model_validate(selected.completed_sources("Unknown table"))
+    roots = set(saved.sources.input_sources) - set(selected.base.input_sources)
+    assert len(roots) == 1
+    source = roots.pop()
+    assert source.kind == "conversation_turn"
+    fact = next(item for item in saved.sources.conversation_sources if item.source == source)
+    assert fact.lineage_resolved is False
+
+
+def test_same_request_id_foreign_actor_bundle_is_rejected(chat, monkeypatch):
+    original_refs = ingress.refs
+
+    def foreign_refs():
+        request, plan, grant, runtime = original_refs()
+        return (
+            type(request).model_validate(request.model_dump() | {"actor_id": "foreign-actor"}),
+            plan,
+            grant,
+            runtime,
+        )
+
+    monkeypatch.setattr(ingress, "refs", foreign_refs)
+    bundle = metrics()
+    selected = collector(chat)
+    with model_evidence_scope(bundle), pytest.raises(NetworkPolicyError):
+        selected.for_model("answer", None)
+
+
+@pytest.mark.parametrize("purpose", ["knowledge_base_rerank", "knowledge_base_profile"])
+def test_profile_purposes_remain_explicitly_unavailable_without_profile_lineage(chat, purpose):
+    with pytest.raises(NetworkPolicyError, match="source_lineage_unresolved"):
+        collector(chat).for_model(purpose, None)
+    with (
+        model_evidence_scope(metrics()),
+        pytest.raises(NetworkPolicyError, match="source_lineage_unresolved"),
+    ):
+        collector(chat).for_model(purpose, None)

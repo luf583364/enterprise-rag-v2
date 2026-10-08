@@ -37,7 +37,7 @@ def test_catalog_route_returns_safe_fixed_release_metadata_when_enabled(monkeypa
     assert response.status_code == 200
     payload = response.json()
     assert payload["catalogReleaseId"] == "builtin-e0-skill-catalog"
-    assert payload["revision"] == 2
+    assert payload["revision"] == 3
     assert len(payload["entries"]) == 1
     entry = payload["entries"][0]
     assert entry["effectClass"] == "E0_READ_ONLY"
@@ -72,7 +72,5 @@ def test_skill_catalog_flag_is_mirrored_in_all_configuration_surfaces() -> None:
 
     runtime = local_environment_text(repo)
     local = local_application_config(repo)
-    if runtime is not None:
-        assert "FF_V2_SKILL_CATALOG_V1=true" in runtime
-    if local is not None:
-        assert local["feature_flags"]["skill_catalog_v1"] is True
+    assert "FF_V2_SKILL_CATALOG_V1=true" in runtime
+    assert local["feature_flags"]["skill_catalog_v1"] is True

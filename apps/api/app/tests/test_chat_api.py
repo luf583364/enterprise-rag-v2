@@ -21,6 +21,7 @@ from app.domain.ingestion.models import IngestionJob, IngestionStatus
 from app.domain.identity.models import UserRole
 from app.main import app
 from app.tests._report_export_fixtures import report_principal
+from app.tests.audit_fakes import RecordingAuditSink
 
 client = TestClient(app)
 
@@ -250,7 +251,9 @@ def test_chat_non_stream_db_question_buffers_table_and_citations():
 
 def test_chat_stream_db_intent_without_slot_refuses_without_querying():
     container = Container()
-    container.db_service = DbService(_ExplodingSqlExecutor())
+    container.db_service = DbService(
+        _ExplodingSqlExecutor(), observability_sink=RecordingAuditSink()
+    )
     _enable_chat(container)
     try:
         response = client.post(
@@ -344,6 +347,7 @@ def _db_service_with_order_row() -> DbService:
             }
         ),
         catalog=_db_test_catalog(),
+        observability_sink=RecordingAuditSink(),
     )
 
 

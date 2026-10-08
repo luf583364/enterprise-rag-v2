@@ -23,6 +23,7 @@ from app.domain.knowledge_base.profile_routing import (
     canonical_profile_text,
 )
 from app.domain.query_routing.query_envelope import ContractId, ContractModel, NonEmptyStr
+from app.domain.network_policy.errors import EgressPolicyDenied
 from app.infrastructure.embedding.base import EmbeddingProvider, embedding_fingerprint
 
 
@@ -172,6 +173,8 @@ class KnowledgeBaseProfileIndexBuilder:
             if semantic_records is not None:
                 publish_values["semantic_records"] = semantic_records
             artifact = self._publisher.publish(**publish_values)
+        except EgressPolicyDenied:
+            raise
         except Exception:
             return self._persist_failed(
                 request,

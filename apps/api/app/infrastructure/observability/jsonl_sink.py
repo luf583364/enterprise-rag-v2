@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 import threading
 from pathlib import Path
 from typing import Any
@@ -24,7 +25,7 @@ class JsonlSink:
         self._append(self._queries_path, record.model_dump(mode="json"))
 
     def record_audit(self, record: AuditRecord) -> None:
-        self._append(self._audit_path, record.model_dump(mode="json"))
+        self._append(self._audit_path, record.model_dump(mode="json"), durable=True)
 
     def record_span(self, record: SpanRecord) -> None:
         self._append(self._spans_path, record.model_dump(mode="json"))
@@ -82,11 +83,14 @@ class JsonlSink:
         records.sort(key=lambda record: record.start_ts)
         return records[-_normalize_limit(limit) :]
 
-    def _append(self, path: Path, payload: dict[str, Any]) -> None:
+    def _append(self, path: Path, payload: dict[str, Any], *, durable: bool = False) -> None:
         with self._lock:
             with path.open("a", encoding="utf-8", newline="\n") as handle:
                 handle.write(json.dumps(payload, ensure_ascii=False, separators=(",", ":")))
                 handle.write("\n")
+                if durable:
+                    handle.flush()
+                    os.fsync(handle.fileno())
 
     def _read_tail(self, path: Path) -> list[dict[str, Any]]:
         if not path.exists():

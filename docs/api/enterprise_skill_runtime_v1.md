@@ -2,7 +2,7 @@
 
 ## 2026-09-08 selected-scope extension (current local configuration)
 
-The current Catalog revision is 2 and publishes `knowledge.answer-policy@1.1.0`.
+The current Catalog revision is 3 and publishes `knowledge.answer-policy@1.2.0`.
 With `FF_V2_SKILL_KNOWLEDGE_SELECTED_SCOPE_V1=true`, chat compiles
 `KnowledgeSkillCompileRequestV2` (`knowledge-skill-compile-request.v2`). Its
 `KnowledgeSkillScopeV1` binds the original grant, authorized catalog snapshot,
@@ -11,7 +11,9 @@ It never replaces a grant with a client/model-created narrower grant.
 
 Selection must match the current RoutePlan and be a subset of the grant, snapshot
 and explicit scoped request. The existing executor schedules one node per selected
-KB in one batch, sharing a 10-second budget with at most one call per KB. Retrieval
+KB in one batch, sharing a 60-second budget with at most one call per KB. The
+budget matches the maximum timeout of the published cloud Embedding binding, so a
+governed provider call is not cancelled early by the Execution scheduler. Retrieval
 uses pinned snapshots, current authorization and exact Evidence membership checks;
 Evidence reuses cross-KB RRF and one citation pipeline. Delivery rechecks access.
 Any selected backend failure is explicit and terminal; this extension currently

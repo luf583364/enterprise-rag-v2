@@ -8,6 +8,7 @@ from types import SimpleNamespace
 import pytest
 from alembic import command
 from alembic.config import Config
+from alembic.script import ScriptDirectory
 from fastapi.testclient import TestClient
 from sqlalchemy import inspect, text
 
@@ -466,7 +467,7 @@ def test_owned_session_migration_roundtrip_preserves_legacy_rows(tmp_path: Path)
         )
 
     command.upgrade(cfg, "head")
-    assert _alembic_version(engine) == "20260909_0042"
+    assert _alembic_version(engine) == ScriptDirectory.from_config(cfg).get_current_head()
 
 
 def _alembic_config(db_path: Path) -> Config:

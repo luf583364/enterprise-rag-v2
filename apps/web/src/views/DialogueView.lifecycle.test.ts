@@ -30,8 +30,18 @@ vi.mock("@/api/chatAttachments", () => ({
   getChatAttachmentJob: vi.fn(),
   listChatAttachments: vi.fn(),
   uploadChatAttachment: vi.fn(),
+  uploadChatAttachmentOriginal: vi.fn(),
+  processChatAttachmentOriginal: vi.fn(),
 }));
 vi.mock("@/api/business", () => ({ requestAnalyticsCapabilities: vi.fn() }));
+vi.mock("@/api/networkGrants", () => ({
+  networkGrantsApi: {
+    source: vi.fn(),
+    recipients: vi.fn(),
+    list: vi.fn(),
+    create: vi.fn(),
+  },
+}));
 vi.mock("@/composables/useResizableRail", () => ({
   useResizableRail: () => ({ railWidth: 196 }),
 }));
@@ -42,7 +52,11 @@ import {
   getChatAttachmentJob,
   listChatAttachments,
   uploadChatAttachment,
+  uploadChatAttachmentOriginal,
+  processChatAttachmentOriginal,
+  getChatAttachmentCapability,
 } from "@/api/chatAttachments";
+import { networkGrantsApi } from "@/api/networkGrants";
 
 interface SetupBindings {
   draft: Ref<string>;
@@ -51,7 +65,10 @@ interface SetupBindings {
   attachmentPreparationBusy: Ref<boolean>;
   loadSessionAttachments(sessionId: string): Promise<void>;
   handleFilesSelected(files: File[]): Promise<void>;
+  ensureAttachmentSession(): Promise<string | null>;
   removeComposerAttachment(attachmentId: string): void;
+  retryComposerAttachment(attachmentId: string): Promise<void>;
+  uploadAttachment(sessionId: string, file: File, draft: ChatAttachmentDraft): Promise<void>;
   pollAttachmentJob(
     sessionId: string,
     attachmentId: string,
@@ -62,6 +79,10 @@ interface SetupBindings {
   submit(message: string): Promise<void>;
   reanalyzeAttachment(message: import("@/stores/chat").ChatMessage): Promise<void>;
   submitWithAttachments(payload: { message: string; attachmentRefs: string[] }): Promise<void>;
+  changeAnswerMethod(method: "intranet" | "cloud" | "web_search"): Promise<void>;
+  createNewSession(): Promise<void>;
+  ensureDefaultAnswerMethod(): Promise<void>;
+  selectedHistoricalAnalysisRef: Ref<unknown>;
 }
 
 const scopes: ReturnType<typeof effectScope>[] = [];
@@ -100,6 +121,7 @@ function attachment(): ChatAttachmentDraft {
 describe("DialogueView delayed submission lifecycle", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    vi.stubGlobal("sessionStorage", { removeItem: vi.fn() });
     vi.mocked(cancelChatAttachmentJob).mockResolvedValue({} as never);
     dependencies.auth = reactive({ identityRevision: 1, user: null, hasCapability: () => false });
     dependencies.sessions = reactive({
@@ -119,15 +141,130 @@ describe("DialogueView delayed submission lifecycle", () => {
       isStreaming: false,
       historyLoadError: null,
       submissionError: null,
-      routingPreference: "auto",
       selectSession: vi.fn(),
       sendMessage: dependencies.sendMessage,
+      changeAnswerMethod: vi.fn(),
+      createConversation: vi.fn(),
+      loadNetworkAvailability: vi.fn(),
     });
   });
   afterEach(() => {
     scopes.splice(0).forEach((scope) => scope.stop());
+    vi.unstubAllGlobals();
   });
 
+  it.each([false, true])("requests a bound title after completion for the original session (attachments=%s)", async (attachments) => {
+    const sessions = dependencies.sessions as { activeDialogueSessionId: string; activeSessionFor: () => { id: string; title: string }; generateTitleFromFirstMessage: ReturnType<typeof vi.fn> };
+    sessions.activeSessionFor = () => ({ id: "A", title: "智能对话 1" });
+    const dialogue = dependencies.dialogue as { networkBinding: object; messagesBySession: Record<string, { status: string }[]> };
+    dialogue.networkBinding = {};
+    dialogue.messagesBySession = { A: [] };
+    const view = workspace();
+    const pending = pendingSubmission();
+    const submitted = attachments
+      ? view.submitWithAttachments({ message: "First question", attachmentRefs: ["A-ref"] })
+      : view.submit("First question");
+    expect(sessions.generateTitleFromFirstMessage).not.toHaveBeenCalled();
+    sessions.activeDialogueSessionId = "B";
+    dialogue.messagesBySession.A = [{ status: "complete" }];
+    pending.resolve(true);
+    await submitted;
+    expect(sessions.generateTitleFromFirstMessage).toHaveBeenCalledWith("A", "First question", "智能对话 1");
+  });
+
+  it.each([false, true])("does not title a rejected or failed bound turn (accepted=%s)", async (accepted) => {
+    const sessions = dependencies.sessions as { activeSessionFor: () => { id: string; title: string }; generateTitleFromFirstMessage: ReturnType<typeof vi.fn> };
+    sessions.activeSessionFor = () => ({ id: "A", title: "智能对话 1" });
+    Object.assign(dependencies.dialogue as object, { networkBinding: {}, messagesBySession: { A: [{ status: "error" }] } });
+    const view = workspace();
+    dependencies.sendMessage.mockResolvedValueOnce(accepted);
+    await view.submit("First question");
+    expect(sessions.generateTitleFromFirstMessage).not.toHaveBeenCalled();
+  });
+
+  it("keeps text but clears attachments and historical references after mode creation succeeds", async () => {
+    const view = workspace();
+    view.draft.value = "尚未发送的草稿";
+    view.composerAttachments.value = [attachment()];
+    view.selectedHistoricalAnalysisRef.value = { artifact_id: "prior-result" };
+    const change = vi.mocked((dependencies.dialogue as { changeAnswerMethod: () => Promise<boolean> }).changeAnswerMethod);
+    change.mockResolvedValueOnce(false);
+    await view.changeAnswerMethod("cloud");
+    expect(view.composerAttachments.value).toHaveLength(1);
+    change.mockResolvedValueOnce(true);
+    await view.changeAnswerMethod("cloud");
+    expect(view.draft.value).toBe("尚未发送的草稿");
+    expect(view.composerAttachments.value).toEqual([]);
+    expect(view.selectedHistoricalAnalysisRef.value).toBeNull();
+  });
+
+  it("keeps new conversation available when the selected legacy history failed to load", async () => {
+    const sessions = dependencies.sessions as { hydrationError: string | null };
+    const dialogue = dependencies.dialogue as {
+      networkState: string;
+      networkBinding?: object;
+      networkAvailability?: { default_answer_method: "cloud" };
+      changeAnswerMethod: ReturnType<typeof vi.fn>;
+      createConversation: ReturnType<typeof vi.fn>;
+    };
+    sessions.hydrationError = "legacy history unavailable";
+    Object.assign(dialogue, {
+      networkState: "ready",
+      networkBinding: undefined,
+      networkAvailability: { default_answer_method: "cloud" },
+    });
+    dialogue.createConversation.mockResolvedValueOnce(true);
+
+    const view = workspace();
+    dialogue.changeAnswerMethod.mockClear();
+    await view.createNewSession();
+
+    expect(dialogue.createConversation).toHaveBeenCalledWith("cloud");
+    expect(dialogue.changeAnswerMethod).not.toHaveBeenCalled();
+  });
+  it("recovers when a superseding availability request becomes ready after mount", async () => {
+    const dialogue = dependencies.dialogue as {
+      networkState: string;
+      networkBinding?: object;
+      networkAvailability?: { default_answer_method: "cloud" };
+      changeAnswerMethod: ReturnType<typeof vi.fn>;
+    };
+    Object.assign(dialogue, {
+      networkState: "loading",
+      networkBinding: undefined,
+      networkAvailability: { default_answer_method: "cloud" },
+    });
+    workspace();
+
+    dialogue.networkState = "ready";
+    await nextTick();
+
+    expect(dialogue.changeAnswerMethod).toHaveBeenCalledTimes(1);
+    expect(dialogue.changeAnswerMethod).toHaveBeenCalledWith("cloud");
+  });
+  it("opens a usable default conversation when the selected legacy session has no network binding", async () => {
+    const dialogue = dependencies.dialogue as {
+      messages: unknown[];
+      networkState: string;
+      networkBinding?: object;
+      networkAvailability?: { default_answer_method: "cloud" };
+      changeAnswerMethod: ReturnType<typeof vi.fn>;
+    };
+    Object.assign(dialogue, {
+      messages: [{ id: "legacy-message" }],
+      networkState: "ready",
+      networkBinding: undefined,
+      networkAvailability: { default_answer_method: "cloud" },
+    });
+    const view = workspace();
+    await view.ensureDefaultAnswerMethod();
+    expect(dialogue.changeAnswerMethod).toHaveBeenCalledWith("cloud");
+
+    dialogue.changeAnswerMethod.mockClear();
+    dialogue.networkBinding = { answer_method: "cloud" };
+    await view.ensureDefaultAnswerMethod();
+    expect(dialogue.changeAnswerMethod).not.toHaveBeenCalled();
+  });
   it("reanalyzes the full persisted input even when only one attachment has visible citations", async () => {
     const view = workspace();
     await view.reanalyzeAttachment({ id: "answer", role: "assistant", content: "result", citations: [],
@@ -135,6 +272,19 @@ describe("DialogueView delayed submission lifecycle", () => {
       answerView: { schema_version: "answer-view-model.v1", citations: [] } as never,
     });
     expect(dependencies.sendMessage).toHaveBeenCalledWith("compare originals", ["att-a", "att-b"], undefined, true);
+  });
+
+  it("reanalyzes a failed persisted attachment request without requiring an AnswerView", async () => {
+    const view = workspace();
+    await view.reanalyzeAttachment({
+      id: "failed-answer", role: "assistant", status: "error", content: "附件分析未完成",
+      citations: [],
+      attachmentAnalysisRequest: { message: "analyze original", attachment_refs: ["att-a"] },
+    });
+
+    expect(dependencies.sendMessage).toHaveBeenCalledWith(
+      "analyze original", ["att-a"], undefined, true,
+    );
   });
 
   it.each([false, true])(
@@ -238,6 +388,24 @@ describe("DialogueView delayed submission lifecycle", () => {
     expect(sessions.createSession).not.toHaveBeenCalled();
   });
 
+  it.each([
+    ["A", false, "A"],
+    ["other-session", false, null],
+    ["A", true, null],
+  ])("reuses only the available owned network session for uploads (%s, blocked=%s)", async (boundSession, blocked, expected) => {
+    Object.assign(dependencies.dialogue as object, {
+      networkBinding: { session_id: boundSession }, networkBlocked: blocked,
+    });
+    const view = workspace();
+    expect(await view.ensureAttachmentSession()).toBe(expected);
+    const sessions = dependencies.sessions as {
+      ensurePersistedSession: ReturnType<typeof vi.fn>;
+      createSession: ReturnType<typeof vi.fn>;
+    };
+    expect(sessions.ensurePersistedSession).not.toHaveBeenCalled();
+    expect(sessions.createSession).not.toHaveBeenCalled();
+  });
+
   it("keeps rejected files in the composer without creating a session or uploading", async () => {
     const view = workspace();
     const sessions = dependencies.sessions as {
@@ -257,6 +425,218 @@ describe("DialogueView delayed submission lifecycle", () => {
     expect(sessions.ensurePersistedSession).not.toHaveBeenCalled();
     expect(sessions.createSession).not.toHaveBeenCalled();
     expect(uploadChatAttachment).not.toHaveBeenCalled();
+  });
+
+  it("saves the original once and explicitly reprocesses after permission denial with the frozen binding", async () => {
+    Object.assign(dependencies.dialogue as object, { networkBinding: { session_id: "A", revision: 7 } });
+    const view = workspace();
+    const draft = { id: "original", name: "a.txt", size: 1, contentType: "text/plain", status: "uploading", progress: 0 } as ChatAttachmentDraft;
+    view.composerAttachments.value = [draft];
+    vi.mocked(getChatAttachmentCapability).mockResolvedValueOnce({ mode: "original_job_v1" });
+    vi.mocked(uploadChatAttachmentOriginal).mockResolvedValueOnce({ attachment_ref: "raw-a", session_id: "A" } as never);
+    const job = { job_id: "job-1", session_id: "A", status: "failed", error_code: "ATTACHMENT_MODEL_UNAVAILABLE" } as ChatAttachmentJobV1;
+    vi.mocked(processChatAttachmentOriginal).mockResolvedValueOnce(job);
+    await view.uploadAttachment("A", {} as File, draft);
+    expect(view.composerAttachments.value[0]).toMatchObject({
+      originalRef: "raw-a", status: "error", canReprocess: true, canRefreshJob: false,
+      error: "原件已保存，未配置可用的图片解析模型",
+    });
+    expect(view.composerAttachments.value[0]?.attachmentRef).toBeUndefined();
+    await view.submitWithAttachments({ message: "Analyze", attachmentRefs: [] });
+    expect(dependencies.sendMessage).not.toHaveBeenCalled();
+    expect(processChatAttachmentOriginal).toHaveBeenCalledTimes(1);
+    Object.assign(dependencies.dialogue as object, { networkBinding: { session_id: "A", revision: 8 } });
+    vi.mocked(processChatAttachmentOriginal).mockResolvedValueOnce({ ...job, job_id: "job-2", status: "ready", attachment_ref: "raw-a" });
+    await view.retryComposerAttachment("original");
+    expect(uploadChatAttachmentOriginal).toHaveBeenCalledTimes(1);
+    expect(uploadChatAttachment).not.toHaveBeenCalled();
+    expect(getChatAttachmentJob).not.toHaveBeenCalled();
+    const requests = vi.mocked(processChatAttachmentOriginal).mock.calls;
+    for (const call of requests) expect(call).toEqual(["raw-a", expect.objectContaining({ session_id: "A", expected_network_binding_revision: 7 }), expect.anything()]);
+    expect(requests[0]?.[1].client_correlation_id).not.toBe(requests[1]?.[1].client_correlation_id);
+    expect(view.composerAttachments.value[0]).toMatchObject({ status: "ready", attachmentRef: "raw-a", canReprocess: false });
+  });
+
+  it("creates short exact OCR and attachment-analysis grants for an administrator", async () => {
+    (dependencies.auth as { hasCapability: (key: string) => boolean }).hasCapability =
+      (key) => key === "network.egress_grant.manage";
+    Object.assign(dependencies.dialogue as object, { networkBinding: { session_id: "A", revision: 7 } });
+    const source = {
+      kind: "attachment" as const,
+      source_id: "original:raw-a",
+      version: `sha256:${"a".repeat(64)}`,
+      content_hash: "a".repeat(64),
+    };
+    vi.mocked(networkGrantsApi.source).mockResolvedValue({
+      schema_version: "network-grant-selection.v1",
+      source,
+    });
+    vi.mocked(networkGrantsApi.recipients).mockResolvedValue({
+      schema_version: "network-grant-selection.v1",
+      model_access_release_id: "release-1",
+      items: [{
+        destination_id: "glm-current",
+        destination_revision: 1,
+        display_name: "智谱 AI",
+        service_host: "open.bigmodel.cn",
+        purposes: ["ocr", "attachment_analysis"],
+      }],
+    });
+    vi.mocked(networkGrantsApi.list).mockResolvedValue({ items: [], next_cursor: null });
+    vi.mocked(networkGrantsApi.create).mockResolvedValue({
+      grant_id: "grant-1",
+      source_kind: "attachment",
+      source_id: source.source_id,
+      source_version: source.version,
+      content_hash: source.content_hash,
+      destination_id: "glm-current",
+      destination_revision: 1,
+      purpose: "ocr",
+      reason: "用户在对话中上传并确认用于文字识别",
+      status: "ACTIVE",
+      revision: 1,
+      approved_by: "admin",
+      approved_at: new Date().toISOString(),
+    });
+    vi.mocked(processChatAttachmentOriginal).mockResolvedValueOnce({
+      job_id: "job-1",
+      session_id: "A",
+      status: "ready",
+      stage: "ready",
+      progress: 100,
+      attachment_ref: "raw-a",
+      error_code: null,
+    } as ChatAttachmentJobV1);
+    const view = workspace();
+    view.composerAttachments.value = [{
+      id: "original",
+      originalRef: "raw-a",
+      sessionId: "A",
+      networkBindingRevision: 7,
+      status: "error",
+      canReprocess: true,
+    } as ChatAttachmentDraft];
+
+    await view.retryComposerAttachment("original");
+
+    expect(networkGrantsApi.create).toHaveBeenCalledTimes(2);
+    expect(vi.mocked(networkGrantsApi.create).mock.calls.map(([value]) => value)).toEqual([
+      expect.objectContaining({ source_id: "original:raw-a", purpose: "ocr" }),
+      expect.objectContaining({ source_id: "original:raw-a", purpose: "attachment_analysis" }),
+    ]);
+    expect(processChatAttachmentOriginal).toHaveBeenCalledTimes(1);
+    expect(view.composerAttachments.value[0]).toMatchObject({
+      status: "ready",
+      attachmentRef: "raw-a",
+    });
+  });
+
+  it("renews an expired attachment-analysis grant before sending", async () => {
+    (dependencies.auth as { hasCapability: (key: string) => boolean }).hasCapability =
+      (key) => key === "network.egress_grant.manage";
+    const source = {
+      kind: "attachment" as const,
+      source_id: "original:raw-a",
+      version: `sha256:${"a".repeat(64)}`,
+      content_hash: "a".repeat(64),
+    };
+    vi.mocked(networkGrantsApi.source).mockResolvedValue({
+      schema_version: "network-grant-selection.v1",
+      source,
+    });
+    vi.mocked(networkGrantsApi.recipients).mockResolvedValue({
+      schema_version: "network-grant-selection.v1",
+      model_access_release_id: "release-1",
+      items: [{
+        destination_id: "glm-current",
+        destination_revision: 1,
+        display_name: "智谱 AI",
+        service_host: "open.bigmodel.cn",
+        purposes: ["attachment_analysis"],
+      }],
+    });
+    vi.mocked(networkGrantsApi.list).mockResolvedValue({
+      items: [{
+        grant_id: "expired",
+        source_kind: "attachment",
+        source_id: source.source_id,
+        source_version: source.version,
+        content_hash: source.content_hash,
+        destination_id: "glm-current",
+        destination_revision: 1,
+        purpose: "attachment_analysis",
+        reason: "old",
+        expires_at: "2020-01-01T00:00:00Z",
+        status: "ACTIVE",
+        revision: 1,
+        approved_by: "admin",
+        approved_at: "2020-01-01T00:00:00Z",
+      }],
+      next_cursor: null,
+    });
+    vi.mocked(networkGrantsApi.create).mockResolvedValue({} as never);
+    dependencies.sendMessage.mockResolvedValueOnce(true);
+    const view = workspace();
+    view.composerAttachments.value = [{
+      id: "original",
+      name: "report.png",
+      originalRef: "raw-a",
+      attachmentRef: "raw-a",
+      sessionId: "A",
+      status: "ready",
+    } as ChatAttachmentDraft];
+
+    await view.submitWithAttachments({ message: "总结文件", attachmentRefs: ["raw-a"] });
+
+    expect(networkGrantsApi.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        source_id: "original:raw-a",
+        purpose: "attachment_analysis",
+      }),
+      expect.any(AbortSignal),
+    );
+    expect(dependencies.sendMessage).toHaveBeenCalledWith(
+      "总结文件",
+      ["raw-a"],
+      undefined,
+    );
+  });
+
+  it.each(["identity", "session"])("does not start processing after the %s changes during original upload", async (change) => {
+    Object.assign(dependencies.dialogue as object, { networkBinding: { session_id: "A", revision: 1 } });
+    const view = workspace();
+    const draft = { id: "original", name: "a.txt", status: "uploading" } as ChatAttachmentDraft;
+    view.composerAttachments.value = [draft];
+    vi.mocked(getChatAttachmentCapability).mockResolvedValueOnce({ mode: "original_job_v1" });
+    let resolve!: (result: never) => void;
+    vi.mocked(uploadChatAttachmentOriginal).mockReturnValueOnce(new Promise((done) => { resolve = done; }));
+    const upload = view.uploadAttachment("A", {} as File, draft);
+    await nextTick();
+    if (change === "identity") (dependencies.auth as { identityRevision: number }).identityRevision++;
+    else (dependencies.sessions as { activeDialogueSessionId: string }).activeDialogueSessionId = "B";
+    resolve({ attachment_ref: "raw-a", session_id: "A" } as never);
+    await upload;
+    expect(processChatAttachmentOriginal).not.toHaveBeenCalled();
+    expect(view.composerAttachments.value).toEqual([]);
+  });
+
+  it("refreshes an existing original job without starting another processing request", async () => {
+    const view = workspace();
+    view.composerAttachments.value = [{ id: "original", originalRef: "raw-a", sessionId: "A", jobId: "job-a", status: "error", canRefreshJob: true } as ChatAttachmentDraft];
+    vi.mocked(getChatAttachmentJob).mockResolvedValueOnce({ job_id: "job-a", status: "ready", attachment_ref: "raw-a" } as ChatAttachmentJobV1);
+    await view.retryComposerAttachment("original");
+    expect(getChatAttachmentJob).toHaveBeenCalledWith("A", "job-a", expect.anything());
+    expect(processChatAttachmentOriginal).not.toHaveBeenCalled();
+    expect(view.composerAttachments.value[0]).toMatchObject({ status: "ready", attachmentRef: "raw-a" });
+  });
+
+  it("keeps a rejected original processing request for manual retry without resending on conflict", async () => {
+    const view = workspace();
+    view.composerAttachments.value = [{ id: "original", originalRef: "raw-a", sessionId: "A", networkBindingRevision: 3, status: "error", canReprocess: true } as ChatAttachmentDraft];
+    vi.mocked(processChatAttachmentOriginal).mockRejectedValueOnce(new Error("配置版本冲突"));
+    await view.retryComposerAttachment("original");
+    expect(processChatAttachmentOriginal).toHaveBeenCalledTimes(1);
+    expect(view.composerAttachments.value[0]).toMatchObject({ status: "error", originalRef: "raw-a", canReprocess: true, error: "原件已保存，配置版本冲突" });
   });
 
   it("stops polling after three network failures and keeps a manual refresh path", async () => {

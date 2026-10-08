@@ -20,6 +20,7 @@ from app.domain.query_routing.hashing import canonical_sha256
 from app.domain.query_routing.query_envelope import ContractId, ContractModel, NonEmptyStr
 from app.infrastructure.persistence.db import SessionFactory
 from app.infrastructure.persistence.tables import IndexVersionRow
+from app.domain.model_access.embedding_snapshots import ModelAccessEmbeddingSnapshotBindingV1
 
 LEGACY_COLLECTION = "kb_default"
 LEGACY_INDEX_SCHEMA = "legacy-index-version.v0"
@@ -147,6 +148,8 @@ class DocumentIndexArtifactInspectionV1(ContractModel):
     artifact_hash: str = Field(pattern=r"^[0-9a-f]{64}$")
     chunk_count: int = Field(ge=0)
     embedded_chunk_count: int = Field(ge=0)
+    embedding_fingerprint: NonEmptyStr | None = Field(default=None, max_length=256)
+    model_access_embedding_snapshot: ModelAccessEmbeddingSnapshotBindingV1 | None = None
     chunk_ids: tuple[ContractId, ...] = ()
     document_ids: tuple[ContractId, ...] = ()
     unknown_document_ids: tuple[ContractId, ...] = ()
@@ -156,6 +159,12 @@ class DocumentIndexArtifactInspectionV1(ContractModel):
     def _inspection_is_canonical(self) -> "DocumentIndexArtifactInspectionV1":
         if self.embedded_chunk_count > self.chunk_count:
             raise ValueError("embedded chunk count cannot exceed chunk count")
+        if (
+            self.model_access_embedding_snapshot is not None
+            and self.model_access_embedding_snapshot.embedding_fingerprint
+            != self.embedding_fingerprint
+        ):
+            raise ValueError("model-access snapshot must match the artifact embedding fingerprint")
         for field_name in (
             "chunk_ids",
             "document_ids",

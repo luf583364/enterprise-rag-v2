@@ -55,6 +55,7 @@ def get_readable_knowledge_base_service(
         settings.canonical_organization_id,
         settings.flags.resource_authorization_runtime_mode,
         settings.flags.platform_manager_all_published_kb_read,
+        settings.flags.enterprise_resource_authorization_v1,
     )
 
 
@@ -64,6 +65,7 @@ def _readable_knowledge_base_service(
     canonical_organization_id: str,
     authorization_mode: RuntimeAuthorizationMode,
     platform_manager_all_published: bool,
+    enterprise_resource_authorization_enabled: bool = False,
 ) -> ReadableKnowledgeBaseService:
     engine = make_engine(database_url)
     sessions = make_session_factory(engine)
@@ -71,6 +73,7 @@ def _readable_knowledge_base_service(
         resource_authorization=SqliteResourceAuthorizationStore(
             sessions,
             canonical_organization_id=canonical_organization_id,
+            enterprise_resource_authorization_enabled=enterprise_resource_authorization_enabled,
         ),
         availability=SqliteAuthorizedKnowledgeBaseSnapshotSource(sessions),
         authorization_mode=authorization_mode,

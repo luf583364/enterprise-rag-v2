@@ -2,13 +2,15 @@
 
 from __future__ import annotations
 
-from app.domain.query_routing.query_envelope import QueryEnvelope, QueryEnvelopeV2
+from app.domain.query_routing.query_envelope import QueryEnvelope, has_historical_analysis_ref
 from app.schemas.chat import ChatRequest
 from app.schemas.chat_ingress import (
     CHAT_INGRESS_CONTRACT_VERSION,
     CHAT_INGRESS_V2_CONTRACT_VERSION,
+    CHAT_INGRESS_V3_CONTRACT_VERSION,
     ChatIngressRequest,
     ChatIngressRequestV2,
+    ChatIngressRequestV3,
     DeliveryPreferenceInput,
     IngressHistoryTurn,
     RequestedResourcesInput,
@@ -22,7 +24,9 @@ class LegacyChatAdapterUnsupported(ValueError):
 class LegacyChatIngressAdapter:
     """Preserve the old route while keeping trusted fields in QueryEnvelope."""
 
-    def to_ingress(self, request: ChatRequest) -> ChatIngressRequest | ChatIngressRequestV2:
+    def to_ingress(
+        self, request: ChatRequest
+    ) -> ChatIngressRequest | ChatIngressRequestV2 | ChatIngressRequestV3:
         requested_ids = tuple(request.resource_ids)
         if not requested_ids and request.kb_id:
             requested_ids = (request.kb_id,)
@@ -55,6 +59,21 @@ class LegacyChatIngressAdapter:
                 IngressHistoryTurn(role=turn.role, content=turn.content) for turn in request.history
             ],
         }
+        if any(
+            getattr(request, key) is not None
+            for key in (
+                "network_contract_version",
+                "answer_method",
+                "expected_network_binding_revision",
+            )
+        ):
+            return ChatIngressRequestV3(
+                **{**values, "contract_version": CHAT_INGRESS_V3_CONTRACT_VERSION},
+                network_contract_version=request.network_contract_version,
+                answer_method=request.answer_method,
+                expected_network_binding_revision=request.expected_network_binding_revision,
+                requested_analysis_output_ref=request.requested_analysis_output_ref,
+            )
         if request.requested_analysis_output_ref is None:
             return ChatIngressRequest(**values)
         return ChatIngressRequestV2(
@@ -96,7 +115,7 @@ class LegacyChatIngressAdapter:
                 "delivery_preference": envelope.delivery_preference.mode,
                 "requested_analysis_output_ref": (
                     envelope.requested_analysis_output_ref
-                    if isinstance(envelope, QueryEnvelopeV2)
+                    if has_historical_analysis_ref(envelope)
                     else None
                 ),
                 "workspace_mode": envelope.workspace_preference,

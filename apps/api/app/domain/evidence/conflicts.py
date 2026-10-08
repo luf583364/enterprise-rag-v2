@@ -14,6 +14,7 @@ from app.domain.evidence.candidates import (
     ContextReferenceContent,
     DocumentSupportContent,
     MetricObservationContent,
+    PublicWebSupportContentV1,
 )
 from app.domain.query_routing.hashing import canonical_sha256
 from app.domain.query_routing.query_envelope import ContractModel
@@ -145,6 +146,22 @@ def _comparison_projection(item: GovernedEvidenceItem) -> tuple[str, str]:
             "source_span": content.source_span,
         }
         value = {"text": content.text}
+    elif isinstance(content, PublicWebSupportContentV1):
+        identity = {
+            **common,
+            "source_id": content.source_id,
+            "url": content.url,
+        }
+        value = {
+            "title": content.title,
+            "snippet": content.snippet,
+            "fetched_text": content.fetched_text,
+            "fetched_at": (
+                content.fetched_at.isoformat() if content.fetched_at is not None else None
+            ),
+            "fetch_status": content.fetch_status,
+            "content_hash": content.content_hash,
+        }
     elif isinstance(content, AttachmentChunkSupportContentV1):
         identity = {
             **common,

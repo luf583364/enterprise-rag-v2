@@ -5,6 +5,7 @@ import yaml
 from pydantic import ValidationError
 
 from app.core.config import FeatureFlags
+from app.tests._configuration_surface_fixtures import configuration_surface_path
 
 ROOT = Path(__file__).resolve().parents[4]
 FLAG = "goal_execution_resolution_v1"
@@ -36,9 +37,11 @@ def test_resolution_configuration_mirrors_match_explicit_local_intent():
 
     for suffix, env in (("local", ".env"), ("example", ".env.example")):
         config = yaml.safe_load(
-            (ROOT / f"apps/api/config/application.{suffix}.yaml").read_text(encoding="utf-8")
+            (
+                configuration_surface_path(ROOT, f"apps/api/config/application.{suffix}.yaml")
+            ).read_text(encoding="utf-8")
         )
-        assert config["feature_flags"][FLAG] is value(ROOT / env)
+        assert config["feature_flags"][FLAG] is value(configuration_surface_path(ROOT, env))
     assert value(ROOT / ".env.example") is False
 
 

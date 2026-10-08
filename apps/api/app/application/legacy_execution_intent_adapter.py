@@ -36,6 +36,8 @@ class LegacyExecutionIntentAdapter(GoalExecutionResolver):
         envelope: QueryEnvelope,
     ) -> LegacyExecutionIntent:
         binding = self.resolve(plan=plan, grant=grant, envelope=envelope)
+        if binding.target == "web_search":
+            raise LegacyExecutionIntentDenied("LEGACY_WEB_SEARCH_NOT_AVAILABLE")
         return LegacyExecutionIntent(
             **binding.model_dump(exclude={"schema_version", "target", "goal_ids"}),
             route=binding.route,

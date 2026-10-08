@@ -15,6 +15,7 @@ from app.domain.skill_runtime.selection import (
     GoalSkillSelectionV1,
     SkillSelectionCandidateV1,
 )
+from app.tests._configuration_surface_fixtures import configuration_surface_path
 
 NOW = datetime(2026, 9, 2, 9, 0, tzinfo=UTC)
 
@@ -166,9 +167,11 @@ def test_shadow_feature_flag_is_the_only_construction_boundary() -> None:
 def test_shadow_flag_is_synchronized_and_safe_default_off() -> None:
     root = Path(__file__).parents[4]
     expectations = {
-        root / ".env": "FF_V2_SKILL_RESOLVER_SHADOW_V1=false",
+        configuration_surface_path(root, ".env"): "FF_V2_SKILL_RESOLVER_SHADOW_V1=false",
         root / ".env.example": "FF_V2_SKILL_RESOLVER_SHADOW_V1=false",
-        root / "apps/api/config/application.local.yaml": "skill_resolver_shadow_v1: false",
+        configuration_surface_path(
+            root, "apps/api/config/application.local.yaml"
+        ): "skill_resolver_shadow_v1: false",
         root / "apps/api/config/application.example.yaml": "skill_resolver_shadow_v1: false",
     }
     for path, expected in expectations.items():

@@ -83,10 +83,8 @@ def test_table_presentation_config_default_off_local_on_and_mirrored() -> None:
 
     assert "FF_V2_TABLE_PRESENTATION_V1=false" in example_env
     assert example["feature_flags"]["table_presentation_v1"] is False
-    if env_text is not None:
-        assert "FF_V2_TABLE_PRESENTATION_V1=true" in env_text
-    if local is not None:
-        assert local["feature_flags"]["table_presentation_v1"] is True
+    assert "FF_V2_TABLE_PRESENTATION_V1=true" in env_text
+    assert local["feature_flags"]["table_presentation_v1"] is True
 
 
 def test_example_catalog_carries_owner_reviewed_presentation_semantics(tmp_path: Path) -> None:

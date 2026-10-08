@@ -312,9 +312,9 @@ onBeforeUnmount(() => {
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  border: 1px solid rgba(47, 109, 85, 0.24);
+  border: 1px solid rgba(var(--c-brand-rgb), 0.24);
   border-radius: 14px;
-  background: rgba(255, 255, 252, 0.96);
+  background: color-mix(in srgb, var(--c-surface) 96%, transparent);
   color: var(--c-text);
   padding: 0 12px 0 14px;
   font-size: 13px;
@@ -340,15 +340,15 @@ onBeforeUnmount(() => {
 }
 
 .app-select__trigger:hover:not(:disabled) {
-  border-color: rgba(47, 109, 85, 0.48);
-  background: #fff;
+  border-color: rgba(var(--c-brand-rgb), 0.48);
+  background: var(--c-surface);
 }
 
 .app-select__trigger:focus-visible,
 .is-open .app-select__trigger {
-  border-color: var(--c-brand);
+  border-color: var(--c-brand-link);
   outline: 0;
-  box-shadow: 0 0 0 3px rgba(47, 109, 85, 0.12);
+  box-shadow: 0 0 0 3px rgba(var(--c-brand-rgb), 0.12);
 }
 
 .is-invalid .app-select__trigger {
@@ -392,9 +392,9 @@ onBeforeUnmount(() => {
   gap: 3px;
   overflow-x: hidden;
   overflow-y: auto;
-  border: 1px solid rgba(42, 45, 39, 0.1);
+  border: 1px solid var(--c-border);
   border-radius: 14px;
-  background: rgba(255, 255, 252, 0.99);
+  background: color-mix(in srgb, var(--c-surface) 99%, transparent);
   padding: 6px;
   box-shadow: 0 16px 38px rgba(36, 35, 31, 0.16), 0 2px 8px rgba(36, 35, 31, 0.07);
   animation: app-select-enter 0.14s ease-out;
@@ -428,12 +428,12 @@ onBeforeUnmount(() => {
 
 .app-select__option.is-selected {
   background: var(--c-brand-soft);
-  color: var(--c-brand-deep);
+  color: var(--c-brand-link);
   font-weight: 700;
 }
 
 .app-select__option.is-selected.is-active {
-  background: #dceee7;
+  background: var(--c-brand-soft);
 }
 
 .app-select__option:disabled {
@@ -443,7 +443,7 @@ onBeforeUnmount(() => {
 }
 
 .app-select__check {
-  color: var(--c-brand);
+  color: var(--c-brand-link);
 }
 
 @keyframes app-select-enter {

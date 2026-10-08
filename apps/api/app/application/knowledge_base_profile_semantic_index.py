@@ -11,6 +11,7 @@ from pydantic import TypeAdapter, ValidationError
 from app.application.knowledge_base_profile_index_builder import OpenedProfileIndexArtifact
 from app.domain.knowledge_base.documents import KnowledgeBaseId
 from app.domain.knowledge_base.profile_routing import KnowledgeBaseProfileMatch
+from app.domain.network_policy.errors import EgressPolicyDenied
 from app.infrastructure.embedding.base import (
     EmbeddingProvider,
     cosine_similarity,
@@ -113,7 +114,7 @@ class FileSystemKnowledgeBaseProfileSemanticIndex:
             query_embedding = _embedding_vector(
                 self._embedding_provider.embed_query(normalized_query)
             )
-        except ProfileSemanticIndexError:
+        except (ProfileSemanticIndexError, EgressPolicyDenied):
             raise
         except Exception as exc:
             raise ProfileSemanticIndexError("PROFILE_SEMANTIC_INDEX_UNAVAILABLE") from exc
@@ -200,7 +201,7 @@ class FileSystemKnowledgeBaseProfileSemanticIndex:
             query_embedding = _embedding_vector(
                 self._embedding_provider.embed_query(normalized_query)
             )
-        except ProfileSemanticIndexError:
+        except (ProfileSemanticIndexError, EgressPolicyDenied):
             raise
         except Exception as exc:
             raise ProfileSemanticIndexError("PROFILE_SEMANTIC_INDEX_UNAVAILABLE") from exc

@@ -49,6 +49,8 @@ export interface KnowledgeBasePublishReadiness {
   candidate_document_count: number;
   active_document_count: number;
   profile_required: boolean;
+  business_date_review_enabled: boolean;
+  document_topic_review_enabled: boolean;
 }
 
 export interface KnowledgeBaseProfileSuggestion {
@@ -127,8 +129,22 @@ export interface PublishKnowledgeBaseRequest {
   expected_row_version: number;
   expected_content_version_id: string;
   expected_content_manifest_hash: string;
+  model_access_snapshot_id: string;
+  network_mode: "intranet" | "connected";
   reason: string;
   first_release_profile?: KnowledgeBaseFirstReleaseProfile;
+  business_dates?: Array<{
+    document_id: string;
+    revision_id: string;
+    content_hash: string;
+    effective_date: string;
+  }>;
+  document_topics?: Array<{
+    document_id: string;
+    revision_id: string;
+    content_hash: string;
+    topics: string[];
+  }>;
 }
 
 export interface KnowledgeBasePublishResult {

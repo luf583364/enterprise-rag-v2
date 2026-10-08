@@ -10,6 +10,7 @@ from app.application.authorized_knowledge_base_snapshot_service import (
     validate_authorized_knowledge_base_snapshot_record,
 )
 from app.domain.knowledge_base.eligibility import (
+    MAX_RETRIEVAL_TARGETS,
     EligibleKnowledgeBaseSet,
     KnowledgeBaseEligibilityExclusion,
     KnowledgeBaseEligibilityExclusionReason,
@@ -21,8 +22,6 @@ from app.domain.knowledge_base.registry import (
     KnowledgeBaseClassificationStatus,
 )
 from app.domain.query_routing.scope_grant import AuthorizedScopeGrant
-
-MAX_RETRIEVAL_TARGETS = 10
 
 
 class EligibleKnowledgeBaseResolverError(ValueError):

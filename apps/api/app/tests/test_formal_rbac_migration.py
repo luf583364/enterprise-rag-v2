@@ -197,7 +197,7 @@ def test_0031_upgrade_downgrade_and_reupgrade_preserve_legacy_projection(
 def test_0031_accepts_exact_historical_bootstrap_seed(tmp_path: Path) -> None:
     db_path = tmp_path / "formal-rbac-create-all.db"
     engine = make_engine(f"sqlite:///{db_path.as_posix()}")
-    init_db(engine)
+    _init_pre_super_admin_bootstrap(engine)
     with engine.begin() as connection:
         for role, capability_keys in _POST_0031_BINDINGS.items():
             for capability_key in capability_keys:
@@ -230,7 +230,7 @@ def test_0031_accepts_exact_historical_bootstrap_seed(tmp_path: Path) -> None:
 def test_0031_accepts_exact_known_forward_bootstrap_seed(tmp_path: Path) -> None:
     db_path = tmp_path / "formal-rbac-forward-create-all.db"
     engine = make_engine(f"sqlite:///{db_path.as_posix()}")
-    init_db(engine)
+    _init_pre_super_admin_bootstrap(engine)
     config = _alembic_config(db_path)
     command.stamp(config, _PREVIOUS)
 
@@ -246,7 +246,7 @@ def test_0031_accepts_exact_known_forward_bootstrap_seed(tmp_path: Path) -> None
 def test_0031_rejects_unknown_forward_bootstrap_binding(tmp_path: Path) -> None:
     db_path = tmp_path / "formal-rbac-unknown-forward-create-all.db"
     engine = make_engine(f"sqlite:///{db_path.as_posix()}")
-    init_db(engine)
+    _init_pre_super_admin_bootstrap(engine)
     with engine.begin() as connection:
         connection.execute(
             text(
@@ -262,6 +262,28 @@ def test_0031_rejects_unknown_forward_bootstrap_binding(tmp_path: Path) -> None:
 
     with pytest.raises(RuntimeError, match="does not match the frozen bootstrap seed"):
         command.upgrade(config, _REVISION)
+
+
+def test_0031_rejects_current_super_admin_seed_as_historical_bootstrap(tmp_path: Path) -> None:
+    db_path = tmp_path / "formal-rbac-current-create-all.db"
+    engine = make_engine(f"sqlite:///{db_path.as_posix()}")
+    init_db(engine)
+    config = _alembic_config(db_path)
+    command.stamp(config, _PREVIOUS)
+
+    with pytest.raises(RuntimeError, match="does not match the frozen bootstrap seed"):
+        command.upgrade(config, _REVISION)
+
+    with engine.connect() as connection:
+        assert connection.execute(text("SELECT version_num FROM alembic_version")).scalar_one() == (
+            _PREVIOUS
+        )
+        assert (
+            connection.execute(
+                text("SELECT count(*) FROM roles WHERE role_id = 'builtin:super_admin'")
+            ).scalar_one()
+            == 1
+        )
 
 
 @pytest.mark.parametrize("unsafe_change", ["custom", "multi", "projection"])
@@ -310,6 +332,18 @@ def test_0031_downgrade_refuses_lossy_rbac_state(
         assert connection.execute(text("SELECT version_num FROM alembic_version")).scalar_one() == (
             _REVISION
         )
+
+
+def _init_pre_super_admin_bootstrap(engine) -> None:
+    # These fixtures represent the three-role bootstrap accepted by 0031.
+    # Current init_db also seeds the explicit super administrator from 0043;
+    # that newer role must not silently broaden 0031's frozen compatibility gate.
+    init_db(engine)
+    with engine.begin() as connection:
+        connection.execute(
+            text("DELETE FROM role_capabilities WHERE role_id = 'builtin:super_admin'")
+        )
+        connection.execute(text("DELETE FROM roles WHERE role_id = 'builtin:super_admin'"))
 
 
 def _insert_legacy_users(engine, roles: tuple[str, ...]) -> None:

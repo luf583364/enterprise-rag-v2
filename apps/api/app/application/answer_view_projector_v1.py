@@ -41,6 +41,7 @@ from app.domain.agent_run.claims import VerifiedAnalysisSnapshotV2, VerifiedClai
 from app.domain.agent_run.delivery_v1 import (
     ActionOptionsV1,
     ChartOptionsV1,
+    CitationCatalogItemV1,
     CitationCatalogV1,
     CitationsOptionsV1,
     DataTableOptionsV1,
@@ -48,6 +49,7 @@ from app.domain.agent_run.delivery_v1 import (
     KeyFindingsOptionsV1,
     SummaryOptionsV1,
 )
+from app.domain.agent_run.delivery_ports import ServerCitationCatalogV1
 from app.domain.query_routing.hashing import canonical_sha256
 
 _NUMERIC_TYPES = {"integer", "decimal", "percentage", "currency"}
@@ -72,11 +74,18 @@ class DeterministicAnswerViewProjectorV1:
         analysis_output: AnalysisOutputEnvelopeV1,
         snapshot: VerifiedAnalysisSnapshotV2,
         citation_catalog: CitationCatalogV1,
+        *,
+        server_citation_catalog: ServerCitationCatalogV1 | None = None,
     ) -> AnswerViewModelV1:
         plan = result.plan
         if plan is None or result.outcome not in {"planned", "planned_degraded"}:
             raise ValueError("Answer View projection requires a planned Delivery result")
         _validate_projection_inputs(plan, analysis_output, snapshot, citation_catalog)
+        if (
+            server_citation_catalog is not None
+            and server_citation_catalog.public_catalog != citation_catalog
+        ):
+            raise ValueError("server Citation catalog does not match Delivery input")
 
         claims = {item.claim_id: item for item in snapshot.verified_claims}
         views = {item.data_view_id: item for item in analysis_output.verified_data_views}
@@ -164,7 +173,11 @@ class DeterministicAnswerViewProjectorV1:
                                     {"block_id": block_id, "claim_id": claim.claim_id},
                                 ),
                                 text=(
-                                    _document_text(claim.text)
+                                    _inventory_finding_text(
+                                        claim, catalog_by_evidence, server_citation_catalog
+                                    )
+                                    if claim.dimension_id
+                                    else _document_text(claim.text)
                                     if document_content(claim.text)
                                     else _document_outline(
                                         claim.text, ordered=claim.statement_kind == "recommendation"
@@ -732,6 +745,46 @@ def _format_value(value, unit: str | None) -> str:
     else:
         text = str(value)
     return f"{text} {unit}" if unit else text
+
+
+def _inventory_finding_text(
+    claim: VerifiedClaimV2,
+    citations: dict[str, CitationCatalogItemV1],
+    server_catalog: ServerCitationCatalogV1 | None,
+) -> str:
+    """Present governed source identity without copying it into Analysis Claims."""
+    source_items = tuple(citations[ref.evidence_id] for ref in claim.evidence_refs)
+    identities = {(item.file_id, item.file_name) for item in source_items}
+    if len(identities) != 1 or any(
+        item.file_id is None or item.source_type not in {"chunk", "table_fact"}
+        for item in source_items
+    ):
+        raise ValueError("inventory finding requires one closed document source")
+    first = source_items[0]
+    title = first.file_name or first.file_id
+    pages = sorted({item.page for item in source_items if item.page is not None})
+    locator = f"第{'、'.join(map(str, pages))}页" if pages else first.source_span or ""
+    version = None
+    if server_catalog is not None:
+        lineages = tuple(
+            server_catalog.entry_for_evidence(ref.evidence_id).knowledge_base_lineage
+            for ref in claim.evidence_refs
+        )
+        versions = {
+            (
+                lineage.kb_id,
+                lineage.kb_release_id,
+                lineage.content_version_id,
+                lineage.document_revision_id,
+            )
+            for lineage in lineages
+            if lineage is not None
+        }
+        if len(versions) != 1 or any(lineage is None for lineage in lineages):
+            raise ValueError("inventory finding requires one closed document version")
+        version = next(iter(versions))[2]
+    details = "；".join(part for part in (f"版本 {version}" if version else "", locator) if part)
+    return f"《{title}》{f'（{details}）' if details else ''}：{claim.text}"
 
 
 def _label(key: str, locale: str) -> str:

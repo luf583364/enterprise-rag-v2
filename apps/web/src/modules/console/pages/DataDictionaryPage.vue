@@ -734,7 +734,7 @@ function formatDate(value: string | null | undefined): string {
 .primary {
   border: 0;
   background: var(--console-primary);
-  color: #fff;
+  color: var(--c-on-brand);
 }
 .ghost,
 .rollback {
@@ -796,7 +796,7 @@ function formatDate(value: string | null | undefined): string {
   padding: 13px 15px;
   border: 1px solid rgba(47, 109, 85, 0.15);
   border-radius: 10px;
-  color: var(--console-primary);
+  color: var(--console-primary-ink);
   background: var(--console-primary-soft);
 }
 .boundary-note svg {
@@ -873,7 +873,7 @@ function formatDate(value: string | null | undefined): string {
 }
 .eyebrow {
   margin: 0;
-  color: var(--console-primary);
+  color: var(--console-primary-ink);
   font-size: 9px;
   font-weight: 800;
   letter-spacing: 0.12em;
@@ -939,7 +939,7 @@ tbody tr:hover td {
 }
 .icon-button:hover {
   border-color: var(--console-border);
-  color: var(--console-primary);
+  color: var(--console-primary-ink);
 }
 .empty-state {
   display: grid;

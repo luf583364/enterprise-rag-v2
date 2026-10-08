@@ -43,11 +43,11 @@ def test_nullable_summary_titles_preserve_body_and_view(headline, label, title):
 @pytest.mark.parametrize(
     ("label", "title", "marker"),
     [
-        (None, "核心发现", "-"),
-        ("", "核心发现", "-"),
-        (" \t", "核心发现", "-"),
+        (None, "核心发现", "1."),
+        ("", "核心发现", "1."),
+        (" \t", "核心发现", "1."),
         ("  行动建议  ", "行动建议", "1."),
-        ("原有发现标题", "原有发现标题", "-"),
+        ("原有发现标题", "原有发现标题", "1."),
     ],
 )
 def test_nullable_findings_labels_preserve_claim_and_citations(label, title, marker):

@@ -1,4 +1,10 @@
 export type CapabilityKey =
+  | "model_access.read"
+  | "model_access.manage"
+  | "model_access.publish"
+  | "network.external_model.use"
+  | "network.web_search.use"
+  | "network.egress_grant.manage"
   | "identity.user.read"
   | "identity.user.create"
   | "identity.user.edit"

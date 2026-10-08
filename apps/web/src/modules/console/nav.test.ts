@@ -20,6 +20,8 @@ const managementCapabilities = [
   "authorization.grant.read",
   "system.platform.manage",
   "report.read",
+  "report.schedule.manage",
+  "model_access.read",
 ] satisfies CapabilityKey[];
 
 describe("类型化导航注册表", () => {
@@ -62,8 +64,18 @@ describe("类型化导航注册表", () => {
     const adminLabels = primaryNavigationForCapabilities(managementCapabilities).flatMap((group) =>
       group.items.map((item) => item.label),
     );
-    expect(viewerLabels).toEqual(["首页", "智能对话", "知识库"]);
-    expect(adminLabels).toEqual(["首页", "智能对话", "知识库", "运行与质量", "系统治理"]);
+    expect(viewerLabels).toEqual(["工作台", "智能对话", "知识库"]);
+    expect(adminLabels).toEqual([
+      "工作台",
+      "智能对话",
+      "知识库",
+      "报告导出",
+      "定时报告",
+      "报告通知",
+      "运行与质量",
+      "组织与权限",
+      "平台配置",
+    ]);
   });
 
   it("按 Capability 过滤系统治理二级菜单而不是按角色放开全部页面", () => {
@@ -74,7 +86,7 @@ describe("类型化导航注册表", () => {
     expect(
       primaryNavigationForCapabilities(["identity.user.read"])
         .flatMap((group) => group.items)
-        .find((item) => item.id === "governance")?.to,
+        .find((item) => item.id === "organization")?.to,
     ).toBe("/admin/users");
     expect(
       primaryNavigationForCapabilities(["system.audit.read"])
@@ -118,9 +130,40 @@ describe("类型化导航注册表", () => {
       (group) => group.items,
     );
     const operations = adminItems.find((item) => item.id === "operations");
-    const governance = adminItems.find((item) => item.id === "governance");
+    const governance = adminItems.find((item) => item.id === "organization");
     expect(operations && isPrimaryNavigationActive(operations, "/admin/traces")).toBe(true);
     expect(operations && isPrimaryNavigationActive(operations, "/admin/users")).toBe(false);
     expect(governance && isPrimaryNavigationActive(governance, "/admin/users")).toBe(true);
+  });
+
+  it("每个控制台页面在新菜单中恰好出现一次，复用原页面权限", () => {
+    const leaves = primaryNavigationForCapabilities(managementCapabilities)
+      .flatMap((group) => group.items.flatMap<{ to: string; requiredAnyCapabilities?: CapabilityKey[] }>(
+        (item) => item.children ?? [item],
+      ))
+      .filter((item) => item.to.startsWith("/admin/"));
+    expect(leaves).toHaveLength(allConsoleNavigationItems.length);
+    expect(new Set(leaves.map((item) => item.to)).size).toBe(leaves.length);
+    for (const page of allConsoleNavigationItems) {
+      expect(leaves.find((item) => item.to === page.to)?.requiredAnyCapabilities).toEqual(
+        page.requiredAnyCapabilities,
+      );
+    }
+  });
+
+  it.each([
+    ["report.schedule.manage", "定时报告", "/admin/report-schedules"],
+    ["report.export", "报告导出", "/admin/exports"],
+    ["authorization.grant.read", "组织与权限", "/admin/authorization-operations"],
+    ["model_access.read", "平台配置", "/admin/model-config"],
+  ] as const)("只有 %s 时不依赖旧父菜单权限且不展示其他页面", (capability, label, path) => {
+    const groups = primaryNavigationForCapabilities([capability]);
+    const entries = groups
+      .flatMap((group) => group.items)
+      .filter((item) => item.to.startsWith("/admin/"));
+    expect(entries).toHaveLength(1);
+    expect(entries[0].label).toBe(label);
+    expect(entries[0].activePaths).toEqual([path]);
+    expect(entries[0].children?.map((item) => item.to) ?? [entries[0].to]).toEqual([path]);
   });
 });

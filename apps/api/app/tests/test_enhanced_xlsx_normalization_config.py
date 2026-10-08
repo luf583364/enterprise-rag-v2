@@ -55,12 +55,10 @@ def test_enhanced_xlsx_flag_and_all_flag_names_are_synchronized() -> None:
     assert set(example_yaml) == set(FeatureFlags.model_fields)
     assert example[_FLAG_ENV] == "false"
     assert example_yaml[_FLAG_FIELD] is False
-    if runtime is not None:
-        assert set(runtime) == expected
-        assert runtime[_FLAG_ENV] == "true"
-    if local_yaml is not None:
-        assert set(local_yaml) == set(FeatureFlags.model_fields)
-        assert local_yaml[_FLAG_FIELD] is True
+    assert set(runtime) == expected
+    assert runtime[_FLAG_ENV] == "true"
+    assert set(local_yaml) == set(FeatureFlags.model_fields)
+    assert local_yaml[_FLAG_FIELD] is True
 
 
 def test_enhanced_xlsx_switch_has_immediate_chinese_control_comment() -> None:

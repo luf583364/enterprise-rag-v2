@@ -1,6 +1,6 @@
 # enterprise-rag-v2
 
-**Current release: `v0.4.0`** · Enterprise AI assistant for governed RAG,
+**Current release: `v0.5.0`** · Enterprise AI assistant for governed RAG,
 business-data lookup, descriptive analytics, and report delivery. Clean rebuild
 of V1 (`E:/TraeWorkStation/AICustomerService/demo`, frozen at tag
 `v1-baseline`).
@@ -11,10 +11,10 @@ of V1 (`E:/TraeWorkStation/AICustomerService/demo`, frozen at tag
   (整合计划 + 三方分工) and `V2版本_2.md` (实战问题统计 + 修复包).
 - **Status:** the governed
   `Query Routing -> Execution -> Evidence -> Analysis -> Delivery` architecture
-  is the authoritative main chain. The current release adds immutable
-  knowledge-base releases, request-pinned multi-KB retrieval, server-owned
-  authorization and resource selection, while retaining governed business-data
-  and report capabilities. Per-capability cutover status is recorded in the
+  is the authoritative main chain. The current release adds the attachment
+  workspace and consolidates governed reporting, routing and execution,
+  while retaining immutable knowledge-base releases, request-pinned multi-KB
+  retrieval, server-owned authorization and resource selection. Per-capability cutover status is recorded in the
   operating guide and must not be inferred from the five-layer architecture
   definition alone.
 - **Release policy:** public tags, internal version milestones, and their
@@ -23,7 +23,18 @@ of V1 (`E:/TraeWorkStation/AICustomerService/demo`, frozen at tag
 
 ## Version history
 
-### v0.4.0 — 2026-08-31 · current public release
+### v0.5.0 — 2026-09-10 · current public release
+
+- Added the session-owned attachment workspace, asynchronous parsing, fixed
+  analysis template, authorized result reuse, and explicit reanalysis.
+- Consolidated governed report generation, recurring schedules, notifications,
+  and HTML/PDF/XLSX/CSV delivery.
+- Improved routing, bounded execution, administration, and account-filtered
+  question/answer diagnostics while preserving the five-layer control chain.
+- Records the existing development release; production permissions and rollout
+  gates remain separate. See the changelog for its full scope and limitations.
+
+### v0.4.0 — 2026-08-31 · public release
 
 - Completed the governed sales-and-logistics analytics contracts, execution,
   evidence, analysis, delivery, and ordinary-chat integration.

@@ -6,6 +6,7 @@ import type { DatasourceInfo, DatasourceStatus, PageState } from "@/modules/cons
 import ConsolePageHeader from "@/modules/console/components/ConsolePageHeader.vue";
 import ConsoleRefreshButton from "@/modules/console/components/ConsoleRefreshButton.vue";
 import StatusBadge from "@/modules/console/components/StatusBadge.vue";
+import DatabaseAccessPanel from "@/modules/console/components/DatabaseAccessPanel.vue";
 
 const sources = ref<DatasourceInfo[]>([]);
 const pageState = ref<PageState>("loading");
@@ -45,10 +46,9 @@ function statusLabel(status: DatasourceStatus): string {
     <ConsolePageHeader
       crumb="知识与资源"
       title="数据源"
-      subtitle="治理查询依赖的数据库连接配置只读视图。主机做了脱敏，密码等凭据永远不会出现在这里。"
+      subtitle="查看已接入的数据来源，并管理人员和部门的查询权限。"
     >
       <template #actions>
-        <StatusBadge tone="info">只读</StatusBadge>
         <ConsoleRefreshButton :loading="pageState === 'loading'" @refresh="loadPage" />
       </template>
     </ConsolePageHeader>
@@ -86,6 +86,7 @@ function statusLabel(status: DatasourceStatus): string {
         </table>
       </div>
     </section>
+    <DatabaseAccessPanel />
   </div>
 </template>
 

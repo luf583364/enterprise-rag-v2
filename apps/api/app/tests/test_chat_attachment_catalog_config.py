@@ -5,6 +5,7 @@ import yaml
 
 from app.application.container import validate_query_routing_runtime_dependencies
 from app.core.config import FeatureFlags
+from app.tests._configuration_surface_fixtures import configuration_surface_path
 
 
 def test_catalog_default_dependencies_and_mirrors(monkeypatch):
@@ -22,12 +23,16 @@ def test_catalog_default_dependencies_and_mirrors(monkeypatch):
         (root / "apps/api/config/application.example.yaml").read_text(encoding="utf-8")
     )
     local = yaml.safe_load(
-        (root / "apps/api/config/application.local.yaml").read_text(encoding="utf-8")
+        (configuration_surface_path(root, "apps/api/config/application.local.yaml")).read_text(
+            encoding="utf-8"
+        )
     )
     assert safe["feature_flags"]["chat_attachment_catalog"] is False
     env = dict(
         line.split("=", 1)
-        for line in (root / ".env").read_text(encoding="utf-8").splitlines()
+        for line in (configuration_surface_path(root, ".env"))
+        .read_text(encoding="utf-8")
+        .splitlines()
         if line.startswith("FF_V2_CHAT_ATTACHMENT_CATALOG=")
     )
     assert local["feature_flags"]["chat_attachment_catalog"] is (

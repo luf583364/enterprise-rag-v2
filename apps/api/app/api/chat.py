@@ -7,9 +7,11 @@ from __future__ import annotations
 
 import uuid
 import logging
+from datetime import UTC, datetime
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request, status
 from pydantic import BaseModel, ValidationError
+from sqlalchemy.exc import SQLAlchemyError
 
 from app.api.auth import (
     get_identity_service,
@@ -31,6 +33,11 @@ from app.application.attachment_analysis_reuse import (
     replay_attachment_message,
     reusable_attachment_view,
 )
+from app.application.attachment_delivery_access import (
+    AttachmentDeliveryAccess,
+    AttachmentDeliveryAccessDenied,
+    revalidate_attachment_replay,
+)
 from app.application.chat_service import (
     RETRIEVAL_PROGRESS_TEXT,
     chat_response_from_stream,
@@ -43,8 +50,16 @@ from app.application.legacy_chat_ingress_adapter import LegacyChatAdapterUnsuppo
 from app.application.query_envelope_service import (
     QueryEnvelopeAuthenticationRequired,
     QueryEnvelopeSessionDenied,
+    QueryEnvelopeNetworkContextRequired,
 )
 from app.application.effective_capability_service import AuthorizationContext
+from app.application.network_policy_service import NetworkPolicyError
+from app.application.model_access_service import ModelAccessError
+from app.infrastructure.model_access_secrets import ModelAccessSecretUnavailable
+from app.infrastructure.persistence.sqlite_model_access_store import ModelAccessStoreError
+from app.application.model_runtime_stream import model_runtime_stream
+from app.domain.query_routing.query_envelope import QueryEnvelopeV3
+from app.infrastructure.persistence.sqlite_network_policy_store import SQLiteNetworkPolicyStore
 from app.application.runtime_snapshot_provider import RuntimeSnapshotUnavailable
 from app.application.server_memory_service import (
     ServerMemoryConfigurationError,
@@ -61,11 +76,12 @@ from app.core.flags import require_flag
 from app.domain.agent_run.answer_view_model import AnswerViewModelV1
 from app.domain.agent_run.answer_view_model_v2 import AnswerViewModelV2
 from app.schemas.chat import ChatRequest, ChatResponse
+from app.schemas.events import StartEvent
 from app.domain.reporting.snapshot import ReportSnapshot
 from app.domain.identity.models import IdentityPrincipal
 from app.domain.authorization.capabilities import BUSINESS_ANALYTICS_CAPABILITY
 from app.domain.observability.replay import ReplayProjectionPolicy
-from app.domain.observability.sink import NullSink
+from app.domain.observability.sink import NullSink, require_audit_sink
 from app.domain.observability.models import AuditRecord
 from app.domain.observability.span import new_span_id
 from app.domain.query_routing.scope_registry_provider import ScopeRegistryContext
@@ -113,7 +129,20 @@ async def chat(
     container: Container = Depends(get_container),
     settings: Settings = Depends(get_settings),
     principal: IdentityPrincipal | None = Depends(resolve_chat_memory_principal),
+    http_request: Request = None,
 ) -> ChatResponse:
+    network_fields = {
+        "network_contract_version",
+        "answer_method",
+        "expected_network_binding_revision",
+    }
+    if request.model_fields_set & network_fields:
+        if not network_fields <= request.model_fields_set or any(
+            getattr(request, field) is None for field in network_fields
+        ):
+            raise HTTPException(status_code=409, detail={"code": "network_context_required"})
+        if not settings.flags.network_modes_v1 or not _query_envelope_enabled(settings):
+            raise HTTPException(status_code=503, detail={"code": "network_modes_unavailable"})
     query_envelope_enabled = _query_envelope_enabled(settings)
     attachment_full_text_requested = bool(
         request.attachment_refs and settings.flags.chat_attachment_full_text_analysis_v1
@@ -141,6 +170,12 @@ async def chat(
         else None
     )
     query_envelope = None
+    network = None
+    network_context = None
+    model_runtime = None
+    model_sources = None
+    web_search_primary = None
+    authorize_legacy = None
     attachment_context = ""
     request_id_override = None
     root_span_id = None
@@ -164,6 +199,74 @@ async def chat(
                     primary_department_id=principal.primary_department_id,
                 )
             )
+            state_sessions = getattr(container, "state_sessions", None)
+            retained_network = False
+            if state_sessions is not None:
+                network_store = SQLiteNetworkPolicyStore(state_sessions)
+                try:
+                    retained_network = network_store.has_binding(
+                        request.session_id, actor_id=principal.user_id
+                    ) or network_store.has_cutover(settings.canonical_organization_id)
+                except SQLAlchemyError:
+                    raise NetworkPolicyError("network_policy_unavailable", 503) from None
+            if settings.flags.network_modes_v1 or retained_network:
+                if http_request is None:
+                    raise NetworkPolicyError("network_context_required", 409)
+                from app.api.network_policy import network_control_service
+
+                def original_access(call, actor):
+                    try:
+                        return (
+                            actor.actor_id == principal.user_id
+                            and owned_sessions.current_revision(request.session_id) >= 0
+                        )
+                    except SessionNotFound:
+                        return False
+
+                try:
+                    network = network_control_service(
+                        http_request,
+                        settings,
+                        container,
+                        original_purpose_authorized=original_access,
+                    )
+                except (
+                    ModelAccessError,
+                    ModelAccessSecretUnavailable,
+                    ModelAccessStoreError,
+                    SQLAlchemyError,
+                ):
+                    raise NetworkPolicyError("network_policy_unavailable", 503) from None
+                network_context = network.resolve_context(
+                    authorization_context,
+                    principal.session_id,
+                    runtime_snapshot,
+                    session_id=request.session_id,
+                    request_id=request_id_override,
+                    trace_id=request_id_override,
+                    contract_version=request.network_contract_version,
+                    answer_method=request.answer_method,
+                    expected_binding_revision=request.expected_network_binding_revision,
+                )
+                if (
+                    network_context is not None
+                    and effective_server_memory_mode(settings) != "primary"
+                ):
+                    raise NetworkPolicyError("network_context_required", 409)
+                if network_context is None:
+
+                    def authorize_legacy():
+                        actor, _ = network._identity(principal.user_id, principal.session_id)
+                        owned_sessions.current_revision(request.session_id)
+                        network.resolve_context(
+                            actor,
+                            principal.session_id,
+                            runtime_snapshot,
+                            session_id=request.session_id,
+                            request_id=request_id_override,
+                            trace_id=request_id_override,
+                        )
+
             query_envelope = container.query_envelope_service.build(
                 ingress,
                 principal=principal,
@@ -175,6 +278,7 @@ async def chat(
                 restricted_snapshot_enabled=(
                     getattr(container, "replay_capture_service", None) is not None
                 ),
+                **({"network_context": network_context} if network_context is not None else {}),
             )
             # The full-text route keeps only the validated reference in the
             # QueryEnvelope.  It must not read the capped preview or turn that
@@ -187,10 +291,16 @@ async def chat(
                     settings=settings,
                     principal=principal,
                 )
+        except NetworkPolicyError as exc:
+            raise HTTPException(exc.status, detail={"code": exc.code}) from None
         except QueryEnvelopeAuthenticationRequired as exc:
             raise HTTPException(status_code=401, detail="authentication required") from exc
         except QueryEnvelopeSessionDenied as exc:
             raise HTTPException(status_code=404, detail="session not found") from exc
+        except QueryEnvelopeNetworkContextRequired as exc:
+            raise HTTPException(
+                status_code=409, detail={"code": "network_context_required"}
+            ) from exc
         except RuntimeSnapshotUnavailable as exc:
             raise HTTPException(
                 status_code=503,
@@ -209,7 +319,17 @@ async def chat(
         sessions=owned_sessions,
     )
     reuse_key = None
+    attachment_delivery_access = None
     try:
+        if attachment_full_text_requested and query_envelope is not None:
+            attachment_delivery_access = AttachmentDeliveryAccess(
+                envelope=query_envelope,
+                principal=principal,
+                identity=get_identity_service(settings),
+                sessions=owned_sessions,
+                attachments=container.chat_attachment_store,
+                sink=container.observability_sink,
+            )
         if (
             settings.flags.attachment_analysis_reuse_v1
             and settings.flags.attachment_document_template_v1
@@ -255,6 +375,23 @@ async def chat(
                 )
                 is not None
             ):
+                try:
+                    require_audit_sink(container.observability_sink)
+                    container.observability_sink.record_audit(
+                        AuditRecord(
+                            request_id=request_id_override,
+                            db_slot="attachment_analysis_reuse",
+                            query_id=cached.request_id,
+                            query_type="attachment_document_reuse",
+                            source_version=reuse_key,
+                            release_id=container.release_id,
+                            outcome="ok",
+                            reason="AUTHORIZED_COMPLETED_ATTACHMENT_RESULT_REUSED",
+                            latency_ms=0,
+                        )
+                    )
+                except Exception as exc:
+                    raise AttachmentDeliveryAccessDenied("AUDIT_PERSISTENCE_UNAVAILABLE") from exc
                 logging.getLogger(__name__).info(
                     "attachment analysis reused request_id=%s original_request_id=%s actor_id=%s reuse_key=%s",
                     request_id_override,
@@ -262,24 +399,24 @@ async def chat(
                     principal.user_id,
                     reuse_key,
                 )
-                container.observability_sink.record_audit(
-                    AuditRecord(
-                        request_id=request_id_override,
-                        db_slot="attachment_analysis_reuse",
-                        query_id=cached.request_id,
-                        query_type="attachment_document_reuse",
-                        source_version=reuse_key,
-                        release_id=container.release_id,
-                        outcome="ok",
-                        reason="AUTHORIZED_COMPLETED_ATTACHMENT_RESULT_REUSED",
-                        latency_ms=0,
-                    )
+                replay_events = revalidate_attachment_replay(
+                    replay_attachment_message(cached),
+                    access=attachment_delivery_access,
+                    view=reusable_attachment_view(
+                        (cached.structured_result or {}).get("answer_view_model"),
+                        request.attachment_refs,
+                    ),
+                    request_id=request_id_override,
                 )
-                replay_events = replay_attachment_message(cached)
                 if _should_stream_response(request.stream, settings):
                     return chat_event_stream(replay_events)
                 return await chat_response_from_stream(replay_events)
         prepared = memory.prepare(request) if memory is not None else None
+    except AttachmentDeliveryAccessDenied as exc:
+        raise HTTPException(
+            status_code=404 if exc.code == "ATTACHMENT_DELIVERY_SOURCE_UNAVAILABLE" else 403,
+            detail={"code": exc.code.lower()},
+        ) from exc
     except ChatAttachmentNotFound as exc:
         raise HTTPException(status_code=404, detail="attachment not found") from exc
     except SessionNotFound as exc:
@@ -310,6 +447,39 @@ async def chat(
         ) from exc
 
     effective_request = prepared.request if prepared is not None else request
+    if isinstance(query_envelope, QueryEnvelopeV3):
+        from app.api.chat_model_runtime import prepare_chat_models
+
+        try:
+            model_runtime, model_sources = prepare_chat_models(
+                container,
+                settings,
+                query_envelope,
+                prepared,
+                network,
+                owned_sessions,
+            )
+            effective_request = effective_request.model_copy(
+                update={"history": model_sources.safe_history}
+            )
+        except Exception as exc:
+            if memory is not None and prepared is not None:
+                memory._fail(prepared, error_code="network_context_unavailable")
+            if isinstance(exc, NetworkPolicyError):
+                raise HTTPException(exc.status, detail={"code": exc.code}) from None
+            raise HTTPException(503, detail={"code": "network_policy_unavailable"}) from None
+        if (
+            settings.flags.web_search_v1
+            and query_envelope.network_context is not None
+            and query_envelope.network_context.answer_method == "web_search"
+            and network is not None
+        ):
+            factory = getattr(container, "web_search_primary_factory", None)
+            if callable(factory):
+                web_search_primary = factory(
+                    network=network,
+                    network_context=query_envelope.network_context,
+                )
     if query_envelope is not None and not attachment_full_text_requested:
         try:
             effective_request = container.legacy_chat_ingress_adapter.to_legacy(
@@ -354,6 +524,8 @@ async def chat(
     )
 
     def consume_delivery_view(view_model):
+        if attachment_delivery_access is not None:
+            attachment_delivery_access.require_current(view_model)
         delivered_view = _consume_delivery_view(
             view_model,
             delivery_view=delivery_view,
@@ -361,6 +533,7 @@ async def chat(
             principal=principal,
             role=role,
             container=container,
+            attachment_access=attachment_delivery_access,
         )
         if isinstance(delivered_view, BaseModel):
             query_log.accept_view(delivered_view)
@@ -370,6 +543,14 @@ async def chat(
         effective_request,
         answer_service=container.answer_service,
         db_service=container.db_service,
+        governed_record_lookup_primary=getattr(container, "governed_record_lookup_primary", None),
+        governed_knowledge_record_primary=getattr(
+            container, "governed_knowledge_record_primary", None
+        ),
+        governed_database_required=(
+            settings.flags.enterprise_resource_authorization_v1
+            or settings.flags.governed_record_lookup_v1
+        ),
         observability_sink=query_log,
         role=role,
         generator=container.generator,
@@ -409,11 +590,63 @@ async def chat(
             None,
         ),
         goal_execution_resolver=getattr(container, "goal_execution_resolver", None),
+        goal_orchestration_runtime=getattr(container, "goal_orchestration_runtime", None),
+        goal_evidence_assembler=getattr(container, "evidence_ingress", None),
+        goal_business_date_reader=(
+            getattr(container, "knowledge_base_business_date_review_store", None)
+            if settings.flags.kb_business_date_review_v1
+            else None
+        ),
+        goal_business_date_review_enabled=settings.flags.kb_business_date_review_v1,
+        goal_topic_review_reader=(
+            getattr(container, "knowledge_base_business_date_review_store", None)
+            if settings.flags.kb_document_topics_v1
+            else None
+        ),
+        goal_document_topics_enabled=settings.flags.kb_document_topics_v1,
+        goal_catalog_snapshot_service=(
+            getattr(container, "authorized_knowledge_base_snapshot_service", None)
+            if settings.flags.kb_document_catalog_goal_v1
+            or settings.flags.kb_document_full_text_goal_v1
+            else None
+        ),
+        goal_catalog_topic_reader=(
+            getattr(container, "knowledge_base_business_date_review_store", None)
+            if settings.flags.kb_document_catalog_goal_v1
+            else None
+        ),
+        goal_document_catalog_enabled=settings.flags.kb_document_catalog_goal_v1,
+        goal_document_full_text_enabled=settings.flags.kb_document_full_text_goal_v1,
+        goal_report_delivery_enabled=settings.flags.multi_goal_report_delivery_v1,
+        goal_report_artifact_enabled=settings.flags.multi_goal_report_artifact_v1,
+        goal_report_service=(
+            container.report_service if settings.flags.multi_goal_report_artifact_v1 else None
+        ),
+        goal_report_actor=(
+            authorization_context
+            if query_envelope_enabled and settings.flags.multi_goal_report_artifact_v1
+            else None
+        ),
+        goal_revision_date_reader=(
+            getattr(container, "knowledge_base_business_date_review_store", None)
+            if settings.flags.kb_document_full_text_goal_v1
+            and settings.flags.kb_business_date_review_v1
+            else None
+        ),
+        goal_database_query_access_factory=(
+            getattr(container, "goal_database_query_access_factory", None)
+            if settings.flags.multi_goal_order_lookup_v1
+            else None
+        ),
+        goal_knowledge_strategy=getattr(container, "goal_knowledge_strategy", None),
+        goal_knowledge_verifier=getattr(container, "goal_knowledge_verifier", None),
+        goal_analysis_budget=getattr(container, "goal_analysis_budget", None),
         document_rag_primary_runtime=getattr(
             container,
             "document_rag_primary_runtime",
             None,
         ),
+        web_search_primary=web_search_primary,
         fixed_e0_chat_primary=getattr(
             container,
             "fixed_e0_chat_primary",
@@ -444,6 +677,20 @@ async def chat(
             None,
         ),
     )
+    if model_runtime is not None or authorize_legacy is not None:
+        events = model_runtime_stream(
+            events,
+            runtime=model_runtime,
+            sources=model_sources,
+            authorize_legacy=authorize_legacy,
+            request_id=request_id_override,
+            observability_sink=container.observability_sink,
+            release_id=(
+                query_envelope.runtime_snapshot.release_id
+                if query_envelope is not None
+                else container.release_id
+            ),
+        )
     if delivery_view is not None and (
         settings.flags.delivery_view_sse_v1 or attachment_full_text_requested
     ):
@@ -454,10 +701,22 @@ async def chat(
             prepared,
             retrieval_progress_text=RETRIEVAL_PROGRESS_TEXT,
             attachment_reuse_key=reuse_key,
+            model_sources=model_sources.completed_sources if model_sources is not None else None,
         )
     events = query_log.wrap_stream(events, progress_text=RETRIEVAL_PROGRESS_TEXT)
     if _should_stream_response(request.stream, settings):
-        return chat_event_stream(events)
+        return chat_event_stream(
+            events,
+            initial_start=(
+                StartEvent(
+                    request_id=request_id_override,
+                    session_id=request.session_id,
+                    timestamp=datetime.now(UTC).isoformat(),
+                )
+                if request_id_override is not None
+                else None
+            ),
+        )
     return await chat_response_from_stream(events)
 
 
@@ -469,20 +728,26 @@ def _consume_delivery_view(
     principal: IdentityPrincipal | None,
     role: str,
     container: Container,
+    attachment_access: AttachmentDeliveryAccess | None = None,
 ) -> AnswerViewModelV1 | AnswerViewModelV2:
-    if isinstance(view_model, AnswerViewModelV2):
+    def publish(value):
+        # Report finalization can take time too. Check immediately before the
+        # view enters the outbound collector, not merely before finalization.
+        if attachment_access is not None:
+            attachment_access.require_current(value)
         if delivery_view is not None:
-            delivery_view.accept(view_model)
-        return view_model
+            delivery_view.accept(value)
+        return value
+
+    if isinstance(view_model, AnswerViewModelV2):
+        return publish(view_model)
     report_requested = any(item.kind == "report" for item in view_model.artifacts)
     if (
         not settings.flags.governed_report_narratives_v1
         or principal is None
         or not report_requested
     ):
-        if delivery_view is not None:
-            delivery_view.accept(view_model)
-        return view_model
+        return publish(view_model)
     published = ReportDeliveryFinalizerV1(
         container.report_service,
         observability_sink=getattr(container, "observability_sink", NullSink()),
@@ -493,9 +758,7 @@ def _consume_delivery_view(
         created_by=principal.user_id,
         created_by_role=role,
     )
-    if delivery_view is not None:
-        delivery_view.accept(published)
-    return published
+    return publish(published)
 
 
 def _server_memory_service(

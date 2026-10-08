@@ -107,6 +107,27 @@ describe("chat identity and request lifecycle", () => {
     api.memoryCapability.mockResolvedValue(memory());
     api.runBusinessTurn.mockResolvedValue(result());
   });
+  it("keeps permission refusal visible and out of successful dialogue history", async () => {
+    api.memoryCapability.mockResolvedValue({
+      ...memory(), mode: "shadow", client_history_required: true,
+      client_message_writes_allowed: true, expected_revision_required: false,
+    });
+    api.runBusinessTurn.mockResolvedValueOnce({
+      ...result("当前授权范围无法完成该请求。"), status: "permission_denied",
+    });
+    const dialogue = useDialogueStore();
+    dialogue.selectSession("A-session");
+    await flush();
+    await dialogue.sendMessage("查询未授权订单并解释规则");
+    expect(dialogue.messages.at(-1)).toMatchObject({
+      content: "当前授权范围无法完成该请求。", status: "error",
+      business: { status: "permission_denied" },
+    });
+    expect(dialogue.inputLocked).toBe(false);
+    expect(api.appendMessage.mock.calls.filter((call) => call[1].role === "assistant")).toHaveLength(0);
+    await dialogue.sendMessage("一个有权限的新问题");
+    expect(api.runBusinessTurn.mock.calls[1][0].history).toEqual([]);
+  });
   it("rejects a previous actor's late list after the new actor has hydrated and clears both message caches", async () => {
     const auth = useAuthStore(),
       sessions = useSessionsStore(),

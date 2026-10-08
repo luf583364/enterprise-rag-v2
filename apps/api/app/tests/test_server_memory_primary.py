@@ -18,6 +18,7 @@ from app.application.answer_view_projector_v1 import (
 from app.core.config import Settings, get_settings
 from app.core.flags import require_flag
 from app.domain.context.session_store import SessionTurnInProgress
+from app.domain.context.conversation_outcome import CONVERSATION_OUTCOME_KEY
 from app.domain.identity.models import IdentityPrincipal, UserRole
 from app.infrastructure.persistence.db import init_db, make_engine, make_session_factory
 from app.infrastructure.persistence.sqlite_session_message_store import (
@@ -32,6 +33,7 @@ from app.schemas.events import (
     CitationsEvent,
     DoneEvent,
     ErrorEvent,
+    RouteEvent,
     StartEvent,
     TableEvent,
 )
@@ -48,6 +50,60 @@ def _service(tmp_path: Path) -> SessionMessageService:
         owned_mode=True,
         actor_id="actor-a",
     )
+
+
+def test_primary_preserves_owned_history_provenance_from_the_single_read(tmp_path, monkeypatch):
+    from app.infrastructure.persistence import sqlite_session_message_store as persistence
+
+    _enable_memory_flags(monkeypatch)
+    service = _service(tmp_path)
+    service.create_session(session_type="qa", title="QA", session_id="session-1")
+    first = service.begin_turn(
+        "session-1",
+        correlation_id="first",
+        role="user",
+        content="first question",
+        expected_revision=0,
+        lease_seconds=300,
+    )
+    answer = service.complete_turn(
+        "session-1",
+        correlation_id="first",
+        content="first answer",
+        citations=[{"document_id": "source-document"}],
+        request_id="first-request",
+        expected_revision=1,
+    )
+    original = persistence._context_messages
+    reads = []
+
+    def read_once(*args, **kwargs):
+        reads.append(kwargs["session_id"])
+        return original(*args, **kwargs)
+
+    monkeypatch.setattr(persistence, "_context_messages", read_once)
+    memory = ServerMemoryService(
+        service, Settings(server_session_memory_mode="primary", _env_file=None)
+    )
+    prepared = memory.prepare(
+        ChatRequest(
+            session_id="session-1",
+            message="next question",
+            client_correlation_id="second",
+            expected_session_revision=2,
+            history=[{"role": "user", "content": "untrusted"}],
+        )
+    )
+    assert reads == ["session-1"]
+    assert [item.message_id for item in prepared.history_messages] == [
+        first.user_message.message_id,
+        answer.message.message_id,
+    ]
+    assert prepared.history_messages[1].request_id == "first-request"
+    assert prepared.history_messages[1].citations == [{"document_id": "source-document"}]
+    assert prepared.user_message.content == "next question"
+    assert [item.content for item in prepared.request.history] == ["first question", "first answer"]
+    assert all(item.actor_id == "actor-a" for item in prepared.history_messages)
 
 
 def test_primary_turn_is_single_writer_and_context_excludes_pending_user(tmp_path: Path) -> None:
@@ -91,6 +147,67 @@ def test_primary_turn_is_single_writer_and_context_excludes_pending_user(tmp_pat
         "介绍 T300",
         "T300 是碳纤维产品",
     ]
+
+
+def test_route_rejection_is_visible_but_excluded_from_future_model_history(
+    tmp_path: Path,
+    monkeypatch,
+) -> None:
+    _enable_memory_flags(monkeypatch)
+    service = _service(tmp_path)
+    service.create_session(session_type="qa", title="QA", session_id="session-1")
+    memory = ServerMemoryService(
+        service,
+        Settings(server_session_memory_mode="primary", _env_file=None),
+    )
+    prepared = memory.prepare(
+        ChatRequest(
+            message="blocked question",
+            session_id="session-1",
+            client_correlation_id="rejected-turn",
+            expected_session_revision=0,
+        )
+    )
+
+    async def events():
+        yield StartEvent(
+            request_id="request-rejected",
+            session_id="session-1",
+            timestamp="2026-09-21T00:00:00Z",
+        )
+        yield RouteEvent(
+            route="clarify",
+            reason="SOURCE_ACCESS_DENIED",
+            terminal_stage="authorization",
+            flags={
+                "route_plan_disposition": "reject",
+                "reason_codes": ["SOURCE_ACCESS_DENIED"],
+            },
+        )
+        yield AnswerDeltaEvent(content="This request cannot be completed.")
+        yield DoneEvent(request_id="request-rejected", latency_ms=1)
+
+    async def collect():
+        return [
+            event
+            async for event in memory.wrap_stream(
+                events(),
+                prepared,
+                retrieval_progress_text="progress",
+            )
+        ]
+
+    asyncio.run(collect())
+
+    messages = service.list_messages("session-1")
+    assert [message.role for message in messages] == ["user", "assistant"]
+    assert messages[-1].content == "This request cannot be completed."
+    assert messages[-1].structured_result[CONVERSATION_OUTCOME_KEY] == {
+        "schema_version": "stored-conversation-outcome.v1",
+        "status": "refused",
+        "reason_codes": ["SOURCE_ACCESS_DENIED"],
+    }
+    assert service.context_history("session-1") == []
 
 
 def test_failed_turn_is_explicit_and_same_correlation_can_retry_without_duplicate_user(

@@ -38,14 +38,12 @@ def test_restricted_replay_configuration_mirrors_and_key_location() -> None:
     assert example["REPLAY_RETENTION_DAYS"] == "7"
     assert "REPLAY_ENCRYPTION_KEY" not in example
     assert example_yaml["restricted_replay"]["key_source"] == "environment_only"
-    if runtime is not None:
-        assert runtime["FF_V2_RESTRICTED_REPLAY"] == "true"
-        assert runtime["REPLAY_RETENTION_DAYS"] == "7"
-        assert "REPLAY_ENCRYPTION_KEY" in runtime
-        assert len(base64.b64decode(runtime["REPLAY_ENCRYPTION_KEY"], validate=True)) == 32
-    if local_yaml is not None:
-        assert local_yaml["feature_flags"]["restricted_replay"] is True
-        assert local_yaml["restricted_replay"]["key_source"] == "environment_only"
+    assert runtime["FF_V2_RESTRICTED_REPLAY"] == "true"
+    assert runtime["REPLAY_RETENTION_DAYS"] == "7"
+    assert "REPLAY_ENCRYPTION_KEY" in runtime
+    assert len(base64.b64decode(runtime["REPLAY_ENCRYPTION_KEY"], validate=True)) == 32
+    assert local_yaml["feature_flags"]["restricted_replay"] is True
+    assert local_yaml["restricted_replay"]["key_source"] == "environment_only"
 
 
 def test_restricted_replay_flag_has_immediate_chinese_comment() -> None:

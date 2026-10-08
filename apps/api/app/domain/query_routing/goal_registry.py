@@ -18,6 +18,15 @@ from app.domain.query_routing.hashing import canonical_sha256
 GOAL_REGISTRY_SCHEMA_VERSION = "goal-registry.v1"
 
 GoalDomain: TypeAlias = Literal["knowledge", "business", "conversation"]
+GoalOutputIntent: TypeAlias = Literal[
+    "answer",
+    "list",
+    "summary",
+    "comparison",
+    "export",
+    "report",
+    "document_catalog",
+]
 EvidenceKind: TypeAlias = Literal[
     "business_record",
     "governed_document",
@@ -25,6 +34,7 @@ EvidenceKind: TypeAlias = Literal[
     "aggregate_metric",
     "comparison_baseline",
     "conversation_context",
+    "public_web",
 ]
 
 
@@ -43,6 +53,7 @@ class GoalDefinition(BaseModel):
         default_factory=tuple,
         max_length=16,
     )
+    structured_file_evidence_kinds: tuple[EvidenceKind, ...] = Field(default_factory=tuple)
     blocking_slot_types: tuple[str, ...] = Field(default_factory=tuple, max_length=32)
 
     @model_validator(mode="after")
@@ -53,11 +64,25 @@ class GoalDefinition(BaseModel):
             raise ValueError("required evidence kinds must be unique")
         if not set(self.required_evidence_kinds).issubset(self.allowed_evidence_kinds):
             raise ValueError("required evidence kinds must be allowed")
+        if self.structured_file_evidence_kinds and (
+            self.goal_type != "business.order.lookup"
+            or self.required_evidence_kinds != ("business_record",)
+            or self.structured_file_evidence_kinds != ("governed_document",)
+            or not set(self.structured_file_evidence_kinds).issubset(self.allowed_evidence_kinds)
+        ):
+            raise ValueError("structured file evidence requires the approved record source profile")
         if len(self.blocking_slot_types) != len(set(self.blocking_slot_types)):
             raise ValueError("blocking slot types must be unique")
         if any(not item.strip() for item in self.blocking_slot_types):
             raise ValueError("blocking slot types must be non-empty")
         return self
+
+    def required_kinds_for_source(
+        self, *, structured_file_lookup: bool
+    ) -> tuple[EvidenceKind, ...]:
+        if structured_file_lookup and self.structured_file_evidence_kinds:
+            return self.structured_file_evidence_kinds
+        return self.required_evidence_kinds
 
 
 class GoalRegistry(BaseModel):

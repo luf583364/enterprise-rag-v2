@@ -2,6 +2,9 @@
 import { computed, onMounted, ref, watch } from "vue";
 import { Building2, Check, RefreshCw, ShieldCheck } from "@lucide/vue";
 
+import AppDatePicker from "@/components/ui/AppDatePicker.vue";
+import SourceEgressGrants from "@/components/SourceEgressGrants.vue";
+
 import { identityApi } from "@/api/identity";
 import { knowledgeBaseGovernanceApi } from "@/api/knowledgeBaseGovernance";
 import { useAuthStore } from "@/stores/auth";
@@ -421,7 +424,7 @@ function messageFor(caught: unknown, fallback: string): string {
         </header>
         <div class="shadow-grid">
           <label><span>用户 ID</span><input v-model="directUserId" maxlength="64" autocomplete="off" placeholder="服务端用户 ID"></label>
-          <label v-if="canManageGrants"><span>到期时间（用户例外必填）</span><input v-model="directUserValidUntil" type="datetime-local"></label>
+          <label v-if="canManageGrants"><span>到期时间（用户例外必填）</span><AppDatePicker v-model="directUserValidUntil" with-time aria-label="到期时间" /></label>
           <label v-if="canManageGrants" class="shadow-wide"><span>例外原因（用户例外必填）</span><input v-model="directUserReason" maxlength="256" placeholder="至少 3 个字符，写入服务端审计"></label>
         </div>
         <div class="shadow-actions">
@@ -442,6 +445,7 @@ function messageFor(caught: unknown, fallback: string): string {
         </button>
       </footer>
     </form>
+    <SourceEgressGrants :kb-id="kbId" />
   </section>
 </template>
 
@@ -461,7 +465,7 @@ function messageFor(caught: unknown, fallback: string): string {
   gap: 18px;
   padding: 18px 20px;
   border-bottom: 1px solid var(--kb-border);
-  background: linear-gradient(115deg, rgba(228, 242, 236, 0.58), rgba(255, 254, 250, 0.9) 42%);
+  background: linear-gradient(115deg, rgba(var(--c-brand-rgb), 0.06), var(--c-surface-soft) 42%);
 }
 .access-heading {
   display: flex;
@@ -477,8 +481,8 @@ function messageFor(caught: unknown, fallback: string): string {
   height: 42px;
   border-radius: 11px;
   background: var(--kb-green);
-  color: white;
-  box-shadow: 0 9px 20px rgba(16, 115, 92, 0.18);
+  color: var(--c-on-brand);
+  box-shadow: 0 9px 20px rgba(var(--c-brand-rgb), 0.18);
 }
 .access-heading p,
 .access-heading h2,
@@ -486,7 +490,7 @@ function messageFor(caught: unknown, fallback: string): string {
   margin: 0;
 }
 .access-heading p {
-  color: var(--kb-green);
+  color: var(--c-brand-link);
   font-size: 10px;
   font-weight: 850;
   letter-spacing: 0.13em;
@@ -512,7 +516,7 @@ function messageFor(caught: unknown, fallback: string): string {
   min-height: 34px;
   border: 1px solid var(--kb-border);
   border-radius: 8px;
-  background: white;
+  background: var(--c-surface-soft);
   color: var(--kb-sub);
   padding: 0 11px;
   font-size: 11px;
@@ -534,7 +538,7 @@ function messageFor(caught: unknown, fallback: string): string {
 }
 .access-state {
   color: var(--kb-muted);
-  background: #f8f7f2;
+  background: var(--c-surface-soft);
 }
 .access-error {
   color: var(--kb-red);
@@ -544,8 +548,8 @@ function messageFor(caught: unknown, fallback: string): string {
   display: flex;
   align-items: center;
   gap: 7px;
-  color: var(--kb-green);
-  background: var(--kb-green-soft);
+  color: var(--c-success);
+  background: var(--c-success-soft);
 }
 .access-form {
   padding: 18px 20px 20px;
@@ -596,7 +600,7 @@ function messageFor(caught: unknown, fallback: string): string {
   min-height: 68px;
   border: 1px solid var(--kb-border);
   border-radius: 10px;
-  background: #fbfaf6;
+  background: var(--c-surface-soft);
   color: var(--kb-muted);
   padding: 12px;
   text-align: left;
@@ -604,8 +608,8 @@ function messageFor(caught: unknown, fallback: string): string {
 .scope-options > button.active {
   border-color: var(--kb-border-strong);
   background: var(--kb-green-soft);
-  color: var(--kb-green);
-  box-shadow: inset 0 0 0 1px rgba(16, 115, 92, 0.07);
+  color: var(--c-brand-link);
+  box-shadow: inset 0 0 0 1px rgba(var(--c-brand-rgb), 0.07);
 }
 .scope-options button > span {
   display: grid;
@@ -627,7 +631,7 @@ function messageFor(caught: unknown, fallback: string): string {
   margin-top: 12px;
   border: 1px solid rgba(42, 45, 39, 0.045);
   border-radius: 12px;
-  background: #f7f6f1;
+  background: var(--c-surface-2);
   padding: 11px;
 }
 .department-option {
@@ -640,26 +644,26 @@ function messageFor(caught: unknown, fallback: string): string {
   overflow: hidden;
   border: 1px solid rgba(42, 45, 39, 0.08);
   border-radius: 10px;
-  background: rgba(255, 255, 253, 0.92);
+  background: var(--c-surface-soft);
   box-shadow: 0 1px 2px rgba(37, 35, 29, 0.025);
   padding: 10px 12px;
   cursor: pointer;
 }
 .department-option:hover {
-  border-color: rgba(16, 115, 92, 0.24);
-  background: white;
+  border-color: rgba(var(--c-brand-rgb), 0.24);
+  background: var(--c-surface-soft);
   box-shadow: 0 5px 14px rgba(37, 35, 29, 0.055);
 }
 .department-option.selected {
-  border-color: rgba(16, 115, 92, 0.38);
-  background: linear-gradient(135deg, rgba(228, 242, 236, 0.95), rgba(244, 250, 247, 0.9));
+  border-color: rgba(var(--c-brand-rgb), 0.38);
+  background: var(--c-brand-soft);
   box-shadow:
-    inset 0 0 0 1px rgba(16, 115, 92, 0.045),
-    0 5px 14px rgba(16, 115, 92, 0.075);
+    inset 0 0 0 1px rgba(var(--c-brand-rgb), 0.045),
+    0 5px 14px rgba(var(--c-brand-rgb), 0.075);
 }
 .department-option:focus-within {
   border-color: var(--kb-green);
-  outline: 3px solid rgba(16, 115, 92, 0.14);
+  outline: var(--focus-outline);
   outline-offset: 2px;
 }
 .department-checkbox {
@@ -678,18 +682,18 @@ function messageFor(caught: unknown, fallback: string): string {
   height: 20px;
   border: 1.5px solid rgba(42, 45, 39, 0.23);
   border-radius: 50%;
-  background: white;
+  background: var(--c-surface-soft);
   color: transparent;
-  box-shadow: inset 0 0 0 3px white;
+  box-shadow: inset 0 0 0 3px var(--c-surface);
 }
 .department-option:hover .department-check {
-  border-color: rgba(16, 115, 92, 0.42);
+  border-color: rgba(var(--c-brand-rgb), 0.42);
 }
 .department-option.selected .department-check {
   border-color: var(--kb-green);
   background: var(--kb-green);
-  color: white;
-  box-shadow: 0 3px 8px rgba(16, 115, 92, 0.2);
+  color: var(--c-on-brand);
+  box-shadow: 0 3px 8px rgba(var(--c-brand-rgb), 0.2);
 }
 .department-copy {
   display: grid;
@@ -711,7 +715,7 @@ function messageFor(caught: unknown, fallback: string): string {
   letter-spacing: 0.01em;
 }
 .department-option.selected .department-copy small {
-  color: var(--kb-green);
+  color: var(--c-brand-link);
 }
 .department-picker > p {
   grid-column: 1/-1;
@@ -741,10 +745,10 @@ function messageFor(caught: unknown, fallback: string): string {
 .shadow-section header span,.shadow-readonly,.shadow-state { color: var(--kb-muted); font-size: 11px; line-height: 1.55; }
 .shadow-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .shadow-grid label { display: grid; gap: 6px; color: var(--kb-sub); font-size: 11px; font-weight: 750; }
-.shadow-grid input { min-width: 0; height: 36px; border: 1px solid var(--kb-border); border-radius: 8px; background: white; padding: 0 10px; color: var(--kb-text); }
+.shadow-grid input { min-width: 0; height: 36px; border: 1px solid var(--kb-border); border-radius: 8px; background: var(--c-surface-soft); padding: 0 10px; color: var(--kb-text); }
 .shadow-wide { grid-column: 1 / -1; }
 .shadow-actions { display: flex; flex-wrap: wrap; gap: 8px; }
-.shadow-actions button { min-height: 33px; border: 1px solid var(--kb-border); border-radius: 8px; background: white; color: var(--kb-sub); padding: 0 10px; font-size: 11px; font-weight: 750; }
+.shadow-actions button { min-height: 33px; border: 1px solid var(--kb-border); border-radius: 8px; background: var(--c-surface-soft); color: var(--kb-sub); padding: 0 10px; font-size: 11px; font-weight: 750; }
 .shadow-actions button:first-child { border-color: var(--console-info); color: var(--console-info); }
 .shadow-actions button:disabled { cursor: not-allowed; opacity: .46; }
 .shadow-readonly,.shadow-state { margin: 0; padding: 8px 10px; border-radius: 7px; background: rgba(255,255,255,.72); }
@@ -755,7 +759,7 @@ function messageFor(caught: unknown, fallback: string): string {
   justify-content: space-between;
   gap: 12px;
   padding: 11px 13px;
-  background: #fbfaf6;
+  background: var(--c-surface-soft);
 }
 .grant-section h3,
 .grant-section p {
@@ -771,7 +775,7 @@ function messageFor(caught: unknown, fallback: string): string {
   font-size: 10px;
 }
 .grant-section header > strong {
-  color: var(--kb-green);
+  color: var(--c-brand-link);
   font-size: 12px;
 }
 .grant-section ul {
@@ -794,7 +798,7 @@ function messageFor(caught: unknown, fallback: string): string {
   height: 30px;
   border-radius: 8px;
   background: var(--kb-green-soft);
-  color: var(--kb-green);
+  color: var(--c-brand-link);
 }
 .grant-mark.organization {
   background: var(--kb-amber-soft);
@@ -824,8 +828,8 @@ function messageFor(caught: unknown, fallback: string): string {
   font-weight: 750;
 }
 .grant-status.active {
-  background: var(--kb-green-soft);
-  color: var(--kb-green);
+  background: var(--c-success-soft);
+  color: var(--c-success);
 }
 .grant-status.inactive {
   background: var(--kb-surface-soft);
@@ -858,8 +862,8 @@ function messageFor(caught: unknown, fallback: string): string {
   min-width: 132px;
   border-color: var(--kb-green);
   background: var(--kb-green);
-  color: white;
-  box-shadow: 0 8px 18px rgba(16, 115, 92, 0.13);
+  color: var(--c-on-brand);
+  box-shadow: 0 8px 18px rgba(var(--c-brand-rgb), 0.13);
 }
 .spin {
   animation: access-spin 1s linear infinite;

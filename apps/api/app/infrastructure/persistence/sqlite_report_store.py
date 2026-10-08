@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 from datetime import date, datetime, timedelta
+from typing import TYPE_CHECKING, Callable
 
 from pydantic import ValidationError
 from sqlalchemy import select, text
@@ -30,6 +31,7 @@ from app.domain.reporting.snapshot_v4 import (
 )
 from app.infrastructure.persistence.db import SessionFactory
 from app.infrastructure.persistence.tables import (
+    GoalReportArtifactRow,
     ReportJobRow,
     ReportSnapshotRow,
     ReportSnapshotV4RequestLinkRow,
@@ -39,10 +41,176 @@ from app.infrastructure.persistence.tables import (
 
 PersistedReportSnapshot = ReportSnapshot | ReportSnapshotV3 | ReportSnapshotV4
 
+if TYPE_CHECKING:
+    from app.application.goal_report_artifact_service import GoalReportHtmlReadV1
+    from app.domain.reporting.goal_report_artifact import GoalReportSnapshotV1
+
+
+def _goal_report_row(row):
+    from app.application.goal_report_artifact_service import GoalReportHtmlReadV1
+    from app.domain.reporting.goal_report_artifact import (
+        GOAL_REPORT_RENDERER_VERSION,
+        GoalReportHtmlArtifactRefV1,
+        GoalReportSnapshotV1,
+    )
+
+    try:
+        snapshot = GoalReportSnapshotV1.model_validate(row.snapshot_payload_json)
+        grant = snapshot.input.composite.grant
+        if (
+            row.report_snapshot_id,
+            row.revision,
+            row.actor_id,
+            row.request_id,
+            row.trace_id,
+            row.report_goal_id,
+            row.schema_version,
+            row.input_hash,
+            row.content_hash,
+            row.template_id,
+            row.template_version,
+            row.renderer_version,
+            row.created_at,
+            row.idempotency_key,
+        ) != (
+            snapshot.report_snapshot_id,
+            snapshot.revision,
+            grant.actor_id,
+            grant.request_id,
+            grant.trace_id,
+            snapshot.input.report_goal_id,
+            snapshot.schema_version,
+            snapshot.input.content_hash,
+            snapshot.content_hash,
+            snapshot.template_id,
+            snapshot.template_version,
+            GOAL_REPORT_RENDERER_VERSION,
+            snapshot.frozen_at.isoformat(),
+            canonical_sha256(
+                (
+                    grant.actor_id,
+                    snapshot.input.content_hash,
+                    snapshot.template_version,
+                    GOAL_REPORT_RENDERER_VERSION,
+                )
+            ),
+        ):
+            raise ValueError("GOAL_REPORT_METADATA_MISMATCH")
+        artifact = GoalReportHtmlArtifactRefV1(
+            report_snapshot_id=snapshot.report_snapshot_id,
+            snapshot_content_hash=snapshot.content_hash,
+            html_sha256=row.canonical_html_sha256,
+            byte_size=row.byte_size,
+        )
+        return GoalReportHtmlReadV1(snapshot, artifact, row.canonical_html)
+    except Exception as exc:
+        raise ReportSnapshotIntegrityError(
+            report_snapshot_id=row.report_snapshot_id,
+            reason_code="PAYLOAD_CORRUPTED",
+            schema_version=row.schema_version,
+        ) from exc
+
 
 class SqliteReportStore:
     def __init__(self, session_factory: SessionFactory) -> None:
         self._sessions = session_factory
+
+    def save_goal_report_html(
+        self,
+        snapshot: GoalReportSnapshotV1,
+        canonical_html: bytes,
+        *,
+        before_commit: Callable[[], None] | None = None,
+    ) -> GoalReportHtmlReadV1:
+        """Commit one exact Goal snapshot and its canonical bytes atomically."""
+        from app.domain.reporting.goal_report_artifact import (
+            GOAL_REPORT_MAX_BYTES,
+            GOAL_REPORT_RENDERER_VERSION,
+            GoalReportHtmlArtifactRefV1,
+            GoalReportSnapshotV1,
+        )
+
+        snapshot = GoalReportSnapshotV1.model_validate(snapshot.model_dump(mode="json"))
+        if (
+            not isinstance(canonical_html, bytes)
+            or not 0 < len(canonical_html) <= GOAL_REPORT_MAX_BYTES
+        ):
+            raise ValueError("GOAL_REPORT_HTML_SIZE_LIMIT")
+        request = snapshot.input
+        grant = request.composite.grant
+        artifact = GoalReportHtmlArtifactRefV1(
+            report_snapshot_id=snapshot.report_snapshot_id,
+            snapshot_content_hash=snapshot.content_hash,
+            html_sha256=hashlib.sha256(canonical_html).hexdigest(),
+            byte_size=len(canonical_html),
+        )
+        row = GoalReportArtifactRow(
+            report_snapshot_id=snapshot.report_snapshot_id,
+            revision=1,
+            actor_id=grant.actor_id,
+            request_id=grant.request_id,
+            trace_id=grant.trace_id,
+            report_goal_id=request.report_goal_id,
+            schema_version=snapshot.schema_version,
+            idempotency_key=canonical_sha256(
+                (
+                    grant.actor_id,
+                    request.content_hash,
+                    snapshot.template_version,
+                    GOAL_REPORT_RENDERER_VERSION,
+                )
+            ),
+            input_hash=request.content_hash,
+            snapshot_payload_json=snapshot.model_dump(mode="json"),
+            content_hash=snapshot.content_hash,
+            canonical_html=canonical_html,
+            canonical_html_sha256=artifact.html_sha256,
+            byte_size=artifact.byte_size,
+            template_id=snapshot.template_id,
+            template_version=snapshot.template_version,
+            renderer_version=GOAL_REPORT_RENDERER_VERSION,
+            created_at=snapshot.frozen_at.isoformat(),
+        )
+        with self._sessions() as session:
+            session.execute(text("BEGIN IMMEDIATE"))
+            existing = session.scalar(
+                select(GoalReportArtifactRow).where(
+                    GoalReportArtifactRow.report_snapshot_id == snapshot.report_snapshot_id,
+                    GoalReportArtifactRow.actor_id == grant.actor_id,
+                )
+            )
+            if existing is not None:
+                stored = _goal_report_row(existing)
+                if stored.snapshot.input != request:
+                    raise ValueError("GOAL_REPORT_IDENTITY_CONFLICT")
+                if before_commit is not None:
+                    before_commit()
+                return stored
+            session.add(row)
+            session.flush()
+            if before_commit is not None:
+                before_commit()
+            session.commit()
+        restored = self.read_goal_report_html(snapshot.report_snapshot_id, actor_id=grant.actor_id)
+        if restored is None:
+            raise ValueError("GOAL_REPORT_PERSISTENCE_RECOVERY_FAILED")
+        return restored
+
+    def read_goal_report_html(
+        self,
+        report_snapshot_id: str,
+        *,
+        actor_id: str | None = None,
+    ) -> GoalReportHtmlReadV1 | None:
+        """Internal exact read; public consumers must go through the scope checker."""
+        statement = select(GoalReportArtifactRow).where(
+            GoalReportArtifactRow.report_snapshot_id == report_snapshot_id,
+        )
+        if actor_id is not None:
+            statement = statement.where(GoalReportArtifactRow.actor_id == actor_id)
+        with self._sessions() as session:
+            row = session.scalar(statement)
+            return _goal_report_row(row) if row is not None else None
 
     def create_job(self, job: ReportJob) -> ReportJob:
         with self._sessions() as session:

@@ -63,7 +63,7 @@ defineEmits<{
 }
 
 .console-refresh-button:hover:not(:disabled) {
-  color: var(--console-primary);
+  color: var(--console-primary-ink);
   background: var(--console-primary-soft);
   border-color: color-mix(in srgb, var(--console-primary) 42%, var(--console-border-strong));
 }

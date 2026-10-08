@@ -9,9 +9,13 @@ path.
 
 from __future__ import annotations
 
+import logging
 from typing import Any
 
 from app.domain.observability.models import AuditRecord
+from app.domain.observability.sink import require_audit_sink
+
+logger = logging.getLogger(__name__)
 
 
 def drain(outbox: Any, sink: Any, *, batch: int = 100) -> int:
@@ -30,7 +34,16 @@ def drain(outbox: Any, sink: Any, *, batch: int = 100) -> int:
         try:
             _deliver(row["kind"], row["payload"], sink)
         except Exception as exc:
-            outbox.mark_failed(row_id, str(exc))
+            # Sink errors can include connection strings or raw payloads. Store
+            # only the exception class; the durable row already identifies work.
+            error_type = type(exc).__name__
+            logger.warning(
+                "Outbox delivery deferred; record retained row_id=%s kind=%s error_type=%s",
+                row_id,
+                row["kind"],
+                error_type,
+            )
+            outbox.mark_failed(row_id, error_type)
             continue
         outbox.mark_delivered(row_id)
         delivered += 1
@@ -39,6 +52,7 @@ def drain(outbox: Any, sink: Any, *, batch: int = 100) -> int:
 
 def _deliver(kind: str, payload: dict[str, Any], sink: Any) -> None:
     if kind in {"audit", "release_op"}:
+        require_audit_sink(sink)
         sink.record_audit(AuditRecord.model_validate(payload))
         return
     if kind == "trace_export":

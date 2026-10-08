@@ -18,11 +18,14 @@ from app.api.knowledge_base_releases import (
 from app.application.index_rebuild_service import KnowledgeBaseCandidateIndexBuildResult
 from app.application.effective_capability_service import AuthorizationContext
 from app.application.knowledge_base_operations_service import (
+    KnowledgeBaseCandidateIndexBuildOperationRequest,
     KnowledgeBaseFirstReleaseProfile,
     KnowledgeBaseLegacyImportResult,
     KnowledgeBaseOperationsService,
     KnowledgeBaseProfileIndexBuildOperationRequest,
     KnowledgeBasePublishOperationRequest,
+    PublishDocumentBusinessDateV1,
+    PublishDocumentTopicsV1,
     KnowledgeBaseReleaseValidationResult,
 )
 from app.application.knowledge_base_profile_suggester import KnowledgeBaseProfileSuggestion
@@ -239,9 +242,23 @@ class _PublishHarness(KnowledgeBaseOperationsService):
         self.content = content
         self.active_release = active_release
         self.calls: list[str] = []
+        self.candidate_index_requests: list[KnowledgeBaseCandidateIndexBuildOperationRequest] = []
+        self.active_model_snapshot_id = "model-snapshot-1"
+        self.active_model_network_modes = {"connected"}
+        self._active_model_snapshot_validator = self._model_snapshot_is_active
         contents = tuple(item for item in (content, active_content) if item is not None)
         self._releases = _ReleaseReader(contents)
         self._document_artifact_reader = None
+        self._business_date_reviews = None
+        self._business_date_review_enabled = False
+        self._document_topic_review_enabled = False
+        self._clock = lambda: NOW
+
+    def _model_snapshot_is_active(self, snapshot_id: str, network_mode: str) -> bool:
+        return (
+            snapshot_id == self.active_model_snapshot_id
+            and network_mode in self.active_model_network_modes
+        )
 
     def _read_publish_state(self, *_: object, **__: object):
         return self.knowledge_base, self.content, self.active_release
@@ -293,9 +310,10 @@ class _PublishHarness(KnowledgeBaseOperationsService):
         )
 
     def build_candidate_indexes(
-        self, *_: object, **__: object
+        self, request: KnowledgeBaseCandidateIndexBuildOperationRequest, **_: object
     ) -> KnowledgeBaseCandidateIndexBuildResult:
         self.calls.append("candidate-indexes")
+        self.candidate_index_requests.append(request)
         return _candidate_indexes(self.content)
 
     def build_release_candidate(self, request: object, **_: object) -> KnowledgeBaseRelease:
@@ -479,6 +497,8 @@ def test_first_release_requires_profile_then_runs_one_publish_chain() -> None:
         expected_row_version=0,
         expected_content_version_id=readiness.candidate_content_version_id,
         expected_content_manifest_hash=readiness.candidate_content_manifest_hash,
+        model_access_snapshot_id="model-snapshot-1",
+        network_mode="connected",
         reason="owner confirmed",
         first_release_profile=_profile(),
     )
@@ -492,6 +512,8 @@ def test_first_release_requires_profile_then_runs_one_publish_chain() -> None:
 
     assert result.release.release_id == "release-new"
     assert result.activation_event.resulting_row_version == 1
+    assert service.candidate_index_requests[0].model_access_snapshot_id == "model-snapshot-1"
+    assert service.candidate_index_requests[0].network_mode == "connected"
     assert service.calls == [
         "profile-draft",
         "profile-version",
@@ -501,6 +523,130 @@ def test_first_release_requires_profile_then_runs_one_publish_chain() -> None:
         "validate",
         "activate",
     ]
+
+
+def test_publish_seals_reviewed_date_before_activation_and_rejects_stale_dates() -> None:
+    service = _first_release_harness()
+    readiness = service.get_publish_readiness("kb-a", actor_id="admin-1", role=ADMIN_AUTHORIZATION)
+    assert not readiness.business_date_review_enabled
+    date_item = PublishDocumentBusinessDateV1(
+        document_id="doc-a",
+        revision_id="revision-1",
+        content_hash="a" * 64,
+        effective_date=NOW.date(),
+    )
+    topic_item = PublishDocumentTopicsV1(
+        document_id="doc-a",
+        revision_id="revision-1",
+        content_hash="a" * 64,
+        topics=("聚丙烯",),
+    )
+    request = KnowledgeBasePublishOperationRequest(
+        kb_id="kb-a",
+        expected_active_release_id=None,
+        expected_row_version=0,
+        expected_content_version_id="content-1",
+        expected_content_manifest_hash=readiness.candidate_content_manifest_hash,
+        model_access_snapshot_id="model-snapshot-1",
+        network_mode="connected",
+        reason="reviewed publication",
+        first_release_profile=_profile(),
+        business_dates=(date_item,),
+    )
+    with pytest.raises(KnowledgeBaseOperationsError, match="KNOWLEDGE_BASE_OPERATION_UNAVAILABLE"):
+        service.publish_pending_content(
+            request,
+            actor_id="admin-1",
+            role=ADMIN_AUTHORIZATION,
+            credential_kind="auth_session",
+            auth_session_id="session-admin",
+        )
+    assert service.calls == []
+    with pytest.raises(KnowledgeBaseOperationsError, match="KNOWLEDGE_BASE_OPERATION_UNAVAILABLE"):
+        service.publish_pending_content(
+            request.model_copy(update={"business_dates": (), "document_topics": (topic_item,)}),
+            actor_id="admin-1",
+            role=ADMIN_AUTHORIZATION,
+            credential_kind="auth_session",
+            auth_session_id="session-admin",
+        )
+    assert service.calls == []
+
+    class ReviewStore:
+        saved = None
+
+        def save(self, review):
+            self.saved = review
+            service.calls.append("date-review")
+
+    reviewer = ReviewStore()
+    service._business_date_reviews = reviewer
+    service._business_date_review_enabled = True
+    service._document_topic_review_enabled = True
+    assert service.get_publish_readiness(
+        "kb-a", actor_id="admin-1", role=ADMIN_AUTHORIZATION
+    ).business_date_review_enabled
+    with pytest.raises(KnowledgeBaseOperationsError, match="KNOWLEDGE_BASE_WORKFLOW_CONFLICT"):
+        service.publish_pending_content(
+            request.model_copy(
+                update={
+                    "business_dates": (
+                        date_item.model_copy(update={"revision_id": "stale-revision"}),
+                    )
+                }
+            ),
+            actor_id="admin-1",
+            role=ADMIN_AUTHORIZATION,
+            credential_kind="auth_session",
+            auth_session_id="session-admin",
+        )
+    assert service.calls == []
+    with pytest.raises(KnowledgeBaseOperationsError, match="KNOWLEDGE_BASE_WORKFLOW_CONFLICT"):
+        service.publish_pending_content(
+            request.model_copy(
+                update={
+                    "document_topics": (
+                        topic_item.model_copy(update={"revision_id": "stale-revision"}),
+                    )
+                }
+            ),
+            actor_id="admin-1",
+            role=ADMIN_AUTHORIZATION,
+            credential_kind="auth_session",
+            auth_session_id="session-admin",
+        )
+    assert service.calls == []
+    service.publish_pending_content(
+        request.model_copy(update={"document_topics": (topic_item,)}),
+        actor_id="admin-1",
+        role=ADMIN_AUTHORIZATION,
+        credential_kind="auth_session",
+        auth_session_id="session-admin",
+    )
+    assert service.calls == [
+        "profile-draft",
+        "profile-version",
+        "profile-index",
+        "candidate-indexes",
+        "release",
+        "date-review",
+        "validate",
+        "activate",
+    ]
+    assert (
+        reviewer.saved.release_manifest_hash
+        == _release(
+            release_id="release-new",
+            content_version_id="content-1",
+            profile_version_id="profile-1",
+            profile_index_version_id="profile-index-1",
+        ).manifest_hash
+    )
+    assert reviewer.saved.entries[0].reviewed_by == "admin-1"
+    assert reviewer.saved.entries[0].reviewed_at == NOW
+    assert reviewer.saved.schema_version == "release-document-review.v2"
+    assert reviewer.saved.topic_entries[0].topics == ("聚丙烯",)
+    assert reviewer.saved.topic_entries[0].reviewed_by == "admin-1"
 
 
 def test_publish_rejects_stale_candidate_before_creating_any_artifact() -> None:
@@ -519,6 +665,8 @@ def test_publish_rejects_stale_candidate_before_creating_any_artifact() -> None:
                 expected_row_version=0,
                 expected_content_version_id=readiness.candidate_content_version_id,
                 expected_content_manifest_hash=readiness.candidate_content_manifest_hash,
+                model_access_snapshot_id="model-snapshot-1",
+                network_mode="connected",
                 reason="reviewed content-1",
                 first_release_profile=_profile(),
             ),
@@ -613,6 +761,8 @@ def test_update_reuses_active_profile_and_only_builds_new_content_release() -> N
             expected_row_version=3,
             expected_content_version_id=readiness.candidate_content_version_id,
             expected_content_manifest_hash=readiness.candidate_content_manifest_hash,
+            model_access_snapshot_id="model-snapshot-1",
+            network_mode="connected",
             reason="publish update",
         ),
         actor_id="admin-1",
@@ -635,24 +785,46 @@ def test_publish_api_uses_authenticated_actor_and_returns_safe_result() -> None:
 
     with TestClient(app) as client:
         readiness = client.get("/api/admin/knowledge-base-operations/kb/kb-a/publish-readiness")
+        payload = {
+            "expected_active_release_id": None,
+            "expected_row_version": 0,
+            "expected_content_version_id": readiness.json()["candidate_content_version_id"],
+            "expected_content_manifest_hash": readiness.json()["candidate_content_manifest_hash"],
+            "reason": "owner confirmed",
+            "first_release_profile": {
+                "name": "企业制度",
+                "description": "企业制度与流程",
+                "routing_terms": ["制度"],
+                "business_domains": ["管理"],
+                "entity_types": ["制度"],
+                "human_confirmed": True,
+            },
+        }
+        missing_snapshot = client.post(
+            "/api/admin/knowledge-base-operations/kb/kb-a/publish",
+            json=payload,
+        )
+        assert missing_snapshot.status_code == 422
+        assert service.calls == []
+        service.active_model_snapshot_id = "model-snapshot-2"
+        changed_snapshot = client.post(
+            "/api/admin/knowledge-base-operations/kb/kb-a/publish",
+            json={
+                **payload,
+                "model_access_snapshot_id": "model-snapshot-1",
+                "network_mode": "connected",
+            },
+        )
+        assert changed_snapshot.status_code == 409
+        assert changed_snapshot.json()["detail"]["code"] == "KNOWLEDGE_BASE_WORKFLOW_CONFLICT"
+        assert service.calls == []
+        service.active_model_snapshot_id = "model-snapshot-1"
         published = client.post(
             "/api/admin/knowledge-base-operations/kb/kb-a/publish",
             json={
-                "expected_active_release_id": None,
-                "expected_row_version": 0,
-                "expected_content_version_id": readiness.json()["candidate_content_version_id"],
-                "expected_content_manifest_hash": readiness.json()[
-                    "candidate_content_manifest_hash"
-                ],
-                "reason": "owner confirmed",
-                "first_release_profile": {
-                    "name": "企业制度",
-                    "description": "企业制度与流程",
-                    "routing_terms": ["制度"],
-                    "business_domains": ["管理"],
-                    "entity_types": ["制度"],
-                    "human_confirmed": True,
-                },
+                **payload,
+                "model_access_snapshot_id": "model-snapshot-1",
+                "network_mode": "connected",
             },
         )
 
@@ -662,6 +834,8 @@ def test_publish_api_uses_authenticated_actor_and_returns_safe_result() -> None:
     assert len(readiness.json()["candidate_content_manifest_hash"]) == 64
     assert published.status_code == 200
     assert published.json()["release"]["release_id"] == "release-new"
+    assert service.candidate_index_requests[0].model_access_snapshot_id == "model-snapshot-1"
+    assert service.candidate_index_requests[0].network_mode == "connected"
     assert "backend_ref" not in published.text
     assert "collection" not in published.text
 

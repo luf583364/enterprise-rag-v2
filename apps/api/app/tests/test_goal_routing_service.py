@@ -1,6 +1,7 @@
 import json
 from datetime import UTC, date, datetime
 from pathlib import Path
+from typing import Literal
 
 import pytest
 
@@ -189,12 +190,13 @@ def _service(
     attachment_targeted_retrieval_enabled: bool = False,
     temporary_attachment_scope_resolver: _TemporaryAttachmentScopeResolver | None = None,
     governed_standard_reports_v1_enabled: bool = False,
+    understanding_version: Literal["v1", "v2"] = "v1",
 ):
     goal_registry, agent_registry = _registries(agent_registry_name)
     return GoalRoutingService(
         goal_registry=goal_registry,
         agent_registry=agent_registry,
-        semantic_understanding=SemanticUnderstanding(model),
+        semantic_understanding=SemanticUnderstanding(model, contract_version=understanding_version),
         reference_date=reference_date,
         compact_date_range_enabled=compact_date_range_enabled,
         relative_time_enabled=relative_time_enabled,
@@ -477,7 +479,7 @@ def test_model_failure_or_low_confidence_reports_retryable_semantic_unavailabili
         {**_composite_response(), "confidence": 0.2},
     ):
         model = _Model(response)
-        query = "请介绍公司的安全管理制度"
+        query = "评估公司的安全生产制度是否完整"
 
         result = _service(model).route(packet=_packet(query), envelope=_envelope(query))
 
@@ -917,15 +919,67 @@ def test_all_authorized_knowledge_scope_keeps_policy_term_as_retrieval_text(
     assert "UNRESOLVED_KNOWLEDGE_TERM_PRESERVED" in result.reason_codes
 
 
-def test_auto_unscoped_knowledge_request_still_clarifies_unregistered_entity() -> None:
-    query = "Does the knowledge workspace mention PP?"
+@pytest.mark.parametrize("selection_mode", ["auto", "all_authorized"])
+def test_governed_knowledge_scope_keeps_company_name_as_retrieval_text(
+    selection_mode: str,
+) -> None:
+    query = "介绍一下东华能源"
+    model = _Model(AssertionError("deterministic knowledge routing must not call the model"))
+
+    result = _service(model, agent_registry_name="agent_run_registry.smoke.yaml").route(
+        packet=_packet(query),
+        envelope=_envelope(
+            query,
+            workspace_preference="auto",
+            requested_resources=RequestedResources(selection_mode=selection_mode),
+        ),
+    )
+
+    assert result.status == "proceed"
+    assert tuple(goal.goal_type for goal in result.goals) == ("knowledge.question_answer",)
+    assert result.resolved is not None
+    assert result.resolved.entity_refs == []
+    assert result.scope_intent is not None
+    assert result.scope_intent.requested_resource_refs.selection_mode == selection_mode
+    assert result.grant is not None
+    assert "INTRODUCTION_KNOWLEDGE_QUERY" in result.reason_codes
+    assert "KNOWLEDGE_CONSTRAINT_FAST_PATH" in result.reason_codes
+    assert "EXPLICIT_KNOWLEDGE_GOAL_OVERRIDE" in result.reason_codes
+    assert model.calls == []
+
+
+@pytest.mark.parametrize("selection_mode", ["auto", "all_authorized"])
+def test_explicit_knowledge_workspace_uses_fast_path_without_semantic_model(
+    selection_mode: str,
+) -> None:
+    query = "介绍一下东华能源"
+    model = _Model(AssertionError("explicit knowledge routing must not call the model"))
+
+    result = _service(model, agent_registry_name="agent_run_registry.smoke.yaml").route(
+        packet=_packet(query, workspace_mode="knowledge"),
+        envelope=_envelope(
+            query,
+            workspace_preference="knowledge",
+            requested_resources=RequestedResources(selection_mode=selection_mode),
+        ),
+    )
+
+    assert result.status == "proceed"
+    assert tuple(goal.goal_type for goal in result.goals) == ("knowledge.question_answer",)
+    assert "KNOWLEDGE_CONSTRAINT_FAST_PATH" in result.reason_codes
+    assert "EXPLICIT_KNOWLEDGE_GOAL_OVERRIDE" in result.reason_codes
+    assert model.calls == []
+
+
+def test_first_session_turn_uses_initial_context_packet_artifact_revision() -> None:
+    query = "\u4ecb\u7ecd\u4e00\u4e0b\u4e1c\u534e\u80fd\u6e90"
     model = _Model(
         {
-            "workspace_candidate": "knowledge",
-            "task_candidate": "answer knowledge question",
-            "intent_families": ["enterprise_knowledge"],
+            "workspace_candidate": "business",
+            "task_candidate": "analyze company",
+            "intent_families": ["descriptive_analysis"],
             "intent_subtypes": [],
-            "entity_mentions": ["PP"],
+            "entity_mentions": ["\u4e1c\u534e\u80fd\u6e90"],
             "time_expression": None,
             "goal_candidates": [],
             "desired_output": "answer",
@@ -934,19 +988,32 @@ def test_auto_unscoped_knowledge_request_still_clarifies_unregistered_entity() -
             "confidence": 0.97,
         }
     )
-
-    result = _service(model, agent_registry_name="agent_run_registry.smoke.yaml").route(
-        packet=_packet(query),
-        envelope=_envelope(
-            query,
-            workspace_preference="auto",
-            requested_resources=RequestedResources(),
-        ),
+    envelope = _envelope(
+        query,
+        workspace_preference="auto",
+        requested_resources=RequestedResources(selection_mode="all_authorized"),
+    ).model_copy(
+        update={
+            "conversation_context": ConversationContext(
+                conversation_session_id="session-1",
+                message_store_revision=0,
+            )
+        }
     )
+    goal_registry, _ = _registries()
 
-    assert result.status == "clarify"
-    assert result.missing_requirements == ("entity",)
-    assert result.grant is None
+    result = RoutePlanService(
+        goal_routing=_service(model, agent_registry_name="agent_run_registry.smoke.yaml"),
+        validator=RoutePlanValidator(goal_registry),
+        clarification=None,
+        pending_enabled=False,
+        clock=lambda: NOW,
+    ).plan(packet=_packet(query), envelope=envelope)
+
+    assert result.status == "planned"
+    assert result.plan is not None
+    assert result.plan.request_ref.context_packet_revision == 1
+    assert envelope.conversation_context.message_store_revision == 0
 
 
 def test_auto_workspace_does_not_bypass_missing_report_scope() -> None:
@@ -1117,13 +1184,16 @@ def test_business_identifier_constrains_slot_without_dropping_knowledge_goal() -
     assert intent.route == "hybrid"
 
 
-def test_identifier_field_lookup_does_not_require_analytics_time_scope() -> None:
+@pytest.mark.parametrize("entity_mentions", [[], ["RD3601803140042"]])
+def test_identifier_field_lookup_does_not_require_analytics_time_scope(
+    entity_mentions: list[str],
+) -> None:
     query = "查询订单 RD3601803140042 的记录，输出数量和销售单价"
     semantic_response = {
         "workspace_candidate": "business",
         "task_candidate": "business_lookup",
         "capability_candidates": [],
-        "entity_mentions": [],
+        "entity_mentions": entity_mentions,
         "time_expression": None,
         "goal_candidates": [
             {
@@ -1163,7 +1233,10 @@ def test_identifier_field_lookup_does_not_require_analytics_time_scope() -> None
     assert "UNSUPPORTED_ANALYTICS_GOAL_REMOVED" in result.reason_codes
 
 
-def test_brand_field_lookup_does_not_require_analytics_time_scope() -> None:
+@pytest.mark.parametrize("entity_mentions", [[], ["T03"]])
+def test_brand_field_lookup_does_not_require_analytics_time_scope(
+    entity_mentions: list[str],
+) -> None:
     query = (
         "查询牌号 T03 的订单/销售记录，输出成交方式、数量、销售单价、销售总额、采购单价、采购总额"
     )
@@ -1171,7 +1244,7 @@ def test_brand_field_lookup_does_not_require_analytics_time_scope() -> None:
         "workspace_candidate": "business",
         "task_candidate": "business_lookup",
         "capability_candidates": [],
-        "entity_mentions": [],
+        "entity_mentions": entity_mentions,
         "time_expression": None,
         "goal_candidates": [
             {
@@ -1985,3 +2058,37 @@ class _Sink:
 
     def record_audit(self, _record) -> None:
         return None
+
+
+def test_v2_candidate_cannot_fall_into_v1_taxonomy_or_authorization() -> None:
+    query = "查订单 RD12345678"
+    model = _Model(
+        {
+            "schema_version": "understanding-candidate.v2",
+            "workspace_candidate": "business",
+            "task_candidate": "lookup",
+            "intent_families": ["business_lookup"],
+            "goal_candidates": [
+                {
+                    "candidate_id": "g1",
+                    "ordinal": 1,
+                    "goal_type": "business.order.lookup",
+                    "objective": query,
+                    "standalone_query": query,
+                    "requirement_span": {"start": 0, "end": len(query)},
+                    "output_intent": "answer",
+                    "confidence": 0.95,
+                }
+            ],
+            "unmapped_requirements": [],
+            "deliverable_spec": {"response_mode": "answer_only"},
+            "confidence": 0.95,
+        }
+    )
+    result = _service(model, understanding_version="v2").route(
+        packet=_packet(query), envelope=_envelope(query)
+    )
+    assert result.status == "reject"
+    assert result.reason_codes == ("MULTI_GOAL_ROUTE_PLAN_UNAVAILABLE",)
+    assert result.goals == ()
+    assert result.grant is None

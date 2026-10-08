@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from "vue";
+import { computed, onMounted, ref, watch } from "vue";
 import type { AuditRecord, QueryActor, QueryLogRecord } from "@/types/observability";
 
 import {
@@ -44,6 +44,8 @@ const actors = ref<QueryActor[]>([]);
 const actorsMessage = ref("");
 let loadVersion = 0;
 const selectedRequestId = ref<string | null>(null);
+const conversationExpanded = ref(false);
+watch(selectedRequestId, () => { conversationExpanded.value = false; });
 const activeView = ref<"diagnostics" | "comparison" | "quality">("diagnostics");
 // P2-1: detail endpoint join — the audit rows sharing this request_id.
 // Client-side aggregates above stay as-is; this is additive real evidence.
@@ -58,7 +60,7 @@ const snapshotMessage = ref("");
 const operationReview = ref<OperationReviewV1 | null>(null);
 const reviewState = ref<"idle" | "loading" | "ready" | "error" | "permission-denied">("idle");
 const reviewMessage = ref("");
-const MAX_ANOMALY_ROWS = 8;
+const requestScope = ref<"anomalies" | "all">("anomalies");
 
 const selectedRecord = computed(
   () => records.value.find((record) => record.request_id === selectedRequestId.value) ?? null,
@@ -125,6 +127,8 @@ const anomalyRecords = computed(() => {
         record.latency_ms >= p75,
     );
 });
+
+const requestQueue = computed(() => requestScope.value === "all" ? filteredRecords.value : anomalyRecords.value);
 
 const selectedSeverity = computed(() => {
   const record = selectedRecord.value;
@@ -334,7 +338,7 @@ function formatTime(value: string): string {
 </script>
 
 <template>
-  <div>
+  <div class="traces-page">
     <ConsolePageHeader
       crumb="工作台"
       title="线上 Trace 诊断"
@@ -439,29 +443,40 @@ function formatTime(value: string): string {
           </div>
         </section>
 
-        <section v-if="selectedRecord" class="panel conversation-panel" aria-label="问答记录">
+        <section v-if="selectedRecord" class="panel conversation-panel" :class="{ 'is-expanded': conversationExpanded }" aria-label="问答记录">
           <h3>问答记录 · {{ actorLabel(selectedRecord) }}</h3>
+          <div id="trace-conversation-content" class="conversation-content" tabindex="0" aria-label="问题与回答内容">
           <p v-if="detailLoading" role="status">正在加载完整问答...</p>
           <template v-else>
             <h4>问题</h4>
-            <p>{{ conversation?.question || selectedRecord.standalone_query || "未保存问题" }}</p>
+            <p class="conversation-question">{{ conversation?.question || selectedRecord.standalone_query || "未保存问题" }}</p>
             <h4>{{ conversation ? "回答" : "回答摘要" }}</h4>
-            <p>{{ conversation?.answer || selectedRecord.answer_preview || "未保存回答" }}</p>
+            <p class="conversation-answer">{{ conversation?.answer || selectedRecord.answer_preview || "未保存回答" }}</p>
             <small v-if="!conversation">此记录未关联可读取的完整会话，当前仅展示日志摘要。</small>
           </template>
+          </div>
+          <footer class="conversation-actions">
+            <button type="button" :aria-expanded="conversationExpanded" aria-controls="trace-conversation-content" @click="conversationExpanded = !conversationExpanded">
+              {{ conversationExpanded ? "收起" : "展开全部信息" }}
+            </button>
+          </footer>
         </section>
 
         <div class="trace-workbench">
           <section class="panel request-panel">
             <div class="panel-title">
               <div>
-                <h3>异常请求队列</h3>
-                <p>显示 {{ Math.min(anomalyRecords.length, MAX_ANOMALY_ROWS) }} 条，可滚动查看 {{ anomalyRecords.length }} 条</p>
+                <h3>{{ requestScope === 'anomalies' ? '异常请求队列' : '全部请求队列' }}</h3>
+                <p role="status">共 {{ requestQueue.length }} 条，可滚动查看</p>
               </div>
             </div>
-            <div class="request-list">
+            <div class="request-scope" role="group" aria-label="请求队列范围">
+              <button type="button" :aria-pressed="requestScope === 'anomalies'" @click="requestScope = 'anomalies'">异常请求 <span>{{ anomalyRecords.length }}</span></button>
+              <button type="button" :aria-pressed="requestScope === 'all'" @click="requestScope = 'all'">全部请求 <span>{{ filteredRecords.length }}</span></button>
+            </div>
+            <div class="request-list" :key="requestScope">
               <button
-                v-for="record in anomalyRecords"
+                v-for="record in requestQueue"
                 :key="record.request_id"
                 type="button"
                 class="request-row"
@@ -469,12 +484,13 @@ function formatTime(value: string): string {
                 @click="selectRecord(record)"
               >
                 <div>
-                  <strong>{{ record.standalone_query || record.answer_preview || record.request_id }}</strong>
-                  <span>{{ actorLabel(record) }}</span>
-                  <span>{{ formatTime(record.ts) }} · {{ record.route }} · {{ record.query_type }}</span>
+                  <strong :title="record.standalone_query || record.answer_preview || record.request_id">{{ record.standalone_query || record.answer_preview || record.request_id }}</strong>
+                  <span :title="actorLabel(record)">{{ actorLabel(record) }}</span>
+                  <span :title="`${formatTime(record.ts)} · ${record.route} · ${record.query_type}`">{{ formatTime(record.ts) }} · {{ record.route }} · {{ record.query_type }}</span>
                 </div>
-                <b>{{ record.latency_ms }} ms</b>
+                <b :title="latencyLabel(record)">{{ record.record_source === 'session_history' ? '耗时未知' : latencyLabel(record) }}</b>
               </button>
+              <p v-if="!requestQueue.length" class="request-empty" role="status">{{ requestScope === 'anomalies' ? '当前筛选下没有异常请求，可切换全部请求查看。' : '没有符合筛选条件的请求。' }}</p>
             </div>
           </section>
 
@@ -524,40 +540,7 @@ function formatTime(value: string): string {
               </ol>
             </div>
 
-            <div class="table-wrap">
-              <table>
-                <thead>
-                  <tr>
-                    <th>Time</th>
-                    <th>提问账号</th>
-                    <th>问题 / Request</th>
-                    <th>Route</th>
-                    <th>Hits</th>
-                    <th>Latency</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  <tr
-                    v-for="record in filteredRecords"
-                    :key="record.request_id"
-                    :class="{ active: selectedRecord?.request_id === record.request_id }"
-                    @click="selectRecord(record)"
-                  >
-                    <td>{{ formatTime(record.ts) }}</td>
-                    <td>{{ actorLabel(record) }}</td>
-                    <td class="question-cell">
-                      <span>{{ record.standalone_query || "历史记录未保存问题" }}</span>
-                      <small class="mono" :title="record.request_id">{{ record.request_id }}</small>
-                    </td>
-                    <td><span class="route-pill">{{ record.route }}</span></td>
-                    <td v-if="record.record_source === 'session_history'">未记录</td>
-                    <td v-else>T{{ record.table_fact_hits }} / V{{ record.vector_hits }} / R{{ record.rerank_hits }}</td>
-                    <td>{{ latencyLabel(record) }}</td>
-                  </tr>
-                </tbody>
-              </table>
-              <p v-if="!filteredRecords.length" class="filter-note">没有符合筛选条件的请求。</p>
-            </div>
+
           </section>
 
           <aside class="panel evidence-panel">
@@ -664,6 +647,10 @@ function formatTime(value: string): string {
 </template>
 
 <style scoped>
+.traces-page {
+  min-width: 0;
+}
+
 .trace-view-tabs {
   display: grid;
   grid-template-columns: repeat(3, minmax(220px, 1fr));
@@ -845,9 +832,9 @@ select {
   --trace-request-card-height: 74px;
   --trace-request-card-gap: 10px;
   --trace-request-list-height: 662px;
-  --trace-panel-height: 760px;
+  --trace-panel-height: clamp(680px, 78dvh, 1080px);
   display: grid;
-  grid-template-columns: minmax(220px, 250px) minmax(0, 1fr) minmax(270px, 320px);
+  grid-template-columns: clamp(280px, 22%, 480px) minmax(0, 1.7fr) minmax(320px, 1fr);
   gap: var(--console-section-gap);
   align-items: start;
   min-height: 0;
@@ -858,12 +845,26 @@ select {
 .evidence-panel {
   box-sizing: border-box;
   height: var(--trace-panel-height);
+  min-width: 0;
+  min-height: 0;
 }
 
 .request-panel,
 .span-panel {
   display: flex;
   flex-direction: column;
+}
+
+.span-panel {
+  overflow-y: auto;
+  overflow-x: hidden;
+}
+
+.span-panel,
+.evidence-panel { scrollbar-gutter: stable; overscroll-behavior: contain; }
+
+.span-panel > * {
+  flex-shrink: 0;
 }
 
 .panel-title {
@@ -889,30 +890,43 @@ select {
 .request-list {
   display: grid;
   grid-auto-rows: var(--trace-request-card-height);
-  flex: 0 0 auto;
+  flex: 1 1 auto;
   gap: var(--trace-request-card-gap);
   height: var(--trace-request-list-height);
   min-height: 0;
   overflow-y: auto;
+  overflow-x: hidden;
   scrollbar-gutter: stable;
 }
+
+.request-scope { display: flex; flex: none; gap: 4px; padding: 4px; margin-bottom: 12px; border-radius: 9px; background: var(--console-surface-subtle); }
+.request-scope button { flex: 1; min-width: 0; border: 1px solid transparent; border-radius: 7px; padding: 7px 4px; background: transparent; color: var(--console-text-secondary); font-size: 12px; cursor: pointer; white-space: nowrap; }
+.request-scope button[aria-pressed="true"] { background: var(--console-primary-soft); border-color: var(--console-primary); color: var(--console-primary); font-weight: 700; }
+.request-scope button:focus-visible { outline: 2px solid var(--console-primary); outline-offset: 2px; }
+.request-scope span { margin-left: 3px; font-variant-numeric: tabular-nums; }
+.request-empty { margin: 0; padding: 14px 6px; font-size: 13px; line-height: 1.6; color: var(--console-text-muted); }
 
 .request-row {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
-  gap: 12px;
-  min-height: var(--trace-request-card-height);
+  gap: 8px;
+  box-sizing: border-box;
+  height: var(--trace-request-card-height);
+  min-height: 0;
+  min-width: 0;
+  overflow: hidden;
   width: 100%;
-  padding: 10px 12px;
+  padding: 8px 10px;
   text-align: left;
   background: #fff;
   border: 1px solid var(--console-border);
   border-radius: 11px;
-  transition: transform 0.15s ease, border-color 0.15s ease, background 0.15s ease;
+  transition: border-color 0.15s ease, background 0.15s ease;
 }
+.request-row > div { min-width: 0; overflow: hidden; }
+.request-row:focus-visible { outline: 2px solid var(--console-primary); outline-offset: -2px; }
 
 .request-row:hover {
-  transform: translateY(-1px);
   background: #fbfaf5;
   border-color: var(--console-border-strong);
 }
@@ -927,21 +941,29 @@ select {
   overflow: hidden;
   color: var(--console-text-primary);
   font-size: 14px;
-  line-height: 1.45;
+  line-height: 18px;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .request-row span {
   display: block;
-  margin-top: 5px;
+  margin-top: 3px;
   color: var(--console-text-muted);
   font-size: 12px;
+  line-height: 14px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .request-row b {
   color: var(--console-primary);
   font-size: 13px;
+  max-width: 80px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .timeline {
@@ -1042,30 +1064,6 @@ select {
   font-size: 15px;
 }
 
-.table-wrap {
-  flex: 1 1 auto;
-  height: auto;
-  min-height: 0;
-  margin-block: 0;
-  overflow: auto;
-  border: 1px solid var(--console-border);
-  border-radius: 11px;
-}
-
-table {
-  width: 100%;
-  min-width: 840px;
-  border-collapse: collapse;
-  font-size: 13px;
-  table-layout: fixed;
-}
-
-.question-cell span,
-.question-cell small {
-  display: block;
-  overflow-wrap: anywhere;
-}
-
 .filter-note {
   grid-column: 1 / -1;
   color: var(--console-text-secondary);
@@ -1074,33 +1072,27 @@ table {
 
 .conversation-panel {
   margin-bottom: var(--console-section-gap);
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  height: 300px;
+  overflow: hidden;
 }
+.conversation-panel > h3 { flex: none; margin: 0 0 14px; font-size: 17px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.conversation-content { flex: 1; min-height: 0; overflow: hidden; }
+.conversation-content h4 { margin: 0 0 6px; font-size: 13px; }
+.conversation-content p { margin: 0 0 12px; font-size: 13px; line-height: 1.6; }
+.conversation-panel:not(.is-expanded) .conversation-question { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.conversation-panel:not(.is-expanded) .conversation-answer { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; overflow: hidden; }
+.conversation-panel.is-expanded { height: auto; }
+.conversation-panel.is-expanded .conversation-content { flex: none; max-height: min(60vh, 640px); overflow-y: auto; overscroll-behavior: contain; scrollbar-gutter: stable; }
+.conversation-actions { display: flex; flex: none; justify-content: flex-end; padding-top: 10px; margin-top: 8px; border-top: 1px solid var(--console-border); }
+.conversation-actions button { cursor: pointer; padding: 6px 12px; border: 1px solid var(--console-border-strong); border-radius: 8px; background: var(--console-primary-soft); color: var(--console-primary); font-size: 12px; }
+.conversation-actions button:focus-visible, .conversation-content:focus-visible { outline: 2px solid var(--console-primary); outline-offset: 2px; }
 
 .conversation-panel p {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
-}
-
-th,
-td {
-  padding: 11px 13px;
-  text-align: left;
-  border-bottom: 1px solid var(--console-border);
-  vertical-align: top;
-}
-
-th {
-  color: var(--console-text-secondary);
-  background: #fbfaf5;
-}
-
-tbody tr {
-  cursor: pointer;
-}
-
-tbody tr:hover,
-tbody tr.active {
-  background: var(--console-primary-soft);
 }
 
 .mono {
@@ -1108,16 +1100,6 @@ tbody tr.active {
   font-family: "Cascadia Mono", Consolas, monospace;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-
-.route-pill {
-  display: inline-flex;
-  padding: 3px 8px;
-  color: var(--console-primary);
-  background: var(--console-primary-soft);
-  border-radius: 999px;
-  font-size: 11px;
-  font-weight: 700;
 }
 
 .evidence-panel {
@@ -1328,13 +1310,11 @@ dd {
   }
 
   .request-list {
-    overflow: visible;
+    overflow-y: auto;
+    overflow-x: hidden;
   }
 
-  .table-wrap {
-    height: min(344px, 55vh);
-    margin-block: 0;
-  }
+
 }
 
 @media (max-width: 1500px) {
@@ -1374,10 +1354,4 @@ dd {
   }
 }
 
-@media (min-width: 1680px) {
-  .trace-workbench {
-    grid-template-columns: minmax(280px, 330px) minmax(0, 1fr) minmax(320px, 380px);
-  }
-
-}
 </style>

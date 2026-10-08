@@ -256,8 +256,7 @@ def test_identifier_hybrid_flag_defaults_off_and_local_profile_enables_it(monkey
         (root / "apps/api/config/application.example.yaml").read_text(encoding="utf-8")
     )
     assert example["feature_flags"]["identifier_hybrid_retrieval"] is False
-    if local is not None:
-        assert local["feature_flags"]["identifier_hybrid_retrieval"] is True
+    assert local["feature_flags"]["identifier_hybrid_retrieval"] is True
 
 
 def test_exact_business_identifier_field_list_is_not_full_table_aggregation() -> None:

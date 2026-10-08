@@ -13,6 +13,7 @@ from app.domain.context.chat_attachment_job import (
     ChatAttachmentJobStore,
     ChatAttachmentJobTransitionConflict,
 )
+from app.domain.network_policy.contracts import ResolvedNetworkContextV1
 from app.infrastructure.persistence.db import SessionFactory
 from app.infrastructure.persistence.tables import ChatAttachmentJobEventRow, ChatAttachmentJobRow
 
@@ -37,7 +38,12 @@ class SqliteChatAttachmentJobStore(ChatAttachmentJobStore):
             if existing is not None:
                 _require_same_payload(existing, record)
                 return _record(existing), False
-            row = ChatAttachmentJobRow(**record.__dict__)
+            values = dict(record.__dict__)
+            context = values.pop("network_context")
+            row = ChatAttachmentJobRow(
+                **values,
+                network_context_json=context.model_dump_json() if context is not None else None,
+            )
             try:
                 session.add(row)
                 session.flush()
@@ -260,6 +266,10 @@ def _record(row: ChatAttachmentJobRow) -> ChatAttachmentJobRecord:
         expires_at=row.expires_at,
         worker_lease_expires_at=row.worker_lease_expires_at,
         revision=row.revision,
+        source_attachment_ref=row.source_attachment_ref,
+        network_context=ResolvedNetworkContextV1.model_validate_json(row.network_context_json)
+        if row.network_context_json is not None
+        else None,
     )
 
 
@@ -271,13 +281,26 @@ def _require_same_payload(
         existing.content_type,
         existing.size_bytes,
         existing.content_sha256,
+        existing.source_attachment_ref,
     ) != (
         requested.file_name,
         requested.content_type,
         requested.size_bytes,
         requested.content_sha256,
+        requested.source_attachment_ref,
     ):
         raise ChatAttachmentJobConflict("correlation id was reused with different content")
+    retained = _record(existing).network_context
+    if (
+        retained.model_dump(exclude={"request_id", "trace_id"}) if retained is not None else None
+    ) != (
+        requested.network_context.model_dump(exclude={"request_id", "trace_id"})
+        if requested.network_context is not None
+        else None
+    ):
+        raise ChatAttachmentJobConflict(
+            "correlation id was reused with a different network context"
+        )
 
 
 def _validate_transition(

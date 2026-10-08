@@ -12,6 +12,7 @@ from app.domain.db.executor import InMemorySqlExecutor
 from app.domain.db.result_policy import apply_result_policy
 from app.domain.db.sql_builder import SqlQuery
 from app.domain.db.models import DbResultDTO
+from app.tests.audit_fakes import RecordingAuditSink
 
 
 def test_catalog_rejects_select_star():
@@ -36,6 +37,7 @@ def test_db_service_denies_role_before_executor_runs():
         _ExplodingExecutor(),
         catalog=build_query_catalog(_config_with_catalog(_order_catalog_item(roles=["admin"]))),
         default_role="sales",
+        observability_sink=RecordingAuditSink(),
     )
 
     result = service.query("订单 RD0792504250068 详情")
@@ -71,6 +73,7 @@ def test_db_service_uses_configured_catalog_query():
     service = DbService(
         InMemorySqlExecutor({("sales_order", "RD0792504250068"): [["RD0792504250068"]]}),
         catalog=build_query_catalog(_config_with_catalog(_order_catalog_item())),
+        observability_sink=RecordingAuditSink(),
     )
 
     result = service.query("订单 RD0792504250068 详情")

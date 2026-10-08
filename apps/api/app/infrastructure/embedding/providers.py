@@ -8,6 +8,9 @@ path/name and install the optional embedding dependency.
 
 from __future__ import annotations
 
+from app.domain.network_policy.errors import EgressPolicyDenied
+from app.infrastructure.llm.model_runtime_scope import require_legacy_model_access
+
 import json
 import logging
 import threading
@@ -79,6 +82,7 @@ class ZhipuEmbeddingProvider:
             },
             method="POST",
         )
+        require_legacy_model_access()
         try:
             with urllib.request.urlopen(request, timeout=self._config.timeout_seconds) as response:
                 payload = json.loads(response.read().decode("utf-8"))
@@ -129,6 +133,7 @@ class SentenceTransformerEmbeddingProvider:
         clean_texts = [str(text or "") for text in texts]
         if not clean_texts:
             return []
+        require_legacy_model_access()
         with self._inference_lock:
             embeddings = self._model_instance().encode(
                 clean_texts,
@@ -158,6 +163,8 @@ class SentenceTransformerEmbeddingProvider:
                 device=self._config.device,
                 local_files_only=self._config.local_files_only,
             )
+        except EgressPolicyDenied:
+            raise
         except Exception as exc:
             raise EmbeddingError(f"local embedding model load failed: {exc}") from exc
         return self._model
@@ -177,6 +184,8 @@ class FallbackEmbeddingProvider:
     def embed_documents(self, texts: list[str]) -> list[list[float]]:
         try:
             return self._primary.embed_documents(texts)
+        except EgressPolicyDenied:
+            raise
         except Exception as exc:
             logger.warning("embedding primary failed; falling back to local provider: %s", exc)
             return self._fallback.embed_documents(texts)
@@ -184,6 +193,8 @@ class FallbackEmbeddingProvider:
     def embed_query(self, text: str) -> list[float]:
         try:
             return self._primary.embed_query(text)
+        except EgressPolicyDenied:
+            raise
         except Exception as exc:
             logger.warning("embedding primary failed; falling back to local provider: %s", exc)
             return self._fallback.embed_query(text)

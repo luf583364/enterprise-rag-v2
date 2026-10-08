@@ -96,11 +96,12 @@ test("home modules use the wide canvas and collapse cleanly", async ({ page }) =
   await page.setViewportSize({ width: 1920, height: 1080 });
   await page.goto("/");
 
-  await expect(page.getByRole("heading", { name: /您好，张三/ })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "工作台", exact: true })).toBeVisible();
+  await expect(page.getByText("您好，张三", { exact: true })).toBeVisible();
   const content = page.locator(".home-content");
   const recent = page.locator(".recent-card");
   const knowledge = page.locator(".knowledge-card");
-  await expect(page.getByRole("button", { name: /文件解读/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: "进入对话上传", exact: true })).toBeVisible();
   await expect(knowledge.getByText("人力资源与行政制度知识库")).toBeVisible();
 
   const desktop = await Promise.all([
@@ -110,15 +111,16 @@ test("home modules use the wide canvas and collapse cleanly", async ({ page }) =
   ]);
   expect(desktop.every(Boolean)).toBe(true);
   expect(desktop[0]!.width).toBeGreaterThan(1400);
-  expect(desktop[1]!.y).toBeCloseTo(desktop[2]!.y, 0);
-  expect(desktop[1]!.height).toBeCloseTo(desktop[2]!.height, 0);
-  expect(desktop[1]!.width).toBeCloseTo(desktop[2]!.width, 0);
+  expect(desktop[1]!.x + desktop[1]!.width).toBeLessThan(desktop[2]!.x);
+  expect(desktop[1]!.width).toBeGreaterThan(desktop[2]!.width);
+  expect(desktop[2]!.y).toBeLessThan(desktop[1]!.y);
+  expect(desktop[2]!.x + desktop[2]!.width).toBeLessThanOrEqual(desktop[0]!.x + desktop[0]!.width + 1);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(1920);
 
-  await page.setViewportSize({ width: 1100, height: 900 });
+  await page.setViewportSize({ width: 900, height: 900 });
   const compact = await Promise.all([recent.boundingBox(), knowledge.boundingBox()]);
   expect(compact.every(Boolean)).toBe(true);
   expect(compact[1]!.y).toBeGreaterThan(compact[0]!.y + compact[0]!.height);
   expect(compact[0]!.width).toBeCloseTo(compact[1]!.width, 0);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(1100);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(900);
 });

@@ -236,13 +236,15 @@ def test_operations_build_with_embedding_survives_restart_and_semantic_search(
 
     built = operations.build_profile_index(
         KnowledgeBaseProfileIndexBuildOperationRequest(
+            model_access_snapshot_id="snapshot-1",
+            network_mode="connected",
             members=tuple(
                 ProfileIndexMember(
                     kb_id=profile.kb_id,
                     profile_version_id=profile.profile_version_id,
                 )
                 for profile in profiles
-            )
+            ),
         ),
         actor_id=formal_actor.actor_id,
         role=formal_actor,

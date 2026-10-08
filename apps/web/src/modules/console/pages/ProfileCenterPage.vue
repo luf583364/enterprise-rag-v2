@@ -669,7 +669,7 @@ function formatDateParts(date: Date, timeZone: string): string {
   height: 72px;
   border-radius: 999px;
   background: linear-gradient(145deg, #dceee6, #f4f8f4);
-  color: var(--console-primary);
+  color: var(--console-primary-ink);
   font-size: 29px;
   font-weight: 800;
 }
@@ -753,7 +753,7 @@ dd {
   width: 260px;
   border: 0;
   background: var(--console-primary);
-  color: #fff;
+  color: var(--c-on-brand);
   justify-self: center;
 }
 
@@ -1011,7 +1011,7 @@ select {
 }
 
 .operation-card a {
-  color: var(--console-primary);
+  color: var(--console-primary-ink);
   font-size: 13px;
   text-decoration: none;
 }

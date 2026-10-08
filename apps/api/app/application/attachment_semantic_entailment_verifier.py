@@ -9,6 +9,7 @@ from typing import Callable, Literal
 
 from pydantic import Field, ValidationError, model_validator
 
+from app.application.attachment_semantic_failures import attachment_semantic_failure_reason
 from app.domain.agent_run.analysis_candidates import CandidateClaimV1
 from app.domain.agent_run.analysis_verification import SemanticVerificationDecisionV1
 from app.domain.agent_run.attachment_semantic_analysis_ports import (
@@ -150,21 +151,36 @@ class AttachmentSemanticEntailmentVerifier:
         try:
             raw = self._completion.complete(request)
         except Exception as exc:
+            reason_code = attachment_semantic_failure_reason(
+                exc,
+                timeout_reason="ATTACHMENT_SEMANTIC_VERIFIER_TIMEOUT",
+                unavailable_reason="ATTACHMENT_SEMANTIC_VERIFIER_PROVIDER_UNAVAILABLE",
+                typed_reasons={
+                    "MODEL_PROVIDER_REJECTED": "ATTACHMENT_SEMANTIC_VERIFIER_RESPONSE_INVALID",
+                    "MODEL_OUTPUT_TRUNCATED": "ATTACHMENT_SEMANTIC_VERIFIER_OUTPUT_BUDGET_EXCEEDED",
+                    "MODEL_STREAM_INCOMPLETE": "ATTACHMENT_SEMANTIC_VERIFIER_RESPONSE_INCOMPLETE",
+                    "MODEL_RESPONSE_TOO_LARGE": "ATTACHMENT_SEMANTIC_VERIFIER_OUTPUT_BUDGET_EXCEEDED",
+                    "MODEL_REQUEST_TOO_LARGE": "ATTACHMENT_SEMANTIC_VERIFIER_INPUT_BUDGET_EXCEEDED",
+                    "MODEL_INPUT_TOO_LARGE": "ATTACHMENT_SEMANTIC_VERIFIER_INPUT_BUDGET_EXCEEDED",
+                    "MODEL_SECRET_UNAVAILABLE": "ATTACHMENT_SEMANTIC_VERIFIER_SECRET_UNAVAILABLE",
+                    "MODEL_CONFIG_INVALID": "ATTACHMENT_SEMANTIC_VERIFIER_CONFIG_INVALID",
+                    "MODEL_CAPABILITY_MISSING": "ATTACHMENT_SEMANTIC_VERIFIER_CAPABILITY_MISSING",
+                },
+            )
             logger.warning(
                 "attachment semantic verifier provider unavailable "
                 "request_id=%s operation=%s provider=%s model=%s "
-                "timeout_ms=%s exception_type=%s",
+                "timeout_ms=%s exception_type=%s reason_code=%s",
                 request_id,
                 request.operation,
                 getattr(self._completion, "provider_id", "unknown"),
                 getattr(self._completion, "provider_version", "unknown"),
                 request.timeout_ms,
                 type(exc).__name__,
+                reason_code,
                 extra={"request_id": request_id},
             )
-            raise _VerificationProviderFailure(
-                "ATTACHMENT_SEMANTIC_VERIFIER_PROVIDER_UNAVAILABLE"
-            ) from exc
+            raise _VerificationProviderFailure(reason_code) from exc
         if _elapsed_ms(started_ns, self._clock()) >= max_duration_ms:
             raise _VerificationBudgetExceeded("semantic verification wall-clock budget exceeded")
         if not raw.strip():

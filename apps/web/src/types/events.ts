@@ -4,6 +4,7 @@
 // Do not redefine event shapes here — import them, so the contract stays single-source.
 export type * from "@shared/events";
 export type * from "@shared/chat";
+// Network preferences belong to ChatRequest HTTP fields, never to an SSE grant.
 
 // TableEvent.presentation and TableEvent.source are optional for wire compatibility.
 // The source object carries only a governed source identity, never connection details.
@@ -14,5 +15,5 @@ export type * from "@shared/chat";
 // AnswerViewModelV2 may include a ReportSnapshotV4-bound inline KPI summary;
 // legacy answer_delta stays intact and the SSE event name is unchanged.
 // RetrievalEvent.resource_selection is an authorized, payload-free Execution projection.
-// Temporary attachment Citations exist only in nested AnswerViewModelV1.citations;
-// the legacy CitationsEvent item shape stays unchanged.
+// Temporary attachment Citations exist only in nested AnswerViewModelV1.citations.
+// Legacy CitationsEvent also supports public_web with a validated HTTPS source_span.

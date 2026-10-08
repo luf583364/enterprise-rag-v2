@@ -43,6 +43,12 @@ Outcome：
 
 ## 3. Candidate Claim
 
+For the bounded document-inventory intent, `CandidateClaimV1.dimension_id` is an
+optional approved topic label from `AnalysisDirective.dimension_ids`. Each
+inventory Claim must cite one governed document identity and pass independent
+semantic verification. An absent value is omitted on the wire to preserve the
+legacy Candidate Claim hash. No source locator is copied into the Claim text.
+
 候选验证模式：
 
 - `exact_scalar`

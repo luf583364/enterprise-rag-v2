@@ -2,8 +2,11 @@ import type {
   ChatAttachmentCapabilityV1,
   ChatAttachmentItem,
   ChatAttachmentJobV1,
+  ChatAttachmentOriginalV1,
+  ChatAttachmentProcessV1,
   ChatAttachmentUploadResponse,
 } from "@/types/chatAttachments";
+import { networkReason } from "./networkPolicy";
 
 export interface ChatAttachmentUploadOptions {
   apiKey?: string;
@@ -45,13 +48,56 @@ export function createChatAttachmentJob(
   clientCorrelationId: string,
   options: ChatAttachmentUploadOptions = {},
 ): Promise<ChatAttachmentJobV1> {
+  return uploadMultipart<ChatAttachmentJobV1>("/api/chat/attachments/jobs", sessionId, file, options,
+    (payload) => payload.schema_version === "chat-attachment-job.v1" && Boolean(payload.job_id) && payload.session_id === sessionId,
+    clientCorrelationId);
+}
+
+export function uploadChatAttachmentOriginal(
+  sessionId: string,
+  file: File,
+  options: ChatAttachmentUploadOptions = {},
+): Promise<ChatAttachmentOriginalV1> {
+  return uploadMultipart<ChatAttachmentOriginalV1>("/api/chat/attachments/originals", sessionId, file, options,
+    (payload) => payload.schema_version === "chat-attachment-original.v1"
+      && payload.status === "uploaded" && payload.session_id === sessionId && Boolean(payload.attachment_ref));
+}
+
+export async function processChatAttachmentOriginal(
+  originalRef: string,
+  request: ChatAttachmentProcessV1,
+  options: ChatAttachmentUploadOptions = {},
+): Promise<ChatAttachmentJobV1> {
+  const response = await fetch(`/api/chat/attachments/originals/${encodeURIComponent(originalRef)}/jobs`, {
+    method: "POST",
+    headers: { ...requestHeaders(options.apiKey), "Content-Type": "application/json" },
+    credentials: "include",
+    signal: options.signal,
+    body: JSON.stringify(request),
+  });
+  if (!response.ok) throw new ChatAttachmentApiError(await readFetchError(response), response.status);
+  const payload = await response.json() as ChatAttachmentJobV1;
+  if (payload.schema_version !== "chat-attachment-job.v1" || !payload.job_id || payload.session_id !== request.session_id) {
+    throw new ChatAttachmentApiError("附件服务返回了无效响应", response.status);
+  }
+  return payload;
+}
+
+function uploadMultipart<T>(
+  url: string,
+  sessionId: string,
+  file: File,
+  options: ChatAttachmentUploadOptions,
+  valid: (payload: T) => boolean,
+  clientCorrelationId?: string,
+): Promise<T> {
   return new Promise((resolve, reject) => {
     const xhr = new XMLHttpRequest();
     const body = new FormData();
     body.append("session_id", sessionId);
-    body.append("client_correlation_id", clientCorrelationId);
+    if (clientCorrelationId) body.append("client_correlation_id", clientCorrelationId);
     body.append("file", file, file.name);
-    xhr.open("POST", "/api/chat/attachments/jobs");
+    xhr.open("POST", url);
     xhr.withCredentials = true;
     xhr.setRequestHeader("Accept", "application/json");
     if (options.apiKey) xhr.setRequestHeader("X-API-Key", options.apiKey);
@@ -65,8 +111,8 @@ export function createChatAttachmentJob(
         return;
       }
       try {
-        const payload = JSON.parse(xhr.responseText) as ChatAttachmentJobV1;
-        if (payload.schema_version !== "chat-attachment-job.v1" || !payload.job_id) {
+        const payload = JSON.parse(xhr.responseText) as T;
+        if (!valid(payload)) {
           throw new Error("invalid attachment job response");
         }
         resolve(payload);
@@ -82,7 +128,7 @@ export function createChatAttachmentJob(
     });
     if (options.signal) {
       if (options.signal.aborted) {
-        xhr.abort();
+        reject(new DOMException("附件上传已取消", "AbortError"));
         return;
       }
       options.signal.addEventListener("abort", () => xhr.abort(), { once: true });
@@ -215,8 +261,8 @@ export function uploadChatAttachment(
     if (options.signal) {
       // 信号在开始上传前已取消时，立即中止请求，不再发送文件。
       if (options.signal.aborted) {
-        // 主动触发 xhr 的 abort 事件，并由上方监听器结束 Promise。
-        xhr.abort();
+        // 尚未 send 时浏览器不保证触发 abort 事件，直接结束 Promise。
+        reject(new DOMException("附件上传已取消", "AbortError"));
         // 已取消的请求不应继续执行 send。
         return;
       }
@@ -293,13 +339,14 @@ async function readFetchError(response: Response): Promise<string> {
   if (!text) return `附件操作失败（${response.status}）`;
   try {
     const payload = JSON.parse(text) as {
-      detail?: string | { message?: string };
+      detail?: string | { message?: string; code?: string };
       message?: string;
     };
     if (typeof payload.detail === "string") return payload.detail;
     if (payload.detail && typeof payload.detail.message === "string") {
       return payload.detail.message;
     }
+    if (payload.detail && typeof payload.detail.code === "string") return attachmentErrorCode(payload.detail.code);
     if (typeof payload.message === "string") return payload.message;
   } catch {
     return text;
@@ -310,13 +357,14 @@ async function readFetchError(response: Response): Promise<string> {
 function readErrorMessage(xhr: XMLHttpRequest): string {
   try {
     const payload = JSON.parse(xhr.responseText) as {
-      detail?: string | { message?: string };
+      detail?: string | { message?: string; code?: string };
       message?: string;
     };
     if (typeof payload.detail === "string") return payload.detail;
     if (payload.detail && typeof payload.detail.message === "string") {
       return payload.detail.message;
     }
+    if (payload.detail && typeof payload.detail.code === "string") return attachmentErrorCode(payload.detail.code);
     if (typeof payload.message === "string") return payload.message;
   } catch {
     // Fall through to the status-based message.
@@ -324,4 +372,21 @@ function readErrorMessage(xhr: XMLHttpRequest): string {
   if (xhr.status === 413) return "文件超过上传大小限制";
   if (xhr.status === 415) return "暂不支持这种文件格式";
   return `附件上传失败（${xhr.status || "网络错误"}）`;
+}
+
+function attachmentErrorCode(code: string): string {
+  const messages: Record<string, string> = {
+    egress_source_denied: "等待管理员授权",
+    ATTACHMENT_MODEL_ACCESS_DENIED: "等待管理员授权",
+    ATTACHMENT_MODEL_UNAVAILABLE: "未配置可用的图片解析模型",
+    ATTACHMENT_SOURCE_AUTHORIZATION_REQUIRED: "文件尚未获得外发解析授权",
+    ATTACHMENT_ACCOUNT_PERMISSION_DENIED: "当前账号无附件解析权限",
+    ATTACHMENT_NOT_FOUND: "原件不存在或已不可访问",
+    ATTACHMENT_JOB_CONFLICT: "处理请求冲突，请刷新状态后重试",
+    ATTACHMENT_REQUEST_INVALID: "附件请求无效，请检查文件和当前会话",
+    ATTACHMENT_SERVICE_UNAVAILABLE: "附件处理服务暂不可用",
+    ATTACHMENT_TYPE_UNSUPPORTED: "暂不支持这种文件格式",
+    ATTACHMENT_TOO_LARGE: "文件超过上传大小限制",
+  };
+  return messages[code] ?? networkReason(code);
 }

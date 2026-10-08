@@ -2,12 +2,16 @@
 import { computed, nextTick, ref, watch } from "vue";
 
 import AppIcon from "@/components/AppIcon.vue";
+import AppSelect from "@/components/ui/AppSelect.vue";
 import type {
   ChatAttachmentDraft,
   DialogueSubmitPayload,
 } from "@/types/chatAttachments";
 import { UPLOAD_FILE_ACCEPT } from "@/utils/uploadFileValidation";
 import { chatAttachmentStageLabel } from "@/utils/chatAttachmentJobPresentation";
+import { Cloud, Globe, LockKeyhole } from "@lucide/vue";
+import { networkReason } from "@/api/networkPolicy";
+import type { AnswerMethod, AnswerMethodAvailabilityV1, AnswerModelOptionV1 } from "@shared/networkPolicy";
 
 const ACCEPTED_FILE_TYPES =
   `${UPLOAD_FILE_ACCEPT},image/png,image/jpeg,application/pdf`;
@@ -20,6 +24,13 @@ const props = withDefaults(
     placeholder?: string;
     hint?: string;
     attachments?: ChatAttachmentDraft[];
+    networkVisible?: boolean;
+    answerMethod?: AnswerMethod | null;
+    answerMethods?: AnswerMethodAvailabilityV1[];
+    answerModelId?: string | null;
+    answerModels?: AnswerModelOptionV1[];
+    networkBusy?: boolean;
+    networkError?: string;
   }>(),
   {
     modelValue: "",
@@ -28,6 +39,13 @@ const props = withDefaults(
     placeholder: "输入订单号、销售指标或其他业务问题...",
     hint: "问题会交给理解大脑统一分析。",
     attachments: () => [],
+    networkVisible: false,
+    answerMethod: null,
+    answerMethods: () => [],
+    answerModelId: null,
+    answerModels: () => [],
+    networkBusy: false,
+    networkError: "",
   },
 );
 
@@ -37,7 +55,46 @@ const emit = defineEmits<{
   filesSelected: [files: File[]];
   removeAttachment: [attachmentId: string];
   retryAttachment: [attachmentId: string];
+  answerMethod: [method: AnswerMethod];
+  answerModel: [modelEntryId: string];
+  refreshNetwork: [];
 }>();
+
+const methodMenu = ref<HTMLDetailsElement | null>(null);
+const methodLabels: Record<AnswerMethod, string> = { intranet: "内网问答", cloud: "云端问答", web_search: "联网搜索" };
+const methodHints: Record<AnswerMethod, string> = {
+  intranet: "内部知识与文件分析", cloud: "使用获准的外部模型", web_search: "查询公开网页与最新资料",
+};
+const selectedMethod = computed(() =>
+  props.answerMethods.find((method) => method.answer_method === props.answerMethod),
+);
+const selectedMethodScope = computed(() => {
+  if (!selectedMethod.value?.available) return "";
+  if (selectedMethod.value.answer_method === "intranet") return "仅使用内网服务";
+  const names = [...new Set(selectedMethod.value.recipients.map((item) => item.display_name))];
+  return names.length ? `将发送至 ${names.join("、")}` : "";
+});
+const canOpenMethodMenu = computed(() => !props.networkBusy && props.answerMethods.length > 0);
+const answerMethodLabel = computed(() => {
+  if (props.answerMethod) return methodLabels[props.answerMethod];
+  if (props.networkBusy) return "正在确认回答方式…";
+  if (!props.answerMethods.length) return "回答方式暂不可用";
+  if (props.answerMethods.every((method) => !method.available)) return "回答方式暂不可用";
+  return "选择回答方式";
+});
+function chooseMethod(method: AnswerMethod): void {
+  emit("answerMethod", method);
+  if (methodMenu.value) methodMenu.value.open = false;
+}
+function guardMethodMenu(event: MouseEvent): void {
+  if (!canOpenMethodMenu.value) event.preventDefault();
+}
+function closeMethodMenu(event: KeyboardEvent): void {
+  if (event.key !== "Escape" || !methodMenu.value) return;
+  methodMenu.value.open = false;
+  methodMenu.value.querySelector("summary")?.focus();
+  event.stopPropagation();
+}
 
 const textareaRef = ref<HTMLTextAreaElement | null>(null);
 const fileInputRef = ref<HTMLInputElement | null>(null);
@@ -51,7 +108,7 @@ const readyAttachments = computed(() =>
 );
 const hasPendingAttachments = computed(() =>
   props.attachments.some((attachment) =>
-    ["uploading", "processing"].includes(attachment.status),
+    ["uploading", "processing"].includes(attachment.status) || Boolean(attachment.originalRef && attachment.status !== "ready"),
   ),
 );
 const canSubmit = computed(
@@ -153,11 +210,11 @@ function hasFiles(event: DragEvent): boolean {
 function applyAttachmentAction(action: "summary" | "key-points" | "risks"): void {
   const names = readyAttachments.value.map((attachment) => attachment.name).join("、");
   if (!names) return;
-  const target = readyAttachments.value.length === 1 ? `文件：${names}` : `以下文件：${names}`;
+  const target = `文件（${names}）`;
   const prompts = {
     summary: `请分析${target}。请先给出结论，再按文件概览、核心发现和行动建议清晰排版。`,
-    "key-points": `请分析${target}。请先概括主题，再用编号提取关键要点，并标明可识别的页码或表格位置。`,
-    risks: `请分析${target}。请先给出风险结论，再按风险点、依据、影响和建议清晰排版。`,
+    "key-points": `请分析${target}，提取关键要点，按编号列出，并标注可识别的页码或表格位置。`,
+    risks: `请分析${target}，识别风险或异常，并按风险点、依据、影响和建议整理。`,
   } as const;
   emit("update:modelValue", prompts[action]);
   void nextTick(() => {
@@ -227,12 +284,12 @@ function fileType(name: string): string {
               {{ attachment.error || "上传失败" }}
             </small>
             <button
-              v-if="attachment.status === 'error' && attachment.canRefreshJob"
+              v-if="attachment.status === 'error' && (attachment.canRefreshJob || attachment.canReprocess)"
               class="retry-attachment"
               type="button"
               @click="emit('retryAttachment', attachment.id)"
             >
-              刷新状态
+              {{ attachment.canReprocess ? "重新处理" : "刷新状态" }}
             </button>
             <span v-if="attachment.status === 'uploading'" class="upload-track">
               <span :style="{ width: `${attachment.progress}%` }" />
@@ -277,12 +334,57 @@ function fileType(name: string): string {
             @click="openFilePicker"
           >
             <AppIcon name="paperclip" :size="21" />
+            <span v-if="networkVisible">上传文件</span>
           </button>
           <span v-if="isDragging" class="drop-prompt">松开即可上传</span>
-          <span v-else class="file-support">图片、PDF、Word、Excel 或文本</span>
+          <span v-else-if="!networkVisible" class="file-support">图片、PDF、Word、Excel 或文本</span>
+          <details
+            v-if="networkVisible"
+            ref="methodMenu"
+            class="answer-method-picker"
+            :class="{ disabled: !canOpenMethodMenu }"
+            @keydown="closeMethodMenu"
+          >
+            <summary
+              aria-label="回答方式"
+              :aria-disabled="!canOpenMethodMenu"
+              @click="guardMethodMenu"
+            >
+              <component :is="answerMethod === 'cloud' ? Cloud : answerMethod === 'web_search' ? Globe : LockKeyhole" :size="16" />
+              {{ answerMethodLabel }}
+              <AppIcon name="chevronDown" :size="14" />
+            </summary>
+            <div class="answer-method-menu" aria-label="选择回答方式">
+              <strong>回答方式</strong>
+              <button
+                v-for="method in answerMethods" :key="method.answer_method" type="button"
+                class="answer-method-option" :class="{ selected: answerMethod === method.answer_method }"
+                :disabled="networkBusy || !method.available" :aria-pressed="answerMethod === method.answer_method"
+                @click="chooseMethod(method.answer_method)"
+              >
+                <component :is="method.answer_method === 'cloud' ? Cloud : method.answer_method === 'web_search' ? Globe : LockKeyhole" :size="19" />
+                <span><b>{{ methodLabels[method.answer_method] }}</b>
+                  <small>{{ method.available ? methodHints[method.answer_method] : networkReason(method.reason_code) }}</small>
+                </span>
+                <AppIcon v-if="answerMethod === method.answer_method" name="check" :size="16" />
+              </button>
+              <p>{{ answerModels.length > 1 ? "已选择的回答模型从下一次发送开始生效。" : "模型由管理员配置，按任务自动选择。" }}</p>
+            </div>
+          </details>
+          <label v-if="answerModels.length > 1" class="answer-model-picker">
+            <span>回答模型</span>
+            <AppSelect
+              :model-value="answerModelId ?? ''"
+              :options="answerModels.map((model) => ({ value: model.model_entry_id, label: model.display_name }))"
+              :disabled="networkBusy || disabled || busy"
+              aria-label="回答模型"
+              @update:model-value="emit('answerModel', String($event))"
+            />
+          </label>
+          <span v-if="selectedMethodScope" class="method-scope">{{ selectedMethodScope }}</span>
         </div>
         <div class="composer-bottom-actions">
-          <span class="keyboard-hint"><kbd>Enter</kbd> 发送 / <kbd>Shift + Enter</kbd> 换行</span>
+          <span v-if="!networkVisible" class="keyboard-hint"><kbd>Enter</kbd> 发送 / <kbd>Shift + Enter</kbd> 换行</span>
           <button
             class="send-btn"
             type="submit"
@@ -291,10 +393,13 @@ function fileType(name: string): string {
             :aria-label="busy ? '正在处理' : '发送消息'"
           >
             <AppIcon :name="busy ? 'activity' : 'send'" :size="17" />
-            <span>{{ busy ? "处理中" : "发送" }}</span>
           </button>
         </div>
       </div>
+      <p v-if="networkError" class="network-error" role="alert">
+        <span>{{ networkError }}</span>
+        <button type="button" @click="emit('refreshNetwork')">重试</button>
+      </p>
       <p class="sr-only" role="status" aria-live="polite">{{ attachmentStatusAnnouncement }}</p>
     </form>
   </footer>
@@ -304,31 +409,31 @@ function fileType(name: string): string {
 .dialogue-composer {
   flex: none;
   background: transparent;
-  padding: 14px 34px 30px;
+  padding: 14px var(--workspace-pad-x) 30px;
 }
 
 .composer-card {
   position: relative;
-  width: min(100%, 1040px);
+  width: min(100%, var(--chat-content-width));
   margin: 0 auto;
-  overflow: hidden;
-  border: 1px solid rgba(36, 47, 40, 0.13);
-  border-radius: 18px;
-  background: rgba(255, 254, 250, 0.98);
-  box-shadow: 0 18px 46px rgba(36, 35, 31, 0.085);
+  overflow: visible;
+  border: 1px solid var(--c-border-strong);
+  border-radius: 24px;
+  background: var(--c-surface-soft);
+  box-shadow: var(--panel-shadow);
   padding: 18px 20px 14px;
 }
 
 .composer-card:focus-within {
-  border-color: rgba(47, 123, 93, 0.42);
-  box-shadow: 0 18px 46px rgba(36, 35, 31, 0.085);
+  border-color: var(--c-brand-link);
+  box-shadow: var(--panel-shadow);
 }
 
 .composer-card.is-dragging {
   border-color: var(--c-brand);
-  background: linear-gradient(180deg, #f5fbf8 0%, #fffefa 100%);
+  background: var(--c-brand-soft);
   box-shadow:
-    inset 0 0 0 2px rgba(47, 109, 85, 0.12),
+    inset 0 0 0 2px rgba(var(--c-brand-rgb), 0.12),
     0 20px 48px rgba(36, 35, 31, 0.09);
 }
 
@@ -352,7 +457,7 @@ textarea:focus-visible {
 }
 
 textarea::placeholder {
-  color: #999f9a;
+  color: var(--c-text-muted);
 }
 
 .attachment-list {
@@ -372,7 +477,7 @@ textarea::placeholder {
   min-width: 0;
   border: 1px solid var(--c-border);
   border-radius: 11px;
-  background: #f8f6ef;
+  background: var(--c-surface-2);
   padding: 8px 8px 8px 9px;
 }
 
@@ -392,8 +497,8 @@ textarea::placeholder {
   width: 40px;
   height: 40px;
   border-radius: 9px;
-  background: #ffffff;
-  color: var(--c-brand);
+  background: var(--c-surface);
+  color: var(--c-brand-link);
   box-shadow: inset 0 0 0 1px rgba(36, 47, 40, 0.08);
 }
 
@@ -434,7 +539,7 @@ textarea::placeholder {
   border: 0;
   background: transparent;
   padding: 0;
-  color: var(--c-brand);
+  color: var(--c-brand-link);
   font-size: 10px;
 }
 
@@ -442,7 +547,7 @@ textarea::placeholder {
   height: 3px;
   overflow: hidden;
   border-radius: 999px;
-  background: rgba(47, 109, 85, 0.12);
+  background: rgba(var(--c-brand-rgb), 0.12);
 }
 
 .upload-track > span {
@@ -461,6 +566,27 @@ textarea::placeholder {
   background: transparent;
   color: var(--c-text-sub);
 }
+
+.paperclip-btn:has(span) { display: flex; width: auto; gap: 7px; white-space: nowrap; font-size: 12px; }
+.answer-method-picker { position: relative; }
+.answer-method-picker summary { display: flex; align-items: center; gap: 7px; list-style: none; cursor: pointer; border: 1px solid var(--c-border); border-radius: 999px; padding: 8px 11px; color: var(--c-text); font-size: 12px; white-space: nowrap; }
+.answer-method-picker summary::-webkit-details-marker { display: none; }
+.answer-method-picker.disabled summary { cursor: default; color: var(--c-text-muted); }
+.answer-model-picker { display: flex; align-items: center; gap: 7px; color: var(--c-text-muted); font-size: 11px; }
+.answer-model-picker select { max-width: 180px; border: 1px solid var(--c-border); border-radius: 999px; background: var(--c-surface); color: var(--c-text); padding: 7px 10px; font: inherit; }
+.answer-method-menu { position: absolute; z-index: 25; bottom: calc(100% + 14px); left: 0; width: min(350px, 70vw); max-height: 65vh; overflow-y: auto; padding: 12px; border: 1px solid var(--c-border); border-radius: 16px; background: var(--c-surface); box-shadow: var(--panel-shadow); }
+.answer-method-menu > strong { display: block; margin: 0 7px 9px; font-size: 13px; }
+.answer-method-option { display: flex; align-items: start; text-align: left; width: 100%; gap: 10px; padding: 11px 8px; border: 0; border-radius: 10px; background: transparent; color: var(--c-text); }
+.answer-method-option.selected { background: var(--c-brand-soft); }
+.answer-method-option:not(:disabled):hover { background: var(--c-surface-soft); }
+.answer-method-option:disabled { color: var(--c-text-muted); cursor: not-allowed; }
+.answer-method-option > span { display: grid; flex: 1; gap: 4px; }
+.answer-method-option b { font-size: 13px; }
+.answer-method-option small { font-size: 11px; line-height: 1.5; color: var(--c-text-sub); }
+.answer-method-menu p { border-top: 1px solid var(--c-border); padding-top: 9px; margin: 8px 0; font-size: 11px; line-height: 1.6; color: var(--c-text-muted); }
+.method-scope { overflow: hidden; color: var(--c-text-muted); font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
+.network-error { display: flex; align-items: center; gap: 8px; margin: 8px 0 0; color: var(--c-danger); font-size: 12px; }
+.network-error button { min-height: 26px; border: 0; background: transparent; color: inherit; padding: 0 4px; font: inherit; font-weight: 700; }
 
 .remove-attachment {
   width: 28px;
@@ -491,9 +617,9 @@ textarea::placeholder {
 .attachment-actions button {
   flex: none;
   min-height: 28px;
-  border: 1px solid rgba(47, 109, 85, 0.16);
+  border: 1px solid rgba(var(--c-brand-rgb), 0.16);
   border-radius: 999px;
-  background: rgba(232, 242, 238, 0.72);
+  background: var(--c-brand-soft);
   color: var(--c-brand-deep);
   padding: 0 10px;
   font-size: 11px;
@@ -501,16 +627,16 @@ textarea::placeholder {
 }
 
 .attachment-actions button:hover {
-  border-color: rgba(47, 109, 85, 0.34);
-  background: var(--c-brand-soft);
+  border-color: rgba(var(--c-brand-rgb), 0.34);
 }
+
 
 .composer-bottom {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  border-top: 1px solid rgba(31, 35, 32, 0.085);
+  border-top: 1px solid var(--c-border);
   padding-top: 11px;
 }
 
@@ -534,7 +660,7 @@ textarea::placeholder {
 
 .paperclip-btn:hover:not(:disabled) {
   background: var(--c-brand-soft);
-  color: var(--c-brand);
+  color: var(--c-brand-link);
 }
 
 .paperclip-btn:disabled {
@@ -551,7 +677,7 @@ textarea::placeholder {
 }
 
 .drop-prompt {
-  color: var(--c-brand);
+  color: var(--c-brand-link);
   font-weight: 750;
 }
 
@@ -561,7 +687,7 @@ textarea::placeholder {
 }
 
 .keyboard-hint {
-  color: #818781;
+  color: var(--c-text-sub);
   font-size: 12px;
   white-space: nowrap;
 }
@@ -575,27 +701,29 @@ kbd {
   align-items: center;
   justify-content: center;
   gap: 7px;
-  min-width: 102px;
+  width: 46px;
+  min-width: 46px;
   min-height: 42px;
   border: 0;
   border-radius: 10px;
-  background: linear-gradient(135deg, #167f68 0%, #0f705d 100%);
-  box-shadow: 0 7px 18px rgba(15, 112, 93, 0.2);
-  color: #ffffff;
-  padding: 0 18px;
+  background: var(--c-brand);
+  box-shadow: none;
+  color: var(--c-on-brand);
+  padding: 0;
   font-size: 14px;
   font-weight: 800;
 }
 
 .send-btn:hover:not(:disabled) {
-  background: linear-gradient(135deg, #0f705d 0%, #095d4d 100%);
-  box-shadow: 0 9px 22px rgba(15, 112, 93, 0.26);
+  background: var(--c-brand-hover);
+  box-shadow: none;
   transform: translateY(-1px);
 }
 
 .send-btn:disabled {
   box-shadow: none;
-  background: #cfd4cf;
+  background: var(--c-surface-2);
+  color: var(--c-text-muted);
 }
 
 .send-btn.busy svg {
@@ -614,7 +742,7 @@ kbd {
   }
 
   .composer-card {
-    border-radius: 15px;
+    border-radius: 20px;
     padding: 14px 14px 11px;
   }
 
@@ -632,8 +760,7 @@ kbd {
   }
 
   .send-btn {
-    min-width: 88px;
-    padding: 0 13px;
+    min-width: 46px;
   }
 }
 

@@ -6,6 +6,7 @@ from collections import Counter
 from dataclasses import dataclass
 
 from app.domain.retrieval.evidence import EvidenceItem
+from app.domain.knowledge_base.errors import KnowledgeBaseSnapshotError
 from app.domain.retrieval.identifiers import extract_identifiers, matched_identifiers
 from app.domain.retrieval.policy import RetrievalBudget
 from app.domain.tokens.estimator import estimate_tokens
@@ -58,6 +59,40 @@ class CoverageSelector:
             max_per_source=budget.max_per_source,
             source_coverage=budget.selection_mode == "adaptive_source_coverage",
         )
+
+    def with_table_start_context(
+        self,
+        selected: list[EvidenceItem],
+        context: dict[tuple[str, ...], list[EvidenceItem]],
+        *,
+        max_items: int,
+        max_tokens: int,
+    ) -> SelectionResult:
+        """Keep malformed rows and original starting context together, in budget."""
+        if not context:
+            return _result(selected)
+        kept: list[EvidenceItem] = []
+        seen: set[tuple[str, ...]] = set()
+        for key, starting_rows in context.items():
+            group = [
+                *starting_rows,
+                *(item for item in selected if _table_context_key(item, len(key)) == key),
+            ]
+            for item in group:
+                if _item_key(item) not in seen:
+                    kept.append(item)
+                    seen.add(_item_key(item))
+        used_tokens = sum(estimate_tokens(item.text) for item in kept)
+        if len(kept) > max_items or used_tokens > max_tokens:
+            raise KnowledgeBaseSnapshotError("KNOWLEDGE_BASE_TABLE_CONTEXT_BUDGET_EXCEEDED")
+        for item in selected:
+            cost = estimate_tokens(item.text)
+            if _item_key(item) in seen or len(kept) >= max_items or used_tokens + cost > max_tokens:
+                continue
+            kept.append(item)
+            seen.add(_item_key(item))
+            used_tokens += cost
+        return _result(kept)
 
     def with_complete_identifier_rows(
         self,
@@ -204,6 +239,12 @@ def source_count(items: list[EvidenceItem]) -> int:
     return len({_source_key(item) for item in items})
 
 
+def context_dropped_count(candidates: list[EvidenceItem], kept: list[EvidenceItem]) -> int:
+    """Added source context must not hide how many ranked candidates were dropped."""
+    kept_keys = {_item_key(item) for item in kept}
+    return sum(_item_key(item) not in kept_keys for item in candidates)
+
+
 def _source_threshold(items: list[EvidenceItem], min_score: float) -> float:
     top_score = max((_eligibility_score(item) for item in items), default=0.0)
     return max(min_score, top_score * _NEW_SOURCE_SCORE_RATIO)
@@ -228,6 +269,12 @@ def _item_key(item: EvidenceItem) -> tuple[str, ...]:
         item.source_span or "",
         item.text,
     )
+
+
+def _table_context_key(item: EvidenceItem, key_size: int) -> tuple[str, ...]:
+    if key_size == 3:
+        return (item.kb_id, item.file_id, item.table_id or "")
+    return (item.file_id, item.table_id or "")
 
 
 def _identifier_coverage_order(

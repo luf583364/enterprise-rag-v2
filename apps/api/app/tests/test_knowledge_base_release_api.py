@@ -1020,13 +1020,17 @@ def test_admin_api_exposes_jobs_history_validation_activate_and_rollback() -> No
         "/api/admin/knowledge-base-operations/profile-indexes/build",
         json={
             "members": [{"kb_id": "kb-a", "profile_version_id": "profile-1"}],
+            "model_access_snapshot_id": "snapshot-1",
+            "network_mode": "connected",
         },
     )
     assert profile_index.status_code == 200
     assert profile_index.json()["profile_index_version_id"] == "profile-index-server"
     assert service.profile_builds[0].model_dump() == {
-        "schema_version": "knowledge-base-profile-index-build-operation.v1",
+        "schema_version": "knowledge-base-profile-index-build-operation.v2",
         "members": ({"kb_id": "kb-a", "profile_version_id": "profile-1"},),
+        "model_access_snapshot_id": "snapshot-1",
+        "network_mode": "connected",
     }
     payload = {
         "release_id": "release-1",
@@ -1091,6 +1095,8 @@ def test_admin_api_exposes_explicit_logical_only_release_build_workflow() -> Non
         json={
             "content_version_id": "content-1",
             "expected_content_manifest_hash": "3" * 64,
+            "model_access_snapshot_id": "model-snapshot-1",
+            "network_mode": "connected",
             "expected_active_release_id": None,
             "expected_row_version": 0,
         },
@@ -1134,6 +1140,8 @@ def test_admin_api_exposes_explicit_logical_only_release_build_workflow() -> Non
             {
                 "content_version_id": "content-1",
                 "expected_content_manifest_hash": "3" * 64,
+                "model_access_snapshot_id": "model-snapshot-1",
+                "network_mode": "connected",
                 "expected_active_release_id": None,
                 "expected_row_version": 0,
                 "backend_ref": "secret-collection",
@@ -1166,6 +1174,26 @@ def test_release_build_api_rejects_physical_backend_fields(
     assert service.workflow_calls == []
 
 
+@pytest.mark.parametrize("field", ["embedding_fingerprint", "api_key"])
+def test_candidate_build_accepts_only_the_frozen_snapshot_reference(field: str) -> None:
+    service = _ApiService()
+    response = _client(service).post(
+        "/api/admin/knowledge-base-operations/kb/kb-a/candidate-indexes/build",
+        json={
+            "content_version_id": "content-1",
+            "expected_content_manifest_hash": "3" * 64,
+            "model_access_snapshot_id": "model-snapshot-1",
+            "network_mode": "connected",
+            "expected_active_release_id": None,
+            "expected_row_version": 0,
+            field: "client-controlled-value",
+        },
+    )
+
+    assert response.status_code == 422
+    assert service.workflow_calls == []
+
+
 def test_api_maps_only_allowlisted_operation_errors() -> None:
     response = _client(_ApiService()).get(
         "/api/admin/knowledge-base-operations/jobs/kb-secret/missing"
@@ -1190,6 +1218,8 @@ def test_profile_build_api_returns_503_when_flag_bound_builder_is_unavailable(
         "/api/admin/knowledge-base-operations/profile-indexes/build",
         json={
             "members": [{"kb_id": "kb-a", "profile_version_id": "profile-1"}],
+            "model_access_snapshot_id": "snapshot-1",
+            "network_mode": "connected",
         },
     )
 
@@ -1216,6 +1246,8 @@ def test_profile_build_api_rejects_client_control_of_global_metadata(
         "/api/admin/knowledge-base-operations/profile-indexes/build",
         json={
             "members": [{"kb_id": "kb-a", "profile_version_id": "profile-1"}],
+            "model_access_snapshot_id": "snapshot-1",
+            "network_mode": "connected",
             field: value,
         },
     )
@@ -1345,6 +1377,8 @@ def test_release_build_route_maps_viewer_denial_and_cross_kb_conflict() -> None:
             {
                 "content_version_id": "content-1",
                 "expected_content_manifest_hash": "b" * 64,
+                "model_access_snapshot_id": "model-snapshot-1",
+                "network_mode": "connected",
                 "expected_row_version": 0,
             },
         ),

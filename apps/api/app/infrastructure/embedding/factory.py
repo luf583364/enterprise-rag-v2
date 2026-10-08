@@ -5,6 +5,7 @@ from __future__ import annotations
 from app.core.app_config import AppConfig, get_app_config
 from app.core.config import Settings
 from app.infrastructure.embedding.base import EmbeddingProvider
+from app.infrastructure.llm.model_runtime_scope import PurposeEmbeddingProxy
 from app.infrastructure.embedding.providers import (
     FallbackEmbeddingProvider,
     SentenceTransformerConfig,
@@ -15,6 +16,15 @@ from app.infrastructure.embedding.providers import (
 
 
 def build_embedding_provider(
+    settings: Settings, app_config: AppConfig | None = None
+) -> EmbeddingProvider | None:
+    legacy = _build_legacy_provider(settings, app_config)
+    if settings.flags.network_modes_v1:
+        return PurposeEmbeddingProxy(legacy)
+    return legacy
+
+
+def _build_legacy_provider(
     settings: Settings, app_config: AppConfig | None = None
 ) -> EmbeddingProvider | None:
     """Return cloud-primary/local-fallback provider when configured."""

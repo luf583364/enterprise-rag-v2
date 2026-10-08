@@ -1,0 +1,157 @@
+"""Exact scalar Analysis over policy-protected per-order Evidence."""
+
+from datetime import datetime
+from typing import Literal
+
+from pydantic import Field, model_validator
+
+from app.domain.agent_run.execution_result import BusinessRecordsPayload
+from app.domain.evidence.citation_mapper import CitationProjection
+from app.domain.evidence.goal_business_records import GoalBusinessEvidenceBatchV1
+from app.domain.query_routing.hashing import canonical_sha256
+from app.domain.query_routing.query_envelope import ContractId, ContractModel, NonEmptyStr
+from app.domain.query_routing.route_plan import RoutePlanV3
+from app.domain.query_routing.scope_grant import AuthorizedScopeGrantV3
+
+
+class GoalBusinessAnalysisEntryV1(ContractModel):
+    ordinal: int = Field(ge=1, le=32)
+    goal_id: ContractId
+    requirement_id: ContractId
+    standalone_query: NonEmptyStr
+    outcome: Literal["ready", "empty"]
+    payload: BusinessRecordsPayload | None = None
+    evidence_ids: tuple[ContractId, ...] = ()
+    citations: tuple[CitationProjection, ...] = ()
+    limitation_codes: tuple[ContractId, ...] = ()
+
+    @model_validator(mode="after")
+    def _closed(self):
+        count = len(self.payload.records) if self.payload is not None else 0
+        if (
+            (self.outcome == "ready") != bool(count)
+            or count != len(self.evidence_ids)
+            or count != len(self.citations)
+            or len(set(self.evidence_ids)) != count
+            or any(citation.source_type != "db_row" for citation in self.citations)
+        ):
+            raise ValueError("business Analysis record correspondence mismatch")
+        return self
+
+
+class GoalBusinessAnalysisBatchV1(ContractModel):
+    schema_version: Literal["goal-business-analysis-batch.v1"] = "goal-business-analysis-batch.v1"
+    request_id: ContractId
+    trace_id: ContractId
+    actor_id: ContractId
+    release_id: ContractId
+    route_hash: str = Field(pattern=r"^[0-9a-f]{64}$")
+    grant_hash: str = Field(pattern=r"^[0-9a-f]{64}$")
+    evidence_hash: str = Field(pattern=r"^[0-9a-f]{64}$")
+    batch_hash: str = Field(pattern=r"^[0-9a-f]{64}$")
+    entries: tuple[GoalBusinessAnalysisEntryV1, ...] = Field(min_length=1, max_length=32)
+    analyzed_at: datetime
+    content_hash: str = Field(pattern=r"^[0-9a-f]{64}$")
+
+    @classmethod
+    def build(cls, **values):
+        payload = {"schema_version": cls.model_fields["schema_version"].default, **values}
+        normalized = cls.model_construct(**payload).model_dump(mode="json")
+        return cls(**payload, content_hash=canonical_sha256(normalized))
+
+    @model_validator(mode="after")
+    def _sealed(self):
+        if (
+            self.analyzed_at.tzinfo is None
+            or self.analyzed_at.utcoffset() is None
+            or len({entry.goal_id for entry in self.entries}) != len(self.entries)
+            or tuple(entry.ordinal for entry in self.entries)
+            != tuple(sorted(entry.ordinal for entry in self.entries))
+            or self.content_hash
+            != canonical_sha256(self.model_dump(mode="json", exclude={"content_hash"}))
+        ):
+            raise ValueError("business Analysis seal mismatch")
+        return self
+
+
+def analyze_goal_business(
+    evidence: GoalBusinessEvidenceBatchV1,
+    route: RoutePlanV3,
+    grant: AuthorizedScopeGrantV3,
+    *,
+    analyzed_at: datetime,
+):
+    evidence = GoalBusinessEvidenceBatchV1.model_validate(evidence.model_dump(mode="json"))
+    route = type(route).model_validate(route.model_dump(mode="json"))
+    grant = AuthorizedScopeGrantV3.model_validate(grant.model_dump(mode="json"))
+    if (
+        (
+            evidence.request_id,
+            evidence.trace_id,
+            evidence.actor_id,
+            evidence.release_id,
+            evidence.route_hash,
+            evidence.grant_hash,
+        )
+        != (
+            grant.request_id,
+            grant.trace_id,
+            grant.actor_id,
+            grant.release_id,
+            canonical_sha256(route),
+            grant.grant_hash,
+        )
+        or route.scope.authorized_scope_grant_ref != grant.to_route_ref_v3()
+        or analyzed_at.tzinfo is None
+        or analyzed_at.utcoffset() is None
+        or not grant.issued_at
+        <= evidence.assessed_at
+        <= analyzed_at
+        < min(
+            filter(
+                None,
+                (
+                    grant.expires_at,
+                    grant.authorization_revalidate_at,
+                ),
+            )
+        )
+    ):
+        raise ValueError("GOAL_BUSINESS_ANALYSIS_LINEAGE_MISMATCH")
+    goals = {goal.goal_id: goal for goal in route.goals}
+    entries = []
+    for entry in evidence.entries:
+        goal = goals.get(entry.goal_id)
+        if (
+            goal is None
+            or goal.goal_type != "business.order.lookup"
+            or (goal.ordinal, goal.requirement_id) != (entry.ordinal, entry.requirement_id)
+        ):
+            raise ValueError("GOAL_BUSINESS_ANALYSIS_GOAL_MISMATCH")
+        # Each scalar is an exact copy of the corresponding Evidence row;
+        # there is no model, calculation, field guessing or inferred status.
+        entries.append(
+            GoalBusinessAnalysisEntryV1(
+                ordinal=entry.ordinal,
+                goal_id=entry.goal_id,
+                requirement_id=entry.requirement_id,
+                standalone_query=goal.standalone_query,
+                outcome=entry.outcome,
+                payload=entry.payload,
+                evidence_ids=entry.evidence_ids,
+                citations=entry.citations,
+                limitation_codes=entry.limitation_codes,
+            )
+        )
+    return GoalBusinessAnalysisBatchV1.build(
+        request_id=grant.request_id,
+        trace_id=grant.trace_id,
+        actor_id=grant.actor_id,
+        release_id=grant.release_id,
+        route_hash=evidence.route_hash,
+        grant_hash=grant.grant_hash,
+        evidence_hash=evidence.content_hash,
+        batch_hash=evidence.batch_hash,
+        entries=tuple(entries),
+        analyzed_at=analyzed_at,
+    )

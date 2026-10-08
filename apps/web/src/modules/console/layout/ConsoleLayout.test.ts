@@ -25,18 +25,23 @@ describe("ConsoleLayout scroll ownership", () => {
     expect(layoutSource).not.toContain("<ConsoleSidebar");
     expect(layoutSource).not.toContain("console-rail-resizer");
     expect(appShellSource).toContain('class="navigation-submenu"');
-    expect(appShellSource).toContain("consoleNavigationForCapabilities");
+    expect(appShellSource).toContain("primaryNavigationForCapabilities(auth.capabilities)");
   });
 
   it("renders flyout items through the shared console icon resolver", () => {
-    expect(appShellSource).toContain('<ConsoleIcon :name="item.icon" :size="17" />');
-    expect(appShellSource).toContain("function navigateToConsoleItem(to: string)");
-    expect(appShellSource).toContain('@click.stop="navigateToConsoleItem(item.to)"');
-    expect(appShellSource).toContain("await router.push(to)");
+    const submenuSource = appShellSource.slice(
+      appShellSource.indexOf('<Transition name="navigation-submenu">'),
+      appShellSource.indexOf("</Transition>", appShellSource.indexOf('<Transition name="navigation-submenu">')),
+    );
+    expect(submenuSource).toContain('<ConsoleIcon :name="child.icon" :size="17" />');
+    expect(submenuSource).toContain("<RouterLink");
+    expect(submenuSource).toContain('v-for="child in item.children"');
+    expect(submenuSource).toContain(':to="child.to"');
+    expect(submenuSource).toContain('@click="onNavigationClick"');
   });
 
   it("keeps the matching console navigation group open after child-route navigation", () => {
-    expect(appShellSource).toContain("function activeConsoleAreaForRoute(): ConsoleAreaId | null");
+    expect(appShellSource).toContain("function activeConsoleAreaForRoute(): string | null");
     expect(appShellSource).toContain("openNavigationMenu.value = activeConsoleAreaForRoute();");
     expect(appShellSource).not.toContain("closeNavigationMenu();\n  if (route.path === to)");
   });

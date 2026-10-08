@@ -5,13 +5,14 @@ from __future__ import annotations
 import logging
 from collections.abc import Callable
 from datetime import datetime, timedelta
-from time import perf_counter_ns
+from time import monotonic_ns, perf_counter_ns
 
 from app.application.analysis_handoff_service import (
     AnalysisHandoffService,
     AnalysisHandoffServiceV2,
 )
 from app.application.analysis_state_projector import project_analysis_state
+from app.application.analysis_strategy_selection import select_analysis_strategy
 from app.application.claim_verifier_v2 import ClaimVerifierV2
 from app.application.evidence_bundle_reader import EvidenceBundleReader
 from app.application.document_table_data_view_projector_v1 import (
@@ -24,6 +25,14 @@ from app.application.route_plan_analysis_directive_resolver import (
 from app.application.structural_analysis_strategy import StructuralAnalysisStrategy
 from app.application.verified_snapshot_builder_v2 import VerifiedSnapshotBuilderV2
 from app.domain.agent_run.analysis import AnalysisBudget
+from app.domain.agent_run.analysis_strategy_ports import (
+    AnalysisStrategyPort,
+    GoalQueryScopedAnalysisStrategyPort,
+)
+from app.domain.agent_run.knowledge_goal_query_binding import (
+    KnowledgeGoalQueryBindingError,
+    KnowledgeGoalQueryBindingV1,
+)
 from app.domain.agent_run.analysis_handoff import (
     AnalysisHandoffRequestV1,
     AnalysisHandoffRequestV2,
@@ -65,7 +74,8 @@ class AnalysisShadowRunner:
         max_output_tokens: int = 8192,
         max_duration_ms: int = 15_000,
         resolver: RoutePlanAnalysisDirectiveResolver | None = None,
-        strategy: StructuralAnalysisStrategy | None = None,
+        strategy: AnalysisStrategyPort | None = None,
+        knowledge_strategy: AnalysisStrategyPort | None = None,
         verifier: ClaimVerifierV2 | None = None,
         snapshot_builder: VerifiedSnapshotBuilderV2 | None = None,
         data_view_projector: DocumentTableDataViewProjectorV1 | None = None,
@@ -82,6 +92,7 @@ class AnalysisShadowRunner:
         self._handoff_v1 = AnalysisHandoffService()
         self._handoff_v2 = AnalysisHandoffServiceV2()
         self._strategy = strategy or StructuralAnalysisStrategy()
+        self._knowledge_strategy = knowledge_strategy
         self._verifier = verifier or ClaimVerifierV2()
         self._snapshot_builder = snapshot_builder or VerifiedSnapshotBuilderV2()
         self._data_view_projector = data_view_projector or DocumentTableDataViewProjectorV1()
@@ -120,7 +131,7 @@ class AnalysisShadowRunner:
                 delivery_view_consumer=delivery_view_consumer,
                 server_catalog_consumer=server_catalog_consumer,
             )
-        except Exception:
+        except Exception as exc:
             failed_stage = {
                 None: "directive",
                 "directive": "handoff",
@@ -129,7 +140,11 @@ class AnalysisShadowRunner:
                 "verification": "snapshot",
                 "snapshot": "snapshot",
             }[stages[-1].stage if stages else None]
-            reasons = ("ANALYSIS_SHADOW_UNEXPECTED_FAILURE",)
+            reasons = (
+                exc.code
+                if isinstance(exc, KnowledgeGoalQueryBindingError)
+                else "ANALYSIS_SHADOW_UNEXPECTED_FAILURE",
+            )
             failed_projection = _stage(failed_stage, "failed", 0, reasons)
             if stages and stages[-1].stage == failed_stage:
                 stages[-1] = failed_projection
@@ -303,7 +318,18 @@ class AnalysisShadowRunner:
                 artifact_hash=analysis_input.analysis_input_hash,
             )
         )
-        candidates, elapsed = _timed(lambda: self._strategy.propose(analysis_input))
+        deadline_ns = monotonic_ns() + analysis_input.budget.max_duration_ms * 1_000_000
+        strategy = select_analysis_strategy(
+            route_plan,
+            default=self._strategy,
+            knowledge=self._knowledge_strategy,
+        )
+        verifier = self._verifier
+        if isinstance(strategy, GoalQueryScopedAnalysisStrategyPort):
+            query_binding = KnowledgeGoalQueryBindingV1.create(analysis_input, route_plan)
+            strategy = strategy.for_goal_query(query_binding)
+            verifier = verifier.for_goal_query(query_binding)
+        candidates, elapsed = _timed(lambda: strategy.propose(analysis_input))
         candidate_status = {
             "ready": "completed",
             "ready_with_limitations": "limited",
@@ -325,7 +351,9 @@ class AnalysisShadowRunner:
                 ),
             )
         )
-        verification, elapsed = _timed(lambda: self._verifier.verify(analysis_input, candidates))
+        verification, elapsed = _timed(
+            lambda: verifier.verify(analysis_input, candidates, deadline_ns=deadline_ns)
+        )
         verification_status = {
             "verified": "completed",
             "verified_with_limitations": "limited",

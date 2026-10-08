@@ -101,8 +101,8 @@ def _declared_contract_ref(
 def _knowledge_answer_manifest() -> SkillManifestV1:
     return SkillManifestV1.build(
         skill_id="knowledge.answer-policy",
-        revision=2,
-        skill_version="1.1.0",
+        revision=3,
+        skill_version="1.2.0",
         origin="builtin",
         display_name="授权知识问答",
         safe_description="在已授权的知识范围内检索并回答问题。",
@@ -120,7 +120,10 @@ def _knowledge_answer_manifest() -> SkillManifestV1:
         plan_template_ref=_declared_contract_ref(
             "knowledge-answer-plan-template", "skill-plan-template.v2"
         ),
-        budget_ceiling=SkillBudgetCeilingV1(max_calls=AUTO_MAX_SELECTED, max_elapsed_ms=10_000),
+        # Published cloud embedding bindings allow up to 60 seconds.  Keep the
+        # Execution ceiling aligned so the scheduler does not cancel a valid,
+        # governed provider call before its own bounded timeout expires.
+        budget_ceiling=SkillBudgetCeilingV1(max_calls=AUTO_MAX_SELECTED, max_elapsed_ms=60_000),
         created_at=_BUILTIN_CATALOG_CREATED_AT,
     )
 
@@ -136,7 +139,7 @@ def get_builtin_skill_catalog_provider() -> BuiltInSkillCatalogProvider:
     )
     release = SkillCatalogReleaseV1.build(
         catalog_release_id=BUILTIN_SKILL_CATALOG_RELEASE_ID,
-        revision=2,
+        revision=3,
         application_release_id=_BUILTIN_CATALOG_APPLICATION_RELEASE_ID,
         policy_snapshot_version=BUILTIN_SKILL_CATALOG_POLICY_SNAPSHOT_VERSION,
         entries=entries,

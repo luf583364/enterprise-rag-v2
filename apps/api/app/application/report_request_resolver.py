@@ -11,7 +11,11 @@ from pydantic import BaseModel, ConfigDict, model_validator
 from app.domain.agent_run.versioned_refs import VersionedArtifactRefV1
 from app.domain.query_routing.hashing import canonical_sha256
 from app.domain.query_routing.lf_metric_intent import classify_lf_report_intent
-from app.domain.query_routing.query_envelope import QueryEnvelope, QueryEnvelopeV2
+from app.domain.query_routing.query_envelope import (
+    QueryEnvelope,
+    QueryEnvelopeV2,
+    has_historical_analysis_ref,
+)
 from app.domain.query_routing.scope_grant import AuthorizedScopeGrantV2
 from app.domain.reporting.report_period_policy import resolve_report_period
 from app.domain.reporting.request_plan_v1 import (
@@ -95,7 +99,7 @@ class ReportRequestResolver:
         envelope: QueryEnvelope,
         authorized_scope_grant: AuthorizedScopeGrantV2 | None = None,
     ) -> ReportRequestResolution:
-        if isinstance(envelope, QueryEnvelopeV2):
+        if has_historical_analysis_ref(envelope):
             return self._resolve_ad_hoc(
                 envelope=envelope,
                 authorized_scope_grant=authorized_scope_grant,

@@ -454,13 +454,13 @@ function jobTone(status: ReportExportJob["status"]): "success" | "warning" | "da
 .analysis-conversion h2, .analysis-conversion p { margin: 2px 0; }
 button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; font-weight: 700; cursor: pointer; }
 button:disabled { cursor: not-allowed; opacity: .5; }
-.primary { color: white; background: var(--console-primary); border-color: var(--console-primary); }
+.primary { color: var(--c-on-brand); background: var(--console-primary); border-color: var(--console-primary); }
 .report-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--console-section-gap); }
 .report-card { display: grid; gap: 16px; }
 .report-card header, .jobs header, .pagination, .pagination div, .actions, .badges { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .report-card h2, .jobs h2 { margin: 2px 0 4px; font-size: 18px; }
 .report-card header p, .profile { margin: 0; color: var(--console-text-secondary); font-size: 12px; }
-.profile { color: var(--console-primary); font-weight: 800; letter-spacing: .08em; }
+.profile { color: var(--console-primary-ink); font-weight: 800; letter-spacing: .08em; }
 .badges, .actions { flex-wrap: wrap; justify-content: flex-end; }
 dl { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin: 0; }
 dt { color: var(--console-text-secondary); font-size: 11px; }

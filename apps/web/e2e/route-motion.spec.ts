@@ -96,7 +96,24 @@ async function mockWorkspace(page: Page): Promise<void> {
       await route.fulfill({ json: { recommended_questions: [] } });
       return;
     }
-    await route.fulfill({ json: [] });
+    if (path === "/api/knowledge-bases/accessible") {
+      await route.fulfill({ json: {
+        schema_version: "readable-knowledge-base-catalog.v1",
+        authorization_revision: 1, evaluated_at: "2026-09-11T08:00:00+08:00",
+        authorization_revalidate_at: null, catalog_visibility: "granted",
+        knowledge_bases: [], unavailable_count: 0,
+      } });
+      return;
+    }
+    if (path === "/api/report-notifications") {
+      await route.fulfill({ json: { items: [], unread_count: 0 } });
+      return;
+    }
+    if (["/api/sessions", "/api/knowledge-bases"].includes(path)) {
+      await route.fulfill({ json: [] });
+      return;
+    }
+    await route.fulfill({ status: 404, json: { detail: "E2E_API_NOT_CONFIGURED" } });
   });
 }
 
@@ -135,7 +152,7 @@ async function assertStableMotion(page: Page): Promise<void> {
 
 test("route transitions never move or resize page modules", async ({ page }) => {
   const pageErrors: string[] = [];
-  page.on("pageerror", (error) => pageErrors.push(error.message));
+  page.on("pageerror", (error) => pageErrors.push(error.stack ?? error.message));
   await mockWorkspace(page);
   await page.setViewportSize({ width: 1600, height: 900 });
   await page.goto("/");
@@ -162,6 +179,7 @@ test("route transitions never move or resize page modules", async ({ page }) => 
     await page.locator(`a.menu-item[href="${target}"]`).click();
     await expect(page).toHaveURL(new RegExp(`${target === "/" ? "/$" : `${target}$`}`));
     await assertStableMotion(page);
+    expect(pageErrors).toEqual([]);
   }
 
   await page.locator(".menu-trigger").first().click();
@@ -169,11 +187,13 @@ test("route transitions never move or resize page modules", async ({ page }) => 
   await page.locator(".navigation-submenu .submenu-item").first().click();
   await expect(page).toHaveURL(/\/admin\/overview$/);
   await assertStableMotion(page);
+  expect(pageErrors).toEqual([]);
 
   await beginMotionSampling(page);
   await page.locator('a.menu-item[href="/"]').click();
   await expect(page).toHaveURL(/\/$/);
   await assertStableMotion(page);
+  expect(pageErrors).toEqual([]);
 });
 
 declare global {

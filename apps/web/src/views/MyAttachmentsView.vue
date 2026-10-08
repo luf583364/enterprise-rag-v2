@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import { nextTick, onBeforeUnmount, reactive, ref, watch } from "vue";
+import AppDatePicker from "@/components/ui/AppDatePicker.vue";
+import SourceEgressGrants from "@/components/SourceEgressGrants.vue";
 import { RouterLink } from "vue-router";
 import type { ChatAttachmentAssetV1 } from "@/types/chatAttachments";
 import { useAuthStore } from "@/stores/auth";
@@ -210,6 +212,7 @@ onBeforeUnmount(invalidate);
       </div>
       <RouterLink to="/dialogue">返回对话</RouterLink>
     </header>
+    <SourceEgressGrants />
     <form v-if="enabled !== false" class="filters" @submit.prevent="load(true)">
       <label class="filename">文件名<input
         v-model="filters.q"
@@ -228,8 +231,8 @@ onBeforeUnmount(invalidate);
         ]"
         aria-label="来源会话"
       /></label>
-      <label>开始日期<input v-model="filters.created_from" type="date"></label>
-      <label>结束日期<input v-model="filters.created_to" type="date"></label>
+      <label>开始日期<AppDatePicker v-model="filters.created_from" aria-label="开始日期" /></label>
+      <label>结束日期<AppDatePicker v-model="filters.created_to" aria-label="结束日期" /></label>
       <label>状态<AppSelect
         v-model="filters.status"
         :options="[
@@ -356,10 +359,11 @@ onBeforeUnmount(invalidate);
 
 <style scoped>
 .attachments-page {
-  max-width: 1400px;
+  width: 100%;
+  max-width: var(--workspace-content-max);
   margin: 0 auto;
-  padding: 36px 32px;
-  color: var(--text-primary, #172b3a);
+  padding: var(--workspace-pad-y) var(--workspace-pad-x);
+  color: var(--c-text);
 }
 .page-heading {
   display: flex;
@@ -372,7 +376,7 @@ onBeforeUnmount(invalidate);
   white-space: nowrap;
 }
 .eyebrow {
-  color: #577368;
+  color: var(--c-brand-link);
   font-size: 12px;
   letter-spacing: 0.12em;
   margin: 0 0 8px;
@@ -382,11 +386,11 @@ h1 {
   margin: 0 0 10px;
 }
 .page-heading p:last-child {
-  color: #63716c;
+  color: var(--c-text-sub);
   margin: 0;
 }
 a {
-  color: #24634c;
+  color: var(--c-brand-link);
 }
 .filters {
   display: flex;
@@ -394,7 +398,7 @@ a {
   align-items: end;
   gap: 12px;
   padding: 18px;
-  background: #f3f6f4;
+  background: var(--c-surface-2);
   border-radius: 12px;
 }
 label {
@@ -409,10 +413,10 @@ label {
 input,
 button {
   font: inherit;
-  border: 1px solid #cdd7d1;
+  border: 1px solid var(--c-border-strong);
   border-radius: 6px;
   padding: 9px 12px;
-  background: white;
+  background: var(--c-surface);
   color: inherit;
 }
 button {
@@ -425,12 +429,12 @@ button:disabled {
 button:focus-visible,
 input:focus-visible,
 a:focus-visible {
-  outline: 2px solid #287456;
+  outline: var(--focus-outline);
   outline-offset: 3px;
 }
 .filters button {
-  background: #285d47;
-  color: white;
+  background: var(--c-brand);
+  color: var(--c-on-brand);
 }
 .table-wrap {
   overflow-x: auto;
@@ -443,14 +447,14 @@ table {
   font-size: 13px;
 }
 th {
-  color: #67786f;
+  color: var(--c-text-sub);
   font-size: 12px;
   font-weight: 500;
 }
 th,
 td {
   padding: 17px 12px;
-  border-bottom: 1px solid #e3e9e5;
+  border-bottom: 1px solid var(--c-border);
 }
 td strong {
   display: block;
@@ -458,7 +462,7 @@ td strong {
 }
 small {
   display: block;
-  color: #708078;
+  color: var(--c-text-muted);
   font-size: 11px;
   margin-top: 6px;
 }
@@ -470,38 +474,38 @@ small {
   margin-right: 5px;
 }
 .danger {
-  color: #9d3838;
+  color: var(--c-danger);
 }
 .session-filter {
   border: 0;
   padding: 0;
-  color: #24634c;
+  color: var(--c-brand-link);
   background: transparent;
   text-align: left;
 }
 .badge {
   display: inline-block;
-  color: #326749;
-  background: #edf5ee;
+  color: var(--c-success);
+  background: var(--c-success-soft);
   padding: 4px 8px;
   border-radius: 5px;
   white-space: nowrap;
 }
 .badge.unavailable {
-  color: #8b5c2d;
-  background: #faf0df;
+  color: var(--c-warning);
+  background: var(--c-warning-soft);
 }
 .state {
   padding: 40px 16px;
   text-align: center;
-  color: #64766a;
+  color: var(--c-text-sub);
 }
 .error {
-  color: #953e3e;
+  color: var(--c-danger);
 }
 .notice {
   padding: 12px;
-  background: #eef5ef;
+  background: var(--c-success-soft);
 }
 .pagination {
   display: flex;
@@ -513,12 +517,14 @@ small {
 }
 .preview {
   width: min(1000px, 90vw);
-  border: 1px solid #ced9d1;
+  border: 1px solid var(--c-border-strong);
+  background: var(--c-surface);
+  color: var(--c-text);
   border-radius: 12px;
   padding: 20px;
 }
 .preview::backdrop {
-  background: #10241bcc;
+  background: rgb(20 24 28 / 80%);
 }
 .preview header {
   display: flex;
@@ -575,7 +581,7 @@ small {
   }
   tr {
     padding: 16px 10px;
-    border-bottom: 1px solid #e3e9e5;
+    border-bottom: 1px solid var(--c-border);
   }
   td {
     padding: 6px 0;
@@ -583,11 +589,11 @@ small {
   }
   td:nth-child(2)::before {
     content: "来源会话：";
-    color: #67786f;
+    color: var(--c-text-sub);
   }
   td:nth-child(3)::before {
     content: "上传时间：";
-    color: #67786f;
+    color: var(--c-text-sub);
   }
   .actions {
     display: flex;

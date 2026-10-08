@@ -1,6 +1,7 @@
 """Focused reuse identity, durability, refresh and isolation checks."""
 
 import asyncio
+from hashlib import sha256
 from types import SimpleNamespace
 
 import pytest
@@ -10,13 +11,17 @@ from app.application.attachment_analysis_reuse import attachment_reuse_key, reus
 from app.application.legacy_chat_ingress_adapter import LegacyChatIngressAdapter
 from app.core.config import FeatureFlags, Settings
 from app.domain.context.chat_attachment import ChatAttachmentNotFound
+from app.domain.identity.models import UserStatus
 from app.domain.observability.sink import NullSink
 from app.domain.query_routing.query_envelope import RequestedResources
 from app.schemas.chat import ChatRequest
 from app.schemas.events import AnswerDeltaEvent, AnswerViewEvent, DoneEvent, StartEvent
+from app.tests.audit_fakes import RecordingAuditSink
 from app.tests.test_attachment_document_template import document_result
 from app.tests.test_query_envelope_contract import _envelope
 from app.tests.test_server_memory_primary import _service, _principal
+from app.tests.test_temporary_attachment_scope_resolver import _entry
+from app.tests._configuration_surface_fixtures import configuration_surface_path
 
 
 class Attachments:
@@ -26,7 +31,12 @@ class Attachments:
     def read_owned_analysis_manifest(self, ref, *, actor_id, session_id):
         if self.missing:
             raise ChatAttachmentNotFound(ref)
-        return SimpleNamespace(file_name="document.txt"), self.manifest
+        return _entry(
+            ref,
+            actor_id=actor_id,
+            session_id=session_id,
+            content_hash=sha256(self.manifest.encode()).hexdigest(),
+        )
 
 
 def envelope():
@@ -37,7 +47,13 @@ def envelope():
     )
     return original.model_copy(
         update={
-            "actor_context": original.actor_context.model_copy(update={"actor_id": "actor-a"}),
+            "actor_context": original.actor_context.model_copy(
+                update={
+                    "actor_id": "actor-a",
+                    "auth_session_id": "auth-actor-a",
+                    "identity_version": "identity.v1",
+                }
+            ),
             "conversation_context": original.conversation_context.model_copy(
                 update={"conversation_session_id": "session-1", "message_store_revision": 0}
             ),
@@ -94,7 +110,12 @@ def test_request_id_clock_and_transcript_revision_do_not_change_analysis_identit
     assert attachment_reuse_key(first, Attachments()) == attachment_reuse_key(second, Attachments())
 
 
-def test_api_reuses_after_restart_refreshes_on_demand_and_rechecks_ownership(tmp_path, monkeypatch):
+@pytest.mark.parametrize("audit_failure", [None, "noop", "write_failure"])
+def test_api_reuses_after_restart_refreshes_on_demand_and_rechecks_ownership(
+    tmp_path,
+    monkeypatch,
+    audit_failure,
+):
     import app.api.chat as api
 
     service = _service(tmp_path)
@@ -121,7 +142,7 @@ def test_api_reuses_after_restart_refreshes_on_demand_and_rechecks_ownership(tmp
         runtime_snapshot_provider=SimpleNamespace(freeze=lambda _: scope.runtime_snapshot),
         query_envelope_service=SimpleNamespace(build=lambda *a, **kw: scope),
         chat_attachment_store=store,
-        observability_sink=NullSink(),
+        observability_sink=RecordingAuditSink(),
         release_id="test",
         answer_service=None,
         db_service=None,
@@ -132,8 +153,15 @@ def test_api_reuses_after_restart_refreshes_on_demand_and_rechecks_ownership(tmp
         "get_identity_service",
         lambda _: SimpleNamespace(
             authorization=SimpleNamespace(
-                resolve=lambda _: SimpleNamespace(authorization_revision=0)
-            )
+                resolve=lambda _: SimpleNamespace(
+                    actor_id="actor-a",
+                    user_status=UserStatus.ACTIVE,
+                    authorization_revision=0,
+                )
+            ),
+            list_own_sessions=lambda **_: [
+                SimpleNamespace(session_id="auth-actor-a", user_id="actor-a")
+            ],
         ),
     )
     calls = []
@@ -187,10 +215,30 @@ def test_api_reuses_after_restart_refreshes_on_demand_and_rechecks_ownership(tmp
     foreign = SessionMessageService(service._store, owned_mode=True, actor_id="actor-b")
     with pytest.raises(SessionNotFound):
         foreign.find_attachment_analysis("session-1", key)
+    if audit_failure is not None:
+        retained_sink = container.observability_sink
+
+        class BrokenAudit(RecordingAuditSink):
+            def record_audit(self, record):
+                raise OSError("private audit failure")
+
+        container.observability_sink = NullSink() if audit_failure == "noop" else BrokenAudit()
+        with pytest.raises(HTTPException) as rejected:
+            asyncio.run(submit())
+        assert rejected.value.status_code == 403
+        assert rejected.value.detail == {"code": "audit_persistence_unavailable"}
+        assert len(calls) == 1 and service.current_revision("session-1") == 2
+        container.observability_sink = retained_sink
     container.session_message_store = _service(tmp_path)._store  # reopen actual SQLite
     result = asyncio.run(submit())
     assert result.answer == "verified answer" and len(calls) == 1
     assert service.current_revision("session-1") == 2  # no duplicate message pair
+    reuse_audit = container.observability_sink.records[-1]
+    assert reuse_audit.query_id == saved.request_id
+    assert reuse_audit.source_version == key
+    assert reuse_audit.request_id != saved.request_id
+    assert reuse_audit.outcome == "ok"
+    assert reuse_audit.reason == "AUTHORIZED_COMPLETED_ATTACHMENT_RESULT_REUSED"
     asyncio.run(submit(refresh=True))
     assert len(calls) == 2 and service.current_revision("session-1") == 4
     asyncio.run(submit(refresh=True, correlation="turn-1", revision=2))
@@ -199,6 +247,8 @@ def test_api_reuses_after_restart_refreshes_on_demand_and_rechecks_ownership(tmp
     with pytest.raises(HTTPException) as error:
         asyncio.run(submit())
     assert error.value.status_code == 404 and len(calls) == 2
+    assert error.value.detail == {"code": "attachment_delivery_source_unavailable"}
+    assert container.observability_sink.records[-1].outcome == "denied"
     store.missing = False
     flags.attachment_analysis_reuse_v1 = False
     asyncio.run(submit())
@@ -236,11 +286,15 @@ def test_reuse_flag_default_and_mirrors(monkeypatch):
     assert not FeatureFlags(_env_file=None).attachment_analysis_reuse_v1
     root = Path(__file__).resolve().parents[4]
     for path, value in [(".env", "true"), (".env.example", "false")]:
-        assert f"{flag}={value}" in (root / path).read_text(encoding="utf8")
+        assert f"{flag}={value}" in (configuration_surface_path(root, path)).read_text(
+            encoding="utf8"
+        )
     for profile, value in [("local", True), ("example", False)]:
         assert (
             yaml.safe_load(
-                (root / f"apps/api/config/application.{profile}.yaml").read_text(encoding="utf8")
+                (
+                    configuration_surface_path(root, f"apps/api/config/application.{profile}.yaml")
+                ).read_text(encoding="utf8")
             )["feature_flags"]["attachment_analysis_reuse_v1"]
             is value
         )

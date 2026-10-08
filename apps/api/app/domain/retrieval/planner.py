@@ -12,10 +12,12 @@ semantics invented here.
 from __future__ import annotations
 
 import re
+import time
 from collections.abc import Callable
 from dataclasses import dataclass
 
 from app.domain.knowledge_base.documents import ContentVersionManifestItem
+from app.domain.knowledge_base.errors import KnowledgeBaseSnapshotError
 from app.domain.knowledge_base.snapshots import KnowledgeBaseSnapshotRef
 from app.domain.retrieval.evidence import (
     EvidenceItem,
@@ -23,6 +25,9 @@ from app.domain.retrieval.evidence import (
     KnowledgeBaseEvidenceLineageV1,
 )
 from app.domain.retrieval.identifiers import MAX_IDENTIFIER_MATCHES
+from app.domain.retrieval.metadata_filter import matches_vector_metadata
+from app.domain.retrieval.request_context import RetrievalRequestContext
+from app.domain.retrieval.table_text_renderer import has_repeated_caption_headers
 from app.domain.table_facts.models import TableFact
 from app.domain.table_facts.repository import TableFactRepository
 from app.infrastructure.vector.base import ScoredRecord, VectorStore
@@ -79,7 +84,11 @@ class RetrievalPlanner:
         table_facts: tuple[TableFact, ...] | None = None,
         snapshot_ref: KnowledgeBaseSnapshotRef | None = None,
         content_version_manifest: tuple[ContentVersionManifestItem, ...] | None = None,
+        request_context: RetrievalRequestContext | None = None,
     ) -> EvidencePack:
+        started = time.monotonic()
+        if request_context is not None:
+            request_context.require_query(query)
         pinned_inputs = (
             index_binding,
             document_chunk_ids,
@@ -169,7 +178,9 @@ class RetrievalPlanner:
         where.update(_validated_metadata_filter(metadata_filter))
         resolved_index_binding = index_binding or self._resolve_index_binding(kb_id)
         exact: list[ScoredRecord] = []
+        lexical_latency_ms = 0
         if self._identifier_hybrid_enabled:
+            lexical_started = time.monotonic()
             exact = self._available_records(
                 self._vector.query_identifiers(
                     resolved_index_binding.collection,
@@ -181,16 +192,34 @@ class RetrievalPlanner:
                 strict_identity=pinned,
             )
             exact.sort(key=_identifier_source_order_key)
-        scored = exact or self._available_records(
-            self._vector.query(
-                resolved_index_binding.collection,
-                query,
-                top_k=top_k,
-                where=where,
-            ),
-            kb_id,
-            strict_identity=pinned,
-        )
+            lexical_latency_ms = max(0, int((time.monotonic() - lexical_started) * 1000))
+        dense_latency_ms = 0
+        if exact:
+            scored = exact
+        else:
+            dense_started = time.monotonic()
+            vector_query = (
+                self._vector.query_prepared(
+                    resolved_index_binding.collection,
+                    query,
+                    request_context,
+                    top_k=top_k,
+                    where=where,
+                )
+                if request_context is not None
+                else self._vector.query(
+                    resolved_index_binding.collection,
+                    query,
+                    top_k=top_k,
+                    where=where,
+                )
+            )
+            scored = self._available_records(
+                vector_query,
+                kb_id,
+                strict_identity=pinned,
+            )
+            dense_latency_ms = max(0, int((time.monotonic() - dense_started) * 1000))
         if pinned:
             allowed_chunk_ids = set(document_chunk_ids or ())
             if any(item.record.id not in allowed_chunk_ids for item in scored):
@@ -218,7 +247,103 @@ class RetrievalPlanner:
             table_fact_hits=table_fact_hits,
             vector_hits=len(scored),
             detected_company=detected,
+            embedding_fingerprint=(
+                request_context.embedding_fingerprint if request_context is not None else ""
+            ),
+            embedding_call_count=(
+                request_context.embedding_call_count if request_context is not None else 0
+            ),
+            embedding_latency_ms=(
+                request_context.embedding_latency_ms if request_context is not None else 0
+            ),
+            dense_latency_ms=dense_latency_ms,
+            lexical_latency_ms=lexical_latency_ms,
+            hybrid_latency_ms=max(0, int((time.monotonic() - started) * 1000)),
         )
+
+    def prepare_request_context(self, query: str) -> RetrievalRequestContext:
+        """Compute the query embedding once before parallel per-KB recall."""
+
+        return self._vector.prepare_query(query)
+
+    def table_start_context(
+        self,
+        items: list[EvidenceItem],
+        *,
+        index_binding: RetrievalIndexBinding,
+        document_chunk_ids: tuple[str, ...],
+        snapshot_ref: KnowledgeBaseSnapshotRef,
+        content_version_manifest: tuple[ContentVersionManifestItem, ...],
+        metadata_filter: dict[str, object] | None = None,
+    ) -> dict[tuple[str, str], list[EvidenceItem]]:
+        """Read bounded original starting rows for malformed legacy table text.
+
+        Uses the same immutable collection and scope as the semantic read. No
+        query rewrite, re-embedding, active-release resolution or inferred header.
+        """
+        targets = {
+            (item.file_id, item.table_id)
+            for item in items
+            if item.source_type == "chunk"
+            and item.table_id
+            and item.row_id
+            and has_repeated_caption_headers(item.text)
+        }
+        if not targets:
+            return {}
+        if len(targets) > 4:
+            raise KnowledgeBaseSnapshotError("KNOWLEDGE_BASE_TABLE_CONTEXT_BUDGET_EXCEEDED")
+        if index_binding.index_version != snapshot_ref.document_index_version_id:
+            raise KnowledgeBaseSnapshotError("KNOWLEDGE_BASE_TABLE_CONTEXT_BINDING_MISMATCH")
+        manifest = {item.document_id: item for item in content_version_manifest if item.enabled}
+        allowed = set(document_chunk_ids)
+        where: dict[str, object] = {"kb_id": snapshot_ref.kb_id, "enabled": True}
+        where.update(_validated_metadata_filter(metadata_filter))
+        context: dict[tuple[str, str], list[EvidenceItem]] = {}
+        for file_id in sorted({file_id for file_id, _ in targets}):
+            if file_id not in manifest or not self._is_file_enabled(snapshot_ref.kb_id, file_id):
+                raise KnowledgeBaseSnapshotError("KNOWLEDGE_BASE_TABLE_CONTEXT_UNAVAILABLE")
+            # The extra row detects overflow without ever fetching a whole file.
+            records = self._vector.list_by_file(
+                index_binding.collection, file_id, kb_id=snapshot_ref.kb_id, limit=513
+            )
+            if len(records) > 512:
+                raise KnowledgeBaseSnapshotError("KNOWLEDGE_BASE_TABLE_CONTEXT_BUDGET_EXCEEDED")
+            if any(
+                record.id not in allowed
+                or record.metadata.get("file_id") != file_id
+                or record.metadata.get("kb_id") != snapshot_ref.kb_id
+                for record in records
+            ):
+                raise KnowledgeBaseSnapshotError("KNOWLEDGE_BASE_TABLE_CONTEXT_BINDING_MISMATCH")
+            for key in sorted(targets):
+                if key[0] != file_id:
+                    continue
+                rows = [
+                    ScoredRecord(record=record, score=0.0)
+                    for record in records
+                    if record.metadata.get("table_id") == key[1]
+                    and record.metadata.get("chunk_type") == "table_text"
+                    and record.metadata.get("row_id")
+                ]
+                rows.sort(key=_identifier_source_order_key)
+                first_row_ids = list(dict.fromkeys(row.record.metadata["row_id"] for row in rows))[
+                    :2
+                ]
+                rows = [row for row in rows if row.record.metadata["row_id"] in first_row_ids]
+                if any(not matches_vector_metadata(row.record.metadata, where) for row in rows):
+                    # Do not replace a filtered header with a later ordinary row.
+                    raise KnowledgeBaseSnapshotError("KNOWLEDGE_BASE_TABLE_CONTEXT_UNAVAILABLE")
+                rows = self._available_records(rows, snapshot_ref.kb_id, strict_identity=True)
+                if not rows:
+                    raise KnowledgeBaseSnapshotError("KNOWLEDGE_BASE_TABLE_CONTEXT_UNAVAILABLE")
+                context[key] = [
+                    _evidence_from_chunk(
+                        row, lineage=_lineage_for_scored_record(snapshot_ref, manifest, row)
+                    )
+                    for row in rows
+                ]
+        return context
 
     def _detect_company(
         self,
@@ -295,6 +420,7 @@ class RetrievalPlanner:
 
 
 _ALLOWED_METADATA_FILTERS = {
+    "file_id",
     "product_master_id",
     "document_validity_status",
     "confidentiality_level",

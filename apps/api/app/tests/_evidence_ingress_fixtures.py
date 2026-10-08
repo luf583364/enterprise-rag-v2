@@ -244,4 +244,6 @@ def _item_count(payload: ToolPayload) -> int:
         return len(payload.records)
     if hasattr(payload, "excerpts"):
         return len(payload.excerpts)
+    if hasattr(payload, "results"):
+        return len(payload.results)
     return len(payload.selected_turn_refs)

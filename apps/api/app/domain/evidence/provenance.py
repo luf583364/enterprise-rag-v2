@@ -14,6 +14,7 @@ from app.domain.evidence.candidates import (
     DocumentSupportContent,
     EvidenceCandidate,
     EvidenceCandidateKind,
+    PublicWebSupportContentV1,
 )
 from app.domain.query_routing.hashing import canonical_sha256
 from app.domain.query_routing.query_envelope import ContractId, ContractModel, NonEmptyStr
@@ -118,6 +119,10 @@ def default_provenance_policy() -> EvidenceProvenancePolicy:
                 require_index_version=True,
             ),
             ProvenanceRule(
+                candidate_kind="public_web_support",
+                allowed_source_kinds=("public_web",),
+            ),
+            ProvenanceRule(
                 candidate_kind="attachment_chunk_support",
                 allowed_source_kinds=("temporary_attachment",),
             ),
@@ -179,6 +184,19 @@ def assess_provenance(
                 for provenance in candidate.provenance
             ):
                 reasons.append("KNOWLEDGE_BASE_LINEAGE_PROVENANCE_MISMATCH")
+    if isinstance(candidate.content, PublicWebSupportContentV1):
+        public_web_sources = tuple(
+            item for item in candidate.provenance if item.source_kind == "public_web"
+        )
+        fetched_at = candidate.content.fetched_at
+        if fetched_at is not None:
+            if fetched_at > assessed_at + timedelta(seconds=policy.max_future_skew_seconds):
+                reasons.append("PUBLIC_WEB_FETCHED_AT_IN_FUTURE")
+            if public_web_sources and all(
+                fetched_at > item.retrieved_at + timedelta(seconds=policy.max_future_skew_seconds)
+                for item in public_web_sources
+            ):
+                reasons.append("PUBLIC_WEB_FETCH_AFTER_PROVENANCE_RETRIEVAL")
     if isinstance(candidate.content, AttachmentChunkSupportContentV1):
         source_versions = {item.source_version for item in candidate.provenance}
         if candidate.content.manifest_set_hash not in source_versions:

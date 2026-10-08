@@ -1,4 +1,5 @@
 import asyncio
+import logging
 
 import anyio
 
@@ -13,6 +14,8 @@ from app.domain.agent_run.execution_result import (
     DocumentExcerptsPayload,
 )
 from app.domain.agent_run.planning import ToolName
+from app.domain.retrieval.errors import RetrievalOperationalError
+from app.infrastructure.embedding.base import EmbeddingError
 from app.tests._execution_control_fixtures import NOW, bound_plan, tool_context
 
 
@@ -25,12 +28,14 @@ class _RecordingTool:
         status: str = "ok",
         delay_seconds: float = 0,
         raises: bool = False,
+        error: Exception | None = None,
     ) -> None:
         self.tool_name = tool_name
         self._calls = calls
         self._status = status
         self._delay_seconds = delay_seconds
         self._raises = raises
+        self._error = error
 
     async def execute(
         self, node: ExecutionNode, context: ToolExecutionContext
@@ -38,6 +43,8 @@ class _RecordingTool:
         self._calls.append(node.node_id)
         if self._delay_seconds:
             await anyio.sleep(self._delay_seconds)
+        if self._error is not None:
+            raise self._error
         if self._raises:
             raise RuntimeError("private customer stack detail")
         return ToolResultEnvelope(
@@ -297,7 +304,7 @@ def test_cancellation_during_tool_call_discards_payload_and_stops_success() -> N
     assert result.results[0].error.code == "OWNER_CANCELLED"
 
 
-def test_unexpected_tool_error_never_leaks_internal_exception_text() -> None:
+def test_unexpected_tool_error_never_leaks_internal_exception_text(caplog) -> None:
     calls: list[str] = []
     executor = _executor([_RecordingTool("descriptive_analytics", calls, raises=True)])
     plan = _plan(
@@ -311,13 +318,56 @@ def test_unexpected_tool_error_never_leaks_internal_exception_text() -> None:
         ]
     )
 
-    result = asyncio.run(executor.execute(plan, _context(plan)))
+    with caplog.at_level(logging.WARNING, logger="app.application.plan_executor"):
+        result = asyncio.run(executor.execute(plan, _context(plan)))
     serialized = result.model_dump_json()
 
     assert result.results[0].status == "failed"
     assert result.results[0].error is not None
     assert result.results[0].error.code == "TOOL_EXECUTION_FAILED"
     assert "private customer stack detail" not in serialized
+    records = [
+        record for record in caplog.records if record.name == "app.application.plan_executor"
+    ]
+    assert len(records) == 1
+    diagnostic = records[0].getMessage()
+    assert "node_id=analytics" in diagnostic
+    assert "tool_name=descriptive_analytics" in diagnostic
+    assert "exception_type=RuntimeError" in diagnostic
+    assert "private customer stack detail" not in diagnostic
+    assert records[0].exc_info is None
+
+
+def test_unexpected_tool_error_logs_only_allowlisted_cause_codes(caplog) -> None:
+    private = EmbeddingError("private provider response")
+    embedding = EmbeddingError("MODEL_PROVIDER_REJECTED")
+    embedding.__context__ = private
+    error = RetrievalOperationalError("RETRIEVAL_BACKEND_UNAVAILABLE")
+    error.__cause__ = embedding
+    calls: list[str] = []
+    executor = _executor([_RecordingTool("descriptive_analytics", calls, error=error)])
+    plan = _plan(
+        [
+            ExecutionNode(
+                node_id="analytics",
+                tool_name="descriptive_analytics",
+                requirement_ids=["data"],
+                source_ids=("sales_smoke",),
+            )
+        ]
+    )
+
+    with caplog.at_level(logging.WARNING, logger="app.application.plan_executor"):
+        result = asyncio.run(executor.execute(plan, _context(plan)))
+
+    assert result.results[0].error is not None
+    assert result.results[0].error.code == "TOOL_EXECUTION_FAILED"
+    diagnostic = caplog.records[-1].getMessage()
+    assert (
+        "cause_chain=RetrievalOperationalError:RETRIEVAL_BACKEND_UNAVAILABLE>"
+        "EmbeddingError:MODEL_PROVIDER_REJECTED>EmbeddingError:unavailable"
+    ) in diagnostic
+    assert "private provider response" not in diagnostic
 
 
 def test_executor_enforces_scope_even_if_tool_omits_its_own_guard() -> None:

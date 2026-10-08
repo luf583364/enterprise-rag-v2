@@ -64,7 +64,10 @@ def test_chat_progress_requires_both_switch_and_client_and_preserves_terminal_or
             if failure:
                 raise RuntimeError("synthetic failure")
             return SimpleNamespace(
-                view_model=SimpleNamespace(status=view_status),
+                view_model=SimpleNamespace(
+                    status=view_status,
+                    blocks=(SimpleNamespace(kind="summary", headline=None, body="policy answer"),),
+                ),
                 citations=(),
                 skill_id="knowledge.answer-policy",
                 skill_version="1.1.0",

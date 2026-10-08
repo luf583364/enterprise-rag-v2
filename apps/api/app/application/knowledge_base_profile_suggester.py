@@ -10,12 +10,23 @@ import json
 import re
 from collections import Counter
 from collections.abc import Callable, Iterable, Sequence
+from hashlib import sha256
 from typing import Literal, Protocol, TypeVar
 
 from pydantic import ConfigDict, Field, field_validator
 
+from app.application.model_profile_source_scope import (
+    ProfileModelInputSourcesV1,
+    ProfileSourceDocumentV1,
+    ProfileSourceExcerptV1,
+    model_profile_source_scope,
+)
 from app.domain.generation.generator import Generator
-from app.domain.knowledge_base.documents import KnowledgeBaseContentVersion
+from app.domain.knowledge_base.documents import (
+    ContentVersionManifestItem,
+    KnowledgeBaseContentVersion,
+)
+from app.domain.network_policy.errors import EgressPolicyDenied
 from app.domain.query_routing.query_envelope import ContractModel
 from app.domain.retrieval.evidence import EvidencePack
 from app.infrastructure.vector.base import VectorRecord, VectorStore
@@ -157,17 +168,44 @@ class KnowledgeBaseProfileSuggester:
         kb_name: str,
         content_version: KnowledgeBaseContentVersion,
     ) -> KnowledgeBaseProfileSuggestion:
+        if content_version.kb_id != kb_id or content_version.status != "ready":
+            raise EgressPolicyDenied("source_lineage_unresolved")
         manifest = tuple(item for item in content_version.manifest if item.enabled)
         if not manifest:
             raise ValueError("candidate content has no enabled documents")
 
         selected = _evenly_sample(manifest, _MAX_ANALYZED_DOCUMENTS)
+        manifest_hash = content_version.manifest_hash
         evidence_documents: list[str] = []
         prompt_documents: list[dict[str, object]] = []
         missing_evidence: list[str] = []
+        source_documents: list[ProfileSourceDocumentV1] = []
         for item in selected:
             records = self._evidence_reader.records_for_document(kb_id, item.document_id)
-            excerpts = _representative_excerpts(records)
+            matching = tuple(
+                record
+                for record in records
+                if _matches_manifest(record, item, content_version, manifest_hash)
+            )
+            if (
+                self._generator is not None
+                and any(record.text.strip() for record in records)
+                and not any(record.text.strip() for record in matching)
+            ):
+                raise EgressPolicyDenied("source_lineage_unresolved")
+            chosen = _representative_excerpts(matching)
+            excerpts = [text for _record, text in chosen]
+            source_documents.append(
+                ProfileSourceDocumentV1(
+                    manifest_item=item,
+                    excerpts=tuple(
+                        ProfileSourceExcerptV1(
+                            record_id=record.id, excerpt_hash=sha256(text.encode()).hexdigest()
+                        )
+                        for record, text in chosen
+                    ),
+                )
+            )
             evidence_documents.append(item.display_name)
             if not excerpts:
                 missing_evidence.append(item.display_name)
@@ -202,13 +240,26 @@ class KnowledgeBaseProfileSuggester:
             return fallback
 
         prompt = _profile_prompt(kb_name=kb_name, documents=prompt_documents)
+        if len(prompt) > _MAX_PROMPT_CHARS:
+            raise EgressPolicyDenied("egress_budget_exceeded")
+        sources = ProfileModelInputSourcesV1(
+            kb_id=kb_id,
+            content_version_id=content_version.content_version_id,
+            content_manifest_hash=manifest_hash,
+            kb_name_hash=sha256(kb_name.encode()).hexdigest(),
+            prompt_hash=sha256(prompt.encode()).hexdigest(),
+            documents=tuple(source_documents),
+        )
         try:
-            raw = self._generator.generate(
-                prompt[:_MAX_PROMPT_CHARS],
-                EvidencePack(query="knowledge-base-profile-suggestion"),
-                max_tokens=1_200,
-            )
+            with model_profile_source_scope(sources):
+                raw = self._generator.generate(
+                    prompt,
+                    EvidencePack(query="knowledge-base-profile-suggestion"),
+                    max_tokens=1_200,
+                )
             model = _parse_model_suggestion(raw)
+        except EgressPolicyDenied:
+            raise
         except Exception:
             return fallback
 
@@ -248,16 +299,42 @@ class KnowledgeBaseProfileSuggester:
         )
 
 
-def _representative_excerpts(records: Sequence[VectorRecord]) -> list[str]:
-    usable = [record.text.strip() for record in records if record.text.strip()]
+def _matches_manifest(
+    record: VectorRecord,
+    item: ContentVersionManifestItem,
+    content: KnowledgeBaseContentVersion,
+    manifest_hash: str,
+) -> bool:
+    expected = {
+        "kb_id": content.kb_id,
+        "document_id": item.document_id,
+        "revision_id": item.revision_id,
+        "revision_number": item.revision_number,
+        "revision_content_hash": item.content_hash,
+        "content_version_id": content.content_version_id,
+        "content_manifest_hash": manifest_hash,
+    }
+    return (
+        all(
+            type(record.metadata.get(key)) is type(value) and record.metadata[key] == value
+            for key, value in expected.items()
+        )
+        and record.metadata.get("file_id", item.document_id) == item.document_id
+        and record.metadata.get("raw_content_hash", item.content_hash) == item.content_hash
+    )
+
+
+def _representative_excerpts(records: Sequence[VectorRecord]) -> list[tuple[VectorRecord, str]]:
+    usable = [record for record in records if record.text.strip()]
     if not usable:
         return []
     positions = _evenly_sample(tuple(range(len(usable))), _MAX_EXCERPTS_PER_DOCUMENT)
-    excerpts: list[str] = []
+    excerpts: list[tuple[VectorRecord, str]] = []
     for position in positions:
-        text = re.sub(r"\s+", " ", usable[position]).strip()[:_MAX_EXCERPT_CHARS]
-        if text and text not in excerpts:
-            excerpts.append(text)
+        record = usable[position]
+        text = re.sub(r"\s+", " ", record.text).strip()[:_MAX_EXCERPT_CHARS]
+        if text and text not in {value for _, value in excerpts}:
+            excerpts.append((record, text))
     return excerpts
 
 

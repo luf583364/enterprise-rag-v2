@@ -14,7 +14,8 @@ from app.domain.query_routing.analysis_directive import (
     AnalysisOutputShape,
 )
 from app.domain.query_routing.hashing import canonical_sha256
-from app.domain.query_routing.route_plan import RoutePlan
+from app.domain.query_routing.knowledge_inventory import document_inventory_facets
+from app.domain.query_routing.route_plan import RoutePlan, RoutePlanV3
 from app.domain.query_routing.analysis_directive_v2 import (
     AnalysisDirectiveDecisionV2,
     AnalysisDirectiveV2,
@@ -30,6 +31,7 @@ from app.application.lf_analytics_request import (
 )
 
 _GOAL_ANALYSIS_KIND: dict[str, AnalysisKind] = {
+    "web.search": "grounded_answer",
     "knowledge.question_answer": "grounded_answer",
     "knowledge.attachment_full_text_analysis": "document_analysis",
     "knowledge.attachment_targeted_question": "grounded_answer",
@@ -61,6 +63,58 @@ class AnalysisDirectiveBuildResultV2:
 
 class AnalysisDirectiveService:
     """Publish governed Analysis intent without reading Evidence or source data."""
+
+    def build_for_knowledge_goal_v3(
+        self,
+        plan: RoutePlanV3,
+        requirement_id: str,
+    ) -> AnalysisDirectiveBuildResult:
+        """Bind one document Goal to its own Routing question, never the whole query."""
+        plan = RoutePlanV3.model_validate(plan.model_dump(mode="json"))
+        goals = tuple(goal for goal in plan.goals if goal.requirement_id == requirement_id)
+        if (
+            plan.disposition != "proceed"
+            or len(goals) != 1
+            or goals[0].goal_type != "knowledge.question_answer"
+            or goals[0].output_intent not in {"answer", "list", "summary"}
+        ):
+            raise ValueError("GOAL_ANALYSIS_ROUTING_UNSUPPORTED")
+        goal = goals[0]
+        inventory_facets = document_inventory_facets(goal.standalone_query)
+        fingerprint = canonical_sha256(
+            {
+                "route_hash": canonical_sha256(plan),
+                "requirement_id": requirement_id,
+                "goal_id": goal.goal_id,
+                "question": goal.standalone_query,
+                "output_intent": goal.output_intent,
+                "subjects": tuple(subject.subject_id for subject in goal.subjects),
+                "constraints": tuple(ref.model_dump(mode="json") for ref in goal.constraint_refs),
+            }
+        )
+        directive = AnalysisDirective(
+            directive_id=f"goal-analysis-directive-{fingerprint[:24]}",
+            analysis_kind="grounded_answer",
+            resolved_query=goal.standalone_query,
+            goal_refs=(goal.goal_id,),
+            subject_refs=tuple(subject.subject_id for subject in goal.subjects),
+            dimension_ids=inventory_facets,
+            requested_output_shapes=("answer",),
+            completeness_policy="strict",
+            reason_codes=(
+                "GOAL_ANALYSIS_ROUTING_READY",
+                *(("KNOWLEDGE_DOCUMENT_INVENTORY_FACETS",) if inventory_facets else ()),
+            ),
+        )
+        decision = AnalysisDirectiveDecision(
+            decision_id=f"goal-analysis-decision-{fingerprint[:24]}",
+            route_plan_id=plan.route_plan_id,
+            route_plan_revision=plan.revision,
+            outcome="ready",
+            directive_ref=directive.to_ref(),
+            reason_codes=("GOAL_ANALYSIS_ROUTING_READY",),
+        )
+        return AnalysisDirectiveBuildResult(decision=decision, directive=directive)
 
     def build(self, plan: RoutePlan) -> AnalysisDirectiveBuildResult:
         supported = tuple(
@@ -140,6 +194,16 @@ class AnalysisDirectiveService:
             derivation = "routing_governed_template"
             reasons.append("ANALYSIS_DIMENSIONS_USE_SHARED_AVAILABLE_POLICY")
 
+        inventory_facets = ()
+        if (
+            analysis_kind == "grounded_answer"
+            and len(supported) == 1
+            and supported[0].goal_type == "knowledge.question_answer"
+        ):
+            inventory_facets = document_inventory_facets(supported[0].standalone_query)
+            if inventory_facets:
+                reasons.append("KNOWLEDGE_DOCUMENT_INVENTORY_FACETS")
+
         output_shapes = resolve_analysis_output_shapes(plan, analysis_kind)
         if "table" in output_shapes:
             reasons.append("ANALYSIS_TABLE_OUTPUT_REQUESTED")
@@ -150,6 +214,7 @@ class AnalysisDirectiveService:
                 "analysis_kind": analysis_kind,
                 "goal_refs": [goal.goal_id for goal in supported],
                 "subject_refs": subjects,
+                **({"dimension_ids": inventory_facets} if inventory_facets else {}),
                 "dimension_requirements": [
                     item.model_dump(mode="json") for item in dimension_requirements
                 ],
@@ -167,6 +232,7 @@ class AnalysisDirectiveService:
             resolved_query=plan.query_resolution.effective_query,
             goal_refs=tuple(goal.goal_id for goal in supported),
             subject_refs=subjects,
+            dimension_ids=inventory_facets,
             dimension_requirements=dimension_requirements,
             comparison_spec=comparison_spec,
             time_scope=plan.scope.scope_intent.time_scope,

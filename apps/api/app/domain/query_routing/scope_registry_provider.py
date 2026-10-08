@@ -12,6 +12,21 @@ from typing import Protocol, runtime_checkable
 
 from app.domain.agent_run.registry import AgentRunRegistry
 from app.domain.agent_run.resolver import ApprovedEntityRegistry
+from app.domain.query_routing.hashing import canonical_sha256
+
+
+def source_binding_version(registry: AgentRunRegistry) -> str:
+    """Hash source/entity content consistently at every request boundary.
+
+    Registry models canonicalize set-valued fields. Source and entity list
+    order remains significant because compatibility selection uses that order.
+    """
+    return "source-binding.sha256:" + canonical_sha256(
+        {
+            "sources": [item.model_dump(mode="json") for item in registry.sources],
+            "entities": [item.model_dump(mode="json") for item in registry.entities],
+        }
+    )
 
 
 class ScopeRegistryVersionUnavailable(RuntimeError):

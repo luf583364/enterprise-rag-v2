@@ -19,6 +19,7 @@ from app.application.knowledge_base_profile_index_builder import (
 )
 from app.application.knowledge_base_release_validator import KnowledgeBaseReleaseValidator
 from app.domain.knowledge_base.errors import KnowledgeBaseOperationsError
+from app.domain.network_policy.errors import EgressPolicyDenied
 from app.domain.knowledge_base.index_registry import (
     DocumentIndexArtifactInspectionV1,
     TableFactIndexArtifactInspectionV1,
@@ -257,6 +258,24 @@ def test_builder_is_the_only_authority_generating_canonical_text_and_embeddings(
         profile.profile_hash for profile in profiles
     )
     assert tuple(record.embedding for record in records) == ((1.0, 1.0), (2.0, 1.0))
+
+
+def test_embedding_policy_denial_does_not_publish_or_persist_failed_candidate():
+    denied = EgressPolicyDenied("egress_source_denied")
+
+    class DeniedEmbedding:
+        fingerprint = "embed-v1"
+
+        def embed_documents(self, _texts):
+            raise denied
+
+    store = _Store([_profile("kb-a", "profile-a"), _profile("kb-b", "profile-b")])
+    publisher = _Publisher()
+    with pytest.raises(EgressPolicyDenied) as raised:
+        _build(store, publisher, embedding_provider=DeniedEmbedding())
+    assert raised.value is denied
+    assert publisher.calls == []
+    assert store.added == []
 
 
 def test_builder_rejects_missing_or_unapproved_profile_before_publish() -> None:
@@ -512,6 +531,8 @@ def test_sqlite_operations_build_survives_restart_and_release_validation_without
     )
     request = KnowledgeBaseProfileIndexBuildOperationRequest(
         members=lineage["profile_index"].members,
+        model_access_snapshot_id="snapshot-1",
+        network_mode="connected",
     )
 
     built = operations.build_profile_index(
@@ -578,6 +599,8 @@ def test_operations_profile_build_fails_closed_when_builder_dependency_is_missin
     )
     request = KnowledgeBaseProfileIndexBuildOperationRequest(
         members=(ProfileIndexMember(kb_id="kb-1", profile_version_id="profile-1"),),
+        model_access_snapshot_id="snapshot-1",
+        network_mode="connected",
     )
 
     with pytest.raises(KnowledgeBaseOperationsError) as captured:
@@ -639,7 +662,9 @@ def test_profile_build_rejects_ordinary_kb_owner_before_global_namespace_write(
     with pytest.raises(KnowledgeBaseOperationsError) as captured:
         operations.build_profile_index(
             KnowledgeBaseProfileIndexBuildOperationRequest(
-                members=(ProfileIndexMember(kb_id="kb-1", profile_version_id="profile-1"),)
+                members=(ProfileIndexMember(kb_id="kb-1", profile_version_id="profile-1"),),
+                model_access_snapshot_id="snapshot-1",
+                network_mode="connected",
             ),
             actor_id=owner.actor_id,
             role=owner,
@@ -720,7 +745,9 @@ def test_profile_build_reauthorizes_after_artifact_publish_and_keeps_database_em
     with pytest.raises(KnowledgeBaseOperationsError) as captured:
         operations.build_profile_index(
             KnowledgeBaseProfileIndexBuildOperationRequest(
-                members=(ProfileIndexMember(kb_id="kb-1", profile_version_id="profile-1"),)
+                members=(ProfileIndexMember(kb_id="kb-1", profile_version_id="profile-1"),),
+                model_access_snapshot_id="snapshot-1",
+                network_mode="connected",
             ),
             actor_id=admin.actor_id,
             role=admin,
@@ -810,7 +837,9 @@ def test_profile_build_revalidates_inside_write_after_pre_persist_check(
     with pytest.raises(KnowledgeBaseOperationsError) as captured:
         operations.build_profile_index(
             KnowledgeBaseProfileIndexBuildOperationRequest(
-                members=(ProfileIndexMember(kb_id="kb-1", profile_version_id="profile-1"),)
+                members=(ProfileIndexMember(kb_id="kb-1", profile_version_id="profile-1"),),
+                model_access_snapshot_id="snapshot-1",
+                network_mode="connected",
             ),
             actor_id=admin.actor_id,
             role=admin,

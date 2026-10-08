@@ -15,7 +15,9 @@ from dataclasses import dataclass
 from typing import Literal
 
 from app.domain.generation.generator import Generator
+from app.domain.network_policy.errors import EgressPolicyDenied
 from app.domain.retrieval.evidence import EvidencePack
+from app.application.network_policy_service import NetworkPolicyError
 
 logger = logging.getLogger(__name__)
 
@@ -53,6 +55,8 @@ class ConversationTitleService:
                 max_tokens=64,
             )
             title = _parse_model_title(raw)
+        except (EgressPolicyDenied, NetworkPolicyError):
+            raise
         except Exception as exc:
             logger.warning("conversation title generation failed; using fallback: %s", exc)
             return ConversationTitleSuggestion(title=fallback, source="fallback")

@@ -230,7 +230,7 @@ function toneLabel(item: DashboardStatusItem): string {
   display: grid;
   gap: 16px;
   width: 100%;
-  max-width: 1440px;
+  max-width: var(--workspace-content-max);
   margin: 0 auto;
   color: var(--console-text-primary);
 }
@@ -247,7 +247,7 @@ function toneLabel(item: DashboardStatusItem): string {
   gap: 10px;
 }
 .eyebrow {
-  color: var(--console-primary);
+  color: var(--console-primary-ink);
   font-size: 11px;
   font-weight: 800;
   letter-spacing: 0.16em;
@@ -310,12 +310,12 @@ button {
 .primary-button {
   border: 1px solid var(--console-primary);
   background: var(--console-primary);
-  color: #fff;
+  color: var(--c-on-brand);
 }
 .quiet-button:hover,
 .quiet-button:focus-visible {
   border-color: var(--console-primary);
-  color: var(--console-primary);
+  color: var(--console-primary-ink);
   outline: none;
 }
 .primary-button:hover,
@@ -484,7 +484,7 @@ button {
 }
 .section-index {
   grid-row: 1 / span 2;
-  color: var(--console-primary);
+  color: var(--console-primary-ink);
   font-size: 10px;
   font-weight: 800;
   letter-spacing: 0.08em;
@@ -551,7 +551,7 @@ h2 {
   height: 28px;
   border-radius: 6px;
   background: var(--console-primary-soft);
-  color: var(--console-primary);
+  color: var(--console-primary-ink);
 }
 .row-icon.attention {
   background: var(--console-warning-soft);

@@ -11,6 +11,7 @@ import type {
   ServerSessionType,
   SessionMemoryCapabilityDTO,
   SessionDTO,
+  UpdateSessionNetworkBindingRequest,
 } from "@/types/sessions";
 
 export class SessionsApiError extends Error {
@@ -36,7 +37,7 @@ async function getJson<T>(url: string, apiKey?: string, signal?: AbortSignal): P
 
 async function send<T>(
   url: string,
-  method: "POST" | "PATCH" | "DELETE",
+  method: "POST" | "PUT" | "PATCH" | "DELETE",
   body?: unknown,
   apiKey?: string,
 ): Promise<T> {
@@ -63,6 +64,11 @@ export const sessionsApi = {
     ),
   create: (req: CreateSessionRequest, apiKey?: string) =>
     send<SessionDTO>("/api/sessions", "POST", req, apiKey),
+  updateNetworkBinding: (
+    sessionId: string,
+    req: UpdateSessionNetworkBindingRequest,
+    apiKey?: string,
+  ) => send<SessionDTO>("/api/sessions/" + sessionId + "/network-binding", "PUT", req, apiKey),
   rename: (sessionId: string, req: RenameSessionRequest, apiKey?: string) =>
     send<SessionDTO>(`/api/sessions/${sessionId}`, "PATCH", req, apiKey),
   suggestTitle: (

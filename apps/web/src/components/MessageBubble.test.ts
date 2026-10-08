@@ -7,6 +7,28 @@ import MessageBubble from "./MessageBubble.vue";
 import type { AnswerViewModel } from "@shared/answer-view-model";
 
 describe("MessageBubble retrieval activity", () => {
+  it("offers one-click reanalysis for a failed attachment request without citations", async () => {
+    const html = await renderToString(h(MessageBubble, { message: {
+      id: "failed-attachment", role: "assistant", status: "error", citations: [],
+      content: "附件分析未完成", attachmentAnalysisRequest: {
+        message: "分析附件", attachment_refs: ["att-synthetic"],
+      },
+    } }));
+
+    expect(html).toContain('class="reanalyze-action"');
+  });
+
+  it("offers one-click reanalysis for a failed attachment request without citations", async () => {
+    const html = await renderToString(h(MessageBubble, { message: {
+      id: "failed-attachment", role: "assistant", status: "error", citations: [],
+      content: "附件分析未完成", attachmentAnalysisRequest: {
+        message: "分析附件", attachment_refs: ["att-synthetic"],
+      },
+    } }));
+
+    expect(html).toContain('class="reanalyze-action"');
+  });
+
   it("keeps an explicit interruption visible when an approved view arrived before transport failed", async () => {
     const html = await renderToString(h(MessageBubble, { message: {
       id: "interrupted", role: "assistant", status: "error", citations: [],
@@ -53,7 +75,7 @@ describe("MessageBubble retrieval activity", () => {
     expect(source).toContain('import { formatMessageTimestamp } from "@/utils/dateTime"');
     expect(source).toContain("const messageTimestamp = computed");
     expect(source).toContain("formatMessageTimestamp(props.message.createdAt)");
-    expect(source).toContain('v-if="canCopy || messageTimestamp"');
+    expect(source).toContain('v-if="canCopy || canReanalyze || messageTimestamp"');
     expect(source).toContain('class="message__timestamp"');
     expect(source).toContain("复制用户问题");
     expect(source).toContain("复制助手回答");

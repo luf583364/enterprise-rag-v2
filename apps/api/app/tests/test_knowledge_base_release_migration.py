@@ -6,6 +6,7 @@ from pathlib import Path
 import pytest
 from alembic import command
 from alembic.config import Config
+from alembic.script import ScriptDirectory
 from sqlalchemy import inspect, text
 from sqlalchemy.exc import IntegrityError, SAWarning
 
@@ -17,7 +18,6 @@ from app.infrastructure.persistence.db import (
 from app.infrastructure.persistence.sqlite_registry import SqliteKnowledgeRegistry
 
 
-_HEAD = "20260909_0042"
 _RELEASE_TABLES = {
     "knowledge_base_documents",
     "document_revisions",
@@ -42,6 +42,11 @@ def test_empty_database_upgrade_creates_release_schema(tmp_path: Path) -> None:
 
     inspector = inspect(make_engine(f"sqlite:///{db_path}"))
     assert _release_tables(inspector) == _RELEASE_TABLES
+    assert "release_business_date_reviews" in inspector.get_table_names()
+    assert {
+        "trg_release_business_date_reviews_no_update",
+        "trg_release_business_date_reviews_no_delete",
+    } <= _trigger_names(make_engine(f"sqlite:///{db_path}"))
     assert {
         "active_release_id",
         "row_version",
@@ -62,7 +67,7 @@ def test_empty_database_upgrade_creates_release_schema(tmp_path: Path) -> None:
         column for column in inspector.get_columns("index_versions") if column["name"] == "index_id"
     )
     assert index_id["type"].length == 256
-    assert _alembic_version(db_path) == _HEAD
+    assert _alembic_version(db_path) == ScriptDirectory.from_config(cfg).get_current_head()
 
 
 def test_existing_0021_upgrade_preserves_legacy_rows_without_baseline(tmp_path: Path) -> None:
@@ -162,7 +167,7 @@ def test_head_downgrade_to_0024_and_upgrade_round_trip(tmp_path: Path) -> None:
 
     command.upgrade(cfg, "head")
     assert _release_tables(inspect(make_engine(f"sqlite:///{db_path}"))) == _RELEASE_TABLES
-    assert _alembic_version(db_path) == _HEAD
+    assert _alembic_version(db_path) == ScriptDirectory.from_config(cfg).get_current_head()
 
 
 def test_sparse_history_downgrade_restores_missing_index_table(tmp_path: Path) -> None:

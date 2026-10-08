@@ -179,7 +179,7 @@ strong {
 
 .duration {
   margin-top: 7px;
-  color: var(--console-primary);
+  color: var(--console-primary-ink);
   font-size: 12px;
   font-variant-numeric: tabular-nums;
   font-weight: 700;

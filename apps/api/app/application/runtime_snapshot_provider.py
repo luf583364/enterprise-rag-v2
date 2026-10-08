@@ -13,6 +13,7 @@ from app.domain.query_routing.scope_registry_provider import (
     ScopeRegistryContext,
     SourceBindingVersionedScopeRegistryProvider,
     ScopeRegistryProvider,
+    source_binding_version,
 )
 from app.application.knowledge_scope_registry_provider import StaticScopeRegistryProvider
 
@@ -92,13 +93,7 @@ def _version(namespace: str, value: Any) -> str:
 def _source_binding_version(provider: ScopeRegistryProvider, registry: AgentRunRegistry) -> str:
     if isinstance(provider, SourceBindingVersionedScopeRegistryProvider):
         return provider.source_binding_version(registry)
-    return _version(
-        "source-binding",
-        {
-            "sources": [item.model_dump(mode="json") for item in registry.sources],
-            "entities": [item.model_dump(mode="json") for item in registry.entities],
-        },
-    )
+    return source_binding_version(registry)
 
 
 def _safe_configuration(config: AppConfig) -> dict[str, Any]:

@@ -35,6 +35,13 @@ const PROTOCOL_LABELS: Readonly<Record<string, string>> = {
   shadow: "影子模式",
   enforce: "强制模式",
   KNOWLEDGE_BASE: "知识库",
+  DATABASE_SOURCE: "数据库来源",
+  DATABASE_SOURCE_NOT_REGISTERED: "数据库来源未登记",
+  DATABASE_SOURCE_DISABLED: "数据库来源未启用",
+  SUPER_ADMIN_ROLE: "超级管理员角色",
+  DIRECT_USER_GRANT: "个人授权",
+  DEPARTMENT_GRANT: "部门授权",
+  ORGANIZATION_GRANT: "组织授权",
   QUERY: "查询",
   FUNCTION_NOT_ALLOWED: "功能权限不允许",
   RESOURCE_NOT_AUTHORIZED: "资源未授权",
@@ -189,4 +196,3 @@ export function findingSummary(finding: AccessReviewFinding): string {
 export function findingAction(finding: AccessReviewFinding): string {
   return FINDING_COPY[finding.code]?.action ?? finding.recommended_action;
 }
-

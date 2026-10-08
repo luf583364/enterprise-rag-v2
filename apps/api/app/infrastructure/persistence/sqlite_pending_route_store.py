@@ -2,25 +2,59 @@
 
 from __future__ import annotations
 
-from datetime import datetime
+import secrets
+from datetime import datetime, timezone
 
-from sqlalchemy import select, text, update
+from sqlalchemy import delete, select, text, update
 from sqlalchemy.exc import IntegrityError
 
 from app.domain.query_routing.pending_state import (
+    PENDING_ROUTE_STATE_SCHEMA_VERSION,
+    PENDING_ROUTE_STATE_V2_SCHEMA_VERSION,
+    PENDING_ROUTE_STATE_V3_SCHEMA_VERSION,
+    PENDING_ROUTE_STATE_V4_SCHEMA_VERSION,
+    PENDING_ROUTE_STATE_V5_SCHEMA_VERSION,
     PendingRouteState,
+    PendingRouteStateV2,
+    PendingRouteStateV3,
+    PendingRouteStateV4,
+    PendingRouteStateV5,
     PendingRouteStateConflict,
     PendingRouteStateUnavailable,
 )
+from app.domain.query_routing.original_goal_context import (
+    GoalSlotRoutingContextV1,
+    GoalSlotRoutingContextV2,
+    OriginalGoalRoutingContextV1,
+)
 from app.infrastructure.persistence.db import SessionFactory
-from app.infrastructure.persistence.tables import PendingRouteStateRow
+from app.infrastructure.persistence.pending_original_goal_context_cipher import (
+    OriginalGoalContextUnavailable,
+    open_original_goal_context,
+    seal_original_goal_context,
+)
+from app.infrastructure.persistence.tables import (
+    GoalContinuationCheckpointRow,
+    PendingOriginalGoalContextAuditRow,
+    PendingOriginalGoalContextRow,
+    PendingRouteStateRow,
+)
+from app.infrastructure.secrets import SecretProvider
 
 
 class SqlitePendingRouteStore:
-    def __init__(self, sessions: SessionFactory) -> None:
+    def __init__(
+        self,
+        sessions: SessionFactory,
+        *,
+        original_context_secrets: SecretProvider | None = None,
+    ) -> None:
         self._sessions = sessions
+        self._original_context_secrets = original_context_secrets
 
     def create(self, state: PendingRouteState) -> PendingRouteState:
+        if type(state) is PendingRouteStateV5:
+            raise PendingRouteStateUnavailable("v5 requires encrypted original context")
         with self._sessions() as session:
             _begin_immediate(session)
             existing = session.scalar(
@@ -39,6 +73,123 @@ class SqlitePendingRouteStore:
                 session.rollback()
                 raise PendingRouteStateConflict("pending-state create conflict") from exc
         return state
+
+    def create_with_original_context(
+        self,
+        state: PendingRouteStateV2 | PendingRouteStateV4 | PendingRouteStateV5,
+        context: OriginalGoalRoutingContextV1 | GoalSlotRoutingContextV1,
+    ) -> PendingRouteStateV2 | PendingRouteStateV4 | PendingRouteStateV5:
+        """Atomically create a versioned initial state and its encrypted source."""
+
+        if self._original_context_secrets is None:
+            raise OriginalGoalContextUnavailable("original routing context key unavailable")
+        if state.previous_pending_state_id is not None or state.route_plan_revision != 1:
+            raise OriginalGoalContextUnavailable("only an initial state can capture context")
+        sealed = seal_original_goal_context(state, context, self._original_context_secrets)
+        with self._sessions() as session:
+            _begin_immediate(session)
+            existing = session.scalar(
+                select(PendingRouteStateRow).where(
+                    PendingRouteStateRow.actor_id == state.actor_id,
+                    PendingRouteStateRow.conversation_session_id == state.conversation_session_id,
+                    PendingRouteStateRow.status == "open",
+                )
+            )
+            if existing is not None:
+                raise PendingRouteStateConflict("an open pending state already exists")
+            session.add_all((_row(state), sealed))
+            try:
+                session.commit()
+            except IntegrityError as exc:
+                session.rollback()
+                raise PendingRouteStateConflict("pending context create conflict") from exc
+        return state
+
+    def read_original_context_for_resume(
+        self,
+        state: PendingRouteStateV2 | PendingRouteStateV4 | PendingRouteStateV5,
+        *,
+        now: datetime,
+    ) -> OriginalGoalRoutingContextV1 | GoalSlotRoutingContextV1:
+        """After token validation, read one current state and audit before disclosure."""
+
+        if type(state) not in {PendingRouteStateV2, PendingRouteStateV4, PendingRouteStateV5}:
+            raise PendingRouteStateUnavailable("pending state unavailable")
+        context: OriginalGoalRoutingContextV1 | GoalSlotRoutingContextV1 | None = None
+        reason = "CONTEXT_UNAVAILABLE"
+        with self._sessions() as session:
+            _begin_immediate(session)
+            current = session.scalar(
+                select(PendingRouteStateRow).where(
+                    PendingRouteStateRow.pending_state_id == state.pending_state_id,
+                    PendingRouteStateRow.state_hash == state.state_hash,
+                    PendingRouteStateRow.actor_id == state.actor_id,
+                    PendingRouteStateRow.conversation_session_id == state.conversation_session_id,
+                    PendingRouteStateRow.status == "open",
+                )
+            )
+            if current is not None and not state.is_expired(now):
+                source = session.scalar(
+                    select(PendingOriginalGoalContextRow).where(
+                        PendingOriginalGoalContextRow.original_request_id
+                        == state.original_request_id,
+                        PendingOriginalGoalContextRow.route_plan_id == state.route_plan_id,
+                        PendingOriginalGoalContextRow.actor_id == state.actor_id,
+                        PendingOriginalGoalContextRow.conversation_session_id
+                        == state.conversation_session_id,
+                    )
+                )
+                if source is not None and self._original_context_secrets is not None:
+                    try:
+                        context = open_original_goal_context(
+                            source,
+                            state,
+                            self._original_context_secrets,
+                            now=now,
+                        )
+                        reason = "READ_ALLOWED"
+                    except OriginalGoalContextUnavailable:
+                        reason = "CONTEXT_INTEGRITY_OR_KEY_UNAVAILABLE"
+            session.add(
+                PendingOriginalGoalContextAuditRow(
+                    audit_id=f"pending-context-audit:{secrets.token_hex(16)}",
+                    pending_state_id=state.pending_state_id,
+                    actor_id=state.actor_id,
+                    outcome="allowed" if context is not None else "denied",
+                    reason_code=reason,
+                    created_at=now.isoformat(),
+                )
+            )
+            try:
+                session.commit()
+            except Exception as exc:
+                session.rollback()
+                raise PendingRouteStateUnavailable("pending context audit unavailable") from exc
+        if context is None:
+            raise PendingRouteStateUnavailable("pending original context unavailable")
+        return context
+
+    def purge_expired_original_contexts(self, *, now: datetime) -> int:
+        """Physically remove expired encrypted context; safe to call repeatedly."""
+
+        if now.tzinfo is None or now.utcoffset() is None:
+            raise ValueError("purge time must be timezone-aware")
+        with self._sessions() as session:
+            _begin_immediate(session)
+            result = session.execute(
+                delete(PendingOriginalGoalContextRow).where(
+                    PendingOriginalGoalContextRow.expires_at
+                    <= now.astimezone(timezone.utc).isoformat()
+                )
+            )
+            session.execute(
+                delete(GoalContinuationCheckpointRow).where(
+                    GoalContinuationCheckpointRow.expires_at
+                    <= now.astimezone(timezone.utc).isoformat()
+                )
+            )
+            session.commit()
+            return result.rowcount
 
     def find_open(
         self,
@@ -66,6 +217,7 @@ class SqlitePendingRouteStore:
             state = _state(row)
             if state.is_expired(now):
                 _mark_row_terminal(row, status="expired", closed_at=now)
+                _delete_original_context(session, state, terminal=True)
                 session.commit()
                 return None
             return state
@@ -93,6 +245,7 @@ class SqlitePendingRouteStore:
             state = _state(row)
             if state.is_expired(now):
                 _mark_row_terminal(row, status="expired", closed_at=now)
+                _delete_original_context(session, state, terminal=True)
                 session.commit()
                 raise PendingRouteStateUnavailable("pending state unavailable")
             return state
@@ -103,7 +256,37 @@ class SqlitePendingRouteStore:
         successor: PendingRouteState,
         *,
         expected_state_hash: str,
+        context: GoalSlotRoutingContextV1 | None = None,
     ) -> PendingRouteState:
+        sealed = None
+        document_to_slots = (
+            type(previous) is PendingRouteStateV4
+            and type(successor) is PendingRouteStateV2
+            and isinstance(context, GoalSlotRoutingContextV2)
+            and context.document_origin_state_hash == previous.state_hash
+            and context.authorization_scope_seal == previous.authorization_scope_seal
+        )
+        if context is not None:
+            if self._original_context_secrets is None or (
+                (type(previous) is not PendingRouteStateV2 and not document_to_slots)
+                or type(successor) is not PendingRouteStateV2
+                or successor.original_request_id != previous.original_request_id
+                or successor.route_plan_id != previous.route_plan_id
+                or successor.expires_at != previous.expires_at
+            ):
+                raise PendingRouteStateConflict("slot context successor unavailable")
+            sealed = seal_original_goal_context(
+                successor,
+                context,
+                self._original_context_secrets,
+            )
+        if (
+            {PENDING_ROUTE_STATE_V4_SCHEMA_VERSION, PENDING_ROUTE_STATE_V5_SCHEMA_VERSION}
+            & {previous.schema_version, successor.schema_version}
+            and previous.schema_version != successor.schema_version
+            and not document_to_slots
+        ):
+            raise PendingRouteStateConflict("pending-state version migration unavailable")
         with self._sessions() as session:
             _begin_immediate(session)
             result = session.execute(
@@ -122,12 +305,30 @@ class SqlitePendingRouteStore:
                 session.rollback()
                 raise PendingRouteStateConflict("pending-state revision conflict")
             session.add(_row(successor))
+            if sealed is not None:
+                _delete_original_context(session, previous)
+                session.add(sealed)
             try:
                 session.commit()
             except IntegrityError as exc:
                 session.rollback()
                 raise PendingRouteStateConflict("pending-state supersede conflict") from exc
         return successor
+
+    def supersede_with_original_context(
+        self,
+        previous: PendingRouteStateV2,
+        successor: PendingRouteStateV2,
+        *,
+        expected_state_hash: str,
+        context: GoalSlotRoutingContextV1,
+    ) -> PendingRouteStateV2:
+        return self.supersede(
+            previous,
+            successor,
+            expected_state_hash=expected_state_hash,
+            context=context,
+        )
 
     def mark_terminal(
         self,
@@ -136,6 +337,7 @@ class SqlitePendingRouteStore:
         status: str,
         expected_state_hash: str,
         closed_at: datetime,
+        preserve_execution_results: bool = False,
     ) -> None:
         if status not in {"closed", "expired"}:
             raise ValueError("invalid pending terminal status")
@@ -153,6 +355,9 @@ class SqlitePendingRouteStore:
             if result.rowcount != 1:
                 session.rollback()
                 raise PendingRouteStateConflict("pending-state terminal transition conflict")
+            if preserve_execution_results and status != "closed":
+                raise ValueError("expired state cannot retain execution results")
+            _delete_original_context(session, state, terminal=not preserve_execution_results)
             session.commit()
 
 
@@ -197,8 +402,46 @@ def _mark_row_terminal(
     row.closed_at = closed_at.isoformat()
 
 
+def _delete_original_context(session, state: PendingRouteState, *, terminal: bool = False) -> None:
+    if type(state) not in {PendingRouteStateV2, PendingRouteStateV4, PendingRouteStateV5}:
+        return
+    session.execute(
+        delete(PendingOriginalGoalContextRow).where(
+            PendingOriginalGoalContextRow.original_request_id == state.original_request_id,
+            PendingOriginalGoalContextRow.route_plan_id == state.route_plan_id,
+            PendingOriginalGoalContextRow.actor_id == state.actor_id,
+            PendingOriginalGoalContextRow.conversation_session_id == state.conversation_session_id,
+        )
+    )
+    if terminal:
+        session.execute(
+            delete(GoalContinuationCheckpointRow).where(
+                GoalContinuationCheckpointRow.original_request_id == state.original_request_id,
+                GoalContinuationCheckpointRow.route_plan_id == state.route_plan_id,
+                GoalContinuationCheckpointRow.actor_id == state.actor_id,
+                GoalContinuationCheckpointRow.conversation_session_id
+                == state.conversation_session_id,
+            )
+        )
+
+
 def _state(row: PendingRouteStateRow) -> PendingRouteState:
-    state = PendingRouteState.model_validate(row.state_json)
+    payload = row.state_json
+    if not isinstance(payload, dict):
+        raise PendingRouteStateUnavailable("pending state integrity check failed")
+    version = payload.get("schema_version")
+    if version == PENDING_ROUTE_STATE_SCHEMA_VERSION:
+        state = PendingRouteState.model_validate(payload)
+    elif version == PENDING_ROUTE_STATE_V2_SCHEMA_VERSION:
+        state = PendingRouteStateV2.model_validate(payload)
+    elif version == PENDING_ROUTE_STATE_V3_SCHEMA_VERSION:
+        state = PendingRouteStateV3.model_validate(payload)
+    elif version == PENDING_ROUTE_STATE_V4_SCHEMA_VERSION:
+        state = PendingRouteStateV4.model_validate(payload)
+    elif version == PENDING_ROUTE_STATE_V5_SCHEMA_VERSION:
+        state = PendingRouteStateV5.model_validate(payload)
+    else:
+        raise PendingRouteStateUnavailable("unsupported pending state version")
     if state.state_hash != row.state_hash or state.resume_token_hash != row.resume_token_hash:
         raise PendingRouteStateUnavailable("pending state integrity check failed")
     return state

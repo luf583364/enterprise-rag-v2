@@ -22,6 +22,7 @@ from app.domain.knowledge_base.index_registry import (
     KnowledgeBaseTableFactIndexVersion,
     TableFactIndexArtifactInspectionV1,
 )
+from app.infrastructure.embedding.base import PUBLISHED_EMBEDDING_FINGERPRINT_PREFIX
 from app.domain.knowledge_base.releases import (
     KnowledgeBaseProfileIndexVersion,
     KnowledgeBaseProfileVersion,
@@ -179,6 +180,11 @@ class KnowledgeBaseReleaseValidator:
             or bindings.profile_index_version.status != "ready"
         ):
             raise KnowledgeBaseReleaseValidationError("RELEASE_BINDINGS_NOT_READY")
+        if (
+            bindings.document_index_version.embedding_fingerprint
+            != bindings.profile_index_version.embedding_fingerprint
+        ):
+            raise KnowledgeBaseReleaseValidationError("RELEASE_EMBEDDING_FINGERPRINT_MISMATCH")
         try:
             validate_release_bindings(
                 release=release,
@@ -251,6 +257,20 @@ class KnowledgeBaseReleaseValidator:
             raise KnowledgeBaseReleaseValidationError("DOCUMENT_INDEX_ARTIFACT_MISMATCH")
         if artifact.embedded_chunk_count != artifact.chunk_count:
             raise KnowledgeBaseReleaseValidationError("DOCUMENT_INDEX_EMBEDDING_INCOMPLETE")
+        if (
+            artifact.embedding_fingerprint is not None
+            and artifact.embedding_fingerprint != index.embedding_fingerprint
+        ):
+            raise KnowledgeBaseReleaseValidationError(
+                "DOCUMENT_INDEX_EMBEDDING_FINGERPRINT_MISMATCH"
+            )
+        if index.embedding_fingerprint.startswith(PUBLISHED_EMBEDDING_FINGERPRINT_PREFIX) and (
+            artifact.embedding_fingerprint != index.embedding_fingerprint
+            or artifact.model_access_embedding_snapshot is None
+            or artifact.model_access_embedding_snapshot.embedding_fingerprint
+            != index.embedding_fingerprint
+        ):
+            raise KnowledgeBaseReleaseValidationError("DOCUMENT_INDEX_EMBEDDING_SNAPSHOT_MISSING")
         expected_document_ids = tuple(item.document_id for item in content.manifest if item.enabled)
         computed_unknown = tuple(sorted(set(artifact.document_ids) - set(expected_document_ids)))
         if computed_unknown or artifact.unknown_document_ids != computed_unknown:

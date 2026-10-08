@@ -90,7 +90,7 @@ const deltaClass = computed(() => (props.deltaUp ? "up" : "down"));
 }
 
 .tone-blue .ic {
-  color: var(--console-primary);
+  color: var(--console-primary-ink);
   background: var(--console-primary-soft);
 }
 
@@ -136,7 +136,7 @@ const deltaClass = computed(() => (props.deltaUp ? "up" : "down"));
 }
 
 .metric:hover .value {
-  color: var(--console-primary);
+  color: var(--console-primary-ink);
   transform: none;
 }
 

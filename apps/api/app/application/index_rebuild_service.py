@@ -12,9 +12,10 @@ import os
 import re
 import tempfile
 from collections.abc import Callable
+from contextlib import nullcontext
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
-from typing import Any, Protocol
+from typing import Any, Literal, Protocol
 
 from pydantic import BaseModel, ConfigDict
 
@@ -22,12 +23,18 @@ from app.application.ingestion_service import (
     IngestionArtifactBindingV1,
     IngestionService,
 )
+from app.application.knowledge_base_model_task_scope import (
+    KnowledgeBaseDocumentModelScopeFactory,
+    KnowledgeBaseDocumentModelTaskV1,
+    KnowledgeBaseDocumentSourceBindingV1,
+)
 from app.domain.ingestion.models import IngestionJob, IngestionStatus
 from app.domain.knowledge_base.documents import KnowledgeBaseContentVersion
 from app.domain.knowledge_base.index_registry import (
     DocumentIndexArtifactInspectionV1,
     KnowledgeBaseDocumentIndexVersion,
     KnowledgeBaseTableFactIndexVersion,
+    ModelAccessEmbeddingSnapshotBindingV1,
     TableFactIndexArtifactInspectionV1,
 )
 from app.domain.knowledge_base.releases import (
@@ -38,6 +45,7 @@ from app.domain.knowledge_base.releases import (
 from app.domain.query_routing.hashing import canonical_sha256
 from app.domain.table_facts.models import TableFact
 from app.infrastructure.vector.base import VectorCollectionArtifactInspection
+from app.infrastructure.embedding.base import PUBLISHED_EMBEDDING_FINGERPRINT_PREFIX
 
 _FACT_ARTIFACT_SCHEMA_VERSION = "table-facts-artifact.v1"
 _CANDIDATE_DOCUMENT_ARTIFACT_SCHEMA = "knowledge-base-document-index-artifact.v1"
@@ -563,6 +571,8 @@ class FileSystemKnowledgeBaseCandidateIndexArtifactStore(KnowledgeBaseCandidateI
             expected_document_ids=set(inspection.document_ids),
             smoke_document_ids=inspection.smoke_document_ids,
             validate_bindings=False,
+            expected_embedding_fingerprint=inspection.embedding_fingerprint,
+            model_access_embedding_snapshot=inspection.model_access_embedding_snapshot,
         )
         if rebuilt != inspection:
             raise CandidateIndexBuildError("DOCUMENT_INDEX_ARTIFACT_HASH_MISMATCH")
@@ -633,6 +643,12 @@ class KnowledgeBaseCandidateIndexBuilder:
         artifact_store: FileSystemKnowledgeBaseCandidateIndexArtifactStore,
         id_factory: Callable[[str], str],
         embedding_fingerprint: str,
+        model_access_embedding_snapshot: ModelAccessEmbeddingSnapshotBindingV1 | None = None,
+        resolve_embedding_snapshot_fingerprint: Callable[
+            [ModelAccessEmbeddingSnapshotBindingV1], str
+        ]
+        | None = None,
+        document_model_scope_factory: KnowledgeBaseDocumentModelScopeFactory | None = None,
         clock: Callable[[], datetime] | None = None,
     ) -> None:
         self._versions = version_store
@@ -648,6 +664,19 @@ class KnowledgeBaseCandidateIndexBuilder:
         ):
             raise ValueError("candidate embedding fingerprint must be a non-empty server value")
         self._embedding_fingerprint = embedding_fingerprint.strip()
+        if (
+            model_access_embedding_snapshot is not None
+            and model_access_embedding_snapshot.embedding_fingerprint != self._embedding_fingerprint
+        ):
+            raise ValueError("candidate model snapshot does not match embedding fingerprint")
+        if self._embedding_fingerprint.startswith(PUBLISHED_EMBEDDING_FINGERPRINT_PREFIX) and (
+            model_access_embedding_snapshot is None
+            or resolve_embedding_snapshot_fingerprint is None
+        ):
+            raise ValueError("published candidate embeddings require an immutable model snapshot")
+        self._model_access_embedding_snapshot = model_access_embedding_snapshot
+        self._resolve_embedding_snapshot_fingerprint = resolve_embedding_snapshot_fingerprint
+        self._document_model_scope_factory = document_model_scope_factory
         self._clock = clock or (lambda: datetime.now(timezone.utc))
 
     @property
@@ -691,6 +720,7 @@ class KnowledgeBaseCandidateIndexBuilder:
             content_version.manifest_hash,
         )
         try:
+            self._require_embedding_snapshot_ready()
             revisions = self._validate_manifest(content_version)
             facts = self._build_documents(
                 content_version=content_version,
@@ -698,10 +728,19 @@ class KnowledgeBaseCandidateIndexBuilder:
                 collection=collection,
                 document_index_version_id=document_index_version_id,
                 created_at=started_at,
+                authorization=authorization,
+                expected_state=expected_state,
             )
             expected_ids = {item.document_id for item in content_version.manifest if item.enabled}
             vector_inspection = self._vector_store.inspect_collection(collection)
-            smoke_ids = self._smoke_documents(collection, expected_ids, kb_id=kb_id)
+            smoke_ids = self._smoke_documents(
+                collection,
+                expected_ids,
+                kb_id=kb_id,
+                content_version=content_version,
+                authorization=authorization,
+                expected_state=expected_state,
+            )
             document_artifact = _document_artifact_inspection(
                 kb_id=content_version.kb_id,
                 content_version_id=content_version.content_version_id,
@@ -710,6 +749,8 @@ class KnowledgeBaseCandidateIndexBuilder:
                 expected_document_ids=expected_ids,
                 smoke_document_ids=smoke_ids,
                 validate_bindings=True,
+                expected_embedding_fingerprint=self._embedding_fingerprint,
+                model_access_embedding_snapshot=self._model_access_embedding_snapshot,
                 manifest_by_document={
                     item.document_id: item for item in content_version.manifest if item.enabled
                 },
@@ -814,6 +855,20 @@ class KnowledgeBaseCandidateIndexBuilder:
             table_fact_artifact=table_artifact,
         )
 
+    def _require_embedding_snapshot_ready(self) -> None:
+        binding = self._model_access_embedding_snapshot
+        if binding is None:
+            return
+        resolver = self._resolve_embedding_snapshot_fingerprint
+        if resolver is None:
+            raise CandidateIndexBuildError("CANDIDATE_EMBEDDING_SNAPSHOT_UNAVAILABLE")
+        try:
+            current = str(resolver(binding) or "").strip()
+        except Exception as exc:
+            raise CandidateIndexBuildError("CANDIDATE_EMBEDDING_SNAPSHOT_UNAVAILABLE") from exc
+        if current != binding.embedding_fingerprint:
+            raise CandidateIndexBuildError("CANDIDATE_EMBEDDING_SNAPSHOT_MISMATCH")
+
     def _validate_manifest(self, content_version: KnowledgeBaseContentVersion) -> dict[str, Any]:
         revisions: dict[str, Any] = {}
         for item in content_version.manifest:
@@ -844,6 +899,8 @@ class KnowledgeBaseCandidateIndexBuilder:
         collection: str,
         document_index_version_id: str,
         created_at: datetime,
+        authorization: KnowledgeBaseWorkflowAuthorizationBinding,
+        expected_state: KnowledgeBaseWorkflowExpectedState,
     ) -> list[TableFact]:
         facts: list[TableFact] = []
         with tempfile.TemporaryDirectory(prefix="kb-candidate-") as temporary:
@@ -873,21 +930,42 @@ class KnowledgeBaseCandidateIndexBuilder:
                     created_at=created_at,
                     updated_at=created_at,
                 )
-                result = self._ingestion.ingest(
-                    job,
-                    str(path),
-                    collection=collection,
-                    publish_facts=False,
-                    artifact_binding=IngestionArtifactBindingV1(
-                        kb_id=content_version.kb_id,
-                        document_id=item.document_id,
-                        revision_id=item.revision_id,
-                        revision_number=item.revision_number,
-                        revision_content_hash=item.content_hash,
-                        content_version_id=content_version.content_version_id,
-                        content_manifest_hash=content_version.manifest_hash,
+                task = KnowledgeBaseDocumentModelTaskV1(
+                    kb_id=content_version.kb_id,
+                    content_version_id=content_version.content_version_id,
+                    content_manifest_hash=content_version.manifest_hash,
+                    document_id=item.document_id,
+                    revision_id=item.revision_id,
+                    source=KnowledgeBaseDocumentSourceBindingV1(
+                        kind="document",
+                        source_id=item.document_id,
+                        version=item.revision_id,
+                        content_hash=item.content_hash,
                     ),
+                    authorization=authorization,
+                    expected_state=expected_state,
                 )
+                scope = (
+                    nullcontext()
+                    if self._document_model_scope_factory is None
+                    else self._document_model_scope_factory(task)
+                )
+                with scope:
+                    result = self._ingestion.ingest(
+                        job,
+                        str(path),
+                        collection=collection,
+                        publish_facts=False,
+                        artifact_binding=IngestionArtifactBindingV1(
+                            kb_id=content_version.kb_id,
+                            document_id=item.document_id,
+                            revision_id=item.revision_id,
+                            revision_number=item.revision_number,
+                            revision_content_hash=item.content_hash,
+                            content_version_id=content_version.content_version_id,
+                            content_manifest_hash=content_version.manifest_hash,
+                        ),
+                    )
                 result_job = getattr(result, "job", job)
                 if getattr(result_job, "status", None) not in {
                     IngestionStatus.pending_activation,
@@ -905,20 +983,50 @@ class KnowledgeBaseCandidateIndexBuilder:
         return facts
 
     def _smoke_documents(
-        self, collection: str, expected_ids: set[str], *, kb_id: str
+        self,
+        collection: str,
+        expected_ids: set[str],
+        *,
+        kb_id: str,
+        content_version: KnowledgeBaseContentVersion,
+        authorization: KnowledgeBaseWorkflowAuthorizationBinding,
+        expected_state: KnowledgeBaseWorkflowExpectedState,
     ) -> tuple[str, ...]:
+        manifest = {item.document_id: item for item in content_version.manifest if item.enabled}
         passed: list[str] = []
         for document_id in sorted(expected_ids):
             records = self._vector_store.list_by_file(collection, document_id, kb_id=kb_id)
             if not records:
                 raise CandidateIndexBuildError("DOCUMENT_INDEX_MISSING_DOCUMENT")
             query = _sample_text(records[0].text)
-            hits = self._vector_store.query(
-                collection,
-                query,
-                top_k=5,
-                where={"document_id": document_id, "enabled": True},
+            item = manifest[document_id]
+            task = KnowledgeBaseDocumentModelTaskV1(
+                kb_id=content_version.kb_id,
+                content_version_id=content_version.content_version_id,
+                content_manifest_hash=content_version.manifest_hash,
+                document_id=item.document_id,
+                revision_id=item.revision_id,
+                source=KnowledgeBaseDocumentSourceBindingV1(
+                    kind="document",
+                    source_id=item.document_id,
+                    version=item.revision_id,
+                    content_hash=item.content_hash,
+                ),
+                authorization=authorization,
+                expected_state=expected_state,
             )
+            scope = (
+                nullcontext()
+                if self._document_model_scope_factory is None
+                else self._document_model_scope_factory(task)
+            )
+            with scope:
+                hits = self._vector_store.query(
+                    collection,
+                    query,
+                    top_k=5,
+                    where={"document_id": document_id, "enabled": True},
+                )
             if not hits or any(
                 hit.record.metadata.get("document_id") != document_id for hit in hits
             ):
@@ -970,6 +1078,84 @@ class KnowledgeBaseCandidateIndexBuilder:
         )
 
 
+class FrozenEmbeddingSnapshotRuntime(Protocol):
+    binding: ModelAccessEmbeddingSnapshotBindingV1
+
+
+class FrozenEmbeddingSnapshotResolver(Protocol):
+    def resolve(
+        self,
+        snapshot_id: str,
+        network_mode: str,
+    ) -> FrozenEmbeddingSnapshotRuntime: ...
+
+
+class FrozenSnapshotCandidateIndexBuilderFactory:
+    """Create one candidate builder pinned to one immutable model release."""
+
+    def __init__(
+        self,
+        *,
+        version_store: Any,
+        blob_store: Any,
+        ingestion_service: Any,
+        vector_store: Any,
+        artifact_store: FileSystemKnowledgeBaseCandidateIndexArtifactStore,
+        id_factory: Callable[[str], str],
+        snapshot_resolver: FrozenEmbeddingSnapshotResolver,
+        document_model_scope_factory_for_snapshot: Callable[
+            [ModelAccessEmbeddingSnapshotBindingV1, FrozenEmbeddingSnapshotRuntime],
+            KnowledgeBaseDocumentModelScopeFactory,
+        ],
+        clock: Callable[[], datetime] | None = None,
+    ) -> None:
+        self._kwargs = {
+            "version_store": version_store,
+            "blob_store": blob_store,
+            "ingestion_service": ingestion_service,
+            "vector_store": vector_store,
+            "artifact_store": artifact_store,
+            "id_factory": id_factory,
+            "clock": clock,
+        }
+        self._snapshots = snapshot_resolver
+        self._scope_factory = document_model_scope_factory_for_snapshot
+
+    def create(
+        self,
+        *,
+        model_access_snapshot_id: str,
+        network_mode: Literal["intranet", "connected"],
+    ) -> KnowledgeBaseCandidateIndexBuilder:
+        snapshot = self._snapshots.resolve(model_access_snapshot_id, network_mode)
+        binding = snapshot.binding
+        scope_factory = self._scope_factory(binding, snapshot)
+        if not callable(scope_factory):
+            raise CandidateIndexBuildError("CANDIDATE_EMBEDDING_SCOPE_UNAVAILABLE")
+
+        def current_fingerprint(
+            expected: ModelAccessEmbeddingSnapshotBindingV1,
+        ) -> str:
+            current = self._snapshots.resolve(
+                expected.model_access_snapshot_id,
+                expected.network_mode,
+            ).binding
+            if (
+                current.model_entry_id != expected.model_entry_id
+                or current.model_revision != expected.model_revision
+            ):
+                raise CandidateIndexBuildError("CANDIDATE_EMBEDDING_SNAPSHOT_MISMATCH")
+            return current.embedding_fingerprint
+
+        return KnowledgeBaseCandidateIndexBuilder(
+            **self._kwargs,
+            embedding_fingerprint=binding.embedding_fingerprint,
+            model_access_embedding_snapshot=binding,
+            resolve_embedding_snapshot_fingerprint=current_fingerprint,
+            document_model_scope_factory=scope_factory,
+        )
+
+
 def _document_artifact_inspection(
     *,
     kb_id: str,
@@ -979,6 +1165,8 @@ def _document_artifact_inspection(
     expected_document_ids: set[str],
     smoke_document_ids: tuple[str, ...],
     validate_bindings: bool,
+    expected_embedding_fingerprint: str | None = None,
+    model_access_embedding_snapshot: ModelAccessEmbeddingSnapshotBindingV1 | None = None,
     manifest_by_document: dict[str, Any] | None = None,
 ) -> DocumentIndexArtifactInspectionV1:
     records = vector_inspection.records
@@ -992,6 +1180,30 @@ def _document_artifact_inspection(
         raise CandidateIndexBuildError("DOCUMENT_INDEX_MISSING_DOCUMENT")
     if not records and expected_document_ids:
         raise CandidateIndexBuildError("DOCUMENT_INDEX_MISSING_DOCUMENT")
+    record_fingerprints = {
+        record.embedding_fingerprint
+        for record in records
+        if record.embedding_fingerprint is not None
+    }
+    if len(record_fingerprints) > 1:
+        raise CandidateIndexBuildError("DOCUMENT_INDEX_EMBEDDING_FINGERPRINT_MISMATCH")
+    artifact_embedding_fingerprint = next(iter(record_fingerprints), None)
+    if model_access_embedding_snapshot is not None:
+        if (
+            any(record.embedding_fingerprint is None for record in records)
+            or artifact_embedding_fingerprint
+            != model_access_embedding_snapshot.embedding_fingerprint
+            or expected_embedding_fingerprint
+            != model_access_embedding_snapshot.embedding_fingerprint
+        ):
+            raise CandidateIndexBuildError("DOCUMENT_INDEX_EMBEDDING_FINGERPRINT_MISMATCH")
+        artifact_embedding_fingerprint = model_access_embedding_snapshot.embedding_fingerprint
+    elif (
+        expected_embedding_fingerprint is not None
+        and artifact_embedding_fingerprint is not None
+        and artifact_embedding_fingerprint != expected_embedding_fingerprint
+    ):
+        raise CandidateIndexBuildError("DOCUMENT_INDEX_EMBEDDING_FINGERPRINT_MISMATCH")
     if validate_bindings:
         manifest = manifest_by_document or {}
         for record in records:
@@ -1007,15 +1219,27 @@ def _document_artifact_inspection(
                 or record.enabled is not True
             ):
                 raise CandidateIndexBuildError("DOCUMENT_INDEX_BINDING_MISMATCH")
-    artifact_hash = canonical_sha256(
-        {
-            "schema_version": _CANDIDATE_DOCUMENT_ARTIFACT_SCHEMA,
-            "kb_id": kb_id,
-            "content_version_id": content_version_id,
-            "content_manifest_hash": content_manifest_hash,
-            "records": [record.model_dump(mode="json") for record in records],
-        }
-    )
+    record_payloads = []
+    for record in records:
+        payload = record.model_dump(mode="json")
+        if record.embedding_fingerprint is None:
+            # Preserve hashes for descriptors written before per-row fingerprints existed.
+            payload.pop("embedding_fingerprint", None)
+        record_payloads.append(payload)
+    artifact_payload: dict[str, Any] = {
+        "schema_version": _CANDIDATE_DOCUMENT_ARTIFACT_SCHEMA,
+        "kb_id": kb_id,
+        "content_version_id": content_version_id,
+        "content_manifest_hash": content_manifest_hash,
+        "records": record_payloads,
+    }
+    if artifact_embedding_fingerprint is not None:
+        artifact_payload["embedding_fingerprint"] = artifact_embedding_fingerprint
+    if model_access_embedding_snapshot is not None:
+        artifact_payload["model_access_embedding_snapshot"] = (
+            model_access_embedding_snapshot.model_dump(mode="json")
+        )
+    artifact_hash = canonical_sha256(artifact_payload)
     return DocumentIndexArtifactInspectionV1(
         kb_id=kb_id,
         content_version_id=content_version_id,
@@ -1023,6 +1247,8 @@ def _document_artifact_inspection(
         artifact_hash=artifact_hash,
         chunk_count=len(records),
         embedded_chunk_count=sum(record.embedded for record in records),
+        embedding_fingerprint=artifact_embedding_fingerprint,
+        model_access_embedding_snapshot=model_access_embedding_snapshot,
         chunk_ids=tuple(sorted(record.record_id for record in records)),
         document_ids=tuple(sorted(document_ids)),
         unknown_document_ids=tuple(sorted(unknown)),

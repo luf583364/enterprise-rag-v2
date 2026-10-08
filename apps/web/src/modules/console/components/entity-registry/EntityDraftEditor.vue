@@ -461,7 +461,7 @@ h3 {
   font-size: 14px;
 }
 .eyebrow {
-  color: var(--console-primary);
+  color: var(--console-primary-ink);
   font-size: 10px;
   font-weight: 800;
   letter-spacing: 0.12em;
@@ -524,7 +524,7 @@ input:disabled {
   border: 1px solid rgba(47, 109, 85, 0.16);
   border-radius: 10px;
   background: linear-gradient(120deg, var(--console-primary-soft), #fbfcf8);
-  color: var(--console-primary);
+  color: var(--console-primary-ink);
 }
 .automation-summary > svg {
   flex: none;
@@ -631,7 +631,7 @@ input:disabled {
   font-style: normal;
 }
 .source-catalog-item em.available {
-  color: var(--console-primary);
+  color: var(--console-primary-ink);
   background: var(--console-primary-soft);
 }
 .remove {
@@ -665,7 +665,7 @@ input:disabled {
   padding: 11px 12px;
   border-radius: 9px;
   background: var(--console-primary-soft);
-  color: var(--console-primary);
+  color: var(--console-primary-ink);
   font-size: 11px;
   line-height: 1.6;
 }
@@ -698,7 +698,7 @@ input:disabled {
 .primary {
   border: 0;
   background: var(--console-primary);
-  color: #fff;
+  color: var(--c-on-brand);
 }
 .primary:disabled {
   opacity: 0.45;

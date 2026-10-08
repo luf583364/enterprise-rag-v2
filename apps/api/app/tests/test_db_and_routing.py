@@ -15,6 +15,7 @@ from app.domain.db.sql_builder import (
     build_query,
 )
 from app.domain.routing.router import decide_route
+from app.tests.audit_fakes import RecordingAuditSink
 
 _ORDER = "RD0792504250068"
 _EXPRESS = "EP1971811080110"
@@ -116,7 +117,9 @@ def test_formatter_dedupes_rows():
 
 
 def test_db_service_refuses_without_slot():
-    dto = DbService(InMemorySqlExecutor(), catalog=_test_catalog()).query("chat only")
+    dto = DbService(
+        InMemorySqlExecutor(), catalog=_test_catalog(), observability_sink=RecordingAuditSink()
+    ).query("chat only")
 
     assert dto.warnings == ["no_db_slots"]
     assert dto.rows == []
@@ -125,7 +128,9 @@ def test_db_service_refuses_without_slot():
 def test_db_service_executes_with_valid_sales_order_slot():
     executor = InMemorySqlExecutor({("sales_order", _ORDER): [[_ORDER, "5", "2"]]})
 
-    dto = DbService(executor, catalog=_test_catalog()).query(f"\u8ba2\u5355 {_ORDER} \u8be6\u60c5")
+    dto = DbService(
+        executor, catalog=_test_catalog(), observability_sink=RecordingAuditSink()
+    ).query(f"\u8ba2\u5355 {_ORDER} \u8be6\u60c5")
 
     assert dto.rows and dto.rows[0][0] == _ORDER
     assert dto.columns[:3] == ["ORDERNUM", "ORDERSTATE", "ORDERTYPE"]

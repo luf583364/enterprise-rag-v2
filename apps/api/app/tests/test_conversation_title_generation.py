@@ -18,9 +18,11 @@ from app.application.conversation_title_service import ConversationTitleService
 from app.core.config import FeatureFlags, Settings, get_settings
 from app.core.flags import require_flag
 from app.domain.identity.models import IdentityPrincipal, UserRole
+from app.domain.identity.models import UserStatus
 from app.infrastructure.persistence.db import init_db, make_engine, make_session_factory
 from app.infrastructure.persistence.sqlite_session_message_store import SqliteSessionMessageStore
 from app.main import app
+from app.tests._configuration_surface_fixtures import configuration_surface_path
 
 client = TestClient(app)
 
@@ -88,16 +90,32 @@ def test_title_suggestion_route_is_authenticated_and_actor_scoped(
     monkeypatch.setenv("FF_V2_CONVERSATION_TITLE_GENERATION_V1", "true")
     monkeypatch.setenv("FF_V2_SERVER_SESSION_MEMORY", "true")
     monkeypatch.setenv("PERSISTENCE_BACKEND", "sqlite")
+    monkeypatch.setenv("FF_V2_NETWORK_MODES_V1", "false")
+    monkeypatch.setenv("FF_V2_MODEL_ACCESS_V1", "false")
     engine = make_engine(f"sqlite:///{(tmp_path / 'titles.db').as_posix()}")
     init_db(engine)
     store = SqliteSessionMessageStore(make_session_factory(engine))
     title_service = ConversationTitleService(_Generator('{"title":"人事制度总结"}'))
     container = SimpleNamespace(
         session_message_store=store,
-        state_sessions=None,
+        state_sessions=make_session_factory(engine),
         conversation_title_service=title_service,
     )
     current = {"principal": _principal("actor-a")}
+    from app.api import conversation_title_runtime as runtime
+
+    monkeypatch.setattr(
+        runtime,
+        "get_identity_service",
+        lambda _: SimpleNamespace(
+            authorization=SimpleNamespace(
+                resolve=lambda _: SimpleNamespace(user_status=UserStatus.ACTIVE)
+            )
+        ),
+    )
+    monkeypatch.setattr(
+        runtime, "require_authenticated_or_api_key", lambda *a, **kw: current["principal"]
+    )
 
     app.dependency_overrides[require_flag("chat_api")] = lambda: None
     app.dependency_overrides[require_flag("conversation_title_generation_v1")] = lambda: None
@@ -125,6 +143,31 @@ def test_title_suggestion_route_is_authenticated_and_actor_scoped(
             json={"first_message": "尝试访问别人的会话"},
         )
         assert denied.status_code == 404
+
+        # Returning flags to the legacy path cannot reopen a workspace cutover.
+        from app.infrastructure.persistence.sqlite_network_policy_store import (
+            NetworkPolicyScope,
+            SQLiteNetworkPolicyStore,
+        )
+
+        network = SQLiteNetworkPolicyStore(container.state_sessions)
+        scope = NetworkPolicyScope(
+            Settings(_env_file=None).canonical_organization_id, "synthetic-profile"
+        )
+        network.mark_cutover(
+            scope,
+            network.get_state(scope)["revision"],
+            actor_id="actor-a",
+            request_id="cutover",
+            trace_id="cutover",
+        )
+        current["principal"] = _principal("actor-a")
+        denied = client.post(
+            "/api/sessions/owned-a/title-suggestion",
+            json={"first_message": "Should not call model"},
+        )
+        assert denied.status_code == 409
+        assert len(title_service._generator.prompts) == 1
     finally:
         app.dependency_overrides.clear()
 
@@ -153,12 +196,14 @@ def test_conversation_title_flag_defaults_off_and_has_complete_surfaces(
 
     root = Path(__file__).resolve().parents[4]
     env_example = (root / ".env.example").read_text(encoding="utf-8")
-    env_local = (root / ".env").read_text(encoding="utf-8")
+    env_local = (configuration_surface_path(root, ".env")).read_text(encoding="utf-8")
     yaml_example = yaml.safe_load(
         (root / "apps/api/config/application.example.yaml").read_text(encoding="utf-8")
     )
     yaml_local = yaml.safe_load(
-        (root / "apps/api/config/application.local.yaml").read_text(encoding="utf-8")
+        (configuration_surface_path(root, "apps/api/config/application.local.yaml")).read_text(
+            encoding="utf-8"
+        )
     )
     assert f"{env_name}=false" in env_example
     assert f"{env_name}=true" in env_local

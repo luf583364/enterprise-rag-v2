@@ -1,0 +1,328 @@
+"""Actual HTTP parsing, SQLite atomic binding and current network availability."""
+
+from dataclasses import replace
+from types import SimpleNamespace
+
+import pytest
+from sqlalchemy import func, select
+
+from app.api import network_policy, sessions
+from app.api.auth import require_authenticated
+from app.application.container import get_container
+from app.application.session_message_service import SessionMessageService
+from app.core.config import FeatureFlags, get_settings
+from app.infrastructure.persistence.sqlite_session_message_store import SqliteSessionMessageStore
+from app.infrastructure.persistence.tables import (
+    SessionNetworkBindingRevisionRow,
+    SessionNetworkBindingRow,
+    SessionRow,
+)
+from app.tests.test_network_mode_context import (
+    configured as shared_configured,
+    harness as shared_harness,
+)
+
+harness = shared_harness
+configured = shared_configured
+
+
+@pytest.fixture
+def routed(configured, monkeypatch):
+    h = configured
+    h.auth = replace(h.auth, session_id="test-session")
+    h.settings = SimpleNamespace(
+        canonical_organization_id=h.scope.workspace_id,
+        flags=FeatureFlags(
+            _env_file=None,
+            chat_api=True,
+            server_session_memory=True,
+            model_access_v1=True,
+            network_modes_v1=True,
+        ),
+    )
+    app = h.client.app
+    app.include_router(sessions.router)
+    app.dependency_overrides[get_settings] = lambda: h.settings
+    app.dependency_overrides[get_container] = lambda: SimpleNamespace(
+        state_sessions=h.sessions,
+        runtime_snapshot_provider=SimpleNamespace(freeze=lambda context: h.runtime),
+    )
+    app.dependency_overrides[sessions.resolve_session_principal] = app.dependency_overrides[
+        require_authenticated
+    ]
+    app.dependency_overrides[sessions.get_session_message_service] = lambda: SessionMessageService(
+        SqliteSessionMessageStore(h.sessions),
+        owned_mode=True,
+        actor_id=h.actor.actor_id,
+    )
+    monkeypatch.setattr(
+        network_policy, "network_control_service", lambda *args, **kwargs: h.network
+    )
+    h.network.conversation_model_selection_enabled = lambda: True
+    monkeypatch.setattr(
+        sessions,
+        "get_identity_service",
+        lambda settings: SimpleNamespace(
+            authorization=SimpleNamespace(resolve=lambda principal: h.actor),
+        ),
+    )
+    return h
+
+
+def _preference(h):
+    response = h.client.get("/api/model-access/v1/availability")
+    assert response.status_code == 200, response.text
+    return {
+        "contract_version": "network-policy.v1",
+        "answer_method": "cloud",
+        "expected_availability_revision": response.json()["availability_revision"],
+    }
+
+
+def _count(h, table):
+    with h.sessions() as db:
+        return db.scalar(select(func.count()).select_from(table))
+
+
+def test_availability_is_user_read_without_administration_or_provider_call(routed):
+    h = routed
+    h.actor = h.current = replace(
+        h.actor, capability_keys=frozenset({"network.external_model.use"})
+    )
+    before = len(h.probe.calls)
+    response = h.client.get("/api/model-access/v1/availability")
+    assert response.status_code == 200, response.text
+    methods = {item["answer_method"]: item for item in response.json()["methods"]}
+    assert methods["cloud"]["available"] is True
+    assert methods["web_search"]["available"] is False
+    assert len(h.probe.calls) == before
+    h.logged_in = False
+    assert h.client.get("/api/model-access/v1/availability").status_code == 401
+
+
+def test_answer_model_selection_is_stored_on_the_same_controlled_session(routed):
+    h = routed
+    availability = h.client.get("/api/model-access/v1/availability").json()
+    cloud = next(item for item in availability["methods"] if item["answer_method"] == "cloud")
+    selected = next(item for item in cloud["answer_model_options"] if item["is_default"])
+    preference = {
+        "contract_version": "network-policy.v1",
+        "answer_method": "cloud",
+        "answer_model_entry_id": selected["model_entry_id"],
+        "expected_availability_revision": availability["availability_revision"],
+    }
+    created = h.client.post(
+        "/api/sessions",
+        json={
+            "session_type": "dialogue",
+            "session_id": "model-session",
+            "network_preference": preference,
+        },
+    )
+    assert created.status_code == 201, created.text
+    binding = created.json()["network_binding"]
+    assert binding["answer_model_entry_id"] == selected["model_entry_id"]
+    resolved = h.network.resolve_context(
+        h.actor,
+        h.auth.session_id,
+        h.runtime,
+        session_id="model-session",
+        request_id="model-request",
+        trace_id="model-trace",
+        contract_version="network-policy.v1",
+        answer_method="cloud",
+        expected_binding_revision=binding["revision"],
+    )
+    assert resolved.answer_model_entry_id == selected["model_entry_id"]
+    assert _count(h, SessionRow) == _count(h, SessionNetworkBindingRow) == 1
+
+
+def test_model_selection_flag_off_hides_options_and_rejects_client_selection(routed):
+    h = routed
+    h.network.conversation_model_selection_enabled = lambda: False
+    availability = h.client.get("/api/model-access/v1/availability").json()
+    cloud = next(item for item in availability["methods"] if item["answer_method"] == "cloud")
+    assert cloud["answer_model_options"] == []
+    preference = {
+        "contract_version": "network-policy.v1",
+        "answer_method": "cloud",
+        "answer_model_entry_id": h.draft["models"][0]["model_entry_id"],
+        "expected_availability_revision": availability["availability_revision"],
+    }
+    response = h.client.post(
+        "/api/sessions",
+        json={
+            "session_type": "dialogue",
+            "session_id": "disabled-selection",
+            "network_preference": preference,
+        },
+    )
+    assert response.status_code == 422, response.text
+    assert _count(h, SessionRow) == _count(h, SessionNetworkBindingRow) == 0
+
+
+def test_controlled_create_persists_binding_and_rejects_stale_duplicate_or_disabled(routed):
+    h = routed
+    payload = {
+        "session_type": "qa",
+        "session_id": "chosen-session",
+        "network_preference": _preference(h),
+    }
+    response = h.client.post("/api/sessions", json=payload)
+    assert response.status_code == 201, response.text
+    binding = response.json()["network_binding"]
+    assert binding["session_id"] == "chosen-session"
+    assert binding["answer_method"] == "cloud"
+    assert _count(h, SessionRow) == _count(h, SessionNetworkBindingRow) == 1
+    assert h.client.post("/api/sessions", json=payload).status_code == 409
+    payload["session_id"] = "another-session"
+    payload["network_preference"]["expected_availability_revision"] = "stale"
+    assert h.client.post("/api/sessions", json=payload).status_code == 409
+    h.settings.flags.network_modes_v1 = False
+    assert h.client.post("/api/sessions", json=payload).status_code == 503
+    restored = h.client.get("/api/sessions")
+    assert restored.status_code == 200, restored.text
+    assert restored.json()[0]["network_binding"] == binding
+    assert _count(h, SessionRow) == _count(h, SessionNetworkBindingRow) == 1
+
+
+def test_historical_session_gets_its_first_binding_in_place(routed):
+    h = routed
+    created = h.client.post(
+        "/api/sessions",
+        json={"session_type": "dialogue", "session_id": "historical-session", "title": "History"},
+    )
+    assert created.status_code == 201, created.text
+    assert created.json()["network_binding"] is None
+    preference = h.client.get(
+        "/api/model-access/v1/availability?session_id=historical-session"
+    ).json()
+    response = h.client.put(
+        "/api/sessions/historical-session/network-binding",
+        json={
+            "network_preference": {
+                "contract_version": "network-policy.v1",
+                "answer_method": "cloud",
+                "expected_availability_revision": preference["availability_revision"],
+            },
+            "expected_binding_revision": 0,
+        },
+    )
+    assert response.status_code == 200, response.text
+    updated = response.json()
+    assert updated["session_id"] == "historical-session"
+    assert updated["title"] == "History"
+    assert updated["network_binding"]["revision"] == 1
+    assert _count(h, SessionRow) == _count(h, SessionNetworkBindingRow) == 1
+    assert _count(h, SessionNetworkBindingRevisionRow) == 0
+
+
+def test_switching_answer_method_updates_the_same_session(routed):
+    h = routed
+    created = h.client.post(
+        "/api/sessions",
+        json={
+            "session_type": "dialogue",
+            "session_id": "same-session",
+            "network_preference": _preference(h),
+        },
+    )
+    assert created.status_code == 201, created.text
+    before = created.json()
+    preference = h.client.get("/api/model-access/v1/availability?session_id=same-session").json()
+    response = h.client.put(
+        "/api/sessions/same-session/network-binding",
+        json={
+            "network_preference": {
+                "contract_version": "network-policy.v1",
+                "answer_method": "cloud",
+                "expected_availability_revision": preference["availability_revision"],
+            },
+            "expected_binding_revision": before["network_binding"]["revision"],
+        },
+    )
+    assert response.status_code == 200, response.text
+    updated = response.json()
+    assert updated["session_id"] == before["session_id"] == "same-session"
+    assert updated["title"] == before["title"]
+    assert updated["created_at"] == before["created_at"]
+    assert updated["updated_at"] == before["updated_at"]
+    assert updated["network_binding"]["revision"] == 2
+    assert _count(h, SessionRow) == _count(h, SessionNetworkBindingRow) == 1
+    assert _count(h, SessionNetworkBindingRevisionRow) == 1
+
+    stale = h.client.put(
+        "/api/sessions/same-session/network-binding",
+        json={
+            "network_preference": {
+                "contract_version": "network-policy.v1",
+                "answer_method": "cloud",
+                "expected_availability_revision": preference["availability_revision"],
+            },
+            "expected_binding_revision": 1,
+        },
+    )
+    assert stale.status_code == 409
+    assert _count(h, SessionRow) == _count(h, SessionNetworkBindingRow) == 1
+
+
+@pytest.mark.parametrize(
+    "extra",
+    [
+        {"network_preference": None},
+        {"network_preference": {"answer_method": "cloud"}},
+        {
+            "network_preference": {
+                "contract_version": "network-policy.v0",
+                "answer_method": "cloud",
+                "expected_availability_revision": "x",
+            }
+        },
+        {
+            "network_preference": {
+                "contract_version": "network-policy.v1",
+                "answer_method": "cloud",
+                "expected_availability_revision": "x",
+                "authorized": True,
+            }
+        },
+        {
+            "network_preference": {
+                "contract_version": "network-policy.v1",
+                "answer_method": "cloud",
+                "expected_availability_revision": "x",
+            },
+            "actor_id": "forged",
+        },
+    ],
+)
+def test_controlled_session_rejects_incomplete_or_forged_fields(routed, extra):
+    h = routed
+    response = h.client.post("/api/sessions", json={"session_type": "qa", **extra})
+    assert response.status_code == 422, response.text
+    assert _count(h, SessionRow) == 0
+
+
+def test_cutover_survives_flag_rollback_and_prevents_unbound_create(routed):
+    h = routed
+    h.network_store.mark_cutover(
+        h.network_scope,
+        expected_revision=1,
+        actor_id=h.actor.actor_id,
+        request_id="cutover",
+        trace_id="cutover",
+    )
+    h.settings.flags.network_modes_v1 = False
+    response = h.client.post("/api/sessions", json={"session_type": "qa"})
+    assert response.status_code == 409, response.text
+    assert response.json()["detail"]["code"] == "network_context_required"
+    assert _count(h, SessionRow) == 0
+
+
+def test_legacy_create_before_cutover_keeps_existing_behavior(routed):
+    h = routed
+    h.settings.flags.network_modes_v1 = False
+    response = h.client.post("/api/sessions", json={"session_type": "qa", "session_id": "old"})
+    assert response.status_code == 201, response.text
+    assert response.json()["network_binding"] is None
+    assert _count(h, SessionNetworkBindingRow) == 0

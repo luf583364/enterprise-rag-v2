@@ -2,10 +2,12 @@ import { defineStore } from "pinia";
 import { computed, ref, watch } from "vue";
 import { runBusinessTurn } from "@/api/business";
 import { SessionsApiError, sessionsApi } from "@/api/sessions";
+import { fetchNetworkAvailability, networkReason } from "@/api/networkPolicy";
+import type { AnswerMethod, NetworkAvailabilityV1 } from "@shared/networkPolicy";
 import { useAuthStore } from "@/stores/auth";
 import { useSessionsStore } from "@/stores/sessions";
 import type { ChatMessage, TraceState } from "@/stores/chat";
-import type { ChatEvent, CitationItem, ClarificationResume } from "@/types/events";
+import type { ChatEvent, CitationItem } from "@/types/events";
 import type {
   MessageDTO,
   MessageStructuredResultDTO,
@@ -17,8 +19,8 @@ import {
   tableFromStructuredResult,
 } from "@/utils/messageStructuredResult";
 import { chatMessageStatus, completedChatHistory } from "@/utils/chatHistory";
+import { activeClarificationResume, type PendingClarification } from "@/utils/clarificationResume";
 import type { BusinessExecutionStatus, BusinessMessagePayload } from "@shared/business";
-import type { RoutingPreference } from "@shared/workspace-routing";
 import type { RequestedAnalysisOutputRefV2 } from "@shared/chat";
 
 const DEFAULT_DIALOGUE_SESSION_ID = "dialogue-default";
@@ -32,7 +34,18 @@ export const useDialogueStore = defineStore("dialogue", () => {
   const auth = useAuthStore();
   const sessions = useSessionsStore();
   const sessionId = ref(DEFAULT_DIALOGUE_SESSION_ID);
-  const routingPreference = ref<RoutingPreference>("auto");
+  const networkAvailability = ref<NetworkAvailabilityV1 | null>(null);
+  const networkState = ref<"unknown" | "loading" | "ready" | "off" | "error">("unknown");
+  const networkError = ref("");
+  const networkChanging = ref(false);
+  const networkBinding = computed(() => sessions.sessions.find(item => item.id === sessionId.value)?.networkBinding ?? null);
+  const networkBlocked = computed(() => networkChanging.value ||
+    ["loading", "error"].includes(networkState.value) ||
+    (networkState.value === "ready" && (!networkBinding.value ||
+      !networkAvailability.value?.methods.some(item =>
+        item.answer_method === networkBinding.value?.answer_method && item.available))) ||
+    (Boolean(networkBinding.value) && networkState.value === "off"));
+  let availabilityRequest = 0;
   const messagesBySession = ref<Record<string, ChatMessage[]>>({
     [DEFAULT_DIALOGUE_SESSION_ID]: [],
   });
@@ -40,7 +53,7 @@ export const useDialogueStore = defineStore("dialogue", () => {
   const submissionErrorsBySession = ref<Record<string, string | undefined>>({});
   const isStreaming = ref(false);
   const submissionPreparing = ref(false);
-  const pendingClarificationsBySession = ref<Record<string, ClarificationResume | undefined>>({});
+  const pendingClarificationsBySession = ref<Record<string, PendingClarification | undefined>>({});
   const tracesBySession = ref<Record<string, TraceState>>({
     [DEFAULT_DIALOGUE_SESSION_ID]: emptyTrace(DEFAULT_DIALOGUE_SESSION_ID),
   });
@@ -66,7 +79,11 @@ export const useDialogueStore = defineStore("dialogue", () => {
   watch(() => auth.identityRevision, () => {
     abortStream();
     sessionId.value = DEFAULT_DIALOGUE_SESSION_ID;
-    routingPreference.value = "auto";
+    networkAvailability.value = null;
+    networkState.value = "unknown";
+    networkError.value = "";
+    networkChanging.value = false;
+    availabilityRequest += 1;
     messagesBySession.value = { [DEFAULT_DIALOGUE_SESSION_ID]: [] };
     tracesBySession.value = { [DEFAULT_DIALOGUE_SESSION_ID]: emptyTrace(DEFAULT_DIALOGUE_SESSION_ID) };
     historyLoadErrorsBySession.value = {};
@@ -83,6 +100,96 @@ export const useDialogueStore = defineStore("dialogue", () => {
     markSessionRead(targetSessionId);
     void hydrateMessages(targetSessionId);
     return true;
+  }
+
+  async function loadNetworkAvailability(): Promise<void> {
+    if (!auth.isAuthenticated) { networkState.value = "off"; return; }
+    const request = ++availabilityRequest;
+    const identity = auth.identityRevision;
+    networkState.value = "loading";
+    networkError.value = "";
+    try {
+      const activeSessionId = sessions.isPersistedSession(sessionId.value)
+        ? sessionId.value
+        : undefined;
+      const result = await fetchNetworkAvailability(activeSessionId);
+      if (request !== availabilityRequest || identity !== auth.identityRevision) return;
+      networkAvailability.value = result;
+      networkState.value = !result || result.methods.every(item =>
+        !item.available && item.reason_code === "network_modes_unavailable") ? "off" : "ready";
+      if (networkState.value === "off" && networkBinding.value) networkError.value = "此会话的回答方式已停用，请联系管理员。";
+    } catch {
+      if (request !== availabilityRequest || identity !== auth.identityRevision) return;
+      networkState.value = "error";
+      networkError.value = "回答方式暂时无法确认，请刷新后重试。";
+    }
+  }
+
+  async function changeAnswerMethod(method: AnswerMethod): Promise<boolean> {
+    if (networkBinding.value?.answer_method === method) return false;
+    return applyAnswerMethod(method, false);
+  }
+
+  async function changeAnswerModel(modelEntryId: string): Promise<boolean> {
+    const method = networkBinding.value?.answer_method;
+    if (!method || networkBinding.value?.answer_model_entry_id === modelEntryId) return false;
+    return applyAnswerMethod(method, false, modelEntryId);
+  }
+
+  async function createConversation(method: AnswerMethod): Promise<boolean> {
+    return applyAnswerMethod(method, true);
+  }
+
+  async function applyAnswerMethod(
+    method: AnswerMethod,
+    createNew: boolean,
+    requestedModelEntryId?: string,
+  ): Promise<boolean> {
+    const availability = networkAvailability.value;
+    if (networkChanging.value || networkState.value !== "ready" || !availability) return false;
+    const availableMethod = availability.methods.find(item =>
+      item.answer_method === method && item.available
+    );
+    if (!availableMethod) return false;
+    const modelOptions = availableMethod.answer_model_options ?? [];
+    const selectedModelEntryId = requestedModelEntryId ??
+      modelOptions.find(item => item.is_default)?.model_entry_id ??
+      modelOptions[0]?.model_entry_id;
+    if (requestedModelEntryId && !modelOptions.some(
+      item => item.model_entry_id === requestedModelEntryId
+    )) return false;
+    const identity = auth.identityRevision;
+    const originalSessionId = sessionId.value;
+    const binding = networkBinding.value;
+    networkChanging.value = true;
+    networkError.value = "";
+    try {
+      const preference = {
+        contract_version: "network-policy.v1" as const,
+        answer_method: method,
+        ...(selectedModelEntryId ? { answer_model_entry_id: selectedModelEntryId } : {}),
+        expected_availability_revision: availability.availability_revision,
+      };
+      const target = createNew || (!binding && !sessions.isPersistedSession(originalSessionId))
+        ? await sessions.createNetworkSession(preference)
+        : await sessions.updateNetworkSession(originalSessionId, preference, binding?.revision ?? 0);
+      if (identity !== auth.identityRevision || sessionId.value !== originalSessionId) return false;
+      if (target.id !== originalSessionId) {
+        sessions.selectSession(target.id, false);
+        selectSession(target.id);
+      }
+      return true;
+    } catch (error) {
+      if (identity !== auth.identityRevision) return false;
+      await loadNetworkAvailability();
+      if (identity !== auth.identityRevision) return false;
+      networkError.value = error instanceof SessionsApiError && error.status === 409
+        ? "可用方式已更新，草稿已保留，请重新选择。"
+        : "回答方式未能更新，草稿已保留，请重试。";
+      return false;
+    } finally {
+      if (identity === auth.identityRevision) networkChanging.value = false;
+    }
   }
 
   /** Best-effort load of server-persisted history (P1-2) — only fills in when
@@ -160,7 +267,7 @@ export const useDialogueStore = defineStore("dialogue", () => {
     attachmentAnalysisRefresh = false,
   ): Promise<boolean> {
     const message = content.trim();
-    if (!message || inputLocked.value) return false;
+    if (!message || inputLocked.value || networkBlocked.value) return false;
 
     submissionPreparing.value = true;
     const revision = auth.identityRevision;
@@ -168,9 +275,8 @@ export const useDialogueStore = defineStore("dialogue", () => {
     abortController = controller;
     const isCurrent = () => revision === auth.identityRevision && abortController === controller;
     const targetSessionId = sessionId.value;
+    const boundNetwork = networkBinding.value ?? undefined;
     activeStreamSessionId = targetSessionId;
-    const preference = routingPreference.value;
-    const clarificationResume = pendingClarificationsBySession.value[targetSessionId];
     let capability: SessionMemoryCapabilityDTO;
     try {
       capability = auth.isAuthenticated
@@ -185,6 +291,14 @@ export const useDialogueStore = defineStore("dialogue", () => {
       return false;
     }
     if (!isCurrent()) return false;
+
+    if (boundNetwork && capability.mode !== "primary") {
+      submissionErrorsBySession.value[targetSessionId] = "此回答方式需要服务端会话支持，暂时无法发送。";
+      abortController = null;
+      submissionPreparing.value = false;
+      releaseRejectedSubmission();
+      return false;
+    }
 
     delete submissionErrorsBySession.value[targetSessionId];
     const correlationId = `turn-${crypto.randomUUID()}`;
@@ -231,13 +345,13 @@ export const useDialogueStore = defineStore("dialogue", () => {
         sessionId: targetSessionId,
         history: capability.client_history_required
           ? completedChatHistory(current.slice(0, -2), MAX_ROUTING_HISTORY_TURNS) : [],
-        routingPreference: preference,
         clientCorrelationId: capability.mode === "primary" ? correlationId : undefined,
         expectedSessionRevision: capability.mode === "primary" ? capability.session_revision : undefined,
         attachmentRefs: [...new Set(attachmentRefs.filter(Boolean))],
         attachmentAnalysisRefresh,
-        clarificationResume,
+        clarificationResume: activeClarificationResume(pendingClarificationsBySession.value, targetSessionId),
         requestedAnalysisOutputRef,
+        networkBinding: boundNetwork,
       },
       {
         apiKey: auth.normalizedApiKey,
@@ -251,7 +365,7 @@ export const useDialogueStore = defineStore("dialogue", () => {
       let result = await execute();
       if (!isCurrent()) return false;
 
-      const refreshedCapability = await refreshedPrimaryCapabilityForRetry(
+      const refreshedCapability = boundNetwork ? null : await refreshedPrimaryCapabilityForRetry(
         result,
         capability,
         targetSessionId,
@@ -261,6 +375,15 @@ export const useDialogueStore = defineStore("dialogue", () => {
         capability = refreshedCapability;
         result = await execute();
         if (!isCurrent()) return false;
+      }
+
+      if ((boundNetwork || /^(network_|egress_)/.test(result.diagnostics.error_code ?? "")) && result.diagnostics.http_status !== null &&
+          result.diagnostics.http_status >= 400) {
+        discardProvisionalTurn(targetSessionId, userMessageId, activeAssistantId);
+        submissionErrorsBySession.value[targetSessionId] = networkReason(result.diagnostics.error_code);
+        releaseRejectedSubmission();
+        void loadNetworkAvailability();
+        return false;
       }
 
       if (isRejectedPrimaryIngress(result, capability)) {
@@ -282,7 +405,7 @@ export const useDialogueStore = defineStore("dialogue", () => {
         citations: result.citations ?? [],
         traceSnapshot: cloneTrace(activeTrace()),
       });
-      sealAssistant(result.status === "failed" ? "error" : "complete");
+      sealAssistant(result.status === "failed" || result.status === "permission_denied" ? "error" : "complete");
       if (result.diagnostics.error_code === "attachment_analysis_reused" && capability.mode === "primary") {
         await refreshPrimaryTranscript(targetSessionId, isCurrent);
       }
@@ -588,6 +711,7 @@ export const useDialogueStore = defineStore("dialogue", () => {
           pendingClarificationsBySession.value[activeStreamSessionId ?? sessionId.value] = {
             pending_route_state_id: event.clarification.pending_route_state_id,
             resume_token: event.clarification.resume_token,
+            expires_at: event.clarification.expires_at,
           };
         } else {
           delete pendingClarificationsBySession.value[activeStreamSessionId ?? sessionId.value];
@@ -607,6 +731,19 @@ export const useDialogueStore = defineStore("dialogue", () => {
       case "answer_view":
         patchAssistant({ answerView: event.view_model, activity: undefined });
         break;
+      case "task_progress": {
+        const assistant = activeAssistant();
+        const next = event.progress;
+        const previous = assistant?.executionProgress;
+        if (!isStreaming.value || assistant?.status !== "streaming" ||
+            runTrace.sessionId !== activeStreamSessionId ||
+            next.request_id !== assistant.requestId ||
+            (previous && (previous.status !== "running" ||
+              next.sequence <= previous.sequence || next.plan_revision < previous.plan_revision ||
+              (previous.agent_run_id !== null && previous.agent_run_id !== next.agent_run_id)))) break;
+        patchAssistant({ executionProgress: next });
+        break;
+      }
       case "citations":
         patchAssistant({ citations: event.items });
         break;
@@ -642,13 +779,8 @@ export const useDialogueStore = defineStore("dialogue", () => {
     patchAssistant({ traceSnapshot: cloneTrace(activeTrace()) });
   }
 
-  function setRoutingPreference(preference: RoutingPreference): void {
-    routingPreference.value = preference;
-  }
-
   return {
     sessionId,
-    routingPreference,
     messages,
     messagesBySession,
     historyLoadError,
@@ -662,8 +794,17 @@ export const useDialogueStore = defineStore("dialogue", () => {
     retryHistoryLoad,
     clearSubmissionError,
     sendMessage,
+    networkAvailability,
+    networkBinding,
+    networkState,
+    networkError,
+    networkChanging,
+    networkBlocked,
+    loadNetworkAvailability,
+    changeAnswerMethod,
+    changeAnswerModel,
+    createConversation,
     abortStream,
-    setRoutingPreference,
     deleteSessionData,
   };
 });

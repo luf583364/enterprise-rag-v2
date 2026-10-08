@@ -30,3 +30,18 @@ class NullSink:
 
     def record_span(self, record: SpanRecord) -> None:
         return None
+
+
+class AuditPersistenceError(RuntimeError):
+    """Mandatory audit could not be retained; no business result may be released."""
+
+    code = "audit_persistence_unavailable"
+
+    def __init__(self) -> None:
+        super().__init__(self.code)
+
+
+def require_audit_sink(sink: ObservabilitySink) -> None:
+    """Optional telemetry's no-op sink cannot acknowledge mandatory audit."""
+    if getattr(sink.record_audit, "__func__", None) is NullSink.record_audit:
+        raise AuditPersistenceError()

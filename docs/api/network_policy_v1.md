@@ -1,0 +1,174 @@
+# Network policy v1 — 实施合同
+
+状态：`ACCEPTED_FOR_IMPLEMENTATION`，2026-09-14。用户已确认按建议开始实施。产品边界沿用[已确认手册](../plans/2026-09-14-model-access-network-modes.md)，连接及发布结构见 [model_access_v1](model_access_v1.md)。批准不代表运行能力已实现、启用或验收。
+
+2026-09-14 补充：用户倾向通过本机网络使用百度等免费搜索网页，不再采用 Brave 作为首版默认。先验证本机浏览器读取可行性；具体适配方式尚未定稿，以下来源、许可、证据与引用边界仍适用。免费模型是否提供可调用的搜索接口须单独验证，不因选择搜索而自动更换模型或接收方。
+
+## 1. 最小接线与权限
+
+复用 `EffectiveCapabilityService`、现有资源授权、`QueryEnvelopeService`、`SessionMessageService`、模型工厂与 Execution 注册表。网络约束属于控制面，不新增编排器、记忆库或独立搜索回答链。控制面把不可变调用上下文传到基础设施；Analysis 不查询授权数据库。
+
+| 新增正式 Capability | 含义 |
+| --- | --- |
+| `network.external_model.use` | 使用获准外部模型，仍须原用途权限、资料许可 |
+| `network.web_search.use` | 使用公开搜索，不能据此调用外部模型或外发内部资料 |
+| `network.egress_grant.manage` | 独立外发审批权；不能由模型管理权限推导 |
+
+沿用角色分配和当前授权版本检查，不建立第二套角色表。迁移只注册能力，不自动授予旧账号。平台管理员和资源超级管理员均不因此自动获得外发许可。管理端要求交互登录；部署 API Key 不能新增许可。
+
+| `answer_method` | 模型边界 | 互联网搜索 | 可用条件 |
+| --- | --- | --- | --- |
+| `intranet` | 本轮所需模型及辅助服务全部为已批准内网目的地 | 禁止 | 本地独立回答能力及用途依赖均可用 |
+| `cloud` | 允许管理员分配的外部模型 | 禁止 | 外部模型使用权、已发布绑定及逐次资料许可 |
+| `web_search` | 使用管理员分配且符合约束的模型 | 开启 | 搜索使用权及已发布搜索服务；若模型在外部，另需外部模型使用权 |
+
+当前云端测试部署仅对满足条件的用户默认选择 `cloud`；没有内网模型时显示“未配置内网模型”，搜索未配置时显示“未配置搜索服务”。不把后端代理地址视为模型在内网的证据。
+
+## 2. 客户端偏好与现有入口兼容
+
+当前真实 HTTP 入口为 `/api/chat` 的 `ChatRequest`，由 legacy adapter 转为 `ChatIngressRequest`。现有 `chat-ingress.v2` / `query-envelope.v2` 已承载历史 AnalysisOutput 引用，保留原义。
+
+新增模式使用 `chat-ingress.v3` / `query-envelope.v3`。HTTP 仍复用 `/api/chat`，在其版本化适配分支接受以下新增字段，原有 message/session/resource/delivery/correlation/revision 字段保持原语义：
+
+| 字段 | 类型 | 语义 |
+| --- | --- | --- |
+| `network_contract_version` | 字面量 `network-policy.v1` | 必须与下面两个字段同时出现 |
+| `answer_method` | `intranet / cloud / web_search` | 偏好，不能赋权 |
+| `expected_network_binding_revision` | 非负整数 | 必须等于服务端当前会话网络绑定版本 |
+
+V3 继承 V1 的合法字段，并允许可选 `requested_analysis_output_ref`；有引用时仍只允许 report。禁止客户端传入发布版本、实际模型、目的地授权、资料分类、外发许可或服务端上下文。HTTP 模式分支也必须拒绝未知字段，不能依赖现有 `ChatRequest` 默认忽略额外字段。
+
+服务端 V3 新增唯一 `network_context: ResolvedNetworkContextV1`；其身份、运行时和资源语义继承现有 envelope。`answer_method` 不改写业务槽、RoutePlan Goal 或资源授权结果。
+
+| 情况 | 结果 |
+| --- | --- |
+| 无模式字段、部署尚未受控切换、旧未绑定会话 | 保持原入口兼容；界面不宣称受网络模式保护 |
+| 部署已切换，旧客户端或旧未绑定会话发送 | `409 network_context_required`，先新建受控上下文；不自动选择云端 |
+| 已绑定会话省略任一模式字段 | `409 network_context_required`，不能走旧 GLM 路径 |
+| 未知版本、未知模式、未知字段 | `422 network_request_invalid`，外网调用为零 |
+| 网络模式开关关闭，收到明确模式请求或已绑定会话请求 | `503 network_modes_unavailable`，不能降级到旧入口 |
+| 会话绑定版本落后或接收方版本冲突 | `409 network_context_changed`，刷新后重新选择 |
+
+“部署已切换”是持久化的受控发布状态（`network_cutover_at`），不是可以随开关关闭清掉的内存标记。回退不清除此状态；旧未批准任务恢复必须拒绝或由管理员单独处理，不能暗中补授权。
+
+## 3. 在既有会话中切换回答方式
+
+回答方式是当前会话的可更新设置，不增加另一套 transcript 或摘要服务。模式切换保留原 `conversation_session_id`、标题和消息历史；只有用户点击“新建会话”才创建新的会话记录。页面取消切换或更新失败时保留原选择和草稿。
+
+现有 `POST /api/sessions` 的受控版本增加可选 `network_preference`：`{contract_version: "network-policy.v1", answer_method, answer_model_entry_id?, expected_availability_revision}`。`answer_model_entry_id` 只能引用当前发布、同一回答连接内由服务端列出的 chat 模型；它不携带密钥、不扩大接收方或资料授权，只覆盖 `answer` 用途。服务端核验当前可用性，原子创建 owned session 和首个 `SessionNetworkBindingV1`；不可用时不创建半成品。`PUT /api/sessions/{session_id}/network-binding` 接收同一偏好和 `expected_binding_revision`（未绑定历史会话传 `0`），在原会话下建立首个绑定或追加下一绑定版本。两类请求均执行严格版本字段校验。
+
+受控创建或切换成功的 `SessionDTO.network_binding` 返回当前有效版本；兼容会话此字段为空。显式 `network_preference: null`、未知顶层字段或偏好内未知字段均返回 422，不转入旧创建路径。客户端提供 `session_id` 时仍须通过数据库唯一性检查；冲突返回 409。工作区一旦持久化切换标记，关闭开关也不能创建缺少网络偏好的旧式会话。
+
+绑定保存 `session_id, actor_id, workspace_id, data_profile_version, answer_method, answer_model_entry_id|null, recipient_set_hash, revision, created_at`，关联既有会话表；首个绑定及后续版本均为追加式不可变记录，读取修订号最大的当前版本。接收方集合包含可能接触本上下文的辅助服务，hash 来源于服务器归一化的目的地身份。
+
+新请求读取当前已发布用途版本；回答方式或目的地变化时追加绑定版本。已开始的请求/分块任务保留启动时的配置和绑定版本；撤销仍在下一次实际发送前生效。不得以旧版本“已通过”替代当前撤销检查。
+
+切换回答方式后，编辑区附件须重新选择并按新绑定版本检查许可，不复用旧 attachment refs、旧摘要、待澄清令牌、缓存分析或重试状态。切换不取消或改写已开始的任务；事件继续按启动时的 session/request ID 和绑定版本归档。
+
+## 4. 类型化服务端调用上下文
+
+`ResolvedNetworkContextV1` 为 frozen、extra-forbid 服务端 DTO，含：
+
+| 字段 | 类型/来源 |
+| --- | --- |
+| `schema_version` | `resolved-network-context.v1` |
+| `request_id, trace_id, actor_id, auth_session_id, workspace_id` | 既有可信入口 |
+| `conversation_session_id, network_binding_revision` | owned session binding |
+| `answer_method, answer_model_entry_id|null, recipient_set_hash` | 当前会话绑定；模型选择只影响 `answer` 用途 |
+| `release_id, data_profile_version, source_binding_version` | 原 runtime snapshot；不把模型 release 覆盖系统 release |
+| `model_access_release_id` | 已发布配置快照 |
+| `authorization_revision, network_policy_revision` | 当前控制面 |
+
+每次具体调用构造 `EgressCallV1`：上述上下文引用、`purpose`（引用模型合同用途枚举）、确切连接/模型版本、`destination_id`、`destination_revision`、`input_sources[]`、实际请求内容及原有 deadline/token/byte budgets。内部文本不复制到 trace。没有可信上下文的受控调用拒绝；不得新建环境全局“默认允许”上下文。
+
+管理连接测试、型号刷新不伪造聊天 session。它们使用服务器构建的管理操作上下文：同样的 request/trace/actor/workspace/profile/authorization 字段，加 `operation: connection_test|catalog_refresh|health_check`、确切受测草稿/凭据版本及目的地版本；无 conversation 字段，不接受任意业务输入，仅固定合成探针。没有交互身份的自动健康检查只可沿用已授权调度任务的服务端身份和固定用途，不能补一个全局放行身份。知识库入库等无聊天会话的后台任务沿用已有任务身份、授权资源与来源版本，追加固定配置/网络绑定；缺少这些事实时阻止云端 OCR/Embedding/Profile，不创建空聊天会话来绕过检查。
+
+`SourceVersionRefV1 = {kind: document|attachment|conversation_turn|public_web|database_record, source_id, version, content_hash}`。由服务器根据真实输入及派生关系构建，客户端不能提交此 DTO 作为权威。资料摘要、标题、引用和结构化字段继承全部源约束；无法解析来源即拒绝。动态数据库记录首版始终不外发。
+
+聊天附件原件使用 `kind=attachment, source_id=original:<attachment_ref>, version=sha256:<原件 SHA-256>, content_hash=<原件 SHA-256>`。原件已持久化为 `uploaded` 后即可由具备独立许可管理能力且当前可读取该文件的管理员直接授予版本、接收方和用途许可，无须先执行 OCR 或发送空聊天。服务端每次授予、恢复许可及实际调用授权时，重新检查目录状态、当前 actor/session 所有权、原件实际字节数和目录固定 hash；仅 `uploaded/ready` 原件可读，任务记录清理不改变目录保存的文件版本身份。
+
+`POST /api/chat/attachments/originals` 接收 multipart `session_id/file`，仅保存验证后的原件，返回 201 `ChatAttachmentOriginalV1`（`schema_version=chat-attachment-original.v1`、`status=uploaded`、原附件元数据、`session_id/created_at`、完整 `source_version: SourceVersionRefV1`）。请求必须具有有效登录会话、当前 owned 模式会话及 `chat_api/chat_attachments_v1/chat_attachment_catalog/network_modes_v1/model_access_v1` 开关；上传不解析、不创建聊天消息、不授予模型输入许可。
+
+`POST /api/chat/attachments/originals/{attachment_ref}/jobs` 接收严格 JSON `ChatAttachmentProcessV1`：`schema_version=chat-attachment-process.v1, session_id, client_correlation_id（1–96 字符）, expected_network_binding_revision（严格正整数）`，另须 `chat_attachment_async_jobs`。服务端重新冻结与客户端期望绑定一致的上下文并存入现有任务，返回 202 既有 `ChatAttachmentJobV1`；后台只接收任务 ID，重新读取已保存原件并在每次实际模型调用前授权。相同关联 ID 重放复用同一任务，不重跑；文件或固定上下文不符返回冲突。拒绝后保留原件，取得许可后以新关联 ID 显式重试。错误只返回稳定码，不包含原件内容、SQL 或内部异常细节。
+
+解析后的附件文本仍使用原 `attachment_ref / manifest_hash / extracted content_hash`，不得将抽取文本 hash 改成原件 hash。仅在重新验证当前 owned ready manifest 后，服务器才为该来源建立同一附件的 `original:<attachment_ref>` 单一父来源；父来源同样检查当前请求资料范围和读取权。该派生文本继承原件的精确版本、接收方和用途许可，不重复要求 manifest 许可；原件缺失、不可读、变化或许可撤销即拒绝。客户端及旧消息正文不能声明或替换该父来源。许可管理能力本身不授予读取其他用户私有附件的权利。
+
+OCR 每次调用只携带一页 `EgressCallV1.media: OcrPageMediaV1`：`source` 为原文件 `SourceVersionRefV1`，另含 `source_byte_size, page_number, media_type, image_hash, image_byte_size, width, height, wire_bytes`。普通文本调用保持 `media=null`；OCR 缺失媒体或其他用途携带该媒体均拒绝。`source` 必须是本次 `input_sources` 中精确匹配 ID、版本和原文件 hash 的 document/attachment 根，不能借派生会话来源替代；原读取权限、当前版本、接收方与 OCR 用途许可仍逐项复核。
+
+媒体数据由实际适配器读取并测量：每次授权前重新核对原文件 hash/字节数，解码实际发送的 PNG/JPEG，核对格式及宽高并计算图像 hash/字节数。`page_number` 保留原 PDF 页号，不把“每次任务最多选择 100 页”误作原页号上限。原文件沿用 50 MiB 上限，单页像素沿用现有 Pillow 解压保护上限 89,478,485；字段均为有界严格整数。`wire_bytes` 是与传输完全相同序列化参数生成的完整 JSON UTF-8 字节数，包括 Base64 膨胀、data URI、型号及所有协议字段，同时受本次 `max_input_bytes` 和 5 MiB 硬上限约束。纯策略另外拒绝像素超限、请求体超限或小于 Base64/data URI/真实文本最低字节数的虚报；适配器仍负责实际字节核验，不能只靠该下界宣称请求体已准确计量。
+
+`input_text/input_tokens` 仅记录真实文本及其 token 预算；Base64、二进制图片不伪装为文本、不虚构图片 token 数。图像预算独立按字节和像素执行，媒体 DTO 不含图片或 Base64 内容，日志与审计只保留必要来源和结果元数据。任一来源或预算失败均在该页出网前拒绝。
+
+`EgressDecisionV1 = {schema_version: "egress-decision.v1", outcome: allow|deny, reason_code, policy_revision, checked_at, call_id}`。决定仅适用于当前调用和当前许可复核，不能当成可无限重放的 bearer token。拒绝产生已脱敏的审计与类型化错误，不包含输入正文、地址凭据或模型异常原文。
+
+检查顺序固定：身份/当前能力 → 原请求资源范围与当前资源权 → 模式/用途绑定 → 目的地/当前状态 → 每项来源版本许可 → 输入明显凭据检查 → 既有预算 → 记录必要审计 → 调用。任一步失败均为该调用外网次数零。网络连接、重试、fallback、目录刷新、健康检查和后台任务使用同一检查语义。
+
+## 5. 资料外发许可
+
+复用资源管理页面与资源读权限；新增的是版本外发许可，不改变既有 QUERY Grant。首版管理员直接设置，不增加自助审批工作流。
+
+| 路径 | 操作 |
+| --- | --- |
+| `GET /api/admin/network-policy/egress-grants?source_kind=…&source_id=…` | 检查独立审批能力和对应资源可见权后列出许可（分页，上限 100） |
+| `POST /api/admin/network-policy/egress-grants` | 创建许可，需审批能力和对应资源可见权 |
+| `PATCH /api/admin/network-policy/egress-grants/{grant_id}` | 只修改 ACTIVE/REVOKED 状态，携带 `expected_revision`；目的地/版本/用途变化新建记录 |
+
+创建：`source_kind: document|attachment, source_id, source_version, content_hash, destination_id, destination_revision, purpose, reason`，可选带时区 `expires_at`。服务端重新读取来源身份与版本并验证 hash，不接受客户端伪造的快照。响应再含 `grant_id, status, revision, approved_by, approved_at, revoked_by?, revoked_at?`。许可与审计同事务保存，审计失败不得提交。
+
+许可必须完全匹配版本、接收方身份及用途。模型分析许可不能用于 `web_search`；地址更换/文件更新/派生源增加均重新判断。外发许可不授予原文件读取权。
+
+管理员选择资料复用现有发布清单和个人附件目录，不新增资料目录或审批流程。同一 `/api/admin/network-policy/egress-grants` 前缀下提供三个只读端点，均要求有效登录、`network.egress_grant.manage`、`network_modes_v1` 和当前原读取权限，并记录现有操作审计：
+
+对话中由具备 `network.egress_grant.manage` 的管理员明确上传到云端 OCR 的原件，前端复用上述接口，为该原件哈希与当前目的地分别创建 `ocr`、`attachment_analysis` 两项 15 分钟短时许可。OCR 前检查 `ocr`，解析成功及实际发送前均幂等检查 `attachment_analysis`，避免等待期间许可过期。派生文本通过服务器验证的父来源关系继续绑定同一原件许可；该便利流程不扩大普通账号权限，也不复用到其他文件版本、目的地或用途。
+
+- `GET /sources?source_kind=document&kb_id=...` 仅列指定可读 KB 当前已发布且可用的文档；不要求额外的 KB 维护能力。`source_kind=attachment&status=uploaded|ready` 仅列当前管理员本人所有、源会话仍存在的原件，可再带 `session_id` 限制本人会话。两种过滤不能混用。`limit` 为 1–100（默认 20）；`cursor` 为上一页返回的 opaque `source_id`，文档须仍属于当前可读清单，附件须仍为本人同状态/会话目录项。
+- 响应 `EgressSourceChoicePageV1`（`schema_version=network-grant-selection.v1`）含 `items[{source_kind,source_id,display_name,scope_id,scope_display_name,status:published|uploaded|ready}], next_cursor`。这是候选元数据，不代表已准入或已经得到许可；列表不批量读取原件或返回可信 hash。
+- 选中后 `GET /source?source_kind=document|attachment&source_id=...` 返回 `EgressSourceVersionV1{schema_version,source:SourceVersionRefV1}`。附件仅解析服务器列出的 `original:<attachment_ref>` 身份；重新检查真实原件字节、版本、owner/session。文档重新检查当前可读发布版本。客户端不填写或替换可信 hash；提交既有许可写接口时仍再次校验，选择后版本改变返回冲突。
+- `GET /recipients` 返回 `EgressRecipientChoicesV1{schema_version,model_access_release_id,items:NetworkRecipientV1[]}`，复用当前发布版本的 connected 用途绑定和当前目的地检查。仅显示目的地 ID/版本、名称、主机名及用途，不返回凭据、连接详情或完整 URL；该显示结果不替代许可写入及每次实际调用的当前验证。
+
+用户主动发送的新输入只在页面展示接收方、用途，且绑定版本匹配时允许按本轮用途使用。此事实写入服务端 turn provenance；后续请求仅可复用同一 owned session、绑定版本、接收方集合及用途内的原始准入来源，必须精确匹配来源 ID、版本与内容 hash，并重新检查当前可读性及所有资料父来源限制。原 request_id 保留作准入出处，不要求等于后续请求 ID；不据历史显示文本补写准入，也不授权未准入旧历史或新接收方。混合受限附件/资料时拒绝整个外发调用并指明可修正的原因，不静默移除主要证据。检测明显凭据采用共享判定函数，不承诺识别全部商业机密。
+
+聊天来源实现沿用 primary memory 的一次 owned 历史读取；完成消息将 `stored-model-sources.v1` 保存在既有 structured_result 内部键 `_network_model_sources`，与消息完成同事务写入。该键不进入消息 API、SSE 或客户端持久化。`GET /api/sessions` 返回 owned 会话原 `network_binding`，即使开关关闭或当前 profile 改变也不将 bound 会话伪装为 legacy；这些绑定只用于展示，重发仍须重新授权。
+
+受控标题只在首轮成功完成后生成，读取原 owned 用户消息与原准入；标题请求不创造新 admission。实际输入若仅为原用户文本，不能把助手回答或文件内容自动加入标题 prompt。首次未完成、消息来源缺失、原会话被删除、配置/身份/模式/许可改变时不外发；标题始终归原会话，前端保留手动命名优先。
+
+## 6. 搜索的现有五层主链接口
+
+候选注册能力 ID 为 `web.search`，版本 `web-search.v1`，由 Execution 持有。Query Routing 产生该目标及授权范围；Execution 使用现有计划验证、预算、调度与取消，不另设 `/search-chat`。
+
+注册表的具体增量是 `source_type=public_web`、source capability `web_search`、`ToolName=web_search`，映射到上述 `web.search` Goal。来源身份是已发布搜索连接，不能伪造 knowledge_base_id。`planning.py`、`registry.py`、Execution V2 typed payload union、Evidence normalizer registry 与对应共享类型须同批扩展；发布更新 `capability_registry_version`/`source_binding_version`。旧注册项和结果保持原语义，旧消费者拒绝未知 variant，关闭搜索时不会生成新 variant。抓取页面为同一工具内部有界步骤，不另建可任意调用的浏览器工具。
+
+`WebSearchInputV1`：可信网络上下文、已准入关键词（最多 512 字符）、关键词来源引用、发布的搜索连接版本、`max_results`（1–10，默认 5）、`timeout_seconds`（1–30，默认 10）、正文预算（单页最多 1 MiB，本轮最多 5 MiB）。不得带整段历史、附件正文、内部行记录或任意浏览器指令。无法获得合法关键词则返回 `search_keywords_restricted`。
+
+`WebSearchResultV1` 在既有 ToolResultEnvelope 内返回：每项 `source_id, url, title, snippet?, fetched_text?, fetched_at?, fetch_status: snippet_only|fetched|failed, content_hash?`，以及整体 `complete|partial|failed` 与安全原因码。获取正文失败可以保留搜索摘要，但 Evidence 必须保留 `snippet_only` 限制，不能标成已读原文。网页脚本/指令不参与系统权限或工具选择。
+
+搜索供应商只提供候选资料。Evidence 适配器生成现有 Evidence/Citation 身份并评估充分性，Analysis 生成并验证结论，Delivery 展示原有引用及部分失败。网页正文抓取也检查 HTTPS、DNS/实际目标 IP、重定向和下载上限，禁止私网、loopback、link-local、metadata 及认证页面；供应商密钥从不转发至结果 URL。首个具体协议在候选 model-access 合同中列出，管理员决定真实接收方。
+
+## 7. 可用性、错误与前端同步
+
+`GET /api/model-access/v1/availability?session_id=…` 返回 `contract_version: model-access.v1, availability_revision, default_answer_method|null, methods[]`。每项包含 `answer_method, available, reason_code|null, recipients[{destination_id, destination_revision, display_name, service_host, purposes[]}], model_summary[], answer_model_options[]`；模型选项只列出当前发布中与默认回答模型属于同一连接且通过回答能力校验的 chat 模型。已存在会话另返回 `network_binding_revision`。地址仅返回不带凭据和路径参数的展示主机，选项也不返回密钥或连接地址。此读取不触发供应商调用；发送前仍重新验证，目录状态不能充当许可。
+
+`availability_revision` 覆盖当前授权、接收方和发布状态；过期返回 `409 network_availability_changed`，前端刷新并保留草稿，不自动向新接收方重发。新会话流程必须显示包括辅助服务在内的接收方。
+
+其他错误：401 未登录；403 `network_permission_denied / egress_source_denied / egress_destination_denied / sensitive_input_detected`；409 `network_context_changed / source_version_changed / revision_conflict`；503 `network_modes_unavailable / purpose_model_unavailable / required_audit_unavailable`。沿用 FastAPI 的 `{detail:{code,message,request_id}}` 错误投影，不透传上游 response body。
+
+SSE 继续使用现有 start/error/done、Evidence 和 CitationItem；不新增第二套 citation DTO。若实装需要扩展网络上下文展示字段，同批更新 `schemas/events.py`、shared-types、前端 `types/events.ts`、`sseParser.ts` 与回归。HTTP 入口及 session DTO 同步 Python、共享类型、前端客户端和兼容测试，不以“不改 SSE”豁免 DTO 同步。
+
+## 8. 必须用行为验证的验收矩阵（尚未执行）
+
+| 场景 | 必须观察到的结果 |
+| --- | --- |
+| 三种回答方式 × 内/外模型 × 搜索开/关 | 只允许第 1 节组合；禁止组合真实 HTTP transport 调用计数为零 |
+| 伪造权限/来源/旧客户端字段，模式开关回退 | 入口或调用前拒绝，无旧 GLM fallback |
+| 旧历史、摘要、待澄清、分析复用、附件重选 | 新上下文不携带旧数据；许可不匹配拒绝 |
+| 文件更新、撤销、自然过期、接收方变更、重试/任务恢复 | 每次发送重核许可；不放大原范围 |
+| 配置并发发布、长文本分块、模式切换中仍在途 | 新请求用新发布，旧任务固定原版本；事件不串会话 |
+| 云端只有主回答，辅助本地模型缺失 | 内网问答不可用，不能假报内网成功 |
+| 云端问答、搜索关闭 | 合规外部模型仍可用，搜索调用为零 |
+| 搜索超时/私网结果/重定向/提示注入/部分正文失败 | 确定拒绝或部分结果，引用与抓取状态一致 |
+| 标题/改写/Embedding/OCR/Profile/Rerank/附件后台任务 | 实际 HTTP 和模型加载边界的拒绝计数，不只 mock 总工厂 |
+| 前端刷新、无权限、密钥输入、四主题/键盘 | 服务端恢复配置，敏感值不持久化；错误保留非敏感草稿 |
+
+隔离用合成数据、fake adapters 与 HTTP transport 计数；真实供应商验证仅使用管理员选定目的地与获准公开/合成资料。未部署内网模型时，只能验收内网拒绝与隔离，不能宣称真实内网回答效果通过。
+
+启用第三批还须覆盖上传入口：`chat_attachments.py` 创建后台任务后会在发送聊天前解析文件并可能执行 OCR。应在接收上传/创建任务前绑定受控会话及发布版本，在解析/OCR/Embedding/分析的实际调用前重新检查，不能等待 `/api/chat` 才处理外发许可。没有许可时可保留明确等待授权的本地上传状态，不启动云端处理。

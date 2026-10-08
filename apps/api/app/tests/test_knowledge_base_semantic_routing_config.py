@@ -43,15 +43,15 @@ def test_semantic_routing_is_primary_in_runtime_and_disabled_in_safe_templates()
 
     assert example[_ENV] == "false"
     assert example_yaml[_FIELD] is False
-    if runtime is not None:
-        assert runtime[_ENV] == "true"
-    if local_yaml is not None:
-        assert local_yaml[_FIELD] is True
+    assert runtime[_ENV] == "true"
+    assert local_yaml[_FIELD] is True
 
 
 def test_semantic_routing_requires_release_snapshot_and_authorized_routing() -> None:
     values = {
-        name: ("legacy" if name == "resource_authorization_runtime_mode" else True)
+        # An all-enabled fixture includes enterprise resource authorization,
+        # which correctly requires the enforcing permission authority.
+        name: ("enforce" if name == "resource_authorization_runtime_mode" else True)
         for name in FeatureFlags.model_fields
     }
     flags = FeatureFlags(_env_file=None, **values)

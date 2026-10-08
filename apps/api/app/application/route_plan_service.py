@@ -3,9 +3,10 @@
 from __future__ import annotations
 
 import hashlib
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from datetime import datetime
 from typing import Literal
+from uuid import uuid4
 
 from pydantic import BaseModel, ConfigDict, model_validator
 
@@ -13,13 +14,49 @@ from app.application.analysis_directive_service import (
     AnalysisDirectiveService,
     validate_analysis_directive_v2_sidecar,
 )
-from app.application.goal_routing_service import GoalRoutingResult, GoalRoutingService
+from app.application.goal_routing_service import (
+    GoalRoutingResult,
+    GoalRoutingService,
+    MultiGoalRoutingCandidateV1,
+)
+from app.application.authorized_scope_service import (
+    GoalDocumentAuthorizationDecisionV1,
+    GoalDocumentAuthorizationDecisionV2,
+    GoalDocumentSubjectFinalAuthorizationV1,
+    MultiGoalAuthorizationUnavailable,
+    MultiGoalDocumentClarificationRequiredV2,
+    MultiGoalDocumentSubjectsUnresolved,
+    needs_goal_document_binding,
+)
+from app.application.authorized_knowledge_base_snapshot_service import (
+    AuthorizedKnowledgeBaseSnapshotService,
+)
+from app.application.resource_authorization_runtime_service import (
+    RuntimeResourceAuthorizationUnavailable,
+)
+from app.application.multi_goal_route_plan_validator import (
+    MultiGoalRoutePlanValidator,
+    document_subject_source_hash,
+    goal_constraint_refs,
+    validate_unmapped_rejection,
+)
+from app.application.multi_goal_route_handoff import (
+    MultiGoalRouteHandoffV1,
+    MultiGoalRouteHandoffV2,
+)
+from app.domain.agent_run.goal_continuation import GoalContinuationReferenceReader
 from app.application.route_clarification_service import (
     IssuedPendingRouteState,
+    MultiGoalClarificationTransition,
     RouteClarificationService,
     clarification_focus,
+    document_identity_question,
+    document_subject_question_v5,
+    goal_slot_question,
+    slot_clarification_target,
 )
 from app.domain.agent_run.models import ContextPacket
+from app.domain.agent_run.resolver import ResolvedGoalsV1
 from app.domain.observability.lineage import LineageProjection, TraceLineageRecorder
 from app.domain.query_routing.analysis_directive import (
     AnalysisDirective,
@@ -30,9 +67,19 @@ from app.domain.query_routing.analysis_directive_v2 import (
     AnalysisDirectiveV2,
 )
 from app.domain.query_routing.hashing import canonical_sha256
+from app.domain.query_routing.continuation_context import (
+    GoalContinuationContextV1,
+    current_continuation_packet,
+)
+from app.domain.query_routing.continuation_route_plan import RoutePlanV4, RoutePlanV5
+from app.domain.query_routing.goal_registry import GoalRegistry
+from app.domain.query_routing.original_goal_context import OriginalGoalRoutingContextV1
 from app.domain.query_routing.pending_state import (
     PendingRouteResume,
     PendingRouteState,
+    PendingRouteStateV2,
+    PendingRouteStateV4,
+    PendingRouteStateV5,
     PendingRouteStateUnavailable,
 )
 from app.domain.query_routing.query_handling_policy import (
@@ -41,11 +88,14 @@ from app.domain.query_routing.query_handling_policy import (
 from app.domain.query_routing.query_envelope import (
     DeliveryPreference,
     QueryEnvelope,
-    QueryEnvelopeV2,
+    has_historical_analysis_ref,
     RequestedResources,
 )
 from app.domain.query_routing.route_plan import (
     ClarificationRequest,
+    EvidenceRequirement,
+    GoalSpecV2,
+    GoalSubjectRefV1,
     PolicySummary,
     QueryResolution,
     RejectionDecision,
@@ -53,20 +103,37 @@ from app.domain.query_routing.route_plan import (
     REPORT_REQUEST_GOAL_TYPE,
     RoutePlan,
     RoutePlanV2,
+    RoutePlanV3,
     RoutePlanLineage,
     RouteScope,
     RouteScopeV2,
+    RouteScopeV3,
     ScopeIntent,
+    UnmappedRequirementRefV1,
 )
-from app.domain.query_routing.route_plan_validator import RoutePlanValidator
-from app.domain.query_routing.scope_grant import AuthorizedScopeGrant
+from app.domain.query_routing.route_plan_validator import (
+    RoutePlanValidationError,
+    RoutePlanValidator,
+)
+from app.domain.query_routing.scope_grant import AuthorizedScopeGrant, AuthorizedScopeGrantV3
+from app.domain.query_routing.scope_registry_provider import ScopeRegistryVersionUnavailable
+
+
+class MultiGoalRouteCompositionUnavailable(ValueError):
+    """Safe reason for an unproven v3 route; no executable plan is returned."""
+
+    def __init__(self, code: str) -> None:
+        self.code = code
+        super().__init__(code)
 
 
 class RoutePlanningResult(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True, arbitrary_types_allowed=True)
 
-    status: Literal["disabled", "planned", "failed"]
-    plan: RoutePlan | None = None
+    status: Literal["disabled", "planned", "failed", "clarify"]
+    plan: RoutePlanV3 | RoutePlan | None = None
+    clarification: ClarificationRequest | None = None
+    authorization_outcome: Literal["full", "partial", "denied", "unavailable"] | None = None
     grant: AuthorizedScopeGrant | None = None
     pending_state: PendingRouteState | None = None
     analysis_directive_decision: AnalysisDirectiveDecision | None = None
@@ -74,9 +141,32 @@ class RoutePlanningResult(BaseModel):
     analysis_directive_decision_v2: AnalysisDirectiveDecisionV2 | None = None
     analysis_directive_v2: AnalysisDirectiveV2 | None = None
     reason_codes: tuple[str, ...] = ()
+    multi_goal_handoff: MultiGoalRouteHandoffV1 | MultiGoalRouteHandoffV2 | None = None
 
     @model_validator(mode="after")
     def _analysis_directive_matches_decision(self) -> "RoutePlanningResult":
+        if isinstance(self.plan, RoutePlanV3) and (
+            type(self.plan) is not RoutePlanV3
+            or self.plan.disposition != "reject"
+            or self.plan.goals
+            or not self.plan.unmapped_requirements
+            or self.plan.scope.authorized_scope_grant_ref is not None
+            or self.plan.scope.scope_outcome != "denied"
+            or self.grant is not None
+            or self.status != "planned"
+        ):
+            raise ValueError("only a grant-free unmapped rejection may occupy the plan slot")
+        if self.multi_goal_handoff is not None and (
+            self.plan is not None
+            or self.grant is not None
+            or self.status not in {"planned", "clarify"}
+            or self.clarification != self.multi_goal_handoff.route.clarification
+        ):
+            raise ValueError("multi-goal handoff cannot occupy the legacy plan/grant slots")
+        if (self.status == "clarify") != (self.clarification is not None):
+            raise ValueError("clarification result requires a clarification request")
+        if self.status == "clarify" and self.plan is not None:
+            raise ValueError("multi-goal clarification cannot enter the v1 plan slot")
         if self.analysis_directive_decision is None:
             if self.analysis_directive is not None:
                 raise ValueError("Analysis Directive requires its Routing decision")
@@ -118,6 +208,11 @@ class RoutePlanService:
         analysis_directive_enabled: bool = False,
         analysis_directive_v2_enabled: bool = False,
         analysis_directive_service: AnalysisDirectiveService | None = None,
+        multi_goal_route_entry_enabled: bool = False,
+        knowledge_snapshot_service: AuthorizedKnowledgeBaseSnapshotService | None = None,
+        document_available: Callable[[str, str], bool] | None = None,
+        multi_goal_execution_enabled: bool = False,
+        goal_continuation_references: GoalContinuationReferenceReader | None = None,
     ) -> None:
         self._goal_routing = goal_routing
         self._validator = validator
@@ -127,6 +222,11 @@ class RoutePlanService:
         self._analysis_directive_enabled = analysis_directive_enabled
         self._analysis_directive_v2_enabled = analysis_directive_v2_enabled
         self._analysis_directive = analysis_directive_service or AnalysisDirectiveService()
+        self._multi_goal_route_entry_enabled = multi_goal_route_entry_enabled
+        self._knowledge_snapshot_service = knowledge_snapshot_service
+        self._document_available = document_available
+        self._multi_goal_execution_enabled = multi_goal_execution_enabled
+        self._goal_continuation_references = goal_continuation_references
 
     def plan(
         self,
@@ -137,6 +237,49 @@ class RoutePlanService:
         lineage: TraceLineageRecorder | None = None,
     ) -> RoutePlanningResult:
         now = self._clock()
+        if (
+            self._multi_goal_route_entry_enabled
+            and self._clarification is not None
+            and continuation is not None
+        ):
+            try:
+                slot_state = self._clarification.select_slot_continuation(
+                    envelope=envelope,
+                    continuation=continuation,
+                    now=now,
+                )
+                if slot_state is not None:
+                    return self._advance_goal_slots(
+                        envelope=envelope,
+                        continuation=continuation,
+                        now=now,
+                    )
+                if self._clarification.select_document_subjects_v5_continuation(
+                    envelope=envelope,
+                    continuation=continuation,
+                    now=now,
+                ):
+                    return self._advance_document_subjects_v5(
+                        envelope=envelope,
+                        continuation=continuation,
+                        now=now,
+                    )
+                if self._clarification.select_document_identity_v4_continuation(
+                    envelope=envelope,
+                    continuation=continuation,
+                    now=now,
+                ):
+                    assert continuation is not None
+                    return self._advance_document_identity_v4(
+                        envelope=envelope,
+                        continuation=continuation,
+                        now=now,
+                    )
+            except PendingRouteStateUnavailable:
+                return RoutePlanningResult(
+                    status="failed",
+                    reason_codes=("PENDING_ROUTE_STATE_UNAVAILABLE",),
+                )
         try:
             previous = (
                 self._clarification.pending_for_packet(
@@ -144,6 +287,7 @@ class RoutePlanService:
                     packet=packet,
                     continuation=continuation,
                     now=now,
+                    replace_multi_goal_pending=True,
                 )
                 if self._pending_enabled and self._clarification is not None
                 else None
@@ -154,6 +298,18 @@ class RoutePlanService:
                 reason_codes=("PENDING_ROUTE_STATE_UNAVAILABLE",),
             )
         routed = self._goal_routing.route(packet=packet, envelope=envelope, lineage=lineage)
+        if isinstance(routed, MultiGoalRoutingCandidateV1):
+            if previous is not None:
+                return RoutePlanningResult(
+                    status="failed",
+                    reason_codes=("MULTI_GOAL_LEGACY_PENDING_UNAVAILABLE",),
+                )
+            return self._plan_multi_goal_v2(
+                routed=routed,
+                packet=packet,
+                envelope=envelope,
+                now=now,
+            )
         if routed.status == "disabled":
             return RoutePlanningResult(status="disabled", reason_codes=routed.reason_codes)
 
@@ -266,6 +422,1031 @@ class RoutePlanService:
             lineage,
         )
 
+    def _document_clarification_result(
+        self,
+        pending: IssuedPendingRouteState,
+    ) -> RoutePlanningResult:
+        state = pending.state
+        if type(state) not in {PendingRouteStateV2, PendingRouteStateV4, PendingRouteStateV5}:
+            return RoutePlanningResult(
+                status="failed",
+                reason_codes=("PENDING_ROUTE_STATE_UNAVAILABLE",),
+            )
+        return RoutePlanningResult(
+            status="clarify",
+            clarification=ClarificationRequest(
+                clarification_id=_stable_id(
+                    "clarification",
+                    state.pending_state_id,
+                    str(state.attempt),
+                ),
+                pending_route_state_ref=state.pending_state_id,
+                missing_requirements=state.missing_requirements,
+                safe_question=(
+                    document_subject_question_v5(state)
+                    if type(state) is PendingRouteStateV5
+                    else document_identity_question(state)
+                    if type(state) is PendingRouteStateV4
+                    else goal_slot_question(state)
+                ),
+                attempt=state.attempt,
+                max_attempts=state.max_attempts,
+                expires_at=state.expires_at,
+                resume_token=pending.resume_token,
+            ),
+            reason_codes=(
+                ("PER_GOAL_DOCUMENT_SUBJECTS_UNRESOLVED",)
+                if type(state) is PendingRouteStateV5
+                else ("PER_GOAL_DOCUMENT_IDENTITY_UNRESOLVED",)
+                if type(state) is PendingRouteStateV4
+                else ()
+            ),
+        )
+
+    def _plan_multi_goal_v2(
+        self,
+        *,
+        routed: MultiGoalRoutingCandidateV1,
+        packet: ContextPacket,
+        envelope: QueryEnvelope,
+        now: datetime,
+    ) -> RoutePlanningResult:
+        if self._multi_goal_route_entry_enabled and not routed.resolved.candidate.goal_candidates:
+            rejected = GoalRoutingResult(
+                status="reject",
+                handling_action="unsupported",
+                reason_codes=("NO_EXECUTABLE_GOAL",),
+            )
+            base = self._build_plan(
+                route_plan_id=_stable_id("route-plan", envelope.request_context.request_id),
+                revision=1,
+                packet=packet,
+                envelope=envelope,
+                routed=rejected,
+                disposition="reject",
+                lineage_ref=RoutePlanLineage(),
+                rejection_code="NO_EXECUTABLE_GOAL",
+            )
+            payload = base.model_dump(mode="json")
+            payload.update(
+                schema_version="route-plan.v3",
+                unmapped_requirements=[
+                    item.model_dump(mode="json") for item in _unmapped_refs(routed.resolved)
+                ],
+            )
+            plan = validate_unmapped_rejection(
+                RoutePlanV3.model_validate(payload),
+                packet=packet,
+                envelope=envelope,
+            )
+            return RoutePlanningResult(
+                status="planned",
+                plan=plan,
+                authorization_outcome="denied",
+                reason_codes=rejected.reason_codes,
+            )
+        snapshot = self._knowledge_snapshot_service
+        available = self._document_available
+        if not self._multi_goal_route_entry_enabled or snapshot is None or available is None:
+            return RoutePlanningResult(
+                status="failed",
+                reason_codes=("MULTI_GOAL_PREREQUISITE_UNAVAILABLE",),
+            )
+        grant_id = f"grant:{uuid4().hex}"
+        document_binding = needs_goal_document_binding(
+            envelope,
+            routed.resolved,
+            require_selected_document_proof=True,
+        )
+        multi_document = len(envelope.requested_resources.document_ids) > 1 and any(
+            goal.goal_type == "knowledge.question_answer" and len(goal.subject_mentions) > 1
+            for goal in routed.resolved.candidate.goal_candidates
+        )
+        decision: (
+            GoalDocumentAuthorizationDecisionV1 | GoalDocumentAuthorizationDecisionV2 | None
+        ) = None
+        try:
+            if multi_document:
+                decision = routed.authorization.authorize_goal_document_subjects_v2(
+                    envelope=envelope,
+                    packet=packet,
+                    resolved=routed.resolved,
+                    goal_ids=routed.goal_ids,
+                    goal_registry=routed.goal_registry,
+                    grant_id=grant_id,
+                    issued_at=now,
+                    snapshot_service=snapshot,
+                    document_available=available,
+                )
+                grant = decision.grant
+            elif document_binding:
+                decision = routed.authorization.authorize_goal_document_clarification_v2(
+                    envelope=envelope,
+                    packet=packet,
+                    resolved=routed.resolved,
+                    goal_ids=routed.goal_ids,
+                    requirement_ids=routed.requirement_ids,
+                    goal_registry=routed.goal_registry,
+                    grant_id=grant_id,
+                    issued_at=now,
+                    snapshot_service=snapshot,
+                    document_available=available,
+                )
+                grant = decision.grant
+            else:
+                grant = routed.authorization.authorize_goal_instances(
+                    envelope=envelope,
+                    packet=packet,
+                    resolved=routed.resolved,
+                    goal_ids=routed.goal_ids,
+                    goal_registry=routed.goal_registry,
+                    grant_id=grant_id,
+                    issued_at=now,
+                )
+        except MultiGoalDocumentSubjectsUnresolved as exc:
+            if self._clarification is None or not self._pending_enabled:
+                return RoutePlanningResult(status="failed", reason_codes=(exc.code,))
+            try:
+                pending = self._clarification.open_document_subjects_v5(
+                    envelope=envelope,
+                    packet=packet,
+                    resolved=routed.resolved,
+                    goal_ids=routed.goal_ids,
+                    requirement_ids=routed.requirement_ids,
+                    goal_registry=routed.goal_registry,
+                    authorization=routed.authorization,
+                    snapshot_service=snapshot,
+                    document_available=available,
+                    route_plan_id=_stable_id("route-plan", envelope.request_context.request_id),
+                    scope_intent=_default_scope_intent(envelope),
+                    grant_id=f"grant:{uuid4().hex}",
+                    now=now,
+                )
+            except (PendingRouteStateUnavailable, MultiGoalAuthorizationUnavailable):
+                return RoutePlanningResult(status="failed", reason_codes=(exc.code,))
+            return self._document_clarification_result(pending)
+        except MultiGoalDocumentClarificationRequiredV2:
+            if self._clarification is None or not self._pending_enabled:
+                return RoutePlanningResult(
+                    status="failed",
+                    reason_codes=("PENDING_ROUTE_STATE_DISABLED",),
+                )
+            try:
+                pending = self._clarification.open_document_identity_goals_v4(
+                    envelope=envelope,
+                    packet=packet,
+                    resolved=routed.resolved,
+                    goal_ids=routed.goal_ids,
+                    requirement_ids=routed.requirement_ids,
+                    goal_registry=routed.goal_registry,
+                    authorization=routed.authorization,
+                    snapshot_service=snapshot,
+                    document_available=available,
+                    route_plan_id=_stable_id("route-plan", envelope.request_context.request_id),
+                    scope_intent=_default_scope_intent(envelope),
+                    grant_id=f"grant:{uuid4().hex}",
+                    now=now,
+                    capture_original_context=True,
+                )
+            except (PendingRouteStateUnavailable, MultiGoalAuthorizationUnavailable):
+                return RoutePlanningResult(
+                    status="failed",
+                    reason_codes=("MULTI_GOAL_CLARIFICATION_UNAVAILABLE",),
+                )
+            except RuntimeResourceAuthorizationUnavailable as exc:
+                return RoutePlanningResult(status="failed", reason_codes=(str(exc),))
+            return self._document_clarification_result(pending)
+        except MultiGoalAuthorizationUnavailable as exc:
+            return RoutePlanningResult(status="failed", reason_codes=(exc.code,))
+        except RuntimeResourceAuthorizationUnavailable as exc:
+            return RoutePlanningResult(status="failed", reason_codes=(str(exc),))
+        if grant.scope_outcome != "full":
+            return RoutePlanningResult(
+                status="failed",
+                authorization_outcome="denied",
+                reason_codes=("MULTI_GOAL_AUTHORIZATION_DENIED",),
+            )
+        if any(item.missing_requirements for item in routed.resolved.goal_resolutions):
+            if self._clarification is None or not self._pending_enabled:
+                return RoutePlanningResult(
+                    status="failed",
+                    reason_codes=("PENDING_ROUTE_STATE_DISABLED",),
+                )
+            try:
+                plans: list[RoutePlanV3] = []
+
+                def validate_initial(transition: MultiGoalClarificationTransition) -> None:
+                    plans.append(
+                        self.compose_v3(
+                            packet=packet,
+                            envelope=envelope,
+                            resolved=routed.resolved,
+                            grant=transition.grant,
+                            goal_ids=routed.goal_ids,
+                            goal_registry=routed.goal_registry,
+                            pending=transition.pending,
+                            document_decision=transition.document_decision,
+                        )
+                    )
+
+                opened = self._clarification.open_goals(
+                    envelope=envelope,
+                    packet=packet,
+                    resolved=routed.resolved,
+                    goal_ids=routed.goal_ids,
+                    requirement_ids=routed.requirement_ids,
+                    goal_registry=routed.goal_registry,
+                    authorization=routed.authorization,
+                    route_plan_id=_stable_id("route-plan", envelope.request_context.request_id),
+                    scope_intent=_default_scope_intent(envelope),
+                    grant_id=f"grant:{uuid4().hex}",
+                    now=now,
+                    capture_original_context=True,
+                    validate_transition=validate_initial,
+                    snapshot_service=snapshot,
+                    document_available=available,
+                )
+                route = plans[0]
+            except (ValueError, RuntimeError):
+                return RoutePlanningResult(
+                    status="failed",
+                    reason_codes=("MULTI_GOAL_CLARIFICATION_UNAVAILABLE",),
+                )
+            return self._multi_goal_result(
+                MultiGoalRouteHandoffV1(
+                    route=route,
+                    grant=opened.grant,
+                    envelope=envelope,
+                    packet=packet,
+                    resolved=routed.resolved,
+                    goal_ids=dict(routed.goal_ids),
+                    pending_state=opened.pending.state,
+                    document_decision=opened.document_decision,
+                )
+            )
+        try:
+            route = self.compose_v3(
+                packet=packet,
+                envelope=envelope,
+                resolved=routed.resolved,
+                grant=grant,
+                goal_ids=routed.goal_ids,
+                goal_registry=routed.goal_registry,
+                document_decision=decision,
+            )
+        except (MultiGoalRouteCompositionUnavailable, RoutePlanValidationError) as exc:
+            return RoutePlanningResult(status="failed", reason_codes=(exc.code,))
+        return self._multi_goal_result(
+            MultiGoalRouteHandoffV1(
+                route=route,
+                grant=grant,
+                envelope=envelope,
+                packet=packet,
+                resolved=routed.resolved,
+                goal_ids=dict(routed.goal_ids),
+                document_decision=decision,
+            )
+        )
+
+    def _multi_goal_result(self, handoff: MultiGoalRouteHandoffV1) -> RoutePlanningResult:
+        clarification = handoff.route.clarification
+        if not self._multi_goal_execution_enabled:
+            if clarification is not None:
+                return RoutePlanningResult(status="clarify", clarification=clarification)
+            return RoutePlanningResult(
+                status="failed",
+                authorization_outcome="full",
+                reason_codes=("MULTI_GOAL_EXECUTION_NOT_ENABLED",),
+            )
+        return RoutePlanningResult(
+            status="clarify" if clarification is not None else "planned",
+            authorization_outcome="full",
+            clarification=clarification,
+            multi_goal_handoff=handoff,
+        )
+
+    def _advance_goal_slots(
+        self,
+        *,
+        envelope: QueryEnvelope,
+        continuation: PendingRouteResume,
+        now: datetime,
+    ) -> RoutePlanningResult:
+        try:
+            _, registry = self._goal_routing.continuation_authorization(envelope)
+            state = self._clarification.resume_goals_with_token(
+                pending_state_id=continuation.pending_route_state_id,
+                resume_token=continuation.resume_token,
+                envelope=envelope,
+                goal_registry=registry,
+                now=now,
+            )
+            source = self._clarification.slot_context_for_resume(state, now=now)
+            checkpoint_ref = self._checkpoint_reference(state, now=now)
+            target = slot_clarification_target(state)
+            focus = clarification_focus(target.missing_requirements)
+            routed, packet = self._goal_routing.resolve_slot_reply(
+                source=source.current,
+                candidate_id=target.candidate_id,
+                requirement=focus.requirement,
+                envelope=envelope,
+            )
+            plans: list[RoutePlanV3] = []
+
+            def validate_transition(transition: MultiGoalClarificationTransition) -> None:
+                plans.append(
+                    self.compose_v3(
+                        packet=packet,
+                        envelope=envelope,
+                        resolved=routed.resolved,
+                        grant=transition.grant,
+                        goal_ids=routed.goal_ids,
+                        goal_registry=routed.goal_registry,
+                        pending=transition.pending,
+                        previous_pending_state=state,
+                        transition=transition,
+                        document_decision=transition.document_decision,
+                    )
+                )
+
+            transitioned = self._clarification.advance_goals(
+                pending_state_id=state.pending_state_id,
+                resume_token=continuation.resume_token,
+                envelope=envelope,
+                packet=packet,
+                resolved=routed.resolved,
+                affected_goal_ids=frozenset({target.goal_id}),
+                goal_registry=registry,
+                authorization=routed.authorization,
+                grant_id=f"grant:{uuid4().hex}",
+                now=now,
+                trusted_source=source,
+                validate_transition=validate_transition,
+                snapshot_service=self._knowledge_snapshot_service,
+                document_available=self._document_available,
+                defer_execution_cleanup=self._multi_goal_execution_enabled,
+            )
+        except (ValueError, RuntimeError):
+            return RoutePlanningResult(
+                status="failed",
+                reason_codes=("MULTI_GOAL_CONTINUATION_UNAVAILABLE",),
+            )
+        route = plans[0]
+        return self._multi_goal_result(
+            MultiGoalRouteHandoffV1(
+                route=route,
+                grant=transitioned.grant,
+                envelope=envelope,
+                packet=packet,
+                resolved=routed.resolved,
+                goal_ids=dict(routed.goal_ids),
+                pending_state=transitioned.pending.state if transitioned.pending else None,
+                previous_pending_state=state,
+                transition=transitioned,
+                document_decision=transitioned.document_decision,
+                checkpoint_ref=checkpoint_ref,
+            )
+        )
+
+    def _advance_document_identity_v4(
+        self,
+        *,
+        envelope: QueryEnvelope,
+        continuation: PendingRouteResume,
+        now: datetime,
+    ) -> RoutePlanningResult:
+        if (
+            self._clarification is None
+            or self._knowledge_snapshot_service is None
+            or self._document_available is None
+        ):
+            return RoutePlanningResult(
+                status="failed",
+                reason_codes=("MULTI_GOAL_PREREQUISITE_UNAVAILABLE",),
+            )
+        try:
+            authorization, registry = self._goal_routing.continuation_authorization(envelope)
+            handoffs: list[MultiGoalRouteHandoffV1] = []
+
+            def accept_complete(plan, original, decision, previous, slot_transition=None):
+                context = GoalContinuationContextV1.bind(
+                    state=previous,
+                    original=original,
+                    current=envelope,
+                    current_grant_hash=decision.grant.grant_hash,
+                )
+                handoffs.append(
+                    MultiGoalRouteHandoffV1(
+                        route=plan,
+                        grant=decision.grant,
+                        envelope=envelope,
+                        packet=current_continuation_packet(
+                            context, original=original, current=envelope
+                        ),
+                        resolved=original.resolved_goals,
+                        goal_ids=dict(original.goal_ids),
+                        previous_pending_state=previous,
+                        document_decision=decision,
+                        original_context=original,
+                        checkpoint_ref=self._checkpoint_reference(previous, now=now),
+                        pending_state=slot_transition.pending.state if slot_transition else None,
+                        transition=slot_transition,
+                    )
+                )
+
+            transition = self._clarification.advance_document_identity_v4_from_store(
+                pending_state_id=continuation.pending_route_state_id,
+                resume_token=continuation.resume_token,
+                current_envelope=envelope,
+                goal_registry=registry,
+                authorization=authorization,
+                snapshot_service=self._knowledge_snapshot_service,
+                document_available=self._document_available,
+                route_composer=self,
+                grant_id=f"grant:{uuid4().hex}",
+                now=now,
+                on_complete=accept_complete,
+                defer_execution_cleanup=self._multi_goal_execution_enabled,
+            )
+        except (
+            PendingRouteStateUnavailable,
+            MultiGoalAuthorizationUnavailable,
+            MultiGoalRouteCompositionUnavailable,
+            RoutePlanValidationError,
+            ScopeRegistryVersionUnavailable,
+        ):
+            return RoutePlanningResult(
+                status="failed",
+                reason_codes=("MULTI_GOAL_CONTINUATION_UNAVAILABLE",),
+            )
+        except RuntimeResourceAuthorizationUnavailable as exc:
+            return RoutePlanningResult(status="failed", reason_codes=(str(exc),))
+        if transition.pending is not None:
+            if handoffs:
+                return self._multi_goal_result(handoffs[0])
+            return self._document_clarification_result(transition.pending)
+        return self._multi_goal_result(handoffs[0])
+
+    def _advance_document_subjects_v5(
+        self,
+        *,
+        envelope: QueryEnvelope,
+        continuation: PendingRouteResume,
+        now: datetime,
+    ) -> RoutePlanningResult:
+        snapshot = self._knowledge_snapshot_service
+        available = self._document_available
+        if snapshot is None or available is None or self._clarification is None:
+            return RoutePlanningResult(
+                status="failed", reason_codes=("MULTI_GOAL_PREREQUISITE_UNAVAILABLE",)
+            )
+        try:
+            authorization, registry = self._goal_routing.continuation_authorization(envelope)
+            state = self._clarification.resume_document_subjects_v5_with_token(
+                pending_state_id=continuation.pending_route_state_id,
+                resume_token=continuation.resume_token,
+                envelope=envelope,
+                goal_registry=registry,
+                now=now,
+            )
+            common = dict(
+                pending_state_id=state.pending_state_id,
+                resume_token=continuation.resume_token,
+                current_envelope=envelope,
+                goal_registry=registry,
+                authorization=authorization,
+                snapshot_service=snapshot,
+                document_available=available,
+                grant_id=f"grant:{uuid4().hex}",
+                now=now,
+            )
+            if sum(item.confirmed_identity is None for item in state.document_subject_states) > 1:
+                pending = self._clarification.advance_document_subjects_v5_from_store(**common)
+                return self._document_clarification_result(pending)
+            handoffs: list[MultiGoalRouteHandoffV2] = []
+
+            def accept_complete(plan, original, final_authorization, previous):
+                context = GoalContinuationContextV1.bind(
+                    state=previous,
+                    original=original,
+                    current=envelope,
+                    current_grant_hash=final_authorization.decision.grant.grant_hash,
+                )
+                handoffs.append(
+                    MultiGoalRouteHandoffV2(
+                        route=plan,
+                        grant=final_authorization.decision.grant,
+                        envelope=envelope,
+                        packet=current_continuation_packet(
+                            context, original=original, current=envelope
+                        ),
+                        resolved=original.resolved_goals,
+                        goal_ids=dict(original.goal_ids),
+                        previous_pending_state=previous,
+                        document_decision=final_authorization.decision,
+                        original_context=original,
+                        final_authorization=final_authorization,
+                        checkpoint_ref=self._checkpoint_reference(previous, now=now),
+                    )
+                )
+
+            self._clarification.complete_document_subjects_v5_from_store(
+                **common,
+                route_composer=self,
+                on_complete=accept_complete,
+                defer_execution_cleanup=self._multi_goal_execution_enabled,
+            )
+        except (
+            ValueError,
+            RuntimeError,
+            KeyError,
+            PendingRouteStateUnavailable,
+            ScopeRegistryVersionUnavailable,
+        ):
+            return RoutePlanningResult(
+                status="failed", reason_codes=("MULTI_GOAL_CONTINUATION_UNAVAILABLE",)
+            )
+        return self._multi_goal_result(handoffs[0])
+
+    def _checkpoint_reference(self, state, *, now: datetime) -> str | None:
+        if not self._multi_goal_execution_enabled:
+            return None
+        if self._goal_continuation_references is None:
+            raise PendingRouteStateUnavailable("execution continuation store unavailable")
+        return self._goal_continuation_references.reference_for_pending(state, now=now)
+
+    def terminate_multi_goal_handoff(self, handoff: MultiGoalRouteHandoffV1) -> None:
+        """An aborted Execution cannot leave a resumable state that repeats completed work."""
+        if handoff.pending_state is not None and self._clarification is not None:
+            self._clarification.terminate_goals(handoff.pending_state, now=self._clock())
+
+    def compose_v3(
+        self,
+        *,
+        packet: ContextPacket,
+        envelope: QueryEnvelope,
+        resolved: ResolvedGoalsV1,
+        grant: AuthorizedScopeGrantV3,
+        goal_ids: Mapping[str, str],
+        goal_registry: GoalRegistry,
+        document_decision: GoalDocumentAuthorizationDecisionV1
+        | GoalDocumentAuthorizationDecisionV2
+        | None = None,
+        pending: IssuedPendingRouteState | None = None,
+        previous_pending_state: PendingRouteStateV2 | None = None,
+        transition: MultiGoalClarificationTransition | None = None,
+    ) -> RoutePlanV3:
+        plan = self._build_v3_candidate(
+            packet=packet,
+            envelope=envelope,
+            resolved=resolved,
+            grant=grant,
+            goal_ids=goal_ids,
+            goal_registry=goal_registry,
+            pending=pending,
+            previous_pending_state=previous_pending_state,
+            transition=transition,
+        )
+        return MultiGoalRoutePlanValidator(goal_registry).validate_v3(
+            plan,
+            grant=grant,
+            envelope=envelope,
+            packet=packet,
+            resolved=resolved,
+            goal_ids=goal_ids,
+            document_decision=document_decision,
+            pending_state=pending.state if pending else None,
+            previous_pending_state=previous_pending_state,
+            transition=transition,
+        )
+
+    def _build_v3_candidate(
+        self,
+        *,
+        packet: ContextPacket,
+        envelope: QueryEnvelope,
+        resolved: ResolvedGoalsV1,
+        grant: AuthorizedScopeGrantV3,
+        goal_ids: Mapping[str, str],
+        goal_registry: GoalRegistry,
+        pending: IssuedPendingRouteState | None = None,
+        previous_pending_state: PendingRouteStateV2 | PendingRouteStateV5 | None = None,
+        transition: MultiGoalClarificationTransition | None = None,
+    ) -> RoutePlanV3:
+        """Opt-in v3 assembly within the existing route owner; no live dispatch."""
+
+        resolved = ResolvedGoalsV1.model_validate(resolved.model_dump(mode="json"))
+        if self._validator.registry_hash != goal_registry.registry_hash:
+            raise MultiGoalRouteCompositionUnavailable("GOAL_REGISTRY_MISMATCH")
+        candidate = resolved.candidate
+        if not candidate.goal_candidates:
+            raise MultiGoalRouteCompositionUnavailable("NO_EXECUTABLE_GOAL")
+        if (
+            grant.scope_outcome != "full"
+            or set(goal_ids) != {item.candidate_id for item in candidate.goal_candidates}
+            or len(set(goal_ids.values())) != len(candidate.goal_candidates)
+            or set(goal_ids.values()) != {item.goal_id for item in grant.goal_grants}
+        ):
+            raise MultiGoalRouteCompositionUnavailable("INSTANCE_GRANT_MISMATCH")
+        pending_state = pending.state if pending is not None else None
+        if (previous_pending_state is None) != (transition is None):
+            raise MultiGoalRouteCompositionUnavailable("MULTI_GOAL_RESUME_PLAN_UNAVAILABLE")
+        if transition is not None and (transition.grant != grant or transition.pending != pending):
+            raise MultiGoalRouteCompositionUnavailable("PENDING_STATE_MISMATCH")
+        if pending_state is not None and not isinstance(pending_state, PendingRouteStateV2):
+            raise MultiGoalRouteCompositionUnavailable("MULTI_GOAL_RESUME_PLAN_UNAVAILABLE")
+        if (
+            previous_pending_state is None
+            and pending_state is not None
+            and (pending_state.route_plan_revision != 1)
+        ):
+            raise MultiGoalRouteCompositionUnavailable("MULTI_GOAL_RESUME_PLAN_UNAVAILABLE")
+        if (
+            previous_pending_state is not None
+            and pending_state is not None
+            and (
+                pending_state.route_plan_revision != previous_pending_state.route_plan_revision + 1
+            )
+        ):
+            raise MultiGoalRouteCompositionUnavailable("MULTI_GOAL_RESUME_PLAN_UNAVAILABLE")
+        if pending_state is not None and (
+            {item.candidate_id for item in pending_state.goal_states} != set(goal_ids)
+        ):
+            raise MultiGoalRouteCompositionUnavailable("PENDING_STATE_MISMATCH")
+        has_missing = any(local.missing_requirements for local in resolved.goal_resolutions)
+        if has_missing != (pending_state is not None):
+            raise MultiGoalRouteCompositionUnavailable("PENDING_STATE_MISMATCH")
+        if any(
+            local.conflicts and not local.missing_requirements
+            for local in resolved.goal_resolutions
+        ):
+            raise MultiGoalRouteCompositionUnavailable("GOAL_CONSTRAINT_BINDING_UNAVAILABLE")
+        if any(
+            dependency not in goal_ids
+            for item in candidate.goal_candidates
+            for dependency in item.depends_on_candidate_ids
+        ):
+            raise MultiGoalRouteCompositionUnavailable("GOAL_BLOCKED_BY_UNMAPPED")
+        if any(item.goal_type == REPORT_REQUEST_GOAL_TYPE for item in candidate.goal_candidates):
+            if envelope.delivery_preference.mode != "report":
+                raise MultiGoalRouteCompositionUnavailable("DELIVERY_INTENT_MISMATCH")
+
+        goals: list[GoalSpecV2] = []
+        state_for_identity = pending_state or previous_pending_state
+        pending_by_candidate = (
+            {item.candidate_id: item for item in state_for_identity.goal_states}
+            if state_for_identity is not None
+            else {}
+        )
+        pending_by_goal = (
+            {item.goal_id: item for item in pending_state.goal_states}
+            if pending_state is not None
+            else {}
+        )
+        for item, local in zip(candidate.goal_candidates, resolved.goal_resolutions):
+            try:
+                definition = goal_registry.require(item.goal_type)
+            except KeyError as exc:
+                raise MultiGoalRouteCompositionUnavailable("UNREGISTERED_GOAL_TYPE") from exc
+            goal_id = goal_ids[item.candidate_id]
+            instance = next((g for g in grant.goal_grants if g.goal_id == goal_id), None)
+            if instance is None:
+                raise MultiGoalRouteCompositionUnavailable("INSTANCE_GRANT_MISMATCH")
+            if definition.structured_file_evidence_kinds and (
+                instance.knowledge_base_ids or instance.document_ids or instance.attachment_refs
+            ):
+                raise MultiGoalRouteCompositionUnavailable("STRUCTURED_FILE_BINDING_UNAVAILABLE")
+            entity_refs = tuple(ref.entity_id for ref in local.entity_refs)
+            pending_goal = pending_by_candidate.get(item.candidate_id)
+            blocked_by = tuple(
+                sorted(
+                    pending_by_goal[goal_ids[dependency]].requirement_id
+                    for dependency in item.depends_on_candidate_ids
+                    if pending_by_goal and pending_by_goal[goal_ids[dependency]].status != "ready"
+                )
+            )
+            requirements = tuple(
+                EvidenceRequirement(
+                    requirement_id=_stable_id("evidence-requirement", goal_id, kind),
+                    evidence_kind=kind,
+                    subject_refs=entity_refs,
+                )
+                for kind in definition.required_kinds_for_source(structured_file_lookup=False)
+            )
+            goals.append(
+                GoalSpecV2(
+                    goal_id=goal_id,
+                    ordinal=item.ordinal,
+                    domain=definition.domain,
+                    goal_type=item.goal_type,
+                    objective=item.objective,
+                    standalone_query=item.standalone_query,
+                    requirement_id=(
+                        pending_goal.requirement_id
+                        if pending_goal is not None
+                        else item.candidate_id
+                    ),
+                    requirement_span_ref=item.requirement_span.model_dump(),
+                    subjects=tuple(
+                        GoalSubjectRefV1(
+                            subject_id=subject.subject_id,
+                            display_label=subject.label,
+                        )
+                        for subject in item.subject_mentions
+                    ),
+                    output_intent=item.output_intent,
+                    entity_refs=entity_refs,
+                    resolved_slot_refs=local.resolved_slot_refs,
+                    constraint_refs=goal_constraint_refs(
+                        local,
+                        requirement_id=(
+                            pending_goal.requirement_id
+                            if pending_goal is not None
+                            else item.candidate_id
+                        ),
+                    ),
+                    evidence_requirements=requirements,
+                    depends_on_goal_ids=tuple(
+                        goal_ids[dependency] for dependency in item.depends_on_candidate_ids
+                    ),
+                    blocked_by_requirement_ids=blocked_by,
+                    confidence=item.confidence,
+                )
+            )
+        plan = RoutePlanV3(
+            route_plan_id=(
+                state_for_identity.route_plan_id
+                if state_for_identity is not None
+                else _stable_id("route-plan", envelope.request_context.request_id)
+            ),
+            revision=(
+                pending_state.route_plan_revision
+                if pending_state is not None
+                else previous_pending_state.route_plan_revision + 1
+                if previous_pending_state is not None
+                else 1
+            ),
+            disposition="clarify" if pending_state is not None else "proceed",
+            request_ref=RequestRef(
+                request_id=envelope.request_context.request_id,
+                trace_id=envelope.request_context.trace_id,
+                query_envelope_hash=canonical_sha256(envelope),
+                context_packet_id=packet.context_packet_id,
+                context_packet_revision=1,
+            ),
+            query_resolution=QueryResolution(
+                effective_query=packet.effective_query,
+                dialogue_act=packet.query_plan.relation_type,
+                conversation_action=packet.query_plan.conversation_action,
+                relation_type=packet.query_plan.relation_type,
+                memory_selection_ref=packet.context_packet_id,
+            ),
+            goals=tuple(goals),
+            unmapped_requirements=_unmapped_refs(resolved),
+            scope=RouteScopeV3(
+                scope_intent=_default_scope_intent(envelope),
+                authorized_scope_grant_ref=grant.to_route_ref_v3(),
+                scope_outcome=grant.scope_outcome,
+            ),
+            delivery_intent=envelope.delivery_preference,
+            policy_summary=PolicySummary(
+                semantic_confidence=candidate.confidence,
+                missing_requirements=(
+                    pending_state.missing_requirements if pending_state is not None else ()
+                ),
+                goal_registry_version=goal_registry.registry_version,
+                slot_schema_version="deterministic-slots.v1",
+                policy_snapshot_version=envelope.runtime_snapshot.configuration_version,
+            ),
+            clarification=(
+                ClarificationRequest(
+                    clarification_id=_stable_id(
+                        "clarification", pending_state.pending_state_id, str(pending_state.attempt)
+                    ),
+                    pending_route_state_ref=pending_state.pending_state_id,
+                    missing_requirements=pending_state.missing_requirements,
+                    safe_question=goal_slot_question(pending_state),
+                    attempt=pending_state.attempt,
+                    max_attempts=pending_state.max_attempts,
+                    expires_at=pending_state.expires_at,
+                    resume_token=pending.resume_token,
+                )
+                if pending_state is not None and pending is not None
+                else None
+            ),
+            lineage=RoutePlanLineage(
+                caused_by_trace_id=(
+                    previous_pending_state.causality_trace_id
+                    if previous_pending_state is not None
+                    else None
+                ),
+                resumes_pending_state_id=(
+                    previous_pending_state.pending_state_id
+                    if previous_pending_state is not None
+                    else None
+                ),
+                previous_route_plan_id=(
+                    previous_pending_state.route_plan_id
+                    if previous_pending_state is not None
+                    else None
+                ),
+                previous_route_plan_revision=(
+                    previous_pending_state.route_plan_revision
+                    if previous_pending_state is not None
+                    else None
+                ),
+            ),
+        )
+        return plan
+
+    def compose_continuation_v5(
+        self,
+        *,
+        state: PendingRouteStateV5,
+        original: OriginalGoalRoutingContextV1,
+        current_envelope: QueryEnvelope,
+        final_authorization: GoalDocumentSubjectFinalAuthorizationV1,
+        goal_registry: GoalRegistry,
+    ) -> RoutePlanV5:
+        """Project authorized names without changing the original Goal semantics."""
+
+        decision = final_authorization.decision
+        context = GoalContinuationContextV1.bind(
+            state=state,
+            original=original,
+            current=current_envelope,
+            current_grant_hash=decision.grant.grant_hash,
+        )
+        packet = current_continuation_packet(context, original=original, current=current_envelope)
+        transition = MultiGoalClarificationTransition(
+            goal_states=tuple(state.goal_states),
+            grant=decision.grant,
+            pending=None,
+            document_decision=decision,
+        )
+        base = self._build_v3_candidate(
+            packet=packet,
+            envelope=current_envelope,
+            resolved=original.resolved_goals,
+            grant=decision.grant,
+            goal_ids=original.goal_ids,
+            goal_registry=goal_registry,
+            previous_pending_state=state,
+            transition=transition,
+        )
+        names = {
+            (item.goal_id, item.subject_id): item.display_name
+            for item in final_authorization.verified_names
+        }
+        goals = [
+            goal.model_copy(
+                update={
+                    "subjects": tuple(
+                        item.model_copy(
+                            update={
+                                "display_label": names[(goal.goal_id, item.subject_id)],
+                            }
+                        )
+                        for item in goal.subjects
+                    ),
+                }
+            ).model_dump(mode="json")
+            for goal in base.goals
+        ]
+        plan = RoutePlanV5.model_validate(
+            base.model_dump(mode="json")
+            | {
+                "schema_version": "route-plan.v5",
+                "goals": goals,
+                "continuation_context": context.model_dump(mode="json"),
+                "document_subject_source_hash": document_subject_source_hash(
+                    original=original,
+                    state=state,
+                    envelope=current_envelope,
+                    final_authorization=final_authorization,
+                ),
+            }
+        )
+        return MultiGoalRoutePlanValidator(goal_registry).validate_v5(
+            plan,
+            grant=decision.grant,
+            envelope=current_envelope,
+            original=original,
+            previous_pending_state=state,
+            final_authorization=final_authorization,
+        )
+
+    def compose_continuation_v4(
+        self,
+        *,
+        state: PendingRouteStateV4,
+        original: OriginalGoalRoutingContextV1,
+        current_envelope: QueryEnvelope,
+        document_decision: GoalDocumentAuthorizationDecisionV1,
+        goal_registry: GoalRegistry,
+    ) -> RoutePlanV4:
+        """Validate a current-request plan with explicit old-semantic lineage.
+
+        This internal v4 plan is not accepted by the legacy Execution adapter.
+        """
+
+        target = next(
+            (
+                item
+                for item in state.goal_states
+                if item.goal_id == state.clarification_target_goal_id
+            ),
+            None,
+        )
+        reply = document_decision.reply_match
+        if (
+            state.status != "open"
+            or target is None
+            or target.missing_requirements != ("document_identity",)
+            or reply is None
+            or reply.binding is None
+            or reply.candidate_id != target.candidate_id
+            or any(
+                item.missing_requirements
+                for item in state.goal_states
+                if item.goal_id != target.goal_id
+            )
+            or any(item.missing_requirements for item in original.resolved_goals.goal_resolutions)
+            or document_decision.grant.scope_outcome != "full"
+            or document_decision.grant.request_id != current_envelope.request_context.request_id
+        ):
+            raise MultiGoalRouteCompositionUnavailable("CONTINUATION_NOT_COMPLETE")
+        context = GoalContinuationContextV1.bind(
+            state=state,
+            original=original,
+            current=current_envelope,
+            current_grant_hash=document_decision.grant.grant_hash,
+        )
+        packet = current_continuation_packet(
+            context,
+            original=original,
+            current=current_envelope,
+        )
+        base = self.compose_v3(
+            packet=packet,
+            envelope=current_envelope,
+            resolved=original.resolved_goals,
+            grant=document_decision.grant,
+            goal_ids=original.goal_ids,
+            goal_registry=goal_registry,
+            document_decision=document_decision,
+        )
+        by_candidate = {item.candidate_id: item for item in state.goal_states}
+        if [item.goal_id for item in base.goals] != [item.goal_id for item in state.goal_states]:
+            raise MultiGoalRouteCompositionUnavailable("CONTINUATION_GOALS_CHANGED")
+        payload = base.model_dump(mode="json") | {
+            "schema_version": "route-plan.v4",
+            "route_plan_id": state.route_plan_id,
+            "revision": state.route_plan_revision + 1,
+            "goals": [
+                goal.model_copy(
+                    update={
+                        "requirement_id": by_candidate[source.candidate_id].requirement_id,
+                        "constraint_refs": tuple(
+                            ref.model_copy(
+                                update={
+                                    "origin_requirement_id": by_candidate[
+                                        source.candidate_id
+                                    ].requirement_id,
+                                }
+                            )
+                            for ref in goal.constraint_refs
+                        ),
+                    }
+                ).model_dump(mode="json")
+                for goal, source in zip(
+                    base.goals, original.resolved_goals.candidate.goal_candidates
+                )
+            ],
+            "lineage": RoutePlanLineage(
+                caused_by_trace_id=state.causality_trace_id,
+                resumes_pending_state_id=state.pending_state_id,
+                previous_route_plan_id=state.route_plan_id,
+                previous_route_plan_revision=state.route_plan_revision,
+            ).model_dump(mode="json"),
+            "continuation_context": context.model_dump(mode="json"),
+        }
+        plan = RoutePlanV4.model_validate(payload)
+        if (
+            plan.request_ref.context_packet_id != packet.context_packet_id
+            or plan.query_resolution.effective_query != original.packet.effective_query
+            or plan.scope.authorized_scope_grant_ref != document_decision.grant.to_route_ref_v3()
+            or any(
+                goal.requirement_span_ref.model_dump(mode="json")
+                != source.requirement_span.model_dump(mode="json")
+                for goal, source in zip(
+                    plan.goals, original.resolved_goals.candidate.goal_candidates
+                )
+            )
+        ):
+            raise MultiGoalRouteCompositionUnavailable("CONTINUATION_LINEAGE_MISMATCH")
+        return plan
+
     def _build_plan(
         self,
         *,
@@ -312,7 +1493,10 @@ class RoutePlanService:
             code = rejection_code or "SCOPE_NOT_AVAILABLE"
             rejection = RejectionDecision(
                 rejection_code=code,
-                safe_message_key=_safe_rejection_message_key(code),
+                safe_message_key=_safe_rejection_message_key(
+                    code,
+                    unsupported=routed.handling_action == "unsupported",
+                ),
                 retryable=code == SEMANTIC_UNDERSTANDING_UNAVAILABLE,
                 audit_ref=_stable_id("audit", envelope.request_context.request_id, code),
                 internal_reason_ref=_stable_id(
@@ -331,10 +1515,10 @@ class RoutePlanService:
         )
         scope = (
             RouteScopeV2(**scope_values)
-            if isinstance(envelope, QueryEnvelopeV2)
+            if has_historical_analysis_ref(envelope)
             else RouteScope(**scope_values)
         )
-        plan_type = RoutePlanV2 if isinstance(envelope, QueryEnvelopeV2) else RoutePlan
+        plan_type = RoutePlanV2 if has_historical_analysis_ref(envelope) else RoutePlan
         return plan_type(
             route_plan_id=route_plan_id,
             revision=revision,
@@ -344,7 +1528,11 @@ class RoutePlanService:
                 trace_id=envelope.request_context.trace_id,
                 query_envelope_hash=canonical_sha256(envelope),
                 context_packet_id=packet.context_packet_id,
-                context_packet_revision=envelope.conversation_context.message_store_revision,
+                # Each assembled ContextPacket has a new identity and starts at
+                # artifact revision 1.  The captured message-store revision is
+                # separate conversation lineage and can validly be zero for a
+                # new session's first turn.
+                context_packet_revision=1,
             ),
             query_resolution=QueryResolution(
                 effective_query=packet.effective_query,
@@ -386,7 +1574,7 @@ class RoutePlanService:
         pending: PendingRouteState | None,
         lineage: TraceLineageRecorder | None,
     ) -> RoutePlanningResult:
-        validated = self._validator.validate(plan)
+        validated = self._validator.validate(plan, grant=grant)
         directive_result = (
             self._analysis_directive.build(validated) if self._analysis_directive_enabled else None
         )
@@ -429,6 +1617,19 @@ class RoutePlanService:
         )
 
 
+def _unmapped_refs(resolved: ResolvedGoalsV1) -> tuple[UnmappedRequirementRefV1, ...]:
+    return tuple(
+        UnmappedRequirementRefV1(
+            requirement_id=item.candidate_id,
+            ordinal=item.ordinal,
+            requirement_span_ref=item.requirement_span.model_dump(),
+            safe_reason_code=item.safe_reason_code,
+            blocked_by_requirement_ids=item.depends_on_candidate_ids,
+        )
+        for item in resolved.candidate.unmapped_requirements
+    )
+
+
 def _default_scope_intent(envelope: QueryEnvelope) -> ScopeIntent:
     requested = envelope.requested_resources
     explicit = bool(
@@ -454,7 +1655,7 @@ def _resolved_delivery_intent(
     return envelope.delivery_preference.model_copy(update={"mode": mode})
 
 
-def _safe_rejection_message_key(code: str) -> str:
+def _safe_rejection_message_key(code: str, *, unsupported: bool = False) -> str:
     if code == SEMANTIC_UNDERSTANDING_UNAVAILABLE:
         return "route.semantic_understanding.unavailable"
     if code == "CLARIFICATION_ATTEMPTS_EXHAUSTED":
@@ -463,8 +1664,11 @@ def _safe_rejection_message_key(code: str) -> str:
         "CAPABILITY_NOT_AVAILABLE",
         "COMPOSITE_GOAL_MAPPING_NOT_AVAILABLE",
         "GOAL_MAPPING_NOT_AVAILABLE",
+        "MULTI_GOAL_RESOURCE_BINDING_UNAVAILABLE",
     }:
         return "route.capability.not_available"
+    if unsupported:
+        return "route.request.unsupported"
     return "route.scope.not_available"
 
 

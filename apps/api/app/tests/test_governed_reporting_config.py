@@ -20,6 +20,7 @@ from app.tests._configuration_surface_fixtures import (
     local_application_config,
     local_environment_text,
 )
+from app.tests._configuration_surface_fixtures import configuration_surface_path
 
 _ENV = "FF_V2_GOVERNED_STANDARD_REPORTS_V1"
 _FIELD = "governed_standard_reports_v1"
@@ -124,24 +125,22 @@ def test_governed_standard_reporting_configuration_surfaces_are_synchronized() -
     assert example_yaml[_SCHEDULE_FIELD] is False
     assert example_env[_LOGISTICS_ENV] == "false"
     assert example_yaml[_LOGISTICS_FIELD] is False
-    if local_env is not None:
-        assert set(local_env) == expected_env
-        assert local_env[_ENV] == "true"
-        assert local_env[_SCHEDULE_ENV] == "true"
-        assert local_env[_LOGISTICS_ENV] == "false"
-    if local_yaml is not None:
-        assert set(local_yaml) == expected_yaml
-        assert local_yaml[_FIELD] is True
-        assert local_yaml[_SCHEDULE_FIELD] is True
-        assert local_yaml[_LOGISTICS_FIELD] is False
+    assert set(local_env) == expected_env
+    assert local_env[_ENV] == "true"
+    assert local_env[_SCHEDULE_ENV] == "true"
+    assert local_env[_LOGISTICS_ENV] == "false"
+    assert set(local_yaml) == expected_yaml
+    assert local_yaml[_FIELD] is True
+    assert local_yaml[_SCHEDULE_FIELD] is True
+    assert local_yaml[_LOGISTICS_FIELD] is False
 
 
 def test_governed_standard_reporting_switches_have_complete_chinese_comments() -> None:
     root = Path(__file__).resolve().parents[4]
     paths = (
-        root / ".env",
+        configuration_surface_path(root, ".env"),
         root / ".env.example",
-        root / "apps/api/config/application.local.yaml",
+        configuration_surface_path(root, "apps/api/config/application.local.yaml"),
         root / "apps/api/config/application.example.yaml",
     )
 
@@ -161,9 +160,9 @@ def test_governed_standard_reporting_switches_have_complete_chinese_comments() -
 def test_governed_schedule_switches_have_complete_chinese_comments() -> None:
     root = Path(__file__).resolve().parents[4]
     paths = (
-        root / ".env",
+        configuration_surface_path(root, ".env"),
         root / ".env.example",
-        root / "apps/api/config/application.local.yaml",
+        configuration_surface_path(root, "apps/api/config/application.local.yaml"),
         root / "apps/api/config/application.example.yaml",
     )
 

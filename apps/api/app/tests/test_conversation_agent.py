@@ -1,5 +1,10 @@
+from types import SimpleNamespace
+
+import pytest
+
 from app.domain.context.agent import ConversationQueryAgent
 from app.domain.context.query_plan import MemoryTarget, QueryPlan
+from app.domain.network_policy.errors import EgressPolicyDenied
 from app.schemas.chat import ChatTurn
 
 
@@ -84,6 +89,31 @@ def test_agent_llm_failure_keeps_complete_question_but_clarifies_pronoun_and_db_
     assert db_intent.action == "pass_through"
     assert db_intent.rule_hit == "db_intent"
     assert planner.calls == 2
+
+
+@pytest.mark.parametrize("method", ["plan", "rewrite"])
+@pytest.mark.parametrize("denied", [True, False])
+def test_agent_preserves_policy_denial_but_keeps_provider_failure_fallback(method, denied):
+    error = EgressPolicyDenied("egress_source_denied") if denied else TimeoutError("timeout")
+    calls = []
+
+    def fail(query, history):
+        calls.append((query, history))
+        raise error
+
+    agent = ConversationQueryAgent(SimpleNamespace(**{method: fail}))
+    query = "东华能源的退货政策是什么？"
+    if denied:
+        with pytest.raises(EgressPolicyDenied) as caught:
+            agent.plan(query, _history(), _history())
+        assert caught.value is error
+    else:
+        plan = agent.plan(query, _history(), _history())
+        assert plan.action == "pass_through"
+        assert plan.effective_query == query
+        assert plan.rule_hit == "llm_fallback_standalone"
+        assert plan.reason_tags == ["llm_called", "llm_failed"]
+    assert calls == [(query, _history())]
 
 
 def test_agent_accepts_memory_read_verdict_only_when_contract_is_valid():

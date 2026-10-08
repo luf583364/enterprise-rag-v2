@@ -14,8 +14,32 @@ from app.core.config import FeatureFlags
 from app.domain.agent_run.execution_result import RequestRef, RuntimeRef
 from app.domain.query_routing.scope_grant import AuthorizedScopeGrant
 from app.domain.skill_runtime.fixed_e0_compile import FixedE0SkillCompileRequestV1
+from app.domain.skill_runtime.knowledge_retrieval_contract import (
+    parse_multi_kb_ranking_stage,
+    require_exact_multi_kb_node_scope,
+)
+from app.tests._configuration_surface_fixtures import configuration_surface_path
 
 NOW = datetime(2026, 9, 1, 10, 0, tzinfo=UTC)
+
+
+def _connection_prerequisites() -> dict[str, bool]:
+    return {
+        "query_envelope_v1": True,
+        "route_plan_v1": True,
+        "analysis_directive_v1": True,
+        "authorized_resource_routing": True,
+        "authorized_scope_grant": True,
+        "knowledge_base_snapshot_pinning": True,
+        "delivery_view_model_v1": True,
+        "delivery_view_sse_v1": True,
+        "skill_catalog_v1": True,
+        "skill_fixed_e0_compilation_v1": True,
+        "skill_fixed_e0_primary_v1": True,
+        "skill_fixed_e0_chat_primary_v1": True,
+        "skill_knowledge_selected_scope_v1": True,
+        "skill_multi_kb_retrieval_v1": True,
+    }
 
 
 @dataclass(frozen=True)
@@ -110,6 +134,7 @@ def test_exact_fixed_e0_pin_compiles_to_the_existing_scope_bound_execution_plan(
     assert plan.scope_binding is not None
     assert plan.scope_binding.scope_grant_ref == _request().scope_grant.to_execution_ref()
     assert plan.max_calls == 1
+    assert plan.max_elapsed_ms == 60_000
 
 
 @pytest.mark.parametrize(
@@ -180,9 +205,11 @@ def test_feature_flag_factory_controls_the_only_p2_compilation_entrypoint() -> N
 def test_p2_feature_switch_is_present_in_every_required_configuration_surface() -> None:
     root = Path(__file__).parents[4]
     expectations = {
-        root / ".env": "FF_V2_SKILL_FIXED_E0_COMPILATION_V1=true",
+        configuration_surface_path(root, ".env"): "FF_V2_SKILL_FIXED_E0_COMPILATION_V1=true",
         root / ".env.example": "FF_V2_SKILL_FIXED_E0_COMPILATION_V1=false",
-        root / "apps/api/config/application.local.yaml": "skill_fixed_e0_compilation_v1: true",
+        configuration_surface_path(
+            root, "apps/api/config/application.local.yaml"
+        ): "skill_fixed_e0_compilation_v1: true",
         root / "apps/api/config/application.example.yaml": "skill_fixed_e0_compilation_v1: false",
     }
 
@@ -212,3 +239,203 @@ def test_p2_compiler_does_not_import_an_executor_tool_model_or_resolver() -> Non
     assert "CurrentOrchestrationRuntime" not in source
     assert "SkillSelectionCandidate" not in source
     assert "SkillResolver" not in source
+
+
+def test_request_level_multi_kb_compile_is_flagged_and_scope_exact() -> None:
+    from app.tests.test_knowledge_skill_selected_scope import _selected_packet, _Sources
+    from app.tests.test_fixed_e0_primary_contract import NOW as SELECTED_NOW
+
+    request = _selected_packet(selected=("kb-hr", "kb-default")).compile_request
+    disabled = (
+        FixedE0SkillPlanCompiler(
+            get_builtin_skill_catalog_provider(), _Sources(), True, clock=lambda: SELECTED_NOW
+        )
+        .compile(request)
+        .execution_plan
+    )
+    assert [node.knowledge_base_ids for node in disabled.nodes] == [("kb-hr",), ("kb-default",)]
+    assert all(node.inputs == {} for node in disabled.nodes)
+
+    enabled = (
+        FixedE0SkillPlanCompiler(
+            get_builtin_skill_catalog_provider(),
+            _Sources(),
+            True,
+            clock=lambda: SELECTED_NOW,
+            multi_kb_connection_enabled=True,
+            multi_kb_rerank_strategy="per_resource",
+        )
+        .compile(request)
+        .execution_plan
+    )
+    assert enabled.shape == "single"
+    assert enabled.max_calls == 1
+    assert len(enabled.nodes) == 1
+    node = enabled.nodes[0]
+    assert node.inputs == {
+        "knowledge_retrieval_contract": "knowledge-multi-kb-retrieval.v1",
+        "ranking_stage": "evidence_fusion",
+    }
+    assert node.source_ids == ("kb-default", "source-hr")
+    assert node.knowledge_base_ids == ("kb-default", "kb-hr")
+    assert node.document_ids == ()
+    assert node.attachment_refs == ()
+    assert enabled.source_binding_id == "source-hr"
+    assert enabled.scope_binding is not None
+    assert enabled.scope_binding.scope_grant_ref == request.scope_grant.to_execution_ref()
+
+
+def test_request_level_multi_kb_compile_seals_global_stage_without_changing_single_kb() -> None:
+    from app.tests.test_knowledge_skill_selected_scope import _selected_packet, _Sources
+    from app.tests.test_fixed_e0_primary_contract import NOW as SELECTED_NOW
+
+    compiler = FixedE0SkillPlanCompiler(
+        get_builtin_skill_catalog_provider(),
+        _Sources(),
+        True,
+        clock=lambda: SELECTED_NOW,
+        multi_kb_connection_enabled=True,
+        multi_kb_rerank_strategy="global",
+    )
+    multi = compiler.compile(_selected_packet().compile_request).execution_plan
+    assert multi.nodes[0].inputs["ranking_stage"] == "retrieval_finalized"
+    single = compiler.compile(_selected_packet(selected=("kb-default",)).compile_request)
+    assert single.execution_plan.nodes[0].inputs == {}
+
+
+def test_request_level_multi_kb_compile_refuses_filtered_or_invalid_strategy() -> None:
+    from app.tests.test_knowledge_skill_selected_scope import _selected_packet, _Sources
+    from app.tests.test_fixed_e0_primary_contract import NOW as SELECTED_NOW
+
+    compiler = FixedE0SkillPlanCompiler(
+        get_builtin_skill_catalog_provider(),
+        _Sources(),
+        True,
+        clock=lambda: SELECTED_NOW,
+        multi_kb_connection_enabled=True,
+    )
+    filtered = _selected_packet(document_ids=("doc-1",)).compile_request
+    with pytest.raises(FixedE0SkillCompileError, match="MULTI_KB_DOCUMENT_FILTER_UNSUPPORTED"):
+        compiler.compile(filtered)
+    with pytest.raises(FixedE0SkillCompileError, match="MULTI_KB_RERANK_STRATEGY_INVALID"):
+        FixedE0SkillPlanCompiler(
+            get_builtin_skill_catalog_provider(),
+            _Sources(),
+            True,
+            clock=lambda: SELECTED_NOW,
+            multi_kb_connection_enabled=True,
+            multi_kb_rerank_strategy="unknown",  # type: ignore[arg-type]
+        ).compile(_selected_packet().compile_request)
+
+
+@pytest.mark.parametrize(
+    "inputs",
+    [
+        {},
+        {"knowledge_retrieval_contract": "knowledge-multi-kb-retrieval.v1"},
+        {
+            "knowledge_retrieval_contract": "knowledge-multi-kb-retrieval.v2",
+            "ranking_stage": "evidence_fusion",
+        },
+        {
+            "knowledge_retrieval_contract": "knowledge-multi-kb-retrieval.v1",
+            "ranking_stage": "other",
+        },
+        {
+            "knowledge_retrieval_contract": "knowledge-multi-kb-retrieval.v1",
+            "ranking_stage": "evidence_fusion",
+            "extra": "x",
+        },
+    ],
+)
+def test_request_level_marker_parser_rejects_unsealed_values(inputs: dict[str, str]) -> None:
+    with pytest.raises(ValueError, match="MULTI_KB_NODE_INPUTS_INVALID"):
+        parse_multi_kb_ranking_stage(inputs)
+
+
+def test_request_level_node_rejects_partial_selected_scope() -> None:
+    from app.tests.test_knowledge_skill_selected_scope import _selected_packet, _Sources
+    from app.tests.test_fixed_e0_primary_contract import NOW as SELECTED_NOW
+
+    request = _selected_packet().compile_request
+    plan = (
+        FixedE0SkillPlanCompiler(
+            get_builtin_skill_catalog_provider(),
+            _Sources(),
+            True,
+            clock=lambda: SELECTED_NOW,
+            multi_kb_connection_enabled=True,
+        )
+        .compile(request)
+        .execution_plan
+    )
+    node = plan.nodes[0]
+    assert require_exact_multi_kb_node_scope(node, request.knowledge_scope) == "evidence_fusion"
+    partial = node.model_copy(update={"knowledge_base_ids": ("kb-default",)})
+    with pytest.raises(ValueError, match="MULTI_KB_NODE_SCOPE_MISMATCH"):
+        require_exact_multi_kb_node_scope(partial, request.knowledge_scope)
+
+
+def test_multi_kb_connection_flag_defaults_off_and_requires_selected_scope() -> None:
+    assert not FeatureFlags(_env_file=None).skill_multi_kb_retrieval_v1
+    with pytest.raises(ValueError, match="FF_V2_SKILL_KNOWLEDGE_SELECTED_SCOPE_V1"):
+        FeatureFlags(_env_file=None, skill_multi_kb_retrieval_v1=True)
+
+
+@pytest.mark.parametrize(
+    "missing",
+    [
+        "skill_knowledge_selected_scope_v1",
+        "authorized_scope_grant",
+        "knowledge_base_snapshot_pinning",
+    ],
+)
+def test_multi_kb_connection_requires_the_complete_governed_scope(missing: str) -> None:
+    prerequisites = _connection_prerequisites()
+    assert FeatureFlags(_env_file=None, **prerequisites).skill_multi_kb_retrieval_v1
+    prerequisites[missing] = False
+    with pytest.raises(ValueError, match="requires"):
+        FeatureFlags(_env_file=None, **prerequisites)
+
+
+def test_multi_kb_connection_factory_uses_only_server_strategy_and_flag() -> None:
+    from app.tests.test_knowledge_skill_selected_scope import _selected_packet, _Sources
+    from app.tests.test_fixed_e0_primary_contract import NOW as SELECTED_NOW
+
+    request = _selected_packet().compile_request
+    enabled = build_fixed_e0_skill_plan_compiler(
+        catalog_provider=get_builtin_skill_catalog_provider(),
+        source_capability_reader=_Sources(),
+        flags=FeatureFlags(_env_file=None, **_connection_prerequisites()),
+        multi_kb_rerank_strategy="global",
+        clock=lambda: SELECTED_NOW,
+    )
+    assert enabled.compile(request).execution_plan.nodes[0].inputs["ranking_stage"] == (
+        "retrieval_finalized"
+    )
+    disabled_flags = _connection_prerequisites()
+    disabled_flags["skill_multi_kb_retrieval_v1"] = False
+    disabled = build_fixed_e0_skill_plan_compiler(
+        catalog_provider=get_builtin_skill_catalog_provider(),
+        source_capability_reader=_Sources(),
+        flags=FeatureFlags(_env_file=None, **disabled_flags),
+        multi_kb_rerank_strategy="global",
+        clock=lambda: SELECTED_NOW,
+    )
+    assert len(disabled.compile(request).execution_plan.nodes) == 2
+
+
+def test_multi_kb_connection_flag_has_enabled_local_and_safe_example_mirrors() -> None:
+    root = Path(__file__).parents[4]
+    for path, expected in {
+        configuration_surface_path(root, ".env"): "FF_V2_SKILL_MULTI_KB_RETRIEVAL_V1=true",
+        root / ".env.example": "FF_V2_SKILL_MULTI_KB_RETRIEVAL_V1=false",
+        configuration_surface_path(
+            root, "apps/api/config/application.local.yaml"
+        ): "skill_multi_kb_retrieval_v1: true",
+        root / "apps/api/config/application.example.yaml": "skill_multi_kb_retrieval_v1: false",
+    }.items():
+        lines = path.read_text(encoding="utf-8").splitlines()
+        index = [line.strip() for line in lines].index(expected)
+        assert lines[index - 1].lstrip().startswith("#")
+        assert any("\u4e00" <= character <= "\u9fff" for character in lines[index - 1])

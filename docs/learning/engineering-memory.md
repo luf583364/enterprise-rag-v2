@@ -2710,3 +2710,280 @@
 ### 可复用结论
 
 - **技术门禁证明代码与本地数据状态可复现，生产放量证明真实权限和运行边界被批准。** 两类证据不可互相替代；长运行 smoke 也必须明确真实组件与 fixture 的边界。
+
+## 2026-09-10｜发布证据必须与冻结版本和验证范围绑定
+
+### 解决的问题
+
+- 跨附件、路由、报表、权限和前端的一批工作需要收敛为开发版本；如果把历史全量 Gate 或本地合成视图直接写成当前发布或真实模型 E2E 成功，会掩盖验证边界。
+
+### 做了什么
+
+- 将代码、版本化合同、迁移、配置示例、测试和文档集中于 `df349ae6`，并建立 `v0.5.0` 标签；发布报告逐项记录本次 294 后端、219 前端、86 evaluation、17 桌面启动器定向结果及未跑的全量回归。
+- 附件 `attachment-document.v2` 固定模板只消费 typed、已核验的数据；建议按条目绑定事实前提，已完成 artifact 的复用键同时约束授权、附件、manifest、模型/配置和模板版本，刷新保持幂等。
+
+### 为什么这样设计
+
+- 发布可复现性、真实 provider 可用性和 Owner rollout 属于不同证据层。模板/复用不能通过组级连带删除、关闭核验或缓存瞬时失败来伪造交付完整性。
+
+### 验证证据
+
+- `docs/reports/2026-09-10-v0.5.0-release.md`：本次定向 Gate 和版本边界。
+- `docs/reports/2026-09-10-attachment-fixed-template-and-reuse-v2.md`：108 后端、83 前端定向测试及 8 个合成视图场景；真实 GLM proposal 复验未通过。
+
+### 当前边界与风险
+
+- `v0.5.0` 不等于服务重启、权限扩大、目标用户 rollout 或真实 GLM E2E 已通过；后续工作树的 6 个前端改动也不属于该标签。
+
+## 2026-09-11｜双源问答必须先各自验证再统一交付
+
+### 核心链路
+
+- 记录查询沿既有 `Execution → Evidence → verified Analysis → Delivery`，不再直接输出 SQL 结果；知识＋记录请求用一个父 grant、两个受限 Goal 分别取证，任一侧失败即停止。
+- 知识候选同时受事实支持与当前问题相关性校验；使用表头解释数值时，表头和金额行必须同时进入引用闭包。
+
+### 验证与边界
+
+- 真实住宿问答、受权订单和组合交付均已复验；前端隔离回放覆盖成功、授权拒绝和规则不足终态。
+- 这不证明制度适用于任意订单，也不替代真实在线浏览器会话、全量后端 Gate 或 Owner rollout。
+
+## 2026-09-14｜模型接入必须分离配置、发布、许可与实际调用
+
+### 解决的问题
+
+- 企业系统的模型调用并不只发生在最终回答：问题理解、改写、标题、Embedding、OCR、画像、文档重排、后台任务、重试和 fallback 都可能独立外发。只治理主回答工厂或只提供配置页，会留下隐蔽旁路。
+
+### 核心方法
+
+- 将连接草稿、不可变发布版本、用途绑定、资料版本×接收方×用途许可、owned session 运行绑定和实际调用前撤销复核视为不同事实；任何一个成功都不能替代其他事实。
+- 每个请求先固定服务端身份、模式、版本与来源范围，再由用途代理进入受控 HTTP；每次真实发送及重试前重新检查当前权限和撤销。派生摘要、标题、Embedding 与 OCR 继续继承原资料限制。
+- 继续复用既有权限、SecretProvider、预算、Execution 和 Evidence/Analysis/Delivery，不另建记忆、任务引擎或第二条模型编排链。
+
+### 验证与边界
+
+- 模型接入、会话、Embedding、OCR、画像、重排和前端均有多组聚焦回归；最新完整前端记录为 `129 files / 756 passed`。各组范围重叠，不累加为完整发布 Gate。
+- 当前仅配置管理开关开启；network modes 与 Web Search 关闭。GLM 已导入加密草稿但未自动发布，也未创建资料外发许可。真实供应商、真实内网、后台入库与完整后端/evaluation Gate 仍未完成。
+
+### 可复用结论
+
+- **模型可配置、可连接、可用于某用途、某份资料可外发以及某次请求实际获准，是五类不同证据。** 先完成全出口清点，再逐调用准入；没有对应证据时明确拒绝，不能让辅助模型、缓存、恢复任务或 fallback 绕过控制面。
+
+## 2026-09-16｜Embedding 发布以冻结快照和 CAS 激活隔离重建风险
+
+### 解决的问题
+
+- 模型配置更新后，旧向量不能只凭声明的型号或维度继续被视为兼容；候选索引构建失败或多个管理员并发激活时，也不能覆盖当前可用版本。
+
+### 核心方法
+
+- 先冻结已通过用途探针的不可变 Embedding 配置快照，再让候选索引绑定该快照并保存每行真实 fingerprint。
+- 激活请求必须显式列出知识库和候选索引版本；服务端逐目标复核 `knowledge.release.manage`、ready 状态、artifact、fingerprint 与 snapshot 绑定，全部通过后才以 CAS 切换活动指针。
+- 缺少 readiness、越权、索引不兼容或并发冲突均保持原活动指针。配置冻结和指针激活不能替代资料外发许可、真实知识库重建或 Owner rollout。
+
+### 形成依据
+
+- `20260916_0049` 将索引 fingerprint 扩为 256 字符；`embedding_snapshots.py`、`embedding_snapshot_readiness.py`、`knowledge_base_release_validator.py` 与 `index_rebuild_service.py` 形成冻结、验证和激活边界。
+- `docs/reports/2026-09-14-model-access-implementation-status.md` 记录数据库备份/迁移预演以及快照/API/容器定向复核通过；尚未对业务知识库执行重建或切流。
+
+### 2026-09-18 激活补充
+
+- Owner 批准候选文档只在“精确来源版本 + 精确 Embedding 接收方 + embedding 用途”的活动许可下外发；5 个活动知识库完成候选重建，并切入快照 `a1bdf5a83214469483db5041080c558a` 对应的同一真实 fingerprint。
+- 第一次激活在模型 CAS 前因连接探针超过 15 分钟有效期而失败，已恢复全部旧 KB 指针；激活服务在最终提交前重跑固定探针后，第二次以 revision 4 成功。
+- SQLite 只读回读确认 5 个活动 Release 均为 ready，document index schema 为 `knowledge-base-document-index-version.v1`，聚合 chunk 数为 673、2748、133、91、273；T03 新产物保持 19 行与 19 个行引用。
+- 这次闭环证明“提交时新鲜度”必须与“候选构建成功”分开验证；完整后端、前端、Evaluation 和网络三模式 Gate 仍未执行，后续搜索发布 revision 5 也不能改写本次 revision 4 的历史证据。
+
+### 可复用结论
+
+- **“不可变候选 + 可比较指纹 + CAS 活动指针”把构建成功、兼容验证和上线切换拆成三类证据。** 任一步失败都不应修改当前活动版本；跨模型或跨索引发布可沿用同一顺序，但仍需各自的权限、数据许可和完整 Gate。
+
+## 2026-09-17｜公开 Web Search 必须把摘要限制贯穿五层与 Citation
+
+### 解决的问题
+
+- 免费搜索结果页通常只提供标题、链接和摘要。如果模型或前端把摘要描述为“已阅读网页正文”，会让来源覆盖范围、引用身份和事实可信度发生静默膨胀。
+
+### 做了什么
+
+- 将无登录 Bing 浏览器搜索作为 `web.search` Execution 能力接入唯一五层主链，输出 typed `public_web` 结果；缺少运行时、权限或执行失败时明确终止，不回退普通模型直答。
+- Evidence 对未抓取正文的结果保留 `PUBLIC_WEB_SNIPPET_ONLY`，Analysis 只消费受治理候选，Delivery 和 SSE/前端继续使用同一 Citation 身份展示公开 URL。
+- 本机启用 model access、network modes 和 web search；示例环境全部保持默认关闭。
+
+### 为什么这样设计
+
+- 搜索可达性、摘要证据、正文已读取和事实已核验是四种不同证明。限制码必须跨层保留，避免任一层通过自然语言或二次映射扩大证据含义。
+
+### 核心链路 / 关键文件
+
+- `web_search_execution_plan_compiler.py` / `web_search_tool.py`：固定目标、预算、授权与 typed 执行结果。
+- `web_search_primary.py` / `domain/evidence/normalizers.py`：唯一五层编排与摘要证据限制。
+- `schemas/events.py` / shared types / `sseParser.ts`：复用同一 Citation/SSE 合同。
+
+### 验证证据
+
+- 真实固定公开问题返回 `ready` 和 5 条 `public_web` 引用。
+- 后端搜索主链 98 项、前端引用与模型配置 71 项通过；TypeScript、Ruff 与差异格式检查通过。
+
+### 当前边界与风险
+
+- 首版不抓取网页正文，不证明目标网页内容已核验；完整后端、前端、Evaluation 与三模式发布 Gate 未运行。
+- Bing 页面结构和验证策略属于外部变化面；失败必须保持显式，不得切到无证据模型回答。
+
+### 60 秒面试表达
+
+> 我把免费 Bing 搜索作为受限工具接入既有五层主链，而不是另建模型旁路。Execution 只返回公开标题、URL 和摘要，Evidence 强制携带 snippet-only 限制，Analysis 不能超出证据，Delivery 复用同一 Citation ID。真实单点返回 5 条引用，后端 98 项、前端 71 项通过；同时明确没有抓正文、没有读取业务资料，也没有把定向测试冒充完整发布 Gate。
+
+## 2026-09-21｜长耗时受治理任务要同时对齐预算、稳定身份与可见进度
+
+### 解决的问题
+
+- 云 Embedding、结构化附件分析和独立声明核验可能持续数十秒。若 Execution 总预算短于合法 provider 调用，调度器会把仍在受控执行的任务提前取消；若为了改善等待体验而直接流出模型草稿，又会绕过 Analysis 与 Evidence 门禁。
+- 模型生成的数组位置不是稳定身份。finding 数量、顺序、去重或表格形状一变，解释和建议绑定的数字下标就可能越界，并触发高成本整份 repair。
+
+### 核心方法
+
+- 先分别建模 provider 单调用上限、Execution 共享预算和端到端交付预算；上层预算必须覆盖允许发生的下层调用，但调整预算不能扩大授权范围、调用次数或重试边界。
+- 模型只返回内容与 Evidence ID，结构校验后由服务端根据共享 Evidence ID 保守建立事实依赖；被依赖事实先独立核验，解释和建议再核验，失败内容不进入 Delivery。
+- 等待阶段只发送不含业务载荷的同阶段进度快照；verified Delivery 形成后，才能把兼容文本拆成可逆拼接的 `answer_delta`。进度和内容是两种合同，不能相互替代。
+
+### 形成依据
+
+- `docs/reports/2026-09-20-attachment-live-template-repair.md` 记录数字前提索引导致真实 repair 超时；改用 Evidence ID 后，从零真实请求完成 9 次独立核验，7 个候选获支持、2 个建议被剔除，64 项定向测试通过。
+- `docs/decisions/2026-09-21-knowledge-skill-cloud-latency-budget-v1.md` 将 `knowledge.answer-policy@1.2.0` 的共享 Execution 预算从 10 秒调整为 60 秒，与当前云 Embedding 受控上限一致，同时保持最多 3 个授权库及其他治理边界不变。
+- `docs/api/execution_task_progress_v2.md` 与系统运行指南记录同阶段保活和验证后分段交付边界；当日在途实现尚无完整 Gate 报告。
+
+### 可复用结论
+
+- **长耗时任务不能靠单一 timeout 或“边生成边展示”解决。** 先对齐各层预算，再用稳定证据身份建立依赖；等待阶段传进度，只有通过独立核验的内容才能进入 Delivery。该顺序适用于知识检索、附件分析、报表和其他云模型能力。
+
+## 2026-09-22｜多知识库请求级 Embedding 与融合后全局重排
+
+### 解决的问题
+
+- 授权三库检索虽然由 worker 并发执行，但旧链在每库内部调用同一 CrossEncoder；模型受进程锁串行，三次调用约 8.1、6.4、6.4 秒，总 Retrieval 约 20–21 秒。
+- 优化不能把不同 KB 的授权、Release lineage、表格上下文或 Evidence identity 合成一个虚假资源，也不能用结构调用次数下降冒充真实质量与延迟达标。
+
+### 做了什么
+
+- 在 `AnswerService` 进入 KB workers 前构造只活在请求内的不可变 `RetrievalRequestContext`，三库共享一次 query Embedding；请求向量不持久化，也不进入进程全局状态。
+- 每库保留精确 snapshot 与授权输入，只做 raw Hybrid recall；候选用既有 `RRF(k=60)` 和 Evidence identity 融合去重，再把有界 Top30 交给一次全局 CrossEncoder。
+- CoverageSelector、标识符完整性、表格起始上下文和访问权复核在全局重排后执行；表格身份包含 KB/file/table，最终仍只生成一个 EvidencePack。
+- `FF_V2_GLOBAL_KB_RERANK_V1` 与 typed `RetrievalProfile` 提供双重回滚；关闭任一控制并重启即可恢复逐库重排，不重建索引、不改变 Citation/SSE。
+
+### 核心链路 / 关键文件
+
+- `apps/api/app/domain/retrieval/request_context.py`：请求级规范化查询、prepared vector、fingerprint 与调用计数。
+- `apps/api/app/application/retrieval_service.py`：raw recall、RRF/去重、全局 rerank 与 post-rerank 安全补全。
+- `apps/api/app/domain/retrieval/selection.py`：Coverage 和跨库表格上下文预算。
+- `docs/decisions/2026-09-22-multi-kb-global-rerank-v1.md`：授权、失败、Trace、评测和回滚权威。
+
+### 验证证据
+
+- 三库结构测试：一次 `embed_query`、一次 30 对全局 rerank；逐库回滚路径恢复三次调用。
+- 冻结评测 `145 passed, 31 skipped`；Multi-KB 定向/配置 `97 passed`；配置镜像 `76 passed`；legacy 调用顺序修复后受影响套件 `28 passed`；Ruff 通过。
+- scoped backend 曾为 `5902 passed, 39 skipped, 5 failed`，修复后没有完整重跑；真实在线 A/B 被交互式认证门禁拒绝，不能宣称完整 Gate 或目标 P50 已通过。
+
+### 当前边界与风险
+
+- Owner 仍需审查路由优先级、逐资源 snapshot/ScopeGrant 绑定、表格隔离和 Citation 对应；真实 Recall、Citation Accuracy、Coverage 与 P50/P95 必须在同一授权样本上配对验证。
+- 受保护标识符和完整表格事实可能合法扩展 nominal Top30；Trace 必须记录实际输入数量。任何授权、lineage 或 Evidence 完整性错误继续 fail closed。
+
+### 可复用结论
+
+- **先在请求内去重确定性模型输入，再在授权资源各自召回后融合批处理。** 性能优化的安全单位是“同一请求里的共享计算”，不是共享授权或共享版本；结构调用次数、冻结评测和在线 A/B 必须分别验收。
+
+## 2026-09-23｜Fixed E0 请求级多知识库检索接线
+
+### 解决的问题
+
+- `FF_V2_GLOBAL_KB_RERANK_V1=true` 只被 `AnswerService` 兼容链消费；正式 Fixed E0 聊天仍把 2–3 个知识库编译为逐库 Tool 节点。开关已开、回答成功都不能证明正式链使用了 Global 策略。
+
+### 做了什么
+
+- 在既有 `knowledge_search` Execution 扩展点增加默认关闭的 `FF_V2_SKILL_MULTI_KB_RETRIEVAL_V1`；2–3 库范围编译成一个 hash-sealed 请求级节点，单库与 flag-off 仍保留旧计划。
+- 节点只封存严格的 `evidence_fusion` / `retrieval_finalized` ranking stage；Tool 必须与运行策略一致，不能从节点数量、结果形状或进程开关反推。
+- Global 路径按路由顺序完成逐库 raw Hybrid，复用既有 RRF、Evidence identity 去重、单批 CrossEncoder 与 Coverage；Evidence 只跳过重复融合，仍执行 provenance、admission、sufficiency 与 Citation 治理。
+- 任一库拒绝、撤权、超时、Release/lineage 不一致或结果不完整时，正式请求整体拒绝；不把失败库伪装成零命中，也不回退第二条编排链。
+
+### 为什么这样设计
+
+- 性能策略必须接在实际生产调用链的声明式扩展点上。请求级协调属于 Execution，但 Evidence、Analysis 和 Delivery 的事实边界不因减少 Tool/模型调用而移动。
+- source/KB pair set 负责授权等值，route order 负责调用和确定性 tie-break；实时守卫可以规范排序校验，但不能因此改写检索顺序。
+
+### 核心链路 / 关键文件
+
+- `docs/api/knowledge_skill_multi_kb_retrieval_v1.md`：节点输入、scope/lineage、failure 与 rollback 合同。
+- `fixed_e0_skill_plan_compiler.py` / `knowledge_retrieval_contract.py`：一个 sealed 节点与严格 ranking-stage 解析。
+- `agent_tools.py` / `retrieval_service.py`：逐库受权 raw recall 和请求级 finalize。
+- `plan_executor.py` / `tool_payload_adapters.py`：精确 source/KB pair、PlanRef 与逐项 lineage 交接。
+
+### 验证证据
+
+- Phase 7 先证明旧正式链未经过 Global 边界；中间态 scoped backend `5909 passed, 39 skipped`。
+- 最终接线相关 7 个测试文件重跑到 100%、退出码 0（149 个测试节点），受影响 Python Ruff 通过。
+- 真实登录单问：3 库、1 个请求级 Tool、1 次 30 对 CrossEncoder，Retrieval `12,898 ms`；旧同题三次诊断为 `20,620 / 20,324 / 20,850 ms`。这只是方向性单样本，不是 A/B 或分位数。
+
+### 我必须理解的技术点
+
+- 配置启用、代码存在、正式调用链接入和在线验收是四种不同证据。
+- 多库 pack 没有可信的统一 index version；每条 excerpt 必须携带并复核自己的 source/KB/Release lineage。
+- 一个 Tool 调用减少的是调度与模型批次，不是授权资源读取数，也不能改变 whole-request fail-closed 语义。
+
+### 当前边界与风险
+
+- 公开 Trace 只记录库序号，单样本不能独立证明序号到具体 KB/Release 的映射；多问题 Gold、受控 A/B、可信 P50/P95、Owner Citation 审查和最终工作树完整后端 Gate仍待完成。
+
+### 60 秒面试表达
+
+> 我发现全局重排虽然已经实现并开了配置，但正式 Fixed E0 聊天根本没经过它，所以没有拿成功回答冒充上线证据。我在现有 knowledge_search 扩展点把 2 到 3 库封成一个请求级节点，逐库授权和 Release 先固定，各库 raw recall 后再做 RRF、稳定身份去重和一次全局重排，Evidence/Analysis/Delivery 不变。旧同题 Retrieval 约 20.3 到 20.85 秒、三次重排；新正式链单样本 12.898 秒、一次重排。两层开关都能无代码回滚，同时明确单样本不等于 P95 或质量验收。
+
+## 2026-09-24｜多目标路由的需求保真、逐目标授权与版本化澄清
+
+- 复合请求先保存原始 requirement span/hash，再区分 purpose、subject、semantic goal 与 execution node；四类身份不能互换，也不能让模型合并或遗漏原始要求。
+- 确定性槽位、资源身份、ScopeGrant、Release 和依赖边按 goal 独立求解；请求级资源并集不能补齐单个目标的缺失身份或授权。
+- 尚需澄清时只生成不可执行的授权上界证明，保存确认过的文档身份摘要和 scope seal；不得预发最终 ScopeGrant。
+- PendingRouteState 必须版本化；恢复时重新核验 ACL、活动 Release、授权 seal 与状态版本，并用 CAS 推进，失败继续不可执行。
+- 资料目录的多主题回答用 ordered dimension 贯穿 Analysis claim 与 Delivery；每条 claim 只引用同一 KB、Release 和文档修订。
+- P0 基线约 223 个节点、P4w 58 项、资料目录主题 7 项通过；各批次重叠，不相加，也不替代完整 Gate 或真实流量验收。
+- 当前多目标能力只在内部 opt-in 方法中存在，P4 未完成、P5–P7 未开始；旧单目标链仍是默认，未新增第二 orchestrator 或 Memory。
+- 权威入口：`docs/api/multi_goal_routing_v1.md`、`docs/decisions/2026-09-24-multi-goal-routing-and-execution.md`。
+
+### 2026-09-25 补充｜可信原语义、当前请求授权与默认关闭接线
+
+- P4aa 用 `OriginalGoalRoutingContextV1` 保存最小语义投影，并与初始 V4 状态同事务 AES-GCM 加密写入；AAD 绑定 request、actor/session、RoutePlan、Envelope hash、scope seal 和过期时间。
+- 恢复先做 token/身份/版本先验和审计读取，再以当前 request 重签上界与逐 Goal Grant；旧语义只证明 provenance，旧 Grant 永不授权追问。
+- 每轮重新核验 ACL、活动 Release、既有文档摘要与 seal；最后一轮先验证 `route-plan.v4` 再 CAS 关闭 pending，失败继续不可执行。
+- `FF_V2_MULTI_GOAL_ROUTE_ENTRY_V1=false` 把 v2 candidate 与 P4 文档澄清接到既有 chat 边界；完整 v3/v4 计划仍以 `MULTI_GOAL_EXECUTION_NOT_ENABLED` 停在 Execution 前。
+- P5a 只产出逐实例、带 hash 的非执行 `GoalExecutionResolutionV2`；无节点 Grant、动态结果引用或工具调用，P5 整体未通过。
+- 迁移 `20260925_0051` 和 60 秒物理清理 worker 已有代码与定向测试；真实 DB 升级、独立 AES key、真实模型/工具和流量切换均未完成。
+- Owner 固定首版边界：多知识 Goal 带会话附件整体拒绝；无权威版本依据的“最新/旧版”继续澄清。
+- 验证记录：P4ac 相邻 108 项、旧 routing/slot/scope 141 项、entry 最终子集 78 项、旧路径 102 项、P5a 49 项及 Ruff 通过；集合重叠，不相加，也不替代完整 Gate。
+
+### 2026-09-28 补充｜单一调度器、受控续接与 P6 证据边界
+
+- P5 不建立第二套编排器：逐 Goal 编译仍生成既有 `ExecutionPlan` 形状并复用 `PlanExecutor._run_scheduler`；节点 hash 同时绑定 request、actor、父 Grant、逐 Goal Grant、Release、资源子集、依赖和输出类型。
+- v3 Grant 保持 v3，不能为兼容旧执行入口强转成旧 `ScopeGrantRef`。前序结果只通过同请求、带类型和有效期的受控引用传递；权限拒绝整请求失败，普通失败按依赖传播，一个请求预算覆盖整个 DAG。
+- 跨请求只向 Routing 暴露 opaque checkpoint ID。Execution 在当前 request Grant、当前 ACL/活动 Release、Goal 语义和 source-binding version 下审计解密；满足等值或单调收窄才跳过已完成节点，终态/取消清理密文。
+- production knowledge adapter 复用既有 `KnowledgeSearchTool`，但仍须精确绑定 KB/document/Release、实时访问和 evidence membership；检索候选不能因进入多目标模式而绕开快照或引用边界。
+- `FF_V2_MULTI_GOAL_ROUTE_ENTRY_V1` 与 `FF_V2_MULTI_GOAL_EXECUTION_V1` 都保持默认关闭。Alembic head 为 `20260928_0052`，真实迁移、独立 key、重启和流量审批未完成。
+- P5 的 typed Goal result 不是最终答案。Evidence 必须按 `goal_id/requirement_id` 重新做准入、去重、覆盖和充分性，Analysis/Delivery 只能消费已核验对象；P6 未完成时聊天必须显式停止，不得拼接原始工具 payload 或伪造 Citation。
+- 最终稳定验证记录：路由/执行/chat 93 项、检索/快照/兼容 47 项、既有 runtime 9 项，共 149 项通过，Ruff 通过；没有完整回归、真实模型、真实迁移或在线质量结论。
+
+### 2026-09-29 补充｜版本化文档审核、逐目标交付与显式目录意图
+
+- 文档事实的新鲜度不能从上传时间、文件名或 chunk 元数据推断。只有绑定当前 revision/content hash、候选 manifest 与活动 Release 的不可变审核记录，才能把业务生效日期带入 Evidence；缺日期继续安全拒绝事实交付。
+- `release-document-review.v2` 在同一发布审核记录中增加逐文档主题标签，但普通主题来源只认活动 Release 的精确审核项。Evidence 准入前必须重读记录，不能用标题、片段词面或另一目标的证据补主题覆盖。
+- P6b 的内部链保持 `Goal Evidence -> Analysis -> Delivery` 版本化边界；Analysis 只消费已准入 Evidence，Delivery 只投影既有 claim/evidence/citation 身份。当前只覆盖受限知识 Goal，真实资料时效未知时仍拒绝。
+- “列出事实要点”和“列出资料文件”必须是不同输出意图。`document_catalog` 选择独立 `knowledge_catalog` 能力，读取当前授权活动 Release 的完整目录；普通 `list` 仍走知识事实路径，Top-K 片段不能冒充完整清单。
+- 目录载荷目前只到 Execution，尚无 Evidence/Analysis/Delivery 消费，因此聊天不能交付目录；全文摘要、版本比较、产品、订单、导出和报告也不能由名称相近的工具代替。
+- `FF_V2_KB_BUSINESS_DATE_REVIEW_V1`、`FF_V2_KB_DOCUMENT_TOPICS_V1`、`FF_V2_KB_DOCUMENT_CATALOG_GOAL_V1` 及两个多目标开关均保持 `false`。迁移 `20260929_0053`、真实发布/检索、完整 Gate、重启和流量审批均未完成。
+- 定向记录包括业务日期存储/配置 2 项、发布 12 项、Goal Evidence/chat 相邻 43 项、迁移 9 项、前端 39 项，以及后续主题/目录批次 15、24、42 项；集合重叠，不累计为总数，也不替代真实数据与在线验收。
+
+### 2026-09-29 补充｜版本化文档审核、逐目标交付与显式目录意图
+
+- 文档事实的新鲜度不能从上传时间、文件名或 chunk 元数据推断。只有绑定当前 revision/content hash、候选 manifest 与活动 Release 的不可变审核记录，才能把业务生效日期带入 Evidence；缺日期继续安全拒绝事实交付。
+- `release-document-review.v2` 在同一发布审核记录中增加逐文档主题标签，但普通主题来源只认活动 Release 的精确审核项。Evidence 准入前必须重读记录，不能用标题、片段词面或另一目标的证据补主题覆盖。
+- P6b 的内部链保持 `Goal Evidence -> Analysis -> Delivery` 版本化边界；Analysis 只消费已准入 Evidence，Delivery 只投影既有 claim/evidence/citation 身份。当前只覆盖受限知识 Goal，真实资料时效未知时仍拒绝。
+- “列出事实要点”和“列出资料文件”必须是不同输出意图。`document_catalog` 选择独立 `knowledge_catalog` 能力，读取当前授权活动 Release 的完整目录；普通 `list` 仍走知识事实路径，Top-K 片段不能冒充完整清单。
+- 目录载荷目前只到 Execution，尚无 Evidence/Analysis/Delivery 消费，因此聊天不能交付目录；全文摘要、版本比较、产品、订单、导出和报告也不能由名称相近的工具代替。
+- `FF_V2_KB_BUSINESS_DATE_REVIEW_V1`、`FF_V2_KB_DOCUMENT_TOPICS_V1`、`FF_V2_KB_DOCUMENT_CATALOG_GOAL_V1` 及两个多目标开关均保持 `false`。迁移 `20260929_0053`、真实发布/检索、完整 Gate、重启和流量审批均未完成。
+- 定向记录包括业务日期存储/配置 2 项、发布 12 项、Goal Evidence/chat 相邻 43 项、迁移 9 项、前端 39 项，以及后续主题/目录批次 15、24、42 项；集合重叠，不累计为总数，也不替代真实数据与在线验收。

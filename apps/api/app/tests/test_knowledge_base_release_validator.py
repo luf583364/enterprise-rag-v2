@@ -285,6 +285,9 @@ def test_validator_accepts_complete_ready_lineage() -> None:
         ("partial_embedding", "DOCUMENT_INDEX_EMBEDDING_INCOMPLETE"),
         ("unknown_document", "DOCUMENT_INDEX_UNKNOWN_DOCUMENT"),
         ("artifact_hash", "DOCUMENT_INDEX_ARTIFACT_MISMATCH"),
+        ("embedding_fingerprint", "DOCUMENT_INDEX_EMBEDDING_FINGERPRINT_MISMATCH"),
+        ("cross_index_fingerprint", "RELEASE_EMBEDDING_FINGERPRINT_MISMATCH"),
+        ("published_without_snapshot", "DOCUMENT_INDEX_EMBEDDING_SNAPSHOT_MISSING"),
         ("manifest_hash", "DOCUMENT_INDEX_MANIFEST_MISMATCH"),
         ("table_unknown_document", "TABLE_FACT_INDEX_UNKNOWN_DOCUMENT"),
         ("table_artifact_hash", "TABLE_FACT_INDEX_ARTIFACT_MISMATCH"),
@@ -312,6 +315,28 @@ def test_validator_rejects_incomplete_or_drifted_artifacts(mutation: str, code: 
         )
     elif mutation == "artifact_hash":
         inspector.document = inspector.document.model_copy(update={"artifact_hash": HASH_A})
+    elif mutation == "embedding_fingerprint":
+        inspector.document = inspector.document.model_copy(
+            update={"embedding_fingerprint": "different-space"}
+        )
+    elif mutation == "cross_index_fingerprint":
+        store.document_index = store.document_index.model_copy(
+            update={"embedding_fingerprint": "embed-v2"}
+        )
+        inspector.document = inspector.document.model_copy(
+            update={"embedding_fingerprint": "embed-v2"}
+        )
+    elif mutation == "published_without_snapshot":
+        fingerprint = f"model-access-embedding.v1:{HASH_A}"
+        store.document_index = store.document_index.model_copy(
+            update={"embedding_fingerprint": fingerprint}
+        )
+        store.profile_index = store.profile_index.model_copy(
+            update={"embedding_fingerprint": fingerprint}
+        )
+        inspector.document = inspector.document.model_copy(
+            update={"embedding_fingerprint": fingerprint}
+        )
     elif mutation == "manifest_hash":
         inspector.document = inspector.document.model_copy(update={"content_manifest_hash": HASH_A})
     elif mutation == "table_unknown_document":

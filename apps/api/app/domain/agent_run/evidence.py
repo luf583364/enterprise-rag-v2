@@ -144,6 +144,7 @@ class EvidenceConflict(ContractModel):
         "business_record",
         "metric_observation",
         "document_support",
+        "public_web_support",
         "attachment_chunk_support",
         "attachment_retrieved_chunk_support",
         "context_reference",

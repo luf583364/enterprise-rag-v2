@@ -15,6 +15,8 @@ from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
+from app.domain.retrieval.request_context import RetrievalRequestContext
+
 
 class VectorRecord(BaseModel):
     id: str
@@ -42,6 +44,7 @@ class VectorRecordArtifactInspection(BaseModel):
     content_manifest_hash: str | None = None
     enabled: bool | None = None
     embedded: bool
+    embedding_fingerprint: str | None = Field(default=None, max_length=256)
     record_hash: str = Field(pattern=r"^[0-9a-f]{64}$")
 
     @classmethod
@@ -50,6 +53,7 @@ class VectorRecordArtifactInspection(BaseModel):
         record: VectorRecord,
         *,
         embedded: bool,
+        embedding_fingerprint: str | None = None,
     ) -> "VectorRecordArtifactInspection":
         metadata = dict(record.metadata)
         encoded = json.dumps(
@@ -73,6 +77,7 @@ class VectorRecordArtifactInspection(BaseModel):
             content_manifest_hash=_optional_string(metadata.get("content_manifest_hash")),
             enabled=metadata.get("enabled") if isinstance(metadata.get("enabled"), bool) else None,
             embedded=embedded,
+            embedding_fingerprint=embedding_fingerprint,
             record_hash=hashlib.sha256(encoded).hexdigest(),
         )
 
@@ -126,6 +131,27 @@ class VectorStore(ABC):
         where: dict[str, Any] | None = None,
     ) -> list[ScoredRecord]: ...
 
+    def prepare_query(self, text: str) -> RetrievalRequestContext:
+        """Prepare an optional query vector once; legacy stores stay compatible."""
+
+        from app.domain.retrieval.request_context import normalize_retrieval_query
+
+        return RetrievalRequestContext(normalized_query=normalize_retrieval_query(text))
+
+    def query_prepared(
+        self,
+        collection: str,
+        text: str,
+        context: RetrievalRequestContext,
+        *,
+        top_k: int = 5,
+        where: dict[str, Any] | None = None,
+    ) -> list[ScoredRecord]:
+        """Consume a prepared query when supported, otherwise use legacy query."""
+
+        context.require_query(text)
+        return self.query(collection, text, top_k=top_k, where=where)
+
     @abstractmethod
     def query_identifiers(
         self,
@@ -165,7 +191,12 @@ class VectorStore(ABC):
 
     @abstractmethod
     def list_by_file(
-        self, collection: str, file_id: str, *, kb_id: str | None = None
+        self,
+        collection: str,
+        file_id: str,
+        *,
+        kb_id: str | None = None,
+        limit: int | None = None,
     ) -> list[VectorRecord]: ...
 
     @abstractmethod

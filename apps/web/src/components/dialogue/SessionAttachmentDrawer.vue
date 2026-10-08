@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { nextTick, onBeforeUnmount, ref, watch } from "vue";
 import { RouterLink } from "vue-router";
+import "@/styles/floatingDrawer.css";
 import { useAuthStore } from "@/stores/auth";
 import { getAttachmentCatalogCapability } from "@/api/attachmentAssets";
 import { canPreviewAttachment as canPreview, formatAttachmentSize as formatSize, formatAttachmentTime as formatUploadedAt } from "@/utils/attachmentPresentation";
@@ -35,15 +36,35 @@ const emit = defineEmits<{
 }>();
 
 const drawerRef = ref<HTMLElement | null>(null);
+let returnFocus: HTMLElement | null = null;
 
 watch(
   () => props.open,
   async (open) => {
-    if (!open) return;
+    if (!open) {
+      returnFocus?.focus();
+      return;
+    }
+    returnFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     await nextTick();
     drawerRef.value?.focus();
   },
+  { immediate: true },
 );
+
+function containTab(event: KeyboardEvent): void {
+  const controls = [...(drawerRef.value?.querySelectorAll<HTMLElement>('button:not(:disabled), a[href]') ?? [])]
+    .filter(element => element.getClientRects().length);
+  const first = controls[0];
+  const last = controls.at(-1);
+  if (event.shiftKey && (document.activeElement === first || document.activeElement === drawerRef.value)) {
+    event.preventDefault();
+    last?.focus();
+  } else if (!event.shiftKey && document.activeElement === last) {
+    event.preventDefault();
+    first?.focus();
+  }
+}
 
 function requestDelete(item: ChatAttachmentItem): void {
   const confirmed = window.confirm(
@@ -79,20 +100,21 @@ onBeforeUnmount(() => catalogController?.abort());
   <Teleport to="body">
     <div
       v-if="open"
-      class="attachment-drawer-layer"
+      class="attachment-drawer-layer workspace-drawer-backdrop"
       role="presentation"
       @click.self="emit('close')"
     >
       <aside
         ref="drawerRef"
-        class="attachment-drawer"
+        class="attachment-drawer workspace-drawer"
         role="dialog"
         aria-modal="true"
         aria-labelledby="session-attachment-title"
         tabindex="-1"
         @keydown.esc="emit('close')"
+        @keydown.tab="containTab"
       >
-        <header class="drawer-header">
+        <header class="drawer-header workspace-drawer-header">
           <div class="drawer-title">
             <span class="title-icon" aria-hidden="true">
               <Paperclip :size="18" :stroke-width="1.8" />
@@ -102,7 +124,7 @@ onBeforeUnmount(() => catalogController?.abort());
               <p>仅显示当前账号在本会话上传的文件</p>
             </div>
           </div>
-          <button type="button" class="icon-button" title="关闭会话附件" @click="emit('close')">
+          <button type="button" class="workspace-drawer-close" aria-label="关闭会话附件" title="关闭会话附件" @click="emit('close')">
             <X :size="18" />
           </button>
         </header>
@@ -197,36 +219,15 @@ onBeforeUnmount(() => catalogController?.abort());
 
 <style scoped>
 .attachment-drawer-layer {
-  position: fixed;
-  inset: 0;
-  z-index: 60;
-  display: flex;
-  justify-content: flex-end;
-  background: rgba(24, 27, 23, 0.28);
   animation: drawer-backdrop-in var(--motion-standard) ease both;
 }
 
 .attachment-drawer {
-  width: min(440px, 94vw);
-  height: 100%;
-  display: flex;
-  flex-direction: column;
-  border-left: var(--panel-border);
-  background: var(--c-bg);
-  box-shadow: -18px 0 48px rgba(36, 35, 31, 0.16);
   outline: 0;
   animation: drawer-panel-in 200ms ease both;
 }
 
-.drawer-header {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: var(--sp-3);
-  border-bottom: 1px solid var(--c-border);
-  background: var(--c-surface-soft);
-  padding: 18px 18px 15px;
-}
+.catalog-link { flex: none; padding: 10px 20px; font-size: 13px; color: var(--c-brand); }
 
 .drawer-title {
   display: flex;
@@ -265,6 +266,7 @@ onBeforeUnmount(() => catalogController?.abort());
 
 .drawer-summary {
   display: flex;
+  flex: none;
   justify-content: space-between;
   gap: var(--sp-3);
   border-bottom: 1px solid var(--c-border);
@@ -278,7 +280,10 @@ onBeforeUnmount(() => catalogController?.abort());
   flex: 1;
   min-height: 0;
   overflow-y: auto;
-  padding: var(--sp-3);
+  overflow-x: hidden;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+  padding: var(--drawer-content-padding);
 }
 
 .drawer-state {

@@ -142,7 +142,5 @@ def test_compact_range_feature_flag_default_off_local_on_and_mirrored() -> None:
 
     assert "FF_V2_COMPACT_DATE_RANGE_V1=false" in example_env
     assert example["feature_flags"]["compact_date_range_v1"] is False
-    if env_text is not None:
-        assert "FF_V2_COMPACT_DATE_RANGE_V1=true" in env_text
-    if local is not None:
-        assert local["feature_flags"]["compact_date_range_v1"] is True
+    assert "FF_V2_COMPACT_DATE_RANGE_V1=true" in env_text
+    assert local["feature_flags"]["compact_date_range_v1"] is True

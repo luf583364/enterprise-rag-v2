@@ -1,4 +1,8 @@
 import type { ChatEvent, EventType, RouteTerminalStage } from "@/types/events";
+import { safeCitationHttpsUrl } from "@/utils/citationSources";
+
+// Network-policy preferences are validated by HTTP ingress. An SSE payload
+// cannot grant network authority; the existing event vocabulary is unchanged.
 
 const EVENT_TYPES = new Set<EventType>([
   "start",
@@ -97,6 +101,8 @@ export class SseParser {
       validateAnswerView(payload);
     } else if (payload.type === "task_progress") {
       validateTaskProgress(payload);
+    } else if (payload.type === "citations") {
+      validateLegacyCitationItems(payload.items);
     }
     this.enforceSequence(payload);
     return payload;
@@ -214,7 +220,39 @@ const V1_CITATION_SOURCE_TYPES = new Set([
   "db_row",
   "analytics_snapshot",
   "temporary_attachment",
+  "public_web",
 ]);
+
+const LEGACY_CITATION_SOURCE_TYPES = new Set(["table_fact", "chunk", "db_row", "public_web"]);
+
+function invalidPublicWebCitation(citation: Record<string, unknown>): boolean {
+  return (
+    citation.source_type === "public_web" &&
+    (typeof citation.file_name !== "string" ||
+      !citation.file_name.trim() ||
+      typeof citation.source_span !== "string" ||
+      !safeCitationHttpsUrl(citation.source_span))
+  );
+}
+
+function validateLegacyCitationItems(items: unknown): void {
+  if (
+    !Array.isArray(items) ||
+    items.some((value) => {
+      if (!value || typeof value !== "object") return true;
+      const citation = value as Record<string, unknown>;
+      return (
+        typeof citation.citation_id !== "string" ||
+        !citation.citation_id ||
+        typeof citation.source_type !== "string" ||
+        !LEGACY_CITATION_SOURCE_TYPES.has(citation.source_type) ||
+        invalidPublicWebCitation(citation)
+      );
+    })
+  ) {
+    throw new SseContractError("Invalid legacy Citation item");
+  }
+}
 
 function validateCitationItems(items: unknown[]): void {
   const invalid = items.some((value) => {
@@ -230,7 +268,8 @@ function validateCitationItems(items: unknown[]): void {
       typeof citation.evidence_id !== "string" ||
       !citation.evidence_id ||
       (sourceType === "temporary_attachment" &&
-        (typeof citation.file_id !== "string" || !citation.file_id))
+        (typeof citation.file_id !== "string" || !citation.file_id)) ||
+      invalidPublicWebCitation(citation)
     );
   });
   if (invalid) {

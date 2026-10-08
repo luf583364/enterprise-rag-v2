@@ -13,7 +13,12 @@ from app.domain.authorization.access_review import (
     AccessReviewSeverity,
     CutoverReadiness,
 )
-from app.domain.authorization.capabilities import CAPABILITY_BY_KEY, CapabilityRiskLevel
+from app.domain.authorization.capabilities import (
+    ALL_RESOURCE_QUERY_CAPABILITY,
+    CAPABILITY_BY_KEY,
+    SUPER_ADMIN_ROLE_KEY,
+    CapabilityRiskLevel,
+)
 from app.infrastructure.persistence.sqlite_access_review_reader import (
     AccessReviewSnapshot,
     SqliteAccessReviewReader,
@@ -39,10 +44,12 @@ class AccessReviewService:
         *,
         canonical_organization_id: str,
         runtime_mode: str = "legacy",
+        enterprise_resource_authorization_enabled: bool = False,
     ) -> None:
         self._reader = reader
         self._canonical_organization_id = canonical_organization_id
         self._runtime_mode = runtime_mode
+        self._enterprise_enabled = enterprise_resource_authorization_enabled
 
     def review(
         self, *, actor: AuthorizationContext, evaluated_at: datetime | None = None
@@ -127,7 +134,30 @@ class AccessReviewService:
             grants_by_kb[grant.knowledge_base_id].append(grant)
 
         effective_v2_resources: dict[str, set[str]] = defaultdict(set)
+        super_users: set[str] = set()
+        if self._enterprise_enabled:
+            super_role_ids = {
+                role.role_id
+                for role in snapshot.roles
+                if role.role_key == SUPER_ADMIN_ROLE_KEY
+                and role.role_type == "BUILTIN"
+                and role.protected is True
+                and role.status == "ACTIVE"
+                and any(
+                    binding.role_id == role.role_id
+                    and binding.capability_key == ALL_RESOURCE_QUERY_CAPABILITY
+                    for binding in snapshot.role_capabilities
+                )
+            }
+            super_users = {
+                assignment.user_id
+                for assignment in snapshot.role_assignments
+                if assignment.role_id in super_role_ids
+                and _window_active(assignment.valid_from, assignment.valid_until, now)
+            }
         for user in active_users:
+            if user.user_id in super_users:
+                effective_v2_resources[user.user_id].update(kbs)
             for grant in organization_grants:
                 effective_v2_resources[user.user_id].add(grant.knowledge_base_id)
             for grant in grants_by_subject.get(("USER", user.user_id), ()):
@@ -141,7 +171,7 @@ class AccessReviewService:
         findings: list[AccessReviewFinding] = []
         for user in active_users:
             effective_memberships = effective_memberships_by_user[user.user_id]
-            if not effective_memberships:
+            if not effective_memberships and user.user_id not in super_users:
                 findings.append(
                     _finding(
                         "ACTIVE_USER_WITHOUT_DEPARTMENT",
@@ -201,7 +231,7 @@ class AccessReviewService:
                         AccessReviewSeverity.INFO,
                         AccessReviewCategory.DATA_GOVERNANCE,
                         grant.subject_id,
-                        grant.knowledge_base_id,
+                        _grant_resource_id(grant),
                         "Effective direct user Grant is an exceptional authorization source.",
                         (f"grant:{grant.grant_id}",),
                         "Review continued business need and expiry.",
@@ -220,7 +250,7 @@ class AccessReviewService:
                         AccessReviewSeverity.WARNING,
                         AccessReviewCategory.EXPIRY,
                         grant.subject_id,
-                        grant.knowledge_base_id,
+                        _grant_resource_id(grant),
                         "Direct user Grant expires within the review window.",
                         (f"grant:{grant.grant_id}",),
                         "Confirm extension, replacement, or expiration handling.",
@@ -552,10 +582,18 @@ def _expired_grant_finding(grant) -> AccessReviewFinding:
         AccessReviewSeverity.INFO,
         AccessReviewCategory.EXPIRY,
         grant.subject_id,
-        grant.knowledge_base_id,
+        _grant_resource_id(grant),
         "Expired Grant is retained as normal authorization history.",
         (f"grant:{grant.grant_id}",),
         "No automatic deletion; review only if retention policy requires action.",
+    )
+
+
+def _grant_resource_id(grant) -> str | None:
+    return (
+        grant.database_source_id
+        if grant.resource_type == "DATABASE_SOURCE"
+        else grant.knowledge_base_id
     )
 
 

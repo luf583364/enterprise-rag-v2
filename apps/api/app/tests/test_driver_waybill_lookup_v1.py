@@ -75,6 +75,7 @@ def test_disabled_driver_lookup_refuses_before_execution() -> None:
         InMemorySqlExecutor({("express_by_driver", "张三"): [["must-not-return"]]}),
         catalog=_catalog(),
         driver_waybill_lookup_enabled=False,
+        observability_sink=_AuditSink(),
     )
 
     result = service.query(QUERY, role="admin")
@@ -104,6 +105,7 @@ def test_enabled_driver_lookup_applies_policy_and_presentation() -> None:
         InMemorySqlExecutor({("express_by_driver", "张三"): [row]}),
         catalog=_catalog(),
         driver_waybill_lookup_enabled=True,
+        observability_sink=_AuditSink(),
     )
 
     result = service.query(QUERY, role="admin")
@@ -124,6 +126,7 @@ def test_sales_role_cannot_execute_driver_lookup() -> None:
         InMemorySqlExecutor({("express_by_driver", "张三"): [["must-not-return"]]}),
         catalog=_catalog(),
         driver_waybill_lookup_enabled=True,
+        observability_sink=_AuditSink(),
     )
 
     result = service.query(QUERY, role="sales")
@@ -164,7 +167,5 @@ def test_driver_feature_flag_default_off_local_on_and_mirrored() -> None:
 
     assert "FF_V2_DRIVER_WAYBILL_LOOKUP_V1=false" in example_env
     assert example["feature_flags"]["driver_waybill_lookup_v1"] is False
-    if env_text is not None:
-        assert "FF_V2_DRIVER_WAYBILL_LOOKUP_V1=true" in env_text
-    if local is not None:
-        assert local["feature_flags"]["driver_waybill_lookup_v1"] is True
+    assert "FF_V2_DRIVER_WAYBILL_LOOKUP_V1=true" in env_text
+    assert local["feature_flags"]["driver_waybill_lookup_v1"] is True

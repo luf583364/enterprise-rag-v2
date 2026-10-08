@@ -13,6 +13,7 @@ from app.domain.agent_run.attachment_semantic_analysis_ports import (
 from app.infrastructure.llm.attachment_semantic_completion import (
     GLMAttachmentSemanticCompletion,
 )
+from app.infrastructure.llm.model_runtime_scope import PurposeModelProxy
 from app.infrastructure.llm.factory import build_attachment_semantic_completion
 from app.infrastructure.llm.generator import GLMConfig, LLMGenerationError
 
@@ -114,14 +115,15 @@ def test_factory_builds_glm_only_no_truncation_port_from_dedicated_config():
 
     completion = build_attachment_semantic_completion(settings, app_config)
 
-    assert isinstance(completion, GLMAttachmentSemanticCompletion)
+    assert isinstance(completion, PurposeModelProxy)
     assert isinstance(completion, AttachmentSemanticCompletionPort)
     assert completion.provider_id == "glm"
     assert completion.provider_version == "glm-attachment"
-    assert completion._max_prompt_chars == 77777
-    assert completion._config.retry_times == 0
-    assert completion._config.timeout_seconds == 60
-    assert completion._config.response_format == "json_object"
+    assert isinstance(completion.legacy, GLMAttachmentSemanticCompletion)
+    assert completion.legacy._max_prompt_chars == 77777
+    assert completion.legacy._config.retry_times == 0
+    assert completion.legacy._config.timeout_seconds == 60
+    assert completion.legacy._config.response_format == "json_object"
 
 
 @pytest.mark.parametrize(

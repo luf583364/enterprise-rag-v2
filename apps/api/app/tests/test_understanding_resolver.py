@@ -1,5 +1,7 @@
 from datetime import date
 
+import pytest
+
 from app.domain.agent_run.models import AgentRunEnvelope, ContextPacket
 from app.domain.agent_run.resolver import (
     DeterministicResolver,
@@ -14,6 +16,7 @@ from app.domain.agent_run.understanding import (
     UnderstandingCandidate,
 )
 from app.domain.context.query_plan import QueryPlan
+from app.domain.network_policy.errors import EgressPolicyDenied
 
 
 class _Understander:
@@ -75,6 +78,20 @@ def test_semantic_understanding_rejects_bad_json_with_empty_candidate() -> None:
     assert candidate.workspace_candidate == "clarify"
     assert candidate.confidence == 0.0
     assert candidate.capability_candidates == []
+
+
+def test_semantic_understanding_preserves_policy_denial() -> None:
+    error = EgressPolicyDenied("egress_source_denied")
+    with pytest.raises(EgressPolicyDenied) as caught:
+        SemanticUnderstanding(_Understander(error)).understand(_packet("东丽卖得怎么样"))
+    assert caught.value is error
+
+
+def test_semantic_understanding_keeps_provider_failure_fallback() -> None:
+    candidate = SemanticUnderstanding(_Understander(TimeoutError("timeout"))).understand(
+        _packet("东丽卖得怎么样")
+    )
+    assert candidate == UnderstandingCandidate.empty()
 
 
 def test_semantic_understanding_rejects_extra_executable_fields() -> None:
@@ -166,6 +183,70 @@ def test_deterministic_order_and_time_override_conflicting_model_slots() -> None
     assert all(
         "RD12345678" not in ref and "EP99999999" not in ref for ref in resolved.resolved_slot_refs
     )
+
+
+@pytest.mark.parametrize(
+    ("query", "mentions", "goal_types", "expects_entity"),
+    [
+        ("查询牌号 T03 的订单记录", ["T03"], ("business.order.lookup",), False),
+        ("查询订单 RD12345678", [" rd12345678 "], ("business.order.lookup",), False),
+        ("查询运单 EP12345678", ["EP12345678"], ("business.order.lookup",), False),
+        ("查询牌号 T－03 的订单记录", ["T-03"], ("business.order.lookup",), False),
+        ("查询司机张三的运输记录", ["张三"], ("business.order.lookup",), False),
+        ("查询牌号 T03 的订单记录", ["T030"], ("business.order.lookup",), True),
+        ("查询订单记录", ["T03"], ("business.order.lookup",), True),
+        ("查询 T03 的订单记录", ["T03", "未知企业"], ("business.order.lookup",), True),
+        ("查询 T03 的订单记录", ["未知企业"], ("business.order.lookup",), True),
+        ("分析 T03 的订单记录", ["T03"], ("business.descriptive_analysis",), True),
+        (
+            "查询 T03 的订单记录并分析其销售趋势",
+            ["T03"],
+            ("business.order.lookup", "business.descriptive_analysis"),
+            True,
+        ),
+        ("查询 T03 的订单记录", ["T03"], (), True),
+    ],
+)
+def test_business_identifier_mentions_preserve_entity_scope_requirements(
+    query: str,
+    mentions: list[str],
+    goal_types: tuple[str, ...],
+    expects_entity: bool,
+) -> None:
+    candidate = UnderstandingCandidate(
+        workspace_candidate="business",
+        task_candidate="lookup",
+        entity_mentions=mentions,
+        goal_candidates=tuple(
+            GoalUnderstandingCandidate(
+                candidate_id=f"goal-{ordinal}",
+                ordinal=ordinal,
+                goal_type=goal_type,
+                objective="处理明确请求",
+                standalone_query=query,
+                entity_mentions=tuple(mentions),
+                confidence=0.95,
+            )
+            for ordinal, goal_type in enumerate(goal_types, start=1)
+        ),
+        deliverable_spec=DeliverableSpec(response_mode="answer_only"),
+        confidence=0.95,
+    )
+
+    resolved = DeterministicResolver(
+        entity_registry=_Entities(),
+        source_binding_registry=_Bindings(),
+        reference_date=date(2022, 12, 31),
+    ).resolve(candidate, _packet(query))
+
+    assert ("entity" in resolved.missing_slots) is expects_entity
+    assert resolved.entity_refs == []
+    assert resolved.candidate == candidate
+    if not expects_entity:
+        assert any(
+            ref.startswith("slot:business_identifier:") for ref in resolved.resolved_slot_refs
+        )
+        assert "BUSINESS_IDENTIFIER_ENTITY_DISAMBIGUATED" in resolved.deterministic_rule_hits
 
 
 class _ConflictingEntities:

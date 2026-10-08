@@ -36,6 +36,17 @@ class KnowledgeBaseSnapshotRef(ContractModel):
         return canonical_sha256(self)
 
 
+class AuthorizedDocumentIdentityV1(ContractModel):
+    """Ephemeral active-Release document identity for exact goal matching."""
+
+    kb_id: KnowledgeBaseId
+    release_id: ContractId
+    document_id: ContractId
+    revision_id: ContractId
+    content_hash: str = Field(pattern=r"^[0-9a-f]{64}$")
+    display_name: str = Field(min_length=1, max_length=512)
+
+
 class AuthorizedKnowledgeBaseCatalogSnapshot(ContractModel):
     schema_version: Literal[AUTHORIZED_CATALOG_SNAPSHOT_SCHEMA_VERSION] = (
         AUTHORIZED_CATALOG_SNAPSHOT_SCHEMA_VERSION

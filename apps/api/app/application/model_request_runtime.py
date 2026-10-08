@@ -1,0 +1,243 @@
+"""Bind actual model prompts to trusted request sources and a retained release."""
+
+from __future__ import annotations
+
+from collections.abc import Callable
+from dataclasses import dataclass, field
+from datetime import UTC, datetime, timedelta
+from typing import TYPE_CHECKING
+from uuid import uuid4
+
+from pydantic import Field, SecretStr
+
+from app.application.model_access_runtime import (
+    ModelAccessRuntime,
+    PublishedModelSnapshot,
+    PurposeModelUnavailable,
+)
+from app.application.network_policy_service import NetworkPolicyError, NetworkPolicyService
+from app.application.network_source_service import NetworkSourceService
+from app.domain.context.temporary_attachment_scope import TemporaryAttachmentManifestBindingV1
+from app.domain.knowledge_base.evidence_lineage import KnowledgeBaseEvidenceLineageV1
+from app.domain.model_access.contracts import ModelAccessDTO
+from app.domain.network_policy.contracts import (
+    EgressCallV1,
+    MAX_EGRESS_WIRE_BYTES,
+    OcrPageMediaV1,
+    ResolvedNetworkContextV1,
+    SourceAuthorizationV1,
+    SourceVersionRefV1,
+)
+from app.domain.network_policy.targets import DestinationDenied
+from app.domain.retrieval.evidence import EvidencePack
+from app.domain.tokens.estimator import estimate_messages_tokens
+from app.infrastructure.governed_http import GovernedHttpClient
+from app.infrastructure.embedding.model_access_provider import PublishedEmbeddingProvider
+from app.infrastructure.llm.model_access_generator import PublishedModelGenerator
+from app.infrastructure.llm.model_runtime_scope import RequestEmbeddingCache
+from app.infrastructure.rerank.model_access_provider import PublishedReranker
+from app.infrastructure.model_access_secrets import ModelAccessSecretUnavailable
+from app.infrastructure.persistence.sqlite_model_access_store import ModelAccessStoreError
+
+if TYPE_CHECKING:
+    from app.infrastructure.ocr.model_access_engine import OcrImageInput, PublishedGlmOcrEngine
+
+_MODEL_UNAVAILABLE = (
+    PurposeModelUnavailable,
+    DestinationDenied,
+    ModelAccessSecretUnavailable,
+    ModelAccessStoreError,
+)
+
+
+class ModelCallSources(ModelAccessDTO):
+    """Server-owned source closure for the complete prompt, including its history.
+
+    Input roots are supplied by the existing routing/Evidence handoff. This
+    bridge never infers authority from prompt text or from a client source ID.
+    """
+
+    input_sources: tuple[SourceVersionRefV1, ...] = Field(min_length=1, max_length=1000)
+    document_lineages: tuple[KnowledgeBaseEvidenceLineageV1, ...] = Field(
+        default=(), max_length=1000
+    )
+    attachment_bindings: tuple[TemporaryAttachmentManifestBindingV1, ...] = Field(
+        default=(), max_length=32
+    )
+    conversation_sources: tuple[SourceAuthorizationV1, ...] = Field(default=(), max_length=1000)
+
+
+TrustedModelSources = Callable[[str, EvidencePack | None], ModelCallSources]
+
+
+@dataclass(frozen=True)
+class ModelRequestRuntime:
+    context: ResolvedNetworkContextV1
+    models: ModelAccessRuntime
+    network: NetworkPolicyService
+    sources: NetworkSourceService
+    trusted_sources: TrustedModelSources
+    client: GovernedHttpClient | None = None
+    task_deadline: datetime | None = None
+    snapshot: PublishedModelSnapshot = field(init=False)
+    embedding_cache: RequestEmbeddingCache = field(
+        default_factory=RequestEmbeddingCache,
+        repr=False,
+        compare=False,
+    )
+
+    def __post_init__(self) -> None:
+        if self.task_deadline is not None and self.task_deadline.utcoffset() is None:
+            raise NetworkPolicyError("egress_budget_exceeded")
+        if self.context.workspace_id != self.models.scope.workspace_id:
+            raise NetworkPolicyError("network_context_changed", 409)
+        try:
+            snapshot = self.models.load(self.context.model_access_release_id)
+            recipient_hash = self.models.recipients(
+                snapshot,
+                self.context.answer_method,
+                self.context.answer_model_entry_id,
+            )[1]
+        except _MODEL_UNAVAILABLE:
+            raise NetworkPolicyError("purpose_model_unavailable", 503) from None
+        if recipient_hash != self.context.recipient_set_hash:
+            raise NetworkPolicyError("network_context_changed", 409)
+        object.__setattr__(self, "snapshot", snapshot)
+
+    def resolve(
+        self, purpose: str, evidence: EvidencePack | None
+    ) -> (
+        PublishedModelGenerator
+        | PublishedEmbeddingProvider
+        | PublishedGlmOcrEngine
+        | PublishedReranker
+    ):
+        """PurposeModelProxy resolver. Each invocation captures its own source facts."""
+        try:
+            selected_model = self.context.answer_model_entry_id if purpose == "answer" else None
+            connection, model, binding = self.snapshot.model_binding(
+                purpose, self.context.answer_method, selected_model
+            )
+            policy_binding = next(
+                item
+                for item in self.snapshot.policy_bindings(
+                    self.context.answer_method,
+                    self.context.answer_model_entry_id,
+                )
+                if item.purpose == purpose
+            )
+            destination = self.models.destination(connection)
+        except _MODEL_UNAVAILABLE:
+            raise NetworkPolicyError("purpose_model_unavailable", 503) from None
+        trusted = self.trusted_sources(purpose, evidence)
+        deadline = datetime.now(UTC) + timedelta(seconds=binding.timeout_seconds)
+        if self.task_deadline is not None:
+            deadline = min(deadline, self.task_deadline)
+
+        def source_authorizations(call: EgressCallV1) -> tuple[SourceAuthorizationV1, ...]:
+            current = self.trusted_sources(purpose, evidence)
+            if (
+                current.input_sources != trusted.input_sources
+                or current.document_lineages != trusted.document_lineages
+                or current.attachment_bindings != trusted.attachment_bindings
+            ):
+                raise NetworkPolicyError("source_version_changed", 409)
+            return self.sources.source_authorizations(
+                call,
+                document_lineages=current.document_lineages,
+                attachment_bindings=current.attachment_bindings,
+                conversation_sources=current.conversation_sources,
+            )
+
+        def authorize(prompt: str) -> None:
+            # Destination and source reads recur even after DNS resolution.
+            # The adapter separately reserves output + safety against this
+            # context window using the actual generate/complete call budget.
+            call = EgressCallV1(
+                call_id=uuid4().hex,
+                context=self.context,
+                binding=policy_binding,
+                input_sources=trusted.input_sources,
+                input_text=SecretStr(prompt),
+                input_tokens=estimate_messages_tokens([prompt]),
+                max_input_tokens=model.capabilities.context_tokens,
+                max_input_bytes=5_242_880,
+                deadline=deadline,
+            )
+            self.network.authorize_call(call, source_authorizations=source_authorizations)
+
+        def secret() -> str | None:
+            try:
+                return self.models.secret(self.snapshot, connection)
+            except _MODEL_UNAVAILABLE:
+                raise NetworkPolicyError("purpose_model_unavailable", 503) from None
+
+        if purpose == "ocr":
+            from app.infrastructure.ocr.model_access_engine import PublishedGlmOcrEngine
+
+            # A parser handles one raw file at a time. Do not choose a file
+            # from a chat prompt, an evidence snippet or multiple input roots.
+            if len(trusted.input_sources) != 1 or trusted.input_sources[0].kind not in {
+                "document",
+                "attachment",
+            }:
+                raise NetworkPolicyError("egress_source_denied")
+
+            def authorize_image(image: OcrImageInput) -> None:
+                call = EgressCallV1(
+                    call_id=uuid4().hex,
+                    context=self.context,
+                    binding=policy_binding,
+                    input_sources=trusted.input_sources,
+                    input_text=SecretStr(""),
+                    input_tokens=0,
+                    max_input_tokens=1,
+                    max_input_bytes=MAX_EGRESS_WIRE_BYTES,
+                    deadline=deadline,
+                    media=OcrPageMediaV1(
+                        source=image.source,
+                        source_byte_size=image.source_byte_size,
+                        page_number=image.page_number,
+                        media_type=image.media_type,
+                        image_hash=image.image_hash,
+                        image_byte_size=len(image.image),
+                        width=image.width,
+                        height=image.height,
+                        wire_bytes=image.wire_bytes,
+                    ),
+                )
+                self.network.authorize_call(call, source_authorizations=source_authorizations)
+
+            return PublishedGlmOcrEngine(
+                connection,
+                model,
+                binding,
+                destination,
+                source=trusted.input_sources[0],
+                secret=secret,
+                authorize=authorize_image,
+                client=self.client,
+                deadline=deadline,
+            )
+
+        if purpose == "document_rerank":
+            return PublishedReranker(
+                connection,
+                model,
+                binding,
+                destination,
+                secret=secret,
+                authorize=authorize,
+                client=self.client,
+                deadline=deadline,
+            )
+        adapter = PublishedEmbeddingProvider if purpose == "embedding" else PublishedModelGenerator
+        return adapter(
+            connection,
+            model,
+            binding,
+            destination,
+            secret=secret,
+            authorize=authorize,
+            client=self.client,
+        )

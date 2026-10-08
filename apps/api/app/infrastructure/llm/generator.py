@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+from app.domain.network_policy.errors import EgressPolicyDenied
+from app.infrastructure.llm.model_runtime_scope import require_legacy_model_access
+
 import json
 import logging
 import time
@@ -82,6 +85,8 @@ class GLMGenerator:
                 )
                 _merge_usage(usage_sink, attempt_usage)
                 return text
+            except EgressPolicyDenied:
+                raise
             except Exception as exc:
                 last_error = exc
                 if attempt < attempts - 1:
@@ -109,6 +114,8 @@ class GLMGenerator:
                 )
                 _merge_usage(usage_sink, attempt_usage)
                 return
+            except EgressPolicyDenied:
+                raise
             except Exception as exc:
                 last_error = exc
                 if attempt < attempts - 1:
@@ -141,6 +148,7 @@ class GLMGenerator:
             },
             method="POST",
         )
+        require_legacy_model_access()
         try:
             with urllib.request.urlopen(request, timeout=self._config.timeout_seconds) as response:
                 payload = json.loads(response.read().decode("utf-8"))
@@ -176,6 +184,7 @@ class GLMGenerator:
             },
             method="POST",
         )
+        require_legacy_model_access()
         try:
             with urllib.request.urlopen(request, timeout=self._config.timeout_seconds) as response:
                 for payload in _iter_sse_json_payloads(response):
@@ -212,6 +221,8 @@ class OllamaGenerator:
                 )
                 _merge_usage(usage_sink, attempt_usage)
                 return text
+            except EgressPolicyDenied:
+                raise
             except Exception as exc:
                 last_error = exc
                 if attempt < attempts - 1:
@@ -242,6 +253,7 @@ class OllamaGenerator:
             headers={"Content-Type": "application/json"},
             method="POST",
         )
+        require_legacy_model_access()
         try:
             with urllib.request.urlopen(request, timeout=self._config.timeout_seconds) as response:
                 payload = json.loads(response.read().decode("utf-8"))
@@ -274,6 +286,8 @@ class OllamaGenerator:
                 )
                 _merge_usage(usage_sink, attempt_usage)
                 return
+            except EgressPolicyDenied:
+                raise
             except Exception as exc:
                 last_error = exc
                 if attempt < attempts - 1:
@@ -304,6 +318,7 @@ class OllamaGenerator:
             headers={"Content-Type": "application/json"},
             method="POST",
         )
+        require_legacy_model_access()
         try:
             with urllib.request.urlopen(request, timeout=self._config.timeout_seconds) as response:
                 for raw_line in response:
@@ -343,6 +358,8 @@ class FallbackGenerator:
                 max_tokens=max_tokens,
                 usage_sink=usage_sink,
             )
+        except EgressPolicyDenied:
+            raise
         except Exception as exc:
             logger.warning("LLM primary failed; falling back to secondary provider: %s", exc)
             if max_tokens is None and usage_sink is None:
@@ -372,6 +389,8 @@ class FallbackGenerator:
                 max_tokens=max_tokens,
                 usage_sink=usage_sink,
             )
+        except EgressPolicyDenied:
+            raise
         except Exception as exc:
             logger.warning("LLM primary stream failed; falling back to secondary provider: %s", exc)
             if max_tokens is None and usage_sink is None:

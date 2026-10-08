@@ -22,6 +22,8 @@ from app.application.knowledge_base_operations_service import (
     KnowledgeBaseProfileIndexBuildOperationRequest,
     KnowledgeBaseProfileVersionPublishRequest,
     KnowledgeBasePublishOperationRequest,
+    PublishDocumentBusinessDateV1,
+    PublishDocumentTopicsV1,
     KnowledgeBasePublishReadiness,
     KnowledgeBasePublishResult,
     KnowledgeBaseReleaseBuildOperationRequest,
@@ -380,7 +382,16 @@ def publish_pending_content(
                 expected_row_version=request.expected_row_version,
                 expected_content_version_id=request.expected_content_version_id,
                 expected_content_manifest_hash=request.expected_content_manifest_hash,
+                model_access_snapshot_id=request.model_access_snapshot_id,
+                network_mode=request.network_mode,
                 reason=request.reason,
+                business_dates=tuple(
+                    PublishDocumentBusinessDateV1(**item.model_dump())
+                    for item in request.business_dates
+                ),
+                document_topics=tuple(
+                    PublishDocumentTopicsV1(**item.model_dump()) for item in request.document_topics
+                ),
                 first_release_profile=(
                     KnowledgeBaseFirstReleaseProfile(**profile.model_dump())
                     if profile is not None

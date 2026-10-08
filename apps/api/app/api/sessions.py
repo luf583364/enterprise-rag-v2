@@ -9,8 +9,10 @@ this store from the chat context path; memory cutover belongs to QR-03.
 from __future__ import annotations
 
 import logging
+from uuid import uuid4
 from collections.abc import Callable
 from typing import TypeVar
+from sqlalchemy.exc import SQLAlchemyError
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request, status
 
@@ -22,6 +24,11 @@ from app.api.auth import (
 from app.application.container import Container, get_container
 from app.application.conversation_title_service import ConversationTitleService
 from app.application.session_message_service import SessionMessageService
+from app.application.network_policy_service import NetworkPolicyError
+from app.application.model_access_service import ModelAccessError
+from app.infrastructure.model_access_secrets import ModelAccessSecretUnavailable
+from app.infrastructure.persistence.sqlite_model_access_store import ModelAccessStoreError
+from app.infrastructure.persistence.sqlite_network_policy_store import SQLiteNetworkPolicyStore
 from app.application.server_memory_service import (
     ServerMemoryConfigurationError,
     effective_server_memory_mode,
@@ -53,6 +60,7 @@ from app.schemas.sessions import (
     SessionDTO,
     SessionMemoryCapabilityDTO,
     SessionType,
+    UpdateSessionNetworkBindingRequest,
 )
 
 router = APIRouter(
@@ -156,8 +164,14 @@ def _to_message_dto(
             {
                 key: value
                 for key, value in record.structured_result.items()
-                if key != "attachment_analysis_reuse_key"
+                if key
+                not in {
+                    "attachment_analysis_reuse_key",
+                    "_network_model_sources",
+                    "_conversation_outcome",
+                }
             }
+            or None
             if record.structured_result is not None
             else None
         ),
@@ -211,15 +225,71 @@ def _run(operation: Callable[[], T]) -> T:
 def list_sessions(
     session_type: SessionType | None = None,
     service: SessionMessageService = Depends(get_session_message_service),
+    settings: Settings = Depends(get_settings),
+    container: Container = Depends(get_container),
+    principal: IdentityPrincipal | None = Depends(resolve_session_principal),
 ) -> list[SessionDTO]:
-    return [_to_session_dto(item) for item in service.list_sessions(session_type)]
+    records = service.list_sessions(session_type)
+    bindings = {}
+    state_sessions = getattr(container, "state_sessions", None)
+    if principal is not None and state_sessions is not None:
+        try:
+            bindings = SQLiteNetworkPolicyStore(state_sessions).get_owned_bindings(
+                settings.canonical_organization_id,
+                actor_id=principal.user_id,
+            )
+        except SQLAlchemyError:
+            raise HTTPException(503, detail={"code": "network_policy_unavailable"}) from None
+    return [
+        _to_session_dto(item).model_copy(update={"network_binding": bindings.get(item.session_id)})
+        for item in records
+    ]
 
 
 @router.post("", response_model=SessionDTO, status_code=201)
 def create_session(
     req: CreateSessionRequest,
+    request: Request,
     service: SessionMessageService = Depends(get_session_message_service),
+    settings: Settings = Depends(get_settings),
+    container: Container = Depends(get_container),
+    principal: IdentityPrincipal | None = Depends(resolve_session_principal),
 ) -> SessionDTO:
+    try:
+        if req.network_preference is not None:
+            if not (settings.flags.network_modes_v1 and settings.flags.model_access_v1):
+                raise NetworkPolicyError("network_modes_unavailable", 503)
+            if principal is None or principal.credential_kind != "auth_session":
+                raise HTTPException(401, detail={"code": "network_permission_denied"})
+            from app.api.network_policy import network_control_service, network_runtime
+
+            actor = get_identity_service(settings).authorization.resolve(principal)
+            runtime = network_runtime(container, principal, actor)
+            network = network_control_service(request, settings, container)
+            request_id = uuid4().hex
+            record, binding = network.create_session(
+                req.network_preference,
+                actor,
+                principal.session_id,
+                runtime,
+                session_type=req.session_type,
+                title=req.title,
+                session_id=req.session_id,
+                request_id=request_id,
+                trace_id=request_id,
+            )
+            return _to_session_dto(record).model_copy(update={"network_binding": binding})
+        state_sessions = getattr(container, "state_sessions", None)
+        if state_sessions is not None and SQLiteNetworkPolicyStore(state_sessions).has_cutover(
+            settings.canonical_organization_id
+        ):
+            raise NetworkPolicyError("network_context_required", 409)
+    except SessionIdUnavailable:
+        raise HTTPException(409, detail="session id unavailable") from None
+    except (NetworkPolicyError, ModelAccessError) as exc:
+        raise HTTPException(exc.status, detail={"code": exc.code}) from None
+    except (SQLAlchemyError, ModelAccessStoreError, ModelAccessSecretUnavailable):
+        raise HTTPException(503, detail={"code": "network_policy_unavailable"}) from None
     return _to_session_dto(
         _run(
             lambda: service.create_session(
@@ -240,22 +310,90 @@ def rename_session(
     return _to_session_dto(_run(lambda: service.rename_session(session_id, req.title)))
 
 
+@router.put("/{session_id}/network-binding", response_model=SessionDTO)
+def update_session_network_binding(
+    session_id: str,
+    req: UpdateSessionNetworkBindingRequest,
+    request: Request,
+    settings: Settings = Depends(get_settings),
+    container: Container = Depends(get_container),
+    principal: IdentityPrincipal | None = Depends(resolve_session_principal),
+) -> SessionDTO:
+    try:
+        if not (settings.flags.network_modes_v1 and settings.flags.model_access_v1):
+            raise NetworkPolicyError("network_modes_unavailable", 503)
+        if principal is None or principal.credential_kind != "auth_session":
+            raise HTTPException(401, detail={"code": "network_permission_denied"})
+        from app.api.network_policy import network_control_service, network_runtime
+
+        actor = get_identity_service(settings).authorization.resolve(principal)
+        runtime = network_runtime(container, principal, actor)
+        request_id = uuid4().hex
+        record, binding = network_control_service(
+            request, settings, container
+        ).update_session_binding(
+            req.network_preference,
+            actor,
+            principal.session_id,
+            runtime,
+            session_id=session_id,
+            expected_binding_revision=req.expected_binding_revision,
+            request_id=request_id,
+            trace_id=request_id,
+        )
+        return _to_session_dto(record).model_copy(update={"network_binding": binding})
+    except (NetworkPolicyError, ModelAccessError) as exc:
+        raise HTTPException(exc.status, detail={"code": exc.code}) from None
+    except (SQLAlchemyError, ModelAccessStoreError, ModelAccessSecretUnavailable):
+        raise HTTPException(503, detail={"code": "network_policy_unavailable"}) from None
+
+
 @router.post(
     "/{session_id}/title-suggestion",
     response_model=ConversationTitleSuggestionDTO,
     dependencies=[Depends(require_flag("conversation_title_generation_v1"))],
 )
 def suggest_conversation_title(
+    http_request: Request,
     session_id: str,
     req: ConversationTitleSuggestionRequest,
     _principal: IdentityPrincipal = Depends(require_authenticated_or_api_key),
     session_service: SessionMessageService = Depends(get_session_message_service),
     title_service: ConversationTitleService = Depends(get_conversation_title_service),
+    container: Container = Depends(get_container),
+    settings: Settings = Depends(get_settings),
 ) -> ConversationTitleSuggestionDTO:
     # This ownership-scoped read is intentionally performed before any model
     # call. A caller cannot use the endpoint for another actor's session.
-    _run(lambda: session_service.list_messages(session_id, limit=1))
-    suggestion = title_service.suggest(req.first_message)
+    from app.api.conversation_title_runtime import suggest_owned_title
+    from app.domain.network_policy.errors import EgressPolicyDenied
+    from app.infrastructure.persistence.sqlite_network_policy_store import NetworkPolicyStoreError
+
+    try:
+        suggestion = _run(
+            lambda: suggest_owned_title(
+                http_request,
+                session_id=session_id,
+                first_message=req.first_message,
+                principal=_principal,
+                sessions=session_service,
+                title_service=title_service,
+                container=container,
+                settings=settings,
+            )
+        )
+    except NetworkPolicyError as exc:
+        raise HTTPException(exc.status, detail={"code": exc.code}) from None
+    except EgressPolicyDenied as exc:
+        raise HTTPException(403, detail={"code": exc.code}) from None
+    except (
+        SQLAlchemyError,
+        ModelAccessError,
+        ModelAccessStoreError,
+        ModelAccessSecretUnavailable,
+        NetworkPolicyStoreError,
+    ):
+        raise HTTPException(503, detail={"code": "network_policy_unavailable"}) from None
     return ConversationTitleSuggestionDTO(title=suggestion.title, source=suggestion.source)
 
 

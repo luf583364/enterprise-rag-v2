@@ -5,7 +5,12 @@ import yaml
 from app.core import app_config
 from app.core.app_config import get_app_config, load_app_config
 from app.core.config import FeatureFlags
+from app.application.database_source_catalog import database_query_source_bindings
+from app.application.db_service import DbService
+from app.domain.db.catalog import build_query_catalog
+from app.domain.observability.sink import NullSink
 from app.tests._configuration_surface_fixtures import application_config_surfaces
+from app.tests._configuration_surface_fixtures import configuration_surface_path
 
 _QUERY_POLICY_KEYS = {
     "single_fact",
@@ -101,6 +106,75 @@ databases:
     assert config.databases["sales_db"].password == "secret"
 
 
+def test_local_empty_query_catalog_replaces_example_without_db_service_fallback(
+    tmp_path: Path,
+    monkeypatch,
+) -> None:
+    """An enabled capability cannot execute candidates excluded from the allowlist."""
+    example_path = tmp_path / "application.example.yaml"
+    local_path = tmp_path / "application.local.yaml"
+    candidates = (
+        ("sales_order_detail", "sales_order", "order_no", "查询订单 RD12345678"),
+        ("express_order_detail", "express_order", "express_no", "查询运单 EP12345678"),
+        ("express_by_sales_order", "express_by_order", "order_no", "订单 RD12345678 的物流"),
+        ("express_by_driver", "express_by_driver", "driver_name", "查询司机张三的运单"),
+    )
+    example_path.write_text(
+        yaml.safe_dump(
+            {
+                "databases": {"synthetic_db": {}},
+                "governed_query": {
+                    "catalog": [
+                        {
+                            "id": query_id,
+                            "query_type": query_type,
+                            "db_slot": "synthetic_db",
+                            "required_slots": [parameter],
+                            "result_fields": ["ORDERNUM"],
+                            "sql": f"SELECT ORDERNUM FROM SYNTHETIC_ORDERS WHERE LOOKUP_KEY = :{parameter}",
+                        }
+                        for query_id, query_type, parameter, _ in candidates
+                    ]
+                },
+            }
+        ),
+        encoding="utf-8",
+    )
+    local_path.write_text("governed_query:\n  catalog: []\n", encoding="utf-8")
+    monkeypatch.setattr(app_config, "_EXAMPLE_CONFIG", example_path)
+    monkeypatch.setattr(app_config, "_DOTENV", tmp_path / "missing.env")
+    assert len(build_query_catalog(load_app_config(tmp_path / "missing-local.yaml")).all()) == 4
+
+    config = load_app_config(local_path)
+    catalog = build_query_catalog(config)
+    assert config.governed_query.catalog == [] and catalog.all() == []
+    assert database_query_source_bindings(catalog) == {}
+
+    class ForbiddenSqlExecutor:
+        def execute(self, _query):
+            raise AssertionError("an excluded catalog candidate must never execute SQL")
+
+    class RecordingAuditSink(NullSink):
+        def __init__(self):
+            self.records = []
+
+        def record_audit(self, record):
+            self.records.append(record)
+
+    sink = RecordingAuditSink()
+    service = DbService(
+        ForbiddenSqlExecutor(),
+        catalog=catalog,
+        driver_waybill_lookup_enabled=True,
+        observability_sink=sink,
+    )
+    for _, _, _, query in candidates:
+        result = service.query(query)
+        assert result.rows == [] and result.warnings == ["query_not_registered"]
+    assert len(sink.records) == 4
+    assert all(record.outcome == "denied" for record in sink.records)
+
+
 def test_answer_budget_config_blocks_are_directly_readable(monkeypatch) -> None:
     monkeypatch.delenv("V2_CONFIG_FILE", raising=False)
     get_app_config.cache_clear()
@@ -148,7 +222,9 @@ def test_resource_authorization_v2_flag_defaults_off_and_configuration_surfaces_
         (root / "apps/api/config/application.example.yaml").read_text(encoding="utf-8")
     )
     local = yaml.safe_load(
-        (root / "apps/api/config/application.local.yaml").read_text(encoding="utf-8")
+        (configuration_surface_path(root, "apps/api/config/application.local.yaml")).read_text(
+            encoding="utf-8"
+        )
     )
     assert example["feature_flags"]["resource_authorization_v2"] is False
     assert local["feature_flags"]["resource_authorization_v2"] is True

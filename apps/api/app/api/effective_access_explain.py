@@ -14,6 +14,7 @@ from app.application.effective_access_explain_service import (
     EffectiveAccessExplainUnsupported,
 )
 from app.application.effective_capability_service import AuthorizationContext
+from app.application.container import get_container
 from app.core.config import Settings, get_settings
 from app.core.flags import require_flag
 from app.infrastructure.persistence.db import make_engine, make_session_factory
@@ -48,6 +49,17 @@ def get_effective_access_explain_service(
         settings.database_url,
         settings.canonical_organization_id,
         settings.flags.resource_authorization_runtime_mode,
+        settings.flags.enterprise_resource_authorization_v1,
+        tuple(source.source_id for source in get_container().database_authorization_sources)
+        if settings.flags.enterprise_resource_authorization_v1
+        else (),
+        tuple(
+            source.source_id
+            for source in get_container().database_authorization_sources
+            if source.status == "enabled"
+        )
+        if settings.flags.enterprise_resource_authorization_v1
+        else (),
     )
 
 
@@ -56,6 +68,9 @@ def _effective_access_explain_service(
     database_url: str,
     canonical_organization_id: str,
     runtime_mode: str,
+    enterprise_resource_authorization_enabled: bool = False,
+    database_source_ids: tuple[str, ...] = (),
+    available_database_source_ids: tuple[str, ...] | None = None,
 ) -> EffectiveAccessExplainService:
     engine = make_engine(database_url)
     sessions = make_session_factory(engine)
@@ -66,13 +81,22 @@ def _effective_access_explain_service(
         resource_authorization=SqliteResourceAuthorizationStore(
             sessions,
             canonical_organization_id=canonical_organization_id,
+            enterprise_resource_authorization_enabled=enterprise_resource_authorization_enabled,
+            database_source_ids=database_source_ids
+            if available_database_source_ids is None
+            else available_database_source_ids,
         ),
         governance=SqliteKnowledgeBaseGovernanceStore(
             sessions,
             canonical_organization_id=canonical_organization_id,
+            database_source_ids=database_source_ids,
         ),
         availability=SqliteAuthorizedKnowledgeBaseSnapshotSource(sessions),
         clock=lambda: datetime.now(UTC),
+        database_source_ids=database_source_ids
+        if enterprise_resource_authorization_enabled
+        else (),
+        available_database_source_ids=available_database_source_ids,
     )
 
 

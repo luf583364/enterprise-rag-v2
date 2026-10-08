@@ -31,12 +31,6 @@ const refusal = computed(() =>
 const isConclusion = computed(() => summary.value?.label === "结论");
 const isActionList = computed(() => props.actionGroup || findings.value?.label === "行动建议");
 
-const limitationLabel = {
-  info: "说明",
-  warning: "请注意",
-  blocking: "当前限制",
-} as const;
-
 const limitationMessageByCode: Record<string, string> = {
   SOURCE_CURRENCY_UNCONFIRMED: "金额单位尚未确认。",
   PERIOD_PERCENT_CHANGE_UNDEFINED_ZERO_BASELINE:
@@ -45,7 +39,7 @@ const limitationMessageByCode: Record<string, string> = {
   ORDER_HEADER_CONFLICT: "部分订单头信息存在冲突，相关订单未计入正式金额汇总。",
   SHIPMENT_CONFLICT: "部分运单核心信息存在冲突，相关运单未计入正式物流汇总。",
   ANALYSIS_DATA_AS_OF_UNKNOWN:
-    "附件未标注可用于时效判断的业务日期，本次结论仅反映所上传文件的内容。",
+    "当前无法确认数据的更新时间，本次结果以来源文档中的内容为准。",
   ANALYSIS_CANDIDATE_CLAIMS_REJECTED: "部分候选表述未通过证据校验，已从最终结果中剔除。",
   ATTACHMENT_SEMANTIC_INTERPRETATION_WITHOUT_PREMISE:
     "部分结论或建议缺少已验证事实前提，已从结果中移除；请以已展示的核心发现为准。",
@@ -84,13 +78,16 @@ const displayFindings = computed(() =>
 const groupedActions = computed(() => !props.actionGroup && props.documentMode && isActionList.value && displayFindings.value.every((item) => item.lead && hasOutline(item.body)));
 
 const displayLimitations = computed(() => {
-  const seen = new Set<string>();
-  return (limitations.value?.items ?? []).flatMap((item) => {
+  const seen = new Map<string, LimitationsBlockV1["items"][number] & { displayMessage: string }>();
+  const severity = { info: 0, warning: 1, blocking: 2 };
+  for (const item of limitations.value?.items ?? []) {
     const displayMessage = limitationMessage(item);
-    if (seen.has(displayMessage)) return [];
-    seen.add(displayMessage);
-    return [{ ...item, displayMessage }];
-  });
+    const existing = seen.get(displayMessage);
+    if (!existing || severity[item.severity] > severity[existing.severity]) {
+      seen.set(displayMessage, { ...item, displayMessage });
+    }
+  }
+  return [...seen.values()];
 });
 
 const hasVisibleContent = computed(
@@ -146,23 +143,21 @@ const hasVisibleContent = computed(
     </template>
 
     <template v-else-if="limitations && displayLimitations.length">
-      <header>
-        <div>
-          <p v-if="!documentMode" class="eyebrow">证据限制</p>
-          <h2 :id="`${block.block_id}-title`">{{ block.label || "阅读前请注意" }}</h2>
-        </div>
-        <span v-if="!documentMode">{{ displayLimitations.length }} 项</span>
-      </header>
-      <ul class="limitation-list">
+      <h2 :id="`${block.block_id}-title`" class="limitation-heading">{{ block.label || "限制说明" }}</h2>
+      <p class="limitation-summary">本次结果存在资料或分析限制，请结合引用来源使用。</p>
+      <p v-for="item in displayLimitations.filter(item => item.severity === 'blocking')" :key="item.limitation_id" class="blocking-notice" role="alert">{{ item.displayMessage }}</p>
+      <details class="limitation-details">
+        <summary>查看详情<span v-if="!documentMode"> · {{ displayLimitations.length }} 项</span></summary>
+        <ul class="limitation-list">
         <li
           v-for="item in displayLimitations"
           :key="item.limitation_id"
           :class="`severity-${item.severity}`"
         >
-          <strong>{{ limitationLabel[item.severity] }}</strong>
           <p>{{ item.displayMessage }}</p>
         </li>
-      </ul>
+        </ul>
+      </details>
     </template>
 
     <template v-else-if="refusal">
@@ -195,7 +190,7 @@ const hasVisibleContent = computed(
   border-style: solid;
   border-radius: 10px;
   background: var(--c-warning-soft);
-  padding: 18px;
+  padding: 12px 16px;
 }
 
 .narrative-block.is-refusal {
@@ -303,11 +298,12 @@ h2 {
   border-left-color: var(--c-danger);
 }
 
-.limitation-list strong {
-  display: block;
-  margin-bottom: 3px;
-  font-size: 12px;
-}
+.narrative-block .limitation-heading { margin: 0; padding: 0; border: 0; font-size: 14px; line-height: 1.5; }
+.limitation-summary { margin: 5px 0 0; font-size: 13px; line-height: 1.6; }
+.limitation-details { margin-top: 6px; font-size: 12px; }
+.limitation-details summary { cursor: pointer; color: var(--c-text-sub); }
+.limitation-details summary:focus-visible { outline: 2px solid var(--c-brand); outline-offset: 3px; }
+.blocking-notice { color: var(--c-danger); font-weight: 600; }
 
 .suggestion-list {
   padding-left: 20px;

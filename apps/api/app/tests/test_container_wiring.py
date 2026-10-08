@@ -48,9 +48,11 @@ from app.application.knowledge_base_profile_index_artifact_store import (
 from app.application.knowledge_base_profile_index_builder import (
     KnowledgeBaseProfileIndexBuilder,
 )
-from app.application.knowledge_base_reranker import StructuredKnowledgeBaseReranker
 from app.application.knowledge_base_semantic_selector import KnowledgeBaseSemanticSelector
 from app.application.index_rebuild_service import KnowledgeBaseCandidateIndexBuilder
+from app.application.embedding_snapshot_readiness import (
+    KnowledgeBaseEmbeddingSnapshotReadiness,
+)
 from app.application.knowledge_base_release_builder import KnowledgeBaseReleaseBuilder
 from app.application.knowledge_base_release_service import KnowledgeBaseReleaseService
 from app.application.knowledge_base_release_validator import KnowledgeBaseReleaseValidator
@@ -672,6 +674,10 @@ def test_release_pipeline_wires_sqlite_store_and_service(tmp_path: Path):
         container.knowledge_base_candidate_index_builder,
         KnowledgeBaseCandidateIndexBuilder,
     )
+    assert isinstance(
+        container.embedding_snapshot_readiness,
+        KnowledgeBaseEmbeddingSnapshotReadiness,
+    )
     assert isinstance(container.knowledge_base_release_builder, KnowledgeBaseReleaseBuilder)
     assert isinstance(container.knowledge_base_operations_service, KnowledgeBaseOperationsService)
     assert (
@@ -738,7 +744,10 @@ def test_resource_authorization_runtime_wires_v2_provider_only_in_isolated_enfor
     assert shadow.resource_authorization_runtime_service._mode == "shadow"
 
 
-def test_snapshot_pinning_wires_only_pinned_runtime_dependencies(tmp_path: Path):
+@pytest.mark.parametrize("automatic_record_binding", [False, True])
+def test_snapshot_pinning_wires_only_pinned_runtime_dependencies(
+    tmp_path: Path, automatic_record_binding: bool
+):
     settings = Settings(
         app_env="test",
         persistence_backend="sqlite",
@@ -751,6 +760,7 @@ def test_snapshot_pinning_wires_only_pinned_runtime_dependencies(tmp_path: Path)
         dynamic_kb_scope_catalog=True,
         knowledge_base_release_pipeline=True,
         knowledge_base_snapshot_pinning=True,
+        automatic_record_source_binding_v1=automatic_record_binding,
         document_rag_primary_v1=True,
         analysis_directive_v1=True,
         delivery_view_model_v1=True,
@@ -768,6 +778,14 @@ def test_snapshot_pinning_wires_only_pinned_runtime_dependencies(tmp_path: Path)
         container = Container()
 
     assert container.knowledge_base_snapshot_pinning_enabled is True
+    assert (
+        container.goal_routing_service._automatic_record_source_binding_enabled
+        is automatic_record_binding
+    )
+    assert container.goal_routing_service._registered_record_query_types == frozenset(
+        item.query_type for item in container.query_catalog.all()
+    )
+    assert container.db_service._catalog is container.query_catalog
     assert isinstance(
         container.authorized_knowledge_base_snapshot_source,
         SqliteAuthorizedKnowledgeBaseSnapshotSource,
@@ -807,7 +825,9 @@ def test_snapshot_pinning_wires_only_pinned_runtime_dependencies(tmp_path: Path)
     )
 
 
-def test_semantic_routing_wires_builder_reader_and_dedicated_reranker(tmp_path: Path):
+def test_semantic_routing_wires_builder_and_reader_without_profile_chat_rerank(
+    tmp_path: Path,
+):
     settings = Settings(
         app_env="test",
         persistence_backend="sqlite",
@@ -835,20 +855,15 @@ def test_semantic_routing_wires_builder_reader_and_dedicated_reranker(tmp_path: 
             "app.application.container.build_embedding_provider",
             return_value=embedding,
         ),
-        patch(
-            "app.application.container.build_knowledge_base_rerank_generator",
-            return_value=_RerankGenerator(),
-        ),
     ):
         container = Container()
 
     assert container.knowledge_base_profile_index_builder._embedding_provider is embedding
     assert isinstance(container.knowledge_base_semantic_selector, KnowledgeBaseSemanticSelector)
-    assert isinstance(container.knowledge_base_reranker, StructuredKnowledgeBaseReranker)
+    assert container.knowledge_base_reranker is None
     routing = container.authorized_resource_routing_service
     assert routing._semantic_routing_enabled is True
     assert routing._semantic_selector is container.knowledge_base_semantic_selector
-    assert routing._reranker is container.knowledge_base_reranker
 
 
 def test_snapshot_pinning_off_does_not_construct_snapshot_runtime(tmp_path: Path):

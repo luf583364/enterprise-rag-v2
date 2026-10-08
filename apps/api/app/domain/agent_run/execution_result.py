@@ -7,12 +7,15 @@ from collections.abc import Iterable
 from datetime import date, datetime
 from math import isfinite
 from typing import Annotated, Literal, TypeAlias
+from urllib.parse import urlsplit
 
 from pydantic import Field, field_validator, model_validator
 
 from app.domain.query_routing.hashing import canonical_sha256
 from app.domain.query_routing.query_envelope import ContractId, ContractModel, NonEmptyStr
 from app.domain.knowledge_base.evidence_lineage import KnowledgeBaseEvidenceLineageV1
+from app.domain.knowledge_base.snapshots import AuthorizedDocumentIdentityV1
+from app.domain.agent_run.knowledge_revision_full_text import KnowledgeRevisionFullTextPayloadV1
 
 TOOL_RESULT_SCHEMA_VERSION = "tool-result.v1"
 EXECUTION_RESULT_BATCH_SCHEMA_VERSION = "execution-result-batch.v1"
@@ -28,6 +31,7 @@ SourceKind = Literal[
     "analytics_snapshot",
     "context_packet",
     "temporary_attachment",
+    "public_web",
 ]
 ScalarValue: TypeAlias = str | int | float | bool | None
 
@@ -328,6 +332,93 @@ class DocumentExcerptsPayload(ContractModel):
         return self
 
 
+class DocumentCatalogPayloadV1(ContractModel):
+    """Complete, authorized active-Release identities for one Goal scope."""
+
+    payload_kind: Literal["document_catalog.v1"] = "document_catalog.v1"
+    snapshot_hash: str = Field(pattern=r"^[0-9a-f]{64}$")
+    items: tuple["DocumentCatalogItemV1", ...] = Field(max_length=1_000)
+    total_count: int = Field(ge=0, le=1_000)
+
+    @model_validator(mode="after")
+    def _complete_and_unique(self) -> "DocumentCatalogPayloadV1":
+        pairs = tuple((item.identity.kb_id, item.identity.document_id) for item in self.items)
+        if self.total_count != len(self.items) or pairs != tuple(sorted(set(pairs))):
+            raise ValueError("catalog must be complete, sorted, and unique")
+        return self
+
+
+class DocumentCatalogItemV1(ContractModel):
+    identity: AuthorizedDocumentIdentityV1
+    reviewed_topics: tuple[NonEmptyStr, ...] = Field(default=(), max_length=32)
+    topic_review_hash: str | None = Field(default=None, pattern=r"^[0-9a-f]{64}$")
+
+    @model_validator(mode="after")
+    def _review_is_closed(self) -> "DocumentCatalogItemV1":
+        if self.reviewed_topics != tuple(sorted(set(self.reviewed_topics))) or bool(
+            self.reviewed_topics
+        ) != bool(self.topic_review_hash):
+            raise ValueError("catalog topic review must be complete")
+        return self
+
+
+class PublicWebResultItemV1(ContractModel):
+    rank: int = Field(ge=1, le=10)
+    source_id: ContractId
+    url: str = Field(min_length=1, max_length=2_048)
+    title: NonEmptyStr = Field(max_length=300)
+    snippet: NonEmptyStr | None = Field(default=None, max_length=1_000)
+    fetched_text: str | None = Field(default=None, min_length=1, max_length=1_048_576)
+    fetched_at: datetime | None = None
+    fetch_status: Literal["snippet_only", "fetched", "failed"]
+    content_hash: str | None = Field(default=None, pattern=r"^[0-9a-f]{64}$")
+
+    @field_validator("url")
+    @classmethod
+    def _credential_free_https_url(cls, value: str) -> str:
+        parts = urlsplit(value)
+        if parts.scheme != "https" or not parts.hostname or parts.username or parts.password:
+            raise ValueError("public web result URL must be credential-free HTTPS")
+        return value
+
+    @field_validator("fetched_at")
+    @classmethod
+    def _fetched_at_is_aware(cls, value: datetime | None) -> datetime | None:
+        if value is not None and (value.tzinfo is None or value.utcoffset() is None):
+            raise ValueError("public web fetched_at must be timezone-aware")
+        return value
+
+    @model_validator(mode="after")
+    def _fetch_fields_match_status(self) -> "PublicWebResultItemV1":
+        if self.fetch_status == "fetched":
+            if self.fetched_text is None or self.fetched_at is None or self.content_hash is None:
+                raise ValueError("fetched public web result requires text, timestamp, and hash")
+        elif self.fetched_text is not None or self.content_hash is not None:
+            raise ValueError("only fetched public web result may carry fetched text or hash")
+        if self.fetch_status in {"snippet_only", "failed"} and self.snippet is None:
+            raise ValueError("non-fetched public web result requires a snippet")
+        return self
+
+
+class PublicWebResultsPayloadV1(ContractModel):
+    payload_kind: Literal["public_web_results.v1"] = "public_web_results.v1"
+    query: str = Field(min_length=1, max_length=512)
+    status: Literal["complete", "partial", "failed"]
+    results: tuple[PublicWebResultItemV1, ...] = Field(max_length=10)
+    reason_codes: tuple[NonEmptyStr, ...] = ()
+
+    @model_validator(mode="after")
+    def _results_are_unique_and_status_is_explained(self) -> "PublicWebResultsPayloadV1":
+        if tuple(item.rank for item in self.results) != tuple(range(1, len(self.results) + 1)):
+            raise ValueError("public web results must use contiguous ranks")
+        _assert_unique((item.source_id for item in self.results), "public web source ids")
+        _assert_unique((item.url for item in self.results), "public web result URLs")
+        _assert_unique(self.reason_codes, "public web reason codes")
+        if self.status in {"partial", "failed"} and not self.reason_codes:
+            raise ValueError("partial or failed public web result requires a reason code")
+        return self
+
+
 class AttachmentChunkFactV1(ContractModel):
     chunk_id: ContractId
     segment_id: ContractId
@@ -470,6 +561,9 @@ ToolPayload = Annotated[
     BusinessRecordsPayload
     | AggregateMetricsPayload
     | DocumentExcerptsPayload
+    | DocumentCatalogPayloadV1
+    | KnowledgeRevisionFullTextPayloadV1
+    | PublicWebResultsPayloadV1
     | AttachmentChunkFactsPayloadV1
     | AttachmentTargetedRetrievalPayloadV1
     | ConversationContextPayload,
@@ -482,6 +576,8 @@ class PayloadDescriptor(ContractModel):
         "business_records.v1",
         "aggregate_metrics.v1",
         "document_excerpts.v1",
+        "kb_document_full_text.v1",
+        "public_web_results.v1",
         "attachment_chunk_facts.v1",
         "attachment_targeted_retrieval.v1",
         "conversation_context.v1",
@@ -904,12 +1000,16 @@ def _assert_finite_scalars(values: Iterable[ScalarValue]) -> None:
 
 
 def _payload_item_count(payload: ToolPayload) -> int:
+    if isinstance(payload, KnowledgeRevisionFullTextPayloadV1):
+        return sum(len(document.chunks) for document in payload.documents)
     if isinstance(payload, BusinessRecordsPayload):
         return len(payload.records)
     if isinstance(payload, AggregateMetricsPayload):
         return len(payload.metrics)
     if isinstance(payload, DocumentExcerptsPayload):
         return len(payload.excerpts)
+    if isinstance(payload, PublicWebResultsPayloadV1):
+        return len(payload.results)
     if isinstance(payload, AttachmentChunkFactsPayloadV1):
         return len(payload.excerpts)
     if isinstance(payload, AttachmentTargetedRetrievalPayloadV1):

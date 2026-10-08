@@ -64,10 +64,26 @@ class SpanRecord(BaseModel):
             from app.domain.observability.execution_evidence_trace import (
                 EXECUTION_EVIDENCE_SPAN_NAMES,
                 ExecutionEvidenceSpanProjection,
+                FIXED_E0_RETRIEVAL_SPAN_NAMES,
+                FixedE0RetrievalSpanProjection,
+                PUBLISHED_EMBEDDING_SPAN_NAME,
+                PublishedEmbeddingSpanProjection,
+                FIXED_E0_STAGE_SPAN_NAMES,
+                FixedE0StageSpanProjection,
             )
 
             if self.name in EXECUTION_EVIDENCE_SPAN_NAMES:
                 ExecutionEvidenceSpanProjection.model_validate(self.attributes)
+            if self.name in FIXED_E0_RETRIEVAL_SPAN_NAMES:
+                projection = FixedE0RetrievalSpanProjection.model_validate(self.attributes)
+                if self.name != f"retrieval.{projection.stage}":
+                    raise ValueError("retrieval span stage/name mismatch")
+            if self.name == PUBLISHED_EMBEDDING_SPAN_NAME:
+                PublishedEmbeddingSpanProjection.model_validate(self.attributes)
+            if self.name in FIXED_E0_STAGE_SPAN_NAMES:
+                projection = FixedE0StageSpanProjection.model_validate(self.attributes)
+                if self.name != f"fixed_e0.{projection.stage}":
+                    raise ValueError("fixed E0 stage/name mismatch")
             return self
         if self.linked_parent_span_ids:
             raise ValueError("linear query lineage cannot carry linked parents")

@@ -31,6 +31,16 @@ from app.infrastructure.vector.memory_store import InMemoryVectorStore
 from app.infrastructure.vector.sqlite_store import SqliteVectorStore
 
 
+def test_runtime_revision_guard_matches_migration_head():
+    from alembic.script import ScriptDirectory
+    from app.infrastructure.persistence.db import _REQUIRED_ALEMBIC_REVISION
+
+    api_root = Path(__file__).resolve().parents[2]
+    config = Config(str(api_root / "alembic.ini"))
+    config.set_main_option("script_location", str(api_root / "alembic"))
+    assert ScriptDirectory.from_config(config).get_heads() == [_REQUIRED_ALEMBIC_REVISION]
+
+
 def _session_factory(db_path: Path):
     engine = make_engine(f"sqlite:///{db_path}")
     init_db(engine)
@@ -376,7 +386,8 @@ def test_alembic_empty_database_upgrade_head_adds_content_hash(tmp_path: Path):
     assert _has_knowledge_base_owner(db_path)
     assert _has_report_narrative_snapshots(db_path)
     assert _has_vector_kb_identity(db_path)
-    assert _alembic_version(db_path) == "20260909_0042"
+    assert _alembic_version(db_path) == "20260930_0054"
+    init_db(make_engine(f"sqlite:///{db_path}"))
 
 
 def test_alembic_existing_baseline_stamp_upgrade_adds_content_hash(tmp_path: Path):
@@ -395,7 +406,9 @@ def test_alembic_existing_baseline_stamp_upgrade_adds_content_hash(tmp_path: Pat
     assert _has_knowledge_base_owner(db_path)
     assert _has_report_narrative_snapshots(db_path)
     assert _has_vector_kb_identity(db_path)
-    assert _alembic_version(db_path) == "20260909_0042"
+    assert _alembic_version(db_path) == "20260930_0054"
+    with pytest.raises(RuntimeError, match="existing database schema is incomplete"):
+        init_db(make_engine(f"sqlite:///{db_path}"))
 
 
 def test_report_artifact_provenance_migration_downgrade_and_upgrade(tmp_path: Path):

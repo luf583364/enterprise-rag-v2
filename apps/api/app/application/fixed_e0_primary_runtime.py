@@ -7,13 +7,17 @@ uses ``OrchestrationRuntime`` as the only path to ``PlanExecutor``.
 
 from __future__ import annotations
 
+import logging
+import anyio
 from collections.abc import Callable
 from datetime import UTC, datetime
+from time import monotonic, monotonic_ns
 from typing import Protocol
 
 from app.application.agent_tools import ToolExecutionContext
 from app.application.analysis_handoff_service import AnalysisHandoffServiceV2
 from app.application.analysis_output_adapter_v1 import AnalysisOutputAdapterV1
+from app.application.analysis_strategy_selection import select_analysis_strategy
 from app.application.answer_view_projector_v1 import DeterministicAnswerViewProjectorV1
 from app.application.artifact_resolver import (
     ArtifactAccessContext,
@@ -23,6 +27,7 @@ from app.application.artifact_resolver import (
 )
 from app.application.current_five_layer_runtime import CurrentFiveLayerRuntime
 from app.application.delivery_planner_v1 import DeterministicDeliveryPlannerV1
+from app.application.document_table_data_view_projector_v1 import DocumentTableDataViewProjectorV1
 from app.application.evidence_assembler import EvidenceAssembler
 from app.application.evidence_citation_catalog_v1 import EvidenceCitationCatalogBuilderV1
 from app.application.execution_control_context import build_execution_control_context
@@ -36,9 +41,11 @@ from app.application.claim_verifier_v2 import ClaimVerifierV2
 from app.application.verified_snapshot_builder_v2 import VerifiedSnapshotBuilderV2
 from app.core.config import FeatureFlags
 from app.domain.agent_run.analysis import AnalysisBudget
+from app.domain.agent_run.analysis_strategy_ports import AnalysisStrategyPort
 from app.domain.agent_run.analysis_handoff import AnalysisHandoffRequestV2
 from app.domain.agent_run.delivery_v1 import DeliveryPlanRequestV1, DeliveryRequestV1
 from app.domain.agent_run.evidence import GovernedEvidenceBundle
+from app.application.model_evidence_scope import model_evidence_scope
 from app.domain.agent_run.execution_plan import ExecutionPlan
 from app.domain.agent_run.execution_result import ArtifactRef, ExecutionResultBatch, RuntimeRef
 from app.domain.agent_run.state import ExecutionBudgetState
@@ -56,6 +63,12 @@ from app.domain.agent_run.sufficiency import (
 from app.domain.evidence.ingestion import EvidenceAdmissionGate
 from app.domain.evidence.ports import EvidenceIngressContext
 from app.domain.evidence.knowledge_skill_fusion import fuse_knowledge_candidates
+from app.domain.observability.execution_evidence_trace import (
+    FixedE0RetrievalSpanProjection,
+    record_fixed_e0_retrieval_span,
+    record_fixed_e0_stage_span,
+)
+from app.domain.observability.sink import ObservabilitySink
 from app.domain.query_routing.hashing import canonical_sha256
 from app.domain.query_routing.route_plan import RoutePlan
 from app.domain.skill_runtime.fixed_e0_primary import (
@@ -66,6 +79,13 @@ from app.domain.skill_runtime.fixed_e0_primary import (
     FixedE0PrimaryRunResultV1,
 )
 from app.domain.skill_runtime.fixed_e0_compile import KnowledgeSkillCompileRequestV2
+from app.domain.skill_runtime.knowledge_retrieval_contract import (
+    KNOWLEDGE_MULTI_KB_RETRIEVAL_V1,
+    require_exact_multi_kb_node_scope,
+)
+
+
+logger = logging.getLogger(__name__)
 
 
 class FixedE0PrimaryRuntimeError(RuntimeError):
@@ -103,14 +123,23 @@ class FixedE0DeliveryPort(Protocol):
 class BatchFirstDocumentAnalysis:
     """Analysis-only adapter; it consumes governed Evidence and calls no Tool."""
 
-    def __init__(self) -> None:
+    def __init__(
+        self,
+        *,
+        strategy: AnalysisStrategyPort | None = None,
+        knowledge_strategy: AnalysisStrategyPort | None = None,
+        verifier: ClaimVerifierV2 | None = None,
+        budget: AnalysisBudget | None = None,
+    ) -> None:
         self._resolver = RoutePlanAnalysisDirectiveResolver()
         self._handoff = AnalysisHandoffServiceV2()
-        self._strategy = StructuralAnalysisStrategy()
-        self._verifier = ClaimVerifierV2()
+        self._strategy = strategy or StructuralAnalysisStrategy()
+        self._knowledge_strategy = knowledge_strategy
+        self._verifier = verifier or ClaimVerifierV2()
         self._snapshot_builder = VerifiedSnapshotBuilderV2()
+        self._data_view_projector = DocumentTableDataViewProjectorV1()
         self._output_adapter = AnalysisOutputAdapterV1()
-        self._budget = AnalysisBudget(
+        self._budget = budget or AnalysisBudget(
             max_claims=256,
             max_comparison_cells=4096,
             max_output_tokens=8192,
@@ -159,10 +188,43 @@ class BatchFirstDocumentAnalysis:
         )
         if handoff.analysis_input is None:
             raise FixedE0PrimaryRuntimeError(handoff.decision.reason_codes[0])
-        candidates = self._strategy.propose(handoff.analysis_input)
-        verification = self._verifier.verify(handoff.analysis_input, candidates)
+        deadline_ns = monotonic_ns() + self._budget.max_duration_ms * 1_000_000
+        strategy = select_analysis_strategy(
+            packet.route_plan,
+            default=self._strategy,
+            knowledge=self._knowledge_strategy,
+        )
+        candidates = strategy.propose(handoff.analysis_input)
+        verification = self._verifier.verify(
+            handoff.analysis_input,
+            candidates,
+            deadline_ns=deadline_ns,
+        )
+        if strategy is self._knowledge_strategy and verification.outcome in {
+            "refused",
+            "budget_exceeded",
+        }:
+            reasons = (
+                candidates.reason_codes
+                if candidates.outcome in {"unsupported", "budget_exceeded"}
+                else tuple(item.reason_code for item in verification.rejected_claims)
+                or verification.reason_codes
+            )
+            raise FixedE0PrimaryRuntimeError(reasons[0])
         snapshot_result = self._snapshot_builder.build(handoff.analysis_input, verification)
-        output = self._output_adapter.adapt(handoff, snapshot_result, produced_at=observed_at)
+        verified_data_views = (
+            self._data_view_projector.project(
+                resolution.directive, evidence, snapshot_result.snapshot
+            )
+            if snapshot_result.snapshot is not None
+            else ()
+        )
+        output = self._output_adapter.adapt(
+            handoff,
+            snapshot_result,
+            verified_data_views=verified_data_views,
+            produced_at=observed_at,
+        )
         return FixedE0AnalysisArtifactV1(
             analysis_artifact_id=(
                 f"fixed-e0-analysis-{canonical_sha256({'request': packet.request_ref.request_id, 'output': output.content_hash})[:24]}"
@@ -198,10 +260,11 @@ class BatchFirstDocumentDelivery:
             "deliverable_with_limitations",
         }:
             raise FixedE0PrimaryRuntimeError("ANALYSIS_OUTPUT_NOT_DELIVERABLE")
-        catalog = self._catalog_builder.build_server_catalog(
+        server_catalog = self._catalog_builder.build_server_catalog(
             evidence,
             require_knowledge_base_lineage=True,
-        ).public_catalog
+        )
+        catalog = server_catalog.public_catalog
         request_hash = canonical_sha256(
             {
                 "analysis": output.content_hash,
@@ -232,7 +295,13 @@ class BatchFirstDocumentDelivery:
         )
         if result.plan is None:
             raise FixedE0PrimaryRuntimeError(result.reason_codes[0])
-        view = self._projector.project(result, output, snapshot, catalog)
+        view = self._projector.project(
+            result,
+            output,
+            snapshot,
+            catalog,
+            server_citation_catalog=server_catalog,
+        )
         return FixedE0DeliveryArtifactV1(
             delivery_artifact_id=f"fixed-e0-delivery-{canonical_sha256({'plan': result.plan.content_hash, 'view': view.content_hash})[:24]}",
             analysis_artifact_ref=analysis.to_ref(),
@@ -245,8 +314,14 @@ class BatchFirstDocumentDelivery:
 class _ExecutionNode:
     node_id = "execution"
 
-    def __init__(self, runtime: OrchestrationRuntime, clock: Callable[[], datetime]) -> None:
+    def __init__(
+        self,
+        runtime: OrchestrationRuntime,
+        clock: Callable[[], datetime],
+        observability_sink: ObservabilitySink | None = None,
+    ) -> None:
         self._runtime, self._clock = runtime, clock
+        self._observability_sink = observability_sink
 
     async def run(
         self, state: AgentRunStateV2, artifacts: ArtifactResolver
@@ -283,7 +358,9 @@ class _ExecutionNode:
             context = ToolExecutionContext(
                 control=control,
                 effective_query=packet.route_plan.query_resolution.effective_query,
-                knowledge_base_id=(node.knowledge_base_ids[0] if node.knowledge_base_ids else None),
+                knowledge_base_id=(
+                    node.knowledge_base_ids[0] if len(node.knowledge_base_ids) == 1 else None
+                ),
                 source_ids=tuple(sorted(node.source_ids)),
                 document_ids=tuple(sorted(node.document_ids)),
                 attachment_refs=tuple(sorted(node.attachment_refs)),
@@ -305,6 +382,27 @@ class _ExecutionNode:
             except Exception as exc:
                 raise FixedE0PrimaryRuntimeError("FIXED_E0_EXECUTOR_FAILED") from exc
             _assert_batch_closure(packet, plan, batch)
+            if knowledge_scope is not None:
+                record_fixed_e0_retrieval_span(
+                    self._observability_sink,
+                    trace_id=batch.request_ref.trace_id,
+                    release_id=batch.runtime_ref.release_id,
+                    projection=FixedE0RetrievalSpanProjection(
+                        stage="request",
+                        selected_kb_count=len(knowledge_scope.sources),
+                        tool_calls=batch.budget_usage.used_calls,
+                    ),
+                    started_at=batch.started_at,
+                    completed_at=batch.completed_at,
+                    duration_ms=max(
+                        0, int((batch.completed_at - batch.started_at).total_seconds() * 1000)
+                    ),
+                    status=(
+                        "ok"
+                        if all(item.status in {"ok", "empty"} for item in batch.results)
+                        else "error"
+                    ),
+                )
             try:
                 batch_ref = artifacts.put(
                     "execution-batch", batch, access=_access(state, "execution")
@@ -343,8 +441,10 @@ class _EvidenceNode:
         assembler: EvidenceAssembler,
         admission: EvidenceAdmissionGate,
         clock: Callable[[], datetime],
+        observability_sink: ObservabilitySink | None = None,
     ) -> None:
         self._assembler, self._admission, self._clock = assembler, admission, clock
+        self._observability_sink = observability_sink
 
     async def run(
         self, state: AgentRunStateV2, artifacts: ArtifactResolver
@@ -373,6 +473,20 @@ class _EvidenceNode:
             ):
                 # Preserve the failed batch and budget for audit, but never
                 # interpret a denied/unavailable backend as absence of evidence.
+                # The batch is request-scoped; retain only its safe failure
+                # identity in the existing process log before it is released.
+                for item in batch.results:
+                    if item.status not in {"ok", "empty"}:
+                        logger.warning(
+                            "knowledge skill retrieval unavailable "
+                            "request_id=%s trace_id=%s tool_id=%s status=%s error_code=%s",
+                            batch.request_ref.request_id,
+                            batch.request_ref.trace_id,
+                            item.capability_ref.capability_id,
+                            item.status,
+                            item.error.code if item.error is not None else None,
+                            extra={"request_id": batch.request_ref.request_id},
+                        )
                 raise FixedE0PrimaryRuntimeError("KNOWLEDGE_SKILL_RETRIEVAL_UNAVAILABLE")
             ingress = EvidenceIngressContext(
                 request_ref=batch.request_ref,
@@ -385,12 +499,40 @@ class _EvidenceNode:
             )
             processing = self._assembler.ingest(batch, ingress)
             if isinstance(packet.compile_request, KnowledgeSkillCompileRequestV2):
-                processing = fuse_knowledge_candidates(
-                    processing,
-                    tuple(
-                        source.kb_id for source in packet.compile_request.knowledge_scope.sources
-                    ),
-                )
+                # The hash-sealed context packet already carries the compilation;
+                # Evidence is not permitted to read the Execution plan artifact.
+                plan = packet.compilation.execution_plan
+                _assert_batch_closure(packet, plan, batch)
+                ranking_stage = None
+                if (
+                    plan.nodes[0].inputs.get("knowledge_retrieval_contract")
+                    == KNOWLEDGE_MULTI_KB_RETRIEVAL_V1
+                ):
+                    ranking_stage = require_exact_multi_kb_node_scope(
+                        plan.nodes[0], packet.compile_request.knowledge_scope
+                    )
+                if ranking_stage != "retrieval_finalized":
+                    fusion_started_at = self._clock()
+                    fusion_started = monotonic()
+                    processing = fuse_knowledge_candidates(
+                        processing,
+                        tuple(
+                            source.kb_id
+                            for source in packet.compile_request.knowledge_scope.sources
+                        ),
+                    )
+                    record_fixed_e0_retrieval_span(
+                        self._observability_sink,
+                        trace_id=batch.request_ref.trace_id,
+                        release_id=batch.runtime_ref.release_id,
+                        projection=FixedE0RetrievalSpanProjection(
+                            stage="evidence_fusion",
+                            selected_kb_count=len(packet.compile_request.knowledge_scope.sources),
+                        ),
+                        started_at=fusion_started_at,
+                        completed_at=self._clock(),
+                        duration_ms=max(0, int((monotonic() - fusion_started) * 1000)),
+                    )
             admitted = self._admission.admit(processing, assessed_at=self._clock())
             bundle = self._assembler.assemble_bundle(
                 admitted, packet.evidence_requirements, built_at=self._clock()
@@ -448,8 +590,14 @@ class _EvidenceNode:
 class _AnalysisNode:
     node_id = "analysis"
 
-    def __init__(self, service: FixedE0AnalysisPort, clock: Callable[[], datetime]) -> None:
+    def __init__(
+        self,
+        service: FixedE0AnalysisPort,
+        clock: Callable[[], datetime],
+        observability_sink: ObservabilitySink | None = None,
+    ) -> None:
         self._service, self._clock = service, clock
+        self._observability_sink = observability_sink
 
     async def run(
         self, state: AgentRunStateV2, artifacts: ArtifactResolver
@@ -463,6 +611,9 @@ class _AnalysisNode:
                 "FIXED_E0_ANALYSIS_STARTED",
                 self._clock(),
             )
+        stage_started_at = self._clock()
+        stage_started = monotonic()
+        stage_completed = False
         try:
             packet = _resolve_packet(state, artifacts, "analysis")
             evidence = _resolve(
@@ -481,13 +632,18 @@ class _AnalysisNode:
                 state,
                 "analysis",
             )
-            analysis = self._service.run(
-                packet=packet,
-                evidence=evidence,
-                sufficiency=request.sufficiency_decision,
-                analysis_request_ref=request.to_ref(),
-                observed_at=self._clock(),
-            )
+            # Analysis ports are synchronous and may invoke a bounded model.
+            # Keep the API event loop available for other users and revocation.
+            with model_evidence_scope(evidence):
+                analysis = await anyio.to_thread.run_sync(
+                    lambda: self._service.run(
+                        packet=packet,
+                        evidence=evidence,
+                        sufficiency=request.sufficiency_decision,
+                        analysis_request_ref=request.to_ref(),
+                        observed_at=self._clock(),
+                    )
+                )
             ref = artifacts.put(
                 "fixed-e0-analysis-artifact", analysis, access=_access(state, "analysis")
             )
@@ -499,7 +655,7 @@ class _AnalysisNode:
                     state, self.node_id, "ANALYSIS_OUTPUT_NOT_DELIVERABLE", self._clock()
                 )
             limited = analysis.analysis_output.outcome == "deliverable_with_limitations"
-            return _patch(
+            patch = _patch(
                 state,
                 self.node_id,
                 "analysis_ready_limited" if limited else "analysis_ready",
@@ -508,9 +664,22 @@ class _AnalysisNode:
                 self._clock(),
                 analysis_output_ref=ref,
             )
+            stage_completed = True
+            return patch
         except Exception as exc:
             return _refusal_patch(
                 state, self.node_id, _stable_code(exc, "FIXED_E0_ANALYSIS_FAILED"), self._clock()
+            )
+        finally:
+            record_fixed_e0_stage_span(
+                self._observability_sink,
+                trace_id=state.request_ref.trace_id,
+                release_id=state.runtime_ref.release_id,
+                stage="analysis",
+                started_at=stage_started_at,
+                completed_at=self._clock(),
+                duration_ms=max(0, int((monotonic() - stage_started) * 1000)),
+                status="ok" if stage_completed else "error",
             )
 
 
@@ -522,8 +691,10 @@ class _DeliveryNode:
         service: FixedE0DeliveryPort,
         clock: Callable[[], datetime],
         delivery_sink: Callable[[FixedE0DeliveryArtifactV1], None] | None = None,
+        observability_sink: ObservabilitySink | None = None,
     ) -> None:
         self._service, self._clock, self._delivery_sink = service, clock, delivery_sink
+        self._observability_sink = observability_sink
 
     async def run(
         self, state: AgentRunStateV2, artifacts: ArtifactResolver
@@ -537,6 +708,9 @@ class _DeliveryNode:
                 "FIXED_E0_DELIVERY_STARTED",
                 self._clock(),
             )
+        stage_started_at = self._clock()
+        stage_started = monotonic()
+        stage_completed = False
         try:
             packet = _resolve_packet(state, artifacts, "delivery")
             evidence = _resolve(
@@ -565,7 +739,7 @@ class _DeliveryNode:
             artifacts.put("fixed-e0-delivery-artifact", delivery, access=_access(state, "delivery"))
             if self._delivery_sink is not None:
                 self._delivery_sink(delivery)
-            return _patch(
+            patch = _patch(
                 state,
                 self.node_id,
                 "delivery_ready",
@@ -583,9 +757,22 @@ class _DeliveryNode:
                     artifact_hash=delivery.answer_view.content_hash,
                 ),
             )
+            stage_completed = True
+            return patch
         except Exception as exc:
             return _refusal_patch(
                 state, self.node_id, _stable_code(exc, "FIXED_E0_DELIVERY_FAILED"), self._clock()
+            )
+        finally:
+            record_fixed_e0_stage_span(
+                self._observability_sink,
+                trace_id=state.request_ref.trace_id,
+                release_id=state.runtime_ref.release_id,
+                stage="delivery",
+                started_at=stage_started_at,
+                completed_at=self._clock(),
+                duration_ms=max(0, int((monotonic() - stage_started) * 1000)),
+                status="ok" if stage_completed else "error",
             )
 
 
@@ -606,6 +793,7 @@ class FixedE0PrimaryRuntime:
         delivery_service: FixedE0DeliveryPort | None = None,
         clock: Callable[[], datetime] | None = None,
         macro_runtime_factory: Callable[..., FiveLayerRuntime] = CurrentFiveLayerRuntime,
+        observability_sink: ObservabilitySink | None = None,
     ) -> None:
         self._flags, self._clock = flags, (clock or (lambda: datetime.now(UTC)))
         self._artifacts = RequestScopedArtifactResolver(_codecs(), clock=self._clock)
@@ -615,6 +803,7 @@ class FixedE0PrimaryRuntime:
         self._analysis_service = analysis_service or BatchFirstDocumentAnalysis()
         self._delivery_service = delivery_service or BatchFirstDocumentDelivery()
         self._macro_runtime_factory = macro_runtime_factory
+        self._observability_sink = observability_sink
 
     def _macro(
         self,
@@ -627,10 +816,17 @@ class FixedE0PrimaryRuntime:
             admission = admission(packet.compile_request.runtime_ref)
         return self._macro_runtime_factory(
             nodes=(
-                _ExecutionNode(self._orchestration_runtime, self._clock),
-                _EvidenceNode(self._evidence_assembler, admission, self._clock),
-                _AnalysisNode(self._analysis_service, self._clock),
-                _DeliveryNode(self._delivery_service, self._clock, delivery_sink),
+                _ExecutionNode(self._orchestration_runtime, self._clock, self._observability_sink),
+                _EvidenceNode(
+                    self._evidence_assembler, admission, self._clock, self._observability_sink
+                ),
+                _AnalysisNode(self._analysis_service, self._clock, self._observability_sink),
+                _DeliveryNode(
+                    self._delivery_service,
+                    self._clock,
+                    delivery_sink,
+                    self._observability_sink,
+                ),
             ),
             artifacts=self._artifacts,
             clock=self._clock,
@@ -924,8 +1120,10 @@ def build_fixed_e0_primary_runtime(
     orchestration_runtime: OrchestrationRuntime,
     evidence_assembler: EvidenceAssembler,
     evidence_admission_gate: EvidenceAdmissionGate,
+    analysis_service: FixedE0AnalysisPort | None = None,
     clock: Callable[[], datetime] | None = None,
     macro_runtime_factory: Callable[..., FiveLayerRuntime] = CurrentFiveLayerRuntime,
+    observability_sink: ObservabilitySink | None = None,
 ) -> FixedE0PrimaryRuntime | None:
     """Feature-flagged construction boundary; disabled leaves the legacy path intact."""
     if not flags.skill_fixed_e0_primary_v1:
@@ -935,6 +1133,8 @@ def build_fixed_e0_primary_runtime(
         orchestration_runtime=orchestration_runtime,
         evidence_assembler=evidence_assembler,
         evidence_admission_gate=evidence_admission_gate,
+        analysis_service=analysis_service,
         clock=clock,
         macro_runtime_factory=macro_runtime_factory,
+        observability_sink=observability_sink,
     )

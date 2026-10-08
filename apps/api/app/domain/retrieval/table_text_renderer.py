@@ -7,9 +7,24 @@ when TableFact inference falls back or waits for review.
 
 from __future__ import annotations
 
+import re
+
 from app.domain.ingestion.parsers.base import ParsedTable
 from app.domain.retrieval.metadata import ProductKnowledgeMetadata, build_chunk_metadata
 from app.infrastructure.vector.base import VectorRecord
+
+
+def has_repeated_caption_headers(text: str) -> bool:
+    """Detect the old renderer's full-width caption used as every column name.
+
+    This identifies a structural defect, never assigns business meanings to
+    columns. The original text remains authoritative and is not rewritten.
+    """
+    header_lines = [line[9:] for line in text.splitlines() if line.startswith("headers: ")]
+    if len(header_lines) != 1:
+        return False
+    headers = header_lines[0].split(" / ")
+    return len(headers) > 1 and len({re.sub(r"#\d+$", "", h) for h in headers}) == 1
 
 
 def render_table_text_records(

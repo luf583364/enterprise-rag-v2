@@ -21,6 +21,7 @@ class GrantCapability(str, Enum):
 
 class ResourceType(str, Enum):
     KNOWLEDGE_BASE = "KNOWLEDGE_BASE"
+    DATABASE_SOURCE = "DATABASE_SOURCE"
 
 
 class GrantStatus(str, Enum):
@@ -34,7 +35,7 @@ class KnowledgeBaseAccessGrant:
     grant_id: str
     subject_type: GrantSubjectType
     subject_id: str
-    knowledge_base_id: str
+    knowledge_base_id: str | None
     capability: GrantCapability
     status: GrantStatus
     revision: int
@@ -48,6 +49,18 @@ class KnowledgeBaseAccessGrant:
     grant_reason: str | None = None
     revoked_at: datetime | None = None
     revoked_by: str | None = None
+    database_source_id: str | None = None
+
+    @property
+    def resource_id(self) -> str:
+        value = (
+            self.knowledge_base_id
+            if self.resource_type is ResourceType.KNOWLEDGE_BASE
+            else self.database_source_id
+        )
+        if not value:
+            raise ValueError("resource_id_required")
+        return value
 
     @property
     def action(self) -> GrantCapability:

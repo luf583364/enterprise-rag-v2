@@ -90,7 +90,20 @@ class ResourceAuthorizationRuntimeService:
             raise RuntimeResourceAuthorizationUnavailable("SECURITY_STATE_UNAVAILABLE") from exc
         if result.authorization_revision != envelope.actor_context.authorization_revision:
             raise RuntimeResourceAuthorizationUnavailable("AUTHORIZATION_REVISION_CHANGED")
-        if "knowledge.query.execute" not in formal.capability_keys:
+        if result.actor_id != envelope.actor_context.actor_id:
+            raise RuntimeResourceAuthorizationUnavailable("AUTHORIZATION_ACTOR_MISMATCH")
+        if (
+            getattr(formal, "authorization_revision", result.authorization_revision)
+            != result.authorization_revision
+        ):
+            raise RuntimeResourceAuthorizationUnavailable("AUTHORIZATION_REVISION_CHANGED")
+        has_knowledge_query = "knowledge.query.execute" in formal.capability_keys
+        # Functional permissions are independent. A database-only lookup,
+        # conversation, or privately owned attachment does not use the KB
+        # query capability. The registry already removes unauthorized KB
+        # sources; this final check protects only grants that actually execute
+        # knowledge_search (including record lookup over published files).
+        if not has_knowledge_query and "knowledge_search" in base.authorized_capability_ids:
             return RuntimeAuthorizationDecoration(
                 grant=_deny_knowledge_scope(base, "KNOWLEDGE_QUERY_CAPABILITY_DENIED")
             )
@@ -121,7 +134,7 @@ class ResourceAuthorizationRuntimeService:
         return RuntimeAuthorizationDecoration(
             grant=base.model_copy(
                 update={
-                    "knowledge_query_capability_granted": True,
+                    "knowledge_query_capability_granted": has_knowledge_query,
                     "authorization_source_kinds": source_kinds,
                     "authorized_resource_types": resource_types,
                     "authorized_resource_actions": resource_actions,

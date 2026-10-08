@@ -1,5 +1,11 @@
 <script setup lang="ts">
 import { computed } from "vue";
+import {
+  citationPreview,
+  citationSourceTitle,
+  citationWebUrl,
+  groupCitationSources,
+} from "@/utils/citationSources";
 
 import type {
   AnswerBlockV1,
@@ -10,26 +16,12 @@ import type {
 
 type AnswerViewCitation = CitationItemV2 | EvidenceSafeCitationV2;
 
-const analyticsSourceLabel: Record<EvidenceSafeCitationV2["source_label_key"], string> = {
-  sales_order_analytics: "销售订单数据",
-  sales_order_item_analytics: "销售商品明细数据",
-  logistics_shipment_analytics: "物流运单数据",
-  order_shipment_bridge_analytics: "订单与运单关联数据",
-};
-
-const governedSourceLabel: Record<CitationItemV2["source_type"], string> = {
-  table_fact: "结构化知识数据",
-  chunk: "知识库文档",
-  db_row: "业务数据",
-  analytics_snapshot: "已验证分析数据",
-  temporary_attachment: "上传附件",
-};
-
 const props = defineProps<{
   block: AnswerBlockV1;
   citations?: AnswerViewCitation[];
   documentMode?: boolean;
 }>();
+const emit = defineEmits<{ openSource: [citation: AnswerViewCitation] }>();
 const citationBlock = computed(() =>
   props.block.kind === "citations" ? (props.block as CitationsBlockV1) : null,
 );
@@ -37,20 +29,11 @@ const visibleCitations = computed(() => {
   const ids = new Set(props.block.citation_ids);
   return (props.citations ?? []).filter((citation) => !ids.size || ids.has(citation.citation_id));
 });
+const sourceGroups = computed(() => groupCitationSources(visibleCitations.value));
 
 function sourceLabel(citation: AnswerViewCitation): string {
-  if ("file_name" in citation && citation.file_name) {
-    return `${citation.file_name}${citation.page ? ` · p.${citation.page}` : ""}`;
-  }
-  if ("source_label_key" in citation) {
-    return analyticsSourceLabel[citation.source_label_key] ?? "受治理分析数据";
-  }
-  if ("table_id" in citation && citation.table_id) return "结构化业务数据";
-  return governedSourceLabel[citation.source_type] ?? "受治理业务数据";
-}
-
-function citationPreview(citation: AnswerViewCitation): string | null {
-  return "preview_text" in citation ? (citation.preview_text ?? null) : null;
+  const page = "page" in citation && citation.page ? ` · p.${citation.page}` : "";
+  return citationSourceTitle(citation) + page;
 }
 </script>
 
@@ -58,24 +41,42 @@ function citationPreview(citation: AnswerViewCitation): string | null {
   <section v-if="citationBlock" class="citation-block" :aria-labelledby="`${block.block_id}-title`">
     <header>
       <h2 :id="`${block.block_id}-title`">{{ block.label || "引用来源" }}</h2>
-      <span v-if="!documentMode">{{ visibleCitations.length }} 条</span>
+      <span v-if="!documentMode">{{ sourceGroups.length }} 个来源 · {{ visibleCitations.length }} 条引用</span>
     </header>
     <ol v-if="citationBlock.display === 'numbered_list'" class="citation-list">
       <li v-for="citation in visibleCitations" :key="citation.citation_id">
         <strong>{{ sourceLabel(citation) }}</strong>
         <p v-if="citationPreview(citation)">{{ citationPreview(citation) }}</p>
+        <a
+          v-if="citationWebUrl(citation)"
+          :href="citationWebUrl(citation) ?? undefined"
+          target="_blank"
+          rel="noopener noreferrer"
+        >打开网页</a>
       </li>
     </ol>
     <div v-else class="citation-capsules">
-      <button
-        v-for="citation in visibleCitations"
-        :key="citation.citation_id"
-        type="button"
-        :title="citationPreview(citation) || sourceLabel(citation)"
-        :aria-label="`${sourceLabel(citation)}，查看引用预览`"
-      >
-        {{ sourceLabel(citation) }}
-      </button>
+      <template v-for="group in sourceGroups" :key="group.key">
+        <article v-if="group.items[0].source_type === 'public_web'" class="web-citation">
+          <strong>{{ group.title }}</strong>
+          <p v-if="citationPreview(group.items[0])">{{ citationPreview(group.items[0]) }}</p>
+          <a
+            v-if="citationWebUrl(group.items[0])"
+            :href="citationWebUrl(group.items[0]) ?? undefined"
+            target="_blank"
+            rel="noopener noreferrer"
+          >打开网页</a>
+        </article>
+        <button
+          v-else
+          type="button"
+          :title="`${sourceLabel(group.items[0])} · ${group.items.length} 条引用${citationPreview(group.items[0]) ? `：${citationPreview(group.items[0])}` : ''}`"
+          :aria-label="`${group.title}，查看 ${group.items.length} 条引用详情`"
+          @click="emit('openSource', group.items[0])"
+        >
+          {{ group.title }}
+        </button>
+      </template>
     </div>
     <p v-if="!visibleCitations.length" class="empty-copy">该交付结果没有可展示的引用。</p>
   </section>
@@ -114,6 +115,7 @@ header span,
 }
 
 .citation-capsules button {
+  cursor: pointer;
   max-width: 100%;
   border: 1px solid var(--c-border-strong);
   border-radius: var(--r-pill);
@@ -124,6 +126,39 @@ header span,
   line-height: 1.35;
   overflow-wrap: anywhere;
   white-space: normal;
+}
+
+.web-citation {
+  display: grid;
+  gap: 4px;
+  max-width: 32rem;
+  border: 1px solid var(--c-border-strong);
+  border-radius: 12px;
+  background: var(--c-surface-soft);
+  padding: 8px 10px;
+}
+
+.web-citation p {
+  margin: 0;
+  color: var(--c-text-sub);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.web-citation a,
+.citation-list a {
+  color: var(--c-brand-link);
+  font-size: 12px;
+  font-weight: 750;
+}
+
+.citation-capsules button:hover {
+  background: var(--c-brand-soft);
+  border-color: var(--c-brand);
+}
+.citation-capsules button:focus-visible {
+  outline: 2px solid var(--c-brand);
+  outline-offset: 3px;
 }
 
 .citation-list {

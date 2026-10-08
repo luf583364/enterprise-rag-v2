@@ -115,6 +115,7 @@ def test_committed_registry_contains_only_owner_approved_current_goals() -> None
 
     assert {definition.goal_type for definition in registry.goals} == {
         "knowledge.question_answer",
+        "web.search",
         "knowledge.attachment_full_text_analysis",
         "knowledge.attachment_targeted_question",
         "business.order.lookup",
@@ -128,6 +129,33 @@ def test_committed_registry_contains_only_owner_approved_current_goals() -> None
     assert report_goal.domain == "business"
     assert report_goal.allowed_evidence_kinds == ()
     assert report_goal.required_evidence_kinds == ()
+    web_goal = registry.require("web.search")
+    assert web_goal.domain == "knowledge"
+    assert web_goal.allowed_evidence_kinds == ("public_web",)
+    assert web_goal.required_evidence_kinds == ("public_web",)
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        {"goal_type": "knowledge.question_answer"},
+        {"structured_file_evidence_kinds": ("business_record",)},
+        {"required_evidence_kinds": ()},
+        {"allowed_evidence_kinds": ("business_record",)},
+    ],
+)
+def test_record_source_profile_cannot_define_unapproved_substitutions(change) -> None:
+    from app.domain.query_routing.goal_registry import GoalDefinition
+
+    payload = {
+        "goal_type": "business.order.lookup",
+        "domain": "business",
+        "allowed_evidence_kinds": ("business_record", "governed_document"),
+        "required_evidence_kinds": ("business_record",),
+        "structured_file_evidence_kinds": ("governed_document",),
+    }
+    with pytest.raises(ValidationError, match="approved record source profile"):
+        GoalDefinition.model_validate({**payload, **change})
 
 
 def test_committed_attachment_goal_is_semantic_and_requires_temporary_attachment_evidence() -> None:
@@ -157,5 +185,6 @@ def test_committed_targeted_attachment_goal_is_semantic_and_requires_temporary_a
         "domain",
         "allowed_evidence_kinds",
         "required_evidence_kinds",
+        "structured_file_evidence_kinds",
         "blocking_slot_types",
     }

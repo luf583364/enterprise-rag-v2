@@ -7,7 +7,10 @@ apps/web/src/types/events.ts + apps/web/src/utils/sseParser.ts + the regression
 cases (iron law #10 — no silent contract change).
 
 Temporary-attachment Citations are emitted only inside AnswerViewModelV1 as
-CitationItemV2.  The legacy CitationsEvent item shape remains byte-compatible.
+CitationItemV2.  Legacy CitationsEvent remains backward compatible and also
+accepts governed public-web references.
+Network Policy v1 preferences are versioned HTTP ingress fields; no SSE event
+grants egress permission or changes the authoritative citation identity.
 
 Canonical event order on the wire:
   start → context? → route → retrieval? → (answer_delta* | table) → citations? →
@@ -33,6 +36,7 @@ import json
 from datetime import datetime
 from enum import Enum
 from typing import Annotated, Any, Literal, TypeAlias
+from urllib.parse import urlsplit
 
 from pydantic import BaseModel, Field, model_validator
 
@@ -66,7 +70,7 @@ class CitationItem(BaseModel):
     Mirrored in packages/shared-types/src/chat.ts."""
 
     citation_id: str
-    source_type: Literal["table_fact", "chunk", "db_row"] = "chunk"
+    source_type: Literal["table_fact", "chunk", "db_row", "public_web"] = "chunk"
     file_id: str | None = None
     file_name: str | None = None
     page: int | None = None
@@ -74,6 +78,31 @@ class CitationItem(BaseModel):
     score: float | None = None
     source_span: str | None = None
     preview_text: str | None = None
+
+    @model_validator(mode="after")
+    def _validate_public_web_locator(self) -> "CitationItem":
+        if self.source_type != "public_web":
+            return self
+        if not self.file_name or not self.file_name.strip():
+            raise ValueError("public web citation file_name must be non-empty")
+        if not self.source_span or self.source_span != self.source_span.strip():
+            raise ValueError("public web citation source_span must be an HTTPS URL")
+        try:
+            parsed = urlsplit(self.source_span)
+            hostname = parsed.hostname
+            port = parsed.port
+        except ValueError as exc:
+            raise ValueError("public web citation source_span is invalid") from exc
+        if (
+            parsed.scheme.lower() != "https"
+            or not hostname
+            or parsed.username is not None
+            or parsed.password is not None
+            or any(char.isspace() for char in self.source_span)
+            or (port is not None and not 1 <= port <= 65535)
+        ):
+            raise ValueError("public web citation source_span must be a credential-free HTTPS URL")
+        return self
 
 
 class StartEvent(BaseModel):

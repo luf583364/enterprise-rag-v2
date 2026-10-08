@@ -57,6 +57,32 @@ def _claim(
     )
 
 
+def test_provider_timeout_is_distinct_from_provider_unavailable() -> None:
+    analysis_input, claim = _claim()
+    decision = AttachmentSemanticEntailmentVerifier(
+        QueueCompletion(RuntimeError("MODEL_PROVIDER_TIMEOUT"))
+    ).verify(claim, analysis_input.evidence)
+
+    assert decision.outcome == "unsupported"
+    assert decision.reason_code == "ATTACHMENT_SEMANTIC_VERIFIER_TIMEOUT"
+
+
+def test_verifier_preserves_safe_published_model_failure_categories() -> None:
+    analysis_input, claim = _claim()
+
+    for provider_reason, expected in (
+        ("MODEL_OUTPUT_TRUNCATED", "ATTACHMENT_SEMANTIC_VERIFIER_OUTPUT_BUDGET_EXCEEDED"),
+        ("MODEL_PROVIDER_REJECTED", "ATTACHMENT_SEMANTIC_VERIFIER_RESPONSE_INVALID"),
+        ("MODEL_STREAM_INCOMPLETE", "ATTACHMENT_SEMANTIC_VERIFIER_RESPONSE_INCOMPLETE"),
+    ):
+        decision = AttachmentSemanticEntailmentVerifier(
+            QueueCompletion(RuntimeError(provider_reason))
+        ).verify(claim, analysis_input.evidence)
+
+        assert decision.outcome == "unsupported"
+        assert decision.reason_code == expected
+
+
 def test_verifier_independently_approves_only_original_evidence_ids() -> None:
     analysis_input, claim = _claim()
     evidence_id = claim.evidence_ids[0]

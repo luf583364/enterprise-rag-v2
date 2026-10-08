@@ -257,6 +257,16 @@ class _CandidateBuilder:
         )
 
 
+class _CandidateBuilderFactory:
+    def __init__(self, builder: _CandidateBuilder) -> None:
+        self.builder = builder
+        self.calls: list[tuple[str, str]] = []
+
+    def create(self, *, model_access_snapshot_id: str, network_mode: str):
+        self.calls.append((model_access_snapshot_id, network_mode))
+        return self.builder
+
+
 class _ReleaseBuilder:
     def __init__(self, store: _WorkflowStore) -> None:
         self._store = store
@@ -287,6 +297,7 @@ def _service(
     store: _WorkflowStore | None = None,
     profile_workflow: object | None = None,
     candidate_builder: object | None = None,
+    candidate_builder_factory: object | None = None,
     release_builder: object | None = None,
     workflow_authorizer: object | None = None,
 ) -> KnowledgeBaseOperationsService:
@@ -301,6 +312,7 @@ def _service(
         workflow_authorizer=workflow_authorizer,
         profile_workflow=profile_workflow,
         candidate_index_builder=candidate_builder,
+        candidate_index_builder_factory=candidate_builder_factory,
         release_builder=release_builder,
         candidate_embedding_fingerprint="embedding-v1",
         clock=lambda: NOW,
@@ -329,6 +341,8 @@ def test_workflow_components_are_explicit_and_missing_builders_fail_closed() -> 
                 kb_id="kb-a",
                 content_version_id="content-1",
                 expected_content_manifest_hash="0" * 64,
+                model_access_snapshot_id="model-snapshot-1",
+                network_mode="connected",
                 expected_active_release_id="release-active",
                 expected_row_version=7,
             ),
@@ -411,10 +425,12 @@ def test_candidate_and_release_builds_use_server_values_and_never_activate() -> 
     store = _WorkflowStore()
     store.contents[("kb-a", "content-1")] = _content()
     candidate = _CandidateBuilder()
+    candidate_factory = _CandidateBuilderFactory(candidate)
     release_builder = _ReleaseBuilder(store)
     service = _service(
         store=store,
         candidate_builder=candidate,
+        candidate_builder_factory=candidate_factory,
         release_builder=release_builder,
         workflow_authorizer=_AllowWorkflow(),
     )
@@ -426,12 +442,15 @@ def test_candidate_and_release_builds_use_server_values_and_never_activate() -> 
             kb_id="kb-a",
             content_version_id="content-1",
             expected_content_manifest_hash=_content().manifest_hash,
+            model_access_snapshot_id="model-snapshot-1",
+            network_mode="connected",
             expected_active_release_id="release-active",
             expected_row_version=7,
         ),
         **ADMIN,
     )
     assert indexes.document_index_version.kb_id == "kb-a"
+    assert candidate_factory.calls == [("model-snapshot-1", "connected")]
     assert "embedding_fingerprint" not in candidate.calls[0]
     assert "backend_ref" not in repr(indexes)
 

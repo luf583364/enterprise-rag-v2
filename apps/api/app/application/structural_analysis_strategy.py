@@ -33,6 +33,7 @@ from app.domain.evidence.candidates import (
     BusinessRecordContent,
     DocumentSupportContent,
     MetricObservationContent,
+    PublicWebSupportContentV1,
 )
 from app.domain.query_routing.hashing import canonical_sha256
 from app.domain.tokens.estimator import estimate_tokens
@@ -53,8 +54,10 @@ class StructuralAnalysisStrategy:
         self,
         *,
         monotonic_clock_ns: Callable[[], int] = monotonic_ns,
+        include_document_excerpts: bool = True,
     ) -> None:
         self._monotonic_clock_ns = monotonic_clock_ns
+        self._include_document_excerpts = include_document_excerpts
 
     def propose(self, analysis_input: AnalysisInputV1) -> AnalysisCandidateSetV1:
         if analysis_input.directive.analysis_kind == "comparison":
@@ -340,6 +343,7 @@ class StructuralAnalysisStrategy:
 
     def _facts(self, analysis_input: AnalysisInputV1) -> AnalysisCandidateSetV1:
         claims: list[CandidateClaimV1] = []
+        top_public_web_evidence_id = _top_public_web_evidence_id(analysis_input)
         for item in analysis_input.evidence.items:
             candidate = item.candidate
             scope = ClaimScopeV2(
@@ -378,6 +382,8 @@ class StructuralAnalysisStrategy:
                 content,
                 (DocumentSupportContent, AttachmentChunkSupportContentV1),
             ):
+                if not self._include_document_excerpts:
+                    continue
                 fingerprint = canonical_sha256(
                     {
                         "analysis_input_hash": analysis_input.analysis_input_hash,
@@ -390,6 +396,29 @@ class StructuralAnalysisStrategy:
                         claim_id=f"analysis-claim-{fingerprint[:24]}",
                         statement_kind="fact",
                         text=content.text,
+                        scope=scope,
+                        evidence_ids=(item.evidence_id,),
+                        verification_mode="exact_excerpt",
+                    )
+                )
+            elif isinstance(content, PublicWebSupportContentV1):
+                if item.evidence_id != top_public_web_evidence_id:
+                    continue
+                excerpt = _public_web_excerpt(content)
+                if excerpt is None:
+                    continue
+                fingerprint = canonical_sha256(
+                    {
+                        "analysis_input_hash": analysis_input.analysis_input_hash,
+                        "evidence_id": item.evidence_id,
+                        "text": excerpt,
+                    }
+                )
+                claims.append(
+                    CandidateClaimV1(
+                        claim_id=f"analysis-claim-{fingerprint[:24]}",
+                        statement_kind="fact",
+                        text=excerpt,
                         scope=scope,
                         evidence_ids=(item.evidence_id,),
                         verification_mode="exact_excerpt",
@@ -410,7 +439,19 @@ class StructuralAnalysisStrategy:
                 outcome="unsupported",
                 reason_codes=("ANALYSIS_TYPED_EVIDENCE_UNSUPPORTED",),
             )
-        limitations = analysis_input.limitations
+        public_web_limitations = tuple(
+            code
+            for item in analysis_input.evidence.items
+            if (
+                isinstance(item.candidate.content, PublicWebSupportContentV1)
+                and item.evidence_id == top_public_web_evidence_id
+            )
+            for code in (
+                *item.candidate.limitation_codes,
+                *item.admission_limitation_codes,
+            )
+        )
+        limitations = tuple(dict.fromkeys((*analysis_input.limitations, *public_web_limitations)))
         return self._result(
             analysis_input,
             outcome=("ready_with_limitations" if limitations else "ready"),
@@ -491,6 +532,29 @@ class StructuralAnalysisStrategy:
             limitations=limitations,
             reason_codes=reason_codes,
         )
+
+
+def _public_web_excerpt(content: PublicWebSupportContentV1) -> str | None:
+    if content.fetch_status == "fetched" and content.fetched_text is not None:
+        return content.fetched_text[:180]
+    if content.fetch_status == "snippet_only":
+        return content.snippet[:180] if content.snippet is not None else None
+    return None
+
+
+def _top_public_web_evidence_id(analysis_input: AnalysisInputV1) -> str | None:
+    ranked = (
+        item
+        for item in analysis_input.evidence.items
+        if isinstance(item.candidate.content, PublicWebSupportContentV1)
+        and item.candidate.content.fetch_status != "failed"
+    )
+    top = min(
+        ranked,
+        key=lambda item: (item.candidate.content.rank, item.evidence_id),
+        default=None,
+    )
+    return None if top is None else top.evidence_id
 
 
 def _strategy_ref_v2() -> AnalysisStrategyRefV1:

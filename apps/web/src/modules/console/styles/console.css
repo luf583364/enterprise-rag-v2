@@ -1,53 +1,52 @@
-/* AI console design tokens — unified with the chat/knowledge product language:
-   warm-white canvas, black-gray text, low-saturation ink green as the sole
-   brand/action color. Scoped under .ai-console so it never leaks into the
-   existing chat/knowledge surfaces (which carry their own token set). */
+/* Console roles inherit the shared theme. Keep navigation geometry separate
+   from content styling; status colors retain their meaning in every theme. */
 .ai-console {
   --console-sidebar-width: var(--workspace-sidebar-w, 300px);
   --console-topbar-height: 60px;
-  --console-page-padding: clamp(18px, 1.35vw, 26px);
+  --console-page-padding: var(--workspace-pad-x);
   --console-section-gap: 16px;
   --console-section-gap-lg: 20px;
-  --console-card-radius: 7px;
-  --console-card-shadow: 0 14px 34px rgba(31, 31, 26, 0.055);
-  --console-card-shadow-soft: 0 8px 22px rgba(31, 31, 26, 0.04);
+  --console-card-radius: 14px;
+  --console-card-shadow: none;
+  --console-card-shadow-soft: none;
 
-  --console-primary: #2f6d55;
-  --console-primary-soft: #e8f2ee;
-  --console-primary-active: #255a46;
-  --console-success: #2f8f6b;
-  --console-success-soft: #eaf5f0;
-  --console-warning: #d59b2a;
-  --console-warning-soft: #faf1de;
-  --console-danger: #c85c4a;
-  --console-danger-soft: #f8e9e5;
-  --console-info: #5f7e9a;
-  --console-info-soft: #eaeff3;
+  --console-primary: var(--c-brand);
+  --console-primary-ink: var(--c-brand-link);
+  --console-primary-soft: var(--c-brand-soft);
+  --console-primary-active: var(--c-brand-hover);
+  --console-success: var(--c-success);
+  --console-success-soft: var(--c-success-soft);
+  --console-warning: var(--c-warning);
+  --console-warning-soft: var(--c-warning-soft);
+  --console-danger: var(--c-danger);
+  --console-danger-soft: var(--c-danger-soft);
+  --console-info: var(--c-info);
+  --console-info-soft: var(--c-info-soft);
   /* legacy alias: "purple" tone now resolves to the same soft blue-gray as
      info — kept so MetricCard's existing tone="purple" call sites still work. */
-  --console-purple: #5f7e9a;
-  --console-purple-soft: #eaeff3;
+  --console-purple: var(--c-info);
+  --console-purple-soft: var(--c-info-soft);
 
-  --console-neutral: #6f6a60;
-  --console-neutral-soft: #efebe2;
+  --console-neutral: var(--c-text-sub);
+  --console-neutral-soft: var(--c-surface-2);
 
-  --console-text-primary: #1f1f1a;
-  --console-text-secondary: #6f6a60;
-  --console-text-muted: #9c978d;
-  --console-border: #e8e3d8;
-  --console-border-strong: #d9d2c1;
-  --console-page-bg: #f7f5ef;
-  --console-card-bg: rgba(255, 254, 250, 0.92);
+  --console-text-primary: var(--c-text);
+  --console-text-secondary: var(--c-text-sub);
+  --console-text-muted: var(--c-text-muted);
+  --console-border: var(--c-border);
+  --console-border-strong: var(--c-border-strong);
+  --console-page-bg: var(--c-bg);
+  --console-card-bg: var(--c-surface);
 
   /* warm workspace rail — same family as the page canvas, one step lighter
      than the content area so it reads as a distinct panel without going dark. */
-  --console-rail-bg: #fbfaf5;
-  --console-rail-bg-active: #e8f2ee;
-  --console-rail-text: #6f6a60;
-  --console-rail-text-active: #2f6d55;
-  --console-rail-text-muted: #9c978d;
-  --console-rail-group: #9c978d;
-  --console-rail-border: #e8e3d8;
+  --console-rail-bg: var(--c-surface-soft);
+  --console-rail-bg-active: var(--c-brand-soft);
+  --console-rail-text: var(--c-text-sub);
+  --console-rail-text-active: var(--c-brand-link);
+  --console-rail-text-muted: var(--c-text-muted);
+  --console-rail-group: var(--c-text-muted);
+  --console-rail-border: var(--c-border);
 
   color: var(--console-text-primary);
   background: transparent;
@@ -77,16 +76,36 @@
   font-weight: 650;
 }
 
-@media (min-width: 1680px) {
-  .ai-console {
-    --console-page-padding: 26px;
-    --console-section-gap: 18px;
-    --console-section-gap-lg: 24px;
-  }
+.ai-console .content .primary,
+.ai-console .content .primary-btn,
+.ai-console .content .primary-button {
+  color: var(--c-on-brand);
 }
 
-@media (min-width: 1920px) {
+.ai-console .content .page-header {
+  padding-bottom: 18px;
+  border-bottom: 1px solid var(--console-border);
+  margin-bottom: 22px;
+}
+
+.ai-console .content .page-header h1 {
+  font-family: var(--font-display);
+  font-size: clamp(28px, 2.2vw, 36px);
+  font-weight: 650;
+}
+
+.ai-console .content .page-header .row {
+  flex-wrap: wrap;
+}
+
+.ai-console .content :is(button, a, input, select, textarea):focus-visible {
+  outline: var(--focus-outline);
+  outline-offset: 3px;
+}
+
+@media (min-width: 1680px) {
   .ai-console {
-    --console-page-padding: 28px;
+    --console-section-gap: 18px;
+    --console-section-gap-lg: 24px;
   }
 }

@@ -89,6 +89,10 @@ _CLARIFY_TEXT = "请补充您希望处理的业务问题，例如订单、销售
 _GENERAL_CHAT_FALLBACK = "业务工作区当前支持通用对话、Smoke 业务查询和描述性分析。"
 _ACCESS_DENIED_TEXT = "当前角色无权访问所请求的业务字段。"
 _ANALYTICS_UNAVAILABLE_TEXT = "描述性分析暂时不可用，请稍后重试。"
+_UNBOUND_LEGACY_SOURCE = "legacy_business_source_unbound"
+_UNBOUND_LEGACY_SOURCE_TEXT = (
+    "此历史分析入口尚未接入当前数据授权，暂时无法返回业务数据。请通过智能对话使用已授权的数据来源。"
+)
 _ORDER_ID_RE = re.compile(r"\b(?:SM\d{10,}|RD\d{8,16})\b", re.IGNORECASE)
 _READABLE_REPORT_TOKENS = ("\u6708\u62a5", "\u5468\u62a5", "\u62a5\u8868", "\u62a5\u544a", "report")
 _READABLE_REPORT_ACTION_TOKENS = (
@@ -282,11 +286,13 @@ class BusinessService:
         compact_date_range_enabled: bool = False,
         relative_time_enabled: bool = False,
         source_reference_date: date | None = None,
+        enterprise_resource_authorization_enabled: bool = False,
     ) -> None:
         self._generator = generator
         self._database_path = Path(database_path).resolve()
         self._sink = observability_sink or NullSink()
         self._release_id = release_id
+        self._enterprise_resource_authorization_enabled = enterprise_resource_authorization_enabled
         self._source_reference_date = source_reference_date or resolve_source_reference_date(
             self._database_path
         )
@@ -335,6 +341,18 @@ class BusinessService:
     ) -> AnalyticsCapabilitiesResponse:
         access = _resolve_business_access(actor=actor, role=role)
         role = access.role
+        if self._enterprise_resource_authorization_enabled:
+            return AnalyticsCapabilitiesResponse(
+                metric_ids=[],
+                dimension_ids=[],
+                time_expressions=[],
+                recommended_questions=[],
+                source=self._source.model_copy(
+                    update={
+                        "limitations": [*self._source.limitations, _UNBOUND_LEGACY_SOURCE_TEXT],
+                    }
+                ),
+            )
         metrics = (
             ["order_count"]
             if role == "viewer"
@@ -469,6 +487,21 @@ class BusinessService:
         audit_request_id = request_id or str(uuid.uuid4())
         workspace_trace_id = str(request.routing_trace_id) if request.routing_trace_id else None
         started = time.monotonic()
+        if self._enterprise_resource_authorization_enabled:
+            self._record_compatibility_denial("descriptive_analytics", audit_request_id)
+            return BusinessAnalyticsResponse(
+                decision=AnalyticsRouterDecision(
+                    capability="descriptive_analytics",
+                    confidence="rule",
+                    plan=None,
+                    reason=_UNBOUND_LEGACY_SOURCE,
+                ),
+                narrative=_UNBOUND_LEGACY_SOURCE_TEXT,
+                narrative_mode=request.narrative_mode,
+                warnings=["access_denied"],
+                source=self._source,
+                trace_id=audit_request_id,
+            )
         decision = self._planner.decide(request.message, role=role)
         if decision.reason == "causal_question_boundary":
             return BusinessAnalyticsResponse(
@@ -766,6 +799,7 @@ class BusinessService:
     ) -> AnalysisDetailPage:
         """Read an immutable, role-bound projection; never reinterpret client filters."""
 
+        self._require_bound_compatibility_source("descriptive_analytics_detail", request_id)
         access = _resolve_business_access(actor=actor, role=role)
         role = access.role
         started = time.monotonic()
@@ -853,6 +887,7 @@ class BusinessService:
         actor: AuthorizationContext | None = None,
         role: str | None = None,
     ) -> FrozenAnalysisPayload:
+        self._require_bound_compatibility_source("descriptive_analytics_freeze")
         access = _resolve_business_access(actor=actor, role=role)
         role = access.role
         handle = self._detail_handles.get(detail_id)
@@ -915,6 +950,11 @@ class BusinessService:
         capability_result_observer: Callable[[str, Any, int], None] | None = None,
     ) -> AsyncIterator[BaseModel]:
         started = time.monotonic()
+        if self._enterprise_resource_authorization_enabled:
+            self._record_compatibility_denial("business_lookup", request_id)
+            yield WarningEvent(code="access_denied", message=_UNBOUND_LEGACY_SOURCE_TEXT)
+            yield AnswerDeltaEvent(content=_UNBOUND_LEGACY_SOURCE_TEXT)
+            return
         match = _ORDER_ID_RE.search(message)
         if match is None:
             yield AnswerDeltaEvent(content="请提供完整订单号后再查询。")
@@ -984,6 +1024,7 @@ class BusinessService:
         yield AnswerDeltaEvent(content=f"查询到 {len(result.rows)} 条订单记录。")
 
     def _execute_governed_query(self, query: SqlQuery) -> list[list[Any]]:
+        self._require_bound_compatibility_source("legacy_business_sql")
         if not self._source_semaphore.acquire(timeout=0.25):
             raise QueryBudgetExceeded(
                 "source_concurrency_exceeded",
@@ -1108,6 +1149,28 @@ class BusinessService:
         except Exception:
             return None
 
+    def _record_compatibility_denial(self, query_type: str, request_id: str | None = None) -> None:
+        self._record_audit(
+            AuditRecord(
+                request_id=request_id or str(uuid.uuid4()),
+                db_slot=self._source.source_profile,
+                query_id=_UNBOUND_LEGACY_SOURCE,
+                query_type=query_type,
+                release_id=self._release_id,
+                row_count=0,
+                outcome="denied",
+                reason=_UNBOUND_LEGACY_SOURCE,
+                latency_ms=0,
+            )
+        )
+
+    def _require_bound_compatibility_source(
+        self, query_type: str, request_id: str | None = None
+    ) -> None:
+        if self._enterprise_resource_authorization_enabled:
+            self._record_compatibility_denial(query_type, request_id)
+            raise AnalyticsAccessDenied(_UNBOUND_LEGACY_SOURCE_TEXT, denied_fields=[])
+
     def _generator_callable(self) -> Callable[[str], str] | None:
         if self._generator is None:
             return None
@@ -1124,6 +1187,7 @@ class BusinessService:
         product_binding: ProductIdentity,
         max_citations: int,
     ):
+        self._require_bound_compatibility_source("legacy_business_knowledge_enrichment")
         from app.api.citations import citation_items_from_evidence
 
         pack = self._retrieval_service.retrieve(

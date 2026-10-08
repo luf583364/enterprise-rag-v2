@@ -13,12 +13,14 @@ from app.domain.agent_run.delivery_v1 import (
 )
 from app.domain.agent_run.evidence import GovernedEvidenceBundle, GovernedEvidenceItem
 from app.domain.agent_run.execution_result import ArtifactRef
+from app.domain.evidence.citation_mapper import document_citation_item as document_citation_item
 from app.domain.evidence.candidates import (
     AttachmentChunkSupportContentV1,
     AttachmentRetrievedChunkSupportContentV1,
     BusinessRecordContent,
     DocumentSupportContent,
     MetricObservationContent,
+    PublicWebSupportContentV1,
 )
 from app.domain.query_routing.hashing import canonical_sha256
 
@@ -64,13 +66,9 @@ class EvidenceCitationCatalogBuilderV1:
             content = governed_item.candidate.content
             if isinstance(content, DocumentSupportContent):
                 lineage = content.knowledge_base_lineage
-                if lineaged and lineage is None:
-                    raise ValueError("every document citation requires exact lineage")
-                if lineage is not None:
-                    _validate_document_lineage(governed_item)
             else:
                 lineage = None
-            citation = _catalog_item(governed_item)
+            citation = _catalog_item(governed_item, require_lineage=lineaged)
             if citation is not None:
                 entries.append(
                     ServerCitationCatalogEntryV1(
@@ -94,22 +92,23 @@ class EvidenceCitationCatalogBuilderV1:
         )
 
 
-def _catalog_item(item: GovernedEvidenceItem) -> CitationCatalogItemV1 | None:
+def _catalog_item(
+    item: GovernedEvidenceItem,
+    *,
+    require_lineage: bool = False,
+) -> CitationCatalogItemV1 | None:
     content = item.candidate.content
     source_type: str
     fields: dict[str, object | None]
 
     if isinstance(content, DocumentSupportContent):
-        source_type = content.source_type
-        fields = {
-            "file_id": content.file_id,
-            "file_name": content.file_name,
-            "page": content.page,
-            "table_id": content.table_id,
-            "source_span": content.source_span,
-            "preview_text": content.text[:1_000],
-            "score": content.retrieval_score,
-        }
+        return document_citation_item(
+            evidence_id=item.evidence_id,
+            evidence_hash=item.evidence_hash,
+            content=content,
+            provenance=item.candidate.provenance,
+            require_lineage=require_lineage,
+        )
     elif isinstance(content, BusinessRecordContent):
         source_type = "db_row"
         fields = {
@@ -121,6 +120,17 @@ def _catalog_item(item: GovernedEvidenceItem) -> CitationCatalogItemV1 | None:
         fields = {
             "table_id": _primary_source_id(item),
             "source_span": f"metric:{content.metric_id}",
+        }
+    elif isinstance(content, PublicWebSupportContentV1):
+        source_type = "public_web"
+        fields = {
+            "file_name": content.title,
+            "source_span": content.url,
+            "preview_text": (
+                content.snippet
+                if content.snippet is not None
+                else (content.fetched_text or "")[:1_000] or None
+            ),
         }
     elif isinstance(
         content,
@@ -184,28 +194,3 @@ def _primary_source_id(item: GovernedEvidenceItem) -> str:
             value.source_version,
         ),
     )[0].source_id
-
-
-def _validate_document_lineage(item: GovernedEvidenceItem) -> None:
-    content = item.candidate.content
-    if not isinstance(content, DocumentSupportContent):
-        raise TypeError("document lineage validation requires document support")
-    lineage = content.knowledge_base_lineage
-    if lineage is None:
-        raise ValueError("every document citation requires exact lineage")
-    if content.knowledge_base_id != lineage.kb_id:
-        raise ValueError("server Citation lineage KB binding mismatch")
-    if content.file_id != lineage.document_id:
-        raise ValueError("server Citation lineage document binding mismatch")
-    if content.source_type != lineage.source_kind:
-        raise ValueError("server Citation lineage source binding mismatch")
-    expected_index_version = (
-        lineage.document_index_version_id
-        if lineage.source_kind == "chunk"
-        else lineage.table_fact_index_version_id
-    )
-    if not any(
-        source.document_id == lineage.document_id and source.index_version == expected_index_version
-        for source in item.candidate.provenance
-    ):
-        raise ValueError("server Citation lineage provenance binding mismatch")

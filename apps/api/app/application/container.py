@@ -14,6 +14,8 @@ from functools import lru_cache
 from pathlib import Path
 from uuid import uuid4
 
+from pydantic import SecretStr
+
 from app.application.answer_service import AnswerService
 from app.application.business_service import BusinessService, resolve_source_reference_date
 from app.application.conversation_title_service import ConversationTitleService
@@ -57,6 +59,7 @@ from app.domain.agent_run.planning import AgentAnalysisPlanner
 from app.domain.agent_run.sufficiency import EvidenceSufficiencyJudge
 from app.domain.context.rewriter import LlmSemanticUnderstander
 from app.domain.retrieval.planner import RetrievalIndexBinding, RetrievalPlanner
+from app.domain.retrieval.policy import RetrievalProfile
 from app.domain.evidence.normalizers import default_normalizer_registry
 from app.domain.table_facts.registry import InMemoryMappingRegistry, MappingRegistry
 from app.domain.table_facts.repository import InMemoryTableFactRepository, TableFactRepository
@@ -68,7 +71,6 @@ from app.infrastructure.llm.factory import (
     build_attachment_semantic_completion,
     build_conversation_title_generator,
     build_knowledge_base_profile_generator,
-    build_knowledge_base_rerank_generator,
     build_llm_generator,
     build_query_rewriter,
     build_question_decomposer,
@@ -222,6 +224,22 @@ def validate_query_routing_runtime_dependencies(
                 "chat attachment async jobs missing dependencies: " + ",".join(sorted(missing))
             )
 
+    if flags.web_search_v1:
+        web_search_requirements = {
+            "analysis_directive_v1": flags.analysis_directive_v1,
+            "authorized_scope_grant": flags.authorized_scope_grant,
+            "chat_api": flags.chat_api,
+            "delivery_view_model_v1": flags.delivery_view_model_v1,
+            "goal_routing_v1": flags.goal_routing_v1,
+            "model_access_v1": flags.model_access_v1,
+            "network_modes_v1": flags.network_modes_v1,
+            "query_envelope_v1": flags.query_envelope_v1,
+            "route_plan_v1": flags.route_plan_v1,
+        }
+        missing = sorted(name for name, enabled in web_search_requirements.items() if not enabled)
+        if missing:
+            raise RuntimeError("web search primary missing dependencies: " + ",".join(missing))
+
     if flags.chat_attachment_full_text_analysis_v1:
         full_text_attachment_requirements = {
             "chat_api": flags.chat_api,
@@ -289,6 +307,18 @@ def validate_query_routing_runtime_dependencies(
         if missing:
             raise RuntimeError(
                 "knowledge base semantic routing missing dependencies: " + ",".join(missing)
+            )
+
+    if flags.automatic_record_source_binding_v1:
+        binding_requirements = {
+            "authorized_resource_routing": flags.authorized_resource_routing,
+            "knowledge_base_snapshot_pinning": flags.knowledge_base_snapshot_pinning,
+            "document_rag_primary_v1": flags.document_rag_primary_v1,
+        }
+        missing = sorted(name for name, enabled in binding_requirements.items() if not enabled)
+        if missing:
+            raise RuntimeError(
+                "automatic record source binding missing dependencies: " + ",".join(missing)
             )
 
     if flags.knowledge_base_snapshot_pinning:
@@ -454,9 +484,10 @@ class Container:
         self.observability_sink = build_observability_sink(settings)
         self.embedding_provider = build_embedding_provider(settings, app_config)
         self.embedding_fingerprint = embedding_fingerprint(self.embedding_provider)
-        if settings.flags.chat_attachment_targeted_retrieval_v1 and (
-            self.embedding_provider is None or not self.embedding_fingerprint
-        ):
+        if (
+            settings.flags.chat_attachment_targeted_retrieval_v1
+            and not settings.flags.network_modes_v1
+        ) and (self.embedding_provider is None or not self.embedding_fingerprint):
             raise RuntimeError(
                 "attachment targeted retrieval requires a fingerprinted embedding provider"
             )
@@ -601,10 +632,14 @@ class Container:
         self.knowledge_base_change_store = None
         self.knowledge_base_change_service = None
         self.knowledge_base_version_store = None
+        self.knowledge_base_business_date_review_store = None
         self.knowledge_base_candidate_artifact_reader = None
         self.knowledge_base_candidate_index_builder = None
+        self.knowledge_base_candidate_index_builder_factory = None
+        self.embedding_snapshot_readiness = None
         self.knowledge_base_profile_index_artifact_store = None
         self.knowledge_base_profile_index_builder = None
+        self.knowledge_base_profile_index_builder_factory = None
         self.knowledge_base_release_builder = None
         self.knowledge_base_workflow_authorizer = None
         self.knowledge_base_release_validator = None
@@ -655,6 +690,9 @@ class Container:
             from app.infrastructure.persistence.sqlite_knowledge_base_version_store import (
                 SqliteKnowledgeBaseVersionStore,
             )
+            from app.infrastructure.persistence.sqlite_release_business_date_review_store import (
+                SqliteReleaseBusinessDateReviewStore,
+            )
 
             self.knowledge_base_change_store = SqliteKnowledgeBaseChangeStore(session_factory)
             self.knowledge_base_change_service = KnowledgeBaseChangeService(
@@ -664,6 +702,9 @@ class Container:
                 retention_days=360,
             )
             self.knowledge_base_version_store = SqliteKnowledgeBaseVersionStore(session_factory)
+            self.knowledge_base_business_date_review_store = SqliteReleaseBusinessDateReviewStore(
+                session_factory
+            )
             self.knowledge_base_legacy_import_service = KnowledgeBaseBaselineService(
                 source=SqliteLegacyKnowledgeBaseBaselineSource(session_factory, self.file_store),
                 blobs=self.file_store,
@@ -775,7 +816,19 @@ class Container:
                 SqlitePendingRouteStore,
             )
 
-            self.pending_route_store = SqlitePendingRouteStore(session_factory)
+            if settings.flags.multi_goal_route_entry_v1:
+                from app.infrastructure.persistence.pending_original_goal_context_cipher import (
+                    require_original_goal_context_key,
+                )
+
+                require_original_goal_context_key(self.secret_provider)
+
+            self.pending_route_store = SqlitePendingRouteStore(
+                session_factory,
+                original_context_secrets=(
+                    self.secret_provider if settings.flags.multi_goal_route_entry_v1 else None
+                ),
+            )
             self.route_clarification_service = RouteClarificationService(
                 self.pending_route_store,
                 max_attempts=settings.pending_route_max_attempts,
@@ -885,7 +938,7 @@ class Container:
         # (experiment platform only); shadow=false attaches it live (V1's
         # live/shadow semantics, honored verbatim from the migrated config).
         self.reranker = build_reranker(settings, app_config)
-        live_reranker = (
+        self.live_reranker = (
             self.reranker
             if self.reranker is not None
             and not bool(reranker_config(app_config).get("shadow", True))
@@ -894,17 +947,21 @@ class Container:
         retrieval_top_k = int(app_config.retrieval.get("retrieval_k") or 5)
         self.retrieval_service = RetrievalService(
             self.retrieval_planner,
-            reranker=live_reranker,
+            reranker=self.live_reranker,
             default_top_k=retrieval_top_k,
             query_policy=app_config.query_policy,
             context_config=app_config.context,
             min_evidence_score=float(app_config.retrieval.get("min_evidence_score") or 0.0),
-            embedding_fingerprint=self.embedding_fingerprint,
+            embedding_fingerprint=lambda: embedding_fingerprint(self.embedding_provider),
             identifier_hybrid_enabled=settings.flags.identifier_hybrid_retrieval,
             knowledge_base_artifact_resolver=self.knowledge_base_snapshot_artifact_resolver,
             knowledge_base_access_guard=self.knowledge_base_access_guard,
             require_knowledge_base_access_guard=self.knowledge_base_snapshot_pinning_enabled,
             clock=lambda: datetime.now(UTC),
+            multi_kb_profile=RetrievalProfile.from_config(
+                app_config.retrieval.get("multi_kb_profile")
+            ),
+            global_kb_rerank_enabled=settings.flags.global_kb_rerank_v1,
         )
         self.generator = build_llm_generator(settings, app_config)
         self.conversation_title_service = (
@@ -919,6 +976,24 @@ class Container:
         if not agent_run_registry_path.is_absolute():
             agent_run_registry_path = Path(__file__).resolve().parents[2] / agent_run_registry_path
         self.agent_run_registry = AgentRunRegistry.from_yaml(agent_run_registry_path)
+        self.query_catalog = build_query_catalog(app_config)
+        self.database_authorization_sources = ()
+        record_query_source_bindings = None
+        if settings.flags.enterprise_resource_authorization_v1:
+            from app.application.database_source_catalog import (
+                database_query_source_bindings,
+                with_database_query_sources,
+            )
+
+            self.agent_run_registry = with_database_query_sources(
+                self.agent_run_registry, self.query_catalog, app_config.databases
+            )
+            self.database_authorization_sources = tuple(
+                source
+                for source in self.agent_run_registry.sources
+                if source.source_type == "analytics"
+            )
+            record_query_source_bindings = database_query_source_bindings(self.query_catalog)
         from app.application.knowledge_scope_registry_provider import (
             GrantBackedKnowledgeScopeRegistryProvider,
             StaticScopeRegistryProvider,
@@ -953,8 +1028,15 @@ class Container:
                     authorization_store=SqliteResourceAuthorizationStore(
                         session_factory,
                         canonical_organization_id=settings.canonical_organization_id,
+                        enterprise_resource_authorization_enabled=settings.flags.enterprise_resource_authorization_v1,
+                        database_source_ids=tuple(
+                            source.source_id
+                            for source in self.database_authorization_sources
+                            if source.status == "enabled"
+                        ),
                     ),
                     authorization_context_reader=identities.roles,
+                    enterprise_resource_authorization_enabled=settings.flags.enterprise_resource_authorization_v1,
                 )
             else:
                 base_scope_registry_provider = GrantBackedKnowledgeScopeRegistryProvider(
@@ -1048,6 +1130,12 @@ class Container:
                 authorization_store=SqliteResourceAuthorizationStore(
                     session_factory,
                     canonical_organization_id=settings.canonical_organization_id,
+                    enterprise_resource_authorization_enabled=settings.flags.enterprise_resource_authorization_v1,
+                    database_source_ids=tuple(
+                        source.source_id
+                        for source in self.database_authorization_sources
+                        if source.status == "enabled"
+                    ),
                 ),
                 authorization_context_reader=IdentityStore(session_factory).roles,
             )
@@ -1121,8 +1209,11 @@ class Container:
         self.execution_plan_compiler = ExecutionPlanCompiler()
         # The dedicated provider is isolated from the answer generator.  The
         # flag below is the only boundary allowed to select it for GoalRouting.
+        understanding_contract = "v2" if settings.flags.multi_goal_route_entry_v1 else "v1"
         self.semantic_understander = (
-            LlmSemanticUnderstander(self.generator) if self.generator is not None else None
+            LlmSemanticUnderstander(self.generator, contract_version=understanding_contract)
+            if self.generator is not None
+            else None
         )
         (
             self.query_understanding_semantic_understander,
@@ -1130,7 +1221,11 @@ class Container:
         ) = build_query_understanding_runtime(
             enabled=settings.flags.query_understanding_brain_v1,
             legacy=self.semantic_understander,
-            dedicated_factory=lambda: build_semantic_understander(settings, app_config),
+            dedicated_factory=lambda: build_semantic_understander(
+                settings,
+                app_config,
+                contract_version=understanding_contract,
+            ),
         )
         # QR-08 is an isolated Query Routing boundary. Merely constructing it
         # cannot affect legacy chat; its own flag guard exits before model or
@@ -1138,16 +1233,33 @@ class Container:
         self.goal_routing_service = GoalRoutingService(
             goal_registry=self.goal_registry,
             agent_registry=self.agent_run_registry,
-            semantic_understanding=SemanticUnderstanding(self.active_semantic_understander),
+            semantic_understanding=SemanticUnderstanding(
+                self.active_semantic_understander,
+                contract_version=understanding_contract,
+            ),
             reference_date=business_reference_date,
             goal_routing_enabled=settings.flags.goal_routing_v1,
             authorized_scope_enabled=settings.flags.authorized_scope_grant,
+            multi_goal_route_entry_enabled=settings.flags.multi_goal_route_entry_v1,
+            document_catalog_goal_enabled=settings.flags.kb_document_catalog_goal_v1,
+            document_full_text_goal_enabled=settings.flags.kb_document_full_text_goal_v1,
+            legacy_hybrid_enabled=not settings.flags.enterprise_resource_authorization_v1,
+            knowledge_record_enabled=settings.flags.governed_knowledge_record_composite_v1,
+            automatic_record_source_binding_enabled=(
+                settings.flags.automatic_record_source_binding_v1
+            ),
+            registered_record_query_types=frozenset(
+                item.query_type for item in self.query_catalog.all()
+            ),
+            record_query_source_bindings=record_query_source_bindings,
             compact_date_range_enabled=settings.flags.compact_date_range_v1,
             relative_time_enabled=settings.flags.relative_time_v1,
             clock=lambda: datetime.now(UTC),
             grant_id_factory=lambda: f"grant:{uuid4().hex}",
             scope_registry_provider=self.scope_registry_provider,
             resource_authorization_runtime=self.resource_authorization_runtime_service,
+            eligible_knowledge_base_resolver=self.eligible_knowledge_base_resolver,
+            knowledge_snapshot_service=self.authorized_knowledge_base_snapshot_service,
             attachment_full_text_analysis_enabled=(
                 settings.flags.chat_attachment_full_text_analysis_v1
             ),
@@ -1160,6 +1272,19 @@ class Container:
             historical_analysis_authorizer=self.historical_analysis_routing_authorizer,
         )
         self.route_plan_service = None
+        self.goal_continuation_store = None
+        if settings.flags.multi_goal_execution_v1:
+            from app.infrastructure.persistence.sqlite_goal_continuation_store import (
+                SqliteGoalContinuationStore,
+            )
+
+            if self.state_sessions is None:
+                raise RuntimeError("multi-goal Execution requires persistent continuation storage")
+            self.goal_continuation_store = SqliteGoalContinuationStore(
+                self.state_sessions,
+                self.secret_provider,
+                enabled=True,
+            )
         if settings.flags.route_plan_v1:
             from app.application.route_plan_service import RoutePlanService
 
@@ -1178,6 +1303,11 @@ class Container:
                 pending_enabled=route_plan_pending_enabled,
                 clock=lambda: datetime.now(UTC),
                 analysis_directive_enabled=settings.flags.analysis_directive_v1,
+                multi_goal_route_entry_enabled=settings.flags.multi_goal_route_entry_v1,
+                knowledge_snapshot_service=self.authorized_knowledge_base_snapshot_service,
+                document_available=self.document_available,
+                multi_goal_execution_enabled=settings.flags.multi_goal_execution_v1,
+                goal_continuation_references=self.goal_continuation_store,
             )
         self.authorized_resource_routing_service = None
         self.knowledge_base_semantic_selector = None
@@ -1185,9 +1315,6 @@ class Container:
         if settings.flags.knowledge_base_semantic_routing_v1:
             from app.application.knowledge_base_profile_semantic_index import (
                 FileSystemKnowledgeBaseProfileSemanticIndex,
-            )
-            from app.application.knowledge_base_reranker import (
-                StructuredKnowledgeBaseReranker,
             )
             from app.application.knowledge_base_semantic_selector import (
                 KnowledgeBaseSemanticSelector,
@@ -1203,9 +1330,6 @@ class Container:
                         embedding_provider=self.embedding_provider,
                     )
                 )
-            rerank_generator = build_knowledge_base_rerank_generator(settings, app_config)
-            if rerank_generator is not None:
-                self.knowledge_base_reranker = StructuredKnowledgeBaseReranker(rerank_generator)
         if settings.flags.authorized_resource_routing:
             from app.application.authorized_resource_routing_service import (
                 AuthorizedResourceRoutingService,
@@ -1220,7 +1344,6 @@ class Container:
                     clock=lambda: datetime.now(UTC),
                     semantic_routing_enabled=(settings.flags.knowledge_base_semantic_routing_v1),
                     semantic_selector=self.knowledge_base_semantic_selector,
-                    reranker=self.knowledge_base_reranker,
                     eligible_knowledge_base_resolver=(self.eligible_knowledge_base_resolver),
                 )
             else:
@@ -1258,6 +1381,10 @@ class Container:
                     self.route_plan_validator,
                     clock=lambda: datetime.now(UTC),
                     structured_file_lookup_enabled=settings.flags.authorized_resource_routing,
+                    legacy_hybrid_enabled=not settings.flags.enterprise_resource_authorization_v1,
+                    knowledge_record_enabled=settings.flags.governed_knowledge_record_composite_v1,
+                    multi_goal_order_lookup_enabled=settings.flags.multi_goal_order_lookup_v1,
+                    document_full_text_goal_enabled=settings.flags.kb_document_full_text_goal_v1,
                 )
         self.question_decomposer = build_question_decomposer(settings, app_config)
         self.query_rewriter = build_query_rewriter(settings, app_config)
@@ -1425,7 +1552,6 @@ class Container:
                 governed_standard_reports_v1_enabled=(settings.flags.governed_standard_reports_v1),
                 historical_analysis_recorder=self.historical_analysis_recorder,
             )
-        self.query_catalog = build_query_catalog(app_config)
         self.db_service = DbService(
             self.sql_executor,
             catalog=self.query_catalog,
@@ -1454,6 +1580,9 @@ class Container:
             compact_date_range_enabled=settings.flags.compact_date_range_v1,
             relative_time_enabled=settings.flags.relative_time_v1,
             source_reference_date=business_reference_date,
+            enterprise_resource_authorization_enabled=(
+                settings.flags.enterprise_resource_authorization_v1
+            ),
         )
         from app.application.agent_tools import (
             BusinessLookupTool,
@@ -1462,13 +1591,15 @@ class Container:
             ReportGenerateTool,
         )
 
+        knowledge_execution_tool = KnowledgeSearchTool(
+            self.retrieval_service,
+            membership_verifier=self.knowledge_base_evidence_membership_verifier,
+            observability_sink=self.observability_sink,
+        )
         execution_tools = [
             DescriptiveAnalyticsTool(self.business_service),
             BusinessLookupTool(self.db_service),
-            KnowledgeSearchTool(
-                self.retrieval_service,
-                membership_verifier=self.knowledge_base_evidence_membership_verifier,
-            ),
+            knowledge_execution_tool,
             ReportGenerateTool(),
         ]
         if settings.flags.chat_attachment_full_text_analysis_v1:
@@ -1507,11 +1638,208 @@ class Container:
                     scope_resolver=self.temporary_attachment_scope_resolver,
                 )
             )
-        self.plan_executor = PlanExecutor(execution_tools)
+        if settings.flags.governed_record_lookup_v1:
+            from threading import BoundedSemaphore
+
+            from app.application.database_query_access import DatabaseQueryAccessFactory
+            from app.infrastructure.persistence.identity_store import IdentityStore
+            from app.infrastructure.persistence.sqlite_resource_authorization_store import (
+                SqliteResourceAuthorizationStore,
+            )
+
+            database_access_factory = DatabaseQueryAccessFactory(
+                catalog=self.query_catalog,
+                identity_reader=IdentityStore(session_factory),
+                resource_reader=SqliteResourceAuthorizationStore(
+                    session_factory,
+                    canonical_organization_id=settings.canonical_organization_id,
+                    enterprise_resource_authorization_enabled=True,
+                    database_source_ids=tuple(
+                        source.source_id
+                        for source in self.database_authorization_sources
+                        if source.status == "enabled"
+                    ),
+                ),
+            )
+            # Single and composite requests share the same background DB budget.
+            database_query_slots = BoundedSemaphore(4)
+        self.goal_database_query_access_factory = None
+        self.knowledge_revision_full_text_reader = None
+        goal_tools = ()
+        if settings.flags.multi_goal_execution_v1:
+            from app.application.goal_knowledge_search_tool import (
+                GoalKnowledgeCatalogTool,
+                GoalKnowledgeSearchTool,
+            )
+
+            goal_tools = (
+                GoalKnowledgeSearchTool(
+                    knowledge_execution_tool,
+                    snapshots=self.authorized_knowledge_base_snapshot_service,
+                    registry=self.scope_registry_provider,
+                ),
+            )
+            if settings.flags.multi_goal_order_lookup_v1:
+                from app.application.goal_business_lookup_tool import GoalBusinessLookupTool
+                from app.application.goal_database_query_access import (
+                    GoalDatabaseQueryAccessFactory,
+                )
+
+                self.goal_database_query_access_factory = GoalDatabaseQueryAccessFactory(
+                    database_access_factory,
+                    registry=self.scope_registry_provider,
+                    databases=app_config.databases,
+                )
+                goal_tools += (
+                    GoalBusinessLookupTool(
+                        self.db_service,
+                        access_factory=self.goal_database_query_access_factory,
+                        query_slots=database_query_slots,
+                    ),
+                )
+            if settings.flags.kb_document_catalog_goal_v1:
+                goal_tools += (
+                    GoalKnowledgeCatalogTool(
+                        knowledge_execution_tool,
+                        snapshots=self.authorized_knowledge_base_snapshot_service,
+                        registry=self.scope_registry_provider,
+                        topic_review_reader=self.knowledge_base_business_date_review_store,
+                    ),
+                )
+            if settings.flags.kb_document_full_text_goal_v1:
+                from app.application.goal_knowledge_full_text_tool import GoalKnowledgeFullTextTool
+                from app.application.knowledge_revision_full_text import (
+                    KnowledgeRevisionFullTextReader,
+                )
+
+                if (
+                    self.knowledge_base_version_store is None
+                    or self.knowledge_base_business_date_review_store is None
+                    or self.authorized_knowledge_base_snapshot_service is None
+                    or self.file_store is None
+                ):
+                    raise RuntimeError("KB revision full-text prerequisites unavailable")
+                self.knowledge_revision_full_text_reader = KnowledgeRevisionFullTextReader(
+                    versions=self.knowledge_base_version_store,
+                    blobs=self.file_store,
+                    snapshots=self.authorized_knowledge_base_snapshot_service,
+                    access_tool=knowledge_execution_tool,
+                )
+                goal_tools += (
+                    GoalKnowledgeFullTextTool(
+                        knowledge_execution_tool,
+                        snapshots=self.authorized_knowledge_base_snapshot_service,
+                        registry=self.scope_registry_provider,
+                        revision_reader=self.knowledge_revision_full_text_reader,
+                    ),
+                )
+        self.plan_executor = PlanExecutor(
+            execution_tools,
+            goal_tools=goal_tools,
+            goal_execution_enabled=settings.flags.multi_goal_execution_v1,
+        )
+        self.goal_orchestration_runtime = None
+        if settings.flags.multi_goal_execution_v1:
+            from app.application.current_orchestration_runtime import CurrentOrchestrationRuntime
+            from app.application.multi_goal_route_plan_validator import MultiGoalRoutePlanValidator
+
+            self.goal_orchestration_runtime = CurrentOrchestrationRuntime(
+                self.plan_executor,
+                goal_resolver=self.goal_execution_resolver,
+                goal_validator=MultiGoalRoutePlanValidator(self.goal_registry),
+                goal_continuations=self.goal_continuation_store,
+                business_date_reader=(
+                    self.knowledge_base_business_date_review_store
+                    if settings.flags.kb_business_date_review_v1
+                    else None
+                ),
+                topic_review_reader=(
+                    self.knowledge_base_business_date_review_store
+                    if settings.flags.kb_document_topics_v1
+                    else None
+                ),
+            )
         # EE-06: contract-only Evidence ingress. It receives the already sealed
         # ExecutionResultBatch and never imports or calls tools/data providers.
         self.evidence_ingress = EvidenceAssembler(default_normalizer_registry())
         self.evidence_assembler = self.evidence_ingress
+        self.web_search_primary_factory = None
+        if settings.flags.web_search_v1:
+            from app.application.web_search_primary import WebSearchPrimary
+
+            def build_web_search_primary(*, network, network_context):
+                snapshot = network.models.load(network_context.model_access_release_id)
+                search = snapshot.release.search_service
+                connection = next(
+                    (
+                        item
+                        for item in snapshot.release.connections
+                        if search is not None and item.connection_id == search.connection_id
+                    ),
+                    None,
+                )
+                if connection is None:
+                    raise RuntimeError("web search connection is unavailable")
+                if connection.adapter_id == "so_browser":
+                    from app.infrastructure.web_search.so_browser import SoBrowserSearchProvider
+
+                    provider = SoBrowserSearchProvider()
+                elif connection.adapter_id == "bing_browser":
+                    from app.infrastructure.web_search.bing_browser import BingBrowserSearchProvider
+
+                    provider = BingBrowserSearchProvider()
+                else:
+                    raise RuntimeError("web search adapter is unavailable")
+                return WebSearchPrimary(
+                    registry=self.agent_run_registry,
+                    evidence_assembler=self.evidence_ingress,
+                    provider=provider,
+                    network=network,
+                    network_context=network_context,
+                    enabled=lambda: get_settings().flags.web_search_v1,
+                    runtime_data_profile_id=str(
+                        app_config.analytics.get("source_profile") or "smoke"
+                    ),
+                )
+
+            self.web_search_primary_factory = build_web_search_primary
+        knowledge_analysis = None
+        knowledge_strategy = None
+        knowledge_verifier = None
+        self.goal_knowledge_strategy = None
+        self.goal_knowledge_verifier = None
+        self.goal_analysis_budget = None
+        if settings.flags.knowledge_semantic_analysis_v1:
+            from app.infrastructure.llm.factory import build_knowledge_semantic_completion
+            from app.application.knowledge_semantic_analysis import (
+                KnowledgeQuestionAnswerStrategy,
+                KnowledgeSemanticEntailmentVerifier,
+            )
+            from app.application.claim_verifier_v2 import ClaimVerifierV2
+            from app.application.fixed_e0_primary_runtime import BatchFirstDocumentAnalysis
+            from app.domain.agent_run.analysis import AnalysisBudget
+
+            knowledge_completion = build_knowledge_semantic_completion(settings, app_config)
+            if knowledge_completion is None:
+                raise RuntimeError("knowledge semantic Analysis provider is unavailable")
+            knowledge_strategy = KnowledgeQuestionAnswerStrategy(knowledge_completion)
+            self.goal_knowledge_strategy = knowledge_strategy
+            self.goal_knowledge_verifier = KnowledgeSemanticEntailmentVerifier(knowledge_completion)
+            self.goal_analysis_budget = AnalysisBudget(
+                max_claims=256,
+                max_comparison_cells=4096,
+                max_output_tokens=8192,
+                max_duration_ms=90_000,
+            )
+            knowledge_verifier = ClaimVerifierV2(
+                semantic_verifier=self.goal_knowledge_verifier,
+                max_semantic_concurrency=3,
+            )
+            knowledge_analysis = BatchFirstDocumentAnalysis(
+                knowledge_strategy=knowledge_strategy,
+                verifier=knowledge_verifier,
+                budget=self.goal_analysis_budget,
+            )
         self.fixed_e0_chat_primary = None
         if settings.flags.skill_fixed_e0_chat_primary_v1:
             from app.application.current_orchestration_runtime import CurrentOrchestrationRuntime
@@ -1538,9 +1866,11 @@ class Container:
                 catalog_provider=catalog_provider,
                 source_capability_reader=self.agent_run_registry,
                 flags=settings.flags,
+                multi_kb_rerank_strategy=self.retrieval_service.multi_kb_rerank_strategy,
             )
             primary = build_fixed_e0_primary_runtime(
                 flags=settings.flags,
+                analysis_service=knowledge_analysis,
                 macro_runtime_factory=macro_runtime_factory,
                 orchestration_runtime=CurrentOrchestrationRuntime(self.plan_executor),
                 evidence_assembler=self.evidence_ingress,
@@ -1549,6 +1879,7 @@ class Container:
                         policy_snapshot_version=runtime_ref.policy_snapshot_version
                     )
                 ),
+                observability_sink=self.observability_sink,
             )
             if primary is None:
                 raise RuntimeError("Fixed E0 cockpit primary is unavailable")
@@ -1696,6 +2027,18 @@ class Container:
                 attachment_primary_profiles
             )
         self.document_rag_primary_runtime = None
+        self.governed_record_lookup_primary = None
+        self.governed_knowledge_record_primary = None
+        if settings.flags.governed_record_lookup_v1:
+            from app.application.governed_record_lookup_primary import GovernedRecordLookupPrimary
+
+            self.governed_record_lookup_primary = GovernedRecordLookupPrimary(
+                db_service=self.db_service,
+                access_factory=database_access_factory,
+                query_slots=database_query_slots,
+                evidence_assembler=self.evidence_ingress,
+                observability_sink=self.observability_sink,
+            )
         if settings.flags.document_rag_primary_v1:
             from app.application.analysis_passive_shadow import AnalysisPassiveShadow
             from app.application.analysis_shadow_runner import AnalysisShadowRunner
@@ -1727,6 +2070,9 @@ class Container:
             primary_analysis = AnalysisPassiveShadow(
                 execution_evidence_shadow=primary_execution_evidence,
                 runner=AnalysisShadowRunner(
+                    knowledge_strategy=knowledge_strategy,
+                    verifier=knowledge_verifier,
+                    max_duration_ms=90_000 if knowledge_strategy is not None else 15_000,
                     delivery_shadow=DeliveryShadowV1(
                         observability_sink=self.observability_sink,
                         planner=DeterministicDeliveryPlannerV1(
@@ -1743,6 +2089,47 @@ class Container:
                 server_citation_catalog_store=self.server_citation_catalog_store,
             )
             self.document_rag_primary_runtime = DocumentRagPrimaryRuntime(primary_analysis)
+        if settings.flags.governed_knowledge_record_composite_v1:
+            from app.application.governed_knowledge_record_composite_primary import (
+                GovernedKnowledgeRecordCompositePrimary,
+            )
+            from app.application.knowledge_record_analysis_strategy import (
+                KnowledgeRecordAnalysisStrategy,
+            )
+            from app.application.business_record_data_view_projector import (
+                BusinessRecordDataViewProjector,
+            )
+
+            self.governed_knowledge_record_primary = GovernedKnowledgeRecordCompositePrimary(
+                db_service=self.db_service,
+                access_factory=database_access_factory,
+                query_slots=database_query_slots,
+                retrieval_service=self.retrieval_service,
+                membership_verifier=self.knowledge_base_evidence_membership_verifier,
+                evidence_assembler=self.evidence_ingress,
+                observability_sink=self.observability_sink,
+                analysis_runner=AnalysisShadowRunner(
+                    strategy=KnowledgeRecordAnalysisStrategy(
+                        knowledge_strategy=KnowledgeQuestionAnswerStrategy(
+                            knowledge_completion,
+                            allow_business_records=True,
+                        ),
+                    ),
+                    verifier=ClaimVerifierV2(
+                        semantic_verifier=KnowledgeSemanticEntailmentVerifier(
+                            knowledge_completion,
+                            allow_business_records=True,
+                        ),
+                        max_semantic_concurrency=3,
+                    ),
+                    max_duration_ms=90_000,
+                    data_view_projector=BusinessRecordDataViewProjector(),
+                    delivery_shadow=DeliveryShadowV1(
+                        observability_sink=self.observability_sink,
+                        require_knowledge_base_lineage=True,
+                    ),
+                ),
+            )
         self.evidence_sufficiency_judge = EvidenceSufficiencyJudge()
         self.delta_replanner = DeltaReplanner()
         self.claim_builder = ClaimBuilder()
@@ -1755,6 +2142,78 @@ class Container:
 
         self.report_store = SqliteReportStore(report_sessions)
         self.report_schedule_store = SqliteReportScheduleStore(report_sessions)
+        self.goal_report_artifact_scope_checker = None
+        goal_report_audit_sink = None
+        if settings.flags.multi_goal_report_artifact_v1:
+            from app.application.effective_capability_service import EffectiveCapabilityService
+            from app.application.goal_report_artifact_scope_checker import (
+                CurrentGoalReportArtifactScopeChecker,
+            )
+            from app.infrastructure.persistence.identity_store import IdentityStore
+            from app.infrastructure.persistence.sqlite_resource_authorization_store import (
+                SqliteResourceAuthorizationStore,
+            )
+
+            goal_report_identities = IdentityStore(report_sessions)
+            goal_report_resources = SqliteResourceAuthorizationStore(
+                report_sessions,
+                canonical_organization_id=settings.canonical_organization_id,
+                enterprise_resource_authorization_enabled=settings.flags.enterprise_resource_authorization_v1,
+                database_source_ids=tuple(
+                    source.source_id
+                    for source in self.database_authorization_sources
+                    if source.status == "enabled"
+                ),
+            )
+            self.goal_report_artifact_scope_checker = CurrentGoalReportArtifactScopeChecker(
+                effective_capability_service=EffectiveCapabilityService(goal_report_identities),
+                identity_reader=goal_report_identities,
+                resource_reader=goal_report_resources,
+                runtime_snapshot_provider=self.runtime_snapshot_provider,
+                registry_provider=self.scope_registry_provider,
+                snapshot_source=self.authorized_knowledge_base_snapshot_source,
+                document_reader=self.knowledge_base_change_store,
+                catalog=self.query_catalog,
+                databases=app_config.databases,
+            )
+            if self.outbox is not None:
+                from app.domain.observability.models import AuditRecord
+
+                def goal_report_audit_sink(request, result, actor):
+                    grant = request.composite.grant
+                    if (
+                        result.request_id,
+                        result.trace_id,
+                        result.report_goal_id,
+                        actor.actor_id,
+                    ) != (
+                        grant.request_id,
+                        grant.trace_id,
+                        request.report_goal_id,
+                        grant.actor_id,
+                    ):
+                        raise ValueError("GOAL_REPORT_AUDIT_IDENTITY_MISMATCH")
+                    record = AuditRecord(
+                        request_id=grant.request_id,
+                        workspace_trace_id=grant.trace_id,
+                        db_slot="goal_report",
+                        query_id=request.report_goal_id,
+                        release_id=grant.release_id,
+                        source_version=request.content_hash,
+                        query_type="goal_report_artifact",
+                        slot_keys=["report_goal_id"],
+                        outcome=(
+                            "ok"
+                            if result.outcome == "ready"
+                            else "denied"
+                            if result.outcome == "refused"
+                            else "error"
+                        ),
+                        reason=f"{result.outcome}:{result.reason_code}",
+                        latency_ms=0,
+                    )
+                    self.outbox.enqueue("audit", record.model_dump(mode="json"))
+
         self.report_service = ReportService(
             self.report_store,
             analytics=SmokeAnalyticsPlanExecutor(business_analytics_db),
@@ -1762,6 +2221,9 @@ class Container:
             source_profile=str(app_config.analytics.get("source_profile") or "smoke"),
             source_name=str(app_config.analytics.get("source_name") or "Sales Smoke Dataset"),
             source_limitations=list(app_config.analytics.get("source_limitations") or []),
+            goal_report_artifact_enabled=settings.flags.multi_goal_report_artifact_v1,
+            goal_report_scope_checker=self.goal_report_artifact_scope_checker,
+            goal_report_audit_sink=goal_report_audit_sink,
             delivery_snapshot_projector=ReportDeliverySnapshotProjectorV1(
                 governed_narratives_enabled=settings.flags.governed_report_narratives_v1
             ),
@@ -1969,7 +2431,39 @@ class Container:
             markdown_chunk_overlap_chars=settings.markdown_chunk_overlap_chars,
         )
         if self.knowledge_base_release_pipeline_enabled:
-            from app.application.index_rebuild_service import KnowledgeBaseCandidateIndexBuilder
+            from app.application.index_rebuild_service import (
+                FrozenSnapshotCandidateIndexBuilderFactory,
+                KnowledgeBaseCandidateIndexBuilder,
+            )
+            from app.application.embedding_snapshot_readiness import (
+                KnowledgeBaseEmbeddingSnapshotReadiness,
+            )
+            from app.application.effective_capability_service import EffectiveCapabilityService
+            from app.application.knowledge_base_model_task_scope import (
+                KnowledgeBaseCandidateDocumentModelScopeFactory,
+            )
+            from app.application.knowledge_base_profile_model_scope import (
+                FrozenSnapshotProfileIndexBuilderFactory,
+            )
+            from app.application.model_access_service import FrozenEmbeddingSnapshotResolver
+            from app.application.model_access_runtime import (
+                ModelAccessRuntime,
+                PurposeModelUnavailable,
+            )
+            from app.application.runtime_snapshot_provider import _version
+            from app.domain.network_policy.contracts import SourceVersionRefV1
+            from app.domain.network_policy.targets import DestinationDenied
+            from app.infrastructure.ocr.model_access_engine import PublishedGlmOcrEngine
+            from app.infrastructure.model_access_secrets import ModelAccessCipher
+            from app.infrastructure.persistence.identity_store import IdentityStore
+            from app.infrastructure.persistence.sqlite_model_access_store import (
+                ModelAccessScope,
+                SQLiteModelAccessStore,
+            )
+            from app.infrastructure.persistence.sqlite_network_policy_store import (
+                NetworkPolicyScope,
+                SQLiteNetworkPolicyStore,
+            )
 
             if (
                 self.knowledge_base_version_store is None
@@ -1988,6 +2482,179 @@ class Container:
                 embedding_fingerprint=self.knowledge_base_workflow_embedding_fingerprint,
                 clock=lambda: datetime.now(UTC),
             )
+            model_access_store = SQLiteModelAccessStore(
+                session_factory,
+                ModelAccessCipher(
+                    getattr(
+                        settings,
+                        "model_access_encryption_key",
+                        SecretStr(""),
+                    ).get_secret_value(),
+                    settings.model_access_encryption_key_id,
+                ),
+            )
+            model_access_scope = ModelAccessScope(
+                settings.canonical_organization_id,
+                str(app_config.analytics.get("source_profile") or "smoke"),
+            )
+            frozen_embedding_snapshots = FrozenEmbeddingSnapshotResolver(
+                model_access_store,
+                model_access_scope,
+                settings.model_access_destinations,
+            )
+
+            def active_embedding_snapshot_matches(snapshot_id, network_mode):
+                state = model_access_store.get_state(model_access_scope)
+                if state.get("active_release_id") != snapshot_id:
+                    return False
+                frozen_embedding_snapshots.resolve(snapshot_id, network_mode)
+                return True
+
+            candidate_model_runtime = ModelAccessRuntime(
+                model_access_store,
+                model_access_scope,
+                settings.model_access_destinations,
+            )
+            network_policy_scope = NetworkPolicyScope(
+                settings.canonical_organization_id,
+                _version(
+                    "data-profile",
+                    {
+                        "source_profile": str(
+                            app_config.analytics.get("source_profile") or ""
+                        ).strip(),
+                        "source_name": app_config.analytics.get("source_name"),
+                        "source_limitations": app_config.analytics.get("source_limitations", []),
+                    },
+                ),
+            )
+            candidate_identities = IdentityStore(session_factory)
+            candidate_capabilities = EffectiveCapabilityService(candidate_identities)
+
+            def current_candidate_document_task(task):
+                knowledge_base = self.kb_registry.get(task.kb_id)
+                content = self.knowledge_base_version_store.get_content_version(
+                    task.kb_id,
+                    task.content_version_id,
+                )
+                if (
+                    knowledge_base is None
+                    or knowledge_base.active_release_id != task.expected_state.active_release_id
+                    or knowledge_base.row_version != task.expected_state.row_version
+                    or content is None
+                    or content.manifest_hash != task.content_manifest_hash
+                ):
+                    return None
+                member = next(
+                    (
+                        item
+                        for item in content.manifest
+                        if item.enabled
+                        and item.document_id == task.document_id
+                        and item.revision_id == task.revision_id
+                        and item.content_hash == task.source.content_hash
+                    ),
+                    None,
+                )
+                revision = self.knowledge_base_version_store.get_revision(
+                    task.kb_id,
+                    task.revision_id,
+                )
+                if (
+                    member is None
+                    or revision is None
+                    or revision.document_id != task.document_id
+                    or revision.content_hash != task.source.content_hash
+                ):
+                    return None
+                return task
+
+            def candidate_document_scope(binding, snapshot):
+                if snapshot.binding != binding:
+                    raise RuntimeError("candidate embedding snapshot binding changed")
+                publication = candidate_model_runtime.load(binding.model_access_snapshot_id)
+                method = "intranet" if binding.network_mode == "intranet" else "cloud"
+                try:
+                    ocr_connection, ocr_model, ocr_purpose = publication.model_binding(
+                        "ocr", method
+                    )
+                    ocr_policy_binding = next(
+                        item
+                        for item in publication.policy_bindings(method)
+                        if item.purpose == "ocr"
+                    )
+                    ocr_destination = candidate_model_runtime.destination(ocr_connection)
+                except (PurposeModelUnavailable, DestinationDenied, StopIteration):
+                    ocr_connection = ocr_model = ocr_purpose = None
+                    ocr_policy_binding = ocr_destination = None
+
+                def ocr_provider(task, authorize):
+                    if (
+                        ocr_connection is None
+                        or ocr_model is None
+                        or ocr_purpose is None
+                        or ocr_destination is None
+                    ):
+                        raise RuntimeError("candidate OCR model is unavailable")
+                    return PublishedGlmOcrEngine(
+                        ocr_connection,
+                        ocr_model,
+                        ocr_purpose,
+                        ocr_destination,
+                        source=SourceVersionRefV1(
+                            kind="document",
+                            source_id=task.source.source_id,
+                            version=task.source.version,
+                            content_hash=task.source.content_hash,
+                        ),
+                        secret=lambda: candidate_model_runtime.secret(publication, ocr_connection),
+                        authorize=authorize,
+                        max_file_size_bytes=settings.ocr_max_file_size_bytes,
+                    )
+
+                return KnowledgeBaseCandidateDocumentModelScopeFactory(
+                    store=SQLiteNetworkPolicyStore(session_factory),
+                    scope=network_policy_scope,
+                    embedding_binding=snapshot.policy_binding,
+                    current_actor=candidate_capabilities.resolve_actor,
+                    current_auth_session=candidate_identities.get_session,
+                    current_document_task=current_candidate_document_task,
+                    provider_factory=lambda _task, authorize: snapshot.provider(authorize),
+                    ocr_binding=ocr_policy_binding,
+                    ocr_provider_factory=(ocr_provider if ocr_policy_binding is not None else None),
+                    clock=lambda: datetime.now(UTC),
+                )
+
+            self.knowledge_base_candidate_index_builder_factory = (
+                FrozenSnapshotCandidateIndexBuilderFactory(
+                    version_store=self.knowledge_base_version_store,
+                    blob_store=self.file_store,
+                    ingestion_service=self.ingestion_service,
+                    vector_store=self.vector_store,
+                    artifact_store=self.knowledge_base_candidate_artifact_reader,
+                    id_factory=lambda prefix: f"{prefix}-{uuid4().hex}",
+                    snapshot_resolver=frozen_embedding_snapshots,
+                    document_model_scope_factory_for_snapshot=candidate_document_scope,
+                    clock=lambda: datetime.now(UTC),
+                )
+            )
+            self.knowledge_base_profile_index_builder_factory = (
+                FrozenSnapshotProfileIndexBuilderFactory(
+                    version_store=self.knowledge_base_version_store,
+                    registry=self.kb_registry,
+                    publisher=self.knowledge_base_profile_index_artifact_store,
+                    snapshot_resolver=frozen_embedding_snapshots,
+                    network_policy_store=SQLiteNetworkPolicyStore(session_factory),
+                    network_policy_scope=network_policy_scope,
+                    current_actor=candidate_capabilities.resolve_actor,
+                    current_auth_session=candidate_identities.get_session,
+                    clock=lambda: datetime.now(UTC),
+                )
+            )
+            self.embedding_snapshot_readiness = KnowledgeBaseEmbeddingSnapshotReadiness(
+                version_store=self.knowledge_base_version_store,
+                artifact_reader=self.knowledge_base_candidate_artifact_reader,
+            )
             self.knowledge_base_operations_service = KnowledgeBaseOperationsService(
                 change_store=self.knowledge_base_change_store,
                 release_store=self.knowledge_base_version_store,
@@ -1995,6 +2662,7 @@ class Container:
                 release_validator=self.knowledge_base_release_validator,
                 authorizer=RegistryKnowledgeBaseOperationsAuthorizer(self.kb_registry),
                 profile_index_builder=self.knowledge_base_profile_index_builder,
+                profile_index_builder_factory=(self.knowledge_base_profile_index_builder_factory),
                 profile_index_authorizer=self.knowledge_base_workflow_authorizer,
                 profile_index_embedding_fingerprint=(
                     self.knowledge_base_workflow_embedding_fingerprint
@@ -2003,10 +2671,17 @@ class Container:
                 workflow_authorizer=self.knowledge_base_workflow_authorizer,
                 profile_workflow=self.knowledge_base_version_store,
                 candidate_index_builder=self.knowledge_base_candidate_index_builder,
+                candidate_index_builder_factory=(
+                    self.knowledge_base_candidate_index_builder_factory
+                ),
+                active_model_snapshot_validator=active_embedding_snapshot_matches,
                 release_builder=self.knowledge_base_release_builder,
                 profile_suggester=self.knowledge_base_profile_suggester,
                 legacy_baseline_importer=self.knowledge_base_legacy_import_service,
                 document_artifact_reader=self.knowledge_base_candidate_artifact_reader,
+                business_date_review_store=self.knowledge_base_business_date_review_store,
+                business_date_review_enabled=settings.flags.kb_business_date_review_v1,
+                document_topic_review_enabled=settings.flags.kb_document_topics_v1,
                 id_factory=lambda: uuid4().hex,
             )
 
@@ -2063,7 +2738,7 @@ class Container:
             return RetrievalIndexBinding(collection=_COLLECTION, index_version=None)
         active = self.index_registry.resolve_active_version(
             kb_id,
-            current_fingerprint=self.embedding_fingerprint,
+            current_fingerprint=embedding_fingerprint(self.embedding_provider),
         )
         if active is None:
             return RetrievalIndexBinding(collection=_COLLECTION, index_version=None)

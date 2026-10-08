@@ -33,6 +33,15 @@ from app.domain.reporting.snapshot import (
 )
 from app.domain.reporting.snapshot_v3 import ReportSnapshotV3
 from app.domain.reporting.snapshot_v4 import ReportSnapshotV4
+from app.domain.reporting.goal_report_artifact import (
+    GoalReportArtifactRequestV1,
+    GoalReportArtifactResultV1,
+)
+from app.application.effective_capability_service import AuthorizationContext
+from app.application.goal_report_artifact_service import (
+    GoalReportArtifactScopeCheckerV1,
+    GoalReportArtifactServiceV1,
+)
 from app.domain.reporting.template_registry import ReportTemplateRegistry
 from app.infrastructure.persistence.sqlite_report_store import SqliteReportStore
 from app.application.report_version_service import (
@@ -106,6 +115,9 @@ class ReportService:
         source_name: str = "Sales Smoke Dataset",
         source_limitations: list[str] | None = None,
         delivery_snapshot_projector: ReportDeliverySnapshotProjectorPort | None = None,
+        goal_report_artifact_enabled: bool = False,
+        goal_report_scope_checker: GoalReportArtifactScopeCheckerV1 | None = None,
+        goal_report_audit_sink=None,
     ) -> None:
         self._store = store
         self._analytics = analytics or SmokeAnalyticsPlanExecutor()
@@ -117,10 +129,42 @@ class ReportService:
         self._source_limitations = list(source_limitations or [])
         self._delivery_snapshot_projector = delivery_snapshot_projector
         self._versions_v4 = ReportVersionService(store)
+        self._goal_report_artifacts = GoalReportArtifactServiceV1(
+            store,
+            enabled=goal_report_artifact_enabled,
+            scope_checker=goal_report_scope_checker,
+            clock=self._clock,
+            audit_sink=goal_report_audit_sink,
+        )
         # The legacy ReportJob table has no verified_snapshot_id column. Keep
         # this short-lived hand-off in memory until a separately reviewed
         # Alembic migration introduces durable VAS report jobs.
         self._verified_jobs: dict[str, tuple[VerifiedReportJob, VerifiedAnalysisSnapshot, str]] = {}
+
+    def create_goal_report_html(
+        self,
+        request: GoalReportArtifactRequestV1,
+        actor: AuthorizationContext,
+        *,
+        remaining_duration_seconds: float = 10,
+    ) -> GoalReportArtifactResultV1:
+        return self._goal_report_artifacts.create(
+            request,
+            actor,
+            remaining_duration_seconds=remaining_duration_seconds,
+        )
+
+    def read_goal_report_html(
+        self,
+        report_snapshot_id: str,
+        actor: AuthorizationContext,
+        *,
+        action: str = "report.preview",
+        format: str = "html",
+    ):
+        return self._goal_report_artifacts.read(
+            report_snapshot_id, actor, action=action, format=format
+        )
 
     def save_from_answer_view(
         self,

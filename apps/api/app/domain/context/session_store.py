@@ -57,6 +57,7 @@ class StartedConversationTurn:
     context_history: list[ChatTurn]
     session_revision: int
     idempotent_retry: bool = False
+    history_messages: tuple[StoredConversationMessage, ...] = ()
 
 
 @dataclass(frozen=True, slots=True)

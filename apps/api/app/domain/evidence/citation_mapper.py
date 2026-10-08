@@ -12,9 +12,68 @@ from app.domain.agent_run.execution_result import (
     DocumentExcerpt,
 )
 from app.domain.retrieval.evidence import EvidenceItem
+from app.domain.agent_run.delivery_v1 import CitationCatalogItemV1
+from app.domain.agent_run.execution_result import SourceProvenance
+from app.domain.evidence.candidates import DocumentSupportContent
+from app.domain.query_routing.hashing import canonical_sha256
 
 _PREVIEW_LIMIT = 160
 _DB_PREVIEW_LIMIT = 240
+
+
+def document_citation_item(
+    *,
+    evidence_id: str,
+    evidence_hash: str,
+    content: DocumentSupportContent,
+    provenance: tuple[SourceProvenance, ...],
+    require_lineage: bool = False,
+) -> CitationCatalogItemV1:
+    """One Evidence-owned document locator for old and Goal-only paths."""
+    lineage = content.knowledge_base_lineage
+    if require_lineage and lineage is None:
+        raise ValueError("every document citation requires exact lineage")
+    if lineage is not None:
+        if (
+            content.knowledge_base_id != lineage.kb_id
+            or content.file_id != lineage.document_id
+            or content.source_type != lineage.source_kind
+        ):
+            raise ValueError("server Citation lineage document binding mismatch")
+        expected_index_version = (
+            lineage.document_index_version_id
+            if lineage.source_kind == "chunk"
+            else lineage.table_fact_index_version_id
+        )
+        if not any(
+            source.document_id == lineage.document_id
+            and source.index_version == expected_index_version
+            for source in provenance
+        ):
+            raise ValueError("server Citation lineage provenance binding mismatch")
+    fields = {
+        "file_id": content.file_id,
+        "file_name": content.file_name,
+        "page": content.page,
+        "table_id": content.table_id,
+        "source_span": content.source_span,
+        "preview_text": content.text[:1_000],
+        "score": content.retrieval_score,
+    }
+    return CitationCatalogItemV1(
+        evidence_id=evidence_id,
+        citation_id="citation-"
+        + canonical_sha256(
+            {
+                "evidence_id": evidence_id,
+                "evidence_hash": evidence_hash,
+                "source_type": content.source_type,
+                "locator": fields,
+            }
+        )[:24],
+        source_type=content.source_type,
+        **fields,
+    )
 
 
 class CitationProjection(BaseModel):
