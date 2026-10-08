@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from datetime import UTC, datetime
+import logging
 import time
 from typing import Any
 
@@ -23,10 +24,6 @@ from app.application.authorized_resource_catalog import (
     ResourceCatalogError,
     is_active_index_version,
 )
-from app.application.knowledge_base_reranker import (
-    KnowledgeBaseReranker,
-    KnowledgeBaseRerankerError,
-)
 from app.application.knowledge_base_semantic_selector import (
     KnowledgeBaseSemanticSelector,
     KnowledgeBaseSemanticSelectorError,
@@ -45,8 +42,13 @@ from app.domain.agent_run.resource_selection import (
 from app.domain.agent_run.execution_result import ArtifactRef
 from app.domain.knowledge_base.snapshots import AuthorizedKnowledgeBaseCatalogSnapshot
 from app.domain.knowledge_base.registry import KnowledgeBase
+from app.domain.skill_runtime.knowledge_scope import KnowledgeSkillScopeV1, KnowledgeSkillSourceV1
 from app.domain.query_routing.query_envelope import QueryEnvelope, ResourceSelectionMode
-from app.domain.query_routing.scope_grant import AuthorizedScopeGrant
+from app.domain.query_routing.scope_grant import (
+    AuthorizedScopeGrant,
+    has_structured_file_lookup_binding,
+    has_knowledge_record_composite_binding,
+)
 from app.domain.query_routing.scope_registry_provider import (
     ScopeRegistryContext,
     ScopeRegistryProvider,
@@ -55,6 +57,7 @@ from app.domain.query_routing.scope_registry_provider import (
 )
 
 ALL_AUTHORIZED_MAX_SELECTED = 10
+logger = logging.getLogger(__name__)
 
 
 class AuthorizedResourceRoutingError(ValueError):
@@ -85,6 +88,62 @@ class ResourceRoutingDecision(BaseModel):
     auth_session_id: str | None = Field(default=None, exclude=True)
     identity_version: str | None = Field(default=None, exclude=True)
 
+    def to_knowledge_scope(
+        self,
+        *,
+        grant: AuthorizedScopeGrant,
+        envelope: QueryEnvelope,
+    ) -> KnowledgeSkillScopeV1:
+        """Bind the sealed selection to its original parent authority."""
+        if (
+            self.scope_grant != grant
+            or self.auth_session_id != envelope.actor_context.auth_session_id
+            or self.identity_version != envelope.actor_context.identity_version
+            or grant.actor_id != envelope.actor_context.actor_id
+            or grant.role != envelope.actor_context.role
+            or grant.request_id != envelope.request_context.request_id
+            or grant.trace_id != envelope.request_context.trace_id
+            or self.plan.request_id != grant.request_id
+            or self.plan.trace_id != grant.trace_id
+            or self.plan.scope_grant_id != grant.grant_id
+            or self.plan.scope_grant_hash != grant.grant_hash
+        ):
+            raise AuthorizedResourceRoutingError("RESOURCE_ROUTING_SCOPE_MISMATCH")
+        by_kb = {binding.kb_id: binding for binding in self.selected_source_bindings}
+        if (
+            len(by_kb) != len(self.selected_source_bindings)
+            or set(by_kb) != set(self.plan.selected_resource_ids)
+            or any(
+                candidate.resource_id not in by_kb
+                or candidate.source_id != by_kb[candidate.resource_id].source_id
+                for candidate in self.plan.candidates
+            )
+        ):
+            raise AuthorizedResourceRoutingError("RESOURCE_ROUTING_SCOPE_MISMATCH")
+        try:
+            scope = KnowledgeSkillScopeV1(
+                grant=grant,
+                snapshot=self.knowledge_base_snapshot,
+                sources=tuple(
+                    KnowledgeSkillSourceV1(
+                        source_id=by_kb[kb].source_id,
+                        kb_id=kb,
+                        document_ids=by_kb[kb].document_ids,
+                    )
+                    for kb in self.plan.selected_resource_ids
+                ),
+                auth_session_id=self.auth_session_id,
+                identity_version=self.identity_version,
+            )
+        except (ValueError, KeyError) as exc:
+            raise AuthorizedResourceRoutingError("RESOURCE_ROUTING_SCOPE_INVALID") from exc
+        requested = envelope.requested_resources
+        if requested.selection_mode == "scoped" and not {
+            item.kb_id for item in scope.sources
+        } <= set(requested.knowledge_base_ids):
+            raise AuthorizedResourceRoutingError("RESOURCE_ROUTING_SCOPE_MISMATCH")
+        return scope
+
 
 class AuthorizedResourceRoutingService:
     """Bind one verified RoutePlan/ScopeGrant to a bounded retrieval subset."""
@@ -104,7 +163,6 @@ class AuthorizedResourceRoutingService:
         selector: AuthorizedResourceSelector | None = None,
         semantic_routing_enabled: bool = False,
         semantic_selector: KnowledgeBaseSemanticSelector | None = None,
-        reranker: KnowledgeBaseReranker | None = None,
         eligible_knowledge_base_resolver: EligibleKnowledgeBaseResolver | None = None,
     ) -> None:
         self._registry_provider = registry_provider
@@ -129,7 +187,6 @@ class AuthorizedResourceRoutingService:
         self._selector = selector or AuthorizedResourceSelector()
         self._semantic_routing_enabled = semantic_routing_enabled
         self._semantic_selector = semantic_selector
-        self._reranker = reranker
         self._eligible_knowledge_base_resolver = eligible_knowledge_base_resolver
 
     def select(
@@ -148,15 +205,7 @@ class AuthorizedResourceRoutingService:
         knowledge_goal_requested = any(
             goal.goal_type == "knowledge.question_answer" for goal in plan.goals
         )
-        structured_business_lookup = (
-            any(goal.goal_type == "business.order.lookup" for goal in plan.goals)
-            and not knowledge_goal_requested
-            and bool(
-                envelope.requested_resources.knowledge_base_ids
-                or envelope.requested_resources.document_ids
-                or envelope.requested_resources.attachment_refs
-            )
-        )
+        structured_business_lookup = has_structured_file_lookup_binding(grant)
         if not knowledge_goal_requested and not structured_business_lookup:
             raise AuthorizedResourceRoutingError("RESOURCE_ROUTING_KNOWLEDGE_GOAL_MISSING")
         if (
@@ -298,10 +347,20 @@ class AuthorizedResourceRoutingService:
             )
         active_resource_ids = tuple(descriptor.resource_id for descriptor in descriptors)
         requested_ids = active_resource_ids if hard_scope else ()
+        knowledge_queries = tuple(
+            goal.standalone_query
+            for goal in plan.goals
+            if goal.goal_type == "knowledge.question_answer"
+        )
+        selection_query = (
+            "\n".join(knowledge_queries)
+            if has_knowledge_record_composite_binding(grant) and knowledge_queries
+            else plan.query_resolution.effective_query
+        )
         signals = (
             ResourceSelectionSignals()
             if self._semantic_routing_enabled or selection_mode == "all_authorized"
-            else _signals_from_route(plan.query_resolution.effective_query, descriptors)
+            else _signals_from_route(selection_query, descriptors)
         )
         has_unready_resource = capture is None and any(
             not is_active_index_version(index_version) for index_version in versions.values()
@@ -327,18 +386,38 @@ class AuthorizedResourceRoutingService:
         )
         ranked_candidates: tuple[AuthorizedResourceRankSeed, ...] | None = None
         selector_version = None
+        semantic_degraded = False
         if self._semantic_routing_enabled:
-            ranked_candidates = (
-                self._semantic_ranked_candidates(
-                    capture=capture,
-                    allowed_kb_ids=active_resource_ids,
-                    query=plan.query_resolution.effective_query,
-                    max_selected=max_selected,
+            try:
+                ranked_candidates = (
+                    self._semantic_ranked_candidates(
+                        capture=capture,
+                        allowed_kb_ids=active_resource_ids,
+                        query=selection_query,
+                        max_selected=max_selected,
+                    )
+                    if active_resource_ids
+                    else ()
                 )
-                if active_resource_ids
-                else ()
-            )
-            selector_version = AUTHORIZED_RESOURCE_SEMANTIC_SELECTOR_VERSION
+                selector_version = AUTHORIZED_RESOURCE_SEMANTIC_SELECTOR_VERSION
+            except AuthorizedResourceRoutingError as exc:
+                if exc.code not in {
+                    "KNOWLEDGE_BASE_SEMANTIC_SELECTION_UNAVAILABLE",
+                    "RESOURCE_ROUTING_SEMANTIC_UNAVAILABLE",
+                }:
+                    raise
+                semantic_degraded = True
+                # The downstream KnowledgeSkillScopeV1 contract accepts the same
+                # bounded auto-selection width.  Keep the fallback inside that
+                # contract instead of expanding to the all-authorized fanout.
+                max_selected = AUTO_MAX_SELECTED
+                logger.warning(
+                    "semantic knowledge-base selection unavailable; using bounded authorized fanout",
+                    extra={
+                        "request_id": envelope.request_context.request_id,
+                        "reason_code": exc.code,
+                    },
+                )
         try:
             selector_values: dict[str, Any] = dict(
                 request_id=envelope.request_context.request_id,
@@ -360,6 +439,19 @@ class AuthorizedResourceRoutingService:
             selection = self._selector.select(**selector_values)
         except ResourceSelectionError as exc:
             raise AuthorizedResourceRoutingError(exc.code) from exc
+        if semantic_degraded:
+            selection = selection.model_copy(
+                update={
+                    "reason_codes": tuple(
+                        sorted(
+                            {
+                                *selection.reason_codes,
+                                "RESOURCE_SELECTION_SEMANTIC_DEGRADED",
+                            }
+                        )
+                    )
+                }
+            )
         if (
             mainline_targets_enabled
             and not self._semantic_routing_enabled
@@ -465,41 +557,16 @@ class AuthorizedResourceRoutingService:
             raise AuthorizedResourceRoutingError("RESOURCE_ROUTING_SEMANTIC_OUT_OF_BOUNDS")
         if not matches:
             return ()
-        if len(matches) == 1:
-            match = matches[0]
-            normalized_score = (match.similarity_score + 1.0) / 2.0
-            return (
-                AuthorizedResourceRankSeed(
-                    resource_id=match.kb_id,
-                    score=_confidence_score(normalized_score),
-                    reason_codes=("RESOURCE_MATCH_SEMANTIC_PROFILE",),
-                ),
-            )
-        if self._reranker is None:
-            raise AuthorizedResourceRoutingError("RESOURCE_ROUTING_SEMANTIC_UNAVAILABLE")
-        try:
-            reranked = self._reranker.rerank(
-                query=query,
-                candidates=matches,
-                max_selected=max_selected,
-            )
-        except KnowledgeBaseRerankerError as exc:
-            raise AuthorizedResourceRoutingError(exc.code) from exc
-        selected_ids = tuple(item.kb_id for item in reranked)
-        if (
-            not selected_ids
-            or len(selected_ids) > max_selected
-            or len(selected_ids) != len(set(selected_ids))
-            or not set(selected_ids).issubset(item.kb_id for item in matches)
-        ):
-            raise AuthorizedResourceRoutingError("MODEL_RESOURCE_SELECTION_OUT_OF_BOUNDS")
+        # ProfileIndex is already the governed semantic model for this boundary.
+        # Preserve its frozen-snapshot cosine order instead of exporting profile
+        # metadata to a second chat model with a different source-lineage contract.
         return tuple(
             AuthorizedResourceRankSeed(
-                resource_id=item.kb_id,
-                score=_confidence_score(item.confidence),
-                reason_codes=tuple(sorted({*item.reason_codes, "RESOURCE_MATCH_SEMANTIC_PROFILE"})),
+                resource_id=match.kb_id,
+                score=_confidence_score((match.similarity_score + 1.0) / 2.0),
+                reason_codes=("RESOURCE_MATCH_SEMANTIC_PROFILE",),
             )
-            for item in reranked
+            for match in matches
         )
 
     @staticmethod

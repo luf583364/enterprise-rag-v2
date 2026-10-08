@@ -17,6 +17,7 @@ class ResourceGrantSourceKind(str, Enum):
     ORGANIZATION_GRANT = "ORGANIZATION_GRANT"
     DEPARTMENT_GRANT = "DEPARTMENT_GRANT"
     DIRECT_USER_GRANT = "DIRECT_USER_GRANT"
+    SUPER_ADMIN_ROLE = "SUPER_ADMIN_ROLE"
 
 
 class ResourceAuthorizationDifferenceKind(str, Enum):
@@ -56,6 +57,14 @@ class ResourceAuthorizationResult:
             resource.resource_id
             for resource in self.authorized_resources
             if resource.resource_type is ResourceType.KNOWLEDGE_BASE
+            and GrantCapability.QUERY in resource.actions
+        )
+
+    def database_source_ids(self) -> tuple[str, ...]:
+        return tuple(
+            resource.resource_id
+            for resource in self.authorized_resources
+            if resource.resource_type is ResourceType.DATABASE_SOURCE
             and GrantCapability.QUERY in resource.actions
         )
 

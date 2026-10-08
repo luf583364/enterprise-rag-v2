@@ -14,14 +14,29 @@ from app.domain.agent_run.analysis_verification import AnalysisSnapshotBuildResu
 from app.domain.agent_run.claims import VerifiedAnalysisSnapshotV2
 from app.domain.agent_run.execution_result import ArtifactRef
 from app.domain.query_routing.hashing import canonical_sha256
+from app.domain.query_routing.knowledge_inventory import INVENTORY_MISSING_PREFIX
+from app.domain.db.result_status import DB_RECORD_SOURCE_TIMESTAMP_UNKNOWN
+
+DB_RECORD_FRESHNESS_LIMITATION_MESSAGE = "来源未提供数据更新时间；以下为本次查询返回的记录。"
 
 _LIMITATION_MESSAGES = {
+    DB_RECORD_SOURCE_TIMESTAMP_UNKNOWN: DB_RECORD_FRESHNESS_LIMITATION_MESSAGE,
+    "RESULT_TRUNCATED": "结果已按当前查询的返回行数上限截断，仅展示本次允许交付的记录。",
     "KNOWLEDGE_SOURCE_UNAVAILABLE": "知识源暂时不可用，暂时无法生成可靠回答。",
     "KNOWLEDGE_SOURCES_PARTIALLY_UNAVAILABLE": "部分知识源暂时不可用，回答基于当前可用资料。",
     "ANALYSIS_SEMANTIC_VERIFICATION_INCOMPLETE": (
         "部分内容未能在本次服务或预算范围内完成核验，当前仅交付已核验的内容。"
     ),
     "ANALYSIS_CANDIDATE_CLAIMS_REJECTED": "已移除缺少证据支持或不满足证据约束的候选内容。",
+    "CANDIDATE_LIMITATIONS_PRESENT": "本次使用的资料存在限制，请结合下列说明阅读。",
+    "FRESHNESS_UNKNOWN_NOT_COVERED": "部分资料未提供更新时间，无法核实其时效性。",
+    "SOURCE_FRESHNESS_NOT_EXPOSED": "数据来源未提供更新时间。",
+    "REQUIREMENT_ONLY_PARTIALLY_USABLE": "现有证据只能支持本次问题的部分要求。",
+    "ANALYSIS_DATA_AS_OF_UNKNOWN": "无法确定本次分析所依据数据的截至时间。",
+    "DELTA_BUDGET_UNAVAILABLE": "本次未追加检索，回答基于已取得并核验的证据。",
+    "PUBLIC_WEB_SNIPPET_ONLY": "当前回答依据搜索结果摘要，打开引用来源可查看网页原文。",
+    "PUBLIC_WEB_SEARCH_PARTIAL": "搜索服务仅返回了部分可用结果。",
+    "PUBLIC_WEB_FETCH_FAILED": "部分网页正文暂时无法读取。",
 }
 
 
@@ -92,8 +107,18 @@ class AnalysisOutputAdapterV1:
                         "text": text,
                     },
                 ),
-                code=(text if text in _LIMITATION_MESSAGES else "ANALYSIS_LIMITATION_LEGACY_TEXT"),
-                message=_LIMITATION_MESSAGES.get(text, text),
+                code=(
+                    "KNOWLEDGE_INVENTORY_FACET_MISSING"
+                    if text.startswith(INVENTORY_MISSING_PREFIX)
+                    else text
+                    if text in _LIMITATION_MESSAGES
+                    else "ANALYSIS_LIMITATION_LEGACY_TEXT"
+                ),
+                message=(
+                    f"{text[len(INVENTORY_MISSING_PREFIX) :]}：暂无足够证据说明已收录哪些资料。"
+                    if text.startswith(INVENTORY_MISSING_PREFIX)
+                    else _LIMITATION_MESSAGES.get(text, text)
+                ),
                 severity="warning",
             )
             for text in snapshot.limitations

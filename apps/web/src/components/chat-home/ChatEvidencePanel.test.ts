@@ -383,7 +383,39 @@ describe("ChatEvidencePanel compact drawer", () => {
     );
 
     expect(html).toContain("需要澄清");
+    expect(html).toContain("等待补充");
+    expect(html).not.toContain("已完成");
+    expect(stepText(html, "查询路由")).toContain("完成");
+    for (const label of ["执行处理", "证据整理", "分析生成", "结果交付"]) {
+      expect(stepText(html, label)).toContain("等待");
+      expect(stepText(html, label)).not.toContain("完成");
+    }
     expect(html).not.toContain(">clarify<");
+  });
+
+  it("shows a public web citation title, summary and safe explicit link", async () => {
+    const html = await renderPanel(
+      trace({ route: route("chat"), latencyMs: 100 }),
+      assistant({
+        content: "联网搜索结果。",
+        citations: [
+          {
+            citation_id: "web-1",
+            source_type: "public_web",
+            file_name: "Python 官方文档",
+            source_span: "https://docs.python.org/3/",
+            preview_text: "Python documentation.",
+          },
+        ],
+      }),
+    );
+
+    expect(html).toContain("Python 官方文档");
+    expect(html).toContain("Python documentation.");
+    expect(html).toContain('href="https://docs.python.org/3/"');
+    expect(html).toContain('target="_blank"');
+    expect(html).toContain('rel="noopener noreferrer"');
+    expect(html).toContain("打开网页");
   });
 
   it("does not present a terminal rejection as a clarification", async () => {

@@ -238,6 +238,11 @@ ActivationEvent 不允许独立写入；Batch 4 只可通过原子 CAS 激活接
 
 ### Batch 3 候选构建合同
 
+- 远程 Embedding 候选构建请求必须提交 `model_access_snapshot_id` 与 `network_mode`。服务端只接受
+  已冻结且绑定唯一 `embedding` 用途的模型快照；调用方不得提交模型地址、密钥或自报 fingerprint。
+  每个文档发送前重新校验当前 Session、权限、KB head、ContentVersion manifest、Revision hash，
+  以及精确到来源版本、目的地版本和用途的活动外发许可。OCR 若由同一候选构建触发，必须另有
+  `ocr` 用途许可；Embedding 许可不能代替 OCR 许可。
 - 文档索引和 TableFact 索引以同一个 ready ContentVersion 为唯一输入，产物分别精确携带
   `kb_id/content_version_id/content_manifest_hash/artifact_hash` 及 count/document set。文档产物还携带
   embedded count 与 smoke document set。unknown document 由 Validator 根据实际集合差计算。
@@ -249,6 +254,8 @@ ActivationEvent 不允许独立写入；Batch 4 只可通过原子 CAS 激活接
   ProfileIndex、所有 manifest Revision/Document 及实际产物。任一错绑、非 ready、未知文档、部分
   embedding、tombstone/emergency、smoke 或 hash/count 漂移均 fail closed。
 - 候选构建从统一 `started_at` 起最多 4 小时，最终 ready 的保留期至少为 `ready_at + 360 天`。
+- 模型快照激活前重新运行固定连接探针，再校验全部目标候选的 snapshot/fingerprint 绑定并执行
+  CAS。任一步失败都保持或恢复原模型与原 KB Release 指针，不允许部分切流。
 
 ### 显式 Release 构建操作入口（2026-08-17 收口 Batch 1）
 

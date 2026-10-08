@@ -1,0 +1,491 @@
+"""Default-off multi-goal QR entry cannot dispatch an old Execution plan."""
+
+from __future__ import annotations
+
+from datetime import timedelta
+from pathlib import Path
+from types import SimpleNamespace
+
+import pytest
+import yaml
+
+from app.application.authorized_knowledge_base_snapshot_service import (
+    AuthorizedKnowledgeBaseSnapshotService,
+)
+from app.application.authorized_scope_service import (
+    AuthorizedScopeService,
+    GoalDocumentAuthorizationDecisionV2,
+    MultiGoalAuthorizationUnavailable,
+)
+from app.application.goal_routing_service import (
+    GoalRoutingService,
+    MultiGoalRoutingCandidateV1,
+)
+from app.application.route_clarification_service import RouteClarificationService
+from app.application.route_plan_service import RoutePlanService
+from app.core.config import FeatureFlags
+from app.domain.agent_run.understanding import SemanticUnderstanding
+from app.domain.query_routing.pending_state import PendingRouteResume
+from app.domain.query_routing.query_envelope import RequestedResources
+from app.domain.query_routing.route_plan_validator import RoutePlanValidator
+from app.infrastructure.persistence.db import init_db, make_engine, make_session_factory
+from app.infrastructure.persistence.sqlite_pending_route_store import SqlitePendingRouteStore
+from app.tests.test_authorized_knowledge_base_snapshot import NOW
+from app.tests.test_goal_routing_service import _Model
+from app.tests.test_multi_goal_document_authorization import (
+    _case,
+    _registry_for_documents,
+    _same_goal_subject_case,
+    _source,
+)
+from app.tests.test_multi_goal_document_clarification import _followup
+from app.tests.test_multi_goal_original_context_store import _Secrets
+from app.tests.test_multi_goal_scope_issuance import _GOAL_REGISTRY, _query_context, _resolved
+from app.tests._configuration_surface_fixtures import configuration_surface_path
+
+
+def test_multi_goal_entry_defaults_off_and_local_enablement_has_safe_examples(monkeypatch) -> None:
+    monkeypatch.delenv("FF_V2_MULTI_GOAL_ROUTE_ENTRY_V1", raising=False)
+    assert FeatureFlags(_env_file=None).multi_goal_route_entry_v1 is False
+    root = Path(__file__).resolve().parents[4]
+    for filename, expected in ((".env", "true"), (".env.example", "false")):
+        lines = (
+            (configuration_surface_path(root, filename)).read_text(encoding="utf-8").splitlines()
+        )
+        entry = lines.index(f"FF_V2_MULTI_GOAL_ROUTE_ENTRY_V1={expected}")
+        assert lines[entry - 1].startswith("#")
+        assert "关闭" in lines[entry - 1]
+    for filename, expected in (
+        ("application.local.yaml", True),
+        ("application.example.yaml", False),
+    ):
+        config = yaml.safe_load(
+            (configuration_surface_path(root, str(Path("apps/api/config") / filename))).read_text(
+                encoding="utf-8"
+            )
+        )
+        assert config["feature_flags"]["multi_goal_route_entry_v1"] is expected
+    with pytest.raises(ValueError, match="FF_V2_MULTI_GOAL_ROUTE_ENTRY_V1 requires"):
+        FeatureFlags(_env_file=None, multi_goal_route_entry_v1=True)
+    enabled = FeatureFlags(
+        _env_file=None,
+        multi_goal_route_entry_v1=True,
+        query_envelope_v1=True,
+        goal_routing_v1=True,
+        authorized_scope_grant=True,
+        route_plan_v1=True,
+        pending_route_state=True,
+        knowledge_base_snapshot_pinning=True,
+    )
+    assert enabled.multi_goal_route_entry_v1 is True
+
+
+def test_runtime_resource_authorization_denial_stops_before_document_catalog(tmp_path) -> None:
+    _, envelope, packet = _case()
+
+    class _DenyRuntime:
+        def decorate(self, *, envelope, grant, issued_at):
+            assert envelope.request_context.request_id == grant.request_id
+            return SimpleNamespace(
+                grant=grant.model_copy(
+                    update={
+                        "scope_outcome": "denied",
+                        "authorized_goal_types": (),
+                        "authorized_capability_ids": (),
+                        "authorized_source_ids": (),
+                        "knowledge_base_ids": (),
+                        "document_ids": (),
+                    }
+                )
+            )
+
+    routing, _, _, _, _, _ = _runtime(tmp_path, enabled=True)
+    routing._resource_authorization_runtime = _DenyRuntime()
+    prepared = routing.route(packet=packet, envelope=envelope)
+    source = _source()
+    decision = prepared.authorization.authorize_goal_document_instances(
+        envelope=envelope,
+        packet=packet,
+        resolved=prepared.resolved,
+        goal_ids=prepared.goal_ids,
+        goal_registry=_GOAL_REGISTRY,
+        grant_id="grant:denied",
+        issued_at=NOW,
+        snapshot_service=AuthorizedKnowledgeBaseSnapshotService(
+            source,
+            clock=lambda: NOW + timedelta(seconds=1),
+        ),
+        document_available=lambda _kb, _doc: True,
+    )
+    assert decision.grant.scope_outcome == "denied"
+    assert source.calls == []
+
+
+def test_runtime_resource_authorization_cannot_broaden_upper_scope() -> None:
+    candidate, envelope, packet = _case()
+    source = _source()
+    service = AuthorizedScopeService(
+        _registry_for_documents(),
+        upper_grant_decorator=lambda _envelope, grant, _now: grant.model_copy(
+            update={
+                "knowledge_base_ids": (*grant.knowledge_base_ids, "kb-not-authorized"),
+            }
+        ),
+    )
+    with pytest.raises(MultiGoalAuthorizationUnavailable, match="AUTHORIZATION_SCOPE_CHANGED"):
+        service.authorize_goal_document_instances(
+            envelope=envelope,
+            packet=packet,
+            resolved=_resolved(candidate, (None, None)),
+            goal_ids={"g1": "goal:1", "g2": "goal:2"},
+            goal_registry=_GOAL_REGISTRY,
+            grant_id="grant:broaden",
+            issued_at=NOW,
+            snapshot_service=AuthorizedKnowledgeBaseSnapshotService(
+                source,
+                clock=lambda: NOW + timedelta(seconds=1),
+            ),
+            document_available=lambda _kb, _doc: True,
+        )
+    assert source.calls == []
+
+
+def _runtime(tmp_path, *, enabled: bool, second_name: str = "产品手册.pdf"):
+    candidate, envelope, packet = _case()
+    model = _Model(candidate.model_dump(mode="json"))
+    routing = GoalRoutingService(
+        goal_registry=_GOAL_REGISTRY,
+        agent_registry=_registry_for_documents(),
+        semantic_understanding=SemanticUnderstanding(model, contract_version="v2"),
+        reference_date=NOW.date(),
+        goal_routing_enabled=True,
+        authorized_scope_enabled=True,
+        multi_goal_route_entry_enabled=enabled,
+        clock=lambda: NOW,
+        grant_id_factory=lambda: "grant:test",
+    )
+    engine = make_engine(f"sqlite:///{(tmp_path / 'route-entry.db').as_posix()}")
+    init_db(engine)
+    store = SqlitePendingRouteStore(
+        make_session_factory(engine),
+        original_context_secrets=_Secrets(),
+    )
+    clarification = RouteClarificationService(store)
+    service = RoutePlanService(
+        goal_routing=routing,
+        validator=RoutePlanValidator(_GOAL_REGISTRY),
+        clarification=clarification,
+        pending_enabled=True,
+        clock=lambda: NOW + timedelta(seconds=1),
+        multi_goal_route_entry_enabled=enabled,
+        knowledge_snapshot_service=AuthorizedKnowledgeBaseSnapshotService(
+            _source(second_name=second_name),
+            clock=lambda: NOW + timedelta(seconds=1),
+        ),
+        document_available=lambda _kb, _doc: True,
+    )
+    return routing, service, model, store, envelope, packet
+
+
+def test_disabled_v2_candidate_keeps_old_safe_rejection(tmp_path) -> None:
+    routing, service, model, store, envelope, packet = _runtime(tmp_path, enabled=False)
+    result = routing.route(packet=packet, envelope=envelope)
+    assert result.reason_codes == ("MULTI_GOAL_ROUTE_PLAN_UNAVAILABLE",)
+    planned = service.plan(packet=packet, envelope=envelope)
+    assert planned.status == "planned"
+    assert planned.plan.disposition == "reject"
+    assert (
+        store.find_open(
+            actor_id=envelope.actor_context.actor_id,
+            session_id=envelope.conversation_context.conversation_session_id,
+            now=NOW,
+        )
+        is None
+    )
+    assert len(model.calls) == 2  # two explicit route calls, never a hidden extra call
+
+
+def test_enabled_entry_rejects_unbound_request_level_attachments(tmp_path) -> None:
+    routing, service, model, _, envelope, packet = _runtime(tmp_path, enabled=True)
+    envelope = envelope.model_copy(
+        update={
+            "requested_resources": RequestedResources(
+                selection_mode="scoped",
+                knowledge_base_ids=("kb-a",),
+                attachment_refs=("attachment:1",),
+            ),
+        }
+    )
+    result = routing.route(packet=packet, envelope=envelope)
+    assert result.reason_codes == ("MULTI_GOAL_RESOURCE_BINDING_UNAVAILABLE",)
+    planned = service.plan(packet=packet, envelope=envelope)
+    assert planned.plan.disposition == "reject"
+    assert planned.plan.rejection.safe_message_key == "route.capability.not_available"
+    assert planned.grant is None
+    assert model.calls == []
+
+
+def test_enabled_candidate_is_resolved_once_but_never_dispatched(tmp_path) -> None:
+    _, service, model, store, envelope, packet = _runtime(tmp_path, enabled=True)
+    result = service.plan(packet=packet, envelope=envelope)
+    assert result.status == "failed"
+    assert result.reason_codes == ("MULTI_GOAL_EXECUTION_NOT_ENABLED",)
+    assert result.plan is None and result.grant is None
+    assert len(model.calls) == 1
+    assert (
+        store.find_open(
+            actor_id=envelope.actor_context.actor_id,
+            session_id=envelope.conversation_context.conversation_session_id,
+            now=NOW,
+        )
+        is None
+    )
+
+
+def test_complete_multi_document_goal_uses_existing_v2_authorization(tmp_path) -> None:
+    candidate, envelope, packet = _same_goal_subject_case()
+    _, service, model, store, _, _ = _runtime(tmp_path, enabled=True)
+    model.response = candidate.model_dump(mode="json")
+    service._multi_goal_execution_enabled = True
+    planned = service.plan(packet=packet, envelope=envelope)
+    assert planned.status == "planned", planned.reason_codes
+    handoff = planned.multi_goal_handoff
+    assert handoff is not None
+    assert type(handoff.document_decision) is GoalDocumentAuthorizationDecisionV2
+    assert len(handoff.document_decision.subject_bindings) == 2
+    assert handoff.grant.goal_grants[0].document_ids == ("doc-a", "doc-b")
+    assert (
+        store.find_open(
+            actor_id=envelope.actor_context.actor_id,
+            session_id=envelope.conversation_context.conversation_session_id,
+            now=NOW,
+        )
+        is None
+    )
+
+
+def test_unresolved_multi_document_goal_clarifies_without_execution(tmp_path) -> None:
+    candidate, envelope, packet = _same_goal_subject_case()
+    _, service, model, store, _, _ = _runtime(
+        tmp_path,
+        enabled=True,
+        second_name="另一本手册.pdf",
+    )
+    model.response = candidate.model_dump(mode="json")
+    service._multi_goal_execution_enabled = True
+    planned = service.plan(packet=packet, envelope=envelope)
+    assert planned.status == "clarify"
+    assert planned.reason_codes == ("PER_GOAL_DOCUMENT_SUBJECTS_UNRESOLVED",)
+    assert planned.multi_goal_handoff is None
+    assert planned.clarification is not None
+    state = store.find_open(
+        actor_id=envelope.actor_context.actor_id,
+        session_id=envelope.conversation_context.conversation_session_id,
+        now=NOW + timedelta(seconds=1),
+    )
+    assert state is not None and state.schema_version == "pending-route-state.v5"
+
+
+def test_multiple_theme_mentions_without_selected_documents_do_not_claim_v2_identity(
+    tmp_path,
+    monkeypatch,
+) -> None:
+    candidate, envelope, packet = _same_goal_subject_case()
+    envelope = envelope.model_copy(
+        update={
+            "requested_resources": RequestedResources(
+                selection_mode="scoped",
+                knowledge_base_ids=("kb-a", "kb-b"),
+            ),
+        }
+    )
+    _, service, model, _, _, _ = _runtime(tmp_path, enabled=True)
+    model.response = candidate.model_dump(mode="json")
+    service._multi_goal_execution_enabled = True
+    monkeypatch.setattr(
+        AuthorizedScopeService,
+        "authorize_goal_document_subjects_v2",
+        lambda *_args, **_kwargs: pytest.fail(
+            "unselected themes reached document identity binding"
+        ),
+    )
+    planned = service.plan(packet=packet, envelope=envelope)
+    assert planned.status in {"planned", "failed", "clarify"}
+
+
+def test_two_independent_goals_one_kb_use_instance_authorization(tmp_path) -> None:
+    _, service, model, _, envelope, packet = _runtime(tmp_path, enabled=True)
+    envelope = envelope.model_copy(
+        update={
+            "requested_resources": RequestedResources(
+                selection_mode="scoped",
+                knowledge_base_ids=("kb-a",),
+            ),
+        }
+    )
+    result = service.plan(packet=packet, envelope=envelope)
+    assert result.status == "failed"
+    assert result.reason_codes == ("MULTI_GOAL_EXECUTION_NOT_ENABLED",)
+    assert len(model.calls) == 1
+
+
+@pytest.mark.parametrize("count", (8, 10))
+def test_runtime_candidate_preserves_each_same_type_goal(count: int) -> None:
+    candidate, envelope, packet = _query_context(
+        tuple((f"介绍主题{i}", "knowledge.question_answer") for i in range(count))
+    )
+    if count == 10:
+        last = candidate.goal_candidates[-1].model_copy(
+            update={
+                "depends_on_candidate_ids": ("g9",),
+            }
+        )
+        candidate = candidate.model_copy(
+            update={
+                "goal_candidates": (*candidate.goal_candidates[:-1], last),
+            }
+        )
+    envelope = envelope.model_copy(
+        update={
+            "requested_resources": RequestedResources(
+                selection_mode="scoped",
+                knowledge_base_ids=("kb-a",),
+            ),
+        }
+    )
+    model = _Model(candidate.model_dump(mode="json"))
+    routing = GoalRoutingService(
+        goal_registry=_GOAL_REGISTRY,
+        agent_registry=_registry_for_documents(),
+        semantic_understanding=SemanticUnderstanding(model, contract_version="v2"),
+        reference_date=NOW.date(),
+        goal_routing_enabled=True,
+        authorized_scope_enabled=True,
+        multi_goal_route_entry_enabled=True,
+        clock=lambda: NOW,
+        grant_id_factory=lambda: "grant:many",
+    )
+    recorded = []
+    prepared = routing.route(
+        packet=packet,
+        envelope=envelope,
+        lineage=SimpleNamespace(record=lambda name, item: recorded.append((name, item))),
+    )
+    assert isinstance(prepared, MultiGoalRoutingCandidateV1)
+    assert len(prepared.resolved.goal_resolutions) == count
+    assert tuple(prepared.goal_ids) == tuple(f"g{i + 1}" for i in range(count))
+    assert [(name, item.count) for name, item in recorded] == [
+        ("understanding.candidate.created", count),
+        ("slots.resolved", count),
+    ]
+    if count == 10:
+        assert prepared.resolved.candidate.goal_candidates[-1].depends_on_candidate_ids == ("g9",)
+    assert len(model.calls) == 1
+
+
+@pytest.mark.parametrize("execution_enabled", [False, True])
+def test_v4_document_clarification_uses_existing_chat_result_shape(
+    tmp_path, execution_enabled
+) -> None:
+    routing, service, model, store, envelope, packet = _runtime(
+        tmp_path,
+        enabled=True,
+        second_name="另一本手册.pdf",
+    )
+    from app.infrastructure.persistence.sqlite_goal_continuation_store import (
+        SqliteGoalContinuationStore,
+    )
+
+    service._multi_goal_execution_enabled = execution_enabled
+    service._goal_continuation_references = SqliteGoalContinuationStore(
+        store._sessions, _Secrets(), enabled=True
+    )
+    candidate = routing.route(packet=packet, envelope=envelope)
+    assert isinstance(candidate, MultiGoalRoutingCandidateV1)
+    assert tuple(candidate.goal_ids) == ("g1", "g2")
+    first = service.plan(packet=packet, envelope=envelope)
+    assert first.status == "clarify"
+    assert first.plan is None and first.grant is None
+    assert first.clarification.safe_question == "请明确第 2 项所指的文档完整名称。"
+    assert len(model.calls) == 2  # two explicit calls in this test
+    pending = store.find_open(
+        actor_id=envelope.actor_context.actor_id,
+        session_id=envelope.conversation_context.conversation_session_id,
+        now=NOW + timedelta(seconds=1),
+    )
+    assert pending.schema_version == "pending-route-state.v4"
+    followup = _followup(envelope)
+    followup = followup.model_copy(
+        update={
+            "query_input": followup.query_input.model_copy(
+                update={
+                    "raw_query": "另一本手册.pdf",
+                }
+            ),
+        }
+    )
+    resumed = service.plan(
+        packet=packet,
+        envelope=followup,
+        continuation=PendingRouteResume(
+            pending_route_state_id=first.clarification.pending_route_state_ref,
+            resume_token=first.clarification.resume_token,
+        ),
+    )
+    if execution_enabled:
+        assert resumed.status == "planned", resumed.reason_codes
+        handoff = resumed.multi_goal_handoff
+        assert handoff.route.schema_version == "route-plan.v4"
+        assert handoff.grant.request_id == followup.request_context.request_id
+        assert (
+            handoff.original_context.query_envelope.request_context.request_id
+            == envelope.request_context.request_id
+        )
+        from app.tests.test_multi_goal_execution_plan_compiler import _compiler
+
+        compiled = _compiler(now=service._clock()).compile(
+            route=handoff.route,
+            grant=handoff.grant,
+            envelope=handoff.envelope,
+            packet=handoff.packet,
+            resolved=handoff.resolved,
+            goal_ids=handoff.goal_ids,
+            document_decision=handoff.document_decision,
+            original_context=handoff.original_context,
+            previous_pending_state=handoff.previous_pending_state,
+            max_calls=2,
+            max_elapsed_ms=20_000,
+        )
+        assert len(compiled.plan.nodes) == 2
+    else:
+        assert resumed.status == "failed"
+        assert resumed.reason_codes == ("MULTI_GOAL_EXECUTION_NOT_ENABLED",)
+    assert resumed.plan is None and resumed.grant is None
+    assert len(model.calls) == 2  # continuation reuses sealed semantics, not the model
+
+
+def test_new_question_closes_v4_pending_for_flag_off_rollback(tmp_path) -> None:
+    _, service, _, store, envelope, packet = _runtime(
+        tmp_path,
+        enabled=True,
+        second_name="另一本手册.pdf",
+    )
+    first = service.plan(packet=packet, envelope=envelope)
+    assert first.status == "clarify"
+    assert (
+        service._clarification.pending_for_packet(
+            envelope=_followup(envelope),
+            packet=packet,
+            continuation=None,
+            now=NOW + timedelta(seconds=2),
+        )
+        is None
+    )
+    assert (
+        store.find_open(
+            actor_id=envelope.actor_context.actor_id,
+            session_id=envelope.conversation_context.conversation_session_id,
+            now=NOW + timedelta(seconds=2),
+        )
+        is None
+    )

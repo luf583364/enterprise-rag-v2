@@ -35,12 +35,18 @@ _ATTACHMENT_SEMANTIC_REASON = "ATTACHMENT_SEMANTIC_ENTAILMENT_VERIFIED"
 _NON_MATERIAL_ATTACHMENT_LIMITATIONS = {
     "ANALYSIS_DATA_AS_OF_UNKNOWN",
 }
+_NON_MATERIAL_PUBLIC_WEB_LIMITATIONS = {
+    "CANDIDATE_LIMITATIONS_PRESENT",
+    "DELTA_BUDGET_UNAVAILABLE",
+    "REQUIREMENT_ONLY_PARTIALLY_USABLE",
+}
 _PARTIAL_CONTENT_LIMITATIONS = frozenset(
     {
         "KNOWLEDGE_SOURCE_UNAVAILABLE",
         "KNOWLEDGE_SOURCES_PARTIALLY_UNAVAILABLE",
         "ANALYSIS_SEMANTIC_VERIFICATION_INCOMPLETE",
         "ANALYSIS_CANDIDATE_CLAIMS_REJECTED",
+        "KNOWLEDGE_INVENTORY_FACET_MISSING",
         "ANALYSIS_COMPARISON_HAS_UNRESOLVED_CELLS",
         "ATTACHMENT_SEMANTIC_INTERPRETATION_WITHOUT_PREMISE",
         "ATTACHMENT_CHUNKS_FAILED",
@@ -82,6 +88,14 @@ class DeterministicDeliveryPlannerV1:
 
         views = tuple(sorted(output.verified_data_views, key=lambda item: item.data_view_id))
         claims = tuple(sorted(snapshot.verified_claims, key=lambda item: item.claim_id))
+        if any(claim.dimension_id for claim in claims) and not all(
+            claim.dimension_id for claim in claims
+        ):
+            return _result(outcome="refused", reason_codes=("DELIVERY_MIXED_INVENTORY_CLAIMS",))
+        inventory_profile = bool(claims) and all(claim.dimension_id for claim in claims)
+        if inventory_profile:
+            # Analysis owns the verified dimension identity and proposal order.
+            claims = snapshot.verified_claims
         all_evidence = _content_evidence_ids(snapshot, views)
         citation_by_evidence = {
             item.evidence_id: item
@@ -95,6 +109,10 @@ class DeterministicDeliveryPlannerV1:
                 outcome="refused",
                 reason_codes=("DELIVERY_CITATION_EVIDENCE_NOT_CLOSED",),
             )
+        public_web_source_profile = bool(all_evidence) and all(
+            citation_by_evidence[evidence_id].source_type == "public_web"
+            for evidence_id in all_evidence
+        )
         sections: list[DeliverySectionSpecV1] = []
         degraded_reasons: list[str] = []
         temporary_attachment_source_profile = _is_temporary_attachment_profile(
@@ -102,6 +120,10 @@ class DeterministicDeliveryPlannerV1:
             citation_by_evidence,
             views,
         )
+        document_rule_claims = _document_claims_with_record_table(
+            claims, views, citation_by_evidence
+        )
+        mixed_record_rules = bool(document_rule_claims)
         if temporary_attachment_source_profile:
             # The snapshot retains proposal order. Hash IDs identify claims;
             # they do not describe the reading order of topics and procedures.
@@ -183,7 +205,11 @@ class DeterministicDeliveryPlannerV1:
             )
         )[:1]
         finding_candidates = (
-            semantic_finding_candidates if temporary_attachment_semantic_profile else claims
+            document_rule_claims
+            if mixed_record_rules
+            else semantic_finding_candidates
+            if temporary_attachment_semantic_profile
+            else claims
         )
         finding_claims = finding_candidates[:findings_limit]
         action_limit = 12 if fixed_document else min(4, findings_limit)
@@ -210,6 +236,10 @@ class DeterministicDeliveryPlannerV1:
             ),
             evidence_ids=tuple(sorted(all_evidence)),
         )
+        if mixed_record_rules:
+            # Values already appear in the exact DB table. Narrative selects
+            # document facts only, without claiming they apply to this order.
+            summary_binding = _claim_binding_from_claims(document_rule_claims)
         if fixed_document:
             for slot in ("conclusion", "overview"):
                 selected = tuple(
@@ -251,13 +281,15 @@ class DeterministicDeliveryPlannerV1:
                     )
         elif (
             not temporary_attachment_exact_excerpt_profile
+            and not mixed_record_rules
+            and not inventory_profile
             and summary_binding.claim_ids
             and not _canonical_table_summary_is_redundant(claims, views)
         ):
             sections.append(
                 _section(
                     "summary",
-                    "delivery.summary",
+                    "相关制度与规则" if mixed_record_rules else "delivery.summary",
                     summary_binding,
                     SummaryOptionsV1(max_claims=summary_limit),
                 )
@@ -290,16 +322,35 @@ class DeterministicDeliveryPlannerV1:
                             suffix=claim.claim_id,
                         )
                     )
-        elif finding_claims and (
-            not views
-            or comparison_views
-            or request.delivery_request.surface in {"artifact", "report_preview", "export"}
+        elif inventory_profile:
+            for dimension in dict.fromkeys(claim.dimension_id for claim in claims):
+                grouped = tuple(claim for claim in claims if claim.dimension_id == dimension)
+                sections.append(
+                    _section(
+                        "key_findings",
+                        dimension,
+                        _claim_binding_from_claims(grouped, preserve_order=True),
+                        KeyFindingsOptionsV1(max_items=len(grouped)),
+                        suffix=dimension,
+                    )
+                )
+        elif (
+            finding_claims
+            and not public_web_source_profile
+            and (
+                not views
+                or comparison_views
+                or mixed_record_rules
+                or request.delivery_request.surface in {"artifact", "report_preview", "export"}
+            )
         ):
             sections.append(
                 _section(
                     "key_findings",
                     (
-                        "delivery.verified_excerpts"
+                        "相关制度与规则"
+                        if mixed_record_rules
+                        else "delivery.verified_excerpts"
                         if temporary_attachment_exact_excerpt_profile
                         else (
                             "delivery.attachment_core_findings"
@@ -425,6 +476,7 @@ class DeterministicDeliveryPlannerV1:
         presentable_limitations = _presentable_limitations(
             output.limitations,
             suppress_attachment_internals=temporary_attachment_semantic_profile,
+            suppress_public_web_internals=public_web_source_profile,
         )
         if presentable_limitations:
             if any(_limitation_reduces_content(item) for item in presentable_limitations):
@@ -588,6 +640,30 @@ def _closure_failure(
     return None
 
 
+def _document_claims_with_record_table(claims, views, citation_by_evidence):
+    record_ids = {
+        evidence_id
+        for view in views
+        if view.kind == "record_set"
+        for row in view.rows
+        for cell in row.cells
+        for evidence_id in cell.evidence_ids
+    }
+    if not record_ids or any(
+        citation_by_evidence[evidence_id].source_type != "db_row" for evidence_id in record_ids
+    ):
+        return ()
+    return tuple(
+        claim
+        for claim in claims
+        if claim.evidence_refs
+        and all(
+            citation_by_evidence[ref.evidence_id].source_type in {"chunk", "table_fact"}
+            for ref in claim.evidence_refs
+        )
+    )
+
+
 def _content_evidence_ids(
     snapshot: VerifiedAnalysisSnapshotV2,
     views: tuple[VerifiedDataViewV1, ...],
@@ -649,11 +725,15 @@ def _presentable_limitations(
     limitations: Iterable,
     *,
     suppress_attachment_internals: bool,
+    suppress_public_web_internals: bool,
 ) -> tuple:
     presented = []
     seen: set[tuple[str, str, str]] = set()
     for item in limitations:
         if suppress_attachment_internals and is_non_material_attachment_limitation(item):
+            continue
+        code = item.message if item.code == "ANALYSIS_LIMITATION_LEGACY_TEXT" else item.code
+        if suppress_public_web_internals and code in _NON_MATERIAL_PUBLIC_WEB_LIMITATIONS:
             continue
         identity = (item.code, item.message, item.severity)
         if identity in seen:
@@ -666,10 +746,8 @@ def _presentable_limitations(
 def is_non_material_attachment_limitation(item) -> bool:
     """Identify audit-only attachment states that do not constrain delivered content."""
 
-    return (
-        item.code == "ANALYSIS_LIMITATION_LEGACY_TEXT"
-        and item.message in _NON_MATERIAL_ATTACHMENT_LIMITATIONS
-    )
+    code = item.message if item.code == "ANALYSIS_LIMITATION_LEGACY_TEXT" else item.code
+    return code in _NON_MATERIAL_ATTACHMENT_LIMITATIONS
 
 
 def _limitation_reduces_content(item) -> bool:

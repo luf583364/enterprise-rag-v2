@@ -8,14 +8,27 @@ from __future__ import annotations
 
 import hashlib
 import re
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
+from dataclasses import dataclass
 from datetime import date, datetime, timedelta, timezone, tzinfo
-from typing import Literal
+from typing import TYPE_CHECKING, Literal
+from types import MappingProxyType
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-from app.application.authorized_scope_service import AuthorizedScopeService, lf_authorization_source
+from app.application.authorized_scope_service import (
+    AuthorizedScopeService,
+    MultiGoalAuthorizationUnavailable,
+    lf_authorization_source,
+)
+from app.application.eligible_knowledge_base_resolver import (
+    EligibleKnowledgeBaseResolver,
+    build_retrieval_targets,
+)
+from app.application.authorized_knowledge_base_snapshot_service import (
+    AuthorizedKnowledgeBaseSnapshotService,
+)
 from app.application.historical_analysis_access import (
     HistoricalAnalysisRoutingAuthorizationUnavailable,
     HistoricalAnalysisRoutingAuthorizer,
@@ -42,23 +55,29 @@ from app.domain.agent_run.versioned_refs import VersionedArtifactRefV1
 from app.domain.agent_run.registry import AgentRunRegistry
 from app.domain.agent_run.resolver import (
     DeterministicResolver,
+    ResolvedGoalsV1,
+    is_business_identifier_mention,
     ResolvedUnderstanding,
     SourceBindingReference,
+    validate_requirement_spans,
 )
 from app.domain.agent_run.understanding import (
     DeliverableSpec,
     GoalUnderstandingCandidate,
+    MultiGoalUnderstandingError,
     SemanticUnderstanding,
     SlotCandidate,
     UnderstandingCandidate,
+    UnderstandingCandidateV2,
 )
 from app.domain.context.temporary_attachment_scope import (
     TEMPORARY_ATTACHMENT_FULL_TEXT_GOAL,
     TEMPORARY_ATTACHMENT_TARGETED_GOAL,
 )
 from app.domain.context.attachment_query_strategy import select_attachment_query_strategy
-from app.domain.db.slots import extract_slots
+from app.domain.db.slots import DbQueryType, extract_slots
 from app.domain.observability.lineage import LineageProjection, TraceLineageRecorder
+from app.domain.query.classifier import classify_query
 from app.domain.query_routing.goal_registry import GoalDefinition, GoalRegistry
 from app.domain.query_routing.goal_adjudication import (
     adjudicate_business_identifier_candidate,
@@ -66,7 +85,8 @@ from app.domain.query_routing.goal_adjudication import (
 from app.domain.query_routing.hashing import canonical_sha256
 from app.domain.query_routing.query_envelope import (
     QueryEnvelope,
-    QueryEnvelopeV2,
+    QueryEnvelopeV3,
+    has_historical_analysis_ref,
     RequestedResources,
 )
 from app.domain.query_routing.intent_taxonomy import mapped_goal_types
@@ -90,7 +110,11 @@ from app.domain.query_routing.route_plan import (
     ScopeIntent,
     ScopeIntentV2,
 )
-from app.domain.query_routing.scope_grant import AuthorizedScopeGrant
+from app.domain.query_routing.scope_grant import (
+    AuthorizedScopeGrant,
+    KNOWLEDGE_RECORD_GOAL_TYPES,
+    has_structured_file_lookup_binding,
+)
 from app.domain.reporting.request_plan_v1 import (
     AdHocReportRequestV1,
     StandardReportRequestV1,
@@ -101,10 +125,14 @@ from app.domain.query_routing.scope_registry_provider import (
     ScopeRegistryContext,
     ScopeRegistryVersionUnavailable,
     SourceBindingVersionedScopeRegistryProvider,
+    source_binding_version as _source_binding_version,
 )
 from app.domain.agent_run.goal_execution_resolution import (
     execution_compatibility_for_goals as _execution_compatibility,
 )
+
+if TYPE_CHECKING:
+    from app.domain.query_routing.original_goal_context import OriginalGoalRoutingContextV1
 
 _FIXED_OFFSET_TIMEZONES: dict[str, tzinfo] = {
     "UTC": timezone.utc,
@@ -116,15 +144,6 @@ _FIXED_OFFSET_TIMEZONES: dict[str, tzinfo] = {
 _COMPOSITE_INTENT_RE = re.compile(
     r"(?:并且|同时|以及|并(?=(?:解释|说明|分析|总结|生成|查询|检索|对比)))"
 )
-
-
-def _source_binding_version(registry: AgentRunRegistry) -> str:
-    return "source-binding.sha256:" + canonical_sha256(
-        {
-            "sources": [item.model_dump(mode="json") for item in registry.sources],
-            "entities": [item.model_dump(mode="json") for item in registry.entities],
-        }
-    )
 
 
 class _RequestTimezoneUnavailable(ValueError):
@@ -195,6 +214,17 @@ class GoalRoutingResult(BaseModel):
         return self
 
 
+@dataclass(frozen=True, slots=True)
+class MultiGoalRoutingCandidateV1:
+    """Request-local QR result; neither a Grant nor Execution permission."""
+
+    resolved: ResolvedGoalsV1
+    goal_ids: Mapping[str, str]
+    requirement_ids: Mapping[str, str]
+    goal_registry: GoalRegistry
+    authorization: AuthorizedScopeService
+
+
 class GoalRoutingService:
     """Turn one top-level context packet into governed semantic goals and scope."""
 
@@ -207,6 +237,14 @@ class GoalRoutingService:
         reference_date: date,
         goal_routing_enabled: bool,
         authorized_scope_enabled: bool,
+        multi_goal_route_entry_enabled: bool = False,
+        document_catalog_goal_enabled: bool = False,
+        document_full_text_goal_enabled: bool = False,
+        legacy_hybrid_enabled: bool = True,
+        knowledge_record_enabled: bool = False,
+        automatic_record_source_binding_enabled: bool = False,
+        registered_record_query_types: frozenset[DbQueryType] = frozenset(),
+        record_query_source_bindings: dict[DbQueryType, str] | None = None,
         compact_date_range_enabled: bool = False,
         relative_time_enabled: bool = False,
         attachment_full_text_analysis_enabled: bool = False,
@@ -218,6 +256,8 @@ class GoalRoutingService:
         routing_preference_policy: RoutingPreferencePolicy | None = None,
         scope_registry_provider: ScopeRegistryProvider | None = None,
         resource_authorization_runtime: ResourceAuthorizationRuntimeService | None = None,
+        eligible_knowledge_base_resolver: EligibleKnowledgeBaseResolver | None = None,
+        knowledge_snapshot_service: AuthorizedKnowledgeBaseSnapshotService | None = None,
         temporary_attachment_scope_resolver: TemporaryAttachmentScopeResolver | None = None,
         historical_analysis_authorizer: HistoricalAnalysisRoutingAuthorizer | None = None,
     ) -> None:
@@ -236,10 +276,22 @@ class GoalRoutingService:
         self._scope_registry_provider = scope_registry_provider
         self._goal_routing_enabled = goal_routing_enabled
         self._authorized_scope_enabled = authorized_scope_enabled
+        self._multi_goal_route_entry_enabled = multi_goal_route_entry_enabled
+        self._document_catalog_goal_enabled = document_catalog_goal_enabled
+        self._document_full_text_goal_enabled = document_full_text_goal_enabled
+        self._legacy_hybrid_enabled = legacy_hybrid_enabled
+        self._knowledge_record_enabled = knowledge_record_enabled
+        self._automatic_record_source_binding_enabled = automatic_record_source_binding_enabled
+        self._registered_record_query_types = frozenset(registered_record_query_types)
+        self._record_query_source_bindings = (
+            dict(record_query_source_bindings) if record_query_source_bindings is not None else None
+        )
         self._clock = clock
         self._grant_id_factory = grant_id_factory
         self._routing_preference_policy = routing_preference_policy or SelectionAwareRoutingPolicy()
         self._resource_authorization_runtime = resource_authorization_runtime
+        self._eligible_knowledge_base_resolver = eligible_knowledge_base_resolver
+        self._knowledge_snapshot_service = knowledge_snapshot_service
         self._temporary_attachment_scope_resolver = temporary_attachment_scope_resolver
         self._historical_analysis_authorizer = historical_analysis_authorizer
 
@@ -274,18 +326,51 @@ class GoalRoutingService:
         packet: ContextPacket,
         envelope: QueryEnvelope,
         lineage: TraceLineageRecorder | None = None,
-    ) -> GoalRoutingResult:
+    ) -> GoalRoutingResult | MultiGoalRoutingCandidateV1:
         if not self._goal_routing_enabled:
             return GoalRoutingResult(
                 status="disabled",
                 reason_codes=("GOAL_ROUTING_DISABLED",),
             )
 
+        if self._multi_goal_route_entry_enabled and (
+            has_historical_analysis_ref(envelope)
+            or (
+                isinstance(envelope, QueryEnvelopeV3)
+                and envelope.network_context.answer_method == "web_search"
+            )
+            or envelope.requested_resources.attachment_refs
+            and (
+                envelope.requested_resources.knowledge_base_ids
+                or envelope.requested_resources.document_ids
+            )
+        ):
+            # Mixed resources still lack a verified per-Goal binding. A pure
+            # attachment request must prove its singleton semantics below.
+            return GoalRoutingResult(
+                status="reject",
+                handling_action="unsupported",
+                reason_codes=("MULTI_GOAL_RESOURCE_BINDING_UNAVAILABLE",),
+            )
+
+        if (
+            isinstance(envelope, QueryEnvelopeV3)
+            and envelope.network_context.answer_method == "web_search"
+        ):
+            return self._route_web_search(packet=packet, envelope=envelope, lineage=lineage)
+
         preference = self._routing_preference_policy.decide(
             packet=packet,
             envelope=envelope,
         )
-        prepared = self._prepare_candidate(packet, envelope, preference)
+        try:
+            prepared = self._prepare_candidate(packet, envelope, preference, lineage=lineage)
+        except MultiGoalUnderstandingError as exc:
+            if not self._multi_goal_route_entry_enabled:
+                raise
+            return GoalRoutingResult(
+                status="reject", handling_action="unsupported", reason_codes=(exc.code,)
+            )
         if isinstance(prepared, GoalRoutingResult):
             return prepared
         (
@@ -295,6 +380,20 @@ class GoalRoutingService:
             fixed_report_scope,
             report_resolution,
         ) = prepared
+        if isinstance(candidate, UnderstandingCandidateV2):
+            if self._multi_goal_route_entry_enabled:
+                return self._prepare_multi_goal_v2(
+                    candidate=candidate,
+                    packet=packet,
+                    envelope=envelope,
+                    lineage=lineage,
+                )
+            # Flag-off preserves the reviewed v1 compatibility boundary.
+            return GoalRoutingResult(
+                status="reject",
+                handling_action="unsupported",
+                reason_codes=("MULTI_GOAL_ROUTE_PLAN_UNAVAILABLE",),
+            )
         attachment_context_requested = bool(envelope.requested_resources.attachment_refs)
         mapping_origin: Literal["explicit_candidate", "taxonomy"] = "explicit_candidate"
         preference_reason = (
@@ -370,7 +469,10 @@ class GoalRoutingService:
                 candidate = fallback_candidate
                 fallback_reason = ("DETERMINISTIC_GOAL_FALLBACK",)
 
-        _record_candidate(lineage, candidate)
+        # Singleton recovery already recorded the authoritative V2 artifact;
+        # the explicit native projection is not a second understanding stage.
+        if "ATTACHMENT_SINGLE_GOAL_V2_VERIFIED" not in fallback_reason:
+            _record_candidate(lineage, candidate)
         try:
             time_reference_date, timezone_reason = _time_reference_date(
                 envelope,
@@ -395,9 +497,37 @@ class GoalRoutingService:
                 reason_codes=("SOURCE_BINDING_VERSION_UNAVAILABLE",),
                 missing_requirements=("source_binding_version",),
             )
+        record_source_id = None
+        record_query = packet.effective_query
+        record_knowledge_pair = (
+            self._knowledge_record_enabled
+            and tuple(sorted(goal.goal_type for goal in candidate.goal_candidates))
+            == KNOWLEDGE_RECORD_GOAL_TYPES
+        )
+        if record_knowledge_pair:
+            record_query = next(
+                goal.standalone_query
+                for goal in candidate.goal_candidates
+                if goal.goal_type == "business.order.lookup"
+            )
+        if (
+            self._record_query_source_bindings is not None
+            and any(item.goal_type == "business.order.lookup" for item in candidate.goal_candidates)
+            and (
+                (record_knowledge_pair)
+                or not (
+                    envelope.requested_resources.knowledge_base_ids
+                    or envelope.requested_resources.document_ids
+                    or envelope.requested_resources.attachment_refs
+                )
+            )
+        ):
+            record_source_id = self._record_query_source_bindings.get(
+                extract_slots(record_query).query_type
+            )
         source_binding_registry = _SourceBindingAdapter(
             registry,
-            source_id=lf_authorization_source(lf_subject_ref),
+            source_id=record_source_id or lf_authorization_source(lf_subject_ref),
         )
         entity_registry = (
             self._scope_registry_provider.entity_resolver(registry)
@@ -414,7 +544,24 @@ class GoalRoutingService:
             compact_date_range_enabled=self._compact_date_range_enabled,
             relative_time_enabled=self._relative_time_enabled,
         )
-        resolved = resolver.resolve(candidate, packet)
+        entity_projection = {}
+        if record_knowledge_pair:
+            try:
+                entity_projection = _record_knowledge_entity_projection(
+                    candidate,
+                    packet.effective_query,
+                    entity_registry,
+                )
+            except ValueError:
+                return GoalRoutingResult(
+                    status="clarify",
+                    handling_action="clarify",
+                    candidate=candidate,
+                    reason_codes=("GOAL_REQUIREMENT_UNRESOLVED",),
+                    missing_requirements=("entity",),
+                )
+            preference_reason = (*preference_reason, "KNOWLEDGE_RECORD_ENTITY_SCOPE_PARTITIONED")
+        resolved = resolver.resolve(candidate, packet, **entity_projection)
         if fixed_report_scope:
             resolved = _bind_fixed_sales_monthly_report_scope(resolved)
         elif report_resolution is not None:
@@ -516,18 +663,14 @@ class GoalRoutingService:
         # static adapter prevents a concurrent publish from widening/narrowing
         # this request's ScopeGrant after the envelope was frozen.
         issued_at = self._clock()
-        grant = AuthorizedScopeService(
-            registry,
-            temporary_attachment_scope_resolver=self._temporary_attachment_scope_resolver,
-            attachment_full_text_analysis_enabled=(self._attachment_full_text_analysis_enabled),
-            attachment_targeted_retrieval_enabled=(self._attachment_targeted_retrieval_enabled),
-        ).authorize(
+        grant = self._authorization_service(registry).authorize(
             envelope=envelope,
             goal_types=goal_types,
             resolved=resolved,
             grant_id=self._grant_id_factory(),
             issued_at=issued_at,
             lf_subject_ref=lf_subject_ref,
+            record_query_type=extract_slots(record_query).query_type,
         )
         if self._resource_authorization_runtime is not None:
             try:
@@ -567,7 +710,7 @@ class GoalRoutingService:
                     reason_codes=(str(exc),),
                 )
             grant = runtime_authorization.grant
-        if isinstance(envelope, QueryEnvelopeV2):
+        if has_historical_analysis_ref(envelope):
             if self._historical_analysis_authorizer is None:
                 return GoalRoutingResult(
                     status="reject",
@@ -607,6 +750,19 @@ class GoalRoutingService:
                     scope_intent=scope_intent,
                     reason_codes=(REPORT_ANALYSIS_AUTHORIZATION_UNAVAILABLE,),
                 )
+        if has_structured_file_lookup_binding(grant):
+            # These are still draft Goals: the first RoutePlan is created only
+            # after the original authorization has fixed the evidence source.
+            goals = tuple(
+                GoalSpec.model_validate(goal)
+                for goal in self._build_goals(
+                    request_id=envelope.request_context.request_id,
+                    candidate=candidate,
+                    resolved=resolved,
+                    attachment_refs=envelope.requested_resources.attachment_refs,
+                    structured_file_lookup=True,
+                )
+            )
         _record_grant(lineage, grant)
         if self._resource_authorization_runtime is not None:
             _record_shadow_authorization(
@@ -615,7 +771,11 @@ class GoalRoutingService:
                 comparison=runtime_authorization.shadow_comparison,
                 error=runtime_authorization.shadow_error,
             )
-        compatibility = _execution_compatibility(goal_types)
+        compatibility = _execution_compatibility(
+            goal_types,
+            legacy_hybrid_enabled=self._legacy_hybrid_enabled,
+            knowledge_record_enabled=self._knowledge_record_enabled,
+        )
         decision = decide_query_handling(
             candidate=candidate,
             goal_mapping=GoalMappingFacts(
@@ -672,11 +832,610 @@ class GoalRoutingService:
             ),
         )
 
+    def _authorization_service(self, registry: AgentRunRegistry) -> AuthorizedScopeService:
+        return AuthorizedScopeService(
+            registry,
+            temporary_attachment_scope_resolver=self._temporary_attachment_scope_resolver,
+            attachment_full_text_analysis_enabled=self._attachment_full_text_analysis_enabled,
+            attachment_targeted_retrieval_enabled=self._attachment_targeted_retrieval_enabled,
+            automatic_record_source_binding_enabled=self._automatic_record_source_binding_enabled,
+            registered_record_query_types=self._registered_record_query_types,
+            record_query_source_bindings=self._record_query_source_bindings,
+            knowledge_record_enabled=self._knowledge_record_enabled,
+            document_catalog_goal_enabled=self._document_catalog_goal_enabled,
+            document_full_text_goal_enabled=self._document_full_text_goal_enabled,
+            upper_grant_decorator=lambda envelope, grant, issued_at: (
+                self._decorate_multi_goal_grant(
+                    envelope,
+                    grant,
+                    issued_at,
+                    registry,
+                )
+            ),
+        )
+
+    def _decorate_multi_goal_grant(
+        self,
+        envelope: QueryEnvelope,
+        grant: AuthorizedScopeGrant,
+        issued_at: datetime,
+        registry: AgentRunRegistry,
+    ) -> AuthorizedScopeGrant:
+        if self._resource_authorization_runtime is not None:
+            grant = self._resource_authorization_runtime.decorate(
+                envelope=envelope,
+                grant=grant,
+                issued_at=issued_at,
+            ).grant
+        requested = envelope.requested_resources
+        if (
+            self._multi_goal_route_entry_enabled
+            and self._eligible_knowledge_base_resolver is not None
+            and grant.scope_outcome == "full"
+            and "knowledge.question_answer" in grant.authorized_goal_types
+            and not (
+                requested.knowledge_base_ids or requested.document_ids or requested.attachment_refs
+            )
+        ):
+            eligible = self._eligible_knowledge_base_resolver.resolve(grant=grant)
+            if (
+                eligible.scope_grant_id != grant.grant_id
+                or eligible.scope_grant_hash != grant.grant_hash
+            ):
+                raise MultiGoalAuthorizationUnavailable("KNOWLEDGE_BASE_ELIGIBILITY_SCOPE_MISMATCH")
+            if not eligible.knowledge_base_ids:
+                raise MultiGoalAuthorizationUnavailable("KNOWLEDGE_BASE_ELIGIBILITY_EMPTY")
+            if not set(eligible.knowledge_base_ids).issubset(grant.knowledge_base_ids):
+                raise MultiGoalAuthorizationUnavailable("AUTHORIZATION_SCOPE_CHANGED")
+            targets = build_retrieval_targets(eligible.knowledge_base_ids)
+            if self._knowledge_snapshot_service is None:
+                raise MultiGoalAuthorizationUnavailable(
+                    "KNOWLEDGE_BASE_SNAPSHOT_SOURCE_UNAVAILABLE"
+                )
+            capture = self._knowledge_snapshot_service.capture(
+                request_id=grant.request_id,
+                trace_id=grant.trace_id,
+                grant=grant,
+                retrieval_target_ids=targets.knowledge_base_ids,
+                include_document_identities=True,
+            )
+            active_docs = {item.document_id for item in capture.document_identities}
+            document_ids = tuple(doc for doc in grant.document_ids if doc in active_docs)
+            if grant.document_ids and not document_ids:
+                raise MultiGoalAuthorizationUnavailable("KNOWLEDGE_BASE_ELIGIBILITY_EMPTY")
+            knowledge_sources = registry.enabled_sources("knowledge")
+            excluded_sources = {
+                source.source_id
+                for source in knowledge_sources
+                if not set(source.knowledge_base_ids).intersection(targets.knowledge_base_ids)
+            }
+            grant = type(grant).model_validate(
+                grant.model_dump(mode="json")
+                | {
+                    "knowledge_base_ids": targets.knowledge_base_ids,
+                    "document_ids": document_ids,
+                    "authorized_source_ids": tuple(
+                        source
+                        for source in grant.authorized_source_ids
+                        if source not in excluded_sources
+                    ),
+                }
+            )
+        return grant
+
+    def continuation_authorization(
+        self,
+        envelope: QueryEnvelope,
+    ) -> tuple[AuthorizedScopeService, GoalRegistry]:
+        """Rebind a follow-up to the current request-pinned authority."""
+
+        return self._authorization_service(
+            self._registry_for_envelope(envelope)
+        ), self._goal_registry
+
+    def resolve_slot_reply(
+        self,
+        *,
+        source: OriginalGoalRoutingContextV1,
+        candidate_id: str,
+        requirement: str,
+        envelope: QueryEnvelope,
+    ) -> tuple[MultiGoalRoutingCandidateV1, ContextPacket]:
+        """Resolve one pinned reply using the existing deterministic resolver only."""
+
+        from app.domain.query_routing.original_goal_context import OriginalGoalRoutingContextV1
+        from app.domain.agent_run.understanding import RequirementSpanV1
+
+        if not isinstance(source, OriginalGoalRoutingContextV1):
+            raise ValueError("SLOT_CONTINUATION_SOURCE_INVALID")
+        reply = envelope.query_input.raw_query.strip()
+        if not reply:
+            raise ValueError("SLOT_CONTINUATION_REPLY_EMPTY")
+        saved = source.resolved_goals
+        target = next(
+            item for item in saved.candidate.goal_candidates if item.candidate_id == candidate_id
+        )
+        original_local = next(
+            item for item in saved.goal_resolutions if item.candidate_id == candidate_id
+        )
+        if requirement not in original_local.missing_requirements:
+            raise ValueError("SLOT_CONTINUATION_TARGET_CHANGED")
+        single = target.model_copy(
+            update={
+                "ordinal": 1,
+                "depends_on_candidate_ids": (),
+                "standalone_query": reply,
+                "requirement_span": RequirementSpanV1(
+                    start=0,
+                    end=len(reply),
+                    text_sha256=hashlib.sha256(reply.encode()).hexdigest(),
+                ),
+                "subject_mentions": (),
+                "per_goal_constraints": (),
+                "slot_candidates": (),
+            }
+        )
+        candidate = type(saved.candidate).model_validate(
+            saved.candidate.model_copy(
+                update={
+                    "goal_candidates": (single,),
+                    "unmapped_requirements": (),
+                    "shared_constraints": (),
+                }
+            ).model_dump(mode="json")
+        )
+        packet = ContextPacket(
+            context_packet_id=f"context:slot-reply:{envelope.request_context.request_id}",
+            envelope=source.packet.envelope.model_copy(
+                update={
+                    "request_id": envelope.request_context.request_id,
+                    "agent_run_id": envelope.request_context.request_id,
+                    "raw_query": envelope.query_input.raw_query,
+                    "session_id": envelope.conversation_context.conversation_session_id,
+                    "release_id": envelope.runtime_snapshot.release_id,
+                }
+            ),
+            effective_query=reply,
+            query_plan=source.packet.query_plan.model_copy(
+                update={
+                    "raw_query": envelope.query_input.raw_query,
+                    "effective_query": reply,
+                }
+            ),
+            mode="clarification",
+        )
+        prepared = self._prepare_multi_goal_v2(
+            candidate=candidate,
+            packet=packet,
+            envelope=envelope,
+            lineage=None,
+        )
+        if not isinstance(prepared, MultiGoalRoutingCandidateV1):
+            raise ValueError(
+                prepared.reason_codes[0] if prepared.reason_codes else "SLOT_REPLY_UNAVAILABLE"
+            )
+        parsed = prepared.resolved.goal_resolutions[0]
+        slot_kind = {"order_identifier": "business_identifier", "time_range": "time_scope"}.get(
+            requirement,
+            requirement,
+        )
+        refs = tuple(
+            ref for ref in parsed.resolved_slot_refs if ref.startswith(f"slot:{slot_kind}:")
+        )
+        changes = {}
+        if slot_kind == "entity" and parsed.entity_refs:
+            changes["entity_refs"] = parsed.entity_refs
+        elif refs and slot_kind in {"business_identifier", "time_scope", "comparison_basis"}:
+            changes["resolved_slot_refs"] = (
+                tuple(
+                    ref
+                    for ref in original_local.resolved_slot_refs
+                    if not ref.startswith(f"slot:{slot_kind}:")
+                )
+                + refs
+            )
+            if slot_kind == "time_scope":
+                changes.update(time_scope=parsed.time_scope, inherited_constraint_origins=())
+            elif slot_kind == "business_identifier":
+                changes["record_query_type"] = parsed.record_query_type
+        if changes:
+            resolved_requirements = {
+                "time_scope": {"time_scope", "time_range"},
+                "business_identifier": {"business_identifier", "order_identifier"},
+            }.get(slot_kind, {requirement, slot_kind})
+            changes["missing_requirements"] = tuple(
+                item
+                for item in original_local.missing_requirements
+                if item not in resolved_requirements
+            )
+            resolved_conflicts = {
+                "business_identifier": {"AMBIGUOUS_BUSINESS_IDENTIFIER"},
+                "time_scope": {"SHARED_TIME_CONFLICT"},
+            }.get(slot_kind, set())
+            changes["conflicts"] = tuple(
+                item for item in original_local.conflicts if item not in resolved_conflicts
+            )
+        local = type(original_local).model_validate(
+            original_local.model_copy(update=changes).model_dump(mode="json")
+        )
+        supplement = reply
+        if changes and slot_kind == "time_scope":
+            supplement = f"时间范围：{parsed.time_scope.start.isoformat()} 至 {parsed.time_scope.end.isoformat()}"
+        elif changes and slot_kind == "business_identifier":
+            slots = extract_slots(reply)
+            supplement = f"查询标识：{slots.order_number or slots.express_no or slots.brand_number or slots.driver_name}"
+        elif changes and slot_kind == "entity":
+            supplement = "实体：" + "、".join(item.entity_id for item in parsed.entity_refs)
+        merged_candidate = saved.candidate.model_copy(
+            update={
+                "goal_candidates": tuple(
+                    item.model_copy(
+                        update={
+                            "standalone_query": f"{item.standalone_query}\n本目标补充：{supplement}"
+                        }
+                    )
+                    if item.candidate_id == candidate_id and changes
+                    else item
+                    for item in saved.candidate.goal_candidates
+                ),
+            }
+        )
+        resolved = ResolvedGoalsV1(
+            candidate=merged_candidate,
+            goal_resolutions=tuple(
+                local if item.candidate_id == candidate_id else item
+                for item in saved.goal_resolutions
+            ),
+        )
+        packet = packet.model_copy(
+            update={
+                "effective_query": source.packet.effective_query,
+                "query_plan": source.packet.query_plan,
+            }
+        )
+        return MultiGoalRoutingCandidateV1(
+            resolved=resolved,
+            goal_ids=source.goal_ids,
+            requirement_ids=source.requirement_ids,
+            goal_registry=prepared.goal_registry,
+            authorization=prepared.authorization,
+        ), packet
+
+    def _prepare_multi_goal_v2(
+        self,
+        *,
+        candidate: UnderstandingCandidateV2,
+        packet: ContextPacket,
+        envelope: QueryEnvelope,
+        lineage: TraceLineageRecorder | None,
+    ) -> GoalRoutingResult | MultiGoalRoutingCandidateV1:
+        if not self._authorized_scope_enabled:
+            return GoalRoutingResult(
+                status="reject",
+                handling_action="unsupported",
+                reason_codes=("AUTHORIZED_SCOPE_DISABLED",),
+            )
+        if (
+            envelope.requested_resources.attachment_refs
+            and sum(
+                item.goal_type == "knowledge.question_answer" for item in candidate.goal_candidates
+            )
+            > 1
+        ):
+            return GoalRoutingResult(
+                status="reject",
+                handling_action="unsupported",
+                reason_codes=("PER_GOAL_ATTACHMENT_BINDING_UNAVAILABLE",),
+            )
+        try:
+            reference_date, _ = _time_reference_date(
+                envelope,
+                candidate,
+                source_reference_date=self._source_reference_date,
+            )
+            registry = self._registry_for_envelope(envelope)
+            entity_registry = (
+                self._scope_registry_provider.entity_resolver(registry)
+                if isinstance(self._scope_registry_provider, EntityResolvingScopeRegistryProvider)
+                else registry
+            )
+            resolved = DeterministicResolver(
+                entity_registry=entity_registry,
+                source_binding_registry=_SourceBindingAdapter(registry),
+                reference_date=reference_date,
+                compact_date_range_enabled=self._compact_date_range_enabled,
+                relative_time_enabled=self._relative_time_enabled,
+            ).resolve_goals(candidate, packet, goal_registry=self._goal_registry)
+        except _RequestTimezoneUnavailable:
+            return GoalRoutingResult(
+                status="reject",
+                handling_action="unsupported",
+                reason_codes=("TIMEZONE_DATA_UNAVAILABLE",),
+            )
+        except ScopeRegistryVersionUnavailable:
+            return GoalRoutingResult(
+                status="reject",
+                handling_action="unsupported",
+                reason_codes=("SOURCE_BINDING_VERSION_UNAVAILABLE",),
+            )
+        except MultiGoalUnderstandingError as exc:
+            return GoalRoutingResult(
+                status="reject",
+                handling_action="unsupported",
+                reason_codes=(exc.code,),
+            )
+        _record_candidate(lineage, resolved.candidate)
+        if lineage is not None:
+            slot_projection = tuple(
+                (item.candidate_id, item.resolved_slot_refs, item.missing_requirements)
+                for item in resolved.goal_resolutions
+            )
+            lineage.record(
+                "slots.resolved",
+                LineageProjection(
+                    schema="resolved_slots",
+                    hash=f"sha256:{canonical_sha256(slot_projection)}",
+                    count=len(resolved.goal_resolutions),
+                    reason="SLOTS_RESOLVED",
+                ),
+            )
+        request_id = envelope.request_context.request_id
+        return MultiGoalRoutingCandidateV1(
+            resolved=resolved,
+            goal_ids=MappingProxyType(
+                {
+                    item.candidate_id: _stable_id("goal", request_id, item.candidate_id)
+                    for item in resolved.candidate.goal_candidates
+                }
+            ),
+            requirement_ids=MappingProxyType(
+                {
+                    item.candidate_id: _stable_id("requirement", request_id, item.candidate_id)
+                    for item in resolved.candidate.goal_candidates
+                }
+            ),
+            goal_registry=self._goal_registry,
+            authorization=self._authorization_service(registry),
+        )
+
+    def _route_web_search(
+        self,
+        *,
+        packet: ContextPacket,
+        envelope: QueryEnvelopeV3,
+        lineage: TraceLineageRecorder | None,
+    ) -> GoalRoutingResult:
+        candidate = _web_search_candidate(packet.effective_query)
+        resolved = ResolvedUnderstanding(
+            candidate=candidate,
+            deterministic_rule_hits=["WEB_SEARCH_METHOD_SELECTED"],
+        )
+        _record_candidate(lineage, candidate)
+        _record_resolved(lineage, resolved)
+
+        goal_build = self._build_goals(
+            request_id=envelope.request_context.request_id,
+            candidate=candidate,
+            resolved=resolved,
+            attachment_refs=(),
+        )
+        if not goal_build or isinstance(goal_build[0], str):
+            return GoalRoutingResult(
+                status="reject",
+                handling_action="unsupported",
+                candidate=candidate,
+                resolved=resolved,
+                reason_codes=("CAPABILITY_NOT_AVAILABLE",),
+            )
+        goals = goal_build
+        scope_intent = ScopeIntent(
+            requested_resource_refs=envelope.requested_resources,
+            derivation="deterministic_slot",
+        )
+        if not self._authorized_scope_enabled:
+            return GoalRoutingResult(
+                status="clarify",
+                handling_action="clarify",
+                candidate=candidate,
+                resolved=resolved,
+                goals=goals,
+                scope_intent=scope_intent,
+                reason_codes=("AUTHORIZED_SCOPE_DISABLED",),
+                missing_requirements=("authorized_scope",),
+            )
+        try:
+            registry = self._registry_for_envelope(envelope)
+        except ScopeRegistryVersionUnavailable:
+            return GoalRoutingResult(
+                status="reject",
+                handling_action="unsupported",
+                candidate=candidate,
+                resolved=resolved,
+                reason_codes=("WEB_SEARCH_SOURCE_UNAVAILABLE",),
+            )
+        issued_at = self._clock()
+        grant = AuthorizedScopeService(registry).authorize(
+            envelope=envelope,
+            goal_types=("web.search",),
+            resolved=resolved,
+            grant_id=self._grant_id_factory(),
+            issued_at=issued_at,
+        )
+        if self._resource_authorization_runtime is not None:
+            try:
+                runtime_authorization = self._resource_authorization_runtime.decorate(
+                    envelope=envelope,
+                    grant=grant,
+                    issued_at=issued_at,
+                )
+            except RuntimeResourceAuthorizationUnavailable as exc:
+                return GoalRoutingResult(
+                    status="reject",
+                    handling_action="reject",
+                    candidate=candidate,
+                    resolved=resolved,
+                    goals=goals,
+                    scope_intent=scope_intent,
+                    grant=grant,
+                    reason_codes=(str(exc),),
+                )
+            grant = runtime_authorization.grant
+            _record_shadow_authorization(
+                lineage,
+                grant=grant,
+                comparison=runtime_authorization.shadow_comparison,
+                error=runtime_authorization.shadow_error,
+            )
+        _record_grant(lineage, grant)
+        if grant.scope_outcome == "denied":
+            return GoalRoutingResult(
+                status="reject",
+                handling_action="reject",
+                candidate=candidate,
+                resolved=resolved,
+                goals=goals,
+                scope_intent=scope_intent,
+                grant=grant,
+                reason_codes=grant.denied_reason_codes,
+            )
+        return GoalRoutingResult(
+            status="proceed",
+            handling_action="route",
+            candidate=candidate,
+            resolved=resolved,
+            goals=goals,
+            scope_intent=scope_intent,
+            grant=grant,
+            reason_codes=("WEB_SEARCH_METHOD_SELECTED",),
+        )
+
+    def _single_attachment_v2_candidate(
+        self,
+        packet: ContextPacket,
+        envelope: QueryEnvelope,
+        lineage: TraceLineageRecorder | None,
+    ) -> UnderstandingCandidate | GoalRoutingResult:
+        query = envelope.query_input.raw_query
+        slots = extract_slots(query)
+        if slots.order_number or slots.express_no or slots.driver_name:
+            # Preserve the existing protected business-slot boundary. Attachment
+            # selection cannot erase an RD/other protected lookup identifier.
+            return GoalRoutingResult(
+                status="reject",
+                handling_action="unsupported",
+                reason_codes=("MULTI_GOAL_RESOURCE_BINDING_UNAVAILABLE",),
+            )
+        # Project only the model input. Original native authorization and plan
+        # construction retain their existing ContextPacket identity and hash.
+        routing_packet = packet.model_copy(
+            update={
+                "effective_query": query,
+                "selected_turns": [],
+                "recent_window": [],
+                "memory_summary": "",
+            }
+        )
+        candidate = self._understanding.understand(routing_packet, attachment_context=True)
+        if not isinstance(candidate, UnderstandingCandidateV2):
+            raise MultiGoalUnderstandingError("MULTI_GOAL_CANDIDATE_INVALID")
+        candidate = UnderstandingCandidateV2.model_validate(candidate.model_dump(mode="json"))
+        validate_requirement_spans(candidate, query)
+        _record_candidate(lineage, candidate)
+        if (
+            len(candidate.goal_candidates) != 1
+            or candidate.unmapped_requirements
+            or candidate.shared_constraints
+            or candidate.workspace_candidate != "knowledge"
+        ):
+            return GoalRoutingResult(
+                status="reject",
+                handling_action="unsupported",
+                reason_codes=("MULTI_GOAL_RESOURCE_BINDING_UNAVAILABLE",),
+            )
+        goal = candidate.goal_candidates[0]
+        span = goal.requirement_span
+        # Only leading/trailing Unicode whitespace may lie outside the span;
+        # punctuation and every internal character remain part of the request.
+        if (
+            query[: span.start].strip()
+            or query[span.end :].strip()
+            or goal.depends_on_candidate_ids
+            or goal.subject_mentions
+            or goal.per_goal_constraints
+            or goal.output_intent not in {"answer", "list", "summary"}
+            or candidate.desired_output == "report"
+            or candidate.deliverable_spec.response_mode in {"report_only", "analysis_and_report"}
+            or candidate.deliverable_spec.report_mode != "none"
+            or candidate.deliverable_spec.export_formats
+        ):
+            return GoalRoutingResult(
+                status="reject",
+                handling_action="unsupported",
+                reason_codes=("MULTI_GOAL_RESOURCE_BINDING_UNAVAILABLE",),
+            )
+        if goal.goal_type not in {
+            TEMPORARY_ATTACHMENT_FULL_TEXT_GOAL,
+            TEMPORARY_ATTACHMENT_TARGETED_GOAL,
+        }:
+            return GoalRoutingResult(
+                status="reject",
+                handling_action="unsupported",
+                reason_codes=("MULTI_GOAL_RESOURCE_BINDING_UNAVAILABLE",),
+            )
+        try:
+            self._goal_registry.require(goal.goal_type)
+        except KeyError:
+            return GoalRoutingResult(
+                status="reject",
+                handling_action="unsupported",
+                reason_codes=("CAPABILITY_NOT_AVAILABLE",),
+            )
+        if (
+            not self._attachment_full_text_analysis_enabled
+            or goal.goal_type == TEMPORARY_ATTACHMENT_TARGETED_GOAL
+            and not self._attachment_targeted_retrieval_enabled
+        ):
+            return GoalRoutingResult(
+                status="reject",
+                handling_action="unsupported",
+                reason_codes=("CAPABILITY_NOT_AVAILABLE",),
+            )
+        # The checked V2 artifact selects the approved native profile. Construct
+        # its original candidate explicitly, retaining all representable fields;
+        # unsupported V2-only semantics were rejected, never silently discarded.
+        # Model rewrites cannot replace the original request used for execution.
+        return UnderstandingCandidate(
+            workspace_candidate=candidate.workspace_candidate,
+            task_candidate=candidate.task_candidate,
+            intent_families=candidate.intent_families,
+            intent_subtypes=candidate.intent_subtypes,
+            entity_mentions=list(candidate.entity_mentions),
+            time_expression=candidate.time_expression,
+            desired_output=candidate.desired_output,
+            deliverable_spec=candidate.deliverable_spec,
+            confidence=candidate.confidence,
+            goal_candidates=(
+                GoalUnderstandingCandidate(
+                    candidate_id=goal.candidate_id,
+                    ordinal=goal.ordinal,
+                    goal_type=goal.goal_type,
+                    objective=goal.objective,
+                    standalone_query=query,
+                    entity_mentions=goal.entity_mentions,
+                    time_expression=goal.time_expression,
+                    slot_candidates=goal.slot_candidates,
+                    confidence=goal.confidence,
+                ),
+            ),
+        )
+
     def _prepare_candidate(
         self,
         packet: ContextPacket,
         envelope: QueryEnvelope,
         preference: RoutingPreferenceDecision,
+        *,
+        lineage: TraceLineageRecorder | None = None,
     ) -> (
         tuple[
             UnderstandingCandidate,
@@ -688,7 +1447,7 @@ class GoalRoutingService:
         | GoalRoutingResult
     ):
         """Prepare semantic candidates; execution IDs never enter this boundary."""
-        if isinstance(envelope, QueryEnvelopeV2) and not (
+        if has_historical_analysis_ref(envelope) and not (
             self._governed_standard_reports_v1_enabled
         ):
             return GoalRoutingResult(
@@ -713,13 +1472,20 @@ class GoalRoutingService:
             # generation.
             lf_selection = None
             fixed_sales_report = None
-            candidate = _attachment_analysis_candidate(
-                envelope.query_input.raw_query,
-                full_text_analysis_enabled=self._attachment_full_text_analysis_enabled,
-                targeted_retrieval_enabled=self._attachment_targeted_retrieval_enabled,
-            )
+            if self._multi_goal_route_entry_enabled:
+                candidate = self._single_attachment_v2_candidate(packet, envelope, lineage)
+                if isinstance(candidate, GoalRoutingResult):
+                    return candidate
+            else:
+                candidate = _attachment_analysis_candidate(
+                    envelope.query_input.raw_query,
+                    full_text_analysis_enabled=self._attachment_full_text_analysis_enabled,
+                    targeted_retrieval_enabled=self._attachment_targeted_retrieval_enabled,
+                )
             fallback_reason = (
-                ("ATTACHMENT_TARGETED_RETRIEVAL_ROUTED",)
+                ("ATTACHMENT_SINGLE_GOAL_V2_VERIFIED",)
+                if self._multi_goal_route_entry_enabled
+                else ("ATTACHMENT_TARGETED_RETRIEVAL_ROUTED",)
                 if candidate.task_candidate == TEMPORARY_ATTACHMENT_TARGETED_GOAL
                 else ("ATTACHMENT_FULL_TEXT_ANALYSIS_ROUTED",)
                 if self._attachment_full_text_analysis_enabled
@@ -735,7 +1501,7 @@ class GoalRoutingService:
             # Otherwise the later knowledge-goal override leaves the LF
             # DataProfile/SourceBinding versions on the ScopeGrant, which
             # cannot match this request's knowledge-runtime snapshot.
-            if isinstance(envelope, QueryEnvelopeV2):
+            if has_historical_analysis_ref(envelope):
                 requested = VersionedArtifactRefV1.model_validate(
                     envelope.requested_analysis_output_ref.model_dump(mode="json")
                 )
@@ -748,9 +1514,10 @@ class GoalRoutingService:
                 )
                 candidate = _ad_hoc_report_candidate(packet.effective_query)
                 fallback_reason = ("GOVERNED_AD_HOC_REPORT_STRUCTURALLY_RESOLVED",)
-            elif self._governed_standard_reports_v1_enabled and (
-                preference.constraint != "knowledge" or isinstance(envelope, QueryEnvelopeV2)
-            ):
+            elif (
+                not self._multi_goal_route_entry_enabled
+                and self._governed_standard_reports_v1_enabled
+            ) and (preference.constraint != "knowledge" or has_historical_analysis_ref(envelope)):
                 report_resolution = self._report_request_resolver.resolve(envelope=envelope)
                 if report_resolution.status == "clarify":
                     return GoalRoutingResult(
@@ -788,9 +1555,40 @@ class GoalRoutingService:
                     )
                     fallback_reason = (report_resolution.reason_code or "",)
 
-            if candidate is None:
+            if (
+                candidate is None
+                and not self._multi_goal_route_entry_enabled
+                and preference.constraint == "knowledge"
+                and (
+                    preference.reason_code == "INTRODUCTION_KNOWLEDGE_QUERY"
+                    or (
+                        envelope.workspace_preference == "knowledge"
+                        and classify_query(packet.effective_query).query_type == "introduction"
+                    )
+                )
+                and not envelope.requested_resources.attachment_refs
+                and envelope.requested_resources.selection_mode in {"auto", "all_authorized"}
+            ):
+                # SelectionAwareRoutingPolicy has already resolved this request to the
+                # governed knowledge workspace (for example, an introduction query or
+                # an explicit knowledge selection). Calling semantic understanding here
+                # cannot broaden or change that governed scope; it only adds a remote
+                # model round trip before the same knowledge goal is restored below.
+                candidate = _knowledge_candidate(packet.effective_query)
+                fallback_reason = (
+                    "KNOWLEDGE_CONSTRAINT_FAST_PATH",
+                    "DETERMINISTIC_GOAL_FALLBACK",
+                    # Preserve the published diagnostic used by existing clients while
+                    # the fast path replaces the previous post-model override.
+                    "EXPLICIT_KNOWLEDGE_GOAL_OVERRIDE",
+                )
+            elif candidate is None:
                 candidate = self._understanding.understand(packet)
-            if preference.constraint != "knowledge" and report_resolution is None:
+            if (
+                not isinstance(candidate, UnderstandingCandidateV2)
+                and preference.constraint != "knowledge"
+                and report_resolution is None
+            ):
                 try:
                     lf_selection = select_lf_metric_intent(packet.effective_query)
                 except LfAnalyticsRequestRejected as exc:
@@ -826,6 +1624,7 @@ class GoalRoutingService:
         candidate: UnderstandingCandidate,
         resolved: ResolvedUnderstanding,
         attachment_refs: tuple[str, ...],
+        structured_file_lookup: bool = False,
     ) -> tuple[GoalSpec, ...] | tuple[str, ...]:
         definitions: dict[str, GoalDefinition] = {}
         for item in candidate.goal_candidates:
@@ -858,8 +1657,18 @@ class GoalRoutingService:
         }
         time_scope = _time_scope(resolved)
         goals: list[GoalSpec] = []
+        record_knowledge_pair = (
+            self._knowledge_record_enabled
+            and tuple(sorted(goal.goal_type for goal in candidate.goal_candidates))
+            == KNOWLEDGE_RECORD_GOAL_TYPES
+        )
         for item in candidate.goal_candidates:
             definition = definitions[item.candidate_id]
+            entity_refs = (
+                ()
+                if record_knowledge_pair and definition.domain == "knowledge"
+                else tuple(entity.entity_id for entity in resolved.entity_refs)
+            )
             requirements = tuple(
                 EvidenceRequirement(
                     requirement_id=_stable_id(
@@ -869,13 +1678,13 @@ class GoalRoutingService:
                     ),
                     evidence_kind=evidence_kind,
                     subject_refs=(
-                        attachment_refs
-                        if evidence_kind == "temporary_attachment"
-                        else tuple(entity.entity_id for entity in resolved.entity_refs)
+                        attachment_refs if evidence_kind == "temporary_attachment" else entity_refs
                     ),
                     time_scope=time_scope,
                 )
-                for evidence_kind in definition.required_evidence_kinds
+                for evidence_kind in definition.required_kinds_for_source(
+                    structured_file_lookup=structured_file_lookup,
+                )
             )
             relevant_slots = tuple(
                 ref
@@ -890,7 +1699,7 @@ class GoalRoutingService:
                     goal_type=item.goal_type,
                     objective=item.objective,
                     standalone_query=item.standalone_query,
-                    entity_refs=tuple(entity.entity_id for entity in resolved.entity_refs),
+                    entity_refs=entity_refs,
                     resolved_slot_refs=relevant_slots,
                     evidence_requirements=requirements,
                     depends_on_goal_ids=tuple(
@@ -986,10 +1795,10 @@ def _can_preserve_unresolved_knowledge_term(
     """Keep unregistered words as retrieval text in a governed KB scope.
 
     Entity resolution remains fail-closed for business/conversation Goals. A
-    pure knowledge Goal has no entity slot requirement. Its concrete selection
-    or server-owned all-authorized knowledge scope is frozen in QueryEnvelope,
-    so an unregistered policy/product term cannot broaden the authorized read
-    boundary.
+    pure knowledge Goal has no entity slot requirement. Its concrete selection,
+    server-owned all-authorized scope, or governed automatic selection remains
+    bounded by the actor's authorized knowledge sources, so an unregistered
+    company/policy/product term cannot broaden the authorized read boundary.
     """
 
     requested = envelope.requested_resources
@@ -997,7 +1806,11 @@ def _can_preserve_unresolved_knowledge_term(
         requested.knowledge_base_ids or requested.document_ids or requested.attachment_refs
     )
     has_server_authorized_scope = requested.selection_mode == "all_authorized"
-    if not (has_concrete_scope or has_server_authorized_scope):
+    has_governed_auto_scope = (
+        requested.selection_mode == "auto"
+        and envelope.workspace_preference in {"auto", "knowledge"}
+    )
+    if not (has_concrete_scope or has_server_authorized_scope or has_governed_auto_scope):
         return False
     if not candidate.goal_candidates:
         return False
@@ -1011,10 +1824,107 @@ def _can_preserve_unresolved_knowledge_term(
     )
 
 
+def _record_knowledge_entity_projection(candidate, effective_query, entity_registry):
+    """Partition only this registered pair; preserve extra business constraints."""
+    record = next(
+        goal for goal in candidate.goal_candidates if goal.goal_type == "business.order.lookup"
+    )
+    knowledge = next(
+        goal for goal in candidate.goal_candidates if goal.goal_type == "knowledge.question_answer"
+    )
+    original, local = extract_slots(effective_query), extract_slots(record.standalone_query)
+    original_id = (
+        original.order_number
+        or original.express_no
+        or original.brand_number
+        or original.driver_name
+    )
+    local_id = local.order_number or local.express_no or local.brand_number or local.driver_name
+    if not original_id or original_id != local_id or not local.has_valid_slot:
+        raise ValueError("business identifier was not preserved")
+    business_mentions = list(
+        dict.fromkeys(
+            (
+                *record.entity_mentions,
+                *(slot.value for slot in record.slot_candidates if slot.slot_type == "entity"),
+            )
+        )
+    )
+    knowledge_mentions = set(knowledge.entity_mentions) | {
+        slot.value for slot in knowledge.slot_candidates if slot.slot_type == "entity"
+    }
+    for mention in candidate.entity_mentions:
+        if is_business_identifier_mention(mention, original_id):
+            continue
+        in_business = mention in business_mentions or mention in record.standalone_query
+        in_knowledge = mention in knowledge_mentions or mention in knowledge.standalone_query
+        if not in_business and not in_knowledge:
+            raise ValueError("unassigned top-level entity")
+        if in_business:
+            business_mentions.append(mention)
+    if any(
+        not is_business_identifier_mention(mention, original_id)
+        and not entity_registry.resolve([mention])
+        for mention in business_mentions
+    ):
+        raise ValueError("unresolved business entity")
+    # A registered entity in the original request must occur in a declared
+    # Goal. It must never disappear merely because the model omitted a mention.
+    original_refs = {item.entity_id for item in entity_registry.resolve([effective_query])}
+    local_refs = {
+        item.entity_id
+        for item in entity_registry.resolve(
+            [
+                record.standalone_query,
+                knowledge.standalone_query,
+                *business_mentions,
+                *sorted(knowledge_mentions),
+            ]
+        )
+    }
+    if not original_refs <= local_refs:
+        raise ValueError("unassigned registered entity")
+    if original_refs:
+        business_refs = {
+            item.entity_id
+            for item in entity_registry.resolve(
+                [
+                    record.standalone_query,
+                    *business_mentions,
+                ]
+            )
+        }
+        clauses = _COMPOSITE_INTENT_RE.split(effective_query)
+        record_clauses = []
+        for clause in clauses:
+            slots = extract_slots(clause)
+            clause_identifier = (
+                slots.order_number or slots.express_no or slots.brand_number or slots.driver_name
+            )
+            if clause_identifier == original_id:
+                record_clauses.append(clause)
+        if len(clauses) > 1 and len(record_clauses) == 1:
+            protected = {item.entity_id for item in entity_registry.resolve(record_clauses)}
+        else:
+            # No deterministic clause anchor: an original registered condition
+            # cannot be silently assigned exclusively to the knowledge branch.
+            protected = original_refs
+        if not protected <= business_refs:
+            raise ValueError("original business entity condition was removed")
+    return {
+        "entity_query": record.standalone_query,
+        "entity_mentions": list(dict.fromkeys(business_mentions)),
+    }
+
+
 def _taxonomy_candidate(
-    candidate: UnderstandingCandidate,
+    candidate: UnderstandingCandidate | UnderstandingCandidateV2,
     query: str,
 ) -> UnderstandingCandidate | None:
+    if isinstance(candidate, UnderstandingCandidateV2):
+        # V1 fallback deduplicates by type and copies the whole query into
+        # every goal. It cannot preserve v2 requirement instances.
+        raise MultiGoalUnderstandingError("MULTI_GOAL_TAXONOMY_FALLBACK_FORBIDDEN")
     goal_types = mapped_goal_types(candidate.intent_families, candidate.intent_subtypes)
     if not goal_types:
         return None
@@ -1431,7 +2341,7 @@ def _scope_intent(envelope: QueryEnvelope, resolved: ResolvedUnderstanding) -> S
         metadata_filter_candidates=(),
         derivation=derivation,
     )
-    if isinstance(envelope, QueryEnvelopeV2):
+    if has_historical_analysis_ref(envelope):
         return ScopeIntentV2(
             **values,
             resolved_analysis_output_ref=envelope.requested_analysis_output_ref,
@@ -1465,6 +2375,27 @@ def _ad_hoc_report_candidate(query: str) -> UnderstandingCandidate:
         ),
         report_kind="ad_hoc",
         analysis_reference_candidate="server_selected_exact_analysis_output",
+        confidence=1.0,
+    )
+
+
+def _web_search_candidate(query: str) -> UnderstandingCandidate:
+    return UnderstandingCandidate(
+        workspace_candidate="knowledge",
+        task_candidate="web_search",
+        capability_candidates=[],
+        goal_candidates=(
+            GoalUnderstandingCandidate(
+                candidate_id="web-search",
+                ordinal=1,
+                goal_type="web.search",
+                objective="Search the authorized public web source",
+                standalone_query=query,
+                confidence=1.0,
+            ),
+        ),
+        desired_output="answer",
+        deliverable_spec=DeliverableSpec(response_mode="answer_only"),
         confidence=1.0,
     )
 
@@ -1531,7 +2462,7 @@ def _stable_id(prefix: str, *values: str) -> str:
 
 def _record_candidate(
     lineage: TraceLineageRecorder | None,
-    candidate: UnderstandingCandidate,
+    candidate: UnderstandingCandidate | UnderstandingCandidateV2,
 ) -> None:
     if lineage is None:
         return

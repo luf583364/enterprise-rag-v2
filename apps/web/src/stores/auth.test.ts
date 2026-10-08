@@ -95,6 +95,20 @@ describe("database-backed authentication store", () => {
     expect(localStorage.getItem(AUTH_SESSION_HINT_KEY)).toBeNull();
   });
 
+  it("keeps the legacy deployment API key in memory only and clears it with the session", () => {
+    const auth = useAuthStore();
+
+    auth.setApiKey("synthetic-deployment-key");
+
+    expect(auth.authHeaders()).toEqual({ "X-API-Key": "synthetic-deployment-key" });
+    expect(localStorage.length).toBe(0);
+    expect(localStorage.getItem("apiKey")).toBeNull();
+
+    auth.clearSession();
+    expect(auth.apiKey).toBe("");
+    expect(auth.authHeaders()).toEqual({});
+  });
+
   it("loads access-context while restoring an existing browser session", async () => {
     localStorage.setItem(AUTH_SESSION_HINT_KEY, "1");
     const fetchMock = vi

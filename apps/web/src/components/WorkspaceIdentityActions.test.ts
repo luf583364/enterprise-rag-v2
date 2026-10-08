@@ -6,8 +6,8 @@ const identitySource = readFileSync(
   fileURLToPath(new URL("./WorkspaceIdentityActions.vue", import.meta.url)),
   "utf-8",
 );
-const homeSource = readFileSync(
-  fileURLToPath(new URL("../views/HomeView.vue", import.meta.url)),
+const shellSource = readFileSync(
+  fileURLToPath(new URL("./AppShell.vue", import.meta.url)),
   "utf-8",
 );
 const consoleLayoutSource = readFileSync(
@@ -16,9 +16,10 @@ const consoleLayoutSource = readFileSync(
 );
 
 describe("workspace identity action placement", () => {
-  it("renders the account actions in the home workspace topbar", () => {
-    expect(homeSource).toContain("<WorkspaceIdentityActions />");
-    expect(homeSource).toContain('class="home-topbar"');
+  it("keeps global account entry points in the shared workspace shell", () => {
+    expect(shellSource).toContain('class="app-topbar"');
+    expect(shellSource).toContain('@click="openProfile"');
+    expect(shellSource).toContain('@click="signOut"');
     expect(identitySource).toContain('aria-label="账户操作"');
     expect(identitySource).toContain("auth.hasCapability('system.runtime.read')");
     expect(identitySource).toContain('router.push("/admin/datasources")');

@@ -19,7 +19,10 @@ from app.domain.knowledge_base.ports import (
     KnowledgeBaseDocumentAdmissionReader,
     KnowledgeBaseDocumentAdmissionState,
 )
-from app.domain.query_routing.scope_grant import AuthorizedScopeGrant
+from app.domain.query_routing.scope_grant import (
+    AuthorizedScopeGrant,
+    has_structured_file_lookup_binding,
+)
 from app.domain.query_routing.hashing import canonical_sha256
 from app.domain.query_routing.scope_registry_provider import (
     ScopeRegistryContext,
@@ -288,6 +291,9 @@ class ScopeRegistryCurrentKnowledgeBaseAuthorizationReader:
             )
         )
         policy_active = policy is not None and "knowledge_search" in capabilities
+        authorized_goals = {"knowledge.question_answer"} if policy_active else set()
+        if policy_active and "business_lookup" in capabilities:
+            authorized_goals.add("business.order.lookup")
         return CurrentKnowledgeBaseAuthorizationState(
             grant_id=grant_id,
             actor_id=actor_id,
@@ -295,7 +301,7 @@ class ScopeRegistryCurrentKnowledgeBaseAuthorizationReader:
             workspace=workspace,
             actor_active=identity_active,
             grant_active=identity_active and policy_active,
-            authorized_goal_types=(("knowledge.question_answer",) if policy_active else ()),
+            authorized_goal_types=tuple(sorted(authorized_goals)),
             authorized_capability_ids=capabilities,
             source_knowledge_base_bindings=bindings,
             knowledge_base_ids=knowledge_base_ids,
@@ -442,7 +448,10 @@ class DefaultKnowledgeBaseAccessGuard:
             raise KnowledgeBaseRealtimeAccessDenied("KNOWLEDGE_BASE_SCOPE_EXPIRED")
         if (
             grant.scope_outcome not in {"full", "partial"}
-            or "knowledge.question_answer" not in grant.authorized_goal_types
+            or (
+                "knowledge.question_answer" not in grant.authorized_goal_types
+                and not has_structured_file_lookup_binding(grant)
+            )
             or "knowledge_search" not in grant.authorized_capability_ids
             or not grant.authorized_source_ids
         ):
@@ -536,11 +545,16 @@ class DefaultKnowledgeBaseAccessGuard:
             raise KnowledgeBaseRealtimeAccessDenied("KNOWLEDGE_BASE_SECURITY_STATE_INVALID")
         if current.source_binding_version != grant.source_binding_version:
             raise KnowledgeBaseRealtimeAccessDenied("KNOWLEDGE_BASE_ACCESS_REVOKED")
+        structured_lookup = has_structured_file_lookup_binding(grant)
+        required_goal = (
+            "business.order.lookup" if structured_lookup else "knowledge.question_answer"
+        )
         if (
             not current.actor_active
             or not current.grant_active
-            or "knowledge.question_answer" not in current.authorized_goal_types
+            or required_goal not in current.authorized_goal_types
             or "knowledge_search" not in current.authorized_capability_ids
+            or (structured_lookup and "business_lookup" not in current.authorized_capability_ids)
         ):
             raise KnowledgeBaseRealtimeAccessDenied("KNOWLEDGE_BASE_ACCESS_REVOKED")
         for target in targets:

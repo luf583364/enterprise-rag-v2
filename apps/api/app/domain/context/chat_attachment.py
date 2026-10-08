@@ -28,6 +28,40 @@ class ChatAttachmentRecord:
 
 
 class ChatAttachmentStore(Protocol):
+    def save_original(
+        self,
+        record: ChatAttachmentRecord,
+        *,
+        original: bytes,
+        suffix: str,
+    ) -> None: ...
+
+    def read_owned_uploaded_original(
+        self,
+        attachment_ref: str,
+        *,
+        actor_id: str,
+        session_id: str,
+    ) -> tuple[ChatAttachmentRecord, bytes]: ...
+
+    def complete_uploaded(
+        self,
+        record: ChatAttachmentRecord,
+        *,
+        extracted_text: str,
+        analysis_manifest_json: str,
+        source_job_id: str | None = None,
+    ) -> None: ...
+
+    def abort_uploaded_completion(
+        self,
+        attachment_ref: str,
+        *,
+        actor_id: str,
+        session_id: str,
+        source_job_id: str | None,
+    ) -> bool: ...
+
     def save(
         self,
         record: ChatAttachmentRecord,

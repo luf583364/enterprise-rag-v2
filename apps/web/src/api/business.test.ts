@@ -5,6 +5,29 @@ import { freezeAnalysisReport, requestAnalysisDetails, runBusinessTurn } from ".
 type FetchMock = Mock<[input: RequestInfo | URL, init?: RequestInit], Promise<Response>>;
 
 describe("unified dialogue api", () => {
+  it("carries only the three network preferences through the real chat transport", async () => {
+    const fetchMock = mockFetch(() => sseResponse([
+      event("start", start("network-1")), event("done", { type: "done", request_id: "network-1", latency_ms: 1 }),
+    ]));
+    vi.stubGlobal("fetch", fetchMock);
+    await runBusinessTurn({ ...turn("受控问题"), networkBinding: {
+      session_id: "s1", actor_id: "private-actor", workspace_id: "private-workspace",
+      data_profile_version: "profile", answer_method: "cloud", revision: 2,
+      recipient_set_hash: "a".repeat(64), created_at: "2026-09-14T00:00:00Z",
+    } });
+    const body = JSON.parse(String(fetchMock.mock.calls[0][1]?.body));
+    expect(body).toMatchObject({ network_contract_version: "network-policy.v1", answer_method: "cloud", expected_network_binding_revision: 2 });
+    expect(body).not.toHaveProperty("networkBinding");
+    expect(JSON.stringify(body)).not.toContain("private-actor");
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("preserves a network conflict code without resending", async () => {
+    const fetchMock = mockFetch(() => new Response(JSON.stringify({ detail: { code: "network_context_changed" } }), { status: 409 }));
+    vi.stubGlobal("fetch", fetchMock);
+    expect((await runBusinessTurn(turn("question"))).diagnostics.error_code).toBe("network_context_changed");
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
   it.each(["ready", "partial"])("keeps a delivered %s AnswerView with warnings out of failed status", async (status) => {
     vi.stubGlobal("fetch", mockFetch(() => sseResponse([
       event("start", start("attachment-result")),
@@ -102,7 +125,10 @@ describe("unified dialogue api", () => {
     const requestBody = JSON.parse(
       String((fetchMock.mock.calls[0][1] as RequestInit).body),
     ) as Record<string, unknown>;
-    expect(requestBody).toMatchObject({ workspace_mode: "auto" });
+    expect(requestBody).toMatchObject({
+      workspace_mode: "auto",
+      execution_progress_version: "execution-task-progress.v2",
+    });
     expect(requestBody).not.toHaveProperty("kb_id");
     expect(requestBody).not.toHaveProperty("resource_ids");
     expect(requestBody).not.toHaveProperty("resource_scope_mode");
@@ -134,14 +160,14 @@ describe("unified dialogue api", () => {
     expect(result.citations).toEqual([]);
   });
 
-  it("passes manual selection as a non-authoritative workspace preference", async () => {
+  it("always leaves workspace routing to the backend", async () => {
     const fetchMock = mockFetch(() => sseResponse([event("start", start("manual-1")), event("done", { type: "done", request_id: "manual-1", latency_ms: 1 })]));
     vi.stubGlobal("fetch", fetchMock);
 
-    await runBusinessTurn({ ...turn("销售额"), routingPreference: "analytics" });
+    await runBusinessTurn(turn("销售额"));
 
     expect(JSON.parse(String((fetchMock.mock.calls[0][1] as RequestInit).body))).toMatchObject({
-      workspace_mode: "business",
+      workspace_mode: "auto",
     });
   });
 
@@ -194,7 +220,6 @@ describe("unified dialogue api", () => {
 
     const legacyRequest = {
       ...turn("产品说明书怎么安装？"),
-      routingPreference: "knowledge",
       resourceScopeMode: "scoped",
       resourceIds: ["kb-product", "kb-procedure"],
       kbId: "kb-product",
@@ -207,7 +232,7 @@ describe("unified dialogue api", () => {
     const requestBody = JSON.parse(
       String((fetchMock.mock.calls[0][1] as RequestInit).body),
     ) as Record<string, unknown>;
-    expect(requestBody).toMatchObject({ workspace_mode: "knowledge" });
+    expect(requestBody).toMatchObject({ workspace_mode: "auto" });
     for (const field of [
       "kb_id",
       "resource_ids",

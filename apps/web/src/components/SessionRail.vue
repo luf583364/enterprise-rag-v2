@@ -375,7 +375,7 @@ onBeforeUnmount(() => {
   min-height: 0;
   width: 100%;
   border-right: 1px solid rgba(31, 35, 32, 0.08);
-  background: rgba(255, 254, 250, 0.84);
+  background: var(--panel-bg);
   backdrop-filter: blur(10px);
   padding: 14px 10px 12px;
 }
@@ -394,13 +394,13 @@ onBeforeUnmount(() => {
 }
 
 .rail-head strong {
-  color: #242621;
+  color: var(--c-text);
   font-size: 16px;
   font-weight: 800;
 }
 
 .rail-head span {
-  color: #7b7b72;
+  color: var(--c-text-sub);
   font-size: 12px;
   line-height: 1.4;
 }
@@ -423,18 +423,18 @@ onBeforeUnmount(() => {
   height: 30px;
   border: 1px solid rgba(31, 35, 32, 0.12);
   border-radius: 9px;
-  background: #fffefa;
-  color: #2f6d55;
+  background: var(--c-surface-soft);
+  color: var(--c-brand-link);
 }
 
 .rail-icon-button:hover:not(:disabled),
 .rail-icon-button.active {
-  border-color: rgba(47, 123, 93, 0.24);
-  background: #edf6f1;
+  border-color: rgba(var(--c-brand-rgb), 0.24);
+  background: var(--c-brand-soft);
 }
 
 .rail-icon-button:focus-visible {
-  outline: 2px solid rgba(47, 123, 93, 0.34);
+  outline: 2px solid rgba(var(--c-brand-rgb), 0.34);
   outline-offset: 2px;
 }
 
@@ -454,7 +454,7 @@ onBeforeUnmount(() => {
   justify-content: space-between;
   gap: 8px;
   margin-top: 2px;
-  color: #777b72;
+  color: var(--c-text-sub);
   font-size: 11px;
   font-weight: 750;
   letter-spacing: 0.05em;
@@ -466,8 +466,8 @@ onBeforeUnmount(() => {
   min-width: 20px;
   height: 20px;
   border-radius: 999px;
-  background: rgba(47, 109, 85, 0.08);
-  color: #2f6d55;
+  background: rgba(var(--c-brand-rgb), 0.08);
+  color: var(--c-brand-link);
   font-size: 10px;
   letter-spacing: 0;
 }
@@ -491,7 +491,7 @@ onBeforeUnmount(() => {
   border: 1px solid transparent;
   border-radius: 12px;
   background: transparent;
-  color: #555951;
+  color: var(--c-text-sub);
   transition:
     border-color 0.14s ease,
     background 0.14s ease;
@@ -500,9 +500,9 @@ onBeforeUnmount(() => {
 .session-item:hover,
 .session-item.active,
 .session-item.menu-open {
-  border-color: rgba(47, 123, 93, 0.12);
-  background: #e8f2ee;
-  color: #243d32;
+  border-color: rgba(var(--c-brand-rgb), 0.12);
+  background: var(--c-brand-soft);
+  color: var(--c-brand-deep);
 }
 
 .session-item.menu-open {
@@ -559,7 +559,7 @@ onBeforeUnmount(() => {
 
 .session-main small {
   font-size: 12px;
-  color: #8b8b82;
+  color: var(--c-text-muted);
 }
 
 .session-actions {
@@ -576,8 +576,8 @@ onBeforeUnmount(() => {
   height: 26px;
   border: 1px solid rgba(31, 35, 32, 0.1);
   border-radius: 8px;
-  background: rgba(255, 254, 250, 0.86);
-  color: #667066;
+  background: var(--panel-bg);
+  color: var(--c-text-sub);
   opacity: 0;
   transform: translateX(2px);
   transition:
@@ -594,9 +594,9 @@ onBeforeUnmount(() => {
 }
 
 .more-btn:hover:not(:disabled) {
-  border-color: rgba(47, 123, 93, 0.22);
-  background: #fffefa;
-  color: #2f6d55;
+  border-color: rgba(var(--c-brand-rgb), 0.22);
+  background: var(--c-surface-soft);
+  color: var(--c-brand-link);
 }
 
 :global(.session-menu) {
@@ -608,7 +608,7 @@ onBeforeUnmount(() => {
   padding: 6px;
   border: 1px solid rgba(31, 35, 32, 0.12);
   border-radius: 10px;
-  background: rgba(255, 254, 250, 0.98);
+  background: var(--c-surface-soft);
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.72),
     0 14px 28px rgba(31, 35, 32, 0.16);
@@ -624,7 +624,7 @@ onBeforeUnmount(() => {
   border: 0;
   border-radius: 8px;
   background: transparent;
-  color: #3f423b;
+  color: var(--c-text);
   padding: 0 10px;
   font-size: 13px;
   font-weight: 700;
@@ -638,7 +638,7 @@ onBeforeUnmount(() => {
 }
 
 :global(.session-menu button:hover) {
-  background: #edf6f1;
+  background: var(--c-brand-soft);
 }
 
 :global(.session-menu button.danger) {
@@ -661,8 +661,8 @@ onBeforeUnmount(() => {
   padding: 12px 14px;
   border: 1px solid rgba(31, 35, 32, 0.13);
   border-radius: 12px;
-  background: rgba(255, 254, 250, 0.98);
-  color: #2f332e;
+  background: var(--c-surface-soft);
+  color: var(--c-text);
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.8),
     0 16px 34px rgba(31, 35, 32, 0.16);
@@ -676,7 +676,7 @@ onBeforeUnmount(() => {
 }
 
 :global(.session-detail-label) {
-  color: #2f6d55;
+  color: var(--c-brand-link);
   font-size: 11px;
   font-weight: 800;
   letter-spacing: 0.06em;
@@ -689,7 +689,7 @@ onBeforeUnmount(() => {
   gap: 6px 12px;
   padding-top: 8px;
   border-top: 1px solid rgba(31, 35, 32, 0.08);
-  color: #777b72;
+  color: var(--c-text-sub);
   font-size: 12px;
 }
 

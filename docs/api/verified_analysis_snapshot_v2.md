@@ -57,6 +57,13 @@ Inference/Recommendation 必须引用已验证 premise。非对应类型不得�
 `ANALYSIS_INTERPRETATION_PREMISES_VERIFIED` 标记的解释，须重新核验生成；已持久化
 的历史 AnswerView 仍按原有展示合同读取，不据此追加或改写事实。
 
+`VerifiedClaimV2.dimension_id` is optional and carries an already approved
+document-inventory topic from the Directive through verification to Delivery.
+When absent it is omitted from serialization, preserving historical Claim and
+Snapshot hashes. Delivery may group verified inventory Claims by this ID; it
+must resolve document title, version and locator from the same Citation catalog
+and server-side lineage, not from Analysis text.
+
 `EvidenceReferenceV2` 只包含：
 
 - evidence ID；

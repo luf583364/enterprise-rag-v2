@@ -1,9 +1,12 @@
+import { fileURLToPath } from "node:url";
 import pluginVue from "eslint-plugin-vue";
-import { defineConfigWithVueTs, vueTsConfigs } from "@vue/eslint-config-typescript";
+import { configureVueProject, defineConfigWithVueTs, vueTsConfigs } from "@vue/eslint-config-typescript";
+
+configureVueProject({ rootDir: fileURLToPath(new URL("./src", import.meta.url)) });
 
 export default defineConfigWithVueTs(
   {
-    ignores: ["dist", "coverage", "**/*.timestamp-*.mjs"],
+    ignores: ["dist", "coverage", "**/*.timestamp-*.mjs", ".pytest_cache"],
   },
   pluginVue.configs["flat/recommended"],
   vueTsConfigs.recommended,

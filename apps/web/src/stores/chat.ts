@@ -10,7 +10,6 @@ import { SessionsApiError, sessionsApi } from "@/api/sessions";
 import { useAuthStore } from "@/stores/auth";
 import type {
   ChatEvent,
-  ClarificationResume,
   CitationItem,
   ContextEvent,
   RetrievalEvent,
@@ -29,6 +28,7 @@ import {
   tableFromStructuredResult,
 } from "@/utils/messageStructuredResult";
 import { chatMessageStatus, completedChatHistory } from "@/utils/chatHistory";
+import { activeClarificationResume, type PendingClarification } from "@/utils/clarificationResume";
 import type { BusinessMessagePayload } from "@shared/business";
 import type { AnswerViewModel } from "@shared/answer-view-model";
 import type { ExecutionTaskProgressV2 } from "@shared/events";
@@ -79,7 +79,7 @@ export const useChatStore = defineStore("chat", () => {
   const isStreaming = ref(false);
   const submissionPreparing = ref(false);
   const inputLocked = computed(() => isStreaming.value || submissionPreparing.value);
-  const pendingClarificationsBySession = ref<Record<string, ClarificationResume | undefined>>({});
+  const pendingClarificationsBySession = ref<Record<string, PendingClarification | undefined>>({});
 
   let activeAssistantId: string | null = null;
   let activeStreamSessionId: string | null = null;
@@ -252,7 +252,7 @@ export const useChatStore = defineStore("chat", () => {
           execution_progress_version: "execution-task-progress.v2",
           expected_session_revision:
             capability.mode === "primary" ? capability.session_revision : undefined,
-          clarification_resume: pendingClarificationsBySession.value[targetSessionId],
+          clarification_resume: activeClarificationResume(pendingClarificationsBySession.value, targetSessionId),
         },
         {
           apiKey: auth.normalizedApiKey,
@@ -330,6 +330,7 @@ export const useChatStore = defineStore("chat", () => {
           pendingClarificationsBySession.value[targetSessionId] = {
             pending_route_state_id: event.clarification.pending_route_state_id,
             resume_token: event.clarification.resume_token,
+            expires_at: event.clarification.expires_at,
           };
         } else {
           const targetSessionId = activeStreamSessionId ?? sessionId.value;
@@ -376,6 +377,11 @@ export const useChatStore = defineStore("chat", () => {
         syncAssistantTrace();
         break;
       case "error":
+        if (!activeAssistant()?.content.trim()) {
+          // ErrorEvent.message is the server's display-safe explanation;
+          // diagnostic codes stay in the trace, and existing answers survive.
+          patchAssistant({ content: event.message });
+        }
         trace.value.error = `${event.code}: ${event.message}`;
         syncAssistantTrace();
         sealAssistant("error");
@@ -385,7 +391,7 @@ export const useChatStore = defineStore("chat", () => {
         trace.value.latencyMs = event.latency_ms;
         syncAssistantTrace();
         if (isStreaming.value) {
-          sealAssistant("complete");
+          sealAssistant(trace.value.route?.flags.route_plan_disposition === "reject" ? "error" : "complete");
         }
         break;
     }

@@ -12,6 +12,10 @@ export function chatAttachmentStageLabel(stage?: ChatAttachmentJobStage): string
 
 export function chatAttachmentJobError(code: string | null): string {
   const messages: Record<string, string> = {
+    ATTACHMENT_MODEL_UNAVAILABLE: "未配置可用的图片解析模型",
+    ATTACHMENT_SOURCE_AUTHORIZATION_REQUIRED: "文件尚未获得外发解析授权",
+    ATTACHMENT_ACCOUNT_PERMISSION_DENIED: "当前账号无附件解析权限",
+    ATTACHMENT_MODEL_ACCESS_DENIED: "附件解析访问被拒绝",
     ATTACHMENT_JOB_CANCELLED: "附件处理已取消",
     ATTACHMENT_JOB_TIMED_OUT: "附件处理超时，请重试",
     ATTACHMENT_JOB_INTERRUPTED: "附件处理被中断，请重试",

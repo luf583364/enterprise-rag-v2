@@ -17,7 +17,7 @@ from app.application.query_envelope_service import QueryEnvelopeService
 from app.application.replay_service import ReplayCaptureContext, ReplayCaptureService
 from app.core import config
 from app.core.config import Settings
-from app.domain.identity.models import IdentityPrincipal, UserRole
+from app.domain.identity.models import IdentityPrincipal, UserRole, UserStatus
 from app.domain.observability.lineage import LINEAGE_STAGE_ORDER
 from app.domain.observability.replay import (
     ReplayCaptureInput,
@@ -256,6 +256,8 @@ def test_validated_attachment_ref_reaches_query_routing_boundary(monkeypatch) ->
 
 
 def test_full_text_attachment_route_skips_preview_and_legacy_ingress(monkeypatch) -> None:
+    from app.tests.test_attachment_analysis_reuse import Attachments
+
     monkeypatch.setenv("FF_V2_QUERY_ENVELOPE_V1", "true")
     monkeypatch.setenv("FF_V2_CHAT_ATTACHMENTS_V1", "true")
     monkeypatch.setenv("FF_V2_CHAT_ATTACHMENT_FULL_TEXT_ANALYSIS_V1", "true")
@@ -273,6 +275,36 @@ def test_full_text_attachment_route_skips_preview_and_legacy_ingress(monkeypatch
             raise AssertionError("full-text route must not enter legacy ingress")
 
     chat_module = importlib.import_module("app.api.chat")
+    manifest_reads = []
+
+    class _OwnedAttachments(Attachments):
+        def read_owned_analysis_manifest(self, ref, *, actor_id, session_id):
+            assert (ref, actor_id, session_id) == (attachment_ref, "owner-1", "conversation-1")
+            manifest_reads.append(ref)
+            return super().read_owned_analysis_manifest(
+                ref, actor_id=actor_id, session_id=session_id
+            )
+
+    monkeypatch.setattr(
+        chat_module,
+        "get_identity_service",
+        lambda _: SimpleNamespace(
+            authorization=SimpleNamespace(
+                resolve=lambda _: SimpleNamespace(
+                    actor_id="owner-1",
+                    user_status=UserStatus.ACTIVE,
+                    authorization_revision=0,
+                    role_keys=(),
+                )
+            ),
+            list_own_sessions=lambda **_: [
+                SimpleNamespace(
+                    session_id="auth-owner-1",
+                    user_id="owner-1",
+                )
+            ],
+        ),
+    )
 
     def _capture_stream(request, **kwargs):
         captured["request"] = request
@@ -298,6 +330,8 @@ def test_full_text_attachment_route_skips_preview_and_legacy_ingress(monkeypatch
         runtime_snapshot_provider=_RuntimeProvider(),
         session_message_store=_EnvelopeSessionStore(),
         chat_attachment_service=_AttachmentService(),
+        chat_attachment_store=_OwnedAttachments(),
+        observability_sink=_Sink(),
         legacy_chat_ingress_adapter=_NoLegacyAdapter(),
         attachment_full_text_primary=primary,
         attachment_primary_dispatcher=dispatcher,
@@ -327,6 +361,7 @@ def test_full_text_attachment_route_skips_preview_and_legacy_ingress(monkeypatch
     assert effective_request.message == "分析已上传附件"
     assert captured["attachment_primary"] is primary
     assert captured["attachment_dispatcher"] is dispatcher
+    assert manifest_reads == [attachment_ref]
 
 
 def test_query_envelope_runtime_flag_disabled_is_exact_legacy_rollback(

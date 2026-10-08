@@ -84,7 +84,7 @@ header {
 }
 
 header span {
-  color: var(--console-primary);
+  color: var(--console-primary-ink);
   font-size: 11px;
   font-weight: 700;
   letter-spacing: 0.04em;

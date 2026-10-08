@@ -16,8 +16,53 @@ this autouse fixture inside the same test.
 from __future__ import annotations
 
 from pathlib import Path
+from tempfile import TemporaryDirectory
 
 import pytest
+
+
+def pytest_configure(config):
+    """Isolate configuration before collection imports application modules."""
+    from app.core import app_config, config as runtime_config
+
+    directory = TemporaryDirectory(prefix="enterprise-rag-test-runtime-")
+    root = Path(directory.name)
+    environment = root / "test.env"
+    environment.write_text("", encoding="utf-8")
+    application = root / "application.test.yaml"
+    application.write_text("{}\n", encoding="utf-8")
+    patch = pytest.MonkeyPatch()
+    patch.setitem(runtime_config.Settings.model_config, "env_file", environment)
+    patch.setitem(runtime_config.FeatureFlags.model_config, "env_file", environment)
+    patch.setattr(app_config, "_DOTENV", environment)
+    patch.setattr(app_config, "_LOCAL_CONFIG", application)
+    patch.setenv("V2_CONFIG_FILE", str(application))
+    patch.setenv("APP_ENV", "test")
+    patch.setenv("PERSISTENCE_BACKEND", "memory")
+    patch.setenv("DATABASE_URL", "sqlite:///:memory:")
+    for name in runtime_config.FeatureFlags.model_fields:
+        patch.setenv(
+            f"FF_V2_{name.upper()}",
+            "legacy" if name == "resource_authorization_runtime_mode" else "false",
+        )
+    config._hermetic_configuration = (patch, directory, application)
+    runtime_config.get_settings.cache_clear()
+    app_config.get_app_config.cache_clear()
+
+
+def pytest_unconfigure(config):
+    state = getattr(config, "_hermetic_configuration", None)
+    if state is not None:
+        from app.core.app_config import get_app_config
+        from app.core.config import get_settings
+        from app.tests._configuration_surface_fixtures import cleanup_configuration_surfaces
+
+        patch, directory, _ = state
+        get_settings.cache_clear()
+        get_app_config.cache_clear()
+        cleanup_configuration_surfaces()
+        patch.undo()
+        directory.cleanup()
 
 
 @pytest.fixture
@@ -38,12 +83,15 @@ def lf_ceshi_database_path() -> Path:
 
 
 @pytest.fixture(autouse=True)
-def _hermetic_env(monkeypatch: pytest.MonkeyPatch):
+def _hermetic_env(monkeypatch: pytest.MonkeyPatch, request):
     monkeypatch.setenv("APP_ENV", "test")  # never build a real LLM generator in tests
     monkeypatch.setenv("PERSISTENCE_BACKEND", "memory")  # never touch data/app.db in tests
     monkeypatch.setenv("DATABASE_URL", "sqlite:///:memory:")
     from app.core import config
     from app.core.config import FeatureFlags
+    from app.core.app_config import get_app_config
+
+    monkeypatch.setenv("V2_CONFIG_FILE", str(request.config._hermetic_configuration[2]))
 
     # Keep this future-proof: every typed runtime flag is default-off in the
     # hermetic suite, including newly added rollout boundaries.
@@ -56,6 +104,7 @@ def _hermetic_env(monkeypatch: pytest.MonkeyPatch):
         monkeypatch.setenv(f"FF_V2_{field_name.upper()}", value)
 
     config.get_settings.cache_clear()
+    get_app_config.cache_clear()
     from app.api.authorization_reviews import _access_review_service
     from app.api.effective_access_explain import _effective_access_explain_service
 
@@ -65,3 +114,4 @@ def _hermetic_env(monkeypatch: pytest.MonkeyPatch):
     _access_review_service.cache_clear()
     _effective_access_explain_service.cache_clear()
     config.get_settings.cache_clear()
+    get_app_config.cache_clear()

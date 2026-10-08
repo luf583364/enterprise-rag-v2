@@ -5,6 +5,8 @@ from app.application.goal_execution_resolver import GoalExecutionResolver
 from app.domain.agent_run.goal_execution_resolution import (
     GoalExecutionResolution,
     target_for_goal_types,
+    execution_compatibility_for_goals,
+    TARGET_BY_LEGACY_ROUTE,
 )
 from app.tests.test_route_plan_cutover import _planned_proceed
 from app.tests.test_route_plan_fixtures import NOW, _env, _validator
@@ -40,6 +42,27 @@ def test_resolution_is_versioned_frozen_and_rejects_extra_fields():
 )
 def test_existing_goal_sets_have_explicit_execution_targets(goals, target):
     assert target_for_goal_types(goals) == target
+
+
+def test_governed_composite_has_native_target_but_legacy_route_cannot_grant_it():
+    goals = ("business.order.lookup", "knowledge.question_answer")
+    assert (
+        target_for_goal_types(
+            set(goals),
+            knowledge_record_enabled=True,
+            legacy_hybrid_enabled=False,
+        )
+        == "knowledge_record"
+    )
+    assert (
+        execution_compatibility_for_goals(
+            goals,
+            knowledge_record_enabled=True,
+            legacy_hybrid_enabled=False,
+        ).outcome
+        == "available"
+    )
+    assert TARGET_BY_LEGACY_ROUTE["hybrid"] == "legacy_hybrid"
 
 
 def test_shared_types_keep_the_same_serialized_binding_fields():

@@ -26,6 +26,7 @@ from app.application.chat_attachment_service import (
 from app.application.chat_attachment_job_service import ChatAttachmentJobService
 from app.application.container import Container, get_container
 from app.application.session_message_service import SessionMessageService
+from app.core.config import Settings, get_settings
 from app.core.flags import require_flag
 from app.domain.context.chat_attachment import (
     ChatAttachmentNotFound,
@@ -140,8 +141,40 @@ async def get_chat_attachment_capability(
     session_id: str = Query(..., min_length=1, max_length=256),
     container: Container = Depends(get_container),
     principal: IdentityPrincipal = Depends(require_authenticated_or_api_key),
+    settings: Settings = Depends(get_settings),
 ) -> ChatAttachmentCapabilityResponse:
     _require_owned_session(container, actor_id=principal.user_id, session_id=session_id)
+    from sqlalchemy.exc import SQLAlchemyError
+    from app.infrastructure.persistence.sqlite_network_policy_store import SQLiteNetworkPolicyStore
+
+    retained = False
+    if getattr(container, "state_sessions", None) is not None:
+        try:
+            network_store = SQLiteNetworkPolicyStore(container.state_sessions)
+            retained = network_store.has_binding(session_id, actor_id=principal.user_id)
+            controlled = retained or network_store.has_cutover(settings.canonical_organization_id)
+        except SQLAlchemyError:
+            raise HTTPException(503, detail={"code": "network_policy_unavailable"}) from None
+    else:
+        controlled = False
+    flags = settings.flags
+    if controlled or flags.network_modes_v1:
+        if not retained:
+            raise HTTPException(409, detail={"code": "network_context_required"})
+        if principal.credential_kind != "auth_session":
+            raise HTTPException(403, detail={"code": "network_permission_denied"})
+        if not (
+            flags.model_access_v1
+            and flags.network_modes_v1
+            and flags.chat_attachment_catalog
+            and flags.chat_attachment_async_jobs
+            and getattr(container, "chat_attachment_job_service", None) is not None
+            and callable(
+                getattr(getattr(container, "chat_attachment_store", None), "save_original", None)
+            )
+        ):
+            raise HTTPException(503, detail={"code": "attachment_original_processing_unavailable"})
+        return ChatAttachmentCapabilityResponse(mode="original_job_v1")
     mode = (
         "async_job_v1"
         if getattr(container, "chat_attachment_job_service", None) is not None

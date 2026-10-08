@@ -18,8 +18,9 @@ export const useAuthStore = defineStore("auth", () => {
   const identityRevision = ref(0);
   let authRequestRevision = 0;
 
-  // Temporary, in-memory-only compatibility seam for old unit tests and
-  // deployment-key tooling. The browser UI never asks for or persists it.
+  // Temporary, in-memory-only compatibility seam for old deployment-key callers.
+  // It is authentication state, never a model-provider credential; the browser UI
+  // never asks for or persists it.
   const apiKey = ref("");
   const normalizedApiKey = computed(() => apiKey.value.trim());
   // A -> signed out -> A is a new identity lifetime too. Synchronous invalidation

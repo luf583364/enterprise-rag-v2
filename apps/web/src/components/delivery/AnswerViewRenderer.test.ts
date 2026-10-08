@@ -237,7 +237,7 @@ describe("attachment document reading", () => {
 
     expect(html).toContain("is-document");
     for (const hidden of ["已验证交付", "结构化分析", "分析要点", "2 项", "1 项", "1 条"]) {
-      expect(html).not.toContain(hidden);
+      expect(html.replace(/<[^>]*>/g, "")).not.toContain(hidden);
     }
     for (const retained of [
       "结论",
@@ -251,8 +251,8 @@ describe("attachment document reading", () => {
       expect(html).toContain(retained);
     }
     expect(html.indexOf("本文件包括")).toBeLessThan(html.indexOf("满1年不满10年5天"));
-    expect(html).toContain('aria-label="考勤4.png · p.1，查看引用预览"');
-    expect(html).toContain('title="可定位的附件原文。"');
+    expect(html).toContain('aria-label="考勤4.png，查看 1 条引用详情"');
+    expect(html).toContain('title="考勤4.png · p.1 · 1 条引用：可定位的附件原文。"');
     expect(JSON.stringify(model)).toBe(before);
   });
 

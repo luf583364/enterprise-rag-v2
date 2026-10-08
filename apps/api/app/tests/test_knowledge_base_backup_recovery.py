@@ -7,6 +7,7 @@ from pathlib import Path
 import pytest
 from alembic import command
 from alembic.config import Config
+from alembic.script import ScriptDirectory
 from sqlalchemy import text
 
 from app.application.evidence_citation_catalog_v1 import EvidenceCitationCatalogBuilderV1
@@ -35,12 +36,14 @@ from app.tests.test_knowledge_base_evidence_lineage import (
 from app.tests.test_sqlite_knowledge_base_version_store import _add_lineage, _lineage
 
 
+@pytest.mark.parametrize("revision", ["20260909_0042", "head"])
 def test_temp_sqlite_backup_restores_integrity_schema_active_release_and_citation(
     tmp_path: Path,
+    revision: str,
 ) -> None:
     source_path = tmp_path / "source-control-plane.db"
     restored_path = tmp_path / "restored-control-plane.db"
-    _upgrade(source_path)
+    expected_revision = _upgrade(source_path, revision)
     source_engine = make_engine(f"sqlite:///{source_path.as_posix()}")
     source_sessions = make_session_factory(source_engine)
     SqliteKnowledgeRegistry(source_sessions).create("kb-1", "One")
@@ -79,7 +82,7 @@ def test_temp_sqlite_backup_restores_integrity_schema_active_release_and_citatio
         assert connection.exec_driver_sql("PRAGMA integrity_check").scalar_one() == "ok"
         assert (
             connection.execute(text("SELECT version_num FROM alembic_version")).scalar_one()
-            == "20260909_0042"
+            == expected_revision
         )
     restored_sessions = make_session_factory(restored_engine)
     active = SqliteAuthorizedKnowledgeBaseSnapshotSource(
@@ -145,11 +148,16 @@ def test_backup_runbook_freezes_rpo_rto_and_defers_hard_delete_to_fenced_gate() 
     assert "`Literal[False]`" in api_contract
 
 
-def _upgrade(db_path: Path) -> None:
+def _upgrade(db_path: Path, revision: str) -> str:
     config = Config()
     config.set_main_option(
         "script_location",
         str(Path(__file__).resolve().parents[2] / "alembic"),
     )
     config.set_main_option("sqlalchemy.url", f"sqlite:///{db_path.as_posix()}")
-    command.upgrade(config, "head")
+    expected_revision = (
+        ScriptDirectory.from_config(config).get_current_head() if revision == "head" else revision
+    )
+    assert expected_revision is not None
+    command.upgrade(config, revision)
+    return expected_revision

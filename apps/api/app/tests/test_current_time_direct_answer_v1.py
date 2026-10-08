@@ -19,6 +19,7 @@ from app.tests.test_direct_answer_no_tools_v1 import (
     _direct_answer_plan,
 )
 from app.tests.test_route_plan_fixtures import NOW, _env, _validator
+from app.tests._configuration_surface_fixtures import configuration_surface_path
 
 
 def test_current_time_reply_uses_request_time_in_shanghai_across_midnight() -> None:
@@ -98,12 +99,14 @@ def test_current_time_flag_defaults_off_and_configuration_surfaces_are_synced() 
     assert FeatureFlags(_env_file=None).current_time_direct_answer_v1 is False
     root = Path(__file__).resolve().parents[4]
     example_env = (root / ".env.example").read_text(encoding="utf-8")
-    local_env = (root / ".env").read_text(encoding="utf-8")
+    local_env = (configuration_surface_path(root, ".env")).read_text(encoding="utf-8")
     example_yaml = yaml.safe_load(
         (root / "apps/api/config/application.example.yaml").read_text(encoding="utf-8")
     )
     local_yaml = yaml.safe_load(
-        (root / "apps/api/config/application.local.yaml").read_text(encoding="utf-8")
+        (configuration_surface_path(root, "apps/api/config/application.local.yaml")).read_text(
+            encoding="utf-8"
+        )
     )
 
     assert "FF_V2_CURRENT_TIME_DIRECT_ANSWER_V1=false" in example_env

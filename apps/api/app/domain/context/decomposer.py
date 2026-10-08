@@ -25,6 +25,7 @@ import re
 from typing import Protocol, runtime_checkable
 
 from app.domain.generation.generator import Generator
+from app.domain.network_policy.errors import EgressPolicyDenied
 from app.domain.retrieval.evidence import EvidencePack
 
 _MAX_SUBQUESTIONS = 5
@@ -102,6 +103,8 @@ class LlmQuestionDecomposer:
         evidence = EvidencePack(query=query, items=[])
         try:
             raw = self._generator.generate(prompt, evidence)
+        except EgressPolicyDenied:
+            raise
         except Exception:
             return [query]
         return parse_subquestions(str(raw), fallback=query)

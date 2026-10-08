@@ -46,6 +46,10 @@ dist/
 **/.tmp/
 **/test-results/
 /artifacts/showcase/
+/artifacts/
+.pytest_*.xml
+.test-tmp/
+.codex-test-tmp/
 /.tools/
 /config/mcporter.json
 /apps/web/trace-redesign-check.png
@@ -100,6 +104,7 @@ Thumbs.db
 
 # Private uploaded content and real-data report acceptance artifacts
 /data/chat_attachments/
+/data/model-access-logos/
 /data/quarantine/
 /data/*.bak
 /docs/reports/governed-standard-*-real-*/
@@ -116,3 +121,4 @@ Thumbs.db
 /apps/api/data/app.db
 /apps/api/data/analytics-runtime/
 /apps/api/data/analytics_quality_gates/
+*.startup.lock

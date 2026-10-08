@@ -4,6 +4,7 @@ import hashlib
 import inspect
 import threading
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from types import SimpleNamespace
@@ -15,6 +16,9 @@ from app.application.index_rebuild_service import (
     FileSystemKnowledgeBaseCandidateIndexArtifactStore,
     KnowledgeBaseCandidateIndexBuilder,
 )
+from app.application.knowledge_base_model_task_scope import (
+    KnowledgeBaseDocumentModelTaskV1,
+)
 from app.domain.ingestion.models import IngestionStatus
 from app.domain.knowledge_base.documents import (
     ContentVersionManifestItem,
@@ -25,6 +29,7 @@ from app.domain.knowledge_base.documents import (
 from app.domain.knowledge_base.index_registry import (
     KnowledgeBaseDocumentIndexVersion,
     KnowledgeBaseTableFactIndexVersion,
+    ModelAccessEmbeddingSnapshotBindingV1,
 )
 from app.domain.knowledge_base.releases import (
     KnowledgeBaseCandidateIndexPairCandidate,
@@ -44,6 +49,7 @@ from app.infrastructure.vector.base import (
     VectorRecord,
     VectorRecordArtifactInspection,
 )
+from app.infrastructure.embedding.base import PUBLISHED_EMBEDDING_FINGERPRINT_PREFIX
 
 
 _NOW = datetime(2026, 8, 16, 1, 0, tzinfo=timezone.utc)
@@ -198,6 +204,7 @@ class _VersionStore:
 class _BlobStore:
     def __init__(self, payload: bytes = _RAW) -> None:
         self.payload = payload
+        self.read_count = 0
 
     def read_revision_blob(
         self,
@@ -207,14 +214,22 @@ class _BlobStore:
         expected_content_hash: str,
     ) -> bytes:
         del kb_id, storage_ref, expected_content_hash
+        self.read_count += 1
         return self.payload
 
 
 class _VectorStore:
-    def __init__(self, *, partial: bool = False, unknown_document: bool = False) -> None:
+    def __init__(
+        self,
+        *,
+        partial: bool = False,
+        unknown_document: bool = False,
+        embedding_fingerprint: str = "fake:embedding-v1",
+    ) -> None:
         self.records: dict[str, list[VectorRecord]] = {}
         self.partial = partial
         self.unknown_document = unknown_document
+        self.embedding_fingerprint = embedding_fingerprint
 
     def replace_by_file(
         self,
@@ -261,6 +276,9 @@ class _VectorStore:
                 VectorRecordArtifactInspection.from_record(
                     record.model_copy(update={"metadata": metadata}),
                     embedded=not self.partial or index > 0,
+                    embedding_fingerprint=(
+                        self.embedding_fingerprint if not self.partial or index > 0 else None
+                    ),
                 )
             )
         return VectorCollectionArtifactInspection(
@@ -277,9 +295,16 @@ class _VectorStore:
 
 
 class _Ingestion:
-    def __init__(self, vectors: _VectorStore, *, outside_fact: bool = False) -> None:
+    def __init__(
+        self,
+        vectors: _VectorStore,
+        *,
+        outside_fact: bool = False,
+        on_ingest=None,
+    ) -> None:
         self.vectors = vectors
         self.outside_fact = outside_fact
+        self.on_ingest = on_ingest
 
     def ingest(
         self,
@@ -292,6 +317,8 @@ class _Ingestion:
     ):
         del path
         assert publish_facts is False
+        if self.on_ingest is not None:
+            self.on_ingest(job)
         record = VectorRecord(
             id=f"{job.file_id}:chunk-1",
             text="candidate evidence",
@@ -366,10 +393,15 @@ def _builder(
     blob_store: _BlobStore | None = None,
     vectors: _VectorStore | None = None,
     outside_fact: bool = False,
+    embedding_fingerprint: str = "fake:embedding-v1",
+    model_access_embedding_snapshot: ModelAccessEmbeddingSnapshotBindingV1 | None = None,
+    resolve_embedding_snapshot_fingerprint=None,
+    document_model_scope_factory=None,
+    on_ingest=None,
     clock=None,
 ):
     versions = version_store or _VersionStore()
-    vector_store = vectors or _VectorStore()
+    vector_store = vectors or _VectorStore(embedding_fingerprint=embedding_fingerprint)
     artifacts = FileSystemKnowledgeBaseCandidateIndexArtifactStore(
         tmp_path / "artifacts",
         vector_store=vector_store,
@@ -378,11 +410,18 @@ def _builder(
         KnowledgeBaseCandidateIndexBuilder(
             version_store=versions,
             blob_store=blob_store or _BlobStore(),
-            ingestion_service=_Ingestion(vector_store, outside_fact=outside_fact),
+            ingestion_service=_Ingestion(
+                vector_store,
+                outside_fact=outside_fact,
+                on_ingest=on_ingest,
+            ),
             vector_store=vector_store,
             artifact_store=artifacts,
             id_factory=lambda prefix: f"{prefix}-server",
-            embedding_fingerprint="fake:embedding-v1",
+            embedding_fingerprint=embedding_fingerprint,
+            model_access_embedding_snapshot=model_access_embedding_snapshot,
+            resolve_embedding_snapshot_fingerprint=resolve_embedding_snapshot_fingerprint,
+            document_model_scope_factory=document_model_scope_factory,
             clock=clock or (lambda: _NOW),
         ),
         versions,
@@ -401,6 +440,141 @@ def _build(
         authorization=_AUTHORIZATION,
         expected_state=_EXPECTED_STATE,
     )
+
+
+def _published_embedding_binding(
+    fingerprint: str,
+) -> ModelAccessEmbeddingSnapshotBindingV1:
+    return ModelAccessEmbeddingSnapshotBindingV1(
+        model_access_snapshot_id="model-snapshot-1",
+        network_mode="connected",
+        model_entry_id="embedding-model-1",
+        model_revision=3,
+        embedding_fingerprint=fingerprint,
+    )
+
+
+def test_published_candidate_requires_immutable_embedding_snapshot(tmp_path: Path) -> None:
+    fingerprint = f"{PUBLISHED_EMBEDDING_FINGERPRINT_PREFIX}{'a' * 64}"
+
+    with pytest.raises(ValueError, match="immutable model snapshot"):
+        _builder(tmp_path, embedding_fingerprint=fingerprint)
+
+
+def test_embedding_snapshot_mismatch_fails_before_reading_source_blob(tmp_path: Path) -> None:
+    fingerprint = f"{PUBLISHED_EMBEDDING_FINGERPRINT_PREFIX}{'a' * 64}"
+    blobs = _BlobStore()
+    builder, _, _ = _builder(
+        tmp_path,
+        blob_store=blobs,
+        embedding_fingerprint=fingerprint,
+        model_access_embedding_snapshot=_published_embedding_binding(fingerprint),
+        resolve_embedding_snapshot_fingerprint=lambda _binding: "different-space",
+    )
+
+    with pytest.raises(CandidateIndexBuildError) as raised:
+        _build(builder, _content())
+
+    assert raised.value.code == "CANDIDATE_EMBEDDING_SNAPSHOT_MISMATCH"
+    assert blobs.read_count == 0
+
+
+def test_published_candidate_binds_real_vector_fingerprint_to_snapshot(tmp_path: Path) -> None:
+    fingerprint = f"{PUBLISHED_EMBEDDING_FINGERPRINT_PREFIX}{'a' * 64}"
+    binding = _published_embedding_binding(fingerprint)
+    builder, _, _ = _builder(
+        tmp_path,
+        embedding_fingerprint=fingerprint,
+        model_access_embedding_snapshot=binding,
+        resolve_embedding_snapshot_fingerprint=lambda _binding: fingerprint,
+    )
+
+    result = _build(builder, _content())
+
+    assert result.document_artifact.embedding_fingerprint == fingerprint
+    assert result.document_artifact.model_access_embedding_snapshot == binding
+
+
+def test_published_candidate_rejects_vector_rows_from_another_space(tmp_path: Path) -> None:
+    fingerprint = f"{PUBLISHED_EMBEDDING_FINGERPRINT_PREFIX}{'a' * 64}"
+    vectors = _VectorStore(embedding_fingerprint="different-space")
+    builder, _, _ = _builder(
+        tmp_path,
+        vectors=vectors,
+        embedding_fingerprint=fingerprint,
+        model_access_embedding_snapshot=_published_embedding_binding(fingerprint),
+        resolve_embedding_snapshot_fingerprint=lambda _binding: fingerprint,
+    )
+
+    with pytest.raises(CandidateIndexBuildError) as raised:
+        _build(builder, _content())
+
+    assert raised.value.code == "DOCUMENT_INDEX_EMBEDDING_FINGERPRINT_MISMATCH"
+
+
+def test_candidate_ingestion_uses_verified_document_model_task_scope(tmp_path: Path) -> None:
+    active = False
+    seen: list[KnowledgeBaseDocumentModelTaskV1] = []
+
+    @contextmanager
+    def model_scope(task: KnowledgeBaseDocumentModelTaskV1):
+        nonlocal active
+        seen.append(task)
+        active = True
+        try:
+            yield
+        finally:
+            active = False
+
+    def assert_scope(_job) -> None:
+        assert active is True
+
+    builder, _, _ = _builder(
+        tmp_path,
+        document_model_scope_factory=model_scope,
+        on_ingest=assert_scope,
+    )
+
+    _build(builder, _content())
+
+    assert len(seen) == 2
+    assert seen[0] == seen[1]
+    task = seen[0]
+    assert task.kb_id == "kb-1"
+    assert task.content_version_id == "content-1"
+    assert task.content_manifest_hash == _content().manifest_hash
+    assert task.document_id == "doc-1"
+    assert task.revision_id == "revision-1"
+    assert task.source.kind == "document"
+    assert task.source.source_id == "doc-1"
+    assert task.source.version == "revision-1"
+    assert task.source.content_hash == _HASH
+    assert task.authorization == _AUTHORIZATION
+    assert task.expected_state == _EXPECTED_STATE
+    assert active is False
+
+
+def test_candidate_model_scope_is_not_entered_before_blob_hash_verification(
+    tmp_path: Path,
+) -> None:
+    entered: list[KnowledgeBaseDocumentModelTaskV1] = []
+
+    @contextmanager
+    def model_scope(task: KnowledgeBaseDocumentModelTaskV1):
+        entered.append(task)
+        yield
+
+    builder, _, _ = _builder(
+        tmp_path,
+        blob_store=_BlobStore(b"drift"),
+        document_model_scope_factory=model_scope,
+    )
+
+    with pytest.raises(CandidateIndexBuildError) as raised:
+        _build(builder, _content())
+
+    assert raised.value.code == "REVISION_BLOB_HASH_DRIFT"
+    assert entered == []
 
 
 def test_candidate_indexes_bind_ready_immutable_manifest_and_are_reinspectable(

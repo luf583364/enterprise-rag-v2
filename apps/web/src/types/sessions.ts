@@ -2,6 +2,7 @@
 // (single source of truth: the backend DTO; keep in sync per iron law #10).
 import type { CitationItem } from "@/types/events";
 import type { AnswerViewModel } from "@shared/answer-view-model";
+import type { NetworkPreferenceV1, SessionNetworkBindingV1 } from "@shared/networkPolicy";
 
 export type ServerSessionType = "dialogue" | "qa";
 
@@ -12,12 +13,19 @@ export interface SessionDTO {
   message_revision: number;
   created_at: string;
   updated_at: string;
+  network_binding?: SessionNetworkBindingV1 | null;
 }
 
 export interface CreateSessionRequest {
   session_type: ServerSessionType;
   title?: string;
   session_id?: string;
+  network_preference?: NetworkPreferenceV1;
+}
+
+export interface UpdateSessionNetworkBindingRequest {
+  network_preference: NetworkPreferenceV1;
+  expected_binding_revision: number;
 }
 
 export interface RenameSessionRequest {

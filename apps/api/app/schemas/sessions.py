@@ -7,10 +7,11 @@ from __future__ import annotations
 
 from typing import Annotated, Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from app.domain.agent_run.answer_view_model import AnswerViewModelV1
 from app.domain.agent_run.answer_view_model_v2 import AnswerViewModelV2
+from app.domain.network_policy.contracts import NetworkPreferenceV1, SessionNetworkBindingV1
 
 SessionType = Literal["dialogue", "qa"]
 
@@ -22,6 +23,7 @@ class SessionDTO(BaseModel):
     message_revision: int = 0
     created_at: str
     updated_at: str
+    network_binding: SessionNetworkBindingV1 | None = None
 
 
 class CreateSessionRequest(BaseModel):
@@ -31,6 +33,22 @@ class CreateSessionRequest(BaseModel):
     # work fully offline-local), the server just mirrors whatever id the
     # client already uses. Falls back to a server-generated id when absent.
     session_id: str | None = None
+    network_preference: NetworkPreferenceV1 | None = None
+
+    @model_validator(mode="before")
+    @classmethod
+    def controlled_request_is_strict(cls, value):
+        if isinstance(value, dict) and "network_preference" in value:
+            if value["network_preference"] is None or set(value) - set(cls.model_fields):
+                raise ValueError("network session requires a complete, strict preference")
+        return value
+
+
+class UpdateSessionNetworkBindingRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    network_preference: NetworkPreferenceV1
+    expected_binding_revision: int = Field(ge=0)
 
 
 class RenameSessionRequest(BaseModel):

@@ -1,0 +1,441 @@
+{
+  "schema_version": 1,
+  "diagram_type": "architecture",
+  "meta": {
+    "title": "知识库问答 · 真实功能链路",
+    "locale": "zh-CN",
+    "quality_profile": "showcase",
+    "repository": {
+      "url": "https://github.com/luf583364/enterprise-rag-v2",
+      "revision": "df349ae678c78ee334337310f7526cdd091c744a"
+    },
+    "viewBox": [
+      1380,
+      830
+    ],
+    "views": [
+      {
+        "id": "request",
+        "label": "请求与路由",
+        "focus": [
+          "send",
+          "ingress",
+          "routing",
+          "scope"
+        ],
+        "note": "普通页面不指定库；身份来自服务端，历史由服务端 primary memory 提供。路由可能澄清或拒绝。"
+      },
+      {
+        "id": "execution",
+        "label": "授权与检索",
+        "focus": [
+          "scope",
+          "planning",
+          "retrieval",
+          "evidence"
+        ],
+        "note": "当前本地配置启用语义选库与固定 E0。逐库固定计划，检索前与证据入口复核当前授权。"
+      },
+      {
+        "id": "verified",
+        "label": "证据到交付",
+        "focus": [
+          "evidence",
+          "analysis",
+          "delivery"
+        ],
+        "note": "固定 E0 当前 remaining_calls=0，不自动补检索。Analysis 是结构化确定性策略，不是自由生成答案。"
+      },
+      {
+        "id": "restore",
+        "label": "展示与恢复",
+        "focus": [
+          "delivery",
+          "emit",
+          "display",
+          "history"
+        ],
+        "note": "实时与历史消费同一 answer_view_model；历史是独立读取入口，不是重新执行或断点续跑。"
+      }
+    ]
+  },
+  "components": [
+    {
+      "id": "send",
+      "type": "frontend",
+      "label": "01 页面发送",
+      "sublabel": "请求准备 · 会话版本",
+      "tag": "消费者",
+      "pos": [
+        50,
+        65
+      ],
+      "size": [
+        240,
+        100
+      ],
+      "sources": [
+        {
+          "path": "apps/web/src/stores/dialogue.ts",
+          "line": 156,
+          "label": "关键实现"
+        }
+      ]
+    },
+    {
+      "id": "ingress",
+      "type": "security",
+      "label": "02 请求与身份校验",
+      "sublabel": "身份 · 会话归属 · 冻结快照",
+      "tag": "接入边界",
+      "pos": [
+        380,
+        65
+      ],
+      "size": [
+        240,
+        100
+      ],
+      "sources": [
+        {
+          "path": "apps/api/app/api/chat.py",
+          "line": 127,
+          "label": "关键实现"
+        }
+      ]
+    },
+    {
+      "id": "routing",
+      "type": "backend",
+      "label": "03 上下文与路由",
+      "sublabel": "共享 ContextPacket → RoutePlan",
+      "tag": "Query Routing",
+      "pos": [
+        710,
+        65
+      ],
+      "size": [
+        240,
+        100
+      ],
+      "sources": [
+        {
+          "path": "apps/api/app/application/chat_service.py",
+          "line": 395,
+          "label": "关键实现"
+        }
+      ]
+    },
+    {
+      "id": "scope",
+      "type": "security",
+      "label": "04 授权资源绑定",
+      "sublabel": "就绪筛选 · 语义选库 · 版本固定",
+      "tag": "Execution 入口",
+      "pos": [
+        1040,
+        65
+      ],
+      "size": [
+        240,
+        100
+      ],
+      "sources": [
+        {
+          "path": "apps/api/app/application/authorized_resource_routing_service.py",
+          "line": 138,
+          "label": "关键实现"
+        }
+      ]
+    },
+    {
+      "id": "planning",
+      "type": "backend",
+      "label": "05 固定检索计划",
+      "sublabel": "每库一个节点 · 单一 PlanExecutor",
+      "tag": "Execution",
+      "pos": [
+        1040,
+        355
+      ],
+      "size": [
+        240,
+        100
+      ],
+      "sources": [
+        {
+          "path": "apps/api/app/application/fixed_e0_skill_plan_compiler.py",
+          "line": 178,
+          "label": "关键实现"
+        }
+      ]
+    },
+    {
+      "id": "retrieval",
+      "type": "backend",
+      "label": "06 召回与重排",
+      "sublabel": "精确标识 / 向量 · 上下文预算",
+      "tag": "Execution",
+      "pos": [
+        710,
+        355
+      ],
+      "size": [
+        240,
+        100
+      ],
+      "sources": [
+        {
+          "path": "apps/api/app/application/agent_tools.py",
+          "line": 395,
+          "label": "关键实现"
+        }
+      ]
+    },
+    {
+      "id": "evidence",
+      "type": "backend",
+      "label": "07 证据准入与充分性",
+      "sublabel": "跨库融合 · 版本核对 · 无自动补检",
+      "tag": "Evidence",
+      "pos": [
+        380,
+        355
+      ],
+      "size": [
+        240,
+        100
+      ],
+      "sources": [
+        {
+          "path": "apps/api/app/application/fixed_e0_primary_runtime.py",
+          "line": 337,
+          "label": "关键实现"
+        }
+      ]
+    },
+    {
+      "id": "analysis",
+      "type": "backend",
+      "label": "08 分析与 Claim 核验",
+      "sublabel": "确定性候选 → 已验证快照",
+      "tag": "Analysis",
+      "pos": [
+        50,
+        355
+      ],
+      "size": [
+        240,
+        100
+      ],
+      "sources": [
+        {
+          "path": "apps/api/app/application/fixed_e0_primary_runtime.py",
+          "line": 103,
+          "label": "关键实现"
+        }
+      ]
+    },
+    {
+      "id": "delivery",
+      "type": "backend",
+      "label": "09 交付与授权复核",
+      "sublabel": "引用目录 → 交付计划 → 视图",
+      "tag": "Delivery",
+      "pos": [
+        50,
+        645
+      ],
+      "size": [
+        240,
+        100
+      ],
+      "sources": [
+        {
+          "path": "apps/api/app/application/fixed_e0_chat_primary.py",
+          "line": 227,
+          "label": "关键实现"
+        }
+      ]
+    },
+    {
+      "id": "emit",
+      "type": "backend",
+      "label": "10 事件与持久化",
+      "sublabel": "answer_view → 保存 → done",
+      "tag": "Delivery 受控副作用",
+      "pos": [
+        380,
+        645
+      ],
+      "size": [
+        240,
+        100
+      ],
+      "sources": [
+        {
+          "path": "apps/api/app/application/server_memory_service.py",
+          "line": 109,
+          "label": "关键实现"
+        }
+      ]
+    },
+    {
+      "id": "display",
+      "type": "frontend",
+      "label": "11 同一视图展示",
+      "sublabel": "SSE 解析 · AnswerViewRenderer",
+      "tag": "消费者",
+      "pos": [
+        710,
+        645
+      ],
+      "size": [
+        240,
+        100
+      ],
+      "sources": [
+        {
+          "path": "apps/web/src/stores/dialogue.ts",
+          "line": 607,
+          "label": "关键实现"
+        }
+      ]
+    },
+    {
+      "id": "history",
+      "type": "database",
+      "label": "12 历史读取入口",
+      "sublabel": "会话归属 → 已保存的结构化结果",
+      "tag": "不重新执行问答",
+      "pos": [
+        1040,
+        645
+      ],
+      "size": [
+        240,
+        100
+      ],
+      "sources": [
+        {
+          "path": "apps/api/app/api/sessions.py",
+          "line": 295,
+          "label": "关键实现"
+        }
+      ]
+    }
+  ],
+  "connections": [
+    {
+      "id": "edge-send",
+      "from": "send",
+      "to": "ingress",
+      "label": "POST /api/chat",
+      "variant": "emphasis"
+    },
+    {
+      "id": "edge-ingress",
+      "from": "ingress",
+      "to": "routing",
+      "label": "服务端历史",
+      "variant": "emphasis"
+    },
+    {
+      "id": "edge-routing",
+      "from": "routing",
+      "to": "scope",
+      "label": "计划与授权",
+      "variant": "emphasis"
+    },
+    {
+      "id": "edge-scope",
+      "from": "scope",
+      "to": "planning",
+      "label": "已选库快照",
+      "labelAt": [
+        1160,
+        179
+      ],
+      "variant": "emphasis"
+    },
+    {
+      "id": "edge-planning",
+      "from": "planning",
+      "to": "retrieval",
+      "label": "执行节点",
+      "variant": "emphasis"
+    },
+    {
+      "id": "edge-retrieval",
+      "from": "retrieval",
+      "to": "evidence",
+      "label": "工具结果",
+      "variant": "emphasis"
+    },
+    {
+      "id": "edge-evidence",
+      "from": "evidence",
+      "to": "analysis",
+      "label": "充分 / 受限",
+      "variant": "emphasis"
+    },
+    {
+      "id": "edge-analysis",
+      "from": "analysis",
+      "to": "delivery",
+      "label": "可交付",
+      "labelAt": [
+        170,
+        469
+      ],
+      "variant": "emphasis"
+    },
+    {
+      "id": "edge-delivery",
+      "from": "delivery",
+      "to": "emit",
+      "label": "授权通过",
+      "variant": "emphasis"
+    },
+    {
+      "id": "edge-emit",
+      "from": "emit",
+      "to": "display",
+      "label": "SSE",
+      "variant": "emphasis"
+    },
+    {
+      "id": "history-view",
+      "from": "history",
+      "to": "display",
+      "label": "保存的视图",
+      "variant": "dashed"
+    }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "核验口径 · 2026-09-10",
+      "items": [
+        "代码与本地配置已核对；未发起真实问答",
+        "节点可定位源码；详细输入输出见配套说明"
+      ]
+    },
+    {
+      "dot": "rose",
+      "title": "不是通用 RAG 示意图",
+      "items": [
+        "固定 E0 无自动 Delta，分析不自由生成",
+        "拒绝与失败不回退旧路径；历史 ACL 待专项确认"
+      ]
+    },
+    {
+      "dot": "emerald",
+      "title": "唯一五层 · 不是十二层",
+      "items": [
+        "步骤展开不改变五层职责",
+        "主链按 01 → 11 阅读；12 是独立恢复入口"
+      ]
+    }
+  ]
+}

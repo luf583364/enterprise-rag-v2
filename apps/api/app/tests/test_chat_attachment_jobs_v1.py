@@ -28,6 +28,7 @@ from app.infrastructure.persistence.sqlite_chat_attachment_job_store import (
 from app.infrastructure.persistence.tables import SessionRow
 from app.main import app
 from app.schemas.chat_attachment_jobs import ChatAttachmentJobResponse
+from app.tests._configuration_surface_fixtures import configuration_surface_path
 
 
 def _sessions(tmp_path: Path):
@@ -215,6 +216,33 @@ def test_job_service_completes_with_fixed_monotonic_progress(tmp_path: Path) -> 
     assert [event.progress for event in store.events(job.job_id)] == [0, 20, 60, 90, 100]
 
 
+@pytest.mark.parametrize("replacement", [b"other", b"different length"])
+def test_worker_rejects_bytes_from_a_different_file_version(
+    tmp_path: Path, replacement: bytes
+) -> None:
+    now = datetime(2026, 9, 8, tzinfo=UTC)
+    store = SqliteChatAttachmentJobStore(_sessions(tmp_path))
+
+    class NeverParse(_FakeAttachments):
+        def upload(self, **kwargs):
+            pytest.fail("changed source bytes reached the parser/model")
+
+    service = ChatAttachmentJobService(store=store, attachments=NeverParse(), clock=lambda: now)
+    job, _ = service.create_job(
+        actor_id="actor-a",
+        session_id="session-a",
+        client_correlation_id="request-a",
+        file_name="note.txt",
+        content_type="text/plain",
+        data=b"hello",
+    )
+    service.process_job(job.job_id, actor_id="actor-a", session_id="session-a", data=replacement)
+    failed = service.get_job(job.job_id, actor_id="actor-a", session_id="session-a")
+    assert failed.status == "failed" and failed.attachment_ref is None
+    assert failed.error_code == "ATTACHMENT_SOURCE_VERSION_CHANGED"
+    assert [item.stage for item in store.events(job.job_id)] == ["queued", "failed"]
+
+
 def test_job_service_preserves_safe_attachment_rejection_code(tmp_path: Path) -> None:
     now = datetime(2026, 9, 8, tzinfo=UTC)
     store = SqliteChatAttachmentJobStore(_sessions(tmp_path))
@@ -328,12 +356,14 @@ def test_async_job_flag_defaults_off_and_requires_base_attachment_sqlite(monkeyp
         )["feature_flags"]["chat_attachment_async_jobs"]
         is False
     )
-    local_env = root / ".env"
+    local_env = configuration_surface_path(root, ".env")
     if local_env.exists():
         assert "FF_V2_CHAT_ATTACHMENT_ASYNC_JOBS=true" in local_env.read_text(encoding="utf-8")
     assert (
         yaml.safe_load(
-            (root / "apps/api/config/application.local.yaml").read_text(encoding="utf-8")
+            (configuration_surface_path(root, "apps/api/config/application.local.yaml")).read_text(
+                encoding="utf-8"
+            )
         )["feature_flags"]["chat_attachment_async_jobs"]
         is True
     )

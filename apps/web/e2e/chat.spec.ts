@@ -1,7 +1,46 @@
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
+import type { OperationReviewV1 } from "../../../packages/shared-types/src/operation-review";
+import type { QueryLogRecord } from "../src/types/observability";
 
 async function mockAuthenticatedUser(page: Page): Promise<void> {
+  await page.addInitScript(() => {
+    window.localStorage.setItem("enterprise-rag-v2:session-present", "1");
+  });
+  // All API calls stay inside the simulated workspace; no real session is used.
+  await page.route("**/*", async (route) => {
+    const path = new URL(route.request().url()).pathname;
+    if (!path.startsWith("/api/")) {
+      await route.fallback();
+      return;
+    }
+    if (path === "/api/auth/me/access-context") {
+      await route.fulfill({ json: {
+        user_id: "user-e2e", status: "ACTIVE", roles: ["super_admin"],
+        capabilities: ["knowledge.kb.read", "knowledge.query.execute", "business.analytics.execute",
+          "system.runtime.read", "system.audit.read", "report.read"],
+        authorization_revision: 1,
+      } });
+    } else if (path === "/api/auth/me/preferences") {
+      await route.fulfill({ json: { default_kb_id: null, page_size: 20, streaming_output: true, updated_at: null } });
+    } else if (path === "/api/knowledge-bases/accessible") {
+      await route.fulfill({ json: {
+        schema_version: "readable-knowledge-base-catalog.v1", authorization_revision: 1,
+        evaluated_at: "2026-09-11T08:00:00+08:00", authorization_revalidate_at: null,
+        catalog_visibility: "platform_manager", knowledge_bases: [], unavailable_count: 0,
+      } });
+    } else if (path === "/api/report-notifications") {
+      await route.fulfill({ json: { items: [], unread_count: 0 } });
+    } else if (path === "/api/sessions") {
+      const session = { session_id: "session-e2e", session_type: "dialogue", title: "测试会话",
+        message_revision: 0, created_at: "2026-09-11T08:00:00Z", updated_at: "2026-09-11T08:00:00Z" };
+      await route.fulfill({ json: route.request().method() === "GET" ? [session] : session });
+    } else if (["/api/sessions/session-e2e/messages", "/api/knowledge-bases", "/api/observability/query-actors"].includes(path)) {
+      await route.fulfill({ json: [] });
+    } else {
+      await route.fulfill({ status: 404, json: { detail: "E2E_API_NOT_CONFIGURED" } });
+    }
+  });
   await page.route("**/api/auth/me", async (route) => {
     await route.fulfill({
       json: {
@@ -10,11 +49,16 @@ async function mockAuthenticatedUser(page: Page): Promise<void> {
         display_name: "测试用户",
         email: null,
         department: "IT",
+        primary_department_id: null,
+        primary_department: null,
         phone: null,
         position: null,
         timezone: "Asia/Shanghai",
         language: "zh-CN",
         role: "admin",
+        status: "ACTIVE",
+        status_changed_at: null,
+        status_changed_by: null,
         is_active: true,
         must_change_password: false,
         failed_login_count: 0,
@@ -122,48 +166,112 @@ test("knowledge-only HR users see personalized guidance without sales claims", a
   expect(analyticsCapabilityRequests).toBe(0);
 });
 
-test("shared dropdown renders the governed dialogue choices and supports keyboard selection", async ({
-  page,
-}) => {
-  await mockAuthenticatedUser(page);
-  await page.route("**/api/auth/me/preferences", async (route) => {
-    await route.fulfill({
-      json: { default_kb_id: null, page_size: 20, streaming_output: true, updated_at: null },
-    });
-  });
-  await page.route("**/api/knowledge-bases", async (route) => {
-    await route.fulfill({
-      json: [
-        {
-          kb_id: "kb-e2e",
-          name: "测试知识库",
-          collection_name: "kb_e2e",
-          created_at: null,
-          updated_at: null,
-        },
+async function mockGovernedAnswerModelBinding(
+  page: Page,
+  models: { model_entry_id: string; display_name: string; model_id: string; is_default: boolean }[],
+): Promise<{ expected_binding_revision: number; network_preference: { answer_model_entry_id?: string } }[]> {
+  const writes: { expected_binding_revision: number; network_preference: { answer_model_entry_id?: string } }[] = [];
+  await page.route("**/api/model-access/v1/availability**", async (route) => {
+    await route.fulfill({ json: {
+      contract_version: "model-access.v1", availability_revision: "availability-e2e",
+      default_answer_method: "cloud",
+      methods: [
+        { answer_method: "intranet", available: false, reason_code: "purpose_model_unavailable", recipients: [], model_summary: [] },
+        { answer_method: "cloud", available: true, reason_code: null,
+          recipients: [{ destination_id: "glm", destination_revision: 1, display_name: "智谱 GLM",
+            service_host: "open.bigmodel.cn", purposes: ["answer"] }],
+          model_summary: [{ purpose_id: "answer", display_name: "glm-5.1" }], answer_model_options: models },
+        { answer_method: "web_search", available: false, reason_code: "web_search_unavailable", recipients: [], model_summary: [] },
       ],
+    } });
+  });
+  await page.route("**/api/sessions/session-e2e/network-binding", async (route) => {
+    expect(route.request().method()).toBe("PUT");
+    const body = route.request().postDataJSON();
+    expect(body.network_preference).toMatchObject({
+      contract_version: "network-policy.v1", answer_method: "cloud",
+      expected_availability_revision: "availability-e2e",
     });
+    expect(models.some((model) => model.model_entry_id === body.network_preference.answer_model_entry_id)).toBe(true);
+    expect(body.expected_binding_revision).toBe(writes.length);
+    writes.push(body);
+    await route.fulfill({ json: {
+      session_id: "session-e2e", session_type: "dialogue", title: "测试会话", message_revision: 0,
+      created_at: "2026-09-11T08:00:00Z", updated_at: "2026-09-11T08:01:00Z",
+      network_binding: {
+        session_id: "session-e2e", actor_id: "user-e2e", workspace_id: "workspace-default",
+        data_profile_version: "profile-e2e", answer_method: "cloud", revision: writes.length,
+        answer_model_entry_id: body.network_preference.answer_model_entry_id,
+        recipient_set_hash: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        created_at: "2026-09-11T08:01:00Z",
+      },
+    } });
   });
   await page.route("**/api/business/analytics/capabilities", async (route) => {
     await route.fulfill({ json: { recommended_questions: [] } });
   });
+  return writes;
+}
 
+test("shared dropdown renders governed answer models and supports keyboard selection", async ({ page }) => {
+  await mockAuthenticatedUser(page);
+  const writes = await mockGovernedAnswerModelBinding(page, [
+    { model_entry_id: "model-a", display_name: "Model A", model_id: "a", is_default: true },
+    { model_entry_id: "model-b", display_name: "Model B", model_id: "b", is_default: false },
+  ]);
   await page.goto("/dialogue");
-
-  const queryMode = page.getByRole("combobox", { name: "查询方式" });
-  await expect(queryMode).toHaveText(/自动判断/);
-  await queryMode.click();
-  const selectedOption = page.getByRole("option", { name: "自动判断" });
+  await expect.poll(() => writes.length).toBe(1);
+  const modelPicker = page.getByRole("combobox", { name: "回答模型" });
+  await expect(modelPicker).toHaveText(/Model A/);
+  await modelPicker.click();
+  const selectedOption = page.getByRole("option", { name: "Model A" });
   await expect(selectedOption).toHaveAttribute("aria-selected", "true");
   await expect(selectedOption.locator("svg")).toBeVisible();
-
   await page.keyboard.press("ArrowDown");
   await page.keyboard.press("Enter");
-  await expect(queryMode).toHaveText(/经营数据/);
-  await expect(page.getByRole("listbox", { name: "查询方式" })).toHaveCount(0);
+  await expect.poll(() => writes.length).toBe(2);
+  expect(writes[1].network_preference.answer_model_entry_id).toBe("model-b");
+  await expect(modelPicker).toHaveText(/Model B/);
+  await expect(page.getByRole("listbox", { name: "回答模型" })).toHaveCount(0);
 });
 
-test("workspace identity actions belong to home instead of the observability console", async ({ page }) => {
+test("answer method menu keeps the dialogue composer to three simple controls", async ({ page }) => {
+  await mockAuthenticatedUser(page);
+  const writes = await mockGovernedAnswerModelBinding(page, [
+    { model_entry_id: "model-a", display_name: "glm-5.1", model_id: "glm-5.1", is_default: true },
+  ]);
+  await page.goto("/dialogue");
+  await expect.poll(() => writes.length).toBe(1);
+  await expect(page.getByTitle("新建业务对话")).toBeEnabled();
+  const composer = page.locator(".dialogue-composer");
+  const methodPicker = composer.locator(".answer-method-picker > summary");
+  await expect(composer.locator(".paperclip-btn, .answer-method-picker, .send-btn")).toHaveCount(3);
+  await expect(composer.locator(".attachment-actions")).toHaveCount(0);
+  await expect(composer.getByRole("combobox", { name: "回答模型" })).toHaveCount(0);
+  const uploadButton = composer.getByRole("button", { name: "上传图片或文件" });
+  await expect(composer.getByRole("textbox", { name: "输入对话问题" })).toBeEnabled();
+  await expect(uploadButton).toBeVisible();
+  await expect(uploadButton).toBeEnabled();
+  await expect(methodPicker).toContainText("云端问答");
+  await expect(composer.getByRole("button", { name: "发送消息" })).toBeVisible();
+  await expect(composer.getByText("将发送至 智谱 GLM", { exact: true })).toBeVisible();
+  await methodPicker.click();
+  const menu = composer.getByLabel("选择回答方式");
+  await expect(menu.getByRole("button")).toHaveCount(3);
+  await expect(menu.getByText("内网问答", { exact: true })).toBeVisible();
+  await expect(menu.getByRole("button", { name: /内网问答/ })).toBeDisabled();
+  await expect(menu.getByText("云端问答", { exact: true })).toBeVisible();
+  await expect(menu.getByRole("button", { name: /云端问答/ })).toBeEnabled();
+  await expect(menu.getByText("联网搜索", { exact: true })).toBeVisible();
+  await expect(menu.getByRole("button", { name: /联网搜索/ })).toBeDisabled();
+  await expect(menu.getByText("模型由管理员配置，按任务自动选择。", { exact: true })).toBeVisible();
+  await page.screenshot({
+    path: "../../docs/design/previews/model-access-2026-09-14/08-chat-answer-method-live.png",
+    animations: "disabled",
+  });
+});
+
+test("workspace identity actions stay in the shared shell across home and console", async ({ page }) => {
   await mockAuthenticatedUser(page);
   await page.route("**/api/admin/overview", async (route) => {
     await route.fulfill({
@@ -180,125 +288,102 @@ test("workspace identity actions belong to home instead of the observability con
 
   await page.goto("/");
 
-  const homeTopbar = page.locator(".home-topbar");
-  await expect(homeTopbar.getByLabel("账户操作")).toBeVisible();
-  await expect(homeTopbar.getByRole("button", { name: "系统设置" })).toBeVisible();
-  await expect(homeTopbar.getByRole("button", { name: /测试用户/ })).toBeVisible();
-  await expect(homeTopbar.getByRole("button", { name: /退出/ })).toBeVisible();
+  const topbar = page.locator(".app-topbar");
+  const sidebar = page.locator(".app-shell > .sidebar");
+  await expect(topbar).toHaveCount(1);
+  await expect(topbar.getByRole("button", { name: /测试用户/ })).toBeVisible();
+  await expect(sidebar.getByRole("link", { name: /测试用户/ })).toHaveAttribute("href", "/admin/profile");
+  await expect(sidebar.getByRole("button", { name: "退出登录" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "平台配置", exact: true })).toBeVisible();
 
   await page.goto("/admin/overview");
 
   await expect(page.getByRole("heading", { name: "总览" })).toBeVisible();
+  await expect(topbar).toHaveCount(1);
+  await expect(topbar.getByRole("button", { name: /测试用户/ })).toBeVisible();
+  await expect(sidebar.getByRole("button", { name: "退出登录" })).toBeVisible();
   await expect(page.locator(".ai-console .main > header.topbar")).toHaveCount(0);
 });
 
-test("comparison request cards keep long identifiers readable without overlap", async ({ page }) => {
+test("five-layer comparison keeps the selected request and long identifier readable", async ({ page }) => {
   await mockAuthenticatedUser(page);
   await page.setViewportSize({ width: 1920, height: 1080 });
+  const pageErrors: string[] = [];
+  page.on("pageerror", (error) => pageErrors.push(error.stack ?? error.message));
 
   const longRequestId = "req-5f2f99-82ff-4a84-b509-a4660162a7c5-with-an-extra-long-unbroken-suffix";
-  const record = {
-    schema_version: "execution-evidence-comparison.v1",
-    comparison_id: "comparison-e2e-long-id",
-    request_ref: { request_id: longRequestId },
-    capability_ids: ["knowledge_search_with_a_long_capability_identifier"],
-    legacy: { result_status: "completed" },
-    v1: { result_status: "completed" },
-    comparability: "comparable",
-    verdict: "expected_governance_delta",
-    dimensions: [
-      { dimension: "lineage", outcome: "match", reason_codes: ["LINEAGE_MATCH"] },
-      {
-        dimension: "evidence_governance",
-        outcome: "expected_governance_delta",
-        reason_codes: ["V1_EVIDENCE_GOVERNANCE_APPLIED"],
-      },
-    ],
-    graph_ref: null,
-    graph_hash: null,
-    restricted_replay_ref: null,
-    latency_delta_ms: 17,
-    created_at: "2026-07-22T10:30:00Z",
-    expires_at: "2026-08-21T10:30:00Z",
+  const record: QueryLogRecord = {
+    request_id: longRequestId, ts: "2026-09-11T02:00:00Z", route: "rag",
+    query_type: "knowledge", kb_id: "kb-e2e", db_query_id: null,
+    standalone_query: "公司的报销制度是什么？", answer_preview: "请按已批准的制度提交报销。",
+    latency_ms: 42, table_fact_hits: 0, vector_hits: 1, rerank_hits: 1,
+    refused: false, reason_codes: [], schema_version: 6,
   };
+  const review: OperationReviewV1 = {
+    schema_version: "operation-review.v1", request_id: longRequestId,
+    generated_at: "2026-09-11T02:00:01Z",
+    query: {
+      route: record.route, query_type: record.query_type,
+      standalone_query: record.standalone_query!, answer_preview: record.answer_preview,
+      latency_ms: 42, disposition: "proceed", terminal_stage: "delivery",
+      refused: false, execution_invoked: true, retrieval_invoked: true, reason_codes: [],
+    },
+    comparison: {
+      verdict: "aligned", reason_codes: [],
+      rows: (["query_routing", "execution", "evidence", "analysis", "delivery"] as const).map((layer) => ({
+        layer, expected: "primary_succeeded", actual_status: "succeeded", actual_authority: "primary",
+        assessment: "match", duration_ms: 8, metric_count: 1, artifact_count: 1, reason_codes: [],
+      })),
+    },
+    quality: {
+      verdict: "pass", checks: [], evidence_count: 1, citation_count: 1,
+      evidence: [], linked_bad_case: null, reason_codes: [],
+    },
+  };
+  const reviewRequests: string[] = [];
 
   await page.route("**/api/observability/queries?*", async (route) => {
-    await route.fulfill({ json: [] });
+    await route.fulfill({ json: [record] });
   });
-  await page.route("**/api/admin/execution-evidence-comparisons**", async (route) => {
+  await page.route(`**/api/observability/queries/${longRequestId}`, async (route) => {
+    await route.fulfill({ json: { query: record, audit: [], conversation: null } });
+  });
+  await page.route("**/api/admin/operations/requests/**", async (route) => {
     const url = new URL(route.request().url());
-    if (url.pathname.endsWith("/summary")) {
-      await route.fulfill({
-        json: {
-          schema_version: "execution-evidence-comparison-summary.v1",
-          total: 1,
-          comparable: 1,
-          match: 0,
-          expected_governance_delta: 1,
-          mismatch: 0,
-          incomplete: 0,
-          comparison_error: 0,
-          data_control_blocks: 0,
-          match_rate: 1,
-          p95_latency_delta_ms: 17,
-          updated_at: "2026-07-22T10:30:00Z",
-        },
-      });
+    if (url.pathname.endsWith("/review")) {
+      reviewRequests.push(url.pathname);
+      await route.fulfill({ json: review });
       return;
     }
-    if (url.pathname.endsWith("/graph")) {
-      await route.fulfill({ status: 404, json: { detail: "graph unavailable" } });
-      return;
-    }
-    if (url.pathname.endsWith(`/${record.comparison_id}`)) {
-      await route.fulfill({ json: record });
-      return;
-    }
-    await route.fulfill({
-      json: {
-        schema_version: "execution-evidence-comparison-page.v1",
-        items: [record],
-        page: 1,
-        page_size: 10,
-        total: 1,
-        pages: 1,
-      },
-    });
+    await route.fulfill({ status: 404, json: { detail: "operation_snapshot_not_found" } });
   });
 
   await page.goto("/admin/traces");
-  await page.getByRole("button", { name: "能力对比", exact: true }).click();
-
-  const card = page.locator(".request-list-panel .row").first();
-  const verdict = card.locator(".verdict");
-  const requestIdentity = card.locator(".request-identity");
-  const requestId = card.locator(".request-id");
-
+  await page.getByRole("button", { name: /执行链路对比/ }).click();
+  const card = page.locator(".review-card");
+  const requestId = card.locator(".request-strip .mono");
   await expect(requestId).toHaveText(longRequestId);
-  await expect(card.getByText("knowledge_search_with_a_long_capability_identifier")).toBeVisible();
+  await expect(card.getByText("五层一致", { exact: true })).toBeVisible();
+  await expect(card.locator(".comparison-row")).toHaveCount(5);
+  expect(reviewRequests).toEqual([`/api/admin/operations/requests/${longRequestId}/review`]);
 
-  const layout = await card.evaluate((element) => {
-    const verdictElement = element.querySelector<HTMLElement>(".verdict");
-    const identityElement = element.querySelector<HTMLElement>(".request-identity");
-    const idElement = element.querySelector<HTMLElement>(".request-id");
-    if (!verdictElement || !identityElement || !idElement) throw new Error("request card sections missing");
-    const verdictBox = verdictElement.getBoundingClientRect();
-    const identityBox = identityElement.getBoundingClientRect();
-    const idStyle = getComputedStyle(idElement);
-    return {
-      noHorizontalOverflow: element.scrollWidth <= element.clientWidth + 1,
-      identityBelowVerdict: identityBox.top >= verdictBox.bottom,
-      whiteSpace: idStyle.whiteSpace,
-      overflowWrap: idStyle.overflowWrap,
-    };
-  });
-
-  expect(layout).toEqual({
-    noHorizontalOverflow: true,
-    identityBelowVerdict: true,
-    whiteSpace: "normal",
-    overflowWrap: "anywhere",
-  });
-  await expect(verdict).toBeVisible();
-  await expect(requestIdentity).toBeVisible();
+  for (const width of [1920, 1100]) {
+    await page.setViewportSize({ width, height: 1080 });
+    const layout = await requestId.evaluate((element) => {
+      const field = element.parentElement!;
+      const next = field.nextElementSibling!;
+      const box = element.getBoundingClientRect();
+      const fieldBox = field.getBoundingClientRect();
+      const nextBox = next.getBoundingClientRect();
+      return {
+        fullyReadable: element.scrollWidth <= element.clientWidth + 1 && element.scrollHeight <= element.clientHeight + 1,
+        contained: box.right <= fieldBox.right && box.bottom <= fieldBox.bottom,
+        noOverlap: fieldBox.right <= nextBox.left || fieldBox.bottom <= nextBox.top,
+        whiteSpace: getComputedStyle(element).whiteSpace,
+        overflowWrap: getComputedStyle(element).overflowWrap,
+      };
+    });
+    expect(layout).toEqual({ fullyReadable: true, contained: true, noOverlap: true, whiteSpace: "normal", overflowWrap: "anywhere" });
+  }
+  expect(pageErrors).toEqual([]);
 });

@@ -25,6 +25,7 @@ from app.domain.context.session_store import (
     StoredConversationMessage,
     StoredConversationSession,
 )
+from app.domain.context.conversation_outcome import assistant_is_history_eligible
 from app.infrastructure.persistence.db import SessionFactory
 from app.infrastructure.persistence.tables import MessageRow, SessionRow
 from app.schemas.chat import ChatTurn
@@ -213,7 +214,10 @@ class SqliteSessionMessageStore(SessionPersistenceStore):
                 session_id=session_id,
                 key=user_key,
             )
-            history = _context_turns(session, session_id=session_id, limit=history_limit)
+            history_messages = _context_messages(
+                session, session_id=session_id, limit=history_limit
+            )
+            history = [ChatTurn(role=item.role, content=item.content) for item in history_messages]
             if existing is not None:
                 _validate_turn_user(existing, actor_id=actor_id, content=content)
                 if (
@@ -251,6 +255,7 @@ class SqliteSessionMessageStore(SessionPersistenceStore):
                     context_history=history,
                     session_revision=session_row.message_revision,
                     idempotent_retry=True,
+                    history_messages=history_messages,
                 )
 
             if session_row.message_revision != expected_revision:
@@ -302,6 +307,7 @@ class SqliteSessionMessageStore(SessionPersistenceStore):
                 user_message=_message_record(row),
                 context_history=history,
                 session_revision=next_revision,
+                history_messages=history_messages,
             )
 
     def complete_turn(
@@ -686,6 +692,15 @@ def _message_by_idempotency_key(session, *, session_id: str, key: str) -> Messag
 
 
 def _context_turns(session, *, session_id: str, limit: int) -> list[ChatTurn]:
+    return [
+        ChatTurn(role=item.role, content=item.content)
+        for item in _context_messages(session, session_id=session_id, limit=limit)
+    ]
+
+
+def _context_messages(
+    session, *, session_id: str, limit: int
+) -> tuple[StoredConversationMessage, ...]:
     rows = session.scalars(
         select(MessageRow)
         .where(
@@ -693,10 +708,19 @@ def _context_turns(session, *, session_id: str, limit: int) -> list[ChatTurn]:
             (MessageRow.delivery_status.is_(None) | (MessageRow.delivery_status == "complete")),
         )
         .order_by(MessageRow.ordinal.desc(), MessageRow.created_at.desc())
-        .limit(max(1, limit))
+        .limit(max(8, limit * 4))
     ).all()
     rows.reverse()
-    return [ChatTurn(role=row.role, content=row.content) for row in rows]
+    messages = tuple(_message_record(row) for row in rows)
+    excluded: set[str] = set()
+    for index, message in enumerate(messages):
+        if message.role != "assistant" or assistant_is_history_eligible(message.structured_result):
+            continue
+        excluded.add(message.message_id)
+        if index > 0 and messages[index - 1].role == "user":
+            excluded.add(messages[index - 1].message_id)
+    eligible = tuple(message for message in messages if message.message_id not in excluded)
+    return eligible[-max(1, limit) :]
 
 
 def _correlation(value: str) -> str:

@@ -7,6 +7,12 @@ export type UserRole = "admin" | "analyst" | "viewer";
 export type UserStatus = "ACTIVE" | "DISABLED" | "ARCHIVED";
 
 export type CapabilityKey =
+  | "model_access.read"
+  | "model_access.manage"
+  | "model_access.publish"
+  | "network.external_model.use"
+  | "network.web_search.use"
+  | "network.egress_grant.manage"
   | "identity.user.read"
   | "identity.user.create"
   | "identity.user.edit"
@@ -22,6 +28,7 @@ export type CapabilityKey =
   | "identity.department.assign"
   | "authorization.grant.read"
   | "authorization.grant.manage"
+  | "authorization.resource.query_all"
   | "knowledge.query.execute"
   | "knowledge.kb.read"
   | "knowledge.kb.manage"

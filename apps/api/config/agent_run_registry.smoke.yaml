@@ -27,6 +27,12 @@ sources:
     knowledge_base_ids: [kb_default, pdf]
     document_ids: []
     attachment_refs: []
+  # 免费公开网页发现源；只有已授予 network.web_search.use 的账号才能通过路由授权。
+  - source_id: public_web_bing
+    display_name: Bing 公开网页搜索
+    source_type: public_web
+    status: enabled
+    capabilities: [web_search]
   - source_id: sales_smoke
     display_name: 销售 Smoke 验证源
     source_type: analytics

@@ -122,17 +122,24 @@ def _delivery_case(
         verified_data_views=views,
         produced_at=produced_at,
     )
+    source_type = "public_web" if kind == "web" else "db_row" if kind == "db" else "chunk"
     catalog = CitationCatalogV1(
         evidence_bundle_ref=snapshot.evidence_bundle_ref,
         items=(
             CitationCatalogItemV1(
                 evidence_id=evidence.evidence_id,
                 citation_id="citation-1",
-                source_type="db_row" if kind == "db" else "chunk",
-                file_id=None if kind == "db" else "file-1",
-                file_name=None if kind == "db" else "source.md",
+                source_type=source_type,
+                file_id=None if kind in {"db", "web"} else "file-1",
+                file_name="Web result" if kind == "web" else None if kind == "db" else "source.md",
                 table_id="sales-order" if kind == "db" else None,
-                source_span="row:1" if kind == "db" else "lines:1-5",
+                source_span=(
+                    "https://example.com/result"
+                    if kind == "web"
+                    else "row:1"
+                    if kind == "db"
+                    else "lines:1-5"
+                ),
                 preview_text="经治理的证据摘要。",
             ),
         ),
@@ -408,6 +415,7 @@ def test_ports_are_replaceable_and_planning_is_deterministic() -> None:
     ("kind", "surface", "expected_outcome", "expected_sections"),
     [
         ("rag", "chat", "planned", {"summary", "key_findings", "citations"}),
+        ("web", "chat", "planned", {"summary", "citations"}),
         ("db", "chat", "planned", {"summary", "data_table", "citations"}),
         (
             "analytics",

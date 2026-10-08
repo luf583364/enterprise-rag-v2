@@ -246,8 +246,13 @@ class FixedE0ChatPrimary:
                         if ref.kb_id in {source.kb_id for source in knowledge_scope.sources}
                     ),
                     source_bindings=tuple(
-                        KnowledgeBaseSourceBinding(**item.model_dump())
-                        for item in knowledge_scope.sources
+                        sorted(
+                            (
+                                KnowledgeBaseSourceBinding(**item.model_dump())
+                                for item in knowledge_scope.sources
+                            ),
+                            key=lambda item: (item.source_id, item.kb_id, item.document_ids),
+                        )
                     ),
                 )
             )

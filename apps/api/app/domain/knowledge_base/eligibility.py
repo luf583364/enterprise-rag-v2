@@ -8,6 +8,8 @@ from pydantic import Field, field_validator
 
 from app.domain.query_routing.query_envelope import ContractModel, NonEmptyStr
 
+MAX_RETRIEVAL_TARGETS = 10
+
 KnowledgeBaseEligibilityExclusionReason = Literal[
     "NOT_FOUND",
     "DELETED",
@@ -56,7 +58,9 @@ class EligibleKnowledgeBaseSet(ContractModel):
 class KnowledgeBaseRetrievalTargets(ContractModel):
     """Exact KB set that the current request will pin and later retrieve."""
 
-    knowledge_base_ids: tuple[NonEmptyStr, ...] = Field(default_factory=tuple, max_length=10)
+    knowledge_base_ids: tuple[NonEmptyStr, ...] = Field(
+        default_factory=tuple, max_length=MAX_RETRIEVAL_TARGETS
+    )
 
     @field_validator("knowledge_base_ids")
     @classmethod

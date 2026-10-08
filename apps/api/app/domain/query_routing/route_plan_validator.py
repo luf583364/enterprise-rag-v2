@@ -6,8 +6,15 @@ from collections.abc import Mapping, Sequence
 from typing import Any
 
 from app.domain.query_routing.goal_registry import GoalDefinition, GoalRegistry
+from app.domain.query_routing.scope_grant import (
+    AuthorizedScopeGrant,
+    AUTHORIZED_SCOPE_GRANT_V3_SCHEMA_VERSION,
+    AuthorizedScopeGrantV3,
+    has_structured_file_lookup_binding,
+)
 from app.domain.query_routing.route_plan import (
     ROUTE_PLAN_V2_SCHEMA_VERSION,
+    ROUTE_PLAN_V3_SCHEMA_VERSION,
     GoalSpec,
     RoutePlan,
     RoutePlanV2,
@@ -55,12 +62,38 @@ class RoutePlanValidator:
     def registry_version(self) -> str:
         return self._registry.registry_version
 
-    def validate(self, candidate: RoutePlan | Mapping[str, Any]) -> RoutePlan:
+    @property
+    def registry_hash(self) -> str:
+        return self._registry.registry_hash
+
+    def validate(
+        self,
+        candidate: RoutePlan | Mapping[str, Any],
+        *,
+        grant: AuthorizedScopeGrant | None = None,
+    ) -> RoutePlan:
         raw_payload = (
             candidate.model_dump(mode="json")
             if isinstance(candidate, RoutePlan)
             else dict(candidate)
         )
+        scope = raw_payload.get("scope")
+        scope_ref = scope.get("authorized_scope_grant_ref") if isinstance(scope, dict) else None
+        if raw_payload.get("schema_version") == ROUTE_PLAN_V3_SCHEMA_VERSION:
+            raise RoutePlanValidationError(
+                "ROUTE_PLAN_VERSION_UNSUPPORTED",
+                path="schema_version",
+                detail="v3 requires explicit source-backed validation",
+            )
+        if isinstance(grant, AuthorizedScopeGrantV3) or (
+            isinstance(scope_ref, dict)
+            and scope_ref.get("grant_version") == AUTHORIZED_SCOPE_GRANT_V3_SCHEMA_VERSION
+        ):
+            raise RoutePlanValidationError(
+                "GRANT_VERSION_UNSUPPORTED",
+                path="scope.authorized_scope_grant_ref",
+                detail="v3 requires the unreleased per-goal RoutePlan validator",
+            )
         forbidden = _find_forbidden_field(raw_payload)
         if forbidden is not None:
             path, field = forbidden
@@ -80,7 +113,7 @@ class RoutePlanValidator:
         plan = plan_type.model_validate(raw_payload)
         self._validate_registry_version(plan)
         self._validate_ordinals_and_dependency_order(plan)
-        self._validate_goals(plan)
+        self._validate_goals(plan, grant=grant)
         return plan
 
     def _validate_registry_version(self, plan: RoutePlan) -> None:
@@ -113,7 +146,7 @@ class RoutePlanValidator:
                         detail="a dependency must precede its dependent goal",
                     )
 
-    def _validate_goals(self, plan: RoutePlan) -> None:
+    def _validate_goals(self, plan: RoutePlan, *, grant: AuthorizedScopeGrant | None) -> None:
         unresolved_slots: set[str] = set()
         for index, goal in enumerate(plan.goals):
             path = f"goals[{index}]"
@@ -125,7 +158,34 @@ class RoutePlanValidator:
                     path=f"{path}.goal_type",
                     detail=goal.goal_type,
                 ) from exc
-            self._validate_goal_definition(goal, definition, path=path)
+            structured_file_lookup = False
+            if definition.structured_file_evidence_kinds:
+                if (grant is None and plan.disposition == "proceed") or (
+                    grant is not None and plan.scope.authorized_scope_grant_ref != grant.to_ref()
+                ):
+                    raise RoutePlanValidationError(
+                        "EVIDENCE_SOURCE_GRANT_MISMATCH",
+                        path=f"{path}.evidence_requirements",
+                        detail="record evidence requires the original source grant",
+                    )
+                structured_file_lookup = has_structured_file_lookup_binding(grant)
+                expected = definition.required_kinds_for_source(
+                    structured_file_lookup=structured_file_lookup,
+                )
+            self._validate_goal_definition(
+                goal,
+                definition,
+                path=path,
+                structured_file_lookup=structured_file_lookup,
+            )
+            if definition.structured_file_evidence_kinds and (
+                tuple(item.evidence_kind for item in goal.evidence_requirements) != expected
+            ):
+                raise RoutePlanValidationError(
+                    "EVIDENCE_SOURCE_KIND_MISMATCH",
+                    path=f"{path}.evidence_requirements",
+                    detail="record evidence must match the original source grant",
+                )
             unresolved_slots.update(_unresolved_blocking_slots(goal, definition))
 
         if plan.disposition == "proceed" and unresolved_slots:
@@ -150,6 +210,7 @@ class RoutePlanValidator:
         definition: GoalDefinition,
         *,
         path: str,
+        structured_file_lookup: bool = False,
     ) -> None:
         if goal.domain != definition.domain:
             raise RoutePlanValidationError(
@@ -170,7 +231,14 @@ class RoutePlanValidator:
             if requirement.required:
                 present_required.add(requirement.evidence_kind)
 
-        missing = set(definition.required_evidence_kinds) - present_required
+        missing = (
+            set(
+                definition.required_kinds_for_source(
+                    structured_file_lookup=structured_file_lookup,
+                )
+            )
+            - present_required
+        )
         if missing:
             raise RoutePlanValidationError(
                 "MISSING_REQUIRED_EVIDENCE_KIND",

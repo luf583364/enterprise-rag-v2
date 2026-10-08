@@ -309,7 +309,7 @@ const tooltipLeft = computed(() => {
 .data-details summary {
   width: fit-content;
   cursor: pointer;
-  color: var(--console-primary);
+  color: var(--console-primary-ink);
   font-weight: 650;
 }
 .data-details p {

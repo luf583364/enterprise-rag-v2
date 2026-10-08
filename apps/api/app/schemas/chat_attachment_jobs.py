@@ -11,7 +11,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 class ChatAttachmentCapabilityResponse(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
-    mode: Literal["sync_v1", "async_job_v1"]
+    mode: Literal["sync_v1", "async_job_v1", "original_job_v1"]
 
 
 class ChatAttachmentJobResponse(BaseModel):

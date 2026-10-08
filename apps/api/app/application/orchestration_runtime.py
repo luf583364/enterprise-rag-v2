@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
+from dataclasses import dataclass
 from typing import Protocol, runtime_checkable
 
 from pydantic import Field
@@ -14,6 +15,57 @@ from app.domain.agent_run.execution_result import ExecutionResultBatch
 from app.domain.agent_run.execution_result_v2 import ExecutionResultBatchV2
 from app.domain.agent_run.versioned_refs import RuntimeLineageRefV1
 from app.domain.query_routing.query_envelope import ContractModel, NonEmptyStr
+from app.application.multi_goal_route_handoff import MultiGoalRouteHandoffV1
+from app.domain.agent_run.goal_execution_plan import GoalExecutionPlanCompilationV1
+from app.domain.agent_run.goal_execution_result import GoalExecutionBatchV1
+from app.domain.agent_run.goal_continuation import (
+    GoalContinuationCheckpointV1,
+    GoalContinuationCheckpointV2,
+    GoalExecutionBatchV2,
+)
+from app.domain.skill_runtime.knowledge_scope import GoalKnowledgeScopeV1
+from app.domain.agent_run.knowledge_revision_full_text import GoalRevisionReadReceiptV1
+from app.domain.evidence.goal_admission_context import (
+    GoalDocumentAdmissionContextV1,
+    GoalDocumentAdmissionContextV2,
+    GoalDocumentAdmissionContextV3,
+    GoalDocumentAdmissionContextV4,
+)
+
+
+@dataclass(frozen=True, slots=True)
+class GoalExecutionOutcomeV1:
+    """Execution output for the Evidence boundary, not an answer-facing DTO."""
+
+    compilation: GoalExecutionPlanCompilationV1
+    batch: GoalExecutionBatchV1 | GoalExecutionBatchV2 | None
+    checkpoint_ref: str | None = None
+    knowledge_scopes: tuple[GoalKnowledgeScopeV1, ...] = ()
+    # Audited original proof for this request only; never serialize to Routing/SSE.
+    continuation_checkpoint: GoalContinuationCheckpointV1 | GoalContinuationCheckpointV2 | None = (
+        None
+    )
+    admission_context: (
+        GoalDocumentAdmissionContextV1
+        | GoalDocumentAdmissionContextV2
+        | GoalDocumentAdmissionContextV3
+        | GoalDocumentAdmissionContextV4
+        | None
+    ) = None
+    revision_read_receipts: tuple[GoalRevisionReadReceiptV1, ...] = ()
+
+
+class GoalOrchestrationRuntime(Protocol):
+    def release(self, agent_run_id: str) -> None: ...
+
+    async def execute_goal_handoff(
+        self,
+        handoff: MultiGoalRouteHandoffV1,
+        *,
+        max_calls: int,
+        max_elapsed_ms: int,
+        cancellation: ExecutionCancellation | None = None,
+    ) -> GoalExecutionOutcomeV1: ...
 
 
 class ExecutionRunOptions(ContractModel):

@@ -47,7 +47,7 @@ def test_sufficient_evidence_builds_deterministic_full_analysis_input() -> None:
     assert first.result_hash == replay.result_hash
     assert first.decision.outcome == "accepted"
     assert first.analysis_input is not None
-    assert first.analysis_input.analysis_input_id == "analysis-input-168e1711ba80e0308ed942cb"
+    assert first.analysis_input.analysis_input_id == "analysis-input-d34101e2ba319b516ed0fc3e"
     assert first.analysis_input.handoff_mode == "full"
     assert first.analysis_input.scope_grant_ref.authorization_revision == 0
     assert first.analysis_input.scope_grant_ref.authorization_revalidate_at is None

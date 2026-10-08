@@ -17,7 +17,41 @@ from app.domain.evidence.decisions import EvidenceAdmissionResult
 from app.domain.evidence.deduplication import deduplicate_evidence
 from app.domain.evidence.normalizers import EvidenceNormalizerRegistry
 from app.domain.evidence.ports import EvidenceIngressContext, EvidenceProcessingResult
+from app.domain.evidence.goal_documents import _normalize_goal_documents
+from app.domain.evidence.goal_documents import GoalDocumentProcessingV1
+from app.domain.evidence.goal_admission_context import (
+    GoalDocumentAdmissionContextV1,
+    GoalDocumentAdmissionContextV2,
+    GoalDocumentAdmissionContextV3,
+    GoalDocumentAdmissionContextV4,
+)
+from app.domain.evidence.goal_admission import GoalDocumentAdmissionResultV1
+from app.domain.evidence.goal_governance import (
+    GoalDocumentGovernanceV1,
+    GoalDocumentGovernanceV2,
+    govern_goal_documents,
+)
+from app.domain.evidence.goal_evidence_view import (
+    GoalDocumentEvidenceViewV1,
+    GoalDocumentEvidenceViewV2,
+    GoalDocumentEvidenceViewV3,
+    GoalEvidenceDocumentItemV1,
+)
+from app.application.evidence_citation_catalog_v1 import document_citation_item
+from app.domain.query_routing.route_plan import RoutePlanV3
+from app.domain.agent_run.goal_execution_plan import GoalExecutionPlanCompilationV1
+from app.domain.agent_run.goal_execution_result import GoalExecutionBatchV1
+from app.domain.agent_run.goal_continuation import (
+    GoalContinuationCheckpointV1,
+    GoalExecutionBatchV2,
+)
+from app.domain.query_routing.scope_grant import AuthorizedScopeGrantV3
+from app.domain.skill_runtime.knowledge_scope import GoalKnowledgeScopeV1
+from app.application.multi_goal_execution_context import GoalToolExecutionContext
+from app.application.goal_continuation_service import verify_continuation_receipts
 from app.domain.query_routing.hashing import canonical_sha256
+from app.domain.agent_run.goal_revision_analysis_request import GoalDocumentEvidenceViewV4
+from app.domain.evidence.goal_revision_full_text import GoalRevisionFullTextEvidenceBatchV1
 
 
 class EvidenceIngressError(ValueError):
@@ -39,6 +73,537 @@ class EvidenceAssembler:
 
     def __init__(self, normalizers: EvidenceNormalizerRegistry) -> None:
         self._normalizers = normalizers
+
+    @staticmethod
+    def ingest_goal_documents(
+        batch: GoalExecutionBatchV1 | GoalExecutionBatchV2,
+        *,
+        compilation: GoalExecutionPlanCompilationV1,
+        grant: AuthorizedScopeGrantV3,
+        scopes: tuple[GoalKnowledgeScopeV1, ...],
+        assessed_at: datetime,
+        continuation_checkpoint: GoalContinuationCheckpointV1 | None = None,
+        continuation_context: GoalToolExecutionContext | None = None,
+        original_request_id: str = "",
+        conversation_session_id: str = "",
+        admission_context: GoalDocumentAdmissionContextV1
+        | GoalDocumentAdmissionContextV2
+        | GoalDocumentAdmissionContextV3
+        | GoalDocumentAdmissionContextV4
+        | None = None,
+        route: RoutePlanV3 | None = None,
+    ) -> GoalDocumentProcessingV1:
+        """Goal-only ingress; never read a checkpoint or call an execution tool here."""
+        if type(batch) is GoalExecutionBatchV2:
+            if continuation_checkpoint is None or continuation_context is None:
+                raise EvidenceIngressError("GOAL_EVIDENCE_CONTINUATION_PROOF_REQUIRED")
+            if (
+                continuation_context.compilation != compilation
+                or continuation_context.grant != grant
+            ):
+                raise EvidenceIngressError("GOAL_EVIDENCE_CONTINUATION_CONTEXT_MISMATCH")
+            # Revalidate even a frozen context: nested model_copy can bypass model validators.
+            context = GoalToolExecutionContext(compilation, continuation_context.route, grant)
+            versions = {
+                s.node_scope.goal_id: {
+                    f"kb:{r.kb_id}": r.ref_hash for r in s.snapshot.knowledge_bases
+                }
+                for s in scopes
+            }
+            # This entry knows only authoritative knowledge snapshots, never trust result versions.
+            if any(r.goal_id not in versions for r in batch.continuation_refs):
+                raise EvidenceIngressError("GOAL_EVIDENCE_CONTINUATION_SOURCE_UNSUPPORTED")
+            verify_continuation_receipts(
+                batch,
+                continuation_checkpoint,
+                context,
+                original_request_id=original_request_id,
+                conversation_session_id=conversation_session_id,
+                current_source_versions=versions,
+                now=assessed_at,
+            )
+        elif continuation_checkpoint is not None or continuation_context is not None:
+            raise EvidenceIngressError("GOAL_EVIDENCE_UNEXPECTED_CONTINUATION_PROOF")
+        processing = _normalize_goal_documents(
+            batch, compilation=compilation, grant=grant, scopes=scopes, assessed_at=assessed_at
+        )
+        if admission_context is not None:
+            if route is None:
+                raise EvidenceIngressError("GOAL_ADMISSION_ROUTE_REQUIRED")
+            if type(admission_context) is GoalDocumentAdmissionContextV4:
+                if admission_context.original_checkpoint != continuation_checkpoint:
+                    raise EvidenceIngressError("GOAL_ADMISSION_ORIGINAL_CHECKPOINT_MISMATCH")
+                admission_context.require_current_original_proof(
+                    batch=batch,
+                    grant=grant,
+                    route=route,
+                    scopes=scopes,
+                    assessed_at=assessed_at,
+                )
+            admission_context.require_processing(
+                processing,
+                batch=batch,
+                grant=grant,
+                route=route,
+                scopes=scopes,
+            )
+        return processing
+
+    @staticmethod
+    def assemble_goal_governance(
+        processing: GoalDocumentProcessingV1,
+        admission: GoalDocumentAdmissionResultV1,
+        admission_context: GoalDocumentAdmissionContextV1
+        | GoalDocumentAdmissionContextV2
+        | GoalDocumentAdmissionContextV3
+        | GoalDocumentAdmissionContextV4,
+        route: RoutePlanV3,
+    ) -> GoalDocumentGovernanceV1 | GoalDocumentGovernanceV2:
+        """Goal-only Evidence governance; old Bundle assembly stays untouched."""
+        return govern_goal_documents(processing, admission, admission_context, route)
+
+    @staticmethod
+    def build_goal_document_evidence_view(
+        processing: GoalDocumentProcessingV1,
+        admission: GoalDocumentAdmissionResultV1,
+        admission_context: GoalDocumentAdmissionContextV1
+        | GoalDocumentAdmissionContextV2
+        | GoalDocumentAdmissionContextV3
+        | GoalDocumentAdmissionContextV4,
+        route: RoutePlanV3,
+        governance: GoalDocumentGovernanceV1 | GoalDocumentGovernanceV2,
+        grant: AuthorizedScopeGrantV3,
+        *,
+        built_at: datetime,
+    ) -> GoalDocumentEvidenceViewV1:
+        """Publish only fully governed Goal documents to a future Analysis handoff."""
+        if governance.sufficiency != "sufficient":
+            raise EvidenceIngressError("GOAL_EVIDENCE_INSUFFICIENT")
+        return EvidenceAssembler._build_goal_document_evidence_view(
+            processing,
+            admission,
+            admission_context,
+            route,
+            governance,
+            grant,
+            built_at=built_at,
+            eligible_goal_ids=None,
+        )
+
+    @staticmethod
+    def build_goal_document_partial_evidence_view(
+        processing: GoalDocumentProcessingV1,
+        admission: GoalDocumentAdmissionResultV1,
+        admission_context: GoalDocumentAdmissionContextV1,
+        route: RoutePlanV3,
+        governance: GoalDocumentGovernanceV1,
+        grant: AuthorizedScopeGrantV3,
+        batch: GoalExecutionBatchV1,
+        scopes: tuple[GoalKnowledgeScopeV1, ...],
+        *,
+        eligible_goal_ids: tuple[str, ...],
+        built_at: datetime,
+    ) -> GoalDocumentEvidenceViewV2:
+        """Publish only independent, fully covered V1 Goals after ordinary failures."""
+        if (
+            type(admission_context) is not GoalDocumentAdmissionContextV1
+            or type(batch) is not GoalExecutionBatchV1
+        ):
+            raise EvidenceIngressError("GOAL_PARTIAL_EVIDENCE_VERSION_UNSUPPORTED")
+        batch = GoalExecutionBatchV1.model_validate(batch.model_dump(mode="json"))
+        admission_context.require_processing(
+            processing,
+            batch=batch,
+            grant=grant,
+            route=route,
+            scopes=scopes,
+        )
+        goals = route.goals
+        results = {item.goal_id: item for item in batch.results}
+        ordered_ready = tuple(
+            goal.goal_id
+            for goal in goals
+            if goal.goal_id in results and results[goal.goal_id].status == "ok"
+        )
+        if (
+            route.unmapped_requirements
+            or len(results) != len(goals)
+            or any(
+                goal.goal_type != "knowledge.question_answer" or goal.depends_on_goal_ids
+                for goal in goals
+            )
+            or any(
+                results.get(goal.goal_id) is None
+                or results[goal.goal_id].requirement_id != goal.requirement_id
+                or results[goal.goal_id].status not in {"ok", "failed", "timeout", "cancelled"}
+                for goal in goals
+            )
+            or batch.disposition != "partial"
+            or not ordered_ready
+            or len(ordered_ready) == len(goals)
+            or eligible_goal_ids != ordered_ready
+            or any(
+                goal.requirement_id in governance.unresolved_requirement_ids
+                for goal in goals
+                if goal.goal_id in ordered_ready
+            )
+            or any(ref.goal_id not in ordered_ready for ref in governance.admitted_evidence)
+        ):
+            raise EvidenceIngressError("GOAL_PARTIAL_EVIDENCE_SCOPE_NOT_READY")
+        return EvidenceAssembler._build_goal_document_evidence_view(
+            processing,
+            admission,
+            admission_context,
+            route,
+            governance,
+            grant,
+            built_at=built_at,
+            eligible_goal_ids=eligible_goal_ids,
+        )
+
+    @staticmethod
+    def build_goal_document_partial_evidence_view_v3(
+        processing: GoalDocumentProcessingV1,
+        admission: GoalDocumentAdmissionResultV1,
+        admission_context: GoalDocumentAdmissionContextV1
+        | GoalDocumentAdmissionContextV2
+        | GoalDocumentAdmissionContextV3
+        | GoalDocumentAdmissionContextV4,
+        route: RoutePlanV3,
+        governance: GoalDocumentGovernanceV1 | GoalDocumentGovernanceV2,
+        grant: AuthorizedScopeGrantV3,
+        batch: GoalExecutionBatchV1 | GoalExecutionBatchV2,
+        compilation: GoalExecutionPlanCompilationV1,
+        scopes: tuple[GoalKnowledgeScopeV1, ...],
+        *,
+        built_at: datetime,
+    ) -> GoalDocumentEvidenceViewV3:
+        """Publish covered independent knowledge Goals and keep every other status closed."""
+        from app.application.goal_evidence_status import build_goal_evidence_status_batch
+
+        status = build_goal_evidence_status_batch(
+            route,
+            compilation,
+            batch,
+            grant,
+            assessed_at=built_at,
+            processing=processing,
+            admission=admission,
+            admission_context=admission_context,
+            governance=governance,
+            scopes=scopes,
+        )
+        allowed = {"covered_not_ready", "failed", "unsupported", "blocked"}
+        eligible = tuple(
+            item.goal_id for item in status.entries if item.outcome == "covered_not_ready"
+        )
+        by_goal = {goal.goal_id: goal for goal in route.goals}
+        if (
+            type(batch) not in {GoalExecutionBatchV1, GoalExecutionBatchV2}
+            or type(batch) is GoalExecutionBatchV2
+            and type(admission_context) is not GoalDocumentAdmissionContextV4
+            or not eligible
+            or len(eligible) == len(status.entries)
+            or any(item.outcome not in allowed for item in status.entries)
+            or any(
+                by_goal[goal_id].goal_type != "knowledge.question_answer"
+                or by_goal[goal_id].depends_on_goal_ids
+                for goal_id in eligible
+            )
+        ):
+            raise EvidenceIngressError("GOAL_PARTIAL_EVIDENCE_V3_SCOPE_NOT_READY")
+        return EvidenceAssembler._build_goal_document_evidence_view(
+            processing,
+            admission,
+            admission_context,
+            route,
+            governance,
+            grant,
+            built_at=built_at,
+            eligible_goal_ids=eligible,
+            view_type=GoalDocumentEvidenceViewV3,
+        )
+
+    @staticmethod
+    def build_goal_document_evidence_view_v4(
+        route: RoutePlanV3,
+        compilation: GoalExecutionPlanCompilationV1,
+        batch: GoalExecutionBatchV1 | GoalExecutionBatchV2,
+        grant: AuthorizedScopeGrantV3,
+        full_text_evidence: GoalRevisionFullTextEvidenceBatchV1,
+        *,
+        built_at: datetime,
+        processing: GoalDocumentProcessingV1 | None = None,
+        admission: GoalDocumentAdmissionResultV1 | None = None,
+        admission_context: GoalDocumentAdmissionContextV1
+        | GoalDocumentAdmissionContextV2
+        | GoalDocumentAdmissionContextV3
+        | GoalDocumentAdmissionContextV4
+        | None = None,
+        governance: GoalDocumentGovernanceV1 | GoalDocumentGovernanceV2 | None = None,
+        scopes: tuple[GoalKnowledgeScopeV1, ...] = (),
+    ) -> GoalDocumentEvidenceViewV4:
+        """Combine separately verified full revisions and indexed excerpts, without casting lineage."""
+        from app.application.goal_evidence_status import build_goal_evidence_status_batch
+        from app.domain.agent_run.knowledge_revision_full_text import KNOWLEDGE_FULLTEXT_CAPABILITY
+
+        full = GoalRevisionFullTextEvidenceBatchV1.model_validate(
+            full_text_evidence.model_dump(mode="json")
+        )
+        status = build_goal_evidence_status_batch(
+            route,
+            compilation,
+            batch,
+            grant,
+            assessed_at=built_at,
+            processing=processing,
+            admission=admission,
+            admission_context=admission_context,
+            governance=governance,
+            scopes=scopes,
+        )
+        if (
+            full.request_id,
+            full.trace_id,
+            full.actor_id,
+            full.release_id,
+            full.route_hash,
+            full.grant_hash,
+            full.compilation_hash,
+            full.batch_hash,
+        ) != (
+            grant.request_id,
+            grant.trace_id,
+            grant.actor_id,
+            grant.release_id,
+            canonical_sha256(route),
+            grant.grant_hash,
+            compilation.content_hash,
+            batch.content_hash,
+        ) or full.assessed_at > built_at:
+            raise EvidenceIngressError("GOAL_FULL_TEXT_EVIDENCE_IDENTITY_MISMATCH")
+        expected_goals = {
+            result.goal_id
+            for result in batch.results
+            if result.capability_id == KNOWLEDGE_FULLTEXT_CAPABILITY
+        }
+        if {entry.goal_id for entry in full.entries} != expected_goals:
+            raise EvidenceIngressError("GOAL_FULL_TEXT_EVIDENCE_GOAL_SET_MISMATCH")
+        result_by_goal = {result.goal_id: result for result in batch.results}
+        scope_by_node = {scope.node_id: scope for scope in compilation.node_scopes}
+        for item in full.items:
+            result = result_by_goal[item.goal_id]
+            proof = item.policy_proof
+            instance = scope_by_node[result.node_id].goal_grant
+            receipt = item.revision_blob_proof.read_receipt
+            if (
+                (receipt.node_id, receipt.result_hash) != (result.node_id, result.content_hash)
+                or (proof.grant_id, proof.grant_version, proof.grant_hash)
+                != (grant.grant_id, grant.grant_version, grant.grant_hash)
+                or (
+                    proof.authorized_source_ids,
+                    proof.authorized_entity_refs,
+                    proof.row_policy_refs,
+                    proof.field_policy_refs,
+                )
+                != (
+                    instance.authorized_source_ids,
+                    instance.authorized_entity_ids,
+                    instance.row_policy_refs,
+                    instance.field_policy_refs,
+                )
+                or item.revision_blob_proof.identity.kb_id not in instance.knowledge_base_ids
+                or item.revision_blob_proof.identity.document_id not in instance.document_ids
+            ):
+                raise EvidenceIngressError("GOAL_FULL_TEXT_EVIDENCE_NODE_PROOF_MISMATCH")
+        full_entries = {entry.goal_id: entry for entry in full.entries}
+        by_goal = {goal.goal_id: goal for goal in route.goals}
+        chunk_ids = []
+        for item in status.entries:
+            source = full_entries.get(item.goal_id)
+            if source is not None:
+                if (source.ordinal, source.requirement_id) != (
+                    item.ordinal,
+                    item.requirement_id,
+                ) or source.outcome == "refused":
+                    raise EvidenceIngressError("GOAL_EVIDENCE_INSUFFICIENT")
+                if source.outcome == "ready" and by_goal[item.goal_id].depends_on_goal_ids:
+                    raise EvidenceIngressError("GOAL_FULL_TEXT_DEPENDENT_FACTS_UNSUPPORTED")
+                continue
+            if item.outcome == "covered_not_ready":
+                if by_goal[item.goal_id].depends_on_goal_ids:
+                    raise EvidenceIngressError("GOAL_PARTIAL_EVIDENCE_V3_SCOPE_NOT_READY")
+                chunk_ids.append(item.goal_id)
+            elif item.outcome not in {"failed", "unsupported", "blocked"}:
+                raise EvidenceIngressError("GOAL_EVIDENCE_INSUFFICIENT")
+        chunk_view = None
+        if chunk_ids:
+            chunk_view = EvidenceAssembler._build_goal_document_evidence_view(
+                processing,
+                admission,
+                admission_context,
+                route,
+                governance,
+                grant,
+                built_at=built_at,
+                eligible_goal_ids=tuple(chunk_ids),
+                view_type=GoalDocumentEvidenceViewV3,
+            )
+        items = tuple(
+            sorted(
+                (*full.items, *(chunk_view.items if chunk_view is not None else ())),
+                key=lambda item: (item.ordinal, item.evidence_id),
+            )
+        )
+        return GoalDocumentEvidenceViewV4.build(
+            request_id=grant.request_id,
+            trace_id=grant.trace_id,
+            actor_id=grant.actor_id,
+            release_id=grant.release_id,
+            route_hash=canonical_sha256(route),
+            grant_hash=grant.grant_hash,
+            context_hash=chunk_view.context_hash if chunk_view is not None else None,
+            governance_hash=chunk_view.governance_hash if chunk_view is not None else None,
+            items=items,
+            full_text_evidence=full,
+            chunk_view=chunk_view,
+            eligible_goal_ids=tuple(dict.fromkeys(item.goal_id for item in items)),
+            built_at=built_at,
+        )
+
+    @staticmethod
+    def _build_goal_document_evidence_view(
+        processing: GoalDocumentProcessingV1,
+        admission: GoalDocumentAdmissionResultV1,
+        admission_context: GoalDocumentAdmissionContextV1
+        | GoalDocumentAdmissionContextV2
+        | GoalDocumentAdmissionContextV3
+        | GoalDocumentAdmissionContextV4,
+        route: RoutePlanV3,
+        governance: GoalDocumentGovernanceV1 | GoalDocumentGovernanceV2,
+        grant: AuthorizedScopeGrantV3,
+        *,
+        built_at: datetime,
+        eligible_goal_ids: tuple[str, ...] | None,
+        view_type=None,
+    ) -> GoalDocumentEvidenceViewV1 | GoalDocumentEvidenceViewV2:
+        if type(admission_context) is GoalDocumentAdmissionContextV4:
+            admission_context = GoalDocumentAdmissionContextV4.model_validate(
+                admission_context.model_dump(mode="json")
+            )
+            if (
+                built_at.tzinfo is None
+                or built_at.utcoffset() is None
+                or not admission_context.proof_assessed_at
+                <= built_at
+                < admission_context.original_checkpoint.expires_at
+            ):
+                raise EvidenceIngressError("GOAL_EVIDENCE_VIEW_ORIGINAL_PROOF_EXPIRED")
+        expected = govern_goal_documents(processing, admission, admission_context, route)
+        if type(governance) is not type(expected) or governance != expected:
+            raise EvidenceIngressError("GOAL_EVIDENCE_GOVERNANCE_MISMATCH")
+        grant = AuthorizedScopeGrantV3.model_validate(grant.model_dump(mode="json"))
+        expiry = min(filter(None, (grant.expires_at, grant.authorization_revalidate_at)))
+        if (
+            grant.scope_outcome != "full"
+            or route.scope.authorized_scope_grant_ref != grant.to_route_ref_v3()
+            or grant.grant_hash != admission_context.grant_hash
+            or (grant.request_id, grant.trace_id, grant.actor_id, grant.release_id)
+            != (
+                admission_context.request_id,
+                admission_context.trace_id,
+                admission_context.actor_id,
+                admission_context.runtime_ref.release_id,
+            )
+            or built_at.tzinfo is None
+            or built_at.utcoffset() is None
+            or not grant.issued_at <= built_at < expiry
+            or any(decision.assessed_at > built_at for decision in admission.decisions)
+        ):
+            raise EvidenceIngressError("GOAL_EVIDENCE_VIEW_AUTHORIZATION_INVALID")
+        candidates = {item.candidate_id: item for item in processing.candidates}
+        proofs = {item.candidate_id: item for item in admission_context.items}
+        decisions = {item.candidate_id: item for item in admission.decisions}
+        goals = {item.goal_id: item for item in route.goals}
+        retained = set(governance.retained_evidence_ids)
+        items = []
+        for ref in governance.admitted_evidence:
+            if (
+                ref.evidence_id not in retained
+                or eligible_goal_ids is not None
+                and ref.goal_id not in eligible_goal_ids
+            ):
+                continue
+            candidate, proof, decision = (
+                candidates[ref.candidate_id],
+                proofs[ref.candidate_id],
+                decisions[ref.candidate_id],
+            )
+            if decision.outcome == "accepted" and (
+                decision.provenance_assessment.status != "verified"
+                or decision.freshness_assessment.admission_effect != "accept"
+                or proof.freshness.status == "unknown"
+            ):
+                raise EvidenceIngressError("GOAL_EVIDENCE_ADMISSION_INCONSISTENT")
+            if decision.outcome != "accepted":
+                continue  # Limited evidence cannot become an Analysis fact.
+            evidence_hash = canonical_sha256(
+                {
+                    "candidate": candidate.model_dump(mode="json"),
+                    "proof": proof.model_dump(mode="json"),
+                    "decision": decision.model_dump(mode="json"),
+                }
+            )
+            citation = document_citation_item(
+                evidence_id=ref.evidence_id,
+                evidence_hash=evidence_hash,
+                content=candidate.content,
+                provenance=(proof.provenance,),
+                require_lineage=True,
+            )
+            items.append(
+                GoalEvidenceDocumentItemV1(
+                    ordinal=goals[ref.goal_id].ordinal,
+                    goal_id=ref.goal_id,
+                    requirement_id=ref.requirement_id,
+                    evidence_id=ref.evidence_id,
+                    candidate_id=ref.candidate_id,
+                    subject_refs=proof.observed_subject_refs,
+                    entity_refs=tuple(
+                        sorted(
+                            subject.resolved_entity_ref
+                            for subject in goals[ref.goal_id].subjects
+                            if subject.subject_id in proof.observed_subject_refs
+                            and subject.resolved_entity_ref is not None
+                        )
+                    ),
+                    content=candidate.content,
+                    provenance=proof.provenance,
+                    freshness=proof.freshness,
+                    temporal_scope=proof.temporal_scope,
+                    citation=citation,
+                )
+            )
+        if not items:
+            raise EvidenceIngressError("GOAL_EVIDENCE_VIEW_EMPTY")
+        view_type = view_type or (
+            GoalDocumentEvidenceViewV2
+            if eligible_goal_ids is not None
+            else GoalDocumentEvidenceViewV1
+        )
+        return view_type.build(
+            request_id=grant.request_id,
+            trace_id=grant.trace_id,
+            actor_id=grant.actor_id,
+            release_id=grant.release_id,
+            route_hash=canonical_sha256(route),
+            grant_hash=grant.grant_hash,
+            context_hash=admission_context.content_hash,
+            governance_hash=governance.content_hash,
+            items=tuple(sorted(items, key=lambda item: (item.ordinal, item.evidence_id))),
+            built_at=built_at,
+            **({"eligible_goal_ids": eligible_goal_ids} if eligible_goal_ids is not None else {}),
+        )
 
     def ingest(
         self,

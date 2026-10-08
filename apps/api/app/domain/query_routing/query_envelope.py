@@ -14,8 +14,11 @@ from pydantic import (
     model_validator,
 )
 
+from app.domain.network_policy.contracts import ResolvedNetworkContextV1
+
 QUERY_ENVELOPE_SCHEMA_VERSION = "query-envelope.v1"
 QUERY_ENVELOPE_V2_SCHEMA_VERSION = "query-envelope.v2"
+QUERY_ENVELOPE_V3_SCHEMA_VERSION = "query-envelope.v3"
 
 NonEmptyStr = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
 ContractId = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=256)]
@@ -170,3 +173,40 @@ class QueryEnvelopeV2(QueryEnvelope):
         if self.delivery_preference.mode != "report":
             raise ValueError("historical AnalysisOutput selection requires report delivery")
         return self
+
+
+class QueryEnvelopeV3(QueryEnvelope):
+    """Server-resolved network binding, preserving optional historical selection."""
+
+    schema_version: Literal[QUERY_ENVELOPE_V3_SCHEMA_VERSION] = QUERY_ENVELOPE_V3_SCHEMA_VERSION
+    network_context: ResolvedNetworkContextV1
+    requested_analysis_output_ref: AnalysisOutputArtifactRefV2 | None = None
+
+    @model_validator(mode="after")
+    def _network_context_matches_envelope(self) -> "QueryEnvelopeV3":
+        if (
+            self.requested_analysis_output_ref is not None
+            and self.delivery_preference.mode != "report"
+        ):
+            raise ValueError("historical AnalysisOutput selection requires report delivery")
+        context = self.network_context
+        if (
+            context.actor_id != self.actor_context.actor_id
+            or context.auth_session_id != self.actor_context.auth_session_id
+            or context.authorization_revision != self.actor_context.authorization_revision
+            or context.conversation_session_id != self.conversation_context.conversation_session_id
+            or context.request_id != self.request_context.request_id
+            or context.trace_id != self.request_context.trace_id
+            or context.release_id != self.runtime_snapshot.release_id
+            or context.data_profile_version != self.runtime_snapshot.data_profile_version
+            or context.source_binding_version != self.runtime_snapshot.source_binding_version
+        ):
+            raise ValueError("network context does not match the trusted envelope")
+        return self
+
+
+def has_historical_analysis_ref(envelope: QueryEnvelope) -> bool:
+    return (
+        isinstance(envelope, (QueryEnvelopeV2, QueryEnvelopeV3))
+        and envelope.requested_analysis_output_ref is not None
+    )

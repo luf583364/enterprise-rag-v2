@@ -7,7 +7,7 @@ from datetime import datetime
 from pydantic import ValidationError
 
 from app.domain.agent_run.evidence import GovernedEvidenceItem
-from app.domain.evidence.candidates import EvidenceCandidate
+from app.domain.evidence.candidates import EvidenceCandidate, PublicWebSupportContentV1
 from app.domain.evidence.decisions import (
     AdmissionOutcome,
     EvidenceAdmissionAuditRecord,
@@ -16,8 +16,24 @@ from app.domain.evidence.decisions import (
     EvidenceAdmissionResult,
 )
 from app.domain.evidence.freshness import FreshnessAssessment, assess_freshness
+from app.domain.evidence.goal_admission import (
+    GoalDocumentAdmissionResultV1,
+    admit_goal_document_processing,
+)
+from app.domain.evidence.goal_admission_context import (
+    GoalDocumentAdmissionContextV1,
+    GoalDocumentAdmissionContextV2,
+    GoalDocumentAdmissionContextV3,
+    GoalDocumentAdmissionContextV4,
+)
+from app.domain.agent_run.goal_continuation import GoalExecutionBatchV2
+from app.domain.evidence.goal_documents import GoalDocumentProcessingV1
 from app.domain.evidence.ports import EvidenceProcessingResult
 from app.domain.evidence.provenance import ProvenanceAssessment, assess_provenance
+from app.domain.agent_run.goal_execution_result import GoalExecutionBatchV1
+from app.domain.query_routing.route_plan import RoutePlanV3
+from app.domain.query_routing.scope_grant import AuthorizedScopeGrantV3
+from app.domain.skill_runtime.knowledge_scope import GoalKnowledgeScopeV1
 from app.domain.query_routing.hashing import canonical_sha256
 
 
@@ -121,38 +137,44 @@ class EvidenceAdmissionGate:
         *,
         assessed_at: datetime,
     ) -> tuple[AdmissionOutcome, tuple[str, ...]]:
-        rejection_reasons: list[str] = []
-        limitation_reasons: list[str] = []
-        if (
-            candidate.runtime_ref.policy_snapshot_version
-            != self._policy.required_policy_snapshot_version
-        ):
-            rejection_reasons.append("EVIDENCE_POLICY_SNAPSHOT_MISMATCH")
-        if candidate.scope_grant_ref.expires_at <= assessed_at:
-            rejection_reasons.append("SCOPE_GRANT_EXPIRED_AT_ADMISSION")
-        if candidate.data_classification == "restricted":
-            rejection_reasons.append("RESTRICTED_EVIDENCE_REQUIRES_RESTRICTED_PATH")
-        elif _classification_rank(candidate.data_classification) > _classification_rank(
-            self._policy.maximum_data_classification
-        ):
-            rejection_reasons.append("EVIDENCE_DATA_CLASSIFICATION_NOT_ALLOWED")
-        if provenance.status == "rejected":
-            rejection_reasons.extend(provenance.reason_codes)
-        if freshness.admission_effect == "reject":
-            rejection_reasons.extend(freshness.reason_codes)
-        elif freshness.admission_effect == "accept_with_limitation":
-            limitation_reasons.extend(freshness.reason_codes)
-        if candidate.warning_codes:
-            limitation_reasons.append("CANDIDATE_WARNINGS_PRESENT")
-            limitation_reasons.extend(candidate.warning_codes)
-        if candidate.limitation_codes:
-            limitation_reasons.append("CANDIDATE_LIMITATIONS_PRESENT")
-            limitation_reasons.extend(candidate.limitation_codes)
-        if rejection_reasons:
-            return "rejected", tuple(dict.fromkeys(rejection_reasons))
-        if limitation_reasons:
-            return "accepted_with_limitation", tuple(dict.fromkeys(limitation_reasons))
-        return "accepted", ("EVIDENCE_ADMITTED",)
+        return decide_evidence_admission(
+            policy=self._policy,
+            policy_snapshot_version=candidate.runtime_ref.policy_snapshot_version,
+            grant_expires_at=candidate.scope_grant_ref.expires_at,
+            data_classification=candidate.data_classification,
+            provenance=provenance,
+            freshness=freshness,
+            warning_codes=candidate.warning_codes,
+            limitation_codes=candidate.limitation_codes,
+            content=candidate.content,
+            assessed_at=assessed_at,
+        )
+
+    def admit_goal_documents(
+        self,
+        processing: GoalDocumentProcessingV1,
+        *,
+        admission_context: GoalDocumentAdmissionContextV1
+        | GoalDocumentAdmissionContextV2
+        | GoalDocumentAdmissionContextV3
+        | GoalDocumentAdmissionContextV4,
+        batch: GoalExecutionBatchV1 | GoalExecutionBatchV2,
+        grant: AuthorizedScopeGrantV3,
+        route: RoutePlanV3,
+        scopes: tuple[GoalKnowledgeScopeV1, ...],
+        assessed_at: datetime,
+    ) -> GoalDocumentAdmissionResultV1:
+        """Goal-only admission; old Evidence input/output contracts stay unchanged."""
+        return admit_goal_document_processing(
+            processing,
+            admission_context=admission_context,
+            batch=batch,
+            grant=grant,
+            route=route,
+            scopes=scopes,
+            policy=self._policy,
+            assessed_at=assessed_at,
+        )
 
     def _records(
         self,
@@ -223,6 +245,55 @@ class EvidenceAdmissionGate:
             decided_at=assessed_at,
         )
         return decision, audit
+
+
+def decide_evidence_admission(
+    *,
+    policy: EvidenceAdmissionPolicy,
+    policy_snapshot_version: str,
+    grant_expires_at: datetime,
+    data_classification: str,
+    provenance: ProvenanceAssessment,
+    freshness: FreshnessAssessment,
+    warning_codes: tuple[str, ...],
+    limitation_codes: tuple[str, ...],
+    content: object,
+    assessed_at: datetime,
+) -> tuple[AdmissionOutcome, tuple[str, ...]]:
+    rejection_reasons: list[str] = []
+    limitation_reasons: list[str] = []
+    if policy_snapshot_version != policy.required_policy_snapshot_version:
+        rejection_reasons.append("EVIDENCE_POLICY_SNAPSHOT_MISMATCH")
+    if grant_expires_at <= assessed_at:
+        rejection_reasons.append("SCOPE_GRANT_EXPIRED_AT_ADMISSION")
+    if data_classification == "restricted":
+        rejection_reasons.append("RESTRICTED_EVIDENCE_REQUIRES_RESTRICTED_PATH")
+    elif _classification_rank(data_classification) > _classification_rank(
+        policy.maximum_data_classification
+    ):
+        rejection_reasons.append("EVIDENCE_DATA_CLASSIFICATION_NOT_ALLOWED")
+    if provenance.status == "rejected":
+        rejection_reasons.extend(provenance.reason_codes)
+    if freshness.admission_effect == "reject":
+        rejection_reasons.extend(freshness.reason_codes)
+    elif freshness.admission_effect == "accept_with_limitation":
+        limitation_reasons.extend(freshness.reason_codes)
+    if warning_codes:
+        limitation_reasons.append("CANDIDATE_WARNINGS_PRESENT")
+        limitation_reasons.extend(warning_codes)
+    if limitation_codes:
+        limitation_reasons.append("CANDIDATE_LIMITATIONS_PRESENT")
+        limitation_reasons.extend(limitation_codes)
+    if isinstance(content, PublicWebSupportContentV1):
+        if content.fetch_status == "snippet_only":
+            limitation_reasons.append("PUBLIC_WEB_SNIPPET_ONLY")
+        elif content.fetch_status == "failed":
+            limitation_reasons.extend(("PUBLIC_WEB_FETCH_FAILED", "PUBLIC_WEB_SNIPPET_ONLY"))
+    if rejection_reasons:
+        return "rejected", tuple(dict.fromkeys(rejection_reasons))
+    if limitation_reasons:
+        return "accepted_with_limitation", tuple(dict.fromkeys(limitation_reasons))
+    return "accepted", ("EVIDENCE_ADMITTED",)
 
 
 def _classification_rank(value: str) -> int:

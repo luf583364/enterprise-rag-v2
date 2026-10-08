@@ -4,15 +4,31 @@ from __future__ import annotations
 
 import re
 import hashlib
+from collections.abc import Callable
 from datetime import date
 from typing import Literal, Protocol
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from app.domain.agent_run.models import ContextPacket
-from app.domain.agent_run.understanding import UnderstandingCandidate
+from app.domain.agent_run.understanding import (
+    MultiGoalUnderstandingError,
+    RequirementSpanV1,
+    SubjectMentionV1,
+    UnderstandingCandidate,
+    UnderstandingCandidateV2,
+    retain_unregistered_requirements,
+    validate_shared_constraint_scope,
+)
 from app.domain.analytics.time_model import TimeRange, resolve_time_expression
-from app.domain.db.slots import extract_slots
+from app.domain.db.slots import (
+    DbQueryType,
+    extract_order_identifiers,
+    extract_slots,
+    mask_order_identifiers,
+)
+from app.domain.knowledge_base.snapshots import AuthorizedDocumentIdentityV1
+from app.domain.query_routing.goal_registry import GoalRegistry
 
 
 class EntityReference(BaseModel):
@@ -53,6 +69,374 @@ class ResolvedUnderstanding(BaseModel):
     candidate_conflicts: list[str] = Field(default_factory=list)
 
 
+class ResolvedGoalV1(BaseModel):
+    """Deterministic, non-authorizing conditions for one candidate instance."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    candidate_id: str
+    entity_refs: tuple[EntityReference, ...] = ()
+    source_binding: SourceBindingReference | None = None
+    record_query_type: DbQueryType = "unknown"
+    resolved_slot_refs: tuple[str, ...] = ()
+    time_scope: TimeRange | None = None
+    version_intent: str | None = None
+    missing_requirements: tuple[str, ...] = ()
+    conflicts: tuple[str, ...] = ()
+    inherited_constraint_origins: tuple[str, ...] = ()
+
+
+class ResolvedGoalsV1(BaseModel):
+    """Per-goal results; request-level consumers may aggregate but not overwrite them."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    candidate: UnderstandingCandidateV2
+    goal_resolutions: tuple[ResolvedGoalV1, ...]
+
+    @model_validator(mode="after")
+    def _all_registered_instances_are_resolved_once(self) -> "ResolvedGoalsV1":
+        expected = [item.candidate_id for item in self.candidate.goal_candidates]
+        actual = [item.candidate_id for item in self.goal_resolutions]
+        if actual != expected:
+            raise ValueError("goal resolutions must match candidate instances in order")
+        return self
+
+    @property
+    def missing_by_goal(self) -> tuple[tuple[str, tuple[str, ...]], ...]:
+        """Request-level summary that cannot mutate per-goal conditions."""
+
+        return tuple(
+            (item.candidate_id, item.missing_requirements)
+            for item in self.goal_resolutions
+            if item.missing_requirements
+        )
+
+
+class GoalDocumentBindingV1(BaseModel):
+    """One exact original-text match to a grant-scoped active Release identity."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    candidate_id: str
+    kb_id: str
+    release_id: str
+    document_id: str
+    revision_id: str
+    content_hash: str = Field(pattern=r"^[0-9a-f]{64}$")
+    matched_name_sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
+
+
+class GoalDocumentMatchV1(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    candidate_id: str
+    binding: GoalDocumentBindingV1 | None = None
+    missing_requirements: tuple[Literal["document_identity"], ...] = ()
+
+    @model_validator(mode="after")
+    def _binding_or_clarification(self) -> "GoalDocumentMatchV1":
+        if (self.binding is None) != bool(self.missing_requirements):
+            raise ValueError("document match requires binding or clarification")
+        if self.binding is not None and self.binding.candidate_id != self.candidate_id:
+            raise ValueError("document binding candidate mismatch")
+        return self
+
+
+class GoalDocumentSubjectBindingV1(BaseModel):
+    """One subject's non-authorizing exact document identity."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    subject_id: str
+    binding: GoalDocumentBindingV1
+
+
+class GoalDocumentMatchV2(BaseModel):
+    """Complete same-Goal document match; a partial set is never executable."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    candidate_id: str
+    subject_bindings: tuple[GoalDocumentSubjectBindingV1, ...] = Field(
+        default_factory=tuple,
+        max_length=16,
+    )
+    missing_requirements: tuple[Literal["document_identity"], ...] = ()
+
+    @model_validator(mode="after")
+    def _complete_or_clarify(self) -> "GoalDocumentMatchV2":
+        if bool(self.subject_bindings) == bool(self.missing_requirements):
+            raise ValueError("document subjects require complete bindings or clarification")
+        if any(item.binding.candidate_id != self.candidate_id for item in self.subject_bindings):
+            raise ValueError("document subject candidate mismatch")
+        subject_ids = [item.subject_id for item in self.subject_bindings]
+        document_keys = [
+            (item.binding.kb_id, item.binding.document_id) for item in self.subject_bindings
+        ]
+        if len(subject_ids) != len(set(subject_ids)) or len(document_keys) != len(
+            set(document_keys)
+        ):
+            raise ValueError("document subject bindings must be one-to-one")
+        return self
+
+
+def resolve_goal_document_subjects(
+    candidate: UnderstandingCandidateV2,
+    effective_query: str,
+    identities: tuple[AuthorizedDocumentIdentityV1, ...],
+    *,
+    document_available: Callable[[str, str], bool],
+) -> tuple[GoalDocumentMatchV2, ...]:
+    """Resolve exact, span-proven document subjects without issuing authority.
+
+    A subject with no verified local title span, an ambiguous title, or an
+    unavailable document leaves the whole Goal unbound. V1 callers are unchanged.
+    """
+
+    validate_requirement_spans(candidate, effective_query)
+    keys = [(item.kb_id, item.document_id) for item in identities]
+    if len(keys) != len(set(keys)):
+        raise MultiGoalUnderstandingError("DOCUMENT_PROJECTION_INVALID")
+    results: list[GoalDocumentMatchV2] = []
+    for goal in candidate.goal_candidates:
+        if goal.goal_type != "knowledge.question_answer":
+            continue
+        bindings: list[GoalDocumentSubjectBindingV1] = []
+        for subject in goal.subject_mentions:
+            binding = _match_document_subject(
+                goal.candidate_id,
+                goal.requirement_span,
+                subject,
+                effective_query,
+                identities,
+                document_available,
+            )
+            if binding is None:
+                break
+            bindings.append(binding)
+        if (
+            not goal.subject_mentions
+            or len(bindings) != len(goal.subject_mentions)
+            or len({(item.binding.kb_id, item.binding.document_id) for item in bindings})
+            != len(bindings)
+        ):
+            results.append(
+                GoalDocumentMatchV2(
+                    candidate_id=goal.candidate_id,
+                    missing_requirements=("document_identity",),
+                )
+            )
+            continue
+        results.append(
+            GoalDocumentMatchV2(
+                candidate_id=goal.candidate_id,
+                subject_bindings=tuple(bindings),
+            )
+        )
+    return tuple(results)
+
+
+def resolve_goal_document_subjects_partial(
+    candidate: UnderstandingCandidateV2,
+    effective_query: str,
+    identities: tuple[AuthorizedDocumentIdentityV1, ...],
+    *,
+    document_available: Callable[[str, str], bool],
+) -> dict[str, tuple[GoalDocumentSubjectBindingV1 | None, ...]]:
+    """Clarification-only view; missing subjects never become executable bindings."""
+
+    validate_requirement_spans(candidate, effective_query)
+    keys = [(item.kb_id, item.document_id) for item in identities]
+    if len(keys) != len(set(keys)):
+        raise MultiGoalUnderstandingError("DOCUMENT_PROJECTION_INVALID")
+    result: dict[str, tuple[GoalDocumentSubjectBindingV1 | None, ...]] = {}
+    for goal in candidate.goal_candidates:
+        if goal.goal_type != "knowledge.question_answer":
+            continue
+        matched = [
+            _match_document_subject(
+                goal.candidate_id,
+                goal.requirement_span,
+                subject,
+                effective_query,
+                identities,
+                document_available,
+            )
+            for subject in goal.subject_mentions
+        ]
+        pairs = [
+            (item.binding.kb_id, item.binding.document_id) for item in matched if item is not None
+        ]
+        if len(pairs) != len(set(pairs)):
+            matched = [None] * len(matched)
+        result[goal.candidate_id] = tuple(matched)
+    return result
+
+
+def _match_document_subject(
+    candidate_id: str,
+    requirement: RequirementSpanV1,
+    subject: SubjectMentionV1,
+    effective_query: str,
+    identities: tuple[AuthorizedDocumentIdentityV1, ...],
+    document_available: Callable[[str, str], bool],
+) -> GoalDocumentSubjectBindingV1 | None:
+    span = subject.span
+    if (
+        span is None
+        or span.start < requirement.start
+        or span.end > requirement.end
+        or span.end > len(effective_query)
+        or effective_query[span.start : span.end] != subject.label
+        or hashlib.sha256(subject.label.encode("utf-8")).hexdigest() != span.text_sha256
+    ):
+        return None
+    matching = [item for item in identities if item.display_name == subject.label]
+    live: list[AuthorizedDocumentIdentityV1] = []
+    for identity in matching:
+        try:
+            available = document_available(identity.kb_id, identity.document_id)
+        except Exception as exc:
+            raise MultiGoalUnderstandingError("DOCUMENT_ADMISSION_UNAVAILABLE") from exc
+        if available:
+            live.append(identity)
+    if len(live) != 1:
+        return None
+    identity = live[0]
+    return GoalDocumentSubjectBindingV1(
+        subject_id=subject.subject_id,
+        binding=GoalDocumentBindingV1(
+            candidate_id=candidate_id,
+            kb_id=identity.kb_id,
+            release_id=identity.release_id,
+            document_id=identity.document_id,
+            revision_id=identity.revision_id,
+            content_hash=identity.content_hash,
+            matched_name_sha256=hashlib.sha256(identity.display_name.encode("utf-8")).hexdigest(),
+        ),
+    )
+
+
+def resolve_goal_document_identities(
+    candidate: UnderstandingCandidateV2,
+    effective_query: str,
+    identities: tuple[AuthorizedDocumentIdentityV1, ...],
+    *,
+    document_available: Callable[[str, str], bool],
+) -> tuple[GoalDocumentMatchV1, ...]:
+    """Match only literal names inside each Goal's verified local span."""
+
+    validate_requirement_spans(candidate, effective_query)
+    keys = [(item.kb_id, item.document_id) for item in identities]
+    if len(keys) != len(set(keys)):
+        raise MultiGoalUnderstandingError("DOCUMENT_PROJECTION_INVALID")
+    results: list[GoalDocumentMatchV1] = []
+    for goal in candidate.goal_candidates:
+        if goal.goal_type != "knowledge.question_answer":
+            continue
+        span = goal.requirement_span
+        local_text = effective_query[span.start : span.end]
+        matches: list[AuthorizedDocumentIdentityV1] = []
+        for identity in identities:
+            if identity.display_name not in local_text:
+                continue
+            try:
+                live = document_available(identity.kb_id, identity.document_id)
+            except Exception as exc:
+                raise MultiGoalUnderstandingError("DOCUMENT_ADMISSION_UNAVAILABLE") from exc
+            if live:
+                matches.append(identity)
+        if len(matches) != 1:
+            results.append(
+                GoalDocumentMatchV1(
+                    candidate_id=goal.candidate_id,
+                    missing_requirements=("document_identity",),
+                )
+            )
+            continue
+        matched = matches[0]
+        results.append(
+            GoalDocumentMatchV1(
+                candidate_id=goal.candidate_id,
+                binding=GoalDocumentBindingV1(
+                    candidate_id=goal.candidate_id,
+                    kb_id=matched.kb_id,
+                    release_id=matched.release_id,
+                    document_id=matched.document_id,
+                    revision_id=matched.revision_id,
+                    content_hash=matched.content_hash,
+                    matched_name_sha256=hashlib.sha256(
+                        matched.display_name.encode("utf-8")
+                    ).hexdigest(),
+                ),
+            )
+        )
+    return tuple(results)
+
+
+def resolve_goal_document_reply(
+    candidate: UnderstandingCandidateV2,
+    original_effective_query: str,
+    target_candidate_id: str,
+    reply_text: str,
+    identities: tuple[AuthorizedDocumentIdentityV1, ...],
+    *,
+    document_available: Callable[[str, str], bool],
+) -> GoalDocumentMatchV1:
+    """Match one pinned Goal's reply against a caller-supplied authorized projection.
+
+    This pure result is not a Grant. The caller must reauthorize and obtain a
+    fresh active-Release projection before using it, then persist any identity
+    through an independently versioned, non-executable state contract.
+    """
+
+    validate_requirement_spans(candidate, original_effective_query)
+    target = next(
+        (
+            goal
+            for goal in candidate.goal_candidates
+            if goal.candidate_id == target_candidate_id
+            and goal.goal_type == "knowledge.question_answer"
+        ),
+        None,
+    )
+    if target is None:
+        raise MultiGoalUnderstandingError("DOCUMENT_TARGET_INVALID")
+    keys = [(item.kb_id, item.document_id) for item in identities]
+    if len(keys) != len(set(keys)):
+        raise MultiGoalUnderstandingError("DOCUMENT_PROJECTION_INVALID")
+    exact_name = reply_text.strip()
+    matches: list[AuthorizedDocumentIdentityV1] = []
+    for identity in identities:
+        if identity.display_name != exact_name:
+            continue
+        try:
+            live = document_available(identity.kb_id, identity.document_id)
+        except Exception as exc:
+            raise MultiGoalUnderstandingError("DOCUMENT_ADMISSION_UNAVAILABLE") from exc
+        if live:
+            matches.append(identity)
+    if len(matches) != 1:
+        return GoalDocumentMatchV1(
+            candidate_id=target_candidate_id,
+            missing_requirements=("document_identity",),
+        )
+    matched = matches[0]
+    return GoalDocumentMatchV1(
+        candidate_id=target_candidate_id,
+        binding=GoalDocumentBindingV1(
+            candidate_id=target_candidate_id,
+            kb_id=matched.kb_id,
+            release_id=matched.release_id,
+            document_id=matched.document_id,
+            revision_id=matched.revision_id,
+            content_hash=matched.content_hash,
+            matched_name_sha256=hashlib.sha256(matched.display_name.encode("utf-8")).hexdigest(),
+        ),
+    )
+
+
 class ApprovedEntityRegistry(Protocol):
     def resolve(self, mentions: list[str]) -> list[EntityReference]: ...
 
@@ -73,7 +457,52 @@ class EmptySourceBindingRegistry:
         return None
 
 
+def validate_requirement_spans(candidate: UnderstandingCandidateV2, query: str) -> None:
+    """Recheck model-selected spans before either resolution or authorization."""
+
+    validate_shared_constraint_scope(candidate, query)
+    validate_requirement_span_coverage(
+        tuple(
+            item.requirement_span
+            for item in (*candidate.goal_candidates, *candidate.unmapped_requirements)
+        ),
+        query,
+        shared_spans=tuple(item.source_span for item in candidate.shared_constraints),
+    )
+
+
+def validate_requirement_span_coverage(
+    requirement_spans: tuple[RequirementSpanV1, ...],
+    query: str,
+    *,
+    shared_spans: tuple[RequirementSpanV1, ...] = (),
+) -> None:
+    """The same source/hash/coverage guard for candidates and nonexecuting refs."""
+    covered = [False] * len(query)
+    spans = []
+    for span in requirement_spans:
+        if (
+            span.end > len(query)
+            or hashlib.sha256(query[span.start : span.end].encode("utf-8")).hexdigest()
+            != span.text_sha256
+        ):
+            raise MultiGoalUnderstandingError("REQUIREMENT_SPAN_MISMATCH")
+        covered[span.start : span.end] = [True] * (span.end - span.start)
+        spans.append((span.start, span.end))
+    for span in shared_spans:
+        covered[span.start : span.end] = [True] * (span.end - span.start)
+    if any(char.isalnum() and not covered[index] for index, char in enumerate(query)):
+        raise MultiGoalUnderstandingError("REQUIREMENT_COVERAGE_INCOMPLETE")
+    spans.sort()
+    if any(left[1] > right[0] for left, right in zip(spans, spans[1:])):
+        raise MultiGoalUnderstandingError("AMBIGUOUS_REQUIREMENT_SPANS")
+
+
 _QUALITY_JUDGMENT_RE = re.compile(r"(?:好不好|怎么样|优[秀异]|差|增长|下降|表现)")
+_VERSION_SIGNAL_RE = re.compile(
+    r"(?:最新|新版|旧版|两版|新旧版|历史版本?|修订版|(?:19|20)\d{2}\s*年?\s*版|"
+    r"第[一二三四五六七八九十\d]+版|版本(?:号)?)"
+)
 
 
 class DeterministicResolver:
@@ -98,23 +527,39 @@ class DeterministicResolver:
         self,
         candidate: UnderstandingCandidate,
         packet: ContextPacket,
+        *,
+        entity_query: str | None = None,
+        entity_mentions: list[str] | None = None,
     ) -> ResolvedUnderstanding:
+        if (entity_query is None) != (entity_mentions is None):
+            raise ValueError("entity projection requires both query and mentions")
         missing: list[str] = []
         rule_hits: list[str] = []
         conflicts: list[str] = []
         resolved_slot_refs: list[str] = []
 
-        query_entity_refs = self._entity_registry.resolve([packet.effective_query])
-        candidate_mentions = list(
-            dict.fromkeys(
-                [
-                    *candidate.entity_mentions,
-                    *(
-                        mention
-                        for goal in candidate.goal_candidates
-                        for mention in goal.entity_mentions
-                    ),
-                ]
+        db_slots = extract_slots(packet.effective_query)
+        business_identifier = (
+            db_slots.order_number
+            or db_slots.express_no
+            or db_slots.brand_number
+            or db_slots.driver_name
+        )
+        query_entity_refs = self._entity_registry.resolve([entity_query or packet.effective_query])
+        candidate_mentions = (
+            entity_mentions
+            if entity_mentions is not None
+            else list(
+                dict.fromkeys(
+                    [
+                        *candidate.entity_mentions,
+                        *(
+                            mention
+                            for goal in candidate.goal_candidates
+                            for mention in goal.entity_mentions
+                        ),
+                    ]
+                )
             )
         )
         candidate_entity_refs = self._entity_registry.resolve(candidate_mentions)
@@ -126,7 +571,25 @@ class DeterministicResolver:
             }:
                 conflicts.append("ENTITY_CANDIDATE_OVERRIDDEN")
         if candidate_mentions and not entity_refs:
-            missing.append("entity")
+            # A record identifier is not an additional company/entity scope.
+            # Disambiguate only exact mentions in lookup-only candidates;
+            # unknown entities and composite analysis keep the existing gate.
+            identifier_mentions_only = (
+                business_identifier is not None
+                and (
+                    entity_query is not None
+                    or {goal.goal_type for goal in candidate.goal_candidates}
+                    == {"business.order.lookup"}
+                )
+                and all(
+                    is_business_identifier_mention(mention, business_identifier)
+                    for mention in candidate_mentions
+                )
+            )
+            if identifier_mentions_only:
+                rule_hits.append("BUSINESS_IDENTIFIER_ENTITY_DISAMBIGUATED")
+            else:
+                missing.append("entity")
 
         query_time_resolution = resolve_time_expression(
             packet.effective_query,
@@ -162,13 +625,6 @@ class DeterministicResolver:
                 )
             )
 
-        db_slots = extract_slots(packet.effective_query)
-        business_identifier = (
-            db_slots.order_number
-            or db_slots.express_no
-            or db_slots.brand_number
-            or db_slots.driver_name
-        )
         candidate_identifiers = {
             slot.value
             for goal in candidate.goal_candidates
@@ -213,6 +669,169 @@ class DeterministicResolver:
             deterministic_rule_hits=list(dict.fromkeys(rule_hits)),
             candidate_conflicts=list(dict.fromkeys(conflicts)),
         )
+
+    def resolve_goals(
+        self,
+        candidate: UnderstandingCandidateV2,
+        packet: ContextPacket,
+        *,
+        goal_registry: GoalRegistry,
+    ) -> ResolvedGoalsV1:
+        """Resolve v2 goals only from their server-verified original query spans.
+
+        This does not grant scope or route a capability. In particular, the
+        model's standalone_query and candidate slots cannot become bindings.
+        """
+
+        # Shared conditions require a provenance-bound contract. Until then,
+        # overlapping spans may silently borrow another Goal's conditions.
+        validate_requirement_spans(candidate, packet.effective_query)
+        registered_types = frozenset(item.goal_type for item in goal_registry.goals)
+        if any(
+            goal.goal_type not in registered_types
+            for goal in candidate.goal_candidates
+            if any(
+                goal.candidate_id in shared.target_candidate_ids
+                for shared in candidate.shared_constraints
+            )
+        ):
+            raise MultiGoalUnderstandingError("SHARED_CONDITION_TARGET_UNREGISTERED")
+        candidate = retain_unregistered_requirements(
+            candidate,
+            registered_goal_types=registered_types,
+        )
+        shared_times: dict[str, tuple[TimeRange, str]] = {}
+        for shared in candidate.shared_constraints:
+            source = shared.source_span
+            original_source = packet.effective_query[source.start : source.end]
+            years = set(re.findall(r"(?:19|20)\d{2}", original_source))
+            time_resolution = resolve_time_expression(
+                original_source,
+                reference_date=self._reference_date,
+                compact_same_year_ranges=self._compact_date_range_enabled,
+                relative_periods=self._relative_time_enabled,
+            )
+            if (
+                len(years) > 1
+                or time_resolution.time_range is None
+                or time_resolution.comparison_time_range is not None
+                or time_resolution.missing_slots
+            ):
+                raise MultiGoalUnderstandingError("SHARED_CONDITION_UNRESOLVED")
+            for target_id in shared.target_candidate_ids:
+                shared_times[target_id] = (
+                    time_resolution.time_range,
+                    f"shared:time:{source.text_sha256}",
+                )
+        results: list[ResolvedGoalV1] = []
+        for goal in candidate.goal_candidates:
+            definition = goal_registry.require(goal.goal_type)
+            span = goal.requirement_span
+            original = packet.effective_query[span.start : span.end]
+
+            missing: list[str] = []
+            conflicts: list[str] = []
+            slot_refs: list[str] = []
+            entity_refs = tuple(self._entity_registry.resolve([original]))
+            slots = extract_slots(original)
+            identifiers = extract_order_identifiers(original)
+            identifier = (
+                slots.order_number or slots.express_no or slots.brand_number or slots.driver_name
+            )
+            if goal.goal_type == "business.order.lookup":
+                # The P6 order lookup contract requires one complete RD number.
+                identifier = slots.order_number if slots.query_type == "sales_order" else None
+            if len(identifiers) > 1 and "business_identifier" in definition.blocking_slot_types:
+                identifier = None
+                conflicts.append("AMBIGUOUS_BUSINESS_IDENTIFIER")
+            if identifier:
+                slot_refs.append(_slot_ref("business_identifier", identifier))
+                proposed = {
+                    item.value
+                    for item in goal.slot_candidates
+                    if item.slot_type == "business_identifier"
+                }
+                if proposed and {value.upper() for value in proposed} != {identifier.upper()}:
+                    conflicts.append("BUSINESS_IDENTIFIER_CANDIDATE_OVERRIDDEN")
+
+            time = resolve_time_expression(
+                mask_order_identifiers(original),
+                reference_date=self._reference_date,
+                compact_same_year_ranges=self._compact_date_range_enabled,
+                relative_periods=self._relative_time_enabled,
+            )
+            inherited_origins: tuple[str, ...] = ()
+            shared_time = shared_times.get(goal.candidate_id)
+            effective_time = time.time_range
+            time_conflict = bool(
+                shared_time
+                and (
+                    (
+                        time.missing_slots
+                        and any(item.kind == "time" for item in goal.per_goal_constraints)
+                    )
+                    or time.comparison_time_range is not None
+                    or effective_time is not None
+                    and effective_time != shared_time[0]
+                )
+            )
+            if time_conflict:
+                effective_time = None
+                missing.append("time_scope")
+                conflicts.append("SHARED_TIME_CONFLICT")
+            elif shared_time and effective_time is None:
+                effective_time = shared_time[0]
+                inherited_origins = (shared_time[1],)
+            if (
+                "time_scope" in definition.blocking_slot_types
+                or any(item.kind == "time" for item in goal.per_goal_constraints)
+            ) and not shared_time:
+                missing.extend(time.missing_slots)
+            if effective_time is not None:
+                slot_refs.append(
+                    _slot_ref(
+                        "time_scope",
+                        f"{effective_time.start.isoformat()}:{effective_time.end.isoformat()}",
+                    )
+                )
+            if time.comparison_time_range is not None or "同比" in original or "环比" in original:
+                slot_refs.append(_slot_ref("comparison_basis", original))
+
+            version_intent = None
+            if _VERSION_SIGNAL_RE.search(original) or any(
+                item.kind == "version" for item in goal.per_goal_constraints
+            ):
+                # Catalog-backed effective-version selection belongs to a later
+                # boundary. A model claim of "latest" is not a resolved version.
+                version_intent = "unresolved"
+                missing.append("version_basis")
+            for required in definition.blocking_slot_types:
+                if not any(ref.startswith(f"slot:{required}:") for ref in slot_refs):
+                    missing.append(required)
+            results.append(
+                ResolvedGoalV1(
+                    candidate_id=goal.candidate_id,
+                    entity_refs=entity_refs,
+                    source_binding=(
+                        self._source_binding_registry.resolve(candidate.workspace_candidate)
+                        if definition.domain == "business"
+                        else None
+                    ),
+                    record_query_type=slots.query_type,
+                    resolved_slot_refs=tuple(dict.fromkeys(slot_refs)),
+                    time_scope=effective_time,
+                    version_intent=version_intent,
+                    missing_requirements=tuple(dict.fromkeys(missing)),
+                    conflicts=tuple(dict.fromkeys(conflicts)),
+                    inherited_constraint_origins=inherited_origins,
+                )
+            )
+        return ResolvedGoalsV1(candidate=candidate, goal_resolutions=tuple(results))
+
+
+def is_business_identifier_mention(mention: str, identifier: str) -> bool:
+    """A mention denotes only the already deterministic record identifier."""
+    return mention.strip().casefold().replace("\uff0d", "-") == identifier.casefold()
 
 
 def _candidate_time_expression(candidate: UnderstandingCandidate) -> str:

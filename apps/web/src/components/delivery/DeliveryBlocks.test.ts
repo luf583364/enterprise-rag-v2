@@ -18,6 +18,24 @@ const binding: ContentBindingV1 = {
 };
 
 describe("delivery blocks", () => {
+  it("uses one collapsed notice while keeping blocking limits directly visible", async () => {
+    const block: AnswerBlockV1 = {
+      block_id: "limits", kind: "limitations", order: 1, binding, citation_ids: [], visibility: "secondary",
+      items: [
+        ...Array.from({ length: 6 }, (_, index) => ({ limitation_id: `l${index}`, code: `LIMIT_${index}`, message: `具体限制 ${index}`, severity: "warning" as const })),
+        { limitation_id: "blocked", code: "BLOCKED", message: "具体限制 0", severity: "blocking" },
+      ],
+    };
+    const before = JSON.stringify(block);
+    const html = await renderToString(h(DeliveryNarrativeBlock, { block }));
+    expect(html.match(/本次结果存在资料或分析限制/g)).toHaveLength(1);
+    expect(html).not.toContain("请注意");
+    expect(html).not.toMatch(/<details[^>]*\bopen\b/);
+    expect(html.slice(0, html.indexOf("<details"))).toContain("具体限制 0");
+    expect(html).toContain('role="alert"');
+    for (let index = 0; index < 6; index++) expect(html).toContain(`具体限制 ${index}`);
+    expect(JSON.stringify(block)).toBe(before);
+  });
   it("renders wrapped governed tables and preserves masked/conflicted states", async () => {
     const block: AnswerBlockV1 = {
       block_id: "table",
@@ -88,6 +106,38 @@ describe("delivery blocks", () => {
     expect(html).toContain("技术标准.pdf · p.7");
     expect(html).toContain("标准表格证据。");
     expect(html).toContain("1 条");
+  });
+
+  it("renders a public web citation with its summary and safe explicit link", async () => {
+    const block: AnswerBlockV1 = {
+      block_id: "web-citations",
+      kind: "citations",
+      order: 1,
+      binding,
+      citation_ids: ["web-1"],
+      visibility: "details",
+      display: "capsules",
+    };
+    const citations: CitationItemV2[] = [
+      {
+        schema_version: "citation-item.v2",
+        citation_id: "web-1",
+        evidence_id: "evidence-web-1",
+        source_type: "public_web",
+        file_name: "Python 官方文档",
+        source_span: "https://docs.python.org/3/",
+        preview_text: "Python documentation.",
+      },
+    ];
+
+    const html = await renderToString(h(DeliveryCitationBlock, { block, citations }));
+
+    expect(html).toContain("Python 官方文档");
+    expect(html).toContain("Python documentation.");
+    expect(html).toContain('href="https://docs.python.org/3/"');
+    expect(html).toContain('target="_blank"');
+    expect(html).toContain('rel="noopener noreferrer"');
+    expect(html).toContain("打开网页");
   });
 
   it("labels a temporary attachment citation without exposing its locator", async () => {
@@ -240,7 +290,7 @@ describe("delivery blocks", () => {
 
     const html = await renderToString(h(DeliveryNarrativeBlock, { block }));
 
-    expect(html.match(/附件未标注可用于时效判断的业务日期/g)).toHaveLength(1);
+    expect(html.match(/当前无法确认数据的更新时间/g)).toHaveLength(1);
     expect(html).toContain("1 项");
     expect(html).not.toContain("ANALYSIS_DATA_AS_OF_UNKNOWN");
   });

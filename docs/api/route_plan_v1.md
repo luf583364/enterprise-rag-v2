@@ -138,6 +138,32 @@ The registry contains no capability/tool IDs, SQL, physical schemas, customer
 names, source bindings, connectors, model choices, or retrieval parameters.
 Those remain downstream or in the mandatory control plane.
 
+Registry revision `2026-09-10.1` closes the approved record-source binding
+contract without changing RoutePlan/ScopeGrant DTO schema versions.
+`business.order.lookup` permits the two existing Evidence kinds, with
+`required_evidence_kinds: [business_record]` for a database source and the
+optional registry configuration `structured_file_evidence_kinds:
+[governed_document]` for the original authorized file source. This source
+profile is allowed only for that Goal and those exact kinds; it contains no
+physical source IDs, tool IDs, or database mappings. Other Goal definitions
+retain an empty file profile and their original evidence requirements.
+
+The server constructs the first formal RoutePlan after the ScopeGrant has
+fixed its source. File binding is read from the same original grant used by
+Execution, never from model output or client KB parameters. A file record Goal
+must require exactly `governed_document`; a database record Goal must require
+exactly `business_record`. Both preserve the deterministic business identifier,
+Goal identity, subjects/time scope, authorization hash, and citation obligations.
+The pure validator receives the original grant, checks its reference against
+the plan, and rejects substitutions, mixtures, missing required kinds, or a
+missing/mismatched grant for executable source-profile Goals. A non-executable
+plan with a grant follows the same source rule; without a grant it cannot claim
+the file variant. `clarify`/`reject` cannot become a source-kind bypass.
+
+Evidence adapters do not rewrite the requirement kind, requirement ID, or an
+already-issued plan. Native attachment Goals still require
+`temporary_attachment`; this profile does not replace their separate semantics.
+
 Example semantic types:
 
 ```text

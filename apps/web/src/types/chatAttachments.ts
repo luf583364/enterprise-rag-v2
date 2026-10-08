@@ -10,6 +10,7 @@ export type {
 } from "@shared/chat-attachments";
 
 export type ChatAttachmentStatus = "uploading" | "processing" | "ready" | "error";
+export type { ChatAttachmentOriginalV1, ChatAttachmentProcessV1 } from "@shared/chat-attachment-originals";
 
 export interface ChatAttachmentDraft {
   id: string;
@@ -22,6 +23,9 @@ export interface ChatAttachmentDraft {
   jobId?: string;
   jobStage?: import("@shared/chat-attachments").ChatAttachmentJobStage;
   canRefreshJob?: boolean;
+  originalRef?: string;
+  networkBindingRevision?: number;
+  canReprocess?: boolean;
   attachmentRef?: string;
   error?: string;
 }

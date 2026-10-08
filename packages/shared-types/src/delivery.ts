@@ -40,7 +40,8 @@ export interface CitationCatalogItemV1 {
     | "chunk"
     | "db_row"
     | "analytics_snapshot"
-    | "temporary_attachment";
+    | "temporary_attachment"
+    | "public_web";
   file_id?: string | null;
   file_name?: string | null;
   page?: number | null;

@@ -10,17 +10,25 @@ from __future__ import annotations
 import logging
 import time
 import uuid
+from dataclasses import asdict
 
 from app.domain.db.catalog import QueryCatalog, build_query_catalog
 from app.domain.db.executor import SqlExecutionError, SqlExecutor
 from app.domain.db.models import DbResultDTO
+from app.domain.db.access import DatabaseQueryAccess
 from app.domain.db.policy import QueryPolicyError, enforce_query_policy
 from app.domain.db.result_formatter import format_result
 from app.domain.db.result_policy import apply_result_policy
 from app.domain.db.slots import extract_slots
 from app.domain.db.sql_builder import build_query
+from app.domain.query_routing.hashing import canonical_sha256
 from app.domain.observability.models import AuditRecord
-from app.domain.observability.sink import NullSink, ObservabilitySink
+from app.domain.observability.sink import (
+    AuditPersistenceError,
+    NullSink,
+    ObservabilitySink,
+    require_audit_sink,
+)
 from app.application.outbox_worker import drain
 
 logger = logging.getLogger(__name__)
@@ -53,6 +61,7 @@ class DbService:
         requested_fields: list[str] | None = None,
         role: str | None = None,
         request_id: str | None = None,
+        query_access: DatabaseQueryAccess | None = None,
     ) -> DbResultDTO:
         audit_request_id = request_id or str(uuid.uuid4())
         started = time.monotonic()
@@ -83,12 +92,23 @@ class DbService:
                 )
             )
             return result
-        sql_query = build_query(slots, self._catalog, role=active_role)
+        # Compile the exact item whose identity and policies are checked below.
+        # Do not independently match a second mutable catalog snapshot.
+        sql_query = (
+            build_query(slots, QueryCatalog((catalog_item,)), role=active_role)
+            if catalog_item is not None
+            else None
+        )
         if sql_query is None or catalog_item is None:
+            reason = (
+                "query_not_registered"
+                if slots.has_valid_slot and catalog_item is None
+                else "no_db_slots"
+            )
             result = DbResultDTO(
-                warnings=["no_db_slots"],
+                warnings=[reason],
                 query_meta={
-                    "reason": "no_db_slots",
+                    "reason": reason,
                     "query_type": slots.query_type,
                     "query_id": catalog_item.id if catalog_item else "",
                     "db_slot": catalog_item.db_slot if catalog_item else "",
@@ -103,14 +123,23 @@ class DbService:
                     slot_keys=[],
                     row_count=0,
                     outcome="denied",
-                    reason="no_db_slots",
+                    reason=reason,
                     latency_ms=_elapsed_ms(started),
                 )
             )
             return result
 
         try:
-            enforce_query_policy(catalog_item, role=active_role)
+            if query_access is None:
+                enforce_query_policy(catalog_item, role=active_role)
+            else:
+                query_access.require_current(
+                    query_id=catalog_item.id,
+                    db_slot=catalog_item.db_slot,
+                    role=active_role,
+                    request_id=audit_request_id,
+                    catalog_fingerprint=canonical_sha256(asdict(catalog_item)),
+                )
         except QueryPolicyError as exc:
             result = DbResultDTO(
                 warnings=[exc.code],
@@ -193,6 +222,30 @@ class DbService:
             )
             return result
 
+        if query_access is not None:
+            try:
+                query_access.require_current(
+                    query_id=catalog_item.id,
+                    db_slot=catalog_item.db_slot,
+                    role=active_role,
+                    request_id=audit_request_id,
+                    catalog_fingerprint=canonical_sha256(asdict(catalog_item)),
+                )
+            except QueryPolicyError as exc:
+                self._record_audit(
+                    AuditRecord(
+                        request_id=audit_request_id,
+                        db_slot=catalog_item.db_slot,
+                        query_id=catalog_item.id,
+                        query_type=slots.query_type,
+                        slot_keys=list(catalog_item.required_slots),
+                        row_count=len(rows),
+                        outcome="denied",
+                        reason=exc.code,
+                        latency_ms=_elapsed_ms(started),
+                    )
+                )
+                raise
         result = format_result(sql_query, rows, requested_fields=requested_fields)
         protected = apply_result_policy(result, sql_query)
         self._record_audit(
@@ -218,14 +271,27 @@ class DbService:
         if self._outbox is not None:
             try:
                 self._outbox.enqueue("audit", record.model_dump(mode="json"))
+            except Exception:
+                logger.error(
+                    "DB mandatory audit persistence failed request_id=%s", record.request_id
+                )
+                raise AuditPersistenceError() from None
+            # enqueue commits before returning. Delivery may fail without losing
+            # the retained record; a later drain retries the same outbox row.
+            try:
                 drain(self._outbox, self._observability_sink, batch=10)
             except Exception:
-                return None
-            return None
+                logger.warning(
+                    "DB audit delivery deferred; durable outbox retained request_id=%s",
+                    record.request_id,
+                )
+            return
         try:
+            require_audit_sink(self._observability_sink)
             self._observability_sink.record_audit(record)
         except Exception:
-            return None
+            logger.error("DB mandatory audit persistence failed request_id=%s", record.request_id)
+            raise AuditPersistenceError() from None
 
 
 def _elapsed_ms(started: float) -> int:

@@ -216,7 +216,7 @@ function formatTime(value: string): string {
 }
 
 .eyebrow {
-  color: var(--console-primary);
+  color: var(--console-primary-ink);
   font-size: 9px;
   font-weight: 800;
   letter-spacing: 0.12em;
@@ -335,7 +335,7 @@ dd {
 }
 
 .metric-grid strong {
-  color: var(--console-primary);
+  color: var(--console-primary-ink);
   font-size: 11px;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;

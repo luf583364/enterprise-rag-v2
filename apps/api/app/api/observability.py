@@ -15,9 +15,7 @@ from typing import Any, Literal
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from pydantic import BaseModel, Field, field_validator
 
-from app.api.auth import (
-    require_session_capability,
-)
+from app.api.auth import require_session_capability
 from app.application.container import Container, get_container
 from app.application.effective_capability_service import AuthorizationContext
 from app.application.legacy_authorization_policy_adapter import LEGACY_AUTHORIZATION_POLICY

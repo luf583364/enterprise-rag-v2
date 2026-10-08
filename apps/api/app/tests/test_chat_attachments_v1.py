@@ -543,10 +543,8 @@ def test_chat_attachment_flag_defaults_safe_and_mirrors_local_intent(monkeypatch
     )
     assert "FF_V2_CHAT_ATTACHMENTS_V1=false" in example_env
     assert example_yaml["feature_flags"]["chat_attachments_v1"] is False
-    if local_env is not None:
-        assert "FF_V2_CHAT_ATTACHMENTS_V1=true" in local_env
-    if local_yaml is not None:
-        assert local_yaml["feature_flags"]["chat_attachments_v1"] is True
+    assert "FF_V2_CHAT_ATTACHMENTS_V1=true" in local_env
+    assert local_yaml["feature_flags"]["chat_attachments_v1"] is True
 
 
 def test_full_text_attachment_flag_defaults_safe_and_mirrors_local_intent(monkeypatch) -> None:
@@ -565,10 +563,8 @@ def test_full_text_attachment_flag_defaults_safe_and_mirrors_local_intent(monkey
 
     assert f"{env_name}=false" in example_env
     assert example_yaml["feature_flags"][field_name] is False
-    if local_env is not None:
-        assert f"{env_name}=true" in local_env
-    if local_yaml is not None:
-        assert local_yaml["feature_flags"][field_name] is True
+    assert f"{env_name}=true" in local_env
+    assert local_yaml["feature_flags"][field_name] is True
 
     for surface in environment_surfaces(root):
         lines = surface.read_text(encoding="utf-8").splitlines()
@@ -596,10 +592,8 @@ def test_targeted_attachment_retrieval_flag_defaults_safe_and_mirrors_local_inte
 
     assert f"{env_name}=false" in example_env
     assert example_yaml["feature_flags"][field_name] is False
-    if local_env is not None:
-        assert f"{env_name}=true" in local_env
-    if local_yaml is not None:
-        assert local_yaml["feature_flags"][field_name] is True
+    assert f"{env_name}=true" in local_env
+    assert local_yaml["feature_flags"][field_name] is True
 
     for surface in environment_surfaces(root):
         lines = surface.read_text(encoding="utf-8").splitlines()

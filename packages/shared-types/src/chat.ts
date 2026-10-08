@@ -1,5 +1,6 @@
 // Chat DTOs — mirror of apps/api/app/schemas/chat.py.
 import type { CitationItem, RouteName } from "./events";
+import type { AnswerMethod } from "./networkPolicy";
 
 export type ResourceScopeMode = "auto" | "scoped" | "all_authorized";
 export type ChatDeliveryPreference = "answer" | "analysis" | "report";
@@ -23,6 +24,10 @@ export interface ClarificationResume {
 }
 
 export interface ChatRequest {
+  /** Client preference only; all three fields must accompany controlled requests. */
+  network_contract_version?: "network-policy.v1" | null;
+  answer_method?: AnswerMethod | null;
+  expected_network_binding_revision?: number | null;
   /** Bypass completed attachment analysis reuse and produce a new verified result. */
   attachment_analysis_refresh?: boolean;
   message: string;

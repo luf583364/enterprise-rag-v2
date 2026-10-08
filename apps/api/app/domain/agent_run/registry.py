@@ -6,7 +6,7 @@ from pathlib import Path
 from typing import Literal
 
 import yaml
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_serializer
 
 from app.domain.agent_run.policy import AuthorizationContext
 from app.domain.agent_run.resolver import EntityReference, SourceBindingReference
@@ -20,6 +20,10 @@ class RolePolicy(BaseModel):
     row_policy_refs: frozenset[str] = Field(default_factory=frozenset)
     field_policy_refs: frozenset[str] = Field(default_factory=frozenset)
 
+    @field_serializer("capabilities", "row_policy_refs", "field_policy_refs", when_used="json")
+    def serialize_policy_set(self, value: set[str] | frozenset[str]) -> list[str]:
+        return sorted(value)
+
 
 class SourceRegistration(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
@@ -28,7 +32,7 @@ class SourceRegistration(BaseModel):
     # The stable source_id remains the contract key.  This label is the
     # administrator-facing name used by source-aware management screens.
     display_name: str = ""
-    source_type: Literal["knowledge", "analytics"]
+    source_type: Literal["knowledge", "analytics", "public_web"]
     status: Literal["draft", "enabled", "disabled"]
     knowledge_base_ids: frozenset[str] = Field(default_factory=frozenset)
     document_ids: frozenset[str] = Field(default_factory=frozenset)
@@ -41,11 +45,20 @@ class SourceRegistration(BaseModel):
             "structured_file_lookup",
             "governed_database_lookup",
             "aggregate_query",
+            "web_search",
         ]
     ] = Field(default_factory=frozenset)
     # Server-only authorization provenance. It participates in the immutable
     # source-binding hash but is never projected to public chat/SSE contracts.
     authorization_fingerprint: str | None = None
+
+    @field_serializer(
+        "knowledge_base_ids", "document_ids", "attachment_refs", "capabilities", when_used="json"
+    )
+    def serialize_source_set(self, value: frozenset[str]) -> list[str]:
+        # A deepcopy or process restart may change set iteration order without
+        # changing authority. Version fingerprints must preserve that equality.
+        return sorted(value)
 
     def capability_ids(self) -> frozenset[str]:
         """Return the non-overridable capabilities of this source binding."""
@@ -54,6 +67,8 @@ class SourceRegistration(BaseModel):
             return self.capabilities
         if self.source_type == "knowledge":
             return frozenset({"knowledge_text_search"})
+        if self.source_type == "public_web":
+            return frozenset({"web_search"})
         return frozenset({"governed_database_lookup", "aggregate_query"})
 
 
@@ -94,7 +109,7 @@ class AgentRunRegistry(BaseModel):
     def role_policy(self, role: str) -> RolePolicy | None:
         return self.roles.get(role)
 
-    def enabled_sources(self, source_type: Literal["knowledge", "analytics"]):
+    def enabled_sources(self, source_type: Literal["knowledge", "analytics", "public_web"]):
         return tuple(
             source
             for source in self.sources
@@ -146,7 +161,9 @@ class AgentRunRegistry(BaseModel):
             (
                 source
                 for source in self.sources
-                if source.source_type == "analytics" and source.status == "enabled"
+                if source.source_type == "analytics"
+                and source.status == "enabled"
+                and "aggregate_query" in source.capability_ids()
             ),
             None,
         )

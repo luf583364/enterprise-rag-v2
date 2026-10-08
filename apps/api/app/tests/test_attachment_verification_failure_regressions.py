@@ -16,6 +16,7 @@ from app.tests._evidence_ingress_fixtures import NOW
 from app.tests.test_attachment_full_text_analysis import _request, _two_chunk_request
 from app.tests.test_attachment_execution_evidence_contract import _payload
 from app.tests.test_attachment_semantic_analysis_strategy import QueueCompletion
+from app.application.attachment_semantic_failures import attachment_failure_message
 
 
 def _run(request, proposals, verdicts):
@@ -35,6 +36,33 @@ def _run(request, proposals, verdicts):
     )
     assert delivery.answer_view is not None
     return analysis, delivery.answer_view, verifier
+
+
+@pytest.mark.parametrize(
+    ("failure", "reason", "message"),
+    [
+        ("egress_source_denied", "ATTACHMENT_SOURCE_EGRESS_DENIED", "许可不可用或已到期"),
+        ("MODEL_PROVIDER_TIMEOUT", "ATTACHMENT_SEMANTIC_PROPOSAL_TIMEOUT", "响应超时"),
+    ],
+)
+def test_attachment_failure_category_survives_analysis_and_public_projection(
+    failure, reason, message
+):
+    analysis = AttachmentFullTextAnalysisCoordinator(
+        strategy=AttachmentSemanticAnalysisStrategy(QueueCompletion(RuntimeError(failure))),
+    ).analyze(_request(), produced_at=NOW + timedelta(seconds=3))
+    assert analysis.artifact is None
+    assert reason in analysis.reason_codes
+    assert message in attachment_failure_message(analysis.reason_codes)
+
+
+def test_public_attachment_failure_never_echoes_unrecognized_details():
+    secret = "provider response with private attachment contents"
+    assert secret not in attachment_failure_message((secret,))
+    assert "格式不符合要求" in attachment_failure_message(
+        ("ATTACHMENT_SEMANTIC_PROPOSAL_REPAIR_RESPONSE_INVALID",)
+    )
+    assert "响应超时" in attachment_failure_message(("ATTACHMENT_SEMANTIC_VERIFIER_TIMEOUT",))
 
 
 def test_detailed_summary_survives_proposal_verification_and_delivery_in_reading_order():
@@ -133,7 +161,14 @@ def test_verified_fact_does_not_validate_new_facts_in_interpretation(role, text)
     )
 
 
-@pytest.mark.parametrize("failure", [TimeoutError("synthetic timeout"), "not-json"])
+@pytest.mark.parametrize(
+    "failure",
+    [
+        TimeoutError("synthetic timeout"),
+        RuntimeError("MODEL_PROVIDER_TIMEOUT"),
+        "not-json",
+    ],
+)
 def test_partial_verifier_failure_remains_visible_through_delivery(failure):
     request = _two_chunk_request()
     first, second = request.evidence.items

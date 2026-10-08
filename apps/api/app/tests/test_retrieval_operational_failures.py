@@ -32,11 +32,11 @@ class _UnavailableEmbeddingProvider:
         raise EmbeddingError("provider-secret")
 
 
-def test_embedding_failure_maps_to_allowlisted_backend_error() -> None:
+def test_database_failure_precedes_embedding_and_maps_to_read_error() -> None:
     store = SqliteVectorStore(_broken_read_session, _UnavailableEmbeddingProvider())
 
     with pytest.raises(RetrievalOperationalError) as captured:
         store.query("collection-v1", "policy")
 
-    assert captured.value.code == "RETRIEVAL_BACKEND_UNAVAILABLE"
+    assert captured.value.code == "RETRIEVAL_READ_FAILURE"
     assert "provider-secret" not in str(captured.value)

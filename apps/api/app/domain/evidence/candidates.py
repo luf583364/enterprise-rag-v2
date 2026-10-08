@@ -2,9 +2,10 @@
 
 from __future__ import annotations
 
+from datetime import datetime
 from typing import Annotated, Literal
 
-from pydantic import Field, model_validator
+from pydantic import Field, field_validator, model_validator
 
 from app.domain.agent_run.execution_result import (
     Freshness,
@@ -27,6 +28,7 @@ EvidenceCandidateKind = Literal[
     "business_record",
     "metric_observation",
     "document_support",
+    "public_web_support",
     "context_reference",
     "attachment_chunk_support",
     "attachment_retrieved_chunk_support",
@@ -84,6 +86,26 @@ class DocumentSupportContent(ContractModel):
         if lineage.source_kind != self.source_type:
             raise ValueError("knowledge base lineage source kind mismatch")
         return self
+
+
+class PublicWebSupportContentV1(ContractModel):
+    content_kind: Literal["public_web_support"] = "public_web_support"
+    rank: int = Field(ge=1, le=10)
+    source_id: ContractId
+    url: str = Field(min_length=1, max_length=2_048)
+    title: NonEmptyStr = Field(max_length=300)
+    snippet: NonEmptyStr | None = Field(default=None, max_length=1_000)
+    fetched_text: str | None = Field(default=None, min_length=1, max_length=1_048_576)
+    fetched_at: datetime | None = None
+    fetch_status: Literal["snippet_only", "fetched", "failed"]
+    content_hash: str | None = Field(default=None, pattern=r"^[0-9a-f]{64}$")
+
+    @field_validator("fetched_at")
+    @classmethod
+    def _fetched_at_is_aware(cls, value: datetime | None) -> datetime | None:
+        if value is not None and (value.tzinfo is None or value.utcoffset() is None):
+            raise ValueError("public web Evidence fetched_at must be timezone-aware")
+        return value
 
 
 class AttachmentChunkSupportContentV1(ContractModel):
@@ -255,6 +277,7 @@ CandidateContent = Annotated[
     BusinessRecordContent
     | MetricObservationContent
     | DocumentSupportContent
+    | PublicWebSupportContentV1
     | AttachmentChunkSupportContentV1
     | AttachmentRetrievedChunkSupportContentV1
     | ContextReferenceContent,

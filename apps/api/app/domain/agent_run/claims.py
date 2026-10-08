@@ -6,7 +6,14 @@ from datetime import date, datetime
 from typing import Literal
 from uuid import uuid4
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    field_validator,
+    model_serializer,
+    model_validator,
+)
 
 from app.domain.agent_run.analysis import SufficiencyDecisionRef
 from app.domain.agent_run.execution_result import (
@@ -188,12 +195,20 @@ class VerifiedClaimV2(ContractModel):
     claim_id: ContractId
     statement_kind: StatementKindV2
     text: str = Field(min_length=1, max_length=16_000)
+    dimension_id: NonEmptyStr | None = None
     scope: ClaimScopeV2
     evidence_refs: tuple[EvidenceReferenceV2, ...] = Field(min_length=1, max_length=256)
     calculation_ref: ContractId | None = None
     comparison_matrix_ref: ContractId | None = None
     premise_claim_ids: tuple[ContractId, ...] = Field(default_factory=tuple, max_length=256)
     verification_reason_code: NonEmptyStr = "CLAIM_VERIFIED"
+
+    @model_serializer(mode="wrap")
+    def _serialize_optional_dimension(self, handler):
+        payload = handler(self)
+        if self.dimension_id is None:
+            payload.pop("dimension_id", None)
+        return payload
 
     @model_validator(mode="after")
     def _claim_is_evidence_bound(self) -> "VerifiedClaimV2":

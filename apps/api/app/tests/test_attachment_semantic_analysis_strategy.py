@@ -294,6 +294,31 @@ def test_strategy_fails_closed_for_provider_malformed_and_scope_outputs() -> Non
         assert result.reason_codes == (reason_code,)
 
 
+def test_strategy_preserves_safe_published_model_failure_categories() -> None:
+    analysis_input = attachment_input()
+
+    for provider_reason, expected in (
+        ("MODEL_PROVIDER_TIMEOUT", "ATTACHMENT_SEMANTIC_PROPOSAL_TIMEOUT"),
+        ("MODEL_OUTPUT_TRUNCATED", "ATTACHMENT_SEMANTIC_PROPOSAL_OUTPUT_BUDGET_EXCEEDED"),
+        ("MODEL_PROVIDER_REJECTED", "ATTACHMENT_SEMANTIC_PROPOSAL_RESPONSE_INVALID"),
+    ):
+        result = AttachmentSemanticAnalysisStrategy(
+            QueueCompletion(RuntimeError(provider_reason))
+        ).propose(analysis_input)
+
+        assert result.outcome == "unsupported"
+        assert result.reason_codes == (expected,)
+
+
+def test_strategy_preserves_failure_category_during_bounded_json_retry() -> None:
+    result = AttachmentSemanticAnalysisStrategy(
+        QueueCompletion("not JSON", RuntimeError("MODEL_OUTPUT_TRUNCATED"))
+    ).propose(attachment_input())
+
+    assert result.outcome == "unsupported"
+    assert result.reason_codes == ("ATTACHMENT_SEMANTIC_PROPOSAL_RETRY_OUTPUT_BUDGET_EXCEEDED",)
+
+
 def test_strategy_logs_provider_failure_with_request_context_but_without_prompt(
     caplog,
 ) -> None:

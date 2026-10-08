@@ -7,11 +7,23 @@ role, form a database query, or produce an executable tool invocation.
 from __future__ import annotations
 
 import json
+import hashlib
+import logging
+import re
 from typing import Annotated, Literal, Protocol
 
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    StringConstraints,
+    ValidationError,
+    model_validator,
+)
 
 from app.domain.agent_run.models import ContextPacket
+from app.domain.network_policy.errors import EgressPolicyDenied
+from app.domain.query_routing.goal_registry import GoalOutputIntent
 from app.domain.query_routing.intent_taxonomy import IntentFamily, IntentSubtype
 
 
@@ -56,6 +68,151 @@ class GoalUnderstandingCandidate(BaseModel):
     slot_candidates: tuple[SlotCandidate, ...] = Field(default_factory=tuple, max_length=16)
     depends_on_candidate_ids: tuple[str, ...] = Field(default_factory=tuple, max_length=16)
     confidence: float = Field(ge=0.0, le=1.0)
+
+
+class RequirementSpanV1(BaseModel):
+    """Untrusted offsets, verified against the frozen effective query at parse time."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    start: int = Field(ge=0)
+    end: int = Field(gt=0)
+    # The model proposes offsets only; this value is filled and verified by the server.
+    text_sha256: str | None = Field(default=None, pattern=r"^[0-9a-f]{64}$")
+
+    @model_validator(mode="after")
+    def _ordered(self) -> "RequirementSpanV1":
+        if self.end <= self.start:
+            raise ValueError("requirement span must be non-empty")
+        return self
+
+
+class SubjectMentionV1(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    subject_id: str = Field(pattern=r"^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$")
+    label: str = Field(min_length=1, max_length=256)
+    span: RequirementSpanV1 | None = None
+
+
+class GoalConstraintCandidateV1(BaseModel):
+    """Semantic constraint only; never a resolved slot or authorization decision."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    kind: Literal["time", "version", "business_identifier", "entity", "comparison_basis"]
+    value_candidate: str = Field(min_length=1, max_length=512)
+    span: RequirementSpanV1 | None = None
+
+
+class SharedConstraintCandidateV1(BaseModel):
+    """Untrusted proposal for a bounded, explicit shared time condition."""
+
+    kind: Literal["time"]
+    source_span: RequirementSpanV1
+    scope_span: RequirementSpanV1
+    target_candidate_ids: tuple[str, ...] = Field(min_length=2, max_length=32)
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    @model_validator(mode="after")
+    def _targets_are_distinct(self) -> "SharedConstraintCandidateV1":
+        if len(set(self.target_candidate_ids)) != len(self.target_candidate_ids):
+            raise ValueError("shared constraint targets must be unique")
+        return self
+
+
+class GoalUnderstandingCandidateV2(GoalUnderstandingCandidate):
+    requirement_span: RequirementSpanV1
+    subject_mentions: tuple[SubjectMentionV1, ...] = Field(default_factory=tuple, max_length=16)
+    per_goal_constraints: tuple[GoalConstraintCandidateV1, ...] = Field(
+        default_factory=tuple, max_length=16
+    )
+    output_intent: GoalOutputIntent
+
+    @model_validator(mode="after")
+    def _unique_subjects(self) -> "GoalUnderstandingCandidateV2":
+        ids = [item.subject_id for item in self.subject_mentions]
+        if len(ids) != len(set(ids)):
+            raise ValueError("subject ids must be unique within a goal")
+        return self
+
+
+class UnmappedRequirementV1(BaseModel):
+    """An understood request part that cannot become an executable Goal."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    candidate_id: str = Field(pattern=r"^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$")
+    ordinal: int = Field(ge=1, le=32)
+    requirement_span: RequirementSpanV1
+    safe_reason_code: Literal[
+        "UNREGISTERED_GOAL",
+        "CAPABILITY_NOT_AVAILABLE",
+        "CANCELLED_BY_USER",
+        "SEMANTIC_UNCERTAIN",
+    ]
+    depends_on_candidate_ids: tuple[str, ...] = Field(default_factory=tuple, max_length=16)
+
+
+class UnderstandingCandidateV2(BaseModel):
+    """Versioned, non-executable multi-goal candidate; V1 DTO remains strict."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    schema_version: Literal["understanding-candidate.v2"] = "understanding-candidate.v2"
+    workspace_candidate: Literal["knowledge", "business", "hybrid", "general_chat", "clarify"]
+    task_candidate: str = Field(min_length=1, max_length=256)
+    intent_families: tuple[IntentFamily, ...] = Field(default_factory=tuple, max_length=7)
+    intent_subtypes: tuple[IntentSubtype, ...] = Field(default_factory=tuple, max_length=2)
+    goal_candidates: tuple[GoalUnderstandingCandidateV2, ...] = Field(
+        default_factory=tuple, max_length=32
+    )
+    unmapped_requirements: tuple[UnmappedRequirementV1, ...] = Field(
+        default_factory=tuple, max_length=32
+    )
+    shared_constraints: tuple[SharedConstraintCandidateV1, ...] = Field(
+        default_factory=tuple, max_length=32
+    )
+    entity_mentions: tuple[str, ...] = Field(default_factory=tuple, max_length=16)
+    time_expression: str | None = None
+    desired_output: Literal["answer", "analysis", "report"] = "answer"
+    deliverable_spec: DeliverableSpec
+    confidence: float = Field(ge=0.0, le=1.0)
+
+    @model_validator(mode="after")
+    def _ordered_requirements(self) -> "UnderstandingCandidateV2":
+        if len(self.intent_families) != len(set(self.intent_families)):
+            raise ValueError("intent families must be unique")
+        if len(self.intent_subtypes) != len(set(self.intent_subtypes)):
+            raise ValueError("intent subtypes must be unique")
+        has_analytical_delivery = IntentFamily.ANALYTICAL_DELIVERY in self.intent_families
+        if has_analytical_delivery != bool(self.intent_subtypes):
+            raise ValueError("analytical delivery and subtype must be paired")
+        if IntentFamily.OTHER in self.intent_families and len(self.intent_families) > 1:
+            raise ValueError("other intent family must be exclusive")
+        combined = sorted(
+            [*self.goal_candidates, *self.unmapped_requirements], key=lambda item: item.ordinal
+        )
+        if not combined or len(combined) > 32:
+            raise ValueError("v2 requires 1-32 requirement instances")
+        if [item.ordinal for item in combined] != list(range(1, len(combined) + 1)):
+            raise ValueError("requirement ordinals must be contiguous")
+        ids = [item.candidate_id for item in combined]
+        if len(ids) != len(set(ids)):
+            raise ValueError("requirement candidate ids must be unique")
+        ordinal_by_id = {item.candidate_id: item.ordinal for item in combined}
+        for item in combined:
+            if any(
+                dependency not in ordinal_by_id or ordinal_by_id[dependency] >= item.ordinal
+                for dependency in item.depends_on_candidate_ids
+            ):
+                raise ValueError("requirement dependencies must precede the dependent")
+        registered = {item.candidate_id for item in self.goal_candidates}
+        for item in self.shared_constraints:
+            if not set(item.target_candidate_ids).issubset(registered):
+                raise ValueError("shared condition targets must be registered goals")
+        return self
 
 
 class UnderstandingCandidate(BaseModel):
@@ -136,22 +293,49 @@ class UnderstandingCandidate(BaseModel):
 
 
 class SemanticUnderstander(Protocol):
-    def generate(self, query: str, memory: list) -> str: ...
+    def generate(self, query: str, memory: list, *, attachment_context: bool = False) -> str: ...
 
 
 class SemanticUnderstanding:
     """Fail-safe adapter around the existing LLM generator seam."""
 
-    def __init__(self, understander: SemanticUnderstander | None = None) -> None:
+    def __init__(
+        self,
+        understander: SemanticUnderstander | None = None,
+        *,
+        contract_version: Literal["v1", "v2"] = "v1",
+    ) -> None:
         self._understander = understander
+        self._contract_version = contract_version
 
-    def understand(self, packet: ContextPacket) -> UnderstandingCandidate:
+    def understand(
+        self,
+        packet: ContextPacket,
+        *,
+        attachment_context: bool = False,
+    ) -> UnderstandingCandidate | UnderstandingCandidateV2:
         if self._understander is None:
+            if self._contract_version == "v2":
+                raise MultiGoalUnderstandingError("SEMANTIC_UNDERSTANDING_UNAVAILABLE")
             return UnderstandingCandidate.empty()
         try:
-            raw = self._understander.generate(packet.effective_query, packet.selected_turns)
-        except Exception:
+            raw = (
+                self._understander.generate(
+                    packet.effective_query,
+                    packet.selected_turns,
+                    attachment_context=True,
+                )
+                if attachment_context
+                else self._understander.generate(packet.effective_query, packet.selected_turns)
+            )
+        except EgressPolicyDenied:
+            raise
+        except Exception as exc:
+            if self._contract_version == "v2":
+                raise MultiGoalUnderstandingError("SEMANTIC_UNDERSTANDING_UNAVAILABLE") from exc
             return UnderstandingCandidate.empty()
+        if self._contract_version == "v2":
+            return parse_understanding_candidate_v2(raw, effective_query=packet.effective_query)
         return parse_understanding_candidate(raw)
 
 
@@ -175,3 +359,188 @@ def parse_understanding_candidate(raw: str) -> UnderstandingCandidate:
     except (TypeError, ValueError):
         return UnderstandingCandidate.empty()
     return candidate if candidate.confidence >= 0.6 else UnderstandingCandidate.empty()
+
+
+class MultiGoalUnderstandingError(ValueError):
+    """Safe terminal reason; the raw candidate must not enter ordinary logs."""
+
+    def __init__(self, code: str) -> None:
+        self.code = code
+        super().__init__(code)
+
+
+_SHARED_TIME_MARKER_RE = re.compile(r"(?:分别|均|都|各自|共同|同一|both|all)", re.IGNORECASE)
+_SHARED_SOURCE_ACTION_RE = re.compile(r"(?:查询|查找|导出|生成|报告|分析|总结|比较|对比|计算)")
+
+
+def validate_shared_constraint_scope(
+    candidate: UnderstandingCandidateV2, effective_query: str
+) -> None:
+    """Validate source/targets from frozen text, not model-authored values."""
+
+    requirements = (*candidate.goal_candidates, *candidate.unmapped_requirements)
+    scopes: list[tuple[int, int]] = []
+    for shared in candidate.shared_constraints:
+        source, scope = shared.source_span, shared.scope_span
+        for span in (source, scope):
+            if (
+                span.end > len(effective_query)
+                or hashlib.sha256(
+                    effective_query[span.start : span.end].encode("utf-8")
+                ).hexdigest()
+                != span.text_sha256
+            ):
+                raise MultiGoalUnderstandingError("SHARED_CONDITION_SPAN_MISMATCH")
+        source_text = effective_query[source.start : source.end]
+        if (
+            source.start < scope.start
+            or source.end > scope.end
+            or source.end - source.start > 128
+            or not _SHARED_TIME_MARKER_RE.search(source_text)
+            or _SHARED_SOURCE_ACTION_RE.search(source_text)
+        ):
+            raise MultiGoalUnderstandingError("SHARED_CONDITION_SCOPE_AMBIGUOUS")
+        contained: list[str] = []
+        for requirement in requirements:
+            span = requirement.requirement_span
+            if source.start < span.end and span.start < source.end:
+                raise MultiGoalUnderstandingError("SHARED_CONDITION_SCOPE_AMBIGUOUS")
+            overlaps_scope = scope.start < span.end and span.start < scope.end
+            inside_scope = scope.start <= span.start and span.end <= scope.end
+            if overlaps_scope and not inside_scope:
+                raise MultiGoalUnderstandingError("SHARED_CONDITION_SCOPE_AMBIGUOUS")
+            if inside_scope:
+                if isinstance(requirement, UnmappedRequirementV1):
+                    raise MultiGoalUnderstandingError("SHARED_CONDITION_SCOPE_AMBIGUOUS")
+                contained.append(requirement.candidate_id)
+        if tuple(contained) != shared.target_candidate_ids:
+            raise MultiGoalUnderstandingError("SHARED_CONDITION_TARGET_MISMATCH")
+        if any(left < scope.end and scope.start < right for left, right in scopes):
+            raise MultiGoalUnderstandingError("SHARED_CONDITION_SCOPE_AMBIGUOUS")
+        scopes.append((scope.start, scope.end))
+
+
+def parse_understanding_candidate_v2(raw: str, *, effective_query: str) -> UnderstandingCandidateV2:
+    """Validate one complete v2 candidate without turning it into authority."""
+
+    response = str(raw or "")
+    if not response or len(response) > _MAX_UNDERSTANDING_RESPONSE_CHARS:
+        raise MultiGoalUnderstandingError("MULTI_GOAL_CANDIDATE_INVALID")
+    try:
+        payload = json.loads(response)
+    except (TypeError, ValueError) as exc:
+        raise MultiGoalUnderstandingError("MULTI_GOAL_CANDIDATE_INVALID") from exc
+    if not isinstance(payload, dict):
+        raise MultiGoalUnderstandingError("MULTI_GOAL_CANDIDATE_INVALID")
+    goals = payload.get("goal_candidates")
+    unmapped = payload.get("unmapped_requirements")
+    if isinstance(goals, list) and isinstance(unmapped, list) and len(goals) + len(unmapped) > 32:
+        raise MultiGoalUnderstandingError("TOO_MANY_REQUIREMENTS")
+    try:
+        candidate = UnderstandingCandidateV2.model_validate(payload)
+    except ValidationError as exc:
+        # Only fixed schema fields and error types; never model values or exception text.
+        issues = sorted(
+            {
+                (
+                    str(error["loc"][0])
+                    if error["loc"] and error["loc"][0] in UnderstandingCandidateV2.model_fields
+                    else "candidate"
+                )
+                + ":"
+                + error["type"]
+                for error in exc.errors(
+                    include_input=False, include_context=False, include_url=False
+                )
+            }
+        )
+        logging.getLogger(__name__).warning("multi-goal candidate schema invalid: %s", issues)
+        raise MultiGoalUnderstandingError("MULTI_GOAL_CANDIDATE_INVALID") from exc
+    except (TypeError, ValueError) as exc:
+        raise MultiGoalUnderstandingError("MULTI_GOAL_CANDIDATE_INVALID") from exc
+    if candidate.confidence < 0.6 or any(
+        goal.confidence < 0.6 for goal in candidate.goal_candidates
+    ):
+        raise MultiGoalUnderstandingError("SEMANTIC_UNCERTAIN")
+
+    def verified_hash(span: RequirementSpanV1) -> str:
+        if span.end > len(effective_query):
+            raise MultiGoalUnderstandingError("REQUIREMENT_SPAN_MISMATCH")
+        expected = hashlib.sha256(
+            effective_query[span.start : span.end].encode("utf-8")
+        ).hexdigest()
+        if span.text_sha256 is not None and span.text_sha256 != expected:
+            raise MultiGoalUnderstandingError("REQUIREMENT_SPAN_MISMATCH")
+        return expected
+
+    normalized = candidate.model_dump()
+    for index, goal in enumerate(candidate.goal_candidates):
+        target = normalized["goal_candidates"][index]
+        target["requirement_span"]["text_sha256"] = verified_hash(goal.requirement_span)
+        for field, values in (
+            ("subject_mentions", goal.subject_mentions),
+            ("per_goal_constraints", goal.per_goal_constraints),
+        ):
+            for child_index, value in enumerate(values):
+                if value.span is not None:
+                    target[field][child_index]["span"]["text_sha256"] = verified_hash(value.span)
+    for index, item in enumerate(candidate.unmapped_requirements):
+        normalized["unmapped_requirements"][index]["requirement_span"]["text_sha256"] = (
+            verified_hash(item.requirement_span)
+        )
+    for index, item in enumerate(candidate.shared_constraints):
+        for field in ("source_span", "scope_span"):
+            normalized["shared_constraints"][index][field]["text_sha256"] = verified_hash(
+                getattr(item, field)
+            )
+    candidate = UnderstandingCandidateV2.model_validate(normalized)
+    validate_shared_constraint_scope(candidate, effective_query)
+    covered = [False] * len(effective_query)
+    for span in (
+        *(
+            item.requirement_span
+            for item in (*candidate.goal_candidates, *candidate.unmapped_requirements)
+        ),
+        *(item.source_span for item in candidate.shared_constraints),
+    ):
+        covered[span.start : span.end] = [True] * (span.end - span.start)
+    uncovered = [
+        index for index, char in enumerate(effective_query) if char.isalnum() and not covered[index]
+    ]
+    if uncovered:
+        logging.getLogger(__name__).warning(
+            "multi-goal candidate coverage incomplete: missing_count=%d first_positions=%s spans=%s",
+            len(uncovered),
+            uncovered[:16],
+            [
+                (item.requirement_span.start, item.requirement_span.end)
+                for item in (*candidate.goal_candidates, *candidate.unmapped_requirements)
+            ],
+        )
+        raise MultiGoalUnderstandingError("REQUIREMENT_COVERAGE_INCOMPLETE")
+    return candidate
+
+
+def retain_unregistered_requirements(
+    candidate: UnderstandingCandidateV2, *, registered_goal_types: frozenset[str]
+) -> UnderstandingCandidateV2:
+    """Keep an understood unknown task without creating a formal Goal."""
+
+    registered: list[GoalUnderstandingCandidateV2] = []
+    unmapped = list(candidate.unmapped_requirements)
+    for goal in candidate.goal_candidates:
+        if goal.goal_type in registered_goal_types:
+            registered.append(goal)
+        else:
+            unmapped.append(
+                UnmappedRequirementV1(
+                    candidate_id=goal.candidate_id,
+                    ordinal=goal.ordinal,
+                    requirement_span=goal.requirement_span,
+                    safe_reason_code="UNREGISTERED_GOAL",
+                    depends_on_candidate_ids=goal.depends_on_candidate_ids,
+                )
+            )
+    return UnderstandingCandidateV2.model_validate(
+        candidate.model_dump() | {"goal_candidates": registered, "unmapped_requirements": unmapped}
+    )

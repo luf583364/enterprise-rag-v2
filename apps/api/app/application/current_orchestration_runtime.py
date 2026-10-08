@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Callable, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import UTC, datetime, timedelta
 from weakref import WeakValueDictionary
 
@@ -14,7 +14,26 @@ from app.application.execution_result_validator import (
     ExecutionResultValidationError,
     ExecutionResultValidator,
 )
-from app.application.orchestration_runtime import ExecutionRunOptions
+from app.application.orchestration_runtime import ExecutionRunOptions, GoalExecutionOutcomeV1
+from app.application.multi_goal_route_handoff import (
+    MultiGoalRouteHandoffV1,
+    MultiGoalRouteHandoffV2,
+)
+from app.application.multi_goal_execution_context import (
+    GoalToolExecutionContext,
+    RequestBoundGoalTool,
+)
+from app.application.multi_goal_execution_plan_compiler import MultiGoalExecutionPlanCompiler
+from app.application.multi_goal_route_plan_validator import MultiGoalRoutePlanValidator
+from app.application.goal_execution_resolver import GoalExecutionResolver
+from app.application.goal_continuation_service import capture_completed_goals
+from app.application.goal_document_admission_context import (
+    GoalBusinessDateReader,
+    GoalTopicReviewReader,
+    build_goal_document_admission_context,
+)
+from app.application.execution_control_context import ExecutionScopeViolation
+from app.domain.agent_run.goal_continuation import GoalContinuationStore, GoalExecutionBatchV2
 from app.application.plan_executor import PlanExecutor
 from app.domain.agent_run.budget import ExecutionCancellation
 from app.domain.agent_run.execution_plan import ExecutionPlan
@@ -26,6 +45,7 @@ from app.domain.agent_run.execution_result_v2 import (
 from app.domain.agent_run.versioned_refs import RuntimeLineageRefV1
 from app.domain.query_routing.hashing import canonical_sha256
 from app.domain.query_routing.query_envelope import ContractModel
+from app.domain.agent_run.goal_execution_result import GoalExecutionBatchV1
 
 
 @dataclass(frozen=True)
@@ -54,6 +74,11 @@ class CurrentOrchestrationRuntime:
         clock: Callable[[], datetime] | None = None,
         replay_ttl_seconds: int = 300,
         replay_max_entries: int = 128,
+        goal_resolver: GoalExecutionResolver | None = None,
+        goal_validator: MultiGoalRoutePlanValidator | None = None,
+        goal_continuations: GoalContinuationStore | None = None,
+        business_date_reader: GoalBusinessDateReader | None = None,
+        topic_review_reader: GoalTopicReviewReader | None = None,
     ) -> None:
         if replay_ttl_seconds <= 0 or replay_max_entries <= 0:
             raise ValueError("replay TTL and capacity must be positive")
@@ -68,6 +93,281 @@ class CurrentOrchestrationRuntime:
         # idempotency guard into an unbounded second persistence store.
         self._locks: WeakValueDictionary[str, anyio.Lock] = WeakValueDictionary()
         self._locks_v2: WeakValueDictionary[str, anyio.Lock] = WeakValueDictionary()
+        self._goal_compiler = (
+            MultiGoalExecutionPlanCompiler(
+                resolver=goal_resolver,
+                validator=goal_validator,
+                goal_tools=executor.published_goal_tools,
+            )
+            if goal_resolver is not None and goal_validator is not None
+            else None
+        )
+        self._goal_continuations = goal_continuations
+        self._business_date_reader = business_date_reader
+        self._topic_review_reader = topic_review_reader
+        self._goal_replay: dict[str, tuple[str, datetime, GoalExecutionOutcomeV1]] = {}
+
+    async def execute_goal_handoff(
+        self,
+        handoff: MultiGoalRouteHandoffV1,
+        *,
+        max_calls: int,
+        max_elapsed_ms: int,
+        cancellation: ExecutionCancellation | None = None,
+    ) -> GoalExecutionOutcomeV1:
+        token = cancellation or ExecutionCancellation()
+        try:
+            with anyio.fail_after(max_elapsed_ms / 1000):
+                return await self._execute_goal_handoff(
+                    handoff,
+                    max_calls=max_calls,
+                    max_elapsed_ms=max_elapsed_ms,
+                    cancellation=token,
+                )
+        except BaseException:
+            self._goal_replay.pop(handoff.grant.request_id, None)
+            token.cancel("GOAL_EXECUTION_ABORTED")
+            raise
+
+    async def _execute_goal_handoff(
+        self,
+        handoff: MultiGoalRouteHandoffV1,
+        *,
+        max_calls: int,
+        max_elapsed_ms: int,
+        cancellation: ExecutionCancellation,
+    ) -> GoalExecutionOutcomeV1:
+        """P4 proof -> compiler -> the same scheduler; no Evidence/Analysis shortcut."""
+        self._executor.require_goal_execution_enabled()
+        if self._goal_compiler is None:
+            raise ExecutionScopeViolation("GOAL_COMPILER_UNAVAILABLE")
+        # Validate before any source/checkpoint read, including idempotent retries.
+        compilation = self._goal_compiler.compile(
+            route=handoff.route,
+            grant=handoff.grant,
+            envelope=handoff.envelope,
+            packet=handoff.packet,
+            resolved=handoff.resolved,
+            goal_ids=handoff.goal_ids,
+            pending_state=handoff.pending_state,
+            previous_pending_state=handoff.previous_pending_state,
+            transition=handoff.transition,
+            document_decision=handoff.document_decision,
+            original_context=handoff.original_context,
+            final_authorization=(
+                handoff.final_authorization
+                if isinstance(handoff, MultiGoalRouteHandoffV2)
+                else None
+            ),
+            max_calls=max_calls,
+            max_elapsed_ms=max_elapsed_ms,
+        )
+        now = _aware(self._clock())
+        for key, (_, expiry, _) in tuple(self._goal_replay.items()):
+            if now >= expiry:
+                self._goal_replay.pop(key, None)
+        request_id = handoff.grant.request_id
+        closure_hash = canonical_sha256(
+            {"compilation": compilation.content_hash, "checkpoint_ref": handoff.checkpoint_ref}
+        )
+        lock = self._locks.setdefault(f"goal:{request_id}", anyio.Lock())
+        async with lock:
+            cached = self._goal_replay.get(request_id)
+            if cached is not None and cached[0] != closure_hash:
+                raise ExecutionScopeViolation("GOAL_IDEMPOTENCY_CONFLICT")
+            token = cancellation or ExecutionCancellation()
+            if token.is_cancelled:
+                raise ExecutionScopeViolation("GOAL_EXECUTION_CANCELLED")
+            if compilation.plan is None:
+                if handoff.checkpoint_ref is not None:
+                    raise ExecutionScopeViolation("GOAL_CONTINUATION_PLAN_MISSING")
+                return GoalExecutionOutcomeV1(compilation, None)
+            context = GoalToolExecutionContext(compilation, handoff.route, handoff.grant)
+            chain = handoff.pending_state or handoff.previous_pending_state
+            store = self._goal_continuations
+            if chain is not None and store is None:
+                raise ExecutionScopeViolation("GOAL_CONTINUATION_STORE_UNAVAILABLE")
+            tools, versions, knowledge_scopes, admission_bindings = [], {}, [], []
+            revision_bindings = []
+            try:
+                self._assert_goal_active(context, token)
+                for tool in self._executor.published_goal_tools:
+                    if isinstance(tool, RequestBoundGoalTool):
+                        binding = await tool.bind_request(context, handoff)
+                        tools.append(binding.tool)
+                        if set(versions) & set(binding.source_versions):
+                            raise ExecutionScopeViolation("GOAL_SOURCE_VERSION_DUPLICATE")
+                        versions.update(binding.source_versions)
+                        knowledge_scopes.extend(binding.knowledge_scopes)
+                        if binding.membership_receipt_for is not None:
+                            admission_bindings.append(binding)
+                        if binding.revision_receipt_for is not None:
+                            revision_bindings.append(binding)
+                    else:
+                        tools.append(tool)
+                self._assert_goal_active(context, token)
+                # Re-read source identity on a retry before releasing cached payloads.
+                if cached is not None:
+                    if any(
+                        result.source_versions != versions.get(result.goal_id, {})
+                        for result in cached[2].batch.results
+                        if result.status in {"ok", "empty"}
+                    ):
+                        raise ExecutionScopeViolation("GOAL_REPLAY_SOURCE_CHANGED")
+                    return replace(cached[2], knowledge_scopes=tuple(knowledge_scopes))
+                checkpoint = None
+                if handoff.checkpoint_ref is not None:
+                    if chain is None:
+                        raise ExecutionScopeViolation("GOAL_CONTINUATION_CHAIN_MISSING")
+                    checkpoint = await anyio.to_thread.run_sync(
+                        lambda: store.read_for_execution(
+                            handoff.checkpoint_ref,
+                            grant=handoff.grant,
+                            original_request_id=chain.original_request_id,
+                            route_plan_id=chain.route_plan_id,
+                            conversation_session_id=chain.conversation_session_id,
+                            now=_aware(self._clock()),
+                        )
+                    )
+                batch = await self._executor.execute_goals(
+                    context,
+                    cancellation=token,
+                    continuation=checkpoint,
+                    bound_tools=tuple(tools),
+                    current_source_versions=versions,
+                    original_request_id=chain.original_request_id if chain else "",
+                    conversation_session_id=chain.conversation_session_id if chain else "",
+                )
+                self._assert_goal_active(context, token)
+                admission_context = None
+                receipts = {}
+                revision_receipts = []
+                current_fulltext = tuple(
+                    item
+                    for item in batch.results
+                    if item.capability_id == "knowledge_document_full_text"
+                    and item.status == "ok"
+                    and item.request_id == request_id
+                )
+                if current_fulltext:
+                    if len(revision_bindings) != 1:
+                        raise ExecutionScopeViolation(
+                            "KNOWLEDGE_FULLTEXT_RECEIPT_PRODUCER_AMBIGUOUS"
+                        )
+                    revision_receipts = [
+                        revision_bindings[0].revision_receipt_for(item) for item in current_fulltext
+                    ]
+                knowledge_goals = {
+                    item.goal_id
+                    for item in batch.results
+                    if item.capability_id == "knowledge_search"
+                }
+                formal_requirements = {
+                    goal.goal_id
+                    for goal in handoff.route.goals
+                    if any(
+                        req.evidence_kind == "governed_document"
+                        for req in goal.evidence_requirements
+                    )
+                }
+                if knowledge_goals and admission_bindings:
+                    if len(admission_bindings) != 1:
+                        raise ExecutionScopeViolation("GOAL_ADMISSION_PRODUCER_AMBIGUOUS")
+                    binding = admission_bindings[0]
+                    continued_goals = (
+                        {ref.goal_id for ref in batch.continuation_refs}
+                        if isinstance(batch, GoalExecutionBatchV2)
+                        else set()
+                    )
+                    receipts = {
+                        item.node_id: binding.membership_receipt_for(item)
+                        for item in batch.results
+                        if item.capability_id == "knowledge_search"
+                        and item.status == "ok"
+                        and item.goal_id not in continued_goals
+                    }
+                if (
+                    type(batch) in {GoalExecutionBatchV1, GoalExecutionBatchV2}
+                    and knowledge_goals
+                    and knowledge_goals <= formal_requirements
+                    and admission_bindings
+                ):
+                    admission_context = build_goal_document_admission_context(
+                        handoff=handoff,
+                        compilation=compilation,
+                        batch=batch,
+                        scopes=tuple(knowledge_scopes),
+                        receipts=receipts,
+                        assessed_at=_aware(self._clock()),
+                        classification=binding.document_classification or "",
+                        connector_id=binding.document_connector_id or "",
+                        connector_version=binding.document_connector_version or "",
+                        business_date_reader=self._business_date_reader,
+                        topic_review_reader=self._topic_review_reader,
+                        **(
+                            {"original_checkpoint": checkpoint}
+                            if isinstance(batch, GoalExecutionBatchV2)
+                            else {}
+                        ),
+                    )
+                reference = None
+                if handoff.pending_state is not None and not token.is_cancelled:
+                    saved = capture_completed_goals(
+                        context,
+                        batch,
+                        pending=handoff.pending_state,
+                        previous=checkpoint,
+                        now=_aware(self._clock()),
+                        membership_receipts=receipts,
+                    )
+                    if saved is not None:
+                        reference = await anyio.to_thread.run_sync(
+                            lambda: store.save(
+                                saved,
+                                pending=handoff.pending_state,
+                                now=_aware(self._clock()),
+                            )
+                        )
+                self._assert_goal_active(context, token)
+                result = GoalExecutionOutcomeV1(
+                    compilation,
+                    batch,
+                    reference,
+                    tuple(knowledge_scopes),
+                    checkpoint,
+                    admission_context,
+                    tuple(revision_receipts),
+                )
+                if len(self._goal_replay) >= self._replay_max_entries:
+                    self._goal_replay.pop(
+                        min(self._goal_replay, key=lambda key: self._goal_replay[key][1])
+                    )
+                self._goal_replay[request_id] = (
+                    closure_hash,
+                    min(
+                        handoff.grant.expires_at, now + timedelta(seconds=self._replay_ttl_seconds)
+                    ),
+                    result,
+                )
+                return result
+            except BaseException:
+                token.cancel("GOAL_EXECUTION_ABORTED")
+                raise
+            finally:
+                if chain is not None and (handoff.pending_state is None or token.is_cancelled):
+                    with anyio.CancelScope(shield=True):
+                        await anyio.to_thread.run_sync(
+                            lambda: store.delete_chain(chain, now=_aware(self._clock()))
+                        )
+
+    def _assert_goal_active(
+        self, context: GoalToolExecutionContext, token: ExecutionCancellation
+    ) -> None:
+        if token.is_cancelled:
+            raise ExecutionScopeViolation("GOAL_EXECUTION_CANCELLED")
+        now = _aware(self._clock())
+        for node in context.compilation.plan.nodes:
+            context.assert_node_authorized(node, at=now)
 
     async def execute(
         self,
@@ -169,6 +469,7 @@ class CurrentOrchestrationRuntime:
             return validated
 
     def release(self, agent_run_id: str) -> None:
+        self._goal_replay.pop(agent_run_id, None)
         keys = [
             key
             for key, cached in self._replay.items()

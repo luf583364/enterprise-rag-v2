@@ -10,6 +10,7 @@ from app.domain.db.catalog import build_query_catalog
 from app.domain.db.executor import InMemorySqlExecutor
 from app.domain.observability.badcase import BadCaseStore
 from app.main import app
+from app.tests.audit_fakes import RecordingAuditSink
 
 client = TestClient(app)
 
@@ -108,6 +109,7 @@ def _container_with_admin_only_db(*, extra_internal_values: list[str]) -> Contai
     container = Container()
     container.db_service = DbService(
         InMemorySqlExecutor({("sales_order", _ORDER): [[_ORDER, *extra_internal_values]]}),
+        observability_sink=RecordingAuditSink(),
         catalog=build_query_catalog(
             AppConfig(
                 governed_query=GovernedQueryConfig(

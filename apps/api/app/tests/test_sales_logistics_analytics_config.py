@@ -33,10 +33,8 @@ def test_sales_logistics_analytics_configuration_surfaces_are_auditable() -> Non
 
     assert f"{_ENV}=false" in example_text
     assert example_yaml["feature_flags"][_FIELD] is False
-    if runtime_text is not None:
-        assert f"{_ENV}=true" in runtime_text
-    if local_yaml is not None:
-        assert local_yaml["feature_flags"][_FIELD] is True
+    assert f"{_ENV}=true" in runtime_text
+    assert local_yaml["feature_flags"][_FIELD] is True
 
     example_comment = example_text.split(f"{_ENV}=false", 1)[0].splitlines()[-1]
     assert all(

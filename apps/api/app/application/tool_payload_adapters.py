@@ -20,6 +20,8 @@ from app.domain.analytics.metric_registry import metric_by_id
 from app.domain.analytics.statistical import StructuredAnalysisResult
 from app.domain.query_routing.hashing import canonical_sha256
 from app.domain.retrieval.evidence import EvidencePack
+from app.domain.knowledge_base.snapshots import KnowledgeBaseSnapshotRef
+from app.domain.retrieval.snapshot_validation import require_pack_matches_snapshot
 
 
 def db_result_to_business_records(result: DbResultDTO) -> BusinessRecordsPayload:
@@ -148,6 +150,44 @@ def evidence_pack_to_document_excerpts(
                 # that exact value so dual projections remain comparable.
                 retrieval_score=item.score,
                 knowledge_base_lineage=item.knowledge_base_lineage,
+            )
+        )
+    return DocumentExcerptsPayload(
+        excerpts=tuple(excerpts),
+        embedding_fingerprint=pack.embedding_fingerprint or None,
+    )
+
+
+def evidence_pack_to_multi_kb_document_excerpts(
+    pack: EvidencePack,
+    *,
+    snapshot_refs: tuple[KnowledgeBaseSnapshotRef, ...],
+) -> DocumentExcerptsPayload:
+    """Validate each item's own pinned Release before projecting final-order excerpts."""
+
+    snapshots = {ref.kb_id: ref for ref in snapshot_refs}
+    if len(snapshots) != len(snapshot_refs):
+        raise ValueError("multi-KB snapshots must have unique knowledge base IDs")
+    excerpts: list[DocumentExcerpt] = []
+    for ordinal, item in enumerate(pack.items, start=1):
+        ref = snapshots.get(item.kb_id)
+        if ref is None:
+            raise ValueError("retrieval result exceeds selected knowledge base scope")
+        local_pack = EvidencePack(
+            query=pack.query,
+            index_version=ref.document_index_version_id,
+            items=[item],
+            embedding_fingerprint=pack.embedding_fingerprint,
+        )
+        require_pack_matches_snapshot(local_pack, ref)
+        excerpt = evidence_pack_to_document_excerpts(
+            local_pack, expected_knowledge_base_id=ref.kb_id
+        ).excerpts[0]
+        excerpts.append(
+            excerpt.model_copy(
+                update={
+                    "excerpt_id": excerpt.excerpt_id.replace("excerpt-1-", f"excerpt-{ordinal}-", 1)
+                }
             )
         )
     return DocumentExcerptsPayload(

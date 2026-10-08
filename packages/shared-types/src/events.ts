@@ -1,8 +1,8 @@
 // SSE event contract — FROZEN 2026-06-26. Canonical source; keep in lockstep
 // with apps/api/app/schemas/events.py (iron law #10: no silent contract change).
 // Event name decided: `answer_delta` (not `delta`).
-// Temporary-attachment Citations live only in AnswerViewModelV1.citations;
-// the legacy CitationsEvent item shape remains byte-compatible.
+// Temporary-attachment Citations live only in AnswerViewModelV1.citations.
+// Legacy CitationsEvent also supports governed public-web links.
 // AnswerViewModelV2 may carry one ReportSnapshotV4-bound inline KPI summary.
 import type { AnswerViewModel } from "./answer-view-model";
 
@@ -38,7 +38,7 @@ export type RouteTerminalStage =
 
 export interface CitationItem {
   citation_id: string;
-  source_type: "table_fact" | "chunk" | "db_row";
+  source_type: "table_fact" | "chunk" | "db_row" | "public_web";
   file_id?: string | null;
   file_name?: string | null;
   page?: number | null;

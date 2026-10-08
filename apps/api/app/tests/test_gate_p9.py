@@ -13,6 +13,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.main import app
+from app.tests.audit_fakes import RecordingAuditSink
 
 client = TestClient(app)
 
@@ -122,7 +123,7 @@ def test_p9_2_row_filter_injected_per_role_and_validated() -> None:
         _config(_catalog_item(row_filters={"sales": "TENANT_ORDER = :order_no"}))
     )
     executor = _CapturingExecutor([["RD0792504250068", "east"]])
-    service = DbService(executor, catalog=catalog)
+    service = DbService(executor, catalog=catalog, observability_sink=RecordingAuditSink())
 
     result = service.query("order RD0792504250068 detail", role="sales")
 
@@ -132,7 +133,9 @@ def test_p9_2_row_filter_injected_per_role_and_validated() -> None:
     assert executor.queries[-1].params == ("RD0792504250068", "RD0792504250068")
 
     executor = _CapturingExecutor([["RD0792504250068", "east"]])
-    DbService(executor, catalog=catalog).query("order RD0792504250068 detail", role="system")
+    DbService(executor, catalog=catalog, observability_sink=RecordingAuditSink()).query(
+        "order RD0792504250068 detail", role="system"
+    )
     assert executor.queries[-1].sql == ("SELECT ORDERNUM, REGION FROM ORDERS WHERE ORDERNUM = %s")
     assert executor.queries[-1].params == ("RD0792504250068",)
 
@@ -157,7 +160,7 @@ def test_p9_3_role_field_matrix_prunes_columns() -> None:
     executor = InMemorySqlExecutor(
         {("sales_order", "RD0792504250068"): [["RD0792504250068", "east"]]}
     )
-    service = DbService(executor, catalog=catalog)
+    service = DbService(executor, catalog=catalog, observability_sink=RecordingAuditSink())
 
     logistics = service.query("order RD0792504250068 detail", role="logistics")
     assert logistics.columns == ["ORDERNUM"]

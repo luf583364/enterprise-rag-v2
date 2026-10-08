@@ -53,4 +53,31 @@ describe("safe markdown presentation", () => {
       { type: "text", content: " <script>alert(1)</script>" },
     ]);
   });
+
+  it("allows only the governed report preview and HTML export paths", () => {
+    const base = "/api/reports/goal-artifacts/goal-report-0123456789abcdef0123456789abcdef";
+    expect(parseInlineMarkdown(`[预览](${base}/preview) · [下载 HTML](${base}/export?format=html)`)).toEqual([
+      { type: "link", content: "预览", href: `${base}/preview` },
+      { type: "text", content: " · " },
+      { type: "link", content: "下载 HTML", href: `${base}/export?format=html` },
+    ]);
+    for (const href of [
+      "javascript:alert(1)", "data:text/html,<script>x</script>", "https://example.com/preview", "//example.com/preview",
+      "/api/reports/goal-artifacts/goal-report-short/preview", `${base}/export?format=pdf`, `${base}/preview?x=1`,
+      `${base}/export?format=html&extra=1`, `${base}/preview#fragment`, `${base}/../preview`,
+      `${base.toUpperCase()}/preview`, `${base}/%70review`, `${base}/preview/`,
+    ]) {
+      expect(parseInlineMarkdown(`[链接](${href})`).some((token) => token.type === "link")).toBe(false);
+    }
+  });
+
+  it("retains code, emphasis, images and citation text around report links", () => {
+    const href = "/api/reports/goal-artifacts/goal-report-0123456789abcdef0123456789abcdef/preview";
+    expect(parseInlineMarkdown(`**重点** \`[示例](${href})\` 【1】 [预览](${href})`)).toEqual([
+      { type: "strong", content: "重点" }, { type: "text", content: " " },
+      { type: "code", content: `[示例](${href})` }, { type: "text", content: " 【1】 " },
+      { type: "link", content: "预览", href },
+    ]);
+    expect(parseInlineMarkdown(`![图片](${href})`)).toEqual([{ type: "text", content: `![图片](${href})` }]);
+  });
 });

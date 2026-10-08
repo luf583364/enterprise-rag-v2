@@ -1,0 +1,358 @@
+"""The published adapter preserves prompts, budgets, streaming and authority."""
+
+import json
+from datetime import UTC, datetime
+from threading import Event
+
+import pytest
+
+from app.domain.agent_run.attachment_semantic_analysis_ports import (
+    AttachmentSemanticCompletionRequest,
+)
+from app.domain.model_access.contracts import ConnectionDraftV1, ModelEntryV1, PurposeBindingV1
+from app.domain.network_policy.targets import DestinationDenied, DestinationPolicy
+from app.domain.network_policy.errors import EgressPolicyDenied
+from app.domain.retrieval.evidence import EvidencePack
+from app.infrastructure.governed_http import GovernedHttpClient, ProviderRequestFailed
+from app.infrastructure.llm.generator import LLMGenerationError
+from app.infrastructure.llm.model_access_generator import PublishedModelGenerator
+from app.tests.test_governed_http import synthetic_server
+
+NOW = datetime(2026, 9, 14, tzinfo=UTC)
+EVIDENCE = EvidencePack(query="synthetic")
+
+
+@pytest.mark.parametrize("method", ["generate", "stream_generate", "complete"])
+@pytest.mark.parametrize("deny_at", [1, 2])
+def test_policy_denial_preserves_identity_before_secret_and_at_transport(method, deny_at):
+    calls, secrets = [], []
+    refusal = EgressPolicyDenied("source_revoked")
+
+    def authorize(prompt):
+        calls.append(prompt)
+        if len(calls) == deny_at:
+            raise refusal
+
+    client = FakeClient({})
+    model = adapter(client=client, authorize=authorize, secret=lambda: secrets.append(1) or "test")
+    with pytest.raises(EgressPolicyDenied) as result:
+        if method == "complete":
+            model.complete(AttachmentSemanticCompletionRequest("proposal_map", "Prompt", 64, 1000))
+        elif method == "stream_generate":
+            list(model.stream_generate("Prompt", EVIDENCE))
+        else:
+            model.generate("Prompt", EVIDENCE)
+    assert result.value is refusal
+    assert len(calls) == deny_at
+    assert len(secrets) == deny_at - 1
+    assert client.calls == []
+
+
+class FakeClient:
+    def __init__(self, responses):
+        self.responses, self.calls, self.closed = responses, [], False
+
+    def request_json(self, policy, url, **kwargs):
+        kwargs["authorize"]()
+        self.calls.append((url, kwargs))
+        if isinstance(self.responses, Exception):
+            raise self.responses
+        return self.responses
+
+    def stream_json(self, policy, url, **kwargs):
+        kwargs["authorize"]()
+        self.calls.append((url, kwargs))
+        try:
+            for response in self.responses:
+                if isinstance(response, Exception):
+                    raise response
+                yield response
+        finally:
+            self.closed = True
+
+
+def adapter(
+    adapter_id="glm",
+    *,
+    client=None,
+    streaming=True,
+    purpose="answer",
+    destination=None,
+    authorize=lambda _: None,
+    secret=lambda: "synthetic-secret",
+):
+    destination = destination or DestinationPolicy(
+        destination_id="destination-1",
+        destination_revision=1,
+        display_name="Synthetic",
+        network_mode="connected",
+        base_url="https://provider.example.test/v1",
+    )
+    connection = ConnectionDraftV1(
+        connection_id="connection-1",
+        revision=1,
+        display_name="Synthetic",
+        provider_key="openai" if adapter_id == "openai_compatible" else adapter_id,
+        adapter_id=adapter_id,
+        service_kind="model",
+        base_url=destination.base_url,
+        destination_id=destination.destination_id,
+        destination_revision=destination.destination_revision,
+        credential_configured=True,
+        credential_source="encrypted",
+        state="ready",
+        updated_at=NOW,
+    )
+    model = ModelEntryV1(
+        model_entry_id="model-1",
+        revision=2,
+        connection_id=connection.connection_id,
+        model_id="configured-model",
+        display_name="Published model",
+        model_kind="chat",
+        capabilities={
+            "context_tokens": 16000,
+            "max_output_tokens": 1000,
+            "streaming": streaming,
+            "structured_output": True,
+        },
+        metadata_provenance={"source": "admin_confirmed", "confirmed_at": NOW},
+        catalog_presence="manual",
+        validation_state="ready",
+    )
+    binding = PurposeBindingV1(
+        purpose_id=purpose,
+        network_mode="connected",
+        model_entry_id=model.model_entry_id,
+        model_revision=model.revision,
+        timeout_seconds=60,
+        max_output_tokens=300,
+    )
+    return PublishedModelGenerator(
+        connection, model, binding, destination, secret=secret, authorize=authorize, client=client
+    )
+
+
+def full_reply(adapter_id="glm", text="Synthetic answer", reason="stop"):
+    if adapter_id == "ollama":
+        return {
+            "message": {"content": text},
+            "done": True,
+            "done_reason": reason,
+            "prompt_eval_count": 20,
+            "eval_count": 10,
+        }
+    return {
+        "choices": [{"message": {"content": text}, "finish_reason": reason}],
+        "usage": {"prompt_tokens": 20, "completion_tokens": 10},
+    }
+
+
+@pytest.mark.parametrize("provider", ["glm", "ollama", "openai_compatible"])
+def test_full_prompt_and_minimum_published_and_call_budget_reach_provider(provider):
+    client = FakeClient(full_reply(provider))
+    seen, secrets = [], []
+    model = adapter(
+        provider,
+        client=client,
+        authorize=seen.append,
+        secret=lambda: secrets.append(True) or "synthetic-secret",
+    )
+    prompt = "Important beginning\n" + "interior evidence " * 500 + "\nImportant ending"
+    usage = {}
+    assert model.generate(prompt, EVIDENCE, max_tokens=128, usage_sink=usage) == "Synthetic answer"
+    payload = client.calls[0][1]["payload"]
+    assert payload["messages"][0]["content"] == prompt
+    assert seen == [prompt, prompt]
+    assert secrets == [True]
+    assert payload["model"] == "configured-model"
+    assert (
+        payload["options"]["num_predict"] == 128
+        if provider == "ollama"
+        else payload["max_tokens"] == 128
+    )
+    assert usage["prompt_tokens"] == 20 and usage["completion_tokens"] == 10
+    assert usage["model"] == "configured-model" and usage["streaming"] is False
+
+
+@pytest.mark.parametrize("limit,expected", [(None, 300), (5000, 300), (1, 1)])
+def test_output_budget_never_uses_the_legacy_256_token_floor(limit, expected):
+    client = FakeClient(full_reply())
+    adapter(client=client).generate("Synthetic", EVIDENCE, max_tokens=limit)
+    assert client.calls[0][1]["payload"]["max_tokens"] == expected
+
+
+def test_context_overflow_rejects_whole_prompt_before_secret_or_http():
+    client, secrets = FakeClient(full_reply()), []
+    model = adapter(client=client, secret=lambda: secrets.append(True) or "secret")
+    with pytest.raises(LLMGenerationError, match="MODEL_INPUT_TOO_LARGE"):
+        model.generate("x" * 100000, EVIDENCE)
+    assert client.calls == [] and secrets == []
+
+
+def test_missing_capability_and_invalid_bound_cannot_make_a_call():
+    client = FakeClient(full_reply())
+    model = adapter(client=client)
+    model._model = model._model.model_copy(
+        update={
+            "capabilities": model._model.capabilities.model_copy(update={"context_tokens": None})
+        }
+    )
+    with pytest.raises(LLMGenerationError, match="MODEL_CAPABILITY_MISSING"):
+        model.generate("Prompt", EVIDENCE)
+    for invalid in [0, -1, True]:
+        with pytest.raises(LLMGenerationError, match="MODEL_CONFIG_INVALID"):
+            adapter(client=client).generate("Prompt", EVIDENCE, max_tokens=invalid)
+    assert client.calls == []
+
+
+def test_revoked_authority_never_reads_a_credential_or_falls_back():
+    client, secrets = FakeClient(full_reply()), []
+
+    def deny(_):
+        raise DestinationDenied()
+
+    with pytest.raises(DestinationDenied):
+        adapter(client=client, authorize=deny, secret=lambda: secrets.append(True)).generate(
+            "Prompt", EVIDENCE
+        )
+    assert secrets == [] and client.calls == []
+
+
+def test_analysis_completion_uses_same_full_prompt_json_and_tighter_deadline():
+    client = FakeClient(full_reply(text='{"verified":true}'))
+    model = adapter(client=client, purpose="attachment_analysis")
+    request = AttachmentSemanticCompletionRequest(
+        "proposal_map", "Read all this evidence", 64, 1500
+    )
+    assert model.complete(request) == '{"verified":true}'
+    payload = client.calls[0][1]["payload"]
+    assert payload["response_format"] == {"type": "json_object"}
+    assert payload["messages"][0]["content"] == request.prompt
+    assert payload["max_tokens"] == 64 and 0 < client.calls[0][1]["timeout"] <= 1.5
+
+
+@pytest.mark.parametrize("text", ["not JSON", "[]"])
+def test_analysis_completion_returns_raw_text_for_strategy_owned_validation_and_repair(text):
+    model = adapter(client=FakeClient(full_reply(text=text)), purpose="attachment_analysis")
+
+    assert (
+        model.complete(AttachmentSemanticCompletionRequest("proposal_map", "Prompt", 64, 1000))
+        == text
+    )
+
+
+def test_analysis_completion_still_rejects_provider_truncation():
+    model = adapter(
+        client=FakeClient(full_reply(text='{"partial":true}', reason="length")),
+        purpose="attachment_analysis",
+    )
+
+    with pytest.raises(LLMGenerationError, match="MODEL_OUTPUT_TRUNCATED"):
+        model.complete(AttachmentSemanticCompletionRequest("proposal_map", "Prompt", 64, 1000))
+
+
+def test_ordinary_structured_generation_still_rejects_malformed_json():
+    model = adapter(client=FakeClient(full_reply(text="not JSON")), purpose="attachment_analysis")
+
+    with pytest.raises(LLMGenerationError, match="MODEL_PROVIDER_REJECTED"):
+        model.generate("Prompt", EVIDENCE)
+
+
+def test_no_stream_capability_is_an_explicit_single_full_text_fallback():
+    client, usage = FakeClient(full_reply()), {}
+    result = list(
+        adapter(client=client, streaming=False).stream_generate(
+            "Prompt", EVIDENCE, usage_sink=usage
+        )
+    )
+    assert result == ["Synthetic answer"]
+    assert usage["stream_degradation"] == "provider_streaming_unavailable"
+    assert client.calls[0][1]["payload"]["stream"] is False
+
+
+@pytest.mark.parametrize("provider", ["glm", "ollama", "openai_compatible"])
+def test_stream_deltas_usage_and_completion_are_validated(provider):
+    if provider == "ollama":
+        responses = [
+            {"message": {"content": "A"}, "done": False},
+            {"message": {"content": "B"}, "done": True, "done_reason": "stop", "eval_count": 2},
+        ]
+    else:
+        responses = [
+            {"choices": [{"delta": {"content": "A"}, "finish_reason": None}]},
+            {"choices": [{"delta": {"content": "B"}, "finish_reason": "stop"}]},
+            {"choices": [], "usage": {"completion_tokens": 2}},
+        ]
+    client, usage = FakeClient(responses), {}
+    assert list(
+        adapter(provider, client=client).stream_generate("Prompt", EVIDENCE, usage_sink=usage)
+    ) == ["A", "B"]
+    assert usage["streaming"] is True and usage["completion_tokens"] == 2
+    assert client.closed
+
+
+def test_partial_stream_failure_never_retries_or_duplicates_already_emitted_text():
+    client = FakeClient(
+        [
+            {"choices": [{"delta": {"content": "partial"}, "finish_reason": None}]},
+            ProviderRequestFailed("MODEL_PROVIDER_TIMEOUT"),
+        ]
+    )
+    stream = adapter(client=client).stream_generate("Prompt", EVIDENCE)
+    assert next(stream) == "partial"
+    with pytest.raises(LLMGenerationError, match="MODEL_PROVIDER_TIMEOUT"):
+        next(stream)
+    assert len(client.calls) == 1 and client.closed
+
+
+def test_stream_without_terminal_frame_is_incomplete_and_consumer_close_releases_transport():
+    client = FakeClient([{"choices": [{"delta": {"content": "partial"}, "finish_reason": None}]}])
+    stream = adapter(client=client).stream_generate("Prompt", EVIDENCE)
+    assert next(stream) == "partial"
+    with pytest.raises(LLMGenerationError, match="MODEL_STREAM_INCOMPLETE"):
+        next(stream)
+    client = FakeClient([{"choices": [{"delta": {"content": "partial"}, "finish_reason": None}]}])
+    stream = adapter(client=client).stream_generate("Prompt", EVIDENCE)
+    next(stream)
+    stream.close()
+    assert client.closed
+
+
+def test_upstream_errors_and_usage_cannot_echo_untrusted_error_text():
+    client = FakeClient({"error": {"message": "secret-body"}})
+    with pytest.raises(LLMGenerationError) as error:
+        adapter(client=client).generate("Prompt", EVIDENCE)
+    assert str(error.value) == "MODEL_PROVIDER_REJECTED"
+    usage = {}
+    adapter(client=FakeClient(full_reply(reason={"secret": "value"}))).generate(
+        "Prompt", EVIDENCE, usage_sink=usage
+    )
+    assert usage["finish_reason"] == "unknown" and "secret" not in str(usage)
+
+
+def test_real_sse_socket_yields_first_delta_before_provider_finishes():
+    continue_stream = Event()
+
+    def respond(sock, stopped):
+        first = {"choices": [{"delta": {"content": "first"}, "finish_reason": None}]}
+        sock.sendall(
+            b"HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nConnection: close\r\n\r\n"
+        )
+        sock.sendall(b"data: " + json.dumps(first).encode() + b"\n\n")
+        if continue_stream.wait(1):
+            final = {"choices": [{"delta": {"content": "last"}, "finish_reason": "stop"}]}
+            sock.sendall(b"data: " + json.dumps(final).encode() + b"\n\ndata: [DONE]\n\n")
+
+    with synthetic_server(respond) as (destination, _):
+        stream = adapter(destination=destination, client=GovernedHttpClient()).stream_generate(
+            "Synthetic prompt", EVIDENCE
+        )
+        try:
+            assert next(stream) == "first"
+            assert not continue_stream.is_set()
+            continue_stream.set()
+            assert list(stream) == ["last"]
+        finally:
+            continue_stream.set()
+            stream.close()

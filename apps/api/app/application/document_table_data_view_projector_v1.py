@@ -13,6 +13,7 @@ from app.domain.agent_run.evidence import GovernedEvidenceBundle
 from app.domain.generation.evidence_table import project_evidence_table
 from app.domain.query_routing.analysis_directive import AnalysisDirective
 from app.domain.query_routing.hashing import canonical_sha256
+from app.domain.retrieval.table_text_renderer import has_repeated_caption_headers
 
 
 class DocumentTableDataViewProjectorV1:
@@ -32,6 +33,11 @@ class DocumentTableDataViewProjectorV1:
             require_query_match=False,
         )
         if projection is None:
+            return ()
+        # Legacy OCR sometimes used a full-width caption as every column name.
+        # The source may still support a verified textual answer, but presenting
+        # those names as a governed table would imply a column mapping we lack.
+        if has_repeated_caption_headers("headers: " + " / ".join(projection.headers)):
             return ()
 
         rows = tuple(

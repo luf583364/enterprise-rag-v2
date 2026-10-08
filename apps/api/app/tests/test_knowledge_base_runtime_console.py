@@ -4,6 +4,7 @@ from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
+from starlette.routing import Match
 
 from app.api.auth import get_identity_service
 from app.api.console import require_knowledge_runtime_actor, runtime_router
@@ -221,19 +222,25 @@ def test_runtime_route_returns_typed_live_snapshot_when_enabled(
 
 
 def test_runtime_route_uses_the_formal_runtime_read_capability_boundary() -> None:
-    route = next(
+    routes = [
         route
         for route in runtime_router.routes
         if getattr(route, "path", "") == "/api/admin/knowledge-bases/runtime"
-    )
-    dependency_calls = {dependency.call for dependency in route.dependant.dependencies}
-    assert require_knowledge_runtime_actor in dependency_calls
-    registered = [
-        route
-        for route in app.routes
-        if getattr(route, "path", "") == "/api/admin/knowledge-bases/runtime"
         and "GET" in getattr(route, "methods", set())
     ]
+    assert len(routes) == 1
+    route = routes[0]
+    dependency_calls = {dependency.call for dependency in route.dependant.dependencies}
+    assert require_knowledge_runtime_actor in dependency_calls
+    # Included routers may remain nested rather than copying every path into
+    # app.routes. Exercise the same ASGI matching used by actual requests.
+    request_scope = {
+        "type": "http",
+        "method": "GET",
+        "root_path": "",
+        "path": "/api/admin/knowledge-bases/runtime",
+    }
+    registered = [route for route in app.routes if route.matches(request_scope)[0] is Match.FULL]
     assert len(registered) == 1
 
 
@@ -295,7 +302,5 @@ def test_runtime_console_flag_is_mirrored_in_all_configuration_surfaces() -> Non
     ).read_text(encoding="utf-8")
     runtime = local_environment_text(repo)
     local = local_application_config(repo)
-    if runtime is not None:
-        assert "FF_V2_KB_RUNTIME_CONSOLE=true" in runtime
-    if local is not None:
-        assert local["feature_flags"]["kb_runtime_console"] is True
+    assert "FF_V2_KB_RUNTIME_CONSOLE=true" in runtime
+    assert local["feature_flags"]["kb_runtime_console"] is True

@@ -1041,7 +1041,7 @@ function inferRootCause(record: BadCaseRecord): string {
 }
 
 .case-hero article:hover strong {
-  color: var(--console-primary);
+  color: var(--console-primary-ink);
 }
 
 .case-hero span,
@@ -1386,7 +1386,7 @@ dd {
 }
 
 .tab-switch button.active {
-  color: var(--console-primary);
+  color: var(--console-primary-ink);
   background: var(--console-primary-soft);
   border-color: rgba(47, 109, 85, 0.48);
 }
@@ -1401,7 +1401,7 @@ dd {
 
 .primary {
   flex: none;
-  color: #fff;
+  color: var(--c-on-brand);
   background: var(--console-primary);
   border: 0;
 }

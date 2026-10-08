@@ -22,7 +22,7 @@ DbQueryType = Literal[
     "unknown",
 ]
 
-_ORDER_RE = re.compile(r"(?:RD|EP)\d{8,16}", re.IGNORECASE)
+_ORDER_RE = re.compile(r"(?<![A-Za-z0-9])(?:RD|EP)\d{8,16}(?![A-Za-z0-9])", re.IGNORECASE)
 _DRIVER_NAME_RE = re.compile(
     r"司机(?:姓名)?(?:为|是|叫|[:：])?\s*"
     r"(?P<driver_name>[A-Za-z\u4e00-\u9fff·]{2,40}?)"
@@ -63,6 +63,18 @@ _BRAND_KEYWORDS = (
     "\u4ea7\u54c1\u578b\u53f7",
     "\u5e93\u5b58",
 )
+
+
+def extract_order_identifiers(query: str) -> tuple[str, ...]:
+    """Return all order/express identifiers using the same guard as extract_slots."""
+
+    return tuple(dict.fromkeys(match.group(0).upper() for match in _ORDER_RE.finditer(query)))
+
+
+def mask_order_identifiers(query: str) -> str:
+    """Keep non-identifier text in place for independent time parsing."""
+
+    return _ORDER_RE.sub(lambda match: " " * len(match.group(0)), query)
 
 
 class DbSlots(BaseModel):

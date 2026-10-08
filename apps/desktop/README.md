@@ -76,8 +76,10 @@ request ID to correlate those records with the service and launcher logs.
 
 ## Runtime and shutdown behavior
 
-- Existing listeners on API port `5100` and Web port `5173` are reused.
-- The desktop shell does not terminate services that were already running.
+- Each desktop launch restarts an API process only when it is verified as
+  repository-owned, so the current backend worktree is loaded. An unidentified
+  listener on port `5100` is never stopped or reused.
+- Existing Web listeners on port `5173` are reused.
 - Closing Electron does not batch-kill Python, Node.js, or PowerShell processes.
 - Under the current development-stability policy, services started by the
   launcher also remain available for browser development after Electron exits.

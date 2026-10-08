@@ -71,4 +71,42 @@ describe("CitationBadges", () => {
     expect(html).toContain("2503282024年全球碳纤维复合材料市场报告.pdf");
     expect(html).toContain("另一份文档.pdf");
   });
+
+  it("renders public web title, summary and a safe explicit link", async () => {
+    const html = await renderToString(
+      h(CitationBadges, {
+        citations: [
+          citation(1, {
+            source_type: "public_web",
+            file_name: "Python 官方文档",
+            source_span: "https://docs.python.org/3/",
+            preview_text: "Python documentation.",
+          }),
+        ],
+      }),
+    );
+
+    expect(html).toContain("Python 官方文档");
+    expect(html).toContain("Python documentation.");
+    expect(html).toContain('href="https://docs.python.org/3/"');
+    expect(html).toContain('target="_blank"');
+    expect(html).toContain('rel="noopener noreferrer"');
+    expect(html).toContain("打开网页");
+
+    const unsafe = await renderToString(
+      h(CitationBadges, {
+        citations: [
+          citation(2, {
+            source_type: "public_web",
+            file_name: "不安全来源",
+            source_span: "javascript:alert(1)",
+            preview_text: "仅展示文本。",
+          }),
+        ],
+      }),
+    );
+    expect(unsafe).toContain("不安全来源");
+    expect(unsafe).not.toContain("href=");
+    expect(unsafe).not.toContain("打开网页");
+  });
 });

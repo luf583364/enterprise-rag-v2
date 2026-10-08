@@ -2,12 +2,17 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
+from contextlib import AbstractContextManager, nullcontext
 from datetime import UTC, datetime, timedelta
 from hashlib import sha256
 from threading import BoundedSemaphore
 from uuid import uuid4
 
-from app.application.chat_attachment_service import ChatAttachmentService
+from app.application.chat_attachment_service import (
+    ChatAttachmentService,
+    attachment_policy_error_code,
+)
 from app.domain.context.chat_attachment import ChatAttachmentRecord, ChatAttachmentRejected
 from app.domain.context.chat_attachment_job import (
     ChatAttachmentJobNotFound,
@@ -15,6 +20,8 @@ from app.domain.context.chat_attachment_job import (
     ChatAttachmentJobStore,
     ChatAttachmentJobTransitionConflict,
 )
+from app.domain.network_policy.contracts import ResolvedNetworkContextV1
+from app.domain.network_policy.errors import EgressPolicyDenied
 
 JOB_DEADLINE = timedelta(seconds=120)
 JOB_RETENTION = timedelta(hours=24)
@@ -35,6 +42,31 @@ class ChatAttachmentJobService:
         self._clock = clock
         self._workers = BoundedSemaphore(max_workers)
 
+    def create_original_job(
+        self,
+        attachment_ref: str,
+        *,
+        actor_id: str,
+        session_id: str,
+        client_correlation_id: str,
+        network_context: ResolvedNetworkContextV1,
+    ) -> tuple[ChatAttachmentJobRecord, bool]:
+        record, data = self._attachments.read_original(
+            attachment_ref,
+            actor_id=actor_id,
+            session_id=session_id,
+        )
+        return self.create_job(
+            actor_id=actor_id,
+            session_id=session_id,
+            client_correlation_id=client_correlation_id,
+            file_name=record.file_name,
+            content_type=record.content_type,
+            data=data,
+            source_attachment_ref=attachment_ref,
+            network_context=network_context,
+        )
+
     def create_job(
         self,
         *,
@@ -44,6 +76,8 @@ class ChatAttachmentJobService:
         file_name: str | None,
         content_type: str | None,
         data: bytes,
+        source_attachment_ref: str | None = None,
+        network_context: ResolvedNetworkContextV1 | None = None,
     ) -> tuple[ChatAttachmentJobRecord, bool]:
         now = self._clock()
         now_iso = now.isoformat()
@@ -69,6 +103,8 @@ class ChatAttachmentJobService:
             expires_at=(now + JOB_RETENTION).isoformat(),
             worker_lease_expires_at=None,
             revision=0,
+            source_attachment_ref=source_attachment_ref,
+            network_context=network_context,
         )
         return self._store.create(record)
 
@@ -78,7 +114,8 @@ class ChatAttachmentJobService:
         *,
         actor_id: str,
         session_id: str,
-        data: bytes,
+        data: bytes | None = None,
+        model_scope: Callable[[ChatAttachmentJobRecord], AbstractContextManager] | None = None,
     ) -> None:
         attachment: ChatAttachmentRecord | None = None
         with self._workers:
@@ -91,6 +128,20 @@ class ChatAttachmentJobService:
             if current.status != "queued":
                 return
             try:
+                if current.network_context is not None and (
+                    data is not None or model_scope is None
+                ):
+                    raise EgressPolicyDenied("network_context_required")
+                if current.network_context is None and (
+                    data is None
+                    or len(data) != current.size_bytes
+                    or sha256(data).hexdigest() != current.content_sha256
+                ):
+                    raise ChatAttachmentRejected(
+                        "ATTACHMENT_SOURCE_VERSION_CHANGED",
+                        "attachment bytes do not match the queued file version",
+                        status_code=409,
+                    )
                 current = self._transition(
                     current,
                     status="processing",
@@ -109,15 +160,29 @@ class ChatAttachmentJobService:
                         progress=_STAGE_PROGRESS[stage],
                     )
 
-                attachment = self._attachments.upload(
-                    actor_id=actor_id,
-                    session_id=session_id,
-                    file_name=current.file_name,
-                    content_type=current.content_type,
-                    data=data,
-                    on_stage=on_stage,
-                    source_job_id=job_id,
+                scope = (
+                    model_scope(current) if current.network_context is not None else nullcontext()
                 )
+                with scope:
+                    if current.source_attachment_ref is not None:
+                        attachment = self._attachments.process_original(
+                            current.source_attachment_ref,
+                            actor_id=actor_id,
+                            session_id=session_id,
+                            expected_content_hash=current.content_sha256,
+                            on_stage=on_stage,
+                            source_job_id=job_id,
+                        )
+                    else:
+                        attachment = self._attachments.upload(
+                            actor_id=actor_id,
+                            session_id=session_id,
+                            file_name=current.file_name,
+                            content_type=current.content_type,
+                            data=data,
+                            on_stage=on_stage,
+                            source_job_id=job_id,
+                        )
                 current = self._transition(
                     current,
                     status="ready",
@@ -127,16 +192,33 @@ class ChatAttachmentJobService:
                 )
             except ChatAttachmentRejected as exc:
                 self._fail(job_id, actor_id=actor_id, session_id=session_id, code=exc.code)
+            except EgressPolicyDenied as exc:
+                self._fail(
+                    job_id,
+                    actor_id=actor_id,
+                    session_id=session_id,
+                    code=attachment_policy_error_code(exc.code),
+                )
             except ChatAttachmentJobTransitionConflict:
-                self._delete_if_saved(attachment, actor_id=actor_id, session_id=session_id)
+                if current.source_attachment_ref is None:
+                    self._delete_if_saved(attachment, actor_id=actor_id, session_id=session_id)
             except Exception:
-                self._delete_if_saved(attachment, actor_id=actor_id, session_id=session_id)
+                if current.source_attachment_ref is None:
+                    self._delete_if_saved(attachment, actor_id=actor_id, session_id=session_id)
                 self._fail(
                     job_id,
                     actor_id=actor_id,
                     session_id=session_id,
                     code="ATTACHMENT_JOB_FAILED",
                 )
+            finally:
+                if current.source_attachment_ref is not None and current.status != "ready":
+                    self._attachments.abort_original_processing(
+                        current.source_attachment_ref,
+                        actor_id=actor_id,
+                        session_id=session_id,
+                        source_job_id=job_id,
+                    )
 
     def get_job(self, job_id: str, *, actor_id: str, session_id: str) -> ChatAttachmentJobRecord:
         self._store.recover_expired(now=self._clock().isoformat())

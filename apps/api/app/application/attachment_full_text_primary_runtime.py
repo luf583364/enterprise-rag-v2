@@ -38,6 +38,7 @@ from app.domain.agent_run.analysis import AnalysisBudget
 from app.domain.agent_run.analysis_handoff import AnalysisHandoffRequestV2
 from app.domain.agent_run.answer_view_model import AnswerViewModelV1, CitationItemV2
 from app.domain.agent_run.evidence import EvidenceRequirementSpec, GovernedEvidenceBundle
+from app.application.model_evidence_scope import model_evidence_scope
 from app.domain.agent_run.execution_result import ArtifactRef, PlanRef, RequestRef, RuntimeRef
 from app.domain.agent_run.models import ContextPacket
 from app.domain.context.temporary_attachment_scope import (
@@ -103,7 +104,9 @@ _DEFAULT_ANALYSIS_BUDGET = AnalysisBudget(
     max_claims=512,
     max_comparison_cells=1,
     max_output_tokens=8_192,
-    max_duration_ms=60_000,
+    # The published proposal binding is independently capped at 60 seconds.
+    # Keep a separate window for semantic verification after proposal returns.
+    max_duration_ms=90_000,
 )
 
 
@@ -267,11 +270,12 @@ class AttachmentFullTextPrimaryRuntime:
                 ),
                 handoff_at=observed_at,
             )
-            analysis_result = await asyncio.to_thread(
-                self._analysis.analyze,
-                handoff,
-                produced_at=observed_at,
-            )
+            with model_evidence_scope(evidence):
+                analysis_result = await asyncio.to_thread(
+                    self._analysis.analyze,
+                    handoff,
+                    produced_at=observed_at,
+                )
         except Exception as exc:
             raise AttachmentFullTextPrimaryError(
                 "ATTACHMENT_PRIMARY_ANALYSIS_FAILED",

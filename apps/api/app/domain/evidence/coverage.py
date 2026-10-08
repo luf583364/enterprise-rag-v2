@@ -81,7 +81,39 @@ def _coverage_for(
         and bool(set(conflict.item_ids) & matching_ids)
     )
 
-    if relevant_conflicts:
+    return coverage_from_admitted_ids(
+        requirement,
+        matching=tuple(item.evidence_id for item in matching),
+        qualified=tuple(item.evidence_id for item in qualified),
+        limited=tuple(item.evidence_id for item in limited),
+        mismatched=tuple(item.evidence_id for item in mismatched),
+        conflicts=tuple(item.conflict_id for item in relevant_conflicts),
+    )
+
+
+def coverage_from_admitted_ids(
+    requirement: EvidenceRequirementSpec,
+    *,
+    matching: tuple[str, ...],
+    qualified: tuple[str, ...],
+    limited: tuple[str, ...],
+    mismatched: tuple[str, ...],
+    conflicts: tuple[str, ...],
+) -> RequirementCoverage:
+    """Shared counting only, NOT admission or a Goal/subject binding verifier.
+
+    Callers must first admit, deduplicate and bind items to this exact requirement.
+    No ScopeGrant projection or raw candidate can confer admission through this helper.
+    """
+    groups = (matching, qualified, limited, mismatched, conflicts)
+    if (
+        any(len(ids) != len(set(ids)) for ids in groups)
+        or set(qualified) & set(limited)
+        or set(qualified) | set(limited) != set(matching)
+        or set(matching) & set(mismatched)
+    ):
+        raise ValueError("EVIDENCE_COVERAGE_PARTITION_INVALID")
+    if conflicts:
         status = "conflicted"
         reasons = ("REQUIREMENT_HAS_UNRESOLVED_CONFLICT",)
     elif len(qualified) >= requirement.minimum_distinct_items:
@@ -100,11 +132,11 @@ def _coverage_for(
     fingerprint = canonical_sha256(
         {
             "requirement": requirement.model_dump(mode="json"),
-            "matching": tuple(sorted(item.evidence_id for item in matching)),
-            "qualified": tuple(sorted(item.evidence_id for item in qualified)),
-            "limited": tuple(sorted(item.evidence_id for item in limited)),
-            "mismatched": tuple(sorted(item.evidence_id for item in mismatched)),
-            "conflicts": tuple(sorted(item.conflict_id for item in relevant_conflicts)),
+            "matching": tuple(sorted(matching)),
+            "qualified": tuple(sorted(qualified)),
+            "limited": tuple(sorted(limited)),
+            "mismatched": tuple(sorted(mismatched)),
+            "conflicts": tuple(sorted(conflicts)),
             "status": status,
         }
     )
@@ -113,10 +145,10 @@ def _coverage_for(
         requirement_id=requirement.requirement_id,
         status=status,
         required_distinct_items=requirement.minimum_distinct_items,
-        matching_item_ids=tuple(sorted(item.evidence_id for item in matching)),
-        qualified_item_ids=tuple(sorted(item.evidence_id for item in qualified)),
-        limited_item_ids=tuple(sorted(item.evidence_id for item in limited)),
-        mismatched_item_ids=tuple(sorted(item.evidence_id for item in mismatched)),
-        conflict_ids=tuple(sorted(item.conflict_id for item in relevant_conflicts)),
+        matching_item_ids=tuple(sorted(matching)),
+        qualified_item_ids=tuple(sorted(qualified)),
+        limited_item_ids=tuple(sorted(limited)),
+        mismatched_item_ids=tuple(sorted(mismatched)),
+        conflict_ids=tuple(sorted(conflicts)),
         reason_codes=reasons,
     )

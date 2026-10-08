@@ -26,6 +26,8 @@ from app.domain.query_routing.query_envelope import ContractId, ContractModel, N
 EXECUTION_SCOPE_BINDING_V2_SCHEMA_VERSION = "execution-scope-binding.v2"
 GOVERNED_ANALYTICS_QUERY_SPEC_V1_SCHEMA_VERSION = "governed-analytics-query-spec.v1"
 GOVERNED_ANALYTICS_QUERY_SPEC_V2_SCHEMA_VERSION = "governed-analytics-query-spec.v2"
+WEB_SEARCH_EXECUTION_MAX_CALLS = 1
+WEB_SEARCH_EXECUTION_MAX_ELAPSED_MS = 10_000
 
 
 class ExecutionScopeBinding(BaseModel):
@@ -320,6 +322,25 @@ def validate_execution_plan_structure(plan: ExecutionPlan) -> ExecutionPlan:
         raise ValueError("required evidence is not covered by plan nodes")
     if not set(plan.requirement_types) <= covered_requirements:
         raise ValueError("requirement type references an unknown requirement")
+    web_search_nodes = tuple(node for node in plan.nodes if node.tool_name == "web_search")
+    if web_search_nodes:
+        node = web_search_nodes[0]
+        if (
+            len(plan.nodes) != 1
+            or node.capability_id != "web.search"
+            or set(node.inputs) != {"query"}
+            or len(node.source_ids) != 1
+            or plan.source_binding_id != node.source_ids[0]
+            or node.entity_refs
+            or node.knowledge_base_ids
+            or node.document_ids
+            or node.attachment_refs
+            or node.depends_on
+            or plan.approved_capabilities != ["web.search"]
+            or plan.max_calls != WEB_SEARCH_EXECUTION_MAX_CALLS
+            or plan.max_elapsed_ms != WEB_SEARCH_EXECUTION_MAX_ELAPSED_MS
+        ):
+            raise ValueError("web search plan must use the fixed single-node boundary")
     if _has_cycle(plan.dependencies):
         raise ValueError("dependency cycle")
     return plan

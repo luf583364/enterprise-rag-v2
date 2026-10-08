@@ -8,6 +8,7 @@ from typing import Literal
 from pydantic import Field, field_validator, model_validator
 
 from app.domain.agent_run.execution_plan import ExecutionPlan
+from app.domain.knowledge_base.eligibility import MAX_RETRIEVAL_TARGETS
 from app.domain.agent_run.execution_result import (
     ArtifactRef,
     ExecutionResultBatch,
@@ -21,6 +22,14 @@ from app.domain.query_routing.query_envelope import ContractId, ContractModel, N
 
 EXECUTION_EVIDENCE_TRACE_SCHEMA_VERSION = "execution-evidence-trace.v1"
 ORCHESTRATION_GRAPH_VIEW_SCHEMA_VERSION = "orchestration-graph-view.v1"
+FIXED_E0_RETRIEVAL_TRACE_SCHEMA_VERSION = "fixed-e0-retrieval-trace.v1"
+FIXED_E0_RETRIEVAL_SPAN_NAMES = frozenset(
+    {"retrieval.resource", "retrieval.request", "retrieval.evidence_fusion"}
+)
+PUBLISHED_EMBEDDING_SPAN_NAME = "model.embedding"
+FIXED_E0_STAGE_SPAN_NAMES = frozenset(
+    {"fixed_e0.query_routing", "fixed_e0.analysis", "fixed_e0.delivery"}
+)
 
 ExecutionEvidenceNodeKind = Literal[
     "plan_validation",
@@ -53,6 +62,158 @@ _SPAN_NAME_BY_KIND: dict[str, str] = {
 EXECUTION_EVIDENCE_SPAN_NAMES = frozenset(_SPAN_NAME_BY_KIND.values())
 _SAFE_REASON_PATTERN = r"^[A-Z][A-Z0-9_.|-]{0,511}$"
 _SAFE_REF_PATTERN = r"^[a-z][a-z0-9_.-]{0,31}:[A-Za-z0-9][A-Za-z0-9._:-]{0,223}$"
+
+
+class FixedE0RetrievalSpanProjection(ContractModel):
+    """Payload-free timings; absent fields mean unobserved, never zero."""
+
+    schema_version: Literal[FIXED_E0_RETRIEVAL_TRACE_SCHEMA_VERSION] = (
+        FIXED_E0_RETRIEVAL_TRACE_SCHEMA_VERSION
+    )
+    stage: Literal["resource", "request", "request_embedding", "global_rerank", "evidence_fusion"]
+    strategy: Literal["per_resource", "global"] | None = None
+    selected_kb_count: int = Field(ge=1, le=MAX_RETRIEVAL_TARGETS)
+    resource_ordinal: int | None = Field(default=None, ge=0, lt=MAX_RETRIEVAL_TARGETS)
+    candidate_count: int | None = Field(default=None, ge=0)
+    selected_count: int | None = Field(default=None, ge=0)
+    dense_ms: int | None = Field(default=None, ge=0)
+    lexical_ms: int | None = Field(default=None, ge=0)
+    hybrid_ms: int | None = Field(default=None, ge=0)
+    retrieval_ms: int | None = Field(default=None, ge=0)
+    rerank_calls: int | None = Field(default=None, ge=0)
+    rerank_queue_wait_ms: int | None = Field(default=None, ge=0)
+    rerank_inference_ms: int | None = Field(default=None, ge=0)
+    rrf_ms: int | None = Field(default=None, ge=0)
+    dedup_ms: int | None = Field(default=None, ge=0)
+    coverage_ms: int | None = Field(default=None, ge=0)
+    embedding_calls: int | None = Field(default=None, ge=0, le=1)
+    embedding_ms: int | None = Field(default=None, ge=0)
+    tool_calls: int | None = Field(default=None, ge=0)
+
+    @model_validator(mode="after")
+    def _stage_fields_are_closed(self) -> "FixedE0RetrievalSpanProjection":
+        if self.stage == "resource":
+            if self.resource_ordinal is None or self.resource_ordinal >= self.selected_kb_count:
+                raise ValueError("resource trace requires a selected route ordinal")
+        elif self.resource_ordinal is not None:
+            raise ValueError("non-resource trace cannot name a route ordinal")
+        return self
+
+
+def record_fixed_e0_retrieval_span(
+    sink: ObservabilitySink | None,
+    *,
+    trace_id: str,
+    release_id: str | None,
+    projection: FixedE0RetrievalSpanProjection,
+    started_at: datetime,
+    completed_at: datetime,
+    duration_ms: int,
+    status: TraceStatus = "ok",
+) -> None:
+    """Best-effort observation never changes the authorized retrieval result."""
+
+    if sink is None:
+        return
+    try:
+        sink.record_span(
+            SpanRecord(
+                trace_id=trace_id,
+                name=f"retrieval.{projection.stage}",
+                start_ts=started_at.isoformat(),
+                end_ts=completed_at.isoformat(),
+                duration_ms=duration_ms,
+                status=status,
+                attributes=projection.model_dump(mode="json", exclude_none=True),
+                release_id=release_id,
+            )
+        )
+    except Exception:
+        pass
+
+
+class PublishedEmbeddingSpanProjection(ContractModel):
+    """Request-local actual provider attempts; cache hits are not new calls."""
+
+    schema_version: Literal["published-embedding-trace.v1"] = "published-embedding-trace.v1"
+    provider_calls: int = Field(ge=1)
+    cache_hits: int = Field(ge=0)
+    unique_keys: int = Field(ge=1)
+    failed_calls: int = Field(ge=0)
+    provider_latency_ms: int = Field(ge=0)
+
+    @model_validator(mode="after")
+    def _attempts_are_bounded(self) -> "PublishedEmbeddingSpanProjection":
+        if self.failed_calls > self.provider_calls:
+            raise ValueError("failed embedding calls exceed provider attempts")
+        if self.unique_keys != self.provider_calls:
+            raise ValueError("each unique embedding key must have one provider owner")
+        return self
+
+
+class FixedE0StageSpanProjection(ContractModel):
+    """Typed identity for actual Fixed E0 phase wall times, without payloads."""
+
+    schema_version: Literal["fixed-e0-stage-trace.v1"] = "fixed-e0-stage-trace.v1"
+    stage: Literal["query_routing", "analysis", "delivery"]
+
+
+def record_fixed_e0_stage_span(
+    sink: ObservabilitySink | None,
+    *,
+    trace_id: str,
+    release_id: str | None,
+    stage: Literal["query_routing", "analysis", "delivery"],
+    started_at: datetime,
+    completed_at: datetime,
+    duration_ms: int,
+    status: TraceStatus = "ok",
+) -> None:
+    if sink is None:
+        return
+    try:
+        projection = FixedE0StageSpanProjection(stage=stage)
+        sink.record_span(
+            SpanRecord(
+                trace_id=trace_id,
+                name=f"fixed_e0.{stage}",
+                start_ts=started_at.isoformat(),
+                end_ts=completed_at.isoformat(),
+                duration_ms=duration_ms,
+                status=status,
+                attributes=projection.model_dump(mode="json"),
+                release_id=release_id,
+            )
+        )
+    except Exception:
+        pass
+
+
+def record_published_embedding_span(
+    sink: ObservabilitySink | None,
+    *,
+    trace_id: str,
+    release_id: str | None,
+    projection: PublishedEmbeddingSpanProjection,
+    started_at: datetime,
+    completed_at: datetime,
+) -> None:
+    if sink is None:
+        return
+    try:
+        sink.record_span(
+            SpanRecord(
+                trace_id=trace_id,
+                name=PUBLISHED_EMBEDDING_SPAN_NAME,
+                start_ts=started_at.isoformat(),
+                end_ts=completed_at.isoformat(),
+                duration_ms=max(0, int((completed_at - started_at).total_seconds() * 1000)),
+                attributes=projection.model_dump(mode="json"),
+                release_id=release_id,
+            )
+        )
+    except Exception:
+        pass
 
 
 class ExecutionEvidenceSpanProjection(ContractModel):

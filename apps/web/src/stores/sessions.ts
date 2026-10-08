@@ -3,12 +3,14 @@ import { computed, ref, watch } from "vue";
 import { sessionsApi } from "@/api/sessions";
 import { useAuthStore } from "@/stores/auth";
 import type { SessionDTO } from "@/types/sessions";
+import type { NetworkPreferenceV1, SessionNetworkBindingV1 } from "@shared/networkPolicy";
 
 export interface ChatSession {
   id: string;
   title: string;
   createdAt: string;
   type: SessionType;
+  networkBinding?: SessionNetworkBindingV1 | null;
 }
 
 export type SessionType = "dialogue" | "qa";
@@ -85,6 +87,56 @@ export const useSessionsStore = defineStore("sessions", () => {
     // already usable; mirroring to the server is best-effort and must never
     // block or fail the local create (backend 501 / offline both silent).
     void ensurePersistedSession(next.id);
+    return next;
+  }
+
+  async function createNetworkSession(preference: NetworkPreferenceV1): Promise<ChatSession> {
+    const revision = auth.identityRevision;
+    const remote = await sessionsApi.create({ session_type: "dialogue", network_preference: preference });
+    if (revision !== auth.identityRevision) throw new Error("identity_changed");
+    if (!remote.network_binding || remote.network_binding.session_id !== remote.session_id ||
+        remote.network_binding.answer_method !== preference.answer_method ||
+        (preference.answer_model_entry_id &&
+          remote.network_binding.answer_model_entry_id !== preference.answer_model_entry_id)) {
+      throw new Error("network_binding_missing");
+    }
+    const next = toChatSession(remote);
+    persistedSessionIds.add(next.id);
+    hydrationError.value = null;
+    sessions.value.unshift(next);
+    return next;
+  }
+
+  async function updateNetworkSession(
+    sessionId: string,
+    preference: NetworkPreferenceV1,
+    expectedBindingRevision: number,
+  ): Promise<ChatSession> {
+    const revision = auth.identityRevision;
+    const remote = await sessionsApi.updateNetworkBinding(
+      sessionId,
+      {
+        network_preference: preference,
+        expected_binding_revision: expectedBindingRevision,
+      },
+      auth.normalizedApiKey,
+    );
+    if (revision !== auth.identityRevision) throw new Error("identity_changed");
+    if (
+      !remote.network_binding ||
+      remote.session_id !== sessionId ||
+      remote.network_binding.session_id !== sessionId ||
+      remote.network_binding.answer_method !== preference.answer_method ||
+      (preference.answer_model_entry_id &&
+        remote.network_binding.answer_model_entry_id !== preference.answer_model_entry_id) ||
+      remote.network_binding.revision <= expectedBindingRevision
+    ) {
+      throw new Error("network_binding_missing");
+    }
+    const index = sessions.value.findIndex(item => item.id === sessionId);
+    if (index < 0) throw new Error("session_missing");
+    const next = toChatSession(remote);
+    sessions.value[index] = next;
     return next;
   }
 
@@ -326,6 +378,8 @@ export const useSessionsStore = defineStore("sessions", () => {
     activeSessionFor,
     sessionsByType,
     createSession,
+    createNetworkSession,
+    updateNetworkSession,
     selectSession,
     renameSession,
     generateTitleFromFirstMessage,
@@ -369,5 +423,6 @@ function toChatSession(dto: SessionDTO): ChatSession {
     title: dto.title,
     createdAt: dto.created_at,
     type: dto.session_type,
+    networkBinding: dto.network_binding,
   };
 }

@@ -3,11 +3,32 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Any, Mapping
+from typing import Any, Literal, Mapping
 
 from app.domain.query.classifier import SemanticQueryType, classify_query
 
 _BROAD_QUERY_TYPES = {"introduction", "list", "summary", "analysis"}
+
+
+@dataclass(frozen=True)
+class RetrievalProfile:
+    """Bounded multi-KB strategy and candidate budgets."""
+
+    rerank_strategy: Literal["per_resource", "global"] = "per_resource"
+    per_resource_recall_top_k: int = 20
+    global_rerank_top_n: int = 30
+
+    @classmethod
+    def from_config(cls, config: Mapping[str, Any] | None) -> "RetrievalProfile":
+        values = config if isinstance(config, Mapping) else {}
+        strategy = str(values.get("rerank_strategy") or "per_resource")
+        if strategy not in {"per_resource", "global"}:
+            raise ValueError("multi-KB rerank_strategy must be per_resource or global")
+        return cls(
+            rerank_strategy=strategy,  # type: ignore[arg-type]
+            per_resource_recall_top_k=_positive(values.get("per_resource_recall_top_k"), 20),
+            global_rerank_top_n=_positive(values.get("global_rerank_top_n"), 30),
+        )
 
 
 @dataclass(frozen=True)

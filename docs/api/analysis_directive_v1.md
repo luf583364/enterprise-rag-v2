@@ -60,6 +60,14 @@ graph checkpoints use the safe state projection only.
 
 ## Comparison semantics
 
+For a bounded `knowledge.question_answer` query explicitly asking which documents are
+indexed across 2–5 named topics, Routing may use `dimension_ids` as ordered topic
+labels and add `KNOWLEDGE_DOCUMENT_INVENTORY_FACETS` to `reason_codes`. This is
+only a request-local document-inventory interpretation; it does not authorize
+new sources, imply Evidence coverage, or change comparison semantics. If the
+topics cannot be parsed unambiguously, the ordinary grounded-answer directive
+remains unchanged.
+
 An explicit comparison can use `dimension_ids`. When the user asks to compare
 all relevant/common indicators without naming each indicator, Routing emits a
 dimension requirement with:
@@ -120,4 +128,3 @@ Dependencies:
 Turning the flag off removes the adjacent Directive artifact. RoutePlan,
 Legacy execution, answer, citations, SSE and Query Log remain unchanged; AN-04
 uses the explicitly labelled compatibility fallback.
-

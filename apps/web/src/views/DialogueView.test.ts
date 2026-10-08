@@ -25,14 +25,14 @@ describe("Unified dialogue entry boundaries", () => {
     }
   });
 
-  it("places workspace routing controls in the left session rail", () => {
+  it("keeps the left session rail free of manual routing controls", () => {
     const source = readFileSync(
       fileURLToPath(new URL("./DialogueView.vue", import.meta.url)),
       "utf8",
     );
 
-    expect(source).toContain("<template #controls>");
-    expect(source).toContain("DialogueWorkspaceSettings");
+    expect(source).not.toContain("<template #controls>");
+    expect(source).not.toContain("DialogueWorkspaceSettings");
     expect(source).toContain(':busy="dialogue.isStreaming"');
     expect(source).toContain("sessions.selectSession(sessionId, attachmentUploadBusy.value)");
     expect(source).toContain(':unread-session-ids="dialogue.unreadSessionIds"');

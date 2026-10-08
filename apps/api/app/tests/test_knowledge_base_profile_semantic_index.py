@@ -32,6 +32,7 @@ from app.domain.knowledge_base.releases import (
     KnowledgeBaseProfileVersion,
     ProfileIndexMember,
 )
+from app.domain.network_policy.errors import EgressPolicyDenied
 
 
 NOW = datetime(2026, 8, 18, 8, tzinfo=UTC)
@@ -183,6 +184,36 @@ def _build_index(
     )
     assert built.status == "ready"
     return artifact_store, embedding
+
+
+@pytest.mark.parametrize("snapshot", [False, True])
+def test_semantic_query_preserves_policy_denial(tmp_path, snapshot):
+    artifact_store, _embedding = _build_index(tmp_path)
+    denied = EgressPolicyDenied("egress_source_denied")
+
+    class DeniedEmbedding(_FakeEmbedding):
+        def embed_query(self, _text):
+            raise denied
+
+    index = FileSystemKnowledgeBaseProfileSemanticIndex(
+        artifact_store=artifact_store, embedding_provider=DeniedEmbedding()
+    )
+    with pytest.raises(EgressPolicyDenied) as raised:
+        if snapshot:
+            index.search_snapshot(
+                profile_index_version_ids_by_kb={"kb-policy": "profile-index-v1"},
+                expected_profile_version_ids_by_kb={"kb-policy": "profile-policy-v1"},
+                query="policy",
+                top_k=1,
+            )
+        else:
+            index.search(
+                profile_index_version_id="profile-index-v1",
+                query="policy",
+                allowed_kb_ids=("kb-policy",),
+                top_k=1,
+            )
+    assert raised.value is denied
 
 
 def test_routing_document_accepts_only_existing_approved_profile_safe_fields() -> None:

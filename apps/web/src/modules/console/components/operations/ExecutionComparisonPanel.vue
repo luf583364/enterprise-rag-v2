@@ -85,7 +85,7 @@ function assessmentLabel(value: string): string {
 <style scoped>
 .review-card { padding: 24px; background: var(--console-card-bg); border: 1px solid var(--console-border); border-radius: var(--console-card-radius); box-shadow: var(--console-card-shadow-soft); }
 .review-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 24px; }
-.eyebrow { color: var(--console-primary); font-size: 11px; font-weight: 800; letter-spacing: .12em; }
+.eyebrow { color: var(--console-primary-ink); font-size: 11px; font-weight: 800; letter-spacing: .12em; }
 h2 { margin: 7px 0 6px; font-size: 24px; }
 p { margin: 0; color: var(--console-text-secondary); }
 .request-strip { display: grid; grid-template-columns: 1.5fr repeat(3, 1fr); gap: 10px; margin: 22px 0; }
@@ -93,6 +93,7 @@ p { margin: 0; color: var(--console-text-secondary); }
 .request-strip span, .request-strip strong { display: block; }
 .request-strip span { color: var(--console-text-muted); font-size: 11px; }
 .request-strip strong { margin-top: 5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.request-strip .mono { overflow: visible; overflow-wrap: anywhere; white-space: normal; }
 .comparison-table { overflow: hidden; border: 1px solid var(--console-border); border-radius: 12px; }
 .comparison-head, .comparison-row { display: grid; grid-template-columns: 1.35fr 1fr 1fr 1fr .8fr 1.15fr; gap: 12px; align-items: center; padding: 13px 16px; }
 .comparison-head { color: var(--console-text-muted); background: #fbfaf5; font-size: 11px; font-weight: 700; }
@@ -101,9 +102,9 @@ p { margin: 0; color: var(--console-text-secondary); }
 .comparison-row.warning, .comparison-row.missing { box-shadow: inset 4px 0 var(--console-warning); }
 .comparison-row.failure { box-shadow: inset 4px 0 var(--console-danger); }
 .layer-name { display: flex; align-items: center; gap: 10px; }
-.layer-name b { display: grid; width: 28px; height: 28px; place-items: center; color: var(--console-primary); background: var(--console-primary-soft); border-radius: 8px; }
+.layer-name b { display: grid; width: 28px; height: 28px; place-items: center; color: var(--console-primary-ink); background: var(--console-primary-soft); border-radius: 8px; }
 code { color: var(--console-text-secondary); font-family: var(--font-mono); font-size: 11px; }
-.assessment { color: var(--console-primary); }
+.assessment { color: var(--console-primary-ink); }
 .failure .assessment { color: var(--console-danger); }
 .truth-note { margin-top: 14px; padding: 11px 13px; background: var(--console-warning-soft); border-radius: 9px; font-size: 12px; }
 .mono { font-family: var(--font-mono); }

@@ -17,7 +17,7 @@ from sqlalchemy.pool import StaticPool
 
 SessionFactory = sessionmaker[Session]
 
-_REQUIRED_ALEMBIC_REVISION = "20260909_0042"
+_REQUIRED_ALEMBIC_REVISION = "20260930_0054"
 
 
 class Base(DeclarativeBase):
@@ -96,7 +96,11 @@ def init_db(engine: Engine) -> None:
 def _seed_formal_rbac(engine: Engine) -> None:
     """Mirror migration 0031 seeds for ephemeral/test ``create_all`` databases."""
 
-    from app.domain.authorization.capabilities import ROLE_CAPABILITY_KEYS
+    from app.domain.authorization.capabilities import (
+        ROLE_CAPABILITY_KEYS,
+        SUPER_ADMIN_ROLE_KEY,
+        SUPER_ADMIN_CAPABILITY_KEYS,
+    )
     from app.domain.identity.models import UserRole
     from app.infrastructure.persistence.tables import (
         AuthorizationStateRow,
@@ -153,3 +157,30 @@ def _seed_formal_rbac(engine: Engine) -> None:
                 reason="Formal RBAC bootstrap",
             )
         )
+        session.add(
+            RoleRow(
+                role_id=f"builtin:{SUPER_ADMIN_ROLE_KEY}",
+                role_key=SUPER_ADMIN_ROLE_KEY,
+                name="超级管理员",
+                description="显式授予全部知识库与已登记数据库查询，保留所有数据控制",
+                role_type="BUILTIN",
+                status="ACTIVE",
+                protected=True,
+                version=1,
+                created_at=timestamp,
+                created_by=actor,
+                updated_at=timestamp,
+                updated_by=actor,
+            )
+        )
+        session.flush()
+        for capability_key in sorted(SUPER_ADMIN_CAPABILITY_KEYS):
+            session.add(
+                RoleCapabilityRow(
+                    role_id=f"builtin:{SUPER_ADMIN_ROLE_KEY}",
+                    capability_key=capability_key,
+                    assigned_at=timestamp,
+                    assigned_by=actor,
+                    reason="Explicit super administrator role seed",
+                )
+            )

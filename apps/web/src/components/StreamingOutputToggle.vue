@@ -33,10 +33,10 @@ const settings = useSettingsStore();
   gap: 6px;
   height: 30px;
   flex: none;
-  border: 1px solid #e3e0d8;
+  border: 1px solid var(--c-border);
   border-radius: 8px;
-  background: #fffefa;
-  color: #8b897f;
+  background: var(--c-surface-soft);
+  color: var(--c-text-muted);
   padding: 0 10px;
   font-size: 12px;
   font-weight: 700;
@@ -44,9 +44,9 @@ const settings = useSettingsStore();
 }
 
 .streaming-toggle:hover {
-  border-color: #b9cfc2;
-  background: #f2f7f4;
-  color: #242621;
+  border-color: var(--c-border-strong);
+  background: var(--c-surface-hover);
+  color: var(--c-text);
 }
 
 .streaming-toggle:disabled {
@@ -55,21 +55,21 @@ const settings = useSettingsStore();
 }
 
 .streaming-toggle.active {
-  border-color: #c8ddd1;
-  background: #edf6f1;
-  color: #2f6d55;
+  border-color: var(--c-border-strong);
+  background: var(--c-brand-soft);
+  color: var(--c-brand-link);
 }
 
 .dot {
   width: 6px;
   height: 6px;
   border-radius: 999px;
-  background: #cfd4cf;
+  background: var(--c-text-muted);
 }
 
 .dot.on {
-  background: #2f9f73;
-  box-shadow: 0 0 0 3px rgba(47, 159, 115, 0.14);
+  background: var(--c-success);
+  box-shadow: 0 0 0 3px var(--c-success-soft);
 }
 
 @media (max-width: 520px) {

@@ -136,6 +136,7 @@ async def stream_execution_progress(
     *,
     request_id: str,
     continue_on_disconnect: bool = False,
+    heartbeat_seconds: float = 10.0,
 ) -> AsyncIterator[ExecutionTaskProgressV2 | ObservedResult[_T]]:
     """Coalesce intermediate snapshots in one slot; never block the executor.
 
@@ -143,6 +144,8 @@ async def stream_execution_progress(
     the result. Report generation may continue after transport disconnect so its
     durable snapshot can be recovered by request ID; other work remains cancellable.
     """
+    if heartbeat_seconds <= 0:
+        raise ValueError("progress heartbeat must be positive")
     changed = asyncio.Event()
     observer = ExecutionProgress(request_id, changed.set)
 
@@ -166,7 +169,13 @@ async def stream_execution_progress(
     delivered_sequence = observer.snapshot.sequence
     try:
         while True:
-            await changed.wait()
+            try:
+                await asyncio.wait_for(changed.wait(), timeout=heartbeat_seconds)
+            except TimeoutError:
+                # Advance only the payload-free progress sequence.  This keeps
+                # the SSE connection visibly alive during bounded model calls
+                # without exposing drafts or inventing execution facts.
+                observer.update()
             changed.clear()
             if observer.snapshot.sequence > delivered_sequence:
                 delivered_sequence = observer.snapshot.sequence

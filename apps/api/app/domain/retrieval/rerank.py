@@ -10,14 +10,30 @@ cross-encoder lands; this is the minimal seam.
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 from typing import Protocol, runtime_checkable
 
 from app.domain.retrieval.evidence import EvidenceItem
 
 
+@dataclass(frozen=True, slots=True)
+class RerankResult:
+    items: list[EvidenceItem]
+    invocation_count: int = 0
+    queue_wait_ms: int = 0
+    inference_ms: int = 0
+
+
 @runtime_checkable
 class Reranker(Protocol):
     def rerank(self, query: str, items: list[EvidenceItem]) -> list[EvidenceItem]: ...
+
+
+@runtime_checkable
+class WarmableReranker(Reranker, Protocol):
+    """Optional startup hook; unavailable models retain their documented fallback."""
+
+    def warmup(self) -> None: ...
 
 
 class NoopReranker:

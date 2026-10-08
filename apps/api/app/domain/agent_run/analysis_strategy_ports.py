@@ -5,6 +5,7 @@ from __future__ import annotations
 from typing import Protocol, runtime_checkable
 
 from app.domain.agent_run.analysis import AnalysisInputV1
+from app.domain.agent_run.knowledge_goal_query_binding import KnowledgeGoalQueryBindingV1
 from app.domain.agent_run.analysis_candidates import (
     AnalysisCandidateSetV1,
     CandidateCalculationV1,
@@ -44,6 +45,46 @@ class SemanticEntailmentVerifierPort(Protocol):
         *,
         timeout_ms: int | None = None,
     ) -> SemanticVerificationDecisionV1: ...
+
+
+@runtime_checkable
+class BatchSemanticEntailmentVerifierPort(Protocol):
+    """Verify one dependency-ready claim group in one bounded provider call."""
+
+    verifier_id: str
+    verifier_version: str
+
+    def verify_many(
+        self,
+        claims: tuple[CandidateClaimV1, ...],
+        evidence: GovernedEvidenceBundle,
+        *,
+        timeout_ms: int | None = None,
+    ) -> tuple[SemanticVerificationDecisionV1, ...]: ...
+
+
+@runtime_checkable
+class AnalysisScopedSemanticVerifierPort(Protocol):
+    """Optional Analysis-local binding; returned verifier must not mutate shared state."""
+
+    def for_analysis(self, analysis_input: AnalysisInputV1) -> SemanticEntailmentVerifierPort: ...
+
+
+@runtime_checkable
+class GoalQueryScopedAnalysisStrategyPort(Protocol):
+    """Return a request-local strategy for an approved Goal, keeping the parent input."""
+
+    def for_goal_query(self, binding: KnowledgeGoalQueryBindingV1) -> AnalysisStrategyPort: ...
+
+
+@runtime_checkable
+class GoalQueryScopedSemanticVerifierPort(Protocol):
+    """Return a new verifier with the same approved question as proposal."""
+
+    def for_goal_query(
+        self,
+        binding: KnowledgeGoalQueryBindingV1,
+    ) -> SemanticEntailmentVerifierPort: ...
 
 
 @runtime_checkable

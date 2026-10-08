@@ -5,6 +5,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { app, BrowserWindow, ipcMain, Menu, screen, session, shell } from "electron";
 
 import { redactLogLine, startLauncherProcess } from "./desktop/launcher-process.mjs";
+import { attachTextContextMenu } from "./desktop/context-menu.mjs";
 import {
   classifyNavigation,
   DEFAULT_WEB_ORIGIN,
@@ -118,6 +119,7 @@ async function createMainWindow() {
 
   if (savedState?.maximized) mainWindow.maximize();
   attachNavigationGuards(mainWindow);
+  attachTextContextMenu(mainWindow, Menu);
 
   mainWindow.on("close", persistWindowState);
   mainWindow.on("closed", () => {
@@ -225,6 +227,10 @@ async function startEnvironment(reason) {
     if (!mainWindow) return;
     launch = startLauncherProcess({
       repoRoot: repositoryRoot,
+      // Opening the development desktop is an explicit request for the current
+      // worktree. Restart the verified repository-owned API so backend edits
+      // cannot be hidden behind a healthy but stale process.
+      restartApi: true,
       environment: { ...process.env, DHE_RUNTIME_LOG_DIR: runtimeLogDirectory },
       onEvent: (event) => publishLauncherEvent(event),
       onLog: (stream, line) => appendLog(stream, line),

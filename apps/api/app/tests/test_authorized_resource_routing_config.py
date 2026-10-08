@@ -48,10 +48,8 @@ def test_authorized_resource_routing_is_on_locally_and_safe_in_mirrors() -> None
 
     assert example[ENV_NAME] == "false"
     assert example_yaml[FIELD_NAME] is False
-    if runtime is not None:
-        assert runtime[ENV_NAME] == "true"
-    if local_yaml is not None:
-        assert local_yaml[FIELD_NAME] is True
+    assert runtime[ENV_NAME] == "true"
+    assert local_yaml[FIELD_NAME] is True
     for path in environment_surfaces(root):
         lines = path.read_text(encoding="utf-8").splitlines()
         index = next(i for i, line in enumerate(lines) if line.startswith(f"{ENV_NAME}="))

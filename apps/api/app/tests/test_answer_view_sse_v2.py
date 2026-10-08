@@ -107,7 +107,11 @@ def test_existing_structured_result_v2_restores_answer_view_model_v2() -> None:
     restored = MessageStructuredResultV2DTO.model_validate(payload)
 
     assert isinstance(restored.answer_view_model, AnswerViewModelV2)
-    assert restored.model_dump(mode="json") == payload
+    assert restored.attachment_analysis_request is None
+    assert restored.model_dump(mode="json") == {
+        **payload,
+        "attachment_analysis_request": None,
+    }
 
 
 def test_existing_structured_result_json_persists_and_restores_v2_without_migration(

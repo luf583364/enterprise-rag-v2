@@ -316,7 +316,7 @@ async function load(): Promise<void> {
   border: 1px solid var(--console-border);
   font-weight: 700;
 }
-.primary-btn { color: white; background: var(--console-primary); border-color: var(--console-primary); }
+.primary-btn { color: var(--c-on-brand); background: var(--console-primary); border-color: var(--console-primary); }
 .ghost-btn, .policy-cards button, .role-list header button { background: #fffefa; color: var(--console-text-primary); }
 input, select {
   height: 34px;
@@ -340,7 +340,7 @@ input, select {
   text-align: left;
 }
 .role-item.active { border-color: rgba(47, 109, 85, 0.45); background: linear-gradient(90deg, var(--console-primary-soft), #fffefa); }
-.avatar { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 8px; background: var(--console-primary-soft); color: var(--console-primary); }
+.avatar { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 8px; background: var(--console-primary-soft); color: var(--console-primary-ink); }
 .role-item small { display: block; margin-top: 4px; color: var(--console-text-secondary); }
 h3 { margin: 0; font-size: 16px; }
 .matrix-panel p { margin: 6px 0 0; color: var(--console-text-secondary); }
@@ -450,7 +450,7 @@ thead { background: #faf8f2; }
   border: 1px solid rgba(47, 109, 85, 0.14);
   border-radius: 999px;
   background: var(--console-primary-soft);
-  color: var(--console-primary);
+  color: var(--console-primary-ink);
   font-size: 11px;
   font-weight: 650;
   line-height: 1.35;

@@ -21,13 +21,13 @@ import {
 } from "@lucide/vue";
 
 import { adminApi } from "@/api/admin";
-import {
-  listAccessibleKnowledgeBases,
-  type ReadableKnowledgeBase,
-} from "@/api/knowledgeBases";
+import { listAccessibleKnowledgeBases, type ReadableKnowledgeBase } from "@/api/knowledgeBases";
 import { knowledgeBasePublishingApi } from "@/api/knowledgeBasePublishing";
+import { modelAccessApi } from "@/api/modelAccess";
 import KnowledgeBaseAccessControl from "@/components/KnowledgeBaseAccessControl.vue";
 import ProfileTagEditor from "@/components/ui/ProfileTagEditor.vue";
+import AppSelect from "@/components/ui/AppSelect.vue";
+import type { AppSelectValue } from "@/components/ui/select";
 import { useAdminStore } from "@/stores/admin";
 import { useAuthStore } from "@/stores/auth";
 import type { AdminFile, AdminKb, FileChunksResponse, IngestionJob } from "@/types/admin";
@@ -91,6 +91,14 @@ interface UploadQueueItem {
 
 type KnowledgeSpaceRetrievalStatus = "loading" | "active" | "pending" | "unpublished" | "unknown";
 
+type ActiveEmbeddingSelection = Pick<
+  PublishKnowledgeBaseRequest,
+  "model_access_snapshot_id" | "network_mode"
+>;
+
+const ACTIVE_EMBEDDING_REQUIRED_MESSAGE =
+  "当前活动模型版本没有可用的 Embedding 配置。请先在平台配置的模型配置中完成配置并发布。";
+
 interface KnowledgeSpaceSummary {
   documentCount: number;
   retrievalStatus: KnowledgeSpaceRetrievalStatus;
@@ -98,6 +106,7 @@ interface KnowledgeSpaceSummary {
 
 interface KnowledgeSpace extends AdminKb {
   description: string;
+  hasPublishedDescription: boolean;
   visibility: "个人" | "公共";
   createdAt: string;
   documentCount: number;
@@ -109,19 +118,17 @@ const auth = useAuthStore();
 const store = useAdminStore();
 const router = useRouter();
 const canManageKnowledge = computed(
-  () =>
-    auth.hasApiKey ||
-    (auth.hasUsableApiKey && auth.hasCapability("knowledge.kb.manage")),
+  () => auth.hasApiKey || (auth.hasUsableApiKey && auth.hasCapability("knowledge.kb.manage")),
 );
 const canReadKnowledge = computed(
-  () =>
-    auth.hasCapability("knowledge.kb.read") && auth.hasCapability("knowledge.query.execute"),
+  () => auth.hasCapability("knowledge.kb.read") && auth.hasCapability("knowledge.query.execute"),
 );
 const readOnlyMode = computed(() => !canManageKnowledge.value && canReadKnowledge.value);
 const readableKnowledgeBases = ref<ReadableKnowledgeBase[]>([]);
 const readableKnowledgeLoading = ref(false);
 const readableKnowledgeError = ref("");
 const readableKnowledgeUnavailableCount = ref(0);
+const publishedKnowledgeProfiles = ref<Record<string, ReadableKnowledgeBase>>({});
 
 const newKbId = ref("");
 const newKbName = ref("");
@@ -147,7 +154,28 @@ const legacyImportLoading = ref(false);
 const publishLoading = ref(false);
 const publishError = ref<string | null>(null);
 const publishResult = ref<KnowledgeBasePublishResult | null>(null);
+const publishEmbeddingOptions = ref<ActiveEmbeddingSelection[]>([]);
+const publishEmbeddingNetworkMode = ref<ActiveEmbeddingSelection["network_mode"] | "">("");
+function selectPublishEmbeddingNetworkMode(value: AppSelectValue): void {
+  const selection = publishEmbeddingOptions.value.find((item) => item.network_mode === value);
+  if (selection) publishEmbeddingNetworkMode.value = selection.network_mode;
+}
+const publishEmbeddingLoadError = ref<string | null>(null);
+const publishEmbeddingLoading = ref(false);
+const publishEmbeddingSelection = computed(
+  () =>
+    publishEmbeddingOptions.value.find(
+      (item) => item.network_mode === publishEmbeddingNetworkMode.value,
+    ) ?? null,
+);
 const showPublishDialog = ref(false);
+const publishBusinessDates = ref<Record<string, string>>({});
+const publishDocumentTopics = ref<Record<string, string>>({});
+const candidateReviewDocuments = computed(() =>
+  documentCatalog.value?.content_version_id === publishReadiness.value?.candidate_content_version_id
+    ? documentCatalog.value?.documents ?? []
+    : [],
+);
 const profileName = ref("");
 const profileDescription = ref("");
 const profileRoutingTerms = ref<string[]>([]);
@@ -216,9 +244,12 @@ const knowledgeSpaces = computed<KnowledgeSpace[]>(() => {
       documentCount: kb.file_count,
       retrievalStatus: "loading" as const,
     };
+    const profile = publishedKnowledgeProfiles.value[kb.kb_id];
     return {
       ...kb,
-      description: `${kb.kb_id} 下的企业文档、切片和检索证据统一维护。`,
+      description:
+        profile?.description.trim() || "尚未设置内容简介；首次发布时可补充适用范围与业务主题。",
+      hasPublishedDescription: Boolean(profile?.description.trim()),
       visibility: "个人",
       createdAt: formatAdminKbCreatedTime(kb),
       documentCount: summary.documentCount,
@@ -420,6 +451,23 @@ async function loadReadableKnowledgeBases(): Promise<void> {
   }
 }
 
+async function loadManagedKnowledgeProfiles(): Promise<void> {
+  if (!canReadKnowledge.value) {
+    publishedKnowledgeProfiles.value = {};
+    return;
+  }
+
+  try {
+    const catalog = await listAccessibleKnowledgeBases();
+    publishedKnowledgeProfiles.value = Object.fromEntries(
+      catalog.knowledge_bases.map((knowledgeBase) => [knowledgeBase.kb_id, knowledgeBase]),
+    );
+  } catch {
+    // The management list remains usable when the optional, grant-backed profile catalog is unavailable.
+    publishedKnowledgeProfiles.value = {};
+  }
+}
+
 function readableGrantLabel(kb: ReadableKnowledgeBase): string {
   if (kb.grant_sources.includes("organization")) return "全员授权";
   if (kb.grant_sources.includes("direct_user")) return "管理员直接授权";
@@ -442,7 +490,7 @@ function openReadableDialogue(): void {
 }
 
 async function refreshAll(): Promise<void> {
-  await store.loadKbs();
+  await Promise.all([store.loadKbs(), loadManagedKnowledgeProfiles()]);
   if (store.selectedKbId && store.kbs.some((kb) => kb.kb_id === store.selectedKbId)) {
     await openKb(store.selectedKbId);
     return;
@@ -626,11 +674,13 @@ function selectDisplayedFile(file: AdminFile): void {
 async function openPublishFlow(): Promise<void> {
   const kbId = store.selectedKbId;
   if (!kbId || publishLoading.value) return;
-  await loadPublishReadiness(kbId);
+  await Promise.all([loadPublishReadiness(kbId), loadActiveEmbeddingOptions()]);
   const readiness = publishReadiness.value;
   if (!readiness || !["ready", "profile_required"].includes(readiness.status)) return;
   publishResult.value = null;
-  publishError.value = null;
+  publishBusinessDates.value = {};
+  publishDocumentTopics.value = {};
+  publishError.value = publishEmbeddingLoadError.value;
   if (readiness.profile_required) {
     profileName.value = selectedKb.value?.name || kbId;
     profileDescription.value = "";
@@ -643,6 +693,43 @@ async function openPublishFlow(): Promise<void> {
   }
   showPublishDialog.value = true;
   if (readiness.profile_required) void loadProfileSuggestion(kbId);
+}
+
+async function loadActiveEmbeddingOptions(): Promise<void> {
+  publishEmbeddingOptions.value = [];
+  publishEmbeddingNetworkMode.value = "";
+  publishEmbeddingLoadError.value = null;
+  publishEmbeddingLoading.value = true;
+  try {
+    const state = await modelAccessApi.state();
+    const activeReleaseId = state.active_release_id;
+    if (!activeReleaseId) {
+      publishEmbeddingLoadError.value = ACTIVE_EMBEDDING_REQUIRED_MESSAGE;
+      return;
+    }
+    const release = await modelAccessApi.release(activeReleaseId);
+    const modes = [
+      ...new Set(
+        release.purpose_bindings
+          .filter((binding) => binding.purpose_id === "embedding")
+          .map((binding) => binding.network_mode),
+      ),
+    ];
+    publishEmbeddingOptions.value = modes.map((network_mode) => ({
+      model_access_snapshot_id: activeReleaseId,
+      network_mode,
+    }));
+    if (publishEmbeddingOptions.value.length === 1) {
+      publishEmbeddingNetworkMode.value = publishEmbeddingOptions.value[0].network_mode;
+    } else if (publishEmbeddingOptions.value.length === 0) {
+      publishEmbeddingLoadError.value = ACTIVE_EMBEDDING_REQUIRED_MESSAGE;
+    }
+  } catch {
+    publishEmbeddingLoadError.value =
+      "当前活动模型配置读取失败。请刷新后重试，或前往模型配置检查发布状态。";
+  } finally {
+    publishEmbeddingLoading.value = false;
+  }
 }
 
 function closePublishDialog(): void {
@@ -717,6 +804,12 @@ async function publishKnowledgeBase(): Promise<void> {
   const kbId = store.selectedKbId;
   const readiness = publishReadiness.value;
   if (!kbId || !readiness || publishLoading.value || profileSuggestionLoading.value) return;
+  const embeddingSelection = publishEmbeddingSelection.value;
+  if (!embeddingSelection) {
+    publishError.value =
+      publishEmbeddingLoadError.value ?? "请选择本次知识库发布使用的 Embedding 网络模式。";
+    return;
+  }
   if (!readiness.candidate_content_version_id || !readiness.candidate_content_manifest_hash) {
     publishError.value = "候选文件版本无效，请刷新发布状态后重试。";
     return;
@@ -737,8 +830,41 @@ async function publishKnowledgeBase(): Promise<void> {
     expected_row_version: readiness.expected_row_version,
     expected_content_version_id: readiness.candidate_content_version_id,
     expected_content_manifest_hash: readiness.candidate_content_manifest_hash,
+    model_access_snapshot_id: embeddingSelection.model_access_snapshot_id,
+    network_mode: embeddingSelection.network_mode,
     reason: "知识库页面一键构建并激活",
   };
+  if (Object.values(publishBusinessDates.value).some(Boolean)) {
+    if (candidateReviewDocuments.value.length !== readiness.candidate_document_count) {
+      publishError.value = "候选文件版本已经变化，请刷新发布状态后重试。";
+      return;
+    }
+    request.business_dates = candidateReviewDocuments.value
+      .filter((item) => publishBusinessDates.value[item.document_id])
+      .map((item) => ({
+        document_id: item.document_id,
+        revision_id: item.revision_id,
+        content_hash: item.content_hash,
+        effective_date: publishBusinessDates.value[item.document_id],
+      }))
+      .sort((a, b) => a.document_id.localeCompare(b.document_id));
+  }
+  if (readiness.document_topic_review_enabled && Object.values(publishDocumentTopics.value).some(Boolean)) {
+    if (candidateReviewDocuments.value.length !== readiness.candidate_document_count) {
+      publishError.value = "候选文件版本已经变化，请刷新发布状态后重试。";
+      return;
+    }
+    request.document_topics = candidateReviewDocuments.value
+      .map((item) => ({
+        document_id: item.document_id,
+        revision_id: item.revision_id,
+        content_hash: item.content_hash,
+        topics: [...new Set((publishDocumentTopics.value[item.document_id] ?? "")
+          .split(/[，,]/).map((topic) => topic.trim()).filter(Boolean))].sort(),
+      }))
+      .filter((item) => item.topics.length > 0)
+      .sort((a, b) => a.document_id.localeCompare(b.document_id));
+  }
   if (readiness.profile_required) {
     request.first_release_profile = {
       name: profileName.value.trim(),
@@ -997,9 +1123,7 @@ function syncTaskJobsFromFiles(): void {
 }
 
 function toggleEnabled(file: AdminFile): void {
-  void lifecycle(() =>
-    adminApi.setEnabled(store.apiKey, file.file_id, !file.enabled, file.kb_id),
-  );
+  void lifecycle(() => adminApi.setEnabled(store.apiKey, file.file_id, !file.enabled, file.kb_id));
 }
 
 async function openChunkDialog(file: AdminFile): Promise<void> {
@@ -1237,11 +1361,7 @@ function sleep(ms: number): Promise<void> {
       <p v-if="readableKnowledgeError" class="notice danger" aria-live="polite">
         {{ readableKnowledgeError }}
       </p>
-      <p
-        v-else-if="readableKnowledgeUnavailableCount > 0"
-        class="notice"
-        aria-live="polite"
-      >
+      <p v-else-if="readableKnowledgeUnavailableCount > 0" class="notice" aria-live="polite">
         另有 {{ readableKnowledgeUnavailableCount }} 个已授权知识库尚未发布或暂不可用，因此未显示。
       </p>
 
@@ -1259,7 +1379,7 @@ function sleep(ms: number): Promise<void> {
             <small class="readable-grant">{{ readableGrantLabel(kb) }}</small>
             <h2>{{ kb.name }}</h2>
           </div>
-          <p>{{ kb.description }}</p>
+          <p class="space-description" :title="kb.description">{{ kb.description }}</p>
           <div v-if="kb.business_domains.length" class="readable-tags">
             <span v-for="domain in kb.business_domains" :key="domain">{{ domain }}</span>
           </div>
@@ -1297,7 +1417,9 @@ function sleep(ms: number): Promise<void> {
           aria-live="polite"
         >
           <span class="empty-icon"><BookOpen :size="24" aria-hidden="true" /></span>
-          <strong>{{ readableKnowledgeError ? "授权知识库加载失败" : "当前没有可访问的知识库" }}</strong>
+          <strong>{{
+            readableKnowledgeError ? "授权知识库加载失败" : "当前没有可访问的知识库"
+          }}</strong>
           <p v-if="readableKnowledgeError">页面不会退回全量知识库或使用示例数据，请稍后重试。</p>
           <p v-else>你的角色可以使用知识问答，但管理员尚未向你或你的部门授予知识库查询范围。</p>
         </section>
@@ -1308,8 +1430,9 @@ function sleep(ms: number): Promise<void> {
       <header class="kb-hero">
         <div>
           <span class="hero-eyebrow">Knowledge Spaces</span>
-          <h1>把文档变成 Agent 可调用的知识现场</h1>
-          <p>支持异步管道、Small-to-Big 切片、混合检索与引用追溯。</p>
+          <h1>知识空间</h1>
+          <p class="hero-tagline">把文档变成 Agent 可调用的知识现场。</p>
+          <p>管理当前账号可管理的知识库，打开空间后查看文件与处理任务。</p>
         </div>
         <div class="hero-actions">
           <button class="ghost-btn" type="button" :disabled="store.loading" @click="refreshAll">
@@ -1343,7 +1466,13 @@ function sleep(ms: number): Promise<void> {
             </button>
           </div>
           <h2>{{ kb.name || kb.kb_id }}</h2>
-          <p>{{ kb.description }}</p>
+          <p
+            class="space-description"
+            :class="{ 'description-unavailable': !kb.hasPublishedDescription }"
+            :title="kb.description"
+          >
+            {{ kb.description }}
+          </p>
           <div class="space-metrics">
             <span>
               <small>文档</small>
@@ -1885,6 +2014,34 @@ function sleep(ms: number): Promise<void> {
           </button>
         </header>
 
+        <div v-if="publishReadiness?.business_date_review_enabled && candidateReviewDocuments.length" class="profile-form">
+          <p>逐份审核业务生效日期。留空的文件仍可发布，但不能用于需要已知生效日期的事实回答。</p>
+          <label v-for="item in candidateReviewDocuments" :key="item.document_id">
+            <span>{{ item.display_name }} · 修订 {{ item.revision_number }} · 业务生效日期</span>
+            <input v-model="publishBusinessDates[item.document_id]" type="date" />
+          </label>
+        </div>
+        <div v-if="publishReadiness?.document_topic_review_enabled && candidateReviewDocuments.length" class="profile-form">
+          <p>逐份审核主题标签，多个标签用逗号分隔。留空的文件仍可发布，但不参与普通主题的资料归属。</p>
+          <label v-for="item in candidateReviewDocuments" :key="item.document_id">
+            <span>{{ item.display_name }} · 修订 {{ item.revision_number }} · 主题标签</span>
+            <input v-model="publishDocumentTopics[item.document_id]" type="text" maxlength="1024" placeholder="例如：聚丙烯，碳纤维" />
+          </label>
+        </div>
+
+        <div v-if="publishEmbeddingOptions.length > 1" class="profile-form">
+          <label>
+            <span>Embedding 网络模式</span>
+            <AppSelect
+              :model-value="publishEmbeddingNetworkMode"
+              :options="publishEmbeddingOptions.map((option) => ({ value: option.network_mode, label: option.network_mode === 'intranet' ? '内网' : '联网' }))"
+              aria-label="Embedding 网络模式"
+              @update:model-value="selectPublishEmbeddingNetworkMode"
+            />
+            <small>当前活动模型提供多个模式，请选择本次索引使用的模式。</small>
+          </label>
+        </div>
+
         <div v-if="publishReadiness?.profile_required" class="profile-form">
           <p class="profile-explanation">
             系统会根据本次候选文件生成可编辑的画像草稿。请核查资料范围、离群文件和关键词；只有你勾选确认并点击发布后，画像才会生效。
@@ -1945,7 +2102,9 @@ function sleep(ms: number): Promise<void> {
             </section>
 
             <div
-              v-if="profileSuggestion?.warnings.length || profileSuggestion?.outlier_documents.length"
+              v-if="
+                profileSuggestion?.warnings.length || profileSuggestion?.outlier_documents.length
+              "
               class="profile-review-notes"
             >
               <strong><AlertTriangle :size="15" aria-hidden="true" /> 发布前请核查</strong>
@@ -2023,7 +2182,7 @@ function sleep(ms: number): Promise<void> {
           <button
             class="primary-btn"
             type="button"
-            :disabled="publishLoading || profileSuggestionLoading"
+            :disabled="publishLoading || profileSuggestionLoading || publishEmbeddingLoading || !publishEmbeddingSelection"
             @click="publishKnowledgeBase"
           >
             <RotateCw v-if="publishLoading" class="spin" :size="15" />
@@ -2131,22 +2290,22 @@ function sleep(ms: number): Promise<void> {
 
 <style scoped>
 .knowledge-page {
-  --kb-bg: #f7f5ef;
-  --kb-surface: #fffefa;
-  --kb-surface-soft: #f2efe7;
-  --kb-border: rgba(43, 48, 39, 0.12);
-  --kb-border-strong: rgba(25, 111, 87, 0.34);
-  --kb-text: #1f231f;
-  --kb-sub: #62675f;
-  --kb-muted: #8c9088;
-  --kb-green: #10735c;
-  --kb-green-soft: #e4f2ec;
-  --kb-blue-soft: #edf4fb;
-  --kb-amber: #ad741a;
-  --kb-amber-soft: #fff5dd;
-  --kb-red: #bc4b43;
-  --kb-red-soft: #fae9e6;
-  --kb-shadow: 0 18px 46px rgba(37, 35, 29, 0.08);
+  --kb-bg: var(--c-bg);
+  --kb-surface: var(--c-surface-soft);
+  --kb-surface-soft: var(--c-surface-2);
+  --kb-border: var(--c-border);
+  --kb-border-strong: var(--c-border-strong);
+  --kb-text: var(--c-text);
+  --kb-sub: var(--c-text-sub);
+  --kb-muted: var(--c-text-sub);
+  --kb-green: var(--c-brand);
+  --kb-green-soft: var(--c-brand-soft);
+  --kb-blue-soft: var(--c-info-soft);
+  --kb-amber: var(--c-warning);
+  --kb-amber-soft: var(--c-warning-soft);
+  --kb-red: var(--c-danger);
+  --kb-red-soft: var(--c-danger-soft);
+  --kb-shadow: var(--panel-shadow);
 
   min-height: 100%;
   background: transparent;
@@ -2175,12 +2334,9 @@ function sleep(ms: number): Promise<void> {
   align-items: center;
   justify-content: space-between;
   gap: 20px;
-  min-height: 178px;
-  border: 1px solid rgba(232, 227, 216, 0.88);
-  border-radius: 10px;
-  background: rgba(255, 254, 250, 0.82);
-  box-shadow: 0 16px 52px rgba(42, 39, 31, 0.06);
-  padding: 34px 38px;
+  min-height: 148px;
+  border-bottom: 1px solid var(--kb-border-strong);
+  padding: 8px 0 26px;
 }
 
 .kb-hero .hero-eyebrow,
@@ -2196,7 +2352,7 @@ function sleep(ms: number): Promise<void> {
 .detail-title h1 {
   margin: 14px 0 10px;
   color: var(--kb-text);
-  font-family: "Songti SC", "STSong", serif;
+  font-family: var(--font-display, var(--font-sans));
   font-size: clamp(30px, 3vw, 42px);
   line-height: 1.12;
   letter-spacing: 0;
@@ -2210,6 +2366,11 @@ function sleep(ms: number): Promise<void> {
   color: var(--kb-sub);
   font-size: 15px;
   line-height: 1.7;
+}
+
+.kb-hero .hero-tagline {
+  margin-bottom: 4px;
+  font-weight: 650;
 }
 
 .hero-actions {
@@ -2242,7 +2403,7 @@ function sleep(ms: number): Promise<void> {
 .kb-summary article {
   border: 1px solid var(--kb-border);
   border-radius: 8px;
-  background: rgba(255, 254, 250, 0.78);
+  background: var(--kb-surface);
   padding: 12px 14px;
 }
 
@@ -2262,10 +2423,10 @@ function sleep(ms: number): Promise<void> {
 
 .space-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(300px, 340px));
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   justify-content: start;
-  gap: 20px;
-  margin-top: 16px;
+  gap: 16px;
+  margin-top: 24px;
 }
 
 .space-card,
@@ -2274,17 +2435,17 @@ function sleep(ms: number): Promise<void> {
 .chunk-card,
 .task-card {
   border: 1px solid var(--kb-border);
-  border-radius: 10px;
+  border-radius: 14px;
   background: var(--kb-surface);
-  box-shadow: 0 10px 26px rgba(37, 35, 29, 0.04);
+  box-shadow: var(--panel-shadow-soft);
 }
 
 .space-card {
   position: relative;
   display: grid;
-  gap: 13px;
-  min-height: 294px;
-  padding: 18px;
+  gap: 10px;
+  min-height: 246px;
+  padding: 16px;
   cursor: pointer;
   overflow: hidden;
   transition:
@@ -2298,19 +2459,24 @@ function sleep(ms: number): Promise<void> {
   content: "";
   position: absolute;
   inset: 0;
-  background: linear-gradient(135deg, rgba(16, 115, 92, 0.08), transparent 46%);
+  background: linear-gradient(135deg, rgba(var(--c-brand-rgb, 47, 109, 85), 0.08), transparent 46%);
   opacity: 0;
   pointer-events: none;
   transition: opacity 0.22s ease;
 }
 
+.space-card:not(.readable-space-card) {
+  grid-template-rows: auto auto 1fr auto auto;
+}
+
 .space-card:hover,
 .space-card:focus-visible {
-  transform: translateY(-8px);
+  transform: translateY(-3px);
   border-color: var(--kb-border-strong);
-  background: #fffefa;
-  box-shadow: 0 24px 52px rgba(21, 91, 73, 0.16);
-  outline: none;
+  background: var(--kb-surface);
+  box-shadow: var(--kb-shadow);
+  outline: var(--focus-outline);
+  outline-offset: 3px;
 }
 
 .space-card:hover::before,
@@ -2319,11 +2485,11 @@ function sleep(ms: number): Promise<void> {
 }
 
 .readable-space-grid {
-  grid-template-columns: repeat(auto-fit, minmax(320px, 380px));
+  grid-template-columns: repeat(5, minmax(0, 1fr));
 }
 
 .readable-space-card {
-  min-height: 320px;
+  min-height: 278px;
   cursor: default;
 }
 
@@ -2346,7 +2512,7 @@ function sleep(ms: number): Promise<void> {
 }
 
 .readable-tags span {
-  border: 1px solid rgba(16, 115, 92, 0.16);
+  border: 1px solid rgba(var(--c-brand-rgb, 47, 109, 85), 0.16);
   border-radius: 999px;
   background: var(--kb-green-soft);
   color: var(--kb-green);
@@ -2387,9 +2553,9 @@ function sleep(ms: number): Promise<void> {
 .create-plus {
   display: grid;
   place-items: center;
-  width: 44px;
-  height: 44px;
-  border-radius: 11px;
+  width: 42px;
+  height: 42px;
+  border-radius: 10px;
   background: var(--kb-green-soft);
   color: var(--kb-green);
   transition:
@@ -2400,7 +2566,7 @@ function sleep(ms: number): Promise<void> {
 .space-card:hover .space-icon,
 .space-card:focus-visible .space-icon {
   transform: scale(1.06);
-  box-shadow: 0 10px 24px rgba(16, 115, 92, 0.13);
+  box-shadow: 0 10px 24px rgba(var(--c-brand-rgb, 47, 109, 85), 0.13);
 }
 
 .space-badge {
@@ -2412,7 +2578,7 @@ function sleep(ms: number): Promise<void> {
   margin-left: auto;
   border: 1px solid var(--kb-border);
   border-radius: 999px;
-  background: #f3f1ea;
+  background: var(--kb-surface-soft);
   color: var(--kb-sub);
   padding: 0 10px;
   font-size: 12px;
@@ -2420,7 +2586,7 @@ function sleep(ms: number): Promise<void> {
 }
 
 .space-badge.public {
-  border-color: rgba(16, 115, 92, 0.18);
+  border-color: rgba(var(--c-brand-rgb, 47, 109, 85), 0.18);
   background: var(--kb-green-soft);
   color: var(--kb-green);
 }
@@ -2449,8 +2615,14 @@ function sleep(ms: number): Promise<void> {
 .section-head h2 {
   margin: 0;
   color: var(--kb-text);
-  font-size: 20px;
-  line-height: 1.25;
+  font-family: var(--font-display, var(--font-sans));
+  font-size: 18px;
+  line-height: 1.35;
+}
+
+.space-card h2,
+.create-space-card h2 {
+  overflow-wrap: anywhere;
 }
 
 .space-card p,
@@ -2458,8 +2630,20 @@ function sleep(ms: number): Promise<void> {
 .section-head p {
   margin: 0;
   color: var(--kb-sub);
-  font-size: 14px;
-  line-height: 1.58;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.space-description {
+  display: -webkit-box;
+  overflow: hidden;
+  min-height: 39px;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.description-unavailable {
+  color: var(--kb-muted);
 }
 
 .space-metrics {
@@ -2469,9 +2653,10 @@ function sleep(ms: number): Promise<void> {
 }
 
 .space-metrics span {
-  border-radius: 12px;
-  background: #f8f7f2;
-  padding: 12px;
+  border: 1px solid var(--kb-border);
+  border-radius: 8px;
+  background: var(--kb-surface-soft);
+  padding: 8px 10px;
 }
 
 .space-metrics small,
@@ -2485,7 +2670,7 @@ function sleep(ms: number): Promise<void> {
   display: block;
   margin-top: 4px;
   color: var(--kb-text);
-  font-size: 22px;
+  font-size: 18px;
 }
 
 .space-metrics .retrieval-status {
@@ -2493,7 +2678,7 @@ function sleep(ms: number): Promise<void> {
 }
 
 .retrieval-status.active {
-  color: var(--kb-green);
+  color: var(--c-success);
 }
 
 .retrieval-status.pending {
@@ -2511,6 +2696,8 @@ function sleep(ms: number): Promise<void> {
   align-items: center;
   justify-content: space-between;
   margin-top: auto;
+  border-top: 1px solid var(--kb-border);
+  padding-top: 10px;
 }
 
 .space-card footer b {
@@ -2527,10 +2714,10 @@ function sleep(ms: number): Promise<void> {
   align-content: center;
   justify-items: center;
   gap: 12px;
-  min-height: 310px;
+  min-height: 246px;
   border-style: dashed;
-  border-width: 2px;
-  border-color: rgba(31, 35, 31, 0.78);
+  border-width: 1px;
+  border-color: var(--kb-border-strong);
   appearance: none;
   padding: 20px;
   color: var(--kb-text);
@@ -2545,18 +2732,19 @@ function sleep(ms: number): Promise<void> {
 
 .create-space-card:hover,
 .create-space-card:focus-visible {
-  transform: translateY(-8px);
+  transform: translateY(-3px);
   border-color: var(--kb-green);
-  background: rgba(255, 254, 250, 0.95);
-  box-shadow: 0 24px 52px rgba(21, 91, 73, 0.13);
+  background: var(--kb-surface);
+  box-shadow: var(--kb-shadow);
   outline: none;
 }
 
 .create-space-card .create-plus {
   width: 64px;
   height: 64px;
-  background: transparent;
-  color: var(--kb-text);
+  border-radius: 50%;
+  background: var(--kb-green-soft);
+  color: var(--kb-green);
 }
 
 .create-card-action {
@@ -2566,12 +2754,17 @@ function sleep(ms: number): Promise<void> {
   min-width: 132px;
   height: 36px;
   border-radius: 12px;
-  background: var(--kb-green);
-  color: #fff;
+  background: transparent;
+  color: var(--kb-green);
   padding: 0 14px;
   font-size: 13px;
-  font-weight: 800;
-  box-shadow: 0 10px 22px rgba(16, 115, 92, 0.16);
+  font-weight: 700;
+}
+
+.knowledge-page button:focus-visible,
+.knowledge-page [role="button"]:focus-visible {
+  outline: var(--focus-outline);
+  outline-offset: 3px;
 }
 
 .create-dialog-backdrop,
@@ -2593,7 +2786,7 @@ function sleep(ms: number): Promise<void> {
   width: min(520px, 100%);
   border: 1px solid rgba(255, 255, 255, 0.72);
   border-radius: 12px;
-  background: rgba(255, 254, 250, 0.98);
+  background: var(--kb-surface);
   box-shadow: 0 28px 72px rgba(31, 35, 31, 0.24);
   padding: 22px;
 }
@@ -2690,7 +2883,7 @@ function sleep(ms: number): Promise<void> {
 .chunk-dialog-meta span {
   border: 1px solid var(--kb-border);
   border-radius: 8px;
-  background: #fbfaf5;
+  background: var(--kb-surface-soft);
   padding: 12px;
 }
 
@@ -2728,7 +2921,7 @@ function sleep(ms: number): Promise<void> {
 .chunk-dialog-list li {
   border: 1px solid var(--kb-border);
   border-radius: 8px;
-  background: #fbfaf5;
+  background: var(--kb-surface-soft);
   padding: 12px;
 }
 
@@ -2756,7 +2949,7 @@ function sleep(ms: number): Promise<void> {
   height: 42px;
   border: 1px solid var(--kb-border);
   border-radius: 8px;
-  background: #fff;
+  background: var(--c-surface);
   color: var(--kb-text);
   padding: 0 12px;
   font-size: 14px;
@@ -2764,7 +2957,7 @@ function sleep(ms: number): Promise<void> {
 
 .create-dialog input:focus {
   border-color: var(--kb-border-strong);
-  box-shadow: 0 0 0 3px rgba(16, 115, 92, 0.08);
+  box-shadow: 0 0 0 3px rgba(var(--c-brand-rgb, 47, 109, 85), 0.08);
   outline: none;
 }
 
@@ -2780,7 +2973,7 @@ function sleep(ms: number): Promise<void> {
   height: 34px;
   border: 1px solid var(--kb-border);
   border-radius: 8px;
-  background: #fff;
+  background: var(--c-surface);
   color: var(--kb-sub);
   font-size: 22px;
   line-height: 1;
@@ -2797,7 +2990,7 @@ function sleep(ms: number): Promise<void> {
   height: 38px;
   border: 1px solid var(--kb-border);
   border-radius: 8px;
-  background: #fff;
+  background: var(--c-surface);
   padding: 0 11px;
 }
 
@@ -2820,15 +3013,15 @@ function sleep(ms: number): Promise<void> {
 .primary-btn {
   border: 1px solid var(--kb-green);
   background: var(--kb-green);
-  color: #fff;
-  box-shadow: 0 10px 20px rgba(16, 115, 92, 0.14);
+  color: var(--c-on-brand, #fff);
+  box-shadow: 0 10px 20px rgba(var(--c-brand-rgb, 47, 109, 85), 0.14);
 }
 
 .create-space-card button:disabled,
 .primary-btn:disabled {
-  border-color: #d4d1c7;
-  background: #d4d1c7;
-  color: #777b72;
+  border-color: var(--kb-border-strong);
+  background: var(--kb-surface-soft);
+  color: var(--kb-muted);
   box-shadow: none;
   cursor: not-allowed;
 }
@@ -2880,9 +3073,9 @@ function sleep(ms: number): Promise<void> {
   row-gap: 3px;
   align-items: center;
   min-height: 86px;
-  border: 1px dashed rgba(16, 115, 92, 0.34);
+  border: 1px dashed rgba(var(--c-brand-rgb, 47, 109, 85), 0.34);
   border-radius: 8px;
-  background: rgba(255, 254, 250, 0.84);
+  background: var(--kb-surface);
   color: var(--kb-text);
   padding: 16px;
   text-align: left;
@@ -2906,7 +3099,7 @@ function sleep(ms: number): Promise<void> {
 .upload-panel.dragging .upload-area,
 .upload-area:hover:not(:disabled) {
   border-color: var(--kb-green);
-  box-shadow: 0 0 0 4px rgba(16, 115, 92, 0.08);
+  box-shadow: 0 0 0 4px rgba(var(--c-brand-rgb, 47, 109, 85), 0.08);
 }
 
 .upload-panel label {
@@ -2964,7 +3157,7 @@ function sleep(ms: number): Promise<void> {
   min-height: 30px;
   border: 1px solid var(--kb-border);
   border-radius: 7px;
-  background: #fff;
+  background: var(--c-surface);
   color: var(--kb-sub);
   padding: 0 10px;
   font-size: 11px;
@@ -2999,7 +3192,7 @@ function sleep(ms: number): Promise<void> {
   align-items: center;
   min-width: 0;
   border-radius: 8px;
-  background: #f8f7f2;
+  background: var(--kb-surface-soft);
   padding: 9px 10px;
   color: var(--kb-sub);
 }
@@ -3186,7 +3379,7 @@ th {
 
 tbody tr:hover,
 tbody tr.active {
-  background: rgba(228, 242, 236, 0.45);
+  background: var(--kb-green-soft);
 }
 
 tbody tr.disabled {
@@ -3312,7 +3505,7 @@ td small {
   height: 22px;
   border: 0;
   border-radius: 999px;
-  background: #cfd6d1;
+  background: var(--kb-border-strong);
   padding: 0;
   vertical-align: middle;
   box-shadow: inset 0 0 0 1px rgba(31, 35, 31, 0.08);
@@ -3322,12 +3515,12 @@ td small {
 }
 
 .enable-switch.active {
-  background: #18b49d;
+  background: var(--kb-green);
   box-shadow: inset 0 0 0 1px rgba(12, 129, 109, 0.12);
 }
 
 .enable-switch:focus-visible {
-  outline: 2px solid rgba(24, 180, 157, 0.34);
+  outline: var(--focus-outline);
   outline-offset: 3px;
 }
 
@@ -3338,7 +3531,7 @@ td small {
   width: 16px;
   height: 16px;
   border-radius: 999px;
-  background: #fffefa;
+  background: var(--kb-surface);
   box-shadow: 0 2px 6px rgba(31, 35, 31, 0.18);
   transition: transform 0.16s ease;
 }
@@ -3388,7 +3581,7 @@ td small {
 .chunk-list li {
   border: 1px solid var(--kb-border);
   border-radius: 8px;
-  background: #fbfaf5;
+  background: var(--kb-surface-soft);
   padding: 10px;
 }
 
@@ -3442,7 +3635,7 @@ td small {
   margin-bottom: 14px;
   border: 1px solid var(--kb-border);
   border-radius: 10px;
-  background: #fbfaf5;
+  background: var(--kb-surface-soft);
   padding: 13px 14px;
 }
 
@@ -3452,7 +3645,7 @@ td small {
 }
 
 .publish-banner.success {
-  border-color: rgba(16, 115, 92, 0.2);
+  border-color: rgba(var(--c-brand-rgb, 47, 109, 85), 0.2);
   background: var(--kb-green-soft);
 }
 
@@ -3477,7 +3670,7 @@ td small {
   width: 42px;
   height: 42px;
   border-radius: 10px;
-  background: rgba(255, 254, 250, 0.78);
+  background: var(--kb-surface);
   color: var(--kb-green);
 }
 
@@ -3539,7 +3732,7 @@ td small {
   margin: 0;
   border: 1px solid var(--kb-border);
   border-radius: 9px;
-  background: #f8f7f2;
+  background: var(--kb-surface-soft);
   color: var(--kb-sub);
   padding: 12px 14px;
   font-size: 12px;
@@ -3554,20 +3747,20 @@ td small {
   min-height: 66px;
   border: 1px solid var(--kb-border);
   border-radius: 9px;
-  background: #fbfaf6;
+  background: var(--kb-surface-soft);
   color: var(--kb-green);
   padding: 12px 14px;
 }
 
 .profile-suggestion-state.ready {
-  border-color: rgba(16, 115, 92, 0.2);
+  border-color: rgba(var(--c-brand-rgb, 47, 109, 85), 0.2);
   background: var(--kb-green-soft);
 }
 
 .profile-suggestion-state.warning {
   border-color: rgba(184, 112, 34, 0.22);
-  background: #fff8eb;
-  color: #a25d17;
+  background: var(--kb-amber-soft);
+  color: var(--kb-amber);
 }
 
 .profile-suggestion-state strong {
@@ -3597,13 +3790,13 @@ td small {
 }
 
 .confidence-high {
-  background: rgba(16, 115, 92, 0.12);
+  background: rgba(var(--c-brand-rgb, 47, 109, 85), 0.12);
   color: var(--kb-green);
 }
 
 .confidence-medium {
-  background: #fff0ce;
-  color: #a25d17;
+  background: var(--kb-amber-soft);
+  color: var(--kb-amber);
 }
 
 .confidence-low {
@@ -3621,7 +3814,7 @@ td small {
 .profile-review-notes {
   border: 1px solid rgba(184, 112, 34, 0.2);
   border-radius: 9px;
-  background: #fffaf1;
+  background: var(--kb-amber-soft);
   color: var(--kb-sub);
   padding: 11px 13px;
   font-size: 12px;
@@ -3631,7 +3824,7 @@ td small {
   display: flex;
   align-items: center;
   gap: 6px;
-  color: #8f541a;
+  color: var(--kb-amber);
 }
 
 .profile-review-notes ul {
@@ -3649,12 +3842,13 @@ td small {
 }
 
 .profile-form input:not([type="checkbox"]),
+.profile-form select,
 .profile-form textarea {
   width: 100%;
   border: 1px solid var(--kb-border);
   border-radius: 8px;
   outline: none;
-  background: #fff;
+  background: var(--c-surface);
   color: var(--kb-text);
   padding: 10px 12px;
   font: inherit;
@@ -3667,9 +3861,10 @@ td small {
 }
 
 .profile-form input:not([type="checkbox"]):focus,
+.profile-form select:focus,
 .profile-form textarea:focus {
   border-color: var(--kb-border-strong);
-  box-shadow: 0 0 0 3px rgba(16, 115, 92, 0.08);
+  box-shadow: 0 0 0 3px rgba(var(--c-brand-rgb, 47, 109, 85), 0.08);
 }
 
 .profile-classification-fields {
@@ -3782,7 +3977,7 @@ td small {
   display: block;
   height: 100%;
   border-radius: inherit;
-  background: linear-gradient(90deg, #16987d, #4fb59e);
+  background: var(--kb-green);
   transition: width 0.28s ease;
 }
 
@@ -3799,7 +3994,7 @@ td small {
   min-height: 190px;
   border: 1px solid var(--kb-border);
   border-radius: 14px;
-  background: rgba(255, 254, 250, 0.78);
+  background: var(--kb-surface);
   color: var(--kb-muted);
   padding: 28px;
   text-align: center;
@@ -3826,7 +4021,19 @@ td small {
   color: var(--kb-green);
 }
 
-@media (max-width: 1180px) {
+@media (max-width: 1680px) {
+  .space-grid,
+  .readable-space-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 1320px) {
+  .space-grid,
+  .readable-space-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
   .upload-panel,
   .workbench-grid:has(.chunk-card) {
     grid-template-columns: 1fr;
@@ -3837,9 +4044,21 @@ td small {
   }
 }
 
+@media (max-width: 960px) {
+  .space-grid,
+  .readable-space-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
 @media (max-width: 720px) {
   .knowledge-page {
     padding: 18px;
+  }
+
+  .space-grid,
+  .readable-space-grid {
+    grid-template-columns: 1fr;
   }
 
   .table-pagination {
@@ -3851,7 +4070,12 @@ td small {
   .detail-hero {
     align-items: flex-start;
     flex-direction: column;
-    padding: 22px;
+    padding: 12px 0 22px;
+  }
+
+  .hero-actions {
+    width: 100%;
+    flex-wrap: wrap;
   }
 
   .kb-summary {

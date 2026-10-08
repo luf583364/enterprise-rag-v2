@@ -47,7 +47,7 @@ describe("运行观测路由", () => {
     ]);
     expect(child("traces")?.meta?.requiredAnyCapabilities).toEqual(["system.audit.read"]);
     expect(child("model-config")?.meta?.requiredAnyCapabilities).toEqual([
-      "system.platform.manage",
+      "model_access.read",
     ]);
     expect(child("report-schedules")?.meta?.requiredAnyCapabilities).toEqual([
       "report.schedule.manage",

@@ -26,6 +26,7 @@ hand-rolling an index here.
 
 from __future__ import annotations
 
+import time
 from typing import Any
 
 from sqlalchemy import delete, func, select
@@ -37,6 +38,8 @@ from app.infrastructure.embedding.base import (
     EmbeddingError,
     cosine_similarity,
     ensure_embedding_count,
+    embedding_fingerprint,
+    ensure_embedding_space,
 )
 from app.infrastructure.persistence.db import SessionFactory
 from app.infrastructure.persistence.tables import VectorRecordRow
@@ -48,6 +51,10 @@ from app.infrastructure.vector.base import (
     VectorStore,
 )
 from app.domain.retrieval.identifiers import identifier_match_fraction
+from app.domain.retrieval.request_context import (
+    RetrievalRequestContext,
+    normalize_retrieval_query,
+)
 from app.infrastructure.vector.memory_store import _matches, _overlap_score
 from app.infrastructure.vector.memory_store import _validate_file_replacement
 
@@ -64,6 +71,7 @@ class SqliteVectorStore(VectorStore):
         vectors = self._embedder.embed_documents(texts) if self._embedder and records else []
         if self._embedder and records:
             ensure_embedding_count(texts, vectors, provider="vector_store")
+        fingerprint = embedding_fingerprint(self._embedder) if vectors else None
 
         with self._sessions() as session:
             for index, record in enumerate(records):
@@ -79,6 +87,7 @@ class SqliteVectorStore(VectorStore):
                         text=record.text,
                         metadata_json=dict(record.metadata),
                         embedding_json=embedding,
+                        embedding_fingerprint=fingerprint,
                     )
                     session.add(row)
                 else:
@@ -86,6 +95,7 @@ class SqliteVectorStore(VectorStore):
                     row.text = record.text
                     row.metadata_json = dict(record.metadata)
                     row.embedding_json = embedding
+                    row.embedding_fingerprint = fingerprint
             session.commit()
 
     def replace_by_file(
@@ -103,6 +113,7 @@ class SqliteVectorStore(VectorStore):
         vectors = self._embedder.embed_documents(texts) if self._embedder and replacement else []
         if self._embedder and replacement:
             ensure_embedding_count(texts, vectors, provider="vector_store")
+        fingerprint = embedding_fingerprint(self._embedder) if vectors else None
 
         replacement_ids = [record.id for record in replacement]
         with self._sessions() as session:
@@ -139,6 +150,7 @@ class SqliteVectorStore(VectorStore):
                             text=record.text,
                             metadata_json=dict(record.metadata),
                             embedding_json=vectors[index] if vectors else None,
+                            embedding_fingerprint=fingerprint,
                         )
                     )
         return len(replacement)
@@ -157,6 +169,48 @@ class SqliteVectorStore(VectorStore):
             if self._embedder is not None:
                 return self._query_by_embedding(collection, text, top_k=top_k, where=where)
             return self._query_by_lexical(collection, text, top_k=top_k, where=where)
+        except EmbeddingError as exc:
+            raise RetrievalOperationalError("RETRIEVAL_BACKEND_UNAVAILABLE") from exc
+        except OperationalError as exc:
+            raise RetrievalOperationalError("RETRIEVAL_READ_FAILURE") from exc
+
+    def prepare_query(self, text: str) -> RetrievalRequestContext:
+        normalized = normalize_retrieval_query(text)
+        if self._embedder is None:
+            return RetrievalRequestContext(normalized_query=normalized)
+        started = time.monotonic()
+        try:
+            vector = tuple(float(value) for value in self._embedder.embed_query(text))
+        except EmbeddingError as exc:
+            raise RetrievalOperationalError("RETRIEVAL_BACKEND_UNAVAILABLE") from exc
+        return RetrievalRequestContext(
+            normalized_query=normalized,
+            query_vector=vector,
+            embedding_fingerprint=embedding_fingerprint(self._embedder),
+            embedding_call_count=1,
+            embedding_latency_ms=max(0, int((time.monotonic() - started) * 1000)),
+        )
+
+    def query_prepared(
+        self,
+        collection: str,
+        text: str,
+        context: RetrievalRequestContext,
+        *,
+        top_k: int = 5,
+        where: dict[str, Any] | None = None,
+    ) -> list[ScoredRecord]:
+        context.require_query(text)
+        if context.query_vector is None:
+            return self._query_by_lexical(collection, text, top_k=top_k, where=where)
+        try:
+            return self._query_by_embedding_vector(
+                collection,
+                context.query_vector,
+                embedding_space=context.embedding_fingerprint,
+                top_k=top_k,
+                where=where,
+            )
         except EmbeddingError as exc:
             raise RetrievalOperationalError("RETRIEVAL_BACKEND_UNAVAILABLE") from exc
         except OperationalError as exc:
@@ -256,18 +310,26 @@ class SqliteVectorStore(VectorStore):
             )
 
     def list_by_file(
-        self, collection: str, file_id: str, *, kb_id: str | None = None
+        self,
+        collection: str,
+        file_id: str,
+        *,
+        kb_id: str | None = None,
+        limit: int | None = None,
     ) -> list[VectorRecord]:
+        if limit is not None and limit < 1:
+            raise ValueError("vector file read limit must be positive")
         with self._sessions() as session:
             statement = select(VectorRecordRow).where(
                 VectorRecordRow.collection == collection,
                 VectorRecordRow.file_id == file_id,
             )
-            rows = session.scalars(
-                _scope_statement(statement, kb_id).order_by(
-                    VectorRecordRow.kb_id, VectorRecordRow.record_id
-                )
-            ).all()
+            statement = _scope_statement(statement, kb_id).order_by(
+                VectorRecordRow.kb_id, VectorRecordRow.record_id
+            )
+            if limit is not None:
+                statement = statement.limit(limit)
+            rows = session.scalars(statement).all()
             return [_to_record(row) for row in rows]
 
     def inspect_collection(self, collection: str) -> VectorCollectionArtifactInspection:
@@ -283,6 +345,7 @@ class SqliteVectorStore(VectorStore):
                 VectorRecordArtifactInspection.from_record(
                     _to_record(row),
                     embedded=row.embedding_json is not None,
+                    embedding_fingerprint=row.embedding_fingerprint,
                 )
                 for row in rows
             ),
@@ -337,24 +400,64 @@ class SqliteVectorStore(VectorStore):
         top_k: int,
         where: dict[str, Any] | None,
     ) -> list[ScoredRecord]:
-        query_vector = self._embedder.embed_query(text) if self._embedder else []
+        rows = self._embedding_rows(collection, where=where)
+        if not rows:
+            return []
+        embedding_space = embedding_fingerprint(self._embedder)
+        ensure_embedding_space(embedding_space, (row.embedding_fingerprint for row in rows))
+        query_vector = tuple(self._embedder.embed_query(text)) if self._embedder else ()
+        return _score_embedding_rows(rows, query_vector, top_k=top_k)
+
+    def _embedding_rows(
+        self,
+        collection: str,
+        *,
+        where: dict[str, Any] | None,
+    ) -> list[VectorRecordRow]:
         with self._sessions() as session:
             statement = select(VectorRecordRow).where(VectorRecordRow.collection == collection)
             statement = _scope_statement(statement, _where_kb_id(where))
             rows = session.scalars(
                 statement.order_by(VectorRecordRow.kb_id, VectorRecordRow.record_id)
             ).all()
-        scored = [
-            ScoredRecord(
-                record=_to_record(row),
-                score=cosine_similarity(query_vector, row.embedding_json or []),
-            )
+        return [
+            row
             for row in rows
             if row.embedding_json is not None and _matches(row.metadata_json or {}, where)
         ]
-        scored = [item for item in scored if item.score > 0]
-        scored.sort(key=lambda item: item.score, reverse=True)
-        return scored[:top_k]
+
+    def _query_by_embedding_vector(
+        self,
+        collection: str,
+        query_vector: tuple[float, ...],
+        *,
+        embedding_space: str,
+        top_k: int,
+        where: dict[str, Any] | None,
+    ) -> list[ScoredRecord]:
+        rows = self._embedding_rows(collection, where=where)
+        if not rows:
+            return []
+        ensure_embedding_space(embedding_space, (row.embedding_fingerprint for row in rows))
+        return _score_embedding_rows(rows, query_vector, top_k=top_k)
+
+
+def _score_embedding_rows(
+    rows: list[VectorRecordRow],
+    query_vector: tuple[float, ...],
+    *,
+    top_k: int,
+) -> list[ScoredRecord]:
+    scored = [
+        ScoredRecord(
+            record=_to_record(row),
+            score=cosine_similarity(query_vector, row.embedding_json or []),
+        )
+        for row in rows
+    ]
+    scored = [item for item in scored if item.score > 0]
+    scored.sort(key=lambda item: item.score, reverse=True)
+    return scored[:top_k]
 
 
 def _file_id(metadata: dict[str, Any]) -> str | None:

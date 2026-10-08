@@ -8,6 +8,7 @@ from typing import Any, Callable
 from app.domain.context.query_plan import QueryPlan, history_recall_plan
 from app.domain.context.resolver import resolve_context
 from app.domain.db.slots import extract_slots
+from app.domain.network_policy.errors import EgressPolicyDenied
 from app.schemas.chat import ChatTurn
 
 _AMBIGUOUS_PRONOUN_RE = re.compile(r"^(?:它|它们|那个|这个)呢?[？?]?$|^(?:它|它们|那个|这个)[？?]$")
@@ -171,6 +172,8 @@ class ConversationQueryAgent:
                 return None
             rewrite = getattr(self._rewriter, "rewrite", None)
             rewritten = rewrite(query, history) if callable(rewrite) else None
+        except EgressPolicyDenied:
+            raise
         except Exception:
             return None
         if not rewritten or not str(rewritten).strip():

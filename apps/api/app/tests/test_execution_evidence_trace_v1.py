@@ -2,10 +2,16 @@ import asyncio
 import json
 from datetime import timedelta
 
+import pytest
+from pydantic import ValidationError
+
 from app.application.orchestration_runtime import ExecutionRunOptions
 from app.domain.observability.execution_evidence_trace import (
     ExecutionEvidenceTraceRecorder,
+    FixedE0RetrievalSpanProjection,
+    FixedE0StageSpanProjection,
 )
+from app.domain.observability.span import SpanRecord
 from app.tests._evidence_ingress_fixtures import NOW
 from app.tests.test_execution_evidence_orchestrator_v1 import _setup
 
@@ -109,6 +115,49 @@ def test_recorder_uses_caller_supplied_real_duration_not_proportional_estimate()
     assert span.duration_ms == 37
     assert span.start_ts == NOW.isoformat()
     assert span.end_ts == (NOW + timedelta(milliseconds=37)).isoformat()
+
+
+def test_fixed_e0_retrieval_span_rejects_payload_and_stage_spoofing() -> None:
+    projection = FixedE0RetrievalSpanProjection(
+        stage="resource", selected_kb_count=3, resource_ordinal=1, candidate_count=12
+    )
+    attrs = projection.model_dump(mode="json", exclude_none=True)
+    with pytest.raises(ValidationError):
+        SpanRecord(
+            trace_id="trace-1",
+            name="retrieval.resource",
+            start_ts=NOW.isoformat(),
+            end_ts=NOW.isoformat(),
+            attributes={**attrs, "kb_id": "kb-secret"},
+        )
+    with pytest.raises(ValidationError):
+        SpanRecord(
+            trace_id="trace-1",
+            name="retrieval.request",
+            start_ts=NOW.isoformat(),
+            end_ts=NOW.isoformat(),
+            attributes=attrs,
+        )
+
+
+def test_fixed_e0_stage_span_rejects_mismatched_stage_and_payload() -> None:
+    attrs = FixedE0StageSpanProjection(stage="analysis").model_dump(mode="json")
+    with pytest.raises(ValidationError):
+        SpanRecord(
+            trace_id="trace-1",
+            name="fixed_e0.delivery",
+            start_ts=NOW.isoformat(),
+            end_ts=NOW.isoformat(),
+            attributes=attrs,
+        )
+    with pytest.raises(ValidationError):
+        SpanRecord(
+            trace_id="trace-1",
+            name="fixed_e0.analysis",
+            start_ts=NOW.isoformat(),
+            end_ts=NOW.isoformat(),
+            attributes={**attrs, "query": "private question"},
+        )
 
 
 class _Sink:

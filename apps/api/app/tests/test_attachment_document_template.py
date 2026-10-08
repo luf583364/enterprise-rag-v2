@@ -29,6 +29,7 @@ from app.tests.test_attachment_semantic_analysis_strategy import (
     QueueCompletion,
     multi_attachment_input,
 )
+from app.tests._configuration_surface_fixtures import configuration_surface_path
 
 
 RECORDS = {
@@ -250,10 +251,12 @@ def test_document_template_flag_default_safe_and_configuration_mirrors(monkeypat
     assert getattr(FeatureFlags(_env_file=None), key) is False
     root = Path(__file__).resolve().parents[4]
     assert f"{flag}=false" in (root / ".env.example").read_text(encoding="utf8")
-    assert f"{flag}=true" in (root / ".env").read_text(encoding="utf8")
+    assert f"{flag}=true" in (configuration_surface_path(root, ".env")).read_text(encoding="utf8")
     for profile, expected in [("example", False), ("local", True)]:
         config = yaml.safe_load(
-            (root / f"apps/api/config/application.{profile}.yaml").read_text(encoding="utf8")
+            (
+                configuration_surface_path(root, f"apps/api/config/application.{profile}.yaml")
+            ).read_text(encoding="utf8")
         )
         assert config["feature_flags"][key] is expected
 
@@ -307,7 +310,7 @@ def test_compatibility_text_keeps_one_core_heading_and_prompts_at_end():
     assert "**员工端**" in text and "**HR端**" in text
 
 
-def test_document_prompt_requests_material_matrix_and_retains_plain_numeric_tiers():
+def test_document_prompt_keeps_premise_linking_server_owned():
     analysis_input = attachment_input()
     completion = QueueCompletion(proposal_response(analysis_input.evidence.items[0].evidence_id))
     AttachmentSemanticAnalysisStrategy(completion, document_template_enabled=True).propose_document(
@@ -316,7 +319,7 @@ def test_document_prompt_requests_material_matrix_and_retains_plain_numeric_tier
     prompt = completion.requests[0].prompt
     assert "attachment-document.v2" in prompt
     assert "ONE actionable step" in prompt
-    assert "premise_finding_indices" in prompt
+    assert "Do not output premise_finding_indices" in prompt
 
 
 def test_one_rejected_hr_step_does_not_delete_other_steps_or_audiences():
@@ -365,3 +368,163 @@ def test_typed_template_rejects_grouped_steps_and_missing_summary_slots():
     payload["claims"].pop(0)
     with pytest.raises(ValueError, match="conclusion and overview"):
         _ProposalPayload.model_validate(payload)
+
+
+def test_typed_prompts_share_server_derived_premises_and_closed_shapes():
+    from app.application.attachment_semantic_analysis_strategy import (
+        _map_prompt,
+        _reduce_prompt,
+        _repair_prompt,
+    )
+
+    analysis_input = attachment_input()
+    for prompt in (
+        _map_prompt("summarize", analysis_input.evidence.items, document_template=True),
+        _reduce_prompt("summarize", (), document_template=True),
+        _repair_prompt('{"claims":[]}', document_template=True),
+    ):
+        assert "exactly one conclusion and exactly one overview" in prompt
+        assert "Do not output premise_finding_indices" in prompt
+        assert "server derives conservative premise links" in prompt
+        assert "at most four distinct audiences" in prompt
+        assert "omit title/note/items" in prompt
+        assert "EXACTLY ONE of document or record_set" in prompt
+        assert "never emit both" in prompt
+        assert "Omit default schema_version" in prompt
+        assert "document.audience is REQUIRED and nonempty" in prompt
+        assert '"audience":"source-supported audience"' in prompt
+        assert "role overview|finding|action, text" not in prompt
+        assert "must contain only role, text" not in prompt
+
+
+def test_interpretation_premises_are_derived_from_shared_evidence_not_model_indices():
+    analysis_input = attachment_input()
+    payload = json.loads(proposal_response(analysis_input.evidence.items[0].evidence_id))
+    payload["claims"][0]["premise_finding_indices"] = [7, 7]
+    proposal = AttachmentSemanticAnalysisStrategy(
+        QueueCompletion(json.dumps(payload)),
+        document_template_enabled=True,
+    ).propose_document(analysis_input)
+    conclusion = next(
+        claim for claim in proposal.candidates.claims if '"slot":"conclusion"' in claim.text
+    )
+    finding_ids = {
+        claim.claim_id
+        for claim in proposal.candidates.claims
+        if claim.statement_kind == "fact" and claim.verification_mode == "semantic_entailment"
+    }
+    assert set(conclusion.premise_claim_ids) == finding_ids
+    assert proposal.records[0].claim_id in finding_ids
+
+
+@pytest.mark.parametrize("indices", [[], [6], [0, 0], [8]])
+def test_model_premise_indices_are_ignored_without_repair(indices):
+    analysis_input = attachment_input()
+    valid = proposal_response(analysis_input.evidence.items[0].evidence_id)
+    payload = json.loads(valid)
+    payload["claims"][0]["premise_finding_indices"] = indices
+    completion = QueueCompletion(json.dumps(payload))
+    proposal = AttachmentSemanticAnalysisStrategy(
+        completion,
+        document_template_enabled=True,
+    ).propose_document(analysis_input)
+    assert proposal.candidates.outcome == "ready"
+    assert [request.operation for request in completion.requests] == ["proposal_map"]
+    interpretations = [
+        claim
+        for claim in proposal.candidates.claims
+        if claim.verification_mode == "premise_bound_interpretation"
+    ]
+    assert interpretations and all(claim.premise_claim_ids for claim in interpretations)
+
+
+def test_schema_diagnostics_do_not_echo_unknown_error_messages_or_extra_fields():
+    from pydantic import ValidationError
+    from app.application.attachment_semantic_analysis_strategy import (
+        _ProposalPayload,
+        _validation_signature,
+        _repair_prompt,
+    )
+
+    private = "private-attachment-field-or-secret"
+    assert _validation_signature(ValueError(private)) == "validation_error"
+    assert private not in _repair_prompt("{}", error=ValueError(private))
+    payload = json.loads(proposal_response("evidence-a"))
+    payload["claims"][0]["document"][private] = private
+    with pytest.raises(ValidationError) as error:
+        _ProposalPayload.model_validate(payload)
+    signature = _validation_signature(error.value)
+    assert "document.<unknown_field>:extra_forbidden" in signature
+    assert private not in signature
+
+
+def test_omitting_default_fields_preserves_typed_proposal_and_record_content():
+    from app.application.attachment_semantic_analysis_strategy import _ProposalPayload
+
+    payload = json.loads(proposal_response("evidence-a"))
+    original = _ProposalPayload.model_validate(payload)
+    for claim in payload["claims"]:
+        if not claim.get("document"):
+            continue
+        claim.pop("text", None)
+        claim["document"] = {
+            key: value
+            for key, value in claim["document"].items()
+            if key != "schema_version" and value not in ("", [])
+        }
+        for item in claim["document"].get("items", []):
+            if not item["children"]:
+                item.pop("children")
+    compact = _ProposalPayload.model_validate(payload)
+    assert [claim.verification_text for claim in compact.claims] == [
+        claim.verification_text for claim in original.claims
+    ]
+    assert [claim.premise_finding_indices for claim in compact.claims] == [
+        claim.premise_finding_indices for claim in original.claims
+    ]
+
+
+@pytest.mark.parametrize("body", ["", "a nonempty but redundant shell"])
+def test_record_and_document_mixed_shape_is_rejected_with_safe_diagnostics(body):
+    from pydantic import ValidationError
+    from app.application.attachment_semantic_analysis_strategy import (
+        _ProposalPayload,
+        _validation_signature,
+    )
+
+    payload = json.loads(proposal_response("evidence-a"))
+    record = next(claim for claim in payload["claims"] if claim.get("record_set"))
+    record["document"] = {"slot": "finding", "title": "topic", "body": body}
+    with pytest.raises(ValidationError) as error:
+        _ProposalPayload.model_validate(payload)
+    signature = _validation_signature(error.value)
+    assert ("document_empty" if not body else "document_role_mismatch") in signature
+
+
+@pytest.mark.parametrize("audience", [None, "", "   "])
+def test_recommendation_audience_cannot_be_omitted_or_blank_and_gets_one_repair(audience):
+    analysis_input = attachment_input()
+    valid = proposal_response(analysis_input.evidence.items[0].evidence_id)
+    payload = json.loads(valid)
+    action = next(claim for claim in payload["claims"] if claim["role"] == "action")
+    if audience is None:
+        action["document"].pop("audience")
+    else:
+        action["document"]["audience"] = audience
+    invalid = json.dumps(payload)
+    completion = QueueCompletion(invalid, invalid)
+    proposal = AttachmentSemanticAnalysisStrategy(
+        completion,
+        document_template_enabled=True,
+    ).propose_document(analysis_input)
+    assert proposal.candidates.reason_codes == (
+        "ATTACHMENT_SEMANTIC_PROPOSAL_REPAIR_RESPONSE_INVALID",
+    )
+    assert [request.operation for request in completion.requests] == [
+        "proposal_map",
+        "proposal_repair",
+    ]
+    assert (
+        "recommendation_shape"
+        in completion.requests[1].prompt.split("SCHEMA_ERRORS: ")[1].splitlines()[0]
+    )

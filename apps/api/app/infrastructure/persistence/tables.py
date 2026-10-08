@@ -185,6 +185,7 @@ class VectorRecordRow(Base):
     text: Mapped[str] = mapped_column(Text)
     metadata_json: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict)
     embedding_json: Mapped[list[float] | None] = mapped_column(JSON, nullable=True)
+    embedding_fingerprint: Mapped[str | None] = mapped_column(String(256), nullable=True)
 
 
 class BadCaseRow(Base):
@@ -227,7 +228,7 @@ class ChatAttachmentCatalogRow(Base):
     __tablename__ = "chat_attachment_catalog"
     __table_args__ = (
         CheckConstraint(
-            "state IN ('staging','ready','unavailable','delete_pending','deleted')",
+            "state IN ('staging','uploaded','ready','unavailable','delete_pending','deleted')",
             name="ck_attachment_catalog_state",
         ),
         CheckConstraint("size_bytes >= 0 AND revision >= 0", name="ck_attachment_catalog_bounds"),
@@ -312,6 +313,8 @@ class ChatAttachmentJobRow(Base):
     content_type: Mapped[str] = mapped_column(String(255))
     size_bytes: Mapped[int] = mapped_column(Integer)
     content_sha256: Mapped[str] = mapped_column(String(64))
+    source_attachment_ref: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    network_context_json: Mapped[str | None] = mapped_column(Text, nullable=True)
     status: Mapped[str] = mapped_column(String(16), index=True)
     stage: Mapped[str] = mapped_column(String(16))
     progress: Mapped[int] = mapped_column(Integer)
@@ -707,6 +710,13 @@ class KnowledgeBaseAccessGrantRow(Base):
             "capability",
             name="uq_kb_access_grants_subject_kb_capability",
         ),
+        UniqueConstraint(
+            "subject_type",
+            "subject_id",
+            "database_source_id",
+            "capability",
+            name="uq_resource_access_grants_subject_db_capability",
+        ),
         CheckConstraint(
             "subject_type IN ('DEPARTMENT', 'ORGANIZATION', 'USER')",
             name="ck_kb_access_grants_subject_type",
@@ -717,8 +727,13 @@ class KnowledgeBaseAccessGrantRow(Base):
             name="ck_kb_access_grants_status",
         ),
         CheckConstraint(
-            "resource_type = 'KNOWLEDGE_BASE'",
+            "resource_type IN ('KNOWLEDGE_BASE', 'DATABASE_SOURCE')",
             name="ck_kb_access_grants_resource_type",
+        ),
+        CheckConstraint(
+            "(resource_type = 'KNOWLEDGE_BASE' AND knowledge_base_id IS NOT NULL AND database_source_id IS NULL) OR "
+            "(resource_type = 'DATABASE_SOURCE' AND knowledge_base_id IS NULL AND database_source_id IS NOT NULL AND length(trim(database_source_id)) > 0)",
+            name="ck_resource_access_grants_exact_resource",
         ),
         CheckConstraint(
             "valid_until IS NULL OR valid_from IS NULL OR valid_until > valid_from",
@@ -744,7 +759,7 @@ class KnowledgeBaseAccessGrantRow(Base):
     grant_id: Mapped[str] = mapped_column(String(64), primary_key=True)
     subject_type: Mapped[str] = mapped_column(String(16), index=True)
     subject_id: Mapped[str] = mapped_column(String(64), index=True)
-    knowledge_base_id: Mapped[str] = mapped_column(
+    knowledge_base_id: Mapped[str | None] = mapped_column(
         String(64),
         ForeignKey(
             "knowledge_bases.kb_id",
@@ -753,6 +768,7 @@ class KnowledgeBaseAccessGrantRow(Base):
         ),
         index=True,
     )
+    database_source_id: Mapped[str | None] = mapped_column(String(128), nullable=True, index=True)
     resource_type: Mapped[str] = mapped_column(
         String(32), default="KNOWLEDGE_BASE", server_default="KNOWLEDGE_BASE"
     )
@@ -786,8 +802,13 @@ class ResourceGrantAuditRow(Base):
             name="ck_resource_grant_audit_subject_type",
         ),
         CheckConstraint(
-            "resource_type = 'KNOWLEDGE_BASE'",
+            "resource_type IN ('KNOWLEDGE_BASE', 'DATABASE_SOURCE')",
             name="ck_resource_grant_audit_resource_type",
+        ),
+        CheckConstraint(
+            "(resource_type = 'KNOWLEDGE_BASE' AND knowledge_base_id IS NOT NULL AND database_source_id IS NULL) OR "
+            "(resource_type = 'DATABASE_SOURCE' AND knowledge_base_id IS NULL AND database_source_id IS NOT NULL AND length(trim(database_source_id)) > 0)",
+            name="ck_resource_grant_audit_exact_resource",
         ),
         CheckConstraint(
             "capability = 'QUERY'",
@@ -824,7 +845,7 @@ class ResourceGrantAuditRow(Base):
     subject_type: Mapped[str] = mapped_column(String(16), index=True)
     subject_id: Mapped[str] = mapped_column(String(64), index=True)
     resource_type: Mapped[str] = mapped_column(String(32), default="KNOWLEDGE_BASE")
-    knowledge_base_id: Mapped[str] = mapped_column(
+    knowledge_base_id: Mapped[str | None] = mapped_column(
         String(64),
         ForeignKey(
             "knowledge_bases.kb_id",
@@ -833,6 +854,7 @@ class ResourceGrantAuditRow(Base):
         ),
         index=True,
     )
+    database_source_id: Mapped[str | None] = mapped_column(String(128), nullable=True, index=True)
     capability: Mapped[str] = mapped_column(String(16), default="QUERY")
     action: Mapped[str] = mapped_column(String(64), index=True)
     valid_from: Mapped[Any | None] = mapped_column(DateTime(timezone=True), nullable=True)
@@ -955,6 +977,54 @@ class ReportSnapshotRow(Base):
     is_latest: Mapped[bool] = mapped_column(Boolean, default=True, index=True)
     schema_version: Mapped[str | None] = mapped_column(String(64), nullable=True)
     snapshot_payload_json: Mapped[dict[str, Any] | None] = mapped_column(JSON, nullable=True)
+
+
+class GoalReportArtifactRow(Base):
+    """An immutable generic Goal HTML artifact; no invented period or as-of."""
+
+    __tablename__ = "goal_report_artifact_records"
+    __table_args__ = (
+        UniqueConstraint("idempotency_key", name="uq_goal_report_artifact_idempotency"),
+        UniqueConstraint(
+            "actor_id", "request_id", "report_goal_id", name="uq_goal_report_artifact_request"
+        ),
+        CheckConstraint("revision = 1", name="ck_goal_report_artifact_revision"),
+        CheckConstraint(
+            "byte_size > 0 AND byte_size <= 10485760", name="ck_goal_report_artifact_size"
+        ),
+        Index("ix_goal_report_artifact_owner_created", "actor_id", "created_at"),
+    )
+
+    report_snapshot_id: Mapped[str] = mapped_column(String(256), primary_key=True)
+    revision: Mapped[int] = mapped_column(Integer, primary_key=True)
+    actor_id: Mapped[str] = mapped_column(String(256), nullable=False)
+    request_id: Mapped[str] = mapped_column(String(256), nullable=False)
+    trace_id: Mapped[str] = mapped_column(String(256), nullable=False)
+    report_goal_id: Mapped[str] = mapped_column(String(256), nullable=False)
+    schema_version: Mapped[str] = mapped_column(String(64), nullable=False)
+    idempotency_key: Mapped[str] = mapped_column(String(64), nullable=False)
+    input_hash: Mapped[str] = mapped_column(String(64), nullable=False)
+    snapshot_payload_json: Mapped[dict[str, Any]] = mapped_column(JSON, nullable=False)
+    content_hash: Mapped[str] = mapped_column(String(64), nullable=False)
+    canonical_html: Mapped[bytes] = mapped_column(LargeBinary, nullable=False)
+    canonical_html_sha256: Mapped[str] = mapped_column(String(64), nullable=False)
+    byte_size: Mapped[int] = mapped_column(Integer, nullable=False)
+    template_id: Mapped[str] = mapped_column(String(256), nullable=False)
+    template_version: Mapped[str] = mapped_column(String(64), nullable=False)
+    renderer_version: Mapped[str] = mapped_column(String(64), nullable=False)
+    created_at: Mapped[str] = mapped_column(String(64), nullable=False)
+
+
+for _goal_report_action in ("UPDATE", "DELETE"):
+    event.listen(
+        GoalReportArtifactRow.__table__,
+        "after_create",
+        DDL(f"""CREATE TRIGGER trg_goal_report_artifacts_no_{_goal_report_action.lower()}
+        BEFORE {_goal_report_action} ON goal_report_artifact_records
+        BEGIN SELECT RAISE(ABORT, 'Goal report artifacts are immutable'); END""").execute_if(
+            dialect="sqlite"
+        ),
+    )
 
 
 class ReportSnapshotV4Row(Base):
@@ -1414,6 +1484,80 @@ class PendingRouteStateRow(Base):
     closed_at: Mapped[str | None] = mapped_column(String(64), nullable=True)
 
 
+class PendingOriginalGoalContextRow(Base):
+    """Short-lived encrypted source for one original V4 clarification chain."""
+
+    __tablename__ = "pending_original_goal_contexts"
+    __table_args__ = (
+        UniqueConstraint(
+            "original_request_id",
+            "route_plan_id",
+            "actor_id",
+            "conversation_session_id",
+            name="uq_pending_original_goal_context_chain",
+        ),
+    )
+
+    context_id: Mapped[str] = mapped_column(String(80), primary_key=True)
+    initial_pending_state_id: Mapped[str] = mapped_column(String(256), index=True)
+    original_request_id: Mapped[str] = mapped_column(String(256), index=True)
+    route_plan_id: Mapped[str] = mapped_column(String(256), index=True)
+    actor_id: Mapped[str] = mapped_column(String(256), index=True)
+    conversation_session_id: Mapped[str] = mapped_column(String(256), index=True)
+    query_envelope_hash: Mapped[str] = mapped_column(String(64))
+    scope_seal_hash: Mapped[str] = mapped_column(String(64))
+    schema_version: Mapped[str] = mapped_column(String(64))
+    key_version: Mapped[str] = mapped_column(String(32))
+    content_hash: Mapped[str] = mapped_column(String(64))
+    nonce: Mapped[bytes] = mapped_column(LargeBinary)
+    ciphertext: Mapped[bytes] = mapped_column(LargeBinary)
+    created_at: Mapped[str] = mapped_column(String(64))
+    expires_at: Mapped[str] = mapped_column(String(64), index=True)
+
+
+class GoalContinuationCheckpointRow(Base):
+    """Encrypted Execution results; Routing holds only the opaque checkpoint ID."""
+
+    __tablename__ = "goal_continuation_checkpoints"
+
+    checkpoint_id: Mapped[str] = mapped_column(String(80), primary_key=True)
+    original_request_id: Mapped[str] = mapped_column(String(256), index=True)
+    route_plan_id: Mapped[str] = mapped_column(String(256))
+    actor_id: Mapped[str] = mapped_column(String(256))
+    conversation_session_id: Mapped[str] = mapped_column(String(256))
+    authority_hash: Mapped[str] = mapped_column(String(64))
+    content_hash: Mapped[str] = mapped_column(String(64))
+    created_at: Mapped[str] = mapped_column(String(64))
+    expires_at: Mapped[str] = mapped_column(String(64), index=True)
+    nonce: Mapped[bytes] = mapped_column(LargeBinary)
+    ciphertext: Mapped[bytes] = mapped_column(LargeBinary)
+
+
+class GoalContinuationAuditRow(Base):
+    """No document text, tool payload or credentials in continuation audit."""
+
+    __tablename__ = "goal_continuation_audit"
+
+    audit_id: Mapped[str] = mapped_column(String(80), primary_key=True)
+    checkpoint_id: Mapped[str] = mapped_column(String(80), index=True)
+    actor_id: Mapped[str] = mapped_column(String(256))
+    outcome: Mapped[str] = mapped_column(String(16))
+    created_at: Mapped[str] = mapped_column(String(64))
+
+
+class PendingOriginalGoalContextAuditRow(Base):
+    """Payload-free audit of operational context reads; never a replay API."""
+
+    __tablename__ = "pending_original_goal_context_audit"
+
+    audit_id: Mapped[str] = mapped_column(String(80), primary_key=True)
+    pending_state_id: Mapped[str] = mapped_column(String(256), index=True)
+    actor_id: Mapped[str] = mapped_column(String(256), index=True)
+    outcome: Mapped[str] = mapped_column(String(16))
+    reason_code: Mapped[str] = mapped_column(String(64))
+    created_at: Mapped[str] = mapped_column(String(64), index=True)
+
+
 # ---------------------------------------------------------------------------
 # Versioned Entity Registry v1. These rows are application-control-plane
 # state only. EntitySourceBinding remains logical JSON; no physical datasource
@@ -1662,7 +1806,7 @@ class IndexVersionRow(Base):
     status: Mapped[str] = mapped_column(
         String(16), index=True
     )  # building|ready|active|retired|failed
-    embedding_fingerprint: Mapped[str] = mapped_column(String(80), default="")
+    embedding_fingerprint: Mapped[str] = mapped_column(String(256), default="")
     chunk_count: Mapped[int] = mapped_column(Integer, default=0)
     validation_json: Mapped[dict[str, Any] | None] = mapped_column(JSON, nullable=True)
     created_at: Mapped[str] = mapped_column(String(64), default="")
@@ -1920,6 +2064,29 @@ class KnowledgeBaseReleaseRow(Base):
     ready_at: Mapped[str | None] = mapped_column(String(64), nullable=True)
     retain_until: Mapped[str] = mapped_column(String(64))
     failure_code: Mapped[str | None] = mapped_column(String(128), nullable=True)
+
+
+class ReleaseBusinessDateReviewRow(Base):
+    """One immutable review payload for an exact KB Release."""
+
+    __tablename__ = "release_business_date_reviews"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["kb_id", "release_id"],
+            ["knowledge_base_releases.kb_id", "knowledge_base_releases.release_id"],
+            name="fk_release_business_date_review_release",
+            ondelete="RESTRICT",
+        ),
+    )
+
+    kb_id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    release_id: Mapped[str] = mapped_column(String(256), primary_key=True)
+    schema_version: Mapped[str] = mapped_column(String(64))
+    release_manifest_hash: Mapped[str] = mapped_column(String(64))
+    content_version_id: Mapped[str] = mapped_column(String(256))
+    content_manifest_hash: Mapped[str] = mapped_column(String(64))
+    payload_json: Mapped[dict[str, Any]] = mapped_column(JSON)
+    review_hash: Mapped[str] = mapped_column(String(64))
 
 
 class KnowledgeBaseChangeJobRow(Base):
@@ -2421,6 +2588,22 @@ _SQLITE_IMMUTABILITY_DDL: tuple[tuple[object, str], ...] = (
         """,
     ),
     (
+        ReleaseBusinessDateReviewRow.__table__,
+        """
+        CREATE TRIGGER IF NOT EXISTS trg_release_business_date_reviews_no_update
+        BEFORE UPDATE ON release_business_date_reviews
+        BEGIN SELECT RAISE(ABORT, 'release business date reviews are immutable'); END
+        """,
+    ),
+    (
+        ReleaseBusinessDateReviewRow.__table__,
+        """
+        CREATE TRIGGER IF NOT EXISTS trg_release_business_date_reviews_no_delete
+        BEFORE DELETE ON release_business_date_reviews
+        BEGIN SELECT RAISE(ABORT, 'release business date reviews are immutable'); END
+        """,
+    ),
+    (
         KnowledgeBaseChangeJobRow.__table__,
         """
         CREATE TRIGGER IF NOT EXISTS trg_kb_change_jobs_terminal_update
@@ -2473,4 +2656,216 @@ _SQLITE_IMMUTABILITY_DDL: tuple[tuple[object, str], ...] = (
 )
 
 for _table, _ddl in _SQLITE_IMMUTABILITY_DDL:
+    event.listen(_table, "after_create", DDL(_ddl).execute_if(dialect="sqlite"))
+
+
+class ModelAccessWorkspaceRow(Base):
+    __tablename__ = "model_access_workspaces"
+
+    workspace_id: Mapped[str] = mapped_column(String(128), primary_key=True)
+    data_profile_id: Mapped[str] = mapped_column(String(128), primary_key=True)
+    draft_revision: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    draft_payload: Mapped[dict[str, Any] | None] = mapped_column(JSON, nullable=True)
+    activation_revision: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    state_payload: Mapped[dict[str, Any]] = mapped_column(JSON, nullable=False)
+
+
+class ModelAccessReleaseRow(Base):
+    __tablename__ = "model_access_releases"
+
+    release_id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    workspace_id: Mapped[str] = mapped_column(String(128), nullable=False, index=True)
+    data_profile_id: Mapped[str] = mapped_column(String(128), nullable=False)
+    payload: Mapped[dict[str, Any]] = mapped_column(JSON, nullable=False)
+    created_at: Mapped[str] = mapped_column(String(40), nullable=False)
+
+
+class ModelAccessCredentialRow(Base):
+    __tablename__ = "model_access_credentials"
+    __table_args__ = (
+        UniqueConstraint("workspace_id", "data_profile_id", "connection_id", "revision"),
+    )
+
+    credential_ref: Mapped[str] = mapped_column(String(80), primary_key=True)
+    workspace_id: Mapped[str] = mapped_column(String(128), nullable=False)
+    data_profile_id: Mapped[str] = mapped_column(String(128), nullable=False)
+    connection_id: Mapped[str] = mapped_column(String(64), nullable=False)
+    revision: Mapped[int] = mapped_column(Integer, nullable=False)
+    key_id: Mapped[str] = mapped_column(String(128), nullable=False)
+    nonce: Mapped[bytes] = mapped_column(LargeBinary, nullable=False)
+    ciphertext: Mapped[bytes] = mapped_column(LargeBinary, nullable=False)
+
+
+class ModelAccessAuditRow(Base):
+    __tablename__ = "model_access_audit"
+
+    audit_id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    workspace_id: Mapped[str] = mapped_column(String(128), nullable=False, index=True)
+    data_profile_id: Mapped[str] = mapped_column(String(128), nullable=False)
+    actor_id: Mapped[str] = mapped_column(String(128), nullable=False)
+    request_id: Mapped[str] = mapped_column(String(128), nullable=False)
+    trace_id: Mapped[str] = mapped_column(String(128), nullable=False)
+    operation: Mapped[str] = mapped_column(String(40), nullable=False)
+    object_id: Mapped[str] = mapped_column(String(128), nullable=False)
+    revision: Mapped[int] = mapped_column(Integer, nullable=False)
+    reason: Mapped[str] = mapped_column(Text, nullable=False)
+    outcome: Mapped[str] = mapped_column(String(80), nullable=False, default="succeeded")
+    created_at: Mapped[str] = mapped_column(String(40), nullable=False)
+
+
+class ModelAccessObservationRow(Base):
+    __tablename__ = "model_access_observations"
+
+    workspace_id: Mapped[str] = mapped_column(String(128), primary_key=True)
+    data_profile_id: Mapped[str] = mapped_column(String(128), primary_key=True)
+    kind: Mapped[str] = mapped_column(String(20), primary_key=True)
+    observation_key: Mapped[str] = mapped_column(String(512), primary_key=True)
+    payload: Mapped[dict[str, Any]] = mapped_column(JSON, nullable=False)
+
+
+for _model_access_table in (ModelAccessReleaseRow, ModelAccessCredentialRow, ModelAccessAuditRow):
+    for _operation in ("UPDATE", "DELETE"):
+        event.listen(
+            _model_access_table.__table__,
+            "after_create",
+            DDL(
+                f"CREATE TRIGGER IF NOT EXISTS trg_{_model_access_table.__tablename__}_{_operation.lower()} "
+                f"BEFORE {_operation} ON {_model_access_table.__tablename__} "
+                "BEGIN SELECT RAISE(ABORT, 'model access history is immutable'); END"
+            ).execute_if(dialect="sqlite"),
+        )
+
+
+class NetworkPolicyStateRow(Base):
+    __tablename__ = "network_policy_state"
+
+    workspace_id: Mapped[str] = mapped_column(String(128), primary_key=True)
+    data_profile_version: Mapped[str] = mapped_column(String(256), primary_key=True)
+    revision: Mapped[int] = mapped_column(Integer, nullable=False)
+    network_cutover_at: Mapped[str | None] = mapped_column(String(40), nullable=True)
+
+
+class SessionNetworkBindingRow(Base):
+    __tablename__ = "session_network_bindings"
+
+    # Like the attachment catalog, the immutable binding survives deletion of a
+    # conversation. Reads join the owned session, so tombstones cannot authorize.
+    session_id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    workspace_id: Mapped[str] = mapped_column(String(128), nullable=False)
+    data_profile_version: Mapped[str] = mapped_column(String(256), nullable=False)
+    actor_id: Mapped[str] = mapped_column(String(128), nullable=False)
+    payload: Mapped[dict[str, Any]] = mapped_column(JSON, nullable=False)
+
+
+class SessionNetworkBindingRevisionRow(Base):
+    __tablename__ = "session_network_binding_revisions"
+
+    session_id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    revision: Mapped[int] = mapped_column(Integer, primary_key=True)
+    workspace_id: Mapped[str] = mapped_column(String(128), nullable=False)
+    data_profile_version: Mapped[str] = mapped_column(String(256), nullable=False)
+    actor_id: Mapped[str] = mapped_column(String(128), nullable=False)
+    payload: Mapped[dict[str, Any]] = mapped_column(JSON, nullable=False)
+
+
+class EgressGrantRow(Base):
+    __tablename__ = "egress_grants"
+    __table_args__ = (
+        CheckConstraint("status IN ('ACTIVE','REVOKED')", name="ck_egress_grant_status"),
+        CheckConstraint("revision >= 1", name="ck_egress_grant_revision"),
+        Index(
+            "ix_egress_grants_source",
+            "workspace_id",
+            "data_profile_version",
+            "source_kind",
+            "source_id",
+        ),
+    )
+
+    grant_id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    workspace_id: Mapped[str] = mapped_column(String(128), nullable=False)
+    data_profile_version: Mapped[str] = mapped_column(String(256), nullable=False)
+    source_kind: Mapped[str] = mapped_column(String(20), nullable=False)
+    source_id: Mapped[str] = mapped_column(String(256), nullable=False)
+    payload: Mapped[dict[str, Any]] = mapped_column(JSON, nullable=False)
+    status: Mapped[str] = mapped_column(String(10), nullable=False)
+    revision: Mapped[int] = mapped_column(Integer, nullable=False)
+    revoked_by: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    revoked_at: Mapped[str | None] = mapped_column(String(40), nullable=True)
+
+
+class NetworkTurnAdmissionRow(Base):
+    __tablename__ = "network_turn_admissions"
+    __table_args__ = (Index("ix_network_turn_session", "session_id", "request_id"),)
+
+    workspace_id: Mapped[str] = mapped_column(String(128), primary_key=True)
+    data_profile_version: Mapped[str] = mapped_column(String(256), primary_key=True)
+    request_id: Mapped[str] = mapped_column(String(128), primary_key=True)
+    source_id: Mapped[str] = mapped_column(String(256), primary_key=True)
+    source_version: Mapped[str] = mapped_column(String(256), primary_key=True)
+    session_id: Mapped[str] = mapped_column(String(64), nullable=False)
+    actor_id: Mapped[str] = mapped_column(String(128), nullable=False)
+    payload: Mapped[dict[str, Any]] = mapped_column(JSON, nullable=False)
+
+
+class NetworkPolicyAuditRow(Base):
+    __tablename__ = "network_policy_audit"
+
+    event_id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    workspace_id: Mapped[str] = mapped_column(String(128), nullable=False)
+    data_profile_version: Mapped[str] = mapped_column(String(256), nullable=False)
+    actor_id: Mapped[str] = mapped_column(String(128), nullable=False)
+    request_id: Mapped[str] = mapped_column(String(128), nullable=False)
+    trace_id: Mapped[str] = mapped_column(String(128), nullable=False)
+    operation: Mapped[str] = mapped_column(String(64), nullable=False)
+    object_id: Mapped[str] = mapped_column(String(256), nullable=False)
+    policy_revision: Mapped[int] = mapped_column(Integer, nullable=False)
+    outcome: Mapped[str] = mapped_column(String(80), nullable=False)
+    created_at: Mapped[str] = mapped_column(String(40), nullable=False)
+
+
+_NETWORK_POLICY_DDL = []
+for _network_table in (
+    SessionNetworkBindingRow,
+    SessionNetworkBindingRevisionRow,
+    NetworkTurnAdmissionRow,
+    NetworkPolicyAuditRow,
+):
+    for _operation in ("UPDATE", "DELETE"):
+        _NETWORK_POLICY_DDL.append(
+            (
+                _network_table.__table__,
+                f"CREATE TRIGGER IF NOT EXISTS trg_{_network_table.__tablename__}_{_operation.lower()} "
+                f"BEFORE {_operation} ON {_network_table.__tablename__} "
+                "BEGIN SELECT RAISE(ABORT, 'network policy history is immutable'); END",
+            )
+        )
+_NETWORK_POLICY_DDL.extend(
+    (
+        (
+            NetworkPolicyStateRow.__table__,
+            "CREATE TRIGGER IF NOT EXISTS trg_network_policy_cutover_immutable "
+            "BEFORE UPDATE OF network_cutover_at ON network_policy_state "
+            "WHEN OLD.network_cutover_at IS NOT NULL AND NEW.network_cutover_at IS NOT OLD.network_cutover_at "
+            "BEGIN SELECT RAISE(ABORT, 'network cutover is immutable'); END",
+        ),
+        (
+            NetworkPolicyStateRow.__table__,
+            "CREATE TRIGGER IF NOT EXISTS trg_network_policy_state_no_delete BEFORE DELETE ON network_policy_state "
+            "BEGIN SELECT RAISE(ABORT, 'network policy state cannot be deleted'); END",
+        ),
+        (
+            EgressGrantRow.__table__,
+            "CREATE TRIGGER IF NOT EXISTS trg_egress_grants_identity_immutable "
+            "BEFORE UPDATE OF payload,workspace_id,data_profile_version,source_kind,source_id,grant_id ON egress_grants "
+            "BEGIN SELECT RAISE(ABORT, 'egress grant identity is immutable'); END",
+        ),
+        (
+            EgressGrantRow.__table__,
+            "CREATE TRIGGER IF NOT EXISTS trg_egress_grants_no_delete BEFORE DELETE ON egress_grants "
+            "BEGIN SELECT RAISE(ABORT, 'egress grant history cannot be deleted'); END",
+        ),
+    )
+)
+for _table, _ddl in _NETWORK_POLICY_DDL:
     event.listen(_table, "after_create", DDL(_ddl).execute_if(dialect="sqlite"))

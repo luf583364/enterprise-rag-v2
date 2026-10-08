@@ -1,0 +1,273 @@
+"""Model input provenance from the single owned history read and Evidence handoff."""
+
+from collections.abc import Callable
+from hashlib import sha256
+from threading import Lock
+
+from pydantic import Field, ValidationError
+
+from app.application.model_evidence_scope import current_model_evidence
+from app.application.model_request_runtime import ModelCallSources
+from app.application.network_policy_service import NetworkPolicyError
+from app.application.network_source_service import NetworkSourceService
+from app.application.server_memory_service import PreparedServerMemory
+from app.domain.agent_run.evidence import GovernedEvidenceBundle
+from app.domain.context.session_store import StoredConversationMessage
+from app.domain.context.temporary_attachment_scope import TemporaryAttachmentManifestBindingV1
+from app.domain.model_access.contracts import ModelAccessDTO
+from app.domain.network_policy.contracts import (
+    ResolvedNetworkContextV1,
+    SourceAuthorizationV1,
+    SourceVersionRefV1,
+)
+from app.domain.retrieval.evidence import EvidencePack
+from app.schemas.chat import ChatTurn
+from app.schemas.events import TableEvent
+
+
+NETWORK_MESSAGE_SOURCES_KEY = "_network_model_sources"
+
+
+class StoredModelSourcesV1(ModelAccessDTO):
+    schema_version: str = Field(
+        default="stored-model-sources.v1", pattern=r"^stored-model-sources\.v1$"
+    )
+    context: ResolvedNetworkContextV1
+    content_hash: str = Field(pattern=r"^[0-9a-f]{64}$")
+    sources: ModelCallSources
+
+
+def message_source(message: StoredConversationMessage) -> SourceVersionRefV1:
+    return SourceVersionRefV1(
+        kind="conversation_turn",
+        source_id=message.message_id,
+        version="conversation-message.v1",
+        content_hash=sha256(message.content.encode()).hexdigest(),
+    )
+
+
+def _merge(*groups: ModelCallSources) -> ModelCallSources:
+    values = {}
+    for name in ModelCallSources.model_fields:
+        unique = {}
+        for group in groups:
+            for item in getattr(group, name):
+                unique[item.model_dump_json()] = item
+        values[name] = tuple(unique.values())
+    return ModelCallSources(**values)
+
+
+class ChatModelSources:
+    def __init__(
+        self,
+        context: ResolvedNetworkContextV1,
+        prepared: PreparedServerMemory,
+        sources: NetworkSourceService,
+        *,
+        require_owned: Callable[[], None],
+        attachments: tuple[TemporaryAttachmentManifestBindingV1, ...] = (),
+    ):
+        if prepared.mode != "primary" or prepared.user_message is None:
+            raise NetworkPolicyError("network_context_required", 409)
+        user = prepared.user_message
+        if (
+            user.role != "user"
+            or user.delivery_status != "pending"
+            or user.content != prepared.request.message
+            or prepared.request.session_id != context.conversation_session_id
+            or user.ordinal != prepared.user_revision
+            or not prepared.correlation_id
+            or user.idempotency_key != f"turn:{prepared.correlation_id}:user"
+        ):
+            raise NetworkPolicyError("network_context_required", 409)
+        self.context, self.sources, self.require_owned = context, sources, require_owned
+        self._attachment_bindings = attachments
+        self._lock = Lock()
+        saved_by_message = {}
+        history_start = 0
+        for index, message in enumerate(prepared.history_messages):
+            if message.role != "assistant":
+                continue
+            source = message_source(message)
+            try:
+                saved = StoredModelSourcesV1.model_validate(
+                    (message.structured_result or {}).get(NETWORK_MESSAGE_SOURCES_KEY)
+                )
+            except ValidationError:
+                history_start = index + 1
+                continue
+            old = saved.context
+            if (
+                saved.content_hash != source.content_hash
+                or old.conversation_session_id != context.conversation_session_id
+                or old.actor_id != context.actor_id
+                or old.workspace_id != context.workspace_id
+                or old.data_profile_version != context.data_profile_version
+            ):
+                raise NetworkPolicyError("network_context_changed", 409)
+            if (
+                old.network_binding_revision != context.network_binding_revision
+                or old.recipient_set_hash != context.recipient_set_hash
+            ):
+                history_start = index + 1
+                continue
+            saved_by_message[message.message_id] = saved
+        # An explicit file analysis is self-contained. Reusing prior chat turns
+        # here can add unrelated old-file provenance to the new model call.
+        history = () if attachments else prepared.history_messages[history_start:]
+        self.safe_history = [ChatTurn(role=item.role, content=item.content) for item in history]
+        messages = (*history, prepared.user_message)
+        roots, facts, inherited = [], [], []
+        for message in messages:
+            if (
+                message.session_id != context.conversation_session_id
+                or message.actor_id != context.actor_id
+            ):
+                raise NetworkPolicyError("source_not_readable")
+            source = message_source(message)
+            parents = ()
+            if message.role == "assistant":
+                saved = saved_by_message[message.message_id]
+                parents = saved.sources.input_sources
+                inherited.append(saved.sources)
+            roots.append(source)
+            facts.append(
+                SourceAuthorizationV1(
+                    source=source,
+                    in_request_scope=True,
+                    currently_readable=True,
+                    lineage_resolved=True,
+                    parents=parents,
+                )
+            )
+        self.base = _merge(
+            ModelCallSources(
+                input_sources=tuple(roots),
+                conversation_sources=tuple(facts),
+            ),
+            *inherited,
+        )
+        self.observed = self.base
+        self.user_source = message_source(prepared.user_message)
+
+    def _evidence(
+        self, pack: EvidencePack | None, bundle: GovernedEvidenceBundle | None
+    ) -> ModelCallSources:
+        roots, facts, lineages, bindings = [], [], [], []
+        if bundle is not None and (
+            bundle.request_ref.request_id != self.context.request_id
+            or bundle.request_ref.actor_id != self.context.actor_id
+            or bundle.runtime_ref.release_id != self.context.release_id
+            or bundle.runtime_ref.runtime_data_profile_version != self.context.data_profile_version
+            or bundle.runtime_ref.source_binding_version != self.context.source_binding_version
+        ):
+            raise NetworkPolicyError("network_context_changed", 409)
+        if pack is not None:
+            for item in pack.items:
+                if item.knowledge_base_lineage is None:
+                    raise NetworkPolicyError("source_lineage_unresolved")
+                lineages.append(item.knowledge_base_lineage)
+        for item in bundle.items if bundle is not None else ():
+            content = item.candidate.content
+            if content.content_kind == "document_support":
+                if content.knowledge_base_lineage is None:
+                    raise NetworkPolicyError("source_lineage_unresolved")
+                lineages.append(content.knowledge_base_lineage)
+            elif content.content_kind in {
+                "attachment_chunk_support",
+                "attachment_retrieved_chunk_support",
+            }:
+                binding = next(
+                    (
+                        entry
+                        for entry in self._attachment_bindings
+                        if entry.attachment_ref == content.attachment_ref
+                        and entry.content_hash == content.source_content_hash
+                        and entry.manifest_hash == content.manifest_hash
+                    ),
+                    None,
+                )
+                if binding is None:
+                    raise NetworkPolicyError("source_lineage_unresolved")
+                bindings.append(binding)
+                roots.append(self.sources.attachment_source(binding))
+            elif content.content_kind in {"business_record", "metric_observation"}:
+                source = SourceVersionRefV1(
+                    kind="database_record",
+                    source_id=item.evidence_id,
+                    version=bundle.runtime_ref.release_id,
+                    content_hash=sha256(content.model_dump_json().encode()).hexdigest(),
+                )
+                roots.append(source)
+                facts.append(
+                    SourceAuthorizationV1(
+                        source=source,
+                        in_request_scope=True,
+                        currently_readable=True,
+                        lineage_resolved=True,
+                    )
+                )
+            else:
+                raise NetworkPolicyError("source_lineage_unresolved")
+        for lineage in lineages:
+            roots.append(self.sources.document_source(lineage, actor_id=self.context.actor_id))
+        if not roots:
+            return self.base
+        return _merge(
+            self.base,
+            ModelCallSources(
+                input_sources=tuple(roots),
+                document_lineages=tuple(lineages),
+                attachment_bindings=tuple(bindings),
+                conversation_sources=tuple(facts),
+            ),
+        )
+
+    def observe_bundle(self, bundle: GovernedEvidenceBundle) -> None:
+        selected = self._evidence(None, bundle)
+        with self._lock:
+            self.observed = _merge(self.observed, selected)
+
+    def for_model(self, purpose: str, evidence: EvidencePack | None) -> ModelCallSources:
+        self.require_owned()
+        bundle = current_model_evidence()
+        if purpose in {"knowledge_base_rerank", "knowledge_base_profile"}:
+            raise NetworkPolicyError("source_lineage_unresolved")
+        selected = self._evidence(evidence, bundle)
+        with self._lock:
+            self.observed = _merge(self.observed, selected)
+        return selected
+
+    def observe_event(self, event) -> None:
+        # Only typed source metadata establishes a database origin. An older
+        # table without provenance stays unresolved when reused as model input.
+        if isinstance(event, TableEvent):
+            content_hash = sha256(event.model_dump_json().encode()).hexdigest()
+            source = SourceVersionRefV1(
+                kind="database_record" if event.source is not None else "conversation_turn",
+                source_id=f"table:{content_hash}",
+                version=self.context.release_id,
+                content_hash=content_hash,
+            )
+            fact = SourceAuthorizationV1(
+                source=source,
+                in_request_scope=True,
+                currently_readable=True,
+                lineage_resolved=event.source is not None,
+            )
+            with self._lock:
+                self.observed = _merge(
+                    self.observed,
+                    ModelCallSources(
+                        input_sources=(source,),
+                        conversation_sources=(fact,),
+                    ),
+                )
+
+    def completed_sources(self, content: str) -> dict:
+        self.require_owned()
+        return StoredModelSourcesV1(
+            context=self.context,
+            content_hash=sha256(content.encode()).hexdigest(),
+            sources=self.observed,
+        ).model_dump(mode="json")

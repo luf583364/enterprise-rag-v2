@@ -166,21 +166,24 @@ function kbHealthTone(status: KbHealthStatus): "success" | "info" | "warning" | 
       </section>
 
       <section class="row-3">
-        <article class="panel">
+        <article class="panel anomalies-panel">
           <header class="panel-head">
             <h3>异常 Trace</h3>
             <RouterLink to="/admin/traces">查看全部</RouterLink>
           </header>
-          <ul v-if="payload.anomalies.length" class="mini-list">
-            <li v-for="item in payload.anomalies.slice(0, 4)" :key="item.request_id">
-              <div class="mini-row">
-                <span class="route-pill">{{ item.route }}</span>
-                <span class="mini-title">{{ item.refused ? "已拒答" : `${item.latency_ms} ms` }}</span>
-              </div>
-              <p>{{ item.answer_preview }}</p>
-              <time>{{ formatTime(item.ts) }}</time>
-            </li>
-          </ul>
+          <div v-if="payload.anomalies.length" class="anomaly-table-wrap">
+            <table class="anomaly-table" aria-label="异常请求记录">
+              <thead><tr><th scope="col">路由</th><th scope="col">返回摘要</th><th scope="col">状态 / 耗时</th><th scope="col">时间</th></tr></thead>
+              <tbody>
+                <tr v-for="item in payload.anomalies.slice(0, 4)" :key="item.request_id">
+                  <td><span class="route-pill">{{ item.route }}</span></td>
+                  <td class="anomaly-summary">{{ item.answer_preview }}</td>
+                  <td>{{ item.refused ? "已拒答" : `${item.latency_ms} ms` }}</td>
+                  <td><time>{{ formatTime(item.ts) }}</time></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
           <p v-else class="muted">近期没有异常请求。</p>
         </article>
 
@@ -227,6 +230,7 @@ function kbHealthTone(status: KbHealthStatus): "success" | "info" | "warning" | 
 .overview-page {
   width: 100%;
   margin: 0 auto;
+  container-type: inline-size;
 }
 
 .overview-intro {
@@ -261,8 +265,52 @@ function kbHealthTone(status: KbHealthStatus): "success" | "info" | "warning" | 
 .kpis {
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: var(--console-section-gap);
+  gap: 0;
   margin-bottom: 0;
+  overflow: hidden;
+  border: 1px solid var(--console-border);
+  border-radius: var(--console-card-radius);
+  background: var(--console-card-bg);
+}
+.kpis :deep(.metric),
+.kpis :deep(.metric:hover) {
+  min-height: 112px;
+  padding: 20px 18px;
+  border: 0;
+  border-right: 1px solid var(--console-border);
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  transform: none;
+}
+.kpis :deep(.metric:last-child) {
+  border-right: 0;
+}
+.kpis :deep(.metric::before) {
+  content: none;
+}
+.kpis :deep(.ic),
+.kpis :deep(.metric:hover .ic) {
+  width: 22px;
+  height: 22px;
+  background: transparent;
+  box-shadow: none;
+  transform: none;
+}
+.kpis :deep(.tone-blue .ic) {
+  color: var(--console-primary-ink);
+}
+.kpis :deep(.value),
+.kpis :deep(.metric:hover .value) {
+  margin-top: 10px;
+  color: var(--console-text-primary);
+  font-family: var(--font-display);
+  font-size: clamp(26px, 2.2vw, 34px);
+  font-weight: 650;
+}
+.overview-analytics :deep(.chart-head h3) {
+  font-family: var(--font-display);
+  font-size: 20px;
 }
 .row-2 {
   display: grid;
@@ -276,9 +324,44 @@ function kbHealthTone(status: KbHealthStatus): "success" | "info" | "warning" | 
 }
 .row-3 {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--console-section-gap);
   align-items: start;
+}
+.anomalies-panel {
+  grid-column: 1 / -1;
+}
+.anomaly-table-wrap {
+  overflow-x: auto;
+  border: 1px solid var(--console-border);
+  border-radius: 9px;
+}
+.anomaly-table {
+  width: 100%;
+  min-width: 560px;
+  border-collapse: collapse;
+  text-align: left;
+  font-size: 12px;
+}
+.anomaly-table th {
+  padding: 12px 14px;
+  background: var(--c-surface-2);
+  color: var(--console-text-secondary);
+  font-weight: 650;
+}
+.anomaly-table td {
+  padding: 13px 14px;
+  border-top: 1px solid var(--console-border);
+  color: var(--console-text-secondary);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.anomaly-table .anomaly-summary {
+  min-width: 190px;
+  max-width: 520px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 1.65;
 }
 .panel {
   min-width: 0;
@@ -301,12 +384,13 @@ function kbHealthTone(status: KbHealthStatus): "success" | "info" | "warning" | 
 }
 .panel-head h3 {
   margin: 0;
-  font-size: 14px;
+  font-family: var(--font-display);
+  font-size: 20px;
   font-weight: 600;
   color: var(--console-text-primary);
 }
 .panel-head a {
-  color: var(--console-primary);
+  color: var(--console-primary-ink);
   font-size: 12px;
   font-weight: 600;
   text-decoration: none;
@@ -341,7 +425,7 @@ function kbHealthTone(status: KbHealthStatus): "success" | "info" | "warning" | 
 }
 .ghost:hover {
   background: var(--console-primary-soft);
-  color: var(--console-primary);
+  color: var(--console-primary-ink);
 }
 .mini-list {
   display: grid;
@@ -354,10 +438,8 @@ function kbHealthTone(status: KbHealthStatus): "success" | "info" | "warning" | 
 .mini-list li {
   min-width: 0;
   overflow: hidden;
-  border: 1px solid var(--console-border);
-  border-radius: 8px;
-  background: #fbfaf5;
-  padding: 8px 10px;
+  border-top: 1px solid var(--console-border);
+  padding: 12px 0;
 }
 .mini-row {
   display: flex;
@@ -382,7 +464,7 @@ function kbHealthTone(status: KbHealthStatus): "success" | "info" | "warning" | 
   height: 18px;
   border-radius: 999px;
   background: var(--console-primary-soft);
-  color: var(--console-primary);
+  color: var(--console-primary-ink);
   padding: 0 8px;
   font-size: 11px;
   font-weight: 600;
@@ -413,9 +495,15 @@ function kbHealthTone(status: KbHealthStatus): "success" | "info" | "warning" | 
   font-size: 13px;
   line-height: 1.7;
 }
-@media (max-width: 1200px) {
+@container (max-width: 1040px) {
   .kpis {
     grid-template-columns: repeat(2, 1fr);
+  }
+  .kpis :deep(.metric) {
+    border-bottom: 1px solid var(--console-border);
+  }
+  .kpis :deep(.metric:nth-child(even)) {
+    border-right: 0;
   }
   .row-2,
   .row-3 {
@@ -423,11 +511,19 @@ function kbHealthTone(status: KbHealthStatus): "success" | "info" | "warning" | 
   }
 }
 
-@media (min-width: 1680px) {
-  .row-2 {
-    grid-template-columns: minmax(0, 1.7fr) minmax(460px, 0.9fr);
+@container (max-width: 620px) {
+  .kpis {
+    grid-template-columns: 1fr;
   }
+  .kpis :deep(.metric) {
+    border-right: 0;
+  }
+  .kpis :deep(.metric:last-child) {
+    border-bottom: 0;
+  }
+}
 
+@media (min-width: 1680px) {
   .panel {
     padding: 18px 20px;
   }

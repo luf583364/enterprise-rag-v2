@@ -2,11 +2,14 @@
 
 from __future__ import annotations
 
+from typing import Literal
+
 from app.core.app_config import AppConfig, get_app_config
 from app.core.config import Settings
 from app.domain.agent_run.attachment_semantic_analysis_ports import (
     AttachmentSemanticCompletionPort,
 )
+from app.domain.agent_run.knowledge_semantic_analysis_ports import KnowledgeSemanticCompletionPort
 from app.domain.agent_run.understanding import SemanticUnderstander
 from app.domain.context.decomposer import LlmQuestionDecomposer, QuestionDecomposer
 from app.domain.context.rewriter import (
@@ -25,7 +28,9 @@ from app.infrastructure.llm.generator import (
 from app.infrastructure.llm.attachment_semantic_completion import (
     GLMAttachmentSemanticCompletion,
 )
+from app.infrastructure.llm.knowledge_semantic_completion import GLMKnowledgeSemanticCompletion
 from app.infrastructure.llm.workspace_intent import GeneratorWorkspaceIntentFallback
+from app.infrastructure.llm.model_runtime_scope import PurposeModelProxy
 
 
 def build_llm_generator(
@@ -33,6 +38,8 @@ def build_llm_generator(
 ) -> Generator | None:
     """Return GLM-primary/Ollama-fallback generator when configured."""
 
+    if settings.flags.network_modes_v1:
+        return PurposeModelProxy("answer")
     if settings.app_env == "test":
         return None
 
@@ -46,8 +53,8 @@ def build_llm_generator(
     if bool(cfg.get("enable_fallback", True)) and "ollama" in provider_order:
         fallback = _build_ollama(cfg.get("ollama", {}))
     if fallback:
-        return FallbackGenerator(primary, fallback)
-    return primary
+        return PurposeModelProxy("answer", FallbackGenerator(primary, fallback))
+    return PurposeModelProxy("answer", primary)
 
 
 def build_question_decomposer(
@@ -61,6 +68,8 @@ def build_question_decomposer(
     chat_service keeps the single-question path.
     """
 
+    if settings.flags.network_modes_v1:
+        return LlmQuestionDecomposer(PurposeModelProxy("question_decompose"))
     if settings.app_env == "test":
         return None
     cfg = (app_config or get_app_config()).llm
@@ -70,6 +79,8 @@ def build_question_decomposer(
     glm_cfg = dict(cfg.get("glm", {}))
     glm_cfg["model"] = str(glm_cfg.get("decompose_model") or "glm-4.5")
     generator = _build_glm(glm_cfg)
+    if generator is not None:
+        generator = PurposeModelProxy("question_decompose", generator)
     if generator is None:
         return None
     return LlmQuestionDecomposer(generator)
@@ -86,6 +97,8 @@ def build_query_rewriter(
     not configured, in which case the deterministic resolver rules stand alone.
     """
 
+    if settings.flags.network_modes_v1:
+        return LlmQueryRewriter(PurposeModelProxy("query_rewrite"))
     if settings.app_env == "test":
         return None
     cfg = (app_config or get_app_config()).llm
@@ -97,6 +110,8 @@ def build_query_rewriter(
     glm_cfg["max_tokens"] = int(glm_cfg.get("rewrite_max_tokens") or 256)
     glm_cfg["timeout_seconds"] = int(glm_cfg.get("rewrite_timeout_seconds") or 15)
     generator = _build_glm(glm_cfg)
+    if generator is not None:
+        generator = PurposeModelProxy("query_rewrite", generator)
     if generator is None:
         return None
     return LlmQueryRewriter(generator)
@@ -107,6 +122,8 @@ def build_conversation_title_generator(
 ) -> Generator | None:
     """Build the existing small GLM model with a tight title-only budget."""
 
+    if settings.flags.network_modes_v1:
+        return PurposeModelProxy("conversation_title")
     if settings.app_env == "test":
         return None
     cfg = (app_config or get_app_config()).llm
@@ -122,7 +139,8 @@ def build_conversation_title_generator(
     glm_cfg["max_chars"] = 4_000
     glm_cfg["thinking_type"] = "disabled"
     glm_cfg["response_format"] = "json_object"
-    return _build_glm(glm_cfg)
+    generator = _build_glm(glm_cfg)
+    return PurposeModelProxy("conversation_title", generator) if generator is not None else None
 
 
 def build_attachment_semantic_completion(
@@ -136,6 +154,9 @@ def build_attachment_semantic_completion(
     caller so the attachment primary chain can fail closed.
     """
 
+    flags = getattr(settings, "flags", None)
+    if flags is not None and getattr(flags, "network_modes_v1", False):
+        return PurposeModelProxy("attachment_analysis")
     if settings.app_env == "test":
         return None
     cfg = (app_config or get_app_config()).llm
@@ -176,14 +197,70 @@ def build_attachment_semantic_completion(
         thinking_type=str(glm_cfg.get("attachment_semantic_thinking_type") or "disabled"),
         response_format="json_object",
     )
-    return GLMAttachmentSemanticCompletion(config, max_prompt_chars=max_prompt_chars)
+    return PurposeModelProxy(
+        "attachment_analysis",
+        GLMAttachmentSemanticCompletion(config, max_prompt_chars=max_prompt_chars),
+    )
+
+
+def build_knowledge_semantic_completion(
+    settings: Settings,
+    app_config: AppConfig | None = None,
+) -> KnowledgeSemanticCompletionPort | None:
+    """Use the configured GLM endpoint for bounded knowledge proposal/verification.
+
+    Test mode never constructs a real provider. Provider absence is explicit;
+    neither another model provider nor the legacy generator is tried.
+    """
+    if bool(getattr(getattr(settings, "flags", None), "network_modes_v1", False)):
+        return PurposeModelProxy("knowledge_analysis")
+    if settings.app_env == "test":
+        return None
+    cfg = (app_config or get_app_config()).llm
+    if "glm" not in [str(item).lower() for item in cfg.get("provider_order", [])]:
+        return None
+    glm_cfg = dict(cfg.get("glm", {}))
+    api_key = str(glm_cfg.get("api_key") or "").strip()
+    model = (
+        glm_cfg.get("knowledge_semantic_model")
+        or glm_cfg.get("understanding_model")
+        or glm_cfg.get("model")
+    )
+    if not api_key or not model:
+        return None
+    max_prompt_chars = int(
+        _configured_value(glm_cfg, "knowledge_semantic_max_prompt_chars", 65_536)
+    )
+    config = GLMConfig(
+        api_key=api_key,
+        model=str(model),
+        base_url=str(glm_cfg.get("base_url") or "https://open.bigmodel.cn/api/paas/v4"),
+        timeout_seconds=int(_configured_value(glm_cfg, "knowledge_semantic_timeout_seconds", 60)),
+        retry_times=0,
+        temperature=0.0,
+        max_tokens=1,
+        max_chars=max_prompt_chars,
+        thinking_type="disabled",
+        response_format="json_object",
+    )
+    return PurposeModelProxy(
+        "knowledge_analysis",
+        GLMKnowledgeSemanticCompletion(config, max_prompt_chars=max_prompt_chars),
+    )
 
 
 def build_semantic_understander(
-    settings: Settings, app_config: AppConfig | None = None
+    settings: Settings,
+    app_config: AppConfig | None = None,
+    *,
+    contract_version: Literal["v1", "v2"] = "v1",
 ) -> SemanticUnderstander | None:
     """Build the dedicated, non-executable Query Routing understanding brain."""
 
+    if settings.flags.network_modes_v1:
+        return LlmSemanticUnderstander(
+            PurposeModelProxy("query_understanding"), contract_version=contract_version
+        )
     if settings.app_env == "test":
         return None
     cfg = (app_config or get_app_config()).llm
@@ -204,9 +281,11 @@ def build_semantic_understander(
     glm_cfg["thinking_type"] = str(glm_cfg.get("understanding_thinking_type") or "disabled")
     glm_cfg["response_format"] = "json_object"
     generator = _build_glm(glm_cfg)
+    if generator is not None:
+        generator = PurposeModelProxy("query_understanding", generator)
     if generator is None:
         return None
-    return LlmSemanticUnderstander(generator)
+    return LlmSemanticUnderstander(generator, contract_version=contract_version)
 
 
 def build_knowledge_base_rerank_generator(
@@ -214,6 +293,8 @@ def build_knowledge_base_rerank_generator(
 ) -> Generator | None:
     """Build the dedicated JSON-only model used after authorized Profile recall."""
 
+    if settings.flags.network_modes_v1:
+        return PurposeModelProxy("knowledge_base_rerank")
     if settings.app_env == "test":
         return None
     cfg = (app_config or get_app_config()).llm
@@ -233,7 +314,8 @@ def build_knowledge_base_rerank_generator(
     glm_cfg["max_chars"] = _configured_value(glm_cfg, "knowledge_base_rerank_max_chars", 16_000)
     glm_cfg["thinking_type"] = "disabled"
     glm_cfg["response_format"] = "json_object"
-    return _build_glm(glm_cfg)
+    generator = _build_glm(glm_cfg)
+    return PurposeModelProxy("knowledge_base_rerank", generator) if generator is not None else None
 
 
 def build_knowledge_base_profile_generator(
@@ -241,6 +323,8 @@ def build_knowledge_base_profile_generator(
 ) -> Generator | None:
     """Build the bounded JSON-only model for an unapproved profile suggestion."""
 
+    if settings.flags.network_modes_v1:
+        return PurposeModelProxy("knowledge_base_profile")
     if settings.app_env == "test":
         return None
     cfg = (app_config or get_app_config()).llm
@@ -263,7 +347,8 @@ def build_knowledge_base_profile_generator(
     glm_cfg["max_chars"] = _configured_value(glm_cfg, "knowledge_base_profile_max_chars", 24_000)
     glm_cfg["thinking_type"] = "disabled"
     glm_cfg["response_format"] = "json_object"
-    return _build_glm(glm_cfg)
+    generator = _build_glm(glm_cfg)
+    return PurposeModelProxy("knowledge_base_profile", generator) if generator is not None else None
 
 
 def build_workspace_intent_fallback(
@@ -271,6 +356,8 @@ def build_workspace_intent_fallback(
 ) -> GeneratorWorkspaceIntentFallback | None:
     """Build the small JSON-only workspace classifier used after strong rules."""
 
+    if settings.flags.network_modes_v1:
+        return GeneratorWorkspaceIntentFallback(PurposeModelProxy("workspace_intent"))
     if settings.app_env == "test":
         return None
     app_cfg = app_config or get_app_config()
@@ -290,6 +377,8 @@ def build_workspace_intent_fallback(
     glm_cfg["max_tokens"] = int(route_cfg.get("llm_max_tokens") or 192)
     glm_cfg["timeout_seconds"] = int(route_cfg.get("llm_timeout_seconds") or 3)
     generator = _build_glm(glm_cfg)
+    if generator is not None:
+        generator = PurposeModelProxy("workspace_intent", generator)
     if generator is None:
         return None
     return GeneratorWorkspaceIntentFallback(

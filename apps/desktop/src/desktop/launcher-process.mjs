@@ -12,7 +12,7 @@ export class LauncherProcessError extends Error {
   }
 }
 
-export function startLauncherProcess({ repoRoot, onEvent, onLog, environment = process.env }) {
+export function startLauncherProcess({ repoRoot, onEvent, onLog, restartApi = false, environment = process.env }) {
   const scriptPath = path.join(repoRoot, "start-dev.ps1");
   const powershellPath = path.join(
     environment.SystemRoot || "C:\\Windows",
@@ -32,6 +32,7 @@ export function startLauncherProcess({ repoRoot, onEvent, onLog, environment = p
       "-LauncherMode",
       "-StructuredOutput",
       "-NoBrowser",
+      ...(restartApi ? ["-RestartApi"] : []),
     ],
     {
       cwd: repoRoot,
@@ -44,6 +45,7 @@ export function startLauncherProcess({ repoRoot, onEvent, onLog, environment = p
   let lastEvent = null;
   let readySeen = false;
   let settled = false;
+  let exitDrainTimer = null;
   const eventSequence = new LauncherEventSequence();
 
   const completion = new Promise((resolve, reject) => {
@@ -81,9 +83,12 @@ export function startLauncherProcess({ repoRoot, onEvent, onLog, environment = p
       );
     });
 
-    child.once("close", (code) => {
+    function finish(code) {
+      clearTimeout(exitDrainTimer);
       stdout.close();
       stderr.close();
+      child.stdout.destroy();
+      child.stderr.destroy();
       if (settled) return;
       settled = true;
       if (code === 0 && readySeen) {
@@ -95,6 +100,14 @@ export function startLauncherProcess({ repoRoot, onEvent, onLog, environment = p
           ? lastEvent
           : fallbackErrorEvent("ENVIRONMENT_ERROR", `开发环境协调进程退出（代码 ${code ?? "未知"}）`);
       reject(new LauncherProcessError(event));
+    }
+
+    child.once("close", finish);
+    child.once("exit", (code) => {
+      // Windows service descendants can retain inherited pipe handles after
+      // PowerShell exits. Allow final output to drain, then release the pipes.
+      // Success still requires both exit code zero and the validated READY event.
+      exitDrainTimer = setTimeout(() => finish(code), 1000);
     });
   });
 

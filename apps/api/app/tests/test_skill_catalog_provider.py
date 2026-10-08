@@ -24,6 +24,11 @@ def test_builtin_catalog_is_fixed_e0_and_exactly_closed_over_its_manifest() -> N
     assert manifest.effect_class == "E0_READ_ONLY"
     assert manifest.owning_layer == "execution"
     assert manifest.required_functional_permission_ids == ("knowledge.query.execute",)
+    assert manifest.revision == 3
+    assert manifest.skill_version == "1.2.0"
+    assert manifest.budget_ceiling.max_calls == 3
+    assert manifest.budget_ceiling.max_elapsed_ms == 60_000
+    assert release.revision == 3
 
 
 def test_builtin_catalog_never_falls_back_from_an_unknown_exact_pin() -> None:

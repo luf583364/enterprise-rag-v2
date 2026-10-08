@@ -179,7 +179,7 @@ header p:last-child {
   font-size: 12px;
 }
 .eyebrow {
-  color: var(--console-primary);
+  color: var(--console-primary-ink);
   font-size: 10px;
   font-weight: 800;
   letter-spacing: 0.12em;
@@ -229,7 +229,7 @@ textarea:focus {
   display: flex;
   align-items: center;
   gap: 8px;
-  color: var(--console-primary);
+  color: var(--console-primary-ink);
 }
 .preview > div span {
   color: var(--console-text-muted);
@@ -247,7 +247,7 @@ textarea:focus {
   padding: 5px 8px;
   border-radius: 7px;
   background: var(--console-primary-soft);
-  color: var(--console-primary);
+  color: var(--console-primary-ink);
   font-size: 11px;
 }
 .preview li.more,
@@ -262,7 +262,7 @@ aside {
   padding: 11px 12px;
   border-radius: 9px;
   background: var(--console-primary-soft);
-  color: var(--console-primary);
+  color: var(--console-primary-ink);
   font-size: 11px;
   line-height: 1.6;
 }
@@ -303,7 +303,7 @@ footer {
 .primary {
   border: 0;
   background: var(--console-primary);
-  color: #fff;
+  color: var(--c-on-brand);
 }
 .primary:disabled {
   opacity: 0.45;

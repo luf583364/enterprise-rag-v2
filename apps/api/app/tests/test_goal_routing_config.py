@@ -55,10 +55,8 @@ def test_query_routing_flags_are_on_locally_and_safe_in_every_mirror() -> None:
     for env_name, field_name in _FLAGS.items():
         assert example[env_name] == "false"
         assert example_yaml[field_name] is False
-        if runtime is not None:
-            assert runtime[env_name] == "true"
-        if local_yaml is not None:
-            assert local_yaml[field_name] is True
+        assert runtime[env_name] == "true"
+        assert local_yaml[field_name] is True
         for path in environment_surfaces(root):
             lines = path.read_text(encoding="utf-8").splitlines()
             index = next(i for i, line in enumerate(lines) if line.startswith(f"{env_name}="))

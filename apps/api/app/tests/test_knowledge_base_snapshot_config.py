@@ -90,10 +90,8 @@ def test_knowledge_base_snapshot_pinning_is_enabled_locally_and_safe_in_mirrors(
     # examples remain safely off.
     assert example[_ENV] == "false"
     assert example_yaml[_FIELD] is False
-    if runtime is not None:
-        assert runtime[_ENV] == "true"
-    if local_yaml is not None:
-        assert local_yaml[_FIELD] is True
+    assert runtime[_ENV] == "true"
+    assert local_yaml[_FIELD] is True
 
 
 def test_knowledge_base_snapshot_switch_has_immediate_chinese_control_comment() -> None:

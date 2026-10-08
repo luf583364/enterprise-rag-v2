@@ -5,6 +5,7 @@ import { KeyRound, LogOut, ShieldCheck } from "@lucide/vue";
 
 import { identityApi, IdentityApiError } from "@/api/identity";
 import { useAuthStore } from "@/stores/auth";
+import ThemePicker from "@/components/ui/ThemePicker.vue";
 
 const auth = useAuthStore();
 const router = useRouter();
@@ -33,6 +34,7 @@ async function signOut(): Promise<void> { await auth.logout(); await router.repl
 
 <template>
   <section class="password-page">
+    <div class="password-theme"><ThemePicker /></div>
     <form class="password-card" @submit.prevent="submit">
       <span class="symbol"><ShieldCheck :size="22" /></span>
       <div><p class="eyebrow">ACCOUNT SECURITY</p><h1>首次登录，请修改密码</h1></div>
@@ -49,5 +51,23 @@ async function signOut(): Promise<void> { await auth.logout(); await router.repl
 </template>
 
 <style scoped>
-.password-page { display: grid; place-items: center; min-height: 100vh; padding: 24px; background: linear-gradient(130deg,#e8f2ee,#f7f5ef 55%,#eeeae1); color: #20231f; }.password-card { display: grid; gap: 18px; width: min(460px,100%); padding: 38px; border: 1px solid rgba(255,255,255,.8); border-radius: 22px; background: rgba(255,254,250,.95); box-shadow: 0 28px 70px rgba(44,42,35,.13); }.symbol { display: grid; place-items: center; width: 50px; height: 50px; border-radius: 14px; background: #e8f2ee; color: #2f6d55; }.eyebrow { margin: 0 0 5px; color: #2f6d55; font-size: 11px; font-weight: 800; letter-spacing: .1em; }h1,p { margin: 0; }h1 { font-family: "Songti SC",serif; font-size: 27px; }.intro { color: #74766e; font-size: 13px; line-height: 1.7; }label { display: grid; gap: 7px; color: #595c55; font-size: 13px; font-weight: 700; }label div { display: grid; grid-template-columns: 20px 1fr; align-items: center; gap: 9px; height: 52px; padding: 0 14px; border: 1px solid #dedbd2; border-radius: 10px; color: #92968e; }input { border: 0; outline: 0; background: transparent; font-size: 15px; }.error { color: #b24d3d; font-size: 12px; }.primary,.secondary { display: flex; align-items: center; justify-content: center; gap: 7px; min-height: 50px; border-radius: 10px; font-weight: 750; }.primary { border: 0; background: #2f6d55; color: white; }.primary:disabled { opacity: .45; }.secondary { border: 1px solid #dedbd2; background: transparent; color: #6f7069; }
+.password-page { position: relative; display: grid; place-items: center; min-height: 100vh; padding: 90px 24px 40px; background: var(--app-canvas); color: var(--c-text); }
+.password-theme { position: absolute; top: 24px; right: 24px; }
+.password-card { display: grid; gap: 18px; width: min(460px,100%); padding: 38px; border: var(--panel-border); border-radius: 22px; background: var(--c-surface-soft); box-shadow: var(--panel-shadow); }
+.symbol { display: grid; place-items: center; width: 50px; height: 50px; border-radius: 14px; background: var(--c-brand-soft); color: var(--c-brand-link); }
+.eyebrow { margin: 0 0 5px; color: var(--c-brand-link); font-size: 11px; font-weight: 800; letter-spacing: .1em; }
+h1,p { margin: 0; }
+h1 { font-family: var(--font-display); font-size: 27px; }
+.intro { color: var(--c-text-sub); font-size: 13px; line-height: 1.7; }
+label { display: grid; gap: 7px; color: var(--c-text-sub); font-size: 13px; font-weight: 700; }
+label div { display: grid; grid-template-columns: 20px minmax(0,1fr); align-items: center; gap: 9px; height: 52px; padding: 0 14px; border: 1px solid var(--c-border-strong); border-radius: 10px; color: var(--c-text-muted); }
+label div:focus-within { outline: var(--focus-outline); outline-offset: 2px; }
+input { width: 100%; min-width: 0; border: 0; outline: 0; background: transparent; color: var(--c-text); font-size: 15px; }
+.error { color: var(--c-danger); font-size: 12px; }
+.primary,.secondary { display: flex; align-items: center; justify-content: center; gap: 7px; min-height: 50px; border-radius: 10px; font-weight: 750; }
+.primary { border: 0; background: var(--c-brand); color: var(--c-on-brand); }
+.primary:hover:not(:disabled) { background: var(--c-brand-hover); }
+.primary:disabled { opacity: .45; }
+.secondary { border: 1px solid var(--c-border-strong); background: transparent; color: var(--c-text-sub); }
+@media (max-width: 560px) { .password-card { padding: 24px; } }
 </style>

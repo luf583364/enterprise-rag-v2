@@ -138,7 +138,7 @@ p {
 
 .path {
   padding: 4px 8px;
-  color: var(--console-primary);
+  color: var(--console-primary-ink);
   background: var(--console-primary-soft);
   border-radius: 999px;
   font-size: 11px;

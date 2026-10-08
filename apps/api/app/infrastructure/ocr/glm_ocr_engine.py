@@ -7,6 +7,8 @@ the already-authorized file (or selected PDF pages) into the normalized
 
 from __future__ import annotations
 
+from app.infrastructure.llm.model_runtime_scope import require_legacy_model_access
+
 import base64
 import json
 from collections.abc import Callable, Iterator
@@ -237,6 +239,7 @@ def _post_json(
         headers=headers,
         method="POST",
     )
+    require_legacy_model_access()
     try:
         with urlopen(request, timeout=timeout_seconds) as response:  # noqa: S310
             parsed = json.loads(response.read().decode("utf-8"))

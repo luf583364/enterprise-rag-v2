@@ -424,3 +424,111 @@
 - 验证：本地 `data/app.db` 从 `20260908_0037` 升级至 `20260909_0042`；58 张既有表不变、仅新增 9 张报表表，`quick_check=ok`。
 - 边界：迁移通过不能写成 API 已重启、worker 已启动、真实账号已授权或正式流量已启用；这些是单独的 Owner rollout 门禁。
 - 关联：`docs/reports/2026-09-09-governed-reporting-local-migration.md`。
+
+## 2026-09-10｜真实模型 proposal 超时不能被本地模板 Gate 掩盖
+
+- 现象：附件固定模板和复用的定向/合成验证通过，但用授权解析文本调用 GLM 两次均约 60 秒超时，未得到 proposal。
+- 根因：单次 provider 请求仍受配置的 60 秒上限约束；增大总预算不改变该单次上限。
+- 处理：保留 `ATTACHMENT_SEMANTIC_PROPOSAL_PROVIDER_UNAVAILABLE` 的 fail-closed 结果，不关闭核验、不增加未授权重试、不填充硬编码内容；将真实 E2E 单列为未通过。
+- 验证：本地定向 Gate 与真实 probe 分别记录在附件模板/复用验收报告，后者无成功 proposal。
+- 下次优先检查：先区分 provider 单次超时、总预算、proposal 是否产生、核验是否执行；本地 stub/合成渲染成功不能替代真实 provider 证据。
+- 关联：`docs/reports/2026-09-10-attachment-fixed-template-and-reuse-v2.md`。
+
+## 2026-09-11｜迁移测试不能将当前 Alembic head 写死
+
+- 现象：备份、知识发布和会话迁移用例把“升级至 head”固定为 `0042`，后续 revision 出现后产生错误的回归失败。
+- 根因：当前 schema head 与需要长期保留的历史回滚版本被混为同一断言。
+- 修复：升级断言读取 Alembic 脚本目录唯一 head；历史 `0042` 的升级、回滚和恢复断言继续精确保留。
+- 验证：三个完整相关测试文件 23 项通过；验证使用临时 SQLite，未访问真实授权数据库。
+- 下次优先检查：区分“当前 head 演进”与“历史兼容锚点”，不要用更新硬编码掩盖历史回滚语义。
+- 关联：`docs/reports/2026-09-11-migration-audit-regression-repair.md`。
+
+## 2026-09-14｜模型配置菜单消失时先分离页面能力与运行开关
+
+- 现象：模型配置页已经实现，但当前 admin 的侧栏看不到“模型配置”；同时开启配置管理后，部分旧模型路径被误认为应切换到新运行链。
+- 根因：导航改为校验独立 `model_access.read`，现有 admin 没有该新能力；配置管理开关与网络运行切换边界此前未完全分离。
+- 修复：通过既有 RoleStore 为当前账号分配独立自定义模型管理角色，保留内置角色不变；模型工厂、聊天、附件与旧出口只在 network mode 或已有受控绑定要求时切换/拒绝，配置页开关本身不改变运行模型。
+- 验证：真实 OpenAPI 注册配置接口，开发服务 health/readyz 为 200；管理/运行隔离相关后端聚焦回归、前端 49 项、类型检查和 Ruff 通过。完整发布 Gate 与当前用户浏览器登录后截图未验证。
+- 下次优先检查：按“路由存在 → capability 目录 → 当前账号有效角色 → 菜单可见性 → 配置开关 → 运行绑定”顺序排查；不要用扩大 admin 内置权限或打开 network mode 来修复单纯的页面可见性。
+- 关联：`docs/reports/2026-09-14-model-access-implementation-status.md`。
+
+## 2026-09-17｜Codex 沙箱被旧 cua_node staging 阻断
+
+- 现象：所有普通命令在创建进程前失败，统一报 `helper_unknown_error: setup refresh had errors`；同一只读命令在沙箱外正常。
+- 根因：Windows 沙箱 refresh 校验旧 `cua_node/.staging-f24ab...` 副本时，在深层 pnpm 链接处 `CreateFileW` 失败，导致 setup helper 整体退出；正式活动运行时本身完整。
+- 修复：逐项核对暂存目录的绝对路径、日期、重解析点、进程占用和活动 runtime 后，将 12 个旧目录移动到精确临时隔离区，不修改当前 `fcf5d08964516500`。
+- 验证：普通 PowerShell、`rg`、Git 和仓库读取连续成功；修复后两次日志均为 `setup refresh ... errors=[]`、`setup binary completed`。
+- 下次优先检查：先用同命令对比默认沙箱与沙箱外；再读 `.codex/.sandbox/setup_error.json` 和当日日志，定位具体 runtime 路径；不要先修改项目或 Shell 配置。
+- 关联：`C:\Users\19161\.codex\.sandbox\sandbox.2026-09-17.log`；隔离区 `C:\Users\19161\AppData\Local\Temp\codex-runtime-staging-quarantine-20260917T1635`。
+
+## 2026-09-18｜长时索引重建让连接探针过期
+
+- 现象：5 个知识库候选重建完成后，第一次冻结 Embedding 快照激活在模型 CAS 前被拒绝。
+- 根因：构建开始前已通过的连接测试在长时重建结束时超过 15 分钟有效期；候选索引本身并非不兼容。
+- 修复：激活服务在最终 artifact/fingerprint 复核与 CAS 前重跑固定用途探针；任一步失败恢复全部旧 KB 指针，不留下部分切流。
+- 验证：模型访问审计记录 `activate_frozen / succeeded / revision 4`；SQLite 回读 5 个活动 Release 均 ready 且使用同一真实 fingerprint，ADR 记录 health/readiness 与 T03 19 行/19 引用通过。
+- 下次优先检查：长时切流先比较探针时间与有效期，再查候选 artifact；把连接可用性当成提交时条件，不要复用构建开始前的通过结果。
+- 关联：`docs/decisions/2026-09-18-kb-candidate-embedding-snapshot-activation.md` / `model_access_audit` / `knowledge_base_releases` / `index_versions`。
+
+## 2026-09-20｜模型生成的 finding 数字索引导致附件 repair 超时
+
+- 现象：真实附件首次生成后出现 `premise_finding_index_out_of_range`；finding 数量、顺序或表格形状变化时，整份结构化响应进入 repair，并在剩余预算内再次超时。
+- 根因：把数组位置当成了跨模型、跨规范化步骤的稳定合同；过滤、去重以及正文/表格互斥都会改变位置，模型无法可靠维护数字下标。
+- 修复：模型只输出内容和 Evidence ID；完整响应通过结构校验后，由服务端按解释/建议与事实 finding 共享的 Evidence ID 建立保守依赖。所有事实仍先独立核验，依赖内容再次核验，旧提示返回的索引只作兼容输入并忽略。
+- 验证：正式报告记录从零真实请求生成 39.906 秒，完成 9 次独立核验，7 个候选获支持、2 个建议被剔除并形成 `partial` 交付；附件相关 64 项定向测试通过，未运行全量测试。
+- 下次优先检查：先判断失败字段是稳定 ID 还是序列位置；若位置随过滤、排序或去重变化，应把关系推导收回服务端，而不是继续增加 repair 提示或放宽核验。
+- 关联：`docs/reports/2026-09-20-attachment-live-template-repair.md`、`apps/api/app/application/attachment_semantic_analysis_strategy.py`。
+
+## 2026-09-21｜知识问答 Execution 预算早于云 Embedding 超时
+
+- 现象：多知识库检索节点统一返回 `TOOL_TIMEOUT`，但底层云 Embedding 调用仍处于已发布配置允许的 60 秒范围；同步工作线程取消屏蔽使结果在数十秒后才统一返回。
+- 根因：`knowledge.answer-policy@1.1.0` 的共享 Execution 预算只有 10 秒，短于当前云 Embedding 的最大受控超时。上层调度先取消，并不证明 provider 已超过自己的上限。
+- 处理：Owner 授权发布 `knowledge.answer-policy@1.2.0` / Catalog revision 3，把最多 3 个授权知识库的共享预算调整为 60 秒；权限、库范围、调用次数、失败关闭、证据与交付规则不变。
+- 验证：ADR、Skill Catalog 和合同测试差异已经写入当前工作树；本次收尾没有找到可核验的 9 月 21 日完整测试计数，完整 Gate 状态仍为未验证。
+- 下次优先检查：按 provider 单调用上限 → Execution 节点/共享预算 → 线程取消语义 → 端到端交付预算的顺序定位；不要把上层提前取消误写成供应商超时，也不要用无限预算或扩大重试解决。
+- 关联：`docs/decisions/2026-09-21-knowledge-skill-cloud-latency-budget-v1.md`、`apps/api/app/application/skill_catalog_provider.py`、`apps/api/app/application/plan_executor.py`。
+
+## 2026-09-22｜prepared vector 重构提前调用 legacy Embedder
+
+- 现象：请求级向量复用接入后，scoped backend 达到 `5902 passed, 39 skipped, 5 failed`；5 项都指向 legacy vector-store 的失败顺序变化。
+- 根因：legacy `query(text)` 在数据库/来源过滤和 embedding-space 校验之前调用 Embedder；空集合、错误范围或不兼容空间本应先返回/拒绝，却产生了不必要的模型调用。
+- 修复：legacy 路径先读取并过滤范围内可用记录，校验保存的 embedding fingerprint；只有存在兼容候选时才调用 `embed_query`。新 `query_prepared` 接缝继续消费请求级向量。
+- 验证：受影响的 vector、failure-order、global-rerank 与 evaluation 套件 `28 passed`；没有完整重跑 scoped backend，因此完整 Gate 未宣告全绿。
+- 下次优先检查：引入预计算或缓存时，先冻结旧适配器的“权限/来源过滤 → 空结果短路 → 空间/版本校验 → 外部模型调用”顺序；调用次数下降不能改变失败语义。
+- 关联：`docs/reports/2026-09-22-multi-kb-retrieval-performance-batch.md`、`apps/api/app/infrastructure/vector/sqlite_store.py`。
+
+## 2026-09-23｜开关启用但正式问答链未经过策略边界
+
+- 现象：交互式正式聊天成功，配置和健康信息显示 Global 已开启，但 retrieval 事件没有策略/资源选择，Trace 的 rerank/embedding 计数为零，无法形成有效 A/B。
+- 根因：正式 Fixed E0 先于兼容 document RAG 分支接管请求，并按库调用 `RetrievalService.retrieve()`；Global 开关只由后面的 `AnswerService` 多库编排消费。
+- 修复：在既有 `knowledge_search` 扩展点增加 sealed 请求级多库节点；编译、Tool、PlanExecutor 和 Evidence 都校验精确 source/KB pair、ranking stage 与逐项 lineage。首次 guard 拒绝再修正为“规范排序校验、路由顺序执行”。
+- 验证：相关 149 个测试节点和 Ruff 通过；真实登录请求为 3 库、1 个 Tool、1 次全局 CrossEncoder、Retrieval `12,898 ms`，但单样本不作为 A/B/P95/质量结论。
+- 下次优先检查：按“正式入口 → feature interlock → compiler/Tool 调用者 → 策略消费点 → Trace 实际计数”核对；不要用开关值、健康页或成功响应代替路径证明。
+- 关联：`docs/reports/2026-09-22-multi-kb-retrieval-phase7-ab-acceptance.md`、`docs/decisions/2026-09-23-fixed-e0-request-level-multi-kb-retrieval-v1.md`、`docs/reports/2026-09-23-multi-kb-global-live-diagnostic.md`。
+
+## 2026-09-24｜多文档澄清误用请求级资源并集
+
+- 现象：某个目标缺少文档身份时，旧单目标思路可能用请求级资源并集补齐，导致参数串漏、错误恢复或授权扩面。
+- 根因：把 request、goal、subject 和 execution node 的身份混用；澄清前状态又错误承载了可执行授权含义。
+- 处理：逐 goal 求解资源身份；未完成目标只持有不可执行授权上界证明、确认过的身份摘要与 scope seal，恢复时重新核验 ACL/Release 并 CAS 推进。
+- 验证：多目标 P0 基线约 223 个节点退出码 0，P4w 五文件 `58 passed`；尚未接默认 chat/Execution，不能宣称线上修复完成。
+- 下次优先检查：先对照 requirement/goal/subject/node ID，再检查 unresolved goal 是否携带最终 ScopeGrant；任何不确定或 seal 不一致都应继续澄清或拒绝。
+- 关联：`docs/api/multi_goal_routing_v1.md`、`docs/plans/2026-09-24-multi-goal-routing-execution-plan.md`。
+
+## 2026-09-24｜资料目录多主题串题与引用错配
+
+- 现象：一个资料清单问题包含 PP、碳纤维和差旅制度时，回答出现跨主题合并、重复总括或文件/页码引用错配。
+- 根因：Evidence requirement 过于通用，Analysis claim 没有主题身份，Delivery 再按哈希排序并重复生成摘要。
+- 处理：把请求定义为一个目录用途加 2–5 个有序 dimension；claim 绑定 `dimension_id`，每条 claim 只引用同一 KB/Release/文档修订，Delivery 只投影同一 Citation catalog。
+- 验证：`test_knowledge_inventory_facets.py` 本次收尾重跑 `7 passed`；完整 backend、真实模型和在线目录未验证。
+- 下次优先检查：按“主题维度 → claim → evidence ID → Citation → 文件/version/page/location”逐段核对，禁止前端或 Delivery 二次推断主题归属。
+- 关联：`docs/decisions/2026-09-24-knowledge-inventory-facet-answer.md`。
+
+## 2026-09-29｜从仓库根运行 Vitest 被无权限测试临时目录阻断
+
+- 现象：受影响前端定向测试从仓库根启动时，在进入目标测试前被既存、无读取权限的测试临时目录阻断；这不是 `KnowledgeView` 断言失败。
+- 根因 / 判断：测试发现范围落在包含历史临时输出的仓库根，而目标前端工程已有更窄的 `apps/web` 工作目录。无权限目录应继续按 ACL 规则保留，不能为跑测试而改权限、取得所有权或强删。
+- 处理：保持测试文件和临时目录不变，从 `apps/web` 使用同一前端测试配置重跑目标文件。
+- 验证：`KnowledgeView.test.ts` 39 项通过，`vue-tsc --noEmit` 通过；未运行全量 Vitest，也未把根目录发现失败记为产品回归失败。
+- 下次优先检查：先确认命令工作目录、配置根与发现范围，再区分“测试用例失败”和“收集阶段访问失败”；只收窄到项目原生工作目录，不用排除规则隐藏真实目标测试。
+- 关联：`docs/plans/2026-09-24-multi-goal-routing-execution-plan.md` 的 2026-09-29 P6 批次记录。

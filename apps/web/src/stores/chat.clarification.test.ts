@@ -1,5 +1,5 @@
 import { createPinia, setActivePinia } from "pinia";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { useSettingsStore } from "./settings";
 import { useChatStore } from "./chat";
@@ -31,7 +31,9 @@ vi.mock("@/api/sessions", () => ({
 }));
 
 describe("chat QR-09 clarification continuation", () => {
+  afterEach(() => { vi.restoreAllMocks(); });
   beforeEach(() => {
+    vi.spyOn(Date, "now").mockReturnValue(Date.parse("2026-07-22T00:00:00Z"));
     setActivePinia(createPinia());
     useSettingsStore().setStreamingOutputEnabled(false);
     vi.clearAllMocks();
@@ -89,6 +91,7 @@ describe("chat QR-09 clarification continuation", () => {
     expect(store.pendingClarificationsBySession.default).toEqual({
       pending_route_state_id: "pending-1",
       resume_token: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      expires_at: "2026-07-22T12:00:00Z",
     });
     expect(JSON.stringify(mocks.appendMessage.mock.calls)).not.toContain(
       "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
@@ -102,4 +105,19 @@ describe("chat QR-09 clarification continuation", () => {
     });
     expect(store.pendingClarificationsBySession.default).toBeUndefined();
   });
+
+  it.each(["2026-07-22T00:00:00Z", "2026-07-21T23:59:59Z", "invalid-date"])(
+    "sends a new question without an expired or malformed resume credential (%s)", async (expiresAt) => {
+      const store = useChatStore();
+      store.pendingClarificationsBySession.default = {
+        pending_route_state_id: "pending-expired",
+        resume_token: "x".repeat(32),
+        expires_at: expiresAt,
+      };
+      mocks.streamChat.mockResolvedValue({ status: 200 });
+      await store.sendMessage("查询牌号 T03 的订单/销售记录");
+      expect(mocks.streamChat.mock.calls[0][0].clarification_resume).toBeUndefined();
+      expect(store.pendingClarificationsBySession.default).toBeUndefined();
+    },
+  );
 });

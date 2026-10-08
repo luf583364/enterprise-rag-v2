@@ -22,6 +22,10 @@ from app.domain.identity.resource_authorization import (
     ResourceGrantSourceKind,
 )
 from app.domain.knowledge_base.access_grants import GrantCapability, ResourceType
+from app.domain.authorization.capabilities import (
+    ALL_RESOURCE_QUERY_CAPABILITY,
+    SUPER_ADMIN_ROLE_KEY,
+)
 from app.infrastructure.persistence.db import SessionFactory
 from app.infrastructure.persistence.tables import (
     AuthorizationStateRow,
@@ -30,18 +34,30 @@ from app.infrastructure.persistence.tables import (
     KnowledgeBaseRow,
     UserDepartmentMembershipRow,
     UserRow,
+    RoleRow,
+    RoleCapabilityRow,
+    UserRoleAssignmentRow,
 )
 
 
 class SqliteResourceAuthorizationStore:
     """Read authoritative identity and Grant facts in a bounded number of queries."""
 
-    def __init__(self, sessions: SessionFactory, *, canonical_organization_id: str) -> None:
+    def __init__(
+        self,
+        sessions: SessionFactory,
+        *,
+        canonical_organization_id: str,
+        enterprise_resource_authorization_enabled: bool = False,
+        database_source_ids: tuple[str, ...] = (),
+    ) -> None:
         organization_id = str(canonical_organization_id or "").strip()
         if not organization_id:
             raise ValueError("canonical_organization_id_required")
         self._sessions = sessions
         self._canonical_organization_id = organization_id
+        self._enterprise_enabled = enterprise_resource_authorization_enabled
+        self._database_source_ids = frozenset(database_source_ids)
 
     def resolve(
         self,
@@ -56,6 +72,9 @@ class SqliteResourceAuthorizationStore:
             user = session.get(UserRow, actor_id)
             if user is None or user.status != "ACTIVE" or user.is_active is not True:
                 return ResourceAuthorizationResult(actor_id, revision, (), now)
+            resource_types = [ResourceType.KNOWLEDGE_BASE.value]
+            if self._enterprise_enabled:
+                resource_types.append(ResourceType.DATABASE_SOURCE.value)
 
             all_memberships = session.scalars(
                 select(UserDepartmentMembershipRow).where(
@@ -110,7 +129,7 @@ class SqliteResourceAuthorizationStore:
             grants = session.scalars(
                 select(KnowledgeBaseAccessGrantRow)
                 .where(
-                    KnowledgeBaseAccessGrantRow.resource_type == ResourceType.KNOWLEDGE_BASE.value,
+                    KnowledgeBaseAccessGrantRow.resource_type.in_(resource_types),
                     KnowledgeBaseAccessGrantRow.capability == GrantCapability.QUERY.value,
                     KnowledgeBaseAccessGrantRow.status == "ACTIVE",
                     _or_all(subjects),
@@ -129,10 +148,24 @@ class SqliteResourceAuthorizationStore:
                 )
             ).all()
 
-            source_map: dict[str, list[ResourceGrantSource]] = defaultdict(list)
+            source_map: dict[tuple[ResourceType, str], list[ResourceGrantSource]] = defaultdict(
+                list
+            )
             for grant in grants:
+                kind = ResourceType(grant.resource_type)
+                resource_id = (
+                    grant.knowledge_base_id
+                    if kind is ResourceType.KNOWLEDGE_BASE
+                    else grant.database_source_id
+                )
+                if not resource_id or (
+                    kind is ResourceType.DATABASE_SOURCE
+                    and resource_id not in self._database_source_ids
+                ):
+                    continue
+                key = (kind, resource_id)
                 if grant.subject_type == "ORGANIZATION":
-                    source_map[grant.knowledge_base_id].append(
+                    source_map[key].append(
                         ResourceGrantSource(
                             source_kind=ResourceGrantSourceKind.ORGANIZATION_GRANT,
                             grant_id=grant.grant_id,
@@ -142,7 +175,7 @@ class SqliteResourceAuthorizationStore:
                     )
                     continue
                 if grant.subject_type == "USER":
-                    source_map[grant.knowledge_base_id].append(
+                    source_map[key].append(
                         ResourceGrantSource(
                             source_kind=ResourceGrantSourceKind.DIRECT_USER_GRANT,
                             grant_id=grant.grant_id,
@@ -152,7 +185,7 @@ class SqliteResourceAuthorizationStore:
                     )
                     continue
                 for membership in membership_by_department.get(grant.subject_id, ()):
-                    source_map[grant.knowledge_base_id].append(
+                    source_map[key].append(
                         ResourceGrantSource(
                             source_kind=ResourceGrantSourceKind.DEPARTMENT_GRANT,
                             grant_id=grant.grant_id,
@@ -178,23 +211,57 @@ class SqliteResourceAuthorizationStore:
                 )
             boundary_grants = session.scalars(
                 select(KnowledgeBaseAccessGrantRow).where(
-                    KnowledgeBaseAccessGrantRow.resource_type == ResourceType.KNOWLEDGE_BASE.value,
+                    KnowledgeBaseAccessGrantRow.resource_type.in_(resource_types),
                     KnowledgeBaseAccessGrantRow.capability == GrantCapability.QUERY.value,
                     KnowledgeBaseAccessGrantRow.status == "ACTIVE",
                     _or_all(boundary_subjects),
                 )
             ).all()
+            role_assignments = []
+            if self._enterprise_enabled:
+                role_assignments = session.scalars(
+                    select(UserRoleAssignmentRow)
+                    .join(RoleRow, RoleRow.role_id == UserRoleAssignmentRow.role_id)
+                    .join(RoleCapabilityRow, RoleCapabilityRow.role_id == RoleRow.role_id)
+                    .where(
+                        UserRoleAssignmentRow.user_id == actor_id,
+                        RoleRow.role_key == SUPER_ADMIN_ROLE_KEY,
+                        RoleRow.role_type == "BUILTIN",
+                        RoleRow.protected.is_(True),
+                        RoleRow.status == "ACTIVE",
+                        RoleCapabilityRow.capability_key == ALL_RESOURCE_QUERY_CAPABILITY,
+                    )
+                ).all()
+                for assignment in role_assignments:
+                    if (
+                        assignment.valid_from is not None and _utc(assignment.valid_from) > now
+                    ) or (
+                        assignment.valid_until is not None and _utc(assignment.valid_until) <= now
+                    ):
+                        continue
+                    lineage = ResourceGrantSource(
+                        source_kind=ResourceGrantSourceKind.SUPER_ADMIN_ROLE,
+                        grant_id=assignment.assignment_id,
+                        subject_type="ROLE",
+                        subject_id=assignment.role_id,
+                    )
+                    for kb_id in session.scalars(select(KnowledgeBaseRow.kb_id)).all():
+                        source_map[(ResourceType.KNOWLEDGE_BASE, kb_id)].append(lineage)
+                    for source_id in self._database_source_ids:
+                        source_map[(ResourceType.DATABASE_SOURCE, source_id)].append(lineage)
             revalidate_at = _next_authorization_boundary(
                 now,
                 *(membership.valid_from for membership in all_memberships),
                 *(membership.valid_until for membership in all_memberships),
                 *(grant.valid_from for grant in boundary_grants),
                 *(grant.valid_until for grant in boundary_grants),
+                *(assignment.valid_from for assignment in role_assignments),
+                *(assignment.valid_until for assignment in role_assignments),
             )
         resources = tuple(
             AuthorizedResource(
-                resource_type=ResourceType.KNOWLEDGE_BASE,
-                resource_id=kb_id,
+                resource_type=resource_type,
+                resource_id=resource_id,
                 actions=(GrantCapability.QUERY,),
                 sources=tuple(
                     sorted(
@@ -208,7 +275,7 @@ class SqliteResourceAuthorizationStore:
                     )
                 ),
             )
-            for kb_id, sources in sorted(source_map.items())
+            for (resource_type, resource_id), sources in sorted(source_map.items())
         )
         return ResourceAuthorizationResult(
             actor_id,
@@ -227,7 +294,9 @@ class SqliteResourceAuthorizationStore:
         candidate = self.resolve(actor_id=actor_id, evaluated_at=evaluated_at)
         v1_ids = self._v1_knowledge_base_ids(actor_id)
         v2_sources = {
-            resource.resource_id: resource.sources for resource in candidate.authorized_resources
+            resource.resource_id: resource.sources
+            for resource in candidate.authorized_resources
+            if resource.resource_type is ResourceType.KNOWLEDGE_BASE
         }
         differences: list[ResourceAuthorizationDifference] = []
         for kb_id in sorted(set(v1_ids) | set(v2_sources)):
@@ -392,6 +461,7 @@ class SqliteResourceAuthorizationStore:
             rows = session.scalars(
                 select(KnowledgeBaseAccessGrantRow.knowledge_base_id).where(
                     KnowledgeBaseAccessGrantRow.status == "ACTIVE",
+                    KnowledgeBaseAccessGrantRow.resource_type == ResourceType.KNOWLEDGE_BASE.value,
                     KnowledgeBaseAccessGrantRow.capability == GrantCapability.QUERY.value,
                     _or_all(predicates),
                 )

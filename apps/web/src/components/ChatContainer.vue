@@ -3,7 +3,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue"
 
 import MessageBubble from "@/components/MessageBubble.vue";
 import type { ChatMessage } from "@/stores/chat";
-import type { CitationItem } from "@/types/events";
+import type { SourceCitation as CitationItem } from "@/utils/citationSources";
 
 const props = withDefaults(
   defineProps<{
@@ -365,9 +365,9 @@ function scrollToBottom(behavior: ScrollBehavior = "smooth"): void {
 .message-list {
   display: grid;
   gap: 16px;
-  width: min(100%, 1040px);
+  width: min(calc(100% - 2 * var(--workspace-pad-x)), var(--chat-content-width));
   margin: 0 auto;
-  padding: 14px clamp(18px, 1.8vw, 34px) 24px;
+  padding: 14px 0 24px;
 }
 
 .message-anchor {
@@ -434,7 +434,7 @@ function scrollToBottom(behavior: ScrollBehavior = "smooth"): void {
   right: 1px;
   left: 1px;
   height: 3px;
-  background: #2f6d55;
+  background: var(--c-brand-link);
 }
 
 .conversation-navigator__preview {
@@ -446,21 +446,21 @@ function scrollToBottom(behavior: ScrollBehavior = "smooth"): void {
   width: 208px;
   border: 1px solid rgba(31, 35, 32, 0.08);
   border-radius: 10px;
-  background: rgba(255, 254, 250, 0.96);
+  background: var(--c-surface-soft);
   box-shadow: 0 8px 18px rgba(36, 35, 31, 0.1);
   padding: 9px 10px;
   pointer-events: none;
 }
 
 .conversation-navigator__preview strong {
-  color: #2f6d55;
+  color: var(--c-brand-link);
   font-size: 11px;
 }
 
 .conversation-navigator__preview span {
   display: -webkit-box;
   overflow: hidden;
-  color: #555951;
+  color: var(--c-text-sub);
   font-size: 12px;
   line-height: 1.5;
   -webkit-box-orient: vertical;
@@ -490,10 +490,10 @@ function scrollToBottom(behavior: ScrollBehavior = "smooth"): void {
   justify-content: center;
   min-height: 36px;
   margin: 0 24px 18px auto;
-  border: 1px solid rgba(47, 123, 93, 0.2);
+  border: 1px solid rgba(var(--c-brand-rgb), 0.2);
   border-radius: var(--r-pill);
-  background: rgba(255, 254, 250, 0.94);
-  color: #2f6d55;
+  background: var(--c-surface-soft);
+  color: var(--c-brand-link);
   box-shadow: 0 8px 22px rgba(36, 35, 31, 0.08);
   padding: 0 14px;
   font-size: 13px;
@@ -501,7 +501,7 @@ function scrollToBottom(behavior: ScrollBehavior = "smooth"): void {
 }
 
 .scroll-bottom-btn:hover {
-  background: #edf6f1;
+  background: var(--c-brand-soft);
 }
 
 @media (max-width: 900px) {

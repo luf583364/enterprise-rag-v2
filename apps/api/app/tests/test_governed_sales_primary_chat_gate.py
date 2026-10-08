@@ -29,6 +29,7 @@ class _FixedRoutePlanService:
     ) -> None:
         self._result = SimpleNamespace(
             status=status,
+            multi_goal_handoff=None,
             plan=SimpleNamespace(
                 disposition=disposition,
                 goals=(SimpleNamespace(goal_type=goal_type),),

@@ -14,6 +14,7 @@ from pydantic import (
 )
 
 from app.domain.query_routing.pending_state import PendingRouteResume
+from app.domain.network_policy.contracts import AnswerMethod
 from app.domain.query_routing.query_envelope import (
     AnalysisOutputArtifactRefV2,
     ResourceSelectionMode,
@@ -21,6 +22,7 @@ from app.domain.query_routing.query_envelope import (
 
 CHAT_INGRESS_CONTRACT_VERSION = "chat-ingress.v1"
 CHAT_INGRESS_V2_CONTRACT_VERSION = "chat-ingress.v2"
+CHAT_INGRESS_V3_CONTRACT_VERSION = "chat-ingress.v3"
 
 IngressId = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=256)]
 
@@ -107,5 +109,22 @@ class ChatIngressRequestV2(ChatIngressRequest):
     @model_validator(mode="after")
     def _historical_analysis_requires_report(self) -> "ChatIngressRequestV2":
         if self.delivery_preference.mode != "report":
+            raise ValueError("historical AnalysisOutput selection requires report delivery")
+        return self
+
+
+class ChatIngressRequestV3(ChatIngressRequest):
+    contract_version: Literal[CHAT_INGRESS_V3_CONTRACT_VERSION]
+    network_contract_version: Literal["network-policy.v1"]
+    answer_method: AnswerMethod
+    expected_network_binding_revision: int = Field(strict=True, ge=0)
+    requested_analysis_output_ref: AnalysisOutputArtifactRefV2 | None = None
+
+    @model_validator(mode="after")
+    def _historical_analysis_requires_report(self) -> "ChatIngressRequestV3":
+        if (
+            self.requested_analysis_output_ref is not None
+            and self.delivery_preference.mode != "report"
+        ):
             raise ValueError("historical AnalysisOutput selection requires report delivery")
         return self

@@ -72,7 +72,12 @@ def test_primary_prepare_uses_begin_turn_snapshot_without_second_history_read() 
 
         def begin_turn(self, *_args, **_kwargs):
             self.begin_calls += 1
-            return SimpleNamespace(context_history=history, session_revision=3)
+            return SimpleNamespace(
+                context_history=history,
+                session_revision=3,
+                user_message=SimpleNamespace(message_id="user-message-1"),
+                history_messages=(),
+            )
 
         def context_history(self, *_args, **_kwargs):
             raise AssertionError("primary prepare must use the atomic begin_turn snapshot")

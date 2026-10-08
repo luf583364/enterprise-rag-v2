@@ -10,6 +10,7 @@ from app.tests._configuration_surface_fixtures import (
     local_application_config,
     local_environment_text,
 )
+from app.tests._configuration_surface_fixtures import configuration_surface_path
 
 _FLAG_ENV = "FF_V2_SERVER_SESSION_MEMORY"
 _FLAG_FIELD = "server_session_memory"
@@ -53,11 +54,10 @@ def test_feature_flag_names_and_safe_defaults_are_synchronized() -> None:
     assert set(example_yaml["feature_flags"]) == set(FeatureFlags.model_fields)
     assert example_env[_FLAG_ENV] == "false"
     assert example_yaml["feature_flags"][_FLAG_FIELD] is False
-    if local_yaml is not None:
-        assert set(local_yaml) == set(FeatureFlags.model_fields)
-        assert local_yaml[_FLAG_FIELD] is True
+    assert set(local_yaml) == set(FeatureFlags.model_fields)
+    assert local_yaml[_FLAG_FIELD] is True
 
-    runtime_env = repo_root / ".env"
+    runtime_env = configuration_surface_path(repo_root, ".env")
     if runtime_env.exists():
         runtime_flags = _env_flags(runtime_env)
         assert set(runtime_flags) == expected
@@ -103,10 +103,8 @@ def test_server_memory_runtime_values_and_yaml_audit_mirrors() -> None:
     assert example_yaml == example_yaml_expected
     local_expected = {**example_expected, "SERVER_SESSION_MEMORY_MODE": "primary"}
     local_yaml_expected = {**example_yaml_expected, "mode": "primary"}
-    if runtime is not None:
-        assert {name: runtime[name] for name in local_expected} == local_expected
-    if local_yaml is not None:
-        assert local_yaml == local_yaml_expected
+    assert {name: runtime[name] for name in local_expected} == local_expected
+    assert local_yaml == local_yaml_expected
 
     for path in environment_surfaces(repo_root):
         lines = path.read_text(encoding="utf-8").splitlines()

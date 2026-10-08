@@ -1,8 +1,99 @@
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
+import { createSSRApp } from "vue";
+import { renderToString } from "vue/server-renderer";
+import DialogueComposer from "./DialogueComposer.vue";
 
 describe("DialogueComposer focus treatment", () => {
+  it("keeps saved originals out of sendable attachments until processing succeeds", async () => {
+    const html = await renderToString(createSSRApp(DialogueComposer, {
+      modelValue: "分析此文件",
+      attachments: [{ id: "original", name: "file.txt", size: 1, contentType: "text/plain", status: "error", progress: 99, originalRef: "raw-a", canReprocess: true, error: "原件已保存，等待管理员授权" }],
+    }));
+    expect(html).toContain("原件已保存，等待管理员授权");
+    expect(html).toContain("重新处理");
+    expect(html).toMatch(/<button[^>]*class="send-btn"[^>]*disabled/);
+    expect(html).not.toContain('aria-label="文件分析快捷操作"');
+  });
+  it("keeps the single mode picker simple while retaining unavailable reasons", async () => {
+    const html = await renderToString(createSSRApp(DialogueComposer, {
+      networkVisible: true, answerMethod: "cloud", answerMethods: [
+        { answer_method: "cloud", available: true, recipients: [{ destination_id: "provider", destination_revision: 1,
+          display_name: "已批准服务", service_host: "provider.example", purposes: ["answer", "conversation_title"] }], model_summary: [] },
+        { answer_method: "web_search", available: false, reason_code: "web_search_unavailable", recipients: [], model_summary: [] },
+      ],
+    }));
+    expect(html).not.toContain("已批准服务 · provider.example");
+    expect(html).not.toContain("回答、会话标题");
+    expect(html).toContain("将发送至 已批准服务");
+    expect(html).toContain("联网搜索尚未开放");
+    expect(html).toContain("模型由管理员配置，按任务自动选择。");
+    expect(html).toContain('aria-pressed="true"');
+    expect(html).not.toContain("Enter</kbd>");
+  });
+  it("uses the shared model selector only when the current method has a choice", async () => {
+    const html = await renderToString(createSSRApp(DialogueComposer, {
+      networkVisible: true,
+      answerMethod: "cloud",
+      answerModelId: "model-b",
+      answerModels: [
+        { model_entry_id: "model-a", display_name: "Model A", model_id: "a", is_default: true },
+        { model_entry_id: "model-b", display_name: "Model B", model_id: "b", is_default: false },
+      ],
+    }));
+    expect(html).toContain('aria-label="回答模型"');
+    expect(html).toContain('role="combobox"');
+    expect(html).toContain("Model B");
+    expect(html).toContain("已选择的回答模型从下一次发送开始生效。");
+    expect(html).not.toContain("模型由管理员配置，按任务自动选择。");
+  });
+  it.each([
+    { busy: true, label: "正在确认回答方式…" },
+    { busy: false, label: "回答方式暂不可用" },
+  ])("does not open an empty answer method menu ($label)", async ({ busy, label }) => {
+    const html = await renderToString(createSSRApp(DialogueComposer, {
+      networkVisible: true,
+      networkBusy: busy,
+      answerMethods: [],
+      networkError: busy ? "" : "回答方式暂时无法确认，请刷新后重试",
+    }));
+    expect(html).toContain(label);
+    expect(html).toContain('aria-disabled="true"');
+    if (!busy) expect(html).toContain(">重试</button>");
+  });
+  it("labels a populated menu as unavailable when every method is disabled", async () => {
+    const html = await renderToString(createSSRApp(DialogueComposer, {
+      networkVisible: true,
+      answerMethods: (["intranet", "cloud", "web_search"] as const).map(answer_method => ({
+        answer_method,
+        available: false,
+        reason_code: "purpose_model_unavailable",
+        recipients: [],
+        model_summary: [],
+      })),
+    }));
+
+    expect(html).toContain("回答方式暂不可用");
+    expect(html).not.toContain("选择回答方式</summary>");
+  });
+  it("restores complete shortcut prompts after an attachment is ready", async () => {
+    const html = await renderToString(createSSRApp(DialogueComposer, {
+      attachments: [{
+        id: "ready", name: "file.txt", size: 4, contentType: "text/plain",
+        status: "ready", progress: 100, attachmentRef: "attachment-ready",
+      }],
+    }));
+    expect(html).toContain("已就绪");
+    expect(html).toContain("总结文件");
+    expect(html).toContain("提取关键要点");
+    expect(html).toContain("识别风险/异常");
+    expect(html).toContain("文件分析快捷操作");
+
+    const source = readFileSync(fileURLToPath(new URL("./DialogueComposer.vue", import.meta.url)), "utf8");
+    expect(source).toContain("请分析${target}。请先给出结论，再按文件概览、核心发现和行动建议清晰排版。");
+    expect(source).toContain('emit("update:modelValue", prompts[action])');
+  });
   it("keeps the editor focus state restrained without an inner focus ring", () => {
     const source = readFileSync(
       fileURLToPath(new URL("./DialogueComposer.vue", import.meta.url)),
@@ -10,9 +101,19 @@ describe("DialogueComposer focus treatment", () => {
     );
 
     expect(source).toContain(".composer-card:focus-within");
-    expect(source).toContain("border-color: rgba(47, 123, 93, 0.42)");
+    expect(source).toContain("border-color: var(--c-brand-link)");
     expect(source).toContain("textarea:focus-visible");
     expect(source).toContain("box-shadow: none");
+  });
+
+  it("uses the shared palette without changing the file selection workflow", () => {
+    const source = readFileSync(fileURLToPath(new URL("./DialogueComposer.vue", import.meta.url)), "utf8");
+    expect(source).toContain("border-radius: 24px");
+    expect(source).toContain("color: var(--c-on-brand)");
+    expect(source).toContain('aria-label="上传图片或文件"');
+    expect(source).toContain('emit("filesSelected", files)');
+    expect(source).toContain('emit("sendMessage", {');
+    expect(source).toContain("attachmentRefs: readyAttachments.value");
   });
 
   it("keeps selected attachments at a compact content width", () => {

@@ -3,11 +3,25 @@
 from __future__ import annotations
 
 import math
+from collections.abc import Iterable
 from typing import Protocol, runtime_checkable
 
 
 class EmbeddingError(RuntimeError):
     """Raised when an embedding provider cannot return valid vectors."""
+
+
+PUBLISHED_EMBEDDING_FINGERPRINT_PREFIX = "model-access-embedding.v1:"
+
+
+def ensure_embedding_space(current: str, stored: Iterable[str | None]) -> None:
+    """Published spaces require exact provenance, including after flag rollback."""
+    for fingerprint in stored:
+        if (
+            current.startswith(PUBLISHED_EMBEDDING_FINGERPRINT_PREFIX)
+            or (fingerprint or "").startswith(PUBLISHED_EMBEDDING_FINGERPRINT_PREFIX)
+        ) and current != fingerprint:
+            raise EmbeddingError("MODEL_INDEX_INCOMPATIBLE")
 
 
 @runtime_checkable

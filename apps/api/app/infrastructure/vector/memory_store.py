@@ -10,12 +10,15 @@ similarity.
 
 from __future__ import annotations
 
+import time
 from typing import Any
 
 from app.infrastructure.embedding.base import (
     EmbeddingProvider,
     cosine_similarity,
     ensure_embedding_count,
+    embedding_fingerprint,
+    ensure_embedding_space,
 )
 from app.infrastructure.vector.base import (
     ScoredRecord,
@@ -24,8 +27,12 @@ from app.infrastructure.vector.base import (
     VectorRecordArtifactInspection,
     VectorStore,
 )
-from app.domain.retrieval.document_date import matches_document_date_range
+from app.domain.retrieval.metadata_filter import matches_vector_metadata as _matches
 from app.domain.retrieval.identifiers import identifier_match_fraction
+from app.domain.retrieval.request_context import (
+    RetrievalRequestContext,
+    normalize_retrieval_query,
+)
 
 
 def _tokens(text: str) -> set[str]:
@@ -45,26 +52,12 @@ def _overlap_score(query: str, text: str) -> float:
     return score
 
 
-def _matches(metadata: dict[str, Any], where: dict[str, Any] | None) -> bool:
-    if not where:
-        return True
-    for key, value in where.items():
-        if key == "document_date_range":
-            if not matches_document_date_range(metadata, value):
-                return False
-            continue
-        if key == "enabled" and value is True and key not in metadata:
-            continue
-        if metadata.get(key) != value:
-            return False
-    return True
-
-
 class InMemoryVectorStore(VectorStore):
     def __init__(self, embedder: EmbeddingProvider | None = None) -> None:
         self._embedder = embedder
         self._collections: dict[str, dict[tuple[str, str], VectorRecord]] = {}
         self._embeddings: dict[str, dict[tuple[str, str], list[float]]] = {}
+        self._embedding_fingerprints: dict[str, dict[tuple[str, str], str]] = {}
 
     def upsert(self, collection: str, records: list[VectorRecord]) -> None:
         bucket = self._collections.setdefault(collection, {})
@@ -78,8 +71,11 @@ class InMemoryVectorStore(VectorStore):
 
         if vectors:
             embedding_bucket = self._embeddings.setdefault(collection, {})
+            spaces = self._embedding_fingerprints.setdefault(collection, {})
+            fingerprint = embedding_fingerprint(self._embedder)
             for record, vector in zip(records, vectors, strict=True):
                 embedding_bucket[_record_key(record)] = vector
+                spaces[_record_key(record)] = fingerprint
 
     def replace_by_file(
         self,
@@ -130,6 +126,15 @@ class InMemoryVectorStore(VectorStore):
                     for record, vector in zip(replacement, vectors, strict=True)
                 }
             )
+        spaces = {
+            key: value
+            for key, value in self._embedding_fingerprints.get(collection, {}).items()
+            if key in next_records and key not in replacement_keys
+        }
+        if vectors:
+            fingerprint = embedding_fingerprint(self._embedder)
+            spaces.update({_record_key(record): fingerprint for record in replacement})
+        self._embedding_fingerprints[collection] = spaces
         self._collections[collection] = next_records
         if next_embeddings:
             self._embeddings[collection] = next_embeddings
@@ -148,6 +153,40 @@ class InMemoryVectorStore(VectorStore):
         if self._embedder is not None:
             return self._query_by_embedding(collection, text, top_k=top_k, where=where)
         return self._query_by_lexical(collection, text, top_k=top_k, where=where)
+
+    def prepare_query(self, text: str) -> RetrievalRequestContext:
+        normalized = normalize_retrieval_query(text)
+        if self._embedder is None:
+            return RetrievalRequestContext(normalized_query=normalized)
+        started = time.monotonic()
+        vector = tuple(float(value) for value in self._embedder.embed_query(text))
+        return RetrievalRequestContext(
+            normalized_query=normalized,
+            query_vector=vector,
+            embedding_fingerprint=embedding_fingerprint(self._embedder),
+            embedding_call_count=1,
+            embedding_latency_ms=max(0, int((time.monotonic() - started) * 1000)),
+        )
+
+    def query_prepared(
+        self,
+        collection: str,
+        text: str,
+        context: RetrievalRequestContext,
+        *,
+        top_k: int = 5,
+        where: dict[str, Any] | None = None,
+    ) -> list[ScoredRecord]:
+        context.require_query(text)
+        if context.query_vector is None:
+            return self._query_by_lexical(collection, text, top_k=top_k, where=where)
+        return self._query_by_embedding_vector(
+            collection,
+            context.query_vector,
+            embedding_space=context.embedding_fingerprint,
+            top_k=top_k,
+            where=where,
+        )
 
     def query_identifiers(
         self,
@@ -170,6 +209,7 @@ class InMemoryVectorStore(VectorStore):
     def delete_by_file(self, collection: str, file_id: str, *, kb_id: str | None = None) -> int:
         bucket = self._collections.get(collection, {})
         embedding_bucket = self._embeddings.get(collection, {})
+        spaces = self._embedding_fingerprints.get(collection, {})
         to_drop = [
             key
             for key, record in bucket.items()
@@ -179,6 +219,7 @@ class InMemoryVectorStore(VectorStore):
         for key in to_drop:
             del bucket[key]
             embedding_bucket.pop(key, None)
+            spaces.pop(key, None)
         return len(to_drop)
 
     def update_file_name(
@@ -219,8 +260,15 @@ class InMemoryVectorStore(VectorStore):
         return len(self._collections.get(collection, {}))
 
     def list_by_file(
-        self, collection: str, file_id: str, *, kb_id: str | None = None
+        self,
+        collection: str,
+        file_id: str,
+        *,
+        kb_id: str | None = None,
+        limit: int | None = None,
     ) -> list[VectorRecord]:
+        if limit is not None and limit < 1:
+            raise ValueError("vector file read limit must be positive")
         return sorted(
             [
                 record
@@ -229,7 +277,7 @@ class InMemoryVectorStore(VectorStore):
                 and (kb_id is None or _metadata_kb_id(record.metadata) == kb_id)
             ],
             key=lambda record: (_metadata_kb_id(record.metadata), record.id),
-        )
+        )[:limit]
 
     def inspect_collection(self, collection: str) -> VectorCollectionArtifactInspection:
         embeddings = self._embeddings.get(collection, {})
@@ -237,6 +285,9 @@ class InMemoryVectorStore(VectorStore):
             VectorRecordArtifactInspection.from_record(
                 record,
                 embedded=_record_key(record) in embeddings,
+                embedding_fingerprint=self._embedding_fingerprints.get(collection, {}).get(
+                    _record_key(record)
+                ),
             )
             for record in sorted(
                 self._collections.get(collection, {}).values(),
@@ -256,10 +307,12 @@ class InMemoryVectorStore(VectorStore):
             count = len(self._collections.get(collection, {}))
             self._collections.pop(collection, None)
             self._embeddings.pop(collection, None)
+            self._embedding_fingerprints.pop(collection, None)
             return count
         count = sum(len(records) for records in self._collections.values())
         self._collections.clear()
         self._embeddings.clear()
+        self._embedding_fingerprints.clear()
         return count
 
     def _query_by_lexical(
@@ -288,22 +341,82 @@ class InMemoryVectorStore(VectorStore):
         top_k: int,
         where: dict[str, Any] | None,
     ) -> list[ScoredRecord]:
+        records, embedding_bucket = self._embedding_inputs(collection, where=where)
+        if not records:
+            return []
+        embedding_space = embedding_fingerprint(self._embedder)
+        self._ensure_record_embedding_space(
+            collection,
+            records,
+            embedding_space=embedding_space,
+        )
+        query_vector = tuple(self._embedder.embed_query(text)) if self._embedder else ()
+        return _score_embedding_records(records, embedding_bucket, query_vector, top_k=top_k)
+
+    def _query_by_embedding_vector(
+        self,
+        collection: str,
+        query_vector: tuple[float, ...],
+        *,
+        embedding_space: str,
+        top_k: int,
+        where: dict[str, Any] | None,
+    ) -> list[ScoredRecord]:
+        records, embedding_bucket = self._embedding_inputs(collection, where=where)
+        if not records:
+            return []
+        self._ensure_record_embedding_space(
+            collection,
+            records,
+            embedding_space=embedding_space,
+        )
+        return _score_embedding_records(records, embedding_bucket, query_vector, top_k=top_k)
+
+    def _embedding_inputs(
+        self,
+        collection: str,
+        *,
+        where: dict[str, Any] | None,
+    ) -> tuple[list[VectorRecord], dict[tuple[str, str], list[float]]]:
         bucket = self._collections.get(collection, {})
         embedding_bucket = self._embeddings.get(collection, {})
-        query_vector = self._embedder.embed_query(text) if self._embedder else []
-        scored = [
-            ScoredRecord(
-                record=record,
-                score=cosine_similarity(
-                    query_vector, embedding_bucket.get(_record_key(record), [])
-                ),
-            )
+        records = [
+            record
             for record in bucket.values()
             if _matches(record.metadata, where) and _record_key(record) in embedding_bucket
         ]
-        scored = [item for item in scored if item.score > 0]
-        scored.sort(key=lambda item: item.score, reverse=True)
-        return scored[:top_k]
+        return records, embedding_bucket
+
+    def _ensure_record_embedding_space(
+        self,
+        collection: str,
+        records: list[VectorRecord],
+        *,
+        embedding_space: str,
+    ) -> None:
+        spaces = self._embedding_fingerprints.get(collection, {})
+        ensure_embedding_space(
+            embedding_space, (spaces.get(_record_key(record)) for record in records)
+        )
+
+
+def _score_embedding_records(
+    records: list[VectorRecord],
+    embedding_bucket: dict[tuple[str, str], list[float]],
+    query_vector: tuple[float, ...],
+    *,
+    top_k: int,
+) -> list[ScoredRecord]:
+    scored = [
+        ScoredRecord(
+            record=record,
+            score=cosine_similarity(query_vector, embedding_bucket.get(_record_key(record), [])),
+        )
+        for record in records
+    ]
+    scored = [item for item in scored if item.score > 0]
+    scored.sort(key=lambda item: item.score, reverse=True)
+    return scored[:top_k]
 
 
 def _validate_file_replacement(file_id: str, records: list[VectorRecord]) -> None:

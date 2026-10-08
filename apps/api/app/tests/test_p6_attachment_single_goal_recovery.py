@@ -1,0 +1,372 @@
+"""P6 singleton selection reuses original attachment authorization/compilation."""
+
+import json
+from copy import deepcopy
+from types import SimpleNamespace
+
+import pytest
+
+from app.application.route_plan_service import RoutePlanService
+from app.application.temporary_attachment_execution_plan_compiler import (
+    AttachmentFullTextExecutionPlanCompiler,
+)
+from app.application.temporary_attachment_scope_resolver import TemporaryAttachmentScopeResolver
+from app.domain.context.temporary_attachment_scope import (
+    TEMPORARY_ATTACHMENT_FULL_TEXT_GOAL,
+    TEMPORARY_ATTACHMENT_TARGETED_GOAL,
+    ATTACHMENT_FULL_TEXT_MAX_CALLS,
+    ATTACHMENT_FULL_TEXT_MAX_ELAPSED_MS,
+)
+from app.domain.query_routing.hashing import canonical_sha256
+from app.domain.query_routing.query_envelope import RequestedResources
+from app.domain.query_routing.route_plan import RoutePlan
+from app.domain.query_routing.route_plan_validator import RoutePlanValidator
+from app.domain.query_routing.scope_grant import AuthorizedScopeGrantV3
+from app.schemas.chat import ChatTurn
+from app.domain.observability.lineage import TraceLineageRecorder
+from app.tests.test_goal_routing_service import NOW, _envelope, _packet, _service, _Sink
+from app.tests.test_temporary_attachment_execution_plan import _request_ref, _runtime_ref
+from app.tests.test_temporary_attachment_scope_resolver import _entry, _OwnedManifestStore
+
+REF = "att_" + "a" * 32
+QUERY = "分析上传的考勤截图。"
+
+
+class _Model:
+    def __init__(self, response):
+        self.response = response
+        self.calls = []
+
+    def generate(self, query, memory, *, attachment_context=False):
+        self.calls.append((query, memory, attachment_context))
+        if isinstance(self.response, Exception):
+            raise self.response
+        return (
+            self.response
+            if isinstance(self.response, str)
+            else json.dumps(self.response, ensure_ascii=False)
+        )
+
+
+def _candidate(query=QUERY, goal_type=TEMPORARY_ATTACHMENT_FULL_TEXT_GOAL):
+    return {
+        "schema_version": "understanding-candidate.v2",
+        "workspace_candidate": "knowledge",
+        "task_candidate": goal_type,
+        "confidence": 0.99,
+        "desired_output": "analysis",
+        "deliverable_spec": {"response_mode": "inline_analysis"},
+        "goal_candidates": [
+            {
+                "candidate_id": "attachment-purpose",
+                "ordinal": 1,
+                "goal_type": goal_type,
+                "objective": "Analyze the uploaded attachment",
+                "standalone_query": query,
+                "confidence": 0.99,
+                "output_intent": "summary"
+                if goal_type == TEMPORARY_ATTACHMENT_FULL_TEXT_GOAL
+                else "answer",
+                "requirement_span": {"start": 0, "end": len(query)},
+            }
+        ],
+    }
+
+
+def _case(response=None, *, query=QUERY, enabled=True, full=True, targeted=False):
+    model = _Model(response if response is not None else _candidate(query))
+    store = _OwnedManifestStore({REF: _entry(REF, actor_id="user-1", session_id="session-1")})
+    resolver = TemporaryAttachmentScopeResolver(store)
+    routing = _service(
+        model,
+        understanding_version="v2",
+        attachment_full_text_analysis_enabled=full,
+        attachment_targeted_retrieval_enabled=targeted,
+        temporary_attachment_scope_resolver=resolver,
+    )
+    routing._multi_goal_route_entry_enabled = enabled
+    envelope = _envelope(
+        query,
+        workspace_preference="knowledge",
+        requested_resources=RequestedResources(
+            selection_mode="scoped",
+            attachment_refs=(REF,),
+        ),
+    )
+    packet = _packet(query, workspace_mode="knowledge")
+    return routing, model, store, resolver, envelope, packet
+
+
+def test_valid_singleton_issues_native_grant_plan_and_original_bounded_execution_request():
+    routing, model, store, resolver, envelope, packet = _case()
+    planning = RoutePlanService(
+        goal_routing=routing,
+        validator=RoutePlanValidator(routing._goal_registry),
+        clarification=None,
+        pending_enabled=False,
+        clock=lambda: NOW,
+        multi_goal_route_entry_enabled=True,
+        analysis_directive_enabled=True,
+    )
+    planned = planning.plan(packet=packet, envelope=envelope)
+    assert type(planned.plan) is RoutePlan and planned.plan.disposition == "proceed"
+    assert (
+        not isinstance(planned.grant, AuthorizedScopeGrantV3) and planned.multi_goal_handoff is None
+    )
+    assert planned.plan.goals[0].goal_type == TEMPORARY_ATTACHMENT_FULL_TEXT_GOAL
+    assert "ATTACHMENT_SINGLE_GOAL_V2_VERIFIED" in planned.reason_codes
+    assert model.calls == [(QUERY, [], True)]
+    assert store.calls == [(REF, "user-1", "session-1")]
+    request = _request_ref().model_copy(
+        update={
+            "request_id": envelope.request_context.request_id,
+            "trace_id": envelope.request_context.trace_id,
+            "query_envelope_hash": canonical_sha256(envelope),
+            "context_packet_id": packet.context_packet_id,
+        }
+    )
+    runtime = _runtime_ref().model_copy(
+        update={
+            "runtime_data_profile_version": planned.grant.data_profile_version,
+            "source_binding_version": planned.grant.source_binding_version,
+            "policy_snapshot_version": envelope.runtime_snapshot.configuration_version,
+        }
+    )
+    compiled = AttachmentFullTextExecutionPlanCompiler(
+        resolver, enabled=True, clock=lambda: NOW
+    ).compile(
+        route_plan=planned.plan,
+        scope_grant=planned.grant,
+        request_ref=request,
+        runtime_ref=runtime,
+        conversation_session_id=envelope.conversation_context.conversation_session_id,
+    )
+    assert compiled.execution_request.max_calls == ATTACHMENT_FULL_TEXT_MAX_CALLS
+    assert compiled.execution_request.max_elapsed_ms == ATTACHMENT_FULL_TEXT_MAX_ELAPSED_MS
+    assert compiled.execution_request.attachment_refs == (REF,)
+    assert store.calls == [(REF, "user-1", "session-1")] * 2
+    assert model.calls == [(QUERY, [], True)]
+
+
+def test_original_query_and_attachment_metadata_bit_are_the_only_model_inputs():
+    routing, model, _, _, envelope, packet = _case()
+    packet = packet.model_copy(
+        update={
+            "effective_query": "SOURCE_BYTES_MUST_NOT_ENTER_ROUTING\n" + QUERY,
+            "selected_turns": [ChatTurn(role="assistant", content="HISTORY_ATTACHMENT_BYTES")],
+            "recent_window": [ChatTurn(role="user", content="RECENT_ATTACHMENT_BYTES")],
+            "memory_summary": "SUMMARY_ATTACHMENT_BYTES",
+        }
+    )
+    result = routing.route(packet=packet, envelope=envelope)
+    assert result.status == "proceed"
+    assert model.calls == [(QUERY, [], True)]
+    assert result.goals[0].standalone_query == QUERY
+
+
+@pytest.mark.parametrize("enabled", [False, True])
+def test_targeted_profile_and_disabled_multigoal_compatibility_remain_native(enabled):
+    query = "第1页规定是什么？"
+    routing, model, _, _, envelope, packet = _case(
+        _candidate(query, TEMPORARY_ATTACHMENT_TARGETED_GOAL),
+        query=query,
+        enabled=enabled,
+        targeted=True,
+    )
+    result = routing.route(packet=packet, envelope=envelope)
+    assert (
+        result.status == "proceed"
+        and result.goals[0].goal_type == TEMPORARY_ATTACHMENT_TARGETED_GOAL
+    )
+    assert model.calls == ([(query, [], True)] if enabled else [])
+
+
+@pytest.mark.parametrize(
+    "full,targeted,goal_type",
+    [
+        (False, False, TEMPORARY_ATTACHMENT_FULL_TEXT_GOAL),
+        (True, False, TEMPORARY_ATTACHMENT_TARGETED_GOAL),
+    ],
+)
+def test_original_capability_off_has_no_no_tool_answer(full, targeted, goal_type):
+    routing, model, store, _, envelope, packet = _case(
+        _candidate(goal_type=goal_type), full=full, targeted=targeted
+    )
+    result = routing.route(packet=packet, envelope=envelope)
+    assert result.status == "reject" and result.reason_codes == ("CAPABILITY_NOT_AVAILABLE",)
+    assert not result.goals and result.grant is None and store.calls == []
+    assert model.calls == [(QUERY, [], True)]
+
+
+@pytest.mark.parametrize("unmapped", [False, True])
+def test_mixed_or_unmapped_requirement_never_flattens_to_native_attachment(unmapped):
+    query = "分析附件；查询客户资料。"
+    response = _candidate(query)
+    first = response["goal_candidates"][0]
+    first["requirement_span"] = {"start": 0, "end": 5}
+    first["standalone_query"] = query[:5]
+    second = {
+        "candidate_id": "other-purpose",
+        "ordinal": 2,
+        "requirement_span": {"start": 5, "end": len(query)},
+    }
+    if unmapped:
+        response["unmapped_requirements"] = [
+            {**second, "safe_reason_code": "CAPABILITY_NOT_AVAILABLE"}
+        ]
+    else:
+        response["goal_candidates"].append(
+            {
+                **second,
+                "goal_type": "knowledge.question_answer",
+                "objective": "Query customer records",
+                "standalone_query": query[5:],
+                "confidence": 0.99,
+                "output_intent": "answer",
+                "depends_on_candidate_ids": ["attachment-purpose"],
+            }
+        )
+    routing, model, store, _, envelope, packet = _case(response, query=query)
+    result = routing.route(packet=packet, envelope=envelope)
+    assert result.status == "reject" and result.reason_codes == (
+        "MULTI_GOAL_RESOURCE_BINDING_UNAVAILABLE",
+    )
+    assert store.calls == [] and model.calls == [(query, [], True)]
+
+
+@pytest.mark.parametrize(
+    "mutation,reason",
+    [
+        ("omitted_words", "REQUIREMENT_COVERAGE_INCOMPLETE"),
+        ("omitted_punctuation", "MULTI_GOAL_RESOURCE_BINDING_UNAVAILABLE"),
+        ("bad_hash", "REQUIREMENT_SPAN_MISMATCH"),
+        ("new_constraints", "MULTI_GOAL_RESOURCE_BINDING_UNAVAILABLE"),
+        ("report", "MULTI_GOAL_RESOURCE_BINDING_UNAVAILABLE"),
+    ],
+)
+def test_singleton_must_preserve_complete_original_request(mutation, reason):
+    response = deepcopy(_candidate())
+    goal = response["goal_candidates"][0]
+    if mutation == "omitted_words":
+        goal["requirement_span"]["end"] = 4
+    elif mutation == "omitted_punctuation":
+        goal["requirement_span"]["end"] = len(QUERY) - 1
+    elif mutation == "bad_hash":
+        goal["requirement_span"]["text_sha256"] = "0" * 64
+    elif mutation == "new_constraints":
+        goal["per_goal_constraints"] = [{"kind": "version", "value_candidate": "latest"}]
+    else:
+        goal["output_intent"] = "report"
+    routing, model, store, _, envelope, packet = _case(response)
+    result = routing.route(packet=packet, envelope=envelope)
+    assert result.status == "reject" and result.reason_codes == (reason,)
+    assert store.calls == [] and model.calls == [(QUERY, [], True)]
+
+
+def test_only_leading_trailing_unicode_whitespace_can_be_outside_singleton_span():
+    query = " \t" + QUERY + "\n\u3000"
+    response = _candidate(query)
+    response["goal_candidates"][0]["requirement_span"] = {"start": 2, "end": 2 + len(QUERY)}
+    routing, model, _, _, envelope, packet = _case(response, query=query)
+    assert routing.route(packet=packet, envelope=envelope).status == "proceed"
+    assert model.calls == [(query, [], True)]
+
+
+@pytest.mark.parametrize("rewrite", ["概括上传文件", "查询订单 RD0792504250068 并导出报告"])
+def test_model_rewrite_cannot_replace_the_original_native_execution_query(rewrite):
+    response = _candidate()
+    response["goal_candidates"][0]["standalone_query"] = rewrite
+    routing, model, _, _, envelope, packet = _case(response)
+    result = routing.route(packet=packet, envelope=envelope)
+    assert result.status == "proceed"
+    assert result.goals[0].standalone_query == QUERY
+    assert result.candidate.goal_candidates[0].standalone_query == QUERY
+    assert model.calls == [(QUERY, [], True)]
+
+
+def test_lineage_records_original_v2_artifact_once_before_native_authorization():
+    routing, model, _, _, envelope, packet = _case()
+    sink = _Sink()
+    result = routing.route(
+        packet=packet, envelope=envelope, lineage=TraceLineageRecorder(sink, request_id="req-1")
+    )
+    assert result.status == "proceed"
+    assert [span.name for span in sink.spans] == [
+        "understanding.candidate.created",
+        "slots.resolved",
+        "scope.authorized",
+    ]
+    from app.domain.agent_run.understanding import parse_understanding_candidate_v2
+
+    original = parse_understanding_candidate_v2(json.dumps(model.response), effective_query=QUERY)
+    assert sink.spans[0].attributes["hash"] == f"sha256:{canonical_sha256(original)}"
+    assert model.calls == [(QUERY, [], True)]
+
+
+@pytest.mark.parametrize(
+    "response,reason",
+    [
+        ("bad json", "MULTI_GOAL_CANDIDATE_INVALID"),
+        (TimeoutError("synthetic"), "SEMANTIC_UNDERSTANDING_UNAVAILABLE"),
+    ],
+)
+def test_understanding_failure_is_terminal_once_without_native_fallback(response, reason):
+    routing, model, store, _, envelope, packet = _case(response)
+    result = routing.route(packet=packet, envelope=envelope)
+    assert result.status == "reject" and result.reason_codes == (reason,)
+    assert model.calls == [(QUERY, [], True)] and store.calls == []
+
+
+@pytest.mark.parametrize("change", ["actor", "session", "manifest", "runtime_revocation"])
+def test_original_current_ownership_manifest_and_acl_rechecks_remain_mandatory(change):
+    routing, model, store, _, envelope, packet = _case()
+    if change == "actor":
+        envelope = envelope.model_copy(
+            update={
+                "actor_context": envelope.actor_context.model_copy(update={"actor_id": "foreign"})
+            }
+        )
+    elif change == "session":
+        envelope = envelope.model_copy(
+            update={
+                "conversation_context": envelope.conversation_context.model_copy(
+                    update={"conversation_session_id": "foreign"}
+                )
+            }
+        )
+    elif change == "manifest":
+        record, _ = store._manifests[REF]
+        store._manifests[REF] = (record, "invalid manifest")
+    else:
+
+        class _Revoked:
+            def decorate(self, *, envelope, grant, issued_at):
+                return SimpleNamespace(
+                    grant=grant.model_copy(
+                        update={
+                            "scope_outcome": "denied",
+                            "authorized_goal_types": (),
+                            "authorized_capability_ids": (),
+                            "authorized_source_ids": (),
+                            "attachment_refs": (),
+                            "denied_reason_codes": ("REVOKED",),
+                        }
+                    ),
+                    shadow_comparison=None,
+                    shadow_error=None,
+                )
+
+        routing._resource_authorization_runtime = _Revoked()
+    result = routing.route(packet=packet, envelope=envelope)
+    assert result.status == "reject" and result.grant.scope_outcome == "denied"
+    assert model.calls == [(QUERY, [], True)] and store.calls
+
+
+def test_protected_order_slot_cannot_be_overridden_by_native_attachment_candidate():
+    query = "分析附件并查询RD0792504250068"
+    routing, model, store, _, envelope, packet = _case(query=query)
+    result = routing.route(packet=packet, envelope=envelope)
+    assert result.status == "reject" and result.reason_codes == (
+        "MULTI_GOAL_RESOURCE_BINDING_UNAVAILABLE",
+    )
+    assert model.calls == [] and store.calls == []

@@ -1,7 +1,8 @@
 export type InlineToken =
   | { type: "text"; content: string }
   | { type: "strong"; content: string }
-  | { type: "code"; content: string };
+  | { type: "code"; content: string }
+  | { type: "link"; content: string; href: string };
 
 export interface MarkdownListItem {
   text: string;
@@ -20,6 +21,7 @@ const LIST_RE = /^(\s*)([-+*]|\d+[.)])\s+(.+)$/;
 const HEADING_RE = /^(#{1,3})\s+(.+)$/;
 const STANDALONE_STRONG_RE = /^\*\*(.+?)\*\*\s*[:：]?$/;
 const RULE_RE = /^\s{0,3}([-*_])(?:\s*\1){2,}\s*$/;
+const REPORT_ARTIFACT_LINK_RE = /^\/api\/reports\/goal-artifacts\/goal-report-[0-9a-f]{32}\/(?:preview|export\?format=html)$/;
 
 export function parseSafeMarkdown(content: string): SafeMarkdownBlock[] {
   const lines = String(content || "").split(/\r?\n/);
@@ -111,17 +113,23 @@ export function parseSafeMarkdown(content: string): SafeMarkdownBlock[] {
 export function parseInlineMarkdown(content: string): InlineToken[] {
   const source = String(content || "");
   const tokens: InlineToken[] = [];
-  const marker = /(\*\*[^*\n]+\*\*|`[^`\n]+`)/g;
+  const marker = /(\*\*[^*\n]+\*\*|`[^`\n]+`|(?<!!)\[[^\]\n]+\]\([^\s()]+\))/g;
   let cursor = 0;
   for (const match of source.matchAll(marker)) {
     const offset = match.index ?? 0;
     if (offset > cursor) tokens.push({ type: "text", content: source.slice(cursor, offset) });
     const value = match[0];
-    tokens.push(
-      value.startsWith("**")
-        ? { type: "strong", content: value.slice(2, -2) }
-        : { type: "code", content: value.slice(1, -1) },
-    );
+    if (value.startsWith("**")) {
+      tokens.push({ type: "strong", content: value.slice(2, -2) });
+    } else if (value.startsWith("`")) {
+      tokens.push({ type: "code", content: value.slice(1, -1) });
+    } else {
+      const labelEnd = value.indexOf("](");
+      const href = value.slice(labelEnd + 2, -1);
+      tokens.push(REPORT_ARTIFACT_LINK_RE.test(href)
+        ? { type: "link", content: value.slice(1, labelEnd), href }
+        : { type: "text", content: value });
+    }
     cursor = offset + value.length;
   }
   if (cursor < source.length) tokens.push({ type: "text", content: source.slice(cursor) });

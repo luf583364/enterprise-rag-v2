@@ -1,0 +1,241 @@
+"""Pure per-call policy. The caller must persist its decision before transport."""
+
+from __future__ import annotations
+
+import re
+from datetime import datetime
+from typing import TYPE_CHECKING
+
+from app.domain.identity.models import StoredSession, UserStatus
+from app.domain.network_policy.contracts import (
+    EgressCallV1,
+    EgressDecisionV1,
+    NetworkPolicyFactsV1,
+    MAX_OCR_IMAGE_PIXELS,
+)
+
+if TYPE_CHECKING:
+    from app.application.effective_capability_service import AuthorizationContext
+
+
+# One predicate for model input, derived text and search keywords. This checks
+# obvious credentials only; it does not classify all commercially sensitive data.
+_OBVIOUS_CREDENTIAL = re.compile(
+    r"-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----"
+    r"|\bBearer\s+[A-Za-z0-9._~+/-]{8,}"
+    r"|\bsk-[A-Za-z0-9_-]{16,}"
+    r"|\b(?:api[_-]?key|access[_-]?token|secret[_-]?key|password)[\"']?\s*[:=]\s*[\"']?[A-Za-z0-9._~+/-]{8,}",
+    re.IGNORECASE,
+)
+
+
+def contains_obvious_credentials(text: str) -> bool:
+    return bool(_OBVIOUS_CREDENTIAL.search(text))
+
+
+def authorize_egress(
+    call: EgressCallV1,
+    facts: NetworkPolicyFactsV1,
+    *,
+    actor: AuthorizationContext,
+    auth_session: StoredSession,
+    now: datetime,
+) -> EgressDecisionV1:
+    """Evaluate only fresh, trusted facts; an allow is not a replayable token.
+
+    The application loads current authorization/resource/grant state, calls this
+    predicate, records the result, and only then invokes the governed transport.
+    DNS/address validation remains at that transport boundary.
+    """
+    if now.tzinfo is None or now.utcoffset() is None:
+        raise ValueError("an aware evaluation time is required")
+    context, binding = call.context, call.binding
+
+    def decision(code: str, allowed: bool = False) -> EgressDecisionV1:
+        return EgressDecisionV1(
+            outcome="allow" if allowed else "deny",
+            reason_code=code,
+            policy_revision=facts.network_policy_revision,
+            checked_at=now,
+            call_id=call.call_id,
+        )
+
+    # 1. Current authentication and capabilities never come from a query DTO.
+    if (
+        actor.actor_id != context.actor_id
+        or actor.user_status != UserStatus.ACTIVE
+        or actor.credential_kind != "auth_session"
+        or actor.authorization_revision != context.authorization_revision
+        or auth_session.session_id != context.auth_session_id
+        or auth_session.user_id != context.actor_id
+        or auth_session.revoked_at is not None
+        or auth_session.expires_at.tzinfo is None
+        or auth_session.created_at.tzinfo is None
+        or auth_session.expires_at <= now
+        or auth_session.created_at > now
+        or not facts.original_purpose_authorized
+    ):
+        return decision("network_permission_denied")
+    destination = next(
+        (item for item in facts.destinations if item.destination_id == binding.destination_id), None
+    )
+    if binding.purpose == "web_search":
+        if not actor.has_capability("network.web_search.use"):
+            return decision("network_permission_denied")
+    elif destination is not None and destination.network_mode == "connected":
+        if not actor.has_capability("network.external_model.use"):
+            return decision("network_permission_denied")
+
+    # 2. Expand all source parents before checking individual egress grants.
+    media = call.media
+    if (binding.purpose == "ocr") != (media is not None) or (
+        media is not None
+        and (
+            media.source.kind not in {"document", "attachment"}
+            or media.source not in call.input_sources
+        )
+    ):
+        return decision("egress_source_denied")
+    source_map = {(item.source.kind, item.source.source_id): item for item in facts.sources}
+    if len(source_map) != len(facts.sources):
+        return decision("egress_source_denied")
+    visited, visiting = set(), set()
+    ordered = []
+    stack = [(source, False) for source in reversed(call.input_sources)]
+    while stack:
+        source, leaving = stack.pop()
+        key = (source.kind, source.source_id)
+        if leaving:
+            visiting.remove(key)
+            visited.add(key)
+            ordered.append(source)
+            continue
+        fact = source_map.get(key)
+        if (
+            fact is None
+            or not fact.lineage_resolved
+            or not fact.in_request_scope
+            or not fact.currently_readable
+        ):
+            return decision("egress_source_denied")
+        if fact.source != source:
+            return decision("source_version_changed")
+        if key in visiting:
+            return decision("egress_source_denied")
+        if key in visited:
+            continue
+        visiting.add(key)
+        stack.append((source, True))
+        stack.extend((parent, False) for parent in reversed(fact.parents))
+
+    # 3. A retained model release is allowed; the owned session binding is not mutable.
+    session = facts.session_binding
+    if (
+        facts.workspace_id != context.workspace_id
+        or facts.data_profile_version != context.data_profile_version
+        or facts.network_policy_revision < context.network_policy_revision
+        or session.session_id != context.conversation_session_id
+        or session.actor_id != context.actor_id
+        or session.workspace_id != context.workspace_id
+        or session.data_profile_version != context.data_profile_version
+        or session.answer_method != context.answer_method
+        or (
+            context.answer_model_entry_id is not None
+            and session.answer_model_entry_id != context.answer_model_entry_id
+        )
+        or session.recipient_set_hash != context.recipient_set_hash
+        or session.revision != context.network_binding_revision
+    ):
+        return decision("network_context_changed")
+    if (
+        binding.model_access_release_id != context.model_access_release_id
+        or binding not in facts.purpose_bindings
+        or binding.network_mode
+        != ("intranet" if context.answer_method == "intranet" else "connected")
+        or (binding.purpose == "web_search" and context.answer_method != "web_search")
+    ):
+        return decision("purpose_model_unavailable")
+
+    # 4. Current destination policy and emergency disable override retained releases.
+    if (
+        destination is None
+        or destination.destination_revision != binding.destination_revision
+        or binding.connection_id in facts.disabled_connection_ids
+        or (context.answer_method == "intranet" and destination.network_mode != "intranet")
+        or len({item.destination_id for item in facts.destinations}) != len(facts.destinations)
+    ):
+        return decision("egress_destination_denied")
+
+    # 5. Local calls still needed source access above, but do not export content.
+    if destination.network_mode == "connected" or binding.purpose == "web_search":
+        if len({grant.grant_id for grant in facts.grants}) != len(facts.grants):
+            return decision("egress_source_denied")
+        for source in ordered:
+            if source.kind == "database_record":
+                return decision("egress_source_denied")
+            if source.kind == "public_web":
+                continue
+            if source.kind == "attachment" and source_map[(source.kind, source.source_id)].parents:
+                # The source resolver binds extracted attachment text to its
+                # exact original file. Every parent was traversed above and
+                # still requires its own current version/destination grant.
+                continue
+            if source.kind == "conversation_turn":
+                if source_map[(source.kind, source.source_id)].parents:
+                    # A fully resolved derived summary inherits every parent;
+                    # it cannot turn one unapproved parent into a new user input.
+                    continue
+                if not any(
+                    entry.source == source
+                    and entry.session_id == context.conversation_session_id
+                    and entry.network_binding_revision == context.network_binding_revision
+                    and entry.recipient_set_hash == context.recipient_set_hash
+                    and binding.purpose in entry.purposes
+                    for entry in facts.turn_admissions
+                ):
+                    return decision("egress_source_denied")
+                continue
+            if not any(
+                grant.workspace_id == context.workspace_id
+                and grant.data_profile_version == context.data_profile_version
+                and grant.source_kind == source.kind
+                and grant.source_id == source.source_id
+                and grant.source_version == source.version
+                and grant.content_hash == source.content_hash
+                and grant.destination_id == binding.destination_id
+                and grant.destination_revision == binding.destination_revision
+                and grant.purpose == binding.purpose
+                and grant.status == "ACTIVE"
+                and grant.approved_at <= now
+                and grant.revoked_at is None
+                and (grant.expires_at is None or grant.expires_at > now)
+                for grant in facts.grants
+            ):
+                return decision("egress_source_denied")
+
+        # 6. Run the same check on actual model text and search keywords.
+        if contains_obvious_credentials(call.input_text.get_secret_value()):
+            return decision("sensitive_input_detected")
+
+    # 7/8. Keep existing budgets and the mandatory audit gate.
+    text_bytes = len(call.input_text.get_secret_value().encode("utf-8"))
+    if (
+        now >= call.deadline
+        or call.input_tokens > call.max_input_tokens
+        or text_bytes > call.max_input_bytes
+        or media is not None
+        and (
+            media.width * media.height > MAX_OCR_IMAGE_PIXELS
+            or media.wire_bytes > call.max_input_bytes
+            # Base64 expansion and data-URI prefix are part of the actual JSON
+            # payload. This lower bound cannot replace adapter byte measurement.
+            or media.wire_bytes
+            < 4 * ((media.image_byte_size + 2) // 3)
+            + len(f"data:{media.media_type};base64,")
+            + text_bytes
+        )
+    ):
+        return decision("egress_budget_exceeded")
+    if not facts.audit_available:
+        return decision("required_audit_unavailable")
+    return decision("egress_allowed", True)

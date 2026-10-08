@@ -122,6 +122,24 @@ test("rejects launcher phase regression before the terminal state", () => {
   assert.throws(() => sequence.accept(event("CHECKING_ENVIRONMENT", "success")), /阶段顺序无效/);
 });
 
+test("accepts an API port failure detected during database preparation", () => {
+  const sequence = new LauncherEventSequence();
+  const event = (state, status) =>
+    parseLauncherLine(
+      `${LAUNCHER_EVENT_PREFIX}${JSON.stringify({
+        version: 1,
+        state,
+        status,
+        message: state,
+        error_code: status === "error" ? state : null,
+      })}`,
+    );
+
+  sequence.accept(event("CHECKING_ENVIRONMENT", "success"));
+  sequence.accept(event("CHECKING_DATABASE", "running"));
+  sequence.accept(event("API_START_ERROR", "error"));
+});
+
 test("maps non-error fallback codes to a valid environment error", () => {
   const event = fallbackErrorEvent("IDLE", "bad initial state");
   assert.equal(event.state, "ENVIRONMENT_ERROR");

@@ -1,6 +1,8 @@
-"""Execute one scope-bound plan through the shared V1/V2 DAG scheduler."""
+"""Execute scope-bound plans through one shared DAG scheduler."""
 
 from __future__ import annotations
+
+import logging
 
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass
@@ -19,6 +21,12 @@ from app.application.agent_tools import (
     ToolResultEnvelope,
 )
 from app.application.execution_control_context import ExecutionScopeViolation
+from app.application.goal_continuation_service import restore_completed_goals
+from app.application.multi_goal_execution_context import (
+    BoundGoalDependency,
+    GoalAgentTool,
+    GoalToolExecutionContext,
+)
 from app.application.execution_progress import observe_node, observe_plan
 from app.application.governed_analytics_execution_input_v2 import (
     GovernedAnalyticsExecutionInputV2,
@@ -29,6 +37,17 @@ from app.domain.agent_run.budget import (
     ExecutionCancellation,
 )
 from app.domain.agent_run.execution_plan import ExecutionNode, ExecutionPlan
+from app.domain.agent_run.goal_execution_result import (
+    GoalExecutionBatchV1,
+    GoalResultRefV1,
+    GoalToolResponseV1,
+    GoalToolResultV1,
+)
+from app.domain.agent_run.goal_continuation import (
+    GoalContinuationCheckpointV1,
+    GoalContinuationCheckpointV2,
+    GoalExecutionBatchV2,
+)
 from app.domain.agent_run.execution_result import (
     BudgetUsage,
     AttachmentTargetedRetrievalPayloadV1,
@@ -63,8 +82,66 @@ from app.domain.agent_run.execution_result_v2 import (
 from app.domain.agent_run.planning import AgentExecutionBudget
 from app.domain.agent_run.versioned_refs import RuntimeLineageRefV1, VersionedArtifactRefV1
 from app.domain.knowledge_base.evidence_lineage import KnowledgeBaseEvidenceLineageV1
+from app.domain.skill_runtime.knowledge_retrieval_contract import KNOWLEDGE_MULTI_KB_RETRIEVAL_V1
 from app.domain.query_routing.hashing import canonical_sha256
 from app.domain.query_routing.query_envelope import ContractModel
+
+
+logger = logging.getLogger(__name__)
+
+
+_SAFE_DIAGNOSTIC_CODES = frozenset(
+    {
+        "MODEL_CONFIG_INVALID",
+        "MODEL_INPUT_INVALID",
+        "MODEL_INPUT_TOO_LARGE",
+        "MODEL_PROVIDER_REJECTED",
+        "MODEL_PROVIDER_TIMEOUT",
+        "MODEL_REQUEST_TOO_LARGE",
+        "MODEL_RESPONSE_TOO_LARGE",
+        "MODEL_SECRET_UNAVAILABLE",
+        "RETRIEVAL_BACKEND_UNAVAILABLE",
+        "RETRIEVAL_READ_FAILURE",
+        "RETRIEVAL_TIMEOUT",
+    }
+)
+
+
+def _safe_exception_code(exc: BaseException) -> str:
+    code = getattr(exc, "code", None)
+    if isinstance(code, str) and code in _SAFE_DIAGNOSTIC_CODES:
+        return code
+    if len(exc.args) == 1 and isinstance(exc.args[0], str):
+        candidate = exc.args[0]
+        if candidate in _SAFE_DIAGNOSTIC_CODES:
+            return candidate
+    return "unavailable"
+
+
+def _safe_exception_chain(exc: Exception) -> str:
+    values = []
+    current: BaseException | None = exc
+    visited: set[int] = set()
+    while current is not None and id(current) not in visited and len(values) < 5:
+        visited.add(id(current))
+        values.append(f"{type(current).__name__}:{_safe_exception_code(current)}")
+        current = current.__cause__ or current.__context__
+    return ">".join(values)
+
+
+def _safe_exception_origin(exc: Exception) -> tuple[str, str, int]:
+    """Return code location without serializing exception text or request data."""
+
+    selected = (type(exc).__module__, "unknown", 0)
+    traceback = exc.__traceback__
+    while traceback is not None:
+        frame = traceback.tb_frame
+        module = str(frame.f_globals.get("__name__") or "unknown")
+        candidate = (module, frame.f_code.co_name, traceback.tb_lineno)
+        if module.startswith("app."):
+            selected = candidate
+        traceback = traceback.tb_next
+    return selected
 
 
 class PlanExecutionResult(BaseModel):
@@ -87,13 +164,30 @@ class PlanExecutor:
         tools: Iterable[AgentTool],
         *,
         tools_v2: Iterable[AgentToolV2] = (),
+        goal_tools: Iterable[GoalAgentTool] = (),
+        goal_execution_enabled: bool = False,
         clock: Callable[[], datetime] | None = None,
         monotonic_ms: Callable[[], int] | None = None,
     ) -> None:
         self._tools = {tool.tool_name: tool for tool in tools}
         self._tools_v2 = {tool.tool_name: tool for tool in tools_v2}
+        published = tuple(goal_tools)
+        if len({tool.tool_name for tool in published}) != len(published) or (
+            len({tool.capability_id for tool in published}) != len(published)
+        ):
+            raise ValueError("PUBLISHED_GOAL_TOOL_DUPLICATE")
+        self._goal_tools = {tool.tool_name: tool for tool in published}
+        self._goal_execution_enabled = goal_execution_enabled
         self._clock = clock or (lambda: datetime.now(UTC))
         self._monotonic_ms = monotonic_ms or _monotonic_ms
+
+    @property
+    def published_goal_tools(self) -> tuple[GoalAgentTool, ...]:
+        return tuple(self._goal_tools.values())
+
+    def require_goal_execution_enabled(self) -> None:
+        if not self._goal_execution_enabled:
+            raise ExecutionScopeViolation("MULTI_GOAL_EXECUTION_DISABLED")
 
     async def execute(
         self,
@@ -290,6 +384,102 @@ class PlanExecutor:
             completed_at=max(started_at, completed_at),
         )
 
+    async def execute_goals(
+        self,
+        context: GoalToolExecutionContext,
+        *,
+        cancellation: ExecutionCancellation | None = None,
+        continuation: GoalContinuationCheckpointV1 | GoalContinuationCheckpointV2 | None = None,
+        original_request_id: str = "",
+        conversation_session_id: str = "",
+        current_source_versions: Mapping[str, Mapping[str, str]] | None = None,
+        bound_tools: tuple[GoalAgentTool, ...] | None = None,
+    ) -> GoalExecutionBatchV1 | GoalExecutionBatchV2:
+        """Run v3 Goal nodes through the same scheduler, without a legacy Grant cast."""
+
+        self.require_goal_execution_enabled()
+        if continuation is not None and cancellation is not None and cancellation.is_cancelled:
+            raise ValueError("GOAL_CONTINUATION_CANCELLED")
+        plan = context.compilation.plan
+        if plan is None:
+            raise ValueError("GOAL_EXECUTION_PLAN_EMPTY")
+        started_at = _aware(self._clock())
+        if started_at < context.grant.issued_at or started_at >= min(
+            filter(
+                None,
+                (
+                    context.grant.expires_at,
+                    context.grant.authorization_revalidate_at,
+                ),
+            )
+        ):
+            raise ExecutionScopeViolation("SCOPE_GRANT_EXPIRED")
+        for node in plan.nodes:
+            context.assert_node_authorized(node, at=started_at)
+        seeds, continuation_refs = (
+            ({}, ())
+            if continuation is None
+            else restore_completed_goals(
+                continuation,
+                context,
+                original_request_id=original_request_id,
+                conversation_session_id=conversation_session_id,
+                current_source_versions=current_source_versions or {},
+                now=started_at,
+            )
+        )
+        tools = self._goal_tools
+        if bound_tools is not None:
+            tools = {tool.tool_name: tool for tool in bound_tools}
+            if (
+                len(tools) != len(bound_tools)
+                or set(tools) != set(self._goal_tools)
+                or any(
+                    (tool.capability_id, tool.output_type)
+                    != (
+                        self._goal_tools[name].capability_id,
+                        self._goal_tools[name].output_type,
+                    )
+                    for name, tool in tools.items()
+                )
+            ):
+                raise ExecutionScopeViolation("GOAL_TOOL_PUBLICATION_MISMATCH")
+        mode = _GoalExecutionMode(
+            tools=tools,
+            context=context,
+            clock=self._clock,
+        )
+        outcome = await self._run_scheduler(
+            plan,
+            context,
+            mode,
+            cancellation=cancellation or ExecutionCancellation(),
+            initial_completed=seeds,
+        )
+        results = tuple(
+            cast(GoalToolResultV1, outcome.completed[node.node_id]) for node in plan.nodes
+        )
+        if any(result.status == "denied" for result in results):
+            # A denied Goal terminates the request; never return sibling payloads.
+            raise ExecutionScopeViolation("GOAL_EXECUTION_PERMISSION_DENIED")
+        budget = outcome.budget.snapshot()
+        batch_type = GoalExecutionBatchV2 if continuation_refs else GoalExecutionBatchV1
+        return batch_type.build(
+            compilation_hash=context.compilation.content_hash,
+            request_id=context.request_id,
+            trace_id=context.grant.trace_id,
+            actor_id=context.grant.actor_id,
+            release_id=context.grant.release_id,
+            parent_grant_hash=context.grant.grant_hash,
+            results=results,
+            max_calls=plan.max_calls,
+            used_calls=budget.total_calls,
+            max_elapsed_ms=plan.max_elapsed_ms,
+            elapsed_ms=min(budget.elapsed_ms, plan.max_elapsed_ms),
+            max_parallel_nodes=outcome.max_parallel_nodes,
+            **({"continuation_refs": continuation_refs} if continuation_refs else {}),
+        )
+
     async def _run_scheduler(
         self,
         plan: ExecutionPlan,
@@ -297,6 +487,7 @@ class PlanExecutor:
         mode: "_ExecutionMode",
         *,
         cancellation: ExecutionCancellation,
+        initial_completed: Mapping[str, "_ScheduledEnvelope"] | None = None,
     ) -> "_ScheduleOutcome":
         """The one DAG ready/dependency/budget/timeout/cancellation loop."""
 
@@ -307,9 +498,11 @@ class PlanExecutor:
             ),
             now_ms=self._monotonic_ms,
         )
-        observe_plan(plan, context.control.binding.request_ref.request_id, context.agent_run_id)
-        remaining = {node.node_id: node for node in plan.nodes}
-        completed: dict[str, _ScheduledEnvelope] = {}
+        observe_plan(plan, context.request_id, context.agent_run_id)
+        completed: dict[str, _ScheduledEnvelope] = dict(initial_completed or {})
+        if not set(completed).issubset(node.node_id for node in plan.nodes):
+            raise ValueError("completed nodes must belong to this execution plan")
+        remaining = {node.node_id: node for node in plan.nodes if node.node_id not in completed}
         max_parallel_nodes = 1
         while remaining:
             ready = [
@@ -342,6 +535,7 @@ class PlanExecutor:
                     observe_node(node.node_id, "blocked")
                     del remaining[node.node_id]
             if runnable:
+                mode.prepare_ready(completed)
                 max_parallel_nodes = max(max_parallel_nodes, len(runnable))
                 batch_results = await self._execute_ready(
                     runnable,
@@ -383,6 +577,8 @@ class PlanExecutor:
                 max_elapsed_ms=max_elapsed_ms,
             )
             status = mode.status(results[node.node_id])
+            if isinstance(context, GoalToolExecutionContext) and status == "denied":
+                cancellation.cancel("GOAL_EXECUTION_PERMISSION_DENIED")
             observe_node(
                 node.node_id,
                 "completed"
@@ -440,7 +636,10 @@ class PlanExecutor:
             reservation = budget.reserve(node.tool_name)
         except BudgetExceededError as exc:
             return mode.with_duration(
-                mode.denied(node, _budget_error_code(exc)),
+                (mode.failed if isinstance(context, GoalToolExecutionContext) else mode.denied)(
+                    node,
+                    _budget_error_code(exc),
+                ),
                 started_ms,
                 self._monotonic_ms,
                 started_at,
@@ -452,7 +651,7 @@ class PlanExecutor:
                 (max_elapsed_ms - budget.snapshot().elapsed_ms) / 1000,
             )
             observe_node(node.node_id, "running")
-            with anyio.fail_after(remaining_seconds):
+            with anyio.fail_after(remaining_seconds) as call_timeout:
                 envelope = await mode.invoke(node, cancellation)
             if cancellation.is_cancelled:
                 reason_code = cancellation.reason_code or "EXECUTION_CANCELLED"
@@ -474,8 +673,15 @@ class PlanExecutor:
                 self._clock,
             )
         except TimeoutError:
-            cancellation.cancel("TOOL_TIMEOUT")
-            budget.cancel("TOOL_TIMEOUT")
+            # Provider timeouts are node failures. Only exhaustion of the shared
+            # deadline cancels independent Goals; legacy modes keep their semantics.
+            if (
+                not isinstance(context, GoalToolExecutionContext)
+                or call_timeout.cancel_called
+                or (budget.snapshot().elapsed_ms >= max_elapsed_ms)
+            ):
+                cancellation.cancel("TOOL_TIMEOUT")
+                budget.cancel("TOOL_TIMEOUT")
             return mode.with_duration(
                 mode.failed(node, "TOOL_TIMEOUT", status="timeout"),
                 started_ms,
@@ -485,7 +691,10 @@ class PlanExecutor:
             )
         except BudgetExceededError as exc:
             return mode.with_duration(
-                mode.denied(node, _budget_error_code(exc)),
+                (mode.failed if isinstance(context, GoalToolExecutionContext) else mode.denied)(
+                    node,
+                    _budget_error_code(exc),
+                ),
                 started_ms,
                 self._monotonic_ms,
                 started_at,
@@ -521,6 +730,19 @@ class PlanExecutor:
             safe_code = getattr(exc, "code", "TOOL_EXECUTION_FAILED")
             if not isinstance(safe_code, str) or not safe_code.startswith("GOVERNED_"):
                 safe_code = "TOOL_EXECUTION_FAILED"
+            origin_module, origin_function, origin_line = _safe_exception_origin(exc)
+            logger.warning(
+                "tool execution raised outside its public result contract "
+                "node_id=%s tool_name=%s exception_type=%s "
+                "origin_module=%s origin_function=%s origin_line=%s cause_chain=%s",
+                node.node_id,
+                node.tool_name,
+                type(exc).__name__,
+                origin_module,
+                origin_function,
+                origin_line,
+                _safe_exception_chain(exc),
+            )
             return mode.with_duration(
                 mode.failed(node, safe_code),
                 started_ms,
@@ -530,11 +752,13 @@ class PlanExecutor:
             )
 
 
-_ScheduledEnvelope = ToolResultEnvelope | ToolResultEnvelopeV2
+_ScheduledEnvelope = ToolResultEnvelope | ToolResultEnvelopeV2 | GoalToolResultV1
 
 
 class _SchedulerToolExecutionContext(Protocol):
     entity_refs: tuple[str, ...]
+    request_id: str
+    agent_run_id: str
 
     def assert_node_authorized(
         self,
@@ -552,6 +776,8 @@ class _ScheduleOutcome:
 
 
 class _ExecutionMode(Protocol):
+    def prepare_ready(self, completed: dict[str, _ScheduledEnvelope]) -> None: ...
+
     def availability_error(self, node: ExecutionNode) -> str | None: ...
 
     async def invoke(
@@ -596,6 +822,9 @@ class _ExecutionMode(Protocol):
 class _V1ExecutionMode:
     tools: dict[str, AgentTool]
     context: ToolExecutionContext
+
+    def prepare_ready(self, completed: dict[str, _ScheduledEnvelope]) -> None:
+        del completed
 
     def availability_error(self, node: ExecutionNode) -> str | None:
         return None if node.tool_name in self.tools else "TOOL_NOT_REGISTERED"
@@ -666,6 +895,9 @@ class _V2ExecutionMode:
     execution_round: int
     superstep: int
     clock: Callable[[], datetime]
+
+    def prepare_ready(self, completed: dict[str, _ScheduledEnvelope]) -> None:
+        del completed
 
     def availability_error(self, node: ExecutionNode) -> str | None:
         tool = self.tools.get(node.tool_name)
@@ -891,6 +1123,211 @@ class _V2ExecutionMode:
                 message_key=f"execution.tool.{safe_code.lower()}",
                 retryable=status in {"failed", "timeout"},
             ),
+        )
+
+
+@dataclass
+class _GoalExecutionMode:
+    tools: dict[str, GoalAgentTool]
+    context: GoalToolExecutionContext
+    clock: Callable[[], datetime]
+
+    def prepare_ready(self, completed: dict[str, _ScheduledEnvelope]) -> None:
+        if any(
+            isinstance(result, GoalToolResultV1) and result.status == "denied"
+            for result in completed.values()
+        ):
+            raise ExecutionScopeViolation("GOAL_EXECUTION_PERMISSION_DENIED")
+        now = _aware(self.clock())
+        if now >= min(
+            filter(
+                None,
+                (
+                    self.context.grant.expires_at,
+                    self.context.grant.authorization_revalidate_at,
+                ),
+            )
+        ):
+            raise ExecutionScopeViolation("SCOPE_GRANT_EXPIRED")
+        self._completed = completed.copy()
+        self._bound_inputs: dict[str, dict[str, BoundGoalDependency]] = {}
+
+    def availability_error(self, node: ExecutionNode) -> str | None:
+        tool = self.tools.get(node.tool_name)
+        scope = self.context.scope_for(node.node_id)
+        if tool is None:
+            return "TOOL_NOT_REGISTERED"
+        if tool.capability_id != scope.capability_id or tool.output_type != scope.output_type:
+            return "TOOL_CAPABILITY_MISMATCH"
+        bound: dict[str, BoundGoalDependency] = {}
+        declared = tuple(
+            item
+            for item in self.context.compilation.result_inputs
+            if item.consumer_node_id == node.node_id
+        )
+        if len(declared) != len(node.depends_on):
+            return "DEPENDENCY_RESULT_INVALID"
+        for item in declared:
+            source = self._completed.get(item.source_node_id)
+            if not isinstance(source, GoalToolResultV1):
+                return "DEPENDENCY_RESULT_INVALID"
+            try:
+                accepted = GoalToolResultV1.model_validate(source.model_dump())
+                source_scope = self.context.scope_for(item.source_node_id)
+                ref = GoalResultRefV1.from_result(
+                    accepted,
+                    expires_at=source_scope.expires_at,
+                )
+            except (ValueError, ValidationError, ExecutionScopeViolation):
+                return "DEPENDENCY_RESULT_INVALID"
+            if (
+                ref.source_goal_id != item.source_goal_id
+                or ref.request_id != self.context.request_id
+                or ref.actor_id != self.context.grant.actor_id
+                or ref.release_id != self.context.grant.release_id
+                or ref.parent_grant_hash != self.context.grant.grant_hash
+                or ref.node_scope_hash != source_scope.content_hash
+                or ref.output_type != item.output_type
+                or _aware(self.clock()) >= ref.expires_at
+                or accepted.typed_payload is None
+            ):
+                return "DEPENDENCY_RESULT_INVALID"
+            bound[item.input_name] = BoundGoalDependency(
+                ref=ref,
+                typed_payload=accepted.typed_payload,
+            )
+        self._bound_inputs[node.node_id] = bound
+        return None
+
+    async def invoke(
+        self,
+        node: ExecutionNode,
+        cancellation: ExecutionCancellation,
+    ) -> GoalToolResultV1:
+        invocation = self.context.for_node(node, at=_aware(self.clock()))
+        response = await self.tools[node.tool_name].execute_goal(
+            invocation,
+            self._bound_inputs[node.node_id],
+            cancellation,
+        )
+        if not isinstance(response, GoalToolResponseV1):
+            raise _ToolResultValidationError
+        try:
+            accepted = GoalToolResponseV1.model_validate(response.model_dump())
+        except ValidationError as exc:
+            raise _ToolResultValidationError from exc
+        if accepted.typed_payload is not None and (
+            accepted.typed_payload.payload_kind != invocation.scope.output_type
+        ):
+            raise _ToolResultValidationError
+        return self._result(
+            node,
+            status=accepted.status,
+            typed_payload=accepted.typed_payload,
+            source_versions=accepted.source_versions,
+            error_code=accepted.error_code,
+            limitation_codes=accepted.limitation_codes,
+        )
+
+    def validate_result(
+        self,
+        node: ExecutionNode,
+        envelope: _ScheduledEnvelope,
+    ) -> GoalToolResultV1:
+        if not isinstance(envelope, GoalToolResultV1):
+            raise _ToolResultValidationError
+        try:
+            accepted = GoalToolResultV1.model_validate(envelope.model_dump())
+        except ValidationError as exc:
+            raise _ToolResultValidationError from exc
+        scope = self.context.scope_for(node.node_id)
+        if (
+            accepted.node_id != node.node_id
+            or accepted.goal_id != scope.goal_id
+            or accepted.requirement_id != scope.requirement_id
+            or accepted.request_id != self.context.request_id
+            or accepted.trace_id != self.context.grant.trace_id
+            or accepted.actor_id != self.context.grant.actor_id
+            or accepted.release_id != self.context.grant.release_id
+            or accepted.parent_grant_hash != self.context.grant.grant_hash
+            or accepted.node_scope_hash != scope.content_hash
+            or accepted.capability_id != scope.capability_id
+            or accepted.tool_name != node.tool_name
+        ):
+            raise _ToolResultValidationError
+        return accepted
+
+    def status(self, envelope: _ScheduledEnvelope) -> str:
+        return cast(GoalToolResultV1, envelope).status
+
+    def node_id(self, envelope: _ScheduledEnvelope) -> str:
+        return cast(GoalToolResultV1, envelope).node_id
+
+    def denied(self, node: ExecutionNode, error_code: str) -> GoalToolResultV1:
+        status = "blocked" if error_code.startswith("DEPENDENCY_") else "denied"
+        return self._result(node, status=status, error_code=error_code)
+
+    def cancelled(self, node: ExecutionNode, error_code: str) -> GoalToolResultV1:
+        return self._result(node, status="cancelled", error_code=error_code)
+
+    def failed(
+        self,
+        node: ExecutionNode,
+        error_code: str,
+        *,
+        status: str = "failed",
+    ) -> GoalToolResultV1:
+        return self._result(node, status=status, error_code=error_code)
+
+    def with_duration(
+        self,
+        envelope: _ScheduledEnvelope,
+        started_ms: int,
+        now_ms: Callable[[], int],
+        started_at: datetime,
+        clock: Callable[[], datetime],
+    ) -> GoalToolResultV1:
+        accepted = cast(GoalToolResultV1, envelope)
+        fields = accepted.model_dump(exclude={"content_hash"})
+        fields.update(
+            started_at=started_at,
+            completed_at=max(started_at, _aware(clock())),
+            duration_ms=max(0, now_ms() - started_ms),
+        )
+        return GoalToolResultV1.build(**fields)
+
+    def _result(
+        self,
+        node: ExecutionNode,
+        *,
+        status: str,
+        typed_payload=None,
+        source_versions: dict[str, str] | None = None,
+        error_code: str | None = None,
+        limitation_codes: tuple[str, ...] = (),
+    ) -> GoalToolResultV1:
+        scope = self.context.scope_for(node.node_id)
+        now = _aware(self.clock())
+        return GoalToolResultV1.build(
+            node_id=node.node_id,
+            goal_id=scope.goal_id,
+            requirement_id=scope.requirement_id,
+            request_id=self.context.request_id,
+            trace_id=self.context.grant.trace_id,
+            actor_id=self.context.grant.actor_id,
+            release_id=self.context.grant.release_id,
+            parent_grant_hash=self.context.grant.grant_hash,
+            node_scope_hash=scope.content_hash,
+            capability_id=scope.capability_id,
+            tool_name=node.tool_name,
+            status=status,
+            typed_payload=typed_payload,
+            source_versions=source_versions or {},
+            error_code=error_code,
+            limitation_codes=limitation_codes,
+            started_at=now,
+            completed_at=now,
+            duration_ms=0,
         )
 
 
@@ -1132,6 +1569,62 @@ def _to_canonical_result(
         provenance = tuple({item.provenance_hash: item for item in provenance}.values())
     if (
         status in {"ok", "empty"}
+        and node.tool_name == "knowledge_search"
+        and node.inputs.get("knowledge_retrieval_contract") == KNOWLEDGE_MULTI_KB_RETRIEVAL_V1
+    ):
+        scope = context.knowledge_scope
+        if scope is None:
+            raise ExecutionScopeViolation("MULTI_KB_SCOPE_UNAVAILABLE")
+        sources = {item.kb_id: item.source_id for item in scope.sources}
+        snapshots = {item.kb_id: item for item in scope.snapshot.knowledge_bases}
+        if document_lineages:
+            if not {item.kb_id for item in document_lineages} <= sources.keys():
+                raise ExecutionScopeViolation("MULTI_KB_EVIDENCE_SCOPE_MISMATCH")
+            provenance = tuple(
+                {
+                    item.provenance_hash: item
+                    for item in (
+                        SourceProvenance(
+                            source_kind="vector_index",
+                            source_id=sources[lineage.kb_id],
+                            source_version=f"kb-release:{lineage.kb_release_id}",
+                            release_id=context.control.binding.runtime_ref.release_id,
+                            snapshot_id=lineage.content_version_id,
+                            index_version=(
+                                lineage.document_index_version_id
+                                if lineage.source_kind == "chunk"
+                                else lineage.table_fact_index_version_id
+                            ),
+                            document_id=lineage.document_id,
+                            connector_id="legacy-knowledge_search-connector",
+                            connector_version="v1",
+                            data_profile_id=context.control.binding.runtime_ref.runtime_data_profile_id,
+                            data_profile_version=context.control.binding.runtime_ref.runtime_data_profile_version,
+                            retrieved_at=legacy.completed_at or batch_completed_at,
+                        )
+                        for lineage in document_lineages
+                    )
+                }.values()
+            )
+        else:
+            provenance = tuple(
+                SourceProvenance(
+                    source_kind="vector_index",
+                    source_id=source.source_id,
+                    source_version=f"kb-release:{snapshots[source.kb_id].release_id}",
+                    release_id=context.control.binding.runtime_ref.release_id,
+                    snapshot_id=snapshots[source.kb_id].content_version_id,
+                    index_version=snapshots[source.kb_id].document_index_version_id,
+                    connector_id="legacy-knowledge_search-connector",
+                    connector_version="v1",
+                    data_profile_id=context.control.binding.runtime_ref.runtime_data_profile_id,
+                    data_profile_version=context.control.binding.runtime_ref.runtime_data_profile_version,
+                    retrieved_at=legacy.completed_at or batch_completed_at,
+                )
+                for source in scope.sources
+            )
+    if (
+        status in {"ok", "empty"}
         and node.tool_name == "attachment_targeted_retrieval"
         and isinstance(payload, AttachmentTargetedRetrievalPayloadV1)
         and source_id is not None
@@ -1233,10 +1726,16 @@ def _to_canonical_result(
         freshness=freshness,
         payload_descriptor=descriptor,
         payload=payload,
-        limitation_codes=(
-            ("POLICY_FILTER_COUNTS_UNAVAILABLE",)
-            if context.control.binding.row_policy_refs or context.control.binding.field_policy_refs
-            else ()
+        limitation_codes=tuple(
+            sorted(
+                set(legacy.limitation_codes)
+                | set(
+                    ("POLICY_FILTER_COUNTS_UNAVAILABLE",)
+                    if context.control.binding.row_policy_refs
+                    or context.control.binding.field_policy_refs
+                    else ()
+                )
+            )
         ),
         error=safe_error,
         execution_metrics=ExecutionMetrics(
@@ -1334,6 +1833,7 @@ def _source_kind(tool_name: str) -> str:
         "attachment_full_text_analysis": "temporary_attachment",
         "attachment_targeted_retrieval": "temporary_attachment",
         "report_generate": "governed_api",
+        "web_search": "public_web",
     }[tool_name]
 
 
@@ -1345,6 +1845,7 @@ def _payload_kind(tool_name: str) -> str:
         "attachment_full_text_analysis": "attachment_chunk_facts.v1",
         "attachment_targeted_retrieval": "attachment_targeted_retrieval.v1",
         "report_generate": "aggregate_metrics.v1",
+        "web_search": "public_web_results.v1",
     }[tool_name]
 
 
@@ -1354,6 +1855,7 @@ def _payload_kind_v2(tool_name: str) -> str:
         "descriptive_analytics": "analytics_data_view.v1",
         "knowledge_search": "document_excerpts.v1",
         "report_generate": "aggregate_metrics.v1",
+        "web_search": "public_web_results.v1",
     }[tool_name]
 
 
@@ -1366,6 +1868,8 @@ def _payload_count(payload) -> int:
         return len(payload.excerpts)
     if hasattr(payload, "selected_turn_refs"):
         return len(payload.selected_turn_refs)
+    if hasattr(payload, "results"):
+        return len(payload.results)
     return 0
 
 

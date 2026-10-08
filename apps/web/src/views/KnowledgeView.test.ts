@@ -5,6 +5,55 @@ import publishingApiSource from "@/api/knowledgeBasePublishing.ts?raw";
 import source from "./KnowledgeView.vue?raw";
 
 describe("KnowledgeView truthful knowledge-space states", () => {
+  it("preserves the card overview and its existing detail transition without a library rail", () => {
+    const overview =
+      source
+        .split('<template v-else-if="canManageKnowledge && !selectedKb">')[1]
+        ?.split('<template v-else-if="canManageKnowledge && selectedKb">')[0] ?? "";
+    expect(overview).toContain("<h1>知识空间</h1>");
+    expect(overview).toContain('class="space-grid"');
+    expect(overview).toContain('v-for="kb in knowledgeSpaces"');
+    expect(overview).toContain('@click="openSpace(kb)"');
+    expect(overview).toContain('@keydown.enter.prevent="openSpace(kb)"');
+    expect(overview).toContain("kb.visibility");
+    expect(overview).toContain("kb.description");
+    expect(overview).toContain("kb.documentCount");
+    expect(overview).toContain("kb.retrievalStatusLabel");
+    expect(overview).toContain("kb.createdAt");
+    expect(overview).toContain('class="create-space-card"');
+    expect(overview).not.toContain("<table");
+    expect(overview).not.toContain("<aside");
+    expect(source).toContain("await openKb(kb.kb_id)");
+    expect(source).toContain("store.selectedKbId = null");
+  });
+
+  it("uses shared theme roles for cards while retaining responsive and focus states", () => {
+    expect(source).toContain("--kb-green: var(--c-brand)");
+    expect(source).toContain("--kb-surface: var(--c-surface-soft)");
+    expect(source).toContain("font-family: var(--font-display, var(--font-sans))");
+    expect(source).toContain("grid-template-columns: repeat(5, minmax(0, 1fr))");
+    expect(source).toContain("grid-template-columns: repeat(4, minmax(0, 1fr))");
+    expect(source).toContain("grid-template-columns: repeat(3, minmax(0, 1fr))");
+    expect(source).toContain("grid-template-columns: repeat(2, minmax(0, 1fr))");
+    expect(source).toContain("@media (max-width: 720px)");
+    expect(source).toContain("outline: var(--focus-outline)");
+    expect(source).not.toContain("--kb-green: #10735c");
+    expect(source).not.toContain("translateY(-8px)");
+  });
+
+  it("shows the approved published profile description when it is available", () => {
+    const knowledgeSpaces =
+      source.match(
+        /const knowledgeSpaces = computed<KnowledgeSpace\[\]>\(\(\) => \{[\s\S]*?^\}\);/m,
+      )?.[0] ?? "";
+
+    expect(source).toContain("loadManagedKnowledgeProfiles");
+    expect(knowledgeSpaces).toContain("publishedKnowledgeProfiles.value[kb.kb_id]");
+    expect(knowledgeSpaces).toContain("profile?.description.trim()");
+    expect(source).toContain('class="space-description"');
+    expect(source).toContain("-webkit-line-clamp: 2;");
+  });
+
   it("never injects a management knowledge-base id into the ordinary dialogue", () => {
     expect(source).not.toContain("dialogue.setKnowledgeBase");
   });
@@ -41,7 +90,7 @@ describe("KnowledgeView truthful knowledge-space states", () => {
   it("keeps automatic server-side knowledge routing authoritative", () => {
     expect(source).toContain("系统将在授权范围内自动选库");
     expect(source).toContain('router.push("/dialogue")');
-    expect(source).not.toContain('router.push(`/dialogue?kb_id=');
+    expect(source).not.toContain("router.push(`/dialogue?kb_id=");
   });
 
   it("distinguishes loading, empty, and failed results without substituting examples", () => {
@@ -96,7 +145,7 @@ describe("KnowledgeView file retrieval switch", () => {
   it("maps the release-pipeline rejection to a safe Chinese explanation", () => {
     expect(source).toContain("KNOWLEDGE_BASE_RELEASE_PIPELINE_UNSUPPORTED_OPERATION");
     expect(source).toContain("当前 API 尚未加载版本化启停能力");
-    expect(source).not.toContain("return value.replace(/^\\d+\\s*/, \"\");");
+    expect(source).not.toContain('return value.replace(/^\\d+\\s*/, "");');
   });
 
   it("explains legacy baseline and reprocess failures with actionable text", () => {
@@ -118,8 +167,7 @@ describe("KnowledgeView file retrieval switch", () => {
 describe("KnowledgeView chunk preview", () => {
   it("keeps the full file action set available for Release-backed documents", () => {
     const actionCell = source.match(/<td class="action-cell"[\s\S]*?<\/td>/)?.[0] ?? "";
-    const selectDisplayedFile =
-      source.match(/function selectDisplayedFile[\s\S]*?^}/m)?.[0] ?? "";
+    const selectDisplayedFile = source.match(/function selectDisplayedFile[\s\S]*?^}/m)?.[0] ?? "";
 
     expect(actionCell).toContain('@click="openChunkDialog(file)"');
     expect(actionCell).toContain('@click="download(file)"');
@@ -127,7 +175,9 @@ describe("KnowledgeView chunk preview", () => {
     expect(actionCell).toContain('@click="remove(file)"');
     expect(actionCell).not.toContain("file.source !== 'release'");
     expect(actionCell).toContain("发布后可查看切片");
-    expect(actionCell).toContain(":disabled=\"file.source === 'release' && file.status !== 'ready'\"");
+    expect(actionCell).toContain(
+      ":disabled=\"file.source === 'release' && file.status !== 'ready'\"",
+    );
     expect(selectDisplayedFile).toContain("store.selectFile(file.file_id)");
     expect(selectDisplayedFile).not.toContain('file.source !== "release"');
   });
@@ -257,12 +307,24 @@ describe("KnowledgeView one-click Release publishing", () => {
     expect(source).toContain(
       "suggestion.content_manifest_hash !== readiness.candidate_content_manifest_hash",
     );
-    expect(source).toContain(
-      "expected_content_version_id: readiness.candidate_content_version_id",
-    );
+    expect(source).toContain("expected_content_version_id: readiness.candidate_content_version_id");
     expect(source).toContain(
       "expected_content_manifest_hash: readiness.candidate_content_manifest_hash",
     );
+    expect(source).toContain("model_access_snapshot_id: embeddingSelection.model_access_snapshot_id");
+    expect(source).toContain("network_mode: embeddingSelection.network_mode");
+  });
+
+  it("uses the active immutable model release without guessing an ambiguous network mode", () => {
+    expect(source).toContain("modelAccessApi.state()");
+    expect(source).toContain("modelAccessApi.release(activeReleaseId)");
+    expect(source).toContain('binding.purpose_id === "embedding"');
+    expect(source).toContain("publishEmbeddingOptions.value.length === 1");
+    expect(source).toContain(':model-value="publishEmbeddingNetworkMode"');
+    expect(source).toContain('@update:model-value="selectPublishEmbeddingNetworkMode"');
+    expect(source).toContain("publishEmbeddingOptions.value.find((item) => item.network_mode === value)");
+    expect(source).toContain("当前活动模型版本没有可用的 Embedding 配置");
+    expect(source).toContain("!publishEmbeddingSelection");
   });
 
   it("uses full-width wrapping tag editors for profile classification fields", () => {
@@ -298,7 +360,8 @@ describe("KnowledgeView one-click Release publishing", () => {
   });
 
   it("shows only concrete files and keeps resolvable non-success history", () => {
-    const taskRows = source.match(/const taskRows = computed<TaskRow\[\]>\([\s\S]*?^\}\);/m)?.[0] ?? "";
+    const taskRows =
+      source.match(/const taskRows = computed<TaskRow\[\]>\([\s\S]*?^\}\);/m)?.[0] ?? "";
 
     expect(taskRows).toContain("jobsForKnowledgeBase(activeJobs.value, store.selectedKbId)");
     expect(taskRows).toContain("persistedChangeJobs.value");
@@ -340,7 +403,7 @@ describe("KnowledgeView temporary legacy import", () => {
 describe("KnowledgeView governance access control", () => {
   it("shows access control only to a session with grant-read capability", () => {
     expect(source).toContain("KnowledgeBaseAccessControl");
-    expect(source).toContain('v-if="auth.hasCapability(\'authorization.grant.read\')"');
+    expect(source).toContain("v-if=\"auth.hasCapability('authorization.grant.read')\"");
     expect(source).toContain(':kb-id="selectedKb.kb_id"');
   });
 });

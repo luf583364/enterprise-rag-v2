@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Callable
 from dataclasses import dataclass
 from typing import Literal
 
@@ -11,6 +11,12 @@ from pydantic import BaseModel
 from app.application.session_message_service import SessionMessageService
 from app.application.attachment_analysis_reuse import reusable_attachment_view
 from app.core.config import Settings
+from app.domain.context.session_store import StoredConversationMessage
+from app.domain.context.conversation_outcome import (
+    CONVERSATION_OUTCOME_KEY,
+    ConversationOutcomeStatus,
+    stored_conversation_outcome,
+)
 from app.schemas.chat import ChatRequest, ChatTurn
 from app.schemas.events import (
     AnswerDeltaEvent,
@@ -18,6 +24,7 @@ from app.schemas.events import (
     CitationsEvent,
     DoneEvent,
     ErrorEvent,
+    RouteEvent,
     StartEvent,
     TableEvent,
 )
@@ -40,6 +47,8 @@ class PreparedServerMemory:
     shadow_history: list[ChatTurn] | None = None
     correlation_id: str | None = None
     user_revision: int | None = None
+    user_message: StoredConversationMessage | None = None
+    history_messages: tuple[StoredConversationMessage, ...] = ()
 
 
 def effective_server_memory_mode(settings: Settings) -> ServerMemoryMode:
@@ -104,6 +113,8 @@ class ServerMemoryService:
             request=request.model_copy(update={"history": started.context_history}),
             correlation_id=correlation,
             user_revision=started.session_revision,
+            user_message=started.user_message,
+            history_messages=started.history_messages,
         )
 
     async def wrap_stream(
@@ -113,6 +124,7 @@ class ServerMemoryService:
         *,
         retrieval_progress_text: str,
         attachment_reuse_key: str | None = None,
+        model_sources: Callable[[str], dict] | None = None,
     ) -> AsyncIterator[BaseModel]:
         if prepared.mode != "primary":
             async for event in events:
@@ -123,12 +135,23 @@ class ServerMemoryService:
         citations: list[dict] | None = None
         structured_blocks: list[dict] = []
         answer_view_model: dict | None = None
+        conversation_outcome: ConversationOutcomeStatus | None = None
+        conversation_reason_codes: tuple[str, ...] = ()
         request_id: str | None = None
         closed = False
         try:
             async for event in events:
                 if isinstance(event, StartEvent):
                     request_id = event.request_id
+                elif isinstance(event, RouteEvent):
+                    disposition = event.flags.get("route_plan_disposition")
+                    if disposition == "reject":
+                        conversation_outcome = "refused"
+                    raw_reasons = event.flags.get("reason_codes")
+                    if isinstance(raw_reasons, (list, tuple)):
+                        conversation_reason_codes = tuple(
+                            str(item) for item in raw_reasons if str(item).strip()
+                        )
                 elif isinstance(event, AnswerDeltaEvent):
                     if event.content != retrieval_progress_text:
                         answer_parts.append(event.content)
@@ -140,47 +163,54 @@ class ServerMemoryService:
                     )
                 elif isinstance(event, AnswerViewEvent):
                     answer_view_model = event.view_model.model_dump(mode="json")
+                    conversation_reason_codes = tuple(event.view_model.reason_codes)
                 elif isinstance(event, ErrorEvent):
                     self._fail(prepared, error_code=event.code)
                     closed = True
                 elif isinstance(event, DoneEvent) and not closed:
                     try:
+                        structured_result = None
+                        if answer_view_model is not None:
+                            structured_result = {
+                                "version": "message-structured-result.v2",
+                                "answer_view_model": answer_view_model,
+                            }
+                            if attachment_reuse_key:
+                                structured_result["attachment_analysis_request"] = {
+                                    "message": prepared.request.message,
+                                    "attachment_refs": prepared.request.attachment_refs,
+                                }
+                                if reusable_attachment_view(
+                                    answer_view_model, prepared.request.attachment_refs
+                                ):
+                                    structured_result["attachment_analysis_reuse_key"] = (
+                                        attachment_reuse_key
+                                    )
+                        elif structured_blocks:
+                            structured_result = {
+                                "version": "message-structured-result.v1",
+                                "blocks": structured_blocks,
+                            }
+                        answer = "".join(answer_parts)
+                        if model_sources is not None:
+                            structured_result = {
+                                **(structured_result or {}),
+                                "_network_model_sources": model_sources(answer),
+                            }
+                        if conversation_outcome is not None:
+                            structured_result = {
+                                **(structured_result or {}),
+                                CONVERSATION_OUTCOME_KEY: stored_conversation_outcome(
+                                    conversation_outcome,
+                                    reason_codes=conversation_reason_codes,
+                                ),
+                            }
                         self._sessions.complete_turn(
                             prepared.request.session_id,
                             correlation_id=prepared.correlation_id or "",
-                            content="".join(answer_parts),
+                            content=answer,
                             citations=citations,
-                            structured_result=(
-                                {
-                                    "version": "message-structured-result.v2",
-                                    "answer_view_model": answer_view_model,
-                                    **(
-                                        {
-                                            "attachment_analysis_request": {
-                                                "message": prepared.request.message,
-                                                "attachment_refs": prepared.request.attachment_refs,
-                                            }
-                                        }
-                                        if attachment_reuse_key
-                                        else {}
-                                    ),
-                                    **(
-                                        {"attachment_analysis_reuse_key": attachment_reuse_key}
-                                        if attachment_reuse_key
-                                        and reusable_attachment_view(
-                                            answer_view_model, prepared.request.attachment_refs
-                                        )
-                                        else {}
-                                    ),
-                                }
-                                if answer_view_model is not None
-                                else {
-                                    "version": "message-structured-result.v1",
-                                    "blocks": structured_blocks,
-                                }
-                                if structured_blocks
-                                else None
-                            ),
+                            structured_result=structured_result,
                             request_id=request_id or event.request_id,
                             expected_revision=prepared.user_revision or 0,
                         )

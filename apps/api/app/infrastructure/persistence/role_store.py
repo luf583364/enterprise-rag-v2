@@ -754,6 +754,7 @@ class RoleStore:
             .where(
                 UserRoleAssignmentRow.user_id == user_id,
                 RoleRow.role_type == RoleType.BUILTIN.value,
+                RoleRow.role_key.in_(tuple(role.value for role in UserRole)),
                 RoleRow.status == RoleStatus.ACTIVE.value,
                 UserRoleAssignmentRow.valid_until.is_(None),
                 or_(
@@ -1029,6 +1030,7 @@ class RoleStore:
             .where(
                 UserRoleAssignmentRow.user_id == user_id,
                 RoleRow.role_type == RoleType.BUILTIN.value,
+                RoleRow.role_key.in_(tuple(role.value for role in UserRole)),
                 RoleRow.status == RoleStatus.ACTIVE.value,
                 UserRoleAssignmentRow.valid_until.is_(None),
                 or_(

@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Callable
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from typing import Any, Literal, Protocol
 
 from pydantic import Field, field_validator
@@ -25,6 +25,12 @@ from app.domain.knowledge_base.change_jobs import (
 from app.domain.knowledge_base.baseline import (
     BaselineImportPlanV1,
     KnowledgeBaseBaselineError,
+)
+from app.domain.knowledge_base.business_date_review import (
+    DocumentBusinessDateReviewV1,
+    DocumentTopicReviewV1,
+    ReleaseBusinessDateReviewV1,
+    ReleaseDocumentReviewV2,
 )
 from app.domain.knowledge_base.documents import (
     DocumentRevision,
@@ -53,7 +59,7 @@ from app.domain.knowledge_base.releases import (
     ProfileIndexMember,
     ReleaseCredentialKind,
 )
-from app.domain.query_routing.query_envelope import ContractId, ContractModel
+from app.domain.query_routing.query_envelope import ContractId, ContractModel, NonEmptyStr
 
 
 class CreateKnowledgeBaseProfileDraftRequest(ContractModel):
@@ -96,6 +102,8 @@ class KnowledgeBaseCandidateIndexBuildOperationRequest(ContractModel):
     kb_id: str = Field(min_length=1, max_length=64)
     content_version_id: ContractId
     expected_content_manifest_hash: str = Field(pattern=r"^[0-9a-f]{64}$")
+    model_access_snapshot_id: ContractId
+    network_mode: Literal["intranet", "connected"]
     expected_active_release_id: ContractId | None
     expected_row_version: int = Field(ge=0)
 
@@ -127,10 +135,12 @@ class KnowledgeBaseReleaseValidationResult(ContractModel):
 class KnowledgeBaseProfileIndexBuildOperationRequest(ContractModel):
     """Untrusted input: callers may select approved members and nothing global."""
 
-    schema_version: Literal["knowledge-base-profile-index-build-operation.v1"] = (
-        "knowledge-base-profile-index-build-operation.v1"
+    schema_version: Literal["knowledge-base-profile-index-build-operation.v2"] = (
+        "knowledge-base-profile-index-build-operation.v2"
     )
     members: tuple[ProfileIndexMember, ...] = Field(min_length=1, max_length=10_000)
+    model_access_snapshot_id: ContractId
+    network_mode: Literal["intranet", "connected"]
 
     @field_validator("members")
     @classmethod
@@ -164,6 +174,29 @@ class KnowledgeBaseFirstReleaseProfile(ContractModel):
         return value
 
 
+class PublishDocumentBusinessDateV1(ContractModel):
+    document_id: ContractId
+    revision_id: ContractId
+    content_hash: str = Field(pattern=r"^[0-9a-f]{64}$")
+    effective_date: date
+
+
+class PublishDocumentTopicsV1(ContractModel):
+    document_id: ContractId
+    revision_id: ContractId
+    content_hash: str = Field(pattern=r"^[0-9a-f]{64}$")
+    topics: tuple[NonEmptyStr, ...] = Field(min_length=1, max_length=32)
+
+    @field_validator("topics")
+    @classmethod
+    def _topics_sorted_unique(cls, value: tuple[str, ...]) -> tuple[str, ...]:
+        if value != tuple(sorted(set(value))) or any(
+            len(item) > 128 or item != item.strip() for item in value
+        ):
+            raise ValueError("reviewed topics must be sorted, unique, and bounded")
+        return value
+
+
 class KnowledgeBasePublishOperationRequest(ContractModel):
     schema_version: Literal["knowledge-base-publish-operation.v1"] = (
         "knowledge-base-publish-operation.v1"
@@ -173,8 +206,20 @@ class KnowledgeBasePublishOperationRequest(ContractModel):
     expected_row_version: int = Field(ge=0)
     expected_content_version_id: ContractId
     expected_content_manifest_hash: str = Field(pattern=r"^[0-9a-f]{64}$")
+    model_access_snapshot_id: ContractId
+    network_mode: Literal["intranet", "connected"]
     reason: str = Field(min_length=1, max_length=512)
     first_release_profile: KnowledgeBaseFirstReleaseProfile | None = None
+    business_dates: tuple[PublishDocumentBusinessDateV1, ...] = ()
+    document_topics: tuple[PublishDocumentTopicsV1, ...] = ()
+
+    @field_validator("business_dates", "document_topics")
+    @classmethod
+    def _review_entries_unique(cls, value):
+        ids = tuple(item.document_id for item in value)
+        if ids != tuple(sorted(set(ids))):
+            raise ValueError("publication review entries must be sorted and unique by document_id")
+        return value
 
 
 class KnowledgeBasePublishReadiness(ContractModel):
@@ -193,6 +238,8 @@ class KnowledgeBasePublishReadiness(ContractModel):
     candidate_document_count: int = Field(ge=0, le=1_000)
     active_document_count: int = Field(ge=0, le=1_000)
     profile_required: bool
+    business_date_review_enabled: bool = False
+    document_topic_review_enabled: bool = False
 
 
 class KnowledgeBaseDocumentCatalogItem(ContractModel):
@@ -504,6 +551,23 @@ class ProfileIndexCandidateBuilder(Protocol):
     ) -> KnowledgeBaseProfileIndexVersion: ...
 
 
+class ProfileIndexBuildRuntime(Protocol):
+    builder: ProfileIndexCandidateBuilder
+    embedding_fingerprint: str
+    revalidate: Callable[[], None]
+
+
+class ProfileIndexCandidateBuilderFactory(Protocol):
+    def create(
+        self,
+        *,
+        model_access_snapshot_id: str,
+        network_mode: Literal["intranet", "connected"],
+        members: tuple[ProfileIndexMember, ...],
+        authorization: KnowledgeBaseProfileIndexAuthorizationBinding,
+    ) -> ProfileIndexBuildRuntime: ...
+
+
 class ProfileIndexBuildAuthorizer(Protocol):
     def assert_can_build_profile_index(
         self,
@@ -559,6 +623,15 @@ class CandidateIndexBuilder(Protocol):
     def build(self, **kwargs: object) -> Any: ...
 
 
+class CandidateIndexBuilderFactory(Protocol):
+    def create(
+        self,
+        *,
+        model_access_snapshot_id: str,
+        network_mode: Literal["intranet", "connected"],
+    ) -> CandidateIndexBuilder: ...
+
+
 class ReleaseCandidateBuilder(Protocol):
     def build(self, **kwargs: object) -> KnowledgeBaseRelease: ...
 
@@ -584,6 +657,10 @@ class KnowledgeBaseProfileSuggestionService(Protocol):
     ) -> KnowledgeBaseProfileSuggestion: ...
 
 
+class BusinessDateReviewStore(Protocol):
+    def save(self, review: ReleaseBusinessDateReviewV1 | ReleaseDocumentReviewV2) -> None: ...
+
+
 class KnowledgeBaseOperationsService:
     """One bounded, fail-closed control plane over existing persistence contracts."""
 
@@ -596,16 +673,23 @@ class KnowledgeBaseOperationsService:
         release_validator: ReleaseValidator,
         authorizer: KnowledgeBaseOperationsAuthorizer,
         profile_index_builder: ProfileIndexCandidateBuilder | None = None,
+        profile_index_builder_factory: ProfileIndexCandidateBuilderFactory | None = None,
         profile_index_authorizer: ProfileIndexBuildAuthorizer | None = None,
         profile_index_embedding_fingerprint: str | None = None,
         workflow_registry: KnowledgeBaseRegistryReader | None = None,
         workflow_authorizer: KnowledgeBaseWorkflowAuthorizer | None = None,
         profile_workflow: KnowledgeBaseProfileWorkflow | None = None,
         candidate_index_builder: CandidateIndexBuilder | None = None,
+        candidate_index_builder_factory: CandidateIndexBuilderFactory | None = None,
+        active_model_snapshot_validator: Callable[[str, Literal["intranet", "connected"]], bool]
+        | None = None,
         release_builder: ReleaseCandidateBuilder | None = None,
         profile_suggester: KnowledgeBaseProfileSuggestionService | None = None,
         legacy_baseline_importer: LegacyBaselineImporter | None = None,
         document_artifact_reader: KnowledgeBaseCandidateIndexArtifactReader | None = None,
+        business_date_review_store: BusinessDateReviewStore | None = None,
+        business_date_review_enabled: bool = False,
+        document_topic_review_enabled: bool = False,
         candidate_embedding_fingerprint: str | None = None,
         clock: Callable[[], datetime] = lambda: datetime.now(UTC),
         id_factory: Callable[[], str],
@@ -619,16 +703,22 @@ class KnowledgeBaseOperationsService:
         self._validator = release_validator
         self._authorizer = authorizer
         self._profile_index_builder = profile_index_builder
+        self._profile_index_builder_factory = profile_index_builder_factory
         self._profile_index_authorizer = profile_index_authorizer
         self._profile_index_embedding_fingerprint = profile_index_embedding_fingerprint
         self._workflow_registry = workflow_registry
         self._workflow_authorizer = workflow_authorizer
         self._profile_workflow = profile_workflow
         self._candidate_index_builder = candidate_index_builder
+        self._candidate_index_builder_factory = candidate_index_builder_factory
+        self._active_model_snapshot_validator = active_model_snapshot_validator
         self._release_builder = release_builder
         self._profile_suggester = profile_suggester
         self._legacy_baseline_importer = legacy_baseline_importer
         self._document_artifact_reader = document_artifact_reader
+        self._business_date_reviews = business_date_review_store
+        self._business_date_review_enabled = business_date_review_enabled
+        self._document_topic_review_enabled = document_topic_review_enabled
         self._candidate_embedding_fingerprint = candidate_embedding_fingerprint
         self._clock = clock
         self._ids = id_factory
@@ -872,6 +962,8 @@ class KnowledgeBaseOperationsService:
             candidate_document_count=candidate_count,
             active_document_count=active_count,
             profile_required=status == "profile_required",
+            business_date_review_enabled=self._business_date_review_enabled,
+            document_topic_review_enabled=self._document_topic_review_enabled,
         )
 
     def suggest_profile(
@@ -1146,6 +1238,14 @@ class KnowledgeBaseOperationsService:
         credential_kind: ReleaseCredentialKind,
         auth_session_id: str | None,
     ) -> KnowledgeBasePublishResult:
+        if request.business_dates and (
+            not self._business_date_review_enabled or self._business_date_reviews is None
+        ):
+            raise KnowledgeBaseOperationsError("KNOWLEDGE_BASE_OPERATION_UNAVAILABLE")
+        if request.document_topics and (
+            not self._document_topic_review_enabled or self._business_date_reviews is None
+        ):
+            raise KnowledgeBaseOperationsError("KNOWLEDGE_BASE_OPERATION_UNAVAILABLE")
         readiness = self.get_publish_readiness(
             request.kb_id,
             actor_id=actor_id,
@@ -1174,6 +1274,29 @@ class KnowledgeBaseOperationsService:
             content_version.content_version_id != request.expected_content_version_id
             or content_version.manifest_hash != request.expected_content_manifest_hash
         ):
+            raise KnowledgeBaseOperationsError("KNOWLEDGE_BASE_WORKFLOW_CONFLICT")
+        candidate_items = {item.document_id: item for item in content_version.manifest}
+        if any(
+            (
+                item.document_id not in candidate_items
+                or item.revision_id != candidate_items[item.document_id].revision_id
+                or item.content_hash != candidate_items[item.document_id].content_hash
+            )
+            for item in (*request.business_dates, *request.document_topics)
+        ):
+            raise KnowledgeBaseOperationsError("KNOWLEDGE_BASE_WORKFLOW_CONFLICT")
+
+        active_model_snapshot_validator = self._active_model_snapshot_validator
+        if active_model_snapshot_validator is None:
+            raise KnowledgeBaseOperationsError("KNOWLEDGE_BASE_OPERATION_UNAVAILABLE")
+        try:
+            snapshot_is_active = active_model_snapshot_validator(
+                request.model_access_snapshot_id,
+                request.network_mode,
+            )
+        except Exception as exc:
+            raise KnowledgeBaseOperationsError("KNOWLEDGE_BASE_OPERATION_UNAVAILABLE") from exc
+        if not snapshot_is_active:
             raise KnowledgeBaseOperationsError("KNOWLEDGE_BASE_WORKFLOW_CONFLICT")
 
         if active_release is None:
@@ -1217,7 +1340,9 @@ class KnowledgeBaseOperationsService:
                             kb_id=request.kb_id,
                             profile_version_id=profile_version.profile_version_id,
                         ),
-                    )
+                    ),
+                    model_access_snapshot_id=request.model_access_snapshot_id,
+                    network_mode=request.network_mode,
                 ),
                 actor_id=actor_id,
                 role=role,
@@ -1237,6 +1362,8 @@ class KnowledgeBaseOperationsService:
                 kb_id=request.kb_id,
                 content_version_id=content_version.content_version_id,
                 expected_content_manifest_hash=content_version.manifest_hash,
+                model_access_snapshot_id=request.model_access_snapshot_id,
+                network_mode=request.network_mode,
                 expected_active_release_id=request.expected_active_release_id,
                 expected_row_version=request.expected_row_version,
             ),
@@ -1265,6 +1392,53 @@ class KnowledgeBaseOperationsService:
             credential_kind=credential_kind,
             auth_session_id=auth_session_id,
         )
+        if request.business_dates or request.document_topics:
+            reviewed_at = self._clock()
+            if reviewed_at.tzinfo is None or reviewed_at.utcoffset() is None:
+                raise KnowledgeBaseOperationsError("KNOWLEDGE_BASE_OPERATION_UNAVAILABLE")
+            review_values = dict(
+                kb_id=request.kb_id,
+                release_id=release.release_id,
+                release_manifest_hash=release.manifest_hash,
+                content_version_id=content_version.content_version_id,
+                content_manifest_hash=content_version.manifest_hash,
+                entries=tuple(
+                    DocumentBusinessDateReviewV1(
+                        document_id=item.document_id,
+                        revision_id=item.revision_id,
+                        content_hash=item.content_hash,
+                        effective_date=item.effective_date,
+                        reviewed_by=actor_id,
+                        reviewed_at=reviewed_at,
+                    )
+                    for item in request.business_dates
+                ),
+            )
+            review = (
+                ReleaseDocumentReviewV2(
+                    **review_values,
+                    topic_entries=tuple(
+                        DocumentTopicReviewV1(
+                            document_id=item.document_id,
+                            revision_id=item.revision_id,
+                            content_hash=item.content_hash,
+                            topics=item.topics,
+                            reviewed_by=actor_id,
+                            reviewed_at=reviewed_at,
+                        )
+                        for item in request.document_topics
+                    ),
+                )
+                if request.document_topics
+                else ReleaseBusinessDateReviewV1(**review_values)
+            )
+            try:
+                assert self._business_date_reviews is not None
+                self._business_date_reviews.save(review)
+            except ValueError as exc:
+                raise KnowledgeBaseOperationsError("KNOWLEDGE_BASE_WORKFLOW_CONFLICT") from exc
+            except Exception as exc:
+                raise KnowledgeBaseOperationsError("KNOWLEDGE_BASE_OPERATION_UNAVAILABLE") from exc
         validation = self.validate_release(
             request.kb_id,
             release.release_id,
@@ -1407,7 +1581,18 @@ class KnowledgeBaseOperationsService:
             expected_active_release_id=request.expected_active_release_id,
             expected_row_version=request.expected_row_version,
         )
-        builder = self._candidate_index_builder
+        factory = self._candidate_index_builder_factory
+        try:
+            builder = (
+                factory.create(
+                    model_access_snapshot_id=request.model_access_snapshot_id,
+                    network_mode=request.network_mode,
+                )
+                if factory is not None
+                else self._candidate_index_builder
+            )
+        except Exception as exc:
+            raise _workflow_failure(exc) from exc
         if builder is None:
             raise KnowledgeBaseOperationsError("KNOWLEDGE_BASE_CANDIDATE_INDEX_BUILDER_UNAVAILABLE")
         try:
@@ -1531,13 +1716,16 @@ class KnowledgeBaseOperationsService:
         auth_session_id: str | None,
     ) -> KnowledgeBaseProfileIndexVersion:
         builder = self._profile_index_builder
+        builder_factory = self._profile_index_builder_factory
         profile_authorizer = self._profile_index_authorizer
         fingerprint = self._profile_index_embedding_fingerprint
         if (
-            builder is None
+            (builder is None and builder_factory is None)
             or profile_authorizer is None
-            or not isinstance(fingerprint, str)
-            or not fingerprint.strip()
+            or (
+                builder_factory is None
+                and (not isinstance(fingerprint, str) or not fingerprint.strip())
+            )
         ):
             raise KnowledgeBaseOperationsError("KNOWLEDGE_BASE_OPERATION_UNAVAILABLE")
         if (
@@ -1571,6 +1759,29 @@ class KnowledgeBaseOperationsService:
             return result
 
         authorization = reauthorize()
+        runtime: ProfileIndexBuildRuntime | None = None
+        if builder_factory is not None:
+            try:
+                runtime = builder_factory.create(
+                    model_access_snapshot_id=request.model_access_snapshot_id,
+                    network_mode=request.network_mode,
+                    members=request.members,
+                    authorization=authorization,
+                )
+                builder = runtime.builder
+                fingerprint = runtime.embedding_fingerprint
+            except KnowledgeBaseOperationsError:
+                raise
+            except Exception as exc:
+                raise KnowledgeBaseOperationsError("KNOWLEDGE_BASE_OPERATION_UNAVAILABLE") from exc
+        if builder is None or not isinstance(fingerprint, str) or not fingerprint.strip():
+            raise KnowledgeBaseOperationsError("KNOWLEDGE_BASE_OPERATION_UNAVAILABLE")
+
+        def reauthorize_and_revalidate() -> None:
+            reauthorize()
+            if runtime is not None:
+                runtime.revalidate()
+
         started_at = _aware(self._clock())
         try:
             build_request = ProfileIndexBuildRequest(
@@ -1583,7 +1794,7 @@ class KnowledgeBaseOperationsService:
             result = builder.build(
                 build_request,
                 authorization=authorization,
-                before_persist=reauthorize,
+                before_persist=reauthorize_and_revalidate,
             )
         except KnowledgeBaseActivationAuthorizationDenied as exc:
             raise KnowledgeBaseOperationsError("KNOWLEDGE_BASE_OPERATION_FORBIDDEN") from exc

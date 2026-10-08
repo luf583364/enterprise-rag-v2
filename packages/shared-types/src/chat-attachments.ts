@@ -1,4 +1,4 @@
-export type ChatAttachmentCapabilityMode = "sync_v1" | "async_job_v1";
+export type ChatAttachmentCapabilityMode = "sync_v1" | "async_job_v1" | "original_job_v1";
 
 export interface ChatAttachmentCapabilityV1 {
   mode: ChatAttachmentCapabilityMode;

@@ -19,12 +19,14 @@ from app.domain.query_routing.route_plan import (
     REPORT_REQUEST_GOAL_TYPE,
     AuthorizedScopeGrantRef,
     AuthorizedScopeGrantRefV2,
+    AuthorizedScopeGrantRefV3,
 )
 
 if TYPE_CHECKING:
     from app.domain.agent_run.execution_result import ScopeGrantRef
 
 AUTHORIZED_SCOPE_GRANT_SCHEMA_VERSION = "authorized-scope-grant.v1"
+AUTHORIZED_SCOPE_GRANT_V3_SCHEMA_VERSION = "authorized-scope-grant.v3"
 
 
 class AuthorizedScopeGrant(ContractModel):
@@ -186,6 +188,34 @@ class AuthorizedScopeGrant(ContractModel):
         )
 
 
+KNOWLEDGE_RECORD_GOAL_TYPES = ("business.order.lookup", "knowledge.question_answer")
+
+
+def has_knowledge_record_composite_binding(grant: AuthorizedScopeGrant | None) -> bool:
+    """One approved pair of goals; its nodes must still narrow each invocation."""
+    return (
+        grant is not None
+        and grant.scope_outcome in {"full", "partial"}
+        and grant.workspace == "hybrid"
+        and grant.authorized_goal_types == KNOWLEDGE_RECORD_GOAL_TYPES
+        and grant.requested_goal_types == KNOWLEDGE_RECORD_GOAL_TYPES
+        and set(grant.authorized_capability_ids) == {"business_lookup", "knowledge_search"}
+        and bool(grant.knowledge_base_ids)
+        and not grant.attachment_refs
+    )
+
+
+def has_structured_file_lookup_binding(grant: AuthorizedScopeGrant | None) -> bool:
+    """Read the original grant's source binding, never infer it from client scope."""
+    return (
+        grant is not None
+        and grant.scope_outcome != "denied"
+        and grant.authorized_goal_types == ("business.order.lookup",)
+        and {"business_lookup", "knowledge_search"}.issubset(grant.authorized_capability_ids)
+        and bool(grant.knowledge_base_ids or grant.document_ids or grant.attachment_refs)
+    )
+
+
 class AuthorizedScopeGrantV2(AuthorizedScopeGrant):
     """V1 grant plus exact authorization for one resolved AnalysisOutput."""
 
@@ -218,6 +248,103 @@ class AuthorizedScopeGrantV2(AuthorizedScopeGrant):
             authorization_revision=self.authorization_revision,
             authorization_revalidate_at=self.authorization_revalidate_at,
         )
+
+
+_GOAL_SCOPE_FIELDS = (
+    "authorized_capability_ids",
+    "authorized_source_ids",
+    "authorized_entity_ids",
+    "knowledge_base_ids",
+    "document_ids",
+    "attachment_refs",
+    "row_policy_refs",
+    "field_policy_refs",
+)
+
+
+class GoalScopeGrantV1(ContractModel):
+    """One goal instance's authorized subset, never inferred from type alone."""
+
+    goal_id: ContractId
+    goal_type: NonEmptyStr
+    outcome: Literal["authorized", "denied"]
+    authorized_capability_ids: tuple[NonEmptyStr, ...] = Field(default_factory=tuple, max_length=64)
+    authorized_source_ids: tuple[ContractId, ...] = Field(default_factory=tuple, max_length=64)
+    authorized_entity_ids: tuple[ContractId, ...] = Field(default_factory=tuple, max_length=128)
+    knowledge_base_ids: tuple[ContractId, ...] = Field(default_factory=tuple, max_length=32)
+    document_ids: tuple[ContractId, ...] = Field(default_factory=tuple, max_length=128)
+    attachment_refs: tuple[ContractId, ...] = Field(default_factory=tuple, max_length=32)
+    row_policy_refs: tuple[ContractId, ...] = Field(default_factory=tuple, max_length=32)
+    field_policy_refs: tuple[ContractId, ...] = Field(default_factory=tuple, max_length=32)
+
+    @field_validator(*_GOAL_SCOPE_FIELDS)
+    @classmethod
+    def _sets_are_sorted_and_unique(cls, value: tuple[str, ...]) -> tuple[str, ...]:
+        if tuple(sorted(set(value))) != value:
+            raise ValueError("goal scope set fields must be sorted and unique")
+        return value
+
+    @model_validator(mode="after")
+    def _denied_has_no_resources(self) -> "GoalScopeGrantV1":
+        if self.outcome == "denied" and any(getattr(self, field) for field in _GOAL_SCOPE_FIELDS):
+            raise ValueError("denied goal cannot carry authorized scope")
+        return self
+
+
+class AuthorizedScopeGrantV3(AuthorizedScopeGrant):
+    """Dormant per-instance grant contract; issuance requires P4 authorization."""
+
+    schema_version: Literal[AUTHORIZED_SCOPE_GRANT_V3_SCHEMA_VERSION] = (
+        AUTHORIZED_SCOPE_GRANT_V3_SCHEMA_VERSION
+    )
+    grant_version: Literal[AUTHORIZED_SCOPE_GRANT_V3_SCHEMA_VERSION] = (
+        AUTHORIZED_SCOPE_GRANT_V3_SCHEMA_VERSION
+    )
+    query_envelope_hash: str = Field(pattern=r"^[0-9a-f]{64}$")
+    release_id: ContractId
+    goal_registry_version: NonEmptyStr
+    goal_grants: tuple[GoalScopeGrantV1, ...] = Field(min_length=1, max_length=32)
+
+    @model_validator(mode="after")
+    def _bind_instances_to_request_upper_bound(self) -> "AuthorizedScopeGrantV3":
+        ids = [item.goal_id for item in self.goal_grants]
+        if len(ids) != len(set(ids)):
+            raise ValueError("goal grant ids must be unique")
+        if {item.goal_type for item in self.goal_grants} != set(self.requested_goal_types):
+            raise ValueError("goal grant types must match requested goal types")
+        authorized = [item for item in self.goal_grants if item.outcome == "authorized"]
+        if {item.goal_type for item in authorized} != set(self.authorized_goal_types):
+            raise ValueError("authorized goal instances must match authorized goal types")
+        if self.scope_outcome == "denied":
+            if authorized:
+                raise ValueError("denied request cannot authorize goal instances")
+        elif len(authorized) != len(self.goal_grants):
+            # Owner policy: any authorization denial terminates the request.
+            raise ValueError("mixed authorized and denied goals cannot proceed")
+        for item in self.goal_grants:
+            for field in _GOAL_SCOPE_FIELDS:
+                if not set(getattr(item, field)).issubset(getattr(self, field)):
+                    raise ValueError(f"goal scope broadens request {field}")
+        return self
+
+    def to_execution_ref(self) -> "ScopeGrantRef":
+        raise ValueError("v3 execution binding unavailable until per-goal validation is wired")
+
+    def to_route_ref_v3(self) -> AuthorizedScopeGrantRefV3:
+        """Only the explicit v3 route validator may consume this reference."""
+
+        if self.scope_outcome != "full":
+            raise ValueError("non-full v3 Grant cannot bind a proceeding route")
+        return AuthorizedScopeGrantRefV3(
+            grant_id=self.grant_id,
+            grant_hash=self.grant_hash,
+            expires_at=self.expires_at,
+            authorization_revision=self.authorization_revision,
+            authorization_revalidate_at=self.authorization_revalidate_at,
+        )
+
+    def to_ref(self) -> AuthorizedScopeGrantRef:
+        raise ValueError("v3 RoutePlan binding unavailable until per-goal validation is wired")
 
 
 class ScopeBroadeningError(ValueError):
@@ -255,23 +382,112 @@ _SET_FIELDS = (
 _OUTCOME_RANK = {"denied": 0, "partial": 1, "full": 2}
 
 
+class AuthorizationScopeSealV1(ContractModel):
+    """Non-executable fingerprint of the original full request authorization.
+
+    Equality is deliberately stricter than subset comparison: any later
+    authorization change ends this clarification chain until a new request.
+    Resource IDs are not persisted in this seal.
+    """
+
+    schema_version: Literal["authorization-scope-seal.v1"] = "authorization-scope-seal.v1"
+    original_grant_ref: AuthorizedScopeGrantRef
+    stable_scope_hash: str = Field(pattern=r"^[0-9a-f]{64}$")
+
+    @model_validator(mode="after")
+    def _only_legacy_request_ceiling(self) -> "AuthorizationScopeSealV1":
+        if self.original_grant_ref.grant_version != AUTHORIZED_SCOPE_GRANT_SCHEMA_VERSION:
+            raise ValueError("scope seal requires a legacy full request grant")
+        return self
+
+    @classmethod
+    def from_grant(cls, grant: AuthorizedScopeGrant) -> "AuthorizationScopeSealV1":
+        if type(grant) is not AuthorizedScopeGrant or grant.scope_outcome != "full":
+            raise ValueError("scope seal requires a legacy full request grant")
+        return cls(
+            original_grant_ref=grant.to_ref(),
+            stable_scope_hash=_stable_scope_projection_hash(grant),
+        )
+
+    def require_same_fresh_scope(self, current: AuthorizedScopeGrant, *, now: datetime) -> None:
+        """Fail closed before a clarified answer can use a newer authorization."""
+
+        ceiling = self.original_grant_ref
+        if now.tzinfo is None or now.utcoffset() is None:
+            raise ScopeBroadeningError("authorization comparison time must be aware")
+        if now >= ceiling.expires_at or (
+            ceiling.authorization_revalidate_at is not None
+            and now >= ceiling.authorization_revalidate_at
+        ):
+            raise ScopeBroadeningError("original authorization ceiling expired")
+        if (
+            type(current) is not AuthorizedScopeGrant
+            or current.scope_outcome != "full"
+            or current.grant_version != ceiling.grant_version
+            or current.grant_id == ceiling.grant_id
+            or not current.issued_at <= now < current.expires_at
+            or (
+                current.authorization_revalidate_at is not None
+                and now >= current.authorization_revalidate_at
+            )
+        ):
+            raise ScopeBroadeningError("clarification requires a fresh grant")
+        if (
+            current.authorization_revision != ceiling.authorization_revision
+            or _stable_scope_projection_hash(current) != self.stable_scope_hash
+        ):
+            raise ScopeBroadeningError("authorization scope changed")
+
+
+def _stable_scope_projection_hash(grant: AuthorizedScopeGrant) -> str:
+    """Hash only scope-stable fields; request/trace/grant IDs rotate per turn."""
+
+    return canonical_sha256(
+        {
+            "grant_version": grant.grant_version,
+            "scope_outcome": grant.scope_outcome,
+            "identity": {
+                field: getattr(grant, field)
+                for field in _IDENTITY_FIELDS
+                if field not in {"request_id", "trace_id"}
+            },
+            "resources": {field: getattr(grant, field) for field in _SET_FIELDS},
+        }
+    )
+
+
 def assert_scope_not_broadened(
     previous: AuthorizedScopeGrant,
     current: AuthorizedScopeGrant,
 ) -> None:
     """Fail unless ``current`` is the same or a strict subset of ``previous``."""
 
-    previous_is_v2 = isinstance(previous, AuthorizedScopeGrantV2)
-    current_is_v2 = isinstance(current, AuthorizedScopeGrantV2)
-    if previous_is_v2 != current_is_v2:
+    if type(previous) is not type(current):
         raise ScopeBroadeningError("retry cannot change scope grant contract version")
-    if previous_is_v2 and current_is_v2:
+    if isinstance(previous, AuthorizedScopeGrantV2) and isinstance(current, AuthorizedScopeGrantV2):
         if current.resolved_analysis_output_ref != previous.resolved_analysis_output_ref:
             raise ScopeBroadeningError("retry changed resolved_analysis_output_ref")
         if current.authorized_analysis_output_ref is not None and (
             current.authorized_analysis_output_ref != previous.authorized_analysis_output_ref
         ):
             raise ScopeBroadeningError("retry broadened authorized_analysis_output_ref")
+    if isinstance(previous, AuthorizedScopeGrantV3) and isinstance(current, AuthorizedScopeGrantV3):
+        for field in ("query_envelope_hash", "release_id", "goal_registry_version"):
+            if getattr(current, field) != getattr(previous, field):
+                raise ScopeBroadeningError(f"retry changed immutable field: {field}")
+        previous_by_id = {item.goal_id: item for item in previous.goal_grants}
+        current_by_id = {item.goal_id: item for item in current.goal_grants}
+        if previous_by_id.keys() != current_by_id.keys():
+            raise ScopeBroadeningError("retry changed goal grant instances")
+        for goal_id, item in current_by_id.items():
+            old = previous_by_id[goal_id]
+            if item.goal_type != old.goal_type:
+                raise ScopeBroadeningError("retry changed goal grant type")
+            if item.outcome == "authorized" and old.outcome == "denied":
+                raise ScopeBroadeningError("retry authorized a denied goal")
+            for field in _GOAL_SCOPE_FIELDS:
+                if not set(getattr(item, field)).issubset(getattr(old, field)):
+                    raise ScopeBroadeningError(f"retry broadened goal {goal_id} {field}")
 
     for field in _IDENTITY_FIELDS:
         if getattr(current, field) != getattr(previous, field):

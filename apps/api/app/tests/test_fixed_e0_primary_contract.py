@@ -62,6 +62,7 @@ from app.domain.evidence.normalizers import default_normalizer_registry
 from app.domain.retrieval.evidence import KnowledgeBaseEvidenceLineageV1
 from app.domain.skill_runtime.fixed_e0_compile import FixedE0SkillCompileRequestV1
 from app.domain.skill_runtime.fixed_e0_primary import FixedE0PrimaryContextPacketV1
+from app.tests._configuration_surface_fixtures import configuration_surface_path
 
 NOW = datetime(2026, 9, 1, 12, 0, tzinfo=UTC)
 
@@ -317,9 +318,11 @@ def test_primary_factory_is_a_real_default_off_boundary() -> None:
 def test_primary_feature_switch_is_present_in_every_required_configuration_surface() -> None:
     root = Path(__file__).parents[4]
     expectations = {
-        root / ".env": "FF_V2_SKILL_FIXED_E0_PRIMARY_V1=true",
+        configuration_surface_path(root, ".env"): "FF_V2_SKILL_FIXED_E0_PRIMARY_V1=true",
         root / ".env.example": "FF_V2_SKILL_FIXED_E0_PRIMARY_V1=false",
-        root / "apps/api/config/application.local.yaml": "skill_fixed_e0_primary_v1: true",
+        configuration_surface_path(
+            root, "apps/api/config/application.local.yaml"
+        ): "skill_fixed_e0_primary_v1: true",
         root / "apps/api/config/application.example.yaml": "skill_fixed_e0_primary_v1: false",
     }
     for path, expected in expectations.items():
@@ -329,9 +332,11 @@ def test_primary_feature_switch_is_present_in_every_required_configuration_surfa
 def test_fixed_e0_cockpit_switch_is_present_in_every_required_configuration_surface() -> None:
     root = Path(__file__).parents[4]
     expectations = {
-        root / ".env": "FF_V2_SKILL_FIXED_E0_CHAT_PRIMARY_V1=true",
+        configuration_surface_path(root, ".env"): "FF_V2_SKILL_FIXED_E0_CHAT_PRIMARY_V1=true",
         root / ".env.example": "FF_V2_SKILL_FIXED_E0_CHAT_PRIMARY_V1=false",
-        root / "apps/api/config/application.local.yaml": "skill_fixed_e0_chat_primary_v1: true",
+        configuration_surface_path(
+            root, "apps/api/config/application.local.yaml"
+        ): "skill_fixed_e0_chat_primary_v1: true",
         root / "apps/api/config/application.example.yaml": "skill_fixed_e0_chat_primary_v1: false",
     }
     for path, expected in expectations.items():
@@ -589,7 +594,7 @@ def test_fixed_e0_primary_reaches_delivery_ready_through_real_plan_executor() ->
     assert packet.compilation.compile_request_hash == packet.compile_request.content_hash
     assert packet.compilation.catalog_release_ref == packet.compile_request.catalog_release_ref
     assert packet.compilation.skill_pin == packet.compile_request.skill_pin
-    assert packet.compilation.skill_pin.skill_version == "1.1.0"
+    assert packet.compilation.skill_pin.skill_version == "1.2.0"
     assert packet.compilation.skill_pin.skill_version != "latest"
     assert replay.scope_grant_ref == packet.compile_request.scope_grant.to_execution_ref()
     assert replay.runtime_ref == packet.compile_request.runtime_ref

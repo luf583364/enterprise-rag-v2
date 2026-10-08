@@ -5,6 +5,7 @@ import yaml
 from pydantic import ValidationError
 
 from app.core.config import FeatureFlags
+from app.tests._configuration_surface_fixtures import configuration_surface_path
 
 
 def test_knowledge_base_read_view_defaults_off_and_requires_governed_dependencies() -> None:
@@ -38,7 +39,9 @@ def test_platform_manager_catalog_view_defaults_off_and_is_configuration_mirrore
     root = Path(__file__).resolve().parents[4]
     env_example = (root / ".env.example").read_text(encoding="utf-8")
     local = yaml.safe_load(
-        (root / "apps/api/config/application.local.yaml").read_text(encoding="utf-8")
+        (configuration_surface_path(root, "apps/api/config/application.local.yaml")).read_text(
+            encoding="utf-8"
+        )
     )
     example = yaml.safe_load(
         (root / "apps/api/config/application.example.yaml").read_text(encoding="utf-8")
@@ -53,7 +56,9 @@ def test_knowledge_base_read_view_configuration_surfaces_are_synchronized() -> N
     root = Path(__file__).resolve().parents[4]
     env_example = (root / ".env.example").read_text(encoding="utf-8")
     local = yaml.safe_load(
-        (root / "apps/api/config/application.local.yaml").read_text(encoding="utf-8")
+        (configuration_surface_path(root, "apps/api/config/application.local.yaml")).read_text(
+            encoding="utf-8"
+        )
     )
     example = yaml.safe_load(
         (root / "apps/api/config/application.example.yaml").read_text(encoding="utf-8")

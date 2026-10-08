@@ -111,7 +111,7 @@ class DocumentRagPrimaryRuntime:
                 "DOCUMENT_RAG_PRIMARY_NOT_DELIVERABLE",
                 reason_codes=view.reason_codes,
             )
-        text = _compatibility_text(view)
+        text = document_compatibility_text(view)
         if not text:
             raise DocumentRagPrimaryError(
                 "DOCUMENT_RAG_PRIMARY_EMPTY_DELIVERY",
@@ -124,7 +124,7 @@ class DocumentRagPrimaryRuntime:
         )
 
 
-def _compatibility_text(view: AnswerViewModelV1) -> str:
+def document_compatibility_text(view: AnswerViewModelV1) -> str:
     """Deterministic non-stream/old-client projection of the same Answer View."""
 
     sections: list[str] = []

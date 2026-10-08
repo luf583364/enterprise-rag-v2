@@ -107,6 +107,10 @@ def default_freshness_policy() -> EvidenceFreshnessPolicy:
                 unknown_effect="accept_with_limitation",
             ),
             FreshnessRule(
+                candidate_kind="public_web_support",
+                unknown_effect="accept_with_limitation",
+            ),
+            FreshnessRule(
                 candidate_kind="attachment_chunk_support",
                 unknown_effect="reject",
                 allow_not_applicable=True,

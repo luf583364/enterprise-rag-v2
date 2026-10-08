@@ -1,6 +1,7 @@
 """Regressions for authorization of several KBs and selected-scope Skill execution."""
 
 import asyncio
+import json
 from datetime import datetime, timedelta
 from pathlib import Path
 from types import SimpleNamespace
@@ -43,6 +44,7 @@ from app.domain.retrieval.evidence import EvidencePack, EvidenceItem
 from app.domain.skill_runtime.fixed_e0_compile import KnowledgeSkillCompileRequestV2
 from app.domain.skill_runtime.fixed_e0_primary import FixedE0PrimaryContextPacketV1
 from app.domain.skill_runtime.knowledge_scope import KnowledgeSkillScopeV1, KnowledgeSkillSourceV1
+from app.tests._configuration_surface_fixtures import configuration_surface_path
 from app.tests.test_fixed_e0_primary_contract import NOW, _grant, _packet
 
 
@@ -173,9 +175,14 @@ class _Membership:
         self.seen.extend(lineages)
 
 
-def _runtime(retrieval):
+def _runtime(retrieval, *, sink=None):
     membership = _Membership()
-    tool = KnowledgeSearchTool(retrieval, membership_verifier=membership, clock=lambda: NOW)
+    tool = KnowledgeSearchTool(
+        retrieval,
+        membership_verifier=membership,
+        clock=lambda: NOW,
+        observability_sink=sink,
+    )
     primary = FixedE0PrimaryRuntime(
         flags=FeatureFlags(skill_fixed_e0_primary_v1=True),
         orchestration_runtime=CurrentOrchestrationRuntime(
@@ -186,8 +193,69 @@ def _runtime(retrieval):
             default_admission_policy(policy_snapshot_version=ref.policy_snapshot_version)
         ),
         clock=lambda: NOW,
+        observability_sink=sink,
     )
     return primary, membership
+
+
+class _SpanSink:
+    def __init__(self):
+        self.spans = []
+
+    def record_span(self, span):
+        self.spans.append(span)
+
+
+class _FailingSpanSink:
+    def record_span(self, _span):
+        raise OSError("observability unavailable")
+
+
+def test_g0_trace_records_real_selected_scope_without_payload_or_resource_ids():
+    selected = ("kb-hr", "kb-default", "kb-third")
+    packet = _selected_packet(selected)
+    sink = _SpanSink()
+    primary, _ = _runtime(_Retrieval(), sink=sink)
+
+    delivered = _deliver(primary, packet)
+
+    assert delivered.state.lifecycle == "delivery_ready"
+    resource = [span for span in sink.spans if span.name == "retrieval.resource"]
+    request = [span for span in sink.spans if span.name == "retrieval.request"]
+    fusion = [span for span in sink.spans if span.name == "retrieval.evidence_fusion"]
+    analysis = [span for span in sink.spans if span.name == "fixed_e0.analysis"]
+    delivery = [span for span in sink.spans if span.name == "fixed_e0.delivery"]
+    assert sorted(span.attributes["resource_ordinal"] for span in resource) == [0, 1, 2]
+    assert len(request) == len(fusion) == 1
+    assert len(analysis) == len(delivery) == 1
+    assert request[0].attributes["tool_calls"] == 3
+    assert request[0].attributes["selected_kb_count"] == 3
+    assert all("embedding_call_count" not in span.attributes for span in resource)
+    serialized = json.dumps([span.model_dump(mode="json") for span in sink.spans])
+    assert "Employees in" not in serialized
+    assert "kb-default" not in serialized
+    assert "kb-third" not in serialized
+    assert "source-hr" not in serialized
+
+
+def test_g0_trace_sink_failure_does_not_change_governed_answer():
+    primary, _ = _runtime(_Retrieval(), sink=_FailingSpanSink())
+
+    delivered = _deliver(primary, _selected_packet())
+
+    assert delivered.state.lifecycle == "delivery_ready"
+    assert len(delivered.delivery_artifact.answer_view.citations) == 2
+
+
+def test_g0_trace_marks_failed_resource_without_turning_it_into_empty_evidence():
+    sink = _SpanSink()
+    primary, _ = _runtime(_Retrieval(fail="kb-default"), sink=sink)
+
+    with pytest.raises(FixedE0PrimaryRuntimeError, match="KNOWLEDGE_SKILL_RETRIEVAL_UNAVAILABLE"):
+        _deliver(primary, _selected_packet())
+
+    assert any(span.name == "retrieval.resource" and span.status == "error" for span in sink.spans)
+    assert any(span.name == "retrieval.request" and span.status == "error" for span in sink.spans)
 
 
 def _deliver(primary, packet):
@@ -307,13 +375,17 @@ def test_selected_scope_switch_defaults_off_and_requires_cockpit():
     ],
 )
 def test_local_selected_scope_verification_intent(path, expected):
-    local_file = Path(__file__).parents[4] / path
-    if not local_file.exists():
-        pytest.skip("Owner-local runtime configuration is not checked into the repository")
+    local_file = configuration_surface_path(Path(__file__).parents[4], path)
     assert expected in local_file.read_text(encoding="utf-8")
 
 
-def _cockpit(monkeypatch, *, requested=None, enabled=True, retrieval=None):
+def _cockpit(
+    monkeypatch,
+    *,
+    requested=None,
+    enabled=True,
+    retrieval=None,
+):
     packet = _selected_packet()
     scope = packet.compile_request.knowledge_scope
     grant = scope.grant
@@ -392,10 +464,48 @@ def _cockpit(monkeypatch, *, requested=None, enabled=True, retrieval=None):
 def test_cockpit_consumes_selection_and_rechecks_access_before_returning(monkeypatch):
     cockpit, kwargs, retrieval = _cockpit(monkeypatch)
     result = asyncio.run(cockpit.run(**kwargs))
-    assert result.skill_version == "1.1.0"
+    assert result.skill_version == "1.2.0"
     assert len(result.citations) == 2
     assert retrieval.checks[-1]["stage"] == "delivery"
     assert {r.kb_id for r in retrieval.checks[-1]["snapshot_refs"]} == {"kb-default", "kb-hr"}
+    assert tuple(
+        (binding.source_id, binding.kb_id) for binding in retrieval.checks[-1]["source_bindings"]
+    ) == (("kb-default", "kb-default"), ("source-hr", "kb-hr"))
+
+
+def test_cockpit_canonicalizes_delivery_bindings_after_semantic_ranking(monkeypatch):
+    packet = _selected_packet(("kb-third", "kb-default", "kb-hr"))
+    scope = packet.compile_request.knowledge_scope
+    assert tuple(source.source_id for source in scope.sources) == (
+        "source-third",
+        "kb-default",
+        "source-hr",
+    )
+    cockpit, kwargs, retrieval = _cockpit(monkeypatch)
+    kwargs["resource_routing"].plan.selected_resource_ids = tuple(
+        source.kb_id for source in scope.sources
+    )
+    kwargs["resource_routing"].selected_source_bindings = scope.sources
+    kwargs["resource_routing"].knowledge_base_snapshot = scope.snapshot
+    kwargs["resource_routing"].scope_grant = scope.grant
+    kwargs["grant"] = scope.grant
+
+    # Rebuild the request lineage around the custom ordering while exercising
+    # the same delivery revalidation path.
+    kwargs["route_plan"] = packet.route_plan
+    kwargs["analysis_directive"] = packet.analysis_directive
+    kwargs["analysis_directive_decision"] = packet.analysis_directive_decision
+    kwargs["context_packet"].context_packet_id = packet.context_packet_id
+    kwargs["context_packet"].envelope.agent_run_id = packet.request_ref.agent_run_id
+    asyncio.run(cockpit.run(**kwargs))
+
+    assert tuple(
+        (binding.source_id, binding.kb_id) for binding in retrieval.checks[-1]["source_bindings"]
+    ) == (
+        ("kb-default", "kb-default"),
+        ("source-hr", "kb-hr"),
+        ("source-third", "kb-third"),
+    )
 
 
 def test_explicit_scope_cannot_be_expanded_by_resource_selection(monkeypatch):

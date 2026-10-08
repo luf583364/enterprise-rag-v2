@@ -4,23 +4,66 @@ from __future__ import annotations
 
 import re
 import secrets
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from datetime import datetime, timedelta
+from typing import Literal, Protocol, TypeVar, cast
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, ValidationError
 
 from app.domain.agent_run.models import ContextPacket
+from app.domain.agent_run.resolver import ResolvedGoalsV1
+from app.application.authorized_knowledge_base_snapshot_service import (
+    AuthorizedKnowledgeBaseSnapshotService,
+)
+from app.domain.query_routing.goal_registry import GoalRegistry
+from app.domain.query_routing.hashing import canonical_sha256
+from app.domain.query_routing.original_goal_context import (
+    GoalSlotRoutingContextV1,
+    GoalSlotRoutingContextV2,
+    OriginalGoalContextStore,
+    OriginalGoalRoutingContextV1,
+)
+from app.domain.query_routing.continuation_route_plan import RoutePlanV4, RoutePlanV5
+from app.domain.query_routing.continuation_context import (
+    GoalContinuationContextV1,
+    current_continuation_packet,
+)
 from app.domain.db.slots import extract_slots
 from app.domain.query_routing.pending_state import (
+    PendingGoalStateV1,
+    PendingUnmappedRequirementV1,
     PendingRouteResume,
     PendingRouteState,
+    PendingRouteStateV2,
+    PendingRouteStateV3,
+    PendingRouteStateV4,
+    PendingRouteStateV5,
+    PendingDocumentIdentityDigestV1,
+    PendingDocumentSubjectStateV1,
     PendingRouteStateStore,
     PendingRouteStateUnavailable,
     hash_resume_token,
+    hash_authorized_document_id,
 )
 from app.domain.query_routing.query_envelope import QueryEnvelope
-from app.domain.query_routing.route_plan import AuthorizedScopeGrantRef, ScopeIntent
+from app.domain.query_routing.route_plan import AuthorizedScopeGrantRef, RoutePlanV3, ScopeIntent
+from app.domain.query_routing.scope_grant import AuthorizedScopeGrantV3
+
+from app.application.authorized_scope_service import (
+    AuthorizedScopeService,
+    GoalDocumentAuthorizationDecisionV1,
+    GoalDocumentAuthorizationDecisionV2,
+    GoalDocumentReplyPreflightV1,
+    GoalDocumentRevalidationV1,
+    GoalDocumentSubjectRevalidationV1,
+    GoalDocumentSubjectReplyPreflightV1,
+    GoalDocumentSubjectFinalAuthorizationV1,
+    MultiGoalDocumentClarificationRequired,
+    MultiGoalDocumentClarificationRequiredV2,
+    MultiGoalDocumentSubjectClarificationRequiredV1,
+    needs_goal_document_binding,
+)
 
 _TIME_SIGNAL = re.compile(
     r"(?:20\d{2}|19\d{2})\s*年|\d{4}[-/.]\d{1,2}|(?:本|上|下)?(?:年|季|季度|月|周)|至今|最近"
@@ -47,6 +90,7 @@ _CLARIFICATION_PRIORITY = (
     "report_scope",
 )
 _SAFE_QUESTIONS = {
+    "version_basis": "当前资料缺少可核验的版本依据，请补充明确版本及其有效性依据；不会按上传时间推断最新版本。",
     "objective": "请明确这次希望完成的任务。",
     "semantic_understanding": "请明确这次希望完成的任务。",
     "goal_type": "请明确这次希望完成的任务。",
@@ -61,6 +105,7 @@ _SAFE_QUESTIONS = {
     "report_scope": "请明确报告需要覆盖的范围。",
 }
 _GENERIC_SAFE_QUESTION = "请补充完成本次请求所需的关键信息。"
+_DocumentStateT = TypeVar("_DocumentStateT", bound=PendingRouteStateV3)
 
 
 @dataclass(frozen=True, slots=True)
@@ -94,11 +139,120 @@ def clarification_focus(missing_requirements: tuple[str, ...]) -> ClarificationF
     )
 
 
+def document_identity_question(state: PendingRouteStateV3 | PendingRouteStateV4) -> str:
+    """One deterministic, source-name-free question for the pinned Goal."""
+
+    if type(state) is PendingRouteStateV4:
+        state = PendingRouteStateV4.model_validate(state.model_dump(mode="json"))
+    elif type(state) is PendingRouteStateV3:
+        state = PendingRouteStateV3.model_validate(state.model_dump(mode="json"))
+    else:
+        raise ValueError("unsupported document clarification state version")
+    target = next(
+        item for item in state.goal_states if item.goal_id == state.clarification_target_goal_id
+    )
+    return f"请明确第 {target.ordinal} 项所指的文档完整名称。"
+
+
+def slot_clarification_target(state: PendingRouteStateV2) -> PendingGoalStateV1:
+    return next(item for item in state.goal_states if item.status == "needs_clarification")
+
+
+def goal_slot_question(state: PendingRouteStateV2) -> str:
+    target = slot_clarification_target(state)
+    return (
+        f"第 {target.ordinal} 项：{clarification_focus(target.missing_requirements).safe_question}"
+    )
+
+
+def document_subject_question_v5(state: PendingRouteStateV5) -> str:
+    target = next(
+        item
+        for item in state.document_subject_states
+        if item.subject_id == state.clarification_target_subject_id
+        and item.goal_id == state.clarification_target_goal_id
+    )
+    ordinal = next(item.ordinal for item in state.goal_states if item.goal_id == target.goal_id)
+    return f"请补充第 {ordinal} 项中第 {target.subject_ordinal} 份文档的完整名称。"
+
+
 class IssuedPendingRouteState(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
     state: PendingRouteState
     resume_token: str
+
+
+@dataclass(frozen=True, slots=True)
+class MultiGoalClarificationTransition:
+    """Fresh authorization plus state metadata; not an execution permission."""
+
+    goal_states: tuple[PendingGoalStateV1, ...]
+    grant: AuthorizedScopeGrantV3
+    pending: IssuedPendingRouteState | None
+    document_decision: (
+        GoalDocumentAuthorizationDecisionV1 | GoalDocumentAuthorizationDecisionV2 | None
+    ) = None
+
+
+@dataclass(frozen=True, slots=True)
+class DocumentContinuationTransitionV1:
+    """Exactly one CAS successor or one validated, non-dispatched route plan."""
+
+    pending: IssuedPendingRouteState | None = None
+    route_plan: RoutePlanV4 | RoutePlanV5 | None = None
+
+    def __post_init__(self) -> None:
+        if (self.pending is None) == (self.route_plan is None):
+            raise ValueError("continuation must have exactly one result")
+
+
+class ContinuationRouteObserver(Protocol):
+    def __call__(
+        self,
+        plan: RoutePlanV3 | RoutePlanV4,
+        original: OriginalGoalRoutingContextV1,
+        decision: GoalDocumentAuthorizationDecisionV1,
+        previous: PendingRouteStateV4,
+        slot_transition: MultiGoalClarificationTransition | None = None,
+    ) -> None: ...
+
+
+class ContinuationRouteComposer(Protocol):
+    def compose_v3(
+        self,
+        *,
+        packet: ContextPacket,
+        envelope: QueryEnvelope,
+        resolved: ResolvedGoalsV1,
+        grant: AuthorizedScopeGrantV3,
+        goal_ids: Mapping[str, str],
+        goal_registry: GoalRegistry,
+        document_decision: GoalDocumentAuthorizationDecisionV1 | None = None,
+        pending: IssuedPendingRouteState | None = None,
+        previous_pending_state: PendingRouteStateV2 | None = None,
+        transition: MultiGoalClarificationTransition | None = None,
+    ) -> RoutePlanV3: ...
+
+    def compose_continuation_v4(
+        self,
+        *,
+        state: PendingRouteStateV4,
+        original: OriginalGoalRoutingContextV1,
+        current_envelope: QueryEnvelope,
+        document_decision: GoalDocumentAuthorizationDecisionV1,
+        goal_registry: GoalRegistry,
+    ) -> RoutePlanV4: ...
+
+    def compose_continuation_v5(
+        self,
+        *,
+        state: PendingRouteStateV5,
+        original: OriginalGoalRoutingContextV1,
+        current_envelope: QueryEnvelope,
+        final_authorization: GoalDocumentSubjectFinalAuthorizationV1,
+        goal_registry: GoalRegistry,
+    ) -> RoutePlanV5: ...
 
 
 class RouteClarificationService:
@@ -166,6 +320,1630 @@ class RouteClarificationService:
         self._store.create(state)
         return IssuedPendingRouteState(state=state, resume_token=token)
 
+    def open_goals(
+        self,
+        *,
+        envelope: QueryEnvelope,
+        packet: ContextPacket,
+        resolved: ResolvedGoalsV1,
+        goal_ids: Mapping[str, str],
+        requirement_ids: Mapping[str, str],
+        goal_registry: GoalRegistry,
+        authorization: AuthorizedScopeService,
+        route_plan_id: str,
+        scope_intent: ScopeIntent,
+        grant_id: str,
+        now: datetime,
+        capture_original_context: bool = False,
+        validate_transition: Callable[[MultiGoalClarificationTransition], None] | None = None,
+        snapshot_service: AuthorizedKnowledgeBaseSnapshotService | None = None,
+        document_available: Callable[[str, str], bool] | None = None,
+    ) -> MultiGoalClarificationTransition:
+        """Open an instance-bound clarification using the existing store."""
+
+        candidates = resolved.candidate.goal_candidates
+        candidate_ids = {item.candidate_id for item in candidates}
+        if set(goal_ids) != candidate_ids or set(requirement_ids) != candidate_ids:
+            raise ValueError("goal and requirement mappings must cover every candidate")
+        goal_states = _resolved_goal_states(resolved, goal_ids, requirement_ids)
+        if not any(item.missing_requirements for item in goal_states):
+            raise ValueError("multi-goal clarification requires a missing requirement")
+        if scope_intent.requested_resource_refs != envelope.requested_resources:
+            raise PendingRouteStateUnavailable("pending scope does not match request")
+        grant, document_decision = _fresh_goal_grant(
+            authorization,
+            envelope=envelope,
+            packet=packet,
+            resolved=resolved,
+            goal_ids=goal_ids,
+            goal_registry=goal_registry,
+            grant_id=grant_id,
+            now=now,
+            snapshot_service=snapshot_service,
+            document_available=document_available,
+        )
+        if grant.scope_outcome != "full":
+            raise PendingRouteStateUnavailable("authorization unavailable")
+        token = self._token_factory()
+        state = PendingRouteStateV2(
+            pending_state_id=self._state_id_factory(),
+            actor_id=envelope.actor_context.actor_id,
+            conversation_session_id=envelope.conversation_context.conversation_session_id,
+            original_request_id=envelope.request_context.request_id,
+            original_trace_id=envelope.request_context.trace_id,
+            route_plan_id=route_plan_id,
+            route_plan_revision=1,
+            current_request_id=envelope.request_context.request_id,
+            current_trace_id=envelope.request_context.trace_id,
+            missing_requirements=_missing_union(goal_states),
+            scope_intent=scope_intent,
+            attempt=1,
+            max_attempts=self._max_attempts,
+            resume_token_hash=hash_resume_token(token),
+            created_at=now,
+            expires_at=now + timedelta(seconds=self._ttl_seconds),
+            query_envelope_hash=canonical_sha256(envelope),
+            auth_session_id=envelope.actor_context.auth_session_id,
+            identity_version=envelope.actor_context.identity_version,
+            actor_role=envelope.actor_context.role,
+            release_id=envelope.runtime_snapshot.release_id,
+            configuration_version=envelope.runtime_snapshot.configuration_version,
+            goal_registry_version=goal_registry.registry_version,
+            capability_registry_version=envelope.runtime_snapshot.capability_registry_version,
+            standard_business_model_version=(
+                envelope.runtime_snapshot.standard_business_model_version
+            ),
+            source_binding_version=envelope.runtime_snapshot.source_binding_version,
+            data_profile_version=envelope.runtime_snapshot.data_profile_version,
+            authorization_revision=envelope.actor_context.authorization_revision,
+            authorization_grant_hash=grant.grant_hash,
+            goal_states=goal_states,
+            unmapped_requirements=_unmapped_requirement_refs(resolved),
+        )
+        if capture_original_context:
+            if not isinstance(self._store, OriginalGoalContextStore):
+                raise PendingRouteStateUnavailable("trusted slot context store unavailable")
+            source = OriginalGoalRoutingContextV1.capture(
+                envelope=envelope,
+                packet=packet,
+                resolved=resolved,
+                goal_ids=goal_ids,
+                requirement_ids=requirement_ids,
+            )
+            state = state.model_copy(
+                update={
+                    "expires_at": min(
+                        filter(
+                            None,
+                            (
+                                state.expires_at,
+                                grant.expires_at,
+                                grant.authorization_revalidate_at,
+                            ),
+                        )
+                    )
+                }
+            )
+        transition = MultiGoalClarificationTransition(
+            goal_states=goal_states,
+            grant=grant,
+            pending=IssuedPendingRouteState(state=state, resume_token=token),
+            document_decision=document_decision,
+        )
+        if validate_transition is not None:
+            validate_transition(transition)
+        if capture_original_context:
+            self._store.create_with_original_context(
+                state,
+                GoalSlotRoutingContextV1(
+                    original=source,
+                    current=source,
+                    scope_ceiling=grant.goal_grants,
+                ),
+            )
+        else:
+            self._store.create(state)
+        return transition
+
+    def open_document_identity_goals(
+        self,
+        *,
+        envelope: QueryEnvelope,
+        packet: ContextPacket,
+        resolved: ResolvedGoalsV1,
+        goal_ids: Mapping[str, str],
+        requirement_ids: Mapping[str, str],
+        goal_registry: GoalRegistry,
+        authorization: AuthorizedScopeService,
+        snapshot_service: AuthorizedKnowledgeBaseSnapshotService,
+        document_available: Callable[[str, str], bool],
+        route_plan_id: str,
+        scope_intent: ScopeIntent,
+        grant_id: str,
+        now: datetime,
+    ) -> IssuedPendingRouteState:
+        """Preserve the existing v3 document-gap path without migration."""
+
+        return self._open_document_identity_goals(
+            envelope=envelope,
+            packet=packet,
+            resolved=resolved,
+            goal_ids=goal_ids,
+            requirement_ids=requirement_ids,
+            goal_registry=goal_registry,
+            authorization=authorization,
+            snapshot_service=snapshot_service,
+            document_available=document_available,
+            route_plan_id=route_plan_id,
+            scope_intent=scope_intent,
+            grant_id=grant_id,
+            now=now,
+            state_version=3,
+        )
+
+    def open_document_identity_goals_v4(
+        self,
+        *,
+        envelope: QueryEnvelope,
+        packet: ContextPacket,
+        resolved: ResolvedGoalsV1,
+        goal_ids: Mapping[str, str],
+        requirement_ids: Mapping[str, str],
+        goal_registry: GoalRegistry,
+        authorization: AuthorizedScopeService,
+        snapshot_service: AuthorizedKnowledgeBaseSnapshotService,
+        document_available: Callable[[str, str], bool],
+        route_plan_id: str,
+        scope_intent: ScopeIntent,
+        grant_id: str,
+        now: datetime,
+        capture_original_context: bool = False,
+    ) -> IssuedPendingRouteState:
+        """Opt in to a sealed, non-executable v4 state; no live-path switch."""
+
+        return self._open_document_identity_goals(
+            envelope=envelope,
+            packet=packet,
+            resolved=resolved,
+            goal_ids=goal_ids,
+            requirement_ids=requirement_ids,
+            goal_registry=goal_registry,
+            authorization=authorization,
+            snapshot_service=snapshot_service,
+            document_available=document_available,
+            route_plan_id=route_plan_id,
+            scope_intent=scope_intent,
+            grant_id=grant_id,
+            now=now,
+            state_version=4,
+            capture_original_context=capture_original_context,
+        )
+
+    def open_document_subjects_v5(
+        self,
+        *,
+        envelope: QueryEnvelope,
+        packet: ContextPacket,
+        resolved: ResolvedGoalsV1,
+        goal_ids: Mapping[str, str],
+        requirement_ids: Mapping[str, str],
+        goal_registry: GoalRegistry,
+        authorization: AuthorizedScopeService,
+        snapshot_service: AuthorizedKnowledgeBaseSnapshotService,
+        document_available: Callable[[str, str], bool],
+        route_plan_id: str,
+        scope_intent: ScopeIntent,
+        grant_id: str,
+        now: datetime,
+    ) -> IssuedPendingRouteState:
+        """Open only a sealed internal V5 gap; never issue an execution Grant."""
+
+        if not isinstance(self._store, OriginalGoalContextStore):
+            raise PendingRouteStateUnavailable("trusted original context store unavailable")
+        candidate_ids = {item.candidate_id for item in resolved.candidate.goal_candidates}
+        if (
+            set(goal_ids) != candidate_ids
+            or set(requirement_ids) != candidate_ids
+            or scope_intent.requested_resource_refs != envelope.requested_resources
+        ):
+            raise PendingRouteStateUnavailable("pending scope does not match request")
+        try:
+            decision = authorization.authorize_goal_document_subject_clarification_v1(
+                envelope=envelope,
+                packet=packet,
+                resolved=resolved,
+                goal_ids=goal_ids,
+                requirement_ids=requirement_ids,
+                goal_registry=goal_registry,
+                grant_id=grant_id,
+                issued_at=now,
+                snapshot_service=snapshot_service,
+                document_available=document_available,
+            )
+        except MultiGoalDocumentSubjectClarificationRequiredV1 as exc:
+            proof = exc.proof
+        else:
+            if decision.grant.scope_outcome != "full":
+                raise PendingRouteStateUnavailable("authorization unavailable")
+            raise PendingRouteStateUnavailable("document subjects already resolved")
+        if (
+            proof.request_id != envelope.request_context.request_id
+            or proof.trace_id != envelope.request_context.trace_id
+            or proof.actor_id != envelope.actor_context.actor_id
+            or proof.conversation_session_id
+            != envelope.conversation_context.conversation_session_id
+            or proof.query_envelope_hash != canonical_sha256(envelope)
+            or proof.release_id != envelope.runtime_snapshot.release_id
+            or proof.request_upper_grant_ref.authorization_revision
+            != envelope.actor_context.authorization_revision
+            or tuple(goal_ids[item] for item in proof.unresolved_candidate_ids)
+            != proof.unresolved_goal_ids
+        ):
+            raise PendingRouteStateUnavailable("document subject proof mismatch")
+        expires_at = min(
+            now + timedelta(seconds=self._ttl_seconds),
+            proof.request_upper_grant_ref.expires_at,
+            proof.request_upper_grant_ref.authorization_revalidate_at
+            or proof.request_upper_grant_ref.expires_at,
+        )
+        if expires_at <= now:
+            raise PendingRouteStateUnavailable("document subject proof expired")
+        unresolved = set(proof.unresolved_candidate_ids)
+        augmented = ResolvedGoalsV1(
+            candidate=resolved.candidate,
+            goal_resolutions=tuple(
+                item.model_copy(
+                    update={
+                        "missing_requirements": tuple(
+                            sorted(
+                                set(item.missing_requirements)
+                                | (
+                                    {"document_identity"}
+                                    if item.candidate_id in unresolved
+                                    else set()
+                                )
+                            )
+                        )
+                    }
+                )
+                for item in resolved.goal_resolutions
+            ),
+        )
+        goal_states = _resolved_goal_states(augmented, goal_ids, requirement_ids)
+        target_subject = next(
+            item for item in proof.document_subject_states if item.confirmed_identity is None
+        )
+        token = self._token_factory()
+        try:
+            state = PendingRouteStateV5(
+                pending_state_id=self._state_id_factory(),
+                actor_id=envelope.actor_context.actor_id,
+                conversation_session_id=envelope.conversation_context.conversation_session_id,
+                original_request_id=envelope.request_context.request_id,
+                original_trace_id=envelope.request_context.trace_id,
+                route_plan_id=route_plan_id,
+                route_plan_revision=1,
+                current_request_id=envelope.request_context.request_id,
+                current_trace_id=envelope.request_context.trace_id,
+                missing_requirements=_missing_union(goal_states),
+                scope_intent=scope_intent,
+                attempt=1,
+                max_attempts=16,
+                resume_token_hash=hash_resume_token(token),
+                created_at=now,
+                expires_at=expires_at,
+                query_envelope_hash=canonical_sha256(envelope),
+                auth_session_id=envelope.actor_context.auth_session_id,
+                identity_version=envelope.actor_context.identity_version,
+                actor_role=envelope.actor_context.role,
+                release_id=envelope.runtime_snapshot.release_id,
+                configuration_version=envelope.runtime_snapshot.configuration_version,
+                goal_registry_version=goal_registry.registry_version,
+                capability_registry_version=envelope.runtime_snapshot.capability_registry_version,
+                standard_business_model_version=(
+                    envelope.runtime_snapshot.standard_business_model_version
+                ),
+                source_binding_version=envelope.runtime_snapshot.source_binding_version,
+                data_profile_version=envelope.runtime_snapshot.data_profile_version,
+                authorization_revision=envelope.actor_context.authorization_revision,
+                authorization_grant_hash=None,
+                authorization_ceiling_grant_ref=proof.request_upper_grant_ref,
+                authorization_scope_seal=proof.authorization_scope_seal,
+                document_identity_proof_hash=proof.proof_hash,
+                knowledge_snapshot_hash=proof.knowledge_snapshot_hash,
+                clarification_target_goal_id=target_subject.goal_id,
+                clarification_target_requirement_id=target_subject.requirement_id,
+                clarification_target_subject_id=target_subject.subject_id,
+                goal_states=goal_states,
+                unmapped_requirements=_unmapped_requirement_refs(augmented),
+                document_subject_states=proof.document_subject_states,
+            )
+        except ValidationError as exc:
+            raise PendingRouteStateUnavailable("document subject state unavailable") from exc
+        context = OriginalGoalRoutingContextV1.capture(
+            envelope=envelope,
+            packet=packet,
+            resolved=resolved,
+            goal_ids=goal_ids,
+            requirement_ids=requirement_ids,
+        )
+        self._store.create_with_original_context(state, context)
+        return IssuedPendingRouteState(state=state, resume_token=token)
+
+    def _open_document_identity_goals(
+        self,
+        *,
+        envelope: QueryEnvelope,
+        packet: ContextPacket,
+        resolved: ResolvedGoalsV1,
+        goal_ids: Mapping[str, str],
+        requirement_ids: Mapping[str, str],
+        goal_registry: GoalRegistry,
+        authorization: AuthorizedScopeService,
+        snapshot_service: AuthorizedKnowledgeBaseSnapshotService,
+        document_available: Callable[[str, str], bool],
+        route_plan_id: str,
+        scope_intent: ScopeIntent,
+        grant_id: str,
+        now: datetime,
+        state_version: Literal[3, 4],
+        capture_original_context: bool = False,
+    ) -> IssuedPendingRouteState:
+        """Use one authorization and one state-building path for both versions."""
+
+        if capture_original_context and (
+            state_version != 4 or not isinstance(self._store, OriginalGoalContextStore)
+        ):
+            raise PendingRouteStateUnavailable("trusted original context store unavailable")
+
+        candidates = resolved.candidate.goal_candidates
+        candidate_ids = {item.candidate_id for item in candidates}
+        if set(goal_ids) != candidate_ids or set(requirement_ids) != candidate_ids:
+            raise ValueError("goal and requirement mappings must cover every candidate")
+        if scope_intent.requested_resource_refs != envelope.requested_resources:
+            raise PendingRouteStateUnavailable("pending scope does not match request")
+        if state_version == 4:
+            try:
+                decision = authorization.authorize_goal_document_clarification_v2(
+                    envelope=envelope,
+                    packet=packet,
+                    resolved=resolved,
+                    goal_ids=goal_ids,
+                    requirement_ids=requirement_ids,
+                    goal_registry=goal_registry,
+                    grant_id=grant_id,
+                    issued_at=now,
+                    snapshot_service=snapshot_service,
+                    document_available=document_available,
+                )
+            except MultiGoalDocumentClarificationRequiredV2 as exc:
+                proof = exc.proof
+            else:
+                if decision.grant.scope_outcome != "full":
+                    raise PendingRouteStateUnavailable("authorization unavailable")
+                raise PendingRouteStateUnavailable("document identity already resolved")
+        else:
+            try:
+                decision = authorization.authorize_goal_document_instances(
+                    envelope=envelope,
+                    packet=packet,
+                    resolved=resolved,
+                    goal_ids=goal_ids,
+                    goal_registry=goal_registry,
+                    grant_id=grant_id,
+                    issued_at=now,
+                    snapshot_service=snapshot_service,
+                    document_available=document_available,
+                )
+            except MultiGoalDocumentClarificationRequired as exc:
+                proof = exc.proof
+            else:
+                if decision.grant.scope_outcome != "full":
+                    raise PendingRouteStateUnavailable("authorization unavailable")
+                raise PendingRouteStateUnavailable("document identity already resolved")
+        if (
+            proof.request_id != envelope.request_context.request_id
+            or proof.trace_id != envelope.request_context.trace_id
+            or proof.actor_id != envelope.actor_context.actor_id
+            or proof.conversation_session_id
+            != envelope.conversation_context.conversation_session_id
+            or proof.query_envelope_hash != canonical_sha256(envelope)
+            or proof.release_id != envelope.runtime_snapshot.release_id
+            or proof.request_upper_grant_ref.authorization_revision
+            != envelope.actor_context.authorization_revision
+            or not set(proof.unresolved_candidate_ids).issubset(candidate_ids)
+            or tuple(goal_ids[item] for item in proof.unresolved_candidate_ids)
+            != proof.unresolved_goal_ids
+        ):
+            raise PendingRouteStateUnavailable("document clarification proof mismatch")
+        expires_at = min(
+            now + timedelta(seconds=self._ttl_seconds),
+            proof.request_upper_grant_ref.expires_at,
+            proof.request_upper_grant_ref.authorization_revalidate_at
+            or proof.request_upper_grant_ref.expires_at,
+        )
+        if expires_at <= now:
+            raise PendingRouteStateUnavailable("document clarification proof expired")
+        unresolved = set(proof.unresolved_candidate_ids)
+        augmented = ResolvedGoalsV1(
+            candidate=resolved.candidate,
+            goal_resolutions=tuple(
+                item.model_copy(
+                    update={
+                        "missing_requirements": tuple(
+                            sorted(
+                                set(item.missing_requirements)
+                                | (
+                                    {"document_identity"}
+                                    if item.candidate_id in unresolved
+                                    else set()
+                                )
+                            )
+                        )
+                    }
+                )
+                for item in resolved.goal_resolutions
+            ),
+        )
+        goal_states = _resolved_goal_states(augmented, goal_ids, requirement_ids)
+        target = next(item for item in goal_states if item.candidate_id in unresolved)
+        token = self._token_factory()
+        state_type = PendingRouteStateV4 if state_version == 4 else PendingRouteStateV3
+        v4_fields = (
+            {
+                "authorization_scope_seal": proof.authorization_scope_seal,
+                "confirmed_document_identities": proof.confirmed_document_identities,
+            }
+            if state_version == 4
+            else {}
+        )
+        state = state_type(
+            pending_state_id=self._state_id_factory(),
+            actor_id=envelope.actor_context.actor_id,
+            conversation_session_id=envelope.conversation_context.conversation_session_id,
+            original_request_id=envelope.request_context.request_id,
+            original_trace_id=envelope.request_context.trace_id,
+            route_plan_id=route_plan_id,
+            route_plan_revision=1,
+            current_request_id=envelope.request_context.request_id,
+            current_trace_id=envelope.request_context.trace_id,
+            missing_requirements=_missing_union(goal_states),
+            scope_intent=scope_intent,
+            attempt=1,
+            max_attempts=self._max_attempts,
+            resume_token_hash=hash_resume_token(token),
+            created_at=now,
+            expires_at=expires_at,
+            query_envelope_hash=canonical_sha256(envelope),
+            auth_session_id=envelope.actor_context.auth_session_id,
+            identity_version=envelope.actor_context.identity_version,
+            actor_role=envelope.actor_context.role,
+            release_id=envelope.runtime_snapshot.release_id,
+            configuration_version=envelope.runtime_snapshot.configuration_version,
+            goal_registry_version=goal_registry.registry_version,
+            capability_registry_version=envelope.runtime_snapshot.capability_registry_version,
+            standard_business_model_version=(
+                envelope.runtime_snapshot.standard_business_model_version
+            ),
+            source_binding_version=envelope.runtime_snapshot.source_binding_version,
+            data_profile_version=envelope.runtime_snapshot.data_profile_version,
+            authorization_revision=envelope.actor_context.authorization_revision,
+            authorization_grant_hash=None,
+            authorization_ceiling_grant_ref=proof.request_upper_grant_ref,
+            document_identity_proof_hash=proof.proof_hash,
+            knowledge_snapshot_hash=proof.knowledge_snapshot_hash,
+            clarification_target_goal_id=target.goal_id,
+            clarification_target_requirement_id=target.requirement_id,
+            goal_states=goal_states,
+            unmapped_requirements=_unmapped_requirement_refs(augmented),
+            **v4_fields,
+        )
+        if capture_original_context:
+            assert isinstance(self._store, OriginalGoalContextStore)
+            assert type(state) is PendingRouteStateV4
+            context = OriginalGoalRoutingContextV1.capture(
+                envelope=envelope,
+                packet=packet,
+                resolved=resolved,
+                goal_ids=goal_ids,
+                requirement_ids=requirement_ids,
+            )
+            self._store.create_with_original_context(state, context)
+        else:
+            self._store.create(state)
+        return IssuedPendingRouteState(state=state, resume_token=token)
+
+    def resume_goals_with_token(
+        self,
+        *,
+        pending_state_id: str,
+        resume_token: str,
+        envelope: QueryEnvelope,
+        goal_registry: GoalRegistry,
+        now: datetime,
+    ) -> PendingRouteStateV2:
+        """Read only. The returned state is never a substitute for reauthorization."""
+
+        state = self._store.get_for_resume(
+            pending_state_id=pending_state_id,
+            actor_id=envelope.actor_context.actor_id,
+            session_id=envelope.conversation_context.conversation_session_id,
+            now=now,
+        )
+        if type(state) is not PendingRouteStateV2 or not state.token_matches(resume_token):
+            raise PendingRouteStateUnavailable("pending state unavailable")
+        _require_goal_resume_context(state, envelope, goal_registry)
+        return state
+
+    def resume_document_identity_with_token(
+        self,
+        *,
+        pending_state_id: str,
+        resume_token: str,
+        envelope: QueryEnvelope,
+        goal_registry: GoalRegistry,
+        now: datetime,
+    ) -> PendingRouteStateV3:
+        """Preserve the v3-only read path without migrating old state."""
+
+        return self._resume_document_identity_state(
+            pending_state_id=pending_state_id,
+            resume_token=resume_token,
+            envelope=envelope,
+            goal_registry=goal_registry,
+            now=now,
+            state_type=PendingRouteStateV3,
+        )
+
+    def resume_document_identity_v4_with_token(
+        self,
+        *,
+        pending_state_id: str,
+        resume_token: str,
+        envelope: QueryEnvelope,
+        goal_registry: GoalRegistry,
+        now: datetime,
+    ) -> PendingRouteStateV4:
+        """Read one sealed v4 state; no ACL lookup, reply handling or CAS."""
+
+        return self._resume_document_identity_state(
+            pending_state_id=pending_state_id,
+            resume_token=resume_token,
+            envelope=envelope,
+            goal_registry=goal_registry,
+            now=now,
+            state_type=PendingRouteStateV4,
+        )
+
+    def resume_document_subjects_v5_with_token(
+        self,
+        *,
+        pending_state_id: str,
+        resume_token: str,
+        envelope: QueryEnvelope,
+        goal_registry: GoalRegistry,
+        now: datetime,
+    ) -> PendingRouteStateV5:
+        """Exact-version V5 token read; this does not reauthorize or advance."""
+
+        return self._resume_document_identity_state(
+            pending_state_id=pending_state_id,
+            resume_token=resume_token,
+            envelope=envelope,
+            goal_registry=goal_registry,
+            now=now,
+            state_type=PendingRouteStateV5,
+        )
+
+    def preflight_document_subjects_v5_from_store(
+        self,
+        *,
+        pending_state_id: str,
+        resume_token: str,
+        current_envelope: QueryEnvelope,
+        goal_registry: GoalRegistry,
+        authorization: AuthorizedScopeService,
+        snapshot_service: AuthorizedKnowledgeBaseSnapshotService,
+        document_available: Callable[[str, str], bool],
+        grant_id: str,
+        now: datetime,
+    ) -> GoalDocumentSubjectRevalidationV1:
+        """Token-first audited read and fresh non-executable V5 source recheck."""
+
+        state = self.resume_document_subjects_v5_with_token(
+            pending_state_id=pending_state_id,
+            resume_token=resume_token,
+            envelope=current_envelope,
+            goal_registry=goal_registry,
+            now=now,
+        )
+        if current_envelope.request_context.request_id in {
+            state.original_request_id,
+            state.current_request_id,
+        }:
+            raise PendingRouteStateUnavailable("pending follow-up request unavailable")
+        if not isinstance(self._store, OriginalGoalContextStore):
+            raise PendingRouteStateUnavailable("trusted original context store unavailable")
+        original = self._store.read_original_context_for_resume(state, now=now)
+        return authorization.revalidate_goal_document_subject_state_v5(
+            state=state,
+            envelope=original.query_envelope,
+            packet=original.packet,
+            resolved=original.resolved_goals,
+            goal_ids=original.goal_ids,
+            requirement_ids=original.requirement_ids,
+            goal_registry=goal_registry,
+            grant_id=grant_id,
+            issued_at=now,
+            snapshot_service=snapshot_service,
+            document_available=document_available,
+        )
+
+    def preflight_document_subject_reply_v5_from_store(
+        self,
+        *,
+        pending_state_id: str,
+        resume_token: str,
+        current_envelope: QueryEnvelope,
+        goal_registry: GoalRegistry,
+        authorization: AuthorizedScopeService,
+        snapshot_service: AuthorizedKnowledgeBaseSnapshotService,
+        document_available: Callable[[str, str], bool],
+        grant_id: str,
+        now: datetime,
+    ) -> GoalDocumentSubjectReplyPreflightV1:
+        """Match only the pinned V5 subject after audited original-context recovery."""
+
+        state = self.resume_document_subjects_v5_with_token(
+            pending_state_id=pending_state_id,
+            resume_token=resume_token,
+            envelope=current_envelope,
+            goal_registry=goal_registry,
+            now=now,
+        )
+        if current_envelope.request_context.request_id in {
+            state.original_request_id,
+            state.current_request_id,
+        }:
+            raise PendingRouteStateUnavailable("pending follow-up request unavailable")
+        if not isinstance(self._store, OriginalGoalContextStore):
+            raise PendingRouteStateUnavailable("trusted original context store unavailable")
+        original = self._store.read_original_context_for_resume(state, now=now)
+        result = authorization.authorize_goal_document_subject_continuation_v1(
+            state=state,
+            current_envelope=current_envelope,
+            original_envelope=original.query_envelope,
+            original_packet=original.packet,
+            original_resolved=original.resolved_goals,
+            goal_ids=original.goal_ids,
+            requirement_ids=original.requirement_ids,
+            goal_registry=goal_registry,
+            grant_id=grant_id,
+            issued_at=now,
+            snapshot_service=snapshot_service,
+            document_available=document_available,
+        )
+        if not isinstance(result, GoalDocumentSubjectReplyPreflightV1):
+            raise PendingRouteStateUnavailable("pending subject reply unavailable")
+        return result
+
+    def advance_document_subjects_v5_from_store(
+        self,
+        *,
+        pending_state_id: str,
+        resume_token: str,
+        current_envelope: QueryEnvelope,
+        goal_registry: GoalRegistry,
+        authorization: AuthorizedScopeService,
+        snapshot_service: AuthorizedKnowledgeBaseSnapshotService,
+        document_available: Callable[[str, str], bool],
+        grant_id: str,
+        now: datetime,
+    ) -> IssuedPendingRouteState:
+        """CAS one verified V5 reply only when another document still needs asking."""
+
+        state = self.resume_document_subjects_v5_with_token(
+            pending_state_id=pending_state_id,
+            resume_token=resume_token,
+            envelope=current_envelope,
+            goal_registry=goal_registry,
+            now=now,
+        )
+        if (
+            state.attempt >= state.max_attempts
+            or now < state.created_at
+            or current_envelope.request_context.request_id
+            in {
+                state.original_request_id,
+                state.current_request_id,
+            }
+        ):
+            raise PendingRouteStateUnavailable("pending follow-up request unavailable")
+        proof = self.preflight_document_subject_reply_v5_from_store(
+            pending_state_id=pending_state_id,
+            resume_token=resume_token,
+            current_envelope=current_envelope,
+            goal_registry=goal_registry,
+            authorization=authorization,
+            snapshot_service=snapshot_service,
+            document_available=document_available,
+            grant_id=grant_id,
+            now=now,
+        )
+        binding = proof.match.binding
+        if (
+            proof.pending_state_hash != state.state_hash
+            or proof.current_request_id != current_envelope.request_context.request_id
+            or proof.current_query_envelope_hash != canonical_sha256(current_envelope)
+            or binding is None
+        ):
+            raise PendingRouteStateUnavailable("pending subject reply unresolved")
+        subjects = tuple(
+            PendingDocumentSubjectStateV1.model_validate(
+                item.model_copy(
+                    update={
+                        "confirmed_identity": PendingDocumentIdentityDigestV1(
+                            goal_id=item.goal_id,
+                            requirement_id=item.requirement_id,
+                            candidate_id=item.candidate_id,
+                            kb_id_sha256=hash_authorized_document_id("kb_id", binding.kb_id),
+                            document_id_sha256=hash_authorized_document_id(
+                                "document_id",
+                                binding.document_id,
+                            ),
+                            release_id_sha256=hash_authorized_document_id(
+                                "release_id",
+                                binding.release_id,
+                            ),
+                            revision_id_sha256=hash_authorized_document_id(
+                                "revision_id",
+                                binding.revision_id,
+                            ),
+                            content_hash=binding.content_hash,
+                            matched_name_sha256=binding.matched_name_sha256,
+                        ),
+                        "reply_source_request_id": proof.current_request_id,
+                        "reply_source_envelope_hash": proof.current_query_envelope_hash,
+                        "reply_source_query_hash": proof.reply_query_hash,
+                    }
+                    if item.subject_id == proof.target_subject_id
+                    and item.goal_id == proof.target_goal_id
+                    else {}
+                ).model_dump(mode="json")
+            )
+            for item in state.document_subject_states
+        )
+        next_target = next((item for item in subjects if item.confirmed_identity is None), None)
+        if next_target is None:
+            # Final transition must also issue an instance Grant and validate RoutePlan.
+            raise PendingRouteStateUnavailable("final document continuation unavailable")
+        updated: list[PendingGoalStateV1] = []
+        by_id: dict[str, PendingGoalStateV1] = {}
+        for item in state.goal_states:
+            missing = tuple(
+                value
+                for value in item.missing_requirements
+                if value != "document_identity"
+                or any(
+                    subject.goal_id == item.goal_id and subject.confirmed_identity is None
+                    for subject in subjects
+                )
+            )
+            status = (
+                "needs_clarification"
+                if missing
+                else "blocked"
+                if any(
+                    by_id[dependency].status != "ready" for dependency in item.depends_on_goal_ids
+                )
+                else "ready"
+            )
+            updated_item = PendingGoalStateV1.model_validate(
+                item.model_copy(
+                    update={
+                        "missing_requirements": missing,
+                        "status": status,
+                    }
+                ).model_dump(mode="json")
+            )
+            updated.append(updated_item)
+            by_id[updated_item.goal_id] = updated_item
+        token = self._token_factory()
+        if hash_resume_token(token) == state.resume_token_hash:
+            raise PendingRouteStateUnavailable("pending subject token did not rotate")
+        successor = PendingRouteStateV5.model_validate(
+            state.model_copy(
+                update={
+                    "pending_state_id": self._state_id_factory(),
+                    "previous_pending_state_id": state.pending_state_id,
+                    "current_request_id": current_envelope.request_context.request_id,
+                    "current_trace_id": current_envelope.request_context.trace_id,
+                    "route_plan_revision": state.route_plan_revision + 1,
+                    "attempt": state.attempt + 1,
+                    "resume_token_hash": hash_resume_token(token),
+                    "created_at": now,
+                    "goal_states": tuple(updated),
+                    "missing_requirements": _missing_union(tuple(updated)),
+                    "clarification_target_goal_id": next_target.goal_id,
+                    "clarification_target_requirement_id": next_target.requirement_id,
+                    "clarification_target_subject_id": next_target.subject_id,
+                    "document_subject_states": subjects,
+                    "knowledge_snapshot_hash": proof.knowledge_snapshot_hash,
+                }
+            ).model_dump(mode="json")
+        )
+        self._store.supersede(state, successor, expected_state_hash=state.state_hash)
+        return IssuedPendingRouteState(state=successor, resume_token=token)
+
+    def complete_document_subjects_v5_from_store(
+        self,
+        *,
+        pending_state_id: str,
+        resume_token: str,
+        current_envelope: QueryEnvelope,
+        goal_registry: GoalRegistry,
+        authorization: AuthorizedScopeService,
+        snapshot_service: AuthorizedKnowledgeBaseSnapshotService,
+        document_available: Callable[[str, str], bool],
+        grant_id: str,
+        route_composer: ContinuationRouteComposer,
+        now: datetime,
+        on_complete: Callable[
+            [
+                RoutePlanV5,
+                OriginalGoalRoutingContextV1,
+                GoalDocumentSubjectFinalAuthorizationV1,
+                PendingRouteStateV5,
+            ],
+            None,
+        ]
+        | None = None,
+        defer_execution_cleanup: bool = False,
+    ) -> DocumentContinuationTransitionV1:
+        """Close only after fresh final authorization, RoutePlan and handoff succeed."""
+
+        state = self.resume_document_subjects_v5_with_token(
+            pending_state_id=pending_state_id,
+            resume_token=resume_token,
+            envelope=current_envelope,
+            goal_registry=goal_registry,
+            now=now,
+        )
+        if (
+            sum(item.confirmed_identity is None for item in state.document_subject_states) != 1
+            or now < state.created_at
+            or current_envelope.request_context.request_id
+            in {
+                state.original_request_id,
+                state.current_request_id,
+            }
+        ):
+            raise PendingRouteStateUnavailable("final document continuation unavailable")
+        if not isinstance(self._store, OriginalGoalContextStore):
+            raise PendingRouteStateUnavailable("trusted original context store unavailable")
+        original = self._store.read_original_context_for_resume(state, now=now)
+        result = authorization.authorize_goal_document_subject_continuation_v1(
+            state=state,
+            current_envelope=current_envelope,
+            original_envelope=original.query_envelope,
+            original_packet=original.packet,
+            original_resolved=original.resolved_goals,
+            goal_ids=original.goal_ids,
+            requirement_ids=original.requirement_ids,
+            goal_registry=goal_registry,
+            grant_id=grant_id,
+            issued_at=now,
+            snapshot_service=snapshot_service,
+            document_available=document_available,
+            finalize=True,
+        )
+        if not isinstance(result, GoalDocumentSubjectFinalAuthorizationV1):
+            raise PendingRouteStateUnavailable("final document authorization unavailable")
+        plan = route_composer.compose_continuation_v5(
+            state=state,
+            original=original,
+            current_envelope=current_envelope,
+            final_authorization=result,
+            goal_registry=goal_registry,
+        )
+        if on_complete is not None:
+            on_complete(plan, original, result, state)
+        self._store.mark_terminal(
+            state,
+            status="closed",
+            expected_state_hash=state.state_hash,
+            closed_at=now,
+            **({"preserve_execution_results": True} if defer_execution_cleanup else {}),
+        )
+        return DocumentContinuationTransitionV1(route_plan=plan)
+
+    def preflight_document_identity_v4_with_token(
+        self,
+        *,
+        pending_state_id: str,
+        resume_token: str,
+        current_envelope: QueryEnvelope,
+        original_envelope: QueryEnvelope,
+        original_packet: ContextPacket,
+        original_resolved: ResolvedGoalsV1,
+        goal_ids: Mapping[str, str],
+        requirement_ids: Mapping[str, str],
+        goal_registry: GoalRegistry,
+        authorization: AuthorizedScopeService,
+        snapshot_service: AuthorizedKnowledgeBaseSnapshotService,
+        document_available: Callable[[str, str], bool],
+        grant_id: str,
+        now: datetime,
+    ) -> GoalDocumentRevalidationV1:
+        """Bind the current token to one stored state and recheck original context.
+
+        The caller must obtain the original context from a trusted server source;
+        this internal method does not load replay or make the result executable.
+        """
+
+        state = self.resume_document_identity_v4_with_token(
+            pending_state_id=pending_state_id,
+            resume_token=resume_token,
+            envelope=current_envelope,
+            goal_registry=goal_registry,
+            now=now,
+        )
+        if current_envelope.request_context.request_id == state.original_request_id:
+            raise PendingRouteStateUnavailable("pending follow-up request unavailable")
+        return authorization.revalidate_goal_document_state_v4(
+            state=state,
+            envelope=original_envelope,
+            packet=original_packet,
+            resolved=original_resolved,
+            goal_ids=goal_ids,
+            requirement_ids=requirement_ids,
+            goal_registry=goal_registry,
+            grant_id=grant_id,
+            issued_at=now,
+            snapshot_service=snapshot_service,
+            document_available=document_available,
+        )
+
+    def preflight_document_identity_v4_from_store(
+        self,
+        *,
+        pending_state_id: str,
+        resume_token: str,
+        current_envelope: QueryEnvelope,
+        goal_registry: GoalRegistry,
+        authorization: AuthorizedScopeService,
+        snapshot_service: AuthorizedKnowledgeBaseSnapshotService,
+        document_available: Callable[[str, str], bool],
+        grant_id: str,
+        now: datetime,
+    ) -> GoalDocumentRevalidationV1:
+        """Resume one V4 state and load its original source only after token checks."""
+
+        state = self.resume_document_identity_v4_with_token(
+            pending_state_id=pending_state_id,
+            resume_token=resume_token,
+            envelope=current_envelope,
+            goal_registry=goal_registry,
+            now=now,
+        )
+        if current_envelope.request_context.request_id == state.original_request_id:
+            raise PendingRouteStateUnavailable("pending follow-up request unavailable")
+        if not isinstance(self._store, OriginalGoalContextStore):
+            raise PendingRouteStateUnavailable("trusted original context store unavailable")
+        original = self._store.read_original_context_for_resume(state, now=now)
+        return authorization.revalidate_goal_document_state_v4(
+            state=state,
+            envelope=original.query_envelope,
+            packet=original.packet,
+            resolved=original.resolved_goals,
+            goal_ids=original.goal_ids,
+            requirement_ids=original.requirement_ids,
+            goal_registry=goal_registry,
+            grant_id=grant_id,
+            issued_at=now,
+            snapshot_service=snapshot_service,
+            document_available=document_available,
+        )
+
+    def preflight_document_identity_reply_v4_from_store(
+        self,
+        *,
+        pending_state_id: str,
+        resume_token: str,
+        current_envelope: QueryEnvelope,
+        goal_registry: GoalRegistry,
+        authorization: AuthorizedScopeService,
+        snapshot_service: AuthorizedKnowledgeBaseSnapshotService,
+        document_available: Callable[[str, str], bool],
+        grant_id: str,
+        now: datetime,
+    ) -> GoalDocumentReplyPreflightV1:
+        """Verify one current reply against the pinned Goal, without CAS or Grant."""
+
+        state = self.resume_document_identity_v4_with_token(
+            pending_state_id=pending_state_id,
+            resume_token=resume_token,
+            envelope=current_envelope,
+            goal_registry=goal_registry,
+            now=now,
+        )
+        if current_envelope.request_context.request_id in {
+            state.original_request_id,
+            state.current_request_id,
+        }:
+            raise PendingRouteStateUnavailable("pending follow-up request unavailable")
+        if not isinstance(self._store, OriginalGoalContextStore):
+            raise PendingRouteStateUnavailable("trusted original context store unavailable")
+        original = self._store.read_original_context_for_resume(state, now=now)
+        target = next(
+            (
+                item
+                for item in original.identities
+                if item.goal_id == state.clarification_target_goal_id
+                and item.requirement_id == state.clarification_target_requirement_id
+            ),
+            None,
+        )
+        if target is None:
+            raise PendingRouteStateUnavailable("pending goal identity unavailable")
+        return authorization.preflight_goal_document_reply_v4(
+            state=state,
+            envelope=original.query_envelope,
+            packet=original.packet,
+            resolved=original.resolved_goals,
+            goal_ids=original.goal_ids,
+            requirement_ids=original.requirement_ids,
+            goal_registry=goal_registry,
+            grant_id=grant_id,
+            issued_at=now,
+            snapshot_service=snapshot_service,
+            document_available=document_available,
+            target_candidate_id=target.candidate_id,
+            reply_text=current_envelope.query_input.raw_query,
+        )
+
+    def advance_document_identity_v4_from_store(
+        self,
+        *,
+        pending_state_id: str,
+        resume_token: str,
+        current_envelope: QueryEnvelope,
+        goal_registry: GoalRegistry,
+        authorization: AuthorizedScopeService,
+        snapshot_service: AuthorizedKnowledgeBaseSnapshotService,
+        document_available: Callable[[str, str], bool],
+        route_composer: ContinuationRouteComposer,
+        grant_id: str,
+        now: datetime,
+        on_complete: ContinuationRouteObserver | None = None,
+        defer_execution_cleanup: bool = False,
+    ) -> DocumentContinuationTransitionV1:
+        """CAS one document reply; final result is a validated internal v4 plan.
+
+        This is an explicit internal seam, not a chat dispatch or Execution
+        permission. Every round rechecks the original ceiling and all stored
+        identities under current ACL/Release before changing the state.
+        """
+
+        state = self.resume_document_identity_v4_with_token(
+            pending_state_id=pending_state_id,
+            resume_token=resume_token,
+            envelope=current_envelope,
+            goal_registry=goal_registry,
+            now=now,
+        )
+        if (
+            current_envelope.request_context.request_id
+            in {
+                state.original_request_id,
+                state.current_request_id,
+            }
+            or now < state.created_at
+            or state.attempt >= state.max_attempts
+        ):
+            raise PendingRouteStateUnavailable("pending follow-up request unavailable")
+        if not isinstance(self._store, OriginalGoalContextStore):
+            raise PendingRouteStateUnavailable("trusted original context store unavailable")
+        original = self._store.read_original_context_for_resume(state, now=now)
+        target = next(
+            (
+                item
+                for item in state.goal_states
+                if item.goal_id == state.clarification_target_goal_id
+            ),
+            None,
+        )
+        if target is None:
+            raise PendingRouteStateUnavailable("pending goal identity unavailable")
+        result = authorization.authorize_goal_document_continuation_v1(
+            state=state,
+            current_envelope=current_envelope,
+            original_envelope=original.query_envelope,
+            original_packet=original.packet,
+            original_resolved=original.resolved_goals,
+            goal_ids=original.goal_ids,
+            requirement_ids=original.requirement_ids,
+            goal_registry=goal_registry,
+            grant_id=grant_id,
+            issued_at=now,
+            snapshot_service=snapshot_service,
+            document_available=document_available,
+            target_candidate_id=target.candidate_id,
+        )
+        match = (
+            result.reply_match
+            if isinstance(result, GoalDocumentAuthorizationDecisionV1)
+            else result.match
+        )
+        if match is None or match.candidate_id != target.candidate_id:
+            raise PendingRouteStateUnavailable("pending goal identity unavailable")
+        if isinstance(result, GoalDocumentAuthorizationDecisionV1):
+            if any(item.missing_requirements for item in original.resolved_goals.goal_resolutions):
+                return self._document_to_slot_clarification(
+                    state=state,
+                    original=original,
+                    current_envelope=current_envelope,
+                    decision=result,
+                    goal_registry=goal_registry,
+                    route_composer=route_composer,
+                    now=now,
+                    on_complete=on_complete,
+                )
+            plan = route_composer.compose_continuation_v4(
+                state=state,
+                original=original,
+                current_envelope=current_envelope,
+                document_decision=result,
+                goal_registry=goal_registry,
+            )
+            if on_complete is not None:
+                on_complete(plan, original, result, state)
+            self._store.mark_terminal(
+                state,
+                status="closed",
+                expected_state_hash=state.state_hash,
+                closed_at=now,
+                **({"preserve_execution_results": True} if defer_execution_cleanup else {}),
+            )
+            return DocumentContinuationTransitionV1(route_plan=plan)
+
+        binding = match.binding
+        updated: list[PendingGoalStateV1] = []
+        by_id: dict[str, PendingGoalStateV1] = {}
+        for item in state.goal_states:
+            missing = tuple(
+                value
+                for value in item.missing_requirements
+                if not (
+                    binding is not None
+                    and item.goal_id == target.goal_id
+                    and value == "document_identity"
+                )
+            )
+            status = (
+                "needs_clarification"
+                if missing
+                else "blocked"
+                if any(
+                    by_id[dependency].status != "ready" for dependency in item.depends_on_goal_ids
+                )
+                else "ready"
+            )
+            next_item = PendingGoalStateV1.model_validate(
+                item.model_copy(
+                    update={
+                        "missing_requirements": missing,
+                        "status": status,
+                    }
+                ).model_dump(mode="json")
+            )
+            updated.append(next_item)
+            by_id[next_item.goal_id] = next_item
+        next_target = next(
+            (item for item in updated if "document_identity" in item.missing_requirements),
+            None,
+        )
+        if next_target is None:
+            # A non-document blocker needs a separate, reviewed continuation
+            # contract. Never mark this chain complete or lose that requirement.
+            raise PendingRouteStateUnavailable("pending non-document clarification unavailable")
+        confirmed = list(state.confirmed_document_identities)
+        if binding is not None:
+            confirmed.append(
+                PendingDocumentIdentityDigestV1(
+                    goal_id=target.goal_id,
+                    requirement_id=target.requirement_id,
+                    candidate_id=target.candidate_id,
+                    kb_id_sha256=hash_authorized_document_id("kb_id", binding.kb_id),
+                    document_id_sha256=hash_authorized_document_id(
+                        "document_id",
+                        binding.document_id,
+                    ),
+                    release_id_sha256=hash_authorized_document_id(
+                        "release_id",
+                        binding.release_id,
+                    ),
+                    revision_id_sha256=hash_authorized_document_id(
+                        "revision_id",
+                        binding.revision_id,
+                    ),
+                    content_hash=binding.content_hash,
+                    matched_name_sha256=binding.matched_name_sha256,
+                )
+            )
+        confirmed.sort(
+            key=lambda item: next(goal.ordinal for goal in updated if goal.goal_id == item.goal_id)
+        )
+        token = self._token_factory()
+        successor = PendingRouteStateV4.model_validate(
+            state.model_copy(
+                update={
+                    "pending_state_id": self._state_id_factory(),
+                    "previous_pending_state_id": state.pending_state_id,
+                    "current_request_id": current_envelope.request_context.request_id,
+                    "current_trace_id": current_envelope.request_context.trace_id,
+                    "route_plan_revision": state.route_plan_revision + 1,
+                    "attempt": state.attempt + 1,
+                    "resume_token_hash": hash_resume_token(token),
+                    "created_at": now,
+                    "goal_states": tuple(updated),
+                    "missing_requirements": _missing_union(tuple(updated)),
+                    "clarification_target_goal_id": next_target.goal_id,
+                    "clarification_target_requirement_id": next_target.requirement_id,
+                    "confirmed_document_identities": tuple(confirmed),
+                    "knowledge_snapshot_hash": result.knowledge_snapshot_hash,
+                }
+            ).model_dump(mode="json")
+        )
+        self._store.supersede(state, successor, expected_state_hash=state.state_hash)
+        return DocumentContinuationTransitionV1(
+            pending=IssuedPendingRouteState(state=successor, resume_token=token),
+        )
+
+    def _document_to_slot_clarification(
+        self,
+        *,
+        state: PendingRouteStateV4,
+        original: OriginalGoalRoutingContextV1,
+        current_envelope: QueryEnvelope,
+        decision: GoalDocumentAuthorizationDecisionV1,
+        goal_registry: GoalRegistry,
+        route_composer: ContinuationRouteComposer,
+        now: datetime,
+        on_complete: ContinuationRouteObserver | None = None,
+    ) -> DocumentContinuationTransitionV1:
+        """Atomically move resolved documents into the existing ordinary slot flow."""
+        context = GoalContinuationContextV1.bind(
+            state=state,
+            original=original,
+            current=current_envelope,
+            current_grant_hash=decision.grant.grant_hash,
+        )
+        packet = current_continuation_packet(context, original=original, current=current_envelope)
+        goals = _resolved_goal_states(
+            original.resolved_goals, original.goal_ids, original.requirement_ids
+        )
+        token = self._token_factory()
+        successor = PendingRouteStateV2.model_validate(
+            {
+                **{key: getattr(state, key) for key in PendingRouteStateV2.model_fields},
+                "schema_version": "pending-route-state.v2",
+                "pending_state_id": self._state_id_factory(),
+                "previous_pending_state_id": state.pending_state_id,
+                "current_request_id": current_envelope.request_context.request_id,
+                "current_trace_id": current_envelope.request_context.trace_id,
+                "query_envelope_hash": canonical_sha256(current_envelope),
+                "route_plan_revision": state.route_plan_revision + 1,
+                "attempt": state.attempt + 1,
+                "created_at": now,
+                "resume_token_hash": hash_resume_token(token),
+                "authorization_grant_hash": decision.grant.grant_hash,
+                "goal_states": goals,
+                "missing_requirements": _missing_union(goals),
+            }
+        )
+        pending = IssuedPendingRouteState(state=successor, resume_token=token)
+        transition = MultiGoalClarificationTransition(
+            goal_states=goals,
+            grant=decision.grant,
+            pending=pending,
+            document_decision=decision,
+        )
+        route = route_composer.compose_v3(
+            packet=packet,
+            envelope=current_envelope,
+            resolved=original.resolved_goals,
+            grant=decision.grant,
+            goal_ids=original.goal_ids,
+            goal_registry=goal_registry,
+            document_decision=decision,
+            pending=pending,
+            previous_pending_state=state,
+            transition=transition,
+        )
+        by_goal = {item.goal_id: item for item in original.identities}
+        source = GoalSlotRoutingContextV2(
+            original=original,
+            current=OriginalGoalRoutingContextV1.capture(
+                envelope=current_envelope,
+                packet=packet,
+                resolved=original.resolved_goals,
+                goal_ids=original.goal_ids,
+                requirement_ids=original.requirement_ids,
+            ),
+            scope_ceiling=decision.grant.goal_grants,
+            document_origin_state_hash=state.state_hash,
+            authorization_scope_seal=state.authorization_scope_seal,
+            confirmed_document_identities=tuple(
+                PendingDocumentIdentityDigestV1(
+                    goal_id=item.goal_id,
+                    requirement_id=by_goal[item.goal_id].requirement_id,
+                    candidate_id=item.binding.candidate_id,
+                    kb_id_sha256=hash_authorized_document_id("kb_id", item.binding.kb_id),
+                    document_id_sha256=hash_authorized_document_id(
+                        "document_id", item.binding.document_id
+                    ),
+                    release_id_sha256=hash_authorized_document_id(
+                        "release_id", item.binding.release_id
+                    ),
+                    revision_id_sha256=hash_authorized_document_id(
+                        "revision_id", item.binding.revision_id
+                    ),
+                    content_hash=item.binding.content_hash,
+                    matched_name_sha256=item.binding.matched_name_sha256,
+                )
+                for item in decision.document_bindings
+            ),
+        )
+        if on_complete is not None:
+            on_complete(route, original, decision, state, transition)
+        self._store.supersede_with_original_context(
+            state,
+            successor,
+            expected_state_hash=state.state_hash,
+            context=source,
+        )
+        return DocumentContinuationTransitionV1(pending=pending)
+
+    def _resume_document_identity_state(
+        self,
+        *,
+        pending_state_id: str,
+        resume_token: str,
+        envelope: QueryEnvelope,
+        goal_registry: GoalRegistry,
+        now: datetime,
+        state_type: type[_DocumentStateT],
+    ) -> _DocumentStateT:
+        """One exact-version read and original request-boundary check."""
+
+        state = self._store.get_for_resume(
+            pending_state_id=pending_state_id,
+            actor_id=envelope.actor_context.actor_id,
+            session_id=envelope.conversation_context.conversation_session_id,
+            now=now,
+        )
+        if type(state) is not state_type or not state.token_matches(resume_token):
+            raise PendingRouteStateUnavailable("pending state unavailable")
+        _require_goal_resume_context(state, envelope, goal_registry)
+        ceiling = state.authorization_ceiling_grant_ref
+        if now >= ceiling.expires_at or (
+            ceiling.authorization_revalidate_at is not None
+            and now >= ceiling.authorization_revalidate_at
+        ):
+            raise PendingRouteStateUnavailable("pending state unavailable")
+        return cast(_DocumentStateT, state)
+
+    def advance_goals(
+        self,
+        *,
+        pending_state_id: str,
+        resume_token: str,
+        envelope: QueryEnvelope,
+        packet: ContextPacket,
+        resolved: ResolvedGoalsV1,
+        affected_goal_ids: frozenset[str],
+        goal_registry: GoalRegistry,
+        authorization: AuthorizedScopeService,
+        grant_id: str,
+        now: datetime,
+        trusted_source: GoalSlotRoutingContextV1 | None = None,
+        validate_transition: Callable[[MultiGoalClarificationTransition], None] | None = None,
+        snapshot_service: AuthorizedKnowledgeBaseSnapshotService | None = None,
+        document_available: Callable[[str, str], bool] | None = None,
+        defer_execution_cleanup: bool = False,
+    ) -> MultiGoalClarificationTransition:
+        """Re-resolve and reauthorize all instances; change only target/dependents."""
+
+        state = self.resume_goals_with_token(
+            pending_state_id=pending_state_id,
+            resume_token=resume_token,
+            envelope=envelope,
+            goal_registry=goal_registry,
+            now=now,
+        )
+        if state.attempt >= state.max_attempts:
+            if trusted_source is not None:
+                self._store.mark_terminal(
+                    state,
+                    status="closed",
+                    expected_state_hash=state.state_hash,
+                    closed_at=now,
+                )
+            raise PendingRouteStateUnavailable("clarification attempts exhausted")
+        if trusted_source is not None:
+            verified_source = self.slot_context_for_resume(state, now=now)
+            if verified_source != trusted_source or (
+                affected_goal_ids != frozenset({slot_clarification_target(state).goal_id})
+                or state.current_request_id == envelope.request_context.request_id
+            ):
+                raise PendingRouteStateUnavailable("slot source or target changed")
+        old_by_candidate = {item.candidate_id: item for item in state.goal_states}
+        if [item.candidate_id for item in state.goal_states] != [
+            item.candidate_id for item in resolved.candidate.goal_candidates
+        ]:
+            raise PendingRouteStateUnavailable("pending goal instances changed")
+        if state.unmapped_requirements != _unmapped_requirement_refs(resolved):
+            raise PendingRouteStateUnavailable("unmapped requirements changed")
+        for candidate, old in zip(resolved.candidate.goal_candidates, state.goal_states):
+            if candidate.goal_type != old.goal_type or candidate.ordinal != old.ordinal:
+                raise PendingRouteStateUnavailable("pending goal type changed")
+            expected_dependencies = tuple(
+                sorted(
+                    old_by_candidate[dep].goal_id
+                    for dep in candidate.depends_on_candidate_ids
+                    if dep in old_by_candidate
+                )
+            )
+            if len(expected_dependencies) != len(candidate.depends_on_candidate_ids) or (
+                expected_dependencies != old.depends_on_goal_ids
+            ):
+                raise PendingRouteStateUnavailable("pending goal dependencies changed")
+        eligible = {
+            item.goal_id for item in state.goal_states if item.status == "needs_clarification"
+        }
+        if not affected_goal_ids or not affected_goal_ids.issubset(eligible):
+            raise PendingRouteStateUnavailable("clarification target unavailable")
+        impacted = set(affected_goal_ids)
+        for item in state.goal_states:
+            if set(item.depends_on_goal_ids) & impacted:
+                impacted.add(item.goal_id)
+        goal_ids = {item.candidate_id: item.goal_id for item in state.goal_states}
+        requirement_ids = {item.candidate_id: item.requirement_id for item in state.goal_states}
+        current = _resolved_goal_states(resolved, goal_ids, requirement_ids)
+        for old, new in zip(state.goal_states, current):
+            if old.goal_id not in impacted and old != new:
+                raise PendingRouteStateUnavailable("unaffected goal changed")
+        grant, document_decision = _fresh_goal_grant(
+            authorization,
+            envelope=envelope,
+            packet=packet,
+            resolved=resolved,
+            goal_ids=goal_ids,
+            goal_registry=goal_registry,
+            grant_id=grant_id,
+            now=now,
+            snapshot_service=snapshot_service,
+            document_available=document_available,
+            confirmed_context=trusted_source
+            if isinstance(trusted_source, GoalSlotRoutingContextV2)
+            else None,
+        )
+        if grant.scope_outcome != "full":
+            self._store.mark_terminal(
+                state,
+                status="closed",
+                expected_state_hash=state.state_hash,
+                closed_at=now,
+            )
+            raise PendingRouteStateUnavailable("authorization unavailable")
+        source_successor = None
+        if trusted_source is not None:
+            _require_goal_scope_ceiling(trusted_source, grant)
+            source_successor = type(trusted_source).model_validate(
+                trusted_source.model_copy(
+                    update={
+                        "current": OriginalGoalRoutingContextV1.capture(
+                            envelope=envelope,
+                            packet=packet,
+                            resolved=resolved,
+                            goal_ids=goal_ids,
+                            requirement_ids=requirement_ids,
+                        ),
+                    }
+                ).model_dump(mode="json")
+            )
+        missing = _missing_union(current)
+        if not missing:
+            transition = MultiGoalClarificationTransition(
+                goal_states=current,
+                grant=grant,
+                pending=None,
+                document_decision=document_decision,
+            )
+            if validate_transition is not None:
+                validate_transition(transition)
+            self._store.mark_terminal(
+                state,
+                status="closed",
+                expected_state_hash=state.state_hash,
+                closed_at=now,
+                **({"preserve_execution_results": True} if defer_execution_cleanup else {}),
+            )
+            return transition
+        token = self._token_factory()
+        successor = PendingRouteStateV2.model_validate(
+            state.model_copy(
+                update={
+                    "pending_state_id": self._state_id_factory(),
+                    "previous_pending_state_id": state.pending_state_id,
+                    "current_request_id": envelope.request_context.request_id,
+                    "current_trace_id": envelope.request_context.trace_id,
+                    "route_plan_revision": state.route_plan_revision + 1,
+                    "attempt": state.attempt + 1,
+                    "missing_requirements": missing,
+                    "resume_token_hash": hash_resume_token(token),
+                    "created_at": now,
+                    "query_envelope_hash": canonical_sha256(envelope),
+                    "authorization_grant_hash": grant.grant_hash,
+                    "goal_states": current,
+                }
+            ).model_dump(mode="json")
+        )
+        transition = MultiGoalClarificationTransition(
+            goal_states=current,
+            grant=grant,
+            pending=IssuedPendingRouteState(state=successor, resume_token=token),
+            document_decision=document_decision,
+        )
+        if validate_transition is not None:
+            validate_transition(transition)
+        if source_successor is not None:
+            self._store.supersede_with_original_context(
+                state,
+                successor,
+                expected_state_hash=state.state_hash,
+                context=source_successor,
+            )
+        else:
+            self._store.supersede(state, successor, expected_state_hash=state.state_hash)
+        return transition
+
+    def slot_context_for_resume(
+        self,
+        state: PendingRouteStateV2,
+        *,
+        now: datetime,
+    ) -> GoalSlotRoutingContextV1:
+        if type(state) is not PendingRouteStateV2 or not isinstance(
+            self._store, OriginalGoalContextStore
+        ):
+            raise PendingRouteStateUnavailable("trusted slot context store unavailable")
+        source = self._store.read_original_context_for_resume(state, now=now)
+        if not isinstance(source, GoalSlotRoutingContextV1):
+            raise PendingRouteStateUnavailable("trusted slot context version unavailable")
+        return source
+
+    def select_slot_continuation(
+        self,
+        *,
+        envelope: QueryEnvelope,
+        continuation: PendingRouteResume,
+        now: datetime,
+    ) -> PendingRouteStateV2 | None:
+        state = self._store.find_open(
+            actor_id=envelope.actor_context.actor_id,
+            session_id=envelope.conversation_context.conversation_session_id,
+            now=now,
+        )
+        if type(state) is not PendingRouteStateV2:
+            return None
+        if state.pending_state_id != continuation.pending_route_state_id or not state.token_matches(
+            continuation.resume_token
+        ):
+            raise PendingRouteStateUnavailable("pending state unavailable")
+        return state
+
     def pending_for_packet(
         self,
         *,
@@ -173,6 +1951,7 @@ class RouteClarificationService:
         packet: ContextPacket,
         continuation: PendingRouteResume | None,
         now: datetime,
+        replace_multi_goal_pending: bool = False,
     ) -> PendingRouteState | None:
         state = self._store.find_open(
             actor_id=envelope.actor_context.actor_id,
@@ -183,6 +1962,20 @@ class RouteClarificationService:
             if continuation is not None:
                 raise PendingRouteStateUnavailable("pending state unavailable")
             return None
+        if continuation is None and (
+            type(state) in {PendingRouteStateV4, PendingRouteStateV5}
+            or (replace_multi_goal_pending and type(state) is PendingRouteStateV2)
+        ):
+            # Rollback may disable the new entry while a V4 chain is open.
+            # A fresh question closes it and proceeds through the old path.
+            self._store.mark_terminal(
+                state,
+                status="closed",
+                expected_state_hash=state.state_hash,
+                closed_at=now,
+            )
+            return None
+        _require_legacy_state(state)
         if continuation is None:
             reason = (
                 "CONTINUATION_CREDENTIAL_MISSING"
@@ -204,6 +1997,60 @@ class RouteClarificationService:
         self.close(resumed, reason="NEW_QUESTION_REPLACED_PENDING", now=now)
         return None
 
+    def select_document_subjects_v5_continuation(
+        self,
+        *,
+        envelope: QueryEnvelope,
+        continuation: PendingRouteResume | None,
+        now: datetime,
+    ) -> bool:
+        state = self._store.find_open(
+            actor_id=envelope.actor_context.actor_id,
+            session_id=envelope.conversation_context.conversation_session_id,
+            now=now,
+        )
+        if type(state) is not PendingRouteStateV5:
+            return False
+        if continuation is None:
+            self._store.mark_terminal(
+                state,
+                status="closed",
+                expected_state_hash=state.state_hash,
+                closed_at=now,
+            )
+            return False
+        if continuation.pending_route_state_id != state.pending_state_id:
+            raise PendingRouteStateUnavailable("pending state unavailable")
+        return True
+
+    def select_document_identity_v4_continuation(
+        self,
+        *,
+        envelope: QueryEnvelope,
+        continuation: PendingRouteResume | None,
+        now: datetime,
+    ) -> bool:
+        """Select the existing V4 chain before legacy pending logic runs."""
+
+        state = self._store.find_open(
+            actor_id=envelope.actor_context.actor_id,
+            session_id=envelope.conversation_context.conversation_session_id,
+            now=now,
+        )
+        if type(state) is not PendingRouteStateV4:
+            return False
+        if continuation is None:
+            self._store.mark_terminal(
+                state,
+                status="closed",
+                expected_state_hash=state.state_hash,
+                closed_at=now,
+            )
+            return False
+        if continuation.pending_route_state_id != state.pending_state_id:
+            raise PendingRouteStateUnavailable("pending state unavailable")
+        return True
+
     def resume_with_token(
         self,
         *,
@@ -220,6 +2067,7 @@ class RouteClarificationService:
         )
         if not state.token_matches(resume_token):
             raise PendingRouteStateUnavailable("pending state unavailable")
+        _require_legacy_state(state)
         return state
 
     def advance(
@@ -234,6 +2082,7 @@ class RouteClarificationService:
         scope_intent: ScopeIntent,
         grant_ref: AuthorizedScopeGrantRef | None,
     ) -> IssuedPendingRouteState:
+        _require_legacy_state(state)
         if state.attempt >= state.max_attempts:
             raise PendingRouteStateUnavailable("clarification attempts exhausted")
         if route_plan_revision != state.route_plan_revision + 1:
@@ -284,6 +2133,7 @@ class RouteClarificationService:
         reason: str,
         now: datetime | None = None,
     ) -> PendingRouteState:
+        _require_legacy_state(state)
         closed = PendingRouteState.model_validate(
             state.model_copy(update={"status": "closed", "close_reason": reason}).model_dump(
                 mode="json"
@@ -296,6 +2146,203 @@ class RouteClarificationService:
             closed_at=now or datetime.now(state.created_at.tzinfo),
         )
         return closed
+
+    def terminate_goals(self, state: PendingRouteStateV2, *, now: datetime) -> None:
+        state = PendingRouteStateV2.model_validate(state.model_dump(mode="json"))
+        self._store.mark_terminal(
+            state, status="closed", expected_state_hash=state.state_hash, closed_at=now
+        )
+
+
+def _require_legacy_state(state: PendingRouteState) -> None:
+    if isinstance(state, PendingRouteStateV2):
+        raise PendingRouteStateUnavailable("multi-goal pending state requires v2 continuation")
+
+
+def _require_goal_resume_context(
+    state: PendingRouteStateV2,
+    envelope: QueryEnvelope,
+    goal_registry: GoalRegistry,
+) -> None:
+    if (
+        state.auth_session_id != envelope.actor_context.auth_session_id
+        or state.identity_version != envelope.actor_context.identity_version
+        or state.actor_role != envelope.actor_context.role
+        or state.authorization_revision != envelope.actor_context.authorization_revision
+        or state.release_id != envelope.runtime_snapshot.release_id
+        or state.configuration_version != envelope.runtime_snapshot.configuration_version
+        or state.goal_registry_version != goal_registry.registry_version
+        or state.capability_registry_version
+        != envelope.runtime_snapshot.capability_registry_version
+        or state.standard_business_model_version
+        != envelope.runtime_snapshot.standard_business_model_version
+        or state.source_binding_version != envelope.runtime_snapshot.source_binding_version
+        or state.data_profile_version != envelope.runtime_snapshot.data_profile_version
+        or state.scope_intent.requested_resource_refs != envelope.requested_resources
+    ):
+        raise PendingRouteStateUnavailable("pending state version or scope changed")
+
+
+def _missing_union(goals: tuple[PendingGoalStateV1, ...]) -> tuple[str, ...]:
+    return tuple(sorted({missing for goal in goals for missing in goal.missing_requirements}))
+
+
+def _require_goal_scope_ceiling(
+    source: GoalSlotRoutingContextV1,
+    grant: AuthorizedScopeGrantV3,
+) -> None:
+    ceilings = {item.goal_id: item for item in source.scope_ceiling}
+    if set(ceilings) != {item.goal_id for item in grant.goal_grants}:
+        raise PendingRouteStateUnavailable("slot authorization Goal set changed")
+    for current in grant.goal_grants:
+        original = ceilings[current.goal_id]
+        if (
+            current.goal_type != original.goal_type
+            or any(
+                not set(getattr(current, name)).issubset(getattr(original, name))
+                for name in (
+                    "authorized_capability_ids",
+                    "authorized_source_ids",
+                    "authorized_entity_ids",
+                    "knowledge_base_ids",
+                    "document_ids",
+                    "attachment_refs",
+                )
+            )
+            or any(
+                getattr(current, name) != getattr(original, name)
+                for name in ("row_policy_refs", "field_policy_refs")
+            )
+        ):
+            raise PendingRouteStateUnavailable("slot authorization broadened original scope")
+
+
+def _resolved_goal_states(
+    resolved: ResolvedGoalsV1,
+    goal_ids: Mapping[str, str],
+    requirement_ids: Mapping[str, str],
+) -> tuple[PendingGoalStateV1, ...]:
+    """Project one validated candidate per instance without merging goal types."""
+
+    candidates = resolved.candidate.goal_candidates
+    if set(goal_ids) != {item.candidate_id for item in candidates} or (
+        set(requirement_ids) != set(goal_ids)
+    ):
+        raise ValueError("goal and requirement mappings must cover every candidate")
+    if len(set(goal_ids.values())) != len(candidates) or (
+        len(set(requirement_ids.values())) != len(candidates)
+    ):
+        raise ValueError("goal and requirement ids must be unique")
+    by_candidate = {item.candidate_id: item for item in resolved.goal_resolutions}
+    by_goal: dict[str, PendingGoalStateV1] = {}
+    ordered: list[PendingGoalStateV1] = []
+    for candidate in candidates:
+        local = by_candidate[candidate.candidate_id]
+        if any(dep not in goal_ids for dep in candidate.depends_on_candidate_ids):
+            raise PendingRouteStateUnavailable("unmapped dependency cannot enter clarification")
+        dependencies = tuple(sorted(goal_ids[dep] for dep in candidate.depends_on_candidate_ids))
+        missing = tuple(sorted(set(local.missing_requirements)))
+        status = (
+            "needs_clarification"
+            if missing
+            else "blocked"
+            if any(by_goal[dep].status != "ready" for dep in dependencies)
+            else "ready"
+        )
+        item = PendingGoalStateV1(
+            goal_id=goal_ids[candidate.candidate_id],
+            requirement_id=requirement_ids[candidate.candidate_id],
+            candidate_id=candidate.candidate_id,
+            requirement_text_sha256=candidate.requirement_span.text_sha256,
+            goal_type=candidate.goal_type,
+            ordinal=candidate.ordinal,
+            status=status,
+            missing_requirements=missing,
+            resolved_slot_refs=tuple(sorted(set(local.resolved_slot_refs))),
+            inherited_constraint_origins=tuple(sorted(set(local.inherited_constraint_origins))),
+            depends_on_goal_ids=dependencies,
+        )
+        ordered.append(item)
+        by_goal[item.goal_id] = item
+    return tuple(ordered)
+
+
+def _unmapped_requirement_refs(
+    resolved: ResolvedGoalsV1,
+) -> tuple[PendingUnmappedRequirementV1, ...]:
+    return tuple(
+        PendingUnmappedRequirementV1(
+            candidate_id=item.candidate_id,
+            ordinal=item.ordinal,
+            requirement_text_sha256=item.requirement_span.text_sha256,
+            safe_reason_code=item.safe_reason_code,
+            depends_on_candidate_ids=item.depends_on_candidate_ids,
+        )
+        for item in resolved.candidate.unmapped_requirements
+    )
+
+
+def _fresh_goal_grant(
+    authorization: AuthorizedScopeService,
+    *,
+    envelope: QueryEnvelope,
+    packet: ContextPacket,
+    resolved: ResolvedGoalsV1,
+    goal_ids: Mapping[str, str],
+    goal_registry: GoalRegistry,
+    grant_id: str,
+    now: datetime,
+    snapshot_service: AuthorizedKnowledgeBaseSnapshotService | None = None,
+    document_available: Callable[[str, str], bool] | None = None,
+    confirmed_context: GoalSlotRoutingContextV2 | None = None,
+) -> tuple[AuthorizedScopeGrantV3, GoalDocumentAuthorizationDecisionV1 | None]:
+    document_decision = None
+    if needs_goal_document_binding(envelope, resolved):
+        if snapshot_service is None or document_available is None:
+            raise PendingRouteStateUnavailable("document binding prerequisites unavailable")
+        document_decision = authorization.authorize_goal_document_instances(
+            envelope=envelope,
+            packet=packet,
+            resolved=resolved,
+            goal_ids=goal_ids,
+            goal_registry=goal_registry,
+            grant_id=grant_id,
+            issued_at=now,
+            snapshot_service=snapshot_service,
+            document_available=document_available,
+            confirmed_context=confirmed_context,
+        )
+        grant = document_decision.grant
+    else:
+        grant = authorization.authorize_goal_instances(
+            envelope=envelope,
+            packet=packet,
+            resolved=resolved,
+            goal_ids=goal_ids,
+            goal_registry=goal_registry,
+            grant_id=grant_id,
+            issued_at=now,
+        )
+    if (
+        grant.issued_at != now
+        or grant.expires_at <= now
+        or grant.authorization_revalidate_at is not None
+        and grant.authorization_revalidate_at <= now
+        or grant.request_id != envelope.request_context.request_id
+        or grant.trace_id != envelope.request_context.trace_id
+        or grant.actor_id != envelope.actor_context.actor_id
+        or grant.role != envelope.actor_context.role
+        or grant.authorization_revision != envelope.actor_context.authorization_revision
+        or grant.query_envelope_hash != canonical_sha256(envelope)
+        or grant.release_id != envelope.runtime_snapshot.release_id
+        or grant.goal_registry_version != goal_registry.registry_version
+        or grant.capability_registry_version
+        != envelope.runtime_snapshot.capability_registry_version
+        or grant.source_binding_version != envelope.runtime_snapshot.source_binding_version
+        or grant.data_profile_version != envelope.runtime_snapshot.data_profile_version
+    ):
+        raise PendingRouteStateUnavailable("fresh authorization unavailable")
+    return grant, document_decision
 
 
 def _is_clarification_response(

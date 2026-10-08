@@ -8,6 +8,7 @@ from pydantic import ValidationError
 
 from app.core.config import FeatureFlags
 from app.core.app_config import load_app_config
+from app.tests._configuration_surface_fixtures import configuration_surface_path
 
 
 def test_resource_authorization_runtime_mode_accepts_all_declared_modes() -> None:
@@ -42,12 +43,14 @@ def test_nonlegacy_resource_authorization_mode_requires_v2_control_plane(mode: s
 def test_runtime_mode_configuration_surfaces_are_safe_and_synchronized() -> None:
     root = Path(__file__).resolve().parents[4]
     example_env = (root / ".env.example").read_text(encoding="utf-8")
-    local_env = (root / ".env").read_text(encoding="utf-8")
+    local_env = (configuration_surface_path(root, ".env")).read_text(encoding="utf-8")
     example_yaml = yaml.safe_load(
         (root / "apps/api/config/application.example.yaml").read_text(encoding="utf-8")
     )
     local_yaml = yaml.safe_load(
-        (root / "apps/api/config/application.local.yaml").read_text(encoding="utf-8")
+        (configuration_surface_path(root, "apps/api/config/application.local.yaml")).read_text(
+            encoding="utf-8"
+        )
     )
 
     assert "FF_V2_RESOURCE_AUTHORIZATION_RUNTIME_MODE=legacy" in example_env
@@ -59,6 +62,9 @@ def test_runtime_mode_configuration_surfaces_are_safe_and_synchronized() -> None
 
 
 def test_application_yaml_accepts_the_runtime_mode_audit_mirror() -> None:
-    config = load_app_config()
+    root = Path(__file__).resolve().parents[4]
+    config = load_app_config(
+        configuration_surface_path(root, "apps/api/config/application.local.yaml")
+    )
 
     assert config.feature_flags["resource_authorization_runtime_mode"] == "enforce"

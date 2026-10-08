@@ -1,5 +1,21 @@
 # 系统运行机制操作手册（当前仓库真值）
 
+> 2026-10-08 10:09 最新同题结论：默认范围已按所有者批准规则排除未发布旧库，来源/文档及每个子目标同步收窄；Goal 检索与日志使用既有十库上限，原 Fixed E0 自动三库上限保持。真实请求 `885f986b-e8e0-4920-979f-bf398b8b87cc` 已通过路由并完成三项目标检索，当前终止原因是三项证据均缺已审核业务日期；`release_business_date_reviews` 只读核验为0行。聊天现逐项说明日期未审核，不能通过关闭准入规则解决。资料日期与活动文件身份已整理到[默认范围修复决定](../decisions/2026-10-08-default-published-knowledge-scope-fix.md)供所有者审核；没有改资料/权限、创建审核或发布/激活 Release。120项范围/路由/执行/评估、后续24项候选、26项检索/日志、最后30项交接/终态检查通过（有重叠不相加），前端51项相关检查通过。API 10:08就绪、正常 Vite 与登录桌面可用；下方前端停机记录为历史。事实回答和引用尚未验收完成。
+
+> 2026-10-08 同题真实回归：请求 `f854b69c-8575-4a95-afda-c0a05d5a29f0` 已通过模型字段类型校验，但以 `REQUIREMENT_COVERAGE_INCOMPLETE` 停在路由。v2 提示词现为不超过512字符的请求提供服务器计算的Unicode字符位置表，不改原问题、不自动扩大需求片段；长问题保留原路径。覆盖失败仅记录遗漏数量、前16个位置和片段边界，不记录正文。通过原已登录桌面的正常输入框复测，`d623975b-c9a1-49d8-b496-43db1af78632` 进一步暴露 `SHARED_CONDITION_SCOPE_AMBIGUOUS`；提示词补充“分别交付不表示共享时间，单目标日期不得提取为共享条件”。原严格校验、授权及数据范围继续生效，未加开关或改公共DTO/SSE；84项相关检查及随后71项定向/评估检查通过（有重叠，不相加）。API已加载本批修改，事实回答仍未验收通过；后续复测暂被并行npm安装导致的前端停止、命令链接缺失及esbuild文件锁阻断，未终止其它安装进程。
+
+> 2026-09-30 同题重试追查：`dd497144-5b1f-49a3-8647-51f6197bd3a3` 的 schema 安全日志显示 `goal_candidates:string_type`、`task_candidate:string_type`、`time_expression:string_type`；`f6b62243-6590-4bf9-a9a7-cf7a3125eb31` 仍为 `task_candidate:string_type`。这证实上一批仅改善错误分类，未解决模型候选的类型不匹配。v2 提示词现补齐摘要、实体、时间、序号及片段字段的类型，并给出完整、可由 `parse_understanding_candidate_v2` 校验的 JSON 示例；不把模型数组强转字符串，不放宽 DTO。新增示例可解析及错误标量仍拒绝的回归，本批相关 57 项通过；API 已于本地 14:44 重启，readyz=200。原登录桌面的同题真实复测仍待完成；不据离线测试宣称业务问题已解决。
+
+> 2026-09-30 多目标理解失败修复：截图请求 `180a2001-fa7d-432a-920b-f08b8c80ad48` 的真实原因是 `MULTI_GOAL_CANDIDATE_INVALID`，执行与检索均未开始；旧聊天投影误报为授权不足。现按路由处理决定将 grant-free 的 unsupported 结果投影为路由终止，保留原原因码；真正授权拒绝仍按权限终止。v2 提示词补齐交付对象和嵌套枚举，明确查询已有报告中的事实不等于生成报告，以及需求片段必须覆盖连接与交付措辞。严格解析、来源与权限校验继续生效；schema 失败仅记录固定字段名/错误类型，不记录模型正文。回归登记与隐私检查见 `test_multi_goal_candidate_failure.py`；本次后端及评估 271 项、前端相关 57 项通过。没有新增开关或公共 DTO/SSE 字段，需重启 API；原请求真实模型复测尚未完成，历史日志不足以确定具体无效字段。
+
+> 2026-09-30 最新 P6 本地试用授权：所有者要求打开九旗，根 `.env` 与 local YAML 的多目标路由/执行、日期/主题审核、目录、TXT/Markdown 全文、订单、报告章节/HTML制品现均 `true`；代码及example保持默认关闭。独立续接 AES 密钥仅保存在本地 `.env`，原 Uvicorn/`app.main` dotenv 载入，部署进程环境优先。API 已重启，5100 healthz/readyz200，5173/login200；SQLite0054、业务日期审核记录0行。未批准的四项订单候选由本地 `governed_query.catalog: []` 覆盖隔离，旧订单/运单/司机查询也暂不可用；批准后仅录入批准项并重启。缺日期仍拒事实，原身份、来源、模型网络 scope、字段政策和审计不被开关绕过。P6首版实现接线已具备，但真实发布/模型/批准SQL/混合对话验收未完成。回滚九旗为false并重启，保留密钥和迁移；详见[P6最新审计](../reports/2026-09-30-p6-completion-audit.md)。下方较早default-off/未启动记录为历史。
+
+> 2026-09-30 P6 增量：默认关闭的原执行器可交付目录元数据、已核验知识事实、受限 TXT/Markdown 全文摘要与治理 QueryCatalog 订单。目录 V2 后读当前 Release/审核主题，精确关联原批次；普通失败无载荷部分交付，准入拒绝不交付事实。全文保留完整 revision-blob 字节/字符证明，不能以 Top-K 或虚构索引 lineage 代替。订单按当前目录/实例权限/字段与行数政策读取，旧结果不当当前事实。Analysis V3/V4 保留原目标及终态，Composite Delivery 只组合同一 route/Grant/batch 的已核验输出及原 Citation；目录无公开引用。日期/主题的独立不可变审核清单方案已获批准，核心 Release 不变。知识片段原 membership 回执的 V2 checkpoint／准入 V4 已接正式聊天；报告已接默认关闭的原 ReportService/Store HTML 制品，原子保存及当前权限/审计成功才 ready，下载重核当前活跃 Release 和字段政策。P6 未完成；全部相关开关为 false，未切流、重启或执行真实迁移。
+
+> 2026-09-11 开发启动器：桌面和 `start-dev.ps1` 每次启动检查当前代码的 Alembic head；有待升级版本时先停止本仓库 API、保留 SQLite 一致性备份、在副本演练迁移，再升级并校验实际库。最新版本直接复用，失败阻止 API 启动，不自动 stamp 或降级。备份在数据库相邻 `backups/startup/`。桌面 API 使用 `--no-reload`，健康检查默认等待 120 秒，避免源码变化反复打断模型预热；修改后端后点击“重新启动”或运行 `start-dev.ps1 -RestartApi`，普通启动仍复用健康服务。`-SkipMigrations` 显式关闭自动准备但保留原版本守卫。启动器新增代码需关闭并重新打开桌面客户端。Windows 协调进程退出后有界排空输出管道，仍要求退出码 0 与有效 READY。API/Web 真实健康检查均返回 200，重启约 16.4 秒、桌面重复启动约 2.5 秒完成；只做受影响定向验证。见[启动决定](../decisions/2026-09-11-development-startup-database-preparation.md)与[验收记录](../reports/2026-09-11-development-startup-repair.md)。
+
+> 2026-09-10 知识问答运行故障修复：已启用、非 shadow 的本地 reranker 改为 API lifespan 完成前预热，避免首次模型加载占用知识工具共享 10 秒预算；关闭/shadow 不加载，预热失败按既有可选重排规则明确降级。知识批次失败日志保留安全工具状态/错误码。业务标识不再被重复判为缺失实体；有效条件但无 Catalog 查询能力明确返回 `query_not_registered`。没有新增开关或放宽数据控制，需要 API 完成重载/重启。真实单次原问题在预热后检索 6.52 秒并到达 Delivery；当前 Analysis 仍以原文摘录为主，按牌号订单查询仍缺注册，不能宣告全功能恢复。见[故障报告](../reports/2026-09-10-knowledge-qa-runtime-incident.md)。
+
 > 2026-09-10 固定模板 V2 与重复分析复用：已用明确的 conclusion/overview/finding/recommendation 内容 profile 固定四章节，支持嵌套条目、独立备注、原位材料表和按受众分组的逐条建议。HR 建议不再整组核验；只绑定本条建议的实际 finding 前提。相同已核验结果重复交付保持 view/hash/正文一致。新增 `FF_V2_ATTACHMENT_ANALYSIS_REUSE_V1`（本地 true、example false），依赖全文分析、`FF_V2_ATTACHMENT_DOCUMENT_TEMPLATE_V1` 和 primary 会话模式；复用既有持久化会话结果，每次重查权限/附件版本，显式“重新分析”绕过复用，同 correlation 的传输重试仍复用。开关变更重启 API 后生效，关闭复用开关恢复每次分析。真实 GLM 复验两次请求超时，尚未通过真实端到端验收；生产预算保留原 60 秒。以下旧模板段落为前一版本记录，HR 整组删除问题以本次逐条实现为准。见 [V2 决策](../decisions/2026-09-10-attachment-fixed-template-and-reuse-v2.md)、[接口约定](../api/attachment_document_template_v2.md)、[验证报告](../reports/2026-09-10-attachment-fixed-template-and-reuse-v2.md)。
 
 > 2026-09-10 附件模板更新：结论、概览、主题列表/证明材料表格、对象分组建议依次交付，限制/状态/日期与断流提示后置。Analysis 内部表格整体核验后复用现有 VerifiedDataView 与 AnswerView，不增加检索或引用映射。`FF_V2_ATTACHMENT_DOCUMENT_TEMPLATE_V1` 本地 `.env`/local YAML=true，类型与 example 默认 false；依赖现有附件全文、GLM、Delivery。重启 API、刷新前端后生效，关闭并重启恢复此前提案结构；父级全文关闭不构造该链。86 后端/38 前端定向检查通过，无全量回归。真实模型仍有 HR 整组建议被拒绝，未宣告稳定 1:1 复刻；既有候选组核验不会因排版需求绕过。详情见 [模板 ADR](../decisions/2026-09-10-attachment-document-template-v1.md) 与 [执行报告](../reports/2026-09-10-attachment-document-template.md)。
@@ -22,7 +38,7 @@
 ## 2026-09-08 知识问答 Skill 的已选范围接线
 
 本地 `FF_V2_SKILL_KNOWLEDGE_SELECTED_SCOPE_V1=true`，重启 API 后生效。
-`knowledge.answer-policy@1.1.0` 接收授权选库服务已经选好的 1–3 个库；
+`knowledge.answer-policy@1.2.0` 接收授权选库服务已经选好的 1–3 个库；
 原 ScopeGrant 保持为授权上限，每个执行节点只访问对应的已选库。
 “授权多个库但只需查询其中一个库”不再因为授权集合大于选中集合而失败。
 
@@ -681,7 +697,7 @@ ReportSnapshot 为 26 个，其中 2 个是 `report-snapshot.v3`；ReportJob 为
 
 ### B.1 Profile 语义选库
 
-状态：`CURRENT_PRIMARY`。`FF_V2_KNOWLEDGE_BASE_SEMANTIC_ROUTING_V1=true`。当前主线先固定全部 Eligible 候选，再精确重开每个 Snapshot 绑定的 ProfileIndex，校验统一 embedding fingerprint 和 ProfileVersion 后选择最多 3 个 KB。关闭并重启后恢复全部候选检索。
+状态：`CURRENT_PRIMARY`。`FF_V2_KNOWLEDGE_BASE_SEMANTIC_ROUTING_V1=true`。当前主线先固定全部 Eligible 候选，再精确重开每个 Snapshot 绑定的 ProfileIndex，校验统一 embedding fingerprint 和 ProfileVersion 后，以冻结 ProfileIndex 的余弦相似度顺序选择最多 3 个 KB。Profile 选择不再调用第二个聊天模型重排：ProfileIndex 本身就是该边界的受治理语义模型，重复重排既没有独立来源谱系合同，也会增加一次外发和等待。文档检索后的 `document_rerank` 不受影响。ProfileIndex 暂时不可用或向量空间不兼容时，主线记录 `RESOURCE_SELECTION_SEMANTIC_DEGRADED`，并按同一执行契约退回最多 3 个已授权 Eligible 候选；授权、快照和数据范围保持不变。关闭并重启后恢复既有兼容路径。
 
 ### B.2 Governed Report Narratives
 
@@ -1154,3 +1170,369 @@ LF 的五个指标含义及固定月报识别规则放在语义目录，query ID
 152 个去重后端定向用例、62 个前端用例、共享类型检查、Ruff 和单页合成浏览器检查通过；未全量回归、未真实模型端到端验收。详见 [执行记录](../reports/2026-09-08-task-6-execution-baseline.md)、[进度合同](../api/execution_task_progress_v2.md)、[边界 ADR](../decisions/2026-09-08-controlled-execution-planning-v1.md)。
 
 同日启动环境修复：桌面脚本实际使用 `apps/api/.venv/Scripts/python.exe`，系统 Python 有依赖不代表这个 venv 可用。曾因缺少 LangGraph 导致 liveness 正常而 readiness=503；已在项目 venv 补齐声明版本与依赖，并完成 20 项定向复验，实际 API/前端均返回 200、启动流程 READY。以后新增依赖须在该解释器下安装并验证真实容器和 `/readyz`；不能用延长启动等待或跳过 readiness 代替修复。详情见上述执行记录末节。
+
+## 2026-09-10：普通聊天记录查询的来源绑定
+
+普通聊天仍由服务端清除客户端 KB/document 选择，使用正式授权的 `all_authorized` 范围。记录查询的 Goal 保持 `business.order.lookup`。初次授权读取服务端 `ContextPacket.effective_query` 的确定性槽位与当前不可变 QueryCatalog：Catalog 已注册类型继续走 DB；未注册类型仅在自动/全部授权模式、角色原本同时有记录查询和知识检索能力、并有授权 KB 时签发文件来源 grant。该分流发生在执行前，数据库或检索失败后不能换源。
+
+文件来源使用原 ScopeGrant 的 Goal、双能力、source/KB 集合和 hash 表达；resolver、资源选择、chat 与实时 guard 读取同一个 `has_structured_file_lookup_binding` 判定。复用既有 `document` / Document RAG Primary，而不是把问题重写成 knowledge Goal。发布 readiness、eligibility、固定快照与资源选择继续在原 Execution 扩展点处理，空候选或版本异常明确终止；不修改已签发 grant 或扩大范围。
+
+原实时 guard 只接受 `knowledge.question_answer`，因此会把合法文件记录查询误判为 `KNOWLEDGE_BASE_ACCESS_REVOKED`。现已让其识别原文件绑定，并在 backend_read、evidence_ingress、delivery 三个阶段复验现时记录查询与知识检索双能力；原 identity/session/source 版本、KB/document、行/字段及紧急停用限制全部保留，真实撤权仍拒绝。
+
+新开关 `FF_V2_AUTOMATIC_RECORD_SOURCE_BINDING_V1`：根 `.env` 和 local YAML 为 true，FeatureFlags 与 example env/YAML 默认为 false。依赖 QueryEnvelope/RoutePlan/ScopeGrant、授权资源选择、已发布版本固定和既有文件主路径；启动时校验依赖。修改根 `.env` 后重启 API；关闭并重启恢复原 DB/显式文件分流，不修改数据、角色、索引或引用。
+
+本轮实际 venv 分组局部回归覆盖 20 文件、466 个去重测试节点，新增文件来源与实时双权限验证为 47 项；未跑全量、未将 fake 验证当作真实 T03 成功。正式授权核对发现当时 admin 仅有 `policy-v2` QUERY，采购资料库 `xlsx` 的既有 QUERY 授给销售部而 admin 无成员关系/直接 grant；选择器不得越权纳入它。需 Owner 另行决定真实验收所需授权，不能靠改路由或放松 guard 获得资料。
+
+详见 [已接受 ADR](../decisions/2026-09-10-automatic-record-source-binding-repair.md) 与 [来源绑定验证及去重清单](../reports/2026-09-10-automatic-record-source-binding-validation.md)。
+
+同轮随后补齐文件记录的证据需求：Goal Registry revision `2026-09-10.1` 使用已有两类 Evidence 表达来源。DB `business.order.lookup` 要求 `business_record`，原文件 grant 要求 `governed_document`；Query Routing 在第一次正式 RoutePlan 前构造正确需求，validator 在计划生成与执行入口用相同原 grant 校验，禁止任意种类替换。Evidence 不改写原计划或授权；原生附件仍要求 `temporary_attachment`。详见 [RoutePlan 来源证据约定](../api/route_plan_v1.md)。
+
+这个补全解决了“19 条资料已检索成功、Analysis 仍报证据不可用”的接线错误。新增完整合成用例已走通真实 Document Primary 到 19 行 7 列表格、19 个 Citation 和 SSE，且校验实时撤权/证据成员漂移不得交付。Owner 后续批准的有限期 admin QUERY grant 由主任务经原 API 执行，权限不由源绑定代码扩大；最终真实数据验收以主任务记录为准。
+
+最终真实普通聊天请求 `0ca049a6-b211-435f-9101-d73487618e84` 已通过：T03 输出 19 行、7 列、19 引用；与原 XLSX 的 133 个单元格逐格比对无差异、行引用覆盖 19/19。真实 Vue 在 1440/390 两种宽度均渲染同一数据，无页面横向溢出，手机表格可滑至末列。本修复去重局部验证最终为 518 项 / 27 文件，含原生附件回归，未跑全量。此结论仅针对已批准的记录来源绑定及该真实验收，不代表其它知识归纳策略问题已一并完成；详见[正式真实验收报告](../reports/2026-09-10-record-query-runtime-repair.md)与[局部验证清单](../reports/2026-09-10-automatic-record-source-binding-validation.md)。
+
+## 2026-09-11：表头与旧表格行的检索接线修复
+
+入库预处理现在识别前导重复合并标题，并依据明确的合并单元格几何保留多行表头；正文中的单值行不再污染全表标题。原始矩阵和数据数值不变。这部分只影响后续解析与重建，既有发布索引不会随代码更新被重写。
+
+在固定快照的既有 RetrievalService → RetrievalPlanner 内，所有列名退化为重复标题的旧 table_text 命中会携带同文件同表的原始起始两行，作为独立 Evidence 保留原 chunk、revision、release 和 source_span。它们与命中行共同占用原有 context_top_n 与 token 上限，不能截断表头或增加上下文额度。最多处理 4 表、同文件一次限量读取；补读前复验当前权限，发布成员、版本、metadata 过滤和后续 Evidence/Delivery 校验继续生效。失败不重试、不切换数据源，返回明确的表上下文不可用/预算/绑定错误。
+
+这不是 Analysis 暗中检索，也不会把推测列名写回旧行。不新增能力开关或 SSE DTO；未固定版本的兼容路径保持旧行为。更换检索实现须同时保持可选限量 `VectorStore.list_by_file` 端口及上述上下文边界。旧发布表格如仍有 OCR 缺行或列错位，应从原图建立新候选并核对后发布，不在回答阶段猜测修复。
+
+详见[审查与验证记录](../reports/2026-09-11-db-audit-primary-and-policy-table-verification.md)及[住宿标准旧表结构修复预览](../reports/2026-09-11-policy-table-header-draft.md)。预览仅由旧发布文本重现解析差异，不是可直接发布的新 OCR 结果。
+
+## 2026-09-11：基础问答与统一数据授权修复
+
+本节描述新实现；实际配置启用、重启和最终验收以[本轮验证记录](../reports/2026-09-11-qa-authorization-hardening-verification.md)为准。五层主链不变，没有新增独立权限表或问答编排。
+
+管理员在“系统治理 → 数据源”的查询授权面板为部门或个人选择具体来源；使用者还需具备业务功能权限。知识检索检查知识功能和知识库 QUERY，数据库查询检查业务功能和 DATABASE_SOURCE/QUERY，自有文件仍检查身份、对话及附件归属。个人授权须填写有效期，撤销/自然到期/停用进入同一个当前权限解析器。数据库连接和 LF 分析来源使用各自的精确来源 ID，不因名称相近互相授权。
+
+超级管理员通过受保护的 `super_admin` 角色指派与 `authorization.resource.query_all` 同时生效，默认查询所有已接入资源；不通过用户名或旧 admin 角色猜测权限。该角色仍受账号和会话状态、行列策略、只读查询、证据核验及审计约束。迁移 `20260911_0043` 只建立角色和资源类型，本地 admin 的指派由原角色管理服务带审计完成。权限解释和实际执行共用当前授权事实。
+
+登记数据库记录查询按 QueryCatalog 的 db_slot 固定来源与配置指纹，再进入既有 Execution 工具、Evidence、Analysis 和 Delivery。执行前后及交付前重新校验权限；SQL 后撤权也记录已发生读取。不生成自由 SQL、不在失败后换来源。来源没有更新时间时，仅记录查询可显式交付“更新时间未知”的限制。缺少持久审计、错误列合同或无效证据均不交付。当前 Oracle 执行器准入；旧 MySQL 尚未满足相同控制，保留管理可见但不能正式执行。超时请求及时结束，后台最多四个查询工作名额保持到读取与审计完成，迟到结果丢弃。
+
+知识问答的两个现有入口共用知识语义 Analysis 策略与独立核验器。核验同时检查问题相关性、事实、数字、适用条件和引用完整性，并按请求绑定问题，防止并发用户串用上下文。同步模型工作不阻塞 API 事件循环。对于缺少地区/员工级别等必要条件的问题，回答应指出证据中的区分并询问条件；不能用真实但无关的特殊条款代替答案。
+
+旧发布表格若将合并标题误作全部列名，检索可在同一固定发布、文件和表内补取原始起始两行，以独立证据提供表头语义。所有原始文本都计入原数量和 token 预算；文件读取有上限。不能修改已发布 chunk，也不能到 Analysis 再检索。新表格预处理修正只用于未来重建。T03 所在的正式发布库是 `xlsx`（显示名“采购款”）；未发布的 `procurement-v2` 不能因为名字相似进入正式候选。
+
+所有来源版本计算共用一个函数，来源与角色集合在 JSON 中排序；有序来源列表仍保序。同一权限不再因复制或进程间集合顺序不同而被拒绝，真实授权变化仍改变版本。在途旧版本如不匹配须重新请求。企业授权开启时，未支持的组合在 QR 明确拒绝，旧 BusinessService 未绑定资源的数据出口也拒绝，不恢复裸数据直出。订单与知识规则组合使用下面的新正式能力。
+
+本轮四个开关：`FF_V2_ENTERPRISE_RESOURCE_AUTHORIZATION_V1`、`FF_V2_KNOWLEDGE_SEMANTIC_ANALYSIS_V1`、`FF_V2_GOVERNED_RECORD_LOOKUP_V1`、`FF_V2_GOVERNED_KNOWLEDGE_RECORD_COMPOSITE_V1`。类型和示例均默认 false，依赖和回退细则见[修复决定](../decisions/2026-09-11-qa-authorization-hardening.md)。修改根 `.env` 后须重启服务；YAML 仅为审核镜像。关闭记录主路径而保留企业授权时会拒绝该查询，不允许回到旧角色名单直出。关闭知识语义策略恢复原结构策略，并须关闭依赖它的组合开关；授权回退不能作为绕过拒绝的手段。
+
+### 订单与制度组合（2026-09-11）
+
+Owner 明确的使用逻辑是：用户提问，Query Routing 判断单个或组合目标；Execution 调用已登记能力；账号缺少目标数据权限时明确返回无权查询。知识库、数据库和报表是可组合的能力，不分别建立路由、授权、证据和交付系统。安装 Skill 也不能赋予数据访问权。
+
+首个组合目标为 `business.order.lookup + knowledge.question_answer`，执行目标为 `knowledge_record`。Query Routing 保留两个独立问题与确定性订单标识；授权服务签发一个父 ScopeGrant，必须同时有两类功能和两侧数据权限。只有 enabled 能力目录而没有实际授权资源时不能通过。
+
+授权资源选择仅用知识 Goal 的独立问题挑选原授权内的 1–3 个已发布知识库；一个 composite ExecutionPlan 内的数据库节点固定 db_slot，知识节点固定知识库及发布快照。每个节点收到的范围是父授权与自身批准范围的交集，不能把另一侧来源带入工具调用。执行前、证据入口与交付仍复核当前权限和版本。
+
+同一次执行的数据库记录和知识资料形成一个 EvidenceBundle。Analysis 使用原混合输入哈希：数据库数值确定性核验，制度候选独立核验事实、问题相关性及完整引用。Delivery 显示订单表和已核验制度说明，共用引用目录。未证明关联时不宣称该制度适用于该订单。任何必需侧没有权限、执行失败或无可用证据，均明确终止组合，不把单侧结果当作整体成功。
+
+前端以服务端 RoutePlan 的明确拒绝与终止阶段判断权限不足/失败，不再依据输入中是否包含订单号推断任务成败。正式 AnswerView 中 ready/partial 的非空表格可以直接证明已交付记录，不要求再发送旧 TableEvent；只由原 AnswerViewRenderer 渲染一次。权限拒绝、failed/refused 结果保留安全说明，并排除在成功对话历史之外。实时界面显示的“流完成”不能代替业务成功判断。
+
+关闭组合开关并重启只使组合能力不可用，独立查询保持；旧 hybrid 不作为失败后的替代出口。本期支持明确订单与明确制度问题，未提供任意“SQL 返回字段 → 后续工具参数”映射。具体边界与故障测试矩阵见[组合 ADR](../decisions/2026-09-11-governed-order-knowledge-composite.md)。
+
+## 2026-09-14 模型接入与网络模式（实施中）
+
+模型接入中心采用“保存草稿 → 核验已保存版本 → 显式发布”。加密凭据不可读回，型号目录不授予账户调用能力。不可变发布固定在途任务，新请求才读取新发布；停用仍即时阻止旧版本继续调用。配置管理和网络许可属于五层主链的控制面，不改变各层职责。
+
+文字配置发布只校验可独立发布的文字用途；聊天方式可用性另行检查包含 Embedding 在内的完整
+运行依赖。仅配置主回答不能满足理解、改写、向量检索等真实依赖；Embedding 的冻结、按快照重建、
+readiness 与激活门禁现已接入。独立标题、画像和原件处理按各自已启用入口检查，不能将未完整配置
+显示成可用。权限拒绝在追问改写及语义理解中原样传递，不再被普通模型异常降级处理吞掉。
+
+本地配置表已迁移至 `20260917_0050`，当前 `model_access_v1`、`network_modes_v1`、`web_search_v1` 均为 true。冻结版本 `a1bdf5a83214469483db5041080c558a` 包含 `glm-5.1`、`glm-ocr` 和 2048 维 `embedding-3`，并已于 2026-09-18 激活；普通、结构化、OCR、Embedding 和 Bing 合成探针均通过。新 Embedding 指纹为 `model-access-embedding.v1:59dd0fb4298644b25c2b42d611aeee83035cf396297c7fe10af4b3f807153da7`，5 个活动知识库已重建并切入该向量空间。API 已重启并通过 health/readiness。搜索使用执行进程所在机器的网络：本地部署可用本机网络，远程部署不会因用户打开浏览器而自动改走用户电脑。
+
+开关、主密钥备份、迁移与当前测试范围见[实施记录](../reports/2026-09-14-model-access-implementation-status.md)，合同与权限见[模型接入](../api/model_access_v1.md)和[网络策略](../api/network_policy_v1.md)。记录中的局部通过数不代表完整发布验收完成。
+
+模型接入的实际操作顺序如下：
+
+1. 先备份数据库以及当前 `MODEL_ACCESS_ENCRYPTION_KEY`、`MODEL_ACCESS_ENCRYPTION_KEY_ID`。密钥不进入代码库；恢复时必须使用原 key 与 key_id。当前未提供在线密钥轮换，不能直接替换后再期待旧凭据可解密。
+2. 运行启动迁移并检查 `/readyz`，再开启 `FF_V2_MODEL_ACCESS_V1`。此时只能管理和发布配置，不代表聊天已经切换。
+3. 在“平台配置 → 模型配置”保存连接，用固定合成输入测试，再显式发布。页面的“配置已发布”只表示不可变配置版本已建立。
+4. 通过 `/availability` 检查当前用户、当前会话和完整运行依赖。Embedding 必须先冻结配置、按该快照重建候选索引，再显式激活；真实资料外发须先有 Owner 批准的逐来源许可。
+5. 只有相关单点验证通过后才开启 `FF_V2_NETWORK_MODES_V1`；会话模型目录、原会话切换和请求固定验证通过后才开启 `FF_V2_CONVERSATION_MODEL_SELECTION`；互联网搜索还必须单独完成五层接线与验证后才能开启 `FF_V2_WEB_SEARCH_V1`。修改根 `.env` 后重启，YAML 只作审计镜像。
+6. 需要停止时先关闭 network/search 开关并重启；模型管理配置可保留。配置回退使用发布历史创建新的回退版本，不能修改旧快照。
+7. 恢复时还原数据库及配套的原 key/key_id，启动后以合成探针验证解密和发布读取，再检查 `/availability`；不得用真实业务资料作为恢复探针。
+
+当前 `/api/chat` 的模型调用已在原五层主链执行期间绑定已发布配置，消息来源通过既有主记忆的一次读取传入并随完成消息保存；内部来源记录不回传客户端。切换回答方式或回答模型只更新原会话的版本化网络绑定，不新增会话；只有用户点击“新建会话”才创建新会话。模型选择只来自当前发布版本的受控目录，下一次请求固定 `release_id + model_entry_id` 后生效，在途回答继续使用开始时的版本；它只覆盖 `answer`，不改变路由、Embedding、OCR、重排、结构化分析或知识库索引。标题等待受控首轮完成后使用原用户正文及原准入，不再在发送前借客户端文本调用旧模型。
+
+向量调用在请求内选择模型；每条向量单独保留真实空间指纹，查询前检查空间是否一致，关闭新功能也不解除已保存向量的约束。Embedding 配置采用冻结后重建：`POST /api/model-access/v1/embedding-snapshots/freeze` 只创建不可变快照，不改变活动版本；候选构建必须携带冻结快照 ID 与网络模式，并对每个文档重验交互式管理员会话、当前权限、manifest/revision、精确来源许可和目的地版本。索引完成后，`POST /embedding-snapshots/activate` 显式列出知识库和候选索引版本，逐项复核 ready artifact、fingerprint 与 snapshot 绑定，全部通过后才以 CAS 激活。
+
+2026-09-18 已按该路径完成首次切流：冻结快照 `a1bdf5a83214469483db5041080c558a` 成为活动模型版本，activation revision 为 4；`PP`、`pdf`、`policy-v2`、`xlsx` 和“知识库”均已切换到同一新 Embedding 指纹的不可变 Release。候选构建复用发布 OCR，`PP` 与 `policy-v2` 的活动产物含 `published_glm_ocr` 解析结果。启动后 `/healthz` 与 `/readyz` 均通过；新 `xlsx` 产物的 T03 精确检索保持 19 行和 19 个行引用。第一次因连接测试超过 15 分钟有效期而拒绝激活并完整回滚，现由激活服务在最终 CAS 前重新执行固定探针，避免长时间重建使已批准版本误判过期。
+
+GLM OCR 已接回原解析器，通过任务作用域选择发布模型；每次发送校验原文件版本和实际图片/请求体预算，不用 Base64 估算文本 token。首传通过 `/api/chat/attachments/originals` 只保存原件，再以 `/{attachment_ref}/jobs` 启动处理并固定任务网络上下文。worker 从存储读取原件，核对大小和 SHA，逐页重查当前任务、身份和许可；失败保留原件，处理成功沿用同一附件引用。原件许可身份为 `original:<attachment_ref>`，已有文本 manifest hash 保持抽取文本身份。知识库候选构建现使用同一冻结发布中的 OCR 绑定，且 OCR 与 Embedding 分别要求精确用途许可；只有 Embedding 许可不能调用 OCR。文档重排继续通过既有 Reranker 接缝，只调整原证据排序与分数，不采纳供应商返回正文。本地 CrossEncoder 加载禁止下载。
+
+知识库检索后的云端分析使用独立的 `knowledge_analysis` 用途许可。Embedding 许可只允许将该精确文档版本用于向量化，不自动允许把检索出的文本发送给分析模型。测试环境经 Owner 批准后，可先以 `PYTHONPATH=apps/api python scripts/activate_knowledge_analysis_egress.py --actor-id <管理员ID>` 预览，再增加 `--apply` 执行。该工具只把当前有效、指向同一受控目的地的 `document + embedding` 精确版本许可镜像为当前已发布目的地及 revision 的 `knowledge_analysis` 许可；重复运行不会重复创建，所有变更进入网络策略审计，运行时仍会重新校验可读版本链。工具不读取、复制或输出 API Key。
+
+2026-09-21 已为活动发布 `101ef13da0684092ac7970e078338ddd` 的 `glm-current` revision 1 完成首次镜像：53 个当前有效文档版本获得 `knowledge_analysis` 许可，执行后的预览显示待创建 0。服务端现在将来源许可缺失报告为 `KNOWLEDGE_SEMANTIC_SOURCE_EGRESS_DENIED`，不再把它混同为模型供应商不可用。后续新文档或新版本仍须先获得明确的 Embedding 许可，再按同一流程批准分析用途。
+
+## 2026-09-17：免费联网搜索运行状态
+
+联网搜索使用本机临时 Chromium 调用 360 公开搜索，不需要搜索 API Key。请求仍从 `/api/chat` 进入，Query Routing 仅在已固定的 `web_search` 会话上下文中生成 `web.search` Goal；Execution 逐次执行网络策略校验，Evidence 保留搜索排名、标题、摘要、公开 HTTPS URL、时间和来源版本，Analysis 只使用排名最高的可用原文摘要，Delivery 输出对应的 `public_web` 引用。
+
+首版不抓取网页正文，统一保留 `PUBLIC_WEB_SNIPPET_ONLY` 限制。前端只在用户点击“打开网页”时打开通过校验的 HTTPS URL。运行依赖已发布的 Bing 搜索连接、`FF_V2_MODEL_ACCESS_V1`、`FF_V2_NETWORK_MODES_V1` 和 `FF_V2_WEB_SEARCH_V1`；任一前提缺失均明确失败，不回退普通模型直答。单点验证记录见 `docs/reports/2026-09-17-web-search-single-point-validation.md`。
+
+## 2026-09-21：知识问答长耗时与流式反馈修复
+
+知识问答仍按 `Execution -> Evidence -> Analysis -> Delivery` 主链执行。Analysis 先生成候选声明，再由独立验证器逐项作出支持或拒绝决定；为了避免同一份证据随每条声明重复发送，依赖已就绪的一组语义声明会通过现有 `knowledge_verify` 模型用途进行一次有界批量校验，模型必须返回与输入声明一一对应的决定。后端随后逐条复核声明 ID、证据集合、作用域和数字约束，任何缺项、越界或数量不一致都按原规则关闭失败。该优化没有合并候选生成与独立验证，也没有放松证据门槛。
+
+模型结构化输出在完成校验前不能作为答案发给用户。等待期间，已协商 `execution-task-progress.v2` 的请求每 10 秒接收一条不含业务载荷的同阶段保活快照；校验完成后，Delivery 的兼容文本拆成多个保持原文可逆拼接的 `answer_delta` 帧，再发送正式视图、引用和完成事件。这样前端能持续确认任务仍在运行，并在可交付内容形成后立即分段渲染，同时不泄露未验证草稿。
+
+语义选库只执行一次已授权查询向量计算，并直接消费冻结 ProfileIndex 的 Top-3 排名。原 `knowledge_base_rerank` 聊天模型适配器不再接入在线主链，也不再作为语义选库的模型发布依赖；这消除了没有 Profile 来源谱系授权时的 `source_lineage_unresolved` 终止，并减少一次云端调用。ProfileIndex 查询仍逐项校验请求快照中的 KB、ProfileVersion、ProfileIndexVersion 和统一 Embedding 指纹，不能扩大授权候选集。
+## 2026-09-22：知识问答 P0 延迟收敛
+
+知识 Analysis 仍通过原五层主链完成一次结构化候选生成，候选继续携带逐声明 Evidence ID、Scope 和发布版本。后端先执行确定性校验，再经过风险门决定是否调用 `knowledge_verify`：只有模型声明为低风险、全文可在单条已授权 Evidence 中逐字定位、且不包含政策/制度适用性、条件、强约束词、金额、百分比、日期、数量、计算、多证据或跨来源综合时，才使用现有 `exact_excerpt` 校验直接通过。其余声明保持原有独立语义核验；模型误标低风险不会覆盖后端风险判断，语义核验不可用时仍关闭失败。
+
+多知识库并行检索在一次已发布模型请求作用域内生成显式、不可变的 `RetrievalRequestContext`：规范化 Query 只计算一个 Embedding，并携带真实向量空间指纹下发给各知识库 Hybrid recall。上下文不跨请求、不跨发布版本、不持久化，也不改变各知识库的 Snapshot、IndexVersion、RetrievalProfile 或 ScopeGrant。`FF_V2_GLOBAL_KB_RERANK_V1=true` 且 Profile 为 `global` 时，各库先返回未重排 Top20，再按现有 RRF `k=60` 与证据身份去重，取全局 Top30 执行一次批量 CrossEncoder，之后仍由 Coverage Selector、标识符完整性和表格起始上下文恢复构建 `EvidencePack`。关闭 Flag 或把 Profile 改为 `per_resource` 即恢复旧的逐库重排路径；公开 `retrieve(top_k=...)` 实验接口不变。正式质量指标和 P50/P95 仍需充分样本；本地直接实施与一次诊断样本不构成这些统计结论。
+
+公司/主题介绍类问题在 Query Routing 已确定为知识问答、没有附件且资源选择仍为自动或全部已授权时，直接生成同一份受治理 RoutePlan，不再为已经确定的顶层目标额外调用语义路由模型。显式选择“企业知识”也适用该路径；授权、知识库选择、Execution、Evidence、Analysis 和 Delivery 仍逐层执行。介绍类 Analysis 使用有界概览配置：最多生成 3 条高层描述、优先引用最少充分证据，未被明确询问时不主动扩写日期、金额、产能和比例，模型最大输出预算为 1536 token。后端仍逐声明执行证据、数字、作用域和风险校验，不能因概览配置跳过高风险声明的独立核验。
+
+2026-09-22 使用活动发布和真实知识库对“介绍一下东华能源”完成端到端验证。相较同一成功基线，Query Routing 从约 15.4 秒降至约 2.8 秒，Analysis 从约 45.4 秒降至约 26.8 秒，总耗时从约 68.7 秒降至约 50.8 秒；本次请求的 Embedding 统计为计算 1 次、命中复用 3 次、唯一键 1 个。等待 Analysis 时继续每 10 秒发送不含业务内容的进度事件；只有通过验证的 Delivery 文本才发送 `answer_delta`，因此不会把模型草稿作为流式答案泄露给前端。
+
+当前剩余瓶颈是 Retrieval：三个已选知识库分别调用本地 CrossEncoder，并在每个知识库内分批执行，合计约 20–21 秒。将批大小由 16 提高到 32 的真实实验反而使 Retrieval 上升到约 23 秒，已恢复为 16。下一步只能在独立实验 Profile 中验证“合并候选后执行一次全局重排”，并在重排后继续执行 Coverage Selector、来源多样性和每库覆盖约束；达到冻结评测阈值前不得替换生产 Profile。
+
+## 2026-09-23：请求级多库检索接线
+
+正式 Fixed E0 路径在本地将 `FF_V2_SKILL_MULTI_KB_RETRIEVAL_V1` 设为 `true`，2–3 个已选知识库编译为一个封存的 `knowledge_search` 请求级节点；安全示例仍默认为 `false`。节点精确绑定 `KnowledgeSkillScopeV1` 中的来源、知识库和已发布版本。关闭接线开关即可恢复逐库节点；另由既有 `FF_V2_GLOBAL_KB_RERANK_V1` 与 `RetrievalProfile.rerank_strategy` 控制全局或逐库重排。
+
+全局策略复用既有每库 Hybrid 原始召回、RRF `k=60`、去重、一次批量 CrossEncoder 和 CoverageSelector。请求内只准备一个 Query Embedding；Evidence 只跳过重复融合，继续来源/版本验证、准入、充分性和 Citation 治理。任一已选库失败或 Release 不匹配时整体拒绝，不产生部分回答。Trace 继续分别记录请求 Embedding、每库检索、全局重排队列/推理与 RRF/去重/Coverage。2026-09-23 的一次真实提问仅用于分段诊断，不构成 P95 或质量统计。先前为正式 A/B 引入的私有候选记录与读取接口已移除，不影响普通查询/Span/审计日志。
+
+### 2026-09-24 多主题已收录资料清单
+
+对明确的“在 A、B 和 C 方面有哪些已收录资料”问句，Query Routing 在原
+`knowledge.question_answer` Goal 的 AnalysisDirective 中保留有序主题。
+Execution 仍只有原受授权知识检索，不按主题重复检索。Analysis 从已治理
+Evidence 为每份相关文档生成带主题 ID 的候选 Claim，逐项语义核验；核验后
+无证据的主题显式列为限制。Delivery 按主题生成独立段落，并从同一
+Citation catalog / 服务端 lineage 呈现文件名、版本、位置；不把这些
+locator 复制进 Claim，也不为目录型结果再重复拼一个总摘要。普通知识问答
+及现有多 KB Global Rerank 路径保持不变。详见
+`docs/decisions/2026-09-24-knowledge-inventory-facet-answer.md`。
+
+### 2026-09-24 多目标 P3a 候选合同（未接入运行）
+
+新增严格 `understanding-candidate.v2` 纯候选 DTO 与可显式选择的 v2 提示词/解析适配，保留目标实例、主题对象、逐目标条件候选、未注册需求和语义依赖；服务器校验原文区间/hash、需求覆盖、8/10 实例与 32/33 边界。它不签发 ScopeGrant、不编译 ExecutionPlan、不访问来源。普通 `/api/chat` 容器继续默认构造 v1 适配，正式 RoutePlan/GoalExecutionResolution 未切到 v2，也没有运行开关或流量变化。逐目标确定性槽位、实例级授权、受控结果绑定和逐目标交付仍属 P4～P6；不能把本节描述为在线多目标可执行能力。进度与红灯见 [执行计划](../plans/2026-09-24-multi-goal-routing-execution-plan.md)。
+
+### 2026-09-24 多目标 P3b／P4a 内部防串槽（未接入运行）
+
+`DeterministicResolver.resolve_goals` 只消费 `understanding-candidate.v2` 与冻结的 `ContextPacket.effective_query`；逐项复核需求区间/hash/覆盖后，按 Goal 原文区间解析业务编号和时间，保留未知需求为非执行项。宽泛区间同时包含多个订单号时标记歧义与缺参，不能使用请求级第一个编号。模型的改写查询、槽位候选和“最新版本”自称不产生权威值；无目录版本依据时保持澄清缺项。旧 v1 `resolve` 不变。
+
+现有 `_taxonomy_candidate` 会按类型去重并把整句复制给每个 Goal，因此明确拒绝 v2 输入。v3 RoutePlan/逐实例 ScopeGrant 尚未接线时，即使将 v2 理解器显式注入当前路由服务，也只返回 `MULTI_GOAL_ROUTE_PLAN_UNAVAILABLE`，不创建 Grant 或执行节点。正式聊天容器仍用 v1；没有新开关、Release/Scope/Citation 行为变化。实例级授权、共享条件来源、澄清续接和下游逐目标交付仍待后续阶段。
+
+### 2026-09-24 多目标 P4b 授权合同隔离（未签发）
+
+内部 `ResolvedGoalsV1` 对候选 Goal 逐实例、逐顺序校验解析结果，并只读汇总缺项；重叠需求片段在共享条件来源未受控前直接拒绝，原文“最新”不因模型漏报而丢失版本依据澄清。新增 `authorized-scope-grant.v3` 合同包含请求级 QueryEnvelope hash、Release、Goal Registry 版本和每实例授权子集；子集不得超过请求上界，任一权限拒绝不能与其他 Goal 的可执行授权混合。重试逐实例只能收窄。
+
+v3 目前**没有授权签发器**，其 RoutePlan/Execution 引用主动报不可用，旧 RoutePlan 校验器显式拒绝 v3；v1/v2 Grant、正式聊天与 SSE 均不变。旧 `PendingRouteState` 只存未解决 Goal 类型，不足以区分同类型多个实例，不能当作 v2 澄清状态直接复用。后续须先完成实例级授权与持久化/续接重新验证，再接正式编译；没有新增开关或流量切换。
+
+### 2026-09-24 多目标 P4c 实例签发与澄清快照（未接入运行）
+
+内部授权服务读取一次现有 ACL 注册表快照，以同一快照计算请求级上界和每个 Goal 实例的子 Grant；授权前再次校验需求原文区间/hash/覆盖/不重叠。只要一个 Goal 无权，v3 请求 Grant 整体拒绝且不携带任何可用范围。同类型不同对象各自持有实体子集；多源版本不能闭合时安全失败。v3 仍不能转换成旧 RoutePlan/Execution 引用，正式聊天不调用该入口。
+
+澄清状态在原 SQLite JSON 存储中增加 `pending-route-state.v2` 分支：逐实例缺项/依赖与当前授权/Release/版本身份分离保存，令牌只保存摘要，仍受 actor/session、TTL 和 CAS 控制。旧 v1 澄清服务遇 v2 显式拒绝且不关闭快照，避免按 Goal 类型误续接。v2 的真正续接、重新授权及只更新受影响目标尚未实现；记录 Grant hash 不等于验证 Grant。这批不加新开关、不迁移数据库、不改 SSE、Coverage/Citation 或任何在线流量。
+
+### 2026-09-24 多目标 P4d 内部澄清续接（未接入聊天）
+
+原澄清服务现有显式 v2 内部入口：打开逐 Goal 快照；凭同一 actor/session/令牌读取；用新 QueryEnvelope 与完整重新解析的候选按稳定 candidate ID/ordinal、Goal 类型、依赖及不可执行需求集合对齐旧快照。安全快照仅保存不可执行需求的 ID、位置、片段 hash、原因和依赖，不存原文；追问不能把它们静默删掉。只允许缺参目标及其下游依赖改变；独立目标的原文片段 hash、缺项、槽位及状态须保持不变。每次推进调用现有授权服务，以当前快照重新签发实例级 Grant；一项拒绝即关闭整条待续接链。Release、配置/注册表/业务模型/来源/数据版本、身份/角色/授权修订、请求资源及 TTL 不一致时拒绝；仍缺参时产生新状态修订和令牌，全部补齐则关闭状态。旧 v1 入口仍主动拒绝 v2。此服务不持有查询原文或完成结果，也不调用 Execution；正式 RoutePlanV3/聊天未接线，不能将上述内部测试视为在线能力。
+
+### 2026-09-24 多目标 P4e 文件范围防串用（未接入聊天）
+
+实例级授权签发器在授权查询前检查请求级显式资源：若多个知识/文件查询 Goal 共同面对文档/附件选择或多 KB 选择，而没有逐目标受控绑定，则拒绝 `PER_GOAL_RESOURCE_BINDING_UNAVAILABLE`，不把资源并集复制给每个 Goal。单一选定 KB 可共同使用；一个文件目标与独立业务分析目标不会共享文档授权。客户、日期、订单继续只由各目标原文区间解析；“旧版”“2023版”等文件版本要求在权威目录无法确定时各自保留 `version_basis` 澄清缺项。此改动只是内部安全门禁，尚未解决显式共享条件、文件身份/版本绑定或正式多目标执行。
+
+### 2026-09-24 多目标 P4f 共享时间原文来源（未接入聊天）
+
+v2 理解候选可建议一项显式共同时间：原文时间片段、作用范围、目标候选 ID。服务端重新核验 Query 区间/hash、明确共享措辞、范围内全部 Goal 与未映射需求，再从原文片段调用现有确定性时间解析器；模型给出的时间值不构成绑定。局部冲突只令对应 Goal 缺 `time_scope` 并澄清，其他独立 Goal 不继承；来源 hash 在逐实例澄清状态中保留以防续接时静默替换。此版不共享实体、订单或文件版本，不解除多 KB/文件的逐目标身份门禁。普通聊天仍走 v1，RoutePlanV3/Execution 未接线，无新开关、SSE 或流量变化。
+
+### 2026-09-24 多目标 P4h 活跃文档身份精确匹配（未接入聊天）
+
+现有受授权 KB 快照增加显式可选的文档身份投影：一次受 Grant 限定的 KB 读取，只取活跃 Release 已启用清单；若 Grant 含文档 ID，则只投影交集。默认调用仍不携带文档名称。Query Routing 内部匹配器重验 Goal 原文片段，只用各 Goal 局部原文与投影中的完整文件名做大小写敏感的字面匹配，并实时检查文档仍可用；唯一匹配产生无文件名的 KB/Release/document/revision/hash 身份候选，其他情况记 `document_identity` 缺项，不跨 Goal 借用。此候选不赋权、不补 `version_basis`，目前没有进入逐实例 ScopeGrant、正式 RoutePlanV3 或聊天流量；旧多资源安全拒绝不变，仍需后续接线与版本校验。
+
+### 2026-09-24 多目标 P4i 文档身份逐实例授权（未接入聊天）
+
+新增显式内部签发入口，沿用原实例级 ACL 快照和请求上界计算；只有请求已完全授权且上界同时包含 KB/文档 ID，才按同一上界 Grant 读取活跃 Release 并执行 P4h 局部精确匹配。每个知识 Goal 的子 Grant 只保留匹配文档所属 KB、文档 ID 和同时覆盖两者的已授权来源；其他独立业务 Goal 不借文档范围。权限拒绝使全请求 denied，文档身份缺项仅给安全的目标 ID 供后续澄清，快照/Grant/Release 不一致时安全拒绝。返回对象保留请求上界 Grant hash、KB 快照 hash 及逐 Goal revision/Release/content hash，但 v3 Grant 仍不能生成旧 RoutePlan/Execution 引用。旧实例签发入口和普通聊天不调用该新入口，附件或宽 KB 授权也未获得放行；无新开关、SSE 或流量变化。
+
+### 2026-09-24 多目标 P4j 内部 RoutePlanV3 验真（未接入聊天）
+
+版本化路由合同现可保存逐目标需求片段、对象、输出意图与不可执行要求。应用层显式验真器在同一请求的 QueryEnvelope/ContextPacket、逐 Goal 解析、正式 ID 映射和 v3 Grant 之间复核原文覆盖、需求数/顺序、目标类型/依赖、确定性槽位、actor/权限修订、Release/配置版本及实例级资源。文档 Goal 还需 P4i 签发回执；旧领域验证器与执行器不接受 v3。该回执的 KB Release 与请求运行快照 Release 是不同层级标识，不会互相强行相等。当前没有正式路由服务或执行器接线，也没有新开关、SSE 或流量切换。
+
+### 2026-09-24 多目标 P4k RoutePlanService 内部 v3 组装（未接入聊天）
+
+唯一既有路由服务增加显式 `compose_v3`：从逐 Goal 解析结果、同请求实例 Grant、GoalRegistry 和可选文档签发回执组装一个 RoutePlanV3，随后执行 P4j 来源验真。10 个同类型文档目标及一个对前序目标的语义依赖不会按类型去重；不可执行要求保留为非执行项。缺参、未证实约束、未映射依赖或不一致交付意图直接拒绝，不借用其他目标条件。当前 `plan()` 没有调用它，默认聊天、旧路由/执行器、开关及 SSE 均未改变。
+
+### 2026-09-24 多目标 P4l 内部澄清状态接线（未接入聊天）
+
+已有逐 Goal PendingRouteState 负责初次缺参时的安全状态与令牌。状态模型现验证依赖闭包，防止依赖未完成的目标伪装就绪；现有路由服务的显式 `compose_v3(pending=...)` 可把同次状态和 Grant 绑定成 `clarify` RoutePlanV3，显示独立就绪目标与被前序缺参阻塞的目标，但不调用任何工具。验真器核对 actor/session、原请求、Grant/Release/版本、状态 ID/目标和未映射需求集合、缺项与令牌 hash。旧执行器继续拒绝 v3；第二次及以后澄清修订、多文档澄清、未映射前置依赖与真实部分执行尚未完成，不能把本批理解成在线部分执行能力。
+
+### 2026-09-24 多目标 P4m 内部澄清修订接线（未接入聊天）
+
+当现有 `advance_goals()` 产出重新签发的 Grant，内部 `compose_v3` 可携带前一份受信 v2 PendingRouteState：若还有缺项，绑定新状态/令牌生成下一版 `clarify`；若全部补齐，生成下一版 `proceed`。两个分支均保持原 RoutePlan/Goal/Requirement 身份，写入前一版计划、状态和因果 Trace；验真器拒绝跨 actor/session、权限修订、Release/版本、来源目标集合或依赖关系的替换。此处仅形成可验真的路由投影，`plan()`、Execution、聊天、结果复用和流量均未接线；旧 v1/v2 路由与澄清路径仍可用。
+
+### 2026-09-24 多目标 P4n 续接 transition 一致性（未接入聊天）
+
+后续修订的内部 `compose_v3` 现在还要求传入同次 `advance_goals()` 返回的 transition，核对其 Grant、pending 与逐 Goal 状态。验真器使用当前候选和稳定 Requirement ID 重算状态；全目标补齐才允许无 pending 的内部 `proceed`。这样不能把旧状态、新 Grant 和另一轮的 Goal 状态拼成路由。初次 `compose_v3` 保持兼容，正式聊天/Execution、开关及流量仍未改变。
+
+### 2026-09-24 多目标 P4o/P4p 文档身份澄清门禁（已批准，部分实施）
+
+多文档身份零匹配或多匹配时，P4p 先在同一个注册表快照完成所有 Goal 的局部 ACL；任一拒绝立即整请求 denied，不读取文档快照，也不提示缺身份。全部通过后才读取受授权活跃 Release 并检查快照与请求上界 Grant/文档身份的一致性。匹配仍不唯一则返回安全 candidate ID 与不可执行证明（actor/session、请求/Grant/Release/快照 hash、缺项 Goal ID），不含文档标题或文档 ID，不签完整 v3 实例 Grant。现有 `open_goals()` 和 v3 RoutePlan 尚未消费该证明，因此当前行为仍是安全拒绝；版本化 pending、单 Goal 追问及续接为下一批。聊天、旧澄清、Execution 与流量无变化。
+
+### 2026-09-24 多目标 P4q 文档身份内部待澄清状态（未接入聊天）
+
+新的显式 `open_document_identity_goals()` 在同一调用内执行 P4p 授权，生成 `pending-route-state.v3`；它复用原 SQLite 行/actor-session/TTL/CAS，不复制目录正文或持久化令牌。状态只保存原请求范围、版本/身份、非执行授权上界引用和证明/快照摘要，不持有完整逐实例 Grant。多个目标同时缺文档身份时按原需求 ordinal 只针对第一项提问“请明确第 N 项所指的文档完整名称。”；其余目标状态仍保留，不能套用该回答。旧 v1/v2 续接明确拒绝 v3。当前只实现安全打开与存储，尚无 v3 回复处理、RoutePlan 澄清投影或线上接线，因此用户暂时看不到这条提问。
+
+### 2026-09-24 多目标 P4r 文档身份状态只读续接（未接入聊天）
+
+同一澄清服务现可凭 actor/session/状态 ID/令牌只读取回 v3，核对 Release、配置/注册表/数据版本、角色/授权修订、原请求资源选择及上界有效期。读取不续命、不改状态、不处理用户回答，更不签完整实例 Grant。旧 v2 续接仍只接 v2；两者复用版本与范围校验，避免两套安全规则分叉。后续真正处理答案时必须重新授权、限制在原资源范围、只更新已锁定 Goal；若多项连续追问，还需保存且逐轮复核已验证文档身份。此批无线上行为或流量变化。
+
+### 2026-09-24 多目标 P4s 单目标答复精确匹配（仍未接入聊天）
+
+已增加纯函数匹配器，供后续**重新授权并读取当前活跃 Release 投影后**调用。它先验证原始需求片段，再只处理指定的一个知识目标；用户答复除首尾空白外必须与完整文档名称严格相等，且唯一命中、实时可用。返回的是不含标题/正文的非授权身份候选，零项或多项继续缺身份。当前没有从 v3 状态到授权目录的接线，也没有跨轮受控身份存储、CAS 推进、RoutePlan 或聊天调用；纯匹配结果绝不能当作 ScopeGrant 或执行许可。旧 v3 状态格式未改，现有流量不受影响。
+
+### 2026-09-24 多目标 P4t 受授权回复预检（仍未接入聊天）
+
+现有 `AuthorizedScopeService` 新增显式内部预检入口，与旧实例签发共用请求上界、全部局部 ACL 和受限活跃 Release 快照核对；权限拒绝时目录不会被读取。仅对原始目标中确实缺文档身份的一项运行完整名称匹配，匹配结果还须落入该 Goal 的 KB/文档/来源局部授权范围。返回的是本次授权的非执行预检引用，不是完整实例 Grant。它尚未读取旧 v3 待澄清状态或证明新范围是旧授权上界的子集，更不会写 CAS、形成 RoutePlan 或进入聊天。旧 v3 缺少可逐轮复核的资源/文档身份摘要，后续需要显式版本化状态合同；流量保持不变。
+
+### 2026-09-24 多目标 P4u 授权范围封印（仅内部合同）
+
+新 `AuthorizationScopeSealV1` 可由原请求完整的旧版 ScopeGrant 生成，只保留该 Grant ref 和稳定身份/授权集合的整体摘要，不存资源 ID 清单。后续新的完整 Grant 必须在原上界有效期内重新签发且范围完全相同；任何扩大、收窄、角色/版本或策略变化都安全终止。这是只读比较能力，没有持久化到 v3，也未连接回复预检或聊天。v4 状态与已确认文档摘要合同已获批准并部分实施，实际逐轮回复仍未接线；现有线上路径无变化。
+
+### 2026-09-24 多目标 P4v v4 文档状态合同（未接入聊天）
+
+所有者批准后，新增 opt-in 的 v2 文档缺项证明：在同次全部 ACL 与受限活跃 Release 快照中，保存原请求授权封印和已唯一匹配 Goal 的受控身份摘要。新 v4 待澄清状态强制封印与原上界 ref 一致，初始已匹配的知识 Goal 都有摘要，缺身份的提问目标没有摘要；摘要里的 KB、文档、Release 和 revision ID 都是域分隔 hash，不额外存标题、正文或原始 ID。SQLite 可精确读取 v4，旧 v3 保持原读取行为且不得直接升级。P4w 起澄清服务新增显式 `open_document_identity_goals_v4()`：与旧 v3 入口共用同一创建流程，但取 v2 授权证明并持久化封印和初始身份摘要。权限拒绝先于目录读取，也不会创建 pending；旧入口仍创建 v3。P4x 起另有显式 `resume_document_identity_v4_with_token()`，仅从原存储按 actor/session、令牌、身份与运行版本、原请求资源选择及上界期限只读恢复 v4；旧 v3 续接仍不接受 v4。此读取不查询当前 ACL/目录、不比较封印与新 Grant、不复核已确认文档身份，也不处理答复或推进状态；存储自身可在 TTL 到期时标记 expired。回复的逐轮重授权/Release 复核、封印比较、CAS、RoutePlan 和聊天接线仍未实现。旧 v3 的请求资源选择中已有客户端所选文档 ID，本批没有更改该字段或对外暴露新状态。
+
+P4y 另提供 `AuthorizedScopeService.revalidate_goal_document_state_v4()` 显式内部复核：输入必须是与旧 V4 hash/Goal 身份一致的受信原请求上下文；在同一现有授权核心中新取 ACL 快照，先通过完整上界和所有逐 Goal 局部权限，再用旧封印要求新上界完全同范围，最后从新 Grant 约束的活跃 Release 目录逐条核对所有已确认文档的身份 hash、局部来源权限和实时可用性。权限或封印失败不读目录，文档变化不产出回执。返回仅含状态 hash、新上界 ref、目录快照 hash 和已复核 Goal ID 的内部非执行回执。本方法没有读取 P4x 令牌，也没有取得受限原请求重放或处理用户回复；当前聊天/RoutePlan/Execution 仍不调用它，不能将其通过视作可推进 V4 或签发实例 Grant。后续接线必须同时校验当前追问身份、受信原请求上下文和状态修订，失败关闭。
+
+P4z 另有内部 `RouteClarificationService.preflight_document_identity_v4_with_token()`：先用当前追问的 actor/session、令牌、身份/版本、原资源和期限从 SQLite 恢复精确 V4，要求新旧 request ID 不同，再将同一状态与传入的原请求上下文交给 P4y，以当前 ACL/活跃 Release 复核已确认文档。只返回非执行回执；不匹配回复、不写 CAS、不签实例 Grant，也不接聊天。此组合**未取得可信原请求上下文**：现有受限重放保存可选 QueryEnvelope/理解候选和 ContextPacket 引用，不保存完整 ContextPacket/逐 Goal 解析结果，其读取还是审计用途。调用方若提交伪造原上下文，此接口无法独立证明来源，故没有正式运行入口；来源闭包、CAS 和回复处理均是后续门禁。
+
+P4aa 对可信原上下文来源做只读审计：请求内 ArtifactResolver 仅内存保存且重启即失，普通会话库只有消息，Restricted Replay 可选且只供管理审计。这些都不能直接支持跨请求 V4。ADR/API 现列出**待所有者审核**的最小方案：现有待澄清状态旁同事务保存短期 AES-GCM 加密原路由上下文侧记录，最多保留到初始 pending 到期；先验当前令牌、actor/session、版本与授权上界，再以原请求/RoutePlan/QueryEnvelope hash/授权封印精确读回；仍须重新做当前 ACL/活跃 Release 复核。该提案尚无运行代码、迁移、密钥或开关，当前系统行为未变；不得把现有 Replay 审计权限转作在线续接权限。
+
+P4aa 已于 2026-09-25 获批并实现为显式内部入口：`open_document_identity_goals_v4(capture_original_context=True)` 与加密侧记录同事务写入，`preflight_document_identity_v4_from_store()` 令牌校验后审计读取最小投影并复用授权服务复核。旧 V4 无侧记录不迁移；未配置 `ROUTE_CONTINUATION_ENCRYPTION_KEY`（base64 编码 32 字节）时不创建该状态。数据库需升级至 Alembic `20260925_0051` 才能使用侧记录；到期清理提供幂等 `purge_expired_original_contexts(now=...)`，部署须安排调用。现无普通聊天入口、运行开关、真实数据库升级或定时清理部署，默认行为保持不变；不可把内部预检当执行许可。多个知识目标带会话附件仍整体拒绝并要求拆问，版本依据不足仍澄清。
+
+P4ab 的 `preflight_document_identity_reply_v4_from_store()` 只验证当前令牌、原上下文、当前 ACL/Release、旧已确认身份与锁定目标的精确回复，不写 CAS。返回旧请求绑定的非执行上界/匹配回执，不能用于当前追问 request ID 的 RoutePlan 或工具调用。当前尚缺经所有者审核的“原语义上下文 → 新请求授权/RoutePlan”版本化 lineage 合同；获批前保持内部预检和原聊天行为，不启用续接执行。
+
+P4ac 该续接身份合同已获所有者批准并实现为显式内部路径：`authorize_goal_document_continuation_v1()` 用当前请求重新授权（旧语义只作经 hash 验真的来源），`RoutePlanService.compose_continuation_v4()` 产出带旧请求/旧 ContextPacket/旧 pending/new Grant hash 的 v4 计划，`advance_document_identity_v4_from_store()` 在最后一轮先验证计划再 CAS 关闭；多轮时每轮重新验全部已确认摘要并只推进一个锁定目标。旧 Grant 不用于新请求，旧执行器/普通聊天也不会自动接受 v4。没有真实 DB 迁移、运行开关及正式接线；本批定向测试仅证明内部合同和状态，不代表在线多目标能力。
+
+### 2026-09-25 多目标 P3/P4 默认关闭的聊天接线
+
+后续所有者批准 P3 候选入口及 P4 文档身份澄清接线，不批准 P5 或流量切换。新 `FF_V2_MULTI_GOAL_ROUTE_ENTRY_V1` 在根 `.env` 为 `false`；开启且前置开关齐全时，现有 GoalRoutingService 以 v2 提示词取得一次候选，在原 ContextPacket 上逐 Goal 确定性解析，不让旧分类回退压平目标。RoutePlanService 在同一现有授权核心中取得请求上界/逐实例 Grant，运行时资源授权裁决仍施加于上界且仅许收窄；多文档缺身份才在原 PendingStore 中同事务保存 V4 与加密原语义，并经现有聊天 SSE 澄清事件询问一个 Goal。追问先验令牌和当前身份，再逐轮重新授权及核对活跃 Release；完整授权最终只得到内部 v3/v4 RoutePlan，明确返回 `MULTI_GOAL_EXECUTION_NOT_ENABLED`，绝不传给旧执行器。非文档缺项尚无通用续接；多知识 Goal 带会话附件整体拒绝。关闭开关恢复旧 v1 路由，新问题会安全关闭仍打开的 V4。到期密文物理清理已接入开关开启的 API 后台工作器（每 60 秒），但真实数据库 0051 升级和独立密钥尚未部署，开关仍关闭；没有真实模型/在线性能/质量结论。
+
+新开关开启时，请求级会话附件、历史分析引用及 web-search 方法在逐 Goal 绑定合同缺失前整体安全拒绝，防止旧单目标捷径吞掉其它目的；关闭开关时这些旧路径不变。该保守限制须在 P3/P4/P5 后续审核中单列，不可默认为已支持的多目标场景。
+
+### 2026-09-28 多目标 P5 内部执行骨架（未接正式聊天）
+
+**本日后续功能接线修正：** 普通多目标缺项已接入原 RoutePlan/PendingStore 澄清入口：按顺序一次询问一个 Goal，用户回复只补当前目标，逐轮重新授权；不重新运行理解模型，不将另一个目标的年份或编号拿来补空。已知文档身份下的“最新版本”缺证据会明确追问，不猜版本。短期上下文沿用原加密侧表和审计，新的问题会关闭旧 V2/V4 状态并清理密文。没有新增 SSE 或前端协议。根开关仍关闭；正式多目标执行、逐目标交付与“文档身份和其他缺项混合”的续接仍待接线，不能直接启用后声称可问答。按所有者最新要求，先补功能并做小样本对话排错，不等待 Gold 或 A/B，不新增对比实验文件。
+
+`MultiGoalExecutionPlanCompiler` 在已验证的 v3 RoutePlan/实例 Grant 上逐 Goal 编译，每个可执行 Goal 对应一个既有 `ExecutionNode` 和 hash 封印的精确节点授权；未注册工具、待澄清、受阻及仅 Analysis/Delivery 的目标保留为非执行状态。编译器直接消费已注册 Goal 工具适配器，不能从客户端能力名称制造工具。一次请求只给整个 DAG 一个调用次数与耗时预算。`PlanExecutor.execute_goals` 在 `FF_V2_MULTI_GOAL_EXECUTION_V1` 关闭时拒绝新模式；开启后仍复用原 `_run_scheduler`，执行前核对逐节点授权、有效期与来源/实体/KB/文档/附件范围。成功前序结果只在同请求内封印并经身份、Release、Grant、输出类型和到期校验后传给声明过的依赖工具；失败阻断依赖，独立目标可继续，运行时权限拒绝整体抛错且不返回兄弟载荷。旧 V1/V2 执行入口、SSE 和前端均未改。
+
+根 `.env` 中 `FF_V2_MULTI_GOAL_EXECUTION_V1=false`，`.env.example` 与两个 YAML 镜像均为安全关闭；此开关要求路由入口与目标能力解析前置开关，并需重启 API 生效。关闭并重启可回滚此内部模式。当前容器没有注册真实 v3 Goal 工具适配器，RoutePlanService 对完整多目标计划仍返回 `MULTI_GOAL_EXECUTION_NOT_ENABLED`；P4/真实适配/Evidence→Analysis→Delivery 的逐目标闭环未过门禁。10 Goal 的 fake 编排测试不能当作真实业务可用或默认流量批准。
+
+### 2026-09-28 混合澄清修复与获批执行续接（最新状态）
+
+文档名和年份同时缺失时，现在先完成原文档身份澄清，再转到现有普通缺项路径。内部 `goal-slot-routing-context.v2` 保留原范围封印、全部已确认文档身份摘要和原逐目标授权上界；补年份仍重新授权并核对 Release/文档版本，不能用旧 Grant 或把年份当文件名。该路径经过正式 RoutePlan 澄清入口的本地定向检查。
+
+Execution 新增短期 `goal-continuation-checkpoint.v1`：原类型化结果、节点范围和语义摘要采用 AES-GCM 保存，路由不持有正文。每次续接用新 Grant 与当前来源版本复核，随后仍由同一个 PlanExecutor 调度；已完成节点不再次调用工具，当前结果回执通过 batch v2 关联原 request/result/Grant hash。失效结果明确失败、依赖受阻；不自动重跑。现有 Evidence、Analysis、Coverage 和 Citation 仍须独立验真，不能把该内部 batch 直接显示成答案。
+
+部署前需先迁移至 `20260928_0052`，密钥沿用 `ROUTE_CONTINUATION_ENCRYPTION_KEY`，同链密文总上限 2 MiB。终态/新问题替换清除同链执行密文，正常澄清修订保留；60 秒过期清理在开关关闭后仍运行，不需要解密密钥，也不删除审计。真实数据库尚未执行该迁移、未重启 API。两个多目标开关仍为 false；关闭执行开关是行为回退，不是删除数据表。
+
+### 2026-09-28 P4→P5 正式交接后的当前边界
+
+开启两个既有多目标开关时，正式聊天接收 `RoutePlanningResult.multi_goal_handoff`，保留 v3/v4 与当前逐实例 Grant，进入原 CurrentOrchestrationRuntime 的 Goal 方法，再用原编译器及同一个 PlanExecutor scheduler。已发布的真实知识 Goal 适配器复用既有检索实现；每节点只访问自己的 KB/文档，召回及重排之前保留文档过滤、实时授权和 Release/membership 检查。未发布的其它能力保留 unavailable，不进入旧单 target 兼容路径。
+
+缺项时独立可执行目标先执行并加密保存完成结果，再返回原澄清问题。Routing 只传 checkpoint ID；最终澄清成功时仅延后执行密文的清理，仍删除路由上下文。新 Grant 与当前来源版本通过后，执行器复用完成记录，只调用新就绪节点；终态/取消清理执行密文，交接异常关闭 pending。报告目标不调用 report_generate，留待已核验 Analysis 和 Delivery。
+
+**尚不能宣称完整问答跑通**：P6 的具体能力与逐目标 Evidence/Analysis/Delivery 没有接入。完整执行后聊天暂返回 `MULTI_GOAL_EVIDENCE_DELIVERY_NOT_READY`，不显示原始正文或生成引用；这段显式保护是 P6 的接线点，不是第二套回答器。接下来直接做 P6 能力与交付，不再重复 P4/P5 骨架工作。
+
+当前 `FF_V2_MULTI_GOAL_ROUTE_ENTRY_V1=false`、`FF_V2_MULTI_GOAL_EXECUTION_V1=false`；本批没有启用、真实 DB 迁移或重启。重启前须迁移至 0052；启用需独立续接密钥和现有前置开关。关闭执行开关并重启恢复 P4 的澄清/执行阻断，两个开关都关闭恢复旧入口；短期密文仍按保留期清理，不删除审计/回滚脚本。无新公开 SSE 字段、实验文件或在线性能结论。
+
+### 2026-09-28 P5 失败与异步有效期补齐
+
+多目标执行现在区分三类终止原因：工具自身超时只让该目标失败并阻断依赖，其他独立目标继续；共享预算耗尽返回执行失败/请求截止时间取消，不误报权限拒绝；真正权限拒绝仍整体终止且不释放兄弟目标结果。旧 V1/V2 路径的行为保持原样。
+
+等待请求锁、绑定当前来源、执行以及保存续接结果均可能跨过授权期限。当前运行时在这些边界重新检查取消和逐节点授权期限；同请求幂等回执也须通过检查，异常时撤销回执并沿用终态密文清理。此修复不增加检索缓存、隐式重试或第二套记忆，不代替 P6 的 Evidence/Analysis/Delivery。
+
+### 2026-09-28 P6 启动：审计完成，具体 Evidence 合同待审
+
+已确认正式 Goal 工具集合只发布知识片段检索；普通用户目录、知识库全文、制度比较、订单/产品导出与通用报告尚不能因为旧模块存在就进入多目标执行。现有管理目录含待激活资料，全文工具仅授权会话附件，ReportGenerateTool 则拒绝未核验快照。
+
+P6 第一断点是 Execution→Evidence：原 EvidenceAssembler 接受旧封印批次，不能直接把 Goal batch 或 v3 Grant 当成旧批次/授权；后续 Delivery v1/v2 也只接受单份已核验分析。最小逐目标输入/来源证明、证据归属、续接与失败规则已作为待审提案写入原多目标 API 契约和 ADR，尚未改运行 DTO 或解除 `MULTI_GOAL_EVIDENCE_DELIVERY_NOT_READY`。46 项现有相邻合同检查通过，不表示 P6 功能已完成。开关、部署和用户流量均未改变。
+
+### P6 后续收敛批次：旧公共接口不变
+
+新增的 `EvidenceAssembler.ingest_goal_documents` 只处理 Goal 文档候选，不替换旧 ingest。它接收原 Goal batch v1、编译和 v3 Grant，以及真实知识适配器现成的请求绑定 scopes；校验身份/范围/版本后复用原 normalizer 的文档内容映射。原 pack 和新入站共享同一 snapshot lineage 检查。输出是 `goal-document-processing.v1` 待准入数据，不是已治理 Evidence，不能据此显示事实或引用。
+
+本批尚未接正式聊天，旧 Evidence/Analysis/Delivery 公共类型及 SSE 没有变化；新入口缺少跨轮原结果证明时明确拒绝 batch v2，不降级。下一段仍需准入、coverage/sufficiency、Citation 和逐目标下游接线。两个多目标开关仍 false，不需为本次内部规范化另加策略；无真实数据库迁移、重启或流量变化。
+
+### P6 续接候选来源证明（第二批）
+
+现有执行 outcome 现在把本次绑定的知识 scopes、已审计读取的原 checkpoint 一起交给内部调用方。终态仍删除密文；下游不能再打开旧会话记录取正文。请求幂等回执沿用既有容量/TTL/release，重试返回新读取的 scopes，无新缓存或会话机制。
+
+新 Evidence 入站收到 batch v2 时，要求当前原版本执行上下文、服务器链身份及原 checkpoint，复用原续接判定核对回执创建时的完整结果与当前授权/版本有效性。候选保留原结果引用，过期/篡改/串会话整体拒绝，失效目标不借兄弟事实，非知识续接缺专用证明仍不支持。没有增加检索、模型或存储调用。
+
+这只把“跨轮知识结果→待准入文档候选”接通到内部验证，未完成完整证据准入/充分性、目标化 Analysis/Delivery。正式聊天仍受 `MULTI_GOAL_EVIDENCE_DELIVERY_NOT_READY` 保护；两个开关维持 false，不自动重启、迁移或切流。
+
+### P6 限制与 Coverage 的复用边界（第三批）
+
+新候选现在保留执行结果的 limitation_codes，跨轮结果也一样，不能在规范化时丢掉来源受限/时效未知。旧 Coverage 在先完成要求、证据种类与对象匹配后，调用共享 `coverage_from_admitted_ids` 计算五种覆盖状态及原封印；它只计数，不能验证授权、来源或语义，也不能把 raw candidates 变成已准入证据。去重和准入必须在调用前完成。
+
+当前 Goal 结果还没有现有准入必需的完整 runtime/policy/provenance/freshness 与对象观察证明。具体的新 Goal 准入上下文字段已在原多目标 API/ADR 提交审核，尚未实现或进入聊天。旧 Evidence/Analysis/Delivery 公共类型不变，两个开关不动；下一批须先获得该相邻层增量合同审核，不用默认值填补治理证明。
+
+### 2026-09-28 P6a 精确多文档的内部链（历史演进）
+
+**2026-09-29 最新接线补记：** 同一知识 Goal 的已选多文档请求若缺一份精确文档名，默认关闭的新入口现在打开逐对象 V5 PendingState，而非把文档并集当作授权或执行。每轮只问锁定的一个 subject；当前请求重新核原语义、旧回复哈希、ACL 与活跃 Release 文档身份，确认后 CAS 换令牌。最后一轮先生成当前实例 Grant、`route-plan.v5` 与 `multi-goal-route-handoff.v2`，原编译器/同一执行器在运行前重新验逐对象来源封印，成功后才关闭状态。旧 V3/V4、公开 SSE、Evidence/Citation/Coverage 路径不变。真实文档缺明确且绑定 revision/Release 的业务生效日期时 Evidence 仍拒绝事实回答；普通主题来源归属及其它 P6 能力未完成。两个多目标开关仍为 false，未自动迁移、重启或切流。
+
+**P6 业务日期局部实现（默认关闭）：** 发布审核页面可为候选 manifest 中的每份文档录入业务生效日；服务端封存认证审核人、审核时间和精确 revision/content hash 到独立 `release-business-date-review.v1` 清单，再激活 KB Release。`FF_V2_KB_BUSINESS_DATE_REVIEW_V1=false` 时页面隐藏输入、服务拒绝新日期、Goal Evidence 继续 unknown。开启需先执行 Alembic `0053` 并重启 API；旧 Release/缺日期可继续发布，但事实回答仍拒绝。新 Goal 路径只从当前活跃 Release 的不可变清单读取日期，Evidence 前再次核对；错版、撤销或记录不一致均安全停止。核心 Release 合同及旧 SSE 不变；独立清单设计尚待所有者复核，不能据此切流。
+
+已给完整文档名称的同一 Goal 多对象路径，目前在默认关闭的内部边界依次完成：原请求逐对象精确解析与授权 → V2 RoutePlan 验真 → 请求内知识工具按 `(KB, document)` 配对复核活跃 Release／修订与 membership → V2 Evidence 逐候选对象证明及原准入规则 → 原去重/冲突算法与逐对象 Coverage。每条候选只计入自己的对象；缺一个对象或仅有带限制证据时，原要求 unresolved、整体拒绝。旧单文档路径及旧公共 Evidence DTO 未改变。
+
+P6b 第一步另有请求内 `goal-document-evidence-view.v1`：原 EvidenceAssembler 在复核治理、当前 Grant/Release/时效后，仅为已充分且完整准入的保留文档建立 Goal/requirement/subject 归属、正文与 Evidence-owned Citation locator；原 Citation 文档映射函数由旧/新路径共同使用。这仍**不是正式对话回答闭环**：正式路由尚不选择 V2 多文档模式，执行入口仍返回 `GOAL_MULTI_DOCUMENT_EXECUTION_NOT_READY`；逐目标 Analysis/Delivery 和聊天消费未接，旧公开接口不变。真实候选业务时效仍为 unknown／limited，测试中明确来源时效的夹具只是合同验证，不代表生产资料可交付；普通主题资料查询、目录完整性及 V4 多对象缺项续接也不在这条精确文档路径内。两个多目标开关仍为 false，未自动重启或切流。
+
+P6b 第二步的内部 `goal-evidence-status-batch.v1` 只把原 RoutePlan、编译/执行决定和可选的已核验 Evidence 视图投影为按 requirement 顺序排列的安全状态；工具成功本身不会携带 Citation 或变为“可回答”。无正式 Evidence requirement 的 P5 10 Goal fake 被标为适配不可用，普通失败/依赖阻断按目标保留，知识证据不足整体拒绝事实。V2 续接没有原证明时不输出事实状态。此对象尚未被 Analysis 或聊天消费，旧 SSE/前端不变。
+
+P6b 第三步新增请求内 `goal-analysis-request.v1`：Routing 给每个已准入的知识 Goal 单独签发绑定原 standalone query 的 AnalysisDirective；Evidence 状态、来源时效/时间范围、正文视图和 Citation ID 与当前 Grant/Release/Route 在交接时重新闭合，预算仍为一次请求共享。它还没有接入知识语义候选、Claim 核验或正式对话，因此不能生成答案；旧单 Bundle Analysis/Delivery/SSE 不变，两个多目标开关继续关闭。
+
+P6b 第四步让旧单 Bundle 与新 Goal 路径共用同一个精确文档原文 Claim 核验函数。新路径只可引用当前 requirement/Goal 已准入的 Evidence ID；原文、对象或时间 Scope 任一不符都输出既有 Claim rejection。这只打通无需模型的低风险原文 Claim 核验 seam，尚未产生候选或逐目标 Analysis batch；语义改写、Delivery、聊天仍未接。
+
+P6b 第五步让现有知识候选生成器和批量语义核验器直接消费同一个内部受治理文档视图。旧 Bundle 先投影，新 Goal Evidence 也只投影本 requirement 的项；提示词、模型完成端口、严格 JSON/数字/Scope 校验和一次批量验证均不分叉。Goal Candidate Set 绑定其封印请求、独立 requirement 及显式剩余预算切片，切片不得扩大请求预算，也不能拿到另一个请求复用。当前运行入口尚未调用这些新方法，真实模型也未验证；下一步由 Analysis batch 顺序扣减共享预算，并将候选与 decisions 封装为逐目标已核验批次。
+
+P6b 第六步增加 Analysis 内部 `goal-analysis-batch.v1`。服务先把请求级 Analysis 预算确定性拆成互斥切片，再按原 requirement 顺序生成候选；精确摘录和语义声明使用同一请求、指令、预算与 Evidence 绑定检查，之后分别进入原精确规则或一次批量语义核验。输出只包含现有已核验／拒绝 Claim、Evidence/Citation ID 和逐目标状态，不包含原始工具结果或交付文本。旧 Analysis/Delivery/SSE 不变，正式聊天仍受原阻断保护；本批只完成本地 fake/合同验证，尚未运行真实模型或多目标在线请求。
+
+P6b 第七步新增内部 `goal-delivery-request.v1` 与 `goal-delivery-projection.v1`。交接时重核完整 v3 Grant 的 hash／有效期、Release、Analysis request hash 以及 Evidence/Citation 一一对应；投影按 Goal ordinal 和原 subject 顺序选择已核验 Claim，不读取 Evidence 正文。上游失败使依赖目标 blocked；必需知识拒绝时其它事实被 withheld，引用目录为空；只有独立普通失败才允许其它 ready 目标形成 partial。该对象尚未映射聊天事件，旧 DeliveryPlan、SSE 与前端无变化，两个多目标开关仍关闭。
+
+P6b 第八步把上述内部链接入原 `run_chat_stream` 多目标分支：单文档 V1 Execution 结果先经原 Evidence 准入、时效、去重和 Coverage；充分后才能构建 Goal Evidence View、逐目标 Analysis Batch 和 Goal Delivery 投影。Delivery 仅把已核验 Claim 按 Goal 顺序渲染到旧 AnswerDelta，并复用 Evidence-owned Citation ID 发旧 Citations 事件；权限或 lineage 异常整体停止，不回退旧答案。当前真实文档的业务时效仍是 `unknown`，因此只能在 Evidence 阶段明确拒绝事实回答；有已知来源日期的成功交付只经合成 fixture 验证，不能视为线上可用。V2 多文档正式执行、续接证据、普通独立失败的部分交付以及其它 P6 能力仍未完成；两个多目标开关保持关闭，无新 SSE/前端合同。
+
+P6b 第九步在原聊天安全终态中读取已封印的 `goal-evidence-status-batch.v1`，按 Goal 顺序说明普通执行失败、依赖阻断、证据未就绪或证据不足；不携带工具正文、事实 Claim 或 Citation。它不解除第八步的整体 Evidence 门禁：现有 V1 Evidence View 和 Analysis request 都要求整批充分／ready，因此独立失败目标的**事实性部分交付尚未实现**，不能把安全状态说明误读为部分回答。权限与 lineage 异常仍整体安全终止，两只开关仍关闭。
+
+2026-09-29 P6 增量：发布审核可在独立不可变 Release 审核记录中逐文档封存业务生效日期和主题标签；两个对应开关默认关闭。新普通 KB 主题只在审核标签与当前活跃 Release、revision/content hash 精确匹配时进入 `goal-document-admission-context.v3`，Evidence 准入前重读，逐候选计算主题和实体归属。没有可信日期的事实仍拒绝。显式 `document_catalog` 用途通过另一个默认关闭的 `knowledge_catalog` Goal 工具读取授权活跃 Release 的完整启用文档清单，执行仍由原编译器和 PlanExecutor 负责；纯目录批次现在由独立 Evidence 重核当前 Release/审核标签、Analysis 仅投影已证明元数据、Delivery 按 Goal 顺序通过旧聊天事件交付，公开 Citation 为空。目录和事实问答混合批次仍安全拒绝。知识全文摘要、版本比较、订单 V3 查询、产品清单导出没有对应完整来源或访问合同时逐项 unavailable，不以片段检索结果替代。关闭新目录开关会从工具注册表移除它，关闭主题或日期开关会恢复各自原有保守准入。
+
+2026-09-29 受限 V2 部分交付的第一步只落在 Evidence 内部：普通失败与成功并存的独立 V1 知识 Goals，原准入／治理逐项覆盖成功 Goal 后，可建立仅包含成功 Goal 文档与原 Citation 的 `goal-document-evidence-view.v2`；原状态投影重新验真该视图并保留失败 Goal 的无事实状态。旧 V1 视图仍要求整批充分，Analysis V1 仍要求整批 ready，故**正式聊天尚不能部分输出事实**。来源时效 unknown、未映射／依赖目标、V2 续接和多文档模式均未获此步放行；两个运行开关保持关闭。
+
+第二步在内部增加 `goal-analysis-request.v2`：完整状态与 Goal 顺序不裁剪，只有 `ready_entries` 使用同一个知识候选、Claim 核验和预算切片；普通失败目标作为无事实终态留在 Analysis Batch。Delivery 的 V2 输入 builder 复核失败项没有预算、候选、Claim 或引用，再交原投影器形成 partial 结果；不会自行发聊天事件。旧 V1 输入和 Delivery 投影规则不变，正式聊天仍未接这条 V2 分支。真实来源的业务时效未知仍会在 Evidence 拒绝，不能把本地合成已知日期的正向用例当作上线成功。
+
+第三步已把受限 V2 结果接到原 `run_chat_stream` 多目标分支，前提是完整映射、互不依赖的知识 Goals 中只有普通执行失败，其余目标已通过原 Evidence 治理。聊天只读取 Delivery 的已核验 partial 投影并发原事件，不直接读取失败目标正文或另造 Citation。没有完整准入证明、业务时效 unknown、依赖／未映射或控制面不闭合时仍按原安全路径拒绝，不回退旧答案。两个多目标开关仍关闭；未运行真实模型/浏览器验收，不能称为已上线的可靠多目标回答。
+
+2026-09-29 后续已把“同一知识 Goal、多份已选择完整名称文档”的初始请求接入原正式聊天链：路由只在显式选择两份以上文档且目标内有多个原文对象时选择 V2 授权；逐对象精确匹配和当前 ACL/Release 子 Grant 经原编译器、同一执行器、知识工具逐 KB/文档过滤，再由 V2 Evidence 逐候选核 membership、时效和 Coverage，充分时才进入原 Analysis/Delivery 与旧 Citations。文档名不完整/歧义仍拒绝，旧 V4 不承接多对象追问；没有选定文档的普通多主题不走这条精确文档路径。真实文档业务日期仍 unknown，所以当前运行数据只会在 Evidence 安全拒绝事实交付；合成 known 用例不代表线上可用。两个多目标开关仍 false，未重启、切流或改公开 SSE。
+
+
+### 2026-09-30 非执行拒绝与逐需求终态补齐
+
+已有 `RoutePlanV3` 的 reject 可携带零 Goals 和全部 `unmapped_requirements`。原语义解析/确定性 resolver 先核验原片段、hash、覆盖与依赖，RoutePlanService 保留原引用、原 request/trace/envelope/packet，只生成无 Grant 的 denied reject。内部 `RoutePlanningResult.plan` 仅允许这一原生非执行 V3 例外并精确保留序列化字段；所有可执行/澄清 V3–V5 仍只走原 `multi_goal_handoff`，不能占旧 plan/grant。Chat 在旧执行适配器之前再次核对原来源/hash/覆盖/依赖并交付每个 ordinal 的安全状态；源不符不展示该投影，不调用工具或产生 Citation。
+
+阶段拒绝、未映射目的、报告未就绪及共享预算耗尽均保留逐项状态；原始问题、答案预览和 provider 私有异常载荷不进入新增路径的普通 query 日志。报告只接受 canonical HTML 存储与成功审计后的 ready Result；无制品能力与真实依赖失败分别说明。原前端安全 inline token 仅新增严格本机 API 制品 preview / HTML export 链接，Vue 原生转义渲染，公开 SSE/DTO/Citation 身份不变。仍由现有默认关闭开关控制，不改变 Release 语义或授权。
+
+
+2026-09-30 收尾补充：取消与语义未明确的未映射需求保留其原安全原因码，共享 Delivery 原因函数用于混合正文、阶段终态与无可执行状态；没有改变可执行性或生成新 Citation。原报告三个 HTTP 路由已通过原登录 Cookie、Session capability guard 和同库真实 Identity/Role/资源授权/current checker/store/outbox 的 11 项隔离验证；禁止非本人/管理员读取、旧会话/角色/资源撤销后读取，缺审计不返回 HTML。测试订单数据仍合成，ASGI TestClient 不等同部署/真实 Oracle/模型/浏览器验收；开关与公开 SSE 保持不变。
+
+
+2026-09-30 浏览器核验补充：隔离 headless Edge 经原 MessageBubble / SafeMarkdown、原临时 API 登录 Cookie，实际点击 HTML 预览 / 下载；六组检查通过，下载哈希与原存储一致，未注册 PDF 503、登出 401、他人读取 404、外部请求 0。原临时 SQLite 权限与存储链是真实组件，订单来源仍合成，模型 / Oracle 调用 0；未验证真实发送问题、发布资料或部署环境，不替代 P6 剩余门禁。具体命令、证据和边界见 [完成审计](../reports/2026-09-30-p6-completion-audit.md) 最新节；九开关仍关闭。
+
+
+2026-09-30 P6 本地运行推进：持久层 required Alembic revision 与新 head 统一为 0054。原 prepare_database 已在本地 dev SQLite 留备份、预演后从 0052 升级 0054，两张新表仍为空；九个 P6 开关关闭。API-only 可用原 `app.main:create_app --factory` 启动，默认不运行 report_schedule worker，但保留原启动检查 / reranker warmup / 幂等定义初始化 / 过期密文清理，不能称零写入。真实启动及未登录 401 已核验，登录后模型 / 业务及可信审核日期仍待验证；见 [完成审计](../reports/2026-09-30-p6-completion-audit.md) 最新节。
+
+### 2026-09-30 当前 P6 附件入口与本地状态
+
+当前九个 P6 `.env` 与 local YAML 开关均为 true，0054 已部署；上文关闭状态是历史验证记录，安全示例与代码默认仍 false。未批准 QueryCatalog 保持空目录隔离；真实发布审核日期/主题、批准 SQL 及真实模型对话仍待验收。详见[最新审计](../reports/2026-09-30-p6-completion-audit.md)。
+
+单目的附件已按所有者批准接回原链：原 API 验附件选择 → Query Routing 的一次 V2 理解（原问题、空历史、服务器附件标记，无正文/ref/文件名）→ 完整 span/hash 与唯一原生 Goal 验证 → 原当前 ScopeGrant/RoutePlan V1 → 同一 PlanExecutor/原附件工具 → 原 Evidence/Analysis/Delivery。只在附件理解的当前调用扩展注册 Goal 提示，普通 V2/V1 提示不受影响。保留原 packet 身份与原问题，V2 lineage 登记一次；原授权/编译器重核 owner/session/manifest/hash/ACL 和预算。
+
+混合目的、独立报告/导出及无法投影到原合同的附件子集约束仍安全拒绝。候选/能力路由故障明确标 routing，不再误报权限不足；真正拒权保持 authorization。没有新编排器、模型、记忆、SSE 字段或开关。依赖 `FF_V2_MULTI_GOAL_ROUTE_ENTRY_V1` 及原附件上传/全文能力开关，定向问题另依赖原附件定向开关；关闭多目标入口并重启可恢复原兼容路径，关闭原附件能力则拒绝执行。原图片 OCR 出网、当前模型 scope、覆盖及引用守卫仍适用；合成完整链检查不证明截图真实执行通过。

@@ -12,6 +12,7 @@ from typing import Literal, Protocol
 
 from app.domain.agent_run.models import ContextPacket
 from app.domain.db.slots import extract_slots
+from app.domain.query.classifier import classify_query
 from app.domain.query_routing.query_envelope import QueryEnvelope
 
 RoutingConstraint = Literal["semantic", "knowledge", "business_identifier"]
@@ -94,6 +95,15 @@ class SelectionAwareRoutingPolicy:
                 constraint="business_identifier",
                 reason_code="PROTECTED_BUSINESS_IDENTIFIER_SELECTED",
                 business_identifier=slots.brand_number,
+            )
+
+        # Introductions are knowledge retrieval even when semantic
+        # understanding mistakes a company name for an analytics entity. Reuse
+        # the shared query classifier so this rule is not tied to one company.
+        if classify_query(packet.effective_query).query_type == "introduction":
+            return RoutingPreferenceDecision(
+                constraint="knowledge",
+                reason_code="INTRODUCTION_KNOWLEDGE_QUERY",
             )
 
         return RoutingPreferenceDecision(constraint="semantic")

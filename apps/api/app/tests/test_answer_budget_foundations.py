@@ -63,7 +63,7 @@ def test_query_log_record_serializes_all_defaulted_answer_budget_fields() -> Non
     )
 
     dumped = record.model_dump(mode="json")
-    assert record.schema_version == 5
+    assert record.schema_version == 6
     for field_name, default in _QUERY_LOG_BUDGET_FIELDS.items():
         assert dumped[field_name] == default
 

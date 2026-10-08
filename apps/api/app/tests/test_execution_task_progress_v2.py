@@ -147,6 +147,30 @@ def test_requests_do_not_share_observers_and_intermediate_updates_are_bounded():
     asyncio.run(run())
 
 
+def test_long_model_wait_emits_payload_free_progress_heartbeats():
+    async def run():
+        async def slow():
+            observe_phase("request-1", "analysis")
+            await asyncio.sleep(0.035)
+            return "done"
+
+        updates = [
+            item
+            async for item in stream_execution_progress(
+                slow,
+                request_id="request-1",
+                heartbeat_seconds=0.01,
+            )
+        ]
+        progress = updates[:-1]
+        assert updates[-1].value == "done"
+        assert len(progress) >= 3
+        assert all(item.phase in {"planning", "analysis"} for item in progress)
+        assert [item.sequence for item in progress] == sorted({item.sequence for item in progress})
+
+    asyncio.run(run())
+
+
 def test_attachment_progress_uses_existing_full_text_executor_and_verified_delivery(tmp_path):
     from app.tests.test_attachment_full_text_primary_runtime import (
         _envelope,

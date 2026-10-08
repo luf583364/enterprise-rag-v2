@@ -12,7 +12,8 @@ from app.application.legacy_execution_intent_adapter import (
     LegacyExecutionIntentAdapter,
     LegacyExecutionIntentDenied,
 )
-from app.application.route_plan_service import RoutePlanService
+from app.application.route_plan_service import RoutePlanService, RoutePlanningResult
+from app.domain.query_routing.route_plan import ClarificationRequest
 from app.domain.retrieval.evidence import EvidenceItem, EvidencePack
 from app.domain.observability.badcase import BadCaseStore
 from app.domain.observability.badcase_review_link import BadCaseReviewInputV1
@@ -204,6 +205,71 @@ def test_main_cutover_uses_route_plan_execution_intent(monkeypatch) -> None:
     assert answers.queries == ["ordinary wording without router keywords"]
 
 
+def test_multi_goal_clarification_chat_never_invokes_legacy_execution(monkeypatch) -> None:
+    _enable_shared_context(monkeypatch)
+    clarification = ClarificationRequest(
+        clarification_id="clarification:multi",
+        pending_route_state_ref="pending:multi",
+        missing_requirements=("document_identity",),
+        safe_question="请明确第 2 项所指的文档完整名称。",
+        attempt=1,
+        max_attempts=3,
+        expires_at=NOW + timedelta(minutes=10),
+        resume_token="x" * 32,
+    )
+    forbidden = _ForbiddenTool()
+    events = _collect(
+        ChatRequest(message="多目标提问", kb_id="kb-1"),
+        query_envelope=_env("request-1"),
+        route_plan_service=_FixedRoutePlanService(
+            RoutePlanningResult(
+                status="clarify",
+                clarification=clarification,
+                reason_codes=("PER_GOAL_DOCUMENT_IDENTITY_UNRESOLVED",),
+            )
+        ),
+        legacy_execution_intent_adapter=_ExplodingAdapter(),
+        answer_service=forbidden,
+        db_service=forbidden,
+        business_service=forbidden,
+    )
+    route = next(event for event in events if isinstance(event, RouteEvent))
+    assert route.clarification.pending_route_state_id == "pending:multi"
+    assert _answer_text(events) == clarification.safe_question
+    assert route.flags["execution_skipped"] is True
+
+
+@pytest.mark.parametrize("outcome", ("full", "denied"))
+def test_multi_goal_terminal_records_true_authorization_outcome(monkeypatch, outcome) -> None:
+    _enable_shared_context(monkeypatch)
+    sink = _CaptureSink()
+    events = _collect(
+        ChatRequest(message="多目标提问", kb_id="kb-1"),
+        query_envelope=_env("request-1"),
+        route_plan_service=_FixedRoutePlanService(
+            RoutePlanningResult(
+                status="failed",
+                authorization_outcome=outcome,
+                reason_codes=(
+                    "MULTI_GOAL_EXECUTION_NOT_ENABLED"
+                    if outcome == "full"
+                    else "MULTI_GOAL_AUTHORIZATION_DENIED",
+                ),
+            )
+        ),
+        legacy_execution_intent_adapter=_ExplodingAdapter(),
+        answer_service=_ForbiddenTool(),
+        observability_sink=sink,
+    )
+    assert (
+        next(event for event in events if isinstance(event, RouteEvent)).flags["execution_skipped"]
+        is True
+    )
+    if outcome == "full":
+        assert "多目标执行尚未启用" in _answer_text(events)
+    assert sink.queries[0].authorization_outcome == outcome
+
+
 def test_main_cutover_passes_route_plan_time_scope_to_knowledge_answer(
     monkeypatch,
 ) -> None:
@@ -340,12 +406,22 @@ def test_rejection_stops_before_any_data_tool_with_complete_terminal_sse(monkeyp
     assert badcases.list() == []
 
 
-def test_unsupported_projects_to_non_retryable_capability_rejection() -> None:
+@pytest.mark.parametrize(
+    "reason",
+    (
+        "CAPABILITY_NOT_AVAILABLE",
+        "COMPOSITE_GOAL_MAPPING_NOT_AVAILABLE",
+        "GOAL_MAPPING_NOT_AVAILABLE",
+        "MULTI_GOAL_RESOURCE_BINDING_UNAVAILABLE",
+    ),
+)
+def test_unsupported_projects_to_non_retryable_capability_rejection(monkeypatch, reason) -> None:
+    _enable_shared_context(monkeypatch)
     routed = _clarify().model_copy(
         update={
             "status": "reject",
             "handling_action": "unsupported",
-            "reason_codes": ("CAPABILITY_NOT_AVAILABLE",),
+            "reason_codes": (reason,),
             "missing_requirements": (),
         }
     )
@@ -360,9 +436,33 @@ def test_unsupported_projects_to_non_retryable_capability_rejection() -> None:
     assert result.plan is not None
     assert result.plan.disposition == "reject"
     assert result.plan.rejection is not None
-    assert result.plan.rejection.rejection_code == "CAPABILITY_NOT_AVAILABLE"
+    assert result.plan.rejection.rejection_code == reason
     assert result.plan.rejection.safe_message_key == "route.capability.not_available"
     assert result.plan.rejection.retryable is False
+
+    sink = _CaptureSink()
+    events = _collect(
+        ChatRequest(message="unsupported request", kb_id="kb-1"),
+        query_envelope=_env("request-1"),
+        route_plan_service=_FixedRoutePlanService(result),
+        legacy_execution_intent_adapter=LegacyExecutionIntentAdapter(
+            _validator(), clock=lambda: NOW
+        ),
+        answer_service=_ForbiddenTool(),
+        db_service=_ForbiddenTool(),
+        business_service=_ForbiddenTool(),
+        observability_sink=sink,
+    )
+    answer = "".join(event.content for event in events if isinstance(event, AnswerDeltaEvent))
+    assert answer == "当前请求所需的能力尚未就绪，本次未执行。"
+    assert events[1].terminal_stage == "routing"
+    assert reason in events[1].flags["reason_codes"]
+    assert isinstance(events[-1], DoneEvent)
+    assert next(event for event in events if isinstance(event, CitationsEvent)).items == []
+    assert sink.queries[0].authorization_outcome == "unavailable"
+    assert sink.queries[0].terminal_stage == "routing"
+    assert sink.queries[0].execution_invoked is False
+    assert sink.queries[0].retrieval_invoked is False
 
 
 def test_semantic_unavailability_is_retryable_and_reports_routing_failure(monkeypatch) -> None:
@@ -861,6 +961,7 @@ def test_fixed_e0_cockpit_primary_uses_existing_sse_and_bypasses_legacy_executio
     )
     planned = _planned_proceed()
     delivered = []
+    sink = _CaptureSink()
 
     class _ResourceRouter:
         def select(self, **_kwargs):
@@ -879,7 +980,10 @@ def test_fixed_e0_cockpit_primary_uses_existing_sse_and_bypasses_legacy_executio
             assert kwargs["grant"] == planned.grant
             assert kwargs["resource_routing"].plan.selected_resource_ids == ("kb-1",)
             return SimpleNamespace(
-                view_model=SimpleNamespace(status="ready"),
+                view_model=SimpleNamespace(
+                    status="ready",
+                    blocks=(SimpleNamespace(kind="summary", headline=None, body="已授权证据"),),
+                ),
                 citations=(
                     SimpleNamespace(
                         citation_id="citation-fixed-e0-1",
@@ -907,6 +1011,7 @@ def test_fixed_e0_cockpit_primary_uses_existing_sse_and_bypasses_legacy_executio
         answer_service=_ForbiddenTool(),
         db_service=_ForbiddenTool(),
         business_service=_ForbiddenTool(),
+        observability_sink=sink,
         delivery_view_consumer=delivered.append,
     )
 
@@ -915,6 +1020,7 @@ def test_fixed_e0_cockpit_primary_uses_existing_sse_and_bypasses_legacy_executio
         "context",
         "route",
         "retrieval",
+        "answer_delta",
         "citations",
         "done",
     ]
@@ -923,8 +1029,14 @@ def test_fixed_e0_cockpit_primary_uses_existing_sse_and_bypasses_legacy_executio
         "skill_id": "knowledge.answer-policy",
         "skill_version": "1.0.0",
     }
-    assert events[4].items[0].citation_id == "citation-fixed-e0-1"
+    assert events[4].content == "已授权证据"
+    assert events[5].items[0].citation_id == "citation-fixed-e0-1"
     assert len(delivered) == 1
+    routing_spans = [span for span in sink.spans if span.name == "fixed_e0.query_routing"]
+    assert len(routing_spans) == 1
+    assert routing_spans[0].trace_id == "request-1"
+    assert routing_spans[0].duration_ms >= 0
+    assert "公司年休假制度是什么" not in str(routing_spans[0].model_dump(mode="json"))
 
 
 def test_fixed_e0_cockpit_primary_failure_is_terminal_without_legacy_fallback(monkeypatch) -> None:

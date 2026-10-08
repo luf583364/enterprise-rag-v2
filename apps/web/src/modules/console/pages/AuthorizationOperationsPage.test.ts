@@ -12,7 +12,8 @@ describe("AuthorizationOperationsPage", () => {
     expect(source).toContain("explainEffectiveAccess");
     expect(source).toContain("getAccessReview");
     expect(source).toContain("getAuthorizationCutoverReadiness");
-    expect(source).toContain('resource_type: "KNOWLEDGE_BASE"');
+    expect(source).toContain('resource_type: resourceType.value');
+    expect(source).toContain('value: "DATABASE_SOURCE"');
     expect(source).toContain('action: "QUERY"');
     expect(source).not.toContain("createGrant");
     expect(source).not.toContain("updateMembership");
@@ -41,7 +42,7 @@ describe("AuthorizationOperationsPage", () => {
     expect(source).toContain("findingTitle");
     expect(source).toContain("findingSummary");
     expect(source).toContain("findingAction");
-    expect(source).toContain('resource_type: "KNOWLEDGE_BASE"');
+    expect(source).toContain('resource_type: resourceType.value');
     expect(source).toContain('action: "QUERY"');
     expect(source).not.toContain("<label>Severity");
     expect(source).not.toContain("<label>Category");

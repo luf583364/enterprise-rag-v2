@@ -149,7 +149,7 @@ function removeTerm(term: string): void {
   overflow-y: auto;
   border: 1px solid var(--kb-border, var(--c-border));
   border-radius: 8px;
-  background: #fff;
+  background: var(--c-surface);
   padding: 8px;
   cursor: text;
   scrollbar-gutter: stable;
@@ -158,7 +158,7 @@ function removeTerm(term: string): void {
 .profile-tag-list:focus-within,
 .profile-tag-list.is-focused {
   border-color: var(--kb-border-strong, var(--c-border-strong));
-  box-shadow: 0 0 0 3px rgba(16, 115, 92, 0.08);
+  box-shadow: 0 0 0 3px rgba(var(--c-brand-rgb), 0.08);
 }
 
 .profile-tag {
@@ -167,10 +167,10 @@ function removeTerm(term: string): void {
   gap: 5px;
   max-width: 100%;
   height: 30px;
-  border: 1px solid rgba(16, 115, 92, 0.14);
+  border: 1px solid rgba(var(--c-brand-rgb), 0.14);
   border-radius: 999px;
   background: var(--kb-green-soft, var(--c-brand-soft));
-  color: var(--kb-green, var(--c-brand));
+  color: var(--c-brand-link);
   padding: 0 9px 0 10px;
   font-size: 12px;
   line-height: 1;
@@ -178,8 +178,8 @@ function removeTerm(term: string): void {
 }
 
 .profile-tag:hover {
-  border-color: rgba(16, 115, 92, 0.28);
-  background: #dcece6;
+  border-color: rgba(var(--c-brand-rgb), 0.28);
+  background: var(--c-brand-soft);
 }
 
 .profile-tag span:first-child {

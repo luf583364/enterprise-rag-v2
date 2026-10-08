@@ -28,18 +28,23 @@ def get_access_review_service(settings: Settings = Depends(get_settings)) -> Acc
         settings.database_url,
         settings.canonical_organization_id,
         settings.flags.resource_authorization_runtime_mode,
+        settings.flags.enterprise_resource_authorization_v1,
     )
 
 
 @lru_cache
 def _access_review_service(
-    database_url: str, canonical_organization_id: str, runtime_mode: str
+    database_url: str,
+    canonical_organization_id: str,
+    runtime_mode: str,
+    enterprise_resource_authorization_enabled: bool = False,
 ) -> AccessReviewService:
     engine = make_engine(database_url)
     return AccessReviewService(
         SqliteAccessReviewReader(make_session_factory(engine)),
         canonical_organization_id=canonical_organization_id,
         runtime_mode=runtime_mode,
+        enterprise_resource_authorization_enabled=enterprise_resource_authorization_enabled,
     )
 
 

@@ -1,6 +1,15 @@
 import type { CapabilityKey } from "@/types/identity";
 
-export type PrimaryNavigationIcon = "home" | "dialogue" | "knowledge" | "operations" | "governance";
+export type PrimaryNavigationIcon =
+  | "home"
+  | "dialogue"
+  | "knowledge"
+  | "operations"
+  | "organization"
+  | "platform"
+  | "exports"
+  | "schedules"
+  | "notifications";
 export type ConsoleAreaId = "operations" | "governance";
 
 export interface PrimaryNavigationItem {
@@ -10,6 +19,7 @@ export interface PrimaryNavigationItem {
   icon: PrimaryNavigationIcon;
   activePaths: string[];
   requiredAnyCapabilities?: CapabilityKey[];
+  children?: ConsoleNavigationItem[];
 }
 
 export interface PrimaryNavigationGroup {
@@ -42,89 +52,6 @@ export interface ConsoleNavigationArea {
 export interface ConsoleNavigationEntry extends ConsoleNavigationItem {
   area: ConsoleAreaId;
 }
-
-export const primaryNavigationGroups: PrimaryNavigationGroup[] = [
-  {
-    id: "home",
-    items: [
-      {
-        id: "home",
-        label: "首页",
-        to: "/",
-        icon: "home",
-        activePaths: ["/"],
-      },
-    ],
-  },
-  {
-    id: "workspace",
-    title: "工作区",
-    items: [
-      {
-        id: "dialogue",
-        label: "智能对话",
-        to: "/dialogue",
-        icon: "dialogue",
-        activePaths: ["/dialogue", "/business"],
-      },
-      {
-        id: "knowledge",
-        label: "知识库",
-        to: "/knowledge",
-        icon: "knowledge",
-        activePaths: ["/knowledge"],
-      },
-    ],
-  },
-  {
-    id: "management",
-    title: "管理",
-    items: [
-      {
-        id: "operations",
-        label: "运行与质量",
-        to: "/admin/overview",
-        icon: "operations",
-        activePaths: ["/admin/overview", "/admin/traces", "/admin/bad-cases"],
-        requiredAnyCapabilities: [
-          "system.runtime.read",
-          "system.audit.read",
-          "system.badcase.manage",
-        ],
-      },
-      {
-        id: "governance",
-        label: "系统治理",
-        to: "/admin/datasources",
-        icon: "governance",
-        activePaths: [
-          "/admin/datasources",
-          "/admin/knowledge-bases",
-          "/admin/query-catalog",
-          "/admin/users",
-          "/admin/roles",
-          "/admin/authorization-operations",
-          "/admin/policies",
-          "/admin/exports",
-          "/admin/report-schedules",
-          "/admin/report-notifications",
-          "/admin/dictionaries",
-          "/admin/model-config",
-        ],
-        requiredAnyCapabilities: [
-          "system.runtime.read",
-          "knowledge.kb.read",
-          "system.entity_registry.read",
-          "system.data_policy.read",
-          "identity.user.read",
-          "system.platform.manage",
-          "report.read",
-          "report.export",
-        ],
-      },
-    ],
-  },
-];
 
 export const consoleNavigationAreas: Record<ConsoleAreaId, ConsoleNavigationArea> = {
   operations: {
@@ -246,7 +173,7 @@ export const consoleNavigationAreas: Record<ConsoleAreaId, ConsoleNavigationArea
             label: "模型配置",
             to: "/admin/model-config",
             icon: "sliders-horizontal",
-            requiredAnyCapabilities: ["system.platform.manage"],
+            requiredAnyCapabilities: ["model_access.read"],
           },
           {
             id: "exports",
@@ -281,20 +208,115 @@ export const allConsoleNavigationItems: ConsoleNavigationEntry[] = (
   area.groups.flatMap((group) => group.items.map((item) => ({ ...item, area: area.id }))),
 );
 
+// Reuse the existing page definitions: regrouping the sidebar never grants access.
+function consolePage(id: string): ConsoleNavigationEntry {
+  const item = allConsoleNavigationItems.find((entry) => entry.id === id);
+  if (!item) throw new Error(`Unknown navigation page: ${id}`);
+  return item;
+}
+
+function reportLink(id: string, icon: PrimaryNavigationIcon): PrimaryNavigationItem {
+  const item = consolePage(id);
+  return { ...item, icon, activePaths: [item.to] };
+}
+
+function managementMenu(
+  id: "operations" | "organization" | "platform",
+  label: string,
+  pageIds: string[],
+): PrimaryNavigationItem {
+  const children = pageIds.map(consolePage);
+  return {
+    id,
+    label,
+    icon: id,
+    to: children[0].to,
+    activePaths: children.map((item) => item.to),
+    children,
+  };
+}
+
+export const primaryNavigationGroups: PrimaryNavigationGroup[] = [
+  {
+    id: "workspace",
+    title: "工作区",
+    items: [
+      { id: "home", label: "工作台", to: "/", icon: "home", activePaths: ["/"] },
+      {
+        id: "dialogue",
+        label: "智能对话",
+        to: "/dialogue",
+        icon: "dialogue",
+        activePaths: ["/dialogue", "/business"],
+      },
+      {
+        id: "knowledge",
+        label: "知识库",
+        to: "/knowledge",
+        icon: "knowledge",
+        activePaths: ["/knowledge"],
+      },
+    ],
+  },
+  {
+    id: "reports",
+    title: "报告中心",
+    items: [
+      reportLink("exports", "exports"),
+      reportLink("report-schedules", "schedules"),
+      reportLink("report-notifications", "notifications"),
+    ],
+  },
+  {
+    id: "management",
+    title: "管理控制台",
+    items: [
+      managementMenu("operations", "运行与质量", [
+        "overview",
+        "traces",
+        "bad-cases",
+        "knowledge-runtime",
+      ]),
+      managementMenu("organization", "组织与权限", [
+        "users",
+        "roles",
+        "policies",
+        "authorization-operations",
+      ]),
+      managementMenu("platform", "平台配置", [
+        "datasources",
+        "dictionaries",
+        "query-catalog",
+        "model-config",
+      ]),
+    ],
+  },
+];
+
 export function primaryNavigationForCapabilities(
   capabilities: readonly CapabilityKey[],
 ): PrimaryNavigationGroup[] {
   return primaryNavigationGroups
     .map((group) => ({
       ...group,
-      items: group.items
-        .filter((item) => hasAnyCapability(capabilities, item.requiredAnyCapabilities))
-        .map((item) => {
-          if (item.id !== "operations" && item.id !== "governance") return item;
-          const firstVisible = consoleNavigationForCapabilities(item.id, capabilities).groups
-            .flatMap((navigationGroup) => navigationGroup.items)[0];
-          return firstVisible ? { ...item, to: firstVisible.to } : item;
-        }),
+      items: group.items.flatMap((item) => {
+        if (!item.children) {
+          return hasAnyCapability(capabilities, item.requiredAnyCapabilities) ? [item] : [];
+        }
+        const children = item.children.filter((child) =>
+          hasAnyCapability(capabilities, child.requiredAnyCapabilities),
+        );
+        return children.length
+          ? [
+              {
+                ...item,
+                children,
+                to: children[0].to,
+                activePaths: children.map((child) => child.to),
+              },
+            ]
+          : [];
+      }),
     }))
     .filter((group) => group.items.length > 0);
 }

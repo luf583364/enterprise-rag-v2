@@ -45,6 +45,8 @@ Delivery 只从已核验 profile 取字段，固定章节顺序、编号和受�
 
 命中后重放原 AnswerView、兼容正文、Citation IDs、原 request lineage，不重新生成/核验，也不新增消息对；新访问的审计记录指向原请求与复用键。复用提示用现有 WarningEvent 的新 code `attachment_analysis_reused`，在内容之后出现；前端同步已有会话消息，避免留下临时重复消息。
 
+2026-09-11 接线审查补充：缓存命中也必须在重放任何内容前完成新访问审计，复用现有 `require_audit_sink`，不得把 `NullSink` 当作写入成功。审计不可用或写入失败返回 `audit_persistence_unavailable`，不重放缓存、不重新调用分析或退回旧路径；日志中的成功复用信息仅在审计写入成功后记录。原身份、会话、附件版本及交付前复核仍全部执行。
+
 只有完整完成、具有正式附件模板视图的消息可存复用键。已明确剔除候选的 partial 结果可以携原限制复用；超时、服务错误、证据未处理或其他临时失败不复用。附件删除、权限/版本变化导致拒绝或失效。失败的主动更新不覆盖上次成功结果。
 
 `ChatRequest.attachment_analysis_refresh=true` 绕过复用。回答底部“重新分析”发送该字段。新结果保存原 message 和全部 attachment_refs，重载历史后也能完整重新分析，多附件不从当前可见引用缩减范围；旧历史记录兼容使用可见附件引用。

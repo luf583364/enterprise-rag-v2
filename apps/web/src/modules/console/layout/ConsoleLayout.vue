@@ -40,7 +40,7 @@ const mock = import.meta.env.VITE_AI_CONSOLE_MOCK === "true";
   flex: 1;
   min-width: 0;
   overflow: visible;
-  padding: var(--console-page-padding);
+  padding: var(--workspace-pad-y) var(--console-page-padding);
 }
 
 .mock-banner {

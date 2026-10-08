@@ -7,6 +7,7 @@ from typing import Protocol
 
 from app.domain.context.session_store import SessionNotFound
 from app.domain.identity.models import IdentityPrincipal
+from app.domain.network_policy.contracts import ResolvedNetworkContextV1
 from app.application.effective_capability_service import AuthorizationContext
 from app.domain.query_routing.query_envelope import (
     ActorContext,
@@ -14,13 +15,14 @@ from app.domain.query_routing.query_envelope import (
     DeliveryPreference,
     QueryEnvelope,
     QueryEnvelopeV2,
+    QueryEnvelopeV3,
     QueryInput,
     ReplayPolicy,
     RequestContext,
     RequestedResources,
     RuntimeSnapshot,
 )
-from app.schemas.chat_ingress import ChatIngressRequest, ChatIngressRequestV2
+from app.schemas.chat_ingress import ChatIngressRequest, ChatIngressRequestV2, ChatIngressRequestV3
 
 IDENTITY_CONTEXT_VERSION = "identity.v1"
 
@@ -34,6 +36,10 @@ class QueryEnvelopeAuthenticationRequired(PermissionError):
 
 
 class QueryEnvelopeSessionDenied(PermissionError):
+    pass
+
+
+class QueryEnvelopeNetworkContextRequired(ValueError):
     pass
 
 
@@ -53,7 +59,7 @@ class QueryEnvelopeService:
 
     def build(
         self,
-        ingress: ChatIngressRequest | ChatIngressRequestV2,
+        ingress: ChatIngressRequest | ChatIngressRequestV2 | ChatIngressRequestV3,
         *,
         principal: IdentityPrincipal | None,
         authorization_context: AuthorizationContext | None = None,
@@ -63,6 +69,7 @@ class QueryEnvelopeService:
         root_span_id: str,
         restricted_snapshot_enabled: bool,
         received_at: datetime | None = None,
+        network_context: ResolvedNetworkContextV1 | None = None,
     ) -> QueryEnvelope:
         if (
             isinstance(ingress, ChatIngressRequestV2)
@@ -84,6 +91,13 @@ class QueryEnvelopeService:
             raise QueryEnvelopeSessionDenied(
                 "conversation session is unavailable to this actor"
             ) from exc
+
+        if isinstance(ingress, ChatIngressRequestV3) and (
+            network_context is None
+            or network_context.answer_method != ingress.answer_method
+            or network_context.network_binding_revision != ingress.expected_network_binding_revision
+        ):
+            raise QueryEnvelopeNetworkContextRequired("network_context_required")
 
         envelope = QueryEnvelope(
             request_context=RequestContext(
@@ -119,7 +133,10 @@ class QueryEnvelopeService:
                 timezone=self._timezone,
             ),
             workspace_preference=ingress.workspace_preference,
-            requested_resources=_ordinary_chat_requested_resources(ingress),
+            requested_resources=_ordinary_chat_requested_resources(
+                ingress,
+                network_context=network_context,
+            ),
             delivery_preference=DeliveryPreference(
                 mode=ingress.delivery_preference.mode,
                 stream=ingress.delivery_preference.stream,
@@ -131,6 +148,15 @@ class QueryEnvelopeService:
                 restricted_snapshot_enabled=restricted_snapshot_enabled,
             ),
         )
+        if isinstance(ingress, ChatIngressRequestV3):
+            assert network_context is not None
+            return QueryEnvelopeV3(
+                **envelope.model_dump(exclude={"schema_version"}),
+                network_context=network_context,
+                requested_analysis_output_ref=ingress.requested_analysis_output_ref,
+            )
+        if network_context is not None:
+            raise ValueError("network context requires versioned ingress")
         if not isinstance(ingress, ChatIngressRequestV2):
             return envelope
         return QueryEnvelopeV2(
@@ -139,13 +165,20 @@ class QueryEnvelopeService:
         )
 
 
-def _ordinary_chat_requested_resources(ingress: ChatIngressRequest) -> RequestedResources:
+def _ordinary_chat_requested_resources(
+    ingress: ChatIngressRequest,
+    *,
+    network_context: ResolvedNetworkContextV1 | None = None,
+) -> RequestedResources:
     """Discard client KB/document selectors at the production trust boundary.
 
     Temporary chat attachments remain explicit because their actor/session
     ownership was already established by the server attachment service. KB and
     document authority comes exclusively from the request-pinned ScopeGrant.
     """
+
+    if network_context is not None and network_context.answer_method == "web_search":
+        return RequestedResources()
 
     attachment_refs = ingress.requested_resources.attachment_refs
     selection_mode = "scoped" if attachment_refs else "all_authorized"

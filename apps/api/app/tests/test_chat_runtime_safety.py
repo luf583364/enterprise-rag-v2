@@ -293,13 +293,20 @@ def test_cancelled_sync_work_never_delivers_or_starts_next_step(path):
         async for event in stream:
             emitted.append(event)
 
+    async def consume_until_cancelled():
+        await consume()
+        pytest.fail("stream completed before the bounded worker was cancelled")
+
     async def scenario():
         async with anyio.create_task_group() as group:
-            group.start_soon(consume)
-            while not started.is_set():
-                await anyio.sleep(0.001)
-            group.cancel_scope.cancel()
-            release.set()
+            group.start_soon(consume_until_cancelled)
+            try:
+                assert await anyio.to_thread.run_sync(started.wait, 2, abandon_on_cancel=True), (
+                    "worker did not start within two seconds"
+                )
+                group.cancel_scope.cancel()
+            finally:
+                release.set()
 
     anyio.run(scenario)
     assert emitted == []

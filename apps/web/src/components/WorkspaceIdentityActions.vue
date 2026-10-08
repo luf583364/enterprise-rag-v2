@@ -60,7 +60,7 @@ async function signOut(): Promise<void> {
   align-items: center;
   gap: 8px;
   padding-left: 16px;
-  border-left: 1px solid var(--dashboard-border, #ebe6dd);
+  border-left: 1px solid var(--dashboard-border, var(--c-border));
 }
 
 button {
@@ -71,7 +71,7 @@ button {
 .account-button,
 .logout-button {
   border-radius: 9px;
-  color: var(--dashboard-text-secondary, #6f746d);
+  color: var(--dashboard-text-secondary, var(--c-text-sub));
   transition:
     background-color 150ms ease,
     border-color 150ms ease,
@@ -106,8 +106,8 @@ button {
   flex: none;
   place-items: center;
   border-radius: 50%;
-  background: #e9f3ee;
-  color: var(--dashboard-primary, #2f6d55);
+  background: var(--c-brand-soft);
+  color: var(--c-brand-link);
   font-size: 12px;
   font-weight: 800;
 }
@@ -121,7 +121,7 @@ button {
 .account-copy strong {
   overflow: hidden;
   max-width: 132px;
-  color: var(--dashboard-text-primary, #20231f);
+  color: var(--dashboard-text-primary, var(--c-text));
   font-size: 12px;
   line-height: 1.3;
   text-overflow: ellipsis;
@@ -131,7 +131,7 @@ button {
 .account-copy small {
   overflow: hidden;
   max-width: 132px;
-  color: var(--dashboard-text-muted, #9b9a92);
+  color: var(--dashboard-text-muted, var(--c-text-muted));
   font-size: 10px;
   line-height: 1.3;
   text-overflow: ellipsis;
@@ -144,26 +144,26 @@ button {
   padding: 0 11px;
   align-items: center;
   gap: 6px;
-  border: 1px solid var(--dashboard-border-strong, #e1ddd3);
-  background: var(--dashboard-surface, #fffefa);
+  border: 1px solid var(--dashboard-border-strong, var(--c-border-strong));
+  background: var(--dashboard-surface, var(--c-surface-soft));
   font-size: 12px;
 }
 
 .icon-button:hover,
 .account-button:hover {
-  background: rgba(47, 109, 85, 0.07);
-  color: var(--dashboard-primary, #2f6d55);
+  background: rgba(var(--c-brand-rgb), 0.07);
+  color: var(--c-brand-link);
 }
 
 .logout-button:hover {
-  border-color: rgba(47, 109, 85, 0.35);
-  color: var(--dashboard-primary, #2f6d55);
+  border-color: rgba(var(--c-brand-rgb), 0.35);
+  color: var(--c-brand-link);
 }
 
 .icon-button:focus-visible,
 .account-button:focus-visible,
 .logout-button:focus-visible {
-  outline: 2px solid rgba(47, 109, 85, 0.42);
+  outline: var(--focus-outline);
   outline-offset: 2px;
 }
 

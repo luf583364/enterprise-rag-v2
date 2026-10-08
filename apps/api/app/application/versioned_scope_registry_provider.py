@@ -10,11 +10,11 @@ from app.domain.agent_run.resolver import EntityReference
 from app.domain.entity_registry.matcher import PublishedEntityMatcher
 from app.domain.entity_registry.execution_bindings import VersionedEntityBindingSnapshot
 from app.domain.entity_registry.models import EntityDraft, EntityRegistrySnapshot
-from app.domain.query_routing.hashing import canonical_sha256
 from app.domain.query_routing.scope_registry_provider import (
     ScopeRegistryContext,
     ScopeRegistryProvider,
     ScopeRegistryVersionUnavailable,
+    source_binding_version as _source_binding_version,
 )
 from app.infrastructure.persistence.sqlite_entity_registry_store import (
     SqliteEntityRegistryStore,
@@ -213,15 +213,6 @@ def _entity_snapshot(release: StoredEntityRegistryRelease) -> EntityRegistrySnap
         return EntityRegistrySnapshot.model_validate(release.snapshot_json)
     except Exception as exc:  # corrupted durable state must never become live scope
         raise VersionedScopeRegistryUnavailable("entity release snapshot is invalid") from exc
-
-
-def _source_binding_version(registry: AgentRunRegistry) -> str:
-    return "source-binding.sha256:" + canonical_sha256(
-        {
-            "sources": [item.model_dump(mode="json") for item in registry.sources],
-            "entities": [item.model_dump(mode="json") for item in registry.entities],
-        }
-    )
 
 
 def _context_key(context: ScopeRegistryContext | None) -> tuple[str, ...] | None:

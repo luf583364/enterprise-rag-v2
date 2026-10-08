@@ -7,7 +7,6 @@ from pydantic import ValidationError
 from app.domain.query_routing.goal_registry import GoalRegistry
 from app.domain.query_routing.query_envelope import DeliveryPreference, RequestedResources
 from app.domain.query_routing.route_plan import (
-    AuthorizedScopeGrantRef,
     ClarificationRequest,
     EvidenceRequirement,
     GoalSpec,
@@ -23,8 +22,17 @@ from app.domain.query_routing.route_plan_validator import (
     RoutePlanValidationError,
     RoutePlanValidator,
 )
+from app.tests.test_authorized_scope_grant import _grant as scope_grant
 
 NOW = datetime(2026, 7, 20, 8, 30, tzinfo=UTC)
+
+
+def _grant():
+    return scope_grant(
+        requested_goal_types=("business.order.lookup", "delivery.report_request"),
+        authorized_goal_types=("business.order.lookup", "delivery.report_request"),
+        authorized_capability_ids=("business_lookup", "report_generation"),
+    )
 
 
 @pytest.fixture
@@ -103,12 +111,7 @@ def _plan(registry: GoalRegistry, *, goals: tuple[GoalSpec, ...] | None = None) 
                 inferred_entity_refs=("entity:order:RD12345678",),
                 derivation="deterministic_slot",
             ),
-            authorized_scope_grant_ref=AuthorizedScopeGrantRef(
-                grant_id="grant-1",
-                grant_version="grant.v1",
-                grant_hash="a" * 64,
-                expires_at=NOW + timedelta(minutes=5),
-            ),
+            authorized_scope_grant_ref=_grant().to_ref(),
             scope_outcome="full",
         ),
         delivery_intent=DeliveryPreference(mode="report", stream=False),
@@ -126,7 +129,7 @@ def _plan(registry: GoalRegistry, *, goals: tuple[GoalSpec, ...] | None = None) 
 def test_valid_composite_plan_has_stable_topological_ordinals(registry: GoalRegistry) -> None:
     plan = _plan(registry)
 
-    validated = RoutePlanValidator(registry).validate(plan)
+    validated = RoutePlanValidator(registry).validate(plan, grant=_grant())
 
     assert validated == plan
     assert validated.goals[1].depends_on_goal_ids == ("goal-order",)
@@ -149,25 +152,27 @@ def test_registry_semantics_fail_closed(
     plan = _plan(registry, goals=(invalid_goal,))
 
     with pytest.raises(RoutePlanValidationError, match=message):
-        RoutePlanValidator(registry).validate(plan)
+        RoutePlanValidator(registry).validate(plan, grant=_grant())
 
 
 def test_unsupported_evidence_kind_is_rejected(registry: GoalRegistry) -> None:
     knowledge_evidence = EvidenceRequirement(
         requirement_id="requirement-wrong-kind",
-        evidence_kind="governed_document",
+        evidence_kind="temporary_attachment",
     )
     invalid_goal = _goal().model_copy(update={"evidence_requirements": (knowledge_evidence,)})
 
     with pytest.raises(RoutePlanValidationError, match="EVIDENCE_KIND_NOT_ALLOWED"):
-        RoutePlanValidator(registry).validate(_plan(registry, goals=(invalid_goal,)))
+        RoutePlanValidator(registry).validate(
+            _plan(registry, goals=(invalid_goal,)), grant=_grant()
+        )
 
 
 def test_proceed_requires_registry_blocking_slot_refs(registry: GoalRegistry) -> None:
     unresolved = _goal(resolved_slot_refs=())
 
     with pytest.raises(RoutePlanValidationError, match="BLOCKING_SLOT_UNRESOLVED"):
-        RoutePlanValidator(registry).validate(_plan(registry, goals=(unresolved,)))
+        RoutePlanValidator(registry).validate(_plan(registry, goals=(unresolved,)), grant=_grant())
 
 
 def test_clarify_carries_unresolved_registry_slots(registry: GoalRegistry) -> None:

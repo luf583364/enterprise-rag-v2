@@ -45,6 +45,7 @@ class SqliteKnowledgeBaseGovernanceStore:
         session_factory: SessionFactory,
         *,
         canonical_organization_id: str,
+        database_source_ids: tuple[str, ...] = (),
     ) -> None:
         organization_id = str(canonical_organization_id or "").strip()
         if not organization_id:
@@ -52,6 +53,7 @@ class SqliteKnowledgeBaseGovernanceStore:
         self._sessions = session_factory
         self._canonical_organization_id = organization_id
         self._roles = RoleStore(session_factory)
+        self._database_source_ids = frozenset(database_source_ids)
 
     def get_knowledge_base(self, kb_id: str) -> KnowledgeBase | None:
         with self._sessions() as session:
@@ -99,13 +101,14 @@ class SqliteKnowledgeBaseGovernanceStore:
             assert updated is not None
             return _to_kb(updated)
 
-    def list_grants(self, kb_id: str) -> tuple[KnowledgeBaseAccessGrant, ...]:
+    def list_grants(
+        self, kb_id: str, *, resource_type: ResourceType = ResourceType.KNOWLEDGE_BASE
+    ) -> tuple[KnowledgeBaseAccessGrant, ...]:
         with self._sessions() as session:
-            if session.get(KnowledgeBaseRow, kb_id) is None:
-                raise KnowledgeBaseNotFoundError()
+            self._validate_resource(session, kb_id, resource_type)
             rows = session.scalars(
                 select(KnowledgeBaseAccessGrantRow)
-                .where(KnowledgeBaseAccessGrantRow.knowledge_base_id == kb_id)
+                .where(_resource_filter(kb_id, resource_type))
                 .order_by(
                     KnowledgeBaseAccessGrantRow.created_at,
                     KnowledgeBaseAccessGrantRow.grant_id,
@@ -124,6 +127,7 @@ class SqliteKnowledgeBaseGovernanceStore:
         valid_from: datetime | None = None,
         valid_until: datetime | None = None,
         grant_reason: str | None = None,
+        resource_type: ResourceType = ResourceType.KNOWLEDGE_BASE,
     ) -> KnowledgeBaseAccessGrant:
         subject_kind = GrantSubjectType(subject_type)
         grant_status = GrantStatus(status)
@@ -135,14 +139,13 @@ class SqliteKnowledgeBaseGovernanceStore:
         reason = _grant_reason(grant_reason, required=subject_kind is GrantSubjectType.USER)
         now = datetime.now(UTC)
         with self._serialized_write() as session:
-            if session.get(KnowledgeBaseRow, kb_id) is None:
-                raise KnowledgeBaseNotFoundError()
+            self._validate_resource(session, kb_id, resource_type)
             self._validate_subject(session, subject_kind, normalized_subject_id)
             row = session.scalars(
                 select(KnowledgeBaseAccessGrantRow).where(
                     KnowledgeBaseAccessGrantRow.subject_type == subject_kind.value,
                     KnowledgeBaseAccessGrantRow.subject_id == normalized_subject_id,
-                    KnowledgeBaseAccessGrantRow.knowledge_base_id == kb_id,
+                    _resource_filter(kb_id, resource_type),
                     KnowledgeBaseAccessGrantRow.capability == GrantCapability.QUERY.value,
                 )
             ).first()
@@ -151,8 +154,13 @@ class SqliteKnowledgeBaseGovernanceStore:
                     grant_id=f"grant-{uuid4()}",
                     subject_type=subject_kind.value,
                     subject_id=normalized_subject_id,
-                    knowledge_base_id=kb_id,
-                    resource_type=ResourceType.KNOWLEDGE_BASE.value,
+                    knowledge_base_id=kb_id
+                    if resource_type is ResourceType.KNOWLEDGE_BASE
+                    else None,
+                    database_source_id=kb_id
+                    if resource_type is ResourceType.DATABASE_SOURCE
+                    else None,
+                    resource_type=resource_type.value,
                     capability=GrantCapability.QUERY.value,
                     status=grant_status.value,
                     valid_from=start,
@@ -220,15 +228,24 @@ class SqliteKnowledgeBaseGovernanceStore:
         status: GrantStatus,
         expected_revision: int,
         actor_id: str,
+        resource_type: ResourceType = ResourceType.KNOWLEDGE_BASE,
     ) -> KnowledgeBaseAccessGrant:
         normalized_actor_id = _required_actor(actor_id)
         grant_status = GrantStatus(status)
         now = datetime.now(UTC)
         with self._serialized_write() as session:
-            if session.get(KnowledgeBaseRow, kb_id) is None:
-                raise KnowledgeBaseNotFoundError()
+            self._validate_resource(session, kb_id, resource_type)
             row = session.get(KnowledgeBaseAccessGrantRow, grant_id)
-            if row is None or row.knowledge_base_id != kb_id:
+            if (
+                row is None
+                or row.resource_type != resource_type.value
+                or (
+                    row.knowledge_base_id
+                    if resource_type is ResourceType.KNOWLEDGE_BASE
+                    else row.database_source_id
+                )
+                != kb_id
+            ):
                 raise KnowledgeBaseGrantNotFoundError()
             previous = _grant_value(row)
             revoked_at = now if grant_status is GrantStatus.REVOKED else None
@@ -237,7 +254,7 @@ class SqliteKnowledgeBaseGovernanceStore:
                 update(KnowledgeBaseAccessGrantRow)
                 .where(
                     KnowledgeBaseAccessGrantRow.grant_id == grant_id,
-                    KnowledgeBaseAccessGrantRow.knowledge_base_id == kb_id,
+                    _resource_filter(kb_id, resource_type),
                     KnowledgeBaseAccessGrantRow.revision == expected_revision,
                 )
                 .values(
@@ -267,6 +284,18 @@ class SqliteKnowledgeBaseGovernanceStore:
                 now=now,
             )
             return _to_grant(updated)
+
+    def _validate_resource(
+        self, session: Session, resource_id: str, resource_type: ResourceType
+    ) -> None:
+        if resource_type is ResourceType.KNOWLEDGE_BASE:
+            if session.get(KnowledgeBaseRow, resource_id) is None:
+                raise KnowledgeBaseNotFoundError()
+        elif resource_type is ResourceType.DATABASE_SOURCE:
+            if resource_id not in self._database_source_ids:
+                raise KnowledgeBaseGovernanceValidationError("database_source_not_registered")
+        else:
+            raise KnowledgeBaseGovernanceValidationError("resource_type_unsupported")
 
     def _validate_subject(
         self,
@@ -313,6 +342,7 @@ class SqliteKnowledgeBaseGovernanceStore:
                 subject_id=row.subject_id,
                 resource_type=row.resource_type,
                 knowledge_base_id=row.knowledge_base_id,
+                database_source_id=row.database_source_id,
                 capability=row.capability,
                 action=action,
                 valid_from=row.valid_from,
@@ -374,6 +404,7 @@ def _to_grant(row: KnowledgeBaseAccessGrantRow) -> KnowledgeBaseAccessGrant:
         subject_type=GrantSubjectType(row.subject_type),
         subject_id=row.subject_id,
         knowledge_base_id=row.knowledge_base_id,
+        database_source_id=row.database_source_id,
         capability=GrantCapability(row.capability),
         status=GrantStatus(row.status),
         revision=row.revision,
@@ -395,6 +426,7 @@ def _grant_value(row: KnowledgeBaseAccessGrantRow) -> dict[str, object]:
         "subject_type": row.subject_type,
         "subject_id": row.subject_id,
         "knowledge_base_id": row.knowledge_base_id,
+        "database_source_id": row.database_source_id,
         "resource_type": row.resource_type,
         "action": row.capability,
         "status": row.status,
@@ -411,6 +443,17 @@ def _as_utc(value: datetime) -> datetime:
     if value.tzinfo is None:
         return value.replace(tzinfo=UTC)
     return value.astimezone(UTC)
+
+
+def _resource_filter(resource_id: str, resource_type: ResourceType):
+    column = (
+        KnowledgeBaseAccessGrantRow.knowledge_base_id
+        if resource_type is ResourceType.KNOWLEDGE_BASE
+        else KnowledgeBaseAccessGrantRow.database_source_id
+    )
+    return (KnowledgeBaseAccessGrantRow.resource_type == resource_type.value) & (
+        column == resource_id
+    )
 
 
 def _optional_as_utc(value: datetime | None) -> datetime | None:

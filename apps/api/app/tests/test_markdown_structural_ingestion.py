@@ -131,8 +131,7 @@ def test_markdown_flag_defaults_off_and_config_mirrors_are_synchronized() -> Non
         (root / "apps/api/config/application.example.yaml").read_text(encoding="utf-8")
     )
     assert example["feature_flags"]["markdown_structural_ingestion"] is False
-    if local is not None:
-        assert local["feature_flags"]["markdown_structural_ingestion"] is True
+    assert local["feature_flags"]["markdown_structural_ingestion"] is True
 
 
 def test_markdown_flag_has_immediate_chinese_control_comment() -> None:

@@ -223,7 +223,7 @@ CitationItemV2
   schema_version = "citation-item.v2"
   citation_id
   evidence_id
-  source_type: "table_fact" | "chunk" | "db_row" | "analytics_snapshot" | "temporary_attachment"
+  source_type: "table_fact" | "chunk" | "db_row" | "analytics_snapshot" | "temporary_attachment" | "public_web"
   file_id
   file_name
   page
@@ -242,6 +242,8 @@ Block -> Claim/DataView -> Evidence ID -> Citation ID -> Source locator
 这是后端唯一映射链。Frontend 只展示，不重新关联。
 
 `temporary_attachment` 只扩展 `source_type`，并使用现有 `file_id` 定位槽承载附件引用。Frontend 必须依据 source type 展示为“上传附件”，不得将其解释为知识库文件。未增加默认 null 字段，因此旧 AnswerView JSON/hash 保持不变。
+
+`public_web` 复用 `file_name=title`、`source_span=url`、`preview_text=snippet/受限正文预览`。执行结果必须把搜索排名保留到 Evidence；直接联网问答只交付排名最高的可用证据，避免内部 Evidence ID 重排改变回答重点。Frontend 只能把它展示为公开网页来源；`PUBLIC_WEB_SNIPPET_ONLY` 等 limitation 必须原样保留，不能把搜索摘要标成网页原文。
 
 ## 6. ArtifactDescriptorV1
 

@@ -25,7 +25,7 @@ withDefaults(
 }
 .tone-info {
   background: var(--console-primary-soft);
-  color: var(--console-primary);
+  color: var(--console-primary-ink);
 }
 .tone-success {
   background: var(--console-success-soft);

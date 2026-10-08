@@ -19,11 +19,13 @@ from app.domain.query_routing.query_envelope import (
     NonEmptyStr,
     RequestedResources,
 )
-from app.domain.query_routing.goal_registry import EvidenceKind, GoalDomain
+from app.domain.query_routing.goal_registry import EvidenceKind, GoalDomain, GoalOutputIntent
 
 ROUTE_PLAN_SCHEMA_VERSION = "route-plan.v1"
 ROUTE_PLAN_V2_SCHEMA_VERSION = "route-plan.v2"
+ROUTE_PLAN_V3_SCHEMA_VERSION = "route-plan.v3"
 AUTHORIZED_SCOPE_GRANT_V2_SCHEMA_VERSION = "authorized-scope-grant.v2"
+AUTHORIZED_SCOPE_GRANT_V3_SCHEMA_VERSION = "authorized-scope-grant.v3"
 REPORT_REQUEST_GOAL_TYPE = "delivery.report_request"
 
 
@@ -125,6 +127,14 @@ class AuthorizedScopeGrantRefV2(AuthorizedScopeGrantRef):
     )
 
 
+class AuthorizedScopeGrantRefV3(AuthorizedScopeGrantRef):
+    """Instance-aware reference; never a legacy execution permission."""
+
+    grant_version: Literal[AUTHORIZED_SCOPE_GRANT_V3_SCHEMA_VERSION] = (
+        AUTHORIZED_SCOPE_GRANT_V3_SCHEMA_VERSION
+    )
+
+
 class RouteScope(ContractModel):
     scope_intent: ScopeIntent
     authorized_scope_grant_ref: AuthorizedScopeGrantRef | None = None
@@ -141,6 +151,10 @@ class RouteScope(ContractModel):
 class RouteScopeV2(RouteScope):
     scope_intent: ScopeIntentV2
     authorized_scope_grant_ref: AuthorizedScopeGrantRefV2 | None = None
+
+
+class RouteScopeV3(RouteScope):
+    authorized_scope_grant_ref: AuthorizedScopeGrantRefV3 | None = None
 
 
 class PolicySummary(ContractModel):
@@ -311,4 +325,77 @@ class RoutePlanV2(RoutePlan):
                 raise ValueError("proceed requires exactly one report request goal")
         if self.disposition == "clarify" and self.scope.scope_outcome == "denied":
             raise ValueError("historical AnalysisOutput authorization denial must reject")
+        return self
+
+
+class RequirementSpanRefV1(ContractModel):
+    start: int = Field(ge=0)
+    end: int = Field(gt=0)
+    text_sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
+
+    @model_validator(mode="after")
+    def _ordered(self) -> "RequirementSpanRefV1":
+        if self.end <= self.start:
+            raise ValueError("requirement span must be non-empty")
+        return self
+
+
+class GoalSubjectRefV1(ContractModel):
+    subject_id: ContractId
+    display_label: NonEmptyStr
+    resolved_entity_ref: ContractId | None = None
+
+
+class GoalConstraintRefV1(ContractModel):
+    kind: Literal["time", "version", "business_identifier", "entity", "comparison_basis"]
+    resolved_ref: ContractId
+    origin_requirement_id: ContractId
+
+
+class GoalSpecV2(GoalSpec):
+    requirement_id: ContractId
+    requirement_span_ref: RequirementSpanRefV1
+    subjects: tuple[GoalSubjectRefV1, ...] = Field(default_factory=tuple, max_length=16)
+    constraint_refs: tuple[GoalConstraintRefV1, ...] = Field(default_factory=tuple, max_length=16)
+    output_intent: GoalOutputIntent
+    blocked_by_requirement_ids: tuple[ContractId, ...] = Field(default_factory=tuple, max_length=32)
+
+
+class UnmappedRequirementRefV1(ContractModel):
+    requirement_id: ContractId
+    ordinal: int = Field(ge=1, le=32)
+    requirement_span_ref: RequirementSpanRefV1
+    safe_reason_code: Literal[
+        "UNREGISTERED_GOAL",
+        "CAPABILITY_NOT_AVAILABLE",
+        "CANCELLED_BY_USER",
+        "SEMANTIC_UNCERTAIN",
+    ]
+    blocked_by_requirement_ids: tuple[ContractId, ...] = Field(default_factory=tuple, max_length=32)
+
+
+class RoutePlanV3(RoutePlan):
+    """Single route graph with one source-backed entry per requirement instance."""
+
+    schema_version: Literal[ROUTE_PLAN_V3_SCHEMA_VERSION] = ROUTE_PLAN_V3_SCHEMA_VERSION
+    goals: tuple[GoalSpecV2, ...] = Field(default_factory=tuple, max_length=32)
+    unmapped_requirements: tuple[UnmappedRequirementRefV1, ...] = Field(
+        default_factory=tuple, max_length=32
+    )
+    scope: RouteScopeV3
+
+    @model_validator(mode="after")
+    def _complete_requirement_ordinals(self) -> "RoutePlanV3":
+        requirements = [*self.goals, *self.unmapped_requirements]
+        if not requirements or len(requirements) > 32:
+            raise ValueError("v3 requires 1-32 requirement instances")
+        ids = [item.requirement_id for item in requirements]
+        if len(ids) != len(set(ids)):
+            raise ValueError("v3 requirement ids must be unique")
+        if sorted(item.ordinal for item in requirements) != list(range(1, len(requirements) + 1)):
+            raise ValueError("v3 requirement ordinals must be contiguous")
+        if self.disposition == "proceed" and any(
+            goal.blocked_by_requirement_ids for goal in self.goals
+        ):
+            raise ValueError("proceed cannot contain a blocked goal")
         return self

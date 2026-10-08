@@ -12,6 +12,8 @@ from typing import Literal
 from pydantic import AliasChoices, Field, SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+from app.domain.network_policy.targets import DestinationPolicy
+
 # repo root = enterprise-rag-v2/ (this file is apps/api/app/core/config.py)
 _REPO_ROOT = Path(__file__).resolve().parents[4]
 PLACEHOLDER_API_KEY = "change_me"
@@ -32,6 +34,13 @@ class FeatureFlags(BaseSettings):
     )
 
     chat_api: bool = False
+    # Versioned model configuration; management does not grant data egress.
+    model_access_v1: bool = False
+    network_modes_v1: bool = False
+    # Per-conversation answer-model selection over the existing controlled
+    # session binding; disabling it returns new requests to the published default.
+    conversation_model_selection: bool = False
+    web_search_v1: bool = False
     # Model-backed concise titles for actor-owned conversations. It reads only
     # the submitted first question, never attachment bytes or business data;
     # disabling it keeps the existing session and chat paths unchanged.
@@ -166,6 +175,8 @@ class FeatureFlags(BaseSettings):
     # data, knowledge bases, or model output; off restores ordinary chat.
     current_time_direct_answer_v1: bool = False
     observability: bool = False
+    # Private, short-lived Fixed E0 evaluation scope proof. Requires ordinary
+    # observability and governed selected scope; off writes no private record.
     # QR-04 typed parent-child lineage. Requires the observability sink; it
     # records only bounded schema/hash/ref/count/reason/status/duration fields.
     trace_lineage: bool = False
@@ -203,6 +214,9 @@ class FeatureFlags(BaseSettings):
     # canonical identity and the existing KB grant authority, never changes
     # normal chat, ScopeGrant, release selection, or owner/shared behavior.
     resource_authorization_v2: bool = False
+    # Explicit super-admin and actor/department QUERY grants for registered
+    # database sources, using the existing resource authorization authority.
+    enterprise_resource_authorization_v1: bool = False
     # Batch 5 runtime truth selector. This is deliberately independent from
     # resource_authorization_v2: the latter enables the V2 control-plane,
     # while this value selects legacy, sidecar shadow, or fail-closed enforce
@@ -216,14 +230,45 @@ class FeatureFlags(BaseSettings):
     # ScopeGrant and the active safe KB catalog; off restores the legacy single
     # kb_id retrieval path without changing authorization, SSE, or citations.
     authorized_resource_routing: bool = False
+    # Multi-KB raw recall followed by one global batch rerank. It requires the
+    # existing authorized resource route, pinned ScopeGrant/Release lineage,
+    # and retains Coverage/Evidence/Citation governance. Off restores per-KB rerank.
+    global_kb_rerank_v1: bool = False
+    # Bind unregistered deterministic record queries to already-authorized
+    # file resources before execution; off restores DB/explicit-file routing.
+    automatic_record_source_binding_v1: bool = False
     # QR-09 actor/session-bound, expiring and bounded clarification state.
     # Off preserves the existing stateless clarification behavior.
     pending_route_state: bool = False
     # QR-11 makes a validated RoutePlan authoritative at the Execution seam.
     # Off is the one-switch rollback to the existing router and execution path.
     route_plan_v1: bool = False
+    # Opt-in v2 multi-goal candidate and document-identity clarification at
+    # the existing QR boundary. It never dispatches v3/v4 plans to Execution.
+    multi_goal_route_entry_v1: bool = False
     # Task 5: bind Goals directly; off preserves the legacy projection seam.
     goal_execution_resolution_v1: bool = False
+    # P5 permits the same PlanExecutor to consume verified v3 Goal node scopes.
+    # Off rejects that method without changing V1/V2 execution or chat routing.
+    multi_goal_execution_v1: bool = False
+    # V3 instance-bound order lookup through the reviewed runtime QueryCatalog.
+    multi_goal_order_lookup_v1: bool = False
+    # Delivery reports reference verified dependency sections; no source access.
+    multi_goal_report_delivery_v1: bool = False
+    # Persist only verified dependency reports as scoped immutable HTML artifacts.
+    multi_goal_report_artifact_v1: bool = False
+    # Seal reviewed per-document business dates to a KB Release sidecar; off
+    # refuses date submissions and keeps Goal Evidence freshness unknown.
+    kb_business_date_review_v1: bool = False
+    # Reviewed document topics are sealed to the same active KB Release;
+    # off keeps ordinary subject attribution unknown.
+    kb_document_topics_v1: bool = False
+    # Full active-Release document catalog through the existing Goal executor.
+    # Requires reviewed topics for subject filtering; off removes this tool.
+    kb_document_catalog_goal_v1: bool = False
+    # Exact active KB revision bytes for complete TXT/Markdown Goal summaries;
+    # off removes the tool. Evidence still requires reviewed business dates.
+    kb_document_full_text_goal_v1: bool = False
     # AN-05 publishes a framework-neutral AnalysisDirective from governed
     # RoutePlan semantics. It never reads Evidence or changes Legacy delivery;
     # off removes the adjacent Routing artifact and keeps the AN-04 fallback.
@@ -247,6 +292,15 @@ class FeatureFlags(BaseSettings):
     # restoring the retired legacy document-answer path. Independent DB,
     # business, hybrid and report capabilities keep their own feature gates.
     document_rag_primary_v1: bool = False
+    # Evidence-bound knowledge synthesis through the existing Analysis ports.
+    # Off retains the deterministic excerpt strategy and the same data controls.
+    knowledge_semantic_analysis_v1: bool = False
+    # Registered DB records execute with a pinned grant and enter formal
+    # Evidence/Analysis/Delivery; no raw DB answer is published by this path.
+    governed_record_lookup_v1: bool = False
+    # One governed DAG combines an exact registered order lookup and selected
+    # knowledge retrieval, followed by one Evidence/Analysis/Delivery result.
+    governed_knowledge_record_composite_v1: bool = False
     ui: bool = False
     # Read-only, database-backed knowledge-base operations snapshot. It never
     # grants retrieval scope or mutates an index; off makes the console fail
@@ -275,6 +329,9 @@ class FeatureFlags(BaseSettings):
     # Bind the selected 1–3 KBs, pinned releases and current access checks to
     # the existing knowledge Skill plan. Off restores the fixed single-KB path.
     skill_knowledge_selected_scope_v1: bool = False
+    # Compile one request-level node for selected multi-KB knowledge questions.
+    # Requires the governed selected scope; off retains the old per-KB nodes.
+    skill_multi_kb_retrieval_v1: bool = False
     # P3 read-only TaskProgress projection. It reads sealed AgentRun facts only
     # and cannot schedule work, resume a run, or expose Tool payloads.
     task_progress_view_v1: bool = False
@@ -295,6 +352,56 @@ class FeatureFlags(BaseSettings):
         dependency construction.
         """
 
+        if self.enterprise_resource_authorization_v1 and (
+            not self.resource_authorization_v2
+            or self.resource_authorization_runtime_mode != "enforce"
+        ):
+            raise ValueError(
+                "FF_V2_ENTERPRISE_RESOURCE_AUTHORIZATION_V1 requires "
+                "FF_V2_RESOURCE_AUTHORIZATION_V2 and enforce mode"
+            )
+        if self.global_kb_rerank_v1 and not self.authorized_resource_routing:
+            raise ValueError("FF_V2_GLOBAL_KB_RERANK_V1 requires FF_V2_AUTHORIZED_RESOURCE_ROUTING")
+        if self.knowledge_semantic_analysis_v1 and not (
+            self.document_rag_primary_v1 and self.analysis_directive_v1
+        ):
+            raise ValueError(
+                "FF_V2_KNOWLEDGE_SEMANTIC_ANALYSIS_V1 requires "
+                "FF_V2_DOCUMENT_RAG_PRIMARY_V1 and FF_V2_ANALYSIS_DIRECTIVE_V1"
+            )
+        if self.governed_record_lookup_v1:
+            missing = tuple(
+                name
+                for name, enabled in (
+                    (
+                        "enterprise_resource_authorization_v1",
+                        self.enterprise_resource_authorization_v1,
+                    ),
+                    ("query_envelope_v1", self.query_envelope_v1),
+                    ("route_plan_v1", self.route_plan_v1),
+                    ("analysis_directive_v1", self.analysis_directive_v1),
+                    ("delivery_view_model_v1", self.delivery_view_model_v1),
+                )
+                if not enabled
+            )
+            if missing:
+                raise ValueError("FF_V2_GOVERNED_RECORD_LOOKUP_V1 requires " + ",".join(missing))
+        if self.governed_knowledge_record_composite_v1:
+            missing = tuple(
+                name
+                for name, enabled in (
+                    ("governed_record_lookup_v1", self.governed_record_lookup_v1),
+                    ("knowledge_semantic_analysis_v1", self.knowledge_semantic_analysis_v1),
+                    ("goal_execution_resolution_v1", self.goal_execution_resolution_v1),
+                    ("authorized_resource_routing", self.authorized_resource_routing),
+                    ("knowledge_base_snapshot_pinning", self.knowledge_base_snapshot_pinning),
+                )
+                if not enabled
+            )
+            if missing:
+                raise ValueError(
+                    "FF_V2_GOVERNED_KNOWLEDGE_RECORD_COMPOSITE_V1 requires " + ",".join(missing)
+                )
         if (
             self.resource_authorization_runtime_mode != "legacy"
             and not self.resource_authorization_v2
@@ -342,6 +449,21 @@ class FeatureFlags(BaseSettings):
             raise ValueError(
                 "FF_V2_SKILL_KNOWLEDGE_SELECTED_SCOPE_V1 requires FF_V2_SKILL_FIXED_E0_CHAT_PRIMARY_V1"
             )
+        if self.skill_multi_kb_retrieval_v1:
+            missing = tuple(
+                name
+                for name, enabled in (
+                    (
+                        "FF_V2_SKILL_KNOWLEDGE_SELECTED_SCOPE_V1",
+                        self.skill_knowledge_selected_scope_v1,
+                    ),
+                    ("FF_V2_AUTHORIZED_SCOPE_GRANT", self.authorized_scope_grant),
+                    ("FF_V2_KNOWLEDGE_BASE_SNAPSHOT_PINNING", self.knowledge_base_snapshot_pinning),
+                )
+                if not enabled
+            )
+            if missing:
+                raise ValueError("FF_V2_SKILL_MULTI_KB_RETRIEVAL_V1 requires " + ",".join(missing))
         if self.skill_fixed_e0_chat_primary_v1:
             missing = tuple(
                 name
@@ -371,6 +493,21 @@ class FeatureFlags(BaseSettings):
             or self.chat_attachment_targeted_retrieval_v1
         ):
             raise ValueError("FF_V2_EXECUTION_PROGRESS_SSE_V1 requires a governed chat primary")
+        if self.multi_goal_route_entry_v1:
+            missing = [
+                name
+                for name in (
+                    "query_envelope_v1",
+                    "goal_routing_v1",
+                    "authorized_scope_grant",
+                    "route_plan_v1",
+                    "pending_route_state",
+                    "knowledge_base_snapshot_pinning",
+                )
+                if not getattr(self, name)
+            ]
+            if missing:
+                raise ValueError("FF_V2_MULTI_GOAL_ROUTE_ENTRY_V1 requires " + ",".join(missing))
         if self.goal_execution_resolution_v1:
             missing = [
                 name
@@ -384,6 +521,49 @@ class FeatureFlags(BaseSettings):
             ]
             if missing:
                 raise ValueError("FF_V2_GOAL_EXECUTION_RESOLUTION_V1 requires " + ",".join(missing))
+        if self.multi_goal_execution_v1 and not (
+            self.multi_goal_route_entry_v1 and self.goal_execution_resolution_v1
+        ):
+            raise ValueError(
+                "FF_V2_MULTI_GOAL_EXECUTION_V1 requires multi_goal_route_entry_v1 "
+                "and goal_execution_resolution_v1"
+            )
+        if self.kb_business_date_review_v1 and not self.knowledge_base_release_pipeline:
+            raise ValueError(
+                "FF_V2_KB_BUSINESS_DATE_REVIEW_V1 requires knowledge_base_release_pipeline"
+            )
+        if self.multi_goal_report_delivery_v1 and not self.multi_goal_execution_v1:
+            raise ValueError("FF_V2_MULTI_GOAL_REPORT_DELIVERY_V1 requires multi_goal_execution_v1")
+        if self.multi_goal_report_artifact_v1 and not (
+            self.multi_goal_execution_v1 and self.multi_goal_report_delivery_v1
+        ):
+            raise ValueError(
+                "FF_V2_MULTI_GOAL_REPORT_ARTIFACT_V1 requires multi_goal_execution_v1 "
+                "and multi_goal_report_delivery_v1"
+            )
+        if self.multi_goal_order_lookup_v1 and not (
+            self.multi_goal_execution_v1 and self.governed_record_lookup_v1
+        ):
+            raise ValueError(
+                "FF_V2_MULTI_GOAL_ORDER_LOOKUP_V1 requires multi_goal_execution_v1 "
+                "and governed_record_lookup_v1"
+            )
+        if self.kb_document_topics_v1 and not self.knowledge_base_release_pipeline:
+            raise ValueError("FF_V2_KB_DOCUMENT_TOPICS_V1 requires knowledge_base_release_pipeline")
+        if self.kb_document_catalog_goal_v1 and not (
+            self.multi_goal_execution_v1 and self.kb_document_topics_v1
+        ):
+            raise ValueError(
+                "FF_V2_KB_DOCUMENT_CATALOG_GOAL_V1 requires multi_goal_execution_v1 "
+                "and kb_document_topics_v1"
+            )
+        if self.kb_document_full_text_goal_v1 and not (
+            self.multi_goal_execution_v1 and self.kb_business_date_review_v1
+        ):
+            raise ValueError(
+                "FF_V2_KB_DOCUMENT_FULL_TEXT_GOAL_V1 requires multi_goal_execution_v1 "
+                "and kb_business_date_review_v1"
+            )
         if self.governed_standard_reports_v1:
             missing = tuple(
                 name
@@ -469,6 +649,9 @@ class Settings(BaseSettings):
     # Canonical single-organization subject used by knowledge-base QUERY
     # grants. It is server-owned and is never accepted from an API payload.
     canonical_organization_id: str = "organization-default"
+    model_access_encryption_key: SecretStr = Field(default=SecretStr(""), exclude=True)
+    model_access_encryption_key_id: str = "model-access-key-v1"
+    model_access_destinations: tuple[DestinationPolicy, ...] = Field(default=(), max_length=64)
     # QR-03 is inert unless the feature flag is also enabled. Shadow compares
     # safe projections while keeping client history authoritative; primary
     # makes the owned server session the only context source and writer.
@@ -489,6 +672,7 @@ class Settings(BaseSettings):
     # values; records are sanitized before writing.
     observability_log_dir: str = (_REPO_ROOT / "logs" / "query_log").as_posix()
     observability_retention_days: int = 30
+    # Server-owned evaluation window, inert unless the private-record flag is on.
     # P3-3: release manifests (scripts/release/snapshot.py writes here; GET
     # /api/admin/releases only ever reads). No secrets — hashes only.
     release_manifest_dir: str = (_REPO_ROOT / "data" / "releases").as_posix()

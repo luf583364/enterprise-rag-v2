@@ -91,8 +91,9 @@ class _Store:
         self.comparison = comparison
         self.error = error
 
-    def resolve(self, *, actor_id: str):
+    def resolve(self, *, actor_id: str, evaluated_at=None):
         assert actor_id == "actor-batch5"
+        del evaluated_at
         if self.error is not None:
             raise self.error
         return self.result
@@ -233,6 +234,75 @@ def test_enforce_fails_closed_for_stale_or_unavailable_v2_state() -> None:
         unavailable.decorate(envelope=_envelope(), grant=base, issued_at=NOW)
 
 
+@pytest.mark.parametrize(
+    ("goal", "capability", "source", "attachment_refs"),
+    [
+        ("business.order.lookup", "business_lookup", "database-sales", ()),
+        ("business.analytics", "descriptive_analytics", "database-sales", ()),
+        (
+            "attachment.full_text.analyze",
+            "attachment_full_text_analysis",
+            "temporary-attachment",
+            ("upload-1",),
+        ),
+        ("conversation.respond", "conversation", None, ()),
+    ],
+)
+def test_knowledge_capability_does_not_erase_independent_authorized_work(
+    goal: str, capability: str, source: str | None, attachment_refs: tuple[str, ...]
+) -> None:
+    base = _grant().model_copy(
+        update={
+            "requested_goal_types": (goal,),
+            "authorized_goal_types": (goal,),
+            "authorized_capability_ids": (capability,),
+            "authorized_source_ids": (source,) if source is not None else (),
+            "knowledge_base_ids": (),
+            "attachment_refs": attachment_refs,
+        }
+    )
+    decorated = (
+        ResourceAuthorizationRuntimeService(
+            mode="enforce",
+            authorization_store=_Store(result=_result()),
+            authorization_context_reader=_Formal(),
+        )
+        .decorate(envelope=_envelope(), grant=base, issued_at=NOW)
+        .grant
+    )
+
+    assert decorated.scope_outcome == "full"
+    assert decorated.authorized_goal_types == base.authorized_goal_types
+    assert decorated.authorized_capability_ids == base.authorized_capability_ids
+    assert decorated.authorized_source_ids == base.authorized_source_ids
+    assert decorated.attachment_refs == base.attachment_refs
+    assert decorated.knowledge_query_capability_granted is False
+    assert decorated.knowledge_base_ids == ()
+
+
+def test_file_record_lookup_still_requires_knowledge_query_capability() -> None:
+    base = _grant().model_copy(
+        update={
+            "requested_goal_types": ("business.order.lookup",),
+            "authorized_goal_types": ("business.order.lookup",),
+            "authorized_capability_ids": ("business_lookup", "knowledge_search"),
+        }
+    )
+    decorated = (
+        ResourceAuthorizationRuntimeService(
+            mode="enforce",
+            authorization_store=_Store(result=_result()),
+            authorization_context_reader=_Formal(),
+        )
+        .decorate(envelope=_envelope(), grant=base, issued_at=NOW)
+        .grant
+    )
+
+    assert decorated.scope_outcome == "denied"
+    assert decorated.denied_reason_codes == ("KNOWLEDGE_QUERY_CAPABILITY_DENIED",)
+    assert decorated.authorized_source_ids == ()
+
+
 def test_scope_grant_refs_bind_authorization_revision_and_revalidation_time() -> None:
     revalidate_at = NOW + timedelta(minutes=2)
     grant = _grant().model_copy(
@@ -284,3 +354,43 @@ def test_enforce_registry_projects_only_v2_resources_and_formal_capability() -> 
     )
     with pytest.raises(ScopeRegistryVersionUnavailable, match="authorization revision changed"):
         provider.snapshot(stale)
+
+
+def test_enforce_registry_projects_web_search_only_from_formal_permission() -> None:
+    base = AgentRunRegistry(
+        roles={"analyst": RolePolicy(capabilities={"web.search"})},
+        sources=[
+            SourceRegistration(
+                source_id="public_web_bing",
+                source_type="public_web",
+                status="enabled",
+                capabilities=frozenset({"web_search"}),
+            )
+        ],
+    )
+    context = ScopeRegistryContext(
+        actor_id="actor-batch5",
+        role="analyst",
+        workspace_preference="auto",
+        authorization_revision=7,
+        auth_session_id="session-batch5",
+        identity_version="identity-batch5",
+    )
+
+    denied = V2GrantBackedKnowledgeScopeRegistryProvider(
+        base_registry=base,
+        knowledge_registry=_KnowledgeRegistry(),
+        authorization_store=_Store(result=_result()),
+        authorization_context_reader=_Formal(),
+        enterprise_resource_authorization_enabled=True,
+    ).snapshot(context)
+    allowed = V2GrantBackedKnowledgeScopeRegistryProvider(
+        base_registry=base,
+        knowledge_registry=_KnowledgeRegistry(),
+        authorization_store=_Store(result=_result()),
+        authorization_context_reader=_Formal("network.web_search.use"),
+        enterprise_resource_authorization_enabled=True,
+    ).snapshot(context)
+
+    assert "web.search" not in denied.authorization_for("analyst").allowed_capabilities
+    assert "web.search" in allowed.authorization_for("analyst").allowed_capabilities

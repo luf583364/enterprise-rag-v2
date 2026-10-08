@@ -160,7 +160,7 @@ onBeforeUnmount(() => {
   --console-purple: #78628f;
   --console-purple-soft: #f0ebf5;
   min-height: 100%;
-  background: linear-gradient(180deg, rgba(47, 109, 85, 0.05), transparent 260px), var(--c-bg);
+  background: linear-gradient(180deg, rgba(var(--c-brand-rgb), 0.05), transparent 260px), var(--c-bg);
   padding-bottom: 154px;
 }
 
@@ -188,7 +188,7 @@ onBeforeUnmount(() => {
   display: flex;
   align-items: center;
   gap: 7px;
-  color: var(--c-brand);
+  color: var(--c-brand-link);
   font-size: 11px;
   font-weight: 850;
   letter-spacing: 0.11em;
@@ -227,7 +227,7 @@ onBeforeUnmount(() => {
 .business-hero nav a:hover,
 .business-hero nav .is-current {
   background: var(--c-brand-soft);
-  color: var(--c-brand);
+  color: var(--c-brand-link);
   text-decoration: none;
 }
 
@@ -242,7 +242,7 @@ onBeforeUnmount(() => {
   max-height: 330px;
   border: 1px solid var(--c-border);
   border-radius: 14px;
-  background: rgba(255, 255, 255, 0.58);
+  background: color-mix(in srgb, var(--c-surface) 58%, transparent);
   overflow: hidden;
 }
 
@@ -260,9 +260,9 @@ onBeforeUnmount(() => {
   gap: 7px;
   width: min(calc(100% - 2 * var(--workspace-pad-x)), var(--workspace-readable));
   margin: 0 auto 18px;
-  border: 1px solid rgba(47, 109, 85, 0.2);
+  border: 1px solid rgba(var(--c-brand-rgb), 0.2);
   border-radius: 16px;
-  background: rgba(255, 254, 250, 0.94);
+  background: color-mix(in srgb, var(--c-surface) 94%, transparent);
   box-shadow: 0 20px 56px rgba(31, 31, 26, 0.16);
   padding: 13px 14px 9px;
   backdrop-filter: blur(16px);
@@ -272,7 +272,7 @@ onBeforeUnmount(() => {
   display: flex;
   align-items: center;
   gap: 7px;
-  color: var(--c-brand);
+  color: var(--c-brand-link);
   font-size: 12px;
   font-weight: 800;
 }
@@ -305,7 +305,7 @@ onBeforeUnmount(() => {
   border: 0;
   border-radius: 12px;
   background: var(--c-brand);
-  color: #fff;
+  color: var(--c-on-brand);
 }
 
 .business-composer button:hover:not(:disabled) {

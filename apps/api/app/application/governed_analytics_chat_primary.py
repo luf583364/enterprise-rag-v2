@@ -88,7 +88,7 @@ from app.domain.agent_run.state_v4 import AgentRunStateV4
 from app.domain.agent_run.versioned_refs import RuntimeLineageRefV1, VersionedArtifactRefV1
 from app.domain.db.catalog import QueryCatalog, build_lf_request_analytics_catalog
 from app.domain.query_routing.hashing import canonical_sha256
-from app.domain.query_routing.query_envelope import QueryEnvelope, QueryEnvelopeV2
+from app.domain.query_routing.query_envelope import QueryEnvelope, has_historical_analysis_ref
 from app.domain.query_routing.route_plan import RoutePlan, RoutePlanV2
 from app.domain.query_routing.scope_grant import AuthorizedScopeGrantV2
 from app.domain.reporting.snapshot_v3 import (
@@ -239,7 +239,7 @@ class GovernedAnalyticsChatPrimary:
             route_plan=route_plan,
         )
         if report_ingress.target == "governed_v4":
-            if isinstance(query_envelope, QueryEnvelopeV2):
+            if has_historical_analysis_ref(query_envelope):
                 if (
                     self._ad_hoc_reports is None
                     or not isinstance(route_plan, RoutePlanV2)

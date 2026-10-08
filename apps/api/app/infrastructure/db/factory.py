@@ -6,7 +6,13 @@ import logging
 
 from app.core.app_config import AppConfig, DatabaseSlotConfig, get_app_config
 from app.core.config import Settings
-from app.domain.db.executor import InMemorySqlExecutor, RoutingSqlExecutor, SqlExecutor
+from app.domain.db.executor import (
+    InMemorySqlExecutor,
+    RoutingSqlExecutor,
+    SqlExecutor,
+    UnavailableGovernedSqlExecutor,
+)
+from app.domain.db.access import supports_governed_database_execution
 from app.domain.db.catalog import QueryCatalog, build_query_catalog
 from app.infrastructure.db.mysql_executor import MySqlConfig, MySqlSqlExecutor
 from app.infrastructure.db.oracle_executor import OracleConfig, OracleSqlExecutor
@@ -40,6 +46,12 @@ def build_sql_executor(
             continue
         if not database.is_complete:
             logger.warning("database slot %s enabled but incomplete; skipping", slot)
+            continue
+        if (
+            settings.flags.enterprise_resource_authorization_v1
+            and not supports_governed_database_execution(database.driver)
+        ):
+            executors[slot] = UnavailableGovernedSqlExecutor()
             continue
         executors[slot] = _build_executor(
             _resolve_database_password(database, provider), active_query_catalog

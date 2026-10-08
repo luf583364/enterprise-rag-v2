@@ -157,6 +157,22 @@ def test_auto_without_selected_resource_keeps_semantic_strategy_replaceable() ->
     assert decision.constraint == "semantic"
 
 
+def test_auto_introduction_uses_governed_knowledge_route() -> None:
+    query = "介绍一下东华能源"
+
+    decision = SelectionAwareRoutingPolicy().decide(
+        packet=_packet(query),
+        envelope=_envelope(
+            query,
+            workspace="auto",
+            resources=RequestedResources(selection_mode="all_authorized"),
+        ),
+    )
+
+    assert decision.constraint == "knowledge"
+    assert decision.reason_code == "INTRODUCTION_KNOWLEDGE_QUERY"
+
+
 def test_auto_with_selected_document_honors_explicit_resource_scope() -> None:
     query = "总结这个文件"
 

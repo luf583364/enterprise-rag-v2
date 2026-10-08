@@ -26,6 +26,7 @@ from app.domain.knowledge_base.releases import (
     validate_release_bindings,
 )
 from app.domain.knowledge_base.snapshots import (
+    AuthorizedDocumentIdentityV1,
     AuthorizedKnowledgeBaseCatalogSnapshot,
     KnowledgeBaseSnapshotRef,
 )
@@ -84,6 +85,7 @@ class AuthorizedKnowledgeBaseSnapshotCapture:
 
     snapshot: AuthorizedKnowledgeBaseCatalogSnapshot
     routing_metadata: tuple[AuthorizedKnowledgeBaseRoutingMetadata, ...]
+    document_identities: tuple[AuthorizedDocumentIdentityV1, ...] = ()
 
 
 class AuthorizedKnowledgeBaseSnapshotService:
@@ -106,6 +108,7 @@ class AuthorizedKnowledgeBaseSnapshotService:
         grant: AuthorizedScopeGrant,
         retrieval_target_ids: tuple[str, ...],
         allow_structured_business_lookup: bool = False,
+        include_document_identities: bool = False,
     ) -> AuthorizedKnowledgeBaseSnapshotCapture:
         self._require_grant(
             request_id=request_id,
@@ -143,10 +146,28 @@ class AuthorizedKnowledgeBaseSnapshotService:
 
         refs: list[KnowledgeBaseSnapshotRef] = []
         metadata: list[AuthorizedKnowledgeBaseRoutingMetadata] = []
+        document_identities: list[AuthorizedDocumentIdentityV1] = []
         for kb_id in requested_ids:
-            ref, routing = validate_authorized_knowledge_base_snapshot_record(by_id[kb_id])
+            record = by_id[kb_id]
+            ref, routing = validate_authorized_knowledge_base_snapshot_record(record)
             refs.append(ref)
             metadata.append(routing)
+            if include_document_identities:
+                for item in record.content_version.manifest:
+                    if not item.enabled or (
+                        grant.document_ids and item.document_id not in grant.document_ids
+                    ):
+                        continue
+                    document_identities.append(
+                        AuthorizedDocumentIdentityV1(
+                            kb_id=kb_id,
+                            release_id=ref.release_id,
+                            document_id=item.document_id,
+                            revision_id=item.revision_id,
+                            content_hash=item.content_hash,
+                            display_name=item.display_name,
+                        )
+                    )
 
         snapshot_id = (
             "kb-snapshot-"
@@ -177,6 +198,7 @@ class AuthorizedKnowledgeBaseSnapshotService:
         return AuthorizedKnowledgeBaseSnapshotCapture(
             snapshot=snapshot,
             routing_metadata=tuple(metadata),
+            document_identities=tuple(document_identities),
         )
 
     @staticmethod

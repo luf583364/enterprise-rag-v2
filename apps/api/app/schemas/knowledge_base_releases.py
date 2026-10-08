@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import date, datetime
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
@@ -97,6 +97,8 @@ class PublishKnowledgeBaseProfileVersionBody(_Request):
 class BuildKnowledgeBaseCandidateIndexesBody(_Request):
     content_version_id: str = Field(min_length=1, max_length=256)
     expected_content_manifest_hash: str = Field(pattern=r"^[0-9a-f]{64}$")
+    model_access_snapshot_id: str = Field(min_length=1, max_length=256)
+    network_mode: Literal["intranet", "connected"]
     expected_active_release_id: str | None = Field(max_length=256)
     expected_row_version: int = Field(ge=0)
 
@@ -127,13 +129,35 @@ class FirstReleaseProfileBody(_Request):
         return value
 
 
+class PublishDocumentBusinessDateBody(_Request):
+    document_id: str = Field(min_length=1, max_length=256)
+    revision_id: str = Field(min_length=1, max_length=256)
+    content_hash: str = Field(pattern=r"^[0-9a-f]{64}$")
+    effective_date: date
+
+
+class PublishDocumentTopicsBody(_Request):
+    document_id: str = Field(min_length=1, max_length=256)
+    revision_id: str = Field(min_length=1, max_length=256)
+    content_hash: str = Field(pattern=r"^[0-9a-f]{64}$")
+    topics: tuple[str, ...] = Field(min_length=1, max_length=32)
+
+
 class PublishKnowledgeBaseBody(_Request):
     expected_active_release_id: str | None = Field(max_length=256)
     expected_row_version: int = Field(ge=0)
     expected_content_version_id: str = Field(min_length=1, max_length=256)
     expected_content_manifest_hash: str = Field(pattern=r"^[0-9a-f]{64}$")
+    model_access_snapshot_id: str = Field(min_length=1, max_length=256)
+    network_mode: Literal["intranet", "connected"]
     reason: str = Field(min_length=1, max_length=512)
     first_release_profile: FirstReleaseProfileBody | None = None
+    business_dates: tuple[PublishDocumentBusinessDateBody, ...] = Field(
+        default_factory=tuple, max_length=1_000
+    )
+    document_topics: tuple[PublishDocumentTopicsBody, ...] = Field(
+        default_factory=tuple, max_length=1_000
+    )
 
 
 class ImportLegacyKnowledgeBaseFilesBody(_Request):

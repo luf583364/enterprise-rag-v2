@@ -23,8 +23,9 @@ import type {
   BusinessRequestDiagnostics,
   BusinessSourceMetadata,
 } from "@shared/business";
-import type { RoutingPreference } from "@shared/workspace-routing";
 import type { RequestedAnalysisOutputRefV2 } from "@shared/chat";
+import type { AnswerViewModel } from "@shared/answer-view-model";
+import type { SessionNetworkBindingV1 } from "@shared/networkPolicy";
 
 const CHAT_ENDPOINT = "/api/chat" as const;
 const SESSION_MEMORY_INGRESS_CODES = new Set([
@@ -94,7 +95,6 @@ export interface BusinessTurnRequest {
   message: string;
   sessionId: string;
   history: ChatTurn[];
-  routingPreference?: RoutingPreference;
   /** Required only when the server owns the conversation memory. */
   clientCorrelationId?: string;
   /** Server-issued session revision used to reject stale concurrent turns. */
@@ -104,6 +104,7 @@ export interface BusinessTurnRequest {
   attachmentAnalysisRefresh?: boolean;
   clarificationResume?: ClarificationResume;
   requestedAnalysisOutputRef?: RequestedAnalysisOutputRefV2;
+  networkBinding?: SessionNetworkBindingV1;
 }
 
 export interface BusinessTurnOptions {
@@ -149,7 +150,8 @@ async function runChatTurn(
         session_id: request.sessionId,
         history: request.history,
         stream: true,
-        workspace_mode: workspacePreference(request.routingPreference),
+        workspace_mode: "auto",
+        execution_progress_version: "execution-task-progress.v2",
         client_correlation_id: request.clientCorrelationId,
         expected_session_revision: request.expectedSessionRevision,
         attachment_refs: request.attachmentRefs ?? [],
@@ -157,6 +159,11 @@ async function runChatTurn(
         clarification_resume: request.clarificationResume,
         delivery_preference: request.requestedAnalysisOutputRef ? "report" : "answer",
         requested_analysis_output_ref: request.requestedAnalysisOutputRef,
+        ...(request.networkBinding ? {
+          network_contract_version: "network-policy.v1" as const,
+          answer_method: request.networkBinding.answer_method,
+          expected_network_binding_revision: request.networkBinding.revision,
+        } : {}),
       },
       {
         apiKey: options.apiKey,
@@ -188,10 +195,15 @@ async function runChatTurn(
     const capability = chatCapability(request.message, table, warnings);
     const terminalError = errors.at(-1) ?? null;
     const answerView = [...events].reverse().find((event) => event.type === "answer_view");
-    const responseStatus = terminalError || answerView?.view_model.status === "failed"
+    const terminalRoute = [...events].reverse().find((event) => event.type === "route");
+    const routeRejected = terminalRoute?.flags.route_plan_disposition === "reject";
+    const responseStatus = terminalError
       ? "failed"
-      : chatStatus(capability, table, warnings, Boolean(answerView &&
-        ["ready", "partial"].includes(answerView.view_model.status)));
+      : routeRejected
+        ? terminalRoute.terminal_stage === "authorization" ? "permission_denied" : "failed"
+        : answerView && ["refused", "failed"].includes(answerView.view_model.status)
+          ? "failed"
+          : chatStatus(capability, table, warnings, answerView?.view_model);
     return {
       kind: table ? "lookup" : "text",
       capability,
@@ -217,7 +229,7 @@ async function runChatTurn(
         endpoint: CHAT_ENDPOINT,
         http_status: status,
         latency_ms: serverLatency || elapsed(startedAt),
-        error_code: terminalError?.code ?? warnings[0]?.code ?? null,
+        error_code: terminalError?.code ?? (routeRejected ? terminalRoute.reason : warnings[0]?.code) ?? null,
       },
       raw_response: { events },
       citations,
@@ -255,14 +267,18 @@ function chatStatus(
   capability: BusinessCapability,
   table: TableEvent | null,
   warnings: WarningEvent[],
-  hasAnswerView = false,
+  answerView?: AnswerViewModel,
 ): BusinessExecutionStatus {
+  const hasAnswerView = Boolean(answerView && ["ready", "partial"].includes(answerView.status));
   const warningStatus = statusFromWarnings(
     warnings.map((warning) => warning.code),
     Boolean(table) || hasAnswerView,
   );
   if (warningStatus !== "success") return warningStatus;
-  if (capability === "business_lookup" && !table) return "no_data";
+  if (capability === "business_lookup" && !table && !(hasAnswerView &&
+      answerView?.blocks.some((block) => block.kind === "data_table" && block.rows.length > 0))) {
+    return "no_data";
+  }
   return "success";
 }
 
@@ -305,9 +321,7 @@ function failurePayload(
       endpoint,
       status,
       startedAt,
-      executionStatus === "permission_denied"
-        ? "permission_denied"
-        : ingressCode ?? "request_failed",
+      ingressCode ?? (executionStatus === "permission_denied" ? "permission_denied" : "request_failed"),
     ),
     raw_response: {
       error: error instanceof Error ? error.message : String(error),
@@ -328,19 +342,13 @@ function chatIngressErrorCode(error: unknown): string | null {
     const detail = (parsed as { detail?: unknown }).detail;
     if (!detail || typeof detail !== "object") return null;
     const code = (detail as { code?: unknown }).code;
-    return typeof code === "string" && SESSION_MEMORY_INGRESS_CODES.has(code)
+    return typeof code === "string" && (SESSION_MEMORY_INGRESS_CODES.has(code) ||
+      /^(network_|egress_|source_|purpose_model_|sensitive_input_|required_audit_|revision_conflict$)/.test(code))
       ? code
       : null;
   } catch {
     return null;
   }
-}
-
-function workspacePreference(
-  preference: RoutingPreference | undefined,
-): "auto" | "knowledge" | "business" {
-  if (preference === "analytics") return "business";
-  return preference ?? "auto";
 }
 
 function tableSource(table: TableEvent): BusinessSourceMetadata {

@@ -195,14 +195,19 @@ class IngestionService:
                 )
 
             target_collection = collection or self._resolve_collection(job.kb_id)
-            query_collection = (
-                self._query_collection_resolver(job.kb_id)
-                if self._query_collection_resolver is not None
-                else target_collection
-            )
-            should_publish_facts = (
-                target_collection == query_collection if publish_facts is None else publish_facts
-            )
+            if publish_facts is None:
+                query_collection = (
+                    self._query_collection_resolver(job.kb_id)
+                    if self._query_collection_resolver is not None
+                    else target_collection
+                )
+                should_publish_facts = target_collection == query_collection
+            else:
+                # Candidate rebuilds explicitly publish into an isolated collection.
+                # Resolving the live query collection here would compare the old
+                # active embedding space with the candidate provider before switch.
+                query_collection = target_collection
+                should_publish_facts = publish_facts
             publication = self._index_publisher.publish(
                 collection=target_collection,
                 kb_id=job.kb_id,
@@ -226,7 +231,7 @@ class IngestionService:
             )
             terminal_status = (
                 IngestionStatus.ready
-                if verification.verified_collection == query_collection
+                if should_publish_facts and verification.verified_collection == query_collection
                 else IngestionStatus.pending_activation
             )
             job.transition_to(terminal_status)

@@ -15,6 +15,8 @@ type PageState = {
   loadPage: () => Promise<void>;
   actorFilter: { value: string };
   search: { value: string };
+  records: { value: QueryLogRecord[] };
+  requestQueue: { value: QueryLogRecord[] };
 };
 async function settle() { for (let index = 0; index < 8; index++) await nextTick(); }
 async function renderPage(interact?: (state: PageState) => Promise<void>) {
@@ -35,6 +37,9 @@ async function renderPage(interact?: (state: PageState) => Promise<void>) {
   const app = createSSRApp(component);
   app.component("AppSelect", { props: { options: Array }, template: '<select><option v-for="option in options" :key="option.value">{{ option.label }}</option></select>' });
   return renderToString(app);
+}
+function requestCards(html: string): string[] {
+  return html.match(/<button\b[^>]*class="[^"]*\brequest-row\b[^"]*"[^>]*>[\s\S]*?<\/button>/g) ?? [];
 }
 function record(id: string, overrides: Partial<QueryLogRecord> = {}): QueryLogRecord {
   return {
@@ -73,26 +78,45 @@ describe("admin account question records", () => {
     const html = await renderPage(async (state) => {
       state.actorFilter.value = "hr-actor";
       await state.loadPage();
+      expect(state.records.value.map(row => row.request_id)).toEqual(["hr-request"]);
     });
     expect(api.getTraceQueries).toHaveBeenLastCalledWith(200, "hr-actor");
-    expect(html).toContain("hr-request");
-    expect(html).not.toContain("admin-request");
+    const filteredCards = requestCards(html);
+    expect(filteredCards).toHaveLength(1);
+    expect(filteredCards[0]).toContain("涨三（zhangsan） · 人事部");
+    expect(filteredCards[0]).toContain("报销流程是什么");
+    expect(html).not.toContain("销售日报");
     const all = await renderPage(async (state) => {
       state.actorFilter.value = "hr-actor";
       await state.loadPage();
+      expect(state.records.value.map(row => row.request_id)).toEqual(["hr-request"]);
       state.actorFilter.value = "";
       await state.loadPage();
+      expect(state.records.value.map(row => row.request_id)).toEqual(["hr-request", "admin-request"]);
     });
     expect(api.getTraceQueries).toHaveBeenLastCalledWith(200, undefined);
-    expect(all).toContain("admin-request");
+    const allCards = requestCards(all);
+    expect(allCards).toHaveLength(2);
+    expect(allCards[0]).toContain("报销流程是什么");
+    expect(allCards[1]).toContain("销售日报");
+    expect(allCards[1]).toContain('title="admin"');
   });
 
   it("searches account names, departments, and question text in the rendered records", async () => {
-    for (const keyword of ["涨三", "人事部", "报销流程"]) {
-      const html = await renderPage(async (state) => { state.search.value = keyword; });
-      const rows = html.match(/<tbody\b[^>]*>([\s\S]*?)<\/tbody>/)?.[1] ?? "";
-      expect(rows).toContain("hr-request");
-      expect(rows).not.toContain("admin-request");
+    for (const [keyword, expected, excluded] of [
+      ["涨三", hr, admin], ["人事部", hr, admin], ["报销流程", hr, admin],
+      ["admin", admin, hr], ["销售日报", admin, hr],
+    ] as const) {
+      const html = await renderPage(async (state) => {
+        state.search.value = keyword;
+        expect(state.requestQueue.value.map(row => row.request_id)).toEqual([expected.request_id]);
+      });
+      const cards = requestCards(html);
+      expect(cards).toHaveLength(1);
+      expect(cards[0]).toContain(expected.standalone_query);
+      expect(cards[0]).toContain(expected.actor_username);
+      expect(cards[0]).not.toContain(excluded.standalone_query);
+      expect(cards[0]).not.toContain(excluded.actor_username);
     }
   });
 

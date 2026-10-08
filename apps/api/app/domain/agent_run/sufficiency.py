@@ -249,13 +249,7 @@ class EvidenceSufficiencyJudge:
     ) -> EvidenceSufficiencyDecision:
         validated = GovernedEvidenceBundle.model_validate(bundle.model_dump())
         refusal_reasons = _governance_refusals(validated, context)
-        unresolved = tuple(
-            sorted(
-                item.requirement_id
-                for item in validated.requirement_coverage
-                if item.status != "covered"
-            )
-        )
+        unresolved = unresolved_coverage_ids(validated.requirement_coverage)
         if refusal_reasons:
             outcome: SufficiencyOutcomeV1 = "refused"
             reasons = refusal_reasons
@@ -306,6 +300,11 @@ class EvidenceSufficiencyJudge:
             ),
             assessed_at=context.assessed_at,
         )
+
+
+def unresolved_coverage_ids(coverage: tuple[RequirementCoverage, ...]) -> tuple[str, ...]:
+    """Only fully covered requirements are resolved in either Evidence path."""
+    return tuple(sorted(item.requirement_id for item in coverage if item.status != "covered"))
 
 
 def _governance_refusals(

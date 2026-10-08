@@ -9,6 +9,9 @@ from __future__ import annotations
 
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
+from contextvars import copy_context
+
+from app.domain.network_policy.errors import EgressPolicyDenied
 import logging
 import re
 import time
@@ -21,7 +24,7 @@ from pydantic import BaseModel, Field
 
 from app.application.eligible_knowledge_base_resolver import MAX_RETRIEVAL_TARGETS
 from app.application.knowledge_base_access_guard import KnowledgeBaseSourceBinding
-from app.application.retrieval_service import RetrievalService
+from app.application.retrieval_service import RawRetrievalResult, RetrievalService
 from app.domain.context.assembly import (
     AtomicContextBlockV1,
     ContextAssemblyPlanV1,
@@ -44,8 +47,9 @@ from app.domain.retrieval.identifiers import (
     extract_identifiers,
     identifier_match_fraction,
 )
-from app.domain.retrieval.evidence import EvidenceItem, EvidencePack
+from app.domain.retrieval.evidence import EvidenceItem, EvidencePack, ResourceRetrievalTraceV1
 from app.domain.retrieval.errors import RetrievalOperationalError
+from app.domain.retrieval.request_context import RetrievalRequestContext
 from app.domain.retrieval.snapshot_validation import (
     SnapshotEvidenceMismatch as SnapshotEvidenceMismatch,
     require_pack_matches_snapshot as _require_pack_matches_snapshot,
@@ -105,6 +109,7 @@ class TargetRetrievalResult:
     retrieval_hits: int
     latency_ms: int
     pack: EvidencePack | None = None
+    raw: RawRetrievalResult | None = None
     failure_class: str = ""
     error_code: str = ""
 
@@ -250,6 +255,8 @@ class AnswerService:
                 budget=budget,
                 usage_sink=usage,
             )
+        except EgressPolicyDenied:
+            raise
         except Exception:
             if context_assembly_enabled is not True or not assembly_applied:
                 raise
@@ -417,6 +424,7 @@ class AnswerService:
         source_bindings: tuple[KnowledgeBaseSourceBinding, ...],
         auth_session_id: str | None,
         identity_version: str | None,
+        request_context: RetrievalRequestContext | None = None,
     ) -> EvidencePack:
         kwargs: dict[str, Any] = {
             "company": company,
@@ -433,6 +441,8 @@ class AnswerService:
             kwargs["source_bindings"] = source_bindings
             kwargs["auth_session_id"] = auth_session_id
             kwargs["identity_version"] = identity_version
+        if request_context is not None:
+            kwargs["request_context"] = request_context
         return self._retrieval.retrieve(query, kb_id, **kwargs)
 
     def _retrieve_resources(
@@ -449,6 +459,7 @@ class AnswerService:
         auth_session_id: str | None,
         identity_version: str | None,
     ) -> EvidencePack:
+        retrieval_started = time.monotonic()
         requested = tuple(item.strip() for item in resource_ids if item.strip())
         normalized = (
             requested if knowledge_base_snapshot is not None else tuple(dict.fromkeys(requested))
@@ -486,6 +497,12 @@ class AnswerService:
             auth_session_id=auth_session_id,
             identity_version=identity_version,
         )
+        prepare_context = getattr(self._retrieval, "prepare_request_context", None)
+        request_context = prepare_context(query) if callable(prepare_context) else None
+        use_global_rerank = (
+            len(normalized) > 1
+            and getattr(self._retrieval, "multi_kb_rerank_strategy", "per_resource") == "global"
+        )
         results: list[TargetRetrievalResult] = []
         if normalized:
             with ThreadPoolExecutor(
@@ -497,6 +514,7 @@ class AnswerService:
                         resource_id,
                         snapshot_refs.get(resource_id),
                         executor.submit(
+                            copy_context().run,
                             self._retrieve_target,
                             query,
                             resource_id,
@@ -508,6 +526,8 @@ class AnswerService:
                             source_bindings=source_bindings,
                             auth_session_id=auth_session_id,
                             identity_version=identity_version,
+                            request_context=request_context,
+                            raw_recall=use_global_rerank,
                         ),
                     )
                     for resource_id in normalized
@@ -524,6 +544,8 @@ class AnswerService:
                             failed_resource_ids=(resource_id,),
                             failure_types=(type(exc).__name__,),
                         ) from exc
+                    except EgressPolicyDenied:
+                        raise
                     except Exception as exc:
                         failure_type = type(exc).__name__
                         logger.warning(
@@ -534,6 +556,15 @@ class AnswerService:
                             failed_resource_ids=(resource_id,),
                             failure_types=(failure_type,),
                         ) from exc
+        successful = tuple(result for result in results if result.status != "OPERATIONAL_FAILURE")
+        failed = tuple(result for result in results if result.status == "OPERATIONAL_FAILURE")
+        if failed and not successful:
+            raise AuthorizedResourceRetrievalError(
+                failed_resource_ids=tuple(result.kb_id for result in failed),
+                failure_types=tuple(result.failure_class for result in failed),
+            )
+        failed_ids = tuple(result.kb_id for result in failed)
+        # Revocation must stop before RRF/dedup or any model sees candidates.
         self._revalidate_snapshot_access(
             stage="evidence_ingress",
             snapshot_refs=tuple(
@@ -544,25 +575,49 @@ class AnswerService:
             auth_session_id=auth_session_id,
             identity_version=identity_version,
         )
-        successful = tuple(result for result in results if result.status != "OPERATIONAL_FAILURE")
-        failed = tuple(result for result in results if result.status == "OPERATIONAL_FAILURE")
-        if failed and not successful:
-            raise AuthorizedResourceRetrievalError(
-                failed_resource_ids=tuple(result.kb_id for result in failed),
-                failure_types=tuple(result.failure_class for result in failed),
+        if use_global_rerank:
+            raw_results = tuple(result.raw for result in successful if result.raw is not None)
+            pack = self._retrieval.finalize_multi_kb(
+                query,
+                raw_results,
+                searched_resource_ids=normalized,
+                failed_resource_ids=failed_ids,
+                require_knowledge_base_lineage=knowledge_base_snapshot is not None,
             )
-        packs = tuple(
-            (result.kb_id, result.pack)
-            for result in successful
-            if result.status == "SUCCESS" and result.pack is not None
-        )
-        return merge_evidence_packs(
-            query,
-            packs,
-            searched_resource_ids=normalized,
-            failed_resource_ids=tuple(result.kb_id for result in failed),
-            require_knowledge_base_lineage=knowledge_base_snapshot is not None,
-        )
+        else:
+            packs = tuple(
+                (result.kb_id, result.pack)
+                for result in successful
+                if result.status == "SUCCESS" and result.pack is not None
+            )
+            pack = merge_evidence_packs(
+                query,
+                packs,
+                searched_resource_ids=normalized,
+                failed_resource_ids=failed_ids,
+                require_knowledge_base_lineage=knowledge_base_snapshot is not None,
+            )
+            pack.embedding_call_count = (
+                request_context.embedding_call_count if request_context is not None else 0
+            )
+            pack.embedding_latency_ms = (
+                request_context.embedding_latency_ms if request_context is not None else 0
+            )
+        if use_global_rerank:
+            # Coverage may restore bounded table-start rows through a guarded
+            # backend read, so re-open ingress once more before Evidence exits.
+            self._revalidate_snapshot_access(
+                stage="evidence_ingress",
+                snapshot_refs=tuple(
+                    snapshot_refs[item] for item in normalized if item in snapshot_refs
+                ),
+                scope_grant=scope_grant,
+                source_bindings=source_bindings,
+                auth_session_id=auth_session_id,
+                identity_version=identity_version,
+            )
+        pack.retrieval_total_latency_ms = max(0, int((time.monotonic() - retrieval_started) * 1000))
+        return pack
 
     def _retrieve_target(
         self,
@@ -572,8 +627,29 @@ class AnswerService:
     ) -> TargetRetrievalResult:
         started = time.monotonic()
         snapshot_ref = kwargs.get("snapshot_ref")
+        raw_recall = bool(kwargs.pop("raw_recall", False))
+        request_context = kwargs.pop("request_context", None)
         try:
-            pack = self._retrieve_one(query, kb_id, **kwargs)
+            raw = (
+                self._retrieval.retrieve_raw(
+                    query,
+                    kb_id,
+                    request_context=request_context,
+                    **kwargs,
+                )
+                if raw_recall
+                else None
+            )
+            pack = (
+                raw.pack
+                if raw is not None
+                else self._retrieve_one(
+                    query,
+                    kb_id,
+                    request_context=request_context,
+                    **kwargs,
+                )
+            )
             if snapshot_ref is not None:
                 _require_pack_matches_snapshot(pack, snapshot_ref)
             return TargetRetrievalResult(
@@ -584,6 +660,7 @@ class AnswerService:
                 retrieval_hits=len(pack.items),
                 latency_ms=max(0, int((time.monotonic() - started) * 1000)),
                 pack=pack,
+                raw=raw,
             )
         except TimeoutError:
             return TargetRetrievalResult(
@@ -722,6 +799,8 @@ class AnswerService:
                     "context_selection_mode": "atomic_budget_v1",
                 }
             )
+        except EgressPolicyDenied:
+            raise
         except Exception:
             if context_assembly_enabled is None:
                 raise
@@ -798,6 +877,7 @@ def merge_evidence_packs(
             )
             normalized_items.append(normalized)
         resource_rankings.append((resource_id, tuple(normalized_items)))
+    dedup_started = time.monotonic()
     unique_items: dict[tuple[str, ...], EvidenceItem] = {}
     protected_identities: set[tuple[str, ...]] = set()
     for _, ranked_items in resource_rankings:
@@ -809,10 +889,12 @@ def merge_evidence_packs(
             unique_items.setdefault(identity, item)
             if identifier_match_fraction(query, item.text) > 0:
                 protected_identities.add(identity)
+    dedup_latency_ms = max(0, int((time.monotonic() - dedup_started) * 1000))
     # Upstream identifier retrieval is already bounded per KB. Protected rows
     # sit outside semantic quotas and therefore expand the effective context
     # just enough to keep every governed exact match.
     effective_max_items = max(max_items, len(protected_identities))
+    rrf_started = time.monotonic()
     items = (
         reciprocal_rank_fusion(
             tuple(resource_rankings),
@@ -823,6 +905,7 @@ def merge_evidence_packs(
         if resource_rankings
         else []
     )
+    rrf_latency_ms = max(0, int((time.monotonic() - rrf_started) * 1000))
     selected_source_counts = Counter((item.kb_id, item.file_id) for item in items)
     searched_ids = list(
         searched_resource_ids
@@ -869,6 +952,29 @@ def merge_evidence_packs(
         selected_source_count=len(selected_source_counts),
         max_chunks_per_source=max(selected_source_counts.values(), default=0),
         embedding_fingerprint=next(iter(fingerprints)) if len(fingerprints) == 1 else "",
+        embedding_call_count=max((pack.embedding_call_count for pack in packs), default=0),
+        embedding_latency_ms=max((pack.embedding_latency_ms for pack in packs), default=0),
+        dense_latency_ms=sum(pack.dense_latency_ms for pack in packs),
+        lexical_latency_ms=sum(pack.lexical_latency_ms for pack in packs),
+        hybrid_latency_ms=sum(pack.hybrid_latency_ms for pack in packs),
+        rerank_strategy="per_resource" if packs else "none",
+        rerank_invocation_count=sum(pack.rerank_invocation_count for pack in packs),
+        rerank_queue_wait_ms=sum(pack.rerank_queue_wait_ms for pack in packs),
+        rerank_inference_ms=sum(pack.rerank_inference_ms for pack in packs),
+        rrf_latency_ms=rrf_latency_ms,
+        dedup_latency_ms=dedup_latency_ms,
+        coverage_latency_ms=sum(pack.coverage_latency_ms for pack in packs),
+        resource_traces=[
+            ResourceRetrievalTraceV1(
+                kb_id=resource_id,
+                candidate_count=pack.retrieved_count,
+                dense_latency_ms=pack.dense_latency_ms,
+                lexical_latency_ms=pack.lexical_latency_ms,
+                hybrid_latency_ms=pack.hybrid_latency_ms,
+                total_latency_ms=pack.retrieval_total_latency_ms,
+            )
+            for resource_id, pack in resource_packs
+        ],
         searched_resource_ids=searched_ids,
         hit_resource_ids=hit_ids,
         failed_resource_ids=list(failed_resource_ids),
@@ -1119,6 +1225,8 @@ def _controlled_cutover_stream(
 
     try:
         yield from budget_chunks
+    except EgressPolicyDenied:
+        raise
     except Exception:
         stream.evidence = legacy_pack
         stream.context_assembly_applied = False

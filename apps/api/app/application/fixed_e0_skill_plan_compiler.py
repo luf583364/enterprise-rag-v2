@@ -23,6 +23,11 @@ from app.domain.skill_runtime.fixed_e0_compile import (
     FixedE0SkillPlanCompilationV1,
     KnowledgeSkillCompileRequestV2,
 )
+from app.domain.skill_runtime.knowledge_retrieval_contract import (
+    KNOWLEDGE_MULTI_KB_RETRIEVAL_V1,
+    ranking_stage_for_strategy,
+    require_exact_multi_kb_node_scope,
+)
 from app.domain.skill_runtime.manifest import SkillManifestV1
 
 
@@ -71,6 +76,8 @@ class FixedE0SkillPlanCompiler:
     source_capability_reader: SourceBindingCapabilityReader
     enabled: bool
     clock: Callable[[], datetime] = lambda: datetime.now(UTC)
+    multi_kb_connection_enabled: bool = False
+    multi_kb_rerank_strategy: str = "per_resource"
 
     def compile(
         self, request: FixedE0SkillCompileRequestV1 | KnowledgeSkillCompileRequestV2
@@ -174,8 +181,8 @@ class FixedE0SkillPlanCompiler:
             ) <= set(source_capabilities):
                 raise FixedE0SkillCompileError("SKILL_SOURCE_CAPABILITY_NOT_BOUND")
 
-    @staticmethod
     def _compile_plan(
+        self,
         request: FixedE0SkillCompileRequestV1 | KnowledgeSkillCompileRequestV2,
         manifest: SkillManifestV1,
         template: _FixedE0SkillPlanTemplate,
@@ -190,19 +197,49 @@ class FixedE0SkillPlanCompiler:
         )
         node_id = f"node:fixed-e0-skill:{identity[:24]}"
         if isinstance(request, KnowledgeSkillCompileRequestV2):
-            nodes = [
-                ExecutionNode(
-                    node_id=f"{node_id}:{index}",
+            scope = request.knowledge_scope
+            if self.multi_kb_connection_enabled and len(scope.sources) > 1:
+                if (
+                    request.scope_grant.document_ids
+                    or request.scope_grant.attachment_refs
+                    or any(source.document_ids for source in scope.sources)
+                ):
+                    raise FixedE0SkillCompileError("MULTI_KB_DOCUMENT_FILTER_UNSUPPORTED")
+                try:
+                    ranking_stage = ranking_stage_for_strategy(self.multi_kb_rerank_strategy)
+                except ValueError as exc:
+                    raise FixedE0SkillCompileError("MULTI_KB_RERANK_STRATEGY_INVALID") from exc
+                node = ExecutionNode(
+                    node_id=node_id,
                     tool_name=template.tool_name,
                     capability_id=template.execution_capability_id,
+                    inputs={
+                        "knowledge_retrieval_contract": KNOWLEDGE_MULTI_KB_RETRIEVAL_V1,
+                        "ranking_stage": ranking_stage,
+                    },
                     requirement_ids=[template.evidence_requirement_id],
-                    source_ids=(source.source_id,),
-                    knowledge_base_ids=(source.kb_id,),
-                    document_ids=source.document_ids or request.scope_grant.document_ids,
-                    attachment_refs=request.scope_grant.attachment_refs,
+                    source_ids=tuple(sorted({source.source_id for source in scope.sources})),
+                    knowledge_base_ids=tuple(sorted(source.kb_id for source in scope.sources)),
                 )
-                for index, source in enumerate(request.knowledge_scope.sources)
-            ]
+                try:
+                    require_exact_multi_kb_node_scope(node, scope)
+                except ValueError as exc:
+                    raise FixedE0SkillCompileError("MULTI_KB_NODE_SCOPE_MISMATCH") from exc
+                nodes = [node]
+            else:
+                nodes = [
+                    ExecutionNode(
+                        node_id=f"{node_id}:{index}",
+                        tool_name=template.tool_name,
+                        capability_id=template.execution_capability_id,
+                        requirement_ids=[template.evidence_requirement_id],
+                        source_ids=(source.source_id,),
+                        knowledge_base_ids=(source.kb_id,),
+                        document_ids=source.document_ids or request.scope_grant.document_ids,
+                        attachment_refs=request.scope_grant.attachment_refs,
+                    )
+                    for index, source in enumerate(scope.sources)
+                ]
             if len(nodes) > manifest.budget_ceiling.max_calls:
                 raise FixedE0SkillCompileError("SKILL_CALL_BUDGET_EXCEEDED")
         else:
@@ -246,6 +283,7 @@ def build_fixed_e0_skill_plan_compiler(
     catalog_provider: BuiltInSkillCatalogProvider,
     source_capability_reader: SourceBindingCapabilityReader,
     flags: FeatureFlags,
+    multi_kb_rerank_strategy: str = "per_resource",
     clock: Callable[[], datetime] = lambda: datetime.now(UTC),
 ) -> FixedE0SkillPlanCompiler:
     """Build the P2 entrypoint from the typed feature-flag boundary.
@@ -260,4 +298,6 @@ def build_fixed_e0_skill_plan_compiler(
         source_capability_reader=source_capability_reader,
         enabled=flags.skill_fixed_e0_compilation_v1,
         clock=clock,
+        multi_kb_connection_enabled=flags.skill_multi_kb_retrieval_v1,
+        multi_kb_rerank_strategy=multi_kb_rerank_strategy,
     )

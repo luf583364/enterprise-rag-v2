@@ -3,6 +3,9 @@ from __future__ import annotations
 import pytest
 
 from app.application.analysis_directive_service import AnalysisDirectiveService
+from app.tests.test_multi_goal_route_plan_composition import _service as _multi_goal_service
+from app.tests.test_multi_goal_route_plan_v3 import GOAL_IDS, _proof
+from app.tests.test_multi_goal_scope_issuance import _GOAL_REGISTRY
 from app.application.analysis_directive_state_projector import (
     project_analysis_directive_state,
 )
@@ -28,6 +31,32 @@ from app.tests.test_route_plan_fixtures import (
     _proceed,
     _validator,
 )
+
+
+def test_v3_document_goals_get_separate_routing_directives() -> None:
+    _, grant, envelope, packet, resolved, document_decision = _proof()
+    route = _multi_goal_service().compose_v3(
+        packet=packet,
+        envelope=envelope,
+        resolved=resolved,
+        grant=grant,
+        goal_ids=GOAL_IDS,
+        goal_registry=_GOAL_REGISTRY,
+        document_decision=document_decision,
+    )
+    service = AnalysisDirectiveService()
+    built = tuple(
+        service.build_for_knowledge_goal_v3(route, goal.requirement_id) for goal in route.goals
+    )
+    assert tuple(item.directive.resolved_query for item in built) == tuple(
+        goal.standalone_query for goal in route.goals
+    )
+    assert tuple(item.directive.goal_refs for item in built) == tuple(
+        (goal.goal_id,) for goal in route.goals
+    )
+    assert len({item.directive.directive_hash for item in built}) == len(route.goals)
+    with pytest.raises(ValueError, match="GOAL_ANALYSIS_ROUTING_UNSUPPORTED"):
+        service.build_for_knowledge_goal_v3(route, "unknown-requirement")
 
 
 def _monthly_sales_route_plan():
@@ -181,6 +210,22 @@ def test_non_comparison_directive_preserves_governed_subject_refs() -> None:
     assert result.directive is not None
     assert result.directive.analysis_kind == "grounded_answer"
     assert result.directive.subject_refs == ("governed-subject-a",)
+
+
+def test_public_web_goal_builds_grounded_answer_directive() -> None:
+    base = _planned_proceed().plan
+    goal = base.goals[0].model_copy(
+        update={"domain": "web", "goal_type": "web.search", "entity_refs": ()}
+    )
+    plan = base.model_copy(update={"goals": (goal,)})
+
+    result = AnalysisDirectiveService().build(plan)
+
+    assert result.decision.outcome == "ready"
+    assert result.directive is not None
+    assert result.directive.analysis_kind == "grounded_answer"
+    assert result.directive.goal_refs == (goal.goal_id,)
+    assert result.directive.requested_output_shapes == ("answer",)
 
 
 def test_attachment_goal_builds_document_directive_from_only_temporary_requirements() -> None:

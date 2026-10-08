@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 from collections import OrderedDict
+from collections.abc import Callable
+from datetime import UTC, datetime
 from threading import Lock
 from typing import Protocol
 
@@ -13,6 +15,7 @@ from app.domain.query_routing.scope_registry_provider import (
     KnowledgeScopeAuthorizationReader,
     ScopeRegistryContext,
     ScopeRegistryVersionUnavailable,
+    source_binding_version,
 )
 from app.domain.identity.ports import ResourceAuthorizationStorePort
 
@@ -132,12 +135,7 @@ class GrantBackedKnowledgeScopeRegistryProvider:
         return registry
 
     def source_binding_version(self, registry: AgentRunRegistry) -> str:
-        return "source-binding.sha256:" + canonical_sha256(
-            {
-                "sources": [item.model_dump(mode="json") for item in registry.sources],
-                "entities": [item.model_dump(mode="json") for item in registry.entities],
-            }
-        )
+        return source_binding_version(registry)
 
     def snapshot_for_source_binding_version(
         self,
@@ -184,6 +182,8 @@ class V2GrantBackedKnowledgeScopeRegistryProvider:
         authorization_store: ResourceAuthorizationStorePort,
         authorization_context_reader,
         snapshot_cache_size: int = 256,
+        enterprise_resource_authorization_enabled: bool = False,
+        clock: Callable[[], datetime] | None = None,
     ) -> None:
         if snapshot_cache_size <= 0:
             raise ValueError("snapshot cache size must be positive")
@@ -191,6 +191,8 @@ class V2GrantBackedKnowledgeScopeRegistryProvider:
         self._knowledge_registry = knowledge_registry
         self._authorization_store = authorization_store
         self._authorization_context_reader = authorization_context_reader
+        self._enterprise_enabled = enterprise_resource_authorization_enabled
+        self._clock = clock or (lambda: datetime.now(UTC))
         self._snapshot_cache_size = snapshot_cache_size
         self._cache: OrderedDict[tuple[tuple[str, ...], str], AgentRunRegistry] = OrderedDict()
         self._cache_lock = Lock()
@@ -199,22 +201,38 @@ class V2GrantBackedKnowledgeScopeRegistryProvider:
         if context is None or not context.auth_session_id or not context.identity_version:
             raise ScopeRegistryVersionUnavailable("trusted identity context is required")
         try:
-            result = self._authorization_store.resolve(actor_id=context.actor_id)
+            result = self._authorization_store.resolve(
+                actor_id=context.actor_id,
+                evaluated_at=self._clock(),
+            )
             formal = self._authorization_context_reader.resolve_user_authorization(context.actor_id)
         except Exception as exc:
             raise ScopeRegistryVersionUnavailable("resource authorization unavailable") from exc
         if result.authorization_revision != context.authorization_revision:
             raise ScopeRegistryVersionUnavailable("authorization revision changed")
+        if result.actor_id != context.actor_id:
+            raise ScopeRegistryVersionUnavailable("authorization actor changed")
+        if (
+            getattr(formal, "authorization_revision", result.authorization_revision)
+            != context.authorization_revision
+        ):
+            raise ScopeRegistryVersionUnavailable("functional authorization revision changed")
         has_query_capability = "knowledge.query.execute" in formal.capability_keys
-        # Availability stays a later Release/Snapshot concern. This read simply
-        # proves the logical KB catalog itself can be consulted safely.
-        self._knowledge_registry.list()
+        has_business_capability = "business.analytics.execute" in formal.capability_keys
+        has_web_search_capability = "network.web_search.use" in formal.capability_keys
+        # Release/snapshot availability belongs after authorization. Re-reading
+        # the KB catalog here added no authority and made independent database
+        # queries depend on a second KB service being healthy.
         allowed = frozenset(result.knowledge_base_ids() if has_query_capability else ())
+        allowed_databases = frozenset(
+            result.database_source_ids() if has_business_capability else ()
+        )
         fingerprint = canonical_sha256(
             {
                 "mode": "enforce",
                 "revision": result.authorization_revision,
                 "resources": sorted(allowed),
+                "database_resources": sorted(allowed_databases) if self._enterprise_enabled else [],
                 "revalidate_at": (
                     result.authorization_revalidate_at.isoformat()
                     if result.authorization_revalidate_at is not None
@@ -233,6 +251,20 @@ class V2GrantBackedKnowledgeScopeRegistryProvider:
             else source
             for source in self._base_registry.sources
         ]
+        if self._enterprise_enabled:
+            sources = [
+                source.model_copy(
+                    update={
+                        "status": source.status
+                        if source.source_id in allowed_databases
+                        else "disabled",
+                        "authorization_fingerprint": f"v2:{fingerprint}",
+                    }
+                )
+                if source.source_type == "analytics"
+                else source
+                for source in sources
+            ]
         # ``AuthorizedScopeService`` still consumes the frozen V1 registry
         # capability spelling (``knowledge_search``).  In enforce mode it is
         # only a compatibility projection of the already-verified formal V2
@@ -246,6 +278,20 @@ class V2GrantBackedKnowledgeScopeRegistryProvider:
                     "capabilities": set(compatibility_policy.capabilities) | {"knowledge_search"}
                 }
             )
+        if self._enterprise_enabled and compatibility_policy is not None:
+            capabilities = set(roles[context.role].capabilities)
+            capabilities.difference_update(
+                {"knowledge_search", "business_lookup", "descriptive_analytics", "web.search"}
+            )
+            if has_query_capability:
+                capabilities.add("knowledge_search")
+            if has_business_capability:
+                capabilities.update({"business_lookup", "descriptive_analytics"})
+            if has_web_search_capability:
+                capabilities.add("web.search")
+            roles[context.role] = compatibility_policy.model_copy(
+                update={"capabilities": capabilities}
+            )
         registry = self._base_registry.model_copy(
             update={"sources": sources, "roles": roles}, deep=True
         )
@@ -254,12 +300,7 @@ class V2GrantBackedKnowledgeScopeRegistryProvider:
         return registry
 
     def source_binding_version(self, registry: AgentRunRegistry) -> str:
-        return "source-binding.sha256:" + canonical_sha256(
-            {
-                "sources": [item.model_dump(mode="json") for item in registry.sources],
-                "entities": [item.model_dump(mode="json") for item in registry.entities],
-            }
-        )
+        return source_binding_version(registry)
 
     def snapshot_for_source_binding_version(
         self,

@@ -120,6 +120,26 @@ def test_example_registry_keeps_lf_analytics_sources_default_off() -> None:
     assert registry.enabled_sources("analytics") == ()
 
 
+def test_public_web_source_exposes_only_the_search_capability() -> None:
+    registry = AgentRunRegistry.model_validate(
+        {
+            "sources": [
+                {
+                    "source_id": "published-search-release-1",
+                    "display_name": "免费网页搜索",
+                    "source_type": "public_web",
+                    "status": "enabled",
+                }
+            ],
+        }
+    )
+
+    source = registry.enabled_sources("public_web")[0]
+    assert source.capability_ids() == frozenset({"web_search"})
+    assert source.knowledge_base_ids == frozenset()
+    assert source.document_ids == frozenset()
+
+
 def test_committed_registries_allow_temporary_attachment_analysis_without_static_source() -> None:
     config_dir = Path(__file__).resolve().parents[2] / "config"
 
@@ -131,3 +151,12 @@ def test_committed_registries_allow_temporary_attachment_analysis_without_static
             for role in ("viewer", "analyst", "admin")
         )
         assert registry.enabled_source("temporary-chat-attachment-store-v1") is None
+
+
+def test_committed_smoke_registry_has_one_public_web_search_source() -> None:
+    config_dir = Path(__file__).resolve().parents[2] / "config"
+    registry = AgentRunRegistry.from_yaml(config_dir / "agent_run_registry.smoke.yaml")
+
+    sources = registry.enabled_sources("public_web")
+    assert len(sources) == 1
+    assert sources[0].capability_ids() == frozenset({"web_search"})

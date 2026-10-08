@@ -16,7 +16,7 @@ def test_query_understanding_uses_a_dedicated_glm_51_instance():
     )
 
     assert isinstance(understander, LlmSemanticUnderstander)
-    generator = understander._generator
+    generator = understander._generator.legacy
     assert isinstance(generator, GLMGenerator)
     assert generator._config.model == "glm-5.1"
     assert generator._config.timeout_seconds == 45
@@ -45,7 +45,7 @@ def test_query_understanding_accepts_independent_budget_overrides():
     )
 
     assert isinstance(understander, LlmSemanticUnderstander)
-    config = understander._generator._config
+    config = understander._generator.legacy._config
     assert config.model == "glm-5.1-custom"
     assert config.timeout_seconds == 19
     assert config.retry_times == 0
