@@ -249,7 +249,7 @@ test("answer method menu keeps the dialogue composer to three simple controls", 
   await expect(composer.locator(".attachment-actions")).toHaveCount(0);
   await expect(composer.getByRole("combobox", { name: "回答模型" })).toHaveCount(0);
   const uploadButton = composer.getByRole("button", { name: "上传图片或文件" });
-  await expect(composer.getByRole("textbox", { name: "输入对话问题" })).toBeEnabled();
+  await expect(composer.getByLabel("输入对话问题", { exact: true })).toBeEnabled();
   await expect(uploadButton).toBeVisible();
   await expect(uploadButton).toBeEnabled();
   await expect(methodPicker).toContainText("云端问答");
