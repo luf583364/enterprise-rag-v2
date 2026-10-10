@@ -470,7 +470,7 @@ async function savePrimaryDepartment(userId: string, originalDepartmentId: strin
   else await identityApi.clearPrimaryDepartment(userId);
 }
 
-function lifecycleMenuItems(user: UserDirectoryItem): ActionMenuItem[] {
+function rowMenuItems(user: UserDirectoryItem): ActionMenuItem[] {
   const ids: LifecycleAction[] = user.status === "ACTIVE"
     ? ["deactivate", "archive"]
     : user.status === "DISABLED"
@@ -485,6 +485,14 @@ function lifecycleMenuItems(user: UserDirectoryItem): ActionMenuItem[] {
     reason: user.actions[id].reason,
     danger: id === "deactivate" || id === "archive",
   }));
+  const secondary: ActionMenuItem[] = [];
+  if (auth.hasCapability("identity.user.reset_password")) secondary.push({
+    id: "reset_password", label: "重置密码", disabled: !user.actions.reset_password.allowed,
+    reason: user.actions.reset_password.reason,
+  });
+  if (canReadDepartments.value) secondary.push({ id: "departments", label: "组织关系" });
+  if (canOpenRoleManagement.value) secondary.push({ id: "roles", label: "角色管理" });
+  items.unshift(...secondary);
   if (user.status === "ARCHIVED" && auth.hasCapability("identity.user.purge")) {
     items.push({
       id: "purge",
@@ -498,8 +506,11 @@ function lifecycleMenuItems(user: UserDirectoryItem): ActionMenuItem[] {
 }
 
 function handleMenuAction(user: UserDirectoryItem, id: string): void {
+  if (id === "reset_password") { openReset(user); return; }
+  if (id === "departments") { void openMembershipManager(user); return; }
+  if (id === "roles") { openRoleManagement(user); return; }
   if (id === "purge") { void openPurge(user); return; }
-  openLifecycle(user, id as LifecycleAction);
+  if (Object.hasOwn(lifecycleCapabilities, id)) openLifecycle(user, id as LifecycleAction);
 }
 
 function openLifecycle(user: UserDirectoryItem, action: LifecycleAction): void {
@@ -671,10 +682,7 @@ function messageFor(caught: unknown): string { return caught instanceof Identity
               <td class="actions">
                 <div class="action-group">
                   <button v-if="auth.hasCapability('identity.user.edit')" class="text-action" type="button" :disabled="!user.actions.edit.allowed" :title="user.actions.edit.reason ?? '编辑'" @click="openEdit(user)"><Pencil :size="15" />编辑</button>
-                  <button v-if="auth.hasCapability('identity.user.reset_password')" class="text-action" type="button" :disabled="!user.actions.reset_password.allowed" :title="user.actions.reset_password.reason ?? '重置密码'" @click="openReset(user)"><KeyRound :size="15" />重置密码</button>
-                  <button v-if="canReadDepartments" class="text-action" type="button" @click="openMembershipManager(user)"><Building2 :size="15" />组织</button>
-                  <button v-if="canOpenRoleManagement" class="text-action" type="button" @click="openRoleManagement(user)"><ShieldCheck :size="15" />角色</button>
-                  <AppActionMenu v-if="lifecycleMenuItems(user).length" :items="lifecycleMenuItems(user)" @select="handleMenuAction(user, $event)" />
+                  <AppActionMenu v-if="rowMenuItems(user).length" :items="rowMenuItems(user)" @select="handleMenuAction(user, $event)" />
                 </div>
               </td>
             </tr>

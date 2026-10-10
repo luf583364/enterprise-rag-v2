@@ -2978,6 +2978,74 @@
 - `FF_V2_KB_BUSINESS_DATE_REVIEW_V1`、`FF_V2_KB_DOCUMENT_TOPICS_V1`、`FF_V2_KB_DOCUMENT_CATALOG_GOAL_V1` 及两个多目标开关均保持 `false`。迁移 `20260929_0053`、真实发布/检索、完整 Gate、重启和流量审批均未完成。
 - 定向记录包括业务日期存储/配置 2 项、发布 12 项、Goal Evidence/chat 相邻 43 项、迁移 9 项、前端 39 项，以及后续主题/目录批次 15、24、42 项；集合重叠，不累计为总数，也不替代真实数据与在线验收。
 
+## 2026-10-08｜可复现 CI 基线与逐用例覆盖账本
+
+### 解决的问题
+- 大型共享工作树的测试会受到私人 `.env`/local YAML、运行目录、Node 主版本、无权限缓存和并发编辑影响；单次定向通过或测试收集数不能证明完整 Gate。
+
+### 做了什么
+- pytest 在 collection 导入应用前切到独立 default-off/legacy 配置；local-on/enforce 用例从安全模板生成合成配置，不读取开发者私人文件。
+- 用 Node 20/npm 10 对齐 CI，补齐 Playwright 精确 `fsevents@2.3.2` 锁项；Ruff 0.15.22 统一格式并逐文件核对 AST。
+- 在冻结干净源副本中分片运行后端完整基线，用逐用例覆盖账本记录原结果、修复后的定向替换和并行新增用例，显式区分于“修复后单次完整重跑”。
+
+### 为什么这样设计
+- 配置意图、源码快照、工具版本和每个测试节点的最终结果必须同时固定，才能复现 CI；覆盖账本允许诚实收口长测试批次，同时保留每项来源和失败历史。
+
+### 核心链路 / 关键文件
+- `apps/api/app/tests/conftest.py`、`_configuration_surface_fixtures.py`：collection 前隔离与合成配置。
+- `apps/api/pyproject.toml`：从 `apps/api` 运行时仍能解析根脚本。
+- `apps/web/package-lock.json`：Node 20 精确依赖闭包。
+- `docs/reports/2026-10-08-ci-repair.md`：证据、限制和覆盖账本说明。
+
+### 验证证据
+- 后端 `6491 collected / 6472 passed / 19 skipped / 0 未覆盖 / 0 残留失败`；前端 `130 files / 808 passed`；普通 Playwright `10 passed`。
+- ESLint `0 errors / 147 warnings`，Vue/TypeScript 通过；Ruff check 与 `1398 files` format check 通过；提交 `5dc39e3` 已推送。
+
+### 我必须理解的技术点
+- hermetic 测试必须早于应用模块导入，fixture 阶段再改环境已经太晚。
+- 收集成功、定向复验、逐用例合并覆盖和单次完整重跑是四种不同证据。
+- 私人配置哈希未变只能证明未写入，还要用访问隔离测试证明未读取。
+
+### 当前边界与风险
+- 未运行远端 Actions；完整后端结果是基线分片加定向替换，不是修复后单次全量；真实模型、Oracle、业务文档和 P6 真实验收仍未覆盖。
+
+### 60 秒面试表达
+> 我把一个会读取开发者私人配置、受运行目录和 Node 版本影响的超大测试仓库收口成可复现 CI。pytest 在 collection 前切到合成 default-off/local-on 配置，干净源副本固定源码和工具版本；6,491 个后端节点用带来源的覆盖账本合并完整基线与修复复验，前端 808 项、Playwright、类型和 Ruff 同时通过。我明确没有把账本说成修复后单次全量，也没有把本地 Gate 冒充远端或真实业务验收。
+
+## 2026-10-08｜统一 Skill 入口与 AIHOT 只读模拟验收
+
+### 解决的问题
+- 外部 Skill 不能因为存在 `SKILL.md` 就获得代码执行、网络、权限或事实交付能力；AIHOT 尚未部署时仍需先验证接口、供应链和五层治理边界。
+
+### 做了什么
+- 安全解析并封印标准 Skill 包的实际文件字节和摘要，禁止执行 scripts、安装依赖、自动扫描和路径/重解析点逃逸。
+- 内置 V1 与审核 V2 共用 `SkillCatalogProvider` 协议；外部发布清单精确绑定 Manifest、review、adapter、schema、plan template、供应链回执和激活/撤销状态。
+- AIHOT 只读工具复用原 Routing、PlanValidator、PlanExecutor 和受治理 HTTP；Evidence 在交付前重核当前状态，Analysis/Delivery 只投影已验证字段和原 Citation 身份。
+
+### 为什么这样设计
+- 包格式只描述能力，不能授予权限；审核、激活、运行授权、网络许可和 Evidence 当前准入必须保持独立且全部 fail closed。
+
+### 核心链路 / 关键文件
+- `docs/api/enterprise_skill_ingress_v1.md`：接口与安全合同。
+- `docs/decisions/2026-10-08-unified-skill-ingress-and-aihot-v1.md`：架构取舍与回滚。
+- `skill_package_inspection.py` / `published_skill_catalog_provider.py` / `reviewed_skill_plan_compiler.py`：包封印、发布目录和编译。
+- `aihot_read_tool.py` / `external_news_evidence.py`：只读执行与 Evidence 再准入。
+
+### 验证证据
+- 主模拟批次 `248 passed, 1 skipped`；补充 Evidence 权威哈希后定向 `36 passed`；Ruff 与范围 diff 检查通过。
+- `FF_V2_SKILL_PACKAGE_INGRESS_V1=false`、`FF_V2_AIHOT_READ_V1=false`；实际 CLI 返回 `SKILL_PACKAGE_INGRESS_DISABLED`。
+
+### 我必须理解的技术点
+- 包 hash、审核 artifact hash、调用时授权和结果时再准入共同决定事实是否可用。
+- 新闻标题/摘要是提供方字段；发布时间未知时不能用发现时间补造，真实空响应不能伪装成空事实清单。
+- 取消后的结果必须禁止准入，即使底层同步 HTTP 工作线程仍运行到传输期限。
+
+### 当前边界与风险
+- AIHOT 未部署，普通聊天未接线；无真实资讯、真实模型、真实凭据、全量项目回归或在线撤销验收。当前批次未提交。
+
+### 60 秒面试表达
+> 我没有把外部 Skill 当成可执行插件，而是先封印包字节和供应链回执，再让审核清单通过既有 Routing、Execution、Evidence、Analysis、Delivery 主链。AIHOT 只读模拟覆盖限流、超时、撤销、跨主体和来源版本拒绝，248 加 36 项通过；两个开关默认关闭，真实服务未部署、普通聊天未接线，所以只声明接口与模拟验收完成。
+
 ### 2026-09-29 补充｜版本化文档审核、逐目标交付与显式目录意图
 
 - 文档事实的新鲜度不能从上传时间、文件名或 chunk 元数据推断。只有绑定当前 revision/content hash、候选 manifest 与活动 Release 的不可变审核记录，才能把业务生效日期带入 Evidence；缺日期继续安全拒绝事实交付。
@@ -2987,3 +3055,39 @@
 - 目录载荷目前只到 Execution，尚无 Evidence/Analysis/Delivery 消费，因此聊天不能交付目录；全文摘要、版本比较、产品、订单、导出和报告也不能由名称相近的工具代替。
 - `FF_V2_KB_BUSINESS_DATE_REVIEW_V1`、`FF_V2_KB_DOCUMENT_TOPICS_V1`、`FF_V2_KB_DOCUMENT_CATALOG_GOAL_V1` 及两个多目标开关均保持 `false`。迁移 `20260929_0053`、真实发布/检索、完整 Gate、重启和流量审批均未完成。
 - 定向记录包括业务日期存储/配置 2 项、发布 12 项、Goal Evidence/chat 相邻 43 项、迁移 9 项、前端 39 项，以及后续主题/目录批次 15、24、42 项；集合重叠，不累计为总数，也不替代真实数据与在线验收。
+
+## 2026-10-09｜真实入口可用性分层审计与控制面拒绝保真
+
+### 解决的问题
+- 上传、知识问答和数据库查询同时表现为“助手失败”，但共同网络阻塞、来源用途、查询注册和证据日期准备是不同阶段；逐点修一个错误会让下一处阻塞继续显示为同一表象。
+
+### 做了什么
+- 使用当前登录桌面、真实 API、当前发布模型和只读运行数据，分别验证全新知识会话、订单查询、本地文本上传和历史有来源会话的实际终止阶段。
+- 将 `DestinationDenied` 纳入原 `EgressPolicyDenied` 控制流，同时保留配置校验所需的 `ValueError` 兼容；理解、RoutePlan 和聊天出口优先传递原原因码。
+- 统一安全拒绝说明和实际耗时，QueryLog 将连接前拒绝记为 authorization/未执行/未检索；普通模型异常只记录类型、受限原因码和 HTTP 状态。
+- 把剩余门槛拆为精确来源用途审核、生产查询注册/字段绑定、Release 业务日期审核与逐场景真实交付验证。
+
+### 为什么这样设计
+- 可用性是分层合同，不是一个布尔值。修复诊断只应恢复真实原因和阶段，不应改变 DNS/IP、授权、只读 SQL、Evidence 或引用决定。
+
+### 核心链路 / 关键文件
+- `apps/api/app/domain/network_policy/targets.py`：目的地拒绝的控制面类型与校验兼容。
+- `apps/api/app/domain/agent_run/understanding.py`、`apps/api/app/application/chat_service.py`：模型 fallback 前的拒绝保真。
+- `apps/api/app/application/model_runtime_stream.py`、`query_log_stream.py`：SSE 安全说明、真实耗时与终止阶段。
+- `docs/reports/2026-10-09-assistant-availability-audit.md`：真实请求、独立缺口和推进顺序。
+
+### 验证证据
+- 全新知识/订单请求分别 313/311 ms，均在模型理解前目的地拒绝；本地文本上传解析 ready；历史会话来源用途拒绝。
+- 修复后无业务探针返回 `egress_destination_denied`，QueryLog 为 authorization、985 ms、未执行/未检索。
+- 15 组相关后端测试覆盖 296 个不同用例并通过；Ruff 与 diff 检查通过。
+
+### 我必须理解的技术点
+- 健康页、能力目录、连接配置、上传解析和最终事实交付属于不同证据等级。
+- 控制面异常若落入普通模型失败降级，原因、阶段、重试语义和用户提示会同时失真。
+- 来源许可按精确版本、接收方和用途核验；分析许可不能自动覆盖问题改写/理解。
+
+### 当前边界与风险
+- GLM 域名仍解析到代理 Fake-IP；14 份来源用途清单待 Owner 审批；生产 `QueryCatalog` 和业务日期审核记录为空。未验证云端成功回答、真实 SQL、图片 OCR 或完整 Gate；当前改动未提交。
+
+### 60 秒面试表达
+> 我把三个都显示“助手失败”的入口还原成一条分层证据链：真实请求表明知识和订单在模型理解前被代理 Fake-IP 触发的目的地检查拒绝，历史会话另被来源用途拒绝，本地上传则只完成解析。我没有放宽安全门禁，而是让目的地拒绝沿既有控制面穿过模型降级，恢复真实原因、阶段和耗时；296 个不同后端用例通过。同时把查询目录和业务日期为空列为独立缺口，没有把诊断修复冒充业务恢复。

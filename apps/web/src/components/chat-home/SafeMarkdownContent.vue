@@ -98,12 +98,12 @@ const blocks = computed(() => parseSafeMarkdown(props.content));
 }
 
 .safe-markdown p {
-  color: #343730;
+  color: var(--c-text);
   overflow-wrap: anywhere;
 }
 
 .safe-markdown :deep(strong) {
-  color: #20241f;
+  color: var(--c-text);
   font-weight: 760;
 }
 
@@ -125,7 +125,7 @@ const blocks = computed(() => parseSafeMarkdown(props.content));
 
 .safe-markdown li {
   padding-left: calc(var(--list-depth, 0) * 18px + 2px);
-  color: #343730;
+  color: var(--c-text);
   overflow-wrap: anywhere;
 }
 

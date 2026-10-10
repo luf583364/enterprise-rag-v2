@@ -475,6 +475,7 @@ async function signOut(): Promise<void> {
 }
 
 .app-shell {
+  --font-display: var(--font-sans);
   --chat-sidebar-w: var(--primary-sidebar-w, var(--sidebar-w));
   --chat-sidebar-collapsed: 64px;
   --side-ink: var(--c-text);
@@ -490,6 +491,14 @@ async function signOut(): Promise<void> {
   align-items: stretch;
   background: var(--c-bg);
   overflow: hidden;
+}
+
+.app-shell.obs-mode .main-panel {
+  background: var(--c-bg);
+}
+
+.app-shell.obs-mode .workspace-atmosphere {
+  opacity: 0.2;
 }
 
 .sidebar {

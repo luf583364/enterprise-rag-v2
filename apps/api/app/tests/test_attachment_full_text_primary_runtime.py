@@ -260,11 +260,30 @@ class _SlowFailingAnalysis:
         raise RuntimeError("synthetic analysis failure")
 
 
-def test_primary_runtime_runs_one_closed_attachment_chain_to_delivery(tmp_path: Path) -> None:
+@pytest.mark.parametrize("history_revision", [0, 1, 35])
+def test_primary_runtime_runs_one_closed_attachment_chain_to_delivery(
+    tmp_path: Path,
+    history_revision: int,
+) -> None:
     route, grant = _route_and_grant()
+    envelope = _envelope()
+    envelope = envelope.model_copy(
+        update={
+            "conversation_context": envelope.conversation_context.model_copy(
+                update={"message_store_revision": history_revision},
+            )
+        }
+    )
+    route = route.model_copy(
+        update={
+            "request_ref": route.request_ref.model_copy(
+                update={"query_envelope_hash": canonical_sha256(envelope)},
+            )
+        }
+    )
     result = asyncio.run(
         _runtime(_store(tmp_path)).run(
-            query_envelope=_envelope(),
+            query_envelope=envelope,
             context_packet=_packet(),
             route_plan=route,
             grant=grant,
@@ -315,11 +334,22 @@ def test_primary_runtime_does_not_block_event_loop_during_sync_analysis(tmp_path
     asyncio.run(scenario())
 
 
+@pytest.mark.parametrize("mismatch", ["actor", "packet_revision"])
 def test_primary_runtime_refuses_route_lineage_mismatch_before_attachment_access(
     tmp_path: Path,
+    mismatch: str,
 ) -> None:
     route, grant = _route_and_grant()
-    wrong_grant = grant.model_copy(update={"actor_id": "user-other"})
+    if mismatch == "actor":
+        grant = grant.model_copy(update={"actor_id": "user-other"})
+    else:
+        route = route.model_copy(
+            update={
+                "request_ref": route.request_ref.model_copy(
+                    update={"context_packet_revision": 35},
+                )
+            }
+        )
 
     with pytest.raises(AttachmentFullTextPrimaryError) as caught:
         asyncio.run(
@@ -327,7 +357,7 @@ def test_primary_runtime_refuses_route_lineage_mismatch_before_attachment_access
                 query_envelope=_envelope(),
                 context_packet=_packet(),
                 route_plan=route,
-                grant=wrong_grant,
+                grant=grant,
             )
         )
 

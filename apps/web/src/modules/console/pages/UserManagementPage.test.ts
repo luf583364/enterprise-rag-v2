@@ -24,9 +24,9 @@ describe("UserManagementPage", () => {
     expect(source).toContain('class="action-group"');
     expect(source).toContain(".action-group { display: flex; align-items: center; justify-content: center;");
     expect(source).toContain('<Pencil :size="15" />编辑');
-    expect(source).toContain('<KeyRound :size="15" />重置密码');
-    expect(source).toContain('<Building2 :size="15" />组织');
-    expect(source).toContain('<ShieldCheck :size="15" />角色');
+    expect(source).toContain('id: "reset_password", label: "重置密码"');
+    expect(source).toContain('id: "departments", label: "组织关系"');
+    expect(source).toContain('id: "roles", label: "角色管理"');
   });
 
   it("centers directory metadata and actions beneath their headers", () => {
@@ -148,7 +148,7 @@ describe("UserManagementPage", () => {
     }
     expect(source).toContain("user.actions.edit.allowed");
     expect(source).toContain("user.actions.reset_password.allowed");
-    expect(source).toContain("lifecycleMenuItems(user).length");
+    expect(source).toContain("rowMenuItems(user).length");
     expect(source).toContain("初始内置角色（兼容创建）");
     expect(source.match(/\.\.\.\(canAssignRole\.value \? \{ role: form\.role \} : \{\}\)/g)).toHaveLength(1);
     expect(source).toContain('path: "/admin/roles"');

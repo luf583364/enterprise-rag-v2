@@ -1,9 +1,10 @@
 <script setup lang="ts">
-import { computed, defineAsyncComponent, onBeforeUnmount, ref, watch } from "vue";
+import { computed, defineAsyncComponent, onBeforeUnmount, ref } from "vue";
 import { Check, Copy, RotateCcw } from "@lucide/vue";
 
 import CitationBadges from "@/components/CitationBadges.vue";
 import ExecutionTaskProgress from "@/components/ExecutionTaskProgress.vue";
+import ThinkingOrb from "@/components/ThinkingOrb.vue";
 import DynamicResultTable from "@/components/DynamicResultTable.vue";
 import SafeMarkdownContent from "@/components/chat-home/SafeMarkdownContent.vue";
 import AnswerViewRenderer from "@/components/delivery/AnswerViewRenderer.vue";
@@ -28,9 +29,6 @@ const emit = defineEmits<{
   reanalyzeAttachment: [message: ChatMessage];
 }>();
 
-const elapsedMs = ref(0);
-let thinkingStartedAt = Date.now();
-let timer: ReturnType<typeof setInterval> | null = null;
 const copyState = ref<"idle" | "copied" | "error">("idle");
 let copyResetTimer: ReturnType<typeof setTimeout> | null = null;
 
@@ -42,7 +40,15 @@ const isThinking = computed(
     !props.message.table &&
     !props.message.answerView,
 );
-const thinkingSeconds = computed(() => Math.max(0, elapsedMs.value / 1000).toFixed(1));
+const thinkingOrbState = computed(() => {
+  if (props.message.activity === "retrieving") return "searching";
+  switch (props.message.executionProgress?.phase) {
+    case "evidence": return "weaving";
+    case "analysis": return "solving";
+    case "delivery": return "composing";
+    default: return "working";
+  }
+});
 const hasRenderableContent = computed(() => props.message.content.trim().length > 0);
 const canCopy = computed(
   () => hasRenderableContent.value && props.message.status !== "streaming",
@@ -67,44 +73,9 @@ const usesBusinessRenderer = computed(
 // analyses. Rendering one common view prevents a document response from
 // bypassing the verified headings, limitations, citations, and table rules.
 const rendersAnswerView = computed(() => Boolean(props.message.answerView));
-const showRetrievalActivity = computed(
-  () =>
-    props.message.role === "assistant" &&
-    props.message.status === "streaming" &&
-    props.message.activity === "retrieving" &&
-    !hasRenderableContent.value &&
-    !props.message.table &&
-    !props.message.answerView,
-);
-
-watch(
-  isThinking,
-  (active) => {
-    stopTimer();
-    elapsedMs.value = 0;
-    if (!active) {
-      return;
-    }
-    thinkingStartedAt = Date.now();
-    timer = setInterval(() => {
-      elapsedMs.value = Date.now() - thinkingStartedAt;
-    }, 100);
-  },
-  { immediate: true },
-);
-
 onBeforeUnmount(() => {
-  stopTimer();
   if (copyResetTimer) clearTimeout(copyResetTimer);
 });
-
-function stopTimer(): void {
-  if (!timer) {
-    return;
-  }
-  clearInterval(timer);
-  timer = null;
-}
 
 async function copyMessage(): Promise<void> {
   if (!canCopy.value) return;
@@ -117,23 +88,18 @@ async function copyMessage(): Promise<void> {
 </script>
 
 <template>
+  <button v-if="isThinking" class="assistant-thinking" type="button" title="查看本次处理过程" aria-label="查看本次处理过程" @click="emit('openProcessing', message)">
+    <span role="status" aria-label="助手正在处理请求" aria-live="polite">助手</span>
+    <ThinkingOrb :state="thinkingOrbState" :size="20" />
+  </button>
   <article
+    v-else
     class="message"
     :class="[`message--${message.role}`, { 'message--business': usesBusinessRenderer }]"
   >
     <header class="message__meta">
       <span>{{ message.role === "user" ? "用户" : "助手" }}</span>
-      <button
-        v-if="isThinking"
-        type="button"
-        class="thinking-chip"
-        title="查看本次处理过程"
-        @click="emit('openProcessing', message)"
-      >
-        <i aria-hidden="true" />
-        思考中 {{ thinkingSeconds }}s
-      </button>
-      <span v-else-if="message.status === 'error'">失败</span>
+      <span v-if="message.status === 'error'">失败</span>
       <span v-else-if="message.citations.length">{{ message.citations.length }} 条引用</span>
     </header>
 
@@ -156,16 +122,8 @@ async function copyMessage(): Promise<void> {
     />
 
     <SafeMarkdownContent v-else-if="hasRenderableContent" :content="message.content" />
-    <p v-else-if="showRetrievalActivity" class="message__activity" aria-live="polite">
-      正在检索知识库并整理回答，请稍等
-      <span class="wave-dots" aria-hidden="true">
-        <span>.</span>
-        <span>.</span>
-        <span>.</span>
-      </span>
-    </p>
     <p
-      v-else-if="!message.table && message.status !== 'streaming'"
+      v-if="!hasRenderableContent && !rendersAnswerView && !usesBusinessRenderer && !message.table && message.status !== 'streaming'"
       class="message__content message__content--muted"
     >
       暂无可展示文本。
@@ -194,6 +152,10 @@ async function copyMessage(): Promise<void> {
     >
       本次回答未完成，当前展示内容可能不完整，请重试。
     </p>
+    <div v-if="message.role === 'assistant' && message.status === 'error'" class="message__failure-help">
+      <span>{{ message.requestId ? '如需协助，可将处理详情中的请求编号提供给管理员。' : '可查看失败阶段与提示；如需协助，请联系管理员。' }}</span>
+      <button type="button" @click="emit('openProcessing', message)">查看处理详情</button>
+    </div>
 
     <footer
       v-if="canCopy || canReanalyze || messageTimestamp"
@@ -244,11 +206,31 @@ async function copyMessage(): Promise<void> {
 <style scoped>
 .message__interruption {
   padding: 10px 12px;
-  border: 1px solid #dcaaa2;
+  border: 1px solid var(--c-danger);
   border-radius: 8px;
-  color: #9b3328;
-  background: #fff2ee;
+  color: var(--c-danger);
+  background: var(--c-danger-bg);
 }
+
+.message__failure-help { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--c-border); color: var(--c-text-sub); font-size: 13px; }
+.message__failure-help button { border: 0; background: transparent; padding: 6px 0; color: var(--c-brand-link); font-size: 13px; font-weight: 600; cursor: pointer; }
+
+.assistant-thinking {
+  display: inline-flex;
+  justify-self: start;
+  align-items: center;
+  gap: 8px;
+  min-height: 28px;
+  border: 0;
+  border-radius: 4px;
+  padding: 0;
+  background: transparent;
+  color: var(--c-text-sub);
+  font-size: 13px;
+  cursor: pointer;
+}
+.assistant-thinking:hover { color: var(--c-brand-link); }
+.assistant-thinking:focus-visible { outline: var(--focus-outline); outline-offset: 4px; }
 
 .message {
   max-width: min(88%, 960px);
@@ -292,50 +274,10 @@ async function copyMessage(): Promise<void> {
   font-size: 12px;
 }
 
-.thinking-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.38rem;
-  min-height: 1.45rem;
-  border: 0;
-  border-radius: 999px;
-  background: var(--c-brand-soft);
-  color: var(--c-brand-link);
-  cursor: pointer;
-  padding: 0 0.55rem;
-  font-size: 0.72rem;
-  font-weight: 750;
-}
-
-.thinking-chip:hover,
-.thinking-chip:focus-visible {
-  background: var(--c-brand-soft);
-  outline: none;
-}
-
-.thinking-chip:focus-visible {
-  box-shadow: 0 0 0 3px rgba(var(--c-brand-rgb), 0.2);
-}
-
-.thinking-chip i {
-  width: 0.72rem;
-  height: 0.72rem;
-  border: 2px solid rgba(var(--c-brand-rgb), 0.22);
-  border-top-color: var(--c-brand-link);
-  border-radius: 999px;
-  animation: thinking-spin 0.78s linear infinite;
-}
-
-@keyframes thinking-spin {
-  to {
-    transform: rotate(360deg);
-  }
-}
-
 .message__content {
   margin: 0;
   color: var(--c-text);
-  font-size: 14px;
+  font-size: 15px;
   line-height: 1.65;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
@@ -465,52 +407,6 @@ async function copyMessage(): Promise<void> {
   outline-offset: 2px;
 }
 
-.message__activity {
-  display: inline-flex;
-  align-items: baseline;
-  gap: 0.08rem;
-  margin: 0;
-  color: var(--c-text);
-  font-size: 14px;
-  line-height: 1.65;
-  white-space: nowrap;
-}
-
-.wave-dots {
-  display: inline-flex;
-  width: 1.1rem;
-  justify-content: space-between;
-  color: var(--c-brand-link);
-  font-weight: 800;
-}
-
-.wave-dots span {
-  display: inline-block;
-  animation: dot-wave 1.05s ease-in-out infinite;
-}
-
-.wave-dots span:nth-child(2) {
-  animation-delay: 0.14s;
-}
-
-.wave-dots span:nth-child(3) {
-  animation-delay: 0.28s;
-}
-
-@keyframes dot-wave {
-  0%,
-  60%,
-  100% {
-    opacity: 0.35;
-    transform: translateY(0);
-  }
-
-  30% {
-    opacity: 1;
-    transform: translateY(-0.18rem);
-  }
-}
-
 @media (max-width: 900px) {
   .message,
   .message--user {
@@ -541,11 +437,6 @@ async function copyMessage(): Promise<void> {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .thinking-chip i,
-  .wave-dots span {
-    animation: none;
-  }
-
   .message__actions,
   .reanalyze-action__tooltip {
     transition: none;

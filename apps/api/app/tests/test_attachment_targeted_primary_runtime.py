@@ -257,10 +257,26 @@ def _runtime(
     )
 
 
+@pytest.mark.parametrize("history_revision", [0, 1, 35])
 def test_targeted_primary_uses_signed_request_query_and_returns_minimal_hit_subset(
     tmp_path: Path,
+    history_revision: int,
 ) -> None:
     envelope, packet, route, grant, directive, decision = _route_and_grant()
+    envelope = envelope.model_copy(
+        update={
+            "conversation_context": envelope.conversation_context.model_copy(
+                update={"message_store_revision": history_revision},
+            )
+        }
+    )
+    route = route.model_copy(
+        update={
+            "request_ref": route.request_ref.model_copy(
+                update={"query_envelope_hash": canonical_sha256(envelope)},
+            )
+        }
+    )
     result = asyncio.run(
         _runtime(_store(tmp_path)).run(
             query_envelope=envelope,

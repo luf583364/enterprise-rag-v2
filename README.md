@@ -1,6 +1,6 @@
 # enterprise-rag-v2
 
-**Current release: `v0.5.0`** · Enterprise AI assistant for governed RAG,
+**Current release: `v0.5.1`** · Enterprise AI assistant for governed RAG,
 business-data lookup, descriptive analytics, and report delivery. Clean rebuild
 of V1 (`E:/TraeWorkStation/AICustomerService/demo`, frozen at tag
 `v1-baseline`).
@@ -11,8 +11,8 @@ of V1 (`E:/TraeWorkStation/AICustomerService/demo`, frozen at tag
   (整合计划 + 三方分工) and `V2版本_2.md` (实战问题统计 + 修复包).
 - **Status:** the governed
   `Query Routing -> Execution -> Evidence -> Analysis -> Delivery` architecture
-  is the authoritative main chain. The current release adds the attachment
-  workspace and consolidates governed reporting, routing and execution,
+  is the authoritative main chain. The current release consolidates the attachment
+  workspace, governed Skill ingress, assistant UI, routing and execution diagnostics,
   while retaining immutable knowledge-base releases, request-pinned multi-KB
   retrieval, server-owned authorization and resource selection. Per-capability cutover status is recorded in the
   operating guide and must not be inferred from the five-layer architecture
@@ -23,7 +23,18 @@ of V1 (`E:/TraeWorkStation/AICustomerService/demo`, frozen at tag
 
 ## Version history
 
-### v0.5.0 — 2026-09-10 · current public release
+### v0.5.1 — 2026-10-10 · current public release
+
+- Added reviewed Skill-package ingress and a default-off read-only AIHOT adapter.
+- Added authorized chat Skill shortcuts, Thinking Orb beside the assistant label,
+  clickable processing details, and knowledge-permission and console UI updates.
+- Fixed attachment routing and context-artifact revisions, and clarified network
+  and source-permission refusal diagnostics without bypassing data controls.
+- Records the current source state; live model connectivity remains blocked by
+  Fake-IP resolution, and the owner has paused network fixes. See the
+  [release checks](docs/reports/2026-10-10-v0.5.1-release.md) for validation and limitations.
+
+### v0.5.0 — 2026-09-10 · public release
 
 - Added the session-owned attachment workspace, asynchronous parsing, fixed
   analysis template, authorized result reuse, and explicit reanalysis.

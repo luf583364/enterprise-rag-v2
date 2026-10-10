@@ -41,3 +41,17 @@ class BuiltInSkillCatalogReadV1(_SkillCatalogReadModel):
     policy_snapshot_version: str
     created_at: datetime
     entries: tuple[SkillCatalogEntryReadV1, ...]
+
+
+class ChatSkillShortcutV1(_SkillCatalogReadModel):
+    skill_id: str
+    display_name: str
+    safe_description: str
+    prompt: str
+    available: bool
+    reason_code: Literal["skill_chat_path_unavailable", "knowledge_scope_empty"] | None = None
+
+
+class ChatSkillShortcutsV1(_SkillCatalogReadModel):
+    contract_version: Literal["chat-skill-shortcuts.v1"] = "chat-skill-shortcuts.v1"
+    entries: tuple[ChatSkillShortcutV1, ...]

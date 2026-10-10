@@ -10,19 +10,33 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from functools import lru_cache
-from typing import Final
+from typing import Final, Protocol
 
 from app.domain.agent_run.versioned_refs import VersionedArtifactRefV1
 from app.domain.authorization.capabilities import is_registered_capability
 from app.domain.query_routing.hashing import canonical_sha256
-from app.domain.skill_runtime.catalog import SkillCatalogEntryV1, SkillCatalogReleaseV1
-from app.domain.skill_runtime.manifest import SkillBudgetCeilingV1, SkillManifestV1, SkillPinV1
+from app.domain.skill_runtime.catalog import (
+    SkillCatalogEntryV1,
+    SkillCatalogReleaseV1,
+    SkillCatalogReleaseV2,
+)
+from app.domain.skill_runtime.manifest import (
+    SkillBudgetCeilingV1,
+    SkillManifestV1,
+    SkillManifestV2,
+    SkillPinV1,
+)
 from app.domain.agent_run.resource_selection import AUTO_MAX_SELECTED
 
 BUILTIN_SKILL_CATALOG_RELEASE_ID: Final[str] = "builtin-e0-skill-catalog"
 BUILTIN_SKILL_CATALOG_POLICY_SNAPSHOT_VERSION: Final[str] = "skill-catalog-policy-v1"
 _BUILTIN_CATALOG_APPLICATION_RELEASE_ID: Final[str] = "enterprise-rag-v2-knowledge-skill-scope-v1"
 _BUILTIN_CATALOG_CREATED_AT: Final[datetime] = datetime(2026, 9, 8, tzinfo=UTC)
+
+
+class SkillCatalogProvider(Protocol):
+    def get_release(self) -> SkillCatalogReleaseV1 | SkillCatalogReleaseV2: ...
+    def resolve_manifest(self, skill_pin: SkillPinV1) -> SkillManifestV1 | SkillManifestV2: ...
 
 
 class SkillCatalogLookupError(ValueError):

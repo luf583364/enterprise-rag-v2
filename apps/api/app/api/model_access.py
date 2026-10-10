@@ -153,7 +153,7 @@ def _error(request: Request, code: str, status: int) -> HTTPException:
         "MODEL_DRAFT_CONFLICT": "配置已被更新，请刷新后重试。",
         "MODEL_RELEASE_CONFLICT": "启用版本已变化，请刷新后重试。",
         "MODEL_STORAGE_UNAVAILABLE": "配置存储不可用，请检查数据库迁移。",
-        "egress_destination_denied": "服务地址尚未获得部署授权。",
+        "egress_destination_denied": "模型服务地址或网络解析未通过安全检查，请检查部署授权与网络配置。",
         "network_permission_denied": "当前账号没有此操作权限，或权限已变化。",
     }
     return HTTPException(

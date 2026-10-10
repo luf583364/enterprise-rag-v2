@@ -38,8 +38,11 @@ def _resolve(host: str, port: int, timeout: float) -> list:
 
 
 class ProviderRequestFailed(RuntimeError):
-    def __init__(self, code: str = "MODEL_PROVIDER_REJECTED") -> None:
+    def __init__(
+        self, code: str = "MODEL_PROVIDER_REJECTED", *, http_status: int | None = None
+    ) -> None:
         self.code = code
+        self.http_status = http_status
         super().__init__(code)
 
 
@@ -85,6 +88,10 @@ class _PinnedHTTPSConnection(_PinnedHTTPConnection):
 
 class GovernedHttpClient:
     """No ambient proxy or automatic retries; each call requires fresh authority."""
+
+    def request_bytes(self, policy: DestinationPolicy, url: str, **kwargs) -> bytes:
+        """Exact bounded response bytes through the same pinned transport."""
+        return b"".join(self._request_chunks(policy, url, **kwargs))
 
     def request_json(
         self,
@@ -236,7 +243,7 @@ class GovernedHttpClient:
                 response = connection.getresponse()
                 if response.status != 200:
                     # In particular, never follow Location with a provider key.
-                    raise ProviderRequestFailed()
+                    raise ProviderRequestFailed(http_status=response.status)
                 if response.getheader("Content-Encoding", "identity") != "identity":
                     raise ProviderRequestFailed()
                 length_header = response.getheader("Content-Length")

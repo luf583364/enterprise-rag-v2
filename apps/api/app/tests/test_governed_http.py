@@ -63,6 +63,7 @@ def test_second_authorization_denial_survives_transport_and_opens_no_socket(monk
         "10.1.2.3",
         "192.168.1.1",
         "172.16.0.1",
+        "198.18.0.110",
         "169.254.169.254",
         "100.100.100.200",
         "168.63.129.16",

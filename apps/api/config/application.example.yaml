@@ -200,6 +200,12 @@ feature_flags:
   kb_runtime_console: false
   # 安全模板默认关闭；仅管理员运行态目录读取内置、固定的 E0 Skill 安全摘要，不执行或解析 Skill。
   skill_catalog_v1: false
+  # 聊天 / 技能提问快捷入口：依赖原知识 Skill 聊天路径与当前授权活跃 Release；只读元数据、选择只填提问示例，关闭后保留原聊天路径。
+  chat_skill_shortcuts_v1: false
+  # 标准 Skill 包检查与已审核工件读取；仅显式目录和封印字节，不执行脚本或自动安装；关闭恢复内置目录。
+  skill_package_ingress_v1: false
+  # AIHOT 只读资讯适配；依赖包审核、enforce Grant 及原网络/模型控制，仅公开主题与批准源；关闭拒绝新调用和结果准入。服务未部署，保持关闭。
+  aihot_read_v1: false
   # 安全模板默认关闭；仅允许固定 E0 Pin 经既有 ScopeGrant/PlanValidator 编译为 ExecutionPlan，不选择、不执行 Tool。
   skill_fixed_e0_compilation_v1: false
   # 安全模板默认关闭；Skill Resolver Shadow 只记录安全候选/校验摘要，不改变真实选择或执行 Tool。

@@ -7,6 +7,7 @@ not create an ExecutionPlan, select tools, retrieve data or compose an answer.
 from __future__ import annotations
 
 import hashlib
+import logging
 import re
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
@@ -1347,6 +1348,14 @@ class GoalRoutingService:
             or candidate.shared_constraints
             or candidate.workspace_candidate != "knowledge"
         ):
+            logging.getLogger(__name__).warning(
+                "attachment candidate rejected request_id=%s gate=singleton goals=%s unmapped=%s shared=%s workspace_supported=%s",
+                envelope.request_context.request_id,
+                len(candidate.goal_candidates),
+                len(candidate.unmapped_requirements),
+                len(candidate.shared_constraints),
+                candidate.workspace_candidate == "knowledge",
+            )
             return GoalRoutingResult(
                 status="reject",
                 handling_action="unsupported",
@@ -1368,6 +1377,22 @@ class GoalRoutingService:
             or candidate.deliverable_spec.report_mode != "none"
             or candidate.deliverable_spec.export_formats
         ):
+            logging.getLogger(__name__).warning(
+                "attachment candidate rejected request_id=%s gate=native_projection span_supported=%s dependencies=%s subjects=%s constraints=%s output_supported=%s report=%s",
+                envelope.request_context.request_id,
+                not (query[: span.start].strip() or query[span.end :].strip()),
+                bool(goal.depends_on_candidate_ids),
+                bool(goal.subject_mentions),
+                bool(goal.per_goal_constraints),
+                goal.output_intent in {"answer", "list", "summary"},
+                bool(
+                    candidate.desired_output == "report"
+                    or candidate.deliverable_spec.response_mode
+                    in {"report_only", "analysis_and_report"}
+                    or candidate.deliverable_spec.report_mode != "none"
+                    or candidate.deliverable_spec.export_formats
+                ),
+            )
             return GoalRoutingResult(
                 status="reject",
                 handling_action="unsupported",
@@ -1377,6 +1402,10 @@ class GoalRoutingService:
             TEMPORARY_ATTACHMENT_FULL_TEXT_GOAL,
             TEMPORARY_ATTACHMENT_TARGETED_GOAL,
         }:
+            logging.getLogger(__name__).warning(
+                "attachment candidate rejected request_id=%s gate=goal_type",
+                envelope.request_context.request_id,
+            )
             return GoalRoutingResult(
                 status="reject",
                 handling_action="unsupported",

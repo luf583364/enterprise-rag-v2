@@ -576,9 +576,12 @@ async def run_chat_stream(
                         lineage=lineage,
                     )
                 )
+            except EgressPolicyDenied:
+                raise
             except Exception as exc:
-                logger.exception(
-                    "governed route plan build failed",
+                logger.error(
+                    "governed route plan build failed error_type=%s",
+                    type(exc).__name__,
                     extra={"request_id": request_id},
                 )
                 route_plan_failure_code = "ROUTE_PLAN_BUILD_FAILED"
@@ -1448,6 +1451,9 @@ async def run_chat_stream(
                         "已识别多个目标，但多目标执行尚未启用；请暂时分开提问。"
                         if route_planning is not None
                         and "MULTI_GOAL_EXECUTION_NOT_ENABLED" in route_planning.reason_codes
+                        else "当前请求中的部分目标未获授权，无法继续处理。请联系管理员核查可用的功能和资料范围。"
+                        if route_planning is not None
+                        and route_planning.authorization_outcome == "denied"
                         else "当前请求无法通过受治理路由校验，请稍后重试。"
                     ),
                     reason=route_plan_failure_code or "ROUTE_PLAN_UNAVAILABLE",
@@ -3194,10 +3200,9 @@ async def run_chat_stream(
     except EgressPolicyDenied as exc:
         query_log.refused = True
         query_log.reason_codes = list(dict.fromkeys((*query_log.reason_codes, exc.code)))
-        yield ErrorEvent(
-            code=exc.code,
-            message="当前输入或资料不满足此回答方式的使用条件，请检查模式与资料许可。",
-        )
+        from app.application.model_runtime_stream import model_policy_error_event
+
+        yield model_policy_error_event(exc.code)
     except Exception as exc:  # pragma: no cover - exact failure source varies by phase
         query_log.refused = True
         if locals().get("answer_target") == "knowledge_record":

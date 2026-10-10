@@ -11,6 +11,7 @@ const mocks = vi.hoisted(() => ({
   push: vi.fn(),
   getOverview: vi.fn(),
   listAccessibleKnowledgeBases: vi.fn(),
+  selectSession: vi.fn(),
   sessions: [
     { id: "default", type: "dialogue", title: "默认会话", createdAt: new Date(0).toISOString() },
     { id: "saved", type: "dialogue", title: "已保存的工作", createdAt: "2026-09-10T02:00:00Z" },
@@ -35,6 +36,7 @@ vi.mock("@/stores/sessions", () => ({
     sessionsByType: () => mocks.sessions,
     isHydrating: false,
     hydrationError: null,
+    selectSession: mocks.selectSession,
   }),
 }));
 vi.mock("@/modules/console/api", () => ({ getOverview: mocks.getOverview }));
@@ -57,6 +59,8 @@ interface HomeState {
   loadOverview: () => Promise<void>;
   loadAccessibleKnowledgeBases: () => Promise<void>;
   openDialogue: (question?: string) => void;
+  resumeSession: (sessionId: string) => void;
+  openKnowledge: (kbId: string) => void;
 }
 
 const scopes: ReturnType<typeof effectScope>[] = [];
@@ -72,6 +76,7 @@ function setup(): HomeState {
 }
 
 beforeEach(() => {
+  mocks.selectSession.mockImplementation((id, locked) => !locked && mocks.sessions.some(session => session.id === id));
   mocks.capabilities = new Set();
   mocks.sessions = [
     { id: "default", type: "dialogue", title: "默认会话", createdAt: new Date(0).toISOString() },
@@ -90,6 +95,29 @@ afterEach(() => {
 });
 
 describe("HomeView approved content layout", () => {
+  it("resumes the chosen stored session and ignores a session that is no longer available", () => {
+    const page = setup();
+    page.resumeSession("missing");
+    expect(mocks.push).not.toHaveBeenCalled();
+    page.resumeSession("saved");
+    expect(mocks.selectSession).toHaveBeenLastCalledWith("saved", false);
+    expect(mocks.push).toHaveBeenCalledWith("/dialogue");
+  });
+
+  it("opens only knowledge bases present in the current authorized catalog", async () => {
+    mocks.capabilities = new Set(["knowledge.kb.read", "knowledge.query.execute"]);
+    mocks.listAccessibleKnowledgeBases.mockResolvedValue({
+      knowledge_bases: [{ kb_id: "authorized", name: "授权资料", published_document_count: 2, grant_sources: [] }],
+      unavailable_count: 0, catalog_visibility: "granted",
+    });
+    const page = setup();
+    await page.loadAccessibleKnowledgeBases();
+    page.openKnowledge("unknown");
+    expect(mocks.push).not.toHaveBeenCalled();
+    page.openKnowledge("authorized");
+    expect(mocks.push).toHaveBeenCalledWith({ path: "/knowledge", query: { kb: "authorized" } });
+  });
+
   it("uses one content workspace without a duplicate shell or fabricated evidence", () => {
     expect(source).toContain('class="home-workspace"');
     expect(source).toContain("开始新分析");

@@ -129,6 +129,8 @@ class QueryLogStream:
                     self._values["standalone_query"] = event.standalone_query
                 elif isinstance(event, RouteEvent):
                     self._values.update(route=event.route, query_type=event.reason)
+                    if event.terminal_stage is not None:
+                        self._values["terminal_stage"] = event.terminal_stage
                 elif isinstance(event, RetrievalEvent):
                     self._values.update(
                         table_fact_hits=event.table_fact_hits,
@@ -143,6 +145,12 @@ class QueryLogStream:
                     self.accept_view(event.view_model)
                 elif isinstance(event, ErrorEvent):
                     self._error = event.code
+                    if self._values["route"] == "unknown":
+                        self._values["terminal_stage"] = (
+                            "authorization"
+                            if event.code.startswith(("network_", "egress_"))
+                            else "routing"
+                        )
                 elif isinstance(event, DoneEvent):
                     done = event
                     self._request_id = event.request_id

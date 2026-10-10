@@ -1189,6 +1189,24 @@ class Container:
         if not goal_registry_path.is_absolute():
             goal_registry_path = Path(__file__).resolve().parents[2] / goal_registry_path
         self.goal_registry = GoalRegistry.from_yaml(goal_registry_path)
+        if settings.flags.aihot_read_v1:
+            from app.domain.query_routing.goal_registry import GoalDefinition
+            from app.domain.skill_runtime.external_news import NEWS_GOAL
+
+            definition = GoalDefinition(
+                goal_type=NEWS_GOAL,
+                domain="knowledge",
+                allowed_evidence_kinds=("public_web",),
+                required_evidence_kinds=("public_web",),
+            )
+            existing = tuple(g for g in self.goal_registry.goals if g.goal_type == NEWS_GOAL)
+            if existing and existing != (definition,):
+                raise RuntimeError("AIHOT goal registration conflicts with the approved definition")
+            if not existing:
+                self.goal_registry = GoalRegistry(
+                    registry_version=self.goal_registry.registry_version + "+aihot.v1",
+                    goals=(*self.goal_registry.goals, definition),
+                )
         self.route_plan_validator = RoutePlanValidator(self.goal_registry)
         from app.application.legacy_chat_ingress_adapter import LegacyChatIngressAdapter
         from app.application.query_envelope_service import QueryEnvelopeService
@@ -1763,6 +1781,53 @@ class Container:
         # ExecutionResultBatch and never imports or calls tools/data providers.
         self.evidence_ingress = EvidenceAssembler(default_normalizer_registry())
         self.evidence_assembler = self.evidence_ingress
+        # Explicit reviewed E0 extension ports; no package scanning, automatic
+        # publication or second orchestrator. Callers supply control-plane pins.
+        self.skill_package_inspector = None
+        self.reviewed_skill_compiler_factory = None
+        self.aihot_read_tool_factory = None
+        if settings.flags.skill_package_ingress_v1:
+            from app.application.skill_package_inspection import inspect_skill_package
+
+            def inspect_reviewed_package(directory, **source):
+                return inspect_skill_package(
+                    directory, enabled=get_settings().flags.skill_package_ingress_v1, **source
+                )
+
+            self.skill_package_inspector = inspect_reviewed_package
+        if settings.flags.aihot_read_v1:
+            from app.application.aihot_read_tool import AIHotReadTool
+            from app.application.reviewed_skill_plan_compiler import ReviewedSkillPlanCompiler
+            from app.infrastructure.aihot_http import AIHotHttpReader
+
+            def aihot_enabled():
+                flags = get_settings().flags
+                return flags.skill_package_ingress_v1 and flags.aihot_read_v1
+
+            def build_reviewed_skill_compiler(*, provider, require_permission):
+                return ReviewedSkillPlanCompiler(
+                    provider,
+                    self.agent_run_registry,
+                    enabled=aihot_enabled,
+                    require_permission=require_permission,
+                )
+
+            def build_aihot_read_tool(
+                *, provider, destination, network, network_context, require_permission
+            ):
+                return AIHotReadTool(
+                    AIHotHttpReader(destination),
+                    provider,
+                    self.agent_run_registry,
+                    destination=destination,
+                    network=network,
+                    network_context=network_context,
+                    enabled=aihot_enabled,
+                    require_permission=require_permission,
+                )
+
+            self.reviewed_skill_compiler_factory = build_reviewed_skill_compiler
+            self.aihot_read_tool_factory = build_aihot_read_tool
         self.web_search_primary_factory = None
         if settings.flags.web_search_v1:
             from app.application.web_search_primary import WebSearchPrimary

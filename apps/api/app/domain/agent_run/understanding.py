@@ -331,6 +331,20 @@ class SemanticUnderstanding:
         except EgressPolicyDenied:
             raise
         except Exception as exc:
+            provider_error = exc.__cause__ or exc.__context__
+            reason = getattr(exc, "code", None) or getattr(provider_error, "code", None)
+            safe_reason = (
+                reason
+                if isinstance(reason, str) and re.fullmatch(r"[A-Z][A-Z0-9_]{0,95}", reason)
+                else "UNCLASSIFIED_MODEL_FAILURE"
+            )
+            http_status = getattr(provider_error, "http_status", None)
+            logging.getLogger(__name__).warning(
+                "semantic understanding unavailable: exception_type=%s reason_code=%s http_status=%s",
+                type(exc).__name__,
+                safe_reason,
+                http_status if type(http_status) is int else None,
+            )
             if self._contract_version == "v2":
                 raise MultiGoalUnderstandingError("SEMANTIC_UNDERSTANDING_UNAVAILABLE") from exc
             return UnderstandingCandidate.empty()

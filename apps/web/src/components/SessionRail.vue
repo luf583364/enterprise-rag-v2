@@ -544,7 +544,7 @@ onBeforeUnmount(() => {
 }
 
 .session-title {
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 750;
 }
 
@@ -558,7 +558,7 @@ onBeforeUnmount(() => {
 }
 
 .session-main small {
-  font-size: 12px;
+  font-size: 13px;
   color: var(--c-text-muted);
 }
 

@@ -8,8 +8,12 @@ from urllib.parse import unquote, urlsplit
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
+from app.domain.network_policy.errors import EgressPolicyDenied
 
-class DestinationDenied(ValueError):
+
+class DestinationDenied(EgressPolicyDenied, ValueError):
+    """Preserve validation compatibility and forbid provider fallback on denial."""
+
     def __init__(self) -> None:
         super().__init__("egress_destination_denied")
 

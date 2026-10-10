@@ -4,6 +4,39 @@ All notable changes to this project are documented here. Format loosely follows
 [Keep a Changelog](https://keepachangelog.com/); versioning follows
 [SemVer](https://semver.org/) (pre-1.0: breaking changes may land on any minor bump).
 
+## [0.5.1] — 2026-10-10
+
+Development release consolidating the recent governed runtime, attachment,
+frontend and diagnostic work. This tag records the source state; it does not
+approve a production cutover or claim real-model answer accuracy.
+
+### Added and changed
+- Governed multi-goal execution and delivery, attachment capability recovery,
+  reviewed Skill package inspection, and a default-off AIHOT read adapter.
+- An authorized Skill shortcut menu in chat, Thinking Orb progress beside the
+  assistant label, clickable processing details, and clearer workspace,
+  knowledge-base access and administration interfaces.
+- Unified API, web and desktop package/lockfile versions at **0.5.1**.
+- Updated contracts, operating guidance, regression cases and troubleshooting
+  records; local databases and temporary agent plans remain excluded.
+
+### Fixed
+- Attachment/context artifact revision binding, presentation requests being
+  misclassified as standalone reports, and default knowledge-source selection.
+- Network/source-policy denials being mislabeled as routing failures, incorrect
+  early terminal stages and elapsed time, and unsafe exception-detail logging.
+
+### Verification and known limits
+- Release checks and exact results are recorded in
+  `docs/reports/2026-10-10-v0.5.1-release.md`.
+- The latest real company-introduction retest passed the approved source-purpose
+  checks, then stopped at model destination validation (`egress_destination_denied`):
+  the GLM domain still resolved to Fake-IP. Network modifications are paused at
+  the owner's request; this release does not resolve that environmental blocker.
+- Production business-query registration and business-date evidence review
+  remain separate acceptance requirements. Credentials, local grants, databases,
+  uploads and local runtime configuration are not published.
+
 ## [0.5.0] — 2026-09-10
 
 Consolidated development release for the attachment workspace, governed

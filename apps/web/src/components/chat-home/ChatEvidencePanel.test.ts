@@ -17,7 +17,7 @@ describe("ChatEvidencePanel compact drawer", () => {
     expect(source).toContain('<section v-if="!compact" class="evidence-card context-card">');
     expect(source).toContain('<section v-if="!compact" class="evidence-card">');
     expect(source).toContain(
-      '<section class="evidence-card">\n      <header class="panel-head">\n        <h2>本次检索过程</h2>',
+      '<section class="evidence-card">\n      <header class="panel-head">\n        <h2>本次处理过程</h2>',
     );
     expect(source).toContain("处理时间");
     expect(source).toContain("const layerSteps = computed");
@@ -63,6 +63,25 @@ describe("ChatEvidencePanel compact drawer", () => {
     expect(stepText(html, "执行处理")).toContain("完成");
     expect(stepText(html, "结果交付")).toContain("完成");
     expect(stepText(html, "执行处理")).not.toContain("等待");
+  });
+
+  it("shows an early policy refusal at routing with its reason outside technical details", async () => {
+    const message = "本次问题或历史对话涉及的资料尚未获准用于当前云端处理。";
+    const html = await renderPanel(
+      trace({ route: null, context: null, error: `egress_source_denied: ${message}`, latencyMs: 1250 }),
+      assistant({ status: "error", content: message }),
+    );
+
+    expect(stepText(html, "查询路由")).toContain("失败");
+    for (const label of ["执行处理", "证据整理", "分析生成", "结果交付"]) {
+      expect(stepText(html, label)).not.toContain("完成");
+      expect(stepText(html, label)).not.toContain("失败");
+    }
+    expect(html.match(/<p[^>]*role="alert"[^>]*>(.*?)<\/p>/)?.[1]).toBe(message);
+    expect(html.indexOf('role="alert"')).toBeLessThan(html.indexOf('<details class="technical-details"'));
+    expect(html).toContain("1.25 秒");
+    expect(html).toContain("核对当前资料及历史对话来源的访问权限与用途许可");
+    expect(html).not.toContain("需要排查接口、数据库或检索链路");
   });
 
   it("marks every stage complete for a persisted successful answer with partial trace data", async () => {

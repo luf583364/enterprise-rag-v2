@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from app.application.read_only_skill_execution_control import ReadOnlySkillExecutionControlV1
+
 import inspect
 import time
 from threading import BoundedSemaphore, Lock
@@ -311,6 +313,12 @@ class ToolExecutionContextV2(BaseModel):
             attachment_refs=self.attachment_refs,
             at=at,
         )
+
+
+class ReadOnlySkillToolExecutionContextV1(ToolExecutionContextV2):
+    """Native V2 Tool boundary with an E0 closure, without an analytics QuerySpec."""
+
+    control: ReadOnlySkillExecutionControlV1
 
 
 class ToolResultEnvelope(BaseModel):

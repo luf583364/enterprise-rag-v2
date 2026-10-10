@@ -85,6 +85,7 @@ from app.domain.knowledge_base.evidence_lineage import KnowledgeBaseEvidenceLine
 from app.domain.skill_runtime.knowledge_retrieval_contract import KNOWLEDGE_MULTI_KB_RETRIEVAL_V1
 from app.domain.query_routing.hashing import canonical_sha256
 from app.domain.query_routing.query_envelope import ContractModel
+from app.domain.skill_runtime.external_news import NEWS_FAILURE_CODES
 
 
 logger = logging.getLogger(__name__)
@@ -728,7 +729,9 @@ class PlanExecutor:
                     self._clock,
                 )
             safe_code = getattr(exc, "code", "TOOL_EXECUTION_FAILED")
-            if not isinstance(safe_code, str) or not safe_code.startswith("GOVERNED_"):
+            if not isinstance(safe_code, str) or not (
+                safe_code.startswith("GOVERNED_") or safe_code in NEWS_FAILURE_CODES
+            ):
                 safe_code = "TOOL_EXECUTION_FAILED"
             origin_module, origin_function, origin_line = _safe_exception_origin(exc)
             logger.warning(
@@ -1851,6 +1854,7 @@ def _payload_kind(tool_name: str) -> str:
 
 def _payload_kind_v2(tool_name: str) -> str:
     return {
+        "external_news_read": "external_news_results.v1",
         "business_lookup": "business_records.v1",
         "descriptive_analytics": "analytics_data_view.v1",
         "knowledge_search": "document_excerpts.v1",
@@ -1881,6 +1885,8 @@ def _requirement_subject_refs(
     node: ExecutionNode,
     context: ToolExecutionContext | ToolExecutionContextV2,
 ) -> tuple[str, ...]:
+    if node.tool_name == "external_news_read":
+        return tuple(node.source_ids)
     if node.tool_name in {"attachment_full_text_analysis", "attachment_targeted_retrieval"}:
         return tuple(node.attachment_refs or context.attachment_refs)
     return tuple(node.entity_refs or context.entity_refs)

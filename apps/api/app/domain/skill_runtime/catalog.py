@@ -13,6 +13,7 @@ from app.domain.query_routing.query_envelope import ContractId, ContractModel, N
 from app.domain.skill_runtime.manifest import (
     SKILL_MANIFEST_V1_SCHEMA_VERSION,
     SkillManifestV1,
+    SkillManifestV2,
     SkillPinV1,
     _validate_aware_timestamp,
 )
@@ -131,6 +132,68 @@ class SkillCatalogReleaseV1(_SkillCatalogReleasePayloadV1):
             artifact_id=self.catalog_release_id,
             artifact_schema_version=self.schema_version,
             revision=self.revision,
+            artifact_hash=self.content_hash,
+        )
+
+
+class SkillCatalogEntryV2(SkillCatalogEntryV1):
+    @model_validator(mode="after")
+    def _manifest_ref_matches_pin(self) -> "SkillCatalogEntryV2":
+        ref, pin = self.manifest_ref, self.skill_pin
+        if (ref.artifact_id, ref.revision, ref.artifact_hash) != (
+            pin.skill_id,
+            pin.revision,
+            pin.content_hash,
+        ) or ref.artifact_schema_version not in {
+            SKILL_MANIFEST_V1_SCHEMA_VERSION,
+            "enterprise-skill-manifest.v2",
+        }:
+            raise ValueError("Skill catalog manifest ref must match the exact Skill pin")
+        return self
+
+    @classmethod
+    def from_manifest(
+        cls, manifest: SkillManifestV1 | SkillManifestV2, *, required_input_names: tuple[str, ...]
+    ) -> "SkillCatalogEntryV2":
+        return cls(
+            skill_pin=manifest.to_pin(),
+            manifest_ref=manifest.to_ref(),
+            display_name=manifest.display_name,
+            safe_description=manifest.safe_description,
+            supported_goal_types=manifest.supported_goal_types,
+            required_input_names=required_input_names,
+        )
+
+
+class _SkillCatalogReleasePayloadV2(_SkillCatalogReleasePayloadV1):
+    entries: tuple[SkillCatalogEntryV2, ...] = Field(min_length=1, max_length=128)
+
+
+class SkillCatalogReleaseV2(_SkillCatalogReleasePayloadV2):
+    schema_version: Literal["enterprise-skill-catalog-release.v2"] = (
+        "enterprise-skill-catalog-release.v2"
+    )
+    content_hash: str = Field(pattern=_SHA256_PATTERN)
+
+    @classmethod
+    def build(cls, **values: object) -> "SkillCatalogReleaseV2":
+        payload = _SkillCatalogReleasePayloadV2.model_validate(values)
+        return cls(**payload.model_dump(), content_hash=canonical_sha256(payload))
+
+    @model_validator(mode="after")
+    def _sealed(self) -> "SkillCatalogReleaseV2":
+        payload = _SkillCatalogReleasePayloadV2.model_validate(
+            self.model_dump(exclude={"schema_version", "content_hash"})
+        )
+        if self.content_hash != canonical_sha256(payload):
+            raise ValueError("Skill catalog content hash mismatch")
+        return self
+
+    def to_ref(self) -> VersionedArtifactRefV1:
+        return VersionedArtifactRefV1(
+            artifact_id=self.catalog_release_id,
+            revision=self.revision,
+            artifact_schema_version=self.schema_version,
             artifact_hash=self.content_hash,
         )
 

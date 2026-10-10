@@ -154,7 +154,7 @@ const terminalFailure = computed(
 );
 const terminalFailureStage = computed<RouteTerminalStage | null>(() => {
   if (!terminalFailure.value) return null;
-  return props.trace.route?.terminal_stage ?? "execution";
+  return props.trace.route?.terminal_stage ?? (props.trace.route ? "execution" : "routing");
 });
 const terminalSuccess = computed(
   () =>
@@ -284,6 +284,9 @@ const processStatus = computed(() => {
 const badCaseHint = computed(() => {
   const content = props.latestAssistant?.content ?? "";
   const looksLikeNoAnswer = /未在知识库中找到|未找到|暂无相关|没有找到|引用来源：无/.test(content);
+  if (props.trace.error.startsWith("egress_source_denied:")) {
+    return "资料许可检查未通过，请核对当前资料及历史对话来源的访问权限与用途许可。";
+  }
   if (props.trace.error || props.latestAssistant?.status === "error") {
     return "建议收入异常案例：执行错误，需要排查接口、数据库或检索链路。";
   }
@@ -387,7 +390,7 @@ function sourceMeta(item: CitationItem): string {
 
     <section class="evidence-card">
       <header class="panel-head">
-        <h2>本次检索过程</h2>
+        <h2>本次处理过程</h2>
         <span class="process-head-meta">
           <span class="status-pill" :class="`status-pill--${processStatus.tone}`">{{
             processStatus.label
@@ -414,32 +417,38 @@ function sourceMeta(item: CitationItem): string {
             step.done ? "完成" : step.failed ? "失败" : step.active ? "处理中" : "等待"
           }}</small>
         </div>
-        <dl class="trace-grid">
-          <div v-if="finalLatency || runningSeconds">
-            <dt>处理时间</dt>
-            <dd>{{ finalLatency || runningSeconds }}</dd>
-          </div>
-          <div v-if="trace.route">
-            <dt>路由</dt>
-            <dd>{{ routeLabel }}</dd>
-          </div>
-          <div v-if="fixedE0Primary">
-            <dt>执行能力</dt>
-            <dd><span class="runtime-chip">固定知识问答 · E0 只读</span></dd>
-          </div>
-          <div v-if="retrievalSummary">
-            <dt>召回状态</dt>
-            <dd>{{ retrievalSummary }}</dd>
-          </div>
-          <div v-if="trace.requestId">
-            <dt>请求ID</dt>
-            <dd>{{ trace.requestId }}</dd>
-          </div>
-          <div v-if="trace.workspaceTraceId">
-            <dt>路由追踪ID</dt>
-            <dd>{{ trace.workspaceTraceId }}</dd>
-          </div>
-        </dl>
+        <p v-if="terminalFailure && trace.error" class="trace-error" role="alert">{{ latestAssistant?.content || trace.error }}</p>
+        <details class="technical-details">
+          <summary>技术详情</summary>
+          <dl class="trace-grid">
+            <div v-if="finalLatency || runningSeconds">
+              <dt>处理时间</dt>
+              <dd>{{ finalLatency || runningSeconds }}</dd>
+            </div>
+            <div v-if="trace.route">
+              <dt>路由</dt>
+              <dd>{{ routeLabel }}</dd>
+            </div>
+            <div v-if="fixedE0Primary">
+              <dt>执行能力</dt>
+              <dd><span class="runtime-chip">固定知识问答 · E0 只读</span></dd>
+            </div>
+            <div v-if="retrievalSummary">
+              <dt>召回状态</dt>
+              <dd>{{ retrievalSummary }}</dd>
+            </div>
+            <div v-if="trace.requestId">
+              <dt>请求ID</dt>
+              <dd>{{ trace.requestId }}</dd>
+            </div>
+            <div v-if="trace.workspaceTraceId">
+              <dt>路由追踪ID</dt>
+              <dd>{{ trace.workspaceTraceId }}</dd>
+            </div>
+          </dl>
+          <p v-if="badCaseHint" class="badcase-hint">{{ badCaseHint }}</p>
+          <p v-if="trace.error" class="trace-error">{{ trace.error }}</p>
+        </details>
         <div v-if="resourceSelection" class="resource-trace">
           <header>
             <div>
@@ -468,8 +477,6 @@ function sourceMeta(item: CitationItem): string {
           </TransitionGroup>
           <p v-else>没有可用候选资源，本次不会扩大检索范围。</p>
         </div>
-        <p v-if="badCaseHint" class="badcase-hint">{{ badCaseHint }}</p>
-        <p v-if="trace.error" class="trace-error">{{ trace.error }}</p>
       </div>
       <p v-else class="empty-state">等待本次检索。</p>
     </section>
@@ -524,6 +531,8 @@ function sourceMeta(item: CitationItem): string {
 </template>
 
 <style scoped>
+.technical-details { margin-top: 14px; border-top: 1px solid var(--c-border); padding-top: 12px; }
+.technical-details > summary { color: var(--c-text-sub); font-size: 13px; cursor: pointer; }
 .evidence-panel {
   display: flex;
   flex-direction: column;

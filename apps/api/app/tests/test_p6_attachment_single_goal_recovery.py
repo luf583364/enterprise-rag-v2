@@ -17,6 +17,7 @@ from app.domain.context.temporary_attachment_scope import (
     ATTACHMENT_FULL_TEXT_MAX_CALLS,
     ATTACHMENT_FULL_TEXT_MAX_ELAPSED_MS,
 )
+from app.domain.context.rewriter import build_understanding_prompt
 from app.domain.query_routing.hashing import canonical_sha256
 from app.domain.query_routing.query_envelope import RequestedResources
 from app.domain.query_routing.route_plan import RoutePlan
@@ -164,6 +165,18 @@ def test_original_query_and_attachment_metadata_bit_are_the_only_model_inputs():
     assert result.goals[0].standalone_query == QUERY
 
 
+def test_attachment_prompt_example_passes_the_approved_native_entry():
+    query = "分析附件"
+    prompt = build_understanding_prompt(query, [], contract_version="v2", attachment_context=True)
+    example = json.loads(prompt.split("完整格式示例", 1)[1].split("\n", 2)[1])
+    routing, model, store, _, envelope, packet = _case(example, query=query)
+    result = routing.route(packet=packet, envelope=envelope)
+    assert result.status == "proceed" and result.grant.attachment_refs == (REF,)
+    assert result.goals[0].goal_type == TEMPORARY_ATTACHMENT_FULL_TEXT_GOAL
+    assert model.calls == [(query, [], True)] and store.calls
+    assert "清晰排版不表示生成独立报告或导出" in prompt
+
+
 @pytest.mark.parametrize("enabled", [False, True])
 def test_targeted_profile_and_disabled_multigoal_compatibility_remain_native(enabled):
     query = "第1页规定是什么？"
@@ -241,10 +254,11 @@ def test_mixed_or_unmapped_requirement_never_flattens_to_native_attachment(unmap
         ("omitted_punctuation", "MULTI_GOAL_RESOURCE_BINDING_UNAVAILABLE"),
         ("bad_hash", "REQUIREMENT_SPAN_MISMATCH"),
         ("new_constraints", "MULTI_GOAL_RESOURCE_BINDING_UNAVAILABLE"),
+        ("subjects", "MULTI_GOAL_RESOURCE_BINDING_UNAVAILABLE"),
         ("report", "MULTI_GOAL_RESOURCE_BINDING_UNAVAILABLE"),
     ],
 )
-def test_singleton_must_preserve_complete_original_request(mutation, reason):
+def test_singleton_must_preserve_complete_original_request(mutation, reason, caplog):
     response = deepcopy(_candidate())
     goal = response["goal_candidates"][0]
     if mutation == "omitted_words":
@@ -255,12 +269,17 @@ def test_singleton_must_preserve_complete_original_request(mutation, reason):
         goal["requirement_span"]["text_sha256"] = "0" * 64
     elif mutation == "new_constraints":
         goal["per_goal_constraints"] = [{"kind": "version", "value_candidate": "latest"}]
+    elif mutation == "subjects":
+        goal["subject_mentions"] = [{"subject_id": "file", "label": "PRIVATE_FILE_NAME"}]
     else:
         goal["output_intent"] = "report"
     routing, model, store, _, envelope, packet = _case(response)
     result = routing.route(packet=packet, envelope=envelope)
     assert result.status == "reject" and result.reason_codes == (reason,)
     assert store.calls == [] and model.calls == [(QUERY, [], True)]
+    if mutation in {"new_constraints", "subjects", "report"}:
+        assert "gate=native_projection" in caplog.text
+        assert QUERY not in caplog.text and "PRIVATE_FILE_NAME" not in caplog.text
 
 
 def test_only_leading_trailing_unicode_whitespace_can_be_outside_singleton_span():

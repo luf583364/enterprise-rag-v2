@@ -3,6 +3,7 @@
 from collections.abc import AsyncIterator, Callable
 from contextlib import nullcontext
 import logging
+import time
 
 from pydantic import BaseModel
 
@@ -21,6 +22,22 @@ from app.schemas.events import DoneEvent, ErrorEvent
 logger = logging.getLogger(__name__)
 
 
+def model_policy_error_event(code: str) -> ErrorEvent:
+    messages = {
+        "egress_source_denied": "本次问题或历史对话涉及的资料未通过当前服务的访问或用途许可检查。请联系管理员核对资料权限与用途许可。",
+        "egress_destination_denied": "模型服务的网络连接未通过安全检查，请联系管理员检查网络及服务地址配置。",
+        "network_permission_denied": "当前账号未获准使用此回答方式，请联系管理员或选择其他可用方式。",
+        "purpose_model_unavailable": "本次处理所需模型尚未配置或暂时不可用，请联系管理员检查模型配置。",
+        "source_version_changed": "资料版本已变化，请重新选择资料后提问。",
+    }
+    return ErrorEvent(
+        code=code,
+        message=messages.get(
+            code, "当前输入或资料不满足此回答方式的使用条件，请检查模式与资料许可。"
+        ),
+    )
+
+
 async def model_runtime_stream(
     events: AsyncIterator[BaseModel],
     *,
@@ -31,6 +48,8 @@ async def model_runtime_stream(
     observability_sink: ObservabilitySink | None = None,
     release_id: str | None = None,
 ) -> AsyncIterator[BaseModel]:
+    started = time.monotonic()
+
     def scope():
         if runtime is not None:
             return published_model_scope(
@@ -59,11 +78,8 @@ async def model_runtime_stream(
     except StopAsyncIteration:
         return
     except EgressPolicyDenied as exc:
-        yield ErrorEvent(
-            code=exc.code,
-            message="当前输入或资料不满足此回答方式的使用条件，请检查模式与资料许可。",
-        )
-        yield DoneEvent(request_id=request_id, latency_ms=0)
+        yield model_policy_error_event(exc.code)
+        yield DoneEvent(request_id=request_id, latency_ms=int((time.monotonic() - started) * 1000))
     finally:
         try:
             close = getattr(events, "aclose", None)

@@ -94,6 +94,46 @@ def _packet(query: str) -> ContextPacket:
     )
 
 
+@pytest.mark.parametrize("with_provider_status", [False, True])
+def test_model_failure_diagnostics_keep_safe_code_and_exclude_payload(caplog, with_provider_status):
+    from app.infrastructure.governed_http import ProviderRequestFailed
+
+    class Unavailable:
+        def generate(self, *_args, **_kwargs):
+            if with_provider_status:
+                try:
+                    raise ProviderRequestFailed("MODEL_PROVIDER_REJECTED", http_status=401)
+                except ProviderRequestFailed:
+                    raise RuntimeError("customer text and secret-token") from None
+            raise RuntimeError("customer text and secret-token")
+
+    with pytest.raises(MultiGoalUnderstandingError) as error:
+        SemanticUnderstanding(Unavailable(), contract_version="v2").understand(_packet("test"))
+    assert error.value.code == "SEMANTIC_UNDERSTANDING_UNAVAILABLE"
+    assert "customer text" not in caplog.text and "secret-token" not in caplog.text
+    assert (
+        "MODEL_PROVIDER_REJECTED" if with_provider_status else "UNCLASSIFIED_MODEL_FAILURE"
+    ) in caplog.text
+    assert ("http_status=401" if with_provider_status else "http_status=None") in caplog.text
+
+
+@pytest.mark.parametrize("contract_version", ["v1", "v2"])
+def test_destination_denial_survives_semantic_fallback(contract_version):
+    from app.domain.network_policy.errors import EgressPolicyDenied
+    from app.domain.network_policy.targets import DestinationDenied
+
+    class Blocked:
+        def generate(self, *_args, **_kwargs):
+            raise DestinationDenied()
+
+    with pytest.raises(EgressPolicyDenied) as error:
+        SemanticUnderstanding(Blocked(), contract_version=contract_version).understand(
+            _packet("test")
+        )
+    assert error.value.code == "egress_destination_denied"
+    assert isinstance(error.value, ValueError)
+
+
 @pytest.mark.parametrize("output_intent", ["list", "document_catalog"])
 def test_one_goal_can_preserve_three_subjects_without_three_tool_goals(output_intent: str) -> None:
     query = "找聚丙烯、碳纤维、差旅制度的资料"

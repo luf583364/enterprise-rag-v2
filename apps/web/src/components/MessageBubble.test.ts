@@ -50,11 +50,11 @@ describe("MessageBubble retrieval activity", () => {
 
     expect(source).toContain('message.activity === "retrieving"');
     expect(source).toContain("!hasRenderableContent.value");
-    expect(source).toContain('class="wave-dots"');
+    expect(source).toContain('<ThinkingOrb :state="thinkingOrbState" :size="20" />');
     expect(source).toContain("openProcessing: [message: ChatMessage]");
     expect(source).toContain("@click=\"emit('openProcessing', message)\"");
-    expect(source).toContain("animation: dot-wave");
-    expect(source).toContain("@keyframes dot-wave");
+    expect(source).not.toContain("thinking-spin");
+    expect(source).not.toContain("wave-dots");
     expect(source).toContain("const usesBusinessRenderer = computed");
     expect(source).toContain('props.message.business?.kind === "analytics"');
     expect(source).toContain('props.message.business?.kind === "lookup"');
@@ -93,5 +93,43 @@ describe("MessageBubble retrieval activity", () => {
     expect(source).toContain(
       ':row-batch-size="message.table.presentation?.row_batch_size ?? 4"',
     );
+  });
+});
+
+describe("MessageBubble thinking orb lifecycle", () => {
+  it.each([
+    [undefined, undefined, "working"],
+    ["retrieving", undefined, "searching"],
+    [undefined, "evidence", "weaving"],
+    [undefined, "analysis", "solving"],
+    [undefined, "delivery", "composing"],
+  ] as const)("uses the current activity %s / phase %s", async (activity, phase, expected) => {
+    const html = await renderToString(h(MessageBubble, { message: {
+      id: "thinking", role: "assistant", status: "streaming", content: "", citations: [], activity,
+      ...(phase ? { executionProgress: {
+        schema_version: "execution-task-progress.v2", request_id: "request", agent_run_id: "run", sequence: 1, phase,
+        status: "running", nodes: [], plan_revision: 1,
+      } satisfies import("@shared/events").ExecutionTaskProgressV2 } : {}),
+    } }));
+    expect(html).toContain(`data-orb-state="${expected}"`);
+    expect(html).toContain('class="assistant-thinking"');
+    expect(html).toContain('<button');
+    expect(html).toContain('aria-label="查看本次处理过程"');
+    expect(html).toContain('aria-label="助手正在处理请求"');
+    expect(html).not.toContain('<article');
+    expect(html).not.toContain('class="execution-progress"');
+    expect(html).not.toContain("思考中");
+  });
+
+  it.each([
+    ["assistant", "complete", ""],
+    ["assistant", "error", ""],
+    ["assistant", "streaming", "已有回答"],
+    ["user", "streaming", ""],
+  ] as const)("removes the orb for %s / %s / %s", async (role, status, content) => {
+    const html = await renderToString(h(MessageBubble, { message: {
+      id: "finished", role, status, content, citations: [],
+    } }));
+    expect(html).not.toContain("data-orb-state");
   });
 });

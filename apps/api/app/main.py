@@ -45,6 +45,7 @@ from app.api.authorization_reviews import router as authorization_reviews_router
 from app.api.roles import router as roles_router
 from app.api.sessions import router as sessions_router
 from app.api.skill_catalog import router as skill_catalog_router
+from app.api.skill_catalog import chat_router as chat_skill_shortcuts_router
 from app.api.workspace_routing import router as workspace_routing_router
 from app.core.config import get_settings
 from app.core.logging import setup_logging
@@ -158,6 +159,7 @@ def create_app(*, start_background_workers: bool = False) -> FastAPI:
     app.include_router(console_router)
     app.include_router(console_runtime_router)
     app.include_router(skill_catalog_router)
+    app.include_router(chat_skill_shortcuts_router)
     return app
 
 

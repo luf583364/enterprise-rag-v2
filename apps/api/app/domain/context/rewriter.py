@@ -280,11 +280,36 @@ def build_understanding_prompt(
     goals = _REGISTERED_SEMANTIC_GOALS
     if contract_version == "v2" and attachment_context:
         goals += f"/{TEMPORARY_ATTACHMENT_FULL_TEXT_GOAL}/{TEMPORARY_ATTACHMENT_TARGETED_GOAL}"
+        head, example_section = system.split("完整格式示例", 1)
+        _, example_json, tail = example_section.split("\n", 2)
+        example = json.loads(example_json)
+        example.update(
+            task_candidate=TEMPORARY_ATTACHMENT_FULL_TEXT_GOAL, desired_output="analysis"
+        )
+        example["deliverable_spec"]["response_mode"] = "inline_analysis"
+        example["goal_candidates"][0].update(
+            goal_type=TEMPORARY_ATTACHMENT_FULL_TEXT_GOAL,
+            objective="分析附件",
+            standalone_query="分析附件",
+            requirement_span={"start": 0, "end": 4},
+            subject_mentions=[],
+            output_intent="summary",
+        )
+        system = (
+            head
+            + "完整格式示例（输入为‘分析附件’，实际目标与片段必须来自当前输入）：\n"
+            + json.dumps(example, ensure_ascii=False, separators=(",", ":"))
+            + "\n"
+            + tail
+        )
         system = (
             "服务器选择上下文：本次已选择当前会话的临时附件；此标记不是授权或工具调用。"
             "原问题要求分析/总结所选文件、截图时使用 knowledge.attachment_full_text_analysis；"
             "针对所选附件的具体条款/段落问题使用 knowledge.attachment_targeted_question。"
             "先给结论再给概览、发现、建议是同一附件目的的交付顺序，不能机械拆成多个目的。"
+            "清晰排版不表示生成独立报告或导出：仅此交付要求使用output_intent=summary、"
+            "desired_output=analysis、response_mode=inline_analysis、report_mode=none、export_formats=[]。"
+            "只有原问题明确要求独立报告、下载或导出，才保留对应报告/导出目的；不能自行升级交付。"
             "原生附件目的分析完整所选范围，文件名不是业务实体或授权ID，subject_mentions与per_goal_constraints使用[]；"
             "要求文件子集、版本或其它此合同无法表达的限制时，保留对应unmapped需求，不丢掉限制。"
             "同时查询订单、知识库或生成独立报告等另有完成条件的要求须各自保留，不得合并或遗漏。"

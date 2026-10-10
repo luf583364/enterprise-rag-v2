@@ -91,6 +91,26 @@ def test_legacy_after_done_metrics_are_preserved_without_duplicate(tmp_path):
     assert record.actor_id == "employee"
 
 
+@pytest.mark.parametrize("code", ["egress_source_denied", "egress_destination_denied"])
+def test_policy_denial_before_route_is_logged_as_authorization_without_execution(tmp_path, code):
+    sink = JsonlSink(tmp_path)
+    observer = _observer(sink)
+
+    async def denied():
+        yield ErrorEvent(code=code, message="policy denied")
+        yield DoneEvent(request_id="denied-before-route", latency_ms=1250)
+
+    async def run():
+        return [event async for event in observer.wrap_stream(denied(), progress_text="")]
+
+    asyncio.run(run())
+    (record,) = sink.read_queries()
+    assert record.terminal_stage == "authorization" and record.refused
+    assert record.reason_codes == [code]
+    assert record.latency_ms == 1250
+    assert not record.execution_invoked and not record.retrieval_invoked
+
+
 @pytest.mark.parametrize("failure", ["event", "exception", "disconnect"])
 def test_incomplete_stream_is_not_counted_as_success(tmp_path, failure):
     sink = JsonlSink(tmp_path)

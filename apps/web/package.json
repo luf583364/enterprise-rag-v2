@@ -1,6 +1,6 @@
 {
   "name": "enterprise-rag-v2-web",
-  "version": "0.5.0",
+  "version": "0.5.1",
   "private": true,
   "type": "module",
   "scripts": {
@@ -19,6 +19,7 @@
     "@lucide/vue": "^1.23.0",
     "echarts": "^6.1.0",
     "pinia": "^2.1.7",
+    "thinking-orbs": "^0.3.2",
     "vue": "^3.4.0",
     "vue-echarts": "^8.0.1",
     "vue-router": "^4.3.0"

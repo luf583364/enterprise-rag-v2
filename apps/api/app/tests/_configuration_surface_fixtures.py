@@ -61,6 +61,7 @@ _ENABLED_FLAGS = (
     "trace_lineage",
     "table_presentation_v1",
     "skill_catalog_v1",
+    "chat_skill_shortcuts_v1",
     "sales_logistics_analytics_v1",
     "governed_standard_reports_v1",
     "governed_report_schedules_v1",

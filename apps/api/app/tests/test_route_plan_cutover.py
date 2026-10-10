@@ -13,6 +13,9 @@ from app.application.legacy_execution_intent_adapter import (
     LegacyExecutionIntentDenied,
 )
 from app.application.route_plan_service import RoutePlanService, RoutePlanningResult
+from app.application.model_runtime_stream import model_runtime_stream
+from app.domain.network_policy.errors import EgressPolicyDenied
+from app.domain.network_policy.targets import DestinationDenied
 from app.domain.query_routing.route_plan import ClarificationRequest
 from app.domain.retrieval.evidence import EvidenceItem, EvidencePack
 from app.domain.observability.badcase import BadCaseStore
@@ -23,6 +26,7 @@ from app.schemas.events import (
     AnswerDeltaEvent,
     CitationsEvent,
     DoneEvent,
+    ErrorEvent,
     RetrievalEvent,
     RouteEvent,
     StartEvent,
@@ -267,6 +271,9 @@ def test_multi_goal_terminal_records_true_authorization_outcome(monkeypatch, out
     )
     if outcome == "full":
         assert "多目标执行尚未启用" in _answer_text(events)
+    else:
+        assert "部分目标未获授权" in _answer_text(events)
+        assert "稍后重试" not in _answer_text(events)
     assert sink.queries[0].authorization_outcome == outcome
 
 
@@ -542,7 +549,47 @@ def test_adapter_failure_is_terminal_and_never_falls_back_to_the_old_router(
     assert events[1].flags["execution_skipped"] is True
 
 
-def test_main_route_plan_build_failure_is_terminal_without_legacy_execution(monkeypatch) -> None:
+@pytest.mark.parametrize(
+    "denial", [EgressPolicyDenied("egress_source_denied"), DestinationDenied()]
+)
+def test_main_route_plan_policy_denial_keeps_reason_without_legacy_execution(
+    monkeypatch, denial
+) -> None:
+    _enable_shared_context(monkeypatch)
+    forbidden = _ForbiddenTool()
+
+    class Blocked:
+        def plan(self, **_kwargs):
+            raise denial
+
+    async def collect():
+        stream = run_chat_stream(
+            ChatRequest(message="synthetic connection probe", kb_id="kb-1"),
+            request_id_override="request-1",
+            query_envelope=_env("request-1"),
+            route_plan_service=Blocked(),
+            legacy_execution_intent_adapter=_ExplodingAdapter(),
+            answer_service=forbidden,
+            db_service=forbidden,
+            business_service=forbidden,
+        )
+        return [
+            event
+            async for event in model_runtime_stream(stream, runtime=None, request_id="request-1")
+        ]
+
+    events = asyncio.run(collect())
+    error = next(event for event in events if isinstance(event, ErrorEvent))
+    assert error.code == denial.code
+    assert isinstance(events[-1], DoneEvent) and events[-1].request_id == "request-1"
+    assert not any(
+        isinstance(event, (RouteEvent, AnswerDeltaEvent, CitationsEvent)) for event in events
+    )
+
+
+def test_main_route_plan_build_failure_is_terminal_without_legacy_execution(
+    monkeypatch, caplog
+) -> None:
     _enable_shared_context(monkeypatch)
     monkeypatch.setattr(
         "app.application.chat_service.get_settings",
@@ -585,6 +632,7 @@ def test_main_route_plan_build_failure_is_terminal_without_legacy_execution(monk
     assert len(captured) == 1
     assert captured[0].label == "governed_route_terminal_failure"
     assert captured[0].metadata["target_module"] == "routing"
+    assert "error_type=RuntimeError" in caplog.text and "shadow unavailable" not in caplog.text
 
 
 def test_main_path_records_route_plan_and_adapter_once_on_the_same_trace(monkeypatch) -> None:

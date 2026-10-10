@@ -154,6 +154,22 @@ OCR 每次调用只携带一页 `EgressCallV1.media: OcrPageMediaV1`：`source` 
 
 SSE 继续使用现有 start/error/done、Evidence 和 CitationItem；不新增第二套 citation DTO。若实装需要扩展网络上下文展示字段，同批更新 `schemas/events.py`、shared-types、前端 `types/events.ts`、`sseParser.ts` 与回归。HTTP 入口及 session DTO 同步 Python、共享类型、前端客户端和兼容测试，不以“不改 SSE”豁免 DTO 同步。
 
+2026-10-09 诊断修复：模型调用前的拒绝继续沿用 `ErrorEvent.code/message` 和
+`DoneEvent.latency_ms`，两条现有异常出口复用同一安全说明，耗时按实际经过时间记录。
+没有 RouteEvent 的失败在侧栏标明查询路由失败；网络许可拒绝在普通 QueryLog 记为
+`authorization`，不再默认标为 Delivery。侧栏直接显示拒绝说明，原原因码仍在技术详情。
+已有 `knowledge_analysis` 许可不自动覆盖 `query_rewrite/query_understanding`；带资料来源的
+历史回答进入这些模型提示时仍逐次核验全部父来源。不得改用途、丢弃历史来源或自动创建
+许可来消除拒绝。资料版本、权限、接收方及用途的既有核验均不变，无新增 DTO、开关或迁移。
+
+2026-10-09 目的地拒绝补齐：`DestinationDenied` 同时保留原 URL 配置校验所需的
+`ValueError` 类型，并继承 `EgressPolicyDenied`，原因码为已有的
+`egress_destination_denied`。地址/DNS 安全拒绝必须穿过理解、改写及模型适配器的
+重试/降级出口，不得变成空理解候选或 `SEMANTIC_UNDERSTANDING_UNAVAILABLE`。
+原受控 HTTP 的逐地址检查、固定目标连接和来源复核不变；代理 Fake-IP 不能因此被
+加入云端允许范围。普通供应商失败只记录异常类型、受限原因码和 HTTP 状态，不记录
+提示、响应或异常原文。此次无 DTO、SSE、用途许可、开关或迁移变化。
+
 ## 8. 必须用行为验证的验收矩阵（尚未执行）
 
 | 场景 | 必须观察到的结果 |

@@ -19,10 +19,12 @@ from app.core.config import Settings, get_settings
 from app.domain.agent_run.registry import AgentRunRegistry
 from app.domain.query_routing.scope_registry_provider import source_binding_version
 from app.domain.retrieval.evidence import EvidencePack
+from app.domain.network_policy.errors import EgressPolicyDenied
+from app.domain.network_policy.targets import DestinationDenied
 from app.infrastructure.governed_http import GovernedHttpClient
 from app.infrastructure.llm.model_runtime_scope import PurposeModelProxy
 from app.infrastructure.persistence.sqlite_session_message_store import SqliteSessionMessageStore
-from app.schemas.events import AnswerDeltaEvent, DoneEvent, StartEvent
+from app.schemas.events import AnswerDeltaEvent, DoneEvent, ErrorEvent, StartEvent
 from app.tests.test_model_access_generator import FakeClient, full_reply
 from app.tests.test_model_request_runtime import runtime as make_runtime
 from app.tests.test_network_session_api import (
@@ -224,3 +226,38 @@ def test_stream_scope_is_removed_between_yields_and_restored_for_close(configure
 
     asyncio.run(run())
     assert observed == ["published-model-access", "published-model-access"]
+
+
+@pytest.mark.parametrize(
+    "denial,message",
+    [
+        (EgressPolicyDenied("egress_source_denied"), "资料权限与用途许可"),
+        (DestinationDenied(), "网络及服务地址配置"),
+    ],
+)
+def test_early_model_policy_denial_preserves_reason_and_actual_elapsed_time(
+    monkeypatch, denial, message
+):
+    clock = iter((10.0, 11.25))
+    monkeypatch.setattr(
+        "app.application.model_runtime_stream.time", SimpleNamespace(monotonic=lambda: next(clock))
+    )
+
+    async def denied():
+        raise denial
+        yield  # pragma: no cover
+
+    async def run():
+        return [
+            event
+            async for event in model_runtime_stream(
+                denied(), runtime=None, request_id="denied-before-route"
+            )
+        ]
+
+    error, done = asyncio.run(run())
+    assert isinstance(error, ErrorEvent)
+    assert error.code == denial.code
+    assert message in error.message
+    assert isinstance(done, DoneEvent)
+    assert done.request_id == "denied-before-route" and done.latency_ms == 1250

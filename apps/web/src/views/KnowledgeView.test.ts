@@ -14,7 +14,8 @@ describe("KnowledgeView truthful knowledge-space states", () => {
     expect(overview).toContain('class="space-grid"');
     expect(overview).toContain('v-for="kb in knowledgeSpaces"');
     expect(overview).toContain('@click="openSpace(kb)"');
-    expect(overview).toContain('@keydown.enter.prevent="openSpace(kb)"');
+    expect(overview).toContain('@keydown.enter.self.prevent="openSpace(kb)"');
+    expect(overview).toContain('@keydown.space.self.prevent="openSpace(kb)"');
     expect(overview).toContain("kb.visibility");
     expect(overview).toContain("kb.description");
     expect(overview).toContain("kb.documentCount");

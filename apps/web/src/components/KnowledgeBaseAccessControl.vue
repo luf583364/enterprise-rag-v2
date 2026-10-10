@@ -284,8 +284,11 @@ function messageFor(caught: unknown, fallback: string): string {
       <div class="access-heading">
         <span class="access-icon"><ShieldCheck :size="20" /></span>
         <div>
-          <p>ACCESS CONTROL</p>
-          <h2>访问控制</h2>
+          <h2>
+            访问控制 <span v-if="accessControl" class="access-classification">{{
+              classificationOptions.find(option => option.value === accessControl?.knowledge_base.classification_status)?.label
+            }}</span>
+          </h2>
           <span>设置治理归属与查询部门；归属部门不会自动获得查询权限。</span>
         </div>
       </div>
@@ -300,156 +303,167 @@ function messageFor(caught: unknown, fallback: string): string {
     </header>
 
     <p v-if="loading" class="access-state">正在读取访问控制…</p>
-    <p v-else-if="!accessControl && error" class="access-error" role="alert">{{ error }}</p>
+    <p v-if="error" class="access-error" role="alert">{{ error }}</p>
+    <p v-if="notice" class="access-notice" role="status"><Check :size="14" />{{ notice }}</p>
 
-    <form v-else-if="accessControl" class="access-form" @submit.prevent="saveAccessControl">
-      <p v-if="notice" class="access-notice"><Check :size="14" />{{ notice }}</p>
-      <p v-if="error" class="access-error" role="alert">{{ error }}</p>
-
-      <div class="governance-grid">
-        <label>
-          <span>归属部门</span>
-          <AppSelect
-            v-model="ownerDepartmentId"
-            :options="ownerDepartmentOptions"
-            aria-label="归属部门"
-          />
-          <small>用于治理责任，不会自动创建 QUERY Grant。</small>
-        </label>
-
-        <label>
-          <span>分类状态</span>
-          <AppSelect
-            v-model="classificationStatus"
-            :options="classificationSelectOptions"
-            aria-label="分类状态"
-          />
-          <small>需要拆分或已排除的知识库不会进入后续普通检索范围。</small>
-        </label>
-      </div>
-
-      <fieldset class="scope-fieldset">
-        <legend>查询范围</legend>
-        <div class="scope-options">
-          <button
-            type="button"
-            data-scope="owner_department"
-            :aria-pressed="queryScope === 'owner_department'"
-            :class="{ active: queryScope === 'owner_department' }"
-            @click="selectQueryScope('owner_department')"
-          >
-            <Building2 :size="16" /><span><strong>仅归属部门</strong><small>为当前归属部门启用查询</small></span>
-          </button>
-          <button
-            type="button"
-            data-scope="specified_departments"
-            :aria-pressed="queryScope === 'specified_departments'"
-            :class="{ active: queryScope === 'specified_departments' }"
-            @click="selectQueryScope('specified_departments')"
-          >
-            <Building2 :size="16" /><span><strong>指定部门</strong><small>从规范部门目录多选</small></span>
-          </button>
-          <button
-            type="button"
-            data-scope="organization"
-            :aria-pressed="queryScope === 'organization'"
-            :class="{ active: queryScope === 'organization' }"
-            @click="selectQueryScope('organization')"
-          >
-            <ShieldCheck :size="16" /><span><strong>企业全员</strong><small>使用服务端权威组织 ID</small></span>
-          </button>
-        </div>
-
-        <div v-if="queryScope === 'specified_departments'" class="department-picker">
-          <label
-            v-for="department in activeDepartments"
-            :key="department.department_id"
-            class="department-option"
-            :class="{ selected: selectedDepartmentIds.includes(department.department_id) }"
-          >
-            <input
-              v-model="selectedDepartmentIds"
-              class="department-checkbox"
-              type="checkbox"
-              :value="department.department_id"
-              :aria-label="`选择${department.display_name}`"
-            >
-            <span class="department-check" aria-hidden="true">
-              <Check :size="12" :stroke-width="3" />
-            </span>
-            <span class="department-copy">
-              <strong>{{ department.display_name }}</strong>
-              <small>{{ department.department_code }}</small>
-            </span>
+    <details class="access-settings">
+      <summary>配置归属、查询授权与文件许可<span v-if="accessControl">（{{ currentGrants.length }} 条查询授权）</span></summary>
+      <form v-if="accessControl" class="access-form" @submit.prevent="saveAccessControl">
+        <div class="governance-grid">
+          <label>
+            <span>归属部门</span>
+            <AppSelect
+              v-model="ownerDepartmentId"
+              :options="ownerDepartmentOptions"
+              aria-label="归属部门"
+            />
+            <small>用于治理责任，不会自动创建 QUERY Grant。</small>
           </label>
-          <p v-if="activeDepartments.length === 0">当前没有可用的规范部门。</p>
-        </div>
-      </fieldset>
 
-      <section class="grant-section" aria-label="当前查询权限">
-        <header>
-          <div>
-            <h3>当前 Grant</h3>
-            <p>每条 QUERY 权限都可独立启用或停用。</p>
-          </div>
-          <strong>{{ currentGrants.length }} 条</strong>
-        </header>
-        <ul v-if="currentGrants.length">
-          <li v-for="grant in currentGrants" :key="grant.grant_id">
-            <span class="grant-mark" :class="grant.subject_type.toLocaleLowerCase()">
-              <Building2 v-if="grant.subject_type === 'DEPARTMENT'" :size="15" />
-              <ShieldCheck v-else :size="15" />
-            </span>
-            <span class="grant-copy"><strong>{{ grantSubjectLabel(grant) }}</strong><small>{{
-              grant.subject_type === "DEPARTMENT" ? "部门 QUERY" : "组织 QUERY"
-            }}</small></span>
-            <span class="grant-status" :class="grant.status.toLocaleLowerCase()">{{
-              grant.status === "ACTIVE" ? "已启用" : "已停用"
-            }}</span>
-            <button type="button" :disabled="saving" @click="toggleGrant(grant)">
-              {{ grant.status === "ACTIVE" ? "停用" : "启用" }}
+          <label>
+            <span>分类状态</span>
+            <AppSelect
+              v-model="classificationStatus"
+              :options="classificationSelectOptions"
+              aria-label="分类状态"
+            />
+            <small>需要拆分或已排除的知识库不会进入后续普通检索范围。</small>
+          </label>
+        </div>
+
+        <fieldset class="scope-fieldset">
+          <legend>查询范围</legend>
+          <div class="scope-options">
+            <button
+              type="button"
+              data-scope="owner_department"
+              :aria-pressed="queryScope === 'owner_department'"
+              :class="{ active: queryScope === 'owner_department' }"
+              @click="selectQueryScope('owner_department')"
+            >
+              <Building2 :size="16" /><span><strong>仅归属部门</strong><small>为当前归属部门启用查询</small></span>
             </button>
-          </li>
-        </ul>
-        <p v-else class="empty-grants">当前没有查询授权，保存查询范围后将创建 Grant。</p>
-      </section>
-
-      <section class="shadow-section" aria-label="Resource Authorization V2 shadow controls">
-        <header>
-          <div>
-            <p>RESOURCE AUTHORIZATION V2 · SHADOW / PRE-CUTOVER</p>
-            <h3>用户直接例外与 V1/V2 诊断</h3>
-            <span>仅用于管理诊断和预演；不会调用聊天、ScopeGrant 或改变当前 V1 正常查询授权。</span>
+            <button
+              type="button"
+              data-scope="specified_departments"
+              :aria-pressed="queryScope === 'specified_departments'"
+              :class="{ active: queryScope === 'specified_departments' }"
+              @click="selectQueryScope('specified_departments')"
+            >
+              <Building2 :size="16" /><span><strong>指定部门</strong><small>从规范部门目录多选</small></span>
+            </button>
+            <button
+              type="button"
+              data-scope="organization"
+              :aria-pressed="queryScope === 'organization'"
+              :class="{ active: queryScope === 'organization' }"
+              @click="selectQueryScope('organization')"
+            >
+              <ShieldCheck :size="16" /><span><strong>企业全员</strong><small>使用服务端权威组织 ID</small></span>
+            </button>
           </div>
-        </header>
-        <div class="shadow-grid">
-          <label><span>用户 ID</span><input v-model="directUserId" maxlength="64" autocomplete="off" placeholder="服务端用户 ID"></label>
-          <label v-if="canManageGrants"><span>到期时间（用户例外必填）</span><AppDatePicker v-model="directUserValidUntil" with-time aria-label="到期时间" /></label>
-          <label v-if="canManageGrants" class="shadow-wide"><span>例外原因（用户例外必填）</span><input v-model="directUserReason" maxlength="256" placeholder="至少 3 个字符，写入服务端审计"></label>
-        </div>
-        <div class="shadow-actions">
-          <button v-if="canManageGrants" type="button" :disabled="!canSubmitUserGrant" @click="createShadowUserGrant">保存 V2 用户例外</button>
-          <button type="button" :disabled="!directUserId.trim() || diagnosticLoading" @click="loadShadowDiagnostic('comparison')">读取 V1 / V2 比较</button>
-          <button v-if="canManageGrants" type="button" :disabled="!canSubmitUserGrant || diagnosticLoading" @click="loadShadowDiagnostic('preview')">预演本知识库</button>
-        </div>
-        <p v-if="!canManageGrants" class="shadow-readonly">当前会话可读取诊断，但没有 `authorization.grant.manage`，因此没有写入入口。</p>
-        <p v-if="diagnosticLoading" class="shadow-state">正在读取服务端影子诊断…</p>
-        <p v-else-if="diagnosticError" class="access-error" role="alert">{{ diagnosticError }}</p>
-        <pre v-else-if="diagnostic" class="diagnostic-output">{{ diagnosticText(diagnostic) }}</pre>
-      </section>
 
-      <footer class="access-footer">
-        <p><ShieldCheck :size="14" />这里只维护授权数据，本批不会改变普通用户聊天检索。</p>
-        <button type="submit" :disabled="!canSubmit">
-          {{ saving ? "保存中…" : "保存访问控制" }}
-        </button>
-      </footer>
-    </form>
-    <SourceEgressGrants :kb-id="kbId" />
+          <div v-if="queryScope === 'specified_departments'" class="department-picker">
+            <label
+              v-for="department in activeDepartments"
+              :key="department.department_id"
+              class="department-option"
+              :class="{ selected: selectedDepartmentIds.includes(department.department_id) }"
+            >
+              <input
+                v-model="selectedDepartmentIds"
+                class="department-checkbox"
+                type="checkbox"
+                :value="department.department_id"
+                :aria-label="`选择${department.display_name}`"
+              >
+              <span class="department-check" aria-hidden="true">
+                <Check :size="12" :stroke-width="3" />
+              </span>
+              <span class="department-copy">
+                <strong>{{ department.display_name }}</strong>
+                <small>{{ department.department_code }}</small>
+              </span>
+            </label>
+            <p v-if="activeDepartments.length === 0">当前没有可用的规范部门。</p>
+          </div>
+        </fieldset>
+
+        <section class="grant-section" aria-label="当前查询权限">
+          <header>
+            <div>
+              <h3>当前 Grant</h3>
+              <p>每条 QUERY 权限都可独立启用或停用。</p>
+            </div>
+            <strong>{{ currentGrants.length }} 条</strong>
+          </header>
+          <ul v-if="currentGrants.length">
+            <li v-for="grant in currentGrants" :key="grant.grant_id">
+              <span class="grant-mark" :class="grant.subject_type.toLocaleLowerCase()">
+                <Building2 v-if="grant.subject_type === 'DEPARTMENT'" :size="15" />
+                <ShieldCheck v-else :size="15" />
+              </span>
+              <span class="grant-copy"><strong>{{ grantSubjectLabel(grant) }}</strong><small>{{
+                grant.subject_type === "DEPARTMENT" ? "部门 QUERY" : "组织 QUERY"
+              }}</small></span>
+              <span class="grant-status" :class="grant.status.toLocaleLowerCase()">{{
+                grant.status === "ACTIVE" ? "已启用" : "已停用"
+              }}</span>
+              <button type="button" :disabled="saving" @click="toggleGrant(grant)">
+                {{ grant.status === "ACTIVE" ? "停用" : "启用" }}
+              </button>
+            </li>
+          </ul>
+          <p v-else class="empty-grants">当前没有查询授权，保存查询范围后将创建 Grant。</p>
+        </section>
+
+        <section class="shadow-section" aria-label="Resource Authorization V2 shadow controls">
+          <header>
+            <div>
+              <p>RESOURCE AUTHORIZATION V2 · SHADOW / PRE-CUTOVER</p>
+              <h3>用户直接例外与 V1/V2 诊断</h3>
+              <span>仅用于管理诊断和预演；不会调用聊天、ScopeGrant 或改变当前 V1 正常查询授权。</span>
+            </div>
+          </header>
+          <div class="shadow-grid">
+            <label><span>用户 ID</span><input v-model="directUserId" maxlength="64" autocomplete="off" placeholder="服务端用户 ID"></label>
+            <label v-if="canManageGrants"><span>到期时间（用户例外必填）</span><AppDatePicker v-model="directUserValidUntil" with-time aria-label="到期时间" /></label>
+            <label v-if="canManageGrants" class="shadow-wide"><span>例外原因（用户例外必填）</span><input v-model="directUserReason" maxlength="256" placeholder="至少 3 个字符，写入服务端审计"></label>
+          </div>
+          <div class="shadow-actions">
+            <button v-if="canManageGrants" type="button" :disabled="!canSubmitUserGrant" @click="createShadowUserGrant">保存 V2 用户例外</button>
+            <button type="button" :disabled="!directUserId.trim() || diagnosticLoading" @click="loadShadowDiagnostic('comparison')">读取 V1 / V2 比较</button>
+            <button v-if="canManageGrants" type="button" :disabled="!canSubmitUserGrant || diagnosticLoading" @click="loadShadowDiagnostic('preview')">预演本知识库</button>
+          </div>
+          <p v-if="!canManageGrants" class="shadow-readonly">当前会话可读取诊断，但没有 `authorization.grant.manage`，因此没有写入入口。</p>
+          <p v-if="diagnosticLoading" class="shadow-state">正在读取服务端影子诊断…</p>
+          <p v-else-if="diagnosticError" class="access-error" role="alert">{{ diagnosticError }}</p>
+          <pre v-else-if="diagnostic" class="diagnostic-output">{{ diagnosticText(diagnostic) }}</pre>
+        </section>
+
+        <footer class="access-footer">
+          <p><ShieldCheck :size="14" />这里只维护授权数据，本批不会改变普通用户聊天检索。</p>
+          <button type="submit" :disabled="!canSubmit">
+            {{ saving ? "保存中…" : "保存访问控制" }}
+          </button>
+        </footer>
+      </form>
+      <SourceEgressGrants :kb-id="kbId" />
+    </details>
   </section>
 </template>
 
 <style scoped>
+.access-settings > summary {
+  padding: 10px 20px;
+  color: var(--c-brand-link);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.access-settings[open] > summary {
+  border-bottom: 1px solid var(--c-border);
+}
 .access-card {
   margin-bottom: 16px;
   overflow: hidden;
@@ -463,7 +477,7 @@ function messageFor(caught: unknown, fallback: string): string {
   align-items: center;
   justify-content: space-between;
   gap: 18px;
-  padding: 18px 20px;
+  padding: 12px 16px;
   border-bottom: 1px solid var(--kb-border);
   background: linear-gradient(115deg, rgba(var(--c-brand-rgb), 0.06), var(--c-surface-soft) 42%);
 }
@@ -477,8 +491,8 @@ function messageFor(caught: unknown, fallback: string): string {
   display: grid;
   flex: none;
   place-items: center;
-  width: 42px;
-  height: 42px;
+  width: 34px;
+  height: 34px;
   border-radius: 11px;
   background: var(--kb-green);
   color: var(--c-on-brand);
@@ -489,22 +503,24 @@ function messageFor(caught: unknown, fallback: string): string {
 .access-heading span {
   margin: 0;
 }
-.access-heading p {
-  color: var(--c-brand-link);
-  font-size: 10px;
-  font-weight: 850;
-  letter-spacing: 0.13em;
-}
 .access-heading h2 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
   margin-top: 2px;
   color: var(--kb-text);
-  font-size: 19px;
+  font-size: 16px;
+}
+.access-classification {
+  color: var(--c-text-sub);
+  font-size: 13px;
+  font-weight: 500;
 }
 .access-heading div > span {
   display: block;
   margin-top: 3px;
   color: var(--kb-muted);
-  font-size: 11px;
+  font-size: 13px;
 }
 .refresh-btn,
 .access-footer button,

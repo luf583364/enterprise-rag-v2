@@ -11,6 +11,8 @@ import DialogueComposer from "@/components/dialogue/DialogueComposer.vue";
 import SessionAttachmentDrawer from "@/components/dialogue/SessionAttachmentDrawer.vue";
 import { requestAnalyticsCapabilities } from "@/api/business";
 import { networkGrantsApi } from "@/api/networkGrants";
+import { fetchChatSkillShortcuts } from "@/api/chatSkillShortcuts";
+import type { ChatSkillShortcutV1 } from "@shared/chatSkillShortcuts";
 import {
   cancelChatAttachmentJob,
   createChatAttachmentJob,
@@ -47,6 +49,35 @@ const sessions = useSessionsStore();
 const route = useRoute();
 const router = useRouter();
 const draft = ref("");
+const skills = ref<ChatSkillShortcutV1[]>([]);
+const skillsLoading = ref(false);
+const skillsError = ref("");
+let skillsController: AbortController | null = null;
+
+function clearSkills(): void {
+  skillsController?.abort();
+  skillsController = null;
+  skills.value = [];
+  skillsLoading.value = false;
+  skillsError.value = "";
+}
+async function loadSkills(): Promise<void> {
+  clearSkills();
+  const controller = new AbortController();
+  skillsController = controller;
+  const isCurrent = captureWorkspaceRequest();
+  skillsLoading.value = true;
+  try {
+    const entries = await fetchChatSkillShortcuts(controller.signal);
+    if (isCurrent() && skillsController === controller) skills.value = entries;
+  } catch (error) {
+    if (isCurrent() && skillsController === controller && !controller.signal.aborted) {
+      skillsError.value = error instanceof Error ? error.message : "技能列表暂不可用，请重试";
+    }
+  } finally {
+    if (skillsController === controller) skillsLoading.value = false;
+  }
+}
 const evidenceDrawerOpen = ref(false);
 const evidenceDrawerRef = ref<HTMLElement | null>(null);
 let evidenceReturnFocus: HTMLElement | null = null;
@@ -153,6 +184,7 @@ const composerNetworkError = computed(() => attachmentGrantError.value || dialog
 watch(
   () => sessions.activeDialogueSessionId,
   (sessionId, previousSessionId) => {
+    clearSkills();
     clearComposerAttachments();
     if (previousSessionId && previousSessionId !== sessionId) {
       selectedHistoricalAnalysisRef.value = null;
@@ -182,6 +214,7 @@ watch(
   { immediate: true },
 );
 watch(() => auth.identityRevision, () => {
+  clearSkills();
   draft.value = "";
   clearComposerAttachments();
   attachmentListRequest += 1;
@@ -198,6 +231,7 @@ watch(() => auth.identityRevision, () => {
 }, { flush: "sync" });
 
 onBeforeUnmount(() => {
+  clearSkills();
   viewActive = false;
   attachmentListRequest += 1;
   clearComposerAttachments();
@@ -1064,6 +1098,11 @@ onMounted(async () => {
           :attachments="composerAttachments"
           :placeholder="dialogueGuide.placeholder"
           :hint="composerHint"
+          skills-enabled
+          :skills="skills"
+          :skills-loading="skillsLoading"
+          :skills-error="skillsError"
+          @load-skills="loadSkills"
           @answer-method="changeAnswerMethod"
           @answer-model="changeAnswerModel"
           @refresh-network="dialogue.loadNetworkAvailability"
@@ -1110,6 +1149,11 @@ onMounted(async () => {
           :attachments="composerAttachments"
           :placeholder="dialogueGuide.placeholder"
           :hint="composerHint"
+          skills-enabled
+          :skills="skills"
+          :skills-loading="skillsLoading"
+          :skills-error="skillsError"
+          @load-skills="loadSkills"
           @answer-method="changeAnswerMethod"
           @answer-model="changeAnswerModel"
           @refresh-network="dialogue.loadNetworkAvailability"

@@ -532,3 +532,21 @@
 - 验证：`KnowledgeView.test.ts` 39 项通过，`vue-tsc --noEmit` 通过；未运行全量 Vitest，也未把根目录发现失败记为产品回归失败。
 - 下次优先检查：先确认命令工作目录、配置根与发现范围，再区分“测试用例失败”和“收集阶段访问失败”；只收窄到项目原生工作目录，不用排除规则隐藏真实目标测试。
 - 关联：`docs/plans/2026-09-24-multi-goal-routing-execution-plan.md` 的 2026-09-29 P6 批次记录。
+
+## 2026-10-08｜worktreeConfig 缺少主工作树绑定导致 Git 状态命令失效
+
+- 现象：`git log`、`rev-parse` 和 `ls-files` 可读，但 `git status`、`git diff`、`update-index --refresh` 均报 `this operation must be run in a work tree`。
+- 根因：`.git/config` 启用了 `extensions.worktreeConfig=true`，主工作树却没有自己的 `.git/config.worktree` 绑定；对象库与索引仍可读，需要刷新工作树的命令无法建立完整上下文。
+- 修复：使用 `git config --worktree core.bare false` 和 `git config --worktree core.worktree <仓库绝对路径>` 写入主工作树专属配置；不改仓库文件、分支或索引。
+- 验证：沙箱外 `git status --short` 与 `git diff --stat` 恢复，得到 77 条状态和 49-file diff；受限沙箱因绝对路径重入仍需授权执行，不应误判为 Git 再次损坏。
+- 下次优先检查：先看 `extensions.worktreeConfig`、主/linked worktree 的 `config.worktree`、`core.bare/core.worktree` 和 `GIT_TRACE_SETUP`；不要重建索引、改 ACL 或 clone 覆盖工作区。
+- 关联：[Git worktreeConfig 文档](https://git-scm.com/docs/git-config/2.54.0#Documentation/git-config.txt-worktreeConfig)、`.git/config`、`.git/config.worktree`。
+
+## 2026-10-09｜目的地拒绝被普通模型降级吞掉
+
+- 现象：真实知识问答和订单查询在模型调用前被拒绝，却被记录为 `SEMANTIC_UNDERSTANDING_UNAVAILABLE` / 路由失败，后续检索与 SQL 均未发生。
+- 根因：`DestinationDenied` 只继承 `ValueError`，理解层和 RoutePlan 普通异常出口把控制面拒绝当成可降级模型失败；实际 DNS 又把批准域名解析为代理 Fake-IP `198.18.0.110`。
+- 修复：让拒绝同时继承 `EgressPolicyDenied` 与 `ValueError`，在理解、路由、聊天出口优先透传；复用 `egress_destination_denied`，只记录异常类型、受限原因码和 HTTP 状态。
+- 验证：修复后无业务探针在真实聊天入口返回原原因码，QueryLog 为 authorization、985 ms、未执行/未检索；相关 296 个不同后端用例、Ruff 和 diff 检查通过。
+- 下次优先检查：按 DNS/IP → 控制面异常类型 → fallback 捕获顺序 → SSE 原因码 → QueryLog 阶段检查；不要加白 Fake-IP、关闭审核或用 `/readyz` 代替真实请求。
+- 关联：`docs/reports/2026-10-09-assistant-availability-audit.md` / `domain/network_policy/targets.py` / `domain/agent_run/understanding.py` / `application/chat_service.py`。

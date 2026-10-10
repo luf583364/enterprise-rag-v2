@@ -90,8 +90,29 @@
 
 .ai-console .content .page-header h1 {
   font-family: var(--font-display);
-  font-size: clamp(28px, 2.2vw, 36px);
+  font-size: clamp(26px, 2.2vw, 32px);
   font-weight: 650;
+}
+
+.ai-console .content :is(.metric-value, .metrics strong) {
+  font-variant-numeric: tabular-nums;
+}
+
+.ai-console .content :is(.page-head h1, .page-header h1) {
+  font-size: clamp(26px, 2.2vw, 32px);
+}
+
+.ai-console .content th {
+  font-size: 12px;
+}
+
+.ai-console .content td,
+.ai-console .content .actions .text-action {
+  font-size: 13px;
+}
+
+.ai-console .content :is(.person small, .secondary small) {
+  font-size: 12px;
 }
 
 .ai-console .content .page-header .row {

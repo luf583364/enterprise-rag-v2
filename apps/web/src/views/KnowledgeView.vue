@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from "vue";
-import { useRouter } from "vue-router";
+import { computed, nextTick, onMounted, ref, watch } from "vue";
+import { useRoute, useRouter } from "vue-router";
 import {
   AlertTriangle,
   ArrowLeft,
@@ -27,6 +27,7 @@ import { modelAccessApi } from "@/api/modelAccess";
 import KnowledgeBaseAccessControl from "@/components/KnowledgeBaseAccessControl.vue";
 import ProfileTagEditor from "@/components/ui/ProfileTagEditor.vue";
 import AppSelect from "@/components/ui/AppSelect.vue";
+import AppActionMenu from "@/components/ui/AppActionMenu.vue";
 import type { AppSelectValue } from "@/components/ui/select";
 import { useAdminStore } from "@/stores/admin";
 import { useAuthStore } from "@/stores/auth";
@@ -117,6 +118,7 @@ interface KnowledgeSpace extends AdminKb {
 const auth = useAuthStore();
 const store = useAdminStore();
 const router = useRouter();
+const route = useRoute();
 const canManageKnowledge = computed(
   () => auth.hasApiKey || (auth.hasUsableApiKey && auth.hasCapability("knowledge.kb.manage")),
 );
@@ -448,6 +450,13 @@ async function loadReadableKnowledgeBases(): Promise<void> {
       caught instanceof Error ? caught.message : "可访问知识库暂时无法加载，请稍后重试。";
   } finally {
     readableKnowledgeLoading.value = false;
+    const requestedKb = route.query.kb;
+    if (typeof requestedKb === "string" && readableKnowledgeBases.value.some((kb) => kb.kb_id === requestedKb)) {
+      await nextTick();
+      const card = document.getElementById(`knowledge-${requestedKb}`);
+      card?.focus({ preventScroll: true });
+      card?.scrollIntoView({ block: "nearest" });
+    }
   }
 }
 
@@ -491,10 +500,12 @@ function openReadableDialogue(): void {
 
 async function refreshAll(): Promise<void> {
   await Promise.all([store.loadKbs(), loadManagedKnowledgeProfiles()]);
-  if (store.selectedKbId && store.kbs.some((kb) => kb.kb_id === store.selectedKbId)) {
-    await openKb(store.selectedKbId);
+  const targetKb = typeof route.query.kb === "string" ? route.query.kb : store.selectedKbId;
+  if (targetKb && store.kbs.some((kb) => kb.kb_id === targetKb)) {
+    await openKb(targetKb);
     return;
   }
+  store.selectedKbId = null;
   await loadKnowledgeSpaceSummaries();
 }
 
@@ -914,6 +925,7 @@ async function openSpace(kb: KnowledgeSpace): Promise<void> {
 }
 
 function backToOverview(): void {
+  void router.replace({ query: { ...route.query, kb: undefined } });
   store.selectedKbId = null;
   store.selectedFileId = null;
   store.files = [];
@@ -1368,8 +1380,11 @@ function sleep(ms: number): Promise<void> {
       <main class="space-grid readable-space-grid">
         <article
           v-for="kb in readableKnowledgeBases"
+          :id="`knowledge-${kb.kb_id}`"
           :key="kb.kb_id"
           class="space-card readable-space-card"
+          :class="{ 'is-linked': route.query.kb === kb.kb_id }"
+          tabindex="-1"
         >
           <div class="space-card-top">
             <span class="space-icon"><BookOpen :size="22" /></span>
@@ -1454,16 +1469,22 @@ function sleep(ms: number): Promise<void> {
           role="button"
           tabindex="0"
           @click="openSpace(kb)"
-          @keydown.enter.prevent="openSpace(kb)"
+          @keydown.enter.self.prevent="openSpace(kb)"
+          @keydown.space.self.prevent="openSpace(kb)"
         >
           <div class="space-card-top">
             <span class="space-icon"><BookOpen :size="22" /></span>
             <span class="space-badge" :class="{ public: kb.visibility === '公共' }">{{
               kb.visibility
             }}</span>
-            <button class="more-btn" type="button" title="删除知识库" @click.stop="removeKb(kb)">
-              <Trash2 :size="16" />
-            </button>
+            <AppActionMenu
+              :items="[{ id: 'delete', label: '删除知识库', danger: true }]"
+              :label="`更多操作：${kb.name || kb.kb_id}`"
+              icon-only
+              @click.stop
+              @keydown.stop
+              @select="removeKb(kb)"
+            />
           </div>
           <h2>{{ kb.name || kb.kb_id }}</h2>
           <p
@@ -2018,14 +2039,14 @@ function sleep(ms: number): Promise<void> {
           <p>逐份审核业务生效日期。留空的文件仍可发布，但不能用于需要已知生效日期的事实回答。</p>
           <label v-for="item in candidateReviewDocuments" :key="item.document_id">
             <span>{{ item.display_name }} · 修订 {{ item.revision_number }} · 业务生效日期</span>
-            <input v-model="publishBusinessDates[item.document_id]" type="date" />
+            <input v-model="publishBusinessDates[item.document_id]" type="date">
           </label>
         </div>
         <div v-if="publishReadiness?.document_topic_review_enabled && candidateReviewDocuments.length" class="profile-form">
           <p>逐份审核主题标签，多个标签用逗号分隔。留空的文件仍可发布，但不参与普通主题的资料归属。</p>
           <label v-for="item in candidateReviewDocuments" :key="item.document_id">
             <span>{{ item.display_name }} · 修订 {{ item.revision_number }} · 主题标签</span>
-            <input v-model="publishDocumentTopics[item.document_id]" type="text" maxlength="1024" placeholder="例如：聚丙烯，碳纤维" />
+            <input v-model="publishDocumentTopics[item.document_id]" type="text" maxlength="1024" placeholder="例如：聚丙烯，碳纤维">
           </label>
         </div>
 
@@ -2334,9 +2355,9 @@ function sleep(ms: number): Promise<void> {
   align-items: center;
   justify-content: space-between;
   gap: 20px;
-  min-height: 148px;
+  min-height: 104px;
   border-bottom: 1px solid var(--kb-border-strong);
-  padding: 8px 0 26px;
+  padding: 4px 0 20px;
 }
 
 .kb-hero .hero-eyebrow,
@@ -2350,10 +2371,10 @@ function sleep(ms: number): Promise<void> {
 
 .kb-hero h1,
 .detail-title h1 {
-  margin: 14px 0 10px;
+  margin: 8px 0;
   color: var(--kb-text);
   font-family: var(--font-display, var(--font-sans));
-  font-size: clamp(30px, 3vw, 42px);
+  font-size: clamp(26px, 2.2vw, 32px);
   line-height: 1.12;
   letter-spacing: 0;
   text-wrap: balance;
@@ -2453,6 +2474,11 @@ function sleep(ms: number): Promise<void> {
     border-color 0.22s ease,
     box-shadow 0.22s ease,
     background 0.22s ease;
+}
+
+.readable-space-card.is-linked {
+  border-color: var(--c-brand);
+  box-shadow: 0 0 0 2px var(--c-brand-soft);
 }
 
 .space-card::before {

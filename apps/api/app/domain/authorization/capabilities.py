@@ -56,6 +56,13 @@ def _capability(
 
 CAPABILITY_CATALOG: Final[tuple[CapabilityDefinition, ...]] = (
     _capability(
+        "network.news.read",
+        "network",
+        "读取已批准外部资讯",
+        "只读已批准资讯源；不授予自动部署、脚本或资料外发权限",
+        CapabilityRiskLevel.MEDIUM,
+    ),
+    _capability(
         "model_access.read",
         "model_access",
         "查看模型连接",

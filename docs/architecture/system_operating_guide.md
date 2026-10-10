@@ -1535,4 +1535,73 @@ P6b 第九步在原聊天安全终态中读取已封印的 `goal-evidence-status
 
 单目的附件已按所有者批准接回原链：原 API 验附件选择 → Query Routing 的一次 V2 理解（原问题、空历史、服务器附件标记，无正文/ref/文件名）→ 完整 span/hash 与唯一原生 Goal 验证 → 原当前 ScopeGrant/RoutePlan V1 → 同一 PlanExecutor/原附件工具 → 原 Evidence/Analysis/Delivery。只在附件理解的当前调用扩展注册 Goal 提示，普通 V2/V1 提示不受影响。保留原 packet 身份与原问题，V2 lineage 登记一次；原授权/编译器重核 owner/session/manifest/hash/ACL 和预算。
 
+2026-10-08 真实桌面排错修复了附件理解把聊天排版误判成独立报告，以及原生全文/定向附件/联网入口把聊天记录版本误用为上下文包 artifact revision 的问题。新建包沿用 RoutePlan 的 revision 1；会话历史仍绑定在 QueryEnvelope 哈希内，原闭合校验不变。无需新增开关或迁移，重启 API 加载修复即可；云端附件分析仍需精确原件版本、接收服务及用途的当前许可。136 项局部检查通过；所有者批准续签原附件 15 分钟许可后，真实模型已在原桌面会话交付有来源的分析结果。因验证器删除不受支持的候选，结果含明确限制（`partial`），原三项知识库查询不在该验收结论内；详见[附件入口真实排错记录](../api/p6_attachment_single_goal_recovery_v1.md#4-2026-10-08-真实附件排错)。
+
+2026-10-09 历史对话许可排错：旧会话中有来源的回答会把其资料版本传给下一轮模型的
+许可核验；知识分析许可不等于问题改写/理解许可。2026-10-08 原桌面自动复测请求
+`57641e33-589e-4b31-a620-58f3261a0e19` 在查询路由前拒绝（`egress_source_denied`），
+无检索/执行，实际耗时 844 ms。已修复统一拒绝说明、侧栏阶段及普通日志误标 Delivery
+和零耗时；该复测只证明拒绝诊断生效，不证明回答成功。原会话关联的 13 份精确资料版本
+均有当前 GLM 知识分析许可，缺少改写/理解用途；授权清单留在本地诊断制品中等待所有者
+确认，未创建新许可。重启 API 和刷新前端加载文案修复，无新增开关、迁移或数据范围。
+继续验证须经原登录会话和正常授权 API 补齐获准用途，不能直接改数据库或移除来源核验。
+
 混合目的、独立报告/导出及无法投影到原合同的附件子集约束仍安全拒绝。候选/能力路由故障明确标 routing，不再误报权限不足；真正拒权保持 authorization。没有新编排器、模型、记忆、SSE 字段或开关。依赖 `FF_V2_MULTI_GOAL_ROUTE_ENTRY_V1` 及原附件上传/全文能力开关，定向问题另依赖原附件定向开关；关闭多目标入口并重启可恢复原兼容路径，关闭原附件能力则拒绝执行。原图片 OCR 出网、当前模型 scope、覆盖及引用守卫仍适用；合成完整链检查不证明截图真实执行通过。
+
+### 2026-10-08：统一 Skill 接口与 AIHOT 合成验收
+
+标准 `SKILL.md` 包经显式目录检查封印，再由控制面审核绑定精确包、适配器、schema、
+模板及供应链回执；格式兼容不会授予权限、执行脚本或自动发布。原内置 V1 pin 不变。
+AIHOT 上游是独立应用，本仓库提供声明包装与只读 GET 适配器，不自动安装上游应用。
+
+宿主通过 Container 的 package inspector、reviewed compiler 和 AIHOT tool 工厂接入。
+正式输入是原 Routing 的单资讯 RoutePlan、AnalysisDirective/Decision、当前 enforce Grant
+及明确 latest/search/hot 参数。原 PlanValidator/PlanExecutor 执行，新的新闻 Evidence 绑定
+原 request/目标/source/响应哈希，再输出原已核验 Analysis 和 Delivery 视图，没有额外主链。
+引用证明实际返回的服务条目；原文未抓取，生成摘要和排名只是提供方陈述。
+发布时间、发现时间、抓取时间分别保留，未知业务日期仍未知。
+
+`FF_V2_SKILL_PACKAGE_INGRESS_V1` 与 `FF_V2_AIHOT_READ_V1` 当前均 false，根 `.env`
+与两份 YAML 镜像已完整配置。开关只控制能力入口，不能替代新闻权限、源注册或原网络用途许可。
+改变 `.env` 后重启 API；关闭后外部调用和新准入拒绝，旧内置目录仍可用。
+当前仅完成接口与全链模拟，未部署 AIHOT、未发布真实审核清单、未切换普通聊天。
+真实验收需服务地址、内容使用许可、批准源与当前网络/session 控制绑定；详见
+[接口合同](../api/enterprise_skill_ingress_v1.md)和[模拟验收记录](../reports/2026-10-08-skill-ingress-mock-acceptance.md)。
+
+### 2026-10-08：聊天 `/` Skill 提问快捷入口
+
+对话输入框开头输入 `/` 显示经原登录会话、Manifest 功能权限、enforce 授权与活跃
+知识 Release 预检的提问入口。原 `GET /api/admin/skill-catalog` 仍只是管理元数据；
+普通用户通过新增只读 `GET /api/chat/skills` 读取安全摘要和提问示例，每次打开重新读取。
+选择只填入可编辑问题，不直接调用工具、强制 pin 或发送请求；发送后原五层主链重新核验。
+列表在会话/身份切换或卸载时清空并中止请求，旧响应不能复用；失败不兜底静态列表。
+
+`FF_V2_CHAT_SKILL_SHORTCUTS_V1` 默认和模板 false，本地 `.env` / local YAML 为 true。
+重启 API、刷新前端加载；设 false 并重启只关闭列表入口，原聊天继续按原开关运行。
+首版只有授权知识问答快捷入口；未部署、未接入聊天的 AIHOT 不展示为可用技能。
+无需迁移或新增前端依赖。15 项后端、27 项前端及 6 组隔离 Edge 检查通过；
+浏览器用合成接口，不证明真实模型/工具成功。详见[接口](../api/chat_skill_shortcuts_v1.md)
+和[验收记录](../reports/2026-10-08-chat-skill-shortcuts-acceptance.md)。
+
+### 2026-10-09：三类入口的真实可用性排查
+
+当前桌面/API 能启动，但不代表完整问答链路已通过。自动复测的全新知识问答和订单
+查询均在模型理解调用前被目的地网络检查拒绝：批准的 GLM 域名被本机代理 Fake-IP
+解析为非公网地址。`DestinationDenied` 原先只继承 `ValueError`，被理解层的普通
+失败降级误标成路由问题；现沿用原 `EgressPolicyDenied` 和
+`egress_destination_denied` 穿过所有模型出口，保留原地址限制及零连接行为。
+API 已重启加载这一诊断修复，无新增开关或部署授权。
+
+另有独立准备缺口：旧知识会话资料缺问题改写/理解用途许可，受控业务查询的
+`QueryCatalog` 为空，知识 Release 业务日期审核表为空。不能因网络修复而视作它们
+也已解决，不能自动授予用途、编造 SQL 绑定或审核日期。本地无业务内容的文本样本
+已完成原件上传和解析；这不证明图片 OCR、云端分析或回答准确性通过。真实请求、
+证据、修复边界和剩余验收见[可用性审计](../reports/2026-10-09-assistant-availability-audit.md)。
+
+2026-10-10许可状态更新：所有者已批准旧公司介绍会话实际使用的14份精确资料版本向原
+GLM增加query_rewrite/query_understanding用途。原管理API创建28项不设短时到期的许可并完成
+审计，逐项核对仍有效；此前“等待审核/未创建”属于历史状态。许可不跨资料或接收方版本，
+也不覆盖其他用途或生产SQL绑定。原启动器恢复服务并重新登录后，自动复测原问题的请求
+`aab36fa1-7ab2-42aa-ae82-50a97bc66815`通过来源用途检查，随后以
+`egress_destination_denied`终止，未执行或检索；DNS仍返回Fake-IP。所有者已要求暂停该故障
+修复，许可补齐不证明云端连接或最终回答成功。详见上述可用性审计的执行记录。

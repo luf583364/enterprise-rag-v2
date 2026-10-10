@@ -65,6 +65,7 @@ from app.domain.analytics.semantic_refs import (
 )
 from app.domain.query_routing.hashing import canonical_sha256
 from app.domain.query_routing.query_envelope import ContractId, ContractModel, NonEmptyStr
+from app.domain.skill_runtime.external_news import ExternalNewsResultsPayloadV1
 
 TOOL_RESULT_V2_SCHEMA_VERSION = "tool-result.v2"
 EXECUTION_RESULT_BATCH_V2_SCHEMA_VERSION = "execution-result-batch.v2"
@@ -434,7 +435,8 @@ ToolPayloadV2 = Annotated[
     | AggregateMetricsPayload
     | DocumentExcerptsPayload
     | ConversationContextPayload
-    | AnalyticsDataViewPayloadV1,
+    | AnalyticsDataViewPayloadV1
+    | ExternalNewsResultsPayloadV1,
     Field(discriminator="payload_kind"),
 ]
 
@@ -446,6 +448,7 @@ class PayloadDescriptorV2(ContractModel):
         "document_excerpts.v1",
         "conversation_context.v1",
         "analytics_data_view.v1",
+        "external_news_results.v1",
     ]
     storage_mode: Literal["inline_ephemeral", "restricted_ref", "none"]
     data_classification: Literal["internal", "confidential", "restricted"]
@@ -878,6 +881,8 @@ def _validate_v1_runtime_projection(
 
 
 def _payload_item_count_v2(payload: ToolPayloadV2) -> int:
+    if isinstance(payload, ExternalNewsResultsPayloadV1):
+        return len(payload.items)
     if isinstance(payload, BusinessRecordsPayload):
         return len(payload.records)
     if isinstance(payload, AggregateMetricsPayload):

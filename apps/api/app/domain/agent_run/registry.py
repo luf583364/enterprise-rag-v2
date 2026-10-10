@@ -46,6 +46,7 @@ class SourceRegistration(BaseModel):
             "governed_database_lookup",
             "aggregate_query",
             "web_search",
+            "external_news_public_read",
         ]
     ] = Field(default_factory=frozenset)
     # Server-only authorization provenance. It participates in the immutable

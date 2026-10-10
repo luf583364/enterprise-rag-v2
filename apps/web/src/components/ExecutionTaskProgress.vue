@@ -35,10 +35,10 @@ const heading = computed(() => {
 </template>
 
 <style scoped>
-.execution-progress { margin: 0 0 1rem; padding: .7rem .9rem; border-left: 2px solid #99b8af; color: #53645f; background: #f5f8f6; border-radius: .4rem; font-size: .85rem; }
-p { margin: 0; }
+.execution-progress { margin: 0 0 1rem; padding: 10px 12px; border: 1px solid var(--c-border); color: var(--c-text-sub); background: var(--c-surface-2); border-radius: 10px; font-size: 13px; }
+p { margin: 0; color: var(--c-text); }
 summary { cursor: pointer; margin-top: .4rem; }
 ol { padding: 0; list-style: none; }
 li { display: flex; justify-content: space-between; gap: 1rem; margin-top: .35rem; }
-small { color: #66756f; }
+small { color: var(--c-text-sub); }
 </style>

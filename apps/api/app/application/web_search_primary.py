@@ -374,7 +374,8 @@ def _request_ref(
         workspace=grant.workspace,
         query_envelope_hash=canonical_sha256(envelope),
         context_packet_id=packet.context_packet_id,
-        context_packet_revision=envelope.conversation_context.message_store_revision,
+        # A newly assembled packet starts at revision 1; history has its own revision.
+        context_packet_revision=1,
     )
 
 

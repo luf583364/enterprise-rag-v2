@@ -310,6 +310,13 @@ class FeatureFlags(BaseSettings):
     # code-published safe metadata through an existing runtime-read boundary;
     # off removes this surface and never affects authorization or execution.
     skill_catalog_v1: bool = False
+    # Read-only, session-authorized chat prompt shortcuts. Off removes the menu
+    # endpoint; neither state changes routing priority or execution authority.
+    chat_skill_shortcuts_v1: bool = False
+    # Reviewed external package ingress; never installs or executes package code.
+    skill_package_ingress_v1: bool = False
+    # Fixed AIHOT read adapter; requires current source and network authorization.
+    aihot_read_v1: bool = False
     # P2 fixed-pin E0 plan compilation. It accepts only one reviewed built-in
     # Skill pin and still requires existing ScopeGrant and PlanValidator gates;
     # off rejects compilation before any plan, Tool, or data access is created.
@@ -344,14 +351,19 @@ class FeatureFlags(BaseSettings):
 
     @model_validator(mode="after")
     def validate_resource_authorization_runtime_mode(self) -> "FeatureFlags":
-        """Reject V2 runtime modes unless the V2 control plane is enabled.
-
-        A malformed or contradictory deployment must not silently fall back to
-        legacy authorization, especially for ``enforce``.  Pydantic Settings
-        invokes this during application configuration load, before runtime
-        dependency construction.
-        """
-
+        """Reject contradictory authorization and external E0 deployments."""
+        if self.aihot_read_v1 and not (
+            self.skill_package_ingress_v1
+            and self.authorized_scope_grant
+            and self.resource_authorization_v2
+            and self.resource_authorization_runtime_mode == "enforce"
+            and self.network_modes_v1
+            and self.model_access_v1
+            and self.web_search_v1
+        ):
+            raise ValueError(
+                "FF_V2_AIHOT_READ_V1 requires skill ingress, current enforced scope and network/model control"
+            )
         if self.enterprise_resource_authorization_v1 and (
             not self.resource_authorization_v2
             or self.resource_authorization_runtime_mode != "enforce"

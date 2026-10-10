@@ -208,6 +208,60 @@ class SkillManifestV1(_SkillManifestPayloadV1):
         )
 
 
+class _SkillManifestPayloadV2(_SkillManifestPayloadV1):
+    origin: Literal["external_curated"] = "external_curated"
+    reviewed_binding_ref: VersionedArtifactRefV1
+    source_package_ref: VersionedArtifactRefV1
+
+    @model_validator(mode="after")
+    def _external_refs(self) -> "_SkillManifestPayloadV2":
+        if (
+            self.reviewed_binding_ref.artifact_schema_version
+            != "enterprise-skill-reviewed-binding.v1"
+        ):
+            raise ValueError("external skill requires a reviewed binding")
+        if self.source_package_ref.artifact_schema_version != "enterprise-skill-package.v1":
+            raise ValueError("external skill requires a sealed package")
+        return self
+
+
+class SkillManifestV2(_SkillManifestPayloadV2):
+    """External source identity is explicit; no V1 literal or hash is changed."""
+
+    schema_version: Literal["enterprise-skill-manifest.v2"] = "enterprise-skill-manifest.v2"
+    content_hash: str = Field(pattern=_SHA256_PATTERN)
+
+    @classmethod
+    def build(cls, **values: object) -> "SkillManifestV2":
+        payload = _SkillManifestPayloadV2.model_validate(values)
+        return cls(**payload.model_dump(), content_hash=canonical_sha256(payload))
+
+    @model_validator(mode="after")
+    def _sealed(self) -> "SkillManifestV2":
+        payload = _SkillManifestPayloadV2.model_validate(
+            self.model_dump(exclude={"schema_version", "content_hash"})
+        )
+        if self.content_hash != canonical_sha256(payload):
+            raise ValueError("Skill manifest content hash mismatch")
+        return self
+
+    def to_pin(self) -> SkillPinV1:
+        return SkillPinV1(
+            skill_id=self.skill_id,
+            revision=self.revision,
+            skill_version=self.skill_version,
+            content_hash=self.content_hash,
+        )
+
+    def to_ref(self) -> VersionedArtifactRefV1:
+        return VersionedArtifactRefV1(
+            artifact_id=self.skill_id,
+            revision=self.revision,
+            artifact_schema_version=self.schema_version,
+            artifact_hash=self.content_hash,
+        )
+
+
 def validate_skill_manifest_payload(
     candidate: SkillManifestV1 | Mapping[str, Any],
 ) -> SkillManifestV1:

@@ -81,6 +81,9 @@ data/backups/
 
 # local agent execution plans (canonical plans live under docs/plans/)
 .planning/
+/task_plan.md
+/findings.md
+/progress.md
 
 # os / editor
 .DS_Store
@@ -119,6 +122,7 @@ Thumbs.db
 **/.tmp-*.db
 /apps/web/.audit/
 /apps/api/data/app.db
+/apps/api/app.db
 /apps/api/data/analytics-runtime/
 /apps/api/data/analytics_quality_gates/
 *.startup.lock

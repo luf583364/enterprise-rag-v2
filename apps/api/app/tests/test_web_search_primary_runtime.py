@@ -102,8 +102,23 @@ def _runtime_inputs():
     return envelope, packet, route, grant, network_context, session
 
 
-def test_web_search_primary_delivers_public_web_answer_and_citations() -> None:
+@pytest.mark.parametrize("history_revision", [0, 1, 35])
+def test_web_search_primary_delivers_public_web_answer_and_citations(history_revision: int) -> None:
     envelope, packet, route, grant, network_context, session = _runtime_inputs()
+    envelope = envelope.model_copy(
+        update={
+            "conversation_context": envelope.conversation_context.model_copy(
+                update={"message_store_revision": history_revision},
+            )
+        }
+    )
+    route = route.model_copy(
+        update={
+            "request_ref": route.request_ref.model_copy(
+                update={"query_envelope_hash": canonical_sha256(envelope)},
+            )
+        }
+    )
     primary = WebSearchPrimary(
         registry=_registry(),
         evidence_assembler=EvidenceAssembler(default_normalizer_registry()),

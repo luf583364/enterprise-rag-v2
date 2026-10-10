@@ -311,6 +311,18 @@ function navigateTo(path: string): void {
   void router.push(path);
 }
 
+function resumeSession(sessionId: string): void {
+  if (sessions.selectSession(sessionId, sessions.isHydrating || Boolean(sessions.hydrationError))) {
+    navigateTo("/dialogue");
+  }
+}
+
+function openKnowledge(kbId: string): void {
+  if (accessibleKnowledgeBases.value.some((kb) => kb.kb_id === kbId)) {
+    void router.push({ path: "/knowledge", query: { kb: kbId } });
+  }
+}
+
 function openDialogue(question = quickQuestion.value): void {
   const query = question.trim();
   void router.push({
@@ -343,7 +355,7 @@ function openDialogue(question = quickQuestion.value): void {
                 <span class="sr-only">输入问题</span>
                 <textarea
                   v-model="quickQuestion"
-                  rows="3"
+                  rows="2"
                   :placeholder="dialogueGuide.placeholder"
                   aria-label="输入问题"
                   @keydown.enter.exact.prevent="openDialogue()"
@@ -385,7 +397,7 @@ function openDialogue(question = quickQuestion.value): void {
                 :key="item.id"
                 class="list-row"
                 type="button"
-                @click="navigateTo('/dialogue')"
+                @click="resumeSession(item.id)"
               >
                 <span class="row-copy">
                   <strong>{{ item.title }}</strong>
@@ -437,7 +449,7 @@ function openDialogue(question = quickQuestion.value): void {
               :key="item.kb_id"
               class="kb-row"
               type="button"
-              @click="navigateTo('/knowledge')"
+              @click="openKnowledge(item.kb_id)"
             >
               <span class="book-cover" aria-hidden="true"><b>DHE</b><span>KNOWLEDGE</span><i /><i /><i /></span>
               <span class="row-copy"><strong>{{ item.name }}</strong><small v-if="item.description" class="knowledge-description">{{
@@ -534,11 +546,11 @@ function openDialogue(question = quickQuestion.value): void {
   padding: var(--workspace-pad-y) var(--workspace-pad-x) 38px;
 }
 .welcome-block {
-  margin-bottom: 36px;
+  margin-bottom: 24px;
 }
 .welcome-kicker {
   color: var(--c-text-sub);
-  font-size: 11px;
+  font-size: 12px;
   letter-spacing: 0.13em;
   font-weight: 700;
 }
@@ -552,7 +564,7 @@ function openDialogue(question = quickQuestion.value): void {
   flex: none;
   margin: 0;
   font-family: var(--font-display, var(--font-sans));
-  font-size: clamp(30px, 3vw, 46px);
+  font-size: clamp(28px, 2.2vw, 32px);
   line-height: 1.2;
   letter-spacing: -0.03em;
 }
@@ -584,7 +596,7 @@ function openDialogue(question = quickQuestion.value): void {
 .work-column {
   display: grid;
   grid-template-rows: auto minmax(0, 1fr);
-  gap: 30px;
+  gap: 22px;
   min-width: 0;
 }
 .section-head {
@@ -592,14 +604,14 @@ function openDialogue(question = quickQuestion.value): void {
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  margin-bottom: 16px;
+  margin-bottom: 12px;
 }
 .section-head h2 {
   position: relative;
   margin: 0;
   padding-top: 16px;
   font-family: var(--font-display, var(--font-sans));
-  font-size: 24px;
+  font-size: 20px;
   font-weight: 700;
   line-height: 1.3;
 }
@@ -614,14 +626,14 @@ function openDialogue(question = quickQuestion.value): void {
 }
 .section-note {
   color: var(--c-text-sub);
-  font-size: 12px;
+  font-size: 13px;
 }
 .ask-panel {
   border: 1px solid var(--c-border-strong);
   border-top: 2px solid var(--c-brand);
   border-radius: 22px;
   background: var(--c-surface-soft);
-  padding: 22px 18px 14px;
+  padding: 16px 18px 12px;
   box-shadow: var(--panel-shadow-soft);
 }
 .ask-panel:focus-within {
@@ -635,14 +647,15 @@ function openDialogue(question = quickQuestion.value): void {
 .ask-field textarea {
   display: block;
   width: 100%;
-  min-height: 136px;
-  max-height: 330px;
+  min-height: 72px;
+  max-height: 240px;
+  field-sizing: content;
   resize: vertical;
   background: transparent;
   border: 0;
   color: var(--c-text);
   font-family: var(--font-sans);
-  font-size: 17px;
+  font-size: 16px;
   line-height: 1.8;
   outline: none;
 }
@@ -655,7 +668,7 @@ function openDialogue(question = quickQuestion.value): void {
   align-items: center;
   gap: 12px;
   padding-top: 12px;
-  margin-top: 14px;
+  margin-top: 10px;
   border-top: 1px solid var(--c-border);
 }
 .attachment-entry,
@@ -737,7 +750,7 @@ function openDialogue(question = quickQuestion.value): void {
 .list-stack {
   flex: 1;
   display: grid;
-  grid-auto-rows: minmax(98px, 1fr);
+  grid-auto-rows: minmax(80px, 1fr);
   border-block: 1px solid var(--c-border-strong);
 }
 .list-row {
@@ -747,7 +760,7 @@ function openDialogue(question = quickQuestion.value): void {
   gap: 16px;
   justify-content: space-between;
   width: 100%;
-  padding: 20px;
+  padding: 14px 18px;
   border: 0;
   border-bottom: 1px solid var(--c-border);
   background: transparent;
@@ -791,7 +804,7 @@ function openDialogue(question = quickQuestion.value): void {
 .row-copy strong {
   color: var(--c-text);
   font-family: var(--font-display, var(--font-sans));
-  font-size: 19px;
+  font-size: 16px;
   font-weight: 700;
   line-height: 1.5;
   overflow-wrap: anywhere;
@@ -810,7 +823,7 @@ function openDialogue(question = quickQuestion.value): void {
 .row-copy .work-meta {
   flex-wrap: wrap;
   gap: 6px 16px;
-  font-size: 12px;
+  font-size: 13px;
 }
 .work-meta > span {
   display: inline-flex;

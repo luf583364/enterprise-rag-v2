@@ -12,6 +12,7 @@ import { chatAttachmentStageLabel } from "@/utils/chatAttachmentJobPresentation"
 import { Cloud, Globe, LockKeyhole } from "@lucide/vue";
 import { networkReason } from "@/api/networkPolicy";
 import type { AnswerMethod, AnswerMethodAvailabilityV1, AnswerModelOptionV1 } from "@shared/networkPolicy";
+import type { ChatSkillShortcutV1 } from "@shared/chatSkillShortcuts";
 
 const ACCEPTED_FILE_TYPES =
   `${UPLOAD_FILE_ACCEPT},image/png,image/jpeg,application/pdf`;
@@ -31,6 +32,10 @@ const props = withDefaults(
     answerModels?: AnswerModelOptionV1[];
     networkBusy?: boolean;
     networkError?: string;
+    skillsEnabled?: boolean;
+    skills?: ChatSkillShortcutV1[];
+    skillsLoading?: boolean;
+    skillsError?: string;
   }>(),
   {
     modelValue: "",
@@ -46,6 +51,10 @@ const props = withDefaults(
     answerModels: () => [],
     networkBusy: false,
     networkError: "",
+    skillsEnabled: false,
+    skills: () => [],
+    skillsLoading: false,
+    skillsError: "",
   },
 );
 
@@ -58,6 +67,7 @@ const emit = defineEmits<{
   answerMethod: [method: AnswerMethod];
   answerModel: [modelEntryId: string];
   refreshNetwork: [];
+  loadSkills: [];
 }>();
 
 const methodMenu = ref<HTMLDetailsElement | null>(null);
@@ -100,6 +110,39 @@ const textareaRef = ref<HTMLTextAreaElement | null>(null);
 const fileInputRef = ref<HTMLInputElement | null>(null);
 const dragDepth = ref(0);
 const isDragging = ref(false);
+const composerFocused = ref(false);
+const skillsDismissed = ref(false);
+const activeSkill = ref(-1);
+const slashQuery = computed(() => props.skillsEnabled ? /^\/([^\s/]*)$/.exec(props.modelValue)?.[1] : undefined);
+const skillMenuOpen = computed(() => composerFocused.value && slashQuery.value !== undefined &&
+  !skillsDismissed.value && !props.disabled && !props.busy);
+const matchingSkills = computed(() => {
+  const query = slashQuery.value?.toLocaleLowerCase() ?? "";
+  return props.skills.filter(item => `${item.displayName} ${item.skillId} ${item.safeDescription}`.toLocaleLowerCase().includes(query));
+});
+const activeSkillId = computed(() => skillMenuOpen.value && matchingSkills.value[activeSkill.value]?.available
+  ? `dialogue-skill-option-${activeSkill.value}` : undefined);
+const skillReasons = {
+  skill_chat_path_unavailable: "聊天技能路径尚未开放",
+  knowledge_scope_empty: "暂无已授权且包含文档的活跃知识库",
+};
+watch(skillMenuOpen, open => { if (open) emit("loadSkills"); });
+watch(matchingSkills, items => { activeSkill.value = items.findIndex(item => item.available); });
+
+function focusComposer(): void {
+  skillsDismissed.value = false;
+  composerFocused.value = true;
+}
+function chooseSkill(item: ChatSkillShortcutV1): void {
+  if (!skillMenuOpen.value || props.skillsLoading || props.skillsError || !item.available) return;
+  skillsDismissed.value = true;
+  emit("update:modelValue", item.prompt);
+  void nextTick(() => {
+    textareaRef.value?.focus();
+    textareaRef.value?.setSelectionRange(item.prompt.length, item.prompt.length);
+    autoResize();
+  });
+}
 
 const readyAttachments = computed(() =>
   props.attachments.filter(
@@ -115,6 +158,7 @@ const canSubmit = computed(
   () =>
     !props.disabled &&
     !props.busy &&
+    slashQuery.value === undefined &&
     !hasPendingAttachments.value &&
     Boolean(props.modelValue.trim() || readyAttachments.value.length),
 );
@@ -133,7 +177,7 @@ const attachmentStatusAnnouncement = computed(() => {
 
 watch(
   () => props.modelValue,
-  () => autoResize(),
+  () => { skillsDismissed.value = false; autoResize(); },
 );
 
 function updateDraft(value: string): void {
@@ -166,6 +210,24 @@ function submit(): void {
 }
 
 function onKeydown(event: KeyboardEvent): void {
+  if (event.isComposing) return;
+  if (skillMenuOpen.value && ["ArrowDown", "ArrowUp", "Enter", "Escape"].includes(event.key)) {
+    event.preventDefault();
+    event.stopPropagation();
+    if (event.key === "Escape") skillsDismissed.value = true;
+    else if (event.key === "Enter") {
+      const item = matchingSkills.value[activeSkill.value];
+      if (item) chooseSkill(item);
+    } else {
+      const indices = matchingSkills.value.flatMap((item, index) => item.available ? [index] : []);
+      if (indices.length) {
+        const offset = event.key === "ArrowDown" ? 1 : -1;
+        const position = indices.indexOf(activeSkill.value);
+        activeSkill.value = indices[(position + offset + indices.length) % indices.length];
+      }
+    }
+    return;
+  }
   if (event.key === "Enter" && !event.shiftKey && !event.isComposing) {
     event.preventDefault();
     submit();
@@ -247,6 +309,27 @@ function fileType(name: string): string {
       @drop.prevent="onDrop"
     >
       <span id="dialogue-composer-hint" class="sr-only">{{ hint }}</span>
+      <section v-if="skillMenuOpen" class="skill-menu" aria-label="技能提问快捷入口">
+        <header><strong>Skill 快捷入口</strong><span>↑ ↓ 选择 · Enter 填入 · Esc 关闭</span></header>
+        <p v-if="skillsLoading" role="status">正在确认可用技能…</p>
+        <div v-else-if="skillsError" class="skill-menu-error" role="status">
+          <span>{{ skillsError }}</span><button type="button" @mousedown.prevent @click="emit('loadSkills')">重试</button>
+        </div>
+        <p v-else-if="!matchingSkills.length" role="status">{{ skills.length ? '没有匹配的技能' : '暂无可用 Skill' }}</p>
+        <div v-else id="dialogue-skill-menu" role="listbox" aria-label="技能列表">
+          <button
+            v-for="(item, index) in matchingSkills" :id="`dialogue-skill-option-${index}`" :key="item.skillId"
+            class="skill-option" :class="{ active: index === activeSkill, unavailable: !item.available }"
+            type="button" role="option" tabindex="-1" :aria-selected="index === activeSkill"
+            :aria-disabled="!item.available" @mousedown.prevent @click="chooseSkill(item)"
+          >
+            <AppIcon name="book" :size="18" /><span><b>{{ item.displayName }}</b>
+              <small>{{ item.available ? item.safeDescription : skillReasons[item.reasonCode ?? 'skill_chat_path_unavailable'] }}</small>
+            </span><code>{{ item.skillId }}</code>
+          </button>
+        </div>
+        <footer>选择后填入提问示例，补充内容再发送；执行时重新校验权限。</footer>
+      </section>
       <textarea
         ref="textareaRef"
         :value="modelValue"
@@ -254,6 +337,13 @@ function fileType(name: string): string {
         :placeholder="placeholder"
         aria-label="输入对话问题"
         aria-describedby="dialogue-composer-hint"
+        :role="skillsEnabled ? 'combobox' : undefined"
+        :aria-expanded="skillsEnabled ? skillMenuOpen : undefined"
+        :aria-controls="skillMenuOpen && !skillsLoading && !skillsError && matchingSkills.length ? 'dialogue-skill-menu' : undefined"
+        :aria-activedescendant="!skillsLoading && !skillsError ? activeSkillId : undefined"
+        :aria-autocomplete="skillsEnabled ? 'list' : undefined"
+        @focus="focusComposer"
+        @blur="composerFocused = false"
         @input="updateDraft(($event.target as HTMLTextAreaElement).value)"
         @keydown="onKeydown"
       />
@@ -384,6 +474,7 @@ function fileType(name: string): string {
           <span v-if="selectedMethodScope" class="method-scope">{{ selectedMethodScope }}</span>
         </div>
         <div class="composer-bottom-actions">
+          <span v-if="skillsEnabled" class="skill-shortcut-hint">输入 <kbd>/</kbd> 查看技能</span>
           <span v-if="!networkVisible" class="keyboard-hint"><kbd>Enter</kbd> 发送 / <kbd>Shift + Enter</kbd> 换行</span>
           <button
             class="send-btn"
@@ -421,7 +512,7 @@ function fileType(name: string): string {
   border-radius: 24px;
   background: var(--c-surface-soft);
   box-shadow: var(--panel-shadow);
-  padding: 18px 20px 14px;
+  padding: 14px 18px 12px;
 }
 
 .composer-card:focus-within {
@@ -439,7 +530,7 @@ function fileType(name: string): string {
 
 textarea {
   width: 100%;
-  min-height: 70px;
+  min-height: 48px;
   max-height: 144px;
   border: 0;
   outline: 0;
@@ -458,6 +549,37 @@ textarea:focus-visible {
 
 textarea::placeholder {
   color: var(--c-text-muted);
+}
+
+.skill-menu {
+  position: absolute;
+  bottom: calc(100% + 10px);
+  inset-inline: 0;
+  z-index: 20;
+  padding: 12px;
+  border: 1px solid var(--c-border);
+  border-radius: 16px;
+  background: var(--c-surface);
+  box-shadow: var(--panel-shadow);
+}
+.skill-menu header, .skill-menu-error { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.skill-menu header strong { font-size: 13px; }
+.skill-menu header span, .skill-menu footer, .skill-shortcut-hint { color: var(--c-text-muted); font-size: 11px; }
+.skill-menu p, .skill-menu-error { padding: 12px 6px; color: var(--c-text-muted); font-size: 13px; }
+.skill-menu [role="listbox"] { max-height: 240px; overflow-y: auto; margin: 8px 0; }
+.skill-option { display: flex; align-items: center; gap: 12px; width: 100%; padding: 12px; border: 0; border-radius: 10px; background: transparent; text-align: left; color: var(--c-text); cursor: pointer; }
+.skill-option.active, .skill-option:hover:not(.unavailable) { background: var(--c-brand-soft); }
+.skill-option span { display: grid; flex: 1; gap: 4px; min-width: 0; }
+.skill-option b { font-size: 13px; }
+.skill-option small { font-size: 12px; color: var(--c-text-muted); overflow-wrap: anywhere; }
+.skill-option code { font-size: 10px; color: var(--c-text-muted); overflow-wrap: anywhere; }
+.skill-option.unavailable { cursor: not-allowed; opacity: .65; }
+.skill-menu footer { padding: 8px 6px 0; border-top: 1px solid var(--c-border); line-height: 1.6; }
+.skill-menu-error button { border: 0; background: transparent; color: var(--c-brand-link); cursor: pointer; }
+.skill-shortcut-hint kbd { font-family: inherit; }
+@media (max-width: 600px) {
+  .skill-menu { inset-inline-start: auto; width: min(320px, calc(100vw - 32px)); }
+  .skill-menu header span, .skill-option code, .skill-shortcut-hint { display: none; }
 }
 
 .attachment-list {
