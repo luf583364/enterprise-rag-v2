@@ -549,15 +549,15 @@ function fileType(name: string): string {
   position: relative;
   overflow: visible;
   border: 1px solid var(--c-border-strong);
-  border-radius: 24px;
+  border-radius: 14px;
   background: var(--c-surface-soft);
-  box-shadow: var(--panel-shadow);
+  box-shadow: none;
   padding: 14px 18px 12px;
 }
 
 .composer-card:focus-within {
   border-color: var(--c-brand-link);
-  box-shadow: var(--panel-shadow);
+  box-shadow: none;
 }
 
 .composer-card.is-dragging {
@@ -811,8 +811,7 @@ textarea::placeholder {
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  border-top: 1px solid var(--c-border);
-  padding-top: 11px;
+  padding-top: 8px;
 }
 
 .attachment-control,
@@ -912,12 +911,19 @@ kbd {
 }
 
 @media (max-width: 760px) {
+  .composer-bottom { align-items: flex-end; }
+  .attachment-control { flex: 1; flex-wrap: wrap; gap: 4px; }
+  .paperclip-btn:has(span) span { display: none; }
+  .answer-method-picker { max-width: 100%; }
+  .answer-method-picker summary { white-space: normal; overflow-wrap: anywhere; }
+  .answer-method-menu { left: auto; right: 0; width: min(280px, calc(100vw - 100px)); }
+
   .dialogue-composer {
     padding: 10px 10px 16px;
   }
 
   .composer-card {
-    border-radius: 20px;
+    border-radius: 14px;
     padding: 14px 14px 11px;
   }
 

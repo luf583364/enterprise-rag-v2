@@ -158,14 +158,19 @@ async function copyMessage(): Promise<void> {
   <article
     v-else
     class="message"
+    :aria-label="message.role === 'user' ? '用户消息' : '助手回答'"
     :class="[`message--${message.role}`, { 'message--business': usesBusinessRenderer }]"
   >
-    <header class="message__meta">
-      <span>{{ message.role === "user" ? "用户" : "助手" }}</span>
-      <span v-if="message.status === 'error'">失败</span>
-      <span v-else-if="message.citations.length">{{ message.citations.length }} 条引用</span>
-      <span v-if="message.role === 'assistant' && processingDuration" class="message__duration" :title="processingDuration.title">{{ processingDuration.label }}</span>
+    <header v-if="message.role === 'assistant'" class="message__meta">
+      <span>DHE 助手</span>
+      <span v-if="message.status === 'error'" class="message__error-label">处理失败</span>
+      <span v-else-if="message.status === 'streaming'">正在生成</span>
     </header>
+
+    <button v-if="message.role === 'assistant' && processingDuration && !message.executionProgress"
+      type="button" class="message__processing" @click="emit('openProcessing', message)">
+      <span>查看处理过程</span><span class="message__duration" :title="processingDuration.title">{{ processingDuration.label }}</span>
+    </button>
 
     <ExecutionTaskProgress
       v-if="message.executionProgress"
@@ -271,9 +276,10 @@ async function copyMessage(): Promise<void> {
 </template>
 
 <style scoped>
-.message-row { display: flex; align-items: flex-start; gap: 12px; min-width: 0; }
+.message-row { display: flex; align-items: flex-start; gap: 9px; min-width: 0; }
 .message-row--user { flex-direction: row-reverse; }
-.message-row__avatar { margin-top: 10px; }
+.message-row--user > .message-row__avatar { display: none; }
+.message-row--assistant > .message-row__avatar { width: 18px; height: 18px; margin-top: 2px; }
 .message-row--thinking .message-row__avatar { margin-top: 0; }
 .subject-choices { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--c-border); }
 .subject-choices button { margin: 0 8px 8px 0; padding: 7px 12px; max-width: 100%; overflow-wrap: anywhere; border: 1px solid var(--c-border); border-radius: 16px; background: var(--c-surface); color: var(--c-brand-link); font: inherit; cursor: pointer; }
@@ -309,33 +315,42 @@ async function copyMessage(): Promise<void> {
 .assistant-thinking:hover { color: var(--c-brand-link); }
 .assistant-thinking:focus-visible { outline: var(--focus-outline); outline-offset: 4px; }
 .message__duration { color: var(--c-text-sub); font-size: 11px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.message__processing { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; margin: 0 0 14px; border: 0; border-radius: 4px; padding: 0; background: transparent; color: var(--c-text-sub); font: inherit; font-size: 12px; cursor: pointer; }
+.message__processing:hover { color: var(--c-brand-link); }
+.message__processing:focus-visible { outline: var(--focus-outline); outline-offset: 4px; }
+.message__error-label { color: var(--c-danger); }
 
 .message {
-  max-width: min(88%, 960px);
-  border: 1px solid rgba(31, 35, 32, 0.1);
-  border-radius: 16px;
-  background: var(--c-surface-soft);
-  box-shadow: 0 10px 26px rgba(36, 35, 31, 0.05);
-  padding: 14px 16px;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .message--user {
   justify-self: end;
-  max-width: min(72%, 860px);
-  border-color: rgba(var(--c-brand-rgb), 0.08);
-  background: var(--c-brand-soft);
-  box-shadow: none;
+  max-width: min(82%, 640px);
+}
+
+.message--user :deep(.safe-markdown) {
+  gap: 8px;
+  border-radius: 16px 16px 5px 16px;
+  background: var(--c-copper-soft);
+  padding: 12px 17px;
+  font-size: 14px;
+  line-height: 1.75;
 }
 
 .message--assistant {
   justify-self: start;
-  width: fit-content;
-  min-width: min(560px, 100%);
-  margin-right: 2%;
+  flex: 1;
+  width: 100%;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  padding: 0;
 }
 
 .message--business {
-  width: min(100%, 1120px);
+  width: 100%;
   border: 0;
   background: transparent;
   box-shadow: none;
@@ -346,8 +361,9 @@ async function copyMessage(): Promise<void> {
   display: flex;
   align-items: center;
   justify-content: flex-start;
-  gap: 0.75rem;
-  margin-bottom: 0.5rem;
+  gap: 12px;
+  min-height: 22px;
+  margin-bottom: 10px;
   color: var(--c-text-sub);
   font-size: 12px;
 }
@@ -431,9 +447,8 @@ async function copyMessage(): Promise<void> {
 }
 
 @media (max-width: 900px) {
-  .message,
   .message--user {
-    max-width: 100%;
+    max-width: 94%;
   }
 
   .message--assistant {
@@ -446,10 +461,6 @@ async function copyMessage(): Promise<void> {
     opacity: 0.62;
     pointer-events: auto;
     transform: none;
-  }
-
-  .message__timestamp {
-    display: none;
   }
 
   .copy-action {

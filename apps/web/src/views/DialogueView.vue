@@ -1291,6 +1291,7 @@ onMounted(async () => {
   min-height: 0;
   display: flex;
   flex-direction: column;
+  background: var(--c-bg);
 }
 
 .history-sync-notice {

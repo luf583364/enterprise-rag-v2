@@ -478,7 +478,7 @@ describe("AnswerViewRenderer", () => {
 
     expect(rendererSource).toContain("gap: 0");
     expect(narrativeSource).toContain("border-top: 1px solid var(--c-border)");
-    expect(narrativeSource).toContain("border-left: 3px solid var(--c-brand)");
+    expect(narrativeSource).not.toContain("border-left: 3px solid var(--c-brand)");
     expect(narrativeSource).not.toContain("box-shadow: var(--panel-shadow-soft)");
   });
 

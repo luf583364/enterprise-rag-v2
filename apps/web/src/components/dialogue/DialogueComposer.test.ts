@@ -135,7 +135,7 @@ describe("DialogueComposer focus treatment", () => {
 
   it("uses the shared palette without changing the file selection workflow", () => {
     const source = readFileSync(fileURLToPath(new URL("./DialogueComposer.vue", import.meta.url)), "utf8");
-    expect(source).toContain("border-radius: 24px");
+    expect(source).toContain("border-radius: 14px");
     expect(source).toContain("color: var(--c-on-brand)");
     expect(source).toContain('aria-label="上传图片或文件"');
     expect(source).toContain('emit("filesSelected", files)');

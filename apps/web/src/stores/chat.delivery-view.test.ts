@@ -153,7 +153,7 @@ describe("chat D5 delivery view", () => {
     const recordedTime = /<span class="message__duration"[^>]*>用时 1\.23 秒<\/span>/;
     expect(liveDom).toMatch(recordedTime);
     expect(hydratedDom).not.toContain('class="message__duration"');
-    expect(hydratedDom).toBe(liveDom.replace(recordedTime, "<!---->"));
+    expect(hydratedDom).toBe(liveDom.replace(/<button[^>]*class="message__processing"[\s\S]*?<\/button>/, "<!---->"));
   });
 
   it("persists message-structured-result.v2 on the compatibility writer path", async () => {

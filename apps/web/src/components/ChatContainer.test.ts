@@ -1,6 +1,11 @@
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
+import { createSSRApp, h } from "vue";
+import { renderToString } from "vue/server-renderer";
+import { createPinia } from "pinia";
+import ChatContainer from "./ChatContainer.vue";
+import type { ChatMessage, TraceState } from "@/stores/chat";
 
 const source = readFileSync(
   fileURLToPath(new URL("./ChatContainer.vue", import.meta.url)),
@@ -8,6 +13,29 @@ const source = readFileSync(
 );
 
 describe("ChatContainer", () => {
+  it.each(["clarify", "follow_up", "new_question", null] as const)(
+    "groups a time reply only when the server confirms a clarification continuation: %s", async act => {
+      const trace: TraceState = { requestId: "r", workspaceTraceId: "", sessionId: "s", startedAt: null,
+        context: null, route: { type: "route", route: "clarify", reason: "", flags: {} },
+        retrieval: null, warnings: [], error: "", latencyMs: null };
+      const messages: ChatMessage[] = [
+        { id: "q", role: "user", content: "查询 T03 订单", citations: [], status: "complete" },
+        { id: "clarification", role: "assistant", content: "查询哪个时间范围？", citations: [], status: "complete", traceSnapshot: trace },
+        { id: "time", role: "user", content: "上个月", citations: [], status: "complete" },
+        { id: "answer", role: "assistant", content: "查询结果", citations: [], status: "complete",
+          traceSnapshot: act ? { ...trace, route: null, context: { type: "context", dialogue_act: act,
+            standalone_query: "查询上个月 T03 订单", inherits_previous_turn: act !== "new_question" } } : null },
+      ];
+      const html = await renderToString(createSSRApp({ render: () => h(ChatContainer, {
+        messages, showConversationNavigator: true,
+      }) }).use(createPinia()));
+      const grouped = act === "clarify" || act === "follow_up";
+      expect(html.match(/class="conversation-navigator__entry/g)).toHaveLength(grouped ? 1 : 2);
+      expect(html.includes('class="continuation-label"')).toBe(grouped);
+      expect(html).toContain('title="上个月"');
+      expect(html).toContain('title="查询 T03 订单"');
+    },
+  );
   it("opens a conversation and a switched message source at the latest message", () => {
     expect(source).toContain("onMounted(() => {");
     expect(source).toContain("void scrollToBottomIfNeeded(true);");

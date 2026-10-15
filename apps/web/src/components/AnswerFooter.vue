@@ -76,6 +76,7 @@ function selectAction(id: string): void {
 <template>
   <footer v-if="ready" class="answer-footer" aria-label="回答来源与操作">
     <div v-if="citations.length || concepts.length" ref="left" class="answer-footer__left">
+      <span v-if="citations.length" class="answer-footer__source-label">来源</span>
       <CitationBadges
         v-if="citations.length" :citations="citations" v-bind="sourceProps" :limit="limit"
         @open-source="emit('openSource', $event)" @preview-source="emit('previewSource', $event)"
@@ -108,25 +109,31 @@ function selectAction(id: string): void {
         <ThumbsDown :size="15" aria-hidden="true" />
       </button>
       <AppActionMenu :items="menuItems" label="更多回答操作" icon-only @select="selectAction" />
+      <time v-if="timestamp" class="answer-footer__timestamp" :datetime="message.createdAt">{{ timestamp }}</time>
     </div>
     <p class="sr-only" role="status" aria-live="polite">{{ notice }}</p>
   </footer>
 </template>
 
 <style scoped>
-.answer-footer { display: flex; flex-wrap: nowrap; align-items: center; justify-content: space-between; gap: clamp(4px, 3%, 12px); width: 100%; min-width: 0; margin-top: 10px; }
-.answer-footer__left { display: flex; flex: 1; align-items: center; gap: 6px; min-width: 0; overflow-x: auto; scrollbar-width: none; }
-.answer-footer__left::-webkit-scrollbar { display: none; }
-.answer-footer__left :deep(.citation-badges), .answer-footer__left :deep(.related-concepts) { flex: 0 0 auto; flex-wrap: nowrap; gap: 6px; margin: 0; }
+.answer-footer { display: flex; flex-direction: column; align-items: stretch; gap: 10px; width: 100%; min-width: 0; margin-top: 15px; }
+.answer-footer__left { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-width: 0; }
+.answer-footer__source-label { color: var(--c-text-sub); font-size: 12px; }
+.answer-footer__left :deep(.citation-badges), .answer-footer__left :deep(.related-concepts) { flex: 1; flex-wrap: wrap; gap: 6px; margin: 0; min-width: 0; }
 .answer-footer__left :deep(.source-capsule-anchor), .answer-footer__left :deep(.source-capsule) { max-width: 150px; flex-shrink: 0; }
 .answer-footer__left :deep(.source-capsule) { padding-inline: 8px; }
 .answer-footer__left :deep(.related-concepts .source-capsule) { background: var(--c-info-soft); color: color-mix(in srgb, var(--c-info) 80%, var(--c-text)); }
 .answer-footer__left :deep(.source-capsule-anchor:has(.capsule-toggle.is-expanded)) { order: -1; }
 .answer-footer__left :deep(.related-concepts > span:first-child) { white-space: nowrap; }
-.answer-footer__right { display: flex; flex: none; align-items: center; gap: 6px; margin-left: auto; }
+.answer-footer__right { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.answer-footer__timestamp { margin-left: auto; color: var(--c-text-sub); font-size: 11px; font-variant-numeric: tabular-nums; }
 .answer-footer__action, .answer-footer__right :deep(.action-menu__trigger) { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; min-height: 28px; padding: 0; border: 0; border-radius: 5px; background: transparent; color: var(--c-text-sub); cursor: pointer; }
 .answer-footer__action:hover:not(:disabled), .answer-footer__action.is-selected, .answer-footer__right :deep(.action-menu__trigger:hover) { color: var(--c-brand-link); }
 .answer-footer__action:focus-visible, .answer-footer__right :deep(.action-menu__trigger:focus-visible) { outline: var(--focus-outline); outline-offset: -2px; }
 .answer-footer__action:disabled { opacity: .45; cursor: default; }
 .answer-footer__left :deep(.source-capsule:focus-visible) { outline-offset: -2px; }
+.answer-footer__left :deep(.source-capsule) { border-radius: 6px; }
+@media (pointer: coarse) {
+  .answer-footer__action, .answer-footer__right :deep(.action-menu__trigger), .answer-footer__left :deep(.source-capsule) { min-width: 44px; min-height: 44px; }
+}
 </style>

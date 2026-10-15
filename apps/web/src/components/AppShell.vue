@@ -1271,16 +1271,10 @@ async function signOut(): Promise<void> {
 }
 .app-shell.is-refined { --app-topbar-h: 56px; --workspace-pad-x: clamp(20px, 3vw, 56px); }
 .app-shell.is-refined .app-topbar { backdrop-filter: none; }
-.app-shell.is-refined :deep(.message--assistant) { padding: 24px 28px; border-radius: 12px; box-shadow: 0 2px 8px rgb(35 32 55 / 3%); width: min(100%, 960px); min-width: 0; max-width: 100%; }
-.app-shell.is-refined :deep(.message--business) { padding: 0; }
-.app-shell.is-refined :deep(.safe-markdown h2) { border-left: 0; padding-left: 0; }
-.app-shell.is-refined :deep(.safe-markdown h2::before) { display: none; }
-.app-shell.is-refined :deep(.safe-markdown h3) { font-size: 17px; margin-top: 12px; }
 .app-shell.is-refined :deep(.result-table--document) { border: 0; border-radius: 4px; }
 .app-shell.is-refined :deep(.result-table--document th) { color: var(--c-text-sub); font-size: 12px; }
 .app-shell.is-refined :deep(.result-table--document td + td),
 .app-shell.is-refined :deep(.result-table--document th + th) { border-left: 0; }
 .app-shell.is-refined :deep(.result-table--document td) { border-bottom-color: color-mix(in srgb, var(--c-border) 45%, transparent); }
 .app-shell.is-refined :deep(.result-table--document tbody tr:nth-child(even)) { background: transparent; }
-@media (max-width: 720px) { .app-shell.is-refined :deep(.message--assistant) { padding: 18px 16px; } }
 </style>

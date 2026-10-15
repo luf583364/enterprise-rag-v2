@@ -1,5 +1,7 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref, watch } from "vue";
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
+import { Copy, Maximize2, X } from "@lucide/vue";
+import { copyPlainText } from "@/utils/copyPlainText";
 
 const props = withDefaults(defineProps<{
   title?: string | null;
@@ -8,12 +10,59 @@ const props = withDefaults(defineProps<{
   progressive?: boolean;
   rowBatchSize?: number;
   layout?: "data" | "document";
+  expandable?: boolean;
 }>(), {
   title: null,
   progressive: false,
   rowBatchSize: 4,
   layout: "data",
+  expandable: true,
 });
+
+const scrollElement = ref<HTMLElement | null>(null);
+const overflowing = ref(false);
+const atLastColumn = ref(false);
+const copyNotice = ref("");
+const tableDialog = ref<HTMLDialogElement | null>(null);
+const expanded = ref(false);
+let resizeObserver: ResizeObserver | undefined;
+function updateOverflow(): void {
+  const element = scrollElement.value;
+  if (!element) return;
+  overflowing.value = element.scrollWidth - element.clientWidth > 1;
+  atLastColumn.value = element.scrollLeft >= element.scrollWidth - element.clientWidth - 1;
+}
+onMounted(() => {
+  updateOverflow();
+  if (typeof ResizeObserver !== "undefined" && scrollElement.value) {
+    resizeObserver = new ResizeObserver(updateOverflow);
+    resizeObserver.observe(scrollElement.value);
+    const table = scrollElement.value.querySelector("table");
+    if (table) resizeObserver.observe(table);
+  }
+});
+onBeforeUnmount(() => resizeObserver?.disconnect());
+
+function nextColumns(): void {
+  const element = scrollElement.value;
+  if (!element) return;
+  element.scrollTo({ left: atLastColumn.value ? 0 : element.scrollLeft + Math.max(1, element.clientWidth - 32), behavior: "auto" });
+  updateOverflow();
+}
+async function expandTable(): Promise<void> {
+  expanded.value = true;
+  await nextTick();
+  tableDialog.value?.showModal();
+}
+async function copyTable(): Promise<void> {
+  const field = (value: unknown) => `"${cellText(value).replaceAll('"', '""')}"`;
+  const text = [props.columns, ...props.rows.map(row => props.columns.map((_, index) => row[index]))]
+    .map(row => row.map(field).join("\t")).join("\n");
+  copyNotice.value = await copyPlainText(text) ? "表格已复制" : "复制失败，请重试";
+}
+function numericCell(value: unknown): boolean {
+  return typeof value === "number" || (typeof value === "string" && /^[-+]?\d[\d,]*(?:\.\d+)?%?$/.test(value));
+}
 
 const visibleRowCount = ref(props.progressive ? 0 : props.rows.length);
 let revealTimer: ReturnType<typeof setTimeout> | null = null;
@@ -24,7 +73,7 @@ const isRevealing = computed(
 
 watch(
   () => [props.rows, props.progressive, props.rowBatchSize] as const,
-  () => startReveal(),
+  () => { copyNotice.value = ""; startReveal(); },
   { deep: true },
 );
 
@@ -73,14 +122,20 @@ function cellText(value: unknown): string {
 
 <template>
   <section class="result-table" :class="{ 'result-table--document': layout === 'document' }" :aria-label="props.title || '结构化查询结果'" :aria-busy="isRevealing">
-    <header v-if="props.title && layout !== 'document'" class="result-table__head">
-      <strong>{{ props.title }}</strong>
-      <span>{{ isRevealing ? `${visibleRowCount}/${props.rows.length}` : props.rows.length }} 行</span>
+    <header v-if="layout !== 'document'" class="result-table__head">
+      <strong>{{ props.title || '数据明细' }}</strong>
+      <div class="result-table__actions">
+        <span>{{ isRevealing ? `${visibleRowCount}/${props.rows.length}` : props.rows.length }} 行</span>
+        <button v-if="expandable" type="button" aria-label="展开表格" @click="expandTable"><Maximize2 :size="14" aria-hidden="true" /><span>展开</span></button>
+        <button type="button" aria-label="复制表格" :title="copyNotice || '复制表格'" :disabled="isRevealing || !props.rows.length" @click="copyTable"><Copy :size="14" aria-hidden="true" /><span>{{ copyNotice ? (copyNotice === '表格已复制' ? '已复制' : '重试复制') : '复制' }}</span></button>
+      </div>
     </header>
     <div
+      ref="scrollElement"
       class="result-table__scroll"
       tabindex="0"
       aria-label="表格内容，可横向滚动查看所有列"
+      @scroll="updateOverflow"
     >
       <table>
         <caption class="sr-only">{{ props.title || '表格数据' }}</caption>
@@ -109,6 +164,7 @@ function cellText(value: unknown): string {
               v-for="(column, columnIndex) in props.columns"
               :key="`${rowIndex}-${columnIndex}`"
               :title="cellText(row[columnIndex])"
+              :class="{ 'is-numeric': numericCell(row[columnIndex]) }"
             >
               {{ cellText(row[columnIndex]) }}
             </td>
@@ -116,7 +172,17 @@ function cellText(value: unknown): string {
         </tbody>
       </table>
     </div>
-    <p v-if="layout === 'document'" class="result-table__scroll-hint">左右滑动查看完整表格</p>
+    <div v-if="overflowing" class="result-table__navigation">
+      <span>左右滑动查看完整表格</span>
+      <button type="button" @click="nextColumns">{{ atLastColumn ? '返回首列' : '查看后续列' }}</button>
+    </div>
+    <p class="sr-only" role="status" aria-live="polite">{{ copyNotice }}</p>
+    <Teleport to="body">
+      <dialog v-if="expanded" ref="tableDialog" class="result-table-dialog" :aria-label="props.title || '表格详情'" @close="expanded = false">
+        <header><strong>{{ props.title || '表格详情' }}</strong><button type="button" aria-label="关闭表格" @click="tableDialog?.close()"><X :size="18" aria-hidden="true" /></button></header>
+        <DynamicResultTable :title="props.title" :columns="props.columns" :rows="props.rows" :layout="layout" :expandable="false" />
+      </dialog>
+    </Teleport>
   </section>
 </template>
 
@@ -137,7 +203,7 @@ function cellText(value: unknown): string {
   justify-content: space-between;
   gap: 12px;
   border-bottom: 1px solid var(--c-border);
-  background: var(--c-surface-2);
+  background: var(--c-surface-soft);
   padding: 10px 12px;
 }
 
@@ -145,7 +211,7 @@ function cellText(value: unknown): string {
   min-width: 0;
   color: var(--c-text);
   font-size: 13px;
-  font-weight: 800;
+  font-weight: 600;
   line-height: 1.5;
   overflow-wrap: anywhere;
   white-space: normal;
@@ -155,8 +221,18 @@ function cellText(value: unknown): string {
   flex: none;
   color: var(--c-text-muted);
   font-size: 12px;
-  font-weight: 700;
+  font-weight: 400;
 }
+.result-table__actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 10px; }
+.result-table__actions button, .result-table__navigation button, .result-table-dialog > header button { display: inline-flex; align-items: center; justify-content: center; gap: 5px; min-height: 28px; border: 0; border-radius: 5px; padding: 3px 5px; background: transparent; color: var(--c-text-sub); font: inherit; font-size: 12px; cursor: pointer; }
+.result-table__actions button:hover:not(:disabled), .result-table__navigation button:hover { background: var(--c-brand-soft); color: var(--c-brand-link); }
+.result-table__actions button:disabled { opacity: .45; cursor: default; }
+.result-table__actions button:focus-visible, .result-table__navigation button:focus-visible, .result-table-dialog > header button:focus-visible { outline: var(--focus-outline); outline-offset: 2px; }
+.result-table__navigation { display: flex; align-items: center; justify-content: space-between; gap: 8px; border-top: 1px solid var(--c-border); padding: 6px 10px; font-size: 11px; color: var(--c-text-sub); }
+.result-table-dialog { width: min(1400px, calc(100vw - 32px)); max-width: none; max-height: calc(100dvh - 48px); overflow: auto; border: 1px solid var(--c-border); border-radius: 12px; padding: 20px; background: var(--c-surface-soft); color: var(--c-text); }
+.result-table-dialog::backdrop { background: rgba(0, 0, 0, .32); }
+.result-table-dialog > header { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.result-table-dialog > header button { min-width: 36px; min-height: 36px; }
 
 .result-table__scroll {
   max-width: 100%;
@@ -201,7 +277,7 @@ table {
 
 th,
 td {
-  min-width: 140px;
+  min-width: 112px;
   max-width: 360px;
   border-bottom: 1px solid var(--c-border);
   padding: 9px 11px;
@@ -217,7 +293,7 @@ th {
   z-index: 1;
   background: var(--c-surface-2);
   color: var(--c-text);
-  font-weight: 800;
+  font-weight: 600;
   line-height: 1.45;
   white-space: normal;
 }
@@ -227,6 +303,7 @@ td {
   line-height: 1.55;
   white-space: pre-wrap;
 }
+td.is-numeric { text-align: right; font-variant-numeric: tabular-nums; }
 
 tbody tr:hover td {
   background: var(--c-brand-soft);
@@ -300,26 +377,10 @@ tbody tr:last-child td {
   background: color-mix(in srgb, var(--c-surface-2) 35%, var(--c-surface-soft));
 }
 
-.result-table__scroll-hint {
-  display: none;
-  margin: 0;
-  border-top: 1px solid var(--c-border);
-  padding: var(--sp-2) var(--sp-3);
-  color: var(--c-text-muted);
-  font-size: 12px;
-  line-height: 1.5;
-}
-
-@container (max-width: 519px) {
-  .result-table__scroll-hint {
-    display: block;
-  }
-}
-
 @media (max-width: 720px) {
   th,
   td {
-    min-width: 124px;
+    min-width: 112px;
     max-width: 280px;
     padding: 8px 9px;
     font-size: 12px;
@@ -330,5 +391,8 @@ tbody tr:last-child td {
     padding: var(--sp-3);
     font-size: 14px;
   }
+}
+@media (pointer: coarse) {
+  .result-table__actions button, .result-table__navigation button { min-height: 44px; min-width: 44px; }
 }
 </style>

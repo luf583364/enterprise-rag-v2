@@ -221,18 +221,16 @@ header > span {
   margin: 0 0 5px;
   color: var(--c-brand);
   font-size: 11px;
-  font-weight: 800;
-  letter-spacing: 0.08em;
+  font-weight: 400;
 }
 
 h2 {
   margin: 0 0 12px;
-  border-bottom: 1px solid var(--c-border);
-  border-left: 3px solid var(--c-brand);
-  padding: 0 0 9px 10px;
+  padding: 0;
   color: var(--c-text);
-  font-size: clamp(17px, 1.6vw, 21px);
-  line-height: 1.35;
+  font-size: 19px;
+  font-weight: 600;
+  line-height: 1.45;
 }
 
 .narrative-block > .eyebrow + h2,
@@ -241,9 +239,10 @@ h2 {
 }
 
 .summary-copy {
+  max-width: 75ch;
   margin: 12px 0 0;
   color: var(--c-text);
-  font-size: 14px;
+  font-size: 15px;
   line-height: 1.8;
   overflow-wrap: anywhere;
   white-space: pre-wrap;

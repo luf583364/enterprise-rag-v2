@@ -55,8 +55,24 @@ const activeMessageId = ref("");
 const BOTTOM_THRESHOLD = 120;
 let previousMessageCount = props.messages.length;
 const messageElements = new Map<string, HTMLElement>();
-const navigatorEntries = computed(() => props.messages.filter((message) => message.role === "user")
-  .map((message) => ({ id: message.id, preview: previewText(message) })));
+const navigatorEntries = computed(() => {
+  const entries: { id: string; preview: string; children: { id: string; preview: string }[] }[] = [];
+  props.messages.forEach((message, index) => {
+    if (message.role !== "user") return;
+    const previous = props.messages[index - 1];
+    const answer = props.messages[index + 1];
+    const context = answer?.role === "assistant" ? answer.traceSnapshot?.context : null;
+    const continuation = previous?.role === "assistant" && previous.traceSnapshot?.route?.route === "clarify"
+      && context?.inherits_previous_turn && ["clarify", "follow_up"].includes(context.dialogue_act);
+    const entry = { id: message.id, preview: previewText(message) };
+    // Only server-confirmed clarification continuations are grouped. History
+    // without trace context stays separate rather than guessing from its text.
+    if (continuation && entries.length) entries[entries.length - 1].children.push(entry);
+    else entries.push({ ...entry, children: [] });
+  });
+  return entries;
+});
+const navigatorMessages = computed(() => navigatorEntries.value.flatMap(entry => [entry, ...entry.children]));
 const showConversationNavigator = computed(() => props.showConversationNavigator && navigatorEntries.value.length > 0);
 const navigatorId = computed(() => `conversation-directory-${navigatorEntries.value[0]?.id ?? "empty"}`);
 
@@ -72,7 +88,7 @@ function updateScrollState(): void {
   showScrollBottomButton.value = !shouldStickToBottom.value;
   const readingLine = el.getBoundingClientRect().top + el.clientHeight * 0.28;
   let current = navigatorEntries.value[0]?.id ?? "";
-  for (const entry of navigatorEntries.value) {
+  for (const entry of navigatorMessages.value) {
     const target = messageElements.get(entry.id);
     if (target && target.getBoundingClientRect().top <= readingLine) current = entry.id;
   }
@@ -173,7 +189,7 @@ function scrollToBottom(behavior: ScrollBehavior = "smooth"): void {
     <div v-if="showConversationNavigator" class="conversation-toolbar">
       <button ref="navigatorToggleRef" type="button" class="directory-toggle"
         :aria-expanded="navigatorOpen" :aria-controls="navigatorId" @click="navigatorOpen = !navigatorOpen">
-        <List :size="16" /> 对话目录 <span>{{ navigatorEntries.length }}</span>
+        <List :size="16" aria-hidden="true" /> 对话目录 <span>{{ navigatorEntries.length }} 个问题</span>
       </button>
     </div>
     <div class="conversation-body">
@@ -212,14 +228,21 @@ function scrollToBottom(behavior: ScrollBehavior = "smooth"): void {
     </button>
     </div>
     <aside v-if="showConversationNavigator && navigatorOpen" :id="navigatorId" class="conversation-navigator" aria-label="对话目录">
-      <header><strong>本次对话</strong><button type="button" aria-label="收起对话目录" @click="closeNavigator"><X :size="16" /></button></header>
+      <header><strong>对话目录</strong><button type="button" aria-label="收起对话目录" @click="closeNavigator"><X :size="16" aria-hidden="true" /></button></header>
       <ol>
-        <li v-for="(entry, index) in navigatorEntries" :key="entry.id">
-          <button type="button" class="conversation-navigator__entry" :class="{ 'is-active': activeMessageId === entry.id }"
+        <li v-for="entry in navigatorEntries" :key="entry.id">
+          <button type="button" class="conversation-navigator__entry" :class="{ 'is-active': activeMessageId === entry.id || entry.children.some(child => child.id === activeMessageId) }"
             :aria-current="activeMessageId === entry.id ? 'location' : undefined" :title="entry.preview"
             @click="navigateToMessage(entry.id)">
-            <span class="entry-number">{{ String(index + 1).padStart(2, '0') }}</span><span class="entry-preview">{{ entry.preview }}</span>
+            <span class="entry-dot" aria-hidden="true" /><span class="entry-preview">{{ entry.preview }}</span>
           </button>
+          <ol v-if="entry.children.length" class="conversation-navigator__children">
+            <li v-for="child in entry.children" :key="child.id"><button type="button"
+              :class="{ 'is-active': activeMessageId === child.id }" :title="child.preview"
+              :aria-current="activeMessageId === child.id ? 'location' : undefined" @click="navigateToMessage(child.id)">
+              <span class="continuation-label">补充条件</span><span class="entry-preview">{{ child.preview }}</span>
+            </button></li>
+          </ol>
         </li>
       </ol>
     </aside>
@@ -239,32 +262,39 @@ function scrollToBottom(behavior: ScrollBehavior = "smooth"): void {
 
 .message-list {
   display: grid;
-  gap: 16px;
+  gap: 26px;
   width: min(calc(100% - 2 * var(--workspace-pad-x)), var(--chat-content-width));
   margin: 0 auto;
-  padding: 14px 0 24px;
+  padding: 24px 0 32px;
 }
 
 .message-anchor {
   min-width: 0;
 }
 
-.chat-container { position: relative; display: flex; flex: 1; flex-direction: column; min-width: 0; min-height: 0; }
+.chat-container { position: relative; display: flex; flex: 1; flex-direction: column; min-width: 0; min-height: 0; container-type: inline-size; }
 .conversation-toolbar { display: flex; justify-content: flex-end; padding: 8px 24px 4px; }
 .directory-toggle, .conversation-navigator header button { display: inline-flex; align-items: center; gap: 7px; min-height: 34px; border: 0; border-radius: 6px; background: transparent; color: var(--c-text-sub); padding: 5px 8px; cursor: pointer; }
 .directory-toggle:hover, .conversation-navigator header button:hover { background: var(--c-brand-soft); }
 .directory-toggle span { color: var(--c-text-muted); font-variant-numeric: tabular-nums; }
 .conversation-body { display: flex; flex: 1; min-width: 0; min-height: 0; }
-.conversation-navigator { flex: 0 0 224px; min-width: 0; overflow-y: auto; margin: 12px 20px 24px 0; border-left: 1px solid var(--c-border); padding: 0 0 0 16px; }
+.conversation-navigator { flex: 0 0 184px; min-width: 0; overflow-y: auto; margin: 20px 20px 24px 0; border-left: 1px solid var(--c-border); padding: 0 0 0 16px; }
 .conversation-navigator header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; color: var(--c-text-sub); font-size: 12px; }
 .conversation-navigator ol { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
 .conversation-navigator__entry { display: flex; align-items: baseline; gap: 10px; width: 100%; min-height: 44px; border: 0; border-radius: 6px; background: transparent; padding: 10px; color: var(--c-text-sub); text-align: left; cursor: pointer; }
 .conversation-navigator__entry:hover, .conversation-navigator__entry.is-active { background: var(--c-brand-soft); color: var(--c-brand-deep); }
-.entry-number { flex: none; font-size: 11px; font-variant-numeric: tabular-nums; color: var(--c-text-muted); }
+.entry-dot { flex: none; width: 5px; height: 5px; border-radius: 50%; margin-top: 7px; background: currentColor; }
 .entry-preview { display: -webkit-box; overflow: hidden; font-size: 12px; line-height: 1.7; overflow-wrap: anywhere; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.conversation-navigator .conversation-navigator__children { margin: 4px 0 12px 15px; gap: 2px; }
+.conversation-navigator__children button { width: 100%; min-height: 44px; border: 0; border-radius: 6px; background: transparent; color: var(--c-text-sub); padding: 6px 10px; text-align: left; cursor: pointer; }
+.conversation-navigator__children button:hover, .conversation-navigator__children .is-active { background: var(--c-brand-soft); color: var(--c-brand-deep); }
+.continuation-label { display: block; font-size: 11px; color: var(--c-text-muted); }
 button:focus-visible { outline: 2px solid var(--c-brand); outline-offset: 2px; }
 @media (max-width: 1099px) {
   .conversation-navigator { position: absolute; z-index: 9; top: 46px; bottom: 0; right: 12px; width: min(260px, calc(100% - 24px)); margin: 0 0 12px; border: 1px solid var(--c-border); border-radius: 10px; background: var(--c-surface-soft); box-shadow: var(--shadow-md); padding: 16px; }
+}
+@container (max-width: 800px) {
+  .conversation-navigator { position: absolute; z-index: 9; top: 46px; bottom: 0; right: 12px; width: min(260px, calc(100% - 24px)); margin: 0 0 12px; border: 1px solid var(--c-border); border-radius: 10px; background: var(--c-surface-soft); box-shadow: var(--sh-2); padding: 16px; }
 }
 
 .scroll-anchor {

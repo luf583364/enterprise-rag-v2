@@ -108,7 +108,6 @@ describe("MessageBubble retrieval activity", () => {
     expect(source).toContain(".message__timestamp {");
     expect(source).toContain(":class=\"{ 'is-visible': copyState !== 'idle' }\"");
     expect(source).not.toContain("v-html");
-    expect(source).toContain("max-width: min(88%, 960px)");
     expect(source).toContain(
       ':progressive="message.table.presentation?.progressive_reveal ?? false"',
     );
