@@ -162,17 +162,19 @@ def test_chat_stream_document_route_does_not_fall_back_without_governed_context(
 
         assert response.status_code == 200
         events = _sse_events(response.text)
-        assert [event["type"] for event in events[:5]] == [
+        assert [event["type"] for event in events[:4]] == [
             "start",
             "context",
             "route",
             "answer_delta",
-            "error",
         ]
         route = next(event for event in events if event["type"] == "route")
 
         assert route["route"] == "doc"
-        assert events[4]["code"] == "document_rag_primary_context_missing"
+        error_index = next(i for i, event in enumerate(events) if event["type"] == "error")
+        assert events[error_index]["code"] == "document_rag_primary_context_missing"
+        assert all(event["type"] == "answer_delta" for event in events[3:error_index])
+        assert error_index == len(events) - 2
         assert not any(event["type"] == "citations" for event in events)
         assert events[-1]["type"] == "done"
     finally:
@@ -316,11 +318,11 @@ def test_chat_non_stream_document_route_does_not_expose_legacy_answer(tmp_path):
             },
         )
 
-        assert response.status_code == 200
+        assert response.status_code == 503
         body = response.json()
-        assert body["route"] == "doc"
-        assert "XC-12" not in body["answer"]
-        assert body["citations"] == []
+        assert body["detail"]["code"] == "document_rag_primary_context_missing"
+        assert body["detail"]["request_id"]
+        assert "XC-12" not in response.text
     finally:
         app.dependency_overrides.clear()
 

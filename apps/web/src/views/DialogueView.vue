@@ -48,7 +48,10 @@ const auth = useAuthStore();
 const sessions = useSessionsStore();
 const route = useRoute();
 const router = useRouter();
-const draft = ref("");
+const draft = computed({
+  get: () => dialogue.draft,
+  set: (value: string) => { dialogue.draft = value; },
+});
 const skills = ref<ChatSkillShortcutV1[]>([]);
 const skillsLoading = ref(false);
 const skillsError = ref("");
@@ -243,16 +246,15 @@ function captureWorkspaceRequest(sessionId = sessions.activeDialogueSessionId): 
 }
 
 async function createNewSession(): Promise<void> {
-  if (sessions.isHydrating || dialogue.inputLocked || attachmentUploadBusy.value) return;
+  if (sessions.isHydrating || dialogue.networkChanging || attachmentUploadBusy.value) return;
   if (dialogue.networkState === "ready") {
     const method = dialogue.networkBinding?.answer_method ?? dialogue.networkAvailability?.default_answer_method;
-    if (method && await dialogue.createConversation(method)) draft.value = "";
+    if (method) await dialogue.createConversation(method);
     return;
   }
   if (dialogue.networkState === "error" || dialogue.networkBinding) return;
   const session = sessions.createSession("dialogue");
   dialogue.selectSession(session.id);
-  draft.value = "";
   selectedHistoricalAnalysisRef.value = null;
 }
 
@@ -282,18 +284,16 @@ async function changeAnswerModel(modelEntryId: string): Promise<void> {
 function selectSession(sessionId: string): void {
   if (sessions.selectSession(sessionId, attachmentUploadBusy.value)) {
     dialogue.selectSession(sessionId);
-    draft.value = "";
   }
 }
 
 function deleteSession(sessionId: string): void {
-  const result = sessions.deleteSession(sessionId, dialogue.inputLocked);
+  const result = sessions.deleteSession(sessionId, dialogue.runningSessionIds.includes(sessionId));
   if (!result.deleted || !result.nextSessionId) {
     return;
   }
   dialogue.deleteSessionData(result.sessionId, result.nextSessionId);
   if (result.deletedWasActive) {
-    draft.value = "";
     sessionAttachments.value = [];
   }
 }
@@ -352,7 +352,7 @@ async function submit(message: string): Promise<void> {
   if (bound && accepted && dialogue.messagesBySession[active.id]?.at(-1)?.status === "complete") {
     requestGeneratedTitle(active.id, active.title, message, firstTurn);
   }
-  if (!accepted && isCurrent()) {
+  if (!accepted && isCurrent() && !draft.value) {
     draft.value = message;
   } else if (isCurrent()) {
     selectedHistoricalAnalysisRef.value = null;
@@ -383,7 +383,7 @@ async function submitWithAttachments(payload: DialogueSubmitPayload): Promise<vo
     }
   } catch (error) {
     if (!isCurrent()) return;
-    draft.value = payload.message;
+    if (!draft.value) draft.value = payload.message;
     attachmentGrantError.value = error instanceof Error
       ? `附件分析授权未完成：${error.message}`
       : "附件分析授权未完成，请重试";
@@ -404,7 +404,7 @@ async function submitWithAttachments(payload: DialogueSubmitPayload): Promise<vo
     requestGeneratedTitle(active.id, active.title, payload.message, firstTurn);
   }
   if (!accepted && isCurrent()) {
-    draft.value = payload.message;
+    if (!draft.value) draft.value = payload.message;
     // The server rejected the turn before it accepted any attachment reference.
     // Keep the already uploaded drafts available for a deliberate retry.
     composerAttachments.value = submittedAttachments;
@@ -1020,9 +1020,10 @@ onMounted(async () => {
       create-label="新建业务对话"
       :sessions="dialogueSessions"
       :active-session-id="sessions.activeDialogueSessionId"
-      :actions-locked="dialogue.inputLocked || attachmentUploadBusy || sessions.isHydrating || dialogue.networkChanging"
+      :actions-locked="attachmentUploadBusy || sessions.isHydrating || dialogue.networkChanging"
       :navigation-locked="attachmentUploadBusy"
       :unread-session-ids="dialogue.unreadSessionIds"
+      :running-session-ids="dialogue.runningSessionIds"
       @create="createNewSession"
       @select="selectSession"
       @rename="renameSession"
@@ -1076,25 +1077,36 @@ onMounted(async () => {
           <ChatContainer
             :key="sessions.activeDialogueSessionId"
             :messages="dialogue.messages"
+            :subject-choice="dialogue.subjectChoice"
+            :submitting="dialogue.runningSessionIds.includes(dialogue.sessionId)"
             show-conversation-navigator
             @business-prompt="submit"
             @reanalyze-attachment="reanalyzeAttachment"
             @open-citation-source="openCitationSource"
             @preview-citation-source="previewCitationSource"
             @open-processing="openProcessing"
+            @subject-choice="dialogue.chooseSubject($event.pendingId, $event.optionId)"
           />
         </Transition>
         <DialogueComposer
           v-model="draft"
-          :disabled="dialogue.inputLocked || attachmentPreparationBusy || dialogue.networkBlocked"
+          :disabled="attachmentPreparationBusy || dialogue.networkBlocked"
           :network-visible="networkVisible"
           :answer-method="dialogue.networkBinding?.answer_method"
           :answer-methods="dialogue.networkAvailability?.methods ?? []"
           :answer-model-id="dialogue.networkBinding?.answer_model_entry_id"
           :answer-models="answerModelOptions"
-          :network-busy="dialogue.networkChanging || dialogue.networkState === 'loading' || attachmentPreparationBusy"
+          :network-busy="dialogue.inputLocked || dialogue.networkChanging || dialogue.networkState === 'loading' || attachmentPreparationBusy"
           :network-error="composerNetworkError"
-          :busy="dialogue.isStreaming"
+          :busy="dialogue.inputLocked"
+          queue-enabled
+          :queued-messages="dialogue.queuedMessages"
+          @queue-message="dialogue.queueMessage"
+          @edit-queued-message="dialogue.editQueuedMessage"
+          @update-queued-message="dialogue.updateQueuedMessage"
+          @save-queued-message="dialogue.saveQueuedMessage"
+          @delete-queued-message="dialogue.deleteQueuedMessage"
+          @resume-queued-messages="dialogue.resumeQueuedMessages"
           :attachments="composerAttachments"
           :placeholder="dialogueGuide.placeholder"
           :hint="composerHint"
@@ -1137,15 +1149,23 @@ onMounted(async () => {
         <DialogueComposer
           v-model="draft"
           class="empty-dialogue-composer"
-          :disabled="dialogue.inputLocked || attachmentPreparationBusy || dialogue.networkBlocked"
+          :disabled="attachmentPreparationBusy || dialogue.networkBlocked"
           :network-visible="networkVisible"
           :answer-method="dialogue.networkBinding?.answer_method"
           :answer-methods="dialogue.networkAvailability?.methods ?? []"
           :answer-model-id="dialogue.networkBinding?.answer_model_entry_id"
           :answer-models="answerModelOptions"
-          :network-busy="dialogue.networkChanging || dialogue.networkState === 'loading' || attachmentPreparationBusy"
+          :network-busy="dialogue.inputLocked || dialogue.networkChanging || dialogue.networkState === 'loading' || attachmentPreparationBusy"
           :network-error="composerNetworkError"
-          :busy="dialogue.isStreaming"
+          :busy="dialogue.inputLocked"
+          queue-enabled
+          :queued-messages="dialogue.queuedMessages"
+          @queue-message="dialogue.queueMessage"
+          @edit-queued-message="dialogue.editQueuedMessage"
+          @update-queued-message="dialogue.updateQueuedMessage"
+          @save-queued-message="dialogue.saveQueuedMessage"
+          @delete-queued-message="dialogue.deleteQueuedMessage"
+          @resume-queued-messages="dialogue.resumeQueuedMessages"
           :attachments="composerAttachments"
           :placeholder="dialogueGuide.placeholder"
           :hint="composerHint"
@@ -1487,7 +1507,8 @@ h1 {
   }
 }
 
-.empty-dialogue-composer :deep(.composer-card) {
+.empty-dialogue-composer :deep(.composer-card),
+.empty-dialogue-composer :deep(.queued-messages) {
   width: 100%;
 }
 

@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import uuid
 import logging
+from functools import partial
 from datetime import UTC, datetime
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request, status
@@ -41,6 +42,7 @@ from app.application.attachment_delivery_access import (
 from app.application.chat_service import (
     RETRIEVAL_PROGRESS_TEXT,
     chat_response_from_stream,
+    ChatStreamError,
     run_chat_stream,
 )
 from app.application.container import Container, get_container
@@ -410,7 +412,7 @@ async def chat(
                 )
                 if _should_stream_response(request.stream, settings):
                     return chat_event_stream(replay_events)
-                return await chat_response_from_stream(replay_events)
+                return await _buffer_chat_response(replay_events)
         prepared = memory.prepare(request) if memory is not None else None
     except AttachmentDeliveryAccessDenied as exc:
         raise HTTPException(
@@ -539,8 +541,8 @@ async def chat(
             query_log.accept_view(delivered_view)
         return delivered_view
 
-    events = run_chat_stream(
-        effective_request,
+    create_events = partial(
+        run_chat_stream,
         answer_service=container.answer_service,
         db_service=container.db_service,
         governed_record_lookup_primary=getattr(container, "governed_record_lookup_primary", None),
@@ -641,6 +643,7 @@ async def chat(
         goal_knowledge_strategy=getattr(container, "goal_knowledge_strategy", None),
         goal_knowledge_verifier=getattr(container, "goal_knowledge_verifier", None),
         goal_analysis_budget=getattr(container, "goal_analysis_budget", None),
+        goal_fact_partial_delivery_enabled=settings.flags.goal_fact_partial_delivery_v1,
         document_rag_primary_runtime=getattr(
             container,
             "document_rag_primary_runtime",
@@ -676,6 +679,21 @@ async def chat(
             "governed_analytics_chat_primary",
             None,
         ),
+    )
+    from app.application.model_runtime_stream import chat_history_stream
+
+    prepare_subject_reply = getattr(getattr(container, "route_plan_service", None), "prepare_subject_reply", None)
+    events = chat_history_stream(
+        effective_request,
+        create_events,
+        sources=model_sources,
+        query_rewriter=getattr(container, "query_rewriter", None),
+        prepare_subject_reply=(
+            lambda: prepare_subject_reply(envelope=query_envelope,
+                continuation=effective_request.clarification_resume,
+                query_rewriter=getattr(container, "query_rewriter", None))
+        ) if query_envelope is not None and effective_request.clarification_resume is not None
+        and callable(prepare_subject_reply) else None,
     )
     if model_runtime is not None or authorize_legacy is not None:
         events = model_runtime_stream(
@@ -717,7 +735,32 @@ async def chat(
                 else None
             ),
         )
-    return await chat_response_from_stream(events)
+    return await _buffer_chat_response(events)
+
+
+async def _buffer_chat_response(events):
+    try:
+        return await chat_response_from_stream(events)
+    except ChatStreamError as exc:
+        code = exc.event.code
+        error_status = 503
+        if code in {
+            "egress_source_denied",
+            "egress_destination_denied",
+            "network_permission_denied",
+            "sensitive_input_detected",
+        }:
+            error_status = 403
+        elif code in {"network_context_changed", "source_version_changed", "revision_conflict"}:
+            error_status = 409
+        raise HTTPException(
+            status_code=error_status,
+            detail={
+                "code": exc.event.code,
+                "message": exc.event.message,
+                "request_id": exc.request_id,
+            },
+        ) from None
 
 
 def _consume_delivery_view(

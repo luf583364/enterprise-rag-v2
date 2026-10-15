@@ -27,6 +27,9 @@ from app.domain.evidence.goal_admission_context import (
     GoalDocumentAdmissionContextV2,
     GoalDocumentAdmissionContextV3,
     GoalDocumentAdmissionContextV4,
+    GoalDocumentAdmissionContextV5,
+    GoalDocumentAdmissionContextV6,
+    GoalContentSubjectMatchV1,
     GoalDocumentAdmissionItemV1,
     GoalMembershipReceiptV1,
     GoalTopicReviewProofV1,
@@ -37,6 +40,10 @@ from app.domain.query_routing.hashing import canonical_sha256
 from app.domain.knowledge_base.evidence_lineage import KnowledgeBaseEvidenceLineageV1
 from app.domain.knowledge_base.business_date_review import DocumentTopicReviewV1
 from app.domain.skill_runtime.knowledge_scope import GoalKnowledgeScopeV1
+from app.domain.evidence.freshness import DOCUMENT_CONTENT_DATE_UNREVIEWED
+
+
+from app.domain.evidence.document_content_policy import allows_undated_content
 
 
 class GoalBusinessDateReader(Protocol):
@@ -51,7 +58,10 @@ class GoalTopicReviewReader(Protocol):
 
 
 def require_current_goal_topics(
-    context: GoalDocumentAdmissionContextV3 | GoalDocumentAdmissionContextV4,
+    context: GoalDocumentAdmissionContextV3
+    | GoalDocumentAdmissionContextV4
+    | GoalDocumentAdmissionContextV5
+    | GoalDocumentAdmissionContextV6,
     batch: GoalExecutionBatchV1 | GoalExecutionBatchV2,
     reader: GoalTopicReviewReader,
 ) -> None:
@@ -87,7 +97,9 @@ def require_current_goal_business_dates(
     context: GoalDocumentAdmissionContextV1
     | GoalDocumentAdmissionContextV2
     | GoalDocumentAdmissionContextV3
-    | GoalDocumentAdmissionContextV4,
+    | GoalDocumentAdmissionContextV4
+    | GoalDocumentAdmissionContextV5
+    | GoalDocumentAdmissionContextV6,
     batch: GoalExecutionBatchV1 | GoalExecutionBatchV2,
     reader: GoalBusinessDateReader,
 ) -> None:
@@ -132,14 +144,21 @@ def build_goal_document_admission_context(
     business_date_reader: GoalBusinessDateReader | None = None,
     topic_review_reader: GoalTopicReviewReader | None = None,
     original_checkpoint: GoalContinuationCheckpointV2 | None = None,
+    knowledge_undated_content_v1: bool = False,
+    record_range_lookup_v1: bool = False,
+    knowledge_content_topic_match_v1: bool = False,
+    subject_clarification_v1: bool = False,
 ) -> (
     GoalDocumentAdmissionContextV1
     | GoalDocumentAdmissionContextV2
     | GoalDocumentAdmissionContextV3
     | GoalDocumentAdmissionContextV4
+    | GoalDocumentAdmissionContextV5
+    | GoalDocumentAdmissionContextV6
 ):
     """No client input or synthetic membership; continuation requires original proof."""
     grant, route, envelope = handoff.grant, handoff.route, handoff.envelope
+    content_subject_matches = []
     continued = type(batch) is GoalExecutionBatchV2
     if continued:
         if type(original_checkpoint) is not GoalContinuationCheckpointV2:
@@ -349,8 +368,51 @@ def build_goal_document_admission_context(
         freshness = (
             Freshness(status="known", data_as_of=datetime.combine(business_date, time.min, UTC))
             if business_date is not None
-            else Freshness(status="unknown", reason_code="DOCUMENT_BUSINESS_DATE_UNKNOWN")
+            else Freshness(
+                status="unknown",
+                reason_code=DOCUMENT_CONTENT_DATE_UNREVIEWED
+                if (
+                    record_range_lookup_v1
+                    and goal.goal_type == "business.order.lookup"
+                    and req.time_scope is None
+                ) or allows_undated_content(
+                    goal,
+                    query=envelope.query_input.raw_query + "\n" + handoff.packet.effective_query,
+                    enabled=knowledge_undated_content_v1,
+                )
+                else "DOCUMENT_BUSINESS_DATE_UNKNOWN",
+            )
         )
+        if (
+            knowledge_content_topic_match_v1
+            and not continued
+            and not multi_document
+            and (subject_clarification_v1 or len(route.goals) == len(goal.subjects) == 1)
+            and binding is None
+            and not instance.document_ids
+            and not instance.authorized_entity_ids
+            and goal.subjects and all(s.resolved_entity_ref is None for s in goal.subjects)
+            and allows_undated_content(
+                goal,
+                query=envelope.query_input.raw_query + "\n" + handoff.packet.effective_query,
+                enabled=True,
+            )
+        ):
+            matched = []
+            for subject in goal.subjects:
+                start = candidate.content.text.find(subject.display_label)
+                if len(subject.display_label.strip()) >= 2 and start >= 0:
+                    content_subject_matches.append(
+                        GoalContentSubjectMatchV1(
+                            candidate_id=candidate.candidate_id,
+                            subject_id=subject.subject_id,
+                            char_start=start,
+                            char_end=start + len(subject.display_label),
+                            excerpt_hash=canonical_sha256(candidate.content.text),
+                        )
+                    )
+                    matched.append(subject.subject_id)
+            observed = tuple(sorted(matched))
         items.append(
             GoalDocumentAdmissionItemV1(
                 candidate_id=candidate.candidate_id,
@@ -398,6 +460,10 @@ def build_goal_document_admission_context(
     context_type = (
         GoalDocumentAdmissionContextV4
         if continued
+        else GoalDocumentAdmissionContextV6
+        if content_subject_matches and subject_clarification_v1
+        else GoalDocumentAdmissionContextV5
+        if content_subject_matches
         else GoalDocumentAdmissionContextV2
         if multi_document
         else GoalDocumentAdmissionContextV3
@@ -416,10 +482,21 @@ def build_goal_document_admission_context(
         grant_hash=grant.grant_hash,
         runtime_ref=runtime_ref,
         items=tuple(items),
+        **(
+            {"content_subject_matches": tuple(content_subject_matches)}
+            if content_subject_matches
+            else {}
+        ),
         **({"subject_bindings": subject_bindings} if multi_document else {}),
         **(
             {"topic_proofs": tuple(sorted(topic_proofs, key=lambda proof: proof.candidate_id))}
-            if context_type in {GoalDocumentAdmissionContextV3, GoalDocumentAdmissionContextV4}
+            if context_type
+            in {
+                GoalDocumentAdmissionContextV3,
+                GoalDocumentAdmissionContextV4,
+                GoalDocumentAdmissionContextV5,
+                GoalDocumentAdmissionContextV6,
+            }
             else {}
         ),
         **(

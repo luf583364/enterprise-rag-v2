@@ -7,10 +7,12 @@ const props = withDefaults(defineProps<{
   rows: unknown[][];
   progressive?: boolean;
   rowBatchSize?: number;
+  layout?: "data" | "document";
 }>(), {
   title: null,
   progressive: false,
   rowBatchSize: 4,
+  layout: "data",
 });
 
 const visibleRowCount = ref(props.progressive ? 0 : props.rows.length);
@@ -70,8 +72,8 @@ function cellText(value: unknown): string {
 </script>
 
 <template>
-  <section class="result-table" aria-label="结构化查询结果" :aria-busy="isRevealing">
-    <header v-if="props.title" class="result-table__head">
+  <section class="result-table" :class="{ 'result-table--document': layout === 'document' }" :aria-label="props.title || '结构化查询结果'" :aria-busy="isRevealing">
+    <header v-if="props.title && layout !== 'document'" class="result-table__head">
       <strong>{{ props.title }}</strong>
       <span>{{ isRevealing ? `${visibleRowCount}/${props.rows.length}` : props.rows.length }} 行</span>
     </header>
@@ -81,9 +83,14 @@ function cellText(value: unknown): string {
       aria-label="表格内容，可横向滚动查看所有列"
     >
       <table>
+        <caption class="sr-only">{{ props.title || '表格数据' }}</caption>
+        <colgroup v-if="layout === 'document' && columns.length === 2">
+          <col class="result-table__subject-column">
+          <col>
+        </colgroup>
         <thead>
           <tr>
-            <th v-for="column in props.columns" :key="column" :title="column">
+            <th v-for="(column, columnIndex) in props.columns" :key="`${columnIndex}-${column}`" :title="column" scope="col">
               {{ column }}
             </th>
           </tr>
@@ -100,7 +107,7 @@ function cellText(value: unknown): string {
           >
             <td
               v-for="(column, columnIndex) in props.columns"
-              :key="`${rowIndex}-${column}`"
+              :key="`${rowIndex}-${columnIndex}`"
               :title="cellText(row[columnIndex])"
             >
               {{ cellText(row[columnIndex]) }}
@@ -109,6 +116,7 @@ function cellText(value: unknown): string {
         </tbody>
       </table>
     </div>
+    <p v-if="layout === 'document'" class="result-table__scroll-hint">左右滑动查看完整表格</p>
   </section>
 </template>
 
@@ -117,9 +125,9 @@ function cellText(value: unknown): string {
   width: 100%;
   min-width: 0;
   margin-top: 0.85rem;
-  border: 1px solid rgba(31, 35, 32, 0.1);
-  border-radius: 12px;
-  background: #fffefa;
+  border: 1px solid var(--c-border);
+  border-radius: var(--r-lg);
+  background: var(--c-surface-soft);
   overflow: hidden;
 }
 
@@ -128,14 +136,14 @@ function cellText(value: unknown): string {
   align-items: flex-start;
   justify-content: space-between;
   gap: 12px;
-  border-bottom: 1px solid rgba(31, 35, 32, 0.08);
-  background: #f7f5ef;
+  border-bottom: 1px solid var(--c-border);
+  background: var(--c-surface-2);
   padding: 10px 12px;
 }
 
 .result-table__head strong {
   min-width: 0;
-  color: #242621;
+  color: var(--c-text);
   font-size: 13px;
   font-weight: 800;
   line-height: 1.5;
@@ -145,7 +153,7 @@ function cellText(value: unknown): string {
 
 .result-table__head span {
   flex: none;
-  color: #77776f;
+  color: var(--c-text-muted);
   font-size: 12px;
   font-weight: 700;
 }
@@ -162,6 +170,11 @@ function cellText(value: unknown): string {
 
 .result-table__scroll::-webkit-scrollbar {
   height: 14px;
+}
+
+.result-table__scroll:focus-visible {
+  outline: var(--focus-outline);
+  outline-offset: -3px;
 }
 
 .result-table__scroll::-webkit-scrollbar-track {
@@ -190,33 +203,33 @@ th,
 td {
   min-width: 140px;
   max-width: 360px;
-  border-bottom: 1px solid rgba(31, 35, 32, 0.08);
+  border-bottom: 1px solid var(--c-border);
   padding: 9px 11px;
   text-align: left;
   vertical-align: top;
   overflow-wrap: anywhere;
-  word-break: break-word;
+  word-break: normal;
 }
 
 th {
   position: sticky;
   top: 0;
   z-index: 1;
-  background: #f4f2eb;
-  color: #555951;
+  background: var(--c-surface-2);
+  color: var(--c-text);
   font-weight: 800;
   line-height: 1.45;
   white-space: normal;
 }
 
 td {
-  color: #2a2c27;
+  color: var(--c-text);
   line-height: 1.55;
   white-space: pre-wrap;
 }
 
 tbody tr:hover td {
-  background: #f8fbf8;
+  background: var(--c-brand-soft);
 }
 
 tbody tr:last-child td {
@@ -245,8 +258,62 @@ tbody tr:last-child td {
 }
 
 .empty-cell {
-  color: #8a887e;
+  color: var(--c-text-muted);
   text-align: center;
+}
+
+.result-table--document {
+  container-type: inline-size;
+  margin-top: 0;
+  border-radius: var(--r-md);
+}
+
+.result-table--document table {
+  width: 100%;
+  min-width: 520px;
+  table-layout: fixed;
+  font-size: 14px;
+}
+
+.result-table__subject-column {
+  width: 32%;
+}
+
+.result-table--document th,
+.result-table--document td {
+  min-width: 0;
+  max-width: none;
+  padding: var(--sp-3) var(--sp-4);
+  line-height: 1.75;
+}
+
+.result-table--document th {
+  font-weight: 650;
+}
+
+.result-table--document td + td,
+.result-table--document th + th {
+  border-left: 1px solid var(--c-border);
+}
+
+.result-table--document tbody tr:nth-child(even) {
+  background: color-mix(in srgb, var(--c-surface-2) 35%, var(--c-surface-soft));
+}
+
+.result-table__scroll-hint {
+  display: none;
+  margin: 0;
+  border-top: 1px solid var(--c-border);
+  padding: var(--sp-2) var(--sp-3);
+  color: var(--c-text-muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+@container (max-width: 519px) {
+  .result-table__scroll-hint {
+    display: block;
+  }
 }
 
 @media (max-width: 720px) {
@@ -256,6 +323,12 @@ tbody tr:last-child td {
     max-width: 280px;
     padding: 8px 9px;
     font-size: 12px;
+  }
+
+  .result-table--document th,
+  .result-table--document td {
+    padding: var(--sp-3);
+    font-size: 14px;
   }
 }
 </style>

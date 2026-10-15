@@ -243,8 +243,9 @@ async def test_reviewed_business_date_requires_current_release_at_evidence(tmp_p
 
 
 @pytest.mark.anyio
+@pytest.mark.parametrize("undated_content", [False, True])
 async def test_multi_document_candidate_proof_binds_each_excerpt_to_one_subject(
-    tmp_path, monkeypatch
+    tmp_path, monkeypatch, undated_content
 ):
     from app.tests import test_multi_goal_route_plan_composition as composition_fixture
     from app.tests import test_multi_goal_runtime_handoff as runtime_fixture
@@ -478,7 +479,13 @@ async def test_multi_document_candidate_proof_binds_each_excerpt_to_one_subject(
             "items": tuple(
                 item.model_copy(
                     update={
-                        "freshness": Freshness(status="known", data_as_of=NOW),
+                        "freshness": (
+                            Freshness(
+                                status="unknown", reason_code="DOCUMENT_CONTENT_DATE_UNREVIEWED"
+                            )
+                            if undated_content
+                            else Freshness(status="known", data_as_of=NOW)
+                        ),
                     }
                 )
                 for item in proof.items
@@ -498,7 +505,31 @@ async def test_multi_document_candidate_proof_binds_each_excerpt_to_one_subject(
         scopes=bound.knowledge_scopes,
         assessed_at=NOW + timedelta(seconds=2),
     )
-    assert all(item.outcome == "accepted" for item in known_admission.decisions)
+    assert all(
+        item.outcome == ("accepted_with_limitation" if undated_content else "accepted")
+        for item in known_admission.decisions
+    )
+    if undated_content:
+        from app.domain.evidence.goal_admission import admits_undated_document_content
+
+        decision, proof_item = known_admission.decisions[0], known_proof.items[0]
+        assert admits_undated_document_content(decision, proof_item)
+        assert not admits_undated_document_content(
+            decision.model_copy(
+                update={
+                    "reason_codes": (*decision.reason_codes, "CANDIDATE_LIMITATIONS_PRESENT"),
+                }
+            ),
+            proof_item,
+        )
+        assert not admits_undated_document_content(
+            decision.model_copy(
+                update={
+                    "outcome": "rejected",
+                }
+            ),
+            proof_item,
+        )
     known_governance = assembler.assemble_goal_governance(
         processing,
         known_admission,
@@ -738,6 +769,12 @@ async def test_multi_document_candidate_proof_binds_each_excerpt_to_one_subject(
     )
     delivery_projection = project_goal_delivery(delivery_request)
     assert delivery_projection.outcome == "ready"
+    from app.application.goal_delivery_projection import render_goal_delivery_text
+
+    assert ("业务日期未审核" in render_goal_delivery_text(delivery_projection)) == undated_content
+    assert (
+        "DOCUMENT_CONTENT_DATE_UNREVIEWED" in analysis_batch.entries[0].limitation_codes
+    ) == undated_content
     assert delivery_projection.entries[0].claims[0].text == (
         analysis_batch.entries[0].verified_claims[0].text
     )

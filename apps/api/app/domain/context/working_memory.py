@@ -282,7 +282,9 @@ def _compress_round(
     for turn in memory_round.turns:
         content = str(turn.content or "")
         token_count = estimate_tokens(content)
-        if summary_threshold > 0 and token_count <= summary_threshold:
+        # User constraints are authoritative input; identifier-only summaries
+        # cannot retain negation, units or scope. Downstream atomic budgets apply.
+        if turn.role == "user" or (summary_threshold > 0 and token_count <= summary_threshold):
             compressed = content
         elif token_count <= long_threshold:
             compressed = _rule_compress(content, head_chars=head_chars)

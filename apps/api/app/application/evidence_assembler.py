@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from datetime import datetime
+from app.domain.observability.sink import observe_stage
 
 from pydantic import ValidationError
 
@@ -24,8 +25,13 @@ from app.domain.evidence.goal_admission_context import (
     GoalDocumentAdmissionContextV2,
     GoalDocumentAdmissionContextV3,
     GoalDocumentAdmissionContextV4,
+    GoalDocumentAdmissionContextV5,
+    GoalDocumentAdmissionContextV6,
 )
-from app.domain.evidence.goal_admission import GoalDocumentAdmissionResultV1
+from app.domain.evidence.goal_admission import (
+    GoalDocumentAdmissionResultV1,
+    admits_undated_document_content,
+)
 from app.domain.evidence.goal_governance import (
     GoalDocumentGovernanceV1,
     GoalDocumentGovernanceV2,
@@ -75,6 +81,7 @@ class EvidenceAssembler:
         self._normalizers = normalizers
 
     @staticmethod
+    @observe_stage("chat.goal_evidence_ingestion")
     def ingest_goal_documents(
         batch: GoalExecutionBatchV1 | GoalExecutionBatchV2,
         *,
@@ -90,6 +97,8 @@ class EvidenceAssembler:
         | GoalDocumentAdmissionContextV2
         | GoalDocumentAdmissionContextV3
         | GoalDocumentAdmissionContextV4
+        | GoalDocumentAdmissionContextV5
+        | GoalDocumentAdmissionContextV6
         | None = None,
         route: RoutePlanV3 | None = None,
     ) -> GoalDocumentProcessingV1:
@@ -150,13 +159,16 @@ class EvidenceAssembler:
         return processing
 
     @staticmethod
+    @observe_stage("chat.goal_evidence_governance")
     def assemble_goal_governance(
         processing: GoalDocumentProcessingV1,
         admission: GoalDocumentAdmissionResultV1,
         admission_context: GoalDocumentAdmissionContextV1
         | GoalDocumentAdmissionContextV2
         | GoalDocumentAdmissionContextV3
-        | GoalDocumentAdmissionContextV4,
+        | GoalDocumentAdmissionContextV4
+        | GoalDocumentAdmissionContextV5
+        | GoalDocumentAdmissionContextV6,
         route: RoutePlanV3,
     ) -> GoalDocumentGovernanceV1 | GoalDocumentGovernanceV2:
         """Goal-only Evidence governance; old Bundle assembly stays untouched."""
@@ -169,7 +181,9 @@ class EvidenceAssembler:
         admission_context: GoalDocumentAdmissionContextV1
         | GoalDocumentAdmissionContextV2
         | GoalDocumentAdmissionContextV3
-        | GoalDocumentAdmissionContextV4,
+        | GoalDocumentAdmissionContextV4
+        | GoalDocumentAdmissionContextV5
+        | GoalDocumentAdmissionContextV6,
         route: RoutePlanV3,
         governance: GoalDocumentGovernanceV1 | GoalDocumentGovernanceV2,
         grant: AuthorizedScopeGrantV3,
@@ -268,7 +282,9 @@ class EvidenceAssembler:
         admission_context: GoalDocumentAdmissionContextV1
         | GoalDocumentAdmissionContextV2
         | GoalDocumentAdmissionContextV3
-        | GoalDocumentAdmissionContextV4,
+        | GoalDocumentAdmissionContextV4
+        | GoalDocumentAdmissionContextV5
+        | GoalDocumentAdmissionContextV6,
         route: RoutePlanV3,
         governance: GoalDocumentGovernanceV1 | GoalDocumentGovernanceV2,
         grant: AuthorizedScopeGrantV3,
@@ -339,6 +355,8 @@ class EvidenceAssembler:
         | GoalDocumentAdmissionContextV2
         | GoalDocumentAdmissionContextV3
         | GoalDocumentAdmissionContextV4
+        | GoalDocumentAdmissionContextV5
+        | GoalDocumentAdmissionContextV6
         | None = None,
         governance: GoalDocumentGovernanceV1 | GoalDocumentGovernanceV2 | None = None,
         scopes: tuple[GoalKnowledgeScopeV1, ...] = (),
@@ -478,7 +496,9 @@ class EvidenceAssembler:
         admission_context: GoalDocumentAdmissionContextV1
         | GoalDocumentAdmissionContextV2
         | GoalDocumentAdmissionContextV3
-        | GoalDocumentAdmissionContextV4,
+        | GoalDocumentAdmissionContextV4
+        | GoalDocumentAdmissionContextV5
+        | GoalDocumentAdmissionContextV6,
         route: RoutePlanV3,
         governance: GoalDocumentGovernanceV1 | GoalDocumentGovernanceV2,
         grant: AuthorizedScopeGrantV3,
@@ -545,8 +565,10 @@ class EvidenceAssembler:
                 or proof.freshness.status == "unknown"
             ):
                 raise EvidenceIngressError("GOAL_EVIDENCE_ADMISSION_INCONSISTENT")
-            if decision.outcome != "accepted":
-                continue  # Limited evidence cannot become an Analysis fact.
+            if decision.outcome != "accepted" and not admits_undated_document_content(
+                decision, proof
+            ):
+                continue  # Only the approved content-date limitation can reach Analysis.
             evidence_hash = canonical_sha256(
                 {
                     "candidate": candidate.model_dump(mode="json"),

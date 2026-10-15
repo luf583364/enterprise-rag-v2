@@ -3,7 +3,10 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+import hashlib
 
+from app.domain.analytics.time_model import TimeRange
+from app.domain.db.slots import extract_slots
 from app.domain.query_routing.analysis_directive import (
     AnalysisComparisonSpec,
     AnalysisDimensionRequirement,
@@ -68,6 +71,8 @@ class AnalysisDirectiveService:
         self,
         plan: RoutePlanV3,
         requirement_id: str,
+        *,
+        record_time_scope: TimeRange | None = None,
     ) -> AnalysisDirectiveBuildResult:
         """Bind one document Goal to its own Routing question, never the whole query."""
         plan = RoutePlanV3.model_validate(plan.model_dump(mode="json"))
@@ -75,11 +80,21 @@ class AnalysisDirectiveService:
         if (
             plan.disposition != "proceed"
             or len(goals) != 1
-            or goals[0].goal_type != "knowledge.question_answer"
+            or goals[0].goal_type not in {"knowledge.question_answer", "business.order.lookup"}
             or goals[0].output_intent not in {"answer", "list", "summary"}
         ):
             raise ValueError("GOAL_ANALYSIS_ROUTING_UNSUPPORTED")
         goal = goals[0]
+        if goal.goal_type == "business.order.lookup":
+            if {req.evidence_kind for req in goal.evidence_requirements if req.required} != {"governed_document"}:
+                raise ValueError("GOAL_RECORD_EVIDENCE_KIND_INVALID")
+            if record_time_scope is not None:
+                period = f"{record_time_scope.start.isoformat()}:{record_time_scope.end.isoformat()}"
+                ref = "slot:time_scope:" + hashlib.sha256(period.encode()).hexdigest()[:24]
+                if ref not in goal.resolved_slot_refs:
+                    raise ValueError("GOAL_RECORD_TIME_BINDING_INVALID")
+            elif extract_slots(goal.standalone_query).is_record_range:
+                raise ValueError("GOAL_RECORD_TIME_BINDING_MISSING")
         inventory_facets = document_inventory_facets(goal.standalone_query)
         fingerprint = canonical_sha256(
             {
@@ -101,6 +116,10 @@ class AnalysisDirectiveService:
             dimension_ids=inventory_facets,
             requested_output_shapes=("answer",),
             completeness_policy="strict",
+            time_scope=(
+                f"{record_time_scope.start.isoformat()}/{record_time_scope.end.isoformat()}"
+                if goal.goal_type == "business.order.lookup" and record_time_scope else None
+            ),
             reason_codes=(
                 "GOAL_ANALYSIS_ROUTING_READY",
                 *(("KNOWLEDGE_DOCUMENT_INVENTORY_FACETS",) if inventory_facets else ()),

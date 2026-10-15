@@ -550,3 +550,95 @@
 - 验证：修复后无业务探针在真实聊天入口返回原原因码，QueryLog 为 authorization、985 ms、未执行/未检索；相关 296 个不同后端用例、Ruff 和 diff 检查通过。
 - 下次优先检查：按 DNS/IP → 控制面异常类型 → fallback 捕获顺序 → SSE 原因码 → QueryLog 阶段检查；不要加白 Fake-IP、关闭审核或用 `/readyz` 代替真实请求。
 - 关联：`docs/reports/2026-10-09-assistant-availability-audit.md` / `domain/network_policy/targets.py` / `domain/agent_run/understanding.py` / `application/chat_service.py`。
+
+## 2026-10-12｜严格解析器拒绝模型新增嵌套字段
+
+- 现象：已支持的附件分析在路由阶段返回 `MULTI_GOAL_CANDIDATE_INVALID` / `goal_candidates:extra_forbidden`，Execution 和 OCR 均未调用。
+- 根因：V2 提示只说嵌套对象“必须含”合同字段，Pydantic 合同却是 `extra="forbid"`；模型可能添加排版或自定义元数据，形成提示与 parser 的共享契约缺口。
+- 处理：在共同理解提示中逐个列出 Goal、未映射需求、共享条件、span、subject、constraint、slot 和 deliverable 对象的允许字段；保持严格解析、需求覆盖、授权和后续核验不变。安全诊断只记录固定字段路径、数组位置和错误类型。
+- 验证：附件/理解/冻结评估 165 项通过；合成附件成功，私有附件在精确续签许可后完成交付。不能从该结果推导所有模型格式错误已消失。
+- 下次优先检查：先确认失败发生在路由、Execution 还是 OCR，再对照提示允许字段与 Pydantic `extra` 策略；不要为恢复一次请求而放宽 parser 或记录模型原文。
+
+## 2026-10-12｜SSE 多帧在一次网络读取中被同步消费
+
+- 现象：后端能看到多个 `answer_delta`，页面仍在长时间等待后一次显示完整正文。
+- 根因：多个 SSE 帧可被网络合并到一个 `reader.read()`；前端在同一任务中同步调用所有 `onEvent` 并立即处理 `done`，Vue 没有获得实际绘制机会。
+- 处理：服务端唯一出口对已核验正文做可逆分帧；前端跨读取累计字符，在继续消费正文/终态前等待真实 animation frame，Abort 和隐藏页立即解除等待。
+- 验证：附件单个 2001-byte read 中形成 67→141→177 字符 streaming 绘制；普通聊天 10 个增量、9 次中间绘制；收尾定向前端 9 passed。
+- 下次优先检查：分别记录事件类型/长度/到达时间、`reader.read()` 批次和页面状态绘制；不要用 sleep、随机 typing timer 或未核验模型 token 伪造流式体验。
+
+## 2026-10-12｜并行 Vite 临时服务覆盖日常依赖缓存
+
+- 现象：总览 API 有 7 个趋势点和非空 routeShare，独立临时服务能绘图，但原 5173 页面两张 ECharts 图同时空白并报模块注册/数据 provider/xAxis 错误。
+- 根因：多个视觉脚本以不同配置启动 Vite，却共用 `apps/web/node_modules/.vite`；临时服务覆盖运行中服务的预构建依赖，注册模块与消费模块不是同一实例。
+- 处理：只在 `server.port === 0` 且调用方未显式设置 `cacheDir` 时使用 `node_modules/.vite-fixtures/<pid>`；日常服务继续使用原缓存，随后强制重建并重启前端。
+- 验证：隔离视觉脚本与现有 5173 服务均通过 1920/390、首次/刷新/路由往返检查；前端 131 files / 833 passed，生产构建通过。
+- 下次优先检查：先比较 API 数据、canvas 像素和浏览器异常，再核对依赖模块实例与 cacheDir；“代码已注册组件”不能证明运行实例共享同一注册表。
+
+## 2026-10-13｜历史依赖预判复用了完整 RoutePlan 合同
+
+- 现象：独立问候或常识题在当前输入预判后仍进入携带旧历史的 `query_rewrite`，最终显示来源用途拒绝；另一些请求在正式理解阶段因额外字段或类别形状不合法失败。
+- 根因：只需判断“是否依赖历史”的模型调用被要求输出完整 QueryPlan；无关字段扩大了格式失败面，失败回退又重新夹带旧资料。
+- 处理：预判只输出严格的 `needs_history/confidence`；高置信独立才同步裁剪正文与来源，格式无效/低置信明确终止，正式 RoutePlan 继续由原理解链产生。
+- 验证：原账号问候与牛顿问题完成且只携带当前来源；旧图片追问继续保留父来源并正确拒绝。最终分类/映射等多批回归通过，未测分类准确率和长期延迟。
+- 下次优先检查：比较模型调用的“实际决定”与输出 schema；若只需布尔判断，不要让它生成下游完整合同，也不要把失败降级成重新发送敏感历史。
+
+## 2026-10-13｜会话绑定在模型回答期间变化导致来源失效
+
+- 现象：已经正确识别为独立问候、零工具直答的请求仍在 `purpose=answer` 阶段返回 `egress_source_denied`。
+- 根因：请求开始后会话 answer method/recipient revision 被前端切换；已准入来源与当前绑定不一致，但旧投影把它混为普通来源身份错误。
+- 处理：当前会话运行时禁止原地切换方式/模型；服务端在读取来源事实前重核绑定 revision，把竞态明确为 `network_context_changed`，不自动重试、换服务或补发许可。
+- 验证：后端相关竞态、HTTP/SSE、QueryLog 和冻结评估 132 项通过；前端锁与生命周期 61 项通过，生产构建、Ruff 与 diff check 通过。
+- 下次优先检查：按准入时 binding/recipient → 请求中的 revision → provider 调用前复核 → Error/QueryLog 原因检查；不要把所有出网拒绝都归因于旧附件权限。
+
+## 2026-10-13｜Vite 更新 store 后页面仍持有旧 Pinia 实例
+
+- 现象：窗口已经加载新组件，但运行时诊断仍没有新 `drafts/runs` 状态；普通刷新后跨会话能力看似没有生效。
+- 根因：store 模块热更新后，页面继续持有旧 Pinia 实例；组件源码新旧与运行状态实例新旧不一致。
+- 处理：store 模块更新触发 Vite 原生完整重载；普通组件更新仍使用 HMR，不迁移运行中请求闭包。
+- 验证：独立 Vite 实验修复前复现、修复后通过；重建窗口后诊断为新状态，真实 A/B 会话交错请求均完成并归属正确。
+- 下次优先检查：先区分源码模块版本、store 实例版本和页面组件版本；不要把旧实例误判为浏览器刷新键失效，也不要尝试热迁移进行中的请求。
+
+## 2026-10-14｜主体 pending 在普通历史预判前未恢复
+
+- 现象：系统已发出补全公司全称的澄清，但用户只回复全称后，历史预判失败或被当成独立社交问题，原“法人是谁”目标丢失。
+- 根因：经过验证的 V6 pending 回复在普通历史预判之后处理；前端又在任意请求返回后清理已提交凭据，路由前失败也会失去续接入口。
+- 修复：先验证账号/会话/版本/授权上界，再处理 V6 选项或自由文本回复；路由前失败保留未消费凭据，只有成功恢复或明确关闭才推进状态。
+- 验证：真实 `8752bbb9…` → `bcdadace…` 恢复同一 pending/Goal，补全名称后继续原法人问题并完成交付；跨会话、过期、重复和权限变化由回归覆盖。
+- 下次优先检查：按 pending 是否 open → 回复分类位置 → 历史预判顺序 → 消费 CAS → 前端清理时机逐项核对；不要把全称文本直接当新问题。
+- 关联：`docs/reports/2026-10-12-assistant-availability-audit.md`、`route_clarification_service.py`、`chat_service.py`、`dialogue.ts`。
+
+## 2026-10-14｜单主体恢复文本触发列表意图并放大检索预算
+
+- 现象：单主体法人续答本应使用 15/8/4，恢复后却进入 40/30/30 的列表/介绍预算。
+- 根因：主体恢复对所有选择统一追加“分别核验”，共享 classifier 把“分别”识别为 list；纯函数复现从 15/8/4 变为 40/30/30。
+- 修复：单主体只追加中立名称说明，多主体才保留分别语义；`RetrievalProfile.effective_limits` 统一部署上限和 Query budget。
+- 验证：法人、成立时间、介绍和真实列表/完整表格回归通过；真实续答 QueryLog 为 60/8/4，仍保持 single_fact。
+- 下次优先检查：先比较恢复前后 canonical query、query_type 和 effective budget；不要只看最终上下文块数，也不要删除正常的“分别”用户意图关键词。
+- 关联：`docs/reports/2026-10-14-simple-fact-budget.md`、`original_goal_context.py`、`retrieval/policy.py`。
+
+## 2026-10-14｜年份误作牌号且显式主体更正被旧历史覆盖
+
+- 现象：`那2024年呢` 被提取为牌号“那2024”；“我说的是宝武碳业”仍继承旧公司的法人问题；模型 pass-through 还可能把成立年份改成公司介绍。
+- 根因：共享牌号边界未排除日期后缀；Resolver 没有区分显式替换与答案反馈；模型候选只验形状，没有 canonical raw 原意复核。
+- 修复：共享槽位终止边界排除年/月/日，单主体/年份按字面替换旧值；模型输出 canonical 后重走 typed 保真校验，pass-through 只允许首尾空白。
+- 验证：年份变体、订单/中文牌号、连续主体切换、答案反馈、相对主体和 invalid typed/JSON/legacy 等 109 项定向通过。
+- 下次优先检查：按原始槽位 → 历史继承 → rewrite candidate → canonical raw → typed validation 对比；不要在单一聊天入口补关键词特例。
+- 关联：`docs/reports/2026-10-14-query-router-fidelity.md`、`domain/db/slots.py`、`domain/context/resolver.py`、`rewriter.py`。
+## 2026-10-15｜HTTP 200 与 retrieval 事件不等于实际检索
+
+- 现象：T03 查询返回 HTTP 200，事件流包含 retrieval，却只有通用路由失败提示和零引用。
+- 根因：请求在 `RoutePlanService._build_v3_candidate` 因 `STRUCTURED_FILE_BINDING_UNAVAILABLE` 终止；原外层曾把具体原因压成澄清不可用，实际 `execution_invoked=false`、`retrieval_invoked=false`。
+- 修复：保留底层计划组合原因码，增加不含正文的阶段/异常类型诊断；业务补丁继续在独立开关后接入，不能用事件名伪造检索成功。
+- 验证：真实桌面请求 `ea5e21bf…` 为 routing reject，0 Execution、0 Retrieval；来源原因码回归 91/91 通过。
+- 下次优先检查：业务终态与 reason code → execution/retrieval 实际调用位 → Citation/结果 → HTTP/SSE 外壳；不要先看状态码或事件名。
+- 关联：`docs/reports/2026-10-15-chat-avatars.md`、`route_plan_service.py`、`logs/t03-live-retest-20261015/`。
+
+## 2026-10-15｜Windows 长 pytest 临时路径制造存储用例假失败
+
+- 现象：Query/Router 分片全量初跑 7026 项中有 42 项失败，多数集中在硬链接/修订存储，不同业务模块同时报 `WinError 3`。
+- 根因：pytest 临时目录层级过长，Windows 硬链接目标路径不可用；另有 1 项 CTX03 是真实共享谓词边界回归，不能把全部失败都归为环境。
+- 修复：用短 `basetemp` 原样复核存储失败，按 JUnit class/name 对齐；真实 CTX03 单独修复共享边界并运行相关/evaluation 集，不改存储实现或测试预期。
+- 验证：短路径存储相关失败全部通过；最终相关/evaluation 472 项为 441 passed、31 skipped、0 failed/errors。
+- 下次优先检查：先按失败簇、异常类型和路径长度分组 → 短路径同用例复核 → 逐项对齐 JUnit → 剩余失败再判代码回归；不能用一次短路径通过代替完整最终 Gate。
+- 关联：`docs/reports/2026-10-14-query-router-fidelity.md`、`logs/query-router-fidelity-20261014/verification-summary-20261015.json`。

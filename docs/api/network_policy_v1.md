@@ -172,6 +172,35 @@ SSE 继续使用现有 start/error/done、Evidence 和 CitationItem；不新增�
 
 ## 8. 必须用行为验证的验收矩阵（尚未执行）
 
+2026-10-13 历史选择修复（取代 10-12 复用完整 QueryPlan 的预判）：网络 V3 聊天
+先通过已发布 query_rewrite 用途，仅用当前已准入用户输入进行历史依赖判断。内部输出
+仅含严格布尔 needs_history 与数值 confidence；置信度至少 0.9 才使用该决定。独立输入
+同步排除旧正文和来源；真正追问保留原历史及全部父来源并逐次核验，拒权不重试。
+仅兼容包住完整 JSON 的单个 Markdown 代码围栏，仍严格检查完整对象、字段、类型、
+置信度及截断。模型故障、格式无效或低置信度返回 QUERY_HISTORY_SELECTION_UNAVAILABLE，
+终止在路由，不重新夹带旧历史尝试模型调用。SSE 保持 Error→Done；非流式为原安全 503。
+当前用户输入仍须账号、会话、目的地、用途与 TurnAdmission 核验；这一步不授予资料权限。
+成功 Done 的实际耗时包括这次预判；未新增事件字段。公共常识使用现有
+conversation.social_reply / direct_answer_no_tools，不能因“解释、举例”要求私有证据；
+需要企业资料、附件或业务工具的请求仍保留原 ScopeGrant、Evidence 与核验闸门。
+详见[实际调查与验证边界](../reports/2026-10-12-assistant-availability-audit.md#连续会话提前终止历史正文与来源同步选择修复)。
+
+非流式聊天共享收集器不再忽略 Error 并返回 HTTP200 空答案：消费 Done 完成收尾后，
+API 以原 detail.code/message/request_id 错误形状投影 403/409/503；许可和上下文原因
+沿本节原状态码，其它处理失败为 503。SSE 仍保持 Error→Done，成功 ChatResponse 与
+事件 DTO 不变；失败不返回部分正文、表格或引用。兼容 run_chat 的调用方收到
+ChatStreamError，必须处理失败而不能继续当成功响应。
+
+2026-10-13 会话绑定竞态修复：发送准备至回答完成，本会话的方式/模型切换入口
+保持锁定；新建另一个会话不改变正在处理的旧会话绑定。组件按钮与 store 的共用
+动作入口同时守卫，不能仅依赖页面禁用。后端每次出网前重核当前绑定 revision，
+以及读取准入事实期间的 binding/recipient 变化；返回已有 network_context_changed，
+非流式为 409，SSE 为明确 Error→Done，提示重新确认方式并发送，不自动重发。
+该失效不是 egress_source_denied；源版本/hash/owner/purpose 不合法仍按原规则拒绝。
+answer 阶段遇到政策拒绝同样记 authorization/reject，不保留误导的 Delivery 成功阶段。
+前端兼容 postChat 收集服务器强制 SSE 响应时，同样在 Error 抛出带原 code 的错误，
+不转换成成功 ChatResponse；正式 streamChat 仍逐事件传递 Error→Done。
+
 | 场景 | 必须观察到的结果 |
 | --- | --- |
 | 三种回答方式 × 内/外模型 × 搜索开/关 | 只允许第 1 节组合；禁止组合真实 HTTP transport 调用计数为零 |

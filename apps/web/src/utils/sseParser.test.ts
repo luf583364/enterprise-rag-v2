@@ -13,6 +13,23 @@ const ROUTE_TERMINAL_STAGES = [
 ] as const satisfies readonly RouteTerminalStage[];
 
 describe("SseParser", () => {
+  it("preserves subject choices and rejects duplicate or fabricated all-choice views", () => {
+    const choice = { schema_version: "subject-choice.v1", question: "你指的是哪家公司？",
+      options: [{ option_id: "one", label: "样本科技有限公司" }, { option_id: "two", label: "样本材料有限公司" }], all_option_id: "all" };
+    const event = { type: "route", route: "clarify", reason: "SUBJECT_CLARIFICATION_REQUIRED", flags: {},
+      clarification: { pending_route_state_id: "pending", resume_token: "r".repeat(32), attempt: 1, max_attempts: 3,
+        expires_at: "2026-10-14T10:00:00Z", subject_choice: choice } };
+    const feed = (value: unknown) => {
+      const parser = new SseParser();
+      parser.feed('event: start\ndata: {"type":"start"}\n\n');
+      return parser.feed(`event: route\ndata: ${JSON.stringify(value)}\n\n`);
+    };
+    expect(feed(event)).toEqual([event]);
+    for (const invalid of [ { ...choice, options: [choice.options[0], choice.options[0]] },
+      { ...choice, options: [choice.options[0]] }, { ...choice, all_option_id: "one" } ]) {
+      expect(() => feed({ ...event, clarification: { ...event.clarification, subject_choice: invalid } })).toThrow(SseContractError);
+    }
+  });
   it.each(["", 'event: start\ndata: {"type":"start"}\n\n', 'event: error\ndata: {"type":"error","code":"unavailable","message":"failed"}\n\n'])("requires done at EOF even for empty/error streams (%s)", (source) => {
     const parser = new SseParser(); parser.feed(source);
     expect(() => parser.finish()).toThrow(expect.objectContaining({ code: "stream_incomplete" }));

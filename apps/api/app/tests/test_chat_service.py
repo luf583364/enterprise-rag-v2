@@ -6,7 +6,12 @@ from app.application.answer_service import (
     AnswerStream,
     AuthorizedResourceRetrievalError,
 )
-from app.application.chat_service import run_chat, run_chat_stream
+from app.application.chat_service import (
+    ChatStreamError,
+    chat_response_from_stream,
+    run_chat,
+    run_chat_stream,
+)
 from app.domain.knowledge_base.errors import KnowledgeBaseRealtimeAccessDenied
 from app.domain.retrieval.evidence import EvidenceItem, EvidencePack
 from app.infrastructure.observability.jsonl_sink import JsonlSink
@@ -104,6 +109,25 @@ def test_non_stream_buffers_same_orchestration():
     assert response.route == "chat"
     assert response.answer
     assert response.request_id
+
+
+def test_non_stream_error_discards_partial_answer_after_finishing_done():
+    finished = []
+    failure = ErrorEvent(code="generation_failed", message="Safe failure")
+
+    async def events():
+        yield AnswerDeltaEvent(content="Unfinished answer")
+        yield failure
+        yield DoneEvent(request_id="buffered-failure", latency_ms=1)
+        finished.append(True)
+
+    try:
+        asyncio.run(chat_response_from_stream(events()))
+    except ChatStreamError as exc:
+        assert exc.event is failure and exc.request_id == "buffered-failure"
+    else:
+        raise AssertionError("A failed stream cannot become a successful buffered answer")
+    assert finished == [True]
 
 
 def test_stream_error_event_is_followed_by_done(monkeypatch):

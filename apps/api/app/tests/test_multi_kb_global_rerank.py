@@ -74,6 +74,10 @@ def _services(
         ),
         reranker=reranker,
         query_policy={
+            "single_fact": {
+                "candidate_k": 15, "rerank_top_n": 8, "context_top_n": 4,
+                "max_context_tokens": 6000,
+            },
             "introduction": {
                 "candidate_k": 30,
                 "rerank_top_n": 20,
@@ -103,15 +107,36 @@ def test_global_multi_kb_recall_embeds_once_and_batch_reranks_once() -> None:
 
     assert embedder.query_calls == 1
     assert reranker.calls == 1
-    assert reranker.batch_sizes == [30]
+    assert reranker.batch_sizes == [20]
     assert result.evidence.embedding_call_count == 1
     assert result.evidence.rerank_strategy == "global"
     assert result.evidence.rerank_invocation_count == 1
     assert result.evidence.candidate_k == 60
-    assert result.evidence.rerank_input_count == 30
+    assert result.evidence.rerank_input_count == 20
     assert result.evidence.context_selected_count == 10
     assert len(result.evidence.resource_traces) == 3
     assert [trace.candidate_count for trace in result.evidence.resource_traces] == [20, 20, 20]
+
+
+def test_global_rerank_backfills_empty_kb_quota_without_losing_scope_trace() -> None:
+    _answer, retrieval, embedder, reranker = _services()
+    query = "介绍一下东华能源"
+    selected = ("kb-a", "kb-empty-b", "kb-empty-c")
+    context = retrieval.prepare_request_context(query)
+    raw = tuple(retrieval.retrieve_raw(query, kb_id, request_context=context) for kb_id in selected)
+
+    pack = retrieval.finalize_multi_kb(query, raw, searched_resource_ids=selected)
+
+    assert embedder.query_calls == 1
+    assert reranker.calls == 1
+    assert reranker.batch_sizes == [20]
+    assert pack.rerank_input_count == 20
+    assert tuple(pack.searched_resource_ids) == selected
+    assert [trace.kb_id for trace in pack.resource_traces] == list(selected)
+    assert [trace.candidate_count for trace in pack.resource_traces] == [20, 0, 0]
+    assert pack.failed_resource_ids == []
+    assert not pack.partial_result
+    assert all(item.kb_id == "kb-a" for item in pack.items)
 
 
 @pytest.mark.parametrize(

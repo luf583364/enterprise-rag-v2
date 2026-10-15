@@ -243,7 +243,7 @@ async def test_complete_revision_summary_is_verified_without_index_lineage(sourc
         )
 
 
-@pytest.mark.parametrize("mode", ["enabled", "unknown-date", "disabled"])
+@pytest.mark.parametrize("mode", ["enabled", "unknown-date", "disabled", "analysis-refused"])
 def test_full_revision_chat_uses_original_sse_and_keeps_default_rollback(monkeypatch, mode):
     import app.application.chat_service as chat_service
 
@@ -279,6 +279,8 @@ def test_full_revision_chat_uses_original_sse_and_keeps_default_rollback(monkeyp
         def complete(self, request):
             payload = json.loads(request.prompt.rsplit("\n", 1)[-1])
             if request.operation == "knowledge_answer":
+                if mode == "analysis-refused":
+                    return json.dumps({"answer_kind": "insufficient", "missing_conditions": [], "claims": []})
                 return json.dumps(
                     {
                         "answer_kind": "direct_answer",
@@ -354,3 +356,6 @@ def test_full_revision_chat_uses_original_sse_and_keeps_default_rollback(monkeyp
         assert blobs.calls == (0 if mode == "disabled" else 1)
         if mode == "unknown-date":
             assert route.reason == "DOCUMENT_BUSINESS_DATE_UNKNOWN"
+        if mode == "analysis-refused":
+            assert "不足以证明所问主体的该项事实" in _answer_text(events)
+            assert route.reason == "GOAL_DELIVERY_NOT_READY"

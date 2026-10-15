@@ -207,12 +207,28 @@ def has_knowledge_record_composite_binding(grant: AuthorizedScopeGrant | None) -
 
 def has_structured_file_lookup_binding(grant: AuthorizedScopeGrant | None) -> bool:
     """Read the original grant's source binding, never infer it from client scope."""
+    if isinstance(grant, AuthorizedScopeGrantV3):
+        return grant.scope_outcome != "denied" and any(
+            has_goal_file_record_binding(item.goal_type, item) for item in grant.goal_grants
+        )
     return (
         grant is not None
         and grant.scope_outcome != "denied"
         and grant.authorized_goal_types == ("business.order.lookup",)
         and {"business_lookup", "knowledge_search"}.issubset(grant.authorized_capability_ids)
         and bool(grant.knowledge_base_ids or grant.document_ids or grant.attachment_refs)
+    )
+
+
+def has_goal_file_record_binding(goal_type: str, grant: "GoalScopeGrantV1") -> bool:
+    """Read one instance's existing dual-capability file authorization."""
+    return (
+        goal_type == "business.order.lookup"
+        and grant.goal_type == goal_type
+        and grant.outcome == "authorized"
+        and {"business_lookup", "knowledge_search"}.issubset(grant.authorized_capability_ids)
+        and bool(grant.knowledge_base_ids)
+        and not grant.attachment_refs
     )
 
 

@@ -17,6 +17,7 @@ from app.application.network_source_service import NetworkSourceService
 from app.application.query_envelope_service import QueryEnvelopeService
 from app.core.config import Settings, get_settings
 from app.domain.agent_run.registry import AgentRunRegistry
+from app.domain.context.rewriter import LlmQueryRewriter
 from app.domain.query_routing.scope_registry_provider import source_binding_version
 from app.domain.retrieval.evidence import EvidencePack
 from app.domain.network_policy.errors import EgressPolicyDenied
@@ -24,6 +25,7 @@ from app.domain.network_policy.targets import DestinationDenied
 from app.infrastructure.governed_http import GovernedHttpClient
 from app.infrastructure.llm.model_runtime_scope import PurposeModelProxy
 from app.infrastructure.persistence.sqlite_session_message_store import SqliteSessionMessageStore
+from app.infrastructure.observability.jsonl_sink import JsonlSink
 from app.schemas.events import AnswerDeltaEvent, DoneEvent, ErrorEvent, StartEvent
 from app.tests.test_model_access_generator import FakeClient, full_reply
 from app.tests.test_model_request_runtime import runtime as make_runtime
@@ -172,6 +174,133 @@ def test_actual_chat_scope_and_same_context_followup_preserve_server_provenance(
     assert len(messages.json()) == 4
 
 
+@pytest.mark.parametrize("stream", [False, True])
+def test_current_only_selection_runs_in_scope_before_http_chat_pipeline(chat_harness, stream):
+    h = chat_harness
+    assert h.client.post("/api/chat", json=_payload(h)).status_code == 200
+    query = "你好，你是谁啊？"
+    replies = iter((full_reply(text='{"needs_history":false,"confidence":0.99}'), full_reply()))
+    h.container.query_rewriter = LlmQueryRewriter(PurposeModelProxy("answer"))
+    # Only the synthetic publication lacks query_rewrite. The real factory
+    # uses the separately published query_rewrite purpose, never answer.
+    previous_request = h.provider.request_json
+
+    def next_reply(*args, **kwargs):
+        h.provider.responses = next(replies)
+        return previous_request(*args, **kwargs)
+
+    h.provider.request_json = next_reply
+    response = h.client.post(
+        "/api/chat",
+        json=_payload(h, message=query, correlation="independent", revision=2, stream=stream),
+    )
+    assert response.status_code == 200 and "Synthetic answer" in response.text
+    prompts = [call[1]["payload"]["messages"][0]["content"] for call in h.provider.calls[-2:]]
+    assert all(
+        "First public question" not in prompt and "Synthetic answer" not in prompt
+        for prompt in prompts
+    )
+    assert prompts[-1] == query
+    assert len(h.provider.calls) == 3
+
+
+@pytest.mark.parametrize("stream", [False, True])
+@pytest.mark.parametrize("reply", ['{"kind":"subject"}', '"subject"', 'subject'])
+def test_subject_reply_override_reaches_http_pipeline_without_old_history(chat_harness, monkeypatch, stream, reply):
+    from app.domain.context.query_plan import QueryPlan
+    h = chat_harness
+    assert h.client.post("/api/chat", json=_payload(h)).status_code == 200
+    h.container.query_rewriter = LlmQueryRewriter(PurposeModelProxy("answer"))
+    h.provider.responses = full_reply(text=reply)
+    def prepare(*, envelope, continuation, query_rewriter):
+        assert continuation.pending_route_state_id == "pending:test"
+        assert query_rewriter.subject_reply_kind(envelope.query_input.raw_query) == "subject"
+        return QueryPlan(raw_query=envelope.query_input.raw_query, action="rewrite",
+            effective_query=envelope.query_input.raw_query, history_scope="none", relation_type="recent_context_followup")
+    h.container.route_plan_service = SimpleNamespace(prepare_subject_reply=prepare)
+    async def pipeline(request, **kwargs):
+        assert request.history == []
+        assert kwargs["query_plan_override"].conversation_action == "continue_topic"
+        yield AnswerDeltaEvent(content="resumed original intent")
+        yield DoneEvent(request_id=kwargs["request_id_override"], latency_ms=1)
+    monkeypatch.setattr(api, "run_chat_stream", pipeline)
+    body = _payload(h, message="样本科技有限公司", correlation="reply", revision=2, stream=stream)
+    body["clarification_resume"] = {"pending_route_state_id": "pending:test", "resume_token": "x" * 32}
+    response = h.client.post("/api/chat", json=body)
+    assert response.status_code == 200 and "resumed original intent" in response.text
+    prompt = h.provider.calls[-1][1]["payload"]["messages"][0]["content"]
+    assert "First public question" not in prompt and "Synthetic answer" not in prompt
+
+
+@pytest.mark.parametrize("stream", [False, True])
+@pytest.mark.parametrize(
+    "code,error_status",
+    [
+        ("egress_source_denied", 403),
+        ("egress_destination_denied", 403),
+        ("network_context_changed", 409),
+        ("purpose_model_unavailable", 503),
+    ],
+)
+def test_selection_denial_is_error_done_and_failed_memory_turn(
+    chat_harness,
+    stream,
+    code,
+    error_status,
+):
+    h = chat_harness
+    assert h.client.post("/api/chat", json=_payload(h)).status_code == 200
+    calls = []
+
+    def denied(query):
+        calls.append(query)
+        raise EgressPolicyDenied(code)
+
+    h.container.query_rewriter = SimpleNamespace(requires_history=denied)
+    response = h.client.post(
+        "/api/chat",
+        json=_payload(
+            h, message="Another question", correlation="selection-denied", revision=2, stream=stream
+        ),
+    )
+    assert response.status_code == (200 if stream else error_status)
+    assert code in response.text
+    if stream:
+        assert response.text.count("event: error") == 1
+        assert response.text.count("event: done") == 1
+    assert calls == ["Another question"] and len(h.provider.calls) == 1
+    rows = h.client.get(f"/api/sessions/{h.chat_session['session_id']}/messages").json()
+    assert rows[-1]["delivery_status"] == "failed"
+    assert len([row for row in rows if row["role"] == "assistant"]) == 1
+
+
+@pytest.mark.parametrize("stream", [False, True])
+def test_invalid_selection_never_invokes_old_history_and_logs_routing_failure(
+    chat_harness, tmp_path, stream
+):
+    h = chat_harness
+    h.container.observability_sink = JsonlSink(tmp_path / "diagnostics")
+    assert h.client.post("/api/chat", json=_payload(h)).status_code == 200
+    h.provider.responses = full_reply(text="invalid selection response")
+    h.container.query_rewriter = LlmQueryRewriter(PurposeModelProxy("answer"))
+    response = h.client.post(
+        "/api/chat",
+        json=_payload(
+            h, message="New question", correlation="invalid-selection", revision=2, stream=stream
+        ),
+    )
+    assert response.status_code == (200 if stream else 503)
+    assert "QUERY_HISTORY_SELECTION_UNAVAILABLE" in response.text
+    assert "egress_source_denied" not in response.text
+    assert len(h.provider.calls) == 2  # initial answer + current-only selection
+    prompt = h.provider.calls[-1][1]["payload"]["messages"][0]["content"]
+    assert "First public question" not in prompt and "Synthetic answer" not in prompt
+    diagnostic = h.container.observability_sink.read_queries()[-1]
+    assert diagnostic.terminal_stage == "routing"
+    assert diagnostic.execution_invoked is False and diagnostic.retrieval_invoked is False
+    assert diagnostic.reason_codes == ["QUERY_HISTORY_SELECTION_UNAVAILABLE"]
+
+
 def test_revocation_before_transport_is_zero_io_and_failed_turn_can_retry(chat_harness):
     h = chat_harness
     h.current = replace(h.current, capability_keys=frozenset())
@@ -261,3 +390,23 @@ def test_early_model_policy_denial_preserves_reason_and_actual_elapsed_time(
     assert message in error.message
     assert isinstance(done, DoneEvent)
     assert done.request_id == "denied-before-route" and done.latency_ms == 1250
+
+
+def test_success_latency_includes_history_selection_before_main_pipeline(monkeypatch):
+    clock = iter((10.0, 12.5))
+    monkeypatch.setattr(
+        "app.application.model_runtime_stream.time", SimpleNamespace(monotonic=lambda: next(clock))
+    )
+
+    async def events():
+        yield DoneEvent(request_id="whole-request", latency_ms=500)
+
+    async def run():
+        return [
+            event
+            async for event in model_runtime_stream(
+                events(), runtime=None, request_id="whole-request"
+            )
+        ]
+
+    assert asyncio.run(run())[0].latency_ms == 2500

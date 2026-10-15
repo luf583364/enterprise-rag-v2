@@ -12,6 +12,9 @@ from app.tests._configuration_surface_fixtures import (
 )
 
 _FLAGS = {
+    "FF_V2_RECORD_RANGE_LOOKUP_V1": "record_range_lookup_v1",
+    "FF_V2_KNOWLEDGE_UNDATED_CONTENT_V1": "knowledge_undated_content_v1",
+    "FF_V2_KNOWLEDGE_CONTENT_TOPIC_MATCH_V1": "knowledge_content_topic_match_v1",
     "FF_V2_KNOWLEDGE_BASE_RELEASE_PIPELINE": "knowledge_base_release_pipeline",
     "FF_V2_GOAL_ROUTING_V1": "goal_routing_v1",
     "FF_V2_QUERY_UNDERSTANDING_BRAIN_V1": "query_understanding_brain_v1",
@@ -39,6 +42,7 @@ def test_query_routing_flags_default_off(monkeypatch) -> None:
     assert flags.dynamic_kb_scope_catalog is False
     assert flags.pending_route_state is False
     assert flags.route_plan_v1 is False
+    assert flags.record_range_lookup_v1 is False
 
 
 def test_query_routing_flags_are_on_locally_and_safe_in_every_mirror() -> None:
@@ -71,6 +75,12 @@ def test_knowledge_base_release_pipeline_requires_sqlite() -> None:
 
     with pytest.raises(RuntimeError, match="requires SQLite persistence"):
         validate_query_routing_runtime_dependencies(flags, persistence_backend="memory")
+
+
+def test_record_ranges_require_existing_routing_execution_and_pending_boundaries():
+    flags = FeatureFlags(_env_file=None, record_range_lookup_v1=True)
+    with pytest.raises(RuntimeError, match="record range lookup missing dependencies"):
+        validate_query_routing_runtime_dependencies(flags, persistence_backend="sqlite")
 
 
 def _env_flags(path: Path) -> dict[str, str]:

@@ -452,7 +452,7 @@ function displayCapabilityList(keys: readonly CapabilityKey[]): string {
     <p v-if="notice" class="notice"><Check :size="14" />{{ notice }}<button type="button" @click="notice = ''"><X :size="13" /></button></p>
     <p v-if="error" class="error" role="alert">{{ error }}<button type="button" @click="error = ''"><X :size="13" /></button></p>
 
-    <div v-if="canManageRoles" class="role-workspace">
+    <div v-if="canManageRoles" class="role-workspace" :class="{ 'is-overview': activeTab === 'overview' }">
       <aside class="role-list panel">
         <input v-model="roleSearch" type="search" placeholder="搜索角色名称或 key">
         <button
@@ -717,4 +717,19 @@ function displayCapabilityList(keys: readonly CapabilityKey[]): string {
 @media (max-width: 460px) {
   .overview-grid .overview-summary { grid-template-columns: 1fr; }
 }
+.panel { background: var(--console-card-bg); box-shadow: none; }
+.role-workspace { grid-template-columns: 264px minmax(0, 1fr); gap: 20px; }
+.role-detail { padding: 24px 28px; }
+.detail-head h2 { font-family: var(--font-sans); font-size: 22px; margin-top: 10px; }
+.role-row { min-height: 64px; }
+.role-row small { font-size: 11px; }
+.overview-grid .overview-summary { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 0 24px; }
+.overview-item { grid-column: span 3; grid-template-columns: 100px minmax(0, 1fr); align-items: baseline; min-height: 0; border: 0; border-radius: 0; background: transparent; padding: 16px 0; gap: 12px; }
+.overview-item dd { font-size: 13px; font-weight: 600; }
+.overview-item dt { font-size: 12px; }
+.overview-item.metric { grid-column: span 2; display: flex; flex-direction: column; align-items: flex-start; gap: 14px; margin-bottom: 18px; padding: 8px 0 24px; border-bottom: 1px solid var(--console-border); }
+.overview-item.metric dd { font-size: 28px; }
+@media (min-width: 981px) { .role-workspace.is-overview { height: auto; align-items: start; } .role-workspace.is-overview .role-list, .role-workspace.is-overview .role-detail { height: auto; overflow: visible; } }
+@media (max-width: 980px) { .role-workspace { grid-template-columns: 1fr; } }
+@media (max-width: 720px) { .role-detail { padding: 20px 16px; } .overview-grid .overview-summary { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 0 12px; } .overview-item:not(.metric) { grid-column: 1 / -1; } .overview-item.metric dd { font-size: 24px; } }
 </style>

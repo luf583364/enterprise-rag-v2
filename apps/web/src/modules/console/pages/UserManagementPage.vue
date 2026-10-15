@@ -632,7 +632,7 @@ function messageFor(caught: unknown): string { return caught instanceof Identity
     <p class="access-hint"><ShieldCheck :size="16" aria-hidden="true" />操作范围以当前权限为准；部门归属不等于资源访问授权。</p>
 
     <div class="metrics">
-      <article><UserRound :size="18" /><div><span>全部人员</span><strong>{{ allCount }}</strong></div></article>
+      <article><UserRound :size="18" /><div><span>全部人员 <small>含归档</small></span><strong>{{ allCount }}</strong></div></article>
       <article><Check :size="18" /><div><span>启用账号</span><strong>{{ activeCount }}</strong></div></article>
       <article><ShieldCheck :size="18" /><div><span>管理员</span><strong>{{ adminCount }}</strong></div></article>
       <article :class="{ warning: lockedCount > 0 }"><KeyRound :size="18" /><div><span>临时锁定</span><strong>{{ lockedCount }}</strong></div></article>
@@ -1031,4 +1031,23 @@ th.actions, td.actions { display: table-cell; text-align: center; vertical-align
 .access-hint { display: flex; align-items: center; gap: 9px; margin: 0; padding: 11px 14px; border: 1px solid var(--console-border); border-radius: 9px; background: var(--console-primary-soft); color: var(--console-primary-ink); font-size: 12px; line-height: 1.6; }.access-hint svg { flex: none; }
 @media (max-width: 1000px) { .metrics article:nth-child(even) { border-right: 0; }.metrics article:nth-child(n + 3) { border-top: 1px solid var(--console-border); } }
 @media (prefers-reduced-motion: reduce) { .spin { animation: none; } }
+.metrics { display: flex; flex-wrap: wrap; gap: 24px 40px; border: 0; border-radius: 0; background: transparent; padding: 4px 0 12px; }
+.metrics article { flex: none; min-height: 0; border: 0; padding: 0; gap: 10px; background: transparent; }
+.metrics article > div { display: flex; align-items: baseline; flex-direction: row; gap: 12px; }
+.metrics strong { font-size: 22px; font-variant-numeric: tabular-nums; }
+.metrics span { font-size: 13px; }
+.metrics span small { font-size: 11px; color: var(--console-text-muted); font-weight: 400; }
+.toolbar { gap: 12px; }
+.toolbar > .app-select { flex: 0 1 190px; }
+.toolbar .search { flex: 0 1 340px; }
+.toolbar > .refresh { margin-left: auto; }
+.directory th:first-child, .directory td:first-child, .directory th, .directory td, .directory th:nth-child(n+3), .directory td:nth-child(n+3) { text-align: left; }
+.directory th, .directory td { padding: 18px 22px; }
+.directory thead th { font-size: 12px; font-weight: 600; }
+.directory td { font-size: 13px; }
+.directory .actions { text-align: right; }
+.action-group { justify-content: flex-end; }
+.person-header-label, .role-header-label { position: static; }
+.directory td:first-child .person { width: auto; justify-content: flex-start; }
+@media (max-width: 720px) { .toolbar { flex-wrap: wrap; } .toolbar .search { flex-basis: 100%; max-width: none; } .metrics { gap: 16px 24px; } }
 </style>

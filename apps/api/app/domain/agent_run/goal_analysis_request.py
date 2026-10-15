@@ -27,7 +27,9 @@ class GoalAnalysisEntryV1(ContractModel):
     @model_validator(mode="after")
     def _closed(self):
         if (
-            self.goal.goal_type != "knowledge.question_answer"
+            self.goal.goal_type not in {"knowledge.question_answer", "business.order.lookup"}
+            or self.goal.goal_type == "business.order.lookup"
+            and {req.evidence_kind for req in self.goal.evidence_requirements if req.required} != {"governed_document"}
             or self.directive.analysis_kind != "grounded_answer"
             or self.directive.goal_refs != (self.goal.goal_id,)
             or self.directive.resolved_query != self.goal.standalone_query

@@ -50,6 +50,14 @@ api:
     answer_preview_chars: 600
 
 feature_flags:
+  # 主体澄清续问；依赖多目标执行、pending 加密存储、主题匹配与语义核验；不扩大权限；关闭恢复原拒绝。本文件仅镜像，实际由根 .env 控制。
+  subject_clarification_v1: false
+  # 逐主体交付已核验事实并列明事实缺口；依赖主体澄清及既有 Evidence 准入，不扩大资料权限；关闭恢复原合同与整体拒绝。
+  goal_fact_partial_delivery_v1: false
+  # Codex 只读 MCP：依赖本地 API、有效 API_KEY、table_facts 和发布管线；只读授权知识库目录与任务数据，关闭停止 MCP 调用，原 API 不变。
+  mcp_readonly_v1: false
+  # Codex 文档操作：依赖只读 MCP、UI 和发布管线及有效管理身份；只改指定知识库文档数据，不删除/发布/改权限；关闭停止新写请求，保留只读及已提交任务。
+  mcp_document_operations_v1: false
   # 模型配置管理：依赖迁移、独立加密主密钥和管理权限；不赋予资料外发许可，运行切换由 network_modes_v1 控制；关闭停止管理入口。
   model_access_v1: false
   # 回答方式与外发控制：依赖接入中心、资料版本许可及所有辅助出口检查；关闭后受控会话仍拒绝不安全兼容路径。
@@ -66,6 +74,10 @@ feature_flags:
   governed_record_lookup_v1: false
   # 订单与知识规则组合；依赖正式数据库、知识语义、目标执行、选库和发布固定，分别限权；关闭则拒绝组合。
   governed_knowledge_record_composite_v1: false
+  # 普通知识问答可引用已发布但业务日期未审核的文档并提示限制；依赖多目标知识执行，不扩大数据权限，关闭恢复日期严格校验。
+  knowledge_undated_content_v1: false
+  # 普通知识主题依据已授权发布文档原文匹配后逐项核验；依赖知识执行链，不扩展数据和实体权限，关闭恢复人工主题审核。
+  knowledge_content_topic_match_v1: false
   chat_api: false
   # 会话首问模型短标题安全模板；依赖 SQLite 归属会话、服务端记忆与现有 GLM，仅处理首问文本且不读取附件或业务数据，关闭后保留默认会话名。
   conversation_title_generation_v1: false
@@ -195,6 +207,8 @@ feature_flags:
   global_kb_rerank_v1: false
   # 自动记录查询来源绑定；依赖 QueryEnvelope/RoutePlan、授权资源选择、已发布版本固定和文件查询主路径，仅在原有记录查询与知识检索权限内绑定未注册查询类型；关闭后恢复 DB/显式文件分流。
   automatic_record_source_binding_v1: false
+  # 记录范围查询与候选格式一次修正；依赖多目标路由/执行、pending及自动来源绑定，仅在原授权数据内筛选订单/销售日期；关闭恢复原RD路径与格式拒绝，修改需重启。
+  record_range_lookup_v1: false
   ui: false
   # 知识库运行态只读快照；依赖持久化注册表/任务/向量/索引版本，安全模板默认关闭。
   kb_runtime_console: false

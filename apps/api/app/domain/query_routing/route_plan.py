@@ -171,6 +171,27 @@ class PolicySummary(ContractModel):
     policy_snapshot_version: NonEmptyStr
 
 
+class SubjectChoiceOptionV1(ContractModel):
+    option_id: ContractId
+    label: str = Field(min_length=2, max_length=256)
+
+
+class SubjectChoiceViewV1(ContractModel):
+    schema_version: Literal["subject-choice.v1"] = "subject-choice.v1"
+    question: NonEmptyStr
+    options: tuple[SubjectChoiceOptionV1, ...] = Field(default=(), max_length=16)
+    all_option_id: ContractId | None = None
+
+    @model_validator(mode="after")
+    def _unique(self):
+        ids = [option.option_id for option in self.options]
+        if len(set(ids)) != len(ids) or self.all_option_id in ids:
+            raise ValueError("subject choice IDs must be distinct")
+        if self.all_option_id is not None and len(ids) < 2:
+            raise ValueError("all requires multiple subject choices")
+        return self
+
+
 class ClarificationRequest(ContractModel):
     clarification_id: ContractId
     pending_route_state_ref: ContractId
@@ -181,6 +202,7 @@ class ClarificationRequest(ContractModel):
     max_attempts: int = Field(ge=1)
     expires_at: datetime
     resume_token: NonEmptyStr
+    subject_choice: "SubjectChoiceViewV1 | None" = None
 
     @field_validator("expires_at")
     @classmethod

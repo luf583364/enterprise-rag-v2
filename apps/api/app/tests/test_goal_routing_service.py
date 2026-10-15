@@ -2060,6 +2060,79 @@ class _Sink:
         return None
 
 
+@pytest.mark.parametrize("query", ("你好，你在吗？", "解释一下牛顿第一定律"))
+def test_v2_single_conversation_preserves_authorized_zero_tool_route(query) -> None:
+    model = _Model(
+        {
+            "schema_version": "understanding-candidate.v2",
+            "workspace_candidate": "general_chat",
+            "task_candidate": "friendly_reply",
+            "intent_families": ["general_conversation"],
+            "goal_candidates": [
+                {
+                    "candidate_id": "g1",
+                    "ordinal": 1,
+                    "goal_type": "conversation.social_reply",
+                    "objective": query,
+                    "standalone_query": query,
+                    "requirement_span": {"start": 0, "end": len(query)},
+                    "output_intent": "answer",
+                    "confidence": 0.98,
+                }
+            ],
+            "deliverable_spec": {"response_mode": "answer_only"},
+            "confidence": 0.98,
+        }
+    )
+    service = _service(model, understanding_version="v2")
+    service._multi_goal_route_entry_enabled = True
+    result = service.route(packet=_packet(query), envelope=_envelope(query))
+    assert result.status == "proceed"
+    assert result.handling_action == "direct_answer_no_tools"
+    assert result.grant.authorized_source_ids == ()
+    assert result.grant.authorized_capability_ids == ()
+    assert len(model.calls) == 1
+
+    planner = RoutePlanService(
+        goal_routing=service,
+        validator=RoutePlanValidator(_registries()[0]),
+        clarification=None,
+        pending_enabled=False,
+        clock=lambda: NOW,
+        multi_goal_route_entry_enabled=True,
+        multi_goal_execution_enabled=True,
+    )
+    planned = planner.plan(packet=_packet(query), envelope=_envelope(query))
+    assert planned.multi_goal_handoff is None
+    assert planned.plan.disposition == "proceed"
+    assert "DIRECT_ANSWER_NO_TOOLS" in planned.reason_codes
+
+    # V2-only semantics must not be silently dropped into the direct path.
+    from app.application.goal_routing_service import _single_social_v2_candidate
+    from app.domain.agent_run.understanding import UnderstandingCandidateV2
+    from copy import deepcopy
+
+    for change in (
+        {"output_intent": "report"},
+        {"goal_type": "knowledge.question_answer"},
+        {"subject_mentions": [{"subject_id": "s1", "label": "private document"}]},
+        {"per_goal_constraints": [{"kind": "time", "value_candidate": "latest"}]},
+        {"requirement_span": {"start": 1, "end": len(query)}},
+    ):
+        payload = deepcopy(model.response)
+        payload["goal_candidates"][0].update(change)
+        assert (
+            _single_social_v2_candidate(UnderstandingCandidateV2.model_validate(payload), query)
+            is None
+        )
+
+    # Turning authorization off must still block the same singleton path.
+    service._authorized_scope_enabled = False
+    blocked = service.route(packet=_packet(query), envelope=_envelope(query))
+    assert blocked.status == "clarify"
+    assert blocked.grant is None
+
+
 def test_v2_candidate_cannot_fall_into_v1_taxonomy_or_authorization() -> None:
     query = "查订单 RD12345678"
     model = _Model(

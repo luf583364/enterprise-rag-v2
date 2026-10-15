@@ -19,6 +19,7 @@ from app.domain.query_routing.pending_state import (
     PendingRouteStateV3,
     PendingRouteStateV4,
     PendingRouteStateV5,
+    PendingRouteStateV6,
     PendingRouteStateConflict,
     PendingRouteStateUnavailable,
 )
@@ -40,6 +41,7 @@ from app.infrastructure.persistence.tables import (
     PendingRouteStateRow,
 )
 from app.infrastructure.secrets import SecretProvider
+from app.domain.query_routing.subject_continuation import SubjectRoutingContextV1
 
 
 class SqlitePendingRouteStore:
@@ -53,8 +55,8 @@ class SqlitePendingRouteStore:
         self._original_context_secrets = original_context_secrets
 
     def create(self, state: PendingRouteState) -> PendingRouteState:
-        if type(state) is PendingRouteStateV5:
-            raise PendingRouteStateUnavailable("v5 requires encrypted original context")
+        if type(state) in {PendingRouteStateV5, PendingRouteStateV6}:
+            raise PendingRouteStateUnavailable("this state requires encrypted original context")
         with self._sessions() as session:
             _begin_immediate(session)
             existing = session.scalar(
@@ -77,7 +79,7 @@ class SqlitePendingRouteStore:
     def create_with_original_context(
         self,
         state: PendingRouteStateV2 | PendingRouteStateV4 | PendingRouteStateV5,
-        context: OriginalGoalRoutingContextV1 | GoalSlotRoutingContextV1,
+        context: OriginalGoalRoutingContextV1 | GoalSlotRoutingContextV1 | SubjectRoutingContextV1,
     ) -> PendingRouteStateV2 | PendingRouteStateV4 | PendingRouteStateV5:
         """Atomically create a versioned initial state and its encrypted source."""
 
@@ -110,12 +112,12 @@ class SqlitePendingRouteStore:
         state: PendingRouteStateV2 | PendingRouteStateV4 | PendingRouteStateV5,
         *,
         now: datetime,
-    ) -> OriginalGoalRoutingContextV1 | GoalSlotRoutingContextV1:
+    ) -> OriginalGoalRoutingContextV1 | GoalSlotRoutingContextV1 | SubjectRoutingContextV1:
         """After token validation, read one current state and audit before disclosure."""
 
-        if type(state) not in {PendingRouteStateV2, PendingRouteStateV4, PendingRouteStateV5}:
+        if type(state) not in {PendingRouteStateV2, PendingRouteStateV4, PendingRouteStateV5, PendingRouteStateV6}:
             raise PendingRouteStateUnavailable("pending state unavailable")
-        context: OriginalGoalRoutingContextV1 | GoalSlotRoutingContextV1 | None = None
+        context: OriginalGoalRoutingContextV1 | GoalSlotRoutingContextV1 | SubjectRoutingContextV1 | None = None
         reason = "CONTEXT_UNAVAILABLE"
         with self._sessions() as session:
             _begin_immediate(session)
@@ -281,7 +283,7 @@ class SqlitePendingRouteStore:
                 self._original_context_secrets,
             )
         if (
-            {PENDING_ROUTE_STATE_V4_SCHEMA_VERSION, PENDING_ROUTE_STATE_V5_SCHEMA_VERSION}
+            {PENDING_ROUTE_STATE_V4_SCHEMA_VERSION, PENDING_ROUTE_STATE_V5_SCHEMA_VERSION, "pending-route-state.v6"}
             & {previous.schema_version, successor.schema_version}
             and previous.schema_version != successor.schema_version
             and not document_to_slots
@@ -403,7 +405,7 @@ def _mark_row_terminal(
 
 
 def _delete_original_context(session, state: PendingRouteState, *, terminal: bool = False) -> None:
-    if type(state) not in {PendingRouteStateV2, PendingRouteStateV4, PendingRouteStateV5}:
+    if type(state) not in {PendingRouteStateV2, PendingRouteStateV4, PendingRouteStateV5, PendingRouteStateV6}:
         return
     session.execute(
         delete(PendingOriginalGoalContextRow).where(
@@ -440,6 +442,8 @@ def _state(row: PendingRouteStateRow) -> PendingRouteState:
         state = PendingRouteStateV4.model_validate(payload)
     elif version == PENDING_ROUTE_STATE_V5_SCHEMA_VERSION:
         state = PendingRouteStateV5.model_validate(payload)
+    elif version == "pending-route-state.v6":
+        state = PendingRouteStateV6.model_validate(payload)
     else:
         raise PendingRouteStateUnavailable("unsupported pending state version")
     if state.state_hash != row.state_hash or state.resume_token_hash != row.resume_token_hash:

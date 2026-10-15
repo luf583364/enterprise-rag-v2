@@ -12,11 +12,18 @@ from app.domain.agent_run.goal_continuation import GoalExecutionBatchV2
 from app.domain.evidence.candidates import DocumentSupportContent
 from app.domain.evidence.decisions import AdmissionOutcome, EvidenceAdmissionPolicy
 from app.domain.evidence.freshness import FreshnessAssessment, assess_freshness
+from app.domain.evidence.freshness import (
+    DOCUMENT_CONTENT_DATE_UNREVIEWED,
+    is_undated_document_content,
+)
 from app.domain.evidence.goal_admission_context import (
     GoalDocumentAdmissionContextV1,
     GoalDocumentAdmissionContextV2,
     GoalDocumentAdmissionContextV3,
     GoalDocumentAdmissionContextV4,
+    GoalDocumentAdmissionContextV5,
+    GoalDocumentAdmissionContextV6,
+    GoalDocumentAdmissionItemV1,
 )
 from app.domain.evidence.goal_documents import GoalDocumentProcessingV1
 from app.domain.evidence.provenance import ProvenanceAssessment, assess_provenance
@@ -57,6 +64,19 @@ class GoalDocumentAdmissionDecisionV1(ContractModel):
     assessed_at: datetime
 
 
+def admits_undated_document_content(
+    decision: GoalDocumentAdmissionDecisionV1, proof: GoalDocumentAdmissionItemV1
+) -> bool:
+    return (
+        decision.outcome == "accepted_with_limitation"
+        and decision.provenance_assessment.status == "verified"
+        and decision.freshness_assessment.admission_effect == "accept_with_limitation"
+        and is_undated_document_content(proof.freshness, proof.temporal_scope)
+        and set(decision.reason_codes)
+        == {DOCUMENT_CONTENT_DATE_UNREVIEWED, "FRESHNESS_UNKNOWN_NOT_COVERED"}
+    )
+
+
 class GoalDocumentAdmissionResultV1(ContractModel):
     schema_version: Literal["goal-document-admission-result.v1"] = (
         "goal-document-admission-result.v1"
@@ -94,7 +114,9 @@ def admit_goal_document_processing(
     admission_context: GoalDocumentAdmissionContextV1
     | GoalDocumentAdmissionContextV2
     | GoalDocumentAdmissionContextV3
-    | GoalDocumentAdmissionContextV4,
+    | GoalDocumentAdmissionContextV4
+    | GoalDocumentAdmissionContextV5
+    | GoalDocumentAdmissionContextV6,
     batch: GoalExecutionBatchV1 | GoalExecutionBatchV2,
     grant: AuthorizedScopeGrantV3,
     route: RoutePlanV3,

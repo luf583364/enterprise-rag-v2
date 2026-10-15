@@ -1,112 +1,96 @@
-import { h } from "vue";
+﻿import { h } from "vue";
 import { renderToString } from "vue/server-renderer";
 import { describe, expect, it } from "vitest";
-
 import CitationBadges from "./CitationBadges.vue";
+import SourceCapsule from "./SourceCapsule.vue";
+import RelatedConceptRow from "./RelatedConceptRow.vue";
 import type { CitationItem } from "@/types/events";
 
 function citation(page: number, overrides: Partial<CitationItem> = {}): CitationItem {
-  return {
-    citation_id: `c${page}`,
-    source_type: "chunk",
-    file_name: "2503282024年全球碳纤维复合材料市场报告.pdf",
-    page,
-    ...overrides,
-  };
+  return { citation_id: `c${page}`, source_type: "chunk", file_name: "员工考勤管理办法（2025年修订正式版）.pdf", page, ...overrides };
 }
 
-describe("CitationBadges", () => {
-  it("delays citation visibility until the streamed answer settles", async () => {
-    const source = await import("./CitationBadges.vue?raw");
-    expect(source.default).toContain("animation: citation-reveal 150ms ease-out 110ms both");
-    expect(source.default).toContain("@media (prefers-reduced-motion: reduce)");
+describe("compact answer sources", () => {
+  it.each([0, 1, 2])("folds sources to the available limit %s without changing the originals", async limit => {
+    const citations = [citation(1), citation(2, { file_name: "图片.png" }), citation(3, { file_name: "合同.docx" })];
+    const html = await renderToString(h(CitationBadges, { citations, limit }));
+    expect(html).toContain(`+${3 - limit}`);
+    expect(html).not.toContain("合同.docx");
+    if (limit === 0) expect(html).not.toContain("员工考勤管理办法");
+    expect(citations).toHaveLength(3);
+  });
+  it("renders no empty source or concept region", async () => {
+    expect(await renderToString(h(CitationBadges, { citations: [] }))).not.toContain("citation-badges");
+    expect(await renderToString(h(RelatedConceptRow))).not.toContain("related-concepts");
   });
 
-  it("provides pointer and keyboard preview events without changing the click action", async () => {
-    const source = await import("./CitationBadges.vue?raw");
-
-    expect(source.default).toContain("previewSource: [citation: CitationItem | null]");
-    expect(source.default).toContain("@mouseenter=\"emit('previewSource', group.first)\"");
-    expect(source.default).toContain("@focus=\"emit('previewSource', group.first)\"");
-    expect(source.default).toContain("@mouseleave=\"emit('previewSource', null)\"");
-    expect(source.default).toContain("@blur=\"emit('previewSource', null)\"");
-  });
-
-  it("caps a single source's page list instead of listing every page", async () => {
-    const citations = Array.from({ length: 26 }, (_, index) => citation(index + 1));
-
+  it("keeps the original filename and all page identities without rendering excerpts", async () => {
+    const citations = Array.from({ length: 26 }, (_, i) => citation(i + 1, { preview_text: "完整证据保留于引用详情" }));
+    const before = JSON.stringify(citations);
     const html = await renderToString(h(CitationBadges, { citations }));
-    const visiblePages = html.match(/<small[^>]*>([^<]*)<\/small>/)?.[1];
-
+    expect(html.match(/class="source-capsule"/g)).toHaveLength(1);
+    expect(html).toContain('data-source-kind="pdf"');
+    expect(html).toContain(citations[0].file_name);
     expect(html).toContain("26 条引用");
-    // Only the first 4 pages are rendered inline, followed by a count suffix —
-    // not all 26 "p.N" labels concatenated into one unbounded pill. The full
-    // list still lives in the title attribute for hover, so scope this
-    // assertion to the visible <small> text rather than the whole markup.
-    expect(visiblePages).toBe("p.1 / p.2 / p.3 / p.4 等26页");
-    expect(visiblePages).not.toContain("p.5");
-    // The hover tooltip keeps the complete, uncapped list.
-    expect(html).toContain('title="2503282024年全球碳纤维复合材料市场报告.pdf · p.1 / p.2');
-    expect(html).toContain('p.26"');
+    expect(html).toContain("25、26 页");
+    expect(html).not.toContain("完整证据保留于引用详情");
+    expect(JSON.stringify(citations)).toBe(before);
   });
 
-  it("leaves short page lists untouched", async () => {
-    const citations = [citation(3), citation(7)];
-
+  it("shows two sources and a +N control by default", async () => {
+    const citations = [citation(1), citation(2, { file_name: "考勤6.png" }), citation(3, { file_name: "附件.docx" }), citation(4, { file_name: "明细.xlsx" })];
     const html = await renderToString(h(CitationBadges, { citations }));
-
-    expect(html).toContain("p.3 / p.7");
-    expect(html).not.toContain("等");
+    expect(html).toContain("考勤6.png");
+    expect(html).toContain("+2");
+    expect(html).toContain('aria-expanded="false"');
+    expect(html).not.toContain("附件.docx");
+    expect(html).not.toContain("明细.xlsx");
+    expect(html).toContain('data-source-kind="image"');
   });
 
-  it("groups distinct sources into separate badges", async () => {
-    const citations = [
-      citation(1),
-      citation(2),
-      citation(1, { citation_id: "d1", file_name: "另一份文档.pdf" }),
-    ];
-
-    const html = await renderToString(h(CitationBadges, { citations }));
-
-    expect(html).toContain("2503282024年全球碳纤维复合材料市场报告.pdf");
-    expect(html).toContain("另一份文档.pdf");
-  });
-
-  it("renders public web title, summary and a safe explicit link", async () => {
-    const html = await renderToString(
-      h(CitationBadges, {
-        citations: [
-          citation(1, {
-            source_type: "public_web",
-            file_name: "Python 官方文档",
-            source_span: "https://docs.python.org/3/",
-            preview_text: "Python documentation.",
-          }),
-        ],
-      }),
-    );
-
-    expect(html).toContain("Python 官方文档");
-    expect(html).toContain("Python documentation.");
+  it("links only actual safe web citations, with the real hostname", async () => {
+    const html = await renderToString(h(CitationBadges, { citations: [citation(1, {
+      source_type: "public_web", file_name: "Python 官方文档", source_span: "https://docs.python.org/3/", preview_text: "摘要不再占用胶囊空间",
+    })] }));
     expect(html).toContain('href="https://docs.python.org/3/"');
-    expect(html).toContain('target="_blank"');
     expect(html).toContain('rel="noopener noreferrer"');
-    expect(html).toContain("打开网页");
+    expect(html).toContain('target="_blank"');
+    expect(html).toContain("docs.python.org");
+    expect(html).not.toContain("摘要不再占用胶囊空间");
+    for (const source_span of ["javascript:alert(1)", "http://example.com", "https://user:secret@example.com", null]) {
+      const unsafe = await renderToString(h(CitationBadges, { citations: [citation(2, { source_type: "public_web", source_span })] }));
+      expect(unsafe).not.toContain("href=");
+      expect(unsafe).toContain('aria-disabled="true"');
+    }
+  });
 
-    const unsafe = await renderToString(
-      h(CitationBadges, {
-        citations: [
-          citation(2, {
-            source_type: "public_web",
-            file_name: "不安全来源",
-            source_span: "javascript:alert(1)",
-            preview_text: "仅展示文本。",
-          }),
-        ],
-      }),
-    );
-    expect(unsafe).toContain("不安全来源");
-    expect(unsafe).not.toContain("href=");
-    expect(unsafe).not.toContain("打开网页");
+  it("never turns business storage metadata into filenames or tooltip content", async () => {
+    const html = await renderToString(h(CitationBadges, { citations: [citation(1, {
+      source_type: "db_row", file_name: "private.schema.table", table_id: "private.schema.table",
+      source_span: "SELECT secret FROM private.schema.table", preview_text: "credential=private-secret",
+    })], dataAsOf: "2026-10-14", periodLabel: "2025年", metricLabels: ["销售总额"] }));
+    expect(html).toContain('data-source-kind="data"');
+    expect(html).toContain('data-source-kind="metric"');
+    expect(html).toContain("业务数据");
+    expect(html).toContain("销售总额");
+    expect(html).toContain("2025年");
+    expect(html).toContain("2026-10-14");
+    for (const hidden of ["private.schema.table", "SELECT", "private-secret", "db_row"]) expect(html).not.toContain(hidden);
+    expect(await renderToString(h(CitationBadges, { citations: [], metricLabels: ["不能伪造依据"] }))).not.toContain("不能伪造依据");
+  });
+
+  it("keeps concepts as optional next-question buttons, separate from citations", async () => {
+    const html = await renderToString(h(RelatedConceptRow, { concepts: [{ label: "惯性", prompt: "解释惯性" }] }));
+    expect(html).toContain("相关概念");
+    expect(html).toContain("惯性");
+    expect(html).not.toContain("citation");
+    expect(html).not.toContain("<svg");
+  });
+
+  it("also validates direct capsule URLs and escapes untrusted labels", async () => {
+    const html = await renderToString(h(SourceCapsule, { label: "<img src=x onerror=alert(1)>", href: "javascript:alert(1)", kind: "web" }));
+    expect(html).not.toContain("href=");
+    expect(html).not.toContain("<img");
+    expect(html).toContain("&lt;img");
   });
 });

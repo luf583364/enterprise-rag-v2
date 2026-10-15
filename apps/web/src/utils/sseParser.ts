@@ -456,6 +456,14 @@ function validateRouteClarification(event: Extract<ChatEvent, { type: "route" }>
   ) {
     throw new SseContractError("Invalid route clarification credential");
   }
+  const choice = clarification.subject_choice;
+  if (choice != null && (
+    choice.schema_version !== "subject-choice.v1" || typeof choice.question !== "string" || !choice.question.trim() ||
+    !Array.isArray(choice.options) || choice.options.length > 16 ||
+    choice.options.some(o => !o || typeof o.option_id !== "string" || !o.option_id || typeof o.label !== "string" || !o.label.trim() || o.label.length > 256) ||
+    new Set(choice.options.map(o => o.option_id)).size !== choice.options.length ||
+    (choice.all_option_id != null && (typeof choice.all_option_id !== "string" || !choice.all_option_id || choice.options.length < 2 || choice.options.some(o => o.option_id === choice.all_option_id)))
+  )) throw new SseContractError("Invalid subject choice");
 }
 
 function validateTablePresentation(event: Extract<ChatEvent, { type: "table" }>): void {

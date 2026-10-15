@@ -697,10 +697,13 @@ class SQLiteNetworkPolicyStore:
                         or admission.source.version != row.source_version
                         or admission.session_id != session_id
                         or admission.request_id != row.request_id
-                        or admission.network_binding_revision != binding.revision
-                        or admission.recipient_set_hash != binding.recipient_set_hash
                     ):
                         raise NetworkPolicyStoreError("egress_source_denied")
+                    if (
+                        admission.network_binding_revision != binding.revision
+                        or admission.recipient_set_hash != binding.recipient_set_hash
+                    ):
+                        raise NetworkPolicyStoreError("network_context_changed")
                     result.append(admission)
                     if len(result) > 1000:
                         raise NetworkPolicyStoreError("egress_source_denied")

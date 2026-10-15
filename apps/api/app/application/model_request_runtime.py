@@ -7,6 +7,7 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from typing import TYPE_CHECKING
 from uuid import uuid4
+import logging
 
 from pydantic import Field, SecretStr
 
@@ -48,6 +49,7 @@ _MODEL_UNAVAILABLE = (
     ModelAccessSecretUnavailable,
     ModelAccessStoreError,
 )
+logger = logging.getLogger(__name__)
 
 
 class ModelCallSources(ModelAccessDTO):
@@ -164,7 +166,17 @@ class ModelRequestRuntime:
                 max_input_bytes=5_242_880,
                 deadline=deadline,
             )
-            self.network.authorize_call(call, source_authorizations=source_authorizations)
+            try:
+                self.network.authorize_call(call, source_authorizations=source_authorizations)
+            except NetworkPolicyError as exc:
+                logger.info(
+                    "model authorization request_id=%s purpose=%s sources=%s outcome=%s",
+                    self.context.request_id,
+                    purpose,
+                    len(trusted.input_sources),
+                    exc.code,
+                )
+                raise
 
         def secret() -> str | None:
             try:

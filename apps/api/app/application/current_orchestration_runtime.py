@@ -79,6 +79,10 @@ class CurrentOrchestrationRuntime:
         goal_continuations: GoalContinuationStore | None = None,
         business_date_reader: GoalBusinessDateReader | None = None,
         topic_review_reader: GoalTopicReviewReader | None = None,
+        knowledge_undated_content_v1: bool = False,
+        record_range_lookup_v1: bool = False,
+        knowledge_content_topic_match_v1: bool = False,
+        subject_clarification_v1: bool = False,
     ) -> None:
         if replay_ttl_seconds <= 0 or replay_max_entries <= 0:
             raise ValueError("replay TTL and capacity must be positive")
@@ -105,6 +109,10 @@ class CurrentOrchestrationRuntime:
         self._goal_continuations = goal_continuations
         self._business_date_reader = business_date_reader
         self._topic_review_reader = topic_review_reader
+        self._knowledge_undated_content_v1 = knowledge_undated_content_v1
+        self._record_range_lookup_v1 = record_range_lookup_v1
+        self._knowledge_content_topic_match_v1 = knowledge_content_topic_match_v1
+        self._subject_clarification_v1 = subject_clarification_v1
         self._goal_replay: dict[str, tuple[str, datetime, GoalExecutionOutcomeV1]] = {}
 
     async def execute_goal_handoff(
@@ -304,6 +312,10 @@ class CurrentOrchestrationRuntime:
                         connector_version=binding.document_connector_version or "",
                         business_date_reader=self._business_date_reader,
                         topic_review_reader=self._topic_review_reader,
+                        knowledge_undated_content_v1=self._knowledge_undated_content_v1,
+                        record_range_lookup_v1=self._record_range_lookup_v1,
+                        knowledge_content_topic_match_v1=self._knowledge_content_topic_match_v1,
+                        subject_clarification_v1=self._subject_clarification_v1,
                         **(
                             {"original_checkpoint": checkpoint}
                             if isinstance(batch, GoalExecutionBatchV2)
@@ -329,6 +341,8 @@ class CurrentOrchestrationRuntime:
                             )
                         )
                 self._assert_goal_active(context, token)
+                from app.domain.agent_run.subject_name_proposals import propose_subject_names
+
                 result = GoalExecutionOutcomeV1(
                     compilation,
                     batch,
@@ -337,6 +351,7 @@ class CurrentOrchestrationRuntime:
                     checkpoint,
                     admission_context,
                     tuple(revision_receipts),
+                    propose_subject_names(batch) if self._subject_clarification_v1 else (),
                 )
                 if len(self._goal_replay) >= self._replay_max_entries:
                     self._goal_replay.pop(

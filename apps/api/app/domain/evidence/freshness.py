@@ -8,6 +8,7 @@ from typing import Literal
 from pydantic import Field, field_validator, model_validator
 
 from app.domain.evidence.candidates import EvidenceCandidate, EvidenceCandidateKind
+from app.domain.agent_run.execution_result import Freshness, TemporalScope
 from app.domain.query_routing.hashing import canonical_sha256
 from app.domain.query_routing.query_envelope import ContractId, ContractModel, NonEmptyStr
 
@@ -15,6 +16,17 @@ FRESHNESS_ASSESSMENT_SCHEMA_VERSION = "evidence-freshness-assessment.v1"
 FRESHNESS_POLICY_SCHEMA_VERSION = "evidence-freshness-policy.v1"
 
 AdmissionEffect = Literal["accept", "accept_with_limitation", "reject"]
+
+DOCUMENT_CONTENT_DATE_UNREVIEWED = "DOCUMENT_CONTENT_DATE_UNREVIEWED"
+
+
+def is_undated_document_content(freshness: Freshness, temporal: TemporalScope) -> bool:
+    """Only the server-bound content-only exception; never a known business date."""
+    return (
+        freshness.status == "unknown"
+        and freshness.reason_code == DOCUMENT_CONTENT_DATE_UNREVIEWED
+        and temporal == TemporalScope()
+    )
 
 
 class FreshnessRule(ContractModel):

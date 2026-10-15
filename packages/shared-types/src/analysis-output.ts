@@ -140,3 +140,16 @@ export interface AnalysisOutputProjectionV1 {
     | "refuse";
   reason_codes: string[];
 }
+
+
+/** Internal Goal Analysis v3 status. Not a new SSE event or an authorization grant. */
+export interface SubjectFactResultV1 {
+  subject_id: string;
+  display_label: string;
+  outcome: "verified" | "insufficient";
+  verified_claim_ids: string[];
+  reason_codes: string[];
+}
+
+export type GoalFactAnalysisOutcomeV3 = "verified" | "partial" | "insufficient" | "refused" | "failed";
+export type GoalFactDeliveryOutcomeV3 = "ready" | "partial" | "insufficient" | "refused" | "failed";

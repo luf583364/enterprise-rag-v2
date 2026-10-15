@@ -1,7 +1,9 @@
 """Validate a fully governed Goal Evidence handoff without starting Analysis."""
 
 from datetime import datetime
+from collections.abc import Mapping
 
+from app.domain.analytics.time_model import TimeRange
 from app.application.analysis_directive_service import AnalysisDirectiveService
 from app.application.claim_verifier_v2 import exact_document_excerpt_supported
 from app.domain.agent_run.analysis import AnalysisBudget
@@ -42,6 +44,7 @@ def build_goal_analysis_request(
     budget: AnalysisBudget,
     *,
     handoff_at: datetime,
+    record_time_scopes: Mapping[str, TimeRange | None] | None = None,
 ) -> GoalAnalysisRequestV1:
     route = RoutePlanV3.model_validate(route.model_dump(mode="json"))
     grant = AuthorizedScopeGrantV3.model_validate(grant.model_dump(mode="json"))
@@ -65,7 +68,9 @@ def build_goal_analysis_request(
     directives = AnalysisDirectiveService()
     entries = []
     for goal in sorted(route.goals, key=lambda item: item.ordinal):
-        built = directives.build_for_knowledge_goal_v3(route, goal.requirement_id)
+        built = directives.build_for_knowledge_goal_v3(
+            route, goal.requirement_id, record_time_scope=(record_time_scopes or {}).get(goal.goal_id)
+        )
         entries.append(
             GoalAnalysisEntryV1(
                 goal=goal,
@@ -175,6 +180,7 @@ def build_goal_analysis_request_v3(
     budget: AnalysisBudget,
     *,
     handoff_at: datetime,
+    record_time_scopes: Mapping[str, TimeRange | None] | None = None,
 ) -> GoalAnalysisRequestV3:
     return _build_goal_analysis_request_v3(
         route,
@@ -185,6 +191,7 @@ def build_goal_analysis_request_v3(
         handoff_at=handoff_at,
         request_type=GoalAnalysisRequestV3,
         view_type=GoalDocumentEvidenceViewV3,
+        record_time_scopes=record_time_scopes,
     )
 
 
@@ -196,6 +203,7 @@ def build_goal_analysis_request_v4(
     budget: AnalysisBudget,
     *,
     handoff_at: datetime,
+    record_time_scopes: Mapping[str, TimeRange | None] | None = None,
 ) -> GoalAnalysisRequestV4:
     return _build_goal_analysis_request_v3(
         route,
@@ -206,11 +214,13 @@ def build_goal_analysis_request_v4(
         handoff_at=handoff_at,
         request_type=GoalAnalysisRequestV4,
         view_type=GoalDocumentEvidenceViewV4,
+        record_time_scopes=record_time_scopes,
     )
 
 
 def _build_goal_analysis_request_v3(
-    route, grant, status, view, budget, *, handoff_at, request_type, view_type
+    route, grant, status, view, budget, *, handoff_at, request_type, view_type,
+    record_time_scopes: Mapping[str, TimeRange | None] | None = None,
 ):
     if type(route) not in {RoutePlanV3, RoutePlanV4, RoutePlanV5}:
         raise ValueError("GOAL_ANALYSIS_ROUTE_VERSION_UNSUPPORTED")
@@ -236,7 +246,9 @@ def _build_goal_analysis_request_v3(
     for goal in sorted(route.goals, key=lambda item: item.ordinal):
         if goal.goal_id not in view.eligible_goal_ids:
             continue
-        built = directives.build_for_knowledge_goal_v3(route, goal.requirement_id)
+        built = directives.build_for_knowledge_goal_v3(
+            route, goal.requirement_id, record_time_scope=(record_time_scopes or {}).get(goal.goal_id)
+        )
         entries.append(
             GoalAnalysisEntryV1(goal=goal, directive=built.directive, decision=built.decision)
         )

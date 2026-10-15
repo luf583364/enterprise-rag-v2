@@ -321,6 +321,17 @@ def validate_query_routing_runtime_dependencies(
                 "automatic record source binding missing dependencies: " + ",".join(missing)
             )
 
+    if flags.record_range_lookup_v1:
+        dependencies = {
+            "multi_goal_route_entry_v1": flags.multi_goal_route_entry_v1,
+            "multi_goal_execution_v1": flags.multi_goal_execution_v1,
+            "pending_route_state": flags.pending_route_state,
+            "automatic_record_source_binding_v1": flags.automatic_record_source_binding_v1,
+        }
+        missing = sorted(name for name, enabled in dependencies.items() if not enabled)
+        if missing:
+            raise RuntimeError("record range lookup missing dependencies: " + ",".join(missing))
+
     if flags.knowledge_base_snapshot_pinning:
         if persistence_backend != "sqlite":
             raise RuntimeError("knowledge base snapshot pinning requires SQLite persistence")
@@ -1266,6 +1277,7 @@ class Container:
             automatic_record_source_binding_enabled=(
                 settings.flags.automatic_record_source_binding_v1
             ),
+            record_range_lookup_enabled=settings.flags.record_range_lookup_v1,
             registered_record_query_types=frozenset(
                 item.query_type for item in self.query_catalog.all()
             ),
@@ -1326,6 +1338,7 @@ class Container:
                 document_available=self.document_available,
                 multi_goal_execution_enabled=settings.flags.multi_goal_execution_v1,
                 goal_continuation_references=self.goal_continuation_store,
+                subject_clarification_v1=settings.flags.subject_clarification_v1,
             )
         self.authorized_resource_routing_service = None
         self.knowledge_base_semantic_selector = None
@@ -1402,6 +1415,7 @@ class Container:
                     legacy_hybrid_enabled=not settings.flags.enterprise_resource_authorization_v1,
                     knowledge_record_enabled=settings.flags.governed_knowledge_record_composite_v1,
                     multi_goal_order_lookup_enabled=settings.flags.multi_goal_order_lookup_v1,
+                    record_range_lookup_enabled=settings.flags.record_range_lookup_v1,
                     document_full_text_goal_enabled=settings.flags.kb_document_full_text_goal_v1,
                 )
         self.question_decomposer = build_question_decomposer(settings, app_config)
@@ -1695,6 +1709,7 @@ class Container:
                     knowledge_execution_tool,
                     snapshots=self.authorized_knowledge_base_snapshot_service,
                     registry=self.scope_registry_provider,
+                    record_range_lookup_enabled=settings.flags.record_range_lookup_v1,
                 ),
             )
             if settings.flags.multi_goal_order_lookup_v1:
@@ -1763,8 +1778,14 @@ class Container:
 
             self.goal_orchestration_runtime = CurrentOrchestrationRuntime(
                 self.plan_executor,
+                subject_clarification_v1=settings.flags.subject_clarification_v1,
+                knowledge_undated_content_v1=settings.flags.knowledge_undated_content_v1,
+                record_range_lookup_v1=settings.flags.record_range_lookup_v1,
+                knowledge_content_topic_match_v1=settings.flags.knowledge_content_topic_match_v1,
                 goal_resolver=self.goal_execution_resolver,
-                goal_validator=MultiGoalRoutePlanValidator(self.goal_registry),
+                goal_validator=MultiGoalRoutePlanValidator(
+                    self.goal_registry, record_range_lookup_enabled=settings.flags.record_range_lookup_v1
+                ),
                 goal_continuations=self.goal_continuation_store,
                 business_date_reader=(
                     self.knowledge_base_business_date_review_store
@@ -1887,9 +1908,11 @@ class Container:
             knowledge_completion = build_knowledge_semantic_completion(settings, app_config)
             if knowledge_completion is None:
                 raise RuntimeError("knowledge semantic Analysis provider is unavailable")
-            knowledge_strategy = KnowledgeQuestionAnswerStrategy(knowledge_completion)
+            knowledge_strategy = KnowledgeQuestionAnswerStrategy(knowledge_completion,
+                subject_clarification_v1=settings.flags.subject_clarification_v1)
             self.goal_knowledge_strategy = knowledge_strategy
-            self.goal_knowledge_verifier = KnowledgeSemanticEntailmentVerifier(knowledge_completion)
+            self.goal_knowledge_verifier = KnowledgeSemanticEntailmentVerifier(knowledge_completion,
+                subject_clarification_v1=settings.flags.subject_clarification_v1)
             self.goal_analysis_budget = AnalysisBudget(
                 max_claims=256,
                 max_comparison_cells=4096,

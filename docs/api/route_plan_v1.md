@@ -515,6 +515,43 @@ router as authoritative.
 
 ## Related contracts
 
+### Subject clarification continuation (2026-10-14)
+
+Owner-approved extension: `docs/decisions/2026-10-13-subject-clarification-continuation-v1.md`.
+`FF_V2_SUBJECT_CLARIFICATION_V1` defaults off. Evidence may return a sealed
+`subject-clarification-evidence.v1` after authorized retrieval. Query Routing
+opens `pending-route-state.v6` in the existing store; encrypted original context
+retains the original Goal/Requirement, scope ceiling and candidate provenance.
+V1–V5 retain their original semantics; V5 document selection is not company selection.
+
+`RouteClarificationEvent.subject_choice?` is `subject-choice.v1`:
+`question`, `options[{option_id,label}]` (at most 16), optional `all_option_id`
+(only when at least two candidates exist). An empty options list requests a
+full name without inventing candidates. SSE and non-stream responses share this view.
+`PendingRouteResume.selected_option_id?` is an opaque selection, never authority.
+The server rechecks identity/session, token, TTL, revision, network binding,
+encrypted proof and current grant before CAS consumption and a fresh plan.
+Known full-name text and option clicks resolve identically; all-selection changes
+only the selected Goal's subject mentions, retaining the original factual requirement.
+
+Ambiguous replies rotate credentials within the original TTL/attempt budget.
+Independent questions close old pending state. Disabling the flag rejects old V6
+continuations explicitly and restores prior evidence refusal; it does not silently
+reinterpret a selection. No raw candidate body or resume token belongs in ordinary logs.
+Subject selection is not fact verification: missing facts, conflicts, time limitations,
+permission refusal and existing partial-delivery policy remain enforced downstream.
+
 - `docs/api/query_envelope_v1.md`
 - `docs/decisions/2026-07-26-five-layer-runtime-delivery-boundary-v1.md`（当前五层架构权威）
 - `docs/decisions/2026-07-20-four-layer-ragflow-capability-alignment.md`（历史基础；层级与 Delivery 归属已被取代）
+
+## 主体续答入口补充（2026-10-14）
+
+有效 V6 的手动回复先校验既有 pending 权限与版本，再在当前消息来源范围内判断补充主体/不完整补充/其他问题。
+前两种生成既有 QueryPlan，省去普通历史依赖预检；其他问题继续原历史选择。模型不可决定主体事实、授权或范围。
+预检不消费 pending，原路由恢复时重验并 CAS 消费。路由前错误不能让客户端删除尚未消费的续答凭据。
+无公开合同字段变更；模型异常仍为显式失败，不当作用户已确认或主体不完整。
+主体回复分类规范输出为只有 `kind` 字段的对象，值仅限 `subject`、`incomplete`、`other`。
+兼容同一闭集的完整 JSON 字符串/裸枚举及单层代码围栏；拒绝额外字段、解释文本、未知值或截断输出。
+失败通过既有 ErrorEvent 返回 `QUERY_SUBJECT_REPLY_SELECTION_UNAVAILABLE`，随后 Done；
+与普通历史预检 `QUERY_HISTORY_SELECTION_UNAVAILABLE` 区分，pending 不被消费。

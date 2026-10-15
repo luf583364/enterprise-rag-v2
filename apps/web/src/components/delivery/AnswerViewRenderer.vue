@@ -15,6 +15,7 @@ import {
 } from "@/api/reportExport";
 import { useAuthStore } from "@/stores/auth";
 import { resolveDeliveryBlockComponent } from "./blockRegistry";
+import { citationPresentation } from "./citationPresentation";
 import type { SourceCitation } from "@/utils/citationSources";
 import type {
   AnswerBlockV1,
@@ -30,11 +31,15 @@ const props = withDefaults(
     viewModel?: AnswerViewModel | null;
     state?: RendererState;
     errorMessage?: string;
+    compactSources?: boolean;
+    externalSources?: boolean;
   }>(),
   {
     viewModel: null,
     state: "ready",
     errorMessage: "",
+    compactSources: false,
+    externalSources: false,
   },
 );
 const emit = defineEmits<{ action: [action: DeliveryActionV1]; openSource: [citation: SourceCitation] }>();
@@ -51,6 +56,8 @@ const inlineReportSummary = computed(() =>
     ? (props.viewModel.report_summary ?? null)
     : null,
 );
+const bodyBlocks = computed(() => props.externalSources
+  ? orderedBlocks.value.filter(block => block.kind !== "citations") : orderedBlocks.value);
 const isAttachmentDocument = computed(
   () =>
     props.viewModel?.schema_version === "answer-view-model.v1" &&
@@ -88,7 +95,10 @@ function renderableBlockKind(block: AnswerBlockV1 | AnswerBlockV2): unknown {
 }
 
 function documentBlockProps(block: AnswerBlockV1 | AnswerBlockV2) {
-  if (!isAttachmentDocument.value) return {};
+  const sourceProps = block.kind === "citations" ? {
+    compact: props.compactSources, ...(props.viewModel ? citationPresentation(props.viewModel) : {}),
+  } : {};
+  if (!isAttachmentDocument.value) return sourceProps;
   const prior = orderedBlocks.value.slice(0, orderedBlocks.value.findIndex((item) => item.block_id === block.block_id));
   const findingCount = prior.reduce((count, item) => {
     if (item.kind === "data_table" && item.binding.claim_ids.length) return count + 1;
@@ -104,7 +114,14 @@ function documentBlockProps(block: AnswerBlockV1 | AnswerBlockV2) {
     const actionsStarted = prior.some((item) => item.kind === "key_findings" && item.items.every((finding) => finding.statement_kind === "recommendation"));
     return { documentMode: true, actionGroup, findingStart: isCore ? findingCount + 1 : 1, continuation: isCore ? findingCount > 0 : actionGroup && actionsStarted };
   }
-  return ["summary", "limitations", "refusal", "citations"].includes(block.kind) ? { documentMode: true } : {};
+  return ["summary", "limitations", "refusal", "citations"].includes(block.kind) ? { documentMode: true, ...sourceProps } : {};
+}
+
+function isDisclosure(block: AnswerBlockV1 | AnswerBlockV2): boolean {
+  return isAttachmentDocument.value && (
+    (block.kind === "summary" && block.label === "文件概览") ||
+    (block.visibility === "details" && ["summary", "key_findings", "data_table"].includes(block.kind))
+  );
 }
 
 async function handleAction(action: DeliveryActionV1): Promise<void> {
@@ -212,12 +229,12 @@ async function waitForArtifact(
         </div>
       </header>
 
-      <aside v-if="viewModel.status === 'partial' && !isAttachmentDocument" class="delivery-notice is-partial" role="status">
+      <aside v-if="viewModel.status === 'partial'" class="delivery-notice is-partial" role="status">
         <ShieldAlert :size="17" />
         当前结果只覆盖已验证证据，未覆盖部分已在“限制说明”中列出。
       </aside>
       <aside
-        v-else-if="viewModel.status === 'failed' && !isAttachmentDocument"
+        v-else-if="viewModel.status === 'failed'"
         class="delivery-notice is-failed"
         role="alert"
       >
@@ -256,17 +273,20 @@ async function waitForArtifact(
       </section>
 
       <div class="block-stack">
-        <component
-          :is="resolveDeliveryBlockComponent(renderableBlockKind(block), viewModel.schema_version)"
-          v-for="block in orderedBlocks"
-          :key="block.block_id"
-          :block="block"
-          :schema-version="viewModel.schema_version"
-          :citations="viewModel.citations"
-          v-bind="documentBlockProps(block)"
-          @action="handleAction($event)"
-          @open-source="emit('openSource', $event)"
-        />
+        <component :is="isDisclosure(block) ? 'details' : 'div'"
+          v-for="block in bodyBlocks" :key="block.block_id" class="delivery-section"
+          :class="{ 'document-disclosure': isDisclosure(block), 'delivery-section--sources': compactSources && block.kind === 'citations' }">
+          <summary v-if="isDisclosure(block)">{{ block.label || "查看详情" }}</summary>
+          <component
+            :is="resolveDeliveryBlockComponent(renderableBlockKind(block), viewModel.schema_version)"
+            :block="block"
+            :schema-version="viewModel.schema_version"
+            :citations="viewModel.citations"
+            v-bind="documentBlockProps(block)"
+            @action="handleAction($event)"
+            @open-source="emit('openSource', $event)"
+          />
+        </component>
       </div>
       <footer v-if="isAttachmentDocument && (viewModel.status !== 'ready' || dataAsOf)" class="document-status" :role="viewModel.status === 'failed' ? 'alert' : 'status'">
         <span v-if="viewModel.status !== 'ready'" :class="`status-${viewModel.status}`">{{ statusLabel }}</span>
@@ -448,10 +468,19 @@ async function waitForArtifact(
 }
 
 .is-document .block-stack {
-  gap: var(--sp-6);
+  gap: 24px;
   font-size: 15px;
   line-height: 1.78;
 }
+
+.delivery-section { min-width: 0; }
+.is-document .delivery-section + .delivery-section--sources { margin-top: -24px; }
+.document-disclosure { border-block: 1px solid var(--c-border); padding: 12px 0; }
+.document-disclosure > summary { cursor: pointer; color: var(--c-text-sub); font-size: 13px; font-weight: 600; }
+.document-disclosure > summary:focus-visible { outline: 2px solid var(--c-brand); outline-offset: 4px; }
+.document-disclosure[open] > summary { margin-bottom: 16px; }
+.document-disclosure :deep(.narrative-block > h2) { display: none; }
+.is-document .delivery-notice { font-size: 12px; padding: 9px 12px; margin-bottom: 20px; }
 
 .report-action-status {
   margin: 10px 0 0;

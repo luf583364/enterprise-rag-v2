@@ -37,6 +37,7 @@ from app.domain.query_routing.pending_state import (
     PendingRouteStateV2,
     PendingRouteStateV4,
     PendingRouteStateV5,
+    PendingRouteStateV6,
     hash_authorized_document_id,
     hash_resume_token,
 )
@@ -254,6 +255,10 @@ def document_subject_source_hash(
 class MultiGoalRoutePlanValidator(RoutePlanValidator):
     """Explicit source-backed v3 validator; the old entry point stays closed."""
 
+    def __init__(self, registry, *, record_range_lookup_enabled: bool = False):
+        super().__init__(registry)
+        self._record_range_lookup_enabled = record_range_lookup_enabled
+
     def validate_v3(
         self,
         candidate: RoutePlanV3 | Mapping[str, Any],
@@ -462,6 +467,9 @@ class MultiGoalRoutePlanValidator(RoutePlanValidator):
             )
         if previous_pending_state is not None:
             previous_type = (
+                PendingRouteStateV6
+                if type(previous_pending_state) is PendingRouteStateV6
+                else
                 PendingRouteStateV5
                 if type(previous_pending_state) is PendingRouteStateV5
                 else PendingRouteStateV4
@@ -494,6 +502,13 @@ class MultiGoalRoutePlanValidator(RoutePlanValidator):
             raise RoutePlanValidationError(
                 "PENDING_STATE_MISMATCH", path="lineage", detail="transition required"
             )
+        if type(previous_pending_state) is PendingRouteStateV6:
+            if transition is None or transition.subject_selection is None:
+                raise ValueError("subject selection proof missing")
+            transition.subject_selection.require(state=previous_pending_state,
+                resolved=resolved, packet=packet, grant=grant)
+            from app.application.route_clarification_service import _require_goal_scope_ceiling
+            _require_goal_scope_ceiling(transition.subject_selection.context, grant)
         if transition is not None and (
             transition.grant != grant
             or (transition.pending.state if transition.pending is not None else None)
@@ -628,7 +643,10 @@ class MultiGoalRoutePlanValidator(RoutePlanValidator):
                 or clarification.attempt != pending_state.attempt
                 or clarification.max_attempts != pending_state.max_attempts
                 or clarification.expires_at != pending_state.expires_at
-                or clarification.safe_question != goal_slot_question(pending_state)
+                or clarification.safe_question != goal_slot_question(
+                    pending_state,
+                    time_reply=envelope.query_input.raw_query if self._record_range_lookup_enabled else None,
+                )
                 or clarification.safe_options
                 or hash_resume_token(clarification.resume_token) != pending_state.resume_token_hash
             ):
@@ -939,7 +957,21 @@ class MultiGoalRoutePlanValidator(RoutePlanValidator):
                 raise RoutePlanValidationError(
                     "UNREGISTERED_GOAL_TYPE", path=f"{path}.goal_type", detail=goal.goal_type
                 ) from exc
-            self._validate_goal_definition(goal, definition, path=path)
+            from app.domain.query_routing.scope_grant import has_goal_file_record_binding
+            file_record = has_goal_file_record_binding(goal.goal_type, instance)
+            if file_record and not self._record_range_lookup_enabled:
+                raise RoutePlanValidationError(
+                    "STRUCTURED_FILE_BINDING_UNAVAILABLE", path=path, detail="file records disabled"
+                )
+            self._validate_goal_definition(
+                goal, definition, path=path, structured_file_lookup=file_record
+            )
+            if self._record_range_lookup_enabled and goal.goal_type == "business.order.lookup" and local.record_query_type == "order_by_brand" and (
+                local.time_scope is None and "time_scope" not in local.missing_requirements
+            ):
+                raise RoutePlanValidationError(
+                    "BLOCKING_SLOT_UNRESOLVED", path=path, detail="record range time missing"
+                )
             unresolved = _unresolved_blocking_slots(goal, definition)
             if unresolved and (
                 pending_goal is None or not unresolved.issubset(pending_goal.missing_requirements)

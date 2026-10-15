@@ -136,6 +136,8 @@ describe("DialogueView delayed submission lifecycle", () => {
       createSession: vi.fn(),
     });
     dependencies.dialogue = reactive({
+      draft: "",
+      runningSessionIds: [],
       messages: [],
       inputLocked: false,
       isStreaming: false,
@@ -221,6 +223,29 @@ describe("DialogueView delayed submission lifecycle", () => {
 
     expect(dialogue.createConversation).toHaveBeenCalledWith("cloud");
     expect(dialogue.changeAnswerMethod).not.toHaveBeenCalled();
+  });
+
+  it("can create a new conversation while the current one is processing", async () => {
+    const dialogue = dependencies.dialogue as { createConversation: ReturnType<typeof vi.fn> };
+    Object.assign(dialogue, { inputLocked: true, isStreaming: true, networkState: "ready",
+      networkBinding: { answer_method: "cloud" } });
+    const view = workspace();
+    view.draft.value = "A next draft";
+    await view.createNewSession();
+    expect(dialogue.createConversation).toHaveBeenCalledWith("cloud");
+    expect(view.draft.value).toBe("A next draft");
+  });
+
+  it.each([false, true])("preserves a newly edited draft when the previous submit is rejected (attachments=%s)", async attachments => {
+    const view = workspace();
+    const pending = pendingSubmission();
+    const submitted = attachments
+      ? view.submitWithAttachments({ message: "First question", attachmentRefs: ["A-ref"] })
+      : view.submit("First question");
+    view.draft.value = "Next question draft";
+    pending.resolve(false);
+    await submitted;
+    expect(view.draft.value).toBe("Next question draft");
   });
   it("recovers when a superseding availability request becomes ready after mount", async () => {
     const dialogue = dependencies.dialogue as {

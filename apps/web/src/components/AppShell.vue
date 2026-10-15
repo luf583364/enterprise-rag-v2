@@ -63,6 +63,7 @@ watch(collapsed, (value) => {
 
 const isAuthRoute = computed(() => route.meta.layout === "auth");
 const isConsoleRoute = computed(() => route.path.startsWith("/admin"));
+const isRefinedLayout = computed(() => route.name === "dialogue" || isConsoleRoute.value);
 const displayUserName = computed(() => auth.user?.display_name || auth.user?.username || "未登录");
 const avatarLetter = computed(() => displayUserName.value.slice(0, 1).toUpperCase());
 const displayUserRole = computed(() =>
@@ -264,6 +265,7 @@ async function signOut(): Promise<void> {
     :class="{
       'sidebar-collapsed': collapsed,
       'obs-mode': isConsoleRoute,
+      'is-refined': isRefinedLayout,
       'compact-viewport': compactViewport,
     }"
     :style="appShellStyle"
@@ -451,7 +453,7 @@ async function signOut(): Promise<void> {
             <Bell :size="17" />
             <i v-if="reportNotificationUnread" aria-hidden="true">{{ reportNotificationUnread }}</i>
           </button>
-          <button class="topbar-profile" type="button" title="个人中心" @click="openProfile">
+          <button v-if="!isRefinedLayout" class="topbar-profile" type="button" title="个人中心" @click="openProfile">
             <span>{{ avatarLetter }}</span>
             <strong>{{ displayUserName }}</strong>
           </button>
@@ -491,14 +493,6 @@ async function signOut(): Promise<void> {
   align-items: stretch;
   background: var(--c-bg);
   overflow: hidden;
-}
-
-.app-shell.obs-mode .main-panel {
-  background: var(--c-bg);
-}
-
-.app-shell.obs-mode .workspace-atmosphere {
-  opacity: 0.2;
 }
 
 .sidebar {
@@ -1275,4 +1269,18 @@ async function signOut(): Promise<void> {
     transform: none;
   }
 }
+.app-shell.is-refined { --app-topbar-h: 56px; --workspace-pad-x: clamp(20px, 3vw, 56px); }
+.app-shell.is-refined .app-topbar { backdrop-filter: none; }
+.app-shell.is-refined :deep(.message--assistant) { padding: 24px 28px; border-radius: 12px; box-shadow: 0 2px 8px rgb(35 32 55 / 3%); width: min(100%, 960px); min-width: 0; max-width: 100%; }
+.app-shell.is-refined :deep(.message--business) { padding: 0; }
+.app-shell.is-refined :deep(.safe-markdown h2) { border-left: 0; padding-left: 0; }
+.app-shell.is-refined :deep(.safe-markdown h2::before) { display: none; }
+.app-shell.is-refined :deep(.safe-markdown h3) { font-size: 17px; margin-top: 12px; }
+.app-shell.is-refined :deep(.result-table--document) { border: 0; border-radius: 4px; }
+.app-shell.is-refined :deep(.result-table--document th) { color: var(--c-text-sub); font-size: 12px; }
+.app-shell.is-refined :deep(.result-table--document td + td),
+.app-shell.is-refined :deep(.result-table--document th + th) { border-left: 0; }
+.app-shell.is-refined :deep(.result-table--document td) { border-bottom-color: color-mix(in srgb, var(--c-border) 45%, transparent); }
+.app-shell.is-refined :deep(.result-table--document tbody tr:nth-child(even)) { background: transparent; }
+@media (max-width: 720px) { .app-shell.is-refined :deep(.message--assistant) { padding: 18px 16px; } }
 </style>

@@ -121,12 +121,16 @@ class ContextEvent(BaseModel):
     inherits_previous_turn: bool = False
 
 
+from app.domain.query_routing.route_plan import SubjectChoiceViewV1
+
+
 class RouteClarificationEvent(BaseModel):
     pending_route_state_id: str = Field(min_length=1, max_length=128)
     resume_token: str = Field(min_length=24, max_length=512)
     attempt: int = Field(ge=1)
     max_attempts: int = Field(ge=1)
     expires_at: datetime
+    subject_choice: SubjectChoiceViewV1 | None = None
 
     @model_validator(mode="after")
     def _validate_credential(self) -> "RouteClarificationEvent":

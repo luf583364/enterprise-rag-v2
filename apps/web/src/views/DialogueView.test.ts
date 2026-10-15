@@ -33,7 +33,7 @@ describe("Unified dialogue entry boundaries", () => {
 
     expect(source).not.toContain("<template #controls>");
     expect(source).not.toContain("DialogueWorkspaceSettings");
-    expect(source).toContain(':busy="dialogue.isStreaming"');
+    expect(source).toContain(':busy="dialogue.inputLocked"');
     expect(source).toContain("sessions.selectSession(sessionId, attachmentUploadBusy.value)");
     expect(source).toContain(':unread-session-ids="dialogue.unreadSessionIds"');
     expect(source).toContain("show-conversation-navigator");

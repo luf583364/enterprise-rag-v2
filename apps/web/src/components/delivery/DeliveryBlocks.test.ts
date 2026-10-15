@@ -79,6 +79,33 @@ describe("delivery blocks", () => {
     expect(html).toContain("可横向滚动查看所有列");
   });
 
+  it("renders document tables with readable labels, one heading and unchanged values", async () => {
+    const block: AnswerBlockV1 = {
+      block_id: "document-table", kind: "data_table", label: "提交材料要求", order: 1,
+      binding, citation_ids: [], visibility: "primary", data_view_id: "view",
+      columns: [
+        { column_id: "category", label: "category", value_type: "string", width_hint: "normal" },
+        { column_id: "requirement", label: "requirement", value_type: "string", width_hint: "wide" },
+      ],
+      rows: [{ row_id: "row", cells: [
+        { column_id: "category", value: "长期借用（超过一个自然月）", status: "supported", citation_ids: [] },
+        { column_id: "requirement", value: "提交完整的借用记录\n保留原始设备编号", status: "supported", citation_ids: [] },
+      ] }],
+      row_count: 1, preview_row_count: 1, overflow: "horizontal_scroll", wrap_cells: true, sticky_header: true,
+    };
+    const before = JSON.stringify(block);
+    const html = await renderToString(h(DeliveryTableBlock, { block, documentMode: true, findingStart: 2 }));
+    expect(html).toContain("result-table--document");
+    expect(html).toContain('scope="col"');
+    expect(html).toContain("类别");
+    expect(html).toContain("要求");
+    expect(html).not.toContain("表格结果");
+    expect(html).not.toContain('class="result-table__head"');
+    expect(html).toContain("长期借用（超过一个自然月）");
+    expect(html).toContain("提交完整的借用记录\n保留原始设备编号");
+    expect(JSON.stringify(block)).toBe(before);
+  });
+
   it("renders citation capsules from the canonical CitationItemV2 list", async () => {
     const block: AnswerBlockV1 = {
       block_id: "citations",
@@ -103,12 +130,13 @@ describe("delivery blocks", () => {
 
     const html = await renderToString(h(DeliveryCitationBlock, { block, citations }));
 
-    expect(html).toContain("技术标准.pdf · p.7");
-    expect(html).toContain("标准表格证据。");
+    expect(html).toContain("技术标准.pdf");
+    expect(html).toContain("第 7 页");
+    expect(html).not.toContain("标准表格证据。");
     expect(html).toContain("1 条");
   });
 
-  it("renders a public web citation with its summary and safe explicit link", async () => {
+  it("renders a compact public web citation with its title and safe URL", async () => {
     const block: AnswerBlockV1 = {
       block_id: "web-citations",
       kind: "citations",
@@ -133,11 +161,12 @@ describe("delivery blocks", () => {
     const html = await renderToString(h(DeliveryCitationBlock, { block, citations }));
 
     expect(html).toContain("Python 官方文档");
-    expect(html).toContain("Python documentation.");
+    expect(html).not.toContain("Python documentation.");
+    expect(html).toContain("docs.python.org");
     expect(html).toContain('href="https://docs.python.org/3/"');
     expect(html).toContain('target="_blank"');
     expect(html).toContain('rel="noopener noreferrer"');
-    expect(html).toContain("打开网页");
+    expect(html).toContain('data-source-kind="web"');
   });
 
   it("labels a temporary attachment citation without exposing its locator", async () => {
@@ -262,6 +291,24 @@ describe("delivery blocks", () => {
     expect(html).toContain("\n先核对编号和配件。\n发现异常时记录部位，不得遗漏。");
     expect(html).toContain("&lt;script&gt;");
     expect(html).not.toContain("<script>");
+  });
+
+  it("collapses long document clauses while preserving every clause and visible recommendations", async () => {
+    const text = "核对事项：\n- 编号\n- 数量\n- 配件\n- 签字\n- 归还时间";
+    const block: AnswerBlockV1 = {
+      block_id: "rules", kind: "key_findings", label: "核心发现", order: 2,
+      binding, citation_ids: [], visibility: "primary",
+      items: [{ finding_id: "rule", claim_id: "claim", text,
+        statement_kind: "fact", evidence_ids: [], citation_ids: [] }],
+    };
+    const html = await renderToString(h(DeliveryNarrativeBlock, { block, documentMode: true }));
+    expect(html).toMatch(/<details[^>]*class="finding-copy finding-details"/);
+    expect(html).not.toMatch(/<details[^>]*\bopen\b/);
+    expect(html).toContain("核对事项：");
+    for (const clause of ["编号", "数量", "配件", "签字", "归还时间"]) expect(html).toContain(clause);
+    const actions = { ...block, items: block.items.map(item => ({ ...item, statement_kind: "recommendation" as const })) };
+    expect(await renderToString(h(DeliveryNarrativeBlock, { block: actions, documentMode: true }))).not.toContain("<details");
+    expect(block.items[0].text).toBe(text);
   });
 
   it("deduplicates legacy limitation messages after safe projection", async () => {

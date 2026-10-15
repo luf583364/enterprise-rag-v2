@@ -84,6 +84,184 @@ test("unauthenticated users land on the secure workspace sign-in", async ({ page
   await expect(page.getByText("受控访问", { exact: true })).toBeVisible();
 });
 
+async function mockConcurrentDialogue(page: Page): Promise<void> {
+  await mockAuthenticatedUser(page);
+  await mockGovernedAnswerModelBinding(page, [
+    { model_entry_id: "model-a", display_name: "测试模型", model_id: "test", is_default: true },
+  ]);
+  const session = (id: string) => ({ session_id: id, session_type: "dialogue", title: `会话 ${id}`,
+    message_revision: 0, created_at: "2026-10-13T08:00:00Z", updated_at: "2026-10-13T08:00:00Z",
+    network_binding: { session_id: id, actor_id: "user-e2e", workspace_id: "workspace-default",
+      data_profile_version: "profile-e2e", answer_method: "cloud", revision: 1,
+      answer_model_entry_id: "model-a", recipient_set_hash: "a".repeat(64), created_at: "2026-10-13T08:00:00Z" },
+  });
+  await page.route("**/api/sessions", route => route.fulfill({ json:
+    route.request().method() === "GET" ? [session("A"), session("B")] : session("C"),
+  }));
+  await page.route("**/api/sessions/*/messages", route => route.fulfill({ json: [] }));
+  await page.route("**/api/sessions/*/memory-capability", route => route.fulfill({ json: {
+    session_id: new URL(route.request().url()).pathname.split("/")[3], enabled: true, mode: "primary",
+    session_revision: 0, turn_state: "ready", client_history_required: false,
+    client_message_writes_allowed: false, expected_revision_required: true,
+  } }));
+  // Real page/store/SSE parser; only the API boundary is simulated, with
+  // independently controlled streams. This does not validate server/model concurrency.
+  await page.addInitScript(() => {
+    const originalFetch = window.fetch.bind(window);
+    const streams = new Map<string, ReadableStreamDefaultController<Uint8Array>>();
+    const requests: { session_id: string; message: string; expected_network_binding_revision: number }[] = [];
+    const encoder = new TextEncoder();
+    const emit = (id: string, event: { type: string; [key: string]: unknown }) =>
+      streams.get(id)!.enqueue(encoder.encode(`event: ${event.type}\ndata: ${JSON.stringify(event)}\n\n`));
+    Object.assign(window, { dialogueTestRequests: requests, finishDialogueTestStream(id: string) {
+      emit(id, { type: "answer_delta", content: `；${id} 完成` });
+      emit(id, { type: "done", request_id: `request-${id}`, latency_ms: 100 });
+      streams.get(id)!.close(); streams.delete(id);
+    } });
+    window.fetch = async (input, init) => {
+      if (typeof input !== "string" || input !== "/api/chat") return originalFetch(input, init);
+      const request = JSON.parse(String(init?.body));
+      requests.push(request);
+      const body = new ReadableStream<Uint8Array>({ start(controller) {
+        streams.set(request.session_id, controller);
+        emit(request.session_id, { type: "start", request_id: `request-${request.session_id}`,
+          session_id: request.session_id, timestamp: new Date().toISOString() });
+        emit(request.session_id, { type: "answer_delta", content: `${request.session_id} 正在回答` });
+      } });
+      return new Response(body, { headers: { "Content-Type": "text/event-stream" } });
+    };
+  });
+}
+
+test("dialogue isolates concurrent sessions, preserves drafts and shows running sessions", async ({ page }, testInfo) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await mockConcurrentDialogue(page);
+  const errors: string[] = [];
+  page.on("pageerror", error => errors.push(error.message));
+  await page.goto("/dialogue");
+  const rail = page.getByLabel("会话列表", { exact: true });
+  const item = (id: string) => rail.locator(".session-item").filter({ hasText: `会话 ${id}` });
+  const textarea = page.getByLabel("输入对话问题", { exact: true });
+  const finish = (id: string) => page.evaluate(id =>
+    (window as unknown as { finishDialogueTestStream(id: string): void }).finishDialogueTestStream(id), id);
+  await textarea.fill("A 的问题");
+  await page.getByRole("button", { name: "发送消息", exact: true }).click();
+  await expect(item("A").getByLabel("正在处理", { exact: true })).toBeVisible();
+  await expect(textarea).toBeEnabled();
+  await textarea.fill("A 下一条草稿");
+  await expect(page.getByRole("button", { name: "暂存提问", exact: true })).toBeEnabled();
+  await expect(page.getByLabel("回答方式", { exact: true })).toHaveAttribute("aria-disabled", "true");
+  await item("B").locator(".session-main").click();
+  await expect(textarea).toHaveValue("");
+  await textarea.fill("B 的问题");
+  await page.getByRole("button", { name: "发送消息", exact: true }).click();
+  await expect(rail.getByLabel("正在处理", { exact: true })).toHaveCount(2);
+  await textarea.fill("B 下一条草稿");
+  await expect(page.getByText("B 正在回答", { exact: true })).toBeVisible();
+  await page.mouse.move(1200, 100);
+  await page.screenshot({ path: testInfo.outputPath("two-running-sessions.png") });
+  await finish("A");
+  await expect(item("A").getByLabel("正在处理", { exact: true })).toHaveCount(0);
+  await expect(item("A").getByLabel("有未读回答")).toBeVisible();
+  await expect(item("B").getByLabel("正在处理", { exact: true })).toBeVisible();
+  await expect(textarea).toHaveValue("B 下一条草稿");
+  await expect(page.getByRole("button", { name: "暂存提问", exact: true })).toBeEnabled();
+  await expect(page.getByTitle("新建业务对话")).toBeEnabled();
+  await page.getByTitle("新建业务对话").click();
+  await expect(textarea).toHaveValue("");
+  await textarea.fill("C 的问题");
+  await page.getByRole("button", { name: "发送消息", exact: true }).click();
+  await expect(item("C").getByLabel("正在处理", { exact: true })).toBeVisible();
+  await textarea.fill("C 下一条草稿");
+  await item("A").locator(".session-main").click();
+  await expect(textarea).toHaveValue("A 下一条草稿");
+  await expect(page.getByText("A 正在回答；A 完成", { exact: true })).toBeVisible();
+  await expect(page.getByText("B 正在回答", { exact: true })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "发送消息", exact: true })).toBeEnabled();
+  await finish("B");
+  await expect(item("B").getByLabel("正在处理", { exact: true })).toHaveCount(0);
+  await item("C").locator(".session-main").click();
+  await expect(textarea).toHaveValue("C 下一条草稿");
+  await expect(item("C")).toHaveClass(/active/);
+  await expect(page.getByText("C 正在回答", { exact: true })).toBeVisible();
+  await expect(item("C").getByLabel("正在处理", { exact: true })).toBeVisible();
+  await page.mouse.move(1200, 100);
+  await page.screenshot({ path: testInfo.outputPath("session-isolation.png") });
+  await finish("C");
+  await expect(rail.getByLabel("正在处理", { exact: true })).toHaveCount(0);
+  const requests = await page.evaluate(() =>
+    (window as unknown as { dialogueTestRequests: { session_id: string; message: string; expected_network_binding_revision: number }[] }).dialogueTestRequests);
+  expect(requests.map(request => [request.session_id, request.message, request.expected_network_binding_revision]))
+    .toEqual([["A", "A 的问题", 1], ["B", "B 的问题", 1], ["C", "C 的问题", 1]]);
+  expect(errors).toEqual([]);
+});
+
+test("dialogue buffers editable text and dispatches it in its original session", async ({ page }, testInfo) => {
+  await mockConcurrentDialogue(page);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/dialogue");
+  const textarea = page.getByLabel("输入对话问题", { exact: true });
+  const rail = page.getByLabel("会话列表", { exact: true });
+  const select = (id: string) => rail.locator(".session-item").filter({ hasText: `会话 ${id}` }).locator(".session-main").click();
+  const finish = (id: string) => page.evaluate(id =>
+    (window as unknown as { finishDialogueTestStream(id: string): void }).finishDialogueTestStream(id), id);
+  const requests = () => page.evaluate(() =>
+    (window as unknown as { dialogueTestRequests: { session_id: string; message: string }[] }).dialogueTestRequests);
+  await textarea.fill("A 当前提问");
+  await textarea.press("Enter");
+  await expect(rail.getByLabel("正在处理", { exact: true })).toHaveCount(1);
+  const spinner = rail.getByLabel("正在处理", { exact: true }).locator("svg");
+  await expect(rail.getByText("处理中", { exact: true })).toHaveCount(0);
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  expect(await spinner.evaluate(element => getComputedStyle(element).animationName)).toBe("none");
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await textarea.fill("A 待发送提问");
+  await textarea.press("Enter");
+  const queued = page.getByRole("region", { name: "待发送提问" });
+  await expect(queued.getByText("A 待发送提问", { exact: true })).toBeVisible();
+  await expect(textarea).toHaveValue("");
+  expect((await requests()).length).toBe(1);
+  await queued.getByRole("button", { name: "编辑待发送提问 1" }).click();
+  await queued.getByRole("textbox", { name: "编辑待发送提问 1" }).fill("A 修改后的提问");
+  await queued.getByRole("button", { name: "保存", exact: true }).click();
+  await textarea.fill("要删除的提问");
+  await textarea.press("Enter");
+  await queued.getByRole("button", { name: "删除待发送提问 2" }).click();
+  await expect(queued.getByText("要删除的提问", { exact: true })).toHaveCount(0);
+  const card = page.locator(".composer-card");
+  expect(await queued.evaluate(element => element.closest("form"))).toBeNull();
+  for (const width of [1440, 1680, 1920, 390]) {
+    await page.setViewportSize({ width, height: 900 });
+    const queuedBounds = await queued.boundingBox();
+    const cardBounds = await card.boundingBox();
+    expect(queuedBounds!.y + queuedBounds!.height).toBeLessThan(cardBounds!.y);
+    expect(Math.abs(queuedBounds!.x - cardBounds!.x)).toBeLessThan(1);
+    expect(queuedBounds!.height).toBeLessThan(60);
+    await expect(queued.getByRole("button", { name: "删除待发送提问 1" })).toBeInViewport();
+  }
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.mouse.move(1200, 100);
+  await page.screenshot({ path: testInfo.outputPath("queued-message.png") });
+  await page.locator(".dialogue-composer").screenshot({ path: testInfo.outputPath("queued-composer.png") });
+  await select("B");
+  await expect(queued).toHaveCount(0);
+  await textarea.fill("B 当前提问");
+  await textarea.press("Enter");
+  await expect(rail.getByLabel("正在处理", { exact: true })).toHaveCount(2);
+  await finish("A");
+  await expect.poll(async () => (await requests()).map(item => [item.session_id, item.message])).toEqual([
+    ["A", "A 当前提问"], ["B", "B 当前提问"], ["A", "A 修改后的提问"],
+  ]);
+  await expect(page.getByText("A 修改后的提问", { exact: true })).toHaveCount(0);
+  await select("A");
+  await expect(page.getByText("A 修改后的提问", { exact: true })).toBeVisible();
+  await expect(queued).toHaveCount(0);
+  await finish("A");
+  await finish("B");
+  await expect(rail.getByLabel("正在处理", { exact: true })).toHaveCount(0);
+  await page.emulateMedia({ reducedMotion: "reduce" });
+});
+
 test("knowledge-only HR users see personalized guidance without sales claims", async ({ page }) => {
   await page.addInitScript(() => {
     window.localStorage.setItem("enterprise-rag-v2:session-present", "1");

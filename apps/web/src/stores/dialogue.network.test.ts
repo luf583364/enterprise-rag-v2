@@ -76,6 +76,108 @@ beforeEach(() => {
 afterEach(() => { vi.restoreAllMocks(); });
 
 describe("controlled dialogue context", () => {
+  it("keeps queued text when its bound mode changes, and retries through current server checks", async () => {
+    vi.mocked(sessionsApi.list).mockResolvedValue([remote("A")]);
+    const { store, sessions } = await fixture();
+    let finish!: (value: BusinessMessagePayload) => void;
+    vi.mocked(runBusinessTurn).mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
+    const current = store.sendMessage("current");
+    await vi.waitFor(() => expect(finish).toBeTypeOf("function"));
+    store.queueMessage("waiting");
+    sessions.sessions.find(item => item.id === "A")!.networkBinding!.revision = 2;
+    finish(result());
+    await current;
+    await vi.waitFor(() => expect(store.queuedMessages[0]?.error).toBeTruthy());
+    expect(runBusinessTurn).toHaveBeenCalledTimes(1);
+    expect(store.queuedMessages[0].content).toBe("waiting");
+    store.resumeQueuedMessages();
+    await vi.waitFor(() => expect(runBusinessTurn).toHaveBeenCalledTimes(2));
+    expect(runBusinessTurn).toHaveBeenLastCalledWith(expect.objectContaining({
+      sessionId: "A", message: "waiting", networkBinding: expect.objectContaining({ revision: 2 }),
+    }), expect.anything());
+    expect(fetchNetworkAvailability).toHaveBeenLastCalledWith("A");
+  });
+
+  it("an unavailable background queue restores its text without changing the selected conversation", async () => {
+    vi.mocked(sessionsApi.list).mockResolvedValue([remote("A"), remote("B")]);
+    const { store } = await fixture();
+    let finish!: (value: BusinessMessagePayload) => void;
+    vi.mocked(runBusinessTurn).mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
+    store.selectSession("A");
+    const current = store.sendMessage("A current");
+    await vi.waitFor(() => expect(finish).toBeTypeOf("function"));
+    store.queueMessage("A waiting");
+    store.selectSession("B");
+    const availabilityBefore = store.networkAvailability;
+    vi.mocked(fetchNetworkAvailability).mockRejectedValueOnce(new Error("unavailable"));
+    finish(result());
+    await current;
+    await vi.waitFor(() => expect(fetchNetworkAvailability).toHaveBeenCalledTimes(2));
+    await vi.waitFor(() => expect(store.runningSessionIds).toEqual([]));
+    expect(store.sessionId).toBe("B");
+    expect(store.queuedMessages).toEqual([]);
+    expect(store.networkAvailability).toBe(availabilityBefore);
+    expect(store.submissionError).toBeNull();
+    store.selectSession("A");
+    expect(store.queuedMessages[0]).toMatchObject({ content: "A waiting", error: expect.any(String) });
+    expect(runBusinessTurn).toHaveBeenCalledTimes(1);
+  });
+
+  it("preserves a first-binding draft while a separate new conversation starts empty", async () => {
+    const { store } = await fixture();
+    store.selectSession("dialogue-default");
+    store.draft = "待发送的草稿";
+    expect(await store.changeAnswerMethod("cloud")).toBe(true);
+    expect(store.sessionId).toBe("controlled-1");
+    expect(store.draft).toBe("待发送的草稿");
+    vi.mocked(sessionsApi.create).mockResolvedValueOnce(remote("new-conversation"));
+    expect(await store.createConversation("cloud")).toBe(true);
+    expect(store.draft).toBe("");
+    store.selectSession("controlled-1");
+    expect(store.draft).toBe("待发送的草稿");
+  });
+
+  it("rejecting A preparation releases only A while B is streaming", async () => {
+    vi.mocked(sessionsApi.list).mockResolvedValue([remote("A"), remote("B")]);
+    const { store } = await fixture();
+    let failPreparation!: (error: Error) => void;
+    vi.mocked(sessionsApi.memoryCapability).mockImplementationOnce(() => new Promise((_resolve, reject) => {
+      failPreparation = reject;
+    }));
+    let finishB!: (value: BusinessMessagePayload) => void;
+    vi.mocked(runBusinessTurn).mockImplementationOnce(() => new Promise(resolve => { finishB = resolve; }));
+    store.selectSession("A");
+    const first = store.sendMessage("A question");
+    await vi.waitFor(() => expect(failPreparation).toBeTypeOf("function"));
+    expect(store.inputLocked).toBe(true);
+    expect(store.isStreaming).toBe(false);
+    store.selectSession("B");
+    const second = store.sendMessage("B question");
+    await vi.waitFor(() => expect(finishB).toBeTypeOf("function"));
+    failPreparation(new Error("A capability unavailable"));
+    expect(await first).toBe(false);
+    expect(store.runningSessionIds).toEqual(["B"]);
+    expect(store.inputLocked).toBe(true);
+    expect(store.submissionError).toBeNull();
+    finishB(result());
+    await second;
+    store.selectSession("A");
+    expect(store.submissionError).toContain("未发送本次消息");
+  });
+
+  it("ignores an availability result belonging to a previously selected session", async () => {
+    const { store } = await fixture();
+    let finish!: (value: NetworkAvailabilityV1) => void;
+    vi.mocked(fetchNetworkAvailability).mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
+    const loading = store.loadNetworkAvailability();
+    store.selectSession("B");
+    finish({ ...availability, availability_revision: "stale-A" });
+    await loading;
+    expect(store.networkAvailability?.availability_revision).toBe("available-1");
+    await store.loadNetworkAvailability();
+    expect(store.networkState).toBe("ready");
+  });
+
   it.each([false, true])("keeps disabled menu visible without changing retained binding protection (%s)", async bound => {
     if (bound) vi.mocked(sessionsApi.list).mockResolvedValue([remote()]);
     vi.mocked(fetchNetworkAvailability).mockResolvedValue({ ...availability,
@@ -247,6 +349,32 @@ describe("controlled dialogue context", () => {
     expect(store.messages).toEqual([]);
     expect(store.messagesBySession.old.at(-1)?.content).toBe("回答");
     expect(store.sessionId).toBe("controlled-2");
+  });
+  it.each(["preparing", "streaming"])("keeps this turn's method and model fixed while %s", async phase => {
+    const { store } = await fixture();
+    await store.changeAnswerMethod("cloud");
+    let finishPreparation!: (value: Awaited<ReturnType<typeof sessionsApi.memoryCapability>>) => void;
+    let finishAnswer!: (value: BusinessMessagePayload) => void;
+    if (phase === "preparing") {
+      vi.mocked(sessionsApi.memoryCapability).mockImplementationOnce(() => new Promise(resolve => { finishPreparation = resolve; }));
+    } else {
+      vi.mocked(runBusinessTurn).mockImplementationOnce(() => new Promise(resolve => { finishAnswer = resolve; }));
+    }
+    const sending = store.sendMessage("你好啊？");
+    await Promise.resolve(); await Promise.resolve();
+    const writes = vi.mocked(sessionsApi.updateNetworkBinding).mock.calls.length;
+    expect(store.inputLocked).toBe(true);
+    expect(await store.changeAnswerMethod("intranet")).toBe(false);
+    expect(await store.changeAnswerModel("other-model")).toBe(false);
+    expect(sessionsApi.updateNetworkBinding).toHaveBeenCalledTimes(writes);
+    expect(store.networkBinding?.revision).toBe(1);
+    if (phase === "preparing") finishPreparation({
+      session_id: "old", enabled: true, mode: "primary", session_revision: 0, turn_state: "ready",
+      client_history_required: false, client_message_writes_allowed: false, expected_revision_required: true,
+    });
+    else finishAnswer(result());
+    expect(await sending).toBe(true);
+    expect(await store.changeAnswerMethod("intranet")).toBe(true);
   });
   it("ignores a late historical binding result after the user selects another conversation", async () => {
     const { store, sessions } = await fixture();

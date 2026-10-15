@@ -118,7 +118,7 @@ describe("chat D5 delivery view", () => {
     });
     live.applyEvent({ type: "answer_delta", content: "compatible text" });
     live.applyEvent({ type: "answer_view", view_model: answerView });
-    live.applyEvent({ type: "done", request_id: "request-1", latency_ms: 4 });
+    live.applyEvent({ type: "done", request_id: "request-1", latency_ms: 1234 });
     const liveMessage = live.messages.at(-1)!;
     const liveDom = await renderMessage(liveMessage);
 
@@ -150,7 +150,10 @@ describe("chat D5 delivery view", () => {
     const hydratedDom = await renderMessage(hydrated.messages[0]);
 
     expect(hydrated.messages[0].answerView).toEqual(answerView);
-    expect(hydratedDom).toBe(liveDom);
+    const recordedTime = /<span class="message__duration"[^>]*>用时 1\.23 秒<\/span>/;
+    expect(liveDom).toMatch(recordedTime);
+    expect(hydratedDom).not.toContain('class="message__duration"');
+    expect(hydratedDom).toBe(liveDom.replace(recordedTime, "<!---->"));
   });
 
   it("persists message-structured-result.v2 on the compatibility writer path", async () => {

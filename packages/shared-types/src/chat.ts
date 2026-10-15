@@ -21,6 +21,7 @@ export interface ChatTurn {
 export interface ClarificationResume {
   pending_route_state_id: string;
   resume_token: string;
+  selected_option_id?: string | null;
 }
 
 export interface ChatRequest {

@@ -34,6 +34,16 @@ class FeatureFlags(BaseSettings):
     )
 
     chat_api: bool = False
+    # Owner-approved content-only answers; dates stay unknown and explicitly limited.
+    knowledge_undated_content_v1: bool = False
+    knowledge_content_topic_match_v1: bool = False
+    subject_clarification_v1: bool = False
+    goal_fact_partial_delivery_v1: bool = False
+    # Local STDIO inspection through existing authenticated GET APIs only.
+    # Disabling this adapter leaves API/UI/query behavior unchanged.
+    mcp_readonly_v1: bool = False
+    # Four bounded document mutations through existing API/idempotency controls.
+    mcp_document_operations_v1: bool = False
     # Versioned model configuration; management does not grant data egress.
     model_access_v1: bool = False
     network_modes_v1: bool = False
@@ -237,6 +247,8 @@ class FeatureFlags(BaseSettings):
     # Bind unregistered deterministic record queries to already-authorized
     # file resources before execution; off restores DB/explicit-file routing.
     automatic_record_source_binding_v1: bool = False
+    # Grade-based record queries require order/sales dates and governed source bindings.
+    record_range_lookup_v1: bool = False
     # QR-09 actor/session-bound, expiring and bounded clarification state.
     # Off preserves the existing stateless clarification behavior.
     pending_route_state: bool = False
@@ -540,6 +552,15 @@ class FeatureFlags(BaseSettings):
                 "FF_V2_MULTI_GOAL_EXECUTION_V1 requires multi_goal_route_entry_v1 "
                 "and goal_execution_resolution_v1"
             )
+        if self.goal_fact_partial_delivery_v1 and not self.subject_clarification_v1:
+            raise ValueError("FF_V2_GOAL_FACT_PARTIAL_DELIVERY_V1 requires FF_V2_SUBJECT_CLARIFICATION_V1")
+        if self.subject_clarification_v1:
+            missing = [name for name in (
+                "multi_goal_execution_v1", "pending_route_state",
+                "knowledge_content_topic_match_v1", "knowledge_semantic_analysis_v1",
+            ) if not getattr(self, name)]
+            if missing:
+                raise ValueError("FF_V2_SUBJECT_CLARIFICATION_V1 requires " + ",".join(missing))
         if self.kb_business_date_review_v1 and not self.knowledge_base_release_pipeline:
             raise ValueError(
                 "FF_V2_KB_BUSINESS_DATE_REVIEW_V1 requires knowledge_base_release_pipeline"
@@ -621,6 +642,8 @@ class Settings(BaseSettings):
     api_host: str = "127.0.0.1"
     api_port: int = 5100
     api_key: str = "change_me"
+    # Local MCP upload source boundary; relative paths resolve from the repository.
+    mcp_upload_root: Path = _REPO_ROOT / "data" / "raw_documents"
     admin_role: str = "admin"
     auth_cookie_name: str = "v2_session"
     auth_cookie_secure: bool = False

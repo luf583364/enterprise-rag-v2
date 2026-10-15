@@ -85,7 +85,7 @@ _QUARTER_RE = re.compile(
     r"((?:19|20)\d{2})\s*年?\s*[Qq]\s*([1-4])"
 )
 _MONTH_RE = re.compile(
-    r"((?:19|20)\d{2})\s*年\s*([一二三四五六七八九十]{1,3}|1[0-2]|0?[1-9])\s*(?:月|月份)"
+    r"(?:((?:19|20)\d{2})\s*年\s*)?([一二三四五六七八九十]{1,3}|1[0-2]|0?[1-9])\s*(?:月|月份)"
 )
 _HALF_YEAR_RE = re.compile(r"((?:19|20)\d{2})\s*年?\s*(上|下)\s*半(?:年|年度)")
 _RECENT_MONTHS_RE = re.compile(r"(?:最近|近)\s*(\d{1,2})\s*个?月")
@@ -317,6 +317,8 @@ def resolve_time_expression(
 
     month = _MONTH_RE.search(normalized)
     if month:
+        if month.group(1) is None:
+            return TimeResolution(granularity=granularity, missing_slots=["time_range"])
         year = int(month.group(1))
         raw_month = month.group(2)
         month_number = int(raw_month) if raw_month.isdigit() else _CHINESE_MONTHS[raw_month]
@@ -371,6 +373,27 @@ def resolve_time_expression(
         return TimeResolution(time_range=_year_range(years[0]), granularity=granularity)
 
     return TimeResolution(granularity=granularity, missing_slots=["time_range"])
+
+
+def contains_unscoped_month(text: str) -> bool:
+    """Use the time parser's month grammar to protect a partial period on resume."""
+    match = _MONTH_RE.search(text)
+    return match is not None and match.group(1) is None
+
+
+def incomplete_month_expression(text: str) -> str | None:
+    """Recognize a whole month reply without inventing its missing year."""
+    value = text.strip()
+    match = _MONTH_RE.fullmatch(value)
+    return value if match is not None and match.group(1) is None else None
+
+
+def complete_month_expression(partial: str, reply: str) -> str:
+    """Combine only an explicit year reply with a previously supplied month."""
+    year = _YEAR_RE.fullmatch(reply.strip())
+    if year is not None and incomplete_month_expression(partial) is not None:
+        return f"{year.group(1)}年{partial}"
+    return reply
 
 
 def contains_relative_period_expression(text: str) -> bool:

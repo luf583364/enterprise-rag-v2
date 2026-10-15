@@ -111,7 +111,7 @@ def test_p7_1_outbox_write_before_return_and_drain(tmp_path: Path) -> None:
 def test_p7_2_retired_doc_fallback_does_not_persist_unverified_evidence(
     tmp_path: Path,
 ) -> None:
-    from app.application.chat_service import run_chat
+    from app.application.chat_service import ChatStreamError, run_chat
     from app.infrastructure.observability.evidence_store import SqliteEvidenceStore
     from app.infrastructure.persistence.db import init_db, make_engine, make_session_factory
     from app.schemas.chat import ChatRequest
@@ -120,23 +120,24 @@ def test_p7_2_retired_doc_fallback_does_not_persist_unverified_evidence(
     init_db(engine)
     store = SqliteEvidenceStore(make_session_factory(engine))
 
-    response = asyncio.run(
-        run_chat(
-            ChatRequest(message="tell me carbon specs", kb_id="kb1", stream=False),
-            answer_service=_DocAnswerService(),
-            evidence_store=store,
-            release_id="rel-p7",
+    with pytest.raises(ChatStreamError) as failed:
+        asyncio.run(
+            run_chat(
+                ChatRequest(message="tell me carbon specs", kb_id="kb1", stream=False),
+                answer_service=_DocAnswerService(),
+                evidence_store=store,
+                release_id="rel-p7",
+            )
         )
-    )
-
-    assert store.get(response.request_id) is None
+    assert failed.value.event.code == "document_rag_primary_runtime_missing"
+    assert store.get(failed.value.request_id) is None
 
     _enable_observability_with_container(
         SimpleNamespace(observability_sink=None, evidence_store=store)
     )
     try:
         unavailable = client.get(
-            f"/api/observability/evidence/{response.request_id}",
+            f"/api/observability/evidence/{failed.value.request_id}",
             headers={"X-API-Key": _API_KEY},
         )
         assert unavailable.status_code == 404
@@ -148,14 +149,14 @@ def test_p7_2_retired_doc_fallback_does_not_persist_unverified_evidence(
     finally:
         app.dependency_overrides.clear()
 
-    no_store_response = asyncio.run(
-        run_chat(
-            ChatRequest(message="tell me carbon specs", kb_id="kb1", stream=False),
-            answer_service=_DocAnswerService(),
+    with pytest.raises(ChatStreamError) as no_store:
+        asyncio.run(
+            run_chat(
+                ChatRequest(message="tell me carbon specs", kb_id="kb1", stream=False),
+                answer_service=_DocAnswerService(),
+            )
         )
-    )
-    assert no_store_response.answer == ""
-    assert no_store_response.citations == []
+    assert no_store.value.event.code == "document_rag_primary_runtime_missing"
 
 
 def test_p7_3_audit_reader_full_detail_and_retention(tmp_path: Path) -> None:

@@ -191,7 +191,8 @@ def test_exact_identifier_rows_are_complete_and_source_ordered_beyond_semantic_t
     assert all(f"牌号={target}" in item.text for item in pack.items)
 
 
-def test_exact_identifier_row_set_uses_bounded_complete_context_budget() -> None:
+@pytest.mark.parametrize("global_path", [False, True])
+def test_exact_identifier_row_set_uses_bounded_complete_context_budget(global_path) -> None:
     store = InMemoryVectorStore()
     store.upsert(
         "kb_default",
@@ -235,7 +236,13 @@ def test_exact_identifier_row_set_uses_bounded_complete_context_budget() -> None
         identifier_hybrid_enabled=True,
     )
 
-    pack = service.retrieve("查询牌号 Y40 的订单记录，输出数量、成交方式和交期", "xlsx")
+    query = "查询牌号 Y40 的订单记录，输出数量、成交方式和交期"
+    if global_path:
+        raw = service.retrieve_raw(query, "xlsx")
+        pack = service.finalize_multi_kb(query, (raw,), searched_resource_ids=("xlsx",))
+        assert pack.rerank_input_count > pack.rerank_top_n
+    else:
+        pack = service.retrieve(query, "xlsx")
 
     assert len(pack.items) == 36
     assert pack.context_tokens > 6000

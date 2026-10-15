@@ -21,6 +21,12 @@ from app.core.config import FeatureFlags
 # Intent under test, not a snapshot of an owner's private deployment. Unlisted
 # capabilities keep their code defaults, including unsupported rollout seams.
 _ENABLED_FLAGS = (
+    "subject_clarification_v1",
+    "goal_fact_partial_delivery_v1",
+    "knowledge_undated_content_v1",
+    "knowledge_content_topic_match_v1",
+    "mcp_readonly_v1",
+    "mcp_document_operations_v1",
     "chat_api",
     "context",
     "shared_context_tool",
@@ -74,6 +80,7 @@ _ENABLED_FLAGS = (
     "governed_record_lookup_v1",
     "governed_knowledge_record_composite_v1",
     "automatic_record_source_binding_v1",
+    "record_range_lookup_v1",
     "kb_business_date_review_v1",
     "multi_goal_route_entry_v1",
     "multi_goal_execution_v1",

@@ -16,12 +16,17 @@ from app.domain.agent_run.sufficiency import unresolved_coverage_ids
 from app.domain.evidence.conflicts import detect_evidence_conflicts
 from app.domain.evidence.coverage import coverage_from_admitted_ids
 from app.domain.evidence.deduplication import evidence_semantic_key
-from app.domain.evidence.goal_admission import GoalDocumentAdmissionResultV1
+from app.domain.evidence.goal_admission import (
+    GoalDocumentAdmissionResultV1,
+    admits_undated_document_content,
+)
 from app.domain.evidence.goal_admission_context import (
     GoalDocumentAdmissionContextV1,
     GoalDocumentAdmissionContextV2,
     GoalDocumentAdmissionContextV3,
     GoalDocumentAdmissionContextV4,
+    GoalDocumentAdmissionContextV5,
+    GoalDocumentAdmissionContextV6,
 )
 from app.domain.evidence.goal_documents import GoalDocumentProcessingV1
 from app.domain.query_routing.hashing import canonical_sha256
@@ -175,7 +180,9 @@ def govern_goal_documents(
     context: GoalDocumentAdmissionContextV1
     | GoalDocumentAdmissionContextV2
     | GoalDocumentAdmissionContextV3
-    | GoalDocumentAdmissionContextV4,
+    | GoalDocumentAdmissionContextV4
+    | GoalDocumentAdmissionContextV5
+    | GoalDocumentAdmissionContextV6,
     route: RoutePlanV3,
 ) -> GoalDocumentGovernanceV1 | GoalDocumentGovernanceV2:
     """Only admitted, deduplicated and observed-subject-bound IDs may count."""
@@ -186,11 +193,19 @@ def govern_goal_documents(
         GoalDocumentAdmissionContextV2,
         GoalDocumentAdmissionContextV3,
         GoalDocumentAdmissionContextV4,
+        GoalDocumentAdmissionContextV5,
+        GoalDocumentAdmissionContextV6,
     }:
         raise ValueError("GOAL_GOVERNANCE_CONTEXT_VERSION_UNSUPPORTED")
     context = type(context).model_validate(context.model_dump(mode="json"))
     multi_document = (
-        type(context) in {GoalDocumentAdmissionContextV2, GoalDocumentAdmissionContextV3}
+        type(context)
+        in {
+            GoalDocumentAdmissionContextV2,
+            GoalDocumentAdmissionContextV3,
+            GoalDocumentAdmissionContextV5,
+            GoalDocumentAdmissionContextV6,
+        }
         or type(context) is GoalDocumentAdmissionContextV4
         and bool(context.subject_bindings or context.topic_proofs)
     )
@@ -336,6 +351,14 @@ def govern_goal_documents(
     retained = tuple(sorted(retained))
     conflicts = detect_evidence_conflicts(tuple(views[item_id] for item_id in retained)).conflicts
     ref_by_id = {item.evidence_id: item for item in refs}
+    content_only_ids = {
+        item_id
+        for item_id in retained
+        if admits_undated_document_content(
+            decisions[ref_by_id[item_id].candidate_id],
+            proofs[ref_by_id[item_id].candidate_id],
+        )
+    }
     coverage, subject_coverage, unavailable = [], [], []
     for goal in route.goals:
         requirements = [
@@ -377,6 +400,7 @@ def govern_goal_documents(
                     for item_id in matching
                     if decisions[ref_by_id[item_id].candidate_id].outcome
                     == "accepted_with_limitation"
+                    and item_id not in content_only_ids
                 )
                 qualified = tuple(item_id for item_id in matching if item_id not in limited)
                 relevant_conflicts = tuple(
@@ -414,6 +438,7 @@ def govern_goal_documents(
             item_id
             for item_id in matching
             if decisions[ref_by_id[item_id].candidate_id].outcome == "accepted_with_limitation"
+            and item_id not in content_only_ids
         )
         qualified = tuple(item_id for item_id in matching if item_id not in limited)
         relevant_conflicts = tuple(

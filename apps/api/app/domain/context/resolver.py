@@ -15,6 +15,19 @@ _CORRECTION_PREFIX_RE = re.compile(
     r"^(?:不是[，, ]?|我说的是|我是说|纠正一下[：:，, ]?|你说错了[，, ]?|搞错了|"
     r"答案(?:不正确|不对|不准确)|回答(?:不正确|不对|不准确))[，, ]?"
 )
+_REPLACEMENT_RE = re.compile(
+    r"^(?:我说的是|我是说|换成|改成|纠正一下[：:，, ]?)(?P<target>.+?)[。！？?]*$"
+)
+_CONTRAST_RE = re.compile(r"^不是(?P<old>.+?)[，,]\s*(?:而)?是(?P<target>.+?)[。！？?]*$")
+_YEAR_FOLLOWUP_RE = re.compile(r"^(?:那|那么)?(?P<target>\d{4}\s*年)(?:呢)?[。！？?]*$")
+# Surface text substitution only; executable time values still belong to the time guard.
+_EXPLICIT_YEAR_RE = re.compile(r"(?<![A-Za-z0-9])\d{4}\s*年")
+_BARE_SUBJECT_RE = re.compile(r"[\u4e00-\u9fffA-Za-z0-9（）()·\- ]{2,80}")
+_SUBJECT_QUESTION_RE = re.compile(
+    r"^(?P<entity>[\u4e00-\u9fffA-Za-z0-9（）()·\- ]{2,80}?)(?:的|是什么|是谁|何时|什么时候)"
+)
+_RELATIVE_SUBJECT_RE = re.compile(r"(?:母公司|子公司|分公司|总部|它|它们|这家公司|那家公司)")
+_SUBJECT_JOIN_RE = re.compile(r"[、，,；;]|和|与|以及|分别|比较")
 _RETRY_RE = re.compile(
     r"^(?:请)?(?:"
     r"(?P<retry_action>"
@@ -95,6 +108,16 @@ def resolve_context(query: str, history: list[ChatTurn]) -> ContextResolution:
     last_user_turn = _last_user_message(history)
     last_substantive_user_turn = _last_substantive_user_message(history)
 
+    replacement, effective = _replacement_query(query, last_substantive_user_turn)
+    if replacement:
+        return ContextResolution(
+            dialogue_act="follow_up" if effective else "clarify",
+            standalone_query=effective or query,
+            must_retrieve=effective is not None,
+            must_cite=effective is not None,
+            inherited_context={"previous_query": last_substantive_user_turn} if effective else None,
+        )
+
     if _VERIFY_RE.search(query):
         inherited_query = last_substantive_user_turn or last_user_turn
         return ContextResolution(
@@ -107,6 +130,19 @@ def resolve_context(query: str, history: list[ChatTurn]) -> ContextResolution:
 
     if _CORRECTION_PREFIX_RE.match(query):
         cleaned = _CORRECTION_PREFIX_RE.sub("", query, count=1).strip("：:，,?？ ")
+        if cleaned:
+            # A proposed value must survive verification. It is user input,
+            # never a fact or an executable source/date filter.
+            subject = _previous_subject(last_substantive_user_turn or "")
+            return ContextResolution(
+                dialogue_act="follow_up" if subject else "clarify",
+                standalone_query=f"{subject}{query}" if subject else query,
+                must_retrieve=bool(subject),
+                must_cite=bool(subject),
+                inherited_context={"previous_query": last_substantive_user_turn}
+                if subject
+                else None,
+            )
         return ContextResolution(
             dialogue_act="correction",
             standalone_query=cleaned or query,
@@ -170,13 +206,16 @@ def resolve_context(query: str, history: list[ChatTurn]) -> ContextResolution:
                 inherited_context=None,
             )
         entity = followup_match.group("entity")
+        standalone = _substitute_entity(last_substantive_user_turn, entity)
         return ContextResolution(
-            dialogue_act="follow_up",
-            standalone_query=_substitute_entity(last_substantive_user_turn, entity),
-            entities={"company": entity},
-            must_retrieve=True,
-            must_cite=True,
-            inherited_context={"previous_query": last_substantive_user_turn},
+            dialogue_act="follow_up" if standalone else "clarify",
+            standalone_query=standalone or query,
+            entities={"company": entity} if standalone else {},
+            must_retrieve=bool(standalone),
+            must_cite=bool(standalone),
+            inherited_context={"previous_query": last_substantive_user_turn}
+            if standalone
+            else None,
         )
 
     if last_substantive_user_turn and _is_subjectless_followup(query):
@@ -238,7 +277,8 @@ def _last_user_message(history: list[ChatTurn]) -> str | None:
 
 
 def _last_substantive_user_message(history: list[ChatTurn]) -> str | None:
-    for turn in reversed(history):
+    previous = None
+    for turn in history:
         if turn.role != "user":
             continue
         content = turn.content.strip()
@@ -250,8 +290,19 @@ def _last_substantive_user_message(history: list[ChatTurn]) -> str | None:
             continue
         if _RETRY_RE.match(content):
             continue
-        return content
-    return None
+        feedback = _CORRECTION_PREFIX_RE.match(content)
+        if feedback and not content[feedback.end() :].strip("：:，,。！？? "):
+            continue
+        replaced, effective = _replacement_query(content, previous)
+        if replaced:
+            previous = effective
+            continue
+        followup = _FOLLOWUP_SHORT_RE.fullmatch(content)
+        if previous and followup and not _is_subjectless_followup(followup.group("entity")):
+            previous = _substitute_entity(previous, followup.group("entity"))
+        else:
+            previous = content
+    return previous
 
 
 def _retry_payload(match: re.Match[str]) -> str:
@@ -259,11 +310,66 @@ def _retry_payload(match: re.Match[str]) -> str:
     return payload
 
 
-def _substitute_entity(previous_query: str, new_entity: str) -> str:
-    match = _ENTITY_PREFIX_RE.match(previous_query)
-    if not match:
-        return f"{new_entity}{previous_query}"
-    return new_entity + previous_query[match.end("entity") :]
+def _previous_subject(previous_query: str) -> str | None:
+    intro = _INTRO_TOPIC_RE.match(previous_query)
+    question = _SUBJECT_QUESTION_RE.match(previous_query)
+    predicate = _ENTITY_PREFIX_RE.match(previous_query)
+    # A later possessive can belong to the object ("生产什么型号的碳纤维").
+    # Keep the first predicate boundary, except inside an explicit company name.
+    match = question
+    if predicate and (
+        question is None
+        or (
+            predicate.end("entity") < question.end("entity")
+            and not question.group("entity").endswith(("公司", "集团"))
+        )
+    ):
+        match = predicate
+    # Company names can contain predicate characters (e.g. 有限公司).
+    # An explicit possessive boundary keeps the complete surface subject.
+    subject = intro.group("topic") if intro else match.group("entity") if match else ""
+    if not _BARE_SUBJECT_RE.fullmatch(subject) or _SUBJECT_JOIN_RE.search(subject):
+        return None
+    return subject
+
+
+def _substitute_entity(previous_query: str, new_entity: str) -> str | None:
+    subject = _previous_subject(previous_query)
+    if subject is None or _RELATIVE_SUBJECT_RE.fullmatch(new_entity):
+        return None
+    return previous_query.replace(subject, new_entity, 1)
+
+
+def _replacement_query(query: str, previous: str | None) -> tuple[bool, str | None]:
+    match = (
+        _REPLACEMENT_RE.fullmatch(query)
+        or _CONTRAST_RE.fullmatch(query)
+        or _YEAR_FOLLOWUP_RE.fullmatch(query)
+    )
+    if match is None:
+        return False, None
+    if not previous:
+        return True, None
+    target = match.group("target").strip()
+    year = _EXPLICIT_YEAR_RE.match(target)
+    if year:
+        years = list(_EXPLICIT_YEAR_RE.finditer(previous))
+        remaining = target[year.end() :].strip("的，, ")
+        if len(years) != 1 or (remaining and remaining not in previous):
+            return True, None
+        old = years[0]
+        return True, previous[: old.start()] + year.group(0) + previous[old.end() :]
+    if (
+        not _BARE_SUBJECT_RE.fullmatch(target)
+        or _RELATIVE_SUBJECT_RE.fullmatch(target)
+        or "的" in target
+        or _INTERROGATIVE_RE.search(target)
+        or _SUBJECT_JOIN_RE.search(target)
+    ):
+        return True, None
+    if "old" in match.groupdict() and match.group("old").strip() != _previous_subject(previous):
+        return True, None
+    return True, _substitute_entity(previous, target)
 
 
 def _rewrite_style_followup(previous_query: str, query: str) -> str:

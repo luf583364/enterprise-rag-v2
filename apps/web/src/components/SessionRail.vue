@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from "vue";
-import { MoreHorizontal, Pencil, Plus, SlidersHorizontal, Trash2 } from "@lucide/vue";
+import { LoaderCircle, MoreHorizontal, Pencil, Plus, SlidersHorizontal, Trash2 } from "@lucide/vue";
 import type { ChatSession } from "@/stores/sessions";
 
 const props = withDefaults(
@@ -10,12 +10,14 @@ const props = withDefaults(
     actionsLocked: boolean;
     navigationLocked: boolean;
     unreadSessionIds: string[];
+    runningSessionIds?: string[];
     title: string;
     description: string;
     createLabel?: string;
   }>(),
   {
     createLabel: "新建对话",
+    runningSessionIds: () => [],
   },
 );
 
@@ -41,6 +43,7 @@ const sessionPreview = computed(
   () => props.sessions.find((session) => session.id === previewSessionId.value) ?? null,
 );
 const unreadSessionIdSet = computed(() => new Set(props.unreadSessionIds));
+const runningSessionIdSet = computed(() => new Set(props.runningSessionIds));
 const sessionPreviewStatus = computed(() => {
   const session = sessionPreview.value;
   if (!session) {
@@ -48,6 +51,7 @@ const sessionPreviewStatus = computed(() => {
   }
 
   const labels = [session.id === props.activeSessionId ? "当前会话" : "历史会话"];
+  if (runningSessionIdSet.value.has(session.id)) labels.push("正在处理");
   if (unreadSessionIdSet.value.has(session.id)) {
     labels.push("有未读回答");
   }
@@ -152,6 +156,7 @@ function requestRenameOpenSession(): void {
 
 function requestDelete(session: ChatSession): void {
   closeMenu();
+  if (props.actionsLocked || runningSessionIdSet.value.has(session.id)) return;
   const confirmed = window.confirm(
     `确定删除会话“${session.title}”吗？此操作不会影响其他模块的会话。`,
   );
@@ -316,11 +321,15 @@ onBeforeUnmount(() => {
           <small>{{ formatSessionTime(session) }}</small>
         </button>
 
+        <span v-if="runningSessionIdSet.has(session.id)" class="session-running" role="status" aria-label="正在处理" title="正在处理">
+          <LoaderCircle :size="15" aria-hidden="true" />
+        </span>
+
         <div class="session-actions">
           <button
             type="button"
             class="more-btn"
-            :disabled="actionsLocked"
+            :disabled="actionsLocked || runningSessionIdSet.has(session.id)"
             aria-label="更多会话操作"
             :aria-expanded="openMenuSessionId === session.id"
             @click.stop="toggleMenu(session.id, $event)"
@@ -344,7 +353,7 @@ onBeforeUnmount(() => {
         <Pencil :size="14" />
         <span>重命名会话</span>
       </button>
-      <button type="button" class="danger" @click="requestDeleteOpenSession">
+      <button type="button" class="danger" :disabled="actionsLocked || runningSessionIdSet.has(openMenuSession.id)" @click="requestDeleteOpenSession">
         <Trash2 :size="14" />
         <span>删除会话</span>
       </button>
@@ -542,6 +551,18 @@ onBeforeUnmount(() => {
   align-items: center;
   gap: 7px;
 }
+
+.session-running {
+  position: absolute;
+  top: 21px;
+  right: 14px;
+  color: var(--c-brand-deep);
+}
+
+.session-running svg { animation: session-spin 900ms linear infinite; }
+@keyframes session-spin { to { transform: rotate(360deg); } }
+.session-item:has(.session-running) .session-actions { display: none; }
+@media (prefers-reduced-motion: reduce) { .session-running svg { animation: none; } }
 
 .session-title {
   font-size: 14px;

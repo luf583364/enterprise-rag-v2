@@ -122,3 +122,33 @@ def test_delta_without_material_evidence_gain_stops_with_limitations() -> None:
     assert decision.outcome == "stop_with_limitations"
     assert decision.reason_codes == ("DELTA_PRODUCED_NO_EVIDENCE_GAIN",)
     assert decision.next_action.action == "continue_to_analysis_limited"
+
+
+def test_new_call_identity_for_the_same_fact_is_not_evidence_gain() -> None:
+    service, _, previous = _bundle(include_missing=True)
+    repeated = result(
+        payload=AggregateMetricsPayload(
+            metrics=(AggregateMetric(metric_id="sales_total", value=100, unit="CNY"),),
+            row_count=1,
+        ),
+        tool_call_id="call-sales-repeated",
+        node_id="analytics",
+        capability_id="descriptive_analytics",
+        source_kind="analytics_snapshot",
+        source_id="snapshot-sales",
+        requirement_id="sales-required",
+        evidence_kind="metric_observation",
+    )
+    admission = admit(repeated)
+    assert admission.items[0].evidence_id != previous.items[0].evidence_id
+    current = service.assemble_bundle(
+        admission, previous.requirements, built_at=NOW, previous_bundle=previous,
+    )
+    gain = calculate_evidence_gain(previous, current)
+    decision = EvidenceSufficiencyJudge().judge(current, _context(
+        current, delta_attempts_used=1, remaining_calls=1, remaining_elapsed_ms=500,
+        evidence_gain=gain,
+    ))
+    assert current.items == previous.items
+    assert not gain.has_gain
+    assert decision.reason_codes == ("DELTA_PRODUCED_NO_EVIDENCE_GAIN",)

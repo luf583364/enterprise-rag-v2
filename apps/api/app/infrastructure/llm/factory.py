@@ -259,7 +259,8 @@ def build_semantic_understander(
 
     if settings.flags.network_modes_v1:
         return LlmSemanticUnderstander(
-            PurposeModelProxy("query_understanding"), contract_version=contract_version
+            PurposeModelProxy("query_understanding"), contract_version=contract_version,
+            record_range_lookup_v1=settings.flags.record_range_lookup_v1,
         )
     if settings.app_env == "test":
         return None
@@ -285,7 +286,10 @@ def build_semantic_understander(
         generator = PurposeModelProxy("query_understanding", generator)
     if generator is None:
         return None
-    return LlmSemanticUnderstander(generator, contract_version=contract_version)
+    return LlmSemanticUnderstander(
+        generator, contract_version=contract_version,
+        record_range_lookup_v1=settings.flags.record_range_lookup_v1,
+    )
 
 
 def build_knowledge_base_rerank_generator(

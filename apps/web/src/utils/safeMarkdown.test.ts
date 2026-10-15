@@ -44,6 +44,15 @@ describe("safe markdown presentation", () => {
     ]);
   });
 
+  it("keeps escaped table separators, backslashes and citation numbers inside their cells", () => {
+    expect(parseSafeMarkdown(String.raw`| 主体 | 核验结果 | 限制 |
+| --- | --- | --- |
+| 甲\|乙 | 路径 C:\\docs〔2〕 | <script>alert(1)</script> |`)).toEqual([{
+      type: "table", columns: ["主体", "核验结果", "限制"],
+      rows: [["甲|乙", String.raw`路径 C:\docs〔2〕`, "<script>alert(1)</script>"]],
+    }]);
+  });
+
   it("renders only bounded inline emphasis and code tokens", () => {
     expect(parseInlineMarkdown("普通 **重点** 和 `字段` <script>alert(1)</script>")).toEqual([
       { type: "text", content: "普通 " },

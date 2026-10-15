@@ -11,7 +11,7 @@ from app.schemas.events import CitationsEvent, DoneEvent, StartEvent
 
 class _Rewriter:
     def rewrite(self, _query: str, _history: list[ChatTurn]) -> str:
-        return "日本东丽的产能是多少"
+        return "日本东丽的在建产能有多少"
 
 
 class _AnswerService:
@@ -107,7 +107,7 @@ def test_shared_context_keeps_rag_memory_log_and_event_contract(monkeypatch, tmp
     events = asyncio.run(collect())
 
     assert selector_calls == 1
-    assert service.queries == ["日本东丽的产能是多少"]
+    assert service.queries == ["日本东丽的在建产能有多少"]
     assert [event.type for event in events] == [
         "start",
         "context",

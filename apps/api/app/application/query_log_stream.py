@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import logging
 import time
+from threading import Lock
 from collections.abc import AsyncIterator
 from typing import Any
 
@@ -14,9 +15,10 @@ from app.domain.observability.models import (
     ANSWER_PREVIEW_CHARS,
     AuditRecord,
     QueryLogRecord,
+    RETRIEVAL_RESULT_COUNTS,
     utc_now_iso,
 )
-from app.domain.observability.sink import ObservabilitySink
+from app.domain.observability.sink import ObservabilitySink, observation_scope
 from app.domain.observability.span import SpanRecord
 from app.schemas.chat import ChatRequest
 from app.schemas.events import (
@@ -31,6 +33,9 @@ from app.schemas.events import (
 )
 
 logger = logging.getLogger(__name__)
+
+# These events describe an explicitly skipped retrieval, not a backend call.
+RETRIEVAL_SKIPPED_PLANNERS = frozenset({"p1_stub", "route_plan_guard", "direct_answer_no_tools"})
 
 
 def answer_view_text(view: dict[str, Any]) -> str:
@@ -103,6 +108,8 @@ class QueryLogStream:
         self._preview = ""
         self._view: dict[str, Any] | None = None
         self._error: str | None = None
+        self._retrieval_results: list[SpanRecord] = []
+        self._metrics_lock = Lock()
 
     def record_query(self, record: QueryLogRecord) -> None:
         self._record = record
@@ -111,6 +118,9 @@ class QueryLogStream:
         self._sink.record_audit(record)
 
     def record_span(self, record: SpanRecord) -> None:
+        if record.name == "retrieval.result" and record.trace_id == self._request_id:
+            with self._metrics_lock:
+                self._retrieval_results.append(record)
         self._sink.record_span(record)
 
     def accept_view(self, view: BaseModel) -> None:
@@ -121,7 +131,12 @@ class QueryLogStream:
     ) -> AsyncIterator[BaseModel]:
         done: DoneEvent | None = None
         try:
-            async for event in events:
+            while True:
+                try:
+                    with observation_scope(self, self._request_id, self._release_id):
+                        event = await anext(events)
+                except StopAsyncIteration:
+                    break
                 if isinstance(event, StartEvent):
                     self._request_id = event.request_id
                     self._ts = event.timestamp
@@ -136,8 +151,8 @@ class QueryLogStream:
                         table_fact_hits=event.table_fact_hits,
                         vector_hits=event.vector_hits,
                         rerank_hits=event.rerank_hits,
-                        retrieval_invoked=event.planner not in {"p1_stub", "route_plan_guard"},
-                        execution_invoked=event.planner not in {"p1_stub", "route_plan_guard"},
+                        retrieval_invoked=event.planner not in RETRIEVAL_SKIPPED_PLANNERS,
+                        execution_invoked=event.planner not in RETRIEVAL_SKIPPED_PLANNERS,
                     )
                 elif isinstance(event, AnswerDeltaEvent) and event.content != progress_text:
                     self._preview = (self._preview + event.content)[:ANSWER_PREVIEW_CHARS]
@@ -160,7 +175,8 @@ class QueryLogStream:
             try:
                 close = getattr(events, "aclose", None)
                 if close is not None:
-                    await close()
+                    with observation_scope(self, self._request_id, self._release_id):
+                        await close()
             finally:
                 self._write(done)
         if done is not None:
@@ -186,6 +202,22 @@ class QueryLogStream:
                 **self._values,
             )
             payload = record.model_dump()
+            # Goal payloads intentionally exclude backend metrics. Observe the
+            # actual retrieval result before that projection, without changing
+            # Evidence/Delivery/SSE or counting raw-recall spans twice.
+            with self._metrics_lock:
+                results = {span.span_id: span for span in self._retrieval_results}.values()
+                results = tuple(results)
+            if results:
+                for field in RETRIEVAL_RESULT_COUNTS:
+                    payload[field] = sum(int(span.attributes.get(field, 0)) for span in results)
+                query_types = {str(span.attributes.get("query_type", "unknown")) for span in results}
+                payload["semantic_query_type"] = next(iter(query_types)) if len(query_types) == 1 else "mixed"
+                modes = {str(span.attributes.get("context_selection_mode", "")) for span in results}
+                payload["context_selection_mode"] = next(iter(modes)) if len(modes) == 1 else "mixed"
+                payload.update(execution_invoked=True, retrieval_invoked=True)
+            if done is not None:
+                payload["latency_ms"] = max(record.latency_ms, done.latency_ms)
             actor = self._principal
             payload.update(
                 actor_id=actor.user_id if actor else None,

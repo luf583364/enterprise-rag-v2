@@ -34,6 +34,7 @@ class PendingRouteResume(ContractModel):
 
     pending_route_state_id: ContractId
     resume_token: str = Field(min_length=24, max_length=512)
+    selected_option_id: ContractId | None = None
 
 
 class PendingRouteState(ContractModel):
@@ -247,6 +248,25 @@ class PendingRouteStateV2(PendingRouteState):
             self.authorization_grant_hash or getattr(self, "authorization_ceiling_grant_ref", None)
         ):
             raise ValueError("ready goal requires a current authorization grant hash")
+        return self
+
+
+class PendingRouteStateV6(PendingRouteStateV2):
+    """Knowledge subject intent, not a document identity or executable Grant."""
+
+    schema_version: Literal["pending-route-state.v6"] = "pending-route-state.v6"
+    subject_context_hash: str = Field(pattern=r"^[0-9a-f]{64}$")
+    subject_proof_hash: str = Field(pattern=r"^[0-9a-f]{64}$")
+    clarification_target_goal_id: ContractId
+    clarification_target_subject_id: ContractId
+
+    @model_validator(mode="after")
+    def _subject_target_is_closed(self):
+        targets = [item for item in self.goal_states if item.goal_id == self.clarification_target_goal_id]
+        if (len(targets) != 1 or targets[0].goal_type != "knowledge.question_answer"
+            or targets[0].missing_requirements != ("subject_identity",)
+            or self.authorization_grant_hash is None):
+            raise ValueError("subject clarification target invalid")
         return self
 
 

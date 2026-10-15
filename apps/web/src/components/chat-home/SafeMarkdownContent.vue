@@ -3,6 +3,7 @@ import { computed } from "vue";
 
 import DynamicResultTable from "@/components/DynamicResultTable.vue";
 import SafeInlineText from "@/components/chat-home/SafeInlineText.vue";
+import { businessDisplayLabel } from "@/components/delivery/businessDisplay";
 import { parseSafeMarkdown } from "@/utils/safeMarkdown";
 
 const props = withDefaults(defineProps<{ content: string; allowTables?: boolean }>(), { allowTables: true });
@@ -35,8 +36,8 @@ const blocks = computed(() => parseSafeMarkdown(props.content));
       </component>
       <DynamicResultTable
         v-else-if="block.type === 'table' && allowTables"
-        title="表格结果"
-        :columns="block.columns"
+        :layout="block.columns.length <= 3 ? 'document' : 'data'"
+        :columns="block.columns.map((column) => businessDisplayLabel(column, '字段'))"
         :rows="block.rows"
       />
       <p v-else-if="block.type === 'table'">{{ [block.columns, ...block.rows].map((row) => row.join(' | ')).join('\n') }}</p>

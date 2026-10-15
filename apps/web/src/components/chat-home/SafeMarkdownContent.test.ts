@@ -16,4 +16,14 @@ describe("governed narrative rendering", () => {
     const legacy = await renderToString(h(SafeMarkdownContent, { content }));
     expect(legacy).toContain("<table");
   });
+
+  it("uses the same readable table layout for historical Markdown replies", async () => {
+    const content = "### 材料要求\n\n| category | requirement |\n| --- | --- |\n| A | 完整原件 |";
+    const html = await renderToString(h(SafeMarkdownContent, { content }));
+    expect(html).toContain("result-table--document");
+    expect(html).toContain("类别");
+    expect(html).toContain("要求");
+    expect(html).toContain("完整原件");
+    expect(html).not.toContain("表格结果");
+  });
 });

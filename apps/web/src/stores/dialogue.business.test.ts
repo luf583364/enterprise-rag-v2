@@ -124,6 +124,63 @@ describe("dialogue business result isolation", () => {
     expect(JSON.stringify(appendMessage.mock.calls)).not.toContain(credential.resume_token);
   });
 
+  it("retains the pending goal after a pre-routing failure, then clears it on a route event", async () => {
+    const credential = { pending_route_state_id: "subject-retry", resume_token: "r".repeat(32) };
+    runBusinessTurn.mockImplementationOnce(async ({ sessionId }, options) => {
+      options.onChatEvent({ type: "route", route: "clarify", reason: "SUBJECT_CLARIFICATION_REQUIRED", flags: {},
+        clarification: { ...credential, attempt: 1, max_attempts: 3,
+          expires_at: new Date(Date.now() + 60_000).toISOString() } });
+      return payload(sessionId);
+    }).mockImplementationOnce(async ({ sessionId }) => {
+      const result = payload(sessionId);
+      result.status = "failed";
+      result.diagnostics.error_code = "QUERY_HISTORY_SELECTION_UNAVAILABLE";
+      return result;
+    }).mockImplementationOnce(async ({ sessionId }, options) => {
+      options.onChatEvent({ type: "route", route: "doc", reason: "SUBJECT_SELECTED", flags: {} });
+      const result = payload(sessionId);
+      result.status = "failed";
+      result.diagnostics.error_code = "GOAL_EVIDENCE_SUBJECT_UNVERIFIED";
+      return result;
+    });
+    const store = useDialogueStore();
+    await store.sendMessage("查询样本企业负责人");
+    await store.sendMessage("材料公司的负责人");
+    await store.sendMessage("样本科技有限公司");
+    expect(runBusinessTurn.mock.calls[1][0].clarificationResume).toEqual(credential);
+    expect(runBusinessTurn.mock.calls[2][0].clarificationResume).toEqual(credential);
+    await store.sendMessage("独立问题");
+    expect(runBusinessTurn.mock.calls[3][0].clarificationResume).toBeUndefined();
+  });
+
+  it("binds subject buttons to their message/session and consumes the choice once", async () => {
+    const now = Date.parse("2026-10-14T01:00:00Z");
+    vi.spyOn(Date, "now").mockReturnValue(now);
+    const credential = { pending_route_state_id: "subject-pending", resume_token: "s".repeat(32) };
+    runBusinessTurn.mockImplementationOnce(async ({ sessionId }, options) => {
+      options.onChatEvent({ type: "route", route: "clarify", reason: "SUBJECT_CLARIFICATION_REQUIRED", flags: {},
+        clarification: { ...credential, attempt: 1, max_attempts: 3, expires_at: new Date(now + 60_000).toISOString(),
+          subject_choice: { schema_version: "subject-choice.v1", question: "你指的是哪家公司？",
+            options: [{ option_id: "one", label: "样本科技有限公司" }, { option_id: "two", label: "样本材料有限公司" }],
+            all_option_id: "all" } } });
+      return payload(sessionId);
+    });
+    const store = useDialogueStore();
+    store.selectSession("subject-A");
+    await store.sendMessage("查询样本企业负责人");
+    expect(store.subjectChoice?.messageId).toBe(store.messages[1].id);
+    store.selectSession("subject-B");
+    expect(store.subjectChoice).toBeNull();
+    expect(await store.chooseSubject("subject-pending", "one")).toBe(false);
+    store.selectSession("subject-A");
+    expect(await store.chooseSubject("subject-pending", "invented")).toBe(false);
+    expect(await store.chooseSubject("subject-pending", "one")).toBe(true);
+    expect(runBusinessTurn.mock.calls[1][0].clarificationResume).toEqual({ ...credential, selected_option_id: "one" });
+    expect(await store.chooseSubject("subject-pending", "one")).toBe(false);
+    expect(runBusinessTurn).toHaveBeenCalledTimes(2);
+    expect(JSON.stringify(appendMessage.mock.calls)).not.toContain(credential.resume_token);
+  });
+
   it("keeps structured results isolated when sessions switch", async () => {
     const store = useDialogueStore();
     store.selectSession("business-s1");
@@ -138,6 +195,200 @@ describe("dialogue business result isolation", () => {
     expect(store.selectSession("business-s1")).toBe(true);
     expect(store.latestBusinessPayload?.text).toBe("business-s1-result");
     expect(store.messagesBySession["business-s2"][1].business?.text).toBe("business-s2-result");
+  });
+
+  it("lets B submit while A runs and A completion cannot unlock B", async () => {
+    const pending = new Map<string, { finish: (value: BusinessMessagePayload) => void; options: { onAnswerDelta: (text: string) => void } }>();
+    runBusinessTurn.mockImplementation((request, options) => new Promise(resolve => {
+      pending.set(request.sessionId, { finish: resolve, options });
+    }));
+    const store = useDialogueStore();
+    store.selectSession("A");
+    const first = store.sendMessage("A question");
+    await vi.waitFor(() => expect(pending.has("A")).toBe(true));
+    store.selectSession("B");
+    try {
+      expect(store.inputLocked).toBe(false);
+      const second = store.sendMessage("B question");
+      await vi.waitFor(() => expect(pending.has("B")).toBe(true));
+      expect(store.inputLocked).toBe(true);
+      expect(store.runningSessionIds.sort()).toEqual(["A", "B"]);
+      expect(await store.sendMessage("B duplicate")).toBe(false);
+      pending.get("A")!.options.onAnswerDelta("A partial");
+      expect(store.messagesBySession.A[1].content).toBe("A partial");
+      expect(store.messagesBySession.B[1].content).toBe("");
+      pending.get("A")!.finish(payload("A"));
+      await first;
+      expect(store.runningSessionIds).toEqual(["B"]);
+      expect(store.inputLocked).toBe(true);
+      expect(store.messagesBySession.A[1].status).toBe("complete");
+      pending.get("B")!.finish(payload("B"));
+      await second;
+      expect(store.runningSessionIds).toEqual([]);
+      expect(store.inputLocked).toBe(false);
+      expect(store.messagesBySession.B[1].content).toBe("B-result");
+    } finally {
+      pending.get("A")?.finish(payload("A"));
+      pending.get("B")?.finish(payload("B"));
+      await first;
+    }
+  });
+
+  it("cancel and late A completion cannot affect B or a replacement A request", async () => {
+    const pending: { finish: (value: BusinessMessagePayload) => void; options: {
+      signal: AbortSignal; onAnswerDelta: (text: string) => void;
+    } }[] = [];
+    runBusinessTurn.mockImplementation((_request, options) => new Promise(resolve => {
+      pending.push({ finish: resolve, options });
+    }));
+    const store = useDialogueStore();
+    store.selectSession("A");
+    const first = store.sendMessage("A first");
+    store.selectSession("B");
+    const second = store.sendMessage("B first");
+    store.abortStream("A");
+    expect(pending[0].options.signal.aborted).toBe(true);
+    expect(pending[1].options.signal.aborted).toBe(false);
+    expect(store.inputLocked).toBe(true);
+    expect(store.messagesBySession.A[1].status).toBe("error");
+    store.selectSession("A");
+    const replacement = store.sendMessage("A replacement");
+    pending[0].options.onAnswerDelta("late A data");
+    pending[0].finish(payload("stale"));
+    expect(await first).toBe(false);
+    expect(store.inputLocked).toBe(true);
+    expect(store.messages[3].content).toBe("");
+    pending[1].options.onAnswerDelta("B still running");
+    expect(store.messagesBySession.B[1].content).toBe("B still running");
+    pending[2].finish(payload("replacement"));
+    await replacement;
+    expect(store.runningSessionIds).toEqual(["B"]);
+    pending[1].finish(payload("B"));
+    await second;
+  });
+
+  it("isolates failures and cancels all owned runs on identity change", async () => {
+    const pending: { finish: (value: BusinessMessagePayload) => void; fail: (error: Error) => void;
+      options: { signal: AbortSignal; onAnswerDelta: (text: string) => void } }[] = [];
+    runBusinessTurn.mockImplementation((_request, options) => new Promise((resolve, reject) => {
+      pending.push({ finish: resolve, fail: reject, options });
+    }));
+    const store = useDialogueStore();
+    store.selectSession("A");
+    const first = store.sendMessage("A first");
+    store.selectSession("B");
+    const second = store.sendMessage("B first");
+    pending[0].fail(new Error("A transport failed"));
+    await first;
+    expect(store.inputLocked).toBe(true);
+    expect(store.messagesBySession.A[1].content).toBe("A transport failed");
+    store.selectSession("A");
+    const third = store.sendMessage("A retry");
+    store.queueMessage("A private waiting text");
+    store.selectSession("B");
+    store.queueMessage("B private waiting text");
+    store.selectSession("A");
+    store.draft = "private next draft";
+    useAuthStore().clearSession();
+    expect(pending[1].options.signal.aborted).toBe(true);
+    expect(pending[2].options.signal.aborted).toBe(true);
+    expect(store.runningSessionIds).toEqual([]);
+    expect(store.draft).toBe("");
+    expect(store.queuedMessages).toEqual([]);
+    pending[1].options.onAnswerDelta("stale B data");
+    pending[1].finish(payload("B"));
+    pending[2].finish(payload("A"));
+    await Promise.all([second, third]);
+    expect(Object.values(store.messagesBySession).flat()).toEqual([]);
+  });
+
+  it("keeps drafts per session and removes only the deleted session draft", () => {
+    const store = useDialogueStore();
+    store.selectSession("A");
+    store.draft = "A draft";
+    store.selectSession("B");
+    expect(store.draft).toBe("");
+    store.draft = "B draft";
+    store.selectSession("A");
+    expect(store.draft).toBe("A draft");
+    store.deleteSessionData("B", "A");
+    expect(store.draft).toBe("A draft");
+    store.selectSession("B");
+    expect(store.draft).toBe("");
+  });
+
+  it("queues editable text per session and sends it only after its own response completes", async () => {
+    const pending: { session: string; message: string; finish: (value: BusinessMessagePayload) => void }[] = [];
+    runBusinessTurn.mockImplementation((request) => new Promise(resolve => {
+      pending.push({ session: request.sessionId, message: request.message, finish: resolve });
+    }));
+    const store = useDialogueStore();
+    store.selectSession("A");
+    const first = store.sendMessage("A first");
+    store.queueMessage("A next");
+    const queuedId = store.queuedMessages[0].id;
+    store.editQueuedMessage(queuedId);
+    store.updateQueuedMessage(queuedId, "A edited");
+    store.selectSession("B");
+    expect(store.queuedMessages).toEqual([]);
+    const second = store.sendMessage("B first");
+    pending[0].finish(payload("A"));
+    await first;
+    expect(pending).toHaveLength(2);
+    store.selectSession("A");
+    expect(store.queuedMessages[0].content).toBe("A edited");
+    store.saveQueuedMessage(queuedId);
+    await vi.waitFor(() => expect(pending).toHaveLength(3));
+    expect(pending[2]).toMatchObject({ session: "A", message: "A edited" });
+    expect(store.queuedMessages).toEqual([]);
+    store.selectSession("B");
+    expect(store.inputLocked).toBe(true);
+    pending[2].finish(payload("A"));
+    pending[1].finish(payload("B"));
+    await second;
+    await vi.waitFor(() => expect(store.runningSessionIds).toEqual([]));
+  });
+
+  it("automatically drains waiting text in order, while a failed response preserves later text", async () => {
+    const pending: { message: string; finish: (value: BusinessMessagePayload) => void }[] = [];
+    runBusinessTurn.mockImplementation((request) => new Promise(resolve => {
+      pending.push({ message: request.message, finish: resolve });
+    }));
+    const store = useDialogueStore();
+    const first = store.sendMessage("first");
+    store.queueMessage("delete this");
+    store.deleteQueuedMessage(store.queuedMessages[0].id);
+    store.queueMessage("second");
+    store.queueMessage("third");
+    expect(pending).toHaveLength(1);
+    pending[0].finish(payload("first"));
+    await first;
+    // Completion consumers (including title generation) must still see this turn.
+    expect(store.messages.at(-1)?.status).toBe("complete");
+    await vi.waitFor(() => expect(pending[1]?.message).toBe("second"));
+    pending[1].finish({ ...payload("second"), status: "failed" });
+    await vi.waitFor(() => expect(store.inputLocked).toBe(false));
+    expect(pending).toHaveLength(2);
+    expect(store.queuedMessages[0]).toMatchObject({ content: "third", error: expect.any(String) });
+    store.resumeQueuedMessages();
+    await vi.waitFor(() => expect(pending[2]?.message).toBe("third"));
+    pending[2].finish(payload("third"));
+    await vi.waitFor(() => expect(store.inputLocked).toBe(false));
+  });
+
+  it("cancel pauses the original session buffer without dispatching it", async () => {
+    let finish!: (value: BusinessMessagePayload) => void;
+    runBusinessTurn.mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
+    const store = useDialogueStore();
+    const current = store.sendMessage("current");
+    store.queueMessage("waiting");
+    store.abortStream();
+    finish(payload("late"));
+    await current;
+    expect(runBusinessTurn).toHaveBeenCalledTimes(1);
+    expect(store.queuedMessages[0]).toMatchObject({ content: "waiting", error: expect.any(String) });
+    store.deleteQueuedMessage(store.queuedMessages[0].id);
+    expect(store.queuedMessages).toEqual([]);
   });
 
   it("keeps a background response on its source session and marks it unread", async () => {
