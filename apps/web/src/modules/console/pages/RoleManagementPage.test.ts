@@ -47,23 +47,22 @@ describe("RoleManagementPage", () => {
 
   it("centers the member empty state instead of rendering an empty table row", () => {
     expect(source).toContain('v-if="!members.length" class="member-empty" role="status"');
-    expect(source).toContain('<table v-else class="member-table">');
+    expect(source).toContain('<table class="member-table">');
     expect(source).toContain(".member-empty {");
     expect(source).toContain("place-content: center");
     expect(source).not.toContain('<tr v-if="!members.length">');
   });
 
-  it("keeps the role member columns aligned and emphasizes their centered headings", () => {
-    expect(source).toContain('<table v-else class="member-table">');
+  it("gives role members a named action column and keeps revoke on one line", () => {
+    expect(source).toContain('<table class="member-table">');
     expect(source).toContain('<colgroup><col class="member-person-column"><col class="member-status-column"><col class="member-validity-column"><col class="member-reason-column"><col class="member-action-column"></colgroup>');
-    expect(source).toContain('<th scope="col">人员</th><th scope="col">分配状态</th><th scope="col">有效期</th><th scope="col">原因</th>');
+    expect(source).toContain('<th scope="col">人员</th><th scope="col">分配状态</th><th scope="col">有效期</th><th scope="col">分配原因</th><th scope="col">操作</th>');
     expect(source).toContain('class="member-identity"');
     expect(source).toContain('table-layout: fixed');
-    expect(source).toContain('align-self: start');
-    expect(source).toContain('font-weight: 800');
-    expect(source).toContain('text-align: center');
-    expect(source).toContain('.member-table th:first-child,');
-    expect(source).toContain('justify-items: start');
+    expect(source).toContain('class="member-table-scroll" tabindex="0" role="region"');
+    expect(source).toContain('white-space: nowrap');
+    expect(source).toContain('min-width: 64px');
+    expect(source).toContain("member.assignment.effective ? 'success' : 'neutral'");
   });
 
   it("supports custom role lifecycle, catalog selection and member assignment without hard delete", () => {
@@ -103,14 +102,17 @@ describe("RoleManagementPage", () => {
     expect(source).toContain(".capability-panel :deep(.catalog-picker)");
     expect(source).toContain("scrollbar-gutter: stable");
     expect(source).toContain("overscroll-behavior: contain");
+    expect(source).not.toContain("is-overview");
   });
 
   it("presents role details as a compact localized overview grid", () => {
     expect(source).toContain('class="overview-summary"');
-    expect(source.match(/class="overview-item/g)).toHaveLength(8);
+    expect(source.match(/class="overview-item/g)).toHaveLength(7);
     expect(source).toContain('selectedRole.type === "BUILTIN" ? "内置角色" : "自定义角色"');
     expect(source).toContain('selectedRole.status === "ACTIVE" ? "已启用" : "已停用"');
-    expect(source).toContain("grid-template-columns: repeat(4, minmax(0, 1fr))");
+    expect(source).toContain("grid-template-columns: repeat(6, minmax(0, 1fr))");
+    expect(source).toContain('class="role-version"');
+    expect(source).not.toContain("<dt>版本</dt>");
     expect(source).toContain(".role-detail > .overview-grid { grid-template-columns: 1fr; align-content: start; }");
     expect(source).not.toContain("<dl><dt>稳定 key</dt>");
   });

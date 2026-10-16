@@ -7,6 +7,7 @@ import {
   type ReportNotification,
 } from "@/api/reportNotifications";
 import ConsolePageHeader from "@/modules/console/components/ConsolePageHeader.vue";
+import ConsoleRefreshButton from "@/modules/console/components/ConsoleRefreshButton.vue";
 
 const items = ref<ReportNotification[]>([]);
 const unread = ref(0);
@@ -47,7 +48,7 @@ async function open(item: ReportNotification): Promise<void> {
 <template>
   <section class="notification-page">
     <ConsolePageHeader crumb="报告中心 / 通知" title="报告通知" :subtitle="`${unread} 条未打开报告`">
-      <template #actions><button type="button" :disabled="busy" @click="load">刷新</button></template>
+      <template #actions><ConsoleRefreshButton :loading="busy" @refresh="load" /></template>
     </ConsolePageHeader>
     <p v-if="error" class="error">{{ error }}</p>
     <p v-if="!busy && !items.length" class="empty">暂无报告通知。</p>

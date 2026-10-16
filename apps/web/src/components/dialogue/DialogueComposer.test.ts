@@ -104,6 +104,18 @@ describe("DialogueComposer focus treatment", () => {
     expect(html).toContain("回答方式暂不可用");
     expect(html).not.toContain("选择回答方式</summary>");
   });
+  it.each(["", "回答方式暂时无法确认，请刷新后重试"])("distinguishes disabled switching from a service failure (%s)", async (networkError) => {
+    const html = await renderToString(createSSRApp(DialogueComposer, {
+      networkVisible: true,
+      networkError,
+      answerMethods: (["intranet", "cloud", "web_search"] as const).map(answer_method => ({
+        answer_method, available: false, reason_code: "network_modes_unavailable",
+        recipients: [], model_summary: [],
+      })),
+    }));
+    expect(html).toContain(networkError ? "回答方式暂不可用" : "回答方式切换未开放");
+    expect(html).toContain('aria-label="回答方式"');
+  });
   it("restores complete shortcut prompts after an attachment is ready", async () => {
     const html = await renderToString(createSSRApp(DialogueComposer, {
       attachments: [{

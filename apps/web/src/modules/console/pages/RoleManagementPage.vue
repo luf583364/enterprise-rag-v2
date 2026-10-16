@@ -452,9 +452,9 @@ function displayCapabilityList(keys: readonly CapabilityKey[]): string {
     <p v-if="notice" class="notice"><Check :size="14" />{{ notice }}<button type="button" @click="notice = ''"><X :size="13" /></button></p>
     <p v-if="error" class="error" role="alert">{{ error }}<button type="button" @click="error = ''"><X :size="13" /></button></p>
 
-    <div v-if="canManageRoles" class="role-workspace" :class="{ 'is-overview': activeTab === 'overview' }">
+    <div v-if="canManageRoles" class="role-workspace">
       <aside class="role-list panel">
-        <input v-model="roleSearch" type="search" placeholder="搜索角色名称或 key">
+        <input v-model="roleSearch" type="search" aria-label="搜索角色" placeholder="搜索角色名称或 key">
         <button
           v-for="role in visibleRoles"
           :key="role.id"
@@ -464,7 +464,7 @@ function displayCapabilityList(keys: readonly CapabilityKey[]): string {
           @click="selectedRoleId = role.id"
         >
           <span class="role-mark"><ShieldCheck :size="16" /></span>
-          <span><b>{{ role.name }}</b><small>{{ role.key }} · {{ role.member_count }} 个成员</small></span>
+          <span><b :title="role.name">{{ role.name }}</b><small :title="`${role.key} · ${role.member_count} 个成员`">{{ role.key }} · {{ role.member_count }} 个成员</small></span>
           <StatusBadge :tone="role.status === 'ACTIVE' ? 'success' : 'neutral'">
             {{ role.type === "BUILTIN" ? "内置" : role.status === "ACTIVE" ? "自定义" : "已停用" }}
           </StatusBadge>
@@ -476,7 +476,7 @@ function displayCapabilityList(keys: readonly CapabilityKey[]): string {
         <header class="detail-head">
           <div>
             <RoleBadgeList :roles="selectedRoleReference" />
-            <h2>{{ selectedRole.name }}</h2>
+            <div class="role-title"><h2>{{ selectedRole.name }}</h2><span class="role-version" :aria-label="`角色版本 v${selectedRole.version}`">v{{ selectedRole.version }}</span></div>
             <p>{{ selectedRole.description || "暂无角色说明。" }}</p>
           </div>
           <AppActionMenu :items="roleMenuItems(selectedRole)" @select="handleRoleMenu" />
@@ -518,10 +518,6 @@ function displayCapabilityList(keys: readonly CapabilityKey[]): string {
               <dt>角色状态</dt>
               <dd><span class="overview-tag status">{{ selectedRole.status === "ACTIVE" ? "已启用" : "已停用" }}</span></dd>
             </div>
-            <div class="overview-item">
-              <dt>版本</dt>
-              <dd>v{{ selectedRole.version }}</dd>
-            </div>
           </dl>
         </section>
 
@@ -531,15 +527,23 @@ function displayCapabilityList(keys: readonly CapabilityKey[]): string {
         </section>
 
         <section v-else class="members-panel">
-          <header><div><h3>角色成员</h3><p>有效期和账号状态由后端计算，不在浏览器推断授权。</p></div><button v-if="canAssignRoles" class="primary" type="button" @click="openAssignment"><UserPlus :size="15" />分配成员</button></header>
+          <header><div><h3>角色成员 <StatusBadge>{{ members.length }}</StatusBadge></h3><p>有效期和账号状态由后端计算，不在浏览器推断授权。</p></div><button v-if="canAssignRoles" class="primary" type="button" @click="openAssignment"><UserPlus :size="15" />分配成员</button></header>
           <p v-if="!members.length" class="member-empty" role="status">此角色暂无成员。</p>
-          <table v-else class="member-table">
-            <colgroup><col class="member-person-column"><col class="member-status-column"><col class="member-validity-column"><col class="member-reason-column"><col class="member-action-column"></colgroup>
-            <thead><tr><th scope="col">人员</th><th scope="col">分配状态</th><th scope="col">有效期</th><th scope="col">原因</th><th scope="col"><span class="sr-only">操作</span></th></tr></thead>
-            <tbody>
-              <tr v-for="member in members" :key="member.assignment.assignment_id"><td><div class="member-identity"><b>{{ member.display_name }}</b><small>@{{ member.username }} · {{ member.status }}</small></div></td><td>{{ member.assignment.effective ? "有效" : "未生效" }}</td><td>{{ member.assignment.valid_from || "立即" }} — {{ member.assignment.valid_until || "长期" }}</td><td>{{ member.assignment.reason }}</td><td><button v-if="canAssignRoles" class="danger-link" type="button" @click="openRevoke(member)">撤销</button></td></tr>
-            </tbody>
-          </table>
+          <div v-else class="member-table-scroll" tabindex="0" role="region" aria-label="角色成员列表">
+            <table class="member-table">
+              <colgroup><col class="member-person-column"><col class="member-status-column"><col class="member-validity-column"><col class="member-reason-column"><col class="member-action-column"></colgroup>
+              <thead><tr><th scope="col">人员</th><th scope="col">分配状态</th><th scope="col">有效期</th><th scope="col">分配原因</th><th scope="col">操作</th></tr></thead>
+              <tbody>
+                <tr v-for="member in members" :key="member.assignment.assignment_id">
+                  <td><div class="member-person"><span class="member-avatar" aria-hidden="true">{{ member.display_name.slice(0, 1) }}</span><div class="member-identity"><b>{{ member.display_name }}</b><small>@{{ member.username }} · {{ member.status }}</small></div></div></td>
+                  <td><StatusBadge :tone="member.assignment.effective ? 'success' : 'neutral'"><span class="member-status-dot" aria-hidden="true" />{{ member.assignment.effective ? "有效" : "未生效" }}</StatusBadge></td>
+                  <td><div class="member-validity"><span>{{ member.assignment.valid_from || "立即生效" }}</span><small>{{ member.assignment.valid_until ? `至 ${member.assignment.valid_until}` : "长期有效" }}</small></div></td>
+                  <td>{{ member.assignment.reason }}</td>
+                  <td><button v-if="canAssignRoles" class="danger-link" type="button" :aria-label="`撤销 ${member.display_name} 的角色`" @click="openRevoke(member)">撤销</button></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
         </section>
       </main>
       <main v-else class="role-detail panel empty">{{ loading ? "正在加载角色…" : "尚未创建角色。" }}</main>
@@ -582,55 +586,92 @@ function displayCapabilityList(keys: readonly CapabilityKey[]): string {
 </template>
 
 <style scoped>
-.role-page { display: grid; gap: 16px; }.role-workspace { display: grid; grid-template-columns: 300px minmax(0,1fr); gap: 14px; }.panel { min-width: 0; border: 1px solid var(--console-border); border-radius: 12px; background: white; box-shadow: var(--console-card-shadow-soft); }.role-list { display: grid; align-content: start; gap: 7px; padding: 12px; }.role-list > input { height: 36px; border: 1px solid var(--console-border); border-radius: 8px; padding: 0 10px; }.role-row { display: grid; grid-template-columns: auto minmax(0,1fr) auto; align-items: center; gap: 9px; padding: 10px; border: 1px solid transparent; border-radius: 9px; background: transparent; text-align: left; }.role-row:hover,.role-row.active { border-color: var(--console-border); background: var(--console-primary-soft); }.role-row > span:nth-child(2) { display: grid; gap: 3px; min-width: 0; }.role-row b { color: var(--console-text-primary); }.role-row small { overflow: hidden; color: var(--console-text-muted); font-size: 9px; text-overflow: ellipsis; white-space: nowrap; }.role-mark { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 8px; background: white; color: var(--console-primary-ink); }.role-detail { padding: 18px; }.detail-head,.capability-panel > header,.members-panel > header { display: flex; align-items: start; justify-content: space-between; gap: 14px; }.detail-head h2 { margin: 8px 0 4px; font-family: "Songti SC",serif; }.detail-head p,.capability-panel header p,.members-panel header p { margin: 0; color: var(--console-text-muted); font-size: 11px; }.tabs { display: flex; gap: 4px; margin: 16px 0; border-bottom: 1px solid var(--console-border); }.tabs button { padding: 9px 12px; border: 0; border-bottom: 2px solid transparent; background: transparent; color: var(--console-text-secondary); font-weight: 700; }.tabs button.active { border-color: var(--console-primary); color: var(--console-primary-ink); }.overview-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }.overview-grid dl,.preview-modal dl { display: grid; grid-template-columns: 130px minmax(0,1fr); gap: 10px; margin: 0; padding: 14px; border: 1px solid var(--console-border); border-radius: 10px; }.overview-grid dt,.preview-modal dt { color: var(--console-text-muted); }.overview-grid dd,.preview-modal dd { margin: 0; color: var(--console-text-primary); font-weight: 700; overflow-wrap: anywhere; }.capability-panel,.members-panel { display: grid; gap: 14px; }.primary,.ghost { display: inline-flex; min-height: 35px; align-items: center; justify-content: center; gap: 6px; padding: 0 12px; border-radius: 8px; font-weight: 700; }.primary { border: 0; background: var(--console-primary); color: var(--c-on-brand); }.ghost { border: 1px solid var(--console-border); background: white; color: var(--console-text-secondary); }.primary:disabled,.ghost:disabled { opacity: .45; }.notice,.error { display: flex; align-items: center; gap: 8px; margin: 0; padding: 10px 12px; border-radius: 8px; }.notice { background: var(--console-success-soft); color: var(--console-success); }.error { background: var(--console-danger-soft); color: var(--console-danger); }.notice button,.error button { margin-left: auto; border: 0; background: transparent; color: currentColor; }.members-panel table { width: 100%; border-collapse: collapse; }.members-panel th,.members-panel td { padding: 10px; border-bottom: 1px solid var(--console-border); text-align: left; font-size: 11px; }.members-panel td:first-child { display: grid; gap: 3px; }.members-panel td small { color: var(--console-text-muted); }.danger-link { border: 0; background: transparent; color: var(--console-danger); font-weight: 700; }.empty { padding: 24px; color: var(--console-text-muted); text-align: center; }.modal-backdrop { position: fixed; z-index: 70; inset: 0; display: grid; place-items: center; padding: 22px; background: rgba(25,27,24,.4); }.modal { display: grid; gap: 14px; width: min(720px,100%); max-height: calc(100vh - 44px); overflow: auto; padding: 22px; border-radius: 14px; background: white; box-shadow: 0 28px 80px rgba(23,24,22,.24); }.modal.compact { width: min(520px,100%); }.modal header { display: flex; justify-content: space-between; gap: 12px; }.modal header h2 { margin: 3px 0 0; }.modal header > button { width: 30px; height: 30px; border: 0; border-radius: 7px; }.modal label { display: grid; gap: 6px; color: var(--console-text-secondary); font-size: 11px; font-weight: 700; }.modal input,.modal textarea { border: 1px solid var(--console-border); border-radius: 8px; padding: 9px 10px; }.modal footer { display: flex; justify-content: flex-end; gap: 8px; }.eyebrow { color: var(--console-primary-ink); font-size: 10px; font-weight: 800; letter-spacing: .1em; }.date-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }.preview-allow,.preview-deny { padding: 10px; border-radius: 8px; }.preview-allow { background: var(--console-success-soft); color: var(--console-success); }.preview-deny { background: var(--console-danger-soft); color: var(--console-danger); }.preview-modal ul { margin: 0; padding-left: 20px; color: var(--console-danger); }@media(max-width:980px){.role-workspace{grid-template-columns:1fr}.role-list{max-height:320px;overflow:auto}.overview-grid{grid-template-columns:1fr}}
+.role-page { display: grid; gap: 16px; }.role-workspace { display: grid; grid-template-columns: 300px minmax(0,1fr); gap: 14px; }.panel { min-width: 0; border: 1px solid var(--console-border); border-radius: 12px; background: white; box-shadow: var(--console-card-shadow-soft); }.role-list { display: grid; align-content: start; gap: 7px; padding: 12px; }.role-list > input { height: 36px; border: 1px solid var(--console-border); border-radius: 8px; padding: 0 10px; }.role-row { display: grid; grid-template-columns: auto minmax(0,1fr) auto; align-items: center; gap: 9px; padding: 10px; border: 1px solid transparent; border-radius: 9px; background: transparent; text-align: left; }.role-row:hover,.role-row.active { border-color: var(--console-border); background: var(--console-primary-soft); }.role-row > span:nth-child(2) { display: grid; gap: 3px; min-width: 0; }.role-row b { color: var(--console-text-primary); }.role-row small { overflow: hidden; color: var(--console-text-muted); font-size: 9px; text-overflow: ellipsis; white-space: nowrap; }.role-mark { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 8px; background: white; color: var(--console-primary-ink); }.role-detail { padding: 18px; }.detail-head,.capability-panel > header,.members-panel > header { display: flex; align-items: start; justify-content: space-between; gap: 14px; }.detail-head h2 { margin: 8px 0 4px; font-family: "Songti SC",serif; }.detail-head p,.capability-panel header p,.members-panel header p { margin: 0; color: var(--console-text-muted); font-size: 11px; }.tabs { display: flex; gap: 4px; margin: 16px 0; border-bottom: 1px solid var(--console-border); }.tabs button { padding: 9px 12px; border: 0; border-bottom: 2px solid transparent; background: transparent; color: var(--console-text-secondary); font-weight: 700; }.tabs button.active { border-color: var(--console-primary); color: var(--console-primary-ink); }.overview-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }.overview-grid dl,.preview-modal dl { display: grid; grid-template-columns: 130px minmax(0,1fr); gap: 10px; margin: 0; padding: 14px; border: 1px solid var(--console-border); border-radius: 10px; }.overview-grid dt,.preview-modal dt { color: var(--console-text-muted); }.overview-grid dd,.preview-modal dd { margin: 0; color: var(--console-text-primary); font-weight: 700; overflow-wrap: anywhere; }.capability-panel,.members-panel { display: grid; gap: 14px; }.primary,.ghost { display: inline-flex; min-height: 35px; align-items: center; justify-content: center; gap: 6px; padding: 0 12px; border-radius: 8px; font-weight: 700; }.primary { border: 0; background: var(--console-primary); color: var(--c-on-brand); }.ghost { border: 1px solid var(--console-border); background: white; color: var(--console-text-secondary); }.primary:disabled,.ghost:disabled { opacity: .45; }.notice,.error { display: flex; align-items: center; gap: 8px; margin: 0; padding: 10px 12px; border-radius: 8px; }.notice { background: var(--console-success-soft); color: var(--console-success); }.error { background: var(--console-danger-soft); color: var(--console-danger); }.notice button,.error button { margin-left: auto; border: 0; background: transparent; color: currentColor; }.danger-link { border: 0; background: transparent; color: var(--console-danger); font-weight: 700; }.empty { padding: 24px; color: var(--console-text-muted); text-align: center; }.modal-backdrop { position: fixed; z-index: 70; inset: 0; display: grid; place-items: center; padding: 22px; background: rgba(25,27,24,.4); }.modal { display: grid; gap: 14px; width: min(720px,100%); max-height: calc(100vh - 44px); overflow: auto; padding: 22px; border-radius: 14px; background: white; box-shadow: 0 28px 80px rgba(23,24,22,.24); }.modal.compact { width: min(520px,100%); }.modal header { display: flex; justify-content: space-between; gap: 12px; }.modal header h2 { margin: 3px 0 0; }.modal header > button { width: 30px; height: 30px; border: 0; border-radius: 7px; }.modal label { display: grid; gap: 6px; color: var(--console-text-secondary); font-size: 11px; font-weight: 700; }.modal input,.modal textarea { border: 1px solid var(--console-border); border-radius: 8px; padding: 9px 10px; }.modal footer { display: flex; justify-content: flex-end; gap: 8px; }.eyebrow { color: var(--console-primary-ink); font-size: 10px; font-weight: 800; letter-spacing: .1em; }.date-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }.preview-allow,.preview-deny { padding: 10px; border-radius: 8px; }.preview-allow { background: var(--console-success-soft); color: var(--console-success); }.preview-deny { background: var(--console-danger-soft); color: var(--console-danger); }.preview-modal ul { margin: 0; padding-left: 20px; color: var(--console-danger); }@media(max-width:980px){.role-workspace{grid-template-columns:1fr}.role-list{max-height:320px;overflow:auto}.overview-grid{grid-template-columns:1fr}}
 .member-empty {
   display: grid;
   place-content: center;
-  min-height: 260px;
+  min-height: 0;
   height: 100%;
   margin: 0;
   padding: 32px;
   color: var(--console-text-muted);
   text-align: center;
 }
+.member-table-scroll {
+  min-width: 0;
+  align-self: start;
+  overflow-x: auto;
+  border: 1px solid var(--console-border);
+  border-radius: 10px;
+}
 .members-panel .member-table {
   width: 100%;
-  align-self: start;
+  min-width: 740px;
   table-layout: fixed;
   border-collapse: collapse;
 }
-.member-table .member-person-column { width: 33%; }
+.member-table .member-person-column { width: 27%; }
 .member-table .member-status-column { width: 14%; }
-.member-table .member-validity-column { width: 25%; }
-.member-table .member-reason-column { width: 20%; }
-.member-table .member-action-column { width: 8%; }
-.member-table th,
-.member-table td {
-  padding: 12px 10px;
+.member-table .member-validity-column { width: 18%; }
+.member-table .member-reason-column { width: 28%; }
+.member-table .member-action-column { width: 13%; }
+.members-panel .member-table th,
+.members-panel .member-table td {
+  display: table-cell;
+  padding: 16px 14px;
   border-bottom: 1px solid var(--console-border);
   vertical-align: middle;
-  font-size: 11px;
-  text-align: center;
+  font-size: 12px;
+  text-align: left;
   overflow-wrap: anywhere;
 }
 .member-table th {
+  background: var(--console-neutral-soft);
   color: var(--console-text-primary);
-  font-weight: 800;
+  font-weight: 700;
+  white-space: nowrap;
 }
-.member-table th:first-child,
-.member-table td:first-child {
-  display: table-cell;
-  text-align: left;
-}
-.member-identity {
+.member-table tr:last-child td { border-bottom: 0; }
+.member-person { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.member-avatar {
   display: grid;
-  justify-items: start;
-  gap: 3px;
-  min-width: 0;
-  text-align: left;
+  place-items: center;
+  flex: 0 0 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: var(--console-primary-soft);
+  color: var(--console-primary-ink);
+  font-weight: 700;
 }
-.member-identity small { color: var(--console-text-muted); }
-.member-table .danger-link { display: inline-flex; justify-content: center; }
+.member-identity,
+.member-validity { display: grid; gap: 4px; min-width: 0; }
+.member-identity small,
+.member-validity small { color: var(--console-text-muted); font-size: 11px; }
+.member-status-dot { width: 6px; height: 6px; margin-right: 5px; border-radius: 50%; background: currentColor; }
+.member-table .danger-link {
+  display: inline-flex;
+  min-width: 64px;
+  min-height: 34px;
+  align-items: center;
+  justify-content: center;
+  padding: 0 12px;
+  border: 1px solid var(--console-danger);
+  border-radius: 6px;
+  white-space: nowrap;
+}
+.member-table .danger-link:hover { background: var(--console-danger-soft); }
+.role-title { display: flex; align-items: baseline; flex-wrap: wrap; gap: 10px; margin: 10px 0 4px; }
+.detail-head > div { min-width: 0; }
+.detail-head > :last-child { flex-shrink: 0; }
+.detail-head .role-title h2 { margin: 0; overflow-wrap: anywhere; }
+.role-version { padding: 2px 7px; border: 1px solid var(--console-border); border-radius: 4px; color: var(--console-text-muted); font-size: 11px; line-height: 1.5; font-variant-numeric: tabular-nums; }
+.role-row b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.members-panel h3 { display: flex; align-items: center; gap: 8px; }
+.role-list input:focus-visible,
+.role-row:focus-visible,
+.tabs button:focus-visible,
+.member-table-scroll:focus-visible,
+.role-page button:focus-visible { outline: 2px solid var(--console-primary); outline-offset: 2px; }
 @media (min-width: 981px) {
   .role-workspace {
     height: clamp(560px, calc(100dvh - 230px), 720px);
@@ -674,32 +715,6 @@ function displayCapabilityList(keys: readonly CapabilityKey[]): string {
     padding-right: 4px;
   }
 }
-.overview-grid .overview-summary {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  align-content: start;
-  gap: 12px;
-  margin: 0;
-  padding: 0;
-  border: 0;
-}
-.role-detail > .overview-grid { grid-template-columns: 1fr; align-content: start; }
-.overview-item {
-  display: grid;
-  min-width: 0;
-  min-height: 96px;
-  align-content: space-between;
-  gap: 12px;
-  padding: 14px;
-  border: 1px solid var(--console-border);
-  border-radius: 10px;
-  background: #fffefa;
-}
-.overview-item dt { color: var(--console-text-muted); font-size: 11px; }
-.overview-item dd { margin: 0; color: var(--console-text-primary); font-size: 16px; font-weight: 800; overflow-wrap: anywhere; }
-.overview-item.metric dd { color: var(--console-primary-ink); font-size: 24px; line-height: 1; }
-.overview-item dd small { margin-left: 4px; color: var(--console-text-muted); font-size: 11px; font-weight: 700; }
-.overview-item code { font-size: 14px; }
 .overview-tag {
   display: inline-flex;
   align-items: center;
@@ -711,25 +726,31 @@ function displayCapabilityList(keys: readonly CapabilityKey[]): string {
   font-size: 11px;
 }
 .overview-tag.status { background: var(--console-success-soft); color: var(--console-success); }
-@media (max-width: 720px) {
-  .overview-grid .overview-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-}
-@media (max-width: 460px) {
-  .overview-grid .overview-summary { grid-template-columns: 1fr; }
-}
 .panel { background: var(--console-card-bg); box-shadow: none; }
 .role-workspace { grid-template-columns: 264px minmax(0, 1fr); gap: 20px; }
 .role-detail { padding: 24px 28px; }
 .detail-head h2 { font-family: var(--font-sans); font-size: 22px; margin-top: 10px; }
 .role-row { min-height: 64px; }
 .role-row small { font-size: 11px; }
-.overview-grid .overview-summary { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 0 24px; }
-.overview-item { grid-column: span 3; grid-template-columns: 100px minmax(0, 1fr); align-items: baseline; min-height: 0; border: 0; border-radius: 0; background: transparent; padding: 16px 0; gap: 12px; }
+.overview-grid .overview-summary { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); align-content: start; margin: 0; padding: 0; border: 0; gap: 0 24px; }
+.role-detail > .overview-grid { grid-template-columns: 1fr; align-content: start; }
+.overview-item dd { margin: 0; color: var(--console-text-primary); overflow-wrap: anywhere; }
+.overview-item dt { color: var(--console-text-muted); }
+.overview-item dd small { margin-left: 4px; color: var(--console-text-muted); font-size: 11px; font-weight: 700; }
+.overview-item code { font-size: 14px; }
+.overview-item { display: grid; grid-column: span 3; grid-template-columns: 100px minmax(0, 1fr); align-items: baseline; min-height: 0; border: 0; border-radius: 0; background: transparent; padding: 16px 0; gap: 12px; }
 .overview-item dd { font-size: 13px; font-weight: 600; }
 .overview-item dt { font-size: 12px; }
 .overview-item.metric { grid-column: span 2; display: flex; flex-direction: column; align-items: flex-start; gap: 14px; margin-bottom: 18px; padding: 8px 0 24px; border-bottom: 1px solid var(--console-border); }
 .overview-item.metric dd { font-size: 28px; }
-@media (min-width: 981px) { .role-workspace.is-overview { height: auto; align-items: start; } .role-workspace.is-overview .role-list, .role-workspace.is-overview .role-detail { height: auto; overflow: visible; } }
-@media (max-width: 980px) { .role-workspace { grid-template-columns: 1fr; } }
+@media (max-width: 980px) {
+  .role-workspace { grid-template-columns: 1fr; }
+  .role-detail { display: grid; grid-template-rows: auto auto minmax(0, 1fr); height: 640px; min-height: 0; overflow: hidden; }
+  .overview-grid, .members-panel, .capability-panel { min-height: 0; overflow: auto; align-content: start; }
+  .members-panel { grid-template-rows: auto minmax(0, 1fr); }
+  .role-detail > .empty { overflow: auto; }
+  .capability-panel > header, .members-panel > header { flex-wrap: wrap; }
+  .capability-panel > header button, .members-panel > header button { white-space: nowrap; }
+}
 @media (max-width: 720px) { .role-detail { padding: 20px 16px; } .overview-grid .overview-summary { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 0 12px; } .overview-item:not(.metric) { grid-column: 1 / -1; } .overview-item.metric dd { font-size: 24px; } }
 </style>

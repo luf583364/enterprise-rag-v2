@@ -658,6 +658,8 @@ ReportSnapshot 为 26 个，其中 2 个是 `report-snapshot.v3`；ReportJob 为
 
 ## 7. 快速导航
 
+- macOS 本地开发启动：双击 `scripts/启动本地项目.command`；首次准备依赖、保留安全模板开关、复用数据库备份与迁移，空账号库调用既有管理员交互初始化，等待 API/Web 就绪，退出时清理本次进程。配置、日志和回退见[本地启动说明](../local-startup.md)。2026-10-15 负责人授权后，本机 `.env` 及 local YAML 已启用 72 个具备本地依赖的既有开关，SQLite 持久化与 enforce 授权、管理和附件目录已重启验证；普通聊天统一入口仍缺模型依赖，业务数据和 PDF 导出也未就绪，不能由服务健康推断可用。详见[本机启用记录](../reports/2026-10-15-macos-local-activation.md)。
+
 | 想确认什么 | 当前权威位置 |
 |---|---|
 | 普通聊天 API / 编排 | `apps/api/app/api/chat.py` / `application/chat_service.py` |

@@ -100,6 +100,9 @@ const answerMethodLabel = computed(() => {
   if (props.answerMethod) return methodLabels[props.answerMethod];
   if (props.networkBusy) return "正在确认回答方式…";
   if (!props.answerMethods.length) return "回答方式暂不可用";
+  if (!props.networkError && props.answerMethods.every((method) =>
+    !method.available && method.reason_code === "network_modes_unavailable"
+  )) return "回答方式切换未开放";
   if (props.answerMethods.every((method) => !method.available)) return "回答方式暂不可用";
   return "选择回答方式";
 });

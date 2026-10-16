@@ -37,6 +37,7 @@ dist/
 
 # runtime-generated observability output (local dev backend)
 /logs/
+/apps/api/logs/
 
 # local agent/browser validation artifacts
 /.claude/settings.local.json
