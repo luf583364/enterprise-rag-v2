@@ -1047,7 +1047,7 @@ function inferRootCause(record: BadCaseRecord): string {
 .case-hero span,
 .case-hero small {
   color: var(--console-text-secondary);
-  font-size: 13px;
+  font-size: var(--text-label);
 }
 
 .case-hero strong {
@@ -1113,13 +1113,13 @@ function inferRootCause(record: BadCaseRecord): string {
 .panel-title h3 {
   margin: 0;
   font-size: 17px;
-  font-weight: 700;
+  font-weight: var(--weight-semibold);
 }
 
 .panel-title p {
   margin: 3px 0 0;
   color: var(--console-text-muted);
-  font-size: 13px;
+  font-size: var(--text-label);
 }
 
 .queue-filters {
@@ -1179,7 +1179,7 @@ label {
   display: grid;
   gap: 7px;
   color: var(--console-text-secondary);
-  font-size: 13px;
+  font-size: var(--text-label);
 }
 
 .case-list {
@@ -1204,7 +1204,7 @@ label {
 
 .list-pagination span {
   color: var(--console-text-secondary);
-  font-size: 12px;
+  font-size: var(--text-caption);
   white-space: nowrap;
 }
 
@@ -1253,7 +1253,7 @@ label {
 .case-row strong {
   display: block;
   color: var(--console-text-primary);
-  font-size: 14px;
+  font-size: var(--text-body);
   line-height: 1.45;
 }
 
@@ -1261,7 +1261,7 @@ label {
   display: block;
   margin-top: 5px;
   color: var(--console-text-muted);
-  font-size: 12px;
+  font-size: var(--text-caption);
 }
 
 .candidate-actions {
@@ -1288,8 +1288,8 @@ label {
   margin: 0;
   overflow: hidden;
   color: var(--console-text-muted);
-  font-family: "Cascadia Mono", Consolas, monospace;
-  font-size: 12px;
+  font-family: var(--font-mono);
+  font-size: var(--text-caption);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -1312,7 +1312,7 @@ label {
 
 dt {
   color: var(--console-text-muted);
-  font-size: 12px;
+  font-size: var(--text-caption);
 }
 
 dd {
@@ -1320,7 +1320,7 @@ dd {
   margin: 0;
   overflow-wrap: anywhere;
   color: var(--console-text-primary);
-  font-size: 13px;
+  font-size: var(--text-label);
 }
 
 .review-grid {
@@ -1336,6 +1336,7 @@ dd {
 
 .action-strip {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 18px;
@@ -1346,25 +1347,33 @@ dd {
   border-radius: 12px;
 }
 
+.action-strip > :first-child {
+  flex: 1 1 220px;
+  min-width: 0;
+}
+
 .action-strip strong,
 .action-strip span {
   display: block;
 }
 
 .action-strip strong {
-  font-size: 14px;
+  font-size: var(--text-body);
 }
 
 .action-strip span {
   margin-top: 4px;
   color: var(--console-text-secondary);
-  font-size: 13px;
+  font-size: var(--text-label);
   line-height: 1.45;
 }
 
 .action-buttons {
   display: flex;
-  flex: none;
+  flex: 0 1 auto;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  max-width: 100%;
   gap: 10px;
 }
 
@@ -1381,8 +1390,8 @@ dd {
   background: #fff;
   border: 1px solid var(--console-border);
   border-radius: 8px;
-  font-size: 12px;
-  font-weight: 600;
+  font-size: var(--text-caption);
+  font-weight: var(--weight-semibold);
 }
 
 .tab-switch button.active {
@@ -1396,7 +1405,7 @@ dd {
   height: 36px;
   padding: 0 15px;
   border-radius: 9px;
-  font-size: 13px;
+  font-size: var(--text-label);
 }
 
 .primary {
@@ -1420,7 +1429,7 @@ dd {
 .ghost.compact {
   height: 30px;
   padding: 0 11px;
-  font-size: 12px;
+  font-size: var(--text-caption);
 }
 
 .ghost:disabled {
@@ -1465,13 +1474,13 @@ dd {
 .form-error {
   margin: 12px 0 0;
   color: var(--console-danger);
-  font-size: 13px;
+  font-size: var(--text-label);
 }
 
 .promote-message {
   margin: 10px 0 0;
   color: var(--console-text-secondary);
-  font-size: 13px;
+  font-size: var(--text-label);
   line-height: 1.5;
 }
 
@@ -1494,20 +1503,20 @@ dd {
 
 .diagnosis-card span {
   color: var(--console-text-secondary);
-  font-size: 13px;
+  font-size: var(--text-label);
 }
 
 .diagnosis-card strong {
   display: block;
   margin-top: 5px;
-  font-size: 18px;
+  font-size: var(--text-section);
 }
 
 .diagnosis-card p,
 .backend-gap p {
   margin: 8px 0 0;
   color: var(--console-text-secondary);
-  font-size: 13px;
+  font-size: var(--text-label);
   line-height: 1.55;
 }
 
@@ -1526,7 +1535,7 @@ dd {
 }
 
 .backend-gap strong {
-  font-size: 14px;
+  font-size: var(--text-body);
 }
 
 .empty-inline {
@@ -1536,7 +1545,7 @@ dd {
   color: var(--console-text-muted);
   border: 1px dashed var(--console-border-strong);
   border-radius: 10px;
-  font-size: 13px;
+  font-size: var(--text-label);
 }
 
 @media (max-width: 1280px) {

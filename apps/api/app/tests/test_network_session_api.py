@@ -137,6 +137,59 @@ def test_answer_model_selection_is_stored_on_the_same_controlled_session(routed)
     assert _count(h, SessionRow) == _count(h, SessionNetworkBindingRow) == 1
 
 
+def test_chat_branding_only_exposes_authorized_published_logo(routed, monkeypatch, tmp_path):
+    import io
+    from PIL import Image
+    from app.api import model_access
+    from app.tests.test_model_access_api import _ok, _publish, _saved_test, _write_back
+
+    h = routed
+    monkeypatch.setattr(model_access, "_logo_directory", lambda service: tmp_path / service.scope.data_profile_id)
+    raw = io.BytesIO()
+    Image.new("RGB", (2, 2), "orange").save(raw, format="PNG")
+    uploaded = h.client.post("/api/model-access/v1/logo-assets", files={"file": ("logo.png", raw.getvalue(), "image/png")})
+    logo_id = _ok(uploaded)["logo_asset_id"]
+    url = f"/api/model-access/v1/chat-logo-assets/{logo_id}"
+
+    def control(request, *_args, **_kwargs):
+        request.state.model_access_service = h.service
+        return h.network
+
+    monkeypatch.setattr(network_policy, "network_control_service", control)
+    assert h.client.get(url).status_code == 404  # Uploading a draft asset grants no chat access.
+    payload = _write_back(h.draft)
+    payload["connections"][0]["input"]["logo_asset_id"] = logo_id
+    draft = _ok(h.client.put("/api/model-access/v1/draft", json=payload))
+    assert h.client.get(url).status_code == 404
+    _ok(h.client.post("/api/model-access/v1/connection-tests", json=_saved_test(draft)))
+    _ok(_publish(h, draft, activation=1))
+    h.actor = h.current = replace(h.actor, capability_keys=frozenset({"network.external_model.use"}))
+    available = h.client.get("/api/model-access/v1/availability").json()
+    cloud = next(item for item in available["methods"] if item["answer_method"] == "cloud")
+    assert cloud["answer_model_options"][0]["provider_key"] == "openai"
+    assert cloud["answer_model_options"][0]["logo_asset_id"] == logo_id
+    assert "credential" not in str(cloud["answer_model_options"])
+    response = h.client.get(url)
+    assert response.status_code == 200
+    assert response.headers["cache-control"] == "private, no-store"
+    assert h.client.get(f"/api/model-access/v1/logo-assets/{logo_id}").status_code == 403
+    original_scope = h.service.scope
+    h.service.scope = replace(original_scope, data_profile_id="other-profile")
+    assert h.client.get(url).status_code == 404
+    h.service.scope = original_scope
+    h.network.conversation_model_selection_enabled = lambda: False
+    assert h.client.get(url).status_code == 404
+    h.network.conversation_model_selection_enabled = lambda: True
+    h.models_enabled = False
+    assert h.client.get(url).status_code == 404
+    h.models_enabled = True
+    assert h.client.get(f"/api/model-access/v1/chat-logo-assets/{'f' * 32}").status_code == 404
+    h.current = replace(h.current, capability_keys=frozenset())
+    assert h.client.get(url).status_code == 404
+    h.logged_in = False
+    assert h.client.get(url).status_code == 401
+
+
 def test_model_selection_flag_off_hides_options_and_rejects_client_selection(routed):
     h = routed
     h.network.conversation_model_selection_enabled = lambda: False

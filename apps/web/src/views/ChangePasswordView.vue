@@ -55,16 +55,16 @@ async function signOut(): Promise<void> { await auth.logout(); await router.repl
 .password-theme { position: absolute; top: 24px; right: 24px; }
 .password-card { display: grid; gap: 18px; width: min(460px,100%); padding: 38px; border: var(--panel-border); border-radius: 22px; background: var(--c-surface-soft); box-shadow: var(--panel-shadow); }
 .symbol { display: grid; place-items: center; width: 50px; height: 50px; border-radius: 14px; background: var(--c-brand-soft); color: var(--c-brand-link); }
-.eyebrow { margin: 0 0 5px; color: var(--c-brand-link); font-size: 11px; font-weight: 800; letter-spacing: .1em; }
+.eyebrow { margin: 0 0 5px; color: var(--c-brand-link); font-size: var(--text-caption); font-weight: var(--weight-semibold); letter-spacing: .1em; }
 h1,p { margin: 0; }
 h1 { font-family: var(--font-display); font-size: 27px; }
-.intro { color: var(--c-text-sub); font-size: 13px; line-height: 1.7; }
-label { display: grid; gap: 7px; color: var(--c-text-sub); font-size: 13px; font-weight: 700; }
+.intro { color: var(--c-text-sub); font-size: var(--text-label); line-height: 1.7; }
+label { display: grid; gap: 7px; color: var(--c-text-sub); font-size: var(--text-label); font-weight: var(--weight-semibold); }
 label div { display: grid; grid-template-columns: 20px minmax(0,1fr); align-items: center; gap: 9px; height: 52px; padding: 0 14px; border: 1px solid var(--c-border-strong); border-radius: 10px; color: var(--c-text-muted); }
 label div:focus-within { outline: var(--focus-outline); outline-offset: 2px; }
 input { width: 100%; min-width: 0; border: 0; outline: 0; background: transparent; color: var(--c-text); font-size: 15px; }
-.error { color: var(--c-danger); font-size: 12px; }
-.primary,.secondary { display: flex; align-items: center; justify-content: center; gap: 7px; min-height: 50px; border-radius: 10px; font-weight: 750; }
+.error { color: var(--c-danger); font-size: var(--text-caption); }
+.primary,.secondary { display: flex; align-items: center; justify-content: center; gap: 7px; min-height: 50px; border-radius: 10px; font-weight: var(--weight-semibold); }
 .primary { border: 0; background: var(--c-brand); color: var(--c-on-brand); }
 .primary:hover:not(:disabled) { background: var(--c-brand-hover); }
 .primary:disabled { opacity: .45; }

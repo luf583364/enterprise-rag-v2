@@ -15,13 +15,15 @@ import type {
 } from "@/types/sessions";
 import {
   answerViewFromStructuredResult,
+  attachmentRefsFromStructuredResult,
   structuredResultFromMessage,
   tableFromStructuredResult,
 } from "@/utils/messageStructuredResult";
 import { chatMessageStatus, completedChatHistory } from "@/utils/chatHistory";
-import { activeClarificationResume, type PendingClarification } from "@/utils/clarificationResume";
+import { activeClarificationResume, isRetryableClarificationFailure, type PendingClarification } from "@/utils/clarificationResume";
 import type { BusinessExecutionStatus, BusinessMessagePayload } from "@shared/business";
 import type { RequestedAnalysisOutputRefV2 } from "@shared/chat";
+import type { PendingTaskViewV1 } from "@shared/pending-task";
 
 const DEFAULT_DIALOGUE_SESSION_ID = "dialogue-default";
 // Keep this in sync with WorkspaceRouteRequest.history (max_length=20).
@@ -79,6 +81,18 @@ export const useDialogueStore = defineStore("dialogue", () => {
     set: (value: string) => { draftsBySession.value[sessionId.value] = value; },
   });
   const pendingClarificationsBySession = ref<Record<string, PendingClarification | undefined>>({});
+  const pendingTasksBySession = ref<Record<string, PendingTaskViewV1 | undefined>>({});
+  const pendingTaskErrors = ref<Record<string, string | undefined>>({});
+  const recoveringPendingTasks = ref<Record<string, boolean | undefined>>({});
+  const pendingTaskRequests: Record<string, number> = {};
+  const pendingTask = computed(() => pendingTasksBySession.value[sessionId.value]?.task ?? null);
+  const pendingTaskError = computed(() => pendingTaskErrors.value[sessionId.value] ?? "");
+  const pendingTaskBusy = computed(() => Boolean(recoveringPendingTasks.value[sessionId.value]));
+  const pendingTaskReady = computed(() => Boolean(activeClarificationResume(pendingClarificationsBySession.value, sessionId.value)));
+  const pendingClarification = computed(() => {
+    const pending = pendingClarificationsBySession.value[sessionId.value];
+    return pending?.messageId ? { messageId: pending.messageId, expiresAt: pending.expires_at } : null;
+  });
   const subjectChoice = computed(() => {
     const pending = pendingClarificationsBySession.value[sessionId.value];
     return pending?.subject_choice && pending.messageId ? {
@@ -105,7 +119,7 @@ export const useDialogueStore = defineStore("dialogue", () => {
   });
   const unreadSessionIds = ref<string[]>([]);
   const trace = computed(() => traceForSession(sessionId.value));
-  const inputLocked = computed(() => Boolean(activeRuns.value[sessionId.value]));
+  const inputLocked = computed(() => Boolean(activeRuns.value[sessionId.value] || recoveringPendingTasks.value[sessionId.value]));
   const messages = computed(() => currentMessages());
   const historyLoadError = computed(() => historyLoadErrorsBySession.value[sessionId.value] ?? null);
   const submissionError = computed(() => submissionErrorsBySession.value[sessionId.value] ?? null);
@@ -130,6 +144,9 @@ export const useDialogueStore = defineStore("dialogue", () => {
     historyLoadErrorsBySession.value = {};
     submissionErrorsBySession.value = {};
     pendingClarificationsBySession.value = {};
+    pendingTasksBySession.value = {};
+    pendingTaskErrors.value = {};
+    recoveringPendingTasks.value = {};
     unreadSessionIds.value = [];
     draftsBySession.value = {};
     queuedBySession.value = {};
@@ -141,7 +158,7 @@ export const useDialogueStore = defineStore("dialogue", () => {
     sessionId.value = targetSessionId;
     traceForSession(targetSessionId);
     markSessionRead(targetSessionId);
-    void hydrateMessages(targetSessionId);
+    void hydrateMessages(targetSessionId).then(() => loadPendingTask(targetSessionId));
     return true;
   }
 
@@ -281,6 +298,65 @@ export const useDialogueStore = defineStore("dialogue", () => {
     hydratedSessions.delete(targetSessionId);
     delete historyLoadErrorsBySession.value[targetSessionId];
     await hydrateMessages(targetSessionId);
+    await loadPendingTask(targetSessionId);
+  }
+
+  async function loadPendingTask(target = sessionId.value): Promise<void> {
+    if (!auth.isAuthenticated || !sessions.isPersistedSession(target) || activeRuns.value[target] || recoveringPendingTasks.value[target]) return;
+    const identity = auth.identityRevision;
+    const generation = pendingTaskRequests[target] = (pendingTaskRequests[target] ?? 0) + 1;
+    try {
+      const result = await sessionsApi.pendingTask(target);
+      if (identity !== auth.identityRevision || generation !== pendingTaskRequests[target] || activeRuns.value[target]) return;
+      if (!result.enabled) {
+        delete pendingTasksBySession.value[target];
+        delete pendingTaskErrors.value[target];
+        return;
+      }
+      pendingTasksBySession.value[target] = result;
+      if (result.status === "unavailable") {
+        delete pendingClarificationsBySession.value[target];
+        pendingTaskErrors.value[target] = "原待办已不能继续，请重新提出完整问题。";
+      } else {
+        delete pendingTaskErrors.value[target];
+        if (result.status === "none") delete pendingClarificationsBySession.value[target];
+      }
+    } catch (error) {
+      if (identity !== auth.identityRevision || generation !== pendingTaskRequests[target] || activeRuns.value[target]) return;
+      // Older APIs have no recovery endpoint; retain their existing live clarification behavior.
+      if (error instanceof SessionsApiError && [404, 501].includes(error.status)) return;
+      pendingTaskErrors.value[target] = "待办状态暂时无法读取，请重试。";
+    }
+  }
+
+  async function recoverPendingTask(): Promise<boolean> {
+    const target = sessionId.value;
+    const task = pendingTasksBySession.value[target]?.task;
+    if (!task || activeRuns.value[target] || recoveringPendingTasks.value[target]) return false;
+    const identity = auth.identityRevision;
+    const generation = pendingTaskRequests[target] = (pendingTaskRequests[target] ?? 0) + 1;
+    recoveringPendingTasks.value[target] = true;
+    try {
+      const result = await sessionsApi.recoverPendingTask(target, {
+        pending_route_state_id: task.pending_route_state_id, expected_revision: task.revision,
+      });
+      if (identity !== auth.identityRevision || generation !== pendingTaskRequests[target] || target !== sessionId.value || activeRuns.value[target]) return false;
+      const expiry = Date.parse(result.expires_at);
+      if (result.pending_route_state_id !== task.pending_route_state_id || !Number.isFinite(expiry) || expiry <= Date.now()) {
+        throw new Error("pending task changed");
+      }
+      pendingClarificationsBySession.value[target] = { ...result,
+        messageId: [...(messagesBySession.value[target] ?? [])].reverse().find(m => m.role === "assistant")?.id };
+      delete pendingTaskErrors.value[target];
+      return true;
+    } catch {
+      if (identity !== auth.identityRevision || generation !== pendingTaskRequests[target] || target !== sessionId.value) return false;
+      delete pendingClarificationsBySession.value[target];
+      pendingTaskErrors.value[target] = "待办已变化或暂不可恢复，请刷新状态后再继续。";
+      return false;
+    } finally {
+      if (identity === auth.identityRevision) delete recoveringPendingTasks.value[target];
+    }
   }
 
   async function persistMessage(
@@ -330,11 +406,14 @@ export const useDialogueStore = defineStore("dialogue", () => {
     selectedOptionId?: string,
   ): Promise<boolean> {
     const message = content.trim();
-    if (!message || activeRuns.value[targetSessionId] ||
+    if (!message || activeRuns.value[targetSessionId] || recoveringPendingTasks.value[targetSessionId] ||
         (!queued && targetSessionId === sessionId.value && networkBlocked.value)) return false;
 
     const revision = auth.identityRevision;
     const controller = new AbortController();
+    pendingTaskRequests[targetSessionId] = (pendingTaskRequests[targetSessionId] ?? 0) + 1;
+    delete pendingTasksBySession.value[targetSessionId];
+    delete pendingTaskErrors.value[targetSessionId];
     const run: DialogueRun = {
       sessionId: targetSessionId, controller, phase: "preparing", assistantId: null,
       answerStarted: false, clientMessageWritesAllowed: true,
@@ -400,13 +479,16 @@ export const useDialogueStore = defineStore("dialogue", () => {
       id: userMessageId,
       role: "user",
       content: message,
+      attachmentRefs: [...attachmentRefs],
       createdAt: turnStartedAt,
       citations: [],
       status: "complete",
     });
     hydratedSessions.add(targetSessionId);
     if (run.clientMessageWritesAllowed) {
-      void persistMessage(targetSessionId, { role: "user", content: message });
+      void persistMessage(targetSessionId, { role: "user", content: message,
+        structuredResult: structuredResultFromMessage({ attachmentRefs }),
+      });
     }
     current.push({
       id: run.assistantId,
@@ -508,6 +590,7 @@ export const useDialogueStore = defineStore("dialogue", () => {
       const owned = isCurrent();
       releaseRejectedSubmission(run);
       if (owned) {
+        void loadPendingTask(targetSessionId);
         if (continueQueue) {
           // Finish this turn's UI callbacks before the next turn replaces the latest message.
           setTimeout(() => {
@@ -705,6 +788,9 @@ export const useDialogueStore = defineStore("dialogue", () => {
     abortStream(targetSessionId);
     delete pendingClarificationsBySession.value[targetSessionId];
     hydratedSessions.delete(targetSessionId);
+    pendingTaskRequests[targetSessionId] = (pendingTaskRequests[targetSessionId] ?? 0) + 1;
+    delete pendingTasksBySession.value[targetSessionId];
+    delete pendingTaskErrors.value[targetSessionId];
     delete messagesBySession.value[targetSessionId];
     delete tracesBySession.value[targetSessionId];
     delete historyLoadErrorsBySession.value[targetSessionId];
@@ -874,7 +960,7 @@ export const useDialogueStore = defineStore("dialogue", () => {
             subject_choice: event.clarification.subject_choice,
             messageId: run.assistantId ?? undefined,
           };
-        } else {
+        } else if (!isRetryableClarificationFailure(event)) {
           delete pendingClarificationsBySession.value[run.sessionId];
         }
         break;
@@ -955,6 +1041,13 @@ export const useDialogueStore = defineStore("dialogue", () => {
     draft,
     draftsBySession,
     queuedMessages,
+    pendingClarification,
+    pendingTask,
+    pendingTaskError,
+    pendingTaskBusy,
+    pendingTaskReady,
+    loadPendingTask,
+    recoverPendingTask,
     queueMessage,
     editQueuedMessage,
     updateQueuedMessage,
@@ -1055,6 +1148,7 @@ function toChatMessage(dto: MessageDTO): ChatMessage {
     status: chatMessageStatus(dto.delivery_status),
     citations: dto.citations ?? [],
     answerView: answerViewFromStructuredResult(dto.structured_result),
+    attachmentRefs: dto.role === "user" ? attachmentRefsFromStructuredResult(dto.structured_result) : [],
     attachmentAnalysisRequest: dto.structured_result?.version === "message-structured-result.v2"
       ? dto.structured_result.attachment_analysis_request : null,
     table: tableFromStructuredResult(dto.structured_result),

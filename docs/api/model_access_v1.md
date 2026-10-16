@@ -1,5 +1,22 @@
 # Model Access v1（候选合同）
 
+2026-10-16 展示补充：`availability.methods[].answer_model_options[]` 增加可选的
+`provider_key`、`provider_display_name`（连接展示名）、`logo_asset_id`。只投影现有已发布、
+当前账号和回答方式可用的聊天模型；不改变候选范围、用途分配或资料外发授权。
+`GET /api/model-access/v1/chat-logo-assets/{asset_id}` 供已认证普通用户读取当前可用候选引用的
+图标，复用 availability 的身份、权限、功能开关、发布/停用检查；草稿、无关资源及其他
+数据域资源返回 404。资源仍按 workspace/data-profile 隔离，响应 `private, no-store`、
+`nosniff`。管理图标读取仍要求 `model_access.read`。本次不改变 SSE 契约。
+
+设置页按 PC 展示紧凑默认模型行、可搜索厂商列表和内联连接编辑，查看场景只切换视图；保存草稿、保存后测试、发布、
+冲突保护和回退沿用原控制面。聊天选择只影响后续发送，不据当前选择补写历史模型归属。
+
+2026-10-16 目录补充：DeepSeek、通义千问/百炼、豆包/火山方舟、Kimi/Moonshot、MiniMax、
+硅基流动、Gemini、OpenRouter 登记为既有 `openai_compatible` 的兼容服务商；没有新增原生
+协议、候选型号、能力声明、地址或账号授权。`ProviderDescriptorV1` 的字符串 key 扩展不改变
+REST/SSE 字段。实际目的地仍须部署允许，保存、测试和发布继续校验原权限与版本；来源及验证
+范围见 [PC 目录实施记录](../plans/2026-10-16-model-provider-directory.md)。
+
 状态：`ACCEPTED_FOR_IMPLEMENTATION`，2026-09-14。用户已确认按建议开始实施，
 本文是 DTO、迁移与接线依据；各接口的实现和运行验证状态另行记录，不以合同批准替代验收。
 依据：[操作手册](../plans/2026-09-14-model-access-network-modes.md)、

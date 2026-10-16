@@ -13,7 +13,7 @@ from app.schemas.events import AnswerDeltaEvent, DoneEvent, ErrorEvent, StartEve
 def test_delivery_frame_split_is_lossless_and_bounded(text):
     chunks = answer_delta_chunks(text)
     assert "".join(chunks) == text
-    assert all(len(chunk) <= 480 for chunk in chunks)
+    assert all(len(chunk) <= 64 for chunk in chunks)
 
 
 def test_wire_delivers_bounded_frames_only_after_the_existing_verification_boundary():

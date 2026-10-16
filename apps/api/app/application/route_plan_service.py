@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import hashlib
+import json
+from app.domain.agent_run.understanding import MultiGoalUnderstandingError
 from app.domain.observability.sink import observe_stage
 import logging
 from collections.abc import Callable, Mapping
@@ -244,9 +246,25 @@ class RoutePlanService:
 
     def prepare_subject_reply(self, *, envelope: QueryEnvelope,
         continuation: PendingRouteResume | None, query_rewriter: object | None) -> QueryPlan | None:
+        """Preflight pinned slot/subject replies before general history selection."""
         if not (continuation and self._multi_goal_route_entry_enabled and self._clarification):
             return None
         try:
+            if self.record_range_lookup_enabled or getattr(self._goal_routing, "semantic_task_context_enabled", False):
+                state = self._clarification.select_slot_continuation(
+                    envelope=envelope, continuation=continuation, now=self._clock())
+                if state is not None:
+                    self._clarification.resume_goals_with_token(
+                        pending_state_id=state.pending_state_id,
+                        resume_token=continuation.resume_token,
+                        envelope=envelope,
+                        goal_registry=self._goal_routing.continuation_authorization(envelope)[1],
+                        now=self._clock(),
+                    )
+                    query = envelope.query_input.raw_query
+                    return QueryPlan(raw_query=query, effective_query=query, history_scope="none",
+                        action="rewrite", relation_type="recent_context_followup",
+                        conversation_action="continue_topic", rule_hit="validated_slot_reply")
             pending = self._clarification.subject_context(envelope=envelope, continuation=continuation,
                 registry=lambda: self._goal_routing.continuation_authorization(envelope)[1],
                 now=self._clock(), enabled=self._subject_clarification_v1)
@@ -266,7 +284,7 @@ class RoutePlanService:
                     raise SubjectReplySelectionUnavailable()
             if kind == "other":
                 return None
-        except PendingRouteStateUnavailable:
+        except (PendingRouteStateUnavailable, MultiGoalAuthorizationUnavailable, RuntimeResourceAuthorizationUnavailable):
             # The normal route validator emits the authoritative rejection; no model reads history first.
             kind = "incomplete"
         logger.info("subject reply preflight request_id=%s outcome=%s",
@@ -316,11 +334,52 @@ class RoutePlanService:
                     now=now,
                 )
                 if slot_state is not None:
-                    return self._advance_goal_slots(
-                        envelope=envelope,
-                        continuation=continuation,
-                        now=now,
-                    )
+                    if getattr(self._goal_routing, "semantic_task_context_enabled", False):
+                        try:
+                            self._clarification.resume_goals_with_token(
+                                pending_state_id=slot_state.pending_state_id, resume_token=continuation.resume_token,
+                                envelope=envelope, goal_registry=self._goal_routing.continuation_authorization(envelope)[1], now=now)
+                            target = slot_clarification_target(slot_state)
+                            decision = self._goal_routing.interpret_pending_reply(
+                                envelope.query_input.raw_query, goal_types=(target.goal_type,), missing=target.missing_requirements,
+                                target_ordinal=target.ordinal)
+                        except MultiGoalUnderstandingError:
+                            return RoutePlanningResult(status="failed", reason_codes=("SEMANTIC_REPLY_UNAVAILABLE",))
+                        with observe_stage("routing.pending_reply", action=decision.action, slot_type=decision.slot_type or "none"):
+                            if decision.action == "uncertain":
+                                return RoutePlanningResult(status="clarify", clarification=ClarificationRequest(
+                                    clarification_id=_stable_id("clarification", slot_state.pending_state_id, str(slot_state.attempt)),
+                                    pending_route_state_ref=slot_state.pending_state_id, missing_requirements=slot_state.missing_requirements,
+                                    safe_question="请明确是在补充当前条件、更正条件、取消任务，还是提出一个新问题。" + goal_slot_question(slot_state),
+                                    attempt=slot_state.attempt, max_attempts=slot_state.max_attempts,
+                                    expires_at=slot_state.expires_at, resume_token=continuation.resume_token))
+                            if decision.action in {"new_question", "cancel"}:
+                                self._clarification.terminate_goals(slot_state, now=now)
+                                query = envelope.query_input.raw_query
+                                packet = ContextPacket(context_packet_id=packet.context_packet_id, envelope=packet.envelope,
+                                    effective_query=query, query_plan=QueryPlan(raw_query=query, effective_query=query,
+                                        action="pass_through", history_scope="none", relation_type="standalone"))
+                                continuation = None
+                                if decision.action == "cancel":
+                                    from app.domain.query_routing.semantic_task_context import adapt_task_candidate
+                                    payload = {"schema_version": "semantic-task-candidate.v1", "requirements": [{
+                                        "goal_type": None, "span": {"start": 0, "end": len(query)}, "unmapped_reason": "CANCELLED_BY_USER"}],
+                                        "desired_output": "answer", "deliverable_spec": {"response_mode": "answer_only"}, "confidence": 1.0}
+                                    candidate = adapt_task_candidate(json.dumps(payload), query, ())
+                                    routed = self._goal_routing.resolve_subject_reply(candidate=candidate, packet=packet, envelope=envelope)
+                                    if isinstance(routed, MultiGoalRoutingCandidateV1):
+                                        return self._plan_multi_goal_v2(routed=routed, packet=packet, envelope=envelope, now=now)
+                                    return RoutePlanningResult(status="failed", reason_codes=("SEMANTIC_REPLY_UNAVAILABLE",))
+                            else:
+                                return self._advance_goal_slots(envelope=envelope, continuation=continuation, now=now,
+                                    reply_text=decision.verified_text(envelope.query_input.raw_query),
+                                    correction_slot=decision.slot_type if decision.action == "correct" else None)
+                    else:
+                        return self._advance_goal_slots(
+                            envelope=envelope,
+                            continuation=continuation,
+                            now=now,
+                        )
                 if self._clarification.select_document_subjects_v5_continuation(
                     envelope=envelope,
                     continuation=continuation,
@@ -342,7 +401,7 @@ class RoutePlanService:
                         continuation=continuation,
                         now=now,
                     )
-            except PendingRouteStateUnavailable as exc:
+            except (PendingRouteStateUnavailable, MultiGoalAuthorizationUnavailable, RuntimeResourceAuthorizationUnavailable) as exc:
                 return RoutePlanningResult(
                     status="failed",
                     reason_codes=((str(exc),) if str(exc) in {
@@ -869,6 +928,8 @@ class RoutePlanService:
         envelope: QueryEnvelope,
         continuation: PendingRouteResume,
         now: datetime,
+        reply_text: str | None = None,
+        correction_slot: str | None = None,
     ) -> RoutePlanningResult:
         try:
             _, registry = self._goal_routing.continuation_authorization(envelope)
@@ -886,8 +947,10 @@ class RoutePlanService:
             routed, packet = self._goal_routing.resolve_slot_reply(
                 source=source.current,
                 candidate_id=target.candidate_id,
-                requirement=focus.requirement,
+                requirement=correction_slot or focus.requirement,
                 envelope=envelope,
+                **({"reply_text": reply_text, "correction": correction_slot is not None} if reply_text is not None else {}),
+                **({"original_source": source.original} if getattr(self._goal_routing, "semantic_task_context_enabled", False) else {}),
             )
             plans: list[RoutePlanV3] = []
 

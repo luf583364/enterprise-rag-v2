@@ -728,8 +728,8 @@ function formatDate(value: string | null | undefined): string {
   min-height: 36px;
   padding: 0 14px;
   border-radius: 8px;
-  font-size: 12px;
-  font-weight: 700;
+  font-size: var(--text-caption);
+  font-weight: var(--weight-semibold);
 }
 .primary {
   border: 0;
@@ -770,7 +770,7 @@ function formatDate(value: string | null | undefined): string {
   margin: 0;
   padding: 10px 12px;
   border-radius: 8px;
-  font-size: 12px;
+  font-size: var(--text-caption);
 }
 .notice {
   color: var(--console-success);
@@ -809,7 +809,7 @@ function formatDate(value: string | null | undefined): string {
 }
 .boundary-note span {
   color: var(--console-text-secondary);
-  font-size: 12px;
+  font-size: var(--text-caption);
   line-height: 1.6;
 }
 .metrics {
@@ -830,7 +830,7 @@ function formatDate(value: string | null | undefined): string {
 .metrics span,
 .metrics small {
   color: var(--console-text-muted);
-  font-size: 11px;
+  font-size: var(--text-caption);
 }
 .metrics strong {
   color: var(--console-text-primary);
@@ -869,13 +869,13 @@ function formatDate(value: string | null | undefined): string {
 }
 .panel-head > span {
   color: var(--console-text-muted);
-  font-size: 12px;
+  font-size: var(--text-caption);
 }
 .eyebrow {
   margin: 0;
   color: var(--console-primary-ink);
-  font-size: 9px;
-  font-weight: 800;
+  font-size: var(--text-caption);
+  font-weight: var(--weight-semibold);
   letter-spacing: 0.12em;
 }
 .table-wrap {
@@ -889,7 +889,7 @@ th {
   padding: 10px 13px;
   color: var(--console-text-muted);
   background: #fbfaf6;
-  font-size: 10px;
+  font-size: var(--text-caption);
   text-align: left;
   letter-spacing: 0.04em;
   white-space: nowrap;
@@ -898,7 +898,7 @@ td {
   padding: 12px 13px;
   color: var(--console-text-secondary);
   border-top: 1px solid var(--console-border);
-  font-size: 12px;
+  font-size: var(--text-caption);
   vertical-align: top;
 }
 td strong {
@@ -974,7 +974,7 @@ tbody tr:hover td {
   padding: 13px 10px;
   text-align: center;
   color: var(--console-text-muted);
-  font-size: 11px;
+  font-size: var(--text-caption);
 }
 .change-summary span + span {
   border-left: 1px solid var(--console-border);
@@ -983,14 +983,14 @@ tbody tr:hover td {
   display: block;
   margin-top: 3px;
   color: var(--console-text-primary);
-  font-size: 18px;
+  font-size: var(--text-section);
 }
 .validation-ok {
   display: flex;
   gap: 9px;
   padding: 17px;
   color: var(--console-success);
-  font-size: 12px;
+  font-size: var(--text-caption);
   line-height: 1.6;
 }
 .validation-ok svg {
@@ -1022,12 +1022,12 @@ tbody tr:hover td {
   gap: 3px;
 }
 .issue-list strong {
-  font-size: 11px;
+  font-size: var(--text-caption);
   line-height: 1.5;
 }
 .issue-list code {
   color: var(--console-text-muted);
-  font-size: 9px;
+  font-size: var(--text-caption);
   word-break: break-all;
 }
 .validation-panel > footer {
@@ -1078,7 +1078,7 @@ tbody tr:hover td {
 .confirm-dialog > p {
   margin: 0;
   color: var(--console-text-secondary);
-  font-size: 12px;
+  font-size: var(--text-caption);
   line-height: 1.7;
 }
 .confirm-dialog > .dialog-error {
@@ -1102,20 +1102,20 @@ tbody tr:hover td {
 }
 .confirm-dialog dt {
   color: var(--console-text-muted);
-  font-size: 10px;
+  font-size: var(--text-caption);
 }
 .confirm-dialog dd {
   margin: 4px 0 0;
   color: var(--console-text-primary);
-  font-size: 12px;
-  font-weight: 700;
+  font-size: var(--text-caption);
+  font-weight: var(--weight-semibold);
 }
 .confirm-dialog label {
   display: grid;
   gap: 7px;
   color: var(--console-text-secondary);
-  font-size: 12px;
-  font-weight: 650;
+  font-size: var(--text-caption);
+  font-weight: var(--weight-semibold);
 }
 .confirm-dialog textarea {
   width: 100%;

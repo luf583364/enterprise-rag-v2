@@ -16,7 +16,7 @@ const providers: ProviderDescriptorV1[] = [
 ];
 const connection: ConnectionDraftV1 = { ...destination, connection_id: "connection", revision: 1, provider_key: "glm", adapter_id: "glm", service_kind: "model", credential_configured: true, credential_source: "encrypted", state: "draft", updated_at: "2026-09-14T00:00:00Z" };
 const snapshot = (id: string): CatalogSnapshotV1 => ({ catalog_version: id, entries: [], refresh_state: "fresh" });
-interface Props { connection?: ConnectionDraftV1; models: ModelEntryV1[]; providers: ProviderDescriptorV1[]; destinations: ModelDestination[]; saving: boolean; error: string }
+interface Props { connection?: ConnectionDraftV1; initialProviderKey?: string; models: ModelEntryV1[]; providers: ProviderDescriptorV1[]; destinations: ModelDestination[]; saving: boolean; error: string }
 interface State {
   value: Ref<ConnectionWriteV1>; key: Ref<string>; credentialAction: Ref<"retain" | "replace" | "remove">;
   catalog: Ref<CatalogSnapshotV1 | undefined>; localError: Ref<string>; drawer: Ref<HTMLElement | undefined>;
@@ -35,6 +35,16 @@ beforeEach(() => { vi.resetAllMocks(); vi.mocked(modelAccessApi.catalog).mockRes
 afterEach(() => { scopes.splice(0).forEach(scope => scope.stop()); vi.unstubAllGlobals(); });
 
 describe("simplified model connection drawer", () => {
+  it("preselects only a known provider and its sole adapter without saving or inventing a model", () => {
+    const { state, emit } = setup({ initialProviderKey: "glm" });
+    expect(state.value.value.input).toMatchObject({ provider_key: "glm", adapter_id: "glm" });
+    expect(state.value.value.models[0].model_id).toBe("");
+    expect(emit).not.toHaveBeenCalled();
+    expect(setup({ initialProviderKey: "unknown" }).state.value.value.input.provider_key).toBe("");
+    expect(setup({ initialProviderKey: "custom" }).state.value.value.input.adapter_id).toBe("");
+    expect(setup({ connection, initialProviderKey: "ollama" }).state.value.value.input).toMatchObject({ provider_key: "glm", adapter_id: "glm" });
+  });
+
   it("starts with one manual model and the sole approved destination, then saves and requests all model tests", async () => {
     const { state, emit } = setup();
     expect(state.value.value.models).toHaveLength(1);

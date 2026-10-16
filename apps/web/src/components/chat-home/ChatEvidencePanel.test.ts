@@ -45,6 +45,22 @@ describe("ChatEvidencePanel compact drawer", () => {
     expect(source).toContain("固定知识问答 · E0 只读");
   });
 
+  it.each([false, true])("projects cancellation without inventing execution, preserving real errors: %s", async (failed) => {
+    const cancelled = route("clarify");
+    cancelled.reason = "CANCELLED_BY_USER";
+    cancelled.flags = { route_plan_disposition: "reject" };
+    const html = await renderPanel(
+      trace({ route: cancelled, retrieval: null, latencyMs: 12, error: failed ? "server_memory_write_failed" : "" }),
+      assistant({ status: failed ? "error" : "complete", content: "本次任务已取消。" }),
+    );
+    expect(html).toContain(failed ? ">失败<" : ">已取消<");
+    expect(html).not.toContain(">等待补充<");
+    for (const label of ["执行处理", "证据整理", "分析生成", "结果交付"]) {
+      expect(stepText(html, label)).not.toContain("完成");
+      if (!failed) expect(stepText(html, label)).not.toContain("失败");
+    }
+  });
+
   it("marks a successful DB execution complete without requiring a retrieval event", async () => {
     const html = await renderPanel(
       trace({ route: route("db"), retrieval: null, latencyMs: 6260 }),
@@ -79,7 +95,7 @@ describe("ChatEvidencePanel compact drawer", () => {
     }
     expect(html.match(/<p[^>]*role="alert"[^>]*>(.*?)<\/p>/)?.[1]).toBe(message);
     expect(html.indexOf('role="alert"')).toBeLessThan(html.indexOf('<details class="technical-details"'));
-    expect(html).toContain("1.25 秒");
+    expect(html).toContain("1 秒");
     expect(html).toContain("核对当前资料及历史对话来源的访问权限与用途许可");
     expect(html).not.toContain("需要排查接口、数据库或检索链路");
   });

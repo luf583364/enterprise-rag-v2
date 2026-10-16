@@ -159,13 +159,19 @@ onBeforeUnmount(() => {
   --console-danger-soft: var(--c-danger-soft);
   --console-purple: #78628f;
   --console-purple-soft: #f0ebf5;
-  min-height: 100%;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
   background: linear-gradient(180deg, rgba(var(--c-brand-rgb), 0.05), transparent 260px), var(--c-bg);
-  padding-bottom: 154px;
+  padding-bottom: 18px;
 }
 
 .business-hero {
   display: flex;
+  flex: none;
   align-items: flex-end;
   justify-content: space-between;
   gap: 30px;
@@ -189,8 +195,8 @@ onBeforeUnmount(() => {
   align-items: center;
   gap: 7px;
   color: var(--c-brand-link);
-  font-size: 11px;
-  font-weight: 850;
+  font-size: var(--text-caption);
+  font-weight: var(--weight-semibold);
   letter-spacing: 0.11em;
 }
 
@@ -220,8 +226,8 @@ onBeforeUnmount(() => {
   border-radius: 8px;
   color: var(--c-text-sub);
   padding: 7px 10px;
-  font-size: 13px;
-  font-weight: 700;
+  font-size: var(--text-label);
+  font-weight: var(--weight-semibold);
 }
 
 .business-hero nav a:hover,
@@ -233,6 +239,10 @@ onBeforeUnmount(() => {
 
 .business-workspace {
   display: grid;
+  flex: 1;
+  min-height: 0;
+  align-content: start;
+  overflow-y: auto;
   gap: 16px;
   width: min(calc(100% - 2 * var(--workspace-pad-x)), var(--workspace-readable));
   margin: 0 auto;
@@ -251,15 +261,13 @@ onBeforeUnmount(() => {
 }
 
 .business-composer {
-  position: fixed;
-  right: 0;
-  bottom: 0;
-  left: 0;
+  position: relative;
+  flex: none;
   z-index: 10;
   display: grid;
   gap: 7px;
   width: min(calc(100% - 2 * var(--workspace-pad-x)), var(--workspace-readable));
-  margin: 0 auto 18px;
+  margin: 18px auto 0;
   border: 1px solid rgba(var(--c-brand-rgb), 0.2);
   border-radius: 16px;
   background: color-mix(in srgb, var(--c-surface) 94%, transparent);
@@ -273,8 +281,8 @@ onBeforeUnmount(() => {
   align-items: center;
   gap: 7px;
   color: var(--c-brand-link);
-  font-size: 12px;
-  font-weight: 800;
+  font-size: var(--text-caption);
+  font-weight: var(--weight-semibold);
 }
 
 .business-composer__input {
@@ -285,6 +293,7 @@ onBeforeUnmount(() => {
 
 .business-composer textarea {
   flex: 1;
+  min-width: 0;
   min-height: 52px;
   max-height: 150px;
   resize: vertical;
@@ -320,7 +329,7 @@ onBeforeUnmount(() => {
 .business-composer > p {
   margin: 0;
   color: var(--c-text-muted);
-  font-size: 11px;
+  font-size: var(--text-caption);
 }
 
 .business-toast {
@@ -333,12 +342,12 @@ onBeforeUnmount(() => {
   color: #fff;
   box-shadow: var(--sh-3);
   padding: 10px 15px;
-  font-weight: 700;
+  font-weight: var(--weight-semibold);
 }
 
 @media (max-width: 820px) {
   .business-page {
-    padding-bottom: 148px;
+    padding-bottom: 14px;
   }
 
   .business-hero {
@@ -367,11 +376,11 @@ onBeforeUnmount(() => {
 
   .business-hero nav a {
     padding: 6px 8px;
-    font-size: 12px;
+    font-size: var(--text-caption);
   }
 
   .business-composer {
-    margin-bottom: 10px;
+    margin-top: 14px;
     border-radius: 13px;
   }
 

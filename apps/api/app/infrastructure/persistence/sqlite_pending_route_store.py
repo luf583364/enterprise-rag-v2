@@ -252,6 +252,38 @@ class SqlitePendingRouteStore:
                 raise PendingRouteStateUnavailable("pending state unavailable")
             return state
 
+    def rotate_resume_token(
+        self, state: PendingRouteStateV2, *, expected_state_hash: str,
+        new_token_hash: str, now: datetime,
+    ) -> PendingRouteStateV2:
+        if not isinstance(state, PendingRouteStateV2) or state.is_expired(now):
+            raise PendingRouteStateUnavailable("pending state unavailable")
+        if new_token_hash == state.resume_token_hash:
+            raise PendingRouteStateConflict("resume credential must change")
+        rotated = type(state).model_validate(state.model_copy(update={
+            "resume_token_hash": new_token_hash,
+        }).model_dump(mode="json"))
+        with self._sessions() as session:
+            _begin_immediate(session)
+            result = session.execute(update(PendingRouteStateRow).where(
+                PendingRouteStateRow.pending_state_id == state.pending_state_id,
+                PendingRouteStateRow.actor_id == state.actor_id,
+                PendingRouteStateRow.conversation_session_id == state.conversation_session_id,
+                PendingRouteStateRow.state_hash == expected_state_hash,
+                PendingRouteStateRow.status == "open",
+            ).values(**_values(rotated)))
+            if result.rowcount != 1:
+                session.rollback()
+                raise PendingRouteStateConflict("pending-state revision conflict")
+            session.add(PendingOriginalGoalContextAuditRow(
+                audit_id=f"pending-recovery-audit:{secrets.token_hex(16)}",
+                pending_state_id=state.pending_state_id, actor_id=state.actor_id,
+                outcome="allowed", reason_code="RESUME_CREDENTIAL_ROTATED",
+                created_at=now.isoformat(),
+            ))
+            session.commit()
+        return rotated
+
     def supersede(
         self,
         previous: PendingRouteState,

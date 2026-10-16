@@ -2,13 +2,14 @@ import type { ChatMessage } from "@/stores/chat";
 import type { TableEvent } from "@/types/events";
 import type { MessageStructuredResultDTO, MessageStructuredResultV1DTO } from "@/types/sessions";
 import type { AnswerViewModel } from "@shared/answer-view-model";
+import type { ChatMessageAttachmentsBlockV1 } from "@shared/chat-attachments";
 
 /**
  * Persisted structured results are a shared wire contract. Keep their
  * projection independent from whichever Pinia store renders a chat surface.
  */
 export function structuredResultFromMessage(
-  message: Pick<ChatMessage, "answerView" | "table">,
+  message: Pick<ChatMessage, "answerView" | "table" | "attachmentRefs">,
 ): MessageStructuredResultDTO | null {
   if (message.answerView) {
     return {
@@ -17,6 +18,10 @@ export function structuredResultFromMessage(
     };
   }
   const blocks: MessageStructuredResultV1DTO["blocks"] = [];
+  if (message.attachmentRefs?.length) {
+    const block: ChatMessageAttachmentsBlockV1 = { kind: "attachments", payload: { attachment_refs: [...message.attachmentRefs] } };
+    blocks.push(block);
+  }
   if (message.table) {
     blocks.push({ kind: "table", payload: message.table });
   }
@@ -26,6 +31,14 @@ export function structuredResultFromMessage(
         blocks,
       }
     : null;
+}
+
+export function attachmentRefsFromStructuredResult(result: MessageStructuredResultDTO | null | undefined): string[] {
+  if (result?.version !== "message-structured-result.v1") return [];
+  const block = result.blocks.find(item => item.kind === "attachments");
+  const refs = (block?.payload as Partial<ChatMessageAttachmentsBlockV1["payload"]> | undefined)?.attachment_refs;
+  return Array.isArray(refs) && refs.length <= 32 && refs.every(ref => typeof ref === "string" && ref.length > 0 && ref.length <= 128)
+    ? [...new Set(refs)] : [];
 }
 
 export function answerViewFromStructuredResult(

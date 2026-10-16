@@ -50,6 +50,7 @@ class MultiGoalExecutionPlanCompiler:
         resolver: GoalExecutionResolver,
         validator: MultiGoalRoutePlanValidator,
         goal_tools: tuple[GoalAgentTool, ...],
+        feedback_enabled: bool = False,
     ) -> None:
         if len({tool.capability_id for tool in goal_tools}) != len(goal_tools):
             raise ValueError("PUBLISHED_GOAL_CAPABILITY_DUPLICATE")
@@ -60,6 +61,11 @@ class MultiGoalExecutionPlanCompiler:
         self._resolver = resolver
         self._validator = validator
         self._tools = {tool.capability_id: tool for tool in goal_tools}
+        self._dependency_capability_ids = (
+            frozenset(tool.capability_id for tool in goal_tools
+                if getattr(tool, "supports_goal_dependencies", False) is True)
+            if feedback_enabled else None
+        )
 
     def compile(
         self,
@@ -94,6 +100,7 @@ class MultiGoalExecutionPlanCompiler:
             goal_ids=goal_ids,
             validator=self._validator,
             available_capability_ids=frozenset(self._tools),
+            dependency_capability_ids=self._dependency_capability_ids,
             pending_state=pending_state,
             document_decision=document_decision,
             previous_pending_state=previous_pending_state,

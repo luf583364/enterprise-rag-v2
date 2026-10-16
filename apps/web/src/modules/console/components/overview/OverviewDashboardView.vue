@@ -248,8 +248,8 @@ function toneLabel(item: DashboardStatusItem): string {
 }
 .eyebrow {
   color: var(--console-primary-ink);
-  font-size: 11px;
-  font-weight: 800;
+  font-size: var(--text-caption);
+  font-weight: var(--weight-semibold);
   letter-spacing: 0.16em;
 }
 .preview-chip,
@@ -262,19 +262,19 @@ function toneLabel(item: DashboardStatusItem): string {
   border-radius: 999px;
   background: rgba(255, 254, 250, 0.72);
   color: var(--console-text-secondary);
-  font-size: 11px;
+  font-size: var(--text-caption);
 }
 h1 {
   margin: 7px 0 4px;
   font-family: var(--font-serif, Georgia, serif);
   font-size: clamp(30px, 3vw, 44px);
-  font-weight: 600;
+  font-weight: var(--weight-semibold);
   letter-spacing: -0.035em;
 }
 .dashboard-header p {
   margin: 0;
   color: var(--console-text-secondary);
-  font-size: 14px;
+  font-size: var(--text-body);
 }
 .refresh-area {
   display: flex;
@@ -286,7 +286,7 @@ h1 {
 .snapshot-time {
   margin-right: 4px;
   color: var(--console-text-muted);
-  font-size: 12px;
+  font-size: var(--text-caption);
 }
 button {
   font: inherit;
@@ -386,7 +386,7 @@ button {
 }
 .status-copy > span {
   color: var(--console-text-secondary);
-  font-size: 12px;
+  font-size: var(--text-caption);
 }
 .status-copy strong {
   font-size: 17px;
@@ -394,7 +394,7 @@ button {
 .status-copy small {
   overflow: hidden;
   color: var(--console-text-muted);
-  font-size: 11px;
+  font-size: var(--text-caption);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -403,8 +403,8 @@ button {
   align-items: center;
   gap: 5px;
   color: var(--status-color);
-  font-size: 11px;
-  font-weight: 650;
+  font-size: var(--text-caption);
+  font-weight: var(--weight-semibold);
 }
 .status-dot {
   width: 7px;
@@ -434,7 +434,7 @@ button {
   align-items: center;
   gap: 6px;
   color: var(--console-text-secondary);
-  font-size: 12px;
+  font-size: var(--text-caption);
 }
 .definition-mark {
   display: inline-grid;
@@ -444,21 +444,21 @@ button {
   border: 1px solid var(--console-border-strong);
   border-radius: 50%;
   color: var(--console-text-muted);
-  font-family: Georgia, serif;
-  font-size: 10px;
+  font-family: var(--font-sans);
+  font-size: var(--text-caption);
   cursor: help;
 }
 .metric-item > strong {
   display: block;
   margin: 7px 0 3px;
   font-size: clamp(24px, 2.2vw, 31px);
-  font-weight: 650;
+  font-weight: var(--weight-semibold);
   letter-spacing: -0.03em;
   font-variant-numeric: tabular-nums;
 }
 .metric-item > small {
   color: var(--console-text-muted);
-  font-size: 11px;
+  font-size: var(--text-caption);
 }
 .surface {
   min-width: 0;
@@ -485,20 +485,20 @@ button {
 .section-index {
   grid-row: 1 / span 2;
   color: var(--console-primary-ink);
-  font-size: 10px;
-  font-weight: 800;
+  font-size: var(--text-caption);
+  font-weight: var(--weight-semibold);
   letter-spacing: 0.08em;
 }
 h2 {
   margin: 0;
-  font-size: 16px;
-  font-weight: 700;
+  font-size: var(--text-chat);
+  font-weight: var(--weight-semibold);
 }
 .section-head p {
   grid-column: 2;
   margin: 3px 0 0;
   color: var(--console-text-muted);
-  font-size: 12px;
+  font-size: var(--text-caption);
 }
 .section-head > svg {
   color: var(--console-text-muted);
@@ -564,20 +564,20 @@ h2 {
 }
 .row-copy strong {
   overflow: hidden;
-  font-size: 13px;
-  font-weight: 650;
+  font-size: var(--text-label);
+  font-weight: var(--weight-semibold);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 .row-copy small {
   color: var(--console-text-muted);
-  font-size: 11px;
+  font-size: var(--text-caption);
 }
 .row-reason {
   max-width: 180px;
   overflow: hidden;
   color: var(--console-text-secondary);
-  font-size: 11px;
+  font-size: var(--text-caption);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -596,8 +596,8 @@ h2 {
   color: var(--console-warning);
 }
 .status-text {
-  font-size: 11px;
-  font-weight: 650;
+  font-size: var(--text-caption);
+  font-weight: var(--weight-semibold);
 }
 .status-text--ready {
   color: var(--console-success);
@@ -613,7 +613,7 @@ h2 {
   gap: 16px;
   padding: 3px 2px 14px;
   color: var(--console-text-muted);
-  font-size: 11px;
+  font-size: var(--text-caption);
 }
 @keyframes spin {
   to {

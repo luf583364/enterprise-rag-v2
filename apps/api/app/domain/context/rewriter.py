@@ -27,6 +27,7 @@ completes the omitted subject/qualifiers from history.
 from __future__ import annotations
 
 import json
+import re
 import logging
 from typing import Literal, Protocol, runtime_checkable
 
@@ -399,7 +400,7 @@ def build_understanding_prompt(
     return prompt
 
 
-def _build_prompt(system: str, query: str, history: list[ChatTurn]) -> str:
+def _history_text(history: list[ChatTurn]) -> str:
     lines: list[str] = []
     total = 0
     for turn in history:
@@ -415,7 +416,12 @@ def _build_prompt(system: str, query: str, history: list[ChatTurn]) -> str:
             # dependency. The existing caller handles this bounded failure.
             raise ValueError("QUERY_HISTORY_BUDGET_EXCEEDED")
         lines.append(line)
-    return system.replace("{history}", "\n".join(lines)).replace("{query}", query)
+    return "\n".join(lines)
+
+
+def _build_prompt(system: str, query: str, history: list[ChatTurn]) -> str:
+    values = {"history": _history_text(history), "query": query}
+    return re.sub(r"\{(history|query)\}", lambda match: values[match.group(1)], system)
 
 
 def parse_rewrite(raw: str, *, original: str) -> str | None:
@@ -637,7 +643,42 @@ class LlmSemanticUnderstander:
         memory: list[ChatTurn],
         *,
         attachment_context: bool = False,
+        semantic_goals: tuple[str, ...] | None = None,
     ) -> str:
+        if semantic_goals is not None:
+            from app.domain.query_routing.semantic_task_context import adapt_task_candidate, task_prompt, SemanticTaskCandidateV1
+            from app.domain.agent_run.understanding import MultiGoalUnderstandingError
+            from app.domain.observability.sink import observe_stage
+            from pydantic import ValidationError
+            history = _history_text(memory)
+            prompt = task_prompt(query, history, semantic_goals)
+            for attempt in range(2):
+                raw = str(self._generator.generate(prompt, EvidencePack(query=query, items=[])))
+                with observe_stage("routing.semantic_candidate_validation", response_chars=len(raw), attempt=attempt + 1) as diagnosis:
+                    try:
+                        return adapt_task_candidate(raw, query, semantic_goals).model_dump_json()
+                    except (ValueError, ValidationError) as exc:
+                        if isinstance(exc, MultiGoalUnderstandingError) and exc.code == "SEMANTIC_UNCERTAIN":
+                            raise
+                        issues = []
+                        if isinstance(exc, ValidationError):
+                            for error in exc.errors(include_input=False, include_context=True)[:8]:
+                                issue = {"loc": list(error["loc"]), "type": error["type"]}
+                                if error["type"] == "literal_error":
+                                    issue["expected"] = error["ctx"]["expected"]
+                                issues.append(issue)
+                        else:
+                            issues = [{"type": type(exc).__name__}]
+                            if isinstance(exc, MultiGoalUnderstandingError):
+                                issues[0]["reason"] = exc.code
+                        diagnosis["reason_code"] = "SEMANTIC_TASK_CANDIDATE_INVALID"
+                        diagnosis["schema_issues"] = "|".join(
+                            str((issue.get("loc") or ["candidate"])[0] if (issue.get("loc") or [None])[0] in SemanticTaskCandidateV1.model_fields else "candidate")
+                            + ":" + issue["type"] for issue in issues)
+                        if attempt:
+                            raise MultiGoalUnderstandingError("SEMANTIC_TASK_CANDIDATE_INVALID") from exc
+                        prompt += "\n上次候选未通过校验：" + json.dumps(issues, ensure_ascii=False) + "。对照原文与schema重新输出完整候选；不得改变需求或添加权限。"
+            raise AssertionError("bounded semantic repair exhausted")
         evidence = EvidencePack(query=query, items=[])
         prompt = build_understanding_prompt(query, memory,
             contract_version=self._contract_version, attachment_context=attachment_context,
@@ -684,3 +725,12 @@ class LlmSemanticUnderstander:
                         correction + "\n不得遗漏任何原始需求，也不得把来源、时间限制等交付要求误造为独立任务。"
                         "仅输出符合合同的完整JSON对象。", evidence))
         return raw
+
+    def interpret_reply(self, query: str, *, goal_types: tuple[str, ...], missing: tuple[str, ...], target_ordinal: int):
+        from app.domain.query_routing.semantic_task_context import PendingReplyDecisionV1, reply_prompt
+        raw = self._generator.generate(reply_prompt(query, goal_types, missing, target_ordinal), EvidencePack(query=query, items=[]))
+        decision = PendingReplyDecisionV1.model_validate_json(str(raw))
+        decision.verified_text(query, expected_ordinal=target_ordinal)
+        if decision.confidence < 0.6:
+            return PendingReplyDecisionV1(schema_version="pending-reply-decision.v1", action="uncertain", target_ordinal=None, confidence=decision.confidence)
+        return decision

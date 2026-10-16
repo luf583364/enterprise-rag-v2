@@ -44,4 +44,5 @@ export const modelAccessApi = {
     return request<{ logo_asset_id: string }>(`${base}/logo-assets`, { method: "POST", body: form });
   },
   logoUrl: (id: string) => `${base}/logo-assets/${encodeURIComponent(id)}`,
+  chatLogoUrl: (id: string) => `${base}/chat-logo-assets/${encodeURIComponent(id)}`,
 };

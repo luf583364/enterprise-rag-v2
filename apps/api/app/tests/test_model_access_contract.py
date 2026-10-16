@@ -3,7 +3,7 @@
 import pytest
 from pydantic import TypeAdapter, ValidationError
 
-from app.domain.model_access.catalog import PROVIDERS, provider_for
+from app.domain.model_access.catalog import PROVIDERS, builtin_catalog, provider_for
 from app.domain.model_access.contracts import (
     CatalogRefreshRequestV1,
     ConnectionInputV1,
@@ -27,6 +27,15 @@ CONNECTION = {
     "destination_id": "destination-1",
     "destination_revision": 1,
 }
+
+
+@pytest.mark.parametrize("provider_key", ["deepseek", "qwen", "doubao", "moonshot", "minimax", "siliconflow", "gemini", "openrouter"])
+def test_compatible_provider_directory_adds_no_models_or_account_entitlements(provider_key):
+    provider = provider_for(provider_key)
+    assert provider in PROVIDERS
+    assert provider.adapter_ids == ("openai_compatible",)
+    assert provider.catalog_discovery == "unsupported"
+    assert builtin_catalog(provider_key)["entries"] == []
 
 
 def test_public_provider_catalog_hides_the_retired_search_prototype():

@@ -108,8 +108,8 @@ button {
   border-radius: 50%;
   background: var(--c-brand-soft);
   color: var(--c-brand-link);
-  font-size: 12px;
-  font-weight: 800;
+  font-size: var(--text-caption);
+  font-weight: var(--weight-semibold);
 }
 
 .account-copy {
@@ -122,7 +122,7 @@ button {
   overflow: hidden;
   max-width: 132px;
   color: var(--dashboard-text-primary, var(--c-text));
-  font-size: 12px;
+  font-size: var(--text-caption);
   line-height: 1.3;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -132,7 +132,7 @@ button {
   overflow: hidden;
   max-width: 132px;
   color: var(--dashboard-text-muted, var(--c-text-muted));
-  font-size: 10px;
+  font-size: var(--text-caption);
   line-height: 1.3;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -146,7 +146,7 @@ button {
   gap: 6px;
   border: 1px solid var(--dashboard-border-strong, var(--c-border-strong));
   background: var(--dashboard-surface, var(--c-surface-soft));
-  font-size: 12px;
+  font-size: var(--text-caption);
 }
 
 .icon-button:hover,

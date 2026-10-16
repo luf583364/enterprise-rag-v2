@@ -164,45 +164,50 @@ def test_multi_goal_execution_failure_logs_only_type_and_frame_names(
 
 
 @pytest.mark.parametrize("explicit,enabled", [(False, True), (True, True), (False, False)])
+@pytest.mark.parametrize("record_lookup", [False, True])
+@pytest.mark.parametrize("unready", ["deleted", "unpublished"])
 def test_default_multi_goal_grants_use_eligible_scope_but_explicit_and_rollback_keep_targets(
     tmp_path,
     explicit,
     enabled,
+    record_lookup,
+    unready,
 ):
-    from types import SimpleNamespace
+    from dataclasses import replace
+    from app.application.eligible_knowledge_base_resolver import EligibleKnowledgeBaseResolver
+    from app.domain.knowledge_base.registry import KnowledgeBaseClassificationStatus
+    from app.tests.test_knowledge_base_eligibility import _Catalog, _Artifacts
     from app.tests.test_multi_goal_document_authorization import _registry_for_documents, _source
     from app.application.authorized_knowledge_base_snapshot_service import (
         AuthorizedKnowledgeBaseSnapshotService,
     )
     from app.tests.test_multi_goal_scope_issuance import _GOAL_REGISTRY, _query_context, _resolved
+    from app.tests.test_goal_routing_service import _registries
 
     _, service, _, _, _, _ = _runtime(tmp_path, enabled=True)
     routing = service._goal_routing
     routing._multi_goal_route_entry_enabled = enabled
-    calls = []
-
-    def eligible(*, grant):
-        calls.append(grant)
-        return EligibleKnowledgeBaseSet(
-            scope_grant_id=grant.grant_id,
-            scope_grant_hash=grant.grant_hash,
-            knowledge_base_ids=("kb-a",),
-        )
-
-    routing._eligible_knowledge_base_resolver = SimpleNamespace(resolve=eligible)
+    routing._record_range_lookup_enabled = record_lookup
+    routing._automatic_record_source_binding_enabled = record_lookup
     snapshot_source = _source()
-    snapshot_source.records = tuple(
-        record for record in snapshot_source.records if record.knowledge_base.kb_id == "kb-a"
-    )
+    ready, unavailable = snapshot_source.records
+    ready = replace(ready, knowledge_base=ready.knowledge_base.model_copy(update={
+        "owner_department_id": "department-1", "classification_status": KnowledgeBaseClassificationStatus.CONFIRMED}))
+    unavailable = replace(unavailable, knowledge_base=unavailable.knowledge_base.model_copy(update={
+        "owner_department_id": "department-1", "classification_status": KnowledgeBaseClassificationStatus.CONFIRMED,
+        "migration_state": "legacy", "active_release_id": None}))
+    catalog = _Catalog((ready,) if unready == "deleted" else (ready, unavailable))
+    routing._eligible_knowledge_base_resolver = EligibleKnowledgeBaseResolver(
+        knowledge_bases=catalog, snapshot_source=snapshot_source, artifact_resolver=_Artifacts())
+    snapshot_source.records = (ready,)
     routing._knowledge_snapshot_service = AuthorizedKnowledgeBaseSnapshotService(
         snapshot_source, clock=lambda: NOW
     )
-    candidate, envelope, packet = _query_context(
-        (
+    queries = (("查询2023年7月牌号 Y40 的销售记录", "business.order.lookup"),) if record_lookup else (
             ("介绍企业制度", "knowledge.question_answer"),
             ("介绍采购流程", "knowledge.question_answer"),
         )
-    )
+    candidate, envelope, packet = _query_context(queries)
     envelope = envelope.model_copy(
         update={
             "requested_resources": RequestedResources(
@@ -211,19 +216,23 @@ def test_default_multi_goal_grants_use_eligible_scope_but_explicit_and_rollback_
             )
         }
     )
+    resolved = _resolved(candidate, (None,) * len(queries))
+    if record_lookup:
+        resolved = resolved.model_copy(update={"goal_resolutions": (
+            resolved.goal_resolutions[0].model_copy(update={"record_query_type": "order_by_brand"}),)})
     grant = routing._authorization_service(_registry_for_documents()).authorize_goal_instances(
         envelope=envelope,
         packet=packet,
-        resolved=_resolved(candidate, (None, None)),
-        goal_ids={"g1": "goal:1", "g2": "goal:2"},
-        goal_registry=_GOAL_REGISTRY,
+        resolved=resolved,
+        goal_ids={f"g{i}": f"goal:{i}" for i in range(1, len(queries) + 1)},
+        goal_registry=_registries()[0] if record_lookup else _GOAL_REGISTRY,
         grant_id="grant:eligible",
         issued_at=NOW,
     )
     expected = ("kb-b",) if explicit else ("kb-a",) if enabled else ("kb-a", "kb-b")
     assert grant.scope_outcome == "full" and grant.knowledge_base_ids == expected
     assert all(goal.knowledge_base_ids == expected for goal in grant.goal_grants)
-    assert len(calls) == int(enabled and not explicit)
+    assert catalog.calls == (["kb-a", "kb-b"] if enabled and not explicit else [])
     if enabled and not explicit:
         assert grant.document_ids == ("doc-a",)
         assert "kb_second" not in grant.authorized_source_ids
@@ -374,7 +383,8 @@ def test_candidate_failure_is_a_routing_terminal_without_execution(monkeypatch, 
         observability_sink=sink,
     )
     assert "".join(e.content for e in events if isinstance(e, AnswerDeltaEvent)) == (
-        "当前请求未通过路由校验，请调整问题后重试。"
+        "我还不能确定你想完成的具体任务。请补充要查询的对象和希望得到的结果。"
+        if reason == "SEMANTIC_UNCERTAIN" else "当前请求未通过路由校验，请调整问题后重试。"
     )
     assert events[1].terminal_stage == "routing"
     assert reason in events[1].flags["reason_codes"]

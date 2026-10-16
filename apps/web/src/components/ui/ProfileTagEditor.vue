@@ -129,14 +129,14 @@ function removeTerm(term: string): void {
   gap: 12px;
   margin-bottom: 7px;
   color: var(--kb-sub, var(--c-text-sub));
-  font-size: 12px;
-  font-weight: 700;
+  font-size: var(--text-caption);
+  font-weight: var(--weight-semibold);
 }
 
 .profile-tag-heading small {
   color: var(--kb-muted, var(--c-text-muted));
-  font-size: 11px;
-  font-weight: 500;
+  font-size: var(--text-caption);
+  font-weight: var(--weight-medium);
 }
 
 .profile-tag-list {
@@ -172,9 +172,9 @@ function removeTerm(term: string): void {
   background: var(--kb-green-soft, var(--c-brand-soft));
   color: var(--c-brand-link);
   padding: 0 9px 0 10px;
-  font-size: 12px;
+  font-size: var(--text-caption);
   line-height: 1;
-  font-weight: 650;
+  font-weight: var(--weight-semibold);
 }
 
 .profile-tag:hover {
@@ -190,8 +190,8 @@ function removeTerm(term: string): void {
 }
 
 .profile-tag span:last-child {
-  font-size: 16px;
-  font-weight: 400;
+  font-size: var(--text-chat);
+  font-weight: var(--weight-regular);
   line-height: 1;
 }
 
@@ -205,7 +205,7 @@ function removeTerm(term: string): void {
   color: var(--kb-text, var(--c-text));
   padding: 0 4px;
   font: inherit;
-  font-size: 12px;
+  font-size: var(--text-caption);
 }
 
 .profile-tag-list input::placeholder {
@@ -219,8 +219,8 @@ function removeTerm(term: string): void {
 .profile-tag-hint {
   margin: 6px 0 0;
   color: var(--kb-muted, var(--c-text-muted));
-  font-size: 11px;
-  font-weight: 400;
+  font-size: var(--text-caption);
+  font-weight: var(--weight-regular);
   line-height: 1.5;
 }
 

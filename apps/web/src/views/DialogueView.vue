@@ -8,6 +8,7 @@ import ChatContainer from "@/components/ChatContainer.vue";
 import SessionRail from "@/components/SessionRail.vue";
 import ChatEvidencePanel from "@/components/chat-home/ChatEvidencePanel.vue";
 import DialogueComposer from "@/components/dialogue/DialogueComposer.vue";
+import PendingTaskNotice from "@/components/dialogue/PendingTaskNotice.vue";
 import SessionAttachmentDrawer from "@/components/dialogue/SessionAttachmentDrawer.vue";
 import { requestAnalyticsCapabilities } from "@/api/business";
 import { networkGrantsApi } from "@/api/networkGrants";
@@ -52,6 +53,7 @@ const draft = computed({
   get: () => dialogue.draft,
   set: (value: string) => { dialogue.draft = value; },
 });
+const composerRef = ref<InstanceType<typeof DialogueComposer> | null>(null);
 const skills = ref<ChatSkillShortcutV1[]>([]);
 const skillsLoading = ref(false);
 const skillsError = ref("");
@@ -389,7 +391,7 @@ async function submitWithAttachments(payload: DialogueSubmitPayload): Promise<vo
       : "附件分析授权未完成，请重试";
     return;
   }
-  clearComposerAttachments();
+  composerAttachments.value = [];
   const active = sessions.activeSessionFor("dialogue");
   const bound = Boolean(dialogue.networkBinding);
   const firstTurn = !hasMessages.value;
@@ -412,6 +414,7 @@ async function submitWithAttachments(payload: DialogueSubmitPayload): Promise<vo
     selectedHistoricalAnalysisRef.value = null;
     sessionStorage.removeItem("report-analysis-selection-v1");
   }
+  if (accepted || !isCurrent()) submittedAttachments.forEach(item => { if (item.previewUrl) URL.revokeObjectURL(item.previewUrl); });
 }
 
 function readHistoricalAnalysisSelection(): RequestedAnalysisOutputRefV2 | null {
@@ -620,6 +623,8 @@ async function removeSessionAttachment(item: ChatAttachmentItem): Promise<void> 
     sessionAttachments.value = sessionAttachments.value.filter(
       (attachment) => attachment.attachment_ref !== item.attachment_ref,
     );
+    composerAttachments.value.filter(attachment => attachment.attachmentRef === item.attachment_ref)
+      .forEach(attachment => { if (attachment.previewUrl) URL.revokeObjectURL(attachment.previewUrl); });
     composerAttachments.value = composerAttachments.value.filter(
       (attachment) => attachment.attachmentRef !== item.attachment_ref,
     );
@@ -721,6 +726,7 @@ async function uploadAttachment(
 
 function removeComposerAttachment(attachmentId: string): void {
   const attachment = composerAttachments.value.find((item) => item.id === attachmentId);
+  if (attachment?.previewUrl) URL.revokeObjectURL(attachment.previewUrl);
   attachmentControllers.get(attachmentId)?.abort();
   attachmentControllers.delete(attachmentId);
   if (attachment?.jobId && attachment.sessionId && !attachment.attachmentRef) {
@@ -937,6 +943,7 @@ function waitForAttachmentPoll(signal: AbortSignal): Promise<void> {
 function clearComposerAttachments(): void {
   attachmentControllers.forEach((controller) => controller.abort());
   attachmentControllers.clear();
+  composerAttachments.value.forEach(item => { if (item.previewUrl) URL.revokeObjectURL(item.previewUrl); });
   composerAttachments.value = [];
 }
 
@@ -950,6 +957,7 @@ function createAttachmentDraft(
     name: file.name,
     size: file.size,
     contentType: file.type || "application/octet-stream",
+    previewUrl: ["image/png", "image/jpeg"].includes(file.type) && status !== "error" ? URL.createObjectURL(file) : undefined,
     status,
     progress: status === "uploading" ? 0 : 100,
     error,
@@ -1010,6 +1018,9 @@ onMounted(async () => {
     examples.value = [];
   }
 });
+async function resumePendingTask(): Promise<void> {
+  if (await dialogue.recoverPendingTask()) composerRef.value?.focus();
+}
 </script>
 
 <template>
@@ -1072,12 +1083,19 @@ onMounted(async () => {
         </div>
         <button type="button" @click="dialogue.clearSubmissionError">知道了</button>
       </div>
+      <PendingTaskNotice :task="dialogue.pendingTask" :error="dialogue.pendingTaskError"
+        :busy="dialogue.pendingTaskBusy" :ready="dialogue.pendingTaskReady" :disabled="dialogue.inputLocked"
+        @resume="resumePendingTask" @refresh="dialogue.loadPendingTask()" @focus="composerRef?.focus()" />
       <template v-if="hasMessages">
         <Transition name="session-workspace" mode="out-in">
           <ChatContainer
             :key="sessions.activeDialogueSessionId"
             :messages="dialogue.messages"
+            :session-id="sessions.activeDialogueSessionId"
+            :attachments="sessionAttachments"
             :subject-choice="dialogue.subjectChoice"
+            :pending-clarification="dialogue.pendingClarification"
+            :can-focus-composer="!historySyncBlocked && !dialogue.networkBlocked && !attachmentPreparationBusy"
             :submitting="dialogue.runningSessionIds.includes(dialogue.sessionId)"
             show-conversation-navigator
             @business-prompt="submit"
@@ -1086,9 +1104,14 @@ onMounted(async () => {
             @preview-citation-source="previewCitationSource"
             @open-processing="openProcessing"
             @subject-choice="dialogue.chooseSubject($event.pendingId, $event.optionId)"
+            @focus-composer="composerRef?.focus()"
           />
         </Transition>
         <DialogueComposer
+          :session-id="sessions.activeDialogueSessionId"
+          :identity-revision="auth.identityRevision"
+          ref="composerRef"
+          :can-configure-models="auth.hasCapability('model_access.read')"
           v-model="draft"
           :disabled="attachmentPreparationBusy || dialogue.networkBlocked"
           :network-visible="networkVisible"
@@ -1147,6 +1170,9 @@ onMounted(async () => {
           </div>
         </div>
         <DialogueComposer
+          :session-id="sessions.activeDialogueSessionId"
+          :identity-revision="auth.identityRevision"
+          :can-configure-models="auth.hasCapability('model_access.read')"
           v-model="draft"
           class="empty-dialogue-composer"
           :disabled="attachmentPreparationBusy || dialogue.networkBlocked"
@@ -1236,6 +1262,8 @@ onMounted(async () => {
 
 <style scoped>
 .dialogue-page {
+  --chat-content-width: 1080px;
+  --chat-start-width: var(--chat-content-width);
   position: relative;
   display: grid;
   grid-template-columns: var(--workspace-sidebar-w, 300px) 8px minmax(0, 1fr);
@@ -1291,7 +1319,7 @@ onMounted(async () => {
   min-height: 0;
   display: flex;
   flex-direction: column;
-  background: var(--c-bg);
+  background: transparent;
 }
 
 .history-sync-notice {
@@ -1314,13 +1342,13 @@ onMounted(async () => {
 }
 
 .history-sync-notice strong {
-  font-size: 13px;
+  font-size: var(--text-label);
 }
 
 .history-sync-notice p {
   margin-top: 3px;
   color: #8a6a38;
-  font-size: 12px;
+  font-size: var(--text-caption);
 }
 
 .history-sync-notice button {
@@ -1331,8 +1359,8 @@ onMounted(async () => {
   color: #765021;
   padding: 7px 10px;
   font: inherit;
-  font-size: 12px;
-  font-weight: 700;
+  font-size: var(--text-caption);
+  font-weight: var(--weight-semibold);
 }
 
 .history-sync-notice button:hover {
@@ -1371,8 +1399,8 @@ onMounted(async () => {
 .eyebrow {
   margin: 0;
   color: var(--c-brand-link);
-  font-size: 13px;
-  font-weight: 800;
+  font-size: var(--text-label);
+  font-weight: var(--weight-semibold);
 }
 
 h1 {
@@ -1380,7 +1408,7 @@ h1 {
   color: var(--c-text);
   font-family: var(--font-display);
   font-size: 38px;
-  font-weight: 800;
+  font-weight: var(--weight-semibold);
   line-height: 1.2;
 }
 
@@ -1418,12 +1446,12 @@ h1 {
 
 .source-state span {
   color: var(--c-text-muted);
-  font: 10px/1.4 var(--font-mono);
+  font: var(--text-caption)/1.4 var(--font-mono);
 }
 
 .source-state strong {
   color: var(--c-text);
-  font-size: 12px;
+  font-size: var(--text-caption);
 }
 
 .source-state p {
@@ -1432,7 +1460,7 @@ h1 {
   border-top: 1px solid var(--c-border);
   color: var(--c-warning);
   padding-top: 9px;
-  font-size: 12px;
+  font-size: var(--text-caption);
 }
 
 .example-grid button {
@@ -1442,8 +1470,8 @@ h1 {
   background: var(--c-surface-soft);
   color: var(--c-text);
   padding: 0 16px;
-  font-size: 14px;
-  font-weight: 700;
+  font-size: var(--text-body);
+  font-weight: var(--weight-semibold);
   text-align: left;
 }
 
@@ -1476,7 +1504,7 @@ h1 {
 }
 
 .evidence-drawer-header h2 { margin: 0; font-size: 17px; color: var(--c-text); }
-.evidence-drawer-header p { margin: 4px 0 0; font-size: 12px; color: var(--c-text-muted); }
+.evidence-drawer-header p { margin: 4px 0 0; font-size: var(--text-caption); color: var(--c-text-muted); }
 .evidence-drawer-body { flex: 1; min-height: 0; padding: var(--drawer-content-padding); overflow: hidden; }
 .evidence-drawer-body :deep(.evidence-panel) { overscroll-behavior: contain; scrollbar-gutter: stable; }
 

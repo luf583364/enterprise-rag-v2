@@ -101,16 +101,16 @@ function isActive(to: string): boolean {
 }
 .brand-copy small {
   color: var(--console-rail-group);
-  font-size: 10px;
-  font-weight: 650;
+  font-size: var(--text-caption);
+  font-weight: var(--weight-semibold);
   letter-spacing: 0.08em;
 }
 .brand-copy strong {
   overflow: hidden;
   color: var(--console-text-primary);
-  font-family: "Songti SC", "STSong", serif;
-  font-size: 16px;
-  font-weight: 700;
+  font-family: var(--font-sans);
+  font-size: var(--text-chat);
+  font-weight: var(--weight-semibold);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -126,8 +126,8 @@ function isActive(to: string): boolean {
   margin: 0 0 6px;
   padding: 0 8px;
   color: var(--console-rail-group);
-  font-size: 11px;
-  font-weight: 600;
+  font-size: var(--text-caption);
+  font-weight: var(--weight-semibold);
   letter-spacing: 0.04em;
   text-transform: uppercase;
 }
@@ -139,7 +139,7 @@ function isActive(to: string): boolean {
   padding: 0 10px;
   border-radius: 8px;
   color: var(--console-rail-text);
-  font-size: 13px;
+  font-size: var(--text-label);
   text-decoration: none;
 }
 .nav-item:hover {
@@ -149,7 +149,7 @@ function isActive(to: string): boolean {
 .nav-item.active {
   background: var(--console-rail-bg-active);
   color: var(--console-rail-text-active);
-  font-weight: 600;
+  font-weight: var(--weight-semibold);
 }
 .nav-icon {
   display: flex;
@@ -170,7 +170,7 @@ function isActive(to: string): boolean {
   border-top: 1px solid var(--console-rail-border);
   background: transparent;
   color: var(--console-rail-text-muted);
-  font-size: 12px;
+  font-size: var(--text-caption);
 }
 .collapse:hover {
   color: var(--console-text-primary);

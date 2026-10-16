@@ -20,6 +20,18 @@ BADCASE_MANAGE_CAPABILITY: Final[str] = "system.badcase.manage"
 REPORT_SCHEDULE_MANAGE_CAPABILITY: Final[str] = "report.schedule.manage"
 REPORT_TEMPLATE_MANAGE_CAPABILITY: Final[str] = "report.template.manage"
 
+# Existing MCP/content operations and maintenance only; never inherit new admin capabilities.
+DEPLOYMENT_API_KEY_CAPABILITIES: Final[frozenset[str]] = frozenset(
+    {
+        "knowledge.kb.read",
+        "knowledge.kb.manage",
+        "system.platform.manage",
+        "system.runtime.read",
+        AUDIT_READ_CAPABILITY,
+        BADCASE_READ_CAPABILITY,
+    }
+)
+
 
 class CapabilityRiskLevel(str, Enum):
     LOW = "low"

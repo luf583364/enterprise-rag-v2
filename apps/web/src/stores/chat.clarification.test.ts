@@ -120,4 +120,17 @@ describe("chat QR-09 clarification continuation", () => {
       expect(store.pendingClarificationsBySession.default).toBeUndefined();
     },
   );
+
+  it("keeps the original credential and expiry after a retryable reply failure, then clears it on cancellation", () => {
+    const store = useChatStore();
+    store.beginTurn("default", "查询记录", { persist: false });
+    const pending = { pending_route_state_id: "pending-retry", resume_token: "r".repeat(32), expires_at: "2026-07-22T12:00:00Z" };
+    store.applyEvent({ type: "route", route: "clarify", reason: "ROUTE_PLAN_CLARIFY", flags: {},
+      clarification: { ...pending, attempt: 1, max_attempts: 3 } });
+    store.applyEvent({ type: "route", route: "clarify", reason: "ROUTE_PLAN_UNAVAILABLE",
+      flags: { route_plan_disposition: "reject", reason_codes: ["SEMANTIC_REPLY_UNAVAILABLE"] } });
+    expect(store.pendingClarificationsBySession.default).toEqual(pending);
+    store.applyEvent({ type: "route", route: "clarify", reason: "CANCELLED_BY_USER", flags: { route_plan_disposition: "reject" } });
+    expect(store.pendingClarificationsBySession.default).toBeUndefined();
+  });
 });

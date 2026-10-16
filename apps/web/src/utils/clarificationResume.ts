@@ -1,4 +1,9 @@
-import type { ClarificationResume, RouteClarification } from "@/types/events";
+import type { ClarificationResume, RouteClarification, RouteEvent } from "@/types/events";
+
+export function isRetryableClarificationFailure(route: RouteEvent): boolean {
+  const reasons = route.flags.reason_codes;
+  return Array.isArray(reasons) && reasons.includes("SEMANTIC_REPLY_UNAVAILABLE");
+}
 
 export type PendingClarification = Pick<
   RouteClarification, "pending_route_state_id" | "resume_token" | "expires_at" | "subject_choice"

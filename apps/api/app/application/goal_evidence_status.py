@@ -336,6 +336,10 @@ def _status_for_goal(goal, disposition, result, governance, cited):
     if result.status == "blocked":
         return "blocked", "GOAL_DEPENDENCY_BLOCKED"
     if result.status in {"failed", "timeout", "cancelled"}:
+        from app.domain.retrieval.errors import RetrievalOperationalError
+
+        if result.error_code in RetrievalOperationalError.CODES or result.error_code == "TOOL_TIMEOUT":
+            return "failed", result.error_code
         if goal.goal_type == "business.order.lookup" and result.error_code and result.error_code.startswith("RECORD_"):
             return "failed", result.error_code
         return "failed", f"GOAL_EXECUTION_{result.status.upper()}"

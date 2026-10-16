@@ -59,7 +59,7 @@ describe("DialogueComposer focus treatment", () => {
     expect(html).toContain('aria-pressed="true"');
     expect(html).not.toContain("Enter</kbd>");
   });
-  it("uses the shared model selector only when the current method has a choice", async () => {
+  it("displays the selected authorized answer model", async () => {
     const html = await renderToString(createSSRApp(DialogueComposer, {
       networkVisible: true,
       answerMethod: "cloud",
@@ -70,10 +70,29 @@ describe("DialogueComposer focus treatment", () => {
       ],
     }));
     expect(html).toContain('aria-label="回答模型"');
-    expect(html).toContain('role="combobox"');
+    expect(html).toContain('aria-haspopup="menu"');
     expect(html).toContain("Model B");
     expect(html).toContain("已选择的回答模型从下一次发送开始生效。");
     expect(html).not.toContain("模型由管理员配置，按任务自动选择。");
+  });
+  it("keeps a single model visible and hides administration from ordinary users", async () => {
+    const html = await renderToString(createSSRApp(DialogueComposer, {
+      networkVisible: true, answerModels: [{ model_entry_id: "only", model_id: "only", display_name: "唯一模型", is_default: true, provider_key: "glm" }],
+    }));
+    expect(html).toContain("唯一模型");
+    expect(html).toContain('aria-label="回答模型"');
+    expect(html).not.toContain("管理模型");
+  });
+  it("locks model selection while busy and shows the server model when selection is disabled", async () => {
+    const html = await renderToString(createSSRApp(DialogueComposer, {
+      networkVisible: true, busy: true, answerModels: [{ model_entry_id: "only", model_id: "only", display_name: "唯一模型", is_default: true }],
+    }));
+    expect(html).toMatch(/<button[^>]*aria-label="回答模型"[^>]*disabled/);
+    const fallback = await renderToString(createSSRApp(DialogueComposer, {
+      networkVisible: true, answerMethod: "cloud", answerMethods: [{ answer_method: "cloud", available: true, recipients: [], model_summary: [{ purpose_id: "answer", display_name: "服务端默认模型", model_id: "default", model_kind: "chat" }] }],
+    }));
+    expect(fallback).toContain("服务端默认模型");
+    expect(fallback).toMatch(/<button[^>]*aria-label="回答模型"[^>]*disabled/);
   });
   it.each([
     { busy: true, label: "正在确认回答方式…" },

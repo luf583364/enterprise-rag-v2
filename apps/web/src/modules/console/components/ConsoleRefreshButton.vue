@@ -50,8 +50,8 @@ defineEmits<{
   border: 1px solid var(--console-border-strong);
   border-radius: 8px;
   font: inherit;
-  font-size: 13px;
-  font-weight: 700;
+  font-size: var(--text-label);
+  font-weight: var(--weight-semibold);
   line-height: 1;
   white-space: nowrap;
   cursor: pointer;

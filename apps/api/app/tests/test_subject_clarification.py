@@ -349,7 +349,8 @@ async def test_authorized_options_all_and_manual_use_fresh_evidence(tmp_path, mo
     def verify(call):
         payload = json.loads(call.prompt.split("\n", 1)[1])
         assert payload["REQUESTED_SUBJECTS"] == [
-            {"subject_id": s.subject_id, "label": s.display_label} for s in resumed.route.goals[0].subjects]
+            {"subject_id": f"model-subject-{i}", "label": s.display_label}
+            for i, s in enumerate(resumed.route.goals[0].subjects, 1)]
         assert all(len(c["subject_refs"]) == 1 for c in payload["CLAIMS"])
         return json.dumps({"decisions": [{"claim_id": c["claim_id"], "outcome": "supported",
             "relevance": "answers_question", "evidence_ids": c["evidence_ids"]} for c in payload["CLAIMS"]]})
@@ -420,12 +421,13 @@ async def test_authorized_options_all_and_manual_use_fresh_evidence(tmp_path, mo
             targets = payload["REQUESTED_SUBJECTS"]
             assert len(targets) == 1
             sid = targets[0]["subject_id"]
+            subject = next(s for s in original_subjects if s.display_label == targets[0]["label"])
             if mode == "malformed":
                 return "not json"
-            if mode in {"missing_all", "conflict", "time"} or mode == "missing_first" and sid == original_subjects[0].subject_id:
+            if mode in {"missing_all", "conflict", "time"} or mode == "missing_first" and subject == original_subjects[0]:
                 return json.dumps({"answer_kind": "insufficient", "missing_conditions": [], "claims": [], "insufficient_reason": {"conflict": "conflicting_evidence", "time": "time_unverified"}.get(mode, "missing_fact")})
             value = json.loads(answer(None))
-            value["claims"] = [c for c in value["claims"] if c["subject_id"] == sid]
+            value["claims"] = [dict(c, subject_id=sid) for c in value["claims"] if c["subject_id"] == subject.subject_id]
             if mode == "foreign":
                 value["claims"][0]["subject_id"] = "foreign"
             return json.dumps(value, ensure_ascii=False)
@@ -457,8 +459,12 @@ async def test_authorized_options_all_and_manual_use_fresh_evidence(tmp_path, mo
         assert result.outcome == expected
         rendered = render_goal_delivery_text(result)
         assert all(line in rendered for line in result.entries[0].standalone_query.splitlines())
-        assert "| 查询主体 | 核验结果 | 资料与时间限制 |" in rendered
-        assert rendered.count("| --- | --- | --- |") == len(result.entries)
+        if all_subjects:
+            assert "| 查询主体 | 核验结果 | 资料与时间限制 |" in rendered
+            assert rendered.count("| --- | --- | --- |") == len(result.entries)
+        else:
+            assert "| --- |" not in rendered
+            assert "> " in rendered
         if result.citation_catalog:
             assert "〔1〕" in rendered
         for subject in original_subjects:

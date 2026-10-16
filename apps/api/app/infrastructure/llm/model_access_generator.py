@@ -125,6 +125,7 @@ class PublishedModelGenerator:
             payload["think"] = False
             if structured:
                 payload["format"] = "json"
+                payload["options"]["temperature"] = 0
         else:
             path = "/chat/completions"
             payload["max_tokens"] = output
@@ -134,6 +135,7 @@ class PublishedModelGenerator:
                 payload["stream_options"] = {"include_usage": True}
             if structured:
                 payload["response_format"] = {"type": "json_object"}
+                payload["temperature"] = 0
         if stream:
             headers["Accept"] = (
                 "application/x-ndjson" if self.provider_id == "ollama" else "text/event-stream"

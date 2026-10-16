@@ -62,15 +62,15 @@ const emit = defineEmits<{ retry: [] }>();
 
 .error-state__eyebrow {
   color: var(--c-danger);
-  font-size: 11px;
-  font-weight: 800;
+  font-size: var(--text-caption);
+  font-weight: var(--weight-semibold);
   letter-spacing: 0.08em;
 }
 
 .error-state h2 {
   margin-top: 3px;
   color: var(--c-text);
-  font-size: 18px;
+  font-size: var(--text-section);
 }
 
 .error-state p:last-of-type {
@@ -85,6 +85,6 @@ const emit = defineEmits<{ retry: [] }>();
   background: #fff;
   color: var(--c-danger);
   padding: 7px 13px;
-  font-weight: 700;
+  font-weight: var(--weight-semibold);
 }
 </style>

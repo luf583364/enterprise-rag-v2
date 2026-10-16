@@ -1,0 +1,527 @@
+"""Shared semantic planning and pending actions using the real QR composition."""
+
+import json
+
+import pytest
+
+from app.domain.agent_run.understanding import SemanticUnderstanding, MultiGoalUnderstandingError
+from app.domain.context.rewriter import LlmSemanticUnderstander
+from app.domain.query_routing.semantic_task_context import (
+    PendingReplyDecisionV1, adapt_task_candidate, semantic_catalog,
+)
+from app.tests.test_route_clarification_diagnostics import _runtime
+from app.tests.test_multi_goal_slot_continuation import _reply
+
+
+def proposal(query, goal="business.order.lookup", *, output="list", reason=None):
+    item = dict(goal_type=goal, span=dict(start=0, end=len(query)), output_intent=output)
+    if reason:
+        item["unmapped_reason"] = reason
+    return dict(schema_version="semantic-task-candidate.v1", requirements=[item], desired_output="answer",
+                deliverable_spec={"response_mode": "answer_only"}, confidence=0.95)
+
+
+class Generator:
+    def __init__(self, tasks, replies=()):
+        self.tasks, self.replies = iter(tasks), iter(replies)
+        self.calls = []
+
+    def generate(self, prompt, evidence):
+        self.calls.append(prompt)
+        value = next(self.replies if "pending-reply-decision.v1" in prompt else self.tasks)
+        return value if isinstance(value, str) else json.dumps(value, ensure_ascii=False)
+
+
+def decision(action="supplement", **kwargs):
+    return {"schema_version": "pending-reply-decision.v1", "action": action, "confidence": .95,
+            "target_ordinal": 1 if action in {"supplement", "correct"} else None, **kwargs}
+
+
+def runtime(query, *, replies=(), tasks=None, tmp_path=None):
+    service, _, store, sessions, envelope, packet = _runtime(query)
+    if tmp_path is not None:
+        from app.infrastructure.persistence.db import make_engine, init_db, make_session_factory
+        from app.infrastructure.persistence.sqlite_pending_route_store import SqlitePendingRouteStore
+        from app.application.route_clarification_service import RouteClarificationService
+        from app.tests.test_multi_goal_original_context_store import _Secrets
+        engine = make_engine(f"sqlite:///{(tmp_path / 'semantic-pending.db').as_posix()}")
+        init_db(engine)
+        sessions = make_session_factory(engine)
+        store = SqlitePendingRouteStore(sessions, original_context_secrets=_Secrets())
+        service._clarification = RouteClarificationService(store)
+    generator = Generator(tasks or [proposal(query)], replies)
+    service._goal_routing._understanding = SemanticUnderstanding(
+        LlmSemanticUnderstander(generator, contract_version="v2"), contract_version="v2")
+    service._goal_routing._record_range_lookup_enabled = True
+    service._goal_routing._semantic_task_context_enabled = True
+    return service, generator, store, sessions, envelope, packet
+
+
+@pytest.mark.parametrize("goal,query", [
+    ("business.order.lookup", "列出牌号 Y40 的销售明细及数量、销售总额"),
+    ("knowledge.question_answer", "解释员工请假制度并注明资料来源"),
+    ("conversation.social_reply", "解释牛顿第二定律并举例"),
+    ("business.descriptive_analysis", "统计年度销售额"),
+])
+def test_compact_candidate_preserves_source_and_derives_only_known_mappings(goal, query):
+    result = adapt_task_candidate(json.dumps(proposal(query, goal)), query, (goal,))
+    item = result.goal_candidates[0]
+    assert item.standalone_query == query
+    assert item.candidate_id == "g1" and item.ordinal == 1
+    assert result.intent_families and result.confidence == .95
+    assert item.requirement_span.text_sha256
+
+
+def test_unavailable_or_cancelled_requirement_is_not_downgraded_to_knowledge():
+    query = "取消当前查询"
+    result = adapt_task_candidate(json.dumps(proposal(query, None, reason="CANCELLED_BY_USER")), query, ())
+    assert not result.goal_candidates
+    assert result.unmapped_requirements[0].safe_reason_code == "CANCELLED_BY_USER"
+    with pytest.raises(ValueError):
+        adapt_task_candidate(json.dumps(proposal(query, "unknown.tool")), query, ())
+
+
+def test_catalog_is_semantic_and_uses_the_registered_menu():
+    catalog = semantic_catalog(("business.order.lookup",))
+    assert "多个字段" in catalog
+    assert "knowledge.question_answer" not in catalog
+    assert "SQL" not in catalog and "source_id" not in catalog
+
+
+def test_repair_is_bounded_and_uses_the_original_strict_parser():
+    query = "查制度"
+    generator = Generator(["not json", proposal(query, "knowledge.question_answer")])
+    model = LlmSemanticUnderstander(generator, contract_version="v2")
+    value = model.generate(query, [], semantic_goals=("knowledge.question_answer",))
+    assert json.loads(value)["goal_candidates"][0]["standalone_query"] == query
+    assert len(generator.calls) == 2
+    generator = Generator(["not json", "still invalid"])
+    with pytest.raises(MultiGoalUnderstandingError, match="SEMANTIC_TASK_CANDIDATE_INVALID"):
+        LlmSemanticUnderstander(generator).generate(query, [], semantic_goals=("knowledge.question_answer",))
+    assert len(generator.calls) == 2
+
+
+def test_history_budget_and_literal_placeholders_survive_both_understanding_paths():
+    from app.domain.context.rewriter import build_rewrite_prompt
+    from app.schemas.chat import ChatTurn
+    query = "解释字面量{history}"
+    memory = [ChatTurn(role="user", content="原始条件包含{query}")]
+    prompt = build_rewrite_prompt(query, memory)
+    assert query in prompt and memory[0].content in prompt
+    generator = Generator([proposal(query, "conversation.social_reply")])
+    model = LlmSemanticUnderstander(generator, contract_version="v2")
+    model.generate(query, memory, semantic_goals=("conversation.social_reply",))
+    assert memory[0].content in generator.calls[0]
+    with pytest.raises(ValueError, match="QUERY_HISTORY_BUDGET_EXCEEDED"):
+        model.generate(query, [ChatTurn(role="user", content="条件" * 1100)], semantic_goals=("conversation.social_reply",))
+    assert len(generator.calls) == 1
+
+
+@pytest.mark.parametrize("partial,year,start_month", [("七月份", "2025年", 7), ("第三季度", "2024年", 7), ("下半年", "2023年", 7)])
+def test_partial_periods_use_one_shared_parser_without_reinterpreting_the_goal(partial, year, start_month, monkeypatch):
+    query = "查询牌号 ZT7H 的销售记录，输出数量和交期"
+    service, generator, store, _, envelope, packet = runtime(query, replies=[decision(), decision()])
+    first = service.plan(envelope=envelope, packet=packet)
+    second = _reply(service, envelope, packet, first, request_id="request:partial", text=partial)
+    assert second.status == "clarify", second.reason_codes
+    state = store.find_open(actor_id=envelope.actor_context.actor_id, session_id=envelope.conversation_context.conversation_session_id, now=service._clock())
+    source = store.read_original_context_for_resume(state, now=service._clock())
+    assert source.original.packet.effective_query == query
+    captured = []
+    resolve = service._goal_routing.resolve_slot_reply
+
+    def capture(**kwargs):
+        value = resolve(**kwargs)
+        captured.append(value[0].resolved)
+        return value
+
+    monkeypatch.setattr(service._goal_routing, "resolve_slot_reply", capture)
+    final = _reply(service, envelope, packet, second, request_id="request:year", text=year)
+    assert final.reason_codes == ("MULTI_GOAL_EXECUTION_NOT_ENABLED",)
+    local = captured[0].goal_resolutions[0]
+    assert (local.time_scope.start.year, local.time_scope.start.month) == (int(year[:4]), start_month)
+    expected_end = {"七月份": (7, 31), "第三季度": (9, 30), "下半年": (12, 31)}[partial]
+    assert (local.time_scope.end.month, local.time_scope.end.day) == expected_end
+    assert "数量和交期" in captured[0].candidate.goal_candidates[0].standalone_query
+    assert len(generator.calls) == 3
+    # Reply inference receives no old user text or data-source contents.
+    assert query not in generator.calls[1] and "ZT7H" not in generator.calls[1]
+
+
+def test_identifier_correction_updates_only_current_conditions_and_keeps_original(monkeypatch):
+    query = "查询牌号 Y40 的销售记录，输出数量和交期"
+    reply = "换为 ZT7H"
+    service, _, store, _, envelope, packet = runtime(query, replies=[decision("correct", slot_type="business_identifier", value_span={"start": 3, "end": 7})])
+    first = service.plan(envelope=envelope, packet=packet)
+    second = _reply(service, envelope, packet, first, request_id="request:correct", text=reply)
+    assert second.status == "clarify", second.reason_codes
+    state = store.find_open(actor_id=envelope.actor_context.actor_id, session_id=envelope.conversation_context.conversation_session_id, now=service._clock())
+    source = store.read_original_context_for_resume(state, now=service._clock())
+    assert source.original.resolved_goals.candidate.goal_candidates[0].standalone_query == query
+    current = source.current.resolved_goals.candidate.goal_candidates[0].standalone_query
+    assert "ZT7H" in current and "Y40" not in current
+    assert "数量和交期" in current
+    assert source.current.resolved_goals.goal_resolutions[0].missing_requirements == ("time_scope",)
+
+
+def test_new_question_retires_pending_and_enters_normal_routing_without_old_context():
+    query, new = "查询牌号 Y40 的销售记录", "解释牛顿第二定律并举例"
+    service, generator, store, _, envelope, packet = runtime(query, replies=[decision("new_question")], tasks=[proposal(query), proposal(new, "conversation.social_reply", output="answer")])
+    first = service.plan(envelope=envelope, packet=packet)
+    from app.schemas.chat import ChatTurn
+    packet = packet.model_copy(update={"selected_turns": [ChatTurn(role="user", content="old-private-user-text")],
+        "recent_window": [ChatTurn(role="user", content="old-private-user-text")], "memory_summary": "old-private-summary"})
+    result = _reply(service, envelope, packet, first, request_id="request:new", text=new)
+    assert result.status in {"planned", "disabled"}, result.reason_codes
+    assert store.find_open(actor_id=envelope.actor_context.actor_id, session_id=envelope.conversation_context.conversation_session_id, now=service._clock()) is None
+    assert "Y40" not in generator.calls[-1]
+    assert "old-private" not in generator.calls[-1]
+    assert len(generator.calls) == 3
+
+
+def test_cancel_uses_the_existing_unmapped_contract_and_never_executes(monkeypatch, tmp_path):
+    query = "查询牌号 Y40 的销售记录"
+    service, generator, store, _, envelope, packet = runtime(query, replies=[decision("cancel")], tmp_path=tmp_path)
+    first = service.plan(envelope=envelope, packet=packet)
+    result = _reply(service, envelope, packet, first, request_id="request:cancel", text="取消这次查询")
+    assert result.status == "planned", result.reason_codes
+    assert result.plan.disposition == "reject" and not result.plan.goals
+    assert result.plan.unmapped_requirements[0].safe_reason_code == "CANCELLED_BY_USER"
+    assert store.find_open(actor_id=envelope.actor_context.actor_id, session_id=envelope.conversation_context.conversation_session_id, now=service._clock()) is None
+    assert len(generator.calls) == 2
+    from app.application.legacy_execution_intent_adapter import LegacyExecutionIntentAdapter
+    from app.domain.query_routing.route_plan_validator import RoutePlanValidator
+    from app.schemas.chat import ChatRequest
+    from app.schemas.events import AnswerDeltaEvent, CitationsEvent, RouteEvent
+    from app.tests.test_route_plan_cutover import _collect, _ForbiddenTool, _enable_shared_context
+    _enable_shared_context(monkeypatch)
+    service, generator, store, _, envelope, packet = runtime(query, replies=[decision("cancel")], tmp_path=tmp_path)
+    first = service.plan(envelope=envelope, packet=packet)
+    from app.domain.query_routing.pending_state import PendingRouteResume
+    current = envelope.model_copy(update={
+        "request_context": envelope.request_context.model_copy(update={"request_id": "request:cancel", "trace_id": "request:cancel"}),
+        "query_input": envelope.query_input.model_copy(update={"raw_query": "取消这次查询"})})
+    events = _collect(ChatRequest(message="取消这次查询", session_id=envelope.conversation_context.conversation_session_id,
+        clarification_resume=PendingRouteResume(pending_route_state_id=first.clarification.pending_route_state_ref,
+            resume_token=first.clarification.resume_token)), query_envelope=current,
+        request_id_override="request:cancel", release_id=envelope.runtime_snapshot.release_id,
+        route_plan_service=service,
+        legacy_execution_intent_adapter=LegacyExecutionIntentAdapter(RoutePlanValidator(service._goal_routing._goal_registry), clock=service._clock),
+        answer_service=_ForbiddenTool(), db_service=_ForbiddenTool(), business_service=_ForbiddenTool())
+    assert "".join(e.content for e in events if isinstance(e, AnswerDeltaEvent)) == "本次任务已取消。", [
+        (type(e).__name__, getattr(e, "flags", {})) for e in events]
+    assert all(not e.items for e in events if isinstance(e, CitationsEvent))
+    assert next(e for e in events if isinstance(e, RouteEvent)).reason == "CANCELLED_BY_USER"
+
+
+def test_ambiguous_reply_keeps_the_original_pending_and_expiry():
+    query = "查询牌号 Y40 的销售记录"
+    service, _, store, _, envelope, packet = runtime(query, replies=[decision("uncertain")])
+    first = service.plan(envelope=envelope, packet=packet)
+    second = _reply(service, envelope, packet, first, request_id="request:unclear", text="都换一下")
+    assert second.status == "clarify"
+    assert second.clarification.resume_token == first.clarification.resume_token
+    assert second.clarification.expires_at == first.clarification.expires_at
+
+
+@pytest.mark.parametrize("fault", ["token", "identity", "version", "authority"])
+def test_invalid_pending_cannot_classify_cancel_or_change_tasks(fault, monkeypatch):
+    from app.application.authorized_scope_service import MultiGoalAuthorizationUnavailable
+    query = "查询牌号 Y40 的销售记录"
+    service, generator, store, _, envelope, packet = runtime(query, replies=[decision("cancel")])
+    first = service.plan(envelope=envelope, packet=packet)
+    if fault == "token":
+        first = first.model_copy(update={"clarification": first.clarification.model_copy(update={"resume_token": "wrong-token-which-is-long-enough"})})
+    elif fault == "identity":
+        envelope = envelope.model_copy(update={"actor_context": envelope.actor_context.model_copy(update={"identity_version": "changed"})})
+    elif fault == "version":
+        envelope = envelope.model_copy(update={"runtime_snapshot": envelope.runtime_snapshot.model_copy(update={"configuration_version": "changed"})})
+    else:
+        def unavailable(*args, **kwargs):
+            raise MultiGoalAuthorizationUnavailable("AUTHORIZATION_UNAVAILABLE")
+        monkeypatch.setattr(service._goal_routing, "continuation_authorization", unavailable)
+    result = _reply(service, envelope, packet, first, request_id="request:invalid", text="取消")
+    assert result.status == "failed"
+    assert len(generator.calls) == 1
+    assert store.find_open(actor_id=envelope.actor_context.actor_id, session_id=envelope.conversation_context.conversation_session_id, now=service._clock()) is not None
+
+
+def test_disabled_path_retains_the_original_understander_and_slot_resolution():
+    service, model, _, _, envelope, packet = _runtime("查询牌号 Y40 的销售记录")
+    service._goal_routing._record_range_lookup_enabled = True
+    assert not service._goal_routing._semantic_task_context_enabled
+    first = service.plan(envelope=envelope, packet=packet)
+    final = _reply(service, envelope, packet, first, request_id="request:legacy", text="2025年")
+    assert final.reason_codes == ("MULTI_GOAL_EXECUTION_NOT_ENABLED",)
+    assert len(model.calls) == 1
+
+
+def test_incomplete_correction_invalidates_the_previous_value_until_it_is_resolved():
+    query = "查询2024年销售订单，输出数量"
+    service, _, store, _, envelope, packet = runtime(query, replies=[decision("correct", slot_type="time_scope", value_span={"start": 2, "end": 5})])
+    first = service.plan(envelope=envelope, packet=packet)
+    second = _reply(service, envelope, packet, first, request_id="request:partial-correct", text="改为第三季度")
+    assert second.status == "clarify", second.reason_codes
+    state = store.find_open(actor_id=envelope.actor_context.actor_id, session_id=envelope.conversation_context.conversation_session_id, now=service._clock())
+    source = store.read_original_context_for_resume(state, now=service._clock())
+    local = source.current.resolved_goals.goal_resolutions[0]
+    assert local.time_scope is None and "time_scope" in local.missing_requirements
+    assert not any(ref.startswith("slot:time_scope:") for ref in local.resolved_slot_refs)
+
+
+@pytest.mark.parametrize("value", [
+    decision("correct", slot_type="time_scope"),
+    decision("correct", slot_type="entity", value_span={"start": 0, "end": 99}),
+    decision("new_question", slot_type="entity"),
+])
+def test_reply_actions_cannot_invent_a_value_or_smuggle_a_slot_mutation(value):
+    with pytest.raises(ValueError):
+        PendingReplyDecisionV1.model_validate(value).verified_text("今年")
+
+
+def test_reply_to_another_goal_is_rejected_before_any_slot_mutation():
+    value = PendingReplyDecisionV1.model_validate(decision("correct", slot_type="time_scope",
+        target_ordinal=2, value_span={"start": 0, "end": 5}))
+    with pytest.raises(ValueError, match="current pending Goal"):
+        value.verified_text("2025年", expected_ordinal=1)
+
+
+def test_multi_goal_reply_keeps_other_goal_period_and_fields(monkeypatch):
+    first_text, second_text = "查询牌号 Y40 的销售记录，输出数量；", "查询2024年6月牌号 T03 的销售记录，输出交期"
+    query = first_text + second_text
+    task = proposal(query)
+    task["requirements"] = [
+        {"goal_type": "business.order.lookup", "span": {"start": 0, "end": len(first_text)}, "output_intent": "list"},
+        {"goal_type": "business.order.lookup", "span": {"start": len(first_text), "end": len(query)}, "output_intent": "list"}]
+    service, _, _, _, envelope, packet = runtime(query, tasks=[task], replies=[decision()])
+    initial = service.plan(envelope=envelope, packet=packet)
+    captured = []
+    resolve = service._goal_routing.resolve_slot_reply
+    def capture(**kwargs):
+        value = resolve(**kwargs)
+        captured.append(value[0].resolved)
+        return value
+    monkeypatch.setattr(service._goal_routing, "resolve_slot_reply", capture)
+    result = _reply(service, envelope, packet, initial, request_id="request:first-only", text="2025年")
+    assert result.reason_codes == ("MULTI_GOAL_EXECUTION_NOT_ENABLED",)
+    assert [(g.time_scope.start.year, g.time_scope.start.month) for g in captured[0].goal_resolutions] == [(2025, 1), (2024, 6)]
+    assert captured[0].candidate.goal_candidates[1].standalone_query == second_text
+
+
+def test_invalid_semantic_proposal_retains_its_own_failure_reason():
+    query = "查制度"
+    service, _, _, _, envelope, packet = runtime(query, tasks=["bad json", "still bad"])
+    result = service.plan(envelope=envelope, packet=packet)
+    assert result.plan.rejection.rejection_code == "SEMANTIC_TASK_CANDIDATE_INVALID"
+
+
+def test_report_and_unavailable_requirements_survive_compact_adaptation():
+    query = "统计销售额；生成报告；解释原因"
+    task = proposal(query)
+    task["desired_output"] = "report"
+    task["deliverable_spec"] = {"response_mode": "analysis_and_report", "report_mode": "auto", "export_formats": ["pdf"]}
+    task["requirements"] = [
+        {"goal_type": "business.descriptive_analysis", "span": {"start": 0, "end": 6}},
+        {"goal_type": "delivery.report_request", "span": {"start": 6, "end": 11}, "depends_on": [1], "output_intent": "report"},
+        {"goal_type": None, "span": {"start": 11, "end": len(query)}, "unmapped_reason": "UNREGISTERED_GOAL", "depends_on": [1]}]
+    candidate = adapt_task_candidate(json.dumps(task), query, ("business.descriptive_analysis", "delivery.report_request"))
+    assert candidate.desired_output == "report"
+    assert candidate.deliverable_spec.export_formats == ["pdf"]
+    assert candidate.goal_candidates[1].depends_on_candidate_ids == ("g1",)
+    assert candidate.unmapped_requirements[0].depends_on_candidate_ids == ("g1",)
+
+
+def test_reply_provider_failure_keeps_pending_and_never_uses_stale_conditions(monkeypatch):
+    query = "查询牌号 Y40 的销售记录"
+    service, _, store, _, envelope, packet = runtime(query, replies=["invalid reply json"])
+    initial = service.plan(envelope=envelope, packet=packet)
+    def forbidden(**kwargs):
+        raise AssertionError("failed semantic reply must not mutate any slot")
+    monkeypatch.setattr(service._goal_routing, "resolve_slot_reply", forbidden)
+    result = _reply(service, envelope, packet, initial, request_id="request:failed-reply", text="改一下")
+    assert result.reason_codes == ("SEMANTIC_REPLY_UNAVAILABLE",)
+    state = store.find_open(actor_id=envelope.actor_context.actor_id, session_id=envelope.conversation_context.conversation_session_id, now=service._clock())
+    assert state.token_matches(initial.clarification.resume_token)
+
+
+def test_entity_correction_cannot_borrow_another_goals_authorized_scope(tmp_path, monkeypatch):
+    from app.tests.test_multi_goal_slot_continuation import _runtime as analytics_runtime
+    import app.application.route_clarification_service as clarification
+    checks = []
+    check = clarification._require_goal_scope_ceiling
+    def checked(*args, **kwargs):
+        checks.append(True)
+        return check(*args, **kwargs)
+    monkeypatch.setattr(clarification, "_require_goal_scope_ceiling", checked)
+    service, routing, old_model, store, _, envelope, packet = analytics_runtime(tmp_path, second_ready=True)
+    task = proposal(packet.effective_query)
+    task["desired_output"] = "analysis"
+    task["requirements"] = [
+        {"goal_type": item["goal_type"], "span": {key: item["requirement_span"][key] for key in ("start", "end")}}
+        for item in old_model.response["goal_candidates"]]
+    generator = Generator([task], [decision("correct", slot_type="entity", value_span={"start": 0, "end": 4})])
+    routing._understanding = SemanticUnderstanding(LlmSemanticUnderstander(generator), contract_version="v2")
+    routing._semantic_task_context_enabled = True
+    initial = service.plan(envelope=envelope, packet=packet)
+    state = store.find_open(actor_id=envelope.actor_context.actor_id, session_id=envelope.conversation_context.conversation_session_id, now=service._clock())
+    before = store.read_original_context_for_resume(state, now=service._clock())
+    result = _reply(service, envelope, packet, initial, request_id="request:scope-change", text="其他公司")
+    assert result.reason_codes == ("PENDING_ROUTE_STATE_UNAVAILABLE",)
+    assert checks
+    assert store.read_original_context_for_resume(state, now=service._clock()) == before
+
+
+def test_corrected_goal_reaches_execution_evidence_analysis_and_delivery(monkeypatch, tmp_path):
+    import app.tests.test_record_range_runtime as record
+    import app.application.chat_service as chat
+    from app.application.route_plan_service import RoutePlanningResult
+    from app.domain.agent_run.analysis import AnalysisBudget
+    from app.domain.evidence.normalizers import default_normalizer_registry
+    from app.application.evidence_assembler import EvidenceAssembler
+    from app.schemas.chat import ChatRequest
+    from app.schemas.events import CitationsEvent
+    from app.tests.test_record_query_filters import _row
+    from app.tests.test_route_plan_cutover import _collect, _enable_shared_context, _FixedRoutePlanService, _ForbiddenTool, _answer_text
+
+    query = "查询牌号 Y40 的销售记录，输出数量、销售单价。"
+    def semantic_runtime(text):
+        values = runtime(text, replies=[decision("correct", slot_type="business_identifier", value_span={"start": 3, "end": 7}), decision(), decision()], tmp_path=tmp_path)
+        values[0]._clarification._max_attempts = 5
+        return values
+    monkeypatch.setattr(record, "_runtime", semantic_runtime)
+    last = _row("ZT7H", "2026-10-31", row_id="last")
+    last = last.model_copy(update={"text": last.text.replace("数量=56", "数量=57")})
+    outside = _row("ZT7H", "2026-11-01", row_id="outside")
+    outside = outside.model_copy(update={"text": outside.text.replace("数量=56", "数量=58")})
+    handoff, execution, retrieval, generator, routing = record._record_runtime(
+        query=query, rows=[_row("ZT7H", "2026-10-01", row_id="first"),
+                          last, outside,
+                          _row("Y40", row_id="old")],
+        time_reply=("换为 ZT7H", "10月份", "2026年"))
+    standalone = handoff.resolved.candidate.goal_candidates[0].standalone_query
+    assert "ZT7H" in standalone and "Y40" not in standalone
+    _enable_shared_context(monkeypatch)
+    class Clock(chat.datetime):
+        @classmethod
+        def now(cls, tz=None):
+            from datetime import timedelta
+            return handoff.envelope.request_context.received_at + timedelta(seconds=4)
+    class Routes(_FixedRoutePlanService):
+        record_range_lookup_enabled = True
+        def terminate_multi_goal_handoff(self, value):
+            routing.terminate_multi_goal_handoff(value)
+    monkeypatch.setattr(chat, "datetime", Clock)
+    events = _collect(ChatRequest(message=handoff.envelope.query_input.raw_query), query_envelope=handoff.envelope,
+        route_plan_service=Routes(RoutePlanningResult(status="planned", authorization_outcome="full", multi_goal_handoff=handoff)),
+        goal_orchestration_runtime=execution, goal_evidence_assembler=EvidenceAssembler(default_normalizer_registry()),
+        goal_knowledge_strategy=_ForbiddenTool(), goal_knowledge_verifier=_ForbiddenTool(),
+        goal_analysis_budget=AnalysisBudget(max_claims=24, max_comparison_cells=256, max_output_tokens=8192, max_duration_ms=10000),
+        answer_service=_ForbiddenTool(), db_service=_ForbiddenTool())
+    text = _answer_text(events)
+    assert "数量：56" in text and "销售单价 USD：1275" in text, text
+    citations = next(e for e in events if isinstance(e, CitationsEvent)).items
+    assert len(citations) == 2 and len({item.citation_id for item in citations}) == 2
+    assert "数量：57" in text and "数量：58" not in text
+    assert retrieval.calls and len(generator.calls) == 4
+
+
+def capture_period(service):
+    periods = []
+    resolve = service._goal_routing.resolve_slot_reply
+
+    def capture(**kwargs):
+        value = resolve(**kwargs)
+        periods.append(value[0].resolved.goal_resolutions[0].time_scope)
+        return value
+
+    service._goal_routing.resolve_slot_reply = capture
+    return periods
+
+
+@pytest.mark.parametrize("brand", ["Y40", "AQ3B", "ZQ4C"])
+def test_first_query_partial_period_is_completed_by_year(brand):
+    query = f"查询七月份牌号 {brand} 的销售记录，输出数量"
+    service, _, _, _, envelope, packet = runtime(query, replies=[decision()])
+    first = service.plan(envelope=envelope, packet=packet)
+    periods = capture_period(service)
+    result = _reply(service, envelope, packet, first, request_id="request:review:year", text="2023年")
+    assert periods[-1] is not None, result.clarification.safe_question
+    assert (periods[-1].start.isoformat(), periods[-1].end.isoformat()) == ("2023-07-01", "2023-07-31")
+
+
+def test_month_then_year_keeps_the_entire_month():
+    query = "查询牌号 Y40 的销售记录，输出数量"
+    service, _, _, _, envelope, packet = runtime(query, replies=[decision(), decision()])
+    first = service.plan(envelope=envelope, packet=packet)
+    second = _reply(service, envelope, packet, first, request_id="request:review:month", text="七月份")
+    periods = capture_period(service)
+    result = _reply(service, envelope, packet, second, request_id="request:review:year2", text="2023年")
+    assert result.reason_codes == ("MULTI_GOAL_EXECUTION_NOT_ENABLED",), result.reason_codes
+    assert (periods[-1].start.isoformat(), periods[-1].end.isoformat()) == ("2023-07-01", "2023-07-31")
+
+
+def test_identifier_correction_does_not_drop_saved_partial_period():
+    query = "查询牌号 Y40 的销售记录，输出数量"
+    service, _, _, _, envelope, packet = runtime(query, replies=[decision(), decision("correct", slot_type="business_identifier", value_span={"start": 3, "end": 7}), decision()])
+    service._clarification._max_attempts = 5
+    result = service.plan(envelope=envelope, packet=packet)
+    for i, reply in enumerate(["七月份", "换为 ZT7H"]):
+        result = _reply(service, envelope, packet, result, request_id=f"request:review:part:{i}", text=reply)
+        assert result.status == "clarify", result.reason_codes
+    periods = capture_period(service)
+    result = _reply(service, envelope, packet, result, request_id="request:review:complete", text="2023年")
+    assert result.reason_codes == ("MULTI_GOAL_EXECUTION_NOT_ENABLED",), result.reason_codes
+    assert (periods[-1].start.isoformat(), periods[-1].end.isoformat()) == ("2023-07-01", "2023-07-31")
+
+
+def test_semantic_uncertainty_does_not_become_a_format_failure():
+    query = "那个呢"
+    task = proposal(query, "knowledge.question_answer", output="answer")
+    task["confidence"] = 0.4
+    generator = Generator([task, task])
+    model = LlmSemanticUnderstander(generator, contract_version="v2")
+    with pytest.raises(MultiGoalUnderstandingError) as error:
+        model.generate(query, [], semantic_goals=("knowledge.question_answer",))
+    assert (error.value.code, len(generator.calls)) == ("SEMANTIC_UNCERTAIN", 1)
+
+
+def test_incomplete_time_correction_replaces_original_partial_period():
+    query = "查询七月份牌号 Y40 的销售记录，输出数量"
+    service, _, _, _, envelope, packet = runtime(query, replies=[
+        decision("correct", slot_type="time_scope", value_span={"start": 2, "end": 6}), decision()])
+    first = service.plan(envelope=envelope, packet=packet)
+    second = _reply(service, envelope, packet, first, request_id="request:quarter", text="改为第三季度")
+    assert second.status == "clarify"
+    periods = capture_period(service)
+    result = _reply(service, envelope, packet, second, request_id="request:quarter-year", text="2024年")
+    assert result.reason_codes == ("MULTI_GOAL_EXECUTION_NOT_ENABLED",)
+    assert (periods[-1].start.isoformat(), periods[-1].end.isoformat()) == ("2024-07-01", "2024-09-30")
+
+
+@pytest.mark.parametrize("expression,start,end", [
+    ("2024-02-01 至 2024-02-29", "2024-02-01", "2024-02-29"),
+    ("2024年2月1日到2024年2月29日", "2024-02-01", "2024-02-29"),
+    ("2024-02-29", "2024-02-29", "2024-02-29"),
+])
+def test_shared_time_parser_preserves_serialized_range_and_single_day(expression, start, end):
+    from datetime import date
+    from app.domain.analytics.time_model import resolve_time_expression
+    period = resolve_time_expression(expression, reference_date=date(2026, 10, 15)).time_range
+    assert (period.start.isoformat(), period.end.isoformat()) == (start, end)
+
+
+def test_retry_after_model_failure_uses_same_pending_and_finishes_original_task():
+    query = "查询牌号 Y40 的销售记录，输出数量"
+    service, model, store, _, envelope, packet = runtime(query, replies=["invalid json", decision()])
+    initial = service.plan(envelope=envelope, packet=packet)
+    failed = _reply(service, envelope, packet, initial, request_id="request:outage", text="2024年7月")
+    assert failed.reason_codes == ("SEMANTIC_REPLY_UNAVAILABLE",)
+    state = store.find_open(actor_id=envelope.actor_context.actor_id,
+        session_id=envelope.conversation_context.conversation_session_id, now=service._clock())
+    assert state.token_matches(initial.clarification.resume_token)
+    assert state.expires_at == initial.clarification.expires_at
+    periods = capture_period(service)
+    result = _reply(service, envelope, packet, initial, request_id="request:retry", text="2024年7月")
+    assert result.reason_codes == ("MULTI_GOAL_EXECUTION_NOT_ENABLED",)
+    assert (periods[-1].start.isoformat(), periods[-1].end.isoformat()) == ("2024-07-01", "2024-07-31")
+    assert len(model.calls) == 3

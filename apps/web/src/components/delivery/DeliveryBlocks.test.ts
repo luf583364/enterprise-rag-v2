@@ -18,6 +18,18 @@ const binding: ContentBindingV1 = {
 };
 
 describe("delivery blocks", () => {
+  it.each([false, true])("renders formulas in governed summaries in document mode=%s without changing bindings", async documentMode => {
+    const block: AnswerBlockV1 = {
+      block_id: "formula-summary", kind: "summary", label: "结论", order: 0,
+      binding, citation_ids: [], visibility: "primary", headline: "数学公式",
+      body: String.raw`区域 $\Omega$，公式 \[F=ma\]`,
+    };
+    const before = JSON.stringify(block);
+    const html = await renderToString(h(DeliveryNarrativeBlock, { block, documentMode }));
+    expect(html.match(/class="katex"/g)).toHaveLength(2);
+    expect(JSON.stringify(block)).toBe(before);
+  });
+
   it("uses one collapsed notice while keeping blocking limits directly visible", async () => {
     const block: AnswerBlockV1 = {
       block_id: "limits", kind: "limitations", order: 1, binding, citation_ids: [], visibility: "secondary",

@@ -8,13 +8,15 @@ import type { ChatEvent } from "@/types/events";
 import type { IdentityUser } from "@/types/identity";
 import type { MessageDTO } from "@/types/sessions";
 
-const { appendMessage, createSession, listMessages, listSessions, memoryCapability, runBusinessTurn } = vi.hoisted(() => ({
+const { appendMessage, createSession, listMessages, listSessions, memoryCapability, runBusinessTurn, pendingTask, recoverPendingTask } = vi.hoisted(() => ({
   appendMessage: vi.fn(),
   createSession: vi.fn(),
   listMessages: vi.fn(),
   listSessions: vi.fn(),
   memoryCapability: vi.fn(),
   runBusinessTurn: vi.fn(),
+  pendingTask: vi.fn(),
+  recoverPendingTask: vi.fn(),
 }));
 
 vi.mock("@/api/business", () => ({ runBusinessTurn }));
@@ -30,6 +32,8 @@ vi.mock("@/api/sessions", () => ({
     appendMessage,
     create: createSession,
     memoryCapability,
+    pendingTask,
+    recoverPendingTask,
   },
 }));
 
@@ -47,6 +51,9 @@ describe("dialogue business result isolation", () => {
     createSession.mockResolvedValue(null);
     listMessages.mockReset();
     listMessages.mockResolvedValue([]);
+    pendingTask.mockReset();
+    pendingTask.mockResolvedValue({ schema_version: "pending-task-view.v1", enabled: false, status: "none", task: null });
+    recoverPendingTask.mockReset();
     listSessions.mockReset();
     listSessions.mockResolvedValue([]);
     memoryCapability.mockReset();
@@ -118,6 +125,11 @@ describe("dialogue business result isolation", () => {
     });
     const store = useDialogueStore();
     await store.sendMessage("查询订单");
+    expect(store.pendingClarification).toEqual({ messageId: store.messages[1].id, expiresAt: new Date(now + 60_000).toISOString() });
+    expect(store.pendingClarification).not.toHaveProperty('resume_token');
+    store.selectSession('another-session');
+    expect(store.pendingClarification).toBeNull();
+    store.selectSession('dialogue-default');
     clock.mockReturnValue(now + (expired ? 60_000 : 30_000));
     await store.sendMessage("查询牌号 T03 的订单/销售记录");
     expect(runBusinessTurn.mock.calls[1][0].clarificationResume).toEqual(expired ? undefined : credential);
@@ -151,6 +163,27 @@ describe("dialogue business result isolation", () => {
     expect(runBusinessTurn.mock.calls[2][0].clarificationResume).toEqual(credential);
     await store.sendMessage("独立问题");
     expect(runBusinessTurn.mock.calls[3][0].clarificationResume).toBeUndefined();
+  });
+
+  it("retries a semantic reply failure with the same pending credential", async () => {
+    const credential = { pending_route_state_id: "reply-retry", resume_token: "r".repeat(32) };
+    runBusinessTurn.mockImplementationOnce(async ({ sessionId }, options) => {
+      options.onChatEvent({ type: "route", route: "clarify", reason: "ROUTE_PLAN_CLARIFY", flags: {},
+        clarification: { ...credential, attempt: 1, max_attempts: 3, expires_at: new Date(Date.now() + 60_000).toISOString() } });
+      return payload(sessionId);
+    }).mockImplementationOnce(async ({ sessionId }, options) => {
+      options.onChatEvent({ type: "route", route: "clarify", reason: "ROUTE_PLAN_UNAVAILABLE",
+        flags: { route_plan_disposition: "reject", reason_codes: ["SEMANTIC_REPLY_UNAVAILABLE"] } });
+      const result = payload(sessionId);
+      result.status = "failed";
+      return result;
+    });
+    const store = useDialogueStore();
+    await store.sendMessage("查询记录");
+    await store.sendMessage("2023年");
+    await store.sendMessage("2023年");
+    expect(runBusinessTurn.mock.calls[1][0].clarificationResume).toEqual(credential);
+    expect(runBusinessTurn.mock.calls[2][0].clarificationResume).toEqual(credential);
   });
 
   it("binds subject buttons to their message/session and consumes the choice once", async () => {
@@ -790,6 +823,46 @@ describe("dialogue business result isolation", () => {
       }),
       "",
     );
+  });
+
+  it("restores pending metadata after refresh and sends the next reply with the recovered credential", async () => {
+    authenticate();
+    listSessions.mockResolvedValueOnce([{ session_id: "recovery", session_type: "dialogue", title: "继续任务", created_at: "2026-10-16T00:00:00Z" }]);
+    listMessages.mockResolvedValueOnce([messageDto("recovery", null)]);
+    const expires = new Date(Date.now() + 60_000).toISOString();
+    const task = { pending_route_state_id: "pending-recovery", revision: "a".repeat(64), goals: [{ ordinal: 1, goal_type: "business.order.lookup", missing_requirements: ["time_scope"] }], question: "请补充时间范围。", expires_at: expires, attempt: 2, max_attempts: 3 };
+    pendingTask.mockResolvedValue({ schema_version: "pending-task-view.v1", enabled: true, status: "awaiting_input", task });
+    recoverPendingTask.mockResolvedValue({ pending_route_state_id: task.pending_route_state_id, resume_token: "r".repeat(32), expires_at: expires, attempt: 2, max_attempts: 3 });
+    await useSessionsStore().ensureHydrated();
+    const store = useDialogueStore();
+    store.selectSession("recovery");
+    await vi.waitFor(() => expect(store.pendingTask).toEqual(task));
+    expect(runBusinessTurn).not.toHaveBeenCalled();
+    expect(await store.recoverPendingTask()).toBe(true);
+    expect(runBusinessTurn).not.toHaveBeenCalled();
+    await store.sendMessage("2025年7月");
+    expect(runBusinessTurn.mock.calls[0][0].clarificationResume).toEqual({ pending_route_state_id: task.pending_route_state_id, resume_token: "r".repeat(32) });
+  });
+
+  it.each(["identity", "session", "deletion"])("discards recovery credentials after a %s change", async (change) => {
+    authenticate();
+    listSessions.mockResolvedValueOnce([{ session_id: "recovery", session_type: "dialogue", title: "继续任务", created_at: "2026-10-16T00:00:00Z" }]);
+    pendingTask.mockResolvedValue({ schema_version: "pending-task-view.v1", enabled: true, status: "awaiting_input", task: { pending_route_state_id: "pending-recovery", revision: "a".repeat(64), goals: [{ ordinal: 1, goal_type: "knowledge.question_answer", missing_requirements: ["entity"] }], question: "请补充对象。", expires_at: new Date(Date.now() + 60_000).toISOString(), attempt: 1, max_attempts: 3 } });
+    await useSessionsStore().ensureHydrated();
+    const store = useDialogueStore();
+    store.selectSession("recovery");
+    await vi.waitFor(() => expect(store.pendingTask).not.toBeNull());
+    let finish!: (value: unknown) => void;
+    recoverPendingTask.mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
+    const recovering = store.recoverPendingTask();
+    expect(store.inputLocked).toBe(true);
+    if (change === "identity") useAuthStore().clearSession();
+    else if (change === "deletion") store.deleteSessionData("recovery", "recovery");
+    else store.selectSession("another");
+    finish({ pending_route_state_id: "pending-recovery", resume_token: "r".repeat(32), expires_at: new Date(Date.now() + 60_000).toISOString() });
+    expect(await recovering).toBe(false);
+    expect(store.pendingTaskReady).toBe(false);
+    expect(runBusinessTurn).not.toHaveBeenCalled();
   });
 
   it("restores a persisted answer view after session hydration", async () => {

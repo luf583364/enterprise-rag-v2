@@ -40,7 +40,7 @@ def _client(
         api_key=api_key,
         _env_file=None,
     )
-    return TestClient(app)
+    return TestClient(app, headers={"Origin": "http://testserver"})
 
 
 def _login_admin(client: TestClient) -> None:

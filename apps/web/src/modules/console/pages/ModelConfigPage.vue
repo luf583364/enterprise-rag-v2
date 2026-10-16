@@ -1,22 +1,20 @@
 <script setup lang="ts">
-import { computed, ref, watch } from "vue";
+import { computed, onBeforeUnmount, ref, watch } from "vue";
 import {
-  Globe,
   History,
   Plus,
   RefreshCw,
   Search as SearchIcon,
-  Server,
-  Settings,
   SlidersHorizontal,
 } from "@lucide/vue";
-import glmLogo from "@/assets/providers/glm.svg";
-import ConsolePageHeader from "@/modules/console/components/ConsolePageHeader.vue";
+import ProviderIcon from "@/components/ui/ProviderIcon.vue";
 import ModelConnectionDrawer from "@/modules/console/components/ModelConnectionDrawer.vue";
 import AppSelect from "@/components/ui/AppSelect.vue";
 import { useAuthStore } from "@/stores/auth";
 import { IdentityApiError } from "@/api/identity";
 import { modelAccessApi, type ModelDestination } from "@/api/modelAccess";
+import { fetchNetworkAvailability, networkReason } from "@/api/networkPolicy";
+import type { NetworkAvailabilityV1 } from "@shared/networkPolicy";
 import type {
   ConnectionDraftV1,
   ConnectionWriteV1,
@@ -48,12 +46,19 @@ const loading = ref(false),
   message = ref("");
 const drawerOpen = ref(false),
   editing = ref<ConnectionDraftV1>();
+const initialProviderKey = ref<string>();
+const providerSearch = ref("");
 const tab = ref("connections"),
   reason = ref("");
 const selectedMode = ref<ModelNetworkMode>("connected");
+const availability = ref<NetworkAvailabilityV1 | null>();
+const availabilityLoading = ref(false), availabilityError = ref("");
+let availabilityRequest = 0;
 const bindings = ref<PurposeBindingWriteV1[]>([]);
 const search = ref<SearchServiceWriteV1 | null>(null),
   pendingBindings = ref(false);
+const hasPublishChanges = computed(() => pendingBindings.value || !state.value?.active_release_id ||
+  Boolean(active.value && draft.value?.revision !== active.value.source_draft_revision));
 const purposes: { id: ModelPurposeId; label: string; kind: string }[] = [
   { id: "answer", label: "回答生成", kind: "chat" },
   { id: "query_understanding", label: "问题理解", kind: "chat" },
@@ -102,6 +107,20 @@ const modelProviders = computed(() =>
 const modelConnections = computed(
   () => draft.value?.connections.filter((item) => item.service_kind === "model") ?? [],
 );
+const matchesProvider = (name: string) => name.toLocaleLowerCase().includes(providerSearch.value.trim().toLocaleLowerCase());
+const visibleConnections = computed(() => modelConnections.value.filter(connection => matchesProvider(connection.display_name)
+  || matchesProvider(connection.provider_key)
+  || matchesProvider(modelProviders.value.find(provider => provider.provider_key === connection.provider_key)?.display_name ?? connection.provider_key)));
+const availableProviders = computed(() => modelProviders.value.filter(provider =>
+  !modelConnections.value.some(connection => connection.provider_key === provider.provider_key)
+  && (matchesProvider(provider.display_name) || matchesProvider(provider.provider_key))));
+function providerDescription(provider: ProviderDescriptorV1): string {
+  if (provider.adapter_ids.includes("ollama")) return "连接本地部署的模型";
+  if (provider.adapter_ids.includes("glm")) return "智谱开放平台模型服务";
+  if (provider.adapter_ids.includes("openai_compatible")) return "OpenAI 兼容接口";
+  if (provider.adapter_ids.includes("jina_rerank")) return "连接向量重排服务";
+  return "配置模型连接";
+}
 const activeCapabilityNotice = computed(() => {
   if (!active.value) return "";
   return "模型配置已发布；知识库问答是否可用以当前运行状态为准。";
@@ -120,6 +139,8 @@ watch(
     bindings.value = [];
     search.value = null;
     drawerOpen.value = false;
+    initialProviderKey.value = undefined;
+    providerSearch.value = "";
     pendingBindings.value = false;
     reason.value = "";
     error.value = "";
@@ -128,10 +149,31 @@ watch(
     loading.value = false;
     selectedMode.value = "connected";
     tab.value = "connections";
+    availabilityRequest += 1;
+    availability.value = undefined;
+    availabilityLoading.value = false;
+    availabilityError.value = "";
     if (canRead.value) void load();
   },
   { immediate: true, flush: "sync" },
 );
+onBeforeUnmount(() => { lifetime += 1; });
+async function refreshAvailability() {
+  if (!canRead.value) return;
+  const current = lifetime, request = ++availabilityRequest;
+  availability.value = undefined;
+  availabilityLoading.value = true;
+  availabilityError.value = "";
+  try {
+    const result = await fetchNetworkAvailability();
+    if (current === lifetime && request === availabilityRequest) availability.value = result;
+  } catch {
+    if (current === lifetime && request === availabilityRequest)
+      availabilityError.value = "暂时无法读取当前账号的问答准入状态。配置与草稿已保留，可稍后刷新状态。";
+  } finally {
+    if (current === lifetime && request === availabilityRequest) availabilityLoading.value = false;
+  }
+}
 function acceptDraft(value: ModelAccessDraftV1) {
   draft.value = value;
   bindings.value = value.purpose_bindings.map(
@@ -190,6 +232,7 @@ async function load() {
     destinations.value = destinationList;
     releases.value = history.items;
     nextCursor.value = history.next_cursor;
+    void refreshAvailability();
   } catch (caught) {
     if (current === lifetime) error.value = displayError(caught);
   } finally {
@@ -258,7 +301,15 @@ function writeDraft(): ModelAccessDraftWriteV1 {
     search_service: search.value,
   };
 }
-function openConnection(connection?: ConnectionDraftV1) {
+let connectionOpener: HTMLElement | null = null;
+watch(drawerOpen, open => {
+  if (!open && connectionOpener?.isConnected) connectionOpener.focus();
+}, { flush: "post" });
+
+function openConnection(connection?: ConnectionDraftV1, providerKey?: string) {
+  // Opening disables the trigger before the child can remember it.
+  connectionOpener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+  initialProviderKey.value = providerKey;
   editing.value = connection;
   drawerOpen.value = true;
   error.value = "";
@@ -445,7 +496,7 @@ function probePurpose(purpose: ModelPurposeId): ModelPurposeId {
   return structuredPurposes.has(purpose) ? "query_understanding" : "answer";
 }
 async function publish() {
-  if (!canPublish.value || !draft.value || !state.value || busy.value) return;
+  if (!canPublish.value || !draft.value || !state.value || busy.value || !hasPublishChanges.value) return;
   await perform(async (isCurrent) => {
     if (pendingBindings.value) {
       const saved = await modelAccessApi.save(writeDraft());
@@ -536,6 +587,7 @@ async function toggleConnection(connection: ConnectionDraftV1) {
     );
     if (!isCurrent()) return;
     state.value = result;
+    void refreshAvailability();
     reason.value = "";
     message.value = disabled ? "连接已恢复。" : "连接已停用，后续调用将被阻止。";
   });
@@ -552,766 +604,314 @@ async function moreHistory() {
 
 <template>
   <div class="model-page">
-    <ConsolePageHeader title="模型配置" subtitle="连接和管理大模型服务，配置不同场景下的模型策略。">
-      <template #actions>
-        <button :disabled="loading || busy || !canRead" @click="load">
-          <RefreshCw :size="16" />重新加载
-        </button>
-        <button
-          class="primary"
-          :disabled="!canManage || !draft || loading || busy"
-          @click="openConnection()"
-        >
-          <Plus :size="17" />添加模型服务
-        </button>
-      </template>
-    </ConsolePageHeader>
+    <header class="page-heading page-header">
+      <div><h1>模型</h1><p>连接模型服务，选择你要使用的模型。</p></div>
+      <button class="reload" :disabled="loading || busy || !canRead || drawerOpen" aria-label="重新加载模型配置" @click="load"><RefreshCw :size="17" /></button>
+    </header>
     <p v-if="!canRead" class="empty" role="status">当前账号没有模型配置读取权限，请联系管理员。</p>
     <p v-if="error" class="error" role="alert">{{ error }}</p>
     <p v-if="message" class="notice" role="status">{{ message }}</p>
     <p v-if="loading" class="empty" role="status">正在加载模型配置…</p>
     <template v-if="draft && state && canRead">
-      <section class="service-panel">
-        <header class="section-heading">
-          <div>
-            <h2>模型服务</h2>
-            <p>已连接 {{ modelConnections.length }} 个模型服务。</p>
-          </div>
-          <span class="draft-state">{{
-            state.active_release_id ? "已有发布配置" : "草稿尚未发布"
-          }}</span>
-        </header>
-        <p v-if="activeCapabilityNotice" class="capability-notice" role="status">
-          {{ activeCapabilityNotice }}
-        </p>
-        <div class="connection-grid">
-          <article
-            v-for="connection in modelConnections"
-            :key="connection.connection_id"
-            class="connection-card"
-          >
-            <header>
-              <img
-                v-if="connection.logo_asset_id"
-                :src="modelAccessApi.logoUrl(connection.logo_asset_id)"
-                alt=""
-                class="provider-logo"
-              />
-              <img
-                v-else-if="connection.provider_key === 'glm'"
-                :src="glmLogo"
-                alt="智谱 GLM"
-                class="provider-logo"
-              />
-              <span v-else class="provider-logo"
-                ><component
-                  :is="
-                    destinations.find((item) => item.destination_id === connection.destination_id)
-                      ?.network_mode === 'intranet'
-                      ? Server
-                      : Globe
-                  "
-                  :size="25"
-              /></span>
-              <div>
-                <h3>{{ connection.display_name }}</h3>
-                <p>
-                  {{
-                    providers.find((item) => item.provider_key === connection.provider_key)
-                      ?.display_name ?? connection.provider_key
-                  }}
-                </p>
-              </div>
-            </header>
-            <div class="connection-state">
-              {{ statusOf(connection)
-              }}<small
-                >{{ connection.credential_configured ? "凭据已配置" : "未配置凭据" }} ·
-                {{
-                  connection.service_kind === "search" ? "独立搜索服务" : connection.adapter_id
-                }}</small
-              >
-            </div>
-            <div class="model-chips">
-              <span
-                v-for="model in draft.models.filter(
-                  (item) => item.connection_id === connection.connection_id,
-                )"
-                :key="model.model_entry_id"
-                >{{ model.display_name
-                }}{{ model.catalog_presence === "missing" ? " · 待核实" : "" }}</span
-              >
-            </div>
-            <p class="connection-time">
-              最近保存 {{ new Date(connection.updated_at).toLocaleString() }}
-            </p>
-            <footer>
-              <button :disabled="!canManage || busy" @click="openConnection(connection)">
-                <Settings :size="15" />管理连接</button
-              ><button
-                v-if="
-                  active?.connections.some(
-                    (item) => item.connection_id === connection.connection_id,
-                  )
-                "
-                :disabled="!canPublish || busy"
-                @click="toggleConnection(connection)"
-              >
-                {{
-                  state.disabled_connection_ids.includes(connection.connection_id) ? "恢复" : "停用"
-                }}
-              </button>
-            </footer>
-          </article>
-          <button class="add-card" :disabled="!canManage || busy" @click="openConnection()">
-            <Plus :size="27" /><strong>添加模型服务</strong
-            ><span>选择服务、填写凭据并确认模型</span>
-          </button>
-        </div>
-        <p v-if="!modelConnections.length" class="empty-inline">
-          添加第一个模型连接，保存时会自动测试保存版本。
-        </p>
-      </section>
-      <section v-if="draft.models.length" class="purpose-panel">
-        <header class="section-heading task-heading">
-          <div>
-            <h2>默认模型</h2>
-            <p>新会话默认使用这个文字模型；专项任务可在高级设置中覆盖。</p>
-          </div>
-          <div class="mode-switch" aria-label="配置回答方式">
-            <button
-              v-for="mode in modes"
-              :key="mode.id"
-              :aria-pressed="selectedMode === mode.id"
-              :class="{ selected: selectedMode === mode.id }"
-              @click="selectedMode = mode.id"
-            >
-              {{ mode.label }}
-            </button>
-          </div>
-        </header>
-        <label class="default-model-field">默认文字模型
+      <section class="purpose-panel">
+        <div><h2>默认对话模型</h2><p class="muted">新会话默认使用，专项任务可单独设置。</p></div>
+        <div class="default-model-field">
           <AppSelect
             :model-value="bindingFor('answer', selectedMode)?.model_entry_id ?? ''"
             :options="modelOptions('chat', selectedMode)"
-            :aria-label="`默认文字模型 ${modes.find((mode) => mode.id === selectedMode)?.label}`"
-            :disabled="!canManage || busy"
+            :aria-label="`默认文字模型 ${modes.find(mode => mode.id === selectedMode)?.label}`"
+            :disabled="!canManage || busy || !draft.models.length"
             @update:model-value="setDefaultModel(selectedMode, $event)"
           />
-        </label>
-      </section>
-      <nav class="secondary-actions" aria-label="模型配置更多设置">
-        <button
-          :class="{ selected: tab === 'bindings' }"
-          @click="tab = tab === 'bindings' ? 'connections' : 'bindings'"
-        >
-          <span class="action-icon"><SlidersHorizontal :size="19" /></span><strong>高级设置</strong><span>超时、输出上限及专用任务覆盖</span><b>›</b>
-        </button>
-        <button
-          v-if="searchConnections.length"
-          :class="{ selected: tab === 'search' }"
-          @click="tab = tab === 'search' ? 'connections' : 'search'"
-        >
-          <span class="action-icon"><SearchIcon :size="19" /></span><strong>搜索服务</strong><span>独立连接与联网检索范围</span><b>›</b>
-        </button>
-        <button
-          :class="{ selected: tab === 'history' }"
-          @click="tab = tab === 'history' ? 'connections' : 'history'"
-        >
-          <span class="action-icon"><History :size="19" /></span><strong>变更记录</strong><span>查看发布版本或回退配置</span><b>›</b>
-        </button>
-      </nav>
-      <section v-if="tab === 'bindings'" class="advanced-panel">
-        <header>
-          <h2>高级设置</h2>
-          <p class="muted">需要不同型号时再修改；向量化、文字识别和文档重排使用专用模型。</p>
-        </header>
-        <div class="table-scroll">
-          <table>
-            <thead>
-              <tr>
-                <th>用途</th>
-                <th v-for="mode in currentModes" :key="mode.id">{{ mode.label }}</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr v-for="purpose in purposes" :key="purpose.id">
-                <th>{{ purpose.label }}</th>
-                <td v-for="mode in currentModes" :key="mode.id">
-                  <AppSelect
-                    :model-value="bindingFor(purpose.id, mode.id)?.model_entry_id ?? ''"
-                    :options="modelOptions(purpose.kind, mode.id)"
-                    :aria-label="`${purpose.label} ${mode.label}`"
-                    :disabled="!canManage || busy"
-                    @update:model-value="assign(purpose.id, mode.id, $event)"
-                  />
-                  <details v-if="bindingFor(purpose.id, mode.id)">
-                    <summary>调整预算</summary>
-                    <label
-                      >超时（秒）<input
-                        v-model.number="bindingFor(purpose.id, mode.id)!.timeout_seconds"
-                        type="number"
-                        min="1"
-                        max="300"
-                        :disabled="!canManage || busy"
-                        @input="pendingBindings = true" /></label
-                    ><label
-                      >输出上限<input
-                        v-model.number="bindingFor(purpose.id, mode.id)!.max_output_tokens"
-                        type="number"
-                        min="1"
-                        :disabled="!canManage || busy"
-                        @input="pendingBindings = true"
-                    /></label>
-                  </details>
-                </td>
-              </tr>
-            </tbody>
-          </table>
+          <small>当前查看：{{ modes.find(mode => mode.id === selectedMode)?.label }}</small>
         </div>
       </section>
-      <section v-if="tab === 'search'" class="advanced-panel">
-        <header>
-          <h2>搜索服务</h2>
-          <p class="muted">
-            使用独立连接和凭据，只发送获准的搜索关键词。未配置时，联网搜索不可用，云端问答仍可使用。
-          </p>
+      <section class="service-panel">
+        <header class="catalog-heading">
+          <div><h2>模型服务</h2><p class="muted">选择服务商，配置连接和实际模型。</p></div>
+          <label class="provider-search"><SearchIcon :size="16" /><input v-model="providerSearch" aria-label="搜索模型服务" placeholder="搜索服务商"></label>
+          <button class="add-service" :disabled="!canManage || busy || drawerOpen" @click="openConnection()"><Plus :size="16" />添加模型服务</button>
         </header>
-        <label
-          >搜索连接<AppSelect
-            :model-value="search?.connection_id ?? ''"
-            :options="[
-              { value: '', label: '未配置搜索服务' },
-              ...searchConnections.map((item) => ({
-                value: item.connection_id,
-                label: item.display_name,
-              })),
-            ]"
-            aria-label="搜索连接"
-            :disabled="!canManage || busy"
-            @update:model-value="setSearch"
-        /></label>
-        <div v-if="search" class="search-fields">
-          <label
-            v-for="field in [
-              { key: 'timeout_seconds', label: '超时（秒）', max: 10 },
-              { key: 'max_results', label: '最多结果数', max: 10 },
-              { key: 'max_pages', label: '最多正文页数', max: 5 },
-              { key: 'max_page_bytes', label: '每页最大字节数', max: 1048576 },
-              { key: 'max_total_bytes', label: '总计最大字节数', max: 5242880 },
-            ] as const"
-            :key="field.key"
-            >{{ field.label
-            }}<input
-              v-model.number="search[field.key]"
-              type="number"
-              min="1"
-              :max="field.max"
-              :disabled="!canManage || busy"
-              @input="pendingBindings = true"
-          /></label>
+        <h3 v-if="visibleConnections.length" class="list-heading">已配置 <small>{{ visibleConnections.length }}</small></h3>
+        <div v-if="visibleConnections.length" class="connection-grid">
+          <template v-for="connection in visibleConnections" :key="connection.connection_id">
+            <article class="connection-row">
+              <ProviderIcon :provider-key="connection.provider_key" :logo-asset-id="connection.logo_asset_id" :size="36" administration />
+              <div class="connection-info">
+                <h3>{{ connection.display_name }}</h3>
+                <p class="connection-state">{{ statusOf(connection) }}</p>
+                <p class="model-summary">{{ draft.models.filter(item => item.connection_id === connection.connection_id).map(item => item.display_name + (item.catalog_presence === 'missing' ? ' · 待核实' : '')).join('、') || '尚未添加模型' }}</p>
+              </div>
+              <button :disabled="!canManage || busy || drawerOpen" :aria-expanded="drawerOpen && editing?.connection_id === connection.connection_id" @click="openConnection(connection)">配置</button>
+              <button v-if="active?.connections.some(item => item.connection_id === connection.connection_id)" :disabled="!canPublish || busy" @click="toggleConnection(connection)">{{ state.disabled_connection_ids.includes(connection.connection_id) ? '恢复' : '停用' }}</button>
+            </article>
+          </template>
         </div>
-        <button :disabled="!canManage || !pendingBindings || busy" @click="saveBindings">
-          保存搜索配置
-        </button>
-      </section>
-      <section v-if="tab === 'history'" class="advanced-panel">
-        <header>
-          <h2>变更记录</h2>
-          <p class="muted">
-            当前草稿版本 {{ draft.revision }} ·
-            {{ draft.validation_state }}。回退会重新校验并创建新版本。
-          </p>
-        </header>
-        <p v-if="!releases.length" class="empty">尚无发布记录</p>
-        <article v-for="release in releases" :key="release.release_id" class="release-row">
+        <h3 v-if="availableProviders.length" class="list-heading">添加服务</h3>
+        <div class="provider-grid" role="list" aria-label="可配置模型服务商">
+          <article v-for="provider in availableProviders" :key="provider.provider_key" class="provider-row" role="listitem">
+            <ProviderIcon :provider-key="provider.provider_key" :logo-asset-id="provider.logo_asset_id" :size="36" administration />
+            <div class="provider-info"><h3>{{ provider.display_name }}</h3><p>{{ providerDescription(provider) }}</p></div>
+            <button :disabled="!canManage || busy || drawerOpen" :aria-label="`配置 ${provider.display_name}`" @click="openConnection(undefined, provider.provider_key)">配置</button>
+          </article>
+        </div>
+        <p v-if="!availableProviders.length && !visibleConnections.length" class="empty-inline" role="status">{{ providerSearch ? '没有匹配的服务商，请更换关键词。' : '暂未提供厂商目录，可使用上方入口添加兼容服务。' }}</p>
+        <ModelConnectionDrawer
+          v-if="drawerOpen && canManage" :key="editing?.connection_id ?? initialProviderKey ?? 'new'" inline
+          :initial-provider-key="initialProviderKey"
+          :connection="editing" :models="modelsForEdit" :providers="modelProviders" :destinations="destinations"
+          :saving="busy" :error="error" @close="drawerOpen = false" @save="saveConnection"
+        />
+        <div class="service-options">
+          <details class="runtime-availability" aria-label="当前账号问答准入">
+            <summary>当前账号问答准入</summary>
+            <header><button type="button" :disabled="availabilityLoading || busy" @click="refreshAvailability">刷新状态</button></header>
+            <p class="muted">准入检查不调用模型；模型连通、资料许可与版本仍在实际请求时核验。</p>
+            <p v-if="availabilityLoading" class="muted" role="status">正在读取当前状态…</p>
+            <p v-else-if="availabilityError" class="muted" role="status">{{ availabilityError }}</p>
+            <p v-else-if="availability === null" class="muted" role="status">回答方式配置尚未开放，不代表模型已可调用。</p>
+            <dl v-else-if="availability">
+              <div v-for="method in availability.methods" :key="method.answer_method">
+                <dt>{{ { cloud: '云端问答', intranet: '内网问答', web_search: '联网搜索' }[method.answer_method] }}</dt>
+                <dd>{{ method.available ? '准入检查通过' : networkReason(method.reason_code) }}</dd>
+              </div>
+            </dl>
+          </details>
+          <details class="advanced-settings">
+            <summary>高级设置</summary>
+            <p v-if="activeCapabilityNotice" class="muted" role="status">{{ activeCapabilityNotice }}</p>
+            <p class="muted">查看场景只切换配置视图，不改变当前对话的回答方式。</p>
+            <div class="mode-switch" aria-label="查看场景"><button v-for="mode in modes" :key="mode.id" :aria-pressed="selectedMode === mode.id" :class="{ selected: selectedMode === mode.id }" @click="selectedMode = mode.id">{{ mode.label }}</button></div>
+            <nav class="secondary-actions" aria-label="模型配置更多设置">
+              <button
+                :class="{ selected: tab === 'bindings' }"
+                @click="tab = tab === 'bindings' ? 'connections' : 'bindings'"
+              >
+                <span class="action-icon"><SlidersHorizontal :size="19" /></span><strong>高级设置</strong><span>超时、输出上限及专用任务覆盖</span><b>›</b>
+              </button>
+              <button
+                v-if="searchConnections.length"
+                :class="{ selected: tab === 'search' }"
+                @click="tab = tab === 'search' ? 'connections' : 'search'"
+              >
+                <span class="action-icon"><SearchIcon :size="19" /></span><strong>搜索服务</strong><span>独立连接与联网检索范围</span><b>›</b>
+              </button>
+              <button
+                :class="{ selected: tab === 'history' }"
+                @click="tab = tab === 'history' ? 'connections' : 'history'"
+              >
+                <span class="action-icon"><History :size="19" /></span><strong>变更记录</strong><span>查看发布版本或回退配置</span><b>›</b>
+              </button>
+            </nav>
+            <section v-if="tab === 'bindings'" class="advanced-panel">
+              <header>
+                <h2>高级设置</h2>
+                <p class="muted">需要不同型号时再修改；向量化、文字识别和文档重排使用专用模型。</p>
+              </header>
+              <div class="table-scroll">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>用途</th>
+                      <th v-for="mode in currentModes" :key="mode.id">{{ mode.label }}</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr v-for="purpose in purposes" :key="purpose.id">
+                      <th>{{ purpose.label }}</th>
+                      <td v-for="mode in currentModes" :key="mode.id">
+                        <AppSelect
+                          :model-value="bindingFor(purpose.id, mode.id)?.model_entry_id ?? ''"
+                          :options="modelOptions(purpose.kind, mode.id)"
+                          :aria-label="`${purpose.label} ${mode.label}`"
+                          :disabled="!canManage || busy"
+                          @update:model-value="assign(purpose.id, mode.id, $event)"
+                        />
+                        <details v-if="bindingFor(purpose.id, mode.id)">
+                          <summary>调整预算</summary>
+                          <label>超时（秒）<input
+                            v-model.number="bindingFor(purpose.id, mode.id)!.timeout_seconds"
+                            type="number"
+                            min="1"
+                            max="300"
+                            :disabled="!canManage || busy"
+                            @input="pendingBindings = true"
+                          ></label><label>输出上限<input
+                            v-model.number="bindingFor(purpose.id, mode.id)!.max_output_tokens"
+                            type="number"
+                            min="1"
+                            :disabled="!canManage || busy"
+                            @input="pendingBindings = true"
+                          ></label>
+                        </details>
+                      </td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </section>
+            <section v-if="tab === 'search'" class="advanced-panel">
+              <header>
+                <h2>搜索服务</h2>
+                <p class="muted">
+                  使用独立连接和凭据，只发送获准的搜索关键词。未配置时，联网搜索不可用，云端问答仍可使用。
+                </p>
+              </header>
+              <label>搜索连接<AppSelect
+                :model-value="search?.connection_id ?? ''"
+                :options="[
+                  { value: '', label: '未配置搜索服务' },
+                  ...searchConnections.map((item) => ({
+                    value: item.connection_id,
+                    label: item.display_name,
+                  })),
+                ]"
+                aria-label="搜索连接"
+                :disabled="!canManage || busy"
+                @update:model-value="setSearch"
+              /></label>
+              <div v-if="search" class="search-fields">
+                <label
+                  v-for="field in [
+                    { key: 'timeout_seconds', label: '超时（秒）', max: 10 },
+                    { key: 'max_results', label: '最多结果数', max: 10 },
+                    { key: 'max_pages', label: '最多正文页数', max: 5 },
+                    { key: 'max_page_bytes', label: '每页最大字节数', max: 1048576 },
+                    { key: 'max_total_bytes', label: '总计最大字节数', max: 5242880 },
+                  ] as const"
+                  :key="field.key"
+                >{{ field.label
+                }}<input
+                  v-model.number="search[field.key]"
+                  type="number"
+                  min="1"
+                  :max="field.max"
+                  :disabled="!canManage || busy"
+                  @input="pendingBindings = true"
+                ></label>
+              </div>
+              <button :disabled="!canManage || !pendingBindings || busy" @click="saveBindings">
+                保存搜索配置
+              </button>
+            </section>
+            <section v-if="tab === 'history'" class="advanced-panel">
+              <header>
+                <h2>变更记录</h2>
+                <p class="muted">
+                  当前草稿版本 {{ draft.revision }} ·
+                  {{ draft.validation_state }}。回退会重新校验并创建新版本。
+                </p>
+              </header>
+              <p v-if="!releases.length" class="empty">尚无发布记录</p>
+              <article v-for="release in releases" :key="release.release_id" class="release-row">
+                <div>
+                  <strong>{{ release.change_reason }}</strong>
+                  <p class="muted">
+                    {{ new Date(release.created_at).toLocaleString() }} · {{ release.created_by }}
+                  </p>
+                  <small>{{ release.release_id
+                  }}{{ release.release_id === state.active_release_id ? " · 当前发布版本" : "" }}</small>
+                </div>
+                <button
+                  :disabled="!canPublish || busy || release.release_id === state.active_release_id"
+                  @click="rollback(release)"
+                >
+                  回退到此版本
+                </button>
+              </article>
+              <button v-if="nextCursor" :disabled="busy" @click="moreHistory">加载更多</button>
+            </section>
+          </details>
+        </div>
+        <section v-if="draft.connections.length" class="publish-panel">
           <div>
-            <strong>{{ release.change_reason }}</strong>
+            <h2>{{ state.active_release_id ? "已有发布配置" : "保存并发布" }}</h2>
             <p class="muted">
-              {{ new Date(release.created_at).toLocaleString() }} · {{ release.created_by }}
+              {{ pendingBindings
+                ? "有未保存的修改。"
+                : !bindings.length
+                  ? "尚未选择默认模型，点击后可查看需要补齐的配置。"
+                  : "保存草稿不会影响当前运行中的服务。" }}
             </p>
-            <small
-              >{{ release.release_id
-              }}{{ release.release_id === state.active_release_id ? " · 当前发布版本" : "" }}</small
-            >
           </div>
-          <button
-            :disabled="!canPublish || busy || release.release_id === state.active_release_id"
-            @click="rollback(release)"
-          >
-            回退到此版本
-          </button>
-        </article>
-        <button v-if="nextCursor" :disabled="busy" @click="moreHistory">加载更多</button>
-      </section>
-      <section v-if="draft.connections.length" class="publish-panel">
-        <div>
-          <h2>{{ state.active_release_id ? "已有发布配置" : "保存并发布" }}</h2>
-          <p class="muted">
-            {{ pendingBindings
-              ? "有未保存的修改。"
-              : !bindings.length
-                ? "尚未选择默认模型，点击后可查看需要补齐的配置。"
-                : "保存草稿不会影响当前运行中的服务。" }}
-          </p>
-        </div>
-        <details>
-          <summary>变更说明（选填）</summary>
-          <label
-            >变更说明<input
+          <details>
+            <summary>变更说明（选填）</summary>
+            <label>变更说明<input
               v-model="reason"
               aria-label="变更说明"
               maxlength="500"
               placeholder="更新模型配置"
               :disabled="!canPublish || busy"
-          /></label>
-        </details>
-        <div class="actions">
-          <button :disabled="!canManage || busy || !pendingBindings" @click="saveBindings">
-            仅保存</button
-          ><button
-            class="primary"
-            :disabled="!canPublish || busy"
-            @click="publish"
-          >
-            {{ busy ? "处理中…" : "保存并发布" }}
-          </button>
-        </div>
+            ></label>
+          </details>
+          <div class="actions">
+            <button v-if="pendingBindings" :disabled="!canManage || busy" @click="saveBindings">
+              仅保存草稿
+            </button><button
+              class="primary"
+              :disabled="!canPublish || busy || !hasPublishChanges"
+              @click="publish"
+            >
+              {{ busy ? "处理中…" : "保存并发布" }}
+            </button>
+          </div>
+        </section>
       </section>
     </template>
-    <ModelConnectionDrawer
-      v-if="drawerOpen && canManage"
-      :connection="editing"
-      :models="modelsForEdit"
-      :providers="modelProviders"
-      :destinations="destinations"
-      :saving="busy"
-      :error="error"
-      @close="drawerOpen = false"
-      @save="saveConnection"
-    />
   </div>
 </template>
 
 <style scoped>
-.model-page {
-  display: grid;
-  gap: 20px;
-  color: var(--console-text-primary);
-}
-h2,
-h3,
-p {
-  margin: 0;
-}
-h2 {
-  font-size: 18px;
-}
-h3 {
-  font-size: 15px;
-}
-p {
-  line-height: 1.55;
-}
-.muted,
-small {
-  color: var(--console-text-muted);
-  font-size: 12px;
-}
-small {
-  overflow-wrap: anywhere;
-}
-button {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  min-height: 36px;
-  border: 1px solid var(--console-border);
-  border-radius: 7px;
-  background: var(--console-card-bg);
-  padding: 8px 14px;
-  color: var(--console-text-primary);
-  font: inherit;
-  font-size: 13px;
-  cursor: pointer;
-}
-button:disabled {
-  opacity: 0.48;
-  cursor: not-allowed;
-}
-button:focus-visible,
-input:focus-visible {
-  outline: 2px solid var(--console-primary);
-  outline-offset: 3px;
-}
-.primary {
-  border-color: var(--console-primary);
-  background: var(--console-primary);
-  color: var(--console-primary-contrast, #fff);
-}
-.service-panel,
-.purpose-panel,
-.advanced-panel,
-.publish-panel {
-  border: 1px solid var(--console-border);
-  border-radius: var(--console-card-radius);
-  background: var(--console-card-bg);
-  box-shadow: var(--console-card-shadow-soft);
-}
-.service-panel,
-.purpose-panel {
-  padding: 18px;
-}
-.section-heading {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 18px;
-  padding: 0 0 15px;
-  border-bottom: 1px solid var(--console-border);
-}
-.section-heading p {
-  margin-top: 5px;
-  color: var(--console-text-secondary);
-  font-size: 13px;
-}
-.capability-notice {
-  margin-top: 12px;
-  padding: 10px 12px;
-  border: 1px solid var(--console-border);
-  border-radius: 10px;
-  color: var(--console-text-secondary);
-  background: var(--console-neutral-soft);
-}
-.draft-state {
-  border: 1px solid var(--console-border);
-  border-radius: 999px;
-  background: var(--console-neutral-soft);
-  padding: 5px 9px;
-  color: var(--console-text-secondary);
-  font-size: 12px;
-  font-weight: 700;
-  white-space: nowrap;
-}
-.connection-grid {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 14px;
-  padding-top: 16px;
-}
-.connection-card {
-  display: flex;
-  min-height: 210px;
-  flex-direction: column;
-  gap: 12px;
-  border: 1px solid var(--console-border);
-  border-radius: 10px;
-  padding: 15px;
-  background: var(--console-card-bg);
-}
-.connection-card header {
-  display: flex;
-  align-items: center;
-  gap: 11px;
-}
-.connection-card header p {
-  margin-top: 3px;
-  color: var(--console-text-secondary);
-  font-size: 12px;
-}
-.provider-logo {
-  display: grid;
-  width: 42px;
-  height: 42px;
-  flex-shrink: 0;
-  place-items: center;
-  border-radius: 50%;
-  background: var(--console-neutral-soft);
-  object-fit: contain;
-}
-.connection-state {
-  border-radius: 7px;
-  background: var(--console-neutral-soft);
-  padding: 8px 9px;
-  font-size: 12px;
-  font-weight: 700;
-}
-.connection-state small {
-  display: block;
-  margin-top: 3px;
-  font-weight: 400;
-}
-.model-chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 5px;
-}
-.model-chips span {
-  border: 1px solid var(--console-border);
-  border-radius: 5px;
-  padding: 4px 7px;
-  font-size: 11px;
-  overflow-wrap: anywhere;
-}
-.connection-time {
-  color: var(--console-text-muted);
-  font-size: 11px;
-}
-.connection-card footer {
-  display: flex;
-  gap: 8px;
-  margin-top: auto;
-}
-.connection-card footer button:first-child {
-  flex: 1;
-}
-.add-card {
-  min-height: 210px;
-  flex-direction: column;
-  border-style: dashed;
-  color: var(--console-primary-ink);
-}
-.add-card span {
-  color: var(--console-text-muted);
-  font-size: 12px;
-  font-weight: 400;
-}
-.empty-inline {
-  padding-top: 16px;
-  color: var(--console-text-muted);
-  font-size: 13px;
-}
-.task-heading {
-  align-items: flex-start;
-}
-.mode-switch {
-  display: inline-flex;
-  flex-shrink: 0;
-  gap: 4px;
-  border-radius: 7px;
-  background: var(--console-neutral-soft);
-  padding: 3px;
-}
-.mode-switch button {
-  min-height: 30px;
-  border: 0;
-  background: transparent;
-  padding: 4px 9px;
-  font-size: 12px;
-}
-.mode-switch button.selected {
-  background: var(--console-card-bg);
-  color: var(--console-primary-ink);
-  box-shadow: 0 1px 2px rgba(20, 37, 32, 0.08);
-}
-.default-model-field {
-  display: grid;
-  grid-template-columns: minmax(120px, 180px) minmax(280px, 1fr);
-  align-items: center;
-  gap: 14px;
-  max-width: 760px;
-  padding-top: 18px;
-  font-weight: 700;
-}
-.secondary-actions {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
-  gap: 12px;
-}
-.secondary-actions button {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
-  align-items: center;
-  justify-content: start;
-  min-height: 72px;
-  text-align: left;
-}
-.action-icon {
-  display: grid;
-  grid-row: span 2;
-  width: 34px;
-  height: 34px;
-  margin-right: 9px;
-  place-items: center;
-  border-radius: 8px;
-  background: var(--console-neutral-soft);
-  color: var(--console-primary-ink);
-}
-.secondary-actions strong {
-  grid-column: 2;
-  font-size: 14px;
-}
-.secondary-actions span {
-  grid-column: 2;
-  color: var(--console-text-muted);
-  font-size: 11px;
-}
-.secondary-actions b {
-  grid-row: span 2;
-  grid-column: 3;
-  color: var(--console-primary-ink);
-  font-size: 21px;
-  font-weight: 400;
-}
-.secondary-actions button.selected {
-  border-color: var(--console-primary);
-  background: var(--console-neutral-soft);
-}
-.advanced-panel {
-  display: grid;
-  gap: 16px;
-  padding: 20px;
-}
-.advanced-panel header p {
-  margin-top: 6px;
-}
-.table-scroll {
-  overflow: auto;
-}
-table {
-  width: 100%;
-  min-width: 420px;
-  border-collapse: collapse;
-  font-size: 13px;
-}
-th,
-td {
-  border: 1px solid var(--console-border);
-  padding: 12px;
-  text-align: left;
-  vertical-align: top;
-}
-th {
-  background: var(--console-neutral-soft);
-  font-weight: 600;
-}
-tbody th {
-  width: 25%;
-}
-td {
-  width: 75%;
-}
-details {
-  margin-top: 8px;
-  color: var(--console-text-muted);
-}
-summary {
-  cursor: pointer;
-  font-size: 11px;
-}
-details label {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin-top: 7px;
-}
-details input {
-  width: 100px;
-}
-label {
-  display: grid;
-  gap: 8px;
-  font-size: 12px;
-}
-input {
-  min-height: 36px;
-  box-sizing: border-box;
-  border: 1px solid var(--console-border);
-  border-radius: 6px;
-  background: var(--console-card-bg);
-  padding: 8px 10px;
-  color: var(--console-text-primary);
-  font: inherit;
-}
-.search-fields {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 16px;
-}
-.publish-panel {
-  display: grid;
-  grid-template-columns: 1fr minmax(220px, 0.7fr) auto;
-  align-items: center;
-  gap: 20px;
-  padding: 18px 20px;
-}
-.publish-panel h2 {
-  margin-bottom: 5px;
-}
-.actions {
-  display: flex;
-  gap: 9px;
-}
-.empty {
-  padding: 36px;
-  border-radius: 10px;
-  background: var(--console-card-bg);
-  color: var(--console-text-muted);
-  text-align: center;
-}
-.notice {
-  border: 1px solid var(--console-border);
-  border-radius: 8px;
-  background: var(--console-neutral-soft);
-  padding: 12px 16px;
-  font-size: 13px;
-}
-.error {
-  border: 1px solid currentColor;
-  border-radius: 8px;
-  background: var(--console-card-bg);
-  padding: 12px 16px;
-  color: var(--c-danger, #b34034);
-  font-size: 13px;
-}
-.release-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 20px;
-  border-bottom: 1px solid var(--console-border);
-  padding: 14px 0;
-}
-@media (max-width: 1000px) {
-  .publish-panel {
-    grid-template-columns: 1fr;
-  }
-  .search-fields {
-    grid-template-columns: 1fr 1fr;
-  }
-  .secondary-actions {
-    grid-template-columns: 1fr;
-  }
-}
-@media (max-width: 1240px) {
-  .connection-grid {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-}
-@media (max-width: 900px) {
-  .connection-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-@media (max-width: 640px) {
-  .service-panel,
-  .purpose-panel,
-  .advanced-panel {
-    padding: 14px;
-  }
-  .section-heading {
-    align-items: flex-start;
-    flex-direction: column;
-  }
-  .search-fields {
-    grid-template-columns: 1fr;
-  }
-  .connection-grid {
-    grid-template-columns: 1fr;
-  }
-  .default-model-field {
-    grid-template-columns: 1fr;
-  }
-}
+.model-page { --workspace-content-max: 1440px; width: 100%; min-width: 0; margin: 0 auto; display: grid; gap: 16px; color: var(--console-text-primary); }
+h1,h2,h3,p { margin: 0; } h1 { font-size: var(--text-title); font-weight: var(--weight-semibold); } h2 { font-size: var(--text-chat); } h3 { font-size: var(--text-body); } p { line-height: 1.65; }
+.page-heading { display: flex; justify-content: space-between; align-items: center; gap: 16px; } .page-heading p { margin-top: 8px; font-size: var(--text-body); color: var(--console-text-secondary); }
+.page-heading.page-header { margin: 0; padding-bottom: 4px; border: 0; }
+.muted,small { color: var(--console-text-secondary); font-size: var(--text-caption); } small { overflow-wrap: anywhere; }
+button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 36px; border: 1px solid var(--console-border); border-radius: 7px; background: var(--console-card-bg); padding: 8px 14px; color: inherit; font: inherit; font-size: var(--text-body); cursor: pointer; }
+button:hover:not(:disabled) { background: var(--console-neutral-soft); } button:disabled { opacity: .48; cursor: not-allowed; }
+button:focus-visible,input:focus-visible,summary:focus-visible { outline: 2px solid var(--console-primary); outline-offset: 3px; }
+button.primary { background: var(--console-primary); color: var(--console-primary-contrast, #fff); border-color: var(--console-primary); } button.primary:hover:not(:disabled) { filter: brightness(.94); }
+.reload { padding: 8px; background: transparent; border-color: transparent; }
+.purpose-panel,.service-panel { min-width: 0; padding: 20px; border-radius: var(--console-card-radius); background: var(--console-card-bg); }
+.purpose-panel { display: flex; align-items: center; justify-content: space-between; gap: 24px; padding-block: 14px; }
+.purpose-panel h2 { font-size: var(--text-body); font-weight: var(--weight-medium); }
+.purpose-panel p { margin-top: 4px; } .default-model-field { display: flex; align-items: center; gap: 12px; } .default-model-field :deep(.app-select) { width: 300px; } .default-model-field small { white-space: nowrap; }
+.default-model-field :deep(.app-select__trigger) { box-shadow: none; } /* taste-skill-ignore: removes the inherited control shadow */
+.service-panel { overflow: hidden; }
+.service-options { display: flex; flex-wrap: wrap; gap: 8px 24px; margin-top: 12px; }
+.service-options > details { margin: 0; padding: 6px 0; border-radius: 8px; }
+.service-options > details[open] { flex-basis: 100%; padding: 12px; background: var(--console-neutral-soft); }
+.runtime-availability > summary { color: var(--console-text-secondary); font-size: var(--text-label); }
+.runtime-availability header { display: flex; justify-content: flex-end; margin-top: 8px; }
+.runtime-availability header button { padding: 6px 10px; font-size: var(--text-caption); }
+.runtime-availability > p { margin-top: 8px; }
+.runtime-availability dl { display: grid; gap: 10px; margin: 14px 0 0; font-size: var(--text-caption); }
+.runtime-availability dl > div { display: grid; grid-template-columns: 80px minmax(0, 1fr); gap: 12px; }
+.runtime-availability dd { margin: 0; color: var(--console-text-secondary); overflow-wrap: anywhere; }
+.catalog-heading { display: flex; align-items: center; gap: 12px; margin-bottom: 16px; } .catalog-heading > div { margin-right: auto; } .catalog-heading h2 { font-size: var(--text-chat); font-weight: var(--weight-semibold); } .catalog-heading p { margin-top: 4px; }
+.provider-search { display: flex; align-items: center; gap: 8px; width: 220px; padding: 0 10px; border-radius: 7px; background: var(--console-neutral-soft); color: var(--console-text-secondary); }
+.provider-search input { width: 100%; min-width: 0; min-height: 34px; padding: 6px 0; border: 0; background: transparent; font-size: var(--text-label); }
+.list-heading { display: flex; align-items: baseline; gap: 8px; margin: 16px 0 8px; color: var(--console-text-secondary); font-size: var(--text-label); font-weight: var(--weight-medium); }
+.connection-grid,.provider-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 4px 20px; }
+.connection-row,.provider-row { display: flex; align-items: center; gap: 12px; min-width: 0; min-height: 72px; padding: 10px; border-radius: 8px; box-sizing: border-box; }
+.connection-row { background: var(--console-neutral-soft); } .provider-row:hover { background: var(--console-neutral-soft); }
+.connection-info,.provider-info { flex: 1; min-width: 0; } .connection-info h3,.provider-info h3 { font-size: var(--text-body); font-weight: var(--weight-medium); } .connection-state { margin-top: 3px; font-size: var(--text-caption); color: var(--console-text-secondary); line-height: 1.4; }
+.provider-info p,.model-summary { margin-top: 3px; color: var(--console-text-secondary); font-size: var(--text-caption); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.connection-row > button,.provider-row > button { flex: none; min-height: 30px; padding: 4px 10px; font-size: var(--text-caption); }
+.add-service { min-height: 34px; padding: 6px 12px; font-size: var(--text-label); } .empty-inline { margin-top: 12px; font-size: var(--text-caption); color: var(--console-text-secondary); }
+summary { cursor: pointer; font-size: var(--text-label); } .advanced-settings > summary { color: var(--console-text-secondary); font-size: var(--text-label); } .advanced-settings > p { margin: 14px 0 10px; }
+.mode-switch { display: inline-flex; gap: 4px; padding: 3px; border-radius: 8px; background: var(--console-neutral-soft); }
+.mode-switch button { background: transparent; border-color: transparent; } .mode-switch button.selected { background: var(--console-card-bg); border-color: var(--console-border); }
+.secondary-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 20px; } .secondary-actions button { min-height: 36px; } .secondary-actions button.selected { color: var(--console-primary-ink); border-color: var(--console-primary); } .secondary-actions button > span:not(.action-icon),.secondary-actions b { display: none; } .action-icon { display: inline-flex; } .secondary-actions strong { font-size: var(--text-label); font-weight: var(--weight-medium); }
+.advanced-panel { display: grid; gap: 16px; margin-top: 22px; } .advanced-panel header p { margin-top: 6px; }
+.table-scroll { overflow: auto; scrollbar-width: thin; }
+table { width: 100%; min-width: 420px; border-collapse: collapse; font-size: var(--text-label); }
+th,td { border-bottom: 1px solid var(--console-border); padding: 12px 8px; text-align: left; vertical-align: top; } th { font-weight: var(--weight-semibold); } tbody th { width: 25%; } td { width: 75%; }
+td details { margin-top: 8px; color: var(--console-text-secondary); } td details label { display: flex; align-items: center; gap: 8px; margin-top: 7px; } td input { width: 100px; }
+label { display: grid; gap: 8px; font-size: var(--text-body); } input { min-height: 36px; box-sizing: border-box; border: 1px solid var(--console-border); border-radius: 6px; background: var(--console-card-bg); padding: 8px 10px; color: inherit; font: inherit; }
+.search-fields { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.publish-panel { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 8px 16px; margin-top: 16px; padding-top: 4px; }
+.publish-panel > div:first-child { grid-column: 1; grid-row: 1; } .publish-panel h2 { margin-bottom: 5px; font-size: var(--text-body); font-weight: var(--weight-medium); } .publish-panel > details { grid-column: 1; grid-row: 2; color: var(--console-text-secondary); } .publish-panel > details label { margin-top: 10px; } .actions { display: flex; gap: 9px; } .publish-panel > .actions { grid-column: 2; grid-row: 1 / 3; }
+.empty { padding: 24px; color: var(--console-text-secondary); text-align: center; } .notice { border-radius: 8px; background: var(--console-neutral-soft); padding: 12px 16px; font-size: var(--text-label); } .error { border: 1px solid currentColor; border-radius: 8px; padding: 12px 16px; color: var(--c-danger); font-size: var(--text-label); }
+.release-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 14px 0; } .release-row > div { min-width: 0; }
 </style>

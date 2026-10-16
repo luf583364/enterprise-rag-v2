@@ -77,6 +77,6 @@ const option = computed<EChartsCoreOption>(() => {
 .chart-note {
   margin: 4px 2px 0;
   color: var(--c-text-muted);
-  font-size: 11px;
+  font-size: var(--text-caption);
 }
 </style>

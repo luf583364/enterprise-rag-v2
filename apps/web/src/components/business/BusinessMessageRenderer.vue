@@ -44,7 +44,7 @@ const showStatusCard = computed(() =>
       </div>
     </div>
 
-    <BusinessStatusCard v-if="showStatusCard" :status="payload.status" :message="payload.text" />
+    <BusinessStatusCard v-if="showStatusCard" :status="payload.status" :message="payload.text" :reason-code="payload.diagnostics.error_code" />
 
     <AnalyticsClarification
       v-else-if="payload.analytics?.clarifications?.length"
@@ -118,24 +118,24 @@ const showStatusCard = computed(() =>
 }
 
 .smoke-banner strong {
-  font-size: 11px;
+  font-size: var(--text-caption);
   letter-spacing: 0.03em;
 }
 
 .snapshot-banner strong {
-  font-size: 11px;
+  font-size: var(--text-caption);
   letter-spacing: 0.03em;
 }
 
 .smoke-banner p {
   margin-top: 2px;
-  font-size: 12px;
+  font-size: var(--text-caption);
   line-height: 1.55;
 }
 
 .snapshot-banner p {
   margin: 2px 0 0;
-  font-size: 12px;
+  font-size: var(--text-caption);
   line-height: 1.55;
 }
 
@@ -147,6 +147,6 @@ const showStatusCard = computed(() =>
 
 .business-message__meta {
   color: var(--c-text-muted);
-  font-size: 11px;
+  font-size: var(--text-caption);
 }
 </style>

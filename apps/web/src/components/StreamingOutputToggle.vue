@@ -38,8 +38,8 @@ const settings = useSettingsStore();
   background: var(--c-surface-soft);
   color: var(--c-text-muted);
   padding: 0 10px;
-  font-size: 12px;
-  font-weight: 700;
+  font-size: var(--text-caption);
+  font-weight: var(--weight-semibold);
   white-space: nowrap;
 }
 

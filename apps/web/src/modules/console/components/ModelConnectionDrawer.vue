@@ -9,6 +9,8 @@ import "@/styles/floatingDrawer.css";
 type ConnectionWrite = ModelAccessDraftWriteV1["connections"][number];
 type ModelWrite = ConnectionWrite["models"][number];
 const props = defineProps<{
+  inline?: boolean;
+  initialProviderKey?: string;
   connection?: ConnectionDraftV1;
   models: ModelEntryV1[];
   providers: ProviderDescriptorV1[];
@@ -19,12 +21,13 @@ const props = defineProps<{
 const emit = defineEmits<{ close: []; save: [value: ConnectionWrite, testedModels: (string | null)[]] }>();
 const drawer = ref<HTMLElement>();
 const returnFocus = typeof document !== "undefined" && document.activeElement instanceof HTMLElement ? document.activeElement : null;
+const initialProvider = props.providers.find(item => item.provider_key === props.initialProviderKey);
 const value = ref<ConnectionWrite>({
   ...(props.connection ? { connection_id: props.connection.connection_id } : {}),
   input: {
     display_name: props.connection?.display_name ?? "",
-    provider_key: props.connection?.provider_key ?? "",
-    adapter_id: props.connection?.adapter_id ?? "",
+    provider_key: props.connection?.provider_key ?? initialProvider?.provider_key ?? "",
+    adapter_id: props.connection?.adapter_id ?? (initialProvider?.adapter_ids.length === 1 ? initialProvider.adapter_ids[0] : ""),
     service_kind: props.connection?.service_kind ?? "model",
     base_url: props.connection?.base_url ?? "",
     destination_id: props.connection?.destination_id ?? "",
@@ -80,6 +83,7 @@ function close() {
 }
 
 function containTab(event: KeyboardEvent) {
+  if (props.inline) return;
   // AppSelect teleports its menu and owns its option keyboard handling.
   const controls = [...(drawer.value?.querySelectorAll<HTMLElement>('button:not(:disabled), input:not(:disabled), textarea:not(:disabled), select:not(:disabled), summary, a[href], [tabindex="0"]') ?? [])].filter(element => element.getClientRects().length > 0 && getComputedStyle(element).visibility !== "hidden" && !element.closest("[inert]"));
   const first = controls[0];
@@ -185,9 +189,9 @@ async function uploadLogo(event: Event) {
 </script>
 
 <template>
-  <Teleport to="body">
-    <div class="workspace-drawer-backdrop" @click="!saving && !busy && close()" />
-    <section ref="drawer" class="workspace-drawer model-drawer" role="dialog" aria-modal="true" aria-labelledby="model-drawer-title" tabindex="-1" @keydown.esc.stop="!saving && !busy && close()" @keydown.tab="containTab">
+  <Teleport to="body" :disabled="inline">
+    <div v-if="!inline" class="workspace-drawer-backdrop" @click="!saving && !busy && close()" />
+    <section ref="drawer" class="model-drawer" :class="inline ? 'inline-editor' : 'workspace-drawer'" :role="inline ? 'region' : 'dialog'" :aria-modal="inline ? undefined : true" aria-labelledby="model-drawer-title" tabindex="-1" @keydown.esc.stop="!saving && !busy && close()" @keydown.tab="containTab">
       <header class="workspace-drawer-header">
         <div><h2 id="model-drawer-title">{{ connection ? '管理连接' : '添加模型连接' }}</h2><p>选择服务并填写型号，保存后测试；发布需另行确认。</p></div>
         <button class="workspace-drawer-close" aria-label="关闭连接配置" :disabled="saving || busy" @click="close"><X :size="18" /></button>
@@ -201,8 +205,8 @@ async function uploadLogo(event: Event) {
           <label>供应商<AppSelect :model-value="value.input.provider_key" :options="providers.map(item => ({ value: item.provider_key, label: item.display_name }))" aria-label="供应商" @update:model-value="chooseProvider" /></label>
           <label v-if="destinations.length !== 1">获准接收方<AppSelect :model-value="value.input.destination_id" :options="destinations.map(item => ({ value: item.destination_id, label: item.display_name }))" aria-label="获准接收方" @update:model-value="chooseDestination" /></label>
           <label class="wide">API Key
-            <input v-if="credentialAction === 'replace'" v-model="key" aria-label="API Key" type="password" autocomplete="new-password" spellcheck="false" />
-            <input v-else aria-label="API Key" :value="credentialAction === 'retain' && connection?.credential_configured ? '********' : ''" :placeholder="credentialAction === 'remove' ? '无需密钥' : '尚未配置密钥'" readonly autocomplete="off" />
+            <input v-if="credentialAction === 'replace'" v-model="key" aria-label="API Key" type="password" autocomplete="new-password" spellcheck="false">
+            <input v-else aria-label="API Key" :value="credentialAction === 'retain' && connection?.credential_configured ? '********' : ''" :placeholder="credentialAction === 'remove' ? '无需密钥' : '尚未配置密钥'" readonly autocomplete="off">
             <small>{{ readOnlyCredential ? '环境凭据只读，请由部署管理员修改。' : credentialAction === 'retain' ? '保留已保存的密钥，无需重新输入。' : '密钥仅用于本次提交，提交后清空。' }}</small>
           </label>
           <div v-if="!readOnlyCredential" class="credential-actions wide">
@@ -212,28 +216,28 @@ async function uploadLogo(event: Event) {
           </div>
         </div>
         <template v-if="value.input.service_kind === 'model'">
-          <section v-if="catalog?.entries.length" class="catalog">
-            <h3>选择型号</h3>
-            <input v-model="filter" aria-label="筛选型号" placeholder="筛选名称或 ID" />
+          <details v-if="catalog?.entries.length" class="catalog">
+            <summary>从目录选择型号</summary>
+            <input v-model="filter" aria-label="筛选型号" placeholder="筛选名称或 ID">
             <p v-if="!candidates.length" class="muted">暂无匹配型号，可手动填写 ID。</p>
             <div class="catalog-list"><button v-for="item in candidates" :key="item.model_id" type="button" :disabled="value.models.some(model => model.model_id === item.model_id)" @click="addModel(item.model_id, item.display_name)"><strong>{{ item.display_name }}</strong><span>{{ item.model_id }}</span><Plus :size="16" /></button></div>
-          </section>
+          </details>
           <section v-for="(model, index) in value.models" :key="index" class="model-entry">
             <div class="section-heading"><h3>型号 {{ index + 1 }}</h3><button v-if="value.models.length > 1" type="button" @click="value.models.splice(index, 1)">移除</button></div>
-            <label>实际模型 ID<input v-model="model.model_id" :aria-label="`模型 ID ${index + 1}`" required maxlength="256" placeholder="选择目录型号，或手动填写 ID" /></label>
+            <label>实际模型 ID<input v-model="model.model_id" :aria-label="`模型 ID ${index + 1}`" required maxlength="256" placeholder="选择目录型号，或手动填写 ID"></label>
             <details>
               <summary>型号高级设置</summary>
               <div class="fields">
-                <label>显示名称<input v-model="model.display_name" :aria-label="`型号显示名称 ${index + 1}`" maxlength="120" placeholder="默认使用模型 ID" /></label>
+                <label>显示名称<input v-model="model.display_name" :aria-label="`型号显示名称 ${index + 1}`" maxlength="120" placeholder="默认使用模型 ID"></label>
                 <label>型号类型<AppSelect v-model="model.model_kind" :options="kindOptions" :aria-label="`型号类型 ${index + 1}`" /></label>
-                <label class="wide">能力依据<input v-model="model.metadata_provenance.source_ref" :aria-label="`能力依据 ${index + 1}`" placeholder="官方文档引用或确认依据" /></label>
+                <label class="wide">能力依据<input v-model="model.metadata_provenance.source_ref" :aria-label="`能力依据 ${index + 1}`" placeholder="官方文档引用或确认依据"></label>
               </div>
               <p class="muted">能力与预算按可追溯资料填写，未知值留空；连接测试不证明模型容量。</p>
               <div class="fields">
-                <label>上下文容量<input :value="model.capabilities.context_tokens" type="number" min="1" step="1" :aria-label="`上下文容量 ${index + 1}`" @input="model.capabilities.context_tokens = positive($event)" /></label>
-                <label>最大输出<input :value="model.capabilities.max_output_tokens" type="number" min="1" step="1" :aria-label="`最大输出 ${index + 1}`" @input="model.capabilities.max_output_tokens = positive($event)" /></label>
+                <label>上下文容量<input :value="model.capabilities.context_tokens" type="number" min="1" step="1" :aria-label="`上下文容量 ${index + 1}`" @input="model.capabilities.context_tokens = positive($event)"></label>
+                <label>最大输出<input :value="model.capabilities.max_output_tokens" type="number" min="1" step="1" :aria-label="`最大输出 ${index + 1}`" @input="model.capabilities.max_output_tokens = positive($event)"></label>
                 <label v-for="cap in capabilities" :key="cap.key">{{ cap.label }}<AppSelect :model-value="model.capabilities[cap.key] == null ? 'unknown' : model.capabilities[cap.key] ? 'yes' : 'no'" :options="triOptions" :aria-label="`${cap.label} ${index + 1}`" @update:model-value="model.capabilities[cap.key] = $event === 'unknown' ? null : $event === 'yes'" /></label>
-                <template v-if="model.model_kind === 'embedding'"><label>向量维度<input :value="model.capabilities.embedding_dimensions" type="number" min="1" @input="model.capabilities.embedding_dimensions = positive($event)" /></label><label>嵌入空间 ID<input v-model="model.capabilities.embedding_space_id" /></label></template>
+                <template v-if="model.model_kind === 'embedding'"><label>向量维度<input :value="model.capabilities.embedding_dimensions" type="number" min="1" @input="model.capabilities.embedding_dimensions = positive($event)"></label><label>嵌入空间 ID<input v-model="model.capabilities.embedding_space_id"></label></template>
               </div>
             </details>
           </section>
@@ -243,11 +247,11 @@ async function uploadLogo(event: Event) {
         <details class="connection-advanced">
           <summary>高级设置</summary>
           <div class="fields">
-            <label>连接名称<input v-model="value.input.display_name" aria-label="连接名称" maxlength="80" placeholder="默认使用供应商名称" /></label>
+            <label>连接名称<input v-model="value.input.display_name" aria-label="连接名称" maxlength="80" placeholder="默认使用供应商名称"></label>
             <label>接入协议<AppSelect v-model="value.input.adapter_id" :options="(provider?.adapter_ids ?? []).map(id => ({ value: id, label: id }))" aria-label="接入协议" /></label>
             <label v-if="destinations.length === 1">获准接收方<AppSelect :model-value="value.input.destination_id" :options="destinations.map(item => ({ value: item.destination_id, label: item.display_name }))" aria-label="获准接收方" @update:model-value="chooseDestination" /></label>
-            <label class="wide">服务地址<input v-model="value.input.base_url" aria-label="服务地址" required maxlength="2048" type="url" /><small>地址须匹配所选接收方的部署配置。</small></label>
-            <label class="wide">连接图标<input type="file" accept="image/png,image/jpeg,image/webp" aria-label="连接图标" :disabled="busy || saving" @change="uploadLogo" /><small>PNG / JPEG / WebP，最大 256 KiB、1024 像素。</small></label>
+            <label class="wide">服务地址<input v-model="value.input.base_url" aria-label="服务地址" required maxlength="2048" type="url"><small>地址须匹配所选接收方的部署配置。</small></label>
+            <label class="wide">连接图标<input type="file" accept="image/png,image/jpeg,image/webp" aria-label="连接图标" :disabled="busy || saving" @change="uploadLogo"><small>PNG / JPEG / WebP，最大 256 KiB、1024 像素。</small></label>
           </div>
           <div v-if="value.input.service_kind === 'model'" class="catalog-tools">
             <button type="button" :disabled="busy || saving || !provider || provider.catalog_discovery === 'unsupported'" @click="refreshCatalog"><RefreshCw :size="14" />刷新目录</button>
@@ -264,19 +268,28 @@ async function uploadLogo(event: Event) {
 </template>
 
 <style scoped>
+.inline-editor { position: static; width: 100%; margin-top: 16px; border: 1px solid var(--c-border); border-radius: 12px; box-shadow: none; }
+.inline-editor h2 { font-size: var(--text-chat); }
+.inline-editor .workspace-drawer-header { border-radius: 12px 12px 0 0; background: transparent; padding: 18px 20px; }
+.inline-editor .service-summary { display: none; }
+.inline-editor .drawer-content { overflow: visible; padding: 20px; }
+.inline-editor .catalog { border: 0; padding: 0; }
+.inline-editor footer { padding: 16px 20px; }
+
 .model-drawer { width: min(790px, calc(100vw - 48px)); background: var(--c-surface); color: var(--c-text); }
-h2,h3,p { margin: 0; } h2 { font-size: 25px; } h3 { font-size: 15px; } p,small { line-height: 1.6; } header p,.muted,small { color: var(--c-text-muted); font-size: 12px; }
+h2,h3,p { margin: 0; } h2 { font-size: 25px; } h3 { font-size: 15px; } p,small { line-height: 1.6; } header p,.muted,small { color: var(--c-text-muted); font-size: var(--text-caption); }
 .drawer-content { overflow: auto; padding: 24px; display: grid; gap: 20px; }
 .model-drawer .workspace-drawer-close { padding: 0; }
 .workspace-drawer-close svg { flex-shrink: 0; }
-.fields { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; } label { display: grid; gap: 8px; font-size: 13px; font-weight: 600; } .wide { grid-column: 1 / -1; }
+.fields { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; } label { display: grid; gap: 8px; font-size: var(--text-body); font-weight: var(--weight-semibold); } .wide { grid-column: 1 / -1; }
 input { box-sizing: border-box; width: 100%; min-height: 38px; padding: 8px 10px; border: 1px solid var(--c-border); border-radius: 7px; background: var(--c-surface); color: var(--c-text); font: inherit; } input:focus-visible,button:focus-visible { outline: 2px solid var(--c-brand); outline-offset: 2px; }
 .service-summary { display: flex; gap: 16px; align-items: center; padding: 18px; border: 1px solid var(--c-brand); border-radius: 10px; background: var(--c-surface-soft); } .service-summary svg { color: var(--c-brand); }
 .service-summary div { min-width: 0; } .service-summary p { overflow-wrap: anywhere; } .credential-actions { display: flex; gap: 8px; flex-wrap: wrap; } .connection-advanced .fields,.model-entry details .fields { margin-top: 14px; } .catalog-tools { margin-top: 16px; display: grid; gap: 10px; }
-.notice { padding: 12px; border-radius: 8px; color: var(--c-text); background: var(--c-surface-soft); font-size: 12px; } .error { color: var(--c-danger, #b34034); font-size: 13px; }
+.notice { padding: 12px; border-radius: 8px; color: var(--c-text); background: var(--c-surface-soft); font-size: var(--text-caption); } .error { color: var(--c-danger, #b34034); font-size: var(--text-label); }
 .catalog,.model-entry { border: 1px solid var(--c-border); border-radius: 10px; padding: 16px; display: grid; gap: 14px; } .section-heading { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
-.catalog-list { display: grid; max-height: 200px; overflow: auto; gap: 5px; } .catalog-list button { display: grid; grid-template-columns: 1fr auto; text-align: left; } .catalog-list span { font-size: 11px; color: var(--c-text-muted); grid-row: 2; overflow-wrap: anywhere; } .catalog-list svg { grid-column: 2; grid-row: 1 / 3; }
-button { display: inline-flex; justify-content: center; align-items: center; gap: 7px; min-height: 36px; padding: 8px 14px; border: 1px solid var(--c-border); border-radius: 7px; color: var(--c-text); background: var(--c-surface); cursor: pointer; font: inherit; font-size: 12px; } button:disabled { opacity: .5; cursor: not-allowed; } .primary { background: var(--c-brand); color: #fff; border-color: var(--c-brand); } footer { display: flex; justify-content: flex-end; gap: 12px; padding: 18px 24px; border-top: 1px solid var(--c-border); } footer button:first-child { margin-right: auto; }
-details summary { cursor: pointer; font-size: 13px; } details[open] { display: grid; gap: 14px; } details p { margin: 12px 0; } .add-model { border-style: dashed; }
+.catalog-list { display: grid; max-height: 200px; overflow: auto; gap: 5px; } .catalog-list button { display: grid; grid-template-columns: 1fr auto; text-align: left; } .catalog-list span { font-size: var(--text-caption); color: var(--c-text-muted); grid-row: 2; overflow-wrap: anywhere; } .catalog-list svg { grid-column: 2; grid-row: 1 / 3; }
+button { display: inline-flex; justify-content: center; align-items: center; gap: 7px; min-height: 36px; padding: 8px 14px; border: 1px solid var(--c-border); border-radius: 7px; color: var(--c-text); background: var(--c-surface); cursor: pointer; font: inherit; font-size: var(--text-body); } button:disabled { opacity: .5; cursor: not-allowed; } .primary { background: var(--c-brand); color: #fff; border-color: var(--c-brand); } footer { display: flex; justify-content: flex-end; gap: 12px; padding: 18px 24px; border-top: 1px solid var(--c-border); } footer button:first-child { margin-right: auto; }
+details summary { cursor: pointer; font-size: var(--text-label); } details[open] { display: grid; gap: 14px; } details p { margin: 12px 0; } .add-model { border-style: dashed; }
 @media(max-width: 600px) { .fields { grid-template-columns: 1fr; } .model-drawer { width: calc(100vw - 24px); } .drawer-content { padding: 16px; } }
+.inline-editor { width: 100%; }
 </style>

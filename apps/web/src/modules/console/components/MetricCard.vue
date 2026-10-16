@@ -37,6 +37,7 @@ const deltaClass = computed(() => (props.deltaUp ? "up" : "down"));
 .metric {
   position: relative;
   display: flex;
+  flex-wrap: wrap;
   align-items: flex-start;
   min-height: 82px;
   gap: 10px;
@@ -115,12 +116,13 @@ const deltaClass = computed(() => (props.deltaUp ? "up" : "down"));
 }
 
 .body {
+  flex: 1 1 120px;
   min-width: 0;
 }
 
 .label {
   color: var(--console-text-secondary);
-  font-size: 13px;
+  font-size: var(--text-label);
   line-height: 1.35;
 }
 
@@ -128,9 +130,9 @@ const deltaClass = computed(() => (props.deltaUp ? "up" : "down"));
   margin-top: 5px;
   color: var(--console-text-primary);
   font-size: 23px;
-  font-weight: 760;
+  font-weight: var(--weight-semibold);
   line-height: 1.1;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
   font-variant-numeric: tabular-nums;
   transition: color 0.2s ease, transform 0.2s ease;
 }
@@ -142,7 +144,7 @@ const deltaClass = computed(() => (props.deltaUp ? "up" : "down"));
 
 .delta {
   margin-top: 5px;
-  font-size: 12px;
+  font-size: var(--text-caption);
 }
 
 .delta.up {

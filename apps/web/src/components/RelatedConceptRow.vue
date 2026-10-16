@@ -22,5 +22,5 @@ const expanded = ref(false);
 </template>
 
 <style scoped>
-.related-concepts { display: flex; align-items: center; flex-wrap: wrap; gap: 7px; min-width: 0; margin-top: 9px; color: var(--c-text-sub); font-size: 12px; }
+.related-concepts { display: flex; align-items: center; flex-wrap: wrap; gap: 7px; min-width: 0; margin-top: 9px; color: var(--c-text-sub); font-size: var(--text-caption); }
 </style>

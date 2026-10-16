@@ -7,6 +7,7 @@ import {
   type ReportNotification,
 } from "@/api/reportNotifications";
 import ConsolePageHeader from "@/modules/console/components/ConsolePageHeader.vue";
+import ConsoleRefreshButton from "@/modules/console/components/ConsoleRefreshButton.vue";
 
 const items = ref<ReportNotification[]>([]);
 const unread = ref(0);
@@ -47,7 +48,7 @@ async function open(item: ReportNotification): Promise<void> {
 <template>
   <section class="notification-page">
     <ConsolePageHeader crumb="报告中心 / 通知" title="报告通知" :subtitle="`${unread} 条未打开报告`">
-      <template #actions><button type="button" :disabled="busy" @click="load">刷新</button></template>
+      <template #actions><ConsoleRefreshButton :loading="busy" @refresh="load" /></template>
     </ConsolePageHeader>
     <p v-if="error" class="error">{{ error }}</p>
     <p v-if="!busy && !items.length" class="empty">暂无报告通知。</p>
@@ -61,5 +62,5 @@ async function open(item: ReportNotification): Promise<void> {
 </template>
 
 <style scoped>
-.notification-page{display:grid;gap:14px}.notification{display:grid;gap:10px;padding:18px;border:1px solid var(--console-border);border-radius:12px;background:#fff}.notification.unread{border-left:4px solid var(--console-primary)}header,footer{display:flex;align-items:center;justify-content:space-between;gap:12px}h2{margin:3px 0}small,p,footer span{color:var(--console-text-muted)}ul{margin:0;padding-left:20px;color:var(--console-danger)}button{min-height:36px;padding:0 12px;border-radius:8px}.error,.empty{padding:14px;border-radius:9px}.error{background:var(--console-danger-soft);color:var(--console-danger)}.empty{background:#fff;color:var(--console-text-muted)}
+.notification-page{display:grid;gap:14px}.notification{display:grid;gap:10px;padding:18px;border:1px solid var(--console-border);border-radius:12px;background:#fff}.notification.unread{border-left:4px solid var(--console-primary)}.notification > header,.notification > footer{display:flex;align-items:center;justify-content:space-between;gap:12px}h2{margin:3px 0}.notification :is(small,p,footer span){color:var(--console-text-muted)}ul{margin:0;padding-left:20px;color:var(--console-danger)}button{min-height:36px;padding:0 12px;border-radius:8px}.error,.empty{padding:14px;border-radius:9px}.error{background:var(--console-danger-soft);color:var(--console-danger)}.empty{background:#fff;color:var(--console-text-muted)}
 </style>

@@ -76,6 +76,7 @@ class GoalExecutionResolver:
         goal_ids: Mapping[str, str],
         validator: MultiGoalRoutePlanValidator,
         available_capability_ids: frozenset[str],
+        dependency_capability_ids: frozenset[str] | None = None,
         document_decision: GoalDocumentAuthorizationDecisionV1
         | GoalDocumentAuthorizationDecisionV2
         | None = None,
@@ -185,6 +186,9 @@ class GoalExecutionResolver:
                 capability_ids: tuple[str, ...] = ()
             elif (
                 unsupported_knowledge_intent
+                or dependency_capability_ids is not None
+                and bool(goal.depends_on_goal_ids)
+                and not required.issubset(dependency_capability_ids)
                 or goal.output_intent == "export"
                 or self._record_range_lookup_enabled
                 and goal.goal_type == "business.order.lookup"

@@ -68,19 +68,19 @@ header {
 header p {
   margin: 0 0 4px;
   color: var(--c-brand);
-  font-size: 11px;
-  font-weight: 800;
+  font-size: var(--text-caption);
+  font-weight: var(--weight-semibold);
   letter-spacing: 0.08em;
 }
 
 header h2 {
   margin: 0;
-  font-size: 18px;
+  font-size: var(--text-section);
 }
 
 header > span {
   color: var(--c-text-muted);
-  font-size: 12px;
+  font-size: var(--text-caption);
 }
 
 dl {
@@ -101,7 +101,7 @@ dl > div {
 
 dt {
   color: var(--c-text-sub);
-  font-size: 12px;
+  font-size: var(--text-caption);
 }
 
 dd {
@@ -112,7 +112,7 @@ dd {
 }
 
 dd strong {
-  font-size: 24px;
+  font-size: var(--text-title);
   line-height: 1.2;
   overflow-wrap: anywhere;
 }
@@ -120,7 +120,7 @@ dd strong {
 dd span,
 dl p {
   color: var(--c-text-muted);
-  font-size: 11px;
+  font-size: var(--text-caption);
 }
 
 dl p {

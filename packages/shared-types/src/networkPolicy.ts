@@ -142,6 +142,9 @@ export interface AnswerMethodAvailabilityV1 {
 }
 
 export interface AnswerModelOptionV1 {
+  provider_key?: string | null;
+  provider_display_name?: string | null;
+  logo_asset_id?: string | null;
   model_entry_id: string;
   display_name: string;
   model_id: string;

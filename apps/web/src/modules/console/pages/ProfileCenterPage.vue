@@ -671,7 +671,7 @@ function formatDateParts(date: Date, timeZone: string): string {
   background: linear-gradient(145deg, #dceee6, #f4f8f4);
   color: var(--console-primary-ink);
   font-size: 29px;
-  font-weight: 800;
+  font-weight: var(--weight-semibold);
 }
 
 h2,
@@ -689,7 +689,7 @@ h2 {
 
 h3 {
   margin-bottom: 16px;
-  font-size: 16px;
+  font-size: var(--text-chat);
 }
 
 .profile-copy dl {
@@ -701,12 +701,12 @@ h3 {
 
 dt {
   color: var(--console-text-muted);
-  font-size: 12px;
+  font-size: var(--text-caption);
 }
 
 dd {
   margin: 5px 0 0;
-  font-weight: 650;
+  font-weight: var(--weight-semibold);
 }
 
 .department-summary {
@@ -716,8 +716,8 @@ dd {
 
 .department-summary small {
   color: var(--console-text-muted);
-  font-size: 11px;
-  font-weight: 500;
+  font-size: var(--text-caption);
+  font-weight: var(--weight-medium);
 }
 
 .ok {
@@ -740,7 +740,7 @@ dd {
   background: #fff;
   color: var(--console-text-primary);
   padding: 0 14px;
-  font-weight: 650;
+  font-weight: var(--weight-semibold);
   line-height: 1;
   white-space: nowrap;
 }
@@ -799,20 +799,20 @@ dd {
 .form-hint {
   margin: 0;
   color: var(--console-text-muted);
-  font-size: 12px;
+  font-size: var(--text-caption);
   line-height: 1.55;
 }
 
 .form-ok {
   margin: 0;
   color: var(--console-success);
-  font-size: 13px;
+  font-size: var(--text-label);
 }
 
 .form-error {
   margin: 0;
   color: var(--console-danger);
-  font-size: 13px;
+  font-size: var(--text-label);
 }
 
 .switch-btn {
@@ -855,13 +855,13 @@ dd {
   align-items: center;
   gap: 8px;
   color: var(--console-text-primary);
-  font-size: 13px;
+  font-size: var(--text-label);
 }
 
 .session-list p {
   margin: 4px 0 0;
   color: var(--console-text-muted);
-  font-size: 12px;
+  font-size: var(--text-caption);
 }
 
 .session-list .ghost-btn {
@@ -872,7 +872,7 @@ dd {
 .session-empty {
   justify-content: center;
   color: var(--console-text-muted);
-  font-size: 13px;
+  font-size: var(--text-label);
 }
 
 .password-form {
@@ -917,7 +917,7 @@ label {
 
 label span {
   color: var(--console-text-secondary);
-  font-size: 13px;
+  font-size: var(--text-label);
 }
 
 input,
@@ -953,13 +953,13 @@ select {
 
 .setting-row strong {
   display: block;
-  font-size: 14px;
+  font-size: var(--text-body);
 }
 
 .setting-row p {
   margin: 5px 0 0;
   color: var(--console-text-secondary);
-  font-size: 12px;
+  font-size: var(--text-caption);
 }
 
 .switch {
@@ -1006,20 +1006,20 @@ select {
 .operation-summary {
   margin: 5px 0 0;
   color: var(--console-text-muted);
-  font-size: 12px;
+  font-size: var(--text-caption);
   line-height: 1.5;
 }
 
 .operation-card a {
   color: var(--console-primary-ink);
-  font-size: 13px;
+  font-size: var(--text-label);
   text-decoration: none;
 }
 
 table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 13px;
+  font-size: var(--text-label);
   table-layout: fixed;
 }
 
@@ -1071,7 +1071,7 @@ td {
   gap: 10px;
   margin-top: 14px;
   color: var(--console-text-muted);
-  font-size: 12px;
+  font-size: var(--text-caption);
 }
 
 @media (max-width: 1360px) {

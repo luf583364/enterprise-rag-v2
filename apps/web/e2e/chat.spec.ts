@@ -2,6 +2,104 @@ import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
 import type { OperationReviewV1 } from "../../../packages/shared-types/src/operation-review";
 import type { QueryLogRecord } from "../src/types/observability";
+import type { AnswerModelOptionV1 } from "../../../packages/shared-types/src/networkPolicy";
+
+async function mockClarificationTurns(page: Page, failureCode?: string) {
+  await mockConcurrentDialogue(page);
+  await page.addInitScript(({ failureCode }) => {
+    const originalFetch = window.fetch.bind(window);
+    const requests: { message: string; clarification_resume?: { pending_route_state_id: string } }[] = [];
+    Object.assign(window, { usabilityRequests: requests });
+    window.fetch = async (input, init) => {
+      if (typeof input !== 'string' || input !== '/api/chat') return originalFetch(input, init);
+      const request = JSON.parse(String(init?.body));
+      requests.push(request);
+      const turn = requests.length, id = `usability-${turn}`;
+      const events: { type: string; [key: string]: unknown }[] = [
+        { type: 'start', request_id: id, session_id: request.session_id, timestamp: new Date().toISOString() },
+        { type: 'context', dialogue_act: turn === 1 ? 'new_question' : 'clarify',
+          inherits_previous_turn: turn > 1, standalone_query: requests[0].message + (turn > 1 ? '；已补充：' + requests.slice(1).map(r => r.message).join('、') : '') },
+      ];
+      if (failureCode) {
+        events.push({ type: 'route', route: 'doc', reason: failureCode,
+          terminal_stage: failureCode === 'permission_denied' ? 'authorization' : 'execution',
+          flags: { route_plan_disposition: 'reject', reason_codes: [failureCode] } },
+        { type: 'error', code: failureCode, message: '当前请求未形成可交付结果。' });
+      } else if (turn < 3) {
+        events.push({ type: 'route', route: 'clarify', reason: 'ROUTE_PLAN_CLARIFY', flags: {},
+          clarification: { pending_route_state_id: `pending-${turn}`, resume_token: String(turn).repeat(32),
+            attempt: turn, max_attempts: 3, expires_at: '2099-01-01T00:00:00Z' } },
+        { type: 'answer_delta', content: turn === 1 ? '请补充订单/销售日期或时间范围。' : '已收到7月份，请补充年份。' });
+      } else {
+        events.push({ type: 'route', route: 'doc', reason: 'ROUTE_PLAN_READY', flags: {} },
+          { type: 'answer_delta', content: '以下为合成验收记录，条件为2026年7月，未访问真实资料。' },
+          { type: 'table', table_name: '合成订单记录',
+            columns: ['成交方式', '数量', '销售单价', '销售总额', '采购单价', '采购总额', '交期'],
+            rows: [['测试方式', '100', '10', '1000', '8', '800', '2026-08-01']] });
+      }
+      events.push({ type: 'done', request_id: id, latency_ms: 100 });
+      return new Response(events.map(event => `event: ${event.type}\ndata: ${JSON.stringify(event)}\n\n`).join(''),
+        { headers: { 'Content-Type': 'text/event-stream' } });
+    };
+  }, { failureCode });
+}
+
+for (const [width, grade] of [[1440, 'T03'], [390, 'PV20']] as const) {
+  test(`clarification keeps the current task and focuses the draft at ${width}px`, async ({ page }, testInfo) => {
+    await mockClarificationTurns(page);
+    await page.setViewportSize({ width, height: 1000 });
+    await page.goto('/dialogue');
+    const textarea = page.getByLabel('输入对话问题', { exact: true });
+    const query = `查询牌号 ${grade} 的订单/销售记录，输出成交方式、数量、销售单价、销售总额、采购单价、采购总额、交期。`;
+    await textarea.fill(query); await textarea.press('Enter');
+    const card = page.getByRole('region', { name: '补充查询条件' });
+    await expect(card).toContainText('等待你补充');
+    await card.getByText('查看当前问题', { exact: true }).click();
+    await expect(card).toContainText(query);
+    await textarea.fill('保留的草稿');
+    await card.getByRole('button', { name: '补充条件', exact: true }).click();
+    await expect(textarea).toBeFocused(); await expect(textarea).toHaveValue('保留的草稿');
+    expect(await page.evaluate(() => (window as unknown as { usabilityRequests: unknown[] }).usabilityRequests.length)).toBe(1);
+    await textarea.fill('7月份'); await textarea.press('Enter');
+    await expect(card).toContainText('等待你补充');
+    await expect(page.getByText('已收到7月份，请补充年份。', { exact: true })).toBeVisible();
+    await card.getByText('查看当前问题', { exact: true }).click();
+    await expect(card).toContainText(query);
+    await expect(card).toContainText('7月份');
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    await card.getByRole('button', { name: '补充条件', exact: true }).scrollIntoViewIfNeeded();
+    await expect(card.getByRole('button', { name: '补充条件', exact: true })).toBeInViewport();
+    await page.screenshot({ path: testInfo.outputPath('clarification.png') });
+    await textarea.fill('2026年'); await textarea.press('Enter');
+    await expect(card).toHaveCount(0);
+    await expect(page.getByRole('table')).toBeVisible();
+    await expect(page.getByRole('columnheader')).toHaveCount(7);
+    const requests = await page.evaluate(() => (window as unknown as { usabilityRequests: { message: string; clarification_resume?: { pending_route_state_id: string } }[] }).usabilityRequests);
+    expect(requests.map(item => item.message)).toEqual([query, '7月份', '2026年']);
+    expect(requests.map(item => item.clarification_resume?.pending_route_state_id)).toEqual([undefined, 'pending-1', 'pending-2']);
+    await page.screenshot({ path: testInfo.outputPath('result.png') });
+  });
+}
+
+for (const [code, expected] of [
+  ['RECORD_ORDER_DATE_FIELD_MISSING', '资料缺少订单/销售日期'],
+  ['permission_denied', '当前账号权限不足'],
+  ['UNKNOWN_TEST_FAILURE', '本次处理未完成'],
+]) {
+  test(`a ${code} failure explains the next step without automatic retry`, async ({ page }, testInfo) => {
+    await mockClarificationTurns(page, code);
+    await page.goto('/dialogue');
+    const textarea = page.getByLabel('输入对话问题', { exact: true });
+    await textarea.fill('查询2026年7月牌号T03的订单记录'); await textarea.press('Enter');
+    const guidance = page.locator('.message__failure-help');
+    await expect(guidance).toContainText(expected);
+    await textarea.fill('尚未发送的新草稿');
+    await guidance.getByRole('button', { name: '返回输入框', exact: true }).click();
+    await expect(textarea).toBeFocused(); await expect(textarea).toHaveValue('尚未发送的新草稿');
+    expect(await page.evaluate(() => (window as unknown as { usabilityRequests: unknown[] }).usabilityRequests.length)).toBe(1);
+    await page.screenshot({ path: testInfo.outputPath('recovery.png') });
+  });
+}
 
 async function mockAuthenticatedUser(page: Page): Promise<void> {
   await page.addInitScript(() => {
@@ -70,6 +168,223 @@ async function mockAuthenticatedUser(page: Page): Promise<void> {
     });
   });
 }
+
+test("conversation directory keeps fixed dimensions and scrolls its questions internally", async ({ page }) => {
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await mockAuthenticatedUser(page);
+  let questionCount = 1;
+  await page.route("**/api/sessions/session-e2e/messages", route => route.fulfill({ json:
+    Array.from({ length: questionCount }, (_, index) => ({
+      message_id: `question-${index}`, session_id: "session-e2e", role: "user",
+      content: `问题 ${index + 1}：请介绍样本资料，并完整保留查询主体、时间范围、数量及来源信息。`,
+      citations: [], request_id: null, ordinal: index + 1, session_revision: index + 1,
+      idempotent_replay: false, delivery_status: "complete", error_code: null,
+      created_at: "2026-10-16T00:00:00Z",
+    })),
+  }));
+  const directory = page.getByRole("complementary", { name: "对话目录", exact: true });
+  for (const count of [1, 4, 32]) {
+    questionCount = count;
+    await page.goto("/dialogue");
+    await page.getByText("测试会话", { exact: true }).first().click();
+    await expect(page.locator(".directory-toggle")).toHaveAttribute("aria-expanded", "false");
+    await expect(directory).toHaveCount(0);
+    await page.locator(".directory-toggle").click();
+    await expect(directory.locator(".conversation-navigator__entry")).toHaveCount(count);
+    const bounds = await directory.boundingBox();
+    expect(bounds!.width).toBe(304);
+    expect(bounds!.height).toBe(392);
+  }
+  const list = directory.locator(".conversation-navigator__list");
+  expect(await list.evaluate(el => el.scrollHeight > el.clientHeight)).toBe(true);
+  const middle = directory.locator(".conversation-navigator__entry").nth(16);
+  await expect(middle).toHaveAttribute("title", "问题 17：请介绍样本资料，并完整保留查询主体、时间范围、数量及来源信息。");
+  await middle.click();
+  await expect(middle).toHaveAttribute("aria-current", "location");
+  await expect(directory.locator(".conversation-navigator__footer")).toContainText("当前阅读 17 / 32");
+  await page.keyboard.press("Escape");
+  await expect(directory).toHaveCount(0);
+  await expect(page.locator(".directory-toggle")).toBeFocused();
+  await page.locator(".directory-toggle").click();
+  await expect(directory).toBeVisible();
+  await page.setViewportSize({ width: 390, height: 900 });
+  const mobile = await directory.boundingBox();
+  expect(mobile!.x).toBeGreaterThanOrEqual(0);
+  expect(mobile!.x + mobile!.width).toBeLessThanOrEqual(390);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  const close = directory.getByRole("button", { name: "收起对话目录" });
+  const closeBounds = await close.boundingBox();
+  expect(closeBounds!.width).toBeGreaterThanOrEqual(44);
+  expect(closeBounds!.height).toBeGreaterThanOrEqual(44);
+  await close.click();
+  await expect(page.locator(".directory-toggle")).toBeFocused();
+});
+
+test("chat prose, lists, formulas and governed summaries share the message reading column", async ({ page }, testInfo) => {
+  await mockAuthenticatedUser(page);
+  const copy = "这是用于阅读列验收的合成资料。介绍正文与列表、公式应跟随同一消息列，避免首段很窄、后续内容突然变宽。".repeat(4);
+  const binding = { claim_ids: [], data_view_ids: [], comparison_matrix_ids: [], calculation_ids: [], limitation_ids: [], evidence_ids: [] };
+  await page.route("**/api/sessions/session-e2e/messages", route => route.fulfill({ json: [
+    {
+      message_id: "reading-markdown", role: "assistant", structured_result: null,
+      content: `## 介绍示例\n\n${copy}\n\n$$ e^{ix}=\\cos(x)+i\\sin(x) $$\n\n- ${copy}\n\n> ${copy}`,
+    },
+    {
+      message_id: "reading-governed", role: "assistant", content: copy,
+      structured_result: { version: "message-structured-result.v2", answer_view_model: {
+        schema_version: "answer-view-model.v1", view_model_id: "reading-fixture",
+        delivery_plan_ref: { artifact_id: "fixture-plan", revision: 1, artifact_hash: "sha256:fixture" },
+        request_id: "fixture-request", trace_id: "fixture-trace", status: "ready", locale: "zh-CN", timezone: "Asia/Shanghai",
+        data_as_of: null, citations: [], artifacts: [], capabilities: [], reason_codes: [],
+        created_at: "2026-10-16T00:00:00Z", content_hash: "sha256:fixture",
+        blocks: [
+          { block_id: "summary", kind: "summary", order: 1, binding, citation_ids: [], visibility: "primary", headline: "资料介绍（合成数据）", body: copy },
+          { block_id: "findings", kind: "key_findings", order: 2, binding, citation_ids: [], visibility: "primary", items: [
+            { finding_id: "finding", claim_id: "fixture-claim", text: copy, statement_kind: "fact", evidence_ids: [], citation_ids: [] },
+          ] },
+        ],
+      } },
+    },
+  ].map((message, index) => ({
+    ...message, session_id: "session-e2e", citations: [], request_id: null,
+    ordinal: index + 1, session_revision: index + 1, idempotent_replay: false,
+    delivery_status: "complete", error_code: null, created_at: "2026-10-16T00:00:00Z",
+  })) }));
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  await page.goto("/dialogue");
+  await page.getByText("测试会话", { exact: true }).first().click();
+  await expect(page.locator(".message--assistant")).toHaveCount(2);
+  await expect(page.locator(".katex")).toHaveCount(1);
+  await page.evaluate(() => document.fonts.ready);
+  for (const width of [1440, 1680, 1920, 2560, 3840]) {
+    await page.setViewportSize({ width, height: 1080 });
+    const geometry = await page.evaluate(() => {
+      const markdown = document.querySelector(".message--assistant .safe-markdown")!;
+      const right = markdown.getBoundingClientRect().right;
+      const contentEdges = [...markdown.children].map(el => Math.abs(right - el.getBoundingClientRect().right));
+      const narrativeEdges = [...document.querySelectorAll(".summary-copy,.finding-copy")].map(el => {
+        const parent = el.parentElement!, style = getComputedStyle(parent);
+        return Math.abs(parent.getBoundingClientRect().right - parseFloat(style.paddingRight)
+          - parseFloat(style.borderRightWidth) - el.getBoundingClientRect().right);
+      });
+      const messages = [...document.querySelectorAll(".message--assistant")].map(el => el.getBoundingClientRect().width);
+      const list = document.querySelector(".message-list")!.getBoundingClientRect();
+      const composer = document.querySelector(".dialogue-composer .composer-card")!.getBoundingClientRect();
+      return { contentEdges, narrativeEdges, messages, listWidth: list.width,
+        composerEdges: [Math.abs(list.left - composer.left), Math.abs(list.right - composer.right)],
+        overflow: document.documentElement.scrollWidth - innerWidth };
+    });
+    expect(geometry.contentEdges).toHaveLength(5);
+    expect(geometry.narrativeEdges).toHaveLength(2);
+    for (const delta of [...geometry.contentEdges, ...geometry.narrativeEdges, ...geometry.composerEdges]) expect(delta, JSON.stringify({ width, ...geometry })).toBeLessThan(1);
+    expect(Math.abs(geometry.messages[0] - geometry.messages[1])).toBeLessThan(1);
+    expect(geometry.listWidth).toBeLessThanOrEqual(1080);
+    expect(geometry.overflow).toBeLessThanOrEqual(1);
+    if (width === 1920) await page.screenshot({ path: testInfo.outputPath("chat-reading-column.png") });
+  }
+});
+
+test("screenshots and pasted images remain on the user message after transcript reload", async ({ page }, testInfo) => {
+  await mockConcurrentDialogue(page);
+  const items: { attachment_ref: string; file_name: string; content_type: string; size_bytes: number; source_type: string; created_at: string }[] = [];
+  let history: unknown[] = [];
+  const images = new Map<string, Buffer>();
+  let denyContent = false;
+  await page.route("**/api/chat/attachments**", async route => {
+    const url = new URL(route.request().url());
+    if (url.pathname.endsWith("/capability")) return route.fulfill({ json: { mode: "sync_v1" } });
+    if (url.pathname.endsWith("/content")) return denyContent
+      ? route.fulfill({ status: 403, json: { detail: "Attachment unavailable" } })
+      : route.fulfill({ contentType: "image/png", body: images.get(url.pathname.split("/").at(-2)!)! });
+    if (route.request().method() === "POST") {
+      const multipart = route.request().postDataBuffer()!;
+      const start = multipart.indexOf("\r\n\r\n", multipart.indexOf('name="file"')) + 4;
+      const bytes = multipart.subarray(start, multipart.indexOf("\r\n--", start));
+      expect([...bytes.subarray(0, 8)]).toEqual([137, 80, 78, 71, 13, 10, 26, 10]);
+      const item = { attachment_ref: `att-image-${items.length + 1}`, file_name: `截图-${items.length + 1}.png`,
+        content_type: "image/png", size_bytes: bytes.length, source_type: "image", created_at: "2026-10-16T00:00:00Z" };
+      images.set(item.attachment_ref, bytes);
+      items.push(item);
+      return route.fulfill({ json: { ...item, status: "ready", content_truncated: false } });
+    }
+    return route.fulfill({ json: url.searchParams.get("session_id") === "A" ? items : [] });
+  });
+  await page.route("**/api/sessions/A/messages", route => route.fulfill({ json: history }));
+  await page.addInitScript(() => {
+    const state = { stopped: 0, mode: "success", resolve: null as null | ((stream: MediaStream) => void), stream: null as MediaStream | null };
+    Object.assign(window, { screenshotTest: state });
+    navigator.mediaDevices.getDisplayMedia = async () => {
+      if (state.mode === "cancel") throw new DOMException("Cancelled", "NotAllowedError");
+      const canvas = document.createElement("canvas"); canvas.width = 640; canvas.height = 360;
+      const context = canvas.getContext("2d")!; context.fillStyle = "#e7f2ed"; context.fillRect(0, 0, 640, 360);
+      context.fillStyle = "#285b49"; context.font = "28px sans-serif"; context.fillText("Screenshot UI test", 48, 80);
+      const stream = canvas.captureStream(1); state.stream = stream;
+      for (const track of stream.getTracks()) { const stop = track.stop.bind(track); track.stop = () => { state.stopped++; stop(); }; }
+      return state.mode === "pending" ? new Promise<MediaStream>(resolve => { state.resolve = resolve; }) : stream;
+    };
+  });
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  await page.goto("/dialogue");
+  await page.getByText("会话 A", { exact: true }).first().click();
+  const input = page.getByLabel("输入对话问题", { exact: true });
+  await page.getByRole("button", { name: "截图", exact: true }).click();
+  await expect(page.locator(".attachment-thumbnail")).toHaveCount(1);
+  expect(await page.evaluate(() => (window as unknown as { screenshotTest: { stopped: number } }).screenshotTest.stopped)).toBe(1);
+  const pasteImage = () => input.evaluate(async element => {
+    const canvas = document.createElement("canvas"); canvas.width = 160; canvas.height = 100;
+    const context = canvas.getContext("2d")!; context.fillStyle = "#e5eaf3"; context.fillRect(0, 0, 160, 100);
+    context.fillStyle = "#46566e"; context.font = "14px sans-serif"; context.fillText("Pasted screenshot", 12, 52);
+    const blob = await new Promise<Blob>(resolve => canvas.toBlob(blob => resolve(blob!), "image/png"));
+    const clipboard = new DataTransfer(); clipboard.items.add(new File([blob], "系统截图.png", { type: "image/png" }));
+    element.dispatchEvent(new ClipboardEvent("paste", { bubbles: true, cancelable: true, clipboardData: clipboard }));
+  });
+  await pasteImage();
+  await expect(page.locator(".attachment-thumbnail")).toHaveCount(2);
+  await pasteImage();
+  await expect(page.locator(".attachment-thumbnail")).toHaveCount(3);
+  await page.getByRole("button", { name: "移除附件 截图-3.png", exact: true }).click();
+  await expect(page.locator(".attachment-thumbnail")).toHaveCount(2);
+  await expect(page.locator(".attachment-card.is-ready")).toHaveCount(2);
+  await input.fill("请查看这两张截图");
+  await page.locator(".send-btn").click();
+  const thumbnails = page.locator(".message--user .message-image img");
+  await expect(thumbnails).toHaveCount(2);
+  await page.evaluate(() => (window as unknown as { finishDialogueTestStream(id: string): void }).finishDialogueTestStream("A"));
+  await expect(page.locator(".message--assistant").last()).toContainText("A 完成");
+  const refs = await page.evaluate(() => (window as unknown as { dialogueTestRequests: { attachment_refs: string[] }[] }).dialogueTestRequests[0].attachment_refs);
+  expect(refs).toEqual(["att-image-1", "att-image-2"]);
+  history = [{ message_id: "image-question", session_id: "A", role: "user", content: "请查看这两张截图", citations: [],
+    structured_result: { version: "message-structured-result.v1", blocks: [{ kind: "attachments", payload: { attachment_refs: refs } }] },
+    request_id: "request-A", delivery_status: "complete", created_at: "2026-10-16T00:00:00Z" }];
+  await page.reload();
+  await page.getByText("会话 A", { exact: true }).first().click();
+  await expect(thumbnails).toHaveCount(2);
+  await page.getByRole("button", { name: "预览图片 截图-1.png", exact: true }).click();
+  await expect(page.getByRole("dialog", { name: "图片预览" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog", { name: "图片预览" })).not.toBeVisible();
+  await expect(page.getByRole("button", { name: "预览图片 截图-1.png", exact: true })).toBeFocused();
+  await page.screenshot({ path: testInfo.outputPath("screenshots-restored.png") });
+  denyContent = true;
+  await page.reload();
+  await page.getByText("会话 A", { exact: true }).first().click();
+  await expect(page.getByText("图片不可用", { exact: true })).toHaveCount(2);
+  await expect(thumbnails).toHaveCount(0);
+  await page.evaluate(() => { (window as unknown as { screenshotTest: { mode: string } }).screenshotTest.mode = "cancel"; });
+  await page.getByRole("button", { name: "截图", exact: true }).click();
+  expect(items).toHaveLength(3);
+  await expect(page.locator(".attachment-thumbnail")).toHaveCount(0);
+  await page.evaluate(() => { (window as unknown as { screenshotTest: { mode: string } }).screenshotTest.mode = "pending"; });
+  await page.getByRole("button", { name: "截图", exact: true }).click();
+  await page.getByText("会话 B", { exact: true }).first().click();
+  await page.evaluate(() => {
+    const state = (window as unknown as { screenshotTest: { resolve(stream: MediaStream): void; stream: MediaStream } }).screenshotTest;
+    state.resolve(state.stream);
+  });
+  await expect(page.locator(".attachment-thumbnail,.message-image")).toHaveCount(0);
+  expect(items).toHaveLength(3);
+});
 
 test("unauthenticated users land on the secure workspace sign-in", async ({ page }) => {
   await page.goto("/");
@@ -235,7 +550,10 @@ test("dialogue buffers editable text and dispatches it in its original session",
     const queuedBounds = await queued.boundingBox();
     const cardBounds = await card.boundingBox();
     expect(queuedBounds!.y + queuedBounds!.height).toBeLessThan(cardBounds!.y);
-    expect(Math.abs(queuedBounds!.x - cardBounds!.x)).toBeLessThan(1);
+    await expect.poll(async () => {
+      const [queuedRect, cardRect] = await Promise.all([queued.boundingBox(), card.boundingBox()]);
+      return Math.abs(queuedRect!.x - cardRect!.x);
+    }, { message: `queued composer alignment at ${width}px after resizing` }).toBeLessThan(1);
     expect(queuedBounds!.height).toBeLessThan(60);
     await expect(queued.getByRole("button", { name: "删除待发送提问 1" })).toBeInViewport();
   }
@@ -346,7 +664,7 @@ test("knowledge-only HR users see personalized guidance without sales claims", a
 
 async function mockGovernedAnswerModelBinding(
   page: Page,
-  models: { model_entry_id: string; display_name: string; model_id: string; is_default: boolean }[],
+  models: AnswerModelOptionV1[],
 ): Promise<{ expected_binding_revision: number; network_preference: { answer_model_entry_id?: string } }[]> {
   const writes: { expected_binding_revision: number; network_preference: { answer_model_entry_id?: string } }[] = [];
   await page.route("**/api/model-access/v1/availability**", async (route) => {
@@ -399,21 +717,21 @@ test("shared dropdown renders governed answer models and supports keyboard selec
   ]);
   await page.goto("/dialogue");
   await expect.poll(() => writes.length).toBe(1);
-  const modelPicker = page.getByRole("combobox", { name: "回答模型" });
+  const modelPicker = page.getByRole("button", { name: "回答模型", exact: true });
   await expect(modelPicker).toHaveText(/Model A/);
   await modelPicker.click();
-  const selectedOption = page.getByRole("option", { name: "Model A" });
-  await expect(selectedOption).toHaveAttribute("aria-selected", "true");
-  await expect(selectedOption.locator("svg")).toBeVisible();
+  const selectedOption = page.getByRole("menuitemradio", { name: /Model A/ });
+  await expect(selectedOption).toHaveAttribute("aria-checked", "true");
+  await expect(selectedOption.locator("svg").first()).toBeVisible();
   await page.keyboard.press("ArrowDown");
   await page.keyboard.press("Enter");
   await expect.poll(() => writes.length).toBe(2);
   expect(writes[1].network_preference.answer_model_entry_id).toBe("model-b");
   await expect(modelPicker).toHaveText(/Model B/);
-  await expect(page.getByRole("listbox", { name: "回答模型" })).toHaveCount(0);
+  await expect(page.getByRole("menu", { name: "选择回答模型" })).toHaveCount(0);
 });
 
-test("answer method menu keeps the dialogue composer to three simple controls", async ({ page }) => {
+test("answer method stays independent and a single published model remains visible", async ({ page }, testInfo) => {
   await mockAuthenticatedUser(page);
   const writes = await mockGovernedAnswerModelBinding(page, [
     { model_entry_id: "model-a", display_name: "glm-5.1", model_id: "glm-5.1", is_default: true },
@@ -425,7 +743,7 @@ test("answer method menu keeps the dialogue composer to three simple controls", 
   const methodPicker = composer.locator(".answer-method-picker > summary");
   await expect(composer.locator(".paperclip-btn, .answer-method-picker, .send-btn")).toHaveCount(3);
   await expect(composer.locator(".attachment-actions")).toHaveCount(0);
-  await expect(composer.getByRole("combobox", { name: "回答模型" })).toHaveCount(0);
+  await expect(composer.getByRole("button", { name: "回答模型", exact: true })).toHaveText(/glm-5.1/);
   const uploadButton = composer.getByRole("button", { name: "上传图片或文件" });
   await expect(composer.getByLabel("输入对话问题", { exact: true })).toBeEnabled();
   await expect(uploadButton).toBeVisible();
@@ -444,9 +762,69 @@ test("answer method menu keeps the dialogue composer to three simple controls", 
   await expect(menu.getByRole("button", { name: /联网搜索/ })).toBeDisabled();
   await expect(menu.getByText("模型由管理员配置，按任务自动选择。", { exact: true })).toBeVisible();
   await page.screenshot({
-    path: "../../docs/design/previews/model-access-2026-09-14/08-chat-answer-method-live.png",
+    path: testInfo.outputPath('answer-method.png'),
     animations: "disabled",
   });
+});
+
+test("model menu searches, returns focus, and fits mobile without exposing administration", async ({ page }, testInfo) => {
+  await mockAuthenticatedUser(page);
+  const writes = await mockGovernedAnswerModelBinding(page, Array.from({ length: 6 }, (_, index) => ({
+    model_entry_id: `model-${index}`, model_id: `test-${index}`, display_name: `测试模型 ${index}`,
+    is_default: index === 0, provider_key: 'glm', provider_display_name: '测试模型服务',
+    logo_asset_id: index === 0 ? 'a'.repeat(32) : null,
+  })));
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await page.route('**/api/sessions/session-e2e/messages', route => route.fulfill({ json: [
+    { message_id: 'question-preview', session_id: 'session-e2e', role: 'user', content: '请说明模型服务接入后的使用方式。', citations: [], request_id: null, ordinal: 1, session_revision: 1, idempotent_replay: false, delivery_status: 'complete', error_code: null, created_at: '2026-10-16T00:00:00Z' },
+    { message_id: 'answer-preview', session_id: 'session-e2e', role: 'assistant', content: '选择回答方式后，可以在输入框右下角查看当前模型。切换模型会从下一次发送开始生效。\n\n模型连接、测试和发布由管理员管理，当前对话仍遵守既有的资料授权范围。', citations: [], request_id: null, ordinal: 2, session_revision: 2, idempotent_replay: false, delivery_status: 'complete', error_code: null, created_at: '2026-10-16T00:00:01Z' },
+  ] }));
+  await page.goto('/dialogue');
+  await expect.poll(() => writes.length).toBe(1);
+  const picker = page.getByRole('button', { name: '回答模型', exact: true });
+  await expect(picker.locator('img')).toHaveCount(0); // Missing uploaded image uses the neutral fallback.
+  await picker.click();
+  await expect(page.getByRole('textbox', { name: '搜索模型' })).toBeFocused();
+  await page.getByRole('textbox', { name: '搜索模型' }).fill('不存在的型号');
+  await expect(page.getByText('没有匹配的模型', { exact: true })).toBeVisible();
+  await page.getByRole('textbox', { name: '搜索模型' }).fill('测试模型 4');
+  await expect(page.getByRole('menuitemradio')).toHaveCount(1);
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('Enter');
+  await expect.poll(() => writes.length).toBe(2);
+  expect(writes[1].network_preference.answer_model_entry_id).toBe('model-4');
+  await expect(picker).toBeFocused();
+  await picker.click();
+  await expect(page.getByRole('link', { name: '管理模型' })).toHaveCount(0);
+  await page.screenshot({ path: testInfo.outputPath('dialogue-model-menu.png') });
+  await page.keyboard.press('Escape');
+  await expect(picker).toBeFocused();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await picker.click();
+  const menu = page.locator('.answer-model-menu');
+  const bounds = await menu.boundingBox();
+  expect(bounds!.x).toBeGreaterThanOrEqual(0);
+  expect(bounds!.x + bounds!.width).toBeLessThanOrEqual(390);
+  expect(bounds!.y).toBeGreaterThanOrEqual(0);
+  await page.screenshot({ path: testInfo.outputPath('mobile-model-menu.png') });
+});
+
+test("model menu Tab navigation reaches the authorized settings link", async ({ page }) => {
+  await mockAuthenticatedUser(page);
+  await page.route('**/api/auth/me/access-context', route => route.fulfill({ json: {
+    user_id: 'user-e2e', status: 'ACTIVE', roles: ['super_admin'],
+    capabilities: ['knowledge.query.execute', 'knowledge.kb.read', 'model_access.read'], authorization_revision: 1,
+  } }));
+  await mockGovernedAnswerModelBinding(page, [{ model_entry_id: 'only', model_id: 'only', display_name: '唯一模型', is_default: true }]);
+  await page.goto('/dialogue');
+  const picker = page.getByRole('button', { name: '回答模型', exact: true });
+  await expect(picker).toBeEnabled();
+  await picker.click();
+  await expect(page.getByRole('menuitemradio')).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(page.getByRole('link', { name: '管理模型' })).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(picker).toBeFocused();
 });
 
 test("workspace identity actions stay in the shared shell across home and console", async ({ page }) => {
@@ -478,7 +856,8 @@ test("workspace identity actions stay in the shared shell across home and consol
 
   await expect(page.getByRole("heading", { name: "总览" })).toBeVisible();
   await expect(topbar).toHaveCount(1);
-  await expect(topbar.getByRole("button", { name: /测试用户/ })).toBeVisible();
+  await expect(topbar.getByRole("button", { name: /测试用户/ })).toHaveCount(0);
+  await expect(sidebar.getByRole("link", { name: /测试用户/ })).toHaveAttribute("href", "/admin/profile");
   await expect(sidebar.getByRole("button", { name: "退出登录" })).toBeVisible();
   await expect(page.locator(".ai-console .main > header.topbar")).toHaveCount(0);
 });

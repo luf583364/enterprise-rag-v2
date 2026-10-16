@@ -12,6 +12,7 @@ from app.api.auth import (
     get_identity_service,
     require_capability,
     require_authenticated,
+    require_trusted_origin,
 )
 from app.application.effective_capability_service import AuthorizationContext
 from app.application.identity_service import (
@@ -91,6 +92,7 @@ def login(
     service: IdentityService = Depends(get_identity_service),
     settings: Settings = Depends(get_settings),
 ) -> LoginResponse:
+    require_trusted_origin(request, settings)
     ip_address = _client_ip(request)
     try:
         result = service.login(payload.username, payload.password)
@@ -289,8 +291,15 @@ def logout(
     service: IdentityService = Depends(get_identity_service),
     settings: Settings = Depends(get_settings),
 ) -> MessageResponse:
+    require_trusted_origin(request, settings)
     service.logout(request.cookies.get(settings.auth_cookie_name))
-    response.delete_cookie(settings.auth_cookie_name, path="/", samesite="lax")
+    response.delete_cookie(
+        settings.auth_cookie_name,
+        path="/",
+        samesite="lax",
+        secure=settings.auth_cookie_secure,
+        httponly=True,
+    )
     return MessageResponse(detail="signed out")
 
 

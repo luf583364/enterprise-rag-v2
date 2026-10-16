@@ -2,6 +2,12 @@ const { contextBridge, ipcRenderer } = require("electron");
 
 const allowedActions = new Set(["check", "restart"]);
 
+if (process.isMainFrame && globalThis.location?.origin === "http://127.0.0.1:5173") {
+  contextBridge.exposeInMainWorld("dheScreenCapture", Object.freeze({
+    capture: () => ipcRenderer.invoke("desktop:capture-screenshot"),
+  }));
+}
+
 if (process.isMainFrame && globalThis.location?.protocol === "file:") {
   contextBridge.exposeInMainWorld(
     "dheDesktop",

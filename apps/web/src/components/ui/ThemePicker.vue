@@ -113,7 +113,7 @@ onBeforeUnmount(() => document.removeEventListener("pointerdown", onDocumentPoin
   display: inline-flex; align-items: center; justify-content: center; gap: 7px;
   min-height: 34px; padding: 6px 12px; border: 1px solid var(--c-border);
   border-radius: var(--r-lg); background: var(--c-brand-soft); color: var(--c-brand-deep);
-  font-size: 12px; font-weight: 650;
+  font-size: var(--text-caption); font-weight: var(--weight-semibold);
 }
 .theme-picker__trigger:hover { border-color: var(--c-border-strong); background: var(--c-surface-hover); }
 .theme-picker__panel {
@@ -122,7 +122,7 @@ onBeforeUnmount(() => document.removeEventListener("pointerdown", onDocumentPoin
   border: 1px solid var(--c-border); border-radius: 18px;
   background: var(--c-surface); color: var(--c-text); box-shadow: var(--sh-3);
 }
-.theme-picker__title { margin: 2px 7px 10px; font-size: 13px; font-weight: 700; }
+.theme-picker__title { margin: 2px 7px 10px; font-size: var(--text-label); font-weight: var(--weight-semibold); }
 .theme-picker__option {
   display: flex; align-items: center; gap: 10px; width: 100%; min-height: 50px;
   padding: 7px; border: 1px solid transparent; border-radius: 9px;
@@ -136,7 +136,7 @@ onBeforeUnmount(() => document.removeEventListener("pointerdown", onDocumentPoin
   border-radius: 7px; background: var(--c-surface);
 }
 .theme-picker__swatches > span { width: 24px; height: 28px; border-radius: 3px; }
-.theme-picker__name { flex: 1; font-size: 12px; font-weight: 600; white-space: nowrap; }
-.theme-picker__default { padding: 2px 5px; border-radius: 4px; background: var(--c-surface); color: var(--c-text-sub); font-size: 10px; }
-.theme-picker__note { margin: 10px 0 2px; padding-top: 10px; border-top: 1px solid var(--c-border); color: var(--c-text-sub); text-align: center; font-size: 11px; line-height: 1.7; }
+.theme-picker__name { flex: 1; font-size: var(--text-caption); font-weight: var(--weight-semibold); white-space: nowrap; }
+.theme-picker__default { padding: 2px 5px; border-radius: 4px; background: var(--c-surface); color: var(--c-text-sub); font-size: var(--text-caption); }
+.theme-picker__note { margin: 10px 0 2px; padding-top: 10px; border-top: 1px solid var(--c-border); color: var(--c-text-sub); text-align: center; font-size: var(--text-caption); line-height: 1.7; }
 </style>

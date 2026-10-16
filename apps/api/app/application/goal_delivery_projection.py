@@ -354,6 +354,10 @@ def render_goal_delivery_text(
         item.citation_id: index for index, item in enumerate(projection.citation_catalog, 1)
     }
     if all(type(entry) is GoalDeliveryEntryV3 and entry.subject_results for entry in projection.entries):
+        if _single_subject_narrative(projection.entries):
+            entry = projection.entries[0]
+            title = " ".join(entry.standalone_query.splitlines())
+            return f"### {title}\n\n" + _render_subject_narrative(entry, citation_numbers)
         verified = sum(subject.outcome == "verified" for entry in projection.entries for subject in entry.subject_results)
         missing = sum(subject.outcome == "insufficient" for entry in projection.entries for subject in entry.subject_results)
         summary = f"已找到 {verified} 项有资料支持的答案"
@@ -376,7 +380,11 @@ def unmapped_requirement_message(reason: str) -> str:
     }.get(reason, "该需求的能力尚未就绪")
 
 
-RECORD_QUERY_MESSAGES = {
+GOAL_FAILURE_MESSAGES = {
+    "RETRIEVAL_BACKEND_UNAVAILABLE": "知识检索服务暂时不可用，未取得可核验证据，请稍后重试",
+    "RETRIEVAL_TIMEOUT": "知识检索超时，未取得可核验证据，请稍后重试",
+    "RETRIEVAL_READ_FAILURE": "知识资料读取失败，未取得可核验证据，请联系管理员检查资料索引",
+    "TOOL_TIMEOUT": "本次工具调用超时，未取得可核验证据，请稍后重试",
     "RECORD_DATABASE_RANGE_UNAVAILABLE": "当前数据库查询能力尚未配置牌号与订单/销售日期的联合筛选，无法执行该范围明细查询",
     "RECORD_ORDER_DATE_FIELD_MISSING": "资料缺少订单/销售日期字段，无法按该时间范围筛选；请补充带该日期的资料",
     "RECORD_ORDER_DATE_FIELD_AMBIGUOUS": "资料存在多个订单/销售日期字段，请先确认使用的业务日期口径",
@@ -398,7 +406,8 @@ def render_goal_delivery_entry(
     title = entry.standalone_query.replace("\n", " ").strip()
     lines = [f"### {entry.ordinal}. {title}"]
     if type(entry) is GoalDeliveryEntryV3 and entry.subject_results:
-        lines.extend(["", _render_subject_table((entry,), citation_numbers)])
+        lines.extend(["", _render_subject_narrative(entry, citation_numbers)
+                      if _single_subject_narrative((entry,)) else _render_subject_table((entry,), citation_numbers)])
     elif entry.outcome == "ready":
         from app.domain.evidence.freshness import DOCUMENT_CONTENT_DATE_UNREVIEWED
 
@@ -412,7 +421,7 @@ def render_goal_delivery_entry(
             references = "".join(f"〔{citation_numbers[item]}〕" for item in claim.citation_ids)
             lines.append(f"- {claim.text}{references}")
     else:
-        reason = next((RECORD_QUERY_MESSAGES[code] for code in entry.reason_codes if code in RECORD_QUERY_MESSAGES), None) or (
+        reason = next((GOAL_FAILURE_MESSAGES[code] for code in entry.reason_codes if code in GOAL_FAILURE_MESSAGES), None) or (
             unmapped_requirement_message(entry.reason_codes[0])
             if entry.outcome == "unsupported"
             else (
@@ -460,12 +469,37 @@ def render_goal_delivery_entry(
     return "\n".join(lines)
 
 
+def _single_subject_narrative(entries: tuple[GoalDeliveryEntryV3, ...]) -> bool:
+    return len(entries) == 1 and len(entries[0].subject_results) == 1 and entries[0].output_intent != "comparison"
+
+
+def _subject_limitation(entry: GoalDeliveryEntryV3, *, insufficient: bool) -> str:
+    from app.domain.evidence.freshness import DOCUMENT_CONTENT_DATE_UNREVIEWED
+
+    if insufficient:
+        return "现有获准资料不足以证明该主体所问事实，请补充相关文档；暂无可核验的适用时间。"
+    if DOCUMENT_CONTENT_DATE_UNREVIEWED in entry.limitation_codes:
+        return "业务日期未审核：仅描述所引文档内容，不代表当前状态或政策有效性。"
+    return "时间范围以所引资料明确记载为限；未记载的时间不作推定。"
+
+
+def _render_subject_narrative(entry: GoalDeliveryEntryV3, citation_numbers: dict[str, int]) -> str:
+    subject = entry.subject_results[0]
+    by_id = {claim.claim_id: claim for claim in entry.claims}
+    lines = [
+        by_id[cid].text + "".join(f"〔{citation_numbers[item]}〕" for item in by_id[cid].citation_ids)
+        for cid in subject.verified_claim_ids
+    ]
+    if not lines:
+        lines.append(f"{subject.display_label}：暂无可核验答案。")
+    lines.append("> " + _subject_limitation(entry, insufficient=subject.outcome == "insufficient"))
+    return "\n\n".join(lines)
+
+
 def _render_subject_table(
     entries: tuple[GoalDeliveryEntryV3, ...], citation_numbers: dict[str, int], *, include_query: bool = False,
 ) -> str:
     """Compare approved results without merging their query or citation identities."""
-    from app.domain.evidence.freshness import DOCUMENT_CONTENT_DATE_UNREVIEWED
-
     first_column = "查询事项" if include_query else "查询主体"
     lines = [f"| {first_column} | 核验结果 | 资料与时间限制 |", "| --- | --- | --- |"]
     for entry in entries:
@@ -477,17 +511,12 @@ def _render_subject_table(
                 label = query if len(entry.subject_results) == 1 and label in query else f"{label}：{query}"
             if subject.outcome == "insufficient":
                 answer = "暂无可核验答案"
-                status = "现有获准资料不足以证明该主体所问事实，请补充相关文档；暂无可核验的适用时间。"
             else:
                 answer = "；".join(
                     by_id[cid].text + "".join(f"〔{citation_numbers[item]}〕" for item in by_id[cid].citation_ids)
                     for cid in subject.verified_claim_ids
                 )
-                status = (
-                    "业务日期未审核：仅描述所引文档内容，不代表当前状态或政策有效性。"
-                    if DOCUMENT_CONTENT_DATE_UNREVIEWED in entry.limitation_codes
-                    else "时间范围以所引资料明确记载为限；未记载的时间不作推定。"
-                )
+            status = _subject_limitation(entry, insufficient=subject.outcome == "insufficient")
             lines.append("| " + " | ".join(_markdown_table_cell(value) for value in (label, answer, status)) + " |")
     return "\n".join(lines)
 

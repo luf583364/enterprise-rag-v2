@@ -3,11 +3,14 @@ import { AlertCircle, Ban, DatabaseZap, Info } from "@lucide/vue";
 import { computed } from "vue";
 
 import type { BusinessExecutionStatus } from "@shared/business";
+import { messageRecovery } from "@/utils/messageRecovery";
 
 const props = defineProps<{
   status: BusinessExecutionStatus;
   message: string;
+  reasonCode?: string | null;
 }>();
+const recovery = computed(() => messageRecovery(props.status, props.reasonCode ? [props.reasonCode] : []));
 
 const presentation = computed(() => {
   if (props.status === "permission_denied") {
@@ -35,6 +38,7 @@ const presentation = computed(() => {
     <div>
       <strong>{{ presentation.title }}</strong>
       <p>{{ message }}</p>
+      <p>{{ recovery.hint }}</p>
     </div>
   </section>
 </template>

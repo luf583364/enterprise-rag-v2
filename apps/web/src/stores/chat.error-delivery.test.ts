@@ -38,6 +38,18 @@ function rejectedRouteStream(stage: "authorization" | "execution" = "authorizati
   return events.map((event) => `event: ${event.type}\ndata: ${JSON.stringify(event)}\n\n`).join("");
 }
 
+function cancelledStream(): string {
+  const events: ChatEvent[] = [
+    { type: "start", request_id: "cancel-1", session_id: "review", timestamp: "2026-10-15T00:00:00Z" },
+    { type: "route", route: "clarify", reason: "CANCELLED_BY_USER", terminal_stage: "routing",
+      flags: { route_plan_disposition: "reject", reason_codes: ["CANCELLED_BY_USER"] } },
+    { type: "answer_delta", content: "本次任务已取消。" },
+    { type: "citations", items: [] },
+    { type: "done", request_id: "cancel-1", latency_ms: 12 },
+  ];
+  return events.map((event) => `event: ${event.type}\ndata: ${JSON.stringify(event)}\n\n`).join("");
+}
+
 describe("safe failure delivery across chat consumers", () => {
   beforeEach(() => {
     setActivePinia(createPinia());
@@ -124,6 +136,29 @@ describe("safe failure delivery across chat consumers", () => {
     for (const event of [...parser.feed(rejectedRouteStream()), ...parser.finish()]) store.applyEvent(event);
     expect(store.messages[1]).toMatchObject({ content: "当前授权范围无法完成该请求。", status: "error" });
     expect(store.trace.error).toBe("");
+  });
+
+  it("completes an explicit cancellation in both consumers without a failure or no-data status", async () => {
+    const store = useChatStore();
+    store.beginTurn("review", "取消订单 RD3601803140042 的查询", { persist: false });
+    const parser = new SseParser();
+    for (const event of [...parser.feed(cancelledStream()), ...parser.finish()]) store.applyEvent(event);
+    expect(store.messages[1]).toMatchObject({ content: "本次任务已取消。", status: "complete" });
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(cancelledStream(),
+      { headers: { "content-type": "text/event-stream" } })));
+    const result = await runBusinessTurn({ message: "取消订单 RD3601803140042 的查询", sessionId: "review", history: [] });
+    expect(result.status).toBe("success");
+    expect(result.diagnostics.error_code).toBeNull();
+    expect(result.citations).toEqual([]);
+  });
+
+  it("keeps a real error after a cancellation route as failure", () => {
+    const store = useChatStore();
+    store.beginTurn("review", "取消", { persist: false });
+    store.applyEvent({ type: "route", route: "clarify", reason: "CANCELLED_BY_USER", flags: { route_plan_disposition: "reject" } });
+    store.applyEvent({ type: "error", code: "server_memory_write_failed", message: "会话保存失败。" });
+    store.applyEvent({ type: "done", request_id: "cancel-1", latency_ms: 12 });
+    expect(store.messages[1].status).toBe("error");
   });
 
   it("restores the server-persisted refusal text without turning it into a successful answer", async () => {

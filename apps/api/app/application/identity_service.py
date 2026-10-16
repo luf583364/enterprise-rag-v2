@@ -32,7 +32,7 @@ from app.domain.identity.models import (
     UserStatus,
     normalize_username,
 )
-from app.domain.identity.passwords import hash_password, verify_password
+from app.domain.identity.passwords import hash_password, password_needs_rehash, verify_password
 from app.infrastructure.persistence.identity_store import IdentityStore, IdentityStoreConflict
 
 _USERNAME_RE = re.compile(r"^[a-z0-9][a-z0-9_.-]{2,63}$")
@@ -143,6 +143,11 @@ class IdentityService:
         )
 
     def login(self, username: str, password: str, *, now: datetime | None = None) -> LoginResult:
+        return self._login(username, password, now=now, retry_changed_credentials=True)
+
+    def _login(
+        self, username: str, password: str, *, now: datetime | None, retry_changed_credentials: bool
+    ) -> LoginResult:
         timestamp = _utc(now)
         user = self.store.get_user_by_username(username)
         candidate_hash = user.password_hash if user is not None else _DUMMY_PASSWORD_HASH
@@ -162,14 +167,23 @@ class IdentityService:
                     now=timestamp,
                 )
             raise InvalidCredentials("invalid username or password")
-        self.store.record_login_success(user.user_id, now=timestamp)
         token = secrets.token_urlsafe(48)
-        self.store.create_session(
-            user_id=user.user_id,
-            token_hash=_token_hash(token),
-            expires_at=timestamp + timedelta(seconds=self.session_ttl_seconds),
-            now=timestamp,
-        )
+        replacement = hash_password(password) if password_needs_rehash(candidate_hash) else None
+        try:
+            self.store.create_session(
+                user_id=user.user_id,
+                token_hash=_token_hash(token),
+                expires_at=timestamp + timedelta(seconds=self.session_ttl_seconds),
+                now=timestamp,
+                verified_password_hash=candidate_hash,
+                replacement_password_hash=replacement,
+            )
+        except IdentityStoreConflict as exc:
+            if exc.code != "login_credentials_changed":
+                raise
+            if retry_changed_credentials:
+                return self._login(username, password, now=now, retry_changed_credentials=False)
+            raise InvalidCredentials("invalid username or password") from None
         principal = self.authenticate(token, now=timestamp)
         if principal is None:  # pragma: no cover - defensive invariant
             raise IdentityError("session creation failed")

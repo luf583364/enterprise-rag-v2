@@ -1,6 +1,22 @@
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { describe, expect, it } from "vitest";
+import { createSSRApp } from "vue";
+import { renderToString } from "vue/server-renderer";
+import { describe, expect, it, vi } from "vitest";
+
+import AppSelect from "@/components/ui/AppSelect.vue";
+import UserManagementPage from "./UserManagementPage.vue";
+
+vi.mock("@/stores/auth", () => ({
+  useAuthStore: () => ({ hasCapability: () => false }),
+}));
+vi.mock("vue-router", () => ({ useRouter: () => ({ push: vi.fn() }) }));
+
+function renderPage(): Promise<string> {
+  const app = createSSRApp(UserManagementPage);
+  app.component("AppSelect", AppSelect);
+  return renderToString(app);
+}
 
 const source = readFileSync(fileURLToPath(new URL("./UserManagementPage.vue", import.meta.url)), "utf-8");
 
@@ -9,44 +25,39 @@ describe("UserManagementPage", () => {
     expect(source).toContain("const pageSize = 10;");
     expect(source).toContain("page_size: 10");
     expect(source).toContain("pageSize,");
-    expect(source).toContain("await Promise.all([loadUsers(), loadDepartments()]);");
+    expect(source).toContain("canReadDepartments.value ? loadDepartments() : Promise.resolve()");
   });
 
-  it("keeps the directory refresh action readable beside the filters", () => {
-    expect(source).toContain('class="refresh"');
-    expect(source).toContain("flex: 0 0 auto");
-    expect(source).toContain("min-width: 88px");
-    expect(source).toContain("white-space: nowrap");
+  it("groups the directory summary and accessible refresh control before search", async () => {
+    const html = await renderPage();
+    expect(html).toContain('aria-labelledby="personnel-directory-title"');
+    expect(html).toContain('aria-label="人员统计"');
+    expect(html).toContain('title="全部人员（含归档）"');
+    expect(html).toContain('aria-label="刷新"');
+    expect(html.indexOf('aria-label="刷新"')).toBeLessThan(html.indexOf('aria-label="筛选人员"'));
+    expect(html).toContain('type="search" aria-label="搜索人员"');
   });
 
   it("keeps personnel row actions legible and visually consistent", () => {
-    expect(source).toMatch(/\.actions \.text-action\s*\{[^}]*font-size:\s*11px;/s);
     expect(source).toContain('class="action-group"');
-    expect(source).toContain(".action-group { display: flex; align-items: center; justify-content: center;");
     expect(source).toContain('<Pencil :size="15" />编辑');
     expect(source).toContain('id: "reset_password", label: "重置密码"');
     expect(source).toContain('id: "departments", label: "组织关系"');
     expect(source).toContain('id: "roles", label: "角色管理"');
   });
 
-  it("centers directory metadata and actions beneath their headers", () => {
-    expect(source).toContain(".directory th:nth-child(n + 3), .directory td:nth-child(n + 3) { text-align: center; vertical-align: middle; }");
-    expect(source).toContain("th.actions, td.actions { display: table-cell; text-align: center; vertical-align: middle; }");
-    expect(source).toContain("white-space: nowrap;");
+  it("exposes seven named columns with separate department and email fields", async () => {
+    const html = await renderPage();
+    const headers = [...html.matchAll(/<th\b[^>]*scope="col"[^>]*>(.*?)<\/th>/g)].map((match) => match[1]);
+    expect(headers).toEqual(["人员", "角色", "主部门", "邮箱", "账号状态", "最近登录", "操作"]);
+    expect(html).toContain('colspan="7"');
+    expect(html).toContain("没有符合当前条件的人员。");
   });
 
-  it("makes directory table headers more legible without enlarging row content", () => {
-    expect(source).toContain(".directory thead th { color: var(--console-text-primary); font-size: 13px; font-weight: 750; letter-spacing: 0.02em; }");
-    expect(source).toContain('class="person-header-label"');
-    expect(source).toContain('class="role-header-label"');
-    expect(source).toContain(".person-header-label { left: -16px; }");
-    expect(source).toContain(".role-header-label { left: 16px; }");
-    expect(source).not.toMatch(/\.directory thead th[^\n{]*\{[^}]*transform:/s);
-  });
-
-  it("centers the personnel column while keeping account copy readable", () => {
-    expect(source).toContain(".directory th:first-child, .directory td:first-child { text-align: center; vertical-align: middle; }");
-    expect(source).toContain(".directory td:first-child .person { display: inline-flex; width: min(190px, 100%); max-width: 100%; justify-content: flex-start; text-align: left; }");
+  it("keeps the resource-access boundary note below the directory", async () => {
+    const html = await renderPage();
+    expect(html.indexOf("操作范围以当前权限为准；部门归属不等于资源访问授权。")).toBeGreaterThan(html.indexOf("</table>"));
+    expect(html).not.toContain("IDENTITY &amp; ACCESS");
   });
 
   it("keeps the initial role and primary department fields top-aligned", () => {

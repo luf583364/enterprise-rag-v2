@@ -14,6 +14,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app import __version__
 from app.api.admin import router as admin_router
+from app.api.auth import validate_auth_configuration
 from app.api.chat import router as chat_router
 from app.api.chat_attachments import router as chat_attachments_router
 from app.api.chat_attachment_originals import router as chat_attachment_originals_router
@@ -73,6 +74,7 @@ async def _purge_pending_original_contexts(store, *, interval_seconds: int = 60)
 def create_app(*, start_background_workers: bool = False) -> FastAPI:
     setup_logging()
     settings = get_settings()
+    validate_auth_configuration(settings)
 
     @asynccontextmanager
     async def lifespan(_app: FastAPI):

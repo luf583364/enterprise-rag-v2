@@ -117,8 +117,7 @@ const hasVisibleContent = computed(
       <h2 :id="`${block.block_id}-title`">{{ summary.headline || block.label || "摘要" }}</h2>
       <div class="summary-copy" :class="{ 'is-conclusion-copy': isConclusion }">
         <SafeMarkdownContent v-if="documentMode && hasOutline(summary.body)" :content="summary.body" :allow-tables="false" />
-        <SafeInlineText v-else-if="documentMode" :text="summary.body" />
-        <template v-else>{{ summary.body }}</template>
+        <SafeInlineText v-else :text="summary.body" />
       </div>
     </template>
 
@@ -139,9 +138,9 @@ const hasVisibleContent = computed(
             <strong v-else-if="item.lead" v-text="item.lead" />
             <SafeMarkdownContent v-if="documentMode && hasOutline(item.body)" :content="item.body" :allow-tables="false" />
             <SafeInlineText
-              v-else-if="documentMode"
+              v-else
               :text="item.body"
-            /><template v-else> {{ item.body }}</template>
+            />
           </component>
         </li>
       </component>
@@ -214,14 +213,14 @@ header {
 
 header > span {
   color: var(--c-text-muted);
-  font-size: 12px;
+  font-size: var(--text-caption);
 }
 
 .eyebrow {
   margin: 0 0 5px;
   color: var(--c-brand);
-  font-size: 11px;
-  font-weight: 400;
+  font-size: var(--text-caption);
+  font-weight: var(--weight-regular);
 }
 
 h2 {
@@ -229,7 +228,7 @@ h2 {
   padding: 0;
   color: var(--c-text);
   font-size: 19px;
-  font-weight: 600;
+  font-weight: var(--weight-semibold);
   line-height: 1.45;
 }
 
@@ -239,17 +238,17 @@ h2 {
 }
 
 .summary-copy {
-  max-width: 75ch;
+  /* Keep narrative text on the same reading column as the other delivery blocks. */
   margin: 12px 0 0;
   color: var(--c-text);
-  font-size: 15px;
-  line-height: 1.8;
+  font-size: var(--text-chat);
+  line-height: var(--leading-reading);
   overflow-wrap: anywhere;
   white-space: pre-wrap;
 }
 
 .summary-copy.is-conclusion-copy {
-  font-weight: 700;
+  font-weight: var(--weight-semibold);
 }
 
 .finding-list,
@@ -273,8 +272,8 @@ h2 {
   min-width: 22px;
   padding-top: 1px;
   color: var(--c-brand-deep);
-  font-size: 14px;
-  font-weight: 800;
+  font-size: var(--text-body);
+  font-weight: var(--weight-semibold);
   text-align: right;
 }
 
@@ -286,7 +285,7 @@ h2 {
 }
 
 .finding-list .finding-copy strong {
-  font-weight: 800;
+  font-weight: var(--weight-semibold);
 }
 
 .limitation-list li {
@@ -302,12 +301,12 @@ h2 {
   border-left-color: var(--c-danger);
 }
 
-.narrative-block .limitation-heading { margin: 0; padding: 0; border: 0; font-size: 14px; line-height: 1.5; }
-.limitation-summary { margin: 5px 0 0; font-size: 13px; line-height: 1.6; }
-.limitation-details { margin-top: 6px; font-size: 12px; }
+.narrative-block .limitation-heading { margin: 0; padding: 0; border: 0; font-size: var(--text-body); line-height: 1.5; }
+.limitation-summary { margin: 5px 0 0; font-size: var(--text-label); line-height: 1.6; }
+.limitation-details { margin-top: 6px; font-size: var(--text-caption); }
 .limitation-details summary { cursor: pointer; color: var(--c-text-sub); }
 .limitation-details summary:focus-visible { outline: 2px solid var(--c-brand); outline-offset: 3px; }
-.blocking-notice { color: var(--c-danger); font-weight: 600; }
+.blocking-notice { color: var(--c-danger); font-weight: var(--weight-semibold); }
 
 .suggestion-list {
   padding-left: 20px;
@@ -332,7 +331,7 @@ h2 {
   margin: 0 0 var(--sp-3);
   padding: 0 0 10px;
   border-left: 0;
-  font-size: 16px;
+  font-size: var(--text-chat);
   line-height: 1.5;
 }
 
@@ -349,10 +348,10 @@ h2 {
 }
 
 .is-document.is-conclusion h2 { border: 0; font-size: 21px; letter-spacing: -0.025em; }
-.is-document .is-conclusion-copy { font-size: 16px; font-weight: 600; line-height: 1.85; }
+.is-document .is-conclusion-copy { font-size: var(--text-chat); font-weight: var(--weight-semibold); line-height: 1.85; }
 .is-document .finding-list.is-grouped { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; }
 .is-document .finding-list.is-grouped > li + li { margin-top: 0; }
-.is-document h3 { margin: 12px 0; font-size: 14px; }
+.is-document h3 { margin: 12px 0; font-size: var(--text-body); }
 @media (max-width: 720px) { .is-document .finding-list.is-grouped { grid-template-columns: 1fr; } }
 
 .is-document .finding-list,
@@ -370,15 +369,15 @@ h2 {
 }
 
 .is-document :deep(strong) {
-  font-weight: 700;
+  font-weight: var(--weight-semibold);
 }
 
 .finding-copy > .safe-markdown {
   margin-top: 8px;
   white-space: normal;
 }
-.finding-details summary { cursor: pointer; font-weight: 700; }
-.finding-details summary span { margin-left: 12px; font-size: 12px; font-weight: 400; color: var(--c-text-sub); }
+.finding-details summary { cursor: pointer; font-weight: var(--weight-semibold); }
+.finding-details summary span { margin-left: 12px; font-size: var(--text-caption); font-weight: var(--weight-regular); color: var(--c-text-sub); }
 .finding-details summary:focus-visible { outline: 2px solid var(--c-brand); outline-offset: 4px; }
 .finding-details[open] summary { margin-bottom: 12px; }
 .finding-list.is-grouped > li {

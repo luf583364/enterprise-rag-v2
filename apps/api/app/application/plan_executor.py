@@ -86,6 +86,8 @@ from app.domain.skill_runtime.knowledge_retrieval_contract import KNOWLEDGE_MULT
 from app.domain.query_routing.hashing import canonical_sha256
 from app.domain.query_routing.query_envelope import ContractModel
 from app.domain.skill_runtime.external_news import NEWS_FAILURE_CODES
+from app.domain.observability.sink import observe_stage
+from app.domain.retrieval.errors import RetrievalOperationalError
 
 
 logger = logging.getLogger(__name__)
@@ -167,6 +169,7 @@ class PlanExecutor:
         tools_v2: Iterable[AgentToolV2] = (),
         goal_tools: Iterable[GoalAgentTool] = (),
         goal_execution_enabled: bool = False,
+        goal_feedback_enabled: bool = False,
         clock: Callable[[], datetime] | None = None,
         monotonic_ms: Callable[[], int] | None = None,
     ) -> None:
@@ -179,12 +182,17 @@ class PlanExecutor:
             raise ValueError("PUBLISHED_GOAL_TOOL_DUPLICATE")
         self._goal_tools = {tool.tool_name: tool for tool in published}
         self._goal_execution_enabled = goal_execution_enabled
+        self._goal_feedback_enabled = goal_feedback_enabled
         self._clock = clock or (lambda: datetime.now(UTC))
         self._monotonic_ms = monotonic_ms or _monotonic_ms
 
     @property
     def published_goal_tools(self) -> tuple[GoalAgentTool, ...]:
         return tuple(self._goal_tools.values())
+
+    @property
+    def goal_feedback_enabled(self) -> bool:
+        return self._goal_feedback_enabled
 
     def require_goal_execution_enabled(self) -> None:
         if not self._goal_execution_enabled:
@@ -443,6 +451,11 @@ class PlanExecutor:
                     )
                     for name, tool in tools.items()
                 )
+                or self._goal_feedback_enabled and any(
+                    (getattr(tool, "supports_goal_dependencies", False) is True)
+                    != (getattr(self._goal_tools[name], "supports_goal_dependencies", False) is True)
+                    for name, tool in tools.items()
+                )
             ):
                 raise ExecutionScopeViolation("GOAL_TOOL_PUBLICATION_MISMATCH")
         mode = _GoalExecutionMode(
@@ -504,6 +517,15 @@ class PlanExecutor:
         if not set(completed).issubset(node.node_id for node in plan.nodes):
             raise ValueError("completed nodes must belong to this execution plan")
         remaining = {node.node_id: node for node in plan.nodes if node.node_id not in completed}
+        # Reserve every initial invocation before spending the caller's spare allowance.
+        recovery_available = self._goal_feedback_enabled and plan.max_calls > len(remaining)
+
+        def claim_recovery() -> bool:
+            nonlocal recovery_available
+            allowed = recovery_available
+            recovery_available = False
+            return allowed
+
         max_parallel_nodes = 1
         while remaining:
             ready = [
@@ -545,6 +567,7 @@ class PlanExecutor:
                     budget,
                     cancellation=cancellation,
                     max_elapsed_ms=plan.max_elapsed_ms,
+                    claim_recovery=claim_recovery,
                 )
                 for envelope in batch_results:
                     node_id = mode.node_id(envelope)
@@ -565,11 +588,12 @@ class PlanExecutor:
         *,
         cancellation: ExecutionCancellation,
         max_elapsed_ms: int,
+        claim_recovery: Callable[[], bool],
     ) -> list["_ScheduledEnvelope"]:
         results: dict[str, _ScheduledEnvelope] = {}
 
         async def dispatch(node: ExecutionNode) -> None:
-            results[node.node_id] = await self._invoke(
+            result = await self._invoke(
                 node,
                 context,
                 mode,
@@ -577,6 +601,22 @@ class PlanExecutor:
                 cancellation=cancellation,
                 max_elapsed_ms=max_elapsed_ms,
             )
+            if (
+                self._goal_feedback_enabled
+                and isinstance(result, GoalToolResultV1)
+                and result.capability_id == "knowledge_search"
+                and result.status in {"failed", "timeout"}
+                and (result.error_code in RetrievalOperationalError.RETRYABLE_CODES
+                    or result.error_code == "TOOL_TIMEOUT")
+                and not cancellation.is_cancelled
+                and claim_recovery()
+            ):
+                with observe_stage("execution.goal_recovery", node_id=node.node_id,
+                    reason_code=result.error_code, attempt=2):
+                    await anyio.sleep(0.1)
+                    result = await self._invoke(node, context, mode, budget,
+                        cancellation=cancellation, max_elapsed_ms=max_elapsed_ms)
+            results[node.node_id] = result
             status = mode.status(results[node.node_id])
             if isinstance(context, GoalToolExecutionContext) and status == "denied":
                 cancellation.cancel("GOAL_EXECUTION_PERMISSION_DENIED")
@@ -729,7 +769,10 @@ class PlanExecutor:
                     self._clock,
                 )
             safe_code = getattr(exc, "code", "TOOL_EXECUTION_FAILED")
-            if not isinstance(safe_code, str) or not (
+            if (self._goal_feedback_enabled and isinstance(context, GoalToolExecutionContext)
+                and isinstance(exc, RetrievalOperationalError)):
+                safe_code = exc.code
+            elif not isinstance(safe_code, str) or not (
                 safe_code.startswith("GOVERNED_") or safe_code in NEWS_FAILURE_CODES
             ):
                 safe_code = "TOOL_EXECUTION_FAILED"
