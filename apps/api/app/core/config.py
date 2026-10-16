@@ -46,6 +46,8 @@ class FeatureFlags(BaseSettings):
     mcp_document_operations_v1: bool = False
     # Versioned model configuration; management does not grant data egress.
     model_access_v1: bool = False
+    # Read-only projection of environment answer models; never imports credentials.
+    model_environment_sync_v1: bool = False
     network_modes_v1: bool = False
     # Per-conversation answer-model selection over the existing controlled
     # session binding; disabling it returns new requests to the published default.

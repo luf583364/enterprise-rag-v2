@@ -678,6 +678,44 @@ def test_actual_session_capability_gate_and_flag_off(harness):
     assert h.store.get_draft(h.scope) is None and h.probe.calls == []
 
 
+def test_environment_read_is_authorized_audited_and_never_imports_or_publishes(harness):
+    from app.core.app_config import AppConfig
+    from app.infrastructure.llm.factory import environment_model_configuration
+
+    h = harness
+    flags = FeatureFlags(_env_file=None, model_environment_sync_v1=True)
+    settings = SimpleNamespace(app_env="dev", flags=flags)
+    config = AppConfig(llm={
+        "provider_order": ["glm"],
+        "glm": {"api_key": SECRET, "model": "synthetic-env-model"},
+    })
+    h.service._environment_configuration = lambda: environment_model_configuration(settings, config)
+    response = h.client.get(PREFIX + "/environment")
+    snapshot = _ok(response)
+    assert snapshot["models"][0]["model_id"] == "synthetic-env-model"
+    assert SECRET not in response.text and "base_url" not in response.text
+    assert h.client.get(PREFIX + "/environment").json() == snapshot
+    assert h.store.get_draft(h.scope) is None
+    assert h.store.get_state(h.scope)["active_release_id"] is None
+    assert not h.probe.calls
+    with h.sessions() as session:
+        assert len(session.scalars(select(ModelAccessAuditRow)).all()) == 2
+
+    h.logged_in = False
+    assert h.client.get(PREFIX + "/environment").status_code == 401
+    h.logged_in = True
+    h.actor = h.current = replace(h.actor, capability_keys=frozenset())
+    assert h.client.get(PREFIX + "/environment").status_code == 403
+    h.actor = replace(h.actor, capability_keys=CAPABILITIES)
+    # A revoked identity cannot read deployment metadata through a stale actor.
+    assert h.client.get(PREFIX + "/environment").status_code == 403
+    h.current = h.actor
+    settings.flags.model_environment_sync_v1 = False
+    assert not _ok(h.client.get(PREFIX + "/environment"))["enabled"]
+    h.flag = False
+    assert h.client.get(PREFIX + "/environment").status_code == 503
+
+
 def test_logo_upload_reencodes_metadata_rejects_svg_and_isolates_scope(
     harness, monkeypatch, tmp_path
 ):

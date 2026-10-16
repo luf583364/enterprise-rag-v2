@@ -21,6 +21,7 @@ from app.core.config import FeatureFlags
 # Intent under test, not a snapshot of an owner's private deployment. Unlisted
 # capabilities keep their code defaults, including unsupported rollout seams.
 _ENABLED_FLAGS = (
+    "model_environment_sync_v1",
     "subject_clarification_v1",
     "goal_fact_partial_delivery_v1",
     "knowledge_undated_content_v1",

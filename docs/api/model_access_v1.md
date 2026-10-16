@@ -107,6 +107,7 @@ Embedding 或工具调用。搜索按用户最新要求优先验证本机浏览�
 | GET `/destinations` | read | → `DestinationSummaryV1[]`；返回部署已批准且经过脱敏的接收方摘要，页面不能自行增加任意地址 |
 | GET `/catalog?provider_key=...&connection_id=...` | read | 可无连接浏览内置目录；不触网 → `CatalogSnapshotV1` |
 | POST `/catalog/refresh` | manage + 对应网络使用权限 | `{connection_id?,connection_revision?,connection_input?,credential?,expected_catalog_version?}` → `CatalogSnapshotV1`；saved/unsaved 两种输入互斥 |
+| GET `/environment` | read | → `EnvironmentModelConfigurationV1`，只读同步环境对话模型；见下方补充合同 |
 | GET `/draft` | read | → `ModelAccessDraftV1`，尚无草稿时返回空集合 |
 | PUT `/draft` | manage | `ModelAccessDraftWriteV1` → 新 revision 草稿及服务端分配的连接/型号 ID；敏感字段使用 CredentialInputV1 |
 | POST `/connection-tests` | manage + 对应网络使用权限 | saved/unsaved 连接输入、credential、`model_id?`、`purpose_id?` → `ConnectionTestResultV1`；固定合成探针，不接收任意 prompt/文件/URL |
@@ -226,3 +227,18 @@ Embedding 切换使用两步管理 API：`POST /api/model-access/v1/embedding-sn
 手动 ID、目录过期保留、测试失效、缺能力拒绝、并发发布/多进程读/旧任务固定版本、停用和回退、
 SSRF/DNS/redirect 零调用、搜索配置独立、四主题及抽屉焦点、真实组件保存重载与敏感输入清理。
 本稿只记录待实现验收要求，不声称这些测试已运行。
+
+
+## 环境对话模型自动同步（2026-10-16）
+
+`GET /api/model-access/v1/environment` 复用有效登录、`model_access.read`、当前身份重验及必需审计，属于模型管理控制面；不进入或修改五层运行主链。响应为：
+
+- `schema_version=environment-models.v1`、`enabled`。
+- `runtime_mode=compatibility/managed/test/null`：由现有网络控制开关和测试环境决定，仅表示配置选择路径，不能代替用户/会话 availability。
+- `models[]`：`provider_key=glm/ollama`、`model_id`、`role=primary/fallback`、`credential_configured`。不返回 URL、密钥值、掩码、引用、摘要或内部环境变量名。
+
+`FF_V2_MODEL_ENVIRONMENT_SYNC_V1` 默认 false；关闭时响应 `enabled=false,runtime_mode=null,models=[]`。依赖模型管理总开关、有效模型管理读取权限及已加载环境配置。GLM 主模型及可选 Ollama 备用模型和 `build_llm_generator` 共用同一供应商选择函数、默认型号；缺失主模型 Key 时不凭空展示备用模型为可用配置。第一版仅覆盖对话回答模型，不把专用 Embedding/OCR/重排型号冒充对话型号。
+
+同步为启动配置的只读投影：每次打开页面/重新加载自动获取，修改 `.env` 或本地 YAML 后重启服务再刷新。无模型探针、凭据导入、草稿保存、发布、网络许可变更或周期任务，仅写入原有操作审计。环境配置不会混入可编辑草稿，因此重复读取不产生重复连接、不覆盖管理配置；正式发布的使用仍由原运行开关及网络授权控制。
+
+前端读取设 5 秒超时，单独处理同步失败，保留已有管理配置和编辑操作，明确提示失败并允许重新加载；身份切换清空元数据，旧身份的异步结果不能回填。配置存在只显示“已识别/未测试”，不显示“连接成功”。回退时关闭同步开关并重启；数据库、旧模型选择及发布历史保持原行为。

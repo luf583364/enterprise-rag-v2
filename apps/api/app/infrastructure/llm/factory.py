@@ -31,6 +31,48 @@ from app.infrastructure.llm.attachment_semantic_completion import (
 from app.infrastructure.llm.knowledge_semantic_completion import GLMKnowledgeSemanticCompletion
 from app.infrastructure.llm.workspace_intent import GeneratorWorkspaceIntentFallback
 from app.infrastructure.llm.model_runtime_scope import PurposeModelProxy
+from app.domain.model_access.contracts import (
+    EnvironmentAnswerModelV1,
+    EnvironmentModelConfigurationV1,
+)
+
+
+def _answer_provider_configs(cfg: dict) -> tuple[tuple[str, dict], ...]:
+    """The environment display and compatibility generator share provider selection."""
+    order = [str(item).lower() for item in cfg.get("provider_order", [])]
+    glm = cfg.get("glm", {})
+    if "glm" not in order or not str(glm.get("api_key") or "").strip():
+        return ()
+    result = [("glm", glm)]
+    if bool(cfg.get("enable_fallback", True)) and "ollama" in order:
+        result.append(("ollama", cfg.get("ollama", {})))
+    return tuple(result)
+
+
+def environment_model_configuration(
+    settings: Settings, app_config: AppConfig,
+) -> EnvironmentModelConfigurationV1:
+    """Public metadata only: no endpoint URLs, key values, tests or persistence."""
+    if not settings.flags.model_environment_sync_v1:
+        return EnvironmentModelConfigurationV1()
+    return EnvironmentModelConfigurationV1(
+        enabled=True,
+        runtime_mode=(
+            "test" if settings.app_env == "test"
+            else "managed" if settings.flags.network_modes_v1 else "compatibility"
+        ),
+        models=tuple(
+            EnvironmentAnswerModelV1(
+                provider_key=provider,
+                model_id=str(config.get("model") or (
+                    GLMConfig.model if provider == "glm" else OllamaConfig.model
+                )),
+                role="primary" if index == 0 else "fallback",
+                credential_configured=provider == "glm",
+            )
+            for index, (provider, config) in enumerate(_answer_provider_configs(app_config.llm))
+        ),
+    )
 
 
 def build_llm_generator(
@@ -44,14 +86,14 @@ def build_llm_generator(
         return None
 
     cfg = (app_config or get_app_config()).llm
-    provider_order = [str(item).lower() for item in cfg.get("provider_order", [])]
-    primary = _build_glm(cfg.get("glm", {})) if "glm" in provider_order else None
-    if primary is None:
+    providers = _answer_provider_configs(cfg)
+    if not providers:
         return None
+    primary = _build_glm(providers[0][1])
 
     fallback = None
-    if bool(cfg.get("enable_fallback", True)) and "ollama" in provider_order:
-        fallback = _build_ollama(cfg.get("ollama", {}))
+    if len(providers) > 1:
+        fallback = _build_ollama(providers[1][1])
     if fallback:
         return PurposeModelProxy("answer", FallbackGenerator(primary, fallback))
     return PurposeModelProxy("answer", primary)
@@ -398,7 +440,7 @@ def _build_glm(cfg: dict) -> Generator | None:
     return GLMGenerator(
         GLMConfig(
             api_key=api_key,
-            model=str(cfg.get("model") or "glm-4-flash"),
+            model=str(cfg.get("model") or GLMConfig.model),
             base_url=str(cfg.get("base_url") or "https://open.bigmodel.cn/api/paas/v4"),
             timeout_seconds=int(cfg.get("timeout_seconds") or 60),
             retry_times=int(_configured_value(cfg, "retry_times", 2)),
@@ -420,7 +462,7 @@ def _configured_value(cfg: dict, key: str, default: object) -> object:
 def _build_ollama(cfg: dict) -> Generator | None:
     return OllamaGenerator(
         OllamaConfig(
-            model=str(cfg.get("model") or "qwen:7b-chat"),
+            model=str(cfg.get("model") or OllamaConfig.model),
             base_url=str(cfg.get("base_url") or "http://127.0.0.1:11434"),
             timeout_seconds=int(cfg.get("timeout_seconds") or 60),
             retry_times=int(cfg.get("retry_times") or 2),

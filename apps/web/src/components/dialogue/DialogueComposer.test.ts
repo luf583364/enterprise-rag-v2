@@ -115,6 +115,9 @@ describe("DialogueComposer focus treatment", () => {
     }));
     expect(html).toContain(networkError ? "回答方式暂不可用" : "回答方式切换未开放");
     expect(html).toContain('aria-label="回答方式"');
+    const summary = html.match(/<summary[^>]*>([\s\S]*?)<\/summary>/)?.[1] ?? "";
+    expect(summary).toContain(networkError ? "回答方式暂不可用" : "回答方式");
+    if (!networkError) expect(summary).not.toContain("切换未开放");
   });
   it("restores complete shortcut prompts after an attachment is ready", async () => {
     const html = await renderToString(createSSRApp(DialogueComposer, {

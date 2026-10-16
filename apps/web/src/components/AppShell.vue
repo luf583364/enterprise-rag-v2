@@ -7,7 +7,8 @@ import {
   Bell,
   BookOpen,
   CalendarClock,
-  ChevronLeft,
+  PanelLeftClose,
+  PanelLeftOpen,
   ChevronRight,
   House,
   FileDown,
@@ -298,8 +299,8 @@ async function signOut(): Promise<void> {
           :aria-expanded="!collapsed"
           @click="collapsed = !collapsed"
         >
-          <ChevronRight v-if="collapsed" :size="15" />
-          <ChevronLeft v-else :size="15" />
+          <PanelLeftOpen v-if="collapsed" :size="19" :stroke-width="1.7" />
+          <PanelLeftClose v-else :size="19" :stroke-width="1.7" />
         </button>
       </div>
 
@@ -477,6 +478,7 @@ async function signOut(): Promise<void> {
 }
 
 .app-shell {
+  position: relative;
   --font-display: var(--font-sans);
   --chat-sidebar-w: var(--primary-sidebar-w, var(--sidebar-w));
   --chat-sidebar-collapsed: 64px;
@@ -505,13 +507,12 @@ async function signOut(): Promise<void> {
   gap: 24px;
   width: var(--chat-sidebar-w);
   height: 100vh;
-  border-right: 1px solid var(--side-line);
+  border-right: 1px solid var(--c-border);
   background:
     radial-gradient(circle at 16% 20%, rgba(var(--c-brand-rgb), 0.05), transparent 31%),
     var(--panel-bg);
   color: var(--side-ink);
   padding: 20px 16px 16px;
-  box-shadow: 10px 0 34px rgba(36, 35, 31, 0.025);
   backdrop-filter: blur(16px);
   transition:
     flex-basis 0.18s ease,
@@ -519,28 +520,18 @@ async function signOut(): Promise<void> {
 }
 
 .primary-rail-resizer {
-  position: relative;
+  position: absolute;
+  top: 0;
+  left: calc(var(--primary-sidebar-w) - 4px);
   z-index: 11;
-  flex: 0 0 8px;
   width: 8px;
   height: 100vh;
-  margin-left: -4px;
   cursor: col-resize;
 }
 
-.primary-rail-resizer::after {
-  content: "";
-  position: absolute;
-  top: 12px;
-  bottom: 12px;
-  left: 3px;
-  width: 2px;
-  border-radius: 999px;
-  background: transparent;
-}
-
-.primary-rail-resizer:hover::after {
-  background: rgba(var(--c-brand-rgb), 0.34);
+.primary-rail-resizer:focus-visible {
+  outline: var(--focus-outline);
+  outline-offset: -2px;
 }
 
 .sidebar.collapsed {
@@ -874,8 +865,9 @@ async function signOut(): Promise<void> {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 24px;
-  height: 24px;
+  width: 32px;
+  height: 32px;
+  flex: none;
   border: 0;
   border-radius: 7px;
   background: transparent;

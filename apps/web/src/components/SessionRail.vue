@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref } from "vue";
-import { LoaderCircle, MoreHorizontal, Pencil, Plus, SlidersHorizontal, Trash2 } from "@lucide/vue";
+import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
+import { LoaderCircle, MoreHorizontal, PanelLeftClose, PanelLeftOpen, Pencil, Plus, SlidersHorizontal, Trash2 } from "@lucide/vue";
 import type { ChatSession } from "@/stores/sessions";
 
 const props = withDefaults(
@@ -14,10 +14,12 @@ const props = withDefaults(
     title: string;
     description: string;
     createLabel?: string;
+    collapsed?: boolean;
   }>(),
   {
     createLabel: "新建对话",
     runningSessionIds: () => [],
+    collapsed: false,
   },
 );
 
@@ -26,6 +28,7 @@ const emit = defineEmits<{
   select: [sessionId: string];
   rename: [sessionId: string, title: string];
   remove: [sessionId: string];
+  toggleCollapse: [];
 }>();
 
 const railRef = ref<HTMLElement | null>(null);
@@ -44,6 +47,11 @@ const sessionPreview = computed(
 );
 const unreadSessionIdSet = computed(() => new Set(props.unreadSessionIds));
 const runningSessionIdSet = computed(() => new Set(props.runningSessionIds));
+watch(() => props.collapsed, () => {
+  closeMenu();
+  closeControls();
+  previewSessionId.value = null;
+});
 const sessionPreviewStatus = computed(() => {
   const session = sessionPreview.value;
   if (!session) {
@@ -237,13 +245,25 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <section ref="railRef" class="session-rail" aria-label="会话列表">
+  <section ref="railRef" class="session-rail" :class="{ 'is-collapsed': collapsed }" aria-label="会话列表">
     <div class="rail-head">
-      <div class="rail-head-copy">
+      <div v-show="!collapsed" class="rail-head-copy">
         <strong>{{ title }}</strong>
         <span>{{ description }}</span>
       </div>
       <div class="rail-head-actions">
+        <button
+          type="button"
+          class="rail-icon-button rail-collapse-button"
+          :title="collapsed ? '展开对话历史' : '收起对话历史'"
+          :aria-label="collapsed ? '展开对话历史' : '收起对话历史'"
+          :aria-expanded="!collapsed"
+          aria-controls="session-history-list"
+          @click="emit('toggleCollapse')"
+        >
+          <PanelLeftOpen v-if="collapsed" :size="18" :stroke-width="1.7" />
+          <PanelLeftClose v-else :size="18" :stroke-width="1.7" />
+        </button>
         <slot name="actions" />
         <div v-if="$slots.controls" ref="controlsRef" class="rail-settings-control">
           <button
@@ -282,12 +302,12 @@ onBeforeUnmount(() => {
       </div>
     </div>
 
-    <div class="session-list-heading">
+    <div v-show="!collapsed" class="session-list-heading">
       <span>对话历史</span>
       <small>{{ props.sessions.length }}</small>
     </div>
 
-    <div class="session-list">
+    <div v-show="!collapsed" id="session-history-list" class="session-list">
       <article
         v-for="session in props.sessions"
         :key="session.id"
@@ -383,10 +403,24 @@ onBeforeUnmount(() => {
   gap: 12px;
   min-height: 0;
   width: 100%;
-  border-right: 1px solid rgba(31, 35, 32, 0.08);
-  background: var(--panel-bg);
-  backdrop-filter: blur(10px);
+  border-right: 1px solid var(--c-border);
+  background: var(--c-surface);
   padding: 14px 10px 12px;
+}
+
+.session-rail.is-collapsed {
+  padding-inline: 8px;
+  align-items: center;
+}
+.session-rail.is-collapsed .rail-head,
+.session-rail.is-collapsed .rail-head-actions {
+  flex-direction: column;
+  align-items: center;
+}
+.rail-icon-button.rail-collapse-button {
+  border-color: transparent;
+  background: transparent;
+  color: var(--c-text-sub);
 }
 
 .rail-head {

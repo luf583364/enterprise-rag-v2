@@ -27,6 +27,7 @@ from app.domain.model_access.contracts import (
     ConnectionInputV1,
     ConnectionOperationRequestV1,
     ConnectionTestRequestV1,
+    EnvironmentModelConfigurationV1,
     ModelAccessDraftV1,
     ModelAccessDraftWriteV1,
     ModelAccessReleaseV1,
@@ -267,6 +268,7 @@ class ModelAccessService:
         required_purposes: tuple[str, ...] = ("answer",),
         embedding_snapshot_readiness: EmbeddingSnapshotReadiness | None = None,
         embedding_target_authorizer: EmbeddingTargetAuthorizer | None = None,
+        environment_configuration: Callable[[], EnvironmentModelConfigurationV1] | None = None,
     ) -> None:
         self.store, self.scope = store, scope
         self.destinations = {item.destination_id: item for item in destinations}
@@ -277,6 +279,7 @@ class ModelAccessService:
         self.required_purposes = required_purposes
         self.embedding_snapshot_readiness = embedding_snapshot_readiness
         self.embedding_target_authorizer = embedding_target_authorizer
+        self._environment_configuration = environment_configuration
         try:
             self._signature_key = (
                 base64.b64decode(signature_key, validate=True) if signature_key else None
@@ -316,6 +319,13 @@ class ModelAccessService:
     def draft(self, actor: AuthorizationContext) -> dict:
         self._require(actor, "model_access.read")
         return _public_snapshot(self._raw_draft())
+
+    def environment(self, actor: AuthorizationContext) -> EnvironmentModelConfigurationV1:
+        self._require(actor, "model_access.read")
+        return (
+            self._environment_configuration()
+            if self._environment_configuration else EnvironmentModelConfigurationV1()
+        )
 
     def destination(self, connection: dict) -> DestinationPolicy:
         policy = self.destinations.get(connection["destination_id"])

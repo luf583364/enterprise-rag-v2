@@ -33,7 +33,6 @@ vi.mock("@/api/chatAttachments", () => ({
   uploadChatAttachmentOriginal: vi.fn(),
   processChatAttachmentOriginal: vi.fn(),
 }));
-vi.mock("@/api/business", () => ({ requestAnalyticsCapabilities: vi.fn() }));
 vi.mock("@/api/networkGrants", () => ({
   networkGrantsApi: {
     source: vi.fn(),

@@ -9,7 +9,7 @@ import SessionRail from "@/components/SessionRail.vue";
 import ChatEvidencePanel from "@/components/chat-home/ChatEvidencePanel.vue";
 import DialogueComposer from "@/components/dialogue/DialogueComposer.vue";
 import SessionAttachmentDrawer from "@/components/dialogue/SessionAttachmentDrawer.vue";
-import { requestAnalyticsCapabilities } from "@/api/business";
+import brandSealUrl from "@/assets/dhe-brand-seal-sidebar.png";
 import { networkGrantsApi } from "@/api/networkGrants";
 import { fetchChatSkillShortcuts } from "@/api/chatSkillShortcuts";
 import type { ChatSkillShortcutV1 } from "@shared/chatSkillShortcuts";
@@ -111,7 +111,6 @@ const attachmentListError = ref("");
 const attachmentGrantError = ref("");
 const deletingAttachmentRef = ref<string | null>(null);
 const attachmentPreparationBusy = ref(false);
-const examples = ref<string[]>([]);
 const selectedHistoricalAnalysisRef = ref<RequestedAnalysisOutputRefV2 | null>(null);
 const attachmentControllers = new Map<string, AbortController>();
 let attachmentListRequest = 0;
@@ -121,8 +120,9 @@ const workspaceRail = useResizableRail({
   storageKey: "app_workspace_sidebar_width",
   cssVar: "--workspace-sidebar-w",
   defaultWidth: 196,
-  minWidth: 176,
+  minWidth: 196,
   maxWidth: 260,
+  collapsedWidth: 64,
 });
 
 const dialogueSessions = computed(() => sessions.sessionsByType("dialogue"));
@@ -181,7 +181,7 @@ const selectedKnowledgeName = "已授权企业知识";
 const evidenceIsStreaming = computed(
   () => dialogue.isStreaming && evidenceAssistant.value?.status === "streaming",
 );
-const composerHint = "问题会直接提交给后端统一路由；需要知识时才会在授权资源内检索。";
+const composerHint = "按 Enter 发送，Shift + Enter 换行；输入 / 查看可用技能。";
 const composerNetworkError = computed(() => attachmentGrantError.value || dialogue.networkError);
 
 watch(
@@ -227,7 +227,6 @@ watch(() => auth.identityRevision, () => {
   attachmentGrantError.value = "";
   attachmentPreparationBusy.value = false;
   deletingAttachmentRef.value = null;
-  examples.value = [];
   selectedHistoricalAnalysisRef.value = null;
   evidenceDrawerOpen.value = false;
   attachmentDrawerOpen.value = false;
@@ -300,10 +299,6 @@ function deleteSession(sessionId: string): void {
 
 function renameSession(sessionId: string, title: string): void {
   sessions.renameSession(sessionId, title);
-}
-
-function useExample(prompt: string): void {
-  draft.value = prompt;
 }
 
 function consumeHomeQuestion(): void {
@@ -999,16 +994,6 @@ onMounted(async () => {
   await dialogue.loadNetworkAvailability();
   if (!viewActive) return;
   consumeHomeQuestion();
-  if (!canUseAnalytics.value) return;
-  const revision = auth.identityRevision;
-  try {
-    const capabilities = await requestAnalyticsCapabilities({ apiKey: auth.normalizedApiKey });
-    if (!viewActive || revision !== auth.identityRevision) return;
-    examples.value = capabilities.recommended_questions;
-  } catch {
-    if (!viewActive || revision !== auth.identityRevision) return;
-    examples.value = [];
-  }
 });
 </script>
 
@@ -1017,6 +1002,7 @@ onMounted(async () => {
     <SessionRail
       title="智能对话"
       :description="dialogueGuide.railDescription"
+      :collapsed="workspaceRail.collapsed.value"
       create-label="新建业务对话"
       :sessions="dialogueSessions"
       :active-session-id="sessions.activeDialogueSessionId"
@@ -1028,6 +1014,7 @@ onMounted(async () => {
       @select="selectSession"
       @rename="renameSession"
       @remove="deleteSession"
+      @toggle-collapse="workspaceRail.toggleCollapsed"
     >
       <template #actions>
         <button
@@ -1048,11 +1035,18 @@ onMounted(async () => {
       class="workspace-rail-resizer"
       role="separator"
       aria-orientation="vertical"
-      title="拖拽调整会话侧边栏宽度"
+      aria-label="调整对话历史栏宽度"
+      :aria-valuenow="workspaceRail.visibleWidth.value"
+      :aria-valuemin="64"
+      :aria-valuemax="260"
+      tabindex="0"
+      title="拖拽调整宽度，向左拖到底可收起；也可使用左右方向键"
       @pointerdown="workspaceRail.startResize"
+      @keydown.left.prevent="workspaceRail.resizeBy(-16)"
+      @keydown.right.prevent="workspaceRail.resizeBy(16)"
     />
 
-    <main class="dialogue-main">
+    <main class="dialogue-main" :class="{ 'is-welcome': !hasMessages }">
       <div v-if="historySyncBlocked" class="history-sync-notice" role="status">
         <div>
           <strong>{{ sessions.isHydrating ? "正在恢复历史会话" : "历史会话未加载" }}</strong>
@@ -1126,25 +1120,9 @@ onMounted(async () => {
       </template>
       <section v-else class="agentos-empty">
         <div class="empty-card">
-          <p class="eyebrow">{{ dialogueGuide.eyebrow }}</p>
-          <h1>{{ dialogueGuide.title }}</h1>
-          <p class="subtitle">{{ dialogueGuide.subtitle }}</p>
-          <div class="source-state" aria-label="当前账号可用范围">
-            <div>
-              <span>{{ dialogueGuide.scopeLabel }}</span>
-              <strong>{{ dialogueGuide.scopeValue }}</strong>
-            </div>
-            <div>
-              <span>{{ dialogueGuide.routeLabel }}</span>
-              <strong>{{ dialogueGuide.routeValue }}</strong>
-            </div>
-            <p>{{ dialogueGuide.scopeNote }}</p>
-          </div>
-          <div v-if="examples.length" class="example-grid">
-            <button v-for="item in examples" :key="item" type="button" @click="useExample(item)">
-              {{ item }}
-            </button>
-          </div>
+          <img class="welcome-logo" :src="brandSealUrl" alt="DHE 企业智能助手" width="56" height="56" />
+          <h1>今天想解决什么问题？</h1>
+          <p v-if="!canUseKnowledge && !canUseAnalytics" class="subtitle" role="status">{{ dialogueGuide.subtitle }}</p>
         </div>
         <DialogueComposer
           v-model="draft"
@@ -1167,7 +1145,7 @@ onMounted(async () => {
           @delete-queued-message="dialogue.deleteQueuedMessage"
           @resume-queued-messages="dialogue.resumeQueuedMessages"
           :attachments="composerAttachments"
-          :placeholder="dialogueGuide.placeholder"
+          placeholder="输入问题，或上传文件…"
           :hint="composerHint"
           skills-enabled
           :skills="skills"
@@ -1238,7 +1216,7 @@ onMounted(async () => {
 .dialogue-page {
   position: relative;
   display: grid;
-  grid-template-columns: var(--workspace-sidebar-w, 300px) 8px minmax(0, 1fr);
+  grid-template-columns: var(--workspace-sidebar-w, 300px) minmax(0, 1fr);
   height: 100%;
   min-height: 0;
   background: transparent;
@@ -1246,25 +1224,17 @@ onMounted(async () => {
 }
 
 .workspace-rail-resizer {
-  position: relative;
+  position: absolute;
+  inset-block: 0;
+  left: calc(var(--workspace-sidebar-w, 300px) - 4px);
   z-index: 3;
   width: 8px;
   cursor: col-resize;
 }
 
-.workspace-rail-resizer::after {
-  content: "";
-  position: absolute;
-  top: 12px;
-  bottom: 12px;
-  left: 3px;
-  width: 2px;
-  border-radius: 999px;
-  background: transparent;
-}
-
-.workspace-rail-resizer:hover::after {
-  background: rgba(var(--c-brand-rgb), 0.34);
+.workspace-rail-resizer:focus-visible {
+  outline: var(--focus-outline);
+  outline-offset: -2px;
 }
 
 .session-attachment-trigger {
@@ -1292,6 +1262,10 @@ onMounted(async () => {
   display: flex;
   flex-direction: column;
   background: var(--c-bg);
+}
+
+.dialogue-main.is-welcome {
+  background: var(--c-surface);
 }
 
 .history-sync-notice {
@@ -1352,104 +1326,42 @@ onMounted(async () => {
 .agentos-empty {
   flex: 1;
   display: grid;
-  align-content: center;
+  align-content: safe center;
   justify-items: stretch;
-  gap: clamp(18px, 3vh, 30px);
+  gap: 24px;
   overflow: auto;
-  padding: clamp(20px, 2.2vw, 38px) var(--workspace-pad-x) 40px;
+  padding: 40px var(--workspace-pad-x) clamp(48px, 12vh, 120px);
 }
 
 .empty-card {
   width: min(100%, var(--chat-start-width, 1180px));
   display: grid;
-  justify-items: start;
-  gap: 18px;
+  justify-items: center;
+  gap: 12px;
   margin: 0 auto;
-  text-align: left;
+  text-align: center;
 }
 
-.eyebrow {
-  margin: 0;
-  color: var(--c-brand-link);
-  font-size: 13px;
-  font-weight: 800;
+.welcome-logo {
+  display: block;
+  object-fit: contain;
+  margin-bottom: 8px;
 }
 
 h1 {
   margin: 0;
   color: var(--c-text);
-  font-family: var(--font-display);
-  font-size: 38px;
-  font-weight: 800;
-  line-height: 1.2;
+  font-family: inherit;
+  font-size: clamp(24px, 2.2vw, 32px);
+  font-weight: 600;
+  line-height: 1.4;
 }
 
 .subtitle {
-  max-width: 760px;
   margin: 0;
   color: var(--c-text-sub);
-  font-size: 15px;
-  line-height: 1.7;
-}
-
-.example-grid {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 12px;
-  width: 100%;
-  margin-top: 8px;
-}
-
-.source-state {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 180px));
-  gap: 10px;
-  width: 100%;
-  border: 1px solid var(--c-border);
-  border-radius: 7px;
-  background: var(--panel-bg);
-  padding: 14px;
-}
-
-.source-state > div {
-  display: grid;
-  gap: 2px;
-}
-
-.source-state span {
-  color: var(--c-text-muted);
-  font: 10px/1.4 var(--font-mono);
-}
-
-.source-state strong {
-  color: var(--c-text);
-  font-size: 12px;
-}
-
-.source-state p {
-  grid-column: 1 / -1;
-  margin: 3px 0 0;
-  border-top: 1px solid var(--c-border);
-  color: var(--c-warning);
-  padding-top: 9px;
-  font-size: 12px;
-}
-
-.example-grid button {
-  min-height: 58px;
-  border: var(--panel-border);
-  border-radius: 12px;
-  background: var(--c-surface-soft);
-  color: var(--c-text);
-  padding: 0 16px;
   font-size: 14px;
-  font-weight: 700;
-  text-align: left;
-}
-
-.example-grid button:hover {
-  border-color: rgba(var(--c-brand-rgb), 0.22);
-  background: var(--c-brand-soft);
+  line-height: 1.7;
 }
 
 .empty-dialogue-composer {
@@ -1458,10 +1370,27 @@ h1 {
   padding: 0;
 }
 
-@media (max-width: 1439px) {
-  .example-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
+.empty-dialogue-composer :deep(.composer-card) {
+  border-color: var(--c-border);
+  border-radius: 16px;
+  padding: 18px 18px 12px;
+}
+.empty-dialogue-composer :deep(.composer-card:focus-within) {
+  border-color: var(--c-brand-link);
+}
+.empty-dialogue-composer :deep(textarea) {
+  min-height: 64px;
+}
+.empty-dialogue-composer :deep(.answer-method-picker summary) {
+  border-color: transparent;
+  color: var(--c-text-sub);
+  padding-inline: 6px;
+}
+.empty-dialogue-composer :deep(.send-btn) {
+  width: 44px;
+  min-width: 44px;
+  min-height: 44px;
+  border-radius: 50%;
 }
 
 .evidence-column {
@@ -1526,16 +1455,5 @@ h1 {
     display: none;
   }
 
-  .example-grid {
-    grid-template-columns: 1fr;
-  }
-
-  .source-state {
-    grid-template-columns: 1fr;
-  }
-
-  .source-state p {
-    grid-column: auto;
-  }
 }
 </style>

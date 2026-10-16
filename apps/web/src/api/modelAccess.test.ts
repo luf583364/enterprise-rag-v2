@@ -1,8 +1,25 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { modelAccessApi } from "./modelAccess";
 
-afterEach(() => { vi.unstubAllGlobals(); });
+afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 describe("model access API", () => {
+  it("reads environment metadata using session identity without sending credentials", async () => {
+    const fetch = vi.fn(async () => new Response("{}")); vi.stubGlobal("fetch", fetch);
+    await modelAccessApi.environment();
+    expect(fetch).toHaveBeenCalledWith("/api/model-access/v1/environment", expect.objectContaining({ credentials: "include" }));
+    expect((fetch.mock.calls[0] as unknown as [string, RequestInit])[1].body).toBeUndefined();
+  });
+  it("bounds optional environment synchronization to five seconds", async () => {
+    const controller = new AbortController();
+    const timeout = vi.spyOn(AbortSignal, "timeout").mockReturnValue(controller.signal);
+    vi.stubGlobal("fetch", vi.fn((_path, init: RequestInit) => new Promise((_resolve, reject) => {
+      init.signal!.addEventListener("abort", () => reject(init.signal!.reason));
+    })));
+    const pending = modelAccessApi.environment();
+    controller.abort(new DOMException("读取超时", "TimeoutError"));
+    await expect(pending).rejects.toMatchObject({ name: "TimeoutError" });
+    expect(timeout).toHaveBeenCalledWith(5000);
+  });
   it("uploads local logo bytes with browser-generated multipart boundary and session identity", async () => {
     const fetch = vi.fn(async () => new Response(JSON.stringify({ logo_asset_id: "logo-1" })));
     vi.stubGlobal("fetch", fetch);

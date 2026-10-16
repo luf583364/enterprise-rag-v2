@@ -96,13 +96,13 @@ const selectedMethodScope = computed(() => {
   return names.length ? `将发送至 ${names.join("、")}` : "";
 });
 const canOpenMethodMenu = computed(() => !props.networkBusy && !props.busy && props.answerMethods.length > 0);
+const methodSwitchUnavailable = computed(() => !props.networkError && props.answerMethods.length > 0 &&
+  props.answerMethods.every(method => !method.available && method.reason_code === "network_modes_unavailable"));
 const answerMethodLabel = computed(() => {
   if (props.answerMethod) return methodLabels[props.answerMethod];
   if (props.networkBusy) return "正在确认回答方式…";
   if (!props.answerMethods.length) return "回答方式暂不可用";
-  if (!props.networkError && props.answerMethods.every((method) =>
-    !method.available && method.reason_code === "network_modes_unavailable"
-  )) return "回答方式切换未开放";
+  if (methodSwitchUnavailable.value) return "回答方式";
   if (props.answerMethods.every((method) => !method.available)) return "回答方式暂不可用";
   return "选择回答方式";
 });
@@ -484,6 +484,7 @@ function fileType(name: string): string {
             </summary>
             <div class="answer-method-menu" aria-label="选择回答方式">
               <strong>回答方式</strong>
+              <p v-if="methodSwitchUnavailable">回答方式切换未开放。</p>
               <button
                 v-for="method in answerMethods" :key="method.answer_method" type="button"
                 class="answer-method-option" :class="{ selected: answerMethod === method.answer_method }"

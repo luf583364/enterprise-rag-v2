@@ -45,6 +45,7 @@ from app.domain.model_access.contracts import (
     ConnectionTestRequestV1,
     ConnectionTestResultV1,
     DestinationSummaryV1,
+    EnvironmentModelConfigurationV1,
     DraftValidationRequestV1,
     DraftValidationResultV1,
     EmbeddingSnapshotActivationRequestV1,
@@ -64,6 +65,7 @@ from app.domain.network_policy.targets import DestinationDenied
 from app.domain.network_policy.contracts import NetworkAvailabilityV1
 from app.domain.identity.models import IdentityPrincipal
 from app.infrastructure.model_access_secrets import ModelAccessCipher, ModelAccessSecretUnavailable
+from app.infrastructure.llm.factory import environment_model_configuration
 from app.infrastructure.persistence.db import make_engine, make_session_factory
 from app.infrastructure.persistence.sqlite_model_access_store import (
     ModelAccessScope,
@@ -214,6 +216,7 @@ def get_model_access_service(
         settings.model_access_destinations,
         signature_key=settings.model_access_encryption_key.get_secret_value(),
         current_actor=current_actor,
+        environment_configuration=lambda: environment_model_configuration(settings, app_config),
         required_purposes=required_model_publication_purposes(settings, app_config),
         embedding_snapshot_readiness=getattr(container, "embedding_snapshot_readiness", None),
         embedding_target_authorizer=(
@@ -259,6 +262,14 @@ def destinations(
         DestinationSummaryV1.model_validate(item.model_dump(exclude={"allowed_ip_ranges"}))
         for item in service.destinations.values()
     )
+
+
+@router.get("/environment", response_model=EnvironmentModelConfigurationV1)
+def environment_configuration(
+    actor: AuthorizationContext = Depends(read_access),
+    service: ModelAccessService = Depends(get_model_access_service),
+):
+    return service.environment(actor)
 
 
 @router.get("/draft", response_model=ModelAccessDraftV1)
