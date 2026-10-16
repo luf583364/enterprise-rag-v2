@@ -232,11 +232,13 @@ test("dialogue buffers editable text and dispatches it in its original session",
   expect(await queued.evaluate(element => element.closest("form"))).toBeNull();
   for (const width of [1440, 1680, 1920, 390]) {
     await page.setViewportSize({ width, height: 900 });
-    const queuedBounds = await queued.boundingBox();
-    const cardBounds = await card.boundingBox();
-    expect(queuedBounds!.y + queuedBounds!.height).toBeLessThan(cardBounds!.y);
-    expect(Math.abs(queuedBounds!.x - cardBounds!.x)).toBeLessThan(1);
-    expect(queuedBounds!.height).toBeLessThan(60);
+    await expect(async () => {
+      const queuedBounds = await queued.boundingBox();
+      const cardBounds = await card.boundingBox();
+      expect(queuedBounds!.y + queuedBounds!.height).toBeLessThan(cardBounds!.y);
+      expect(Math.abs(queuedBounds!.x - cardBounds!.x)).toBeLessThan(1);
+      expect(queuedBounds!.height).toBeLessThan(60);
+    }).toPass();
     await expect(queued.getByRole("button", { name: "删除待发送提问 1" })).toBeInViewport();
   }
   await page.setViewportSize({ width: 1440, height: 900 });
