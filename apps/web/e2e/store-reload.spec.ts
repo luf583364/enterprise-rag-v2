@@ -1,12 +1,14 @@
 import { expect, test } from "@playwright/test";
-import { mkdir, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, realpath, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { createServer } from "vite";
 import config from "../vite.config";
 
-test("store code updates rebuild Pinia while component updates keep the current instance", async ({ page }, testInfo) => {
-  const root = testInfo.outputPath("fixture");
+test("store code updates rebuild Pinia while component updates keep the current instance", async ({ page }) => {
+  // Vite ignores test-results, so live-edit fixtures must live outside that directory.
+  const root = await realpath(await mkdtemp(path.join(tmpdir(), "enterprise-rag-store-reload-")));
   const webRoot = fileURLToPath(new URL("../", import.meta.url));
   await mkdir(path.join(root, "src/stores"), { recursive: true });
   await writeFile(path.join(root, "index.html"), '<div id="app"></div><script type="module" src="/src/main.ts"></script>');
@@ -47,5 +49,6 @@ test("store code updates rebuild Pinia while component updates keep the current 
     expect(await page.evaluate(() => sessionStorage.getItem("fixture-boots"))).toBe("2");
   } finally {
     await server.close();
+    await rm(root, { recursive: true, force: true });
   }
 });

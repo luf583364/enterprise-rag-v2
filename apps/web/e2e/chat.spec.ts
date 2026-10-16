@@ -252,9 +252,10 @@ test("dialogue buffers editable text and dispatches it in its original session",
   await expect.poll(async () => (await requests()).map(item => [item.session_id, item.message])).toEqual([
     ["A", "A 当前提问"], ["B", "B 当前提问"], ["A", "A 修改后的提问"],
   ]);
-  await expect(page.getByText("A 修改后的提问", { exact: true })).toHaveCount(0);
+  const sentQuestion = page.locator(".message--user").getByText("A 修改后的提问", { exact: true });
+  await expect(sentQuestion).toHaveCount(0);
   await select("A");
-  await expect(page.getByText("A 修改后的提问", { exact: true })).toBeVisible();
+  await expect(sentQuestion).toBeVisible();
   await expect(queued).toHaveCount(0);
   await finish("A");
   await finish("B");
@@ -262,7 +263,7 @@ test("dialogue buffers editable text and dispatches it in its original session",
   await page.emulateMedia({ reducedMotion: "reduce" });
 });
 
-test("knowledge-only HR users see personalized guidance without sales claims", async ({ page }) => {
+test("knowledge-only HR users see the minimal welcome without sales claims", async ({ page }) => {
   await page.addInitScript(() => {
     window.localStorage.setItem("enterprise-rag-v2:session-present", "1");
   });
@@ -334,11 +335,12 @@ test("knowledge-only HR users see personalized guidance without sales claims", a
 
   await page.goto("/dialogue");
 
-  await expect(page.getByRole("heading", { name: "从人事部已授权知识开始" })).toBeVisible();
-  await expect(page.getByText("人事部 · 已授权知识查询", { exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "今天想解决什么问题？" })).toBeVisible();
+  await expect(page.locator(".welcome-logo")).toBeVisible();
+  await expect(page.locator(".empty-card .subtitle")).toHaveCount(0);
   await expect(page.getByLabel("输入对话问题")).toHaveAttribute(
     "placeholder",
-    "输入想了解的知识问题，或上传资料开始...",
+    "输入问题，或上传文件…",
   );
   await expect(page.getByText(/销售|订单|经营数据/)).toHaveCount(0);
   expect(analyticsCapabilityRequests).toBe(0);
@@ -478,7 +480,9 @@ test("workspace identity actions stay in the shared shell across home and consol
 
   await expect(page.getByRole("heading", { name: "总览" })).toBeVisible();
   await expect(topbar).toHaveCount(1);
-  await expect(topbar.getByRole("button", { name: /测试用户/ })).toBeVisible();
+  await expect(topbar.getByRole("button", { name: /测试用户/ })).toHaveCount(0);
+  await expect(sidebar.getByRole("link", { name: /测试用户/ })).toBeVisible();
+  await expect(sidebar.getByRole("link", { name: /测试用户/ })).toHaveAttribute("href", "/admin/profile");
   await expect(sidebar.getByRole("button", { name: "退出登录" })).toBeVisible();
   await expect(page.locator(".ai-console .main > header.topbar")).toHaveCount(0);
 });
