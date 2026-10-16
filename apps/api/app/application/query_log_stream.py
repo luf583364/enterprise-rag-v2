@@ -211,10 +211,16 @@ class QueryLogStream:
             if results:
                 for field in RETRIEVAL_RESULT_COUNTS:
                     payload[field] = sum(int(span.attributes.get(field, 0)) for span in results)
-                query_types = {str(span.attributes.get("query_type", "unknown")) for span in results}
-                payload["semantic_query_type"] = next(iter(query_types)) if len(query_types) == 1 else "mixed"
+                query_types = {
+                    str(span.attributes.get("query_type", "unknown")) for span in results
+                }
+                payload["semantic_query_type"] = (
+                    next(iter(query_types)) if len(query_types) == 1 else "mixed"
+                )
                 modes = {str(span.attributes.get("context_selection_mode", "")) for span in results}
-                payload["context_selection_mode"] = next(iter(modes)) if len(modes) == 1 else "mixed"
+                payload["context_selection_mode"] = (
+                    next(iter(modes)) if len(modes) == 1 else "mixed"
+                )
                 payload.update(execution_invoked=True, retrieval_invoked=True)
             if done is not None:
                 payload["latency_ms"] = max(record.latency_ms, done.latency_ms)

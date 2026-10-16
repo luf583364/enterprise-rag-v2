@@ -33,7 +33,8 @@ class SubjectRoutingContextV1(ContractModel):
             or proof.release_id != envelope.runtime_snapshot.release_id
             or self.ceiling.scope_outcome != "full"
             or not any(
-                goal.goal_id == proof.goal_id and goal.requirement_id == proof.requirement_id
+                goal.goal_id == proof.goal_id
+                and goal.requirement_id == proof.requirement_id
                 and any(subject.subject_id == proof.subject_id for subject in goal.subjects)
                 for goal in self.route.goals
             )
@@ -57,22 +58,35 @@ class SubjectRoutingContextV1(ContractModel):
         goals = []
         for goal in self.original.resolved_goals.candidate.goal_candidates:
             if goal.candidate_id == identity.candidate_id:
-                mentions = tuple(SubjectMentionV1(
-                    subject_id=self.evidence.subject_id if index == 0 else f"choice-{index + 1}",
-                    label=label,
-                ) for index, label in enumerate(labels))
-                goal = goal.model_copy(update={
-                    "subject_mentions": mentions,
-                    # One confirmed subject does not introduce a list intent.
-                    # Preserve real enumeration in the original query and in
-                    # an explicit selection of multiple subjects.
-                    "standalone_query": goal.standalone_query
-                    + ("\n用户确认查询主体：" if len(labels) == 1 else "\n用户确认查询主体（分别核验）：")
-                    + "、".join(labels),
-                })
+                mentions = tuple(
+                    SubjectMentionV1(
+                        subject_id=self.evidence.subject_id
+                        if index == 0
+                        else f"choice-{index + 1}",
+                        label=label,
+                    )
+                    for index, label in enumerate(labels)
+                )
+                goal = goal.model_copy(
+                    update={
+                        "subject_mentions": mentions,
+                        # One confirmed subject does not introduce a list intent.
+                        # Preserve real enumeration in the original query and in
+                        # an explicit selection of multiple subjects.
+                        "standalone_query": goal.standalone_query
+                        + (
+                            "\n用户确认查询主体："
+                            if len(labels) == 1
+                            else "\n用户确认查询主体（分别核验）："
+                        )
+                        + "、".join(labels),
+                    }
+                )
             goals.append(goal)
         return UnderstandingCandidateV2.model_validate(
-            self.original.resolved_goals.candidate.model_copy(update={"goal_candidates": tuple(goals)}).model_dump()
+            self.original.resolved_goals.candidate.model_copy(
+                update={"goal_candidates": tuple(goals)}
+            ).model_dump()
         )
 
 

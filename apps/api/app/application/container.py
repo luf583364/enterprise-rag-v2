@@ -1784,7 +1784,8 @@ class Container:
                 knowledge_content_topic_match_v1=settings.flags.knowledge_content_topic_match_v1,
                 goal_resolver=self.goal_execution_resolver,
                 goal_validator=MultiGoalRoutePlanValidator(
-                    self.goal_registry, record_range_lookup_enabled=settings.flags.record_range_lookup_v1
+                    self.goal_registry,
+                    record_range_lookup_enabled=settings.flags.record_range_lookup_v1,
                 ),
                 goal_continuations=self.goal_continuation_store,
                 business_date_reader=(
@@ -1908,11 +1909,15 @@ class Container:
             knowledge_completion = build_knowledge_semantic_completion(settings, app_config)
             if knowledge_completion is None:
                 raise RuntimeError("knowledge semantic Analysis provider is unavailable")
-            knowledge_strategy = KnowledgeQuestionAnswerStrategy(knowledge_completion,
-                subject_clarification_v1=settings.flags.subject_clarification_v1)
+            knowledge_strategy = KnowledgeQuestionAnswerStrategy(
+                knowledge_completion,
+                subject_clarification_v1=settings.flags.subject_clarification_v1,
+            )
             self.goal_knowledge_strategy = knowledge_strategy
-            self.goal_knowledge_verifier = KnowledgeSemanticEntailmentVerifier(knowledge_completion,
-                subject_clarification_v1=settings.flags.subject_clarification_v1)
+            self.goal_knowledge_verifier = KnowledgeSemanticEntailmentVerifier(
+                knowledge_completion,
+                subject_clarification_v1=settings.flags.subject_clarification_v1,
+            )
             self.goal_analysis_budget = AnalysisBudget(
                 max_claims=256,
                 max_comparison_cells=4096,

@@ -248,12 +248,19 @@ def test_unavailable_sufficiency_check_is_a_failure_without_delta() -> None:
             raise RuntimeError("sufficiency check unavailable")
 
     runtime, orchestrator, plan, context, requirements = _setup(
-        ("empty",), sufficiency_judge=UnavailableJudge(),
+        ("empty",),
+        sufficiency_judge=UnavailableJudge(),
     )
     with pytest.raises(RuntimeError, match="sufficiency check unavailable"):
-        asyncio.run(orchestrator.run(
-            plan, context, requirements,
-            ExecutionRunOptions(idempotency_key="unavailable", expected_plan_revision=plan.revision),
-            assessed_at=NOW,
-        ))
+        asyncio.run(
+            orchestrator.run(
+                plan,
+                context,
+                requirements,
+                ExecutionRunOptions(
+                    idempotency_key="unavailable", expected_plan_revision=plan.revision
+                ),
+                assessed_at=NOW,
+            )
+        )
     assert len(runtime.calls) == 1

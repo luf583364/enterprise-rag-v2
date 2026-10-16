@@ -13,7 +13,11 @@ from app.application.chat_model_sources import ChatModelSources
 from app.application.model_evidence_scope import model_evidence_observer
 from app.application.model_request_runtime import ModelRequestRuntime
 from app.domain.network_policy.errors import EgressPolicyDenied
-from app.domain.context.query_plan import HistorySelectionUnavailable, SubjectReplySelectionUnavailable, QueryPlan
+from app.domain.context.query_plan import (
+    HistorySelectionUnavailable,
+    SubjectReplySelectionUnavailable,
+    QueryPlan,
+)
 from app.domain.observability.execution_evidence_trace import (
     PublishedEmbeddingSpanProjection,
     record_published_embedding_span,
@@ -37,14 +41,20 @@ async def chat_history_stream(
     """Defer history selection until inside the governed model/error scope."""
     query_plan = None
     if sources is not None:
-        history = await to_thread.run_sync(sources.select_history, query_rewriter, prepare_subject_reply)
+        history = await to_thread.run_sync(
+            sources.select_history, query_rewriter, prepare_subject_reply
+        )
         request = request.model_copy(update={"history": history})
         query_plan = sources.query_plan_override
     elif prepare_subject_reply is not None:
         query_plan = await to_thread.run_sync(prepare_subject_reply)
         if query_plan is not None:
             request = request.model_copy(update={"history": []})
-    events = create_events(request, query_plan_override=query_plan) if query_plan is not None else create_events(request)
+    events = (
+        create_events(request, query_plan_override=query_plan)
+        if query_plan is not None
+        else create_events(request)
+    )
     try:
         async for event in events:
             yield event
@@ -119,9 +129,12 @@ async def model_runtime_stream(
     except HistorySelectionUnavailable as exc:
         subject_reply = isinstance(exc, SubjectReplySelectionUnavailable)
         yield ErrorEvent(
-            code="QUERY_SUBJECT_REPLY_SELECTION_UNAVAILABLE" if subject_reply else "QUERY_HISTORY_SELECTION_UNAVAILABLE",
-            message="本次主体补充暂时无法识别，原查询尚未完成；请重试或补充完整公司名称。" if subject_reply else
-                "本次问题的历史依赖判断未完成，请重试或明确是否需要参考前面的资料。",
+            code="QUERY_SUBJECT_REPLY_SELECTION_UNAVAILABLE"
+            if subject_reply
+            else "QUERY_HISTORY_SELECTION_UNAVAILABLE",
+            message="本次主体补充暂时无法识别，原查询尚未完成；请重试或补充完整公司名称。"
+            if subject_reply
+            else "本次问题的历史依赖判断未完成，请重试或明确是否需要参考前面的资料。",
         )
         yield DoneEvent(request_id=request_id, latency_ms=int((time.monotonic() - started) * 1000))
     except EgressPolicyDenied as exc:

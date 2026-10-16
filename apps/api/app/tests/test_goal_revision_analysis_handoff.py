@@ -280,7 +280,9 @@ def test_full_revision_chat_uses_original_sse_and_keeps_default_rollback(monkeyp
             payload = json.loads(request.prompt.rsplit("\n", 1)[-1])
             if request.operation == "knowledge_answer":
                 if mode == "analysis-refused":
-                    return json.dumps({"answer_kind": "insufficient", "missing_conditions": [], "claims": []})
+                    return json.dumps(
+                        {"answer_kind": "insufficient", "missing_conditions": [], "claims": []}
+                    )
                 return json.dumps(
                     {
                         "answer_kind": "direct_answer",

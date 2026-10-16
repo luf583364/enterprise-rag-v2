@@ -75,7 +75,9 @@ def _services(
         reranker=reranker,
         query_policy={
             "single_fact": {
-                "candidate_k": 15, "rerank_top_n": 8, "context_top_n": 4,
+                "candidate_k": 15,
+                "rerank_top_n": 8,
+                "context_top_n": 4,
                 "max_context_tokens": 6000,
             },
             "introduction": {
@@ -83,7 +85,7 @@ def _services(
                 "rerank_top_n": 20,
                 "context_top_n": 10,
                 "max_context_tokens": 12000,
-            }
+            },
         },
         context_config={"default_top_n": 10, "max_context_tokens": 16000},
         multi_kb_profile=RetrievalProfile(

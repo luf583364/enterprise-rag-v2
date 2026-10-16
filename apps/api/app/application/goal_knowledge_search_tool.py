@@ -162,7 +162,11 @@ class GoalKnowledgeSearchTool:
                 sorted({kb for node in nodes for kb in node.knowledge_base_ids})
             ),
             include_document_identities=True,
-            **({"allow_structured_business_lookup": True} if self._record_range_lookup_enabled else {}),
+            **(
+                {"allow_structured_business_lookup": True}
+                if self._record_range_lookup_enabled
+                else {}
+            ),
         )
         result = {}
         multi_document = isinstance(handoff.document_decision, GoalDocumentAuthorizationDecisionV2)
@@ -180,6 +184,7 @@ class GoalKnowledgeSearchTool:
             scope = context.scope_for(node.node_id)
             instance = scope.goal_grant
             from app.domain.query_routing.scope_grant import has_goal_file_record_binding
+
             record_goal = has_goal_file_record_binding(instance.goal_type, instance)
             if record_goal:
                 if not self._record_range_lookup_enabled:
@@ -305,10 +310,15 @@ class GoalKnowledgeSearchTool:
             )
             if record_goal:
                 local = next(
-                    item for item in handoff.resolved.goal_resolutions
+                    item
+                    for item in handoff.resolved.goal_resolutions
                     if handoff.goal_ids[item.candidate_id] == scope.goal_id
                 )
-                period = (local.time_scope.start, local.time_scope.end) if local.time_scope else (None, None)
+                period = (
+                    (local.time_scope.start, local.time_scope.end)
+                    if local.time_scope
+                    else (None, None)
+                )
             if len(period) != 2 or (period[0] is not None and period[1] < period[0]):
                 raise ExecutionScopeViolation("GOAL_TIME_SCOPE_INVALID")
             self._periods[node.node_id] = period
@@ -365,6 +375,7 @@ class GoalKnowledgeSearchTool:
             raise
         if record_goal:
             from app.domain.retrieval.record_query import filter_record_rows, RecordQueryUnavailable
+
             try:
                 selected = filter_record_rows(invocation.query, pack.items, start=start, end=end)
             except RecordQueryUnavailable as exc:

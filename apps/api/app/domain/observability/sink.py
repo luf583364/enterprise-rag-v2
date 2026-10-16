@@ -73,12 +73,18 @@ def observe_stage(name: str, **attributes: str | int | bool):
     finally:
         sink, trace_id, release_id = binding
         try:
-            sink.record_span(SpanRecord(
-                trace_id=trace_id, release_id=release_id, name=name,
-                start_ts=started_at.isoformat(), end_ts=datetime.now(UTC).isoformat(),
-                duration_ms=max(0, int((time.monotonic() - started) * 1000)),
-                status=status, attributes=attributes,
-            ))
+            sink.record_span(
+                SpanRecord(
+                    trace_id=trace_id,
+                    release_id=release_id,
+                    name=name,
+                    start_ts=started_at.isoformat(),
+                    end_ts=datetime.now(UTC).isoformat(),
+                    duration_ms=max(0, int((time.monotonic() - started) * 1000)),
+                    status=status,
+                    attributes=attributes,
+                )
+            )
         except Exception:
             # Optional observation cannot affect authorization or the result.
             pass

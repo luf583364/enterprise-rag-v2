@@ -20,12 +20,14 @@ def settings(**flags):
 
 
 def config(**overrides):
-    return AppConfig(llm={
-        "provider_order": ["glm", "ollama"],
-        "glm": {"api_key": "synthetic-private-key", "model": "glm-test"},
-        "ollama": {"model": "local-test"},
-        **overrides,
-    })
+    return AppConfig(
+        llm={
+            "provider_order": ["glm", "ollama"],
+            "glm": {"api_key": "synthetic-private-key", "model": "glm-test"},
+            "ollama": {"model": "local-test"},
+            **overrides,
+        }
+    )
 
 
 def test_projection_matches_answer_factory_and_hides_secret_endpoints():
@@ -42,10 +44,13 @@ def test_projection_matches_answer_factory_and_hides_secret_endpoints():
     assert "api_key" not in public and "base_url" not in public
 
 
-@pytest.mark.parametrize("llm", [
-    {"glm": {"api_key": "   "}},
-    {"provider_order": ["ollama"]},
-])
+@pytest.mark.parametrize(
+    "llm",
+    [
+        {"glm": {"api_key": "   "}},
+        {"provider_order": ["ollama"]},
+    ],
+)
 def test_missing_primary_key_or_provider_does_not_invent_usable_models(llm):
     s, c = settings(), config(**llm)
     assert not environment_model_configuration(s, c).models
@@ -58,12 +63,20 @@ def test_fallback_defaults_and_runtime_modes_follow_existing_configuration():
     generator = build_llm_generator(settings(), c)
     assert len(snapshot.models) == 1
     assert snapshot.models[0].model_id == generator.legacy._config.model
-    assert environment_model_configuration(
-        settings(network_modes_v1=True), c,
-    ).runtime_mode == "managed"
-    assert environment_model_configuration(
-        SimpleNamespace(app_env="test", flags=settings().flags), c,
-    ).runtime_mode == "test"
+    assert (
+        environment_model_configuration(
+            settings(network_modes_v1=True),
+            c,
+        ).runtime_mode
+        == "managed"
+    )
+    assert (
+        environment_model_configuration(
+            SimpleNamespace(app_env="test", flags=settings().flags),
+            c,
+        ).runtime_mode
+        == "test"
+    )
 
 
 def test_disabled_sync_does_not_read_configuration_or_change_generator():
@@ -80,7 +93,9 @@ def test_environment_reload_updates_projection_without_importing_credentials(tmp
     monkeypatch.setattr(app_config, "_DOTENV", env)
     monkeypatch.delenv("SYNTHETIC_MODEL_KEY", raising=False)
     monkeypatch.delenv("SYNTHETIC_MODEL_ID", raising=False)
-    yaml.write_text('llm:\n  provider_order: [glm]\n  glm:\n    api_key: ${SYNTHETIC_MODEL_KEY}\n    model: ${SYNTHETIC_MODEL_ID}\n')
+    yaml.write_text(
+        "llm:\n  provider_order: [glm]\n  glm:\n    api_key: ${SYNTHETIC_MODEL_KEY}\n    model: ${SYNTHETIC_MODEL_ID}\n"
+    )
     for model in ("model-before-restart", "model-after-restart"):
         env.write_text(f"SYNTHETIC_MODEL_KEY=synthetic-only\nSYNTHETIC_MODEL_ID={model}\n")
         snapshot = environment_model_configuration(settings(), load_app_config(yaml))

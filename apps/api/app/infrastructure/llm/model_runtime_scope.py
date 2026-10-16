@@ -235,7 +235,10 @@ class PurposeModelProxy:
     ) -> str:
         with observe_stage("model.completion", purpose=self.purpose, operation="generate"):
             return self._resolve(evidence).generate(
-                prompt, evidence, max_tokens=max_tokens, usage_sink=usage_sink,
+                prompt,
+                evidence,
+                max_tokens=max_tokens,
+                usage_sink=usage_sink,
             )
 
     def stream_generate(
@@ -248,7 +251,10 @@ class PurposeModelProxy:
     ) -> Iterator[str]:
         with observe_stage("model.completion", purpose=self.purpose, operation="stream_generate"):
             yield from self._resolve(evidence).stream_generate(
-                prompt, evidence, max_tokens=max_tokens, usage_sink=usage_sink,
+                prompt,
+                evidence,
+                max_tokens=max_tokens,
+                usage_sink=usage_sink,
             )
 
     def complete(self, request: BoundedAnalysisCompletionRequest) -> str:

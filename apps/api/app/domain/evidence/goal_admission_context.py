@@ -510,14 +510,20 @@ class GoalDocumentAdmissionContextV5(GoalDocumentAdmissionContextV3):
         if (len(route.goals) != 1 and not multi) or type(batch) is GoalExecutionBatchV2:
             raise ValueError("GOAL_CONTENT_TOPIC_SCOPE_INVALID")
         goals = {goal.goal_id: goal for goal in route.goals}
-        matched_goals = {candidates[m.candidate_id].goal_id for m in self.content_subject_matches if m.candidate_id in candidates}
-        if (
-            any(not allows_undated_content(goals[gid], query=goals[gid].standalone_query, enabled=True)
-                or (len(goals[gid].subjects) != 1 and not multi)
-                or any(s.resolved_entity_ref is not None for s in goals[gid].subjects)
-                for gid in matched_goals)
-            or any(item.document_ids or item.authorized_entity_ids for item in grant.goal_grants
-                if item.goal_id in matched_goals)
+        matched_goals = {
+            candidates[m.candidate_id].goal_id
+            for m in self.content_subject_matches
+            if m.candidate_id in candidates
+        }
+        if any(
+            not allows_undated_content(goals[gid], query=goals[gid].standalone_query, enabled=True)
+            or (len(goals[gid].subjects) != 1 and not multi)
+            or any(s.resolved_entity_ref is not None for s in goals[gid].subjects)
+            for gid in matched_goals
+        ) or any(
+            item.document_ids or item.authorized_entity_ids
+            for item in grant.goal_grants
+            if item.goal_id in matched_goals
         ):
             raise ValueError("GOAL_CONTENT_TOPIC_SCOPE_INVALID")
         ids = [(item.candidate_id, item.subject_id) for item in self.content_subject_matches]
@@ -526,7 +532,11 @@ class GoalDocumentAdmissionContextV5(GoalDocumentAdmissionContextV3):
         for match in self.content_subject_matches:
             candidate = candidates.get(match.candidate_id)
             goal = goals.get(candidate.goal_id) if candidate is not None else None
-            subject = next((s for s in goal.subjects if s.subject_id == match.subject_id), None) if goal else None
+            subject = (
+                next((s for s in goal.subjects if s.subject_id == match.subject_id), None)
+                if goal
+                else None
+            )
             if (
                 candidate is None
                 or subject is None
@@ -556,7 +566,9 @@ class GoalDocumentAdmissionContextV5(GoalDocumentAdmissionContextV3):
 class GoalDocumentAdmissionContextV6(GoalDocumentAdmissionContextV5):
     """Independent literal anchors for each subject; no name-to-fact assertion."""
 
-    schema_version: Literal["goal-document-admission-context.v6"] = "goal-document-admission-context.v6"
+    schema_version: Literal["goal-document-admission-context.v6"] = (
+        "goal-document-admission-context.v6"
+    )
 
     @classmethod
     def build(cls, **values):

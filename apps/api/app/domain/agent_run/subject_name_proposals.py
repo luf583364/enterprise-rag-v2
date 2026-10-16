@@ -24,13 +24,15 @@ def propose_subject_names(batch: GoalExecutionBatchV1) -> tuple[SubjectNamePropo
         for excerpt in result.typed_payload.excerpts:
             text = excerpt.text
             for match in _NAME.finditer(text):
-                proposals.append(SubjectNameProposalV1(
-                    node_id=result.node_id,
-                    label=match.group("name"),
-                    char_start=match.start("name"),
-                    char_end=match.end("name"),
-                    excerpt_hash=canonical_sha256(text),
-                ))
+                proposals.append(
+                    SubjectNameProposalV1(
+                        node_id=result.node_id,
+                        label=match.group("name"),
+                        char_start=match.start("name"),
+                        char_end=match.end("name"),
+                        excerpt_hash=canonical_sha256(text),
+                    )
+                )
                 if len(proposals) > 128:
                     return ()  # Never present a truncated set as all candidates.
     return tuple(proposals)

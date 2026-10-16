@@ -964,10 +964,16 @@ class GoalRoutingService:
         ), self._goal_registry
 
     def resolve_subject_reply(
-        self, *, candidate: UnderstandingCandidateV2, packet: ContextPacket, envelope: QueryEnvelope,
+        self,
+        *,
+        candidate: UnderstandingCandidateV2,
+        packet: ContextPacket,
+        envelope: QueryEnvelope,
     ) -> GoalRoutingResult | MultiGoalRoutingCandidateV1:
         """Resolve a sealed subject selection through the ordinary deterministic slots."""
-        return self._prepare_multi_goal_v2(candidate=candidate, packet=packet, envelope=envelope, lineage=None)
+        return self._prepare_multi_goal_v2(
+            candidate=candidate, packet=packet, envelope=envelope, lineage=None
+        )
 
     def resolve_slot_reply(
         self,
@@ -1008,7 +1014,7 @@ class GoalRoutingService:
             base, separator, prior = supplemental_query.rpartition(supplement_prefix)
             # Original text is immutable; only a server-appended supplement may be reused.
             span = target.requirement_span
-            original_text = source.packet.effective_query[span.start:span.end]
+            original_text = source.packet.effective_query[span.start : span.end]
             if separator and base.startswith(original_text) and incomplete_month_expression(prior):
                 supplemental_query = base
                 previous_month = prior
@@ -1054,7 +1060,9 @@ class GoalRoutingService:
                 update={
                     "raw_query": envelope.query_input.raw_query,
                     "effective_query": reply,
-                    "action": "rewrite" if reply != envelope.query_input.raw_query.strip() else source.packet.query_plan.action,
+                    "action": "rewrite"
+                    if reply != envelope.query_input.raw_query.strip()
+                    else source.packet.query_plan.action,
                 }
             ),
             mode="clarification",
@@ -1086,16 +1094,24 @@ class GoalRoutingService:
             and parsed.time_scope is not None
             and parsed.time_scope.period_type == "year"
         ):
-            from app.domain.analytics.time_model import resolve_time_expression, contains_unscoped_month
+            from app.domain.analytics.time_model import (
+                resolve_time_expression,
+                contains_unscoped_month,
+            )
+
             span = target.requirement_span
-            original_text = source.packet.effective_query[span.start:span.end]
+            original_text = source.packet.effective_query[span.start : span.end]
             original_time = resolve_time_expression(
                 original_text,
                 reference_date=self._source_reference_date,
                 compact_same_year_ranges=self._compact_date_range_enabled,
                 relative_periods=self._relative_time_enabled,
             )
-            if previous_month is not None or "year" in original_time.missing_slots or contains_unscoped_month(original_text):
+            if (
+                previous_month is not None
+                or "year" in original_time.missing_slots
+                or contains_unscoped_month(original_text)
+            ):
                 refs = ()  # A bare year cannot silently widen an existing month/quarter.
         changes = {}
         if slot_kind == "entity" and parsed.entity_refs:
@@ -1214,7 +1230,9 @@ class GoalRoutingService:
                 if isinstance(self._scope_registry_provider, EntityResolvingScopeRegistryProvider)
                 else registry
             )
-            with observe_stage("routing.goal_resolution", goal_count=len(candidate.goal_candidates)) as diagnosis:
+            with observe_stage(
+                "routing.goal_resolution", goal_count=len(candidate.goal_candidates)
+            ) as diagnosis:
                 resolved = DeterministicResolver(
                     entity_registry=entity_registry,
                     source_binding_registry=_SourceBindingAdapter(registry),
@@ -1223,13 +1241,32 @@ class GoalRoutingService:
                     relative_time_enabled=self._relative_time_enabled,
                     record_range_lookup_enabled=self._record_range_lookup_enabled,
                 ).resolve_goals(candidate, packet, goal_registry=self._goal_registry)
-                diagnosis["goal_types"] = "|".join(sorted({goal.goal_type for goal in resolved.candidate.goal_candidates}))
-                diagnosis["record_query_types"] = "|".join(sorted({goal.record_query_type for goal in resolved.goal_resolutions}))
-                diagnosis["unresolved_goal_count"] = sum(bool(goal.missing_requirements) for goal in resolved.goal_resolutions)
-                diagnosis["resolved_slot_count"] = sum(len(goal.resolved_slot_refs) for goal in resolved.goal_resolutions)
-                diagnosis["missing_requirement_count"] = sum(len(goal.missing_requirements) for goal in resolved.goal_resolutions)
-                for requirement in ("business_identifier", "time_scope", "entity", "version_basis", "comparison_basis"):
-                    diagnosis[f"needs_{requirement}"] = any(requirement in goal.missing_requirements for goal in resolved.goal_resolutions)
+                diagnosis["goal_types"] = "|".join(
+                    sorted({goal.goal_type for goal in resolved.candidate.goal_candidates})
+                )
+                diagnosis["record_query_types"] = "|".join(
+                    sorted({goal.record_query_type for goal in resolved.goal_resolutions})
+                )
+                diagnosis["unresolved_goal_count"] = sum(
+                    bool(goal.missing_requirements) for goal in resolved.goal_resolutions
+                )
+                diagnosis["resolved_slot_count"] = sum(
+                    len(goal.resolved_slot_refs) for goal in resolved.goal_resolutions
+                )
+                diagnosis["missing_requirement_count"] = sum(
+                    len(goal.missing_requirements) for goal in resolved.goal_resolutions
+                )
+                for requirement in (
+                    "business_identifier",
+                    "time_scope",
+                    "entity",
+                    "version_basis",
+                    "comparison_basis",
+                ):
+                    diagnosis[f"needs_{requirement}"] = any(
+                        requirement in goal.missing_requirements
+                        for goal in resolved.goal_resolutions
+                    )
         except _RequestTimezoneUnavailable:
             return GoalRoutingResult(
                 status="reject",

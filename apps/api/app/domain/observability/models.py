@@ -21,9 +21,15 @@ TraceStatus = Literal["ok", "error", "denied", "skipped"]
 # One projection shared by retrieval and the query-log collector. These are
 # counts/allocated totals, not nested durations or a second evidence payload.
 RETRIEVAL_RESULT_COUNTS = (
-    "candidate_k", "retrieved_count", "rerank_top_n", "rerank_input_count",
-    "rerank_output_count", "context_default_top_n", "context_selected_count",
-    "context_dropped_count", "context_tokens",
+    "candidate_k",
+    "retrieved_count",
+    "rerank_top_n",
+    "rerank_input_count",
+    "rerank_output_count",
+    "context_default_top_n",
+    "context_selected_count",
+    "context_dropped_count",
+    "context_tokens",
 )
 
 _PHONE_RE = re.compile(r"(?<!\d)1[3-9]\d{9}(?!\d)")

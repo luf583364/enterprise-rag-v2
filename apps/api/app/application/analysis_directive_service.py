@@ -86,10 +86,14 @@ class AnalysisDirectiveService:
             raise ValueError("GOAL_ANALYSIS_ROUTING_UNSUPPORTED")
         goal = goals[0]
         if goal.goal_type == "business.order.lookup":
-            if {req.evidence_kind for req in goal.evidence_requirements if req.required} != {"governed_document"}:
+            if {req.evidence_kind for req in goal.evidence_requirements if req.required} != {
+                "governed_document"
+            }:
                 raise ValueError("GOAL_RECORD_EVIDENCE_KIND_INVALID")
             if record_time_scope is not None:
-                period = f"{record_time_scope.start.isoformat()}:{record_time_scope.end.isoformat()}"
+                period = (
+                    f"{record_time_scope.start.isoformat()}:{record_time_scope.end.isoformat()}"
+                )
                 ref = "slot:time_scope:" + hashlib.sha256(period.encode()).hexdigest()[:24]
                 if ref not in goal.resolved_slot_refs:
                     raise ValueError("GOAL_RECORD_TIME_BINDING_INVALID")
@@ -118,7 +122,8 @@ class AnalysisDirectiveService:
             completeness_policy="strict",
             time_scope=(
                 f"{record_time_scope.start.isoformat()}/{record_time_scope.end.isoformat()}"
-                if goal.goal_type == "business.order.lookup" and record_time_scope else None
+                if goal.goal_type == "business.order.lookup" and record_time_scope
+                else None
             ),
             reason_codes=(
                 "GOAL_ANALYSIS_ROUTING_READY",

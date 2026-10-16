@@ -142,13 +142,22 @@ def test_new_call_identity_for_the_same_fact_is_not_evidence_gain() -> None:
     admission = admit(repeated)
     assert admission.items[0].evidence_id != previous.items[0].evidence_id
     current = service.assemble_bundle(
-        admission, previous.requirements, built_at=NOW, previous_bundle=previous,
+        admission,
+        previous.requirements,
+        built_at=NOW,
+        previous_bundle=previous,
     )
     gain = calculate_evidence_gain(previous, current)
-    decision = EvidenceSufficiencyJudge().judge(current, _context(
-        current, delta_attempts_used=1, remaining_calls=1, remaining_elapsed_ms=500,
-        evidence_gain=gain,
-    ))
+    decision = EvidenceSufficiencyJudge().judge(
+        current,
+        _context(
+            current,
+            delta_attempts_used=1,
+            remaining_calls=1,
+            remaining_elapsed_ms=500,
+            evidence_gain=gain,
+        ),
+    )
     assert current.items == previous.items
     assert not gain.has_gain
     assert decision.reason_codes == ("DELTA_PRODUCED_NO_EVIDENCE_GAIN",)

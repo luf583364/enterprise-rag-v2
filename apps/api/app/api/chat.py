@@ -682,18 +682,25 @@ async def chat(
     )
     from app.application.model_runtime_stream import chat_history_stream
 
-    prepare_subject_reply = getattr(getattr(container, "route_plan_service", None), "prepare_subject_reply", None)
+    prepare_subject_reply = getattr(
+        getattr(container, "route_plan_service", None), "prepare_subject_reply", None
+    )
     events = chat_history_stream(
         effective_request,
         create_events,
         sources=model_sources,
         query_rewriter=getattr(container, "query_rewriter", None),
         prepare_subject_reply=(
-            lambda: prepare_subject_reply(envelope=query_envelope,
+            lambda: prepare_subject_reply(
+                envelope=query_envelope,
                 continuation=effective_request.clarification_resume,
-                query_rewriter=getattr(container, "query_rewriter", None))
-        ) if query_envelope is not None and effective_request.clarification_resume is not None
-        and callable(prepare_subject_reply) else None,
+                query_rewriter=getattr(container, "query_rewriter", None),
+            )
+        )
+        if query_envelope is not None
+        and effective_request.clarification_resume is not None
+        and callable(prepare_subject_reply)
+        else None,
     )
     if model_runtime is not None or authorize_legacy is not None:
         events = model_runtime_stream(

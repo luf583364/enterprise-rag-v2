@@ -166,12 +166,12 @@ class GoalExecutionResolver:
                 and not full_text
             )
             from app.domain.query_routing.scope_grant import has_goal_file_record_binding
+
             file_record = has_goal_file_record_binding(goal.goal_type, instance)
             required = (
                 frozenset({"knowledge_search"})
                 if file_record and self._record_range_lookup_enabled
-                else
-                frozenset({"knowledge_catalog"})
+                else frozenset({"knowledge_catalog"})
                 if goal.output_intent == "document_catalog"
                 else frozenset({"knowledge_document_full_text"})
                 if full_text
@@ -192,7 +192,11 @@ class GoalExecutionResolver:
                 and extract_slots(goal.standalone_query).is_record_range
                 or goal.goal_type == "business.order.lookup"
                 and (
-                    not (self._record_range_lookup_enabled if file_record else self._multi_goal_order_lookup_enabled)
+                    not (
+                        self._record_range_lookup_enabled
+                        if file_record
+                        else self._multi_goal_order_lookup_enabled
+                    )
                     or goal.output_intent not in {"answer", "list"}
                 )
             ):

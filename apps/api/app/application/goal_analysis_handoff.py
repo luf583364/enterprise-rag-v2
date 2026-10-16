@@ -69,7 +69,9 @@ def build_goal_analysis_request(
     entries = []
     for goal in sorted(route.goals, key=lambda item: item.ordinal):
         built = directives.build_for_knowledge_goal_v3(
-            route, goal.requirement_id, record_time_scope=(record_time_scopes or {}).get(goal.goal_id)
+            route,
+            goal.requirement_id,
+            record_time_scope=(record_time_scopes or {}).get(goal.goal_id),
         )
         entries.append(
             GoalAnalysisEntryV1(
@@ -219,7 +221,15 @@ def build_goal_analysis_request_v4(
 
 
 def _build_goal_analysis_request_v3(
-    route, grant, status, view, budget, *, handoff_at, request_type, view_type,
+    route,
+    grant,
+    status,
+    view,
+    budget,
+    *,
+    handoff_at,
+    request_type,
+    view_type,
     record_time_scopes: Mapping[str, TimeRange | None] | None = None,
 ):
     if type(route) not in {RoutePlanV3, RoutePlanV4, RoutePlanV5}:
@@ -247,7 +257,9 @@ def _build_goal_analysis_request_v3(
         if goal.goal_id not in view.eligible_goal_ids:
             continue
         built = directives.build_for_knowledge_goal_v3(
-            route, goal.requirement_id, record_time_scope=(record_time_scopes or {}).get(goal.goal_id)
+            route,
+            goal.requirement_id,
+            record_time_scope=(record_time_scopes or {}).get(goal.goal_id),
         )
         entries.append(
             GoalAnalysisEntryV1(goal=goal, directive=built.directive, decision=built.decision)

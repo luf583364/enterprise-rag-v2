@@ -555,12 +555,20 @@ class FeatureFlags(BaseSettings):
                 "and goal_execution_resolution_v1"
             )
         if self.goal_fact_partial_delivery_v1 and not self.subject_clarification_v1:
-            raise ValueError("FF_V2_GOAL_FACT_PARTIAL_DELIVERY_V1 requires FF_V2_SUBJECT_CLARIFICATION_V1")
+            raise ValueError(
+                "FF_V2_GOAL_FACT_PARTIAL_DELIVERY_V1 requires FF_V2_SUBJECT_CLARIFICATION_V1"
+            )
         if self.subject_clarification_v1:
-            missing = [name for name in (
-                "multi_goal_execution_v1", "pending_route_state",
-                "knowledge_content_topic_match_v1", "knowledge_semantic_analysis_v1",
-            ) if not getattr(self, name)]
+            missing = [
+                name
+                for name in (
+                    "multi_goal_execution_v1",
+                    "pending_route_state",
+                    "knowledge_content_topic_match_v1",
+                    "knowledge_semantic_analysis_v1",
+                )
+                if not getattr(self, name)
+            ]
             if missing:
                 raise ValueError("FF_V2_SUBJECT_CLARIFICATION_V1 requires " + ",".join(missing))
         if self.kb_business_date_review_v1 and not self.knowledge_base_release_pipeline:

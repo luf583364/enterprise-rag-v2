@@ -8,7 +8,11 @@ from app.domain.agent_run.goal_analysis_request import (
     GoalAnalysisRequestV2,
     GoalAnalysisRequestV3,
 )
-from app.domain.agent_run.goal_analysis_result import GoalAnalysisBatchV1, GoalAnalysisBatchV2, GoalAnalysisBatchV3
+from app.domain.agent_run.goal_analysis_result import (
+    GoalAnalysisBatchV1,
+    GoalAnalysisBatchV2,
+    GoalAnalysisBatchV3,
+)
 from app.domain.agent_run.goal_delivery import (
     GoalDeliveryClaimV1,
     GoalDeliveryEntryV1,
@@ -17,7 +21,10 @@ from app.domain.agent_run.goal_delivery import (
     GoalDeliveryRequestV2,
     GoalDeliveryEntryV2,
     GoalDeliveryProjectionV2,
-    GoalDeliveryRequestV3, GoalDeliveryEntryV3, GoalDeliveryProjectionV3, fact_delivery_outcome,
+    GoalDeliveryRequestV3,
+    GoalDeliveryEntryV3,
+    GoalDeliveryProjectionV3,
+    fact_delivery_outcome,
 )
 from app.domain.query_routing.scope_grant import AuthorizedScopeGrantV3
 from app.domain.agent_run.goal_revision_analysis_request import GoalAnalysisRequestV4
@@ -282,7 +289,11 @@ def project_goal_delivery(
             "blocked": ("GOAL_DELIVERY_DEPENDENCY_BLOCKED",),
         }.get(status, source.reason_codes)
         entry_type = (
-            GoalDeliveryEntryV3 if fact_mode else GoalDeliveryEntryV2 if type(request) is GoalDeliveryRequestV2 else GoalDeliveryEntryV1
+            GoalDeliveryEntryV3
+            if fact_mode
+            else GoalDeliveryEntryV2
+            if type(request) is GoalDeliveryRequestV2
+            else GoalDeliveryEntryV1
         )
         entries.append(
             entry_type(
@@ -297,7 +308,15 @@ def project_goal_delivery(
                 claims=claims,
                 limitation_codes=source.limitation_codes,
                 reason_codes=reason_codes,
-                **({"subject_results": source.subject_results if status in {"ready", "partial", "insufficient"} else ()} if fact_mode else {}),
+                **(
+                    {
+                        "subject_results": source.subject_results
+                        if status in {"ready", "partial", "insufficient"}
+                        else ()
+                    }
+                    if fact_mode
+                    else {}
+                ),
             )
         )
     used_ids = tuple(
@@ -322,8 +341,9 @@ def project_goal_delivery(
     if fact_mode:
         overall = fact_delivery_outcome(entries)
     projection_type = (
-        GoalDeliveryProjectionV3 if fact_mode else
-        GoalDeliveryProjectionV2
+        GoalDeliveryProjectionV3
+        if fact_mode
+        else GoalDeliveryProjectionV2
         if type(request) is GoalDeliveryRequestV2
         else GoalDeliveryProjectionV1
     )
@@ -345,7 +365,11 @@ def render_goal_delivery_text(
     projection: GoalDeliveryProjectionV1 | GoalDeliveryProjectionV2,
 ) -> str:
     """Present only Delivery-approved claims in Goal order, with stable citation numbers."""
-    if type(projection) not in {GoalDeliveryProjectionV1, GoalDeliveryProjectionV2, GoalDeliveryProjectionV3}:
+    if type(projection) not in {
+        GoalDeliveryProjectionV1,
+        GoalDeliveryProjectionV2,
+        GoalDeliveryProjectionV3,
+    }:
         raise ValueError("GOAL_DELIVERY_PROJECTION_VERSION_UNSUPPORTED")
     projection = type(projection).model_validate(projection.model_dump(mode="json"))
     if projection.outcome not in {"ready", "partial", "insufficient"}:
@@ -353,18 +377,36 @@ def render_goal_delivery_text(
     citation_numbers = {
         item.citation_id: index for index, item in enumerate(projection.citation_catalog, 1)
     }
-    if all(type(entry) is GoalDeliveryEntryV3 and entry.subject_results for entry in projection.entries):
-        verified = sum(subject.outcome == "verified" for entry in projection.entries for subject in entry.subject_results)
-        missing = sum(subject.outcome == "insufficient" for entry in projection.entries for subject in entry.subject_results)
+    if all(
+        type(entry) is GoalDeliveryEntryV3 and entry.subject_results for entry in projection.entries
+    ):
+        verified = sum(
+            subject.outcome == "verified"
+            for entry in projection.entries
+            for subject in entry.subject_results
+        )
+        missing = sum(
+            subject.outcome == "insufficient"
+            for entry in projection.entries
+            for subject in entry.subject_results
+        )
         summary = f"已找到 {verified} 项有资料支持的答案"
         if missing:
             summary += f"，{missing} 项资料不足"
         prefix = "部分完成：" if projection.outcome == "partial" else ""
-        title = "查询结果" if len(projection.entries) > 1 else " ".join(projection.entries[0].standalone_query.splitlines())
-        return f"### {title}\n\n{prefix}{summary}。\n\n" + _render_subject_table(
-            projection.entries, citation_numbers, include_query=len(projection.entries) > 1,
+        title = (
+            "查询结果"
+            if len(projection.entries) > 1
+            else " ".join(projection.entries[0].standalone_query.splitlines())
         )
-    return ("部分完成：已核实内容与资料缺口分别列出。\n\n" if projection.outcome == "partial" else "") + "\n\n".join(
+        return f"### {title}\n\n{prefix}{summary}。\n\n" + _render_subject_table(
+            projection.entries,
+            citation_numbers,
+            include_query=len(projection.entries) > 1,
+        )
+    return (
+        "部分完成：已核实内容与资料缺口分别列出。\n\n" if projection.outcome == "partial" else ""
+    ) + "\n\n".join(
         render_goal_delivery_entry(entry, citation_numbers) for entry in projection.entries
     )
 
@@ -412,7 +454,14 @@ def render_goal_delivery_entry(
             references = "".join(f"〔{citation_numbers[item]}〕" for item in claim.citation_ids)
             lines.append(f"- {claim.text}{references}")
     else:
-        reason = next((RECORD_QUERY_MESSAGES[code] for code in entry.reason_codes if code in RECORD_QUERY_MESSAGES), None) or (
+        reason = next(
+            (
+                RECORD_QUERY_MESSAGES[code]
+                for code in entry.reason_codes
+                if code in RECORD_QUERY_MESSAGES
+            ),
+            None,
+        ) or (
             unmapped_requirement_message(entry.reason_codes[0])
             if entry.outcome == "unsupported"
             else (
@@ -450,8 +499,14 @@ def render_goal_delivery_entry(
                     else "候选答案与查询主体不一致，已停止交付；请补充能证明该主体所问事实的文档"
                     if "KNOWLEDGE_SUBJECT_CLAIM_SCOPE_MISMATCH" in entry.reason_codes
                     else "现有获准资料不足以证明所问主体的该项事实；请补充相关文档"
-                    if any(code in {"KNOWLEDGE_EVIDENCE_DOES_NOT_ANSWER_QUERY", "KNOWLEDGE_SEMANTIC_NOT_ENTAILED"}
-                           for code in entry.reason_codes)
+                    if any(
+                        code
+                        in {
+                            "KNOWLEDGE_EVIDENCE_DOES_NOT_ANSWER_QUERY",
+                            "KNOWLEDGE_SEMANTIC_NOT_ENTAILED",
+                        }
+                        for code in entry.reason_codes
+                    )
                     else "该目标未形成可核验结论"
                 )
             )
@@ -461,7 +516,10 @@ def render_goal_delivery_entry(
 
 
 def _render_subject_table(
-    entries: tuple[GoalDeliveryEntryV3, ...], citation_numbers: dict[str, int], *, include_query: bool = False,
+    entries: tuple[GoalDeliveryEntryV3, ...],
+    citation_numbers: dict[str, int],
+    *,
+    include_query: bool = False,
 ) -> str:
     """Compare approved results without merging their query or citation identities."""
     from app.domain.evidence.freshness import DOCUMENT_CONTENT_DATE_UNREVIEWED
@@ -474,13 +532,20 @@ def _render_subject_table(
             label = subject.display_label
             if include_query:
                 query = " ".join(entry.standalone_query.splitlines())
-                label = query if len(entry.subject_results) == 1 and label in query else f"{label}：{query}"
+                label = (
+                    query
+                    if len(entry.subject_results) == 1 and label in query
+                    else f"{label}：{query}"
+                )
             if subject.outcome == "insufficient":
                 answer = "暂无可核验答案"
-                status = "现有获准资料不足以证明该主体所问事实，请补充相关文档；暂无可核验的适用时间。"
+                status = (
+                    "现有获准资料不足以证明该主体所问事实，请补充相关文档；暂无可核验的适用时间。"
+                )
             else:
                 answer = "；".join(
-                    by_id[cid].text + "".join(f"〔{citation_numbers[item]}〕" for item in by_id[cid].citation_ids)
+                    by_id[cid].text
+                    + "".join(f"〔{citation_numbers[item]}〕" for item in by_id[cid].citation_ids)
                     for cid in subject.verified_claim_ids
                 )
                 status = (
@@ -488,7 +553,11 @@ def _render_subject_table(
                     if DOCUMENT_CONTENT_DATE_UNREVIEWED in entry.limitation_codes
                     else "时间范围以所引资料明确记载为限；未记载的时间不作推定。"
                 )
-            lines.append("| " + " | ".join(_markdown_table_cell(value) for value in (label, answer, status)) + " |")
+            lines.append(
+                "| "
+                + " | ".join(_markdown_table_cell(value) for value in (label, answer, status))
+                + " |"
+            )
     return "\n".join(lines)
 
 

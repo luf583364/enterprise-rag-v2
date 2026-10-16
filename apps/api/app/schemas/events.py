@@ -43,6 +43,7 @@ from pydantic import BaseModel, Field, model_validator
 from app.domain.agent_run.answer_view_model import AnswerViewModelV1
 from app.domain.agent_run.answer_view_model_v2 import AnswerViewModelV2
 from app.domain.agent_run.task_progress_v2 import ExecutionTaskProgressV2
+from app.domain.query_routing.route_plan import SubjectChoiceViewV1
 
 AnswerViewModel: TypeAlias = Annotated[
     AnswerViewModelV1 | AnswerViewModelV2,
@@ -119,9 +120,6 @@ class ContextEvent(BaseModel):
     ]
     standalone_query: str
     inherits_previous_turn: bool = False
-
-
-from app.domain.query_routing.route_plan import SubjectChoiceViewV1
 
 
 class RouteClarificationEvent(BaseModel):

@@ -89,7 +89,12 @@ def open_original_goal_context(
     *,
     now: datetime,
 ) -> OriginalGoalRoutingContextV1 | GoalSlotRoutingContextV1 | SubjectRoutingContextV1:
-    if type(state) not in {PendingRouteStateV2, PendingRouteStateV4, PendingRouteStateV5, PendingRouteStateV6}:
+    if type(state) not in {
+        PendingRouteStateV2,
+        PendingRouteStateV4,
+        PendingRouteStateV5,
+        PendingRouteStateV6,
+    }:
         raise OriginalGoalContextUnavailable("routing context state version unavailable")
     if now.tzinfo is None or now.utcoffset() is None:
         raise OriginalGoalContextUnavailable("context read time is invalid")
@@ -117,7 +122,10 @@ def open_original_goal_context(
                 }
             )
         )
-        or (type(state) is PendingRouteStateV6 and metadata["schema_version"] != "subject-routing-context.v1")
+        or (
+            type(state) is PendingRouteStateV6
+            and metadata["schema_version"] != "subject-routing-context.v1"
+        )
         or metadata["key_version"] != _KEY_VERSION
     ):
         raise OriginalGoalContextUnavailable("original routing context binding changed")
@@ -156,7 +164,10 @@ def open_original_goal_context(
     except (InvalidTag, ValidationError, ValueError) as exc:
         raise OriginalGoalContextUnavailable("original routing context integrity failed") from exc
     _require_binding(state, context)
-    if isinstance(context, (GoalSlotRoutingContextV1, SubjectRoutingContextV1)) and context.scope_hash != row.scope_seal_hash:
+    if (
+        isinstance(context, (GoalSlotRoutingContextV1, SubjectRoutingContextV1))
+        and context.scope_hash != row.scope_seal_hash
+    ):
         raise OriginalGoalContextUnavailable("slot scope ceiling changed")
     return context
 
@@ -175,10 +186,13 @@ def _require_binding(
             or state.query_envelope_hash != context.original.query_envelope_hash
             or state.original_request_id != envelope.request_context.request_id
             or state.actor_id != envelope.actor_context.actor_id
-            or state.conversation_session_id != envelope.conversation_context.conversation_session_id
+            or state.conversation_session_id
+            != envelope.conversation_context.conversation_session_id
             or state.route_plan_id != context.route.route_plan_id
             or state.original_trace_id != envelope.request_context.trace_id
-            or tuple((i.candidate_id, i.goal_id, i.requirement_id) for i in context.original.identities)
+            or tuple(
+                (i.candidate_id, i.goal_id, i.requirement_id) for i in context.original.identities
+            )
             != tuple((i.candidate_id, i.goal_id, i.requirement_id) for i in state.goal_states)
             or state.authorization_grant_hash != context.ceiling.grant_hash
             or state.clarification_target_goal_id != context.evidence.goal_id

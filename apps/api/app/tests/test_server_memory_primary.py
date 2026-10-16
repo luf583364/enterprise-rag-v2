@@ -189,10 +189,12 @@ def test_primary_single_writer_is_per_session_and_completion_does_not_release_ot
         expected_revision=1,
     )
     assert [turn.content for turn in service.context_history("session-a")] == [
-        "question-session-a", "answer-a"
+        "question-session-a",
+        "answer-a",
     ]
     assert [turn.content for turn in service.context_history("session-b")] == [
-        "question-session-b", "answer-b"
+        "question-session-b",
+        "answer-b",
     ]
 
 

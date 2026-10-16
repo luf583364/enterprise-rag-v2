@@ -521,8 +521,9 @@ async def run_chat_stream(
         )
         try:
             shared_packet = await anyio.to_thread.run_sync(
-                lambda: context_tool.build_packet(envelope=envelope, full_history=request.history,
-                    query_plan=query_plan_override)
+                lambda: context_tool.build_packet(
+                    envelope=envelope, full_history=request.history, query_plan=query_plan_override
+                )
             )
         except Exception:
             _record_lineage(
@@ -725,7 +726,11 @@ async def run_chat_stream(
                                 )
                                 else None
                             )
-                            composite_type = GoalCompositeDeliveryProjectionV2 if type(knowledge_request) is GoalDeliveryRequestV3 else GoalCompositeDeliveryProjectionV1
+                            composite_type = (
+                                GoalCompositeDeliveryProjectionV2
+                                if type(knowledge_request) is GoalDeliveryRequestV3
+                                else GoalCompositeDeliveryProjectionV1
+                            )
                             composite = composite_type.build(
                                 route_plan=handoff.route,
                                 grant=handoff.grant,
@@ -734,7 +739,8 @@ async def run_chat_stream(
                                 catalog=catalog,
                                 business=business,
                                 projected_at=datetime.now(timezone.utc),
-                                report_enabled=goal_report_delivery_enabled and composite_type is GoalCompositeDeliveryProjectionV1,
+                                report_enabled=goal_report_delivery_enabled
+                                and composite_type is GoalCompositeDeliveryProjectionV1,
                             )
                             if (
                                 composite_type is GoalCompositeDeliveryProjectionV2
@@ -1041,20 +1047,45 @@ async def run_chat_stream(
                                     )
                                     partial = partial or partial_v3
                                     if not partial:
-                                        logger.info("subject clarification gate request_id=%s enabled=%s",
-                                            request_id, route_plan_service.subject_clarification_enabled)
+                                        logger.info(
+                                            "subject clarification gate request_id=%s enabled=%s",
+                                            request_id,
+                                            route_plan_service.subject_clarification_enabled,
+                                        )
                                         if route_plan_service.subject_clarification_enabled:
-                                            from app.application.subject_clarification_evidence import build_subject_clarification_evidence
+                                            from app.application.subject_clarification_evidence import (
+                                                build_subject_clarification_evidence,
+                                            )
+
                                             proof = build_subject_clarification_evidence(
-                                                handoff, outcome, processing=processing, admission=admission,
-                                                governance=governance, assessed_at=assessed_at)
+                                                handoff,
+                                                outcome,
+                                                processing=processing,
+                                                admission=admission,
+                                                governance=governance,
+                                                assessed_at=assessed_at,
+                                            )
                                             if proof is not None:
-                                                clarification = route_plan_service.open_subject_clarification(
-                                                    handoff=handoff, proof=proof, now=assessed_at)
+                                                clarification = (
+                                                    route_plan_service.open_subject_clarification(
+                                                        handoff=handoff,
+                                                        proof=proof,
+                                                        now=assessed_at,
+                                                    )
+                                                )
                                                 if clarification is not None:
-                                                    logger.info("subject clarification request_id=%s pending_id=%s goal_id=%s options=%s",
-                                                        request_id, clarification.pending_route_state_ref, proof.goal_id, len(proof.sources))
-                                                    return None, "SUBJECT_CLARIFICATION_REQUIRED", clarification.safe_question
+                                                    logger.info(
+                                                        "subject clarification request_id=%s pending_id=%s goal_id=%s options=%s",
+                                                        request_id,
+                                                        clarification.pending_route_state_ref,
+                                                        proof.goal_id,
+                                                        len(proof.sources),
+                                                    )
+                                                    return (
+                                                        None,
+                                                        "SUBJECT_CLARIFICATION_REQUIRED",
+                                                        clarification.safe_question,
+                                                    )
                                         logger.warning(
                                             "multi-goal evidence refused request_id=%s goals=%s admission=%s coverage=%s",
                                             handoff.grant.request_id,
@@ -1070,9 +1101,12 @@ async def run_chat_stream(
                                                 }
                                             ),
                                             [
-                                                (item.status, item.reason_codes,
-                                                 len(item.matching_item_ids),
-                                                 len(item.mismatched_item_ids))
+                                                (
+                                                    item.status,
+                                                    item.reason_codes,
+                                                    len(item.matching_item_ids),
+                                                    len(item.mismatched_item_ids),
+                                                )
                                                 for item in (
                                                     *governance.requirement_coverage,
                                                     *(
@@ -1243,7 +1277,8 @@ async def run_chat_stream(
                                     )
                                 stage = "analysis"
                                 record_ids = {
-                                    goal.goal_id for goal in handoff.route.goals
+                                    goal.goal_id
+                                    for goal in handoff.route.goals
                                     if goal.goal_type == "business.order.lookup"
                                 }
                                 record_times = {
@@ -1295,8 +1330,12 @@ async def run_chat_stream(
                                     goal_fact_partial_delivery_enabled
                                     and status.outcome == "ready"
                                     and all(e.outcome == "ready" for e in status.entries)
-                                    and all(g.goal_type == "knowledge.question_answer" and g.output_intent != "document_catalog"
-                                            and not g.depends_on_goal_ids for g in handoff.route.goals)
+                                    and all(
+                                        g.goal_type == "knowledge.question_answer"
+                                        and g.output_intent != "document_catalog"
+                                        and not g.depends_on_goal_ids
+                                        for g in handoff.route.goals
+                                    )
                                 )
                                 analysis = analyze_goal_documents(
                                     analysis_request,
@@ -1304,12 +1343,17 @@ async def run_chat_stream(
                                     goal_knowledge_verifier,
                                     subject_clarification_v1=route_plan_service.subject_clarification_enabled,
                                     fact_partial_delivery_v1=fact_partial,
-                                    record_range_lookup_v1=getattr(route_plan_service, "record_range_lookup_enabled", False),
+                                    record_range_lookup_v1=getattr(
+                                        route_plan_service, "record_range_lookup_enabled", False
+                                    ),
                                 )
                                 for entry in analysis.entries:
                                     logger.info(
                                         "goal analysis result request_id=%s goal_id=%s outcome=%s reason_codes=%s",
-                                        request_id, entry.goal_id, entry.outcome, entry.reason_codes,
+                                        request_id,
+                                        entry.goal_id,
+                                        entry.outcome,
+                                        entry.reason_codes,
                                     )
                                 stage = "delivery"
                                 delivery_builder = (
@@ -1339,7 +1383,8 @@ async def run_chat_stream(
                                         delivery.text
                                         if isinstance(delivery, GoalCompositeDeliveryProjectionV1)
                                         else "\n\n".join(
-                                            render_goal_delivery_entry(entry, {}) for entry in delivery.entries
+                                            render_goal_delivery_entry(entry, {})
+                                            for entry in delivery.entries
                                         ),
                                     )
                                 return delivery, "GOAL_DELIVERY_READY", ""
@@ -1526,8 +1571,11 @@ async def run_chat_stream(
                         if route_planning is not None
                         and route_planning.authorization_outcome == "denied"
                         else "该澄清已不可继续，请重新提出原问题。"
-                        if route_planning is not None and set(route_planning.reason_codes) & {
-                            "SUBJECT_CLARIFICATION_DISABLED", "SUBJECT_CLARIFICATION_ATTEMPTS_EXHAUSTED",
+                        if route_planning is not None
+                        and set(route_planning.reason_codes)
+                        & {
+                            "SUBJECT_CLARIFICATION_DISABLED",
+                            "SUBJECT_CLARIFICATION_ATTEMPTS_EXHAUSTED",
                             "PENDING_ROUTE_STATE_UNAVAILABLE",
                         }
                         else "当前请求无法通过受治理路由校验，请稍后重试。"
@@ -4155,6 +4203,7 @@ def _goal_terminal_status_message(status: GoalEvidenceStatusBatchV1) -> str:
     """Explain each sealed Goal status without exposing tool payloads or citations."""
     status = GoalEvidenceStatusBatchV1.model_validate(status.model_dump(mode="json"))
     from app.application.goal_delivery_projection import RECORD_QUERY_MESSAGES
+
     reasons = {
         "GOAL_EXECUTION_TIMEOUT": "执行超时",
         "GOAL_EXECUTION_CANCELLED": "执行已取消",

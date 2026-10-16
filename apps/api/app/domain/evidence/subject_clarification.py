@@ -39,7 +39,9 @@ class SubjectChoiceSourceV1(ContractModel):
 
 
 class SubjectClarificationEvidenceV1(ContractModel):
-    schema_version: Literal["subject-clarification-evidence.v1"] = "subject-clarification-evidence.v1"
+    schema_version: Literal["subject-clarification-evidence.v1"] = (
+        "subject-clarification-evidence.v1"
+    )
     request_id: ContractId
     actor_id: ContractId
     session_id: ContractId

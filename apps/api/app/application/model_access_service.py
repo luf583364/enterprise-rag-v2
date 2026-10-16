@@ -324,7 +324,8 @@ class ModelAccessService:
         self._require(actor, "model_access.read")
         return (
             self._environment_configuration()
-            if self._environment_configuration else EnvironmentModelConfigurationV1()
+            if self._environment_configuration
+            else EnvironmentModelConfigurationV1()
         )
 
     def destination(self, connection: dict) -> DestinationPolicy:

@@ -262,10 +262,15 @@ class PendingRouteStateV6(PendingRouteStateV2):
 
     @model_validator(mode="after")
     def _subject_target_is_closed(self):
-        targets = [item for item in self.goal_states if item.goal_id == self.clarification_target_goal_id]
-        if (len(targets) != 1 or targets[0].goal_type != "knowledge.question_answer"
+        targets = [
+            item for item in self.goal_states if item.goal_id == self.clarification_target_goal_id
+        ]
+        if (
+            len(targets) != 1
+            or targets[0].goal_type != "knowledge.question_answer"
             or targets[0].missing_requirements != ("subject_identity",)
-            or self.authorization_grant_hash is None):
+            or self.authorization_grant_hash is None
+        ):
             raise ValueError("subject clarification target invalid")
         return self
 

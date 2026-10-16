@@ -372,9 +372,13 @@ class SemanticUnderstanding:
                 raise MultiGoalUnderstandingError("SEMANTIC_UNDERSTANDING_UNAVAILABLE") from exc
             return UnderstandingCandidate.empty()
         if self._contract_version == "v2":
-            with observe_stage("routing.candidate_validation", response_chars=len(str(raw or ""))) as diagnosis:
+            with observe_stage(
+                "routing.candidate_validation", response_chars=len(str(raw or ""))
+            ) as diagnosis:
                 try:
-                    return parse_understanding_candidate_v2(raw, effective_query=packet.effective_query)
+                    return parse_understanding_candidate_v2(
+                        raw, effective_query=packet.effective_query
+                    )
                 except MultiGoalUnderstandingError as exc:
                     cause = exc.__cause__
                     text = str(raw or "").strip()
@@ -382,8 +386,13 @@ class SemanticUnderstanding:
                         reason_code=exc.code,
                         error_type=type(cause or exc).__name__,
                         response_shape=(
-                            "empty" if not text else "code_fence" if text.startswith("```")
-                            else "object" if text.startswith("{") else "other"
+                            "empty"
+                            if not text
+                            else "code_fence"
+                            if text.startswith("```")
+                            else "object"
+                            if text.startswith("{")
+                            else "other"
                         ),
                     )
                     if isinstance(cause, ValidationError):

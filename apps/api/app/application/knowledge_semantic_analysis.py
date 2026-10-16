@@ -124,7 +124,12 @@ class _Answer(ContractModel):
 
 
 class _SubjectAnswer(_Answer):
-    insufficient_reason: Literal["missing_fact", "conflicting_evidence", "time_unverified", "unresolved_subject", "other"] | None = None
+    insufficient_reason: (
+        Literal[
+            "missing_fact", "conflicting_evidence", "time_unverified", "unresolved_subject", "other"
+        ]
+        | None
+    ) = None
 
     @model_validator(mode="after")
     def _reason(self):
@@ -200,7 +205,11 @@ def _parse_answer(raw: str, *, request_id: str, subject_fact: bool = False) -> _
                 "answer_kind": value.get("answer_kind"),
                 "missing_conditions": value.get("missing_conditions", []),
                 "claims": projected_claims,
-                **({"insufficient_reason": value.get("insufficient_reason")} if subject_fact else {}),
+                **(
+                    {"insufficient_reason": value.get("insufficient_reason")}
+                    if subject_fact
+                    else {}
+                ),
             }
         )
     except (json.JSONDecodeError, ValidationError, ValueError, TypeError) as exc:
@@ -392,14 +401,22 @@ class KnowledgeQuestionAnswerStrategy:
         except _Failure as exc:
             raise ValueError(exc.code) from exc
         if self._subject_clarification_v1:
-            entries = request.ready_entries if type(request) is GoalAnalysisRequestV2 else request.entries
+            entries = (
+                request.ready_entries if type(request) is GoalAnalysisRequestV2 else request.entries
+            )
             entry = next(e for e in entries if e.goal.requirement_id == requirement_id)
             if entry.goal.subjects:
                 from dataclasses import replace
-                context = replace(context, subject_labels=tuple(
-                    (s.subject_id, s.display_label) for s in entry.goal.subjects))
+
+                context = replace(
+                    context,
+                    subject_labels=tuple(
+                        (s.subject_id, s.display_label) for s in entry.goal.subjects
+                    ),
+                )
         if subject_id is not None:
             from dataclasses import replace
+
             labels = tuple(pair for pair in context.subject_labels if pair[0] == subject_id)
             if len(labels) != 1:
                 raise ValueError("KNOWLEDGE_SUBJECT_OUT_OF_SCOPE")
@@ -469,7 +486,8 @@ class KnowledgeQuestionAnswerStrategy:
                 "support or contradictions for that entity. Unknown time alone is not a contradiction. "
                 "Do not transfer names, roles or dates between subjects. If any subject lacks the requested "
                 "fact, return insufficient rather than filling it from another subject. "
-                if analysis_input.subject_labels else ""
+                if analysis_input.subject_labels
+                else ""
             )
             prompt = (
                 "Answer USER_QUESTION concisely in its language using only governed EVIDENCE. "
@@ -501,18 +519,26 @@ class KnowledgeQuestionAnswerStrategy:
                 + overview_instruction
                 + inventory_instruction
                 + subject_instruction
-                + ("For this single-subject assessment also return insufficient_reason: null for direct_answer; "
-                   "for insufficient choose missing_fact ONLY if the requested fact is absent from the supplied evidence. "
-                   "Use conflicting_evidence for incompatible facts, time_unverified for an unmet requested time, "
-                   "unresolved_subject for an unbound entity, otherwise other. Unknown dates permit only a "
-                   "document-content answer when no current-time claim is requested; never convert conflicts or "
-                   "failed time requirements into missing_fact. " if analysis_input.subject_fact else "")
+                + (
+                    "For this single-subject assessment also return insufficient_reason: null for direct_answer; "
+                    "for insufficient choose missing_fact ONLY if the requested fact is absent from the supplied evidence. "
+                    "Use conflicting_evidence for incompatible facts, time_unverified for an unmet requested time, "
+                    "unresolved_subject for an unbound entity, otherwise other. Unknown dates permit only a "
+                    "document-content answer when no current-time claim is requested; never convert conflicts or "
+                    "failed time requirements into missing_fact. "
+                    if analysis_input.subject_fact
+                    else ""
+                )
                 + "Return only JSON with answer_kind, missing_conditions (string array), "
                 'and claims: {"answer_kind":"direct_answer|clarification|insufficient",'
                 '"missing_conditions":[],"claims":[{"text":"one answer or clarification",'
                 '"evidence_ids":["exact ID"],"risk_level":"low|high"'
                 + (',"dimension_id":"exact requested dimension"' if inventory_facets else "")
-                + (',"subject_id":"exact requested subject"' if analysis_input.subject_labels else "")
+                + (
+                    ',"subject_id":"exact requested subject"'
+                    if analysis_input.subject_labels
+                    else ""
+                )
                 + "}]}."
                 + (
                     " For this single-subject call, insufficient_reason is a closed enum, not an explanation. "
@@ -521,7 +547,8 @@ class KnowledgeQuestionAnswerStrategy:
                     "A direct answer must set insufficient_reason to JSON null and copy the exact "
                     "subject_id and complete label from REQUESTED_SUBJECTS, including punctuation. "
                     "Do not output an enum list, a company name as subject_id, or a paraphrased label. "
-                    if analysis_input.subject_fact else ""
+                    if analysis_input.subject_fact
+                    else ""
                 )
                 + " "
                 "Use at most 8 claims, each at most 1800 characters. "
@@ -538,8 +565,16 @@ class KnowledgeQuestionAnswerStrategy:
                     {
                         "USER_QUESTION": question,
                         **({"REQUESTED_DIMENSIONS": inventory_facets} if inventory_facets else {}),
-                        **({"REQUESTED_SUBJECTS": [{"subject_id": sid, "label": label}
-                            for sid, label in analysis_input.subject_labels]} if analysis_input.subject_labels else {}),
+                        **(
+                            {
+                                "REQUESTED_SUBJECTS": [
+                                    {"subject_id": sid, "label": label}
+                                    for sid, label in analysis_input.subject_labels
+                                ]
+                            }
+                            if analysis_input.subject_labels
+                            else {}
+                        ),
                         "EVIDENCE": _document_payload(items, inventory=bool(inventory_facets)),
                     },
                     ensure_ascii=False,
@@ -573,12 +608,14 @@ class KnowledgeQuestionAnswerStrategy:
                 )
             if analysis_input.subject_fact and answer.answer_kind != "direct_answer":
                 reason = getattr(answer, "insufficient_reason", None)
-                raise _Failure({
-                    "missing_fact": "KNOWLEDGE_EVIDENCE_DOES_NOT_ANSWER_QUERY",
-                    "conflicting_evidence": "KNOWLEDGE_FACT_EVIDENCE_CONFLICT",
-                    "time_unverified": "KNOWLEDGE_FACT_TIME_UNVERIFIED",
-                    "unresolved_subject": "KNOWLEDGE_SUBJECT_CLAIM_SCOPE_MISMATCH",
-                }.get(reason, "KNOWLEDGE_FACT_UNRESOLVED"))
+                raise _Failure(
+                    {
+                        "missing_fact": "KNOWLEDGE_EVIDENCE_DOES_NOT_ANSWER_QUERY",
+                        "conflicting_evidence": "KNOWLEDGE_FACT_EVIDENCE_CONFLICT",
+                        "time_unverified": "KNOWLEDGE_FACT_TIME_UNVERIFIED",
+                        "unresolved_subject": "KNOWLEDGE_SUBJECT_CLAIM_SCOPE_MISMATCH",
+                    }.get(reason, "KNOWLEDGE_FACT_UNRESOLVED")
+                )
             if not answer.claims:
                 raise _Failure("KNOWLEDGE_EVIDENCE_DOES_NOT_ANSWER_QUERY")
             if len(answer.claims) > analysis_input.budget.max_claims:
@@ -595,14 +632,21 @@ class KnowledgeQuestionAnswerStrategy:
                 scope = _scope(selected)
                 if analysis_input.subject_labels:
                     labels = dict(analysis_input.subject_labels)
-                    if (draft.subject_id not in labels or labels[draft.subject_id] not in claim_text
-                        or any(draft.subject_id not in item.candidate.subject_refs for item in selected)):
+                    if (
+                        draft.subject_id not in labels
+                        or labels[draft.subject_id] not in claim_text
+                        or any(
+                            draft.subject_id not in item.candidate.subject_refs for item in selected
+                        )
+                    ):
                         logger.warning(
                             "knowledge subject binding rejected request_id=%s id_allowed=%s label_present=%s evidence_bound=%s",
                             analysis_input.request_id,
                             draft.subject_id in labels,
                             draft.subject_id in labels and labels[draft.subject_id] in claim_text,
-                            all(draft.subject_id in item.candidate.subject_refs for item in selected),
+                            all(
+                                draft.subject_id in item.candidate.subject_refs for item in selected
+                            ),
                         )
                         raise _Failure("KNOWLEDGE_SUBJECT_CLAIM_SCOPE_MISMATCH")
                     scope = scope.model_copy(update={"subject_refs": (draft.subject_id,)})
@@ -638,7 +682,8 @@ class KnowledgeQuestionAnswerStrategy:
                         raise _Failure("KNOWLEDGE_INVENTORY_DOCUMENT_SCOPE_MISMATCH")
                 verification_mode = (
                     "exact_excerpt"
-                    if not inventory_facets and not analysis_input.subject_labels
+                    if not inventory_facets
+                    and not analysis_input.subject_labels
                     and _can_skip_semantic_verification(
                         question=question,
                         text=claim_text,
@@ -670,9 +715,9 @@ class KnowledgeQuestionAnswerStrategy:
                 )
             if len({claim.claim_id for claim in claims}) != len(claims):
                 raise _Failure("KNOWLEDGE_SEMANTIC_DUPLICATE_CLAIMS")
-            if analysis_input.subject_labels and {sid for sid, _ in analysis_input.subject_labels} != {
-                sid for claim in claims for sid in claim.scope.subject_refs
-            }:
+            if analysis_input.subject_labels and {
+                sid for sid, _ in analysis_input.subject_labels
+            } != {sid for claim in claims for sid in claim.scope.subject_refs}:
                 raise _Failure("KNOWLEDGE_SUBJECT_ANSWER_INCOMPLETE")
             if inventory_facets:
                 claims.sort(key=lambda claim: inventory_facets.index(claim.dimension_id))
@@ -954,11 +999,18 @@ class KnowledgeSemanticEntailmentVerifier:
             request_id=context.request_id,
             timeout_ms=timeout_ms,
             subject_labels=(
-                tuple((s.subject_id, s.display_label) for entry in (
-                    request.ready_entries if type(request) is GoalAnalysisRequestV2 else request.entries)
+                tuple(
+                    (s.subject_id, s.display_label)
+                    for entry in (
+                        request.ready_entries
+                        if type(request) is GoalAnalysisRequestV2
+                        else request.entries
+                    )
                     if entry.goal.requirement_id == requirement_id
-                    for s in entry.goal.subjects)
-                if self._subject_clarification_v1 else ()
+                    for s in entry.goal.subjects
+                )
+                if self._subject_clarification_v1
+                else ()
             ),
         )
 
@@ -992,11 +1044,15 @@ class KnowledgeSemanticEntailmentVerifier:
                     if len(claim.scope.subject_refs) != 1:
                         raise _Failure("KNOWLEDGE_SUBJECT_CLAIM_SCOPE_MISMATCH")
                     subject_id = claim.scope.subject_refs[0]
-                    if subject_id not in labels or labels[subject_id] not in claim.text or any(
-                        subject_id not in item.candidate.subject_refs for item in selected
+                    if (
+                        subject_id not in labels
+                        or labels[subject_id] not in claim.text
+                        or any(subject_id not in item.candidate.subject_refs for item in selected)
                     ):
                         raise _Failure("KNOWLEDGE_SUBJECT_CLAIM_SCOPE_MISMATCH")
-                    expected_scope = expected_scope.model_copy(update={"subject_refs": (subject_id,)})
+                    expected_scope = expected_scope.model_copy(
+                        update={"subject_refs": (subject_id,)}
+                    )
                 if claim.scope != expected_scope:
                     raise _Failure("KNOWLEDGE_SEMANTIC_VERIFIER_SCOPE_MISMATCH")
                 numbers_in_support = set().union(
@@ -1032,7 +1088,8 @@ class KnowledgeSemanticEntailmentVerifier:
                     "Verify the requested fact for that exact subject, not another company mentioned in "
                     "USER_QUESTION or EVIDENCE. Merely including the target's name in a claim does not "
                     "prove that its person, role or date belongs to that target. "
-                    if subject_labels else ""
+                    if subject_labels
+                    else ""
                 )
                 + (
                     "The question may also request business data. Judge relevance only to its "
@@ -1045,15 +1102,27 @@ class KnowledgeSemanticEntailmentVerifier:
                 + json.dumps(
                     {
                         "USER_QUESTION": question,
-                        **({"REQUESTED_SUBJECTS": [{"subject_id": sid, "label": label}
-                            for sid, label in subject_labels]} if subject_labels else {}),
+                        **(
+                            {
+                                "REQUESTED_SUBJECTS": [
+                                    {"subject_id": sid, "label": label}
+                                    for sid, label in subject_labels
+                                ]
+                            }
+                            if subject_labels
+                            else {}
+                        ),
                         "CLAIMS": [
                             {
                                 "claim_id": claim.claim_id,
                                 "text": claim.text,
                                 "dimension_id": claim.dimension_id,
                                 "evidence_ids": claim.evidence_ids,
-                                **({"subject_refs": claim.scope.subject_refs} if subject_labels else {}),
+                                **(
+                                    {"subject_refs": claim.scope.subject_refs}
+                                    if subject_labels
+                                    else {}
+                                ),
                             }
                             for claim in claims
                         ],

@@ -19,9 +19,11 @@ def test_grade_record_range_asks_for_time_and_keeps_all_requested_fields(brand):
     assert first.clarification.missing_requirements == ("time_scope",)
     assert "订单/销售日期" in first.clarification.safe_question
     assert "RD" not in first.clarification.safe_question
-    state = store.find_open(actor_id=envelope.actor_context.actor_id,
-                            session_id=envelope.conversation_context.conversation_session_id,
-                            now=service._clock())
+    state = store.find_open(
+        actor_id=envelope.actor_context.actor_id,
+        session_id=envelope.conversation_context.conversation_session_id,
+        now=service._clock(),
+    )
     original = store.read_original_context_for_resume(state, now=service._clock()).original
     goal = original.resolved_goals.candidate.goal_candidates[0]
     assert goal.standalone_query == query
@@ -81,9 +83,11 @@ def test_model_standalone_cannot_drop_requested_fields():
     service._goal_routing._record_range_lookup_enabled = True
     model.response["goal_candidates"][0]["standalone_query"] = "查询 Y40 的订单"
     first = service.plan(envelope=envelope, packet=packet)
-    state = store.find_open(actor_id=envelope.actor_context.actor_id,
-                            session_id=envelope.conversation_context.conversation_session_id,
-                            now=service._clock())
+    state = store.find_open(
+        actor_id=envelope.actor_context.actor_id,
+        session_id=envelope.conversation_context.conversation_session_id,
+        now=service._clock(),
+    )
     original = store.read_original_context_for_resume(state, now=service._clock()).original
     assert first.status == "clarify"
     assert original.resolved_goals.candidate.goal_candidates[0].standalone_query == query
@@ -91,6 +95,7 @@ def test_model_standalone_cannot_drop_requested_fields():
 
 def test_range_prompt_rules_follow_the_same_runtime_switch():
     from app.domain.context.rewriter import build_understanding_prompt
+
     query = "查询牌号 Y40 的订单记录，输出数量。"
     off = build_understanding_prompt(query, [], contract_version="v2")
     on = build_understanding_prompt(query, [], contract_version="v2", record_range_lookup_v1=True)
@@ -103,10 +108,13 @@ def test_range_prompt_rules_follow_the_same_runtime_switch():
 
 def test_record_time_reply_does_not_borrow_or_replace_a_sibling_period(monkeypatch):
     from app.tests.test_multi_goal_scope_issuance import _query_context
-    candidate, envelope, packet = _query_context((
-        ("查询牌号 Y40 的订单记录，输出数量", "business.order.lookup"),
-        ("查询2025年牌号 ZT7H 的订单记录，输出交期", "business.order.lookup"),
-    ))
+
+    candidate, envelope, packet = _query_context(
+        (
+            ("查询牌号 Y40 的订单记录，输出数量", "business.order.lookup"),
+            ("查询2025年牌号 ZT7H 的订单记录，输出交期", "business.order.lookup"),
+        )
+    )
     service, model, _, _, _, _ = _runtime(packet.effective_query)
     service._goal_routing._record_range_lookup_enabled = True
     model.response = candidate.model_dump(mode="json")
@@ -142,10 +150,17 @@ def test_incomplete_month_requires_a_complete_period_and_cannot_expand_to_whole_
     assert len(model.calls) == 1
 
 
-@pytest.mark.parametrize("grade,month_reply,month", [
-    ("T03", "7月份", 7), ("Y40", "6月份", 6), ("ZT7H", "十二月", 12),
-])
-def test_month_reply_asks_for_year_and_resumes_the_same_record_goal(grade, month_reply, month, monkeypatch):
+@pytest.mark.parametrize(
+    "grade,month_reply,month",
+    [
+        ("T03", "7月份", 7),
+        ("Y40", "6月份", 6),
+        ("ZT7H", "十二月", 12),
+    ],
+)
+def test_month_reply_asks_for_year_and_resumes_the_same_record_goal(
+    grade, month_reply, month, monkeypatch
+):
     query = f"查询牌号 {grade} 的销售记录，输出{FIELDS}。"
     service, model, store, _, envelope, packet = _runtime(query)
     service._goal_routing._record_range_lookup_enabled = True
@@ -154,15 +169,19 @@ def test_month_reply_asks_for_year_and_resumes_the_same_record_goal(grade, month
     assert second.status == "clarify", second.reason_codes
     assert "还缺年份" in second.clarification.safe_question
     assert second.clarification.missing_requirements == ("time_scope",)
-    state = store.find_open(actor_id=envelope.actor_context.actor_id,
-                            session_id=envelope.conversation_context.conversation_session_id,
-                            now=service._clock())
+    state = store.find_open(
+        actor_id=envelope.actor_context.actor_id,
+        session_id=envelope.conversation_context.conversation_session_id,
+        now=service._clock(),
+    )
     saved = store.read_original_context_for_resume(state, now=service._clock())
     local = saved.current.resolved_goals.goal_resolutions[0]
     assert local.time_scope is None
     assert local.record_query_type == "order_by_brand"
     assert saved.original.resolved_goals.candidate.goal_candidates[0].standalone_query == query
-    assert saved.current.resolved_goals.candidate.goal_candidates[0].standalone_query.endswith(month_reply)
+    assert saved.current.resolved_goals.candidate.goal_candidates[0].standalone_query.endswith(
+        month_reply
+    )
     captured = []
     resolve = service._goal_routing.resolve_slot_reply
 
@@ -183,18 +202,24 @@ def test_month_reply_asks_for_year_and_resumes_the_same_record_goal(grade, month
 
 
 @pytest.mark.parametrize("last_reply,expected_month", [("2025年", 6), ("2025年8月", 8)])
-def test_corrected_month_replaces_the_prior_partial_without_changing_attempt_budget(last_reply, expected_month, monkeypatch):
+def test_corrected_month_replaces_the_prior_partial_without_changing_attempt_budget(
+    last_reply, expected_month, monkeypatch
+):
     service, model, store, _, envelope, packet = _runtime("查询牌号 Y40 的订单记录，输出数量。")
     service._goal_routing._record_range_lookup_enabled = True
     service._clarification._max_attempts = 4
     current = service.plan(envelope=envelope, packet=packet)
     for index, reply in enumerate(("7月份", "6月份")):
-        current = _reply(service, envelope, packet, current, request_id=f"request:month:{index}", text=reply)
+        current = _reply(
+            service, envelope, packet, current, request_id=f"request:month:{index}", text=reply
+        )
         assert current.status == "clarify"
         assert current.clarification.max_attempts == 4
-    state = store.find_open(actor_id=envelope.actor_context.actor_id,
-                            session_id=envelope.conversation_context.conversation_session_id,
-                            now=service._clock())
+    state = store.find_open(
+        actor_id=envelope.actor_context.actor_id,
+        session_id=envelope.conversation_context.conversation_session_id,
+        now=service._clock(),
+    )
     saved = store.read_original_context_for_resume(state, now=service._clock())
     query = saved.current.resolved_goals.candidate.goal_candidates[0].standalone_query
     assert query.endswith("6月份") and "7月份" not in query
@@ -207,9 +232,15 @@ def test_corrected_month_replaces_the_prior_partial_without_changing_attempt_bud
         return result
 
     monkeypatch.setattr(service._goal_routing, "resolve_slot_reply", capture)
-    final = _reply(service, envelope, packet, current, request_id="request:complete", text=last_reply)
+    final = _reply(
+        service, envelope, packet, current, request_id="request:complete", text=last_reply
+    )
     assert final.reason_codes == ("MULTI_GOAL_EXECUTION_NOT_ENABLED",)
-    assert (captured[0].start.year, captured[0].start.month, captured[0].period_type) == (2025, expected_month, "month")
+    assert (captured[0].start.year, captured[0].start.month, captured[0].period_type) == (
+        2025,
+        expected_month,
+        "month",
+    )
     assert len(model.calls) == 1
 
 
@@ -227,10 +258,13 @@ def test_partial_month_cannot_expand_to_a_year_via_a_relative_year_reply():
 
 def test_partial_month_does_not_inherit_a_sibling_goals_year():
     from app.tests.test_multi_goal_scope_issuance import _query_context
-    candidate, envelope, packet = _query_context((
-        ("查询牌号 Y40 的订单记录，输出数量", "business.order.lookup"),
-        ("查询2024年6月牌号 ZT7H 的订单记录，输出交期", "business.order.lookup"),
-    ))
+
+    candidate, envelope, packet = _query_context(
+        (
+            ("查询牌号 Y40 的订单记录，输出数量", "business.order.lookup"),
+            ("查询2024年6月牌号 ZT7H 的订单记录，输出交期", "business.order.lookup"),
+        )
+    )
     service, model, store, _, _, _ = _runtime(packet.effective_query)
     service._goal_routing._record_range_lookup_enabled = True
     model.response = candidate.model_dump(mode="json")
@@ -238,9 +272,11 @@ def test_partial_month_does_not_inherit_a_sibling_goals_year():
     second = _reply(service, envelope, packet, first, request_id="request:month", text="7月份")
     assert second.status == "clarify"
     assert "还缺年份" in second.clarification.safe_question
-    state = store.find_open(actor_id=envelope.actor_context.actor_id,
-                            session_id=envelope.conversation_context.conversation_session_id,
-                            now=service._clock())
+    state = store.find_open(
+        actor_id=envelope.actor_context.actor_id,
+        session_id=envelope.conversation_context.conversation_session_id,
+        now=service._clock(),
+    )
     saved = store.read_original_context_for_resume(state, now=service._clock())
     local = saved.current.resolved_goals.goal_resolutions
     assert local[0].time_scope is None
@@ -250,7 +286,9 @@ def test_partial_month_does_not_inherit_a_sibling_goals_year():
     assert len(model.calls) == 1
 
 
-@pytest.mark.parametrize("record_kind", ["销售记录", "销售明细", "销售流水", "成交记录", "成交明细"])
+@pytest.mark.parametrize(
+    "record_kind", ["销售记录", "销售明细", "销售流水", "成交记录", "成交明细"]
+)
 def test_record_synonyms_require_time_without_the_word_order(record_kind):
     query = f"查询牌号 Y40 的{record_kind}，输出数量、交期。"
     service, model, _, _, envelope, packet = _runtime(query)
@@ -266,9 +304,10 @@ def test_record_synonyms_require_time_without_the_word_order(record_kind):
 def test_real_model_format_failures_have_payload_free_diagnostics():
     from app.domain.observability.sink import observation_scope
     from app.tests.test_route_plan_cutover import _CaptureSink
+
     service, model, _, _, envelope, packet = _runtime("查询牌号 Y40 的销售记录")
     service._goal_routing._record_range_lookup_enabled = True
-    model.generate = lambda *_args, **_kwargs: "```json\n{\"private-body\":\"secret\"}\n```"
+    model.generate = lambda *_args, **_kwargs: '```json\n{"private-body":"secret"}\n```'
     sink = _CaptureSink()
     with observation_scope(sink, envelope.request_context.request_id, "release:test"):
         result = service.plan(envelope=envelope, packet=packet)
@@ -280,16 +319,28 @@ def test_real_model_format_failures_have_payload_free_diagnostics():
 
 
 @pytest.mark.parametrize("flag,corrected", [(True, True), (True, False), (False, True)])
-@pytest.mark.parametrize("field,value,expected", [
-    ("slot_type", "brand_number", "'business_identifier', 'time_scope', 'entity' or 'comparison_basis'"),
-    ("desired_output", "list", "'answer', 'analysis' or 'report'"),
-    ("desired_output", "table", "'answer', 'analysis' or 'report'"),
-    ("response_mode", "table", "'answer_only', 'inline_analysis', 'report_only' or 'analysis_and_report'"),
-])
+@pytest.mark.parametrize(
+    "field,value,expected",
+    [
+        (
+            "slot_type",
+            "brand_number",
+            "'business_identifier', 'time_scope', 'entity' or 'comparison_basis'",
+        ),
+        ("desired_output", "list", "'answer', 'analysis' or 'report'"),
+        ("desired_output", "table", "'answer', 'analysis' or 'report'"),
+        (
+            "response_mode",
+            "table",
+            "'answer_only', 'inline_analysis', 'report_only' or 'analysis_and_report'",
+        ),
+    ],
+)
 def test_candidate_schema_repair_is_bounded_and_validated(flag, corrected, field, value, expected):
     import json
     from app.domain.context.rewriter import LlmSemanticUnderstander
     from app.domain.retrieval.evidence import EvidencePack
+
     query = "查询牌号 Y40 的销售明细，输出数量。"
     service, model, _, _, envelope, packet = _runtime(query)
     service._goal_routing._record_range_lookup_enabled = flag
@@ -316,7 +367,8 @@ def test_candidate_schema_repair_is_bounded_and_validated(flag, corrected, field
 
     generator = Generator()
     service._goal_routing._understanding._understander = LlmSemanticUnderstander(
-        generator, contract_version="v2", record_range_lookup_v1=flag)
+        generator, contract_version="v2", record_range_lookup_v1=flag
+    )
     result = service.plan(envelope=envelope, packet=packet)
     assert len(generator.calls) == (2 if flag else 1)
     if flag and corrected:

@@ -745,7 +745,9 @@ class DeterministicResolver:
                 identifier = (
                     slots.brand_number
                     if self._record_range_lookup_enabled and slots.is_record_range
-                    else slots.order_number if slots.query_type == "sales_order" else None
+                    else slots.order_number
+                    if slots.query_type == "sales_order"
+                    else None
                 )
             record_range = (
                 self._record_range_lookup_enabled
@@ -802,8 +804,7 @@ class DeterministicResolver:
                 or record_range
             ) and not shared_time:
                 missing.extend(
-                    "time_scope" if record_range else item
-                    for item in time.missing_slots
+                    "time_scope" if record_range else item for item in time.missing_slots
                 )
             if effective_time is not None:
                 slot_refs.append(

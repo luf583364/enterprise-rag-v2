@@ -375,7 +375,8 @@ def build_goal_document_admission_context(
                     record_range_lookup_v1
                     and goal.goal_type == "business.order.lookup"
                     and req.time_scope is None
-                ) or allows_undated_content(
+                )
+                or allows_undated_content(
                     goal,
                     query=envelope.query_input.raw_query + "\n" + handoff.packet.effective_query,
                     enabled=knowledge_undated_content_v1,
@@ -391,7 +392,8 @@ def build_goal_document_admission_context(
             and binding is None
             and not instance.document_ids
             and not instance.authorized_entity_ids
-            and goal.subjects and all(s.resolved_entity_ref is None for s in goal.subjects)
+            and goal.subjects
+            and all(s.resolved_entity_ref is None for s in goal.subjects)
             and allows_undated_content(
                 goal,
                 query=envelope.query_input.raw_query + "\n" + handoff.packet.effective_query,

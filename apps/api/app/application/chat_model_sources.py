@@ -155,8 +155,11 @@ class ChatModelSources:
         self.observed = self.base
         self.user_source = message_source(prepared.user_message)
 
-    def select_history(self, rewriter: object | None,
-        prepare_subject_reply: Callable[[], QueryPlan | None] | None = None) -> list[ChatTurn]:
+    def select_history(
+        self,
+        rewriter: object | None,
+        prepare_subject_reply: Callable[[], QueryPlan | None] | None = None,
+    ) -> list[ChatTurn]:
         """Select prompt text and its source closure together, before routing."""
         planner = getattr(rewriter, "requires_history", None)
         if prepare_subject_reply is None and (not self.safe_history or not callable(planner)):
@@ -174,8 +177,11 @@ class ChatModelSources:
         try:
             self.query_plan_override = prepare_subject_reply() if prepare_subject_reply else None
             needs_history = (
-                False if self.query_plan_override is not None or not self.safe_history
-                else planner(self._current_query) if callable(planner) else True
+                False
+                if self.query_plan_override is not None or not self.safe_history
+                else planner(self._current_query)
+                if callable(planner)
+                else True
             )
         finally:
             self.base = self.observed = previous
@@ -191,7 +197,11 @@ class ChatModelSources:
         logger.info(
             "chat history selection request_id=%s outcome=%s history_turns=%s",
             self.context.request_id,
-            "pending_subject" if self.query_plan_override is not None else "standalone" if standalone else "retained_dependent",
+            "pending_subject"
+            if self.query_plan_override is not None
+            else "standalone"
+            if standalone
+            else "retained_dependent",
             len(self.safe_history),
         )
         return self.safe_history

@@ -495,15 +495,20 @@ def test_model_span_repair_is_bounded_and_keeps_full_coverage(repaired):
     query = "查询订单RD12345678"
     good = _candidate_v2([_goal_v2(1, query, query, identifier="RD12345678")])
     bad = json.loads(json.dumps(good))
-    bad["goal_candidates"][0]["requirement_span"] = {"start": 0, "end": len(query)-1}
+    bad["goal_candidates"][0]["requirement_span"] = {"start": 0, "end": len(query) - 1}
+
     class Generator:
         def __init__(self):
             self.calls = []
+
         def generate(self, prompt, evidence):
             self.calls.append(prompt)
             return json.dumps(good if repaired and len(self.calls) == 2 else bad)
+
     generator = Generator()
-    understanding = SemanticUnderstanding(LlmSemanticUnderstander(generator, contract_version="v2"), contract_version="v2")
+    understanding = SemanticUnderstanding(
+        LlmSemanticUnderstander(generator, contract_version="v2"), contract_version="v2"
+    )
     if repaired:
         result = understanding.understand(_packet(query))
         assert result.goal_candidates[0].requirement_span.end == len(query)

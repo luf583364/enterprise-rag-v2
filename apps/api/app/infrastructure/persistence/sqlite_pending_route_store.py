@@ -115,9 +115,16 @@ class SqlitePendingRouteStore:
     ) -> OriginalGoalRoutingContextV1 | GoalSlotRoutingContextV1 | SubjectRoutingContextV1:
         """After token validation, read one current state and audit before disclosure."""
 
-        if type(state) not in {PendingRouteStateV2, PendingRouteStateV4, PendingRouteStateV5, PendingRouteStateV6}:
+        if type(state) not in {
+            PendingRouteStateV2,
+            PendingRouteStateV4,
+            PendingRouteStateV5,
+            PendingRouteStateV6,
+        }:
             raise PendingRouteStateUnavailable("pending state unavailable")
-        context: OriginalGoalRoutingContextV1 | GoalSlotRoutingContextV1 | SubjectRoutingContextV1 | None = None
+        context: (
+            OriginalGoalRoutingContextV1 | GoalSlotRoutingContextV1 | SubjectRoutingContextV1 | None
+        ) = None
         reason = "CONTEXT_UNAVAILABLE"
         with self._sessions() as session:
             _begin_immediate(session)
@@ -283,7 +290,11 @@ class SqlitePendingRouteStore:
                 self._original_context_secrets,
             )
         if (
-            {PENDING_ROUTE_STATE_V4_SCHEMA_VERSION, PENDING_ROUTE_STATE_V5_SCHEMA_VERSION, "pending-route-state.v6"}
+            {
+                PENDING_ROUTE_STATE_V4_SCHEMA_VERSION,
+                PENDING_ROUTE_STATE_V5_SCHEMA_VERSION,
+                "pending-route-state.v6",
+            }
             & {previous.schema_version, successor.schema_version}
             and previous.schema_version != successor.schema_version
             and not document_to_slots
@@ -405,7 +416,12 @@ def _mark_row_terminal(
 
 
 def _delete_original_context(session, state: PendingRouteState, *, terminal: bool = False) -> None:
-    if type(state) not in {PendingRouteStateV2, PendingRouteStateV4, PendingRouteStateV5, PendingRouteStateV6}:
+    if type(state) not in {
+        PendingRouteStateV2,
+        PendingRouteStateV4,
+        PendingRouteStateV5,
+        PendingRouteStateV6,
+    }:
         return
     session.execute(
         delete(PendingOriginalGoalContextRow).where(

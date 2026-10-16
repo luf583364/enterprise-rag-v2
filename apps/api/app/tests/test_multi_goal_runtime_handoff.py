@@ -605,30 +605,48 @@ async def test_ordinary_topic_fact_evidence_does_not_borrow_another_goal_source(
     context = outcome.admission_context
     assembler = EvidenceAssembler(default_normalizer_registry())
     processing = assembler.ingest_goal_documents(
-        outcome.batch, compilation=outcome.compilation, grant=handoff.grant,
-        scopes=outcome.knowledge_scopes, assessed_at=NOW + timedelta(seconds=2),
-        admission_context=context, route=handoff.route,
+        outcome.batch,
+        compilation=outcome.compilation,
+        grant=handoff.grant,
+        scopes=outcome.knowledge_scopes,
+        assessed_at=NOW + timedelta(seconds=2),
+        admission_context=context,
+        route=handoff.route,
     )
-    admission = EvidenceAdmissionGate(default_admission_policy(
-        policy_snapshot_version=context.runtime_ref.policy_snapshot_version,
-    )).admit_goal_documents(
-        processing, admission_context=context, batch=outcome.batch, grant=handoff.grant,
-        route=handoff.route, scopes=outcome.knowledge_scopes,
+    admission = EvidenceAdmissionGate(
+        default_admission_policy(
+            policy_snapshot_version=context.runtime_ref.policy_snapshot_version,
+        )
+    ).admit_goal_documents(
+        processing,
+        admission_context=context,
+        batch=outcome.batch,
+        grant=handoff.grant,
+        route=handoff.route,
+        scopes=outcome.knowledge_scopes,
         assessed_at=NOW + timedelta(seconds=2),
     )
     governance = assembler.assemble_goal_governance(processing, admission, context, handoff.route)
     status = build_goal_evidence_status_batch(
-        handoff.route, outcome.compilation, outcome.batch, handoff.grant,
-        assessed_at=NOW + timedelta(seconds=3), processing=processing,
-        admission=admission, admission_context=context, governance=governance,
+        handoff.route,
+        outcome.compilation,
+        outcome.batch,
+        handoff.grant,
+        assessed_at=NOW + timedelta(seconds=3),
+        processing=processing,
+        admission=admission,
+        admission_context=context,
+        governance=governance,
         scopes=outcome.knowledge_scopes,
     )
     assert [entry.reason_code for entry in status.entries] == [
-        "DOCUMENT_BUSINESS_DATE_UNKNOWN", "GOAL_EVIDENCE_SUBJECT_UNVERIFIED",
+        "DOCUMENT_BUSINESS_DATE_UNKNOWN",
+        "GOAL_EVIDENCE_SUBJECT_UNVERIFIED",
     ]
     assert status.outcome == "refused"
     assert all(entry.citation_ids == () for entry in status.entries)
     from app.application.chat_service import _goal_terminal_status_message
+
     message = _goal_terminal_status_message(status)
     assert "请补充完整公司或主体名称" in message
     assert "资料业务日期尚未审核" in message

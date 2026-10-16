@@ -387,23 +387,40 @@ def test_dependent_input_keeps_revoked_history_denied(chat):
 
 
 @pytest.mark.parametrize("pending", [True, False])
-def test_subject_preflight_only_sees_current_source_and_other_topics_keep_history_policy(chat, pending):
+def test_subject_preflight_only_sees_current_source_and_other_topics_keep_history_policy(
+    chat, pending
+):
     from app.domain.context.query_plan import QueryPlan
+
     first = collector(chat)
     first.for_model("answer", document_pack(chat))
     second = collector(chat, complete(chat, first))
     original = second.base
     chat.readable = False
+
     def prepare():
         selected = second.for_model("query_rewrite", None)
         assert selected.input_sources == (second.user_source,)
         assert selected.document_lineages == ()
-        return QueryPlan(raw_query="补充主体", action="clarify", history_scope="none",
-            relation_type="ambiguous", router_required=False, execution_mode="clarification") if pending else None
+        return (
+            QueryPlan(
+                raw_query="补充主体",
+                action="clarify",
+                history_scope="none",
+                relation_type="ambiguous",
+                router_required=False,
+                execution_mode="clarification",
+            )
+            if pending
+            else None
+        )
+
     calls = []
+
     def requires_history(query):
         calls.append(query)
         return True
+
     history = second.select_history(SimpleNamespace(requires_history=requires_history), prepare)
     if pending:
         assert not history and not calls
@@ -414,8 +431,11 @@ def test_subject_preflight_only_sees_current_source_and_other_topics_keep_histor
         assert second.base == original
         selected = second.for_model("answer", None)
         with pytest.raises(NetworkPolicyError):
-            chat.sources.source_authorizations(_call(chat, chat.context, second.user_source),
-                document_lineages=selected.document_lineages, conversation_sources=selected.conversation_sources)
+            chat.sources.source_authorizations(
+                _call(chat, chat.context, second.user_source),
+                document_lineages=selected.document_lineages,
+                conversation_sources=selected.conversation_sources,
+            )
 
 
 @pytest.mark.parametrize(

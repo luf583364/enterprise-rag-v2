@@ -22,7 +22,11 @@ class RecordQueryUnavailable(ValueError):
 
 
 def filter_record_rows(
-    query: str, items: Iterable[_RowItem], *, start: date | None, end: date | None,
+    query: str,
+    items: Iterable[_RowItem],
+    *,
+    start: date | None,
+    end: date | None,
 ) -> tuple[_RowItem, ...]:
     """Return the original source items, retaining every line and citation identity."""
     slots = extract_slots(query)
@@ -61,9 +65,13 @@ def filter_record_rows(
         matched.append(item)
     if len(tables) > 1:
         raise RecordQueryUnavailable("RECORD_TABLE_BINDING_AMBIGUOUS")
-    if matched and project_evidence_table(
-        query, matched, require_query_match=False, require_all_fields=True
-    ) is None:
+    if (
+        matched
+        and project_evidence_table(
+            query, matched, require_query_match=False, require_all_fields=True
+        )
+        is None
+    ):
         raise RecordQueryUnavailable("RECORD_REQUESTED_FIELDS_UNAVAILABLE")
     return tuple(matched)
 

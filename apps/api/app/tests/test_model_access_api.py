@@ -685,10 +685,12 @@ def test_environment_read_is_authorized_audited_and_never_imports_or_publishes(h
     h = harness
     flags = FeatureFlags(_env_file=None, model_environment_sync_v1=True)
     settings = SimpleNamespace(app_env="dev", flags=flags)
-    config = AppConfig(llm={
-        "provider_order": ["glm"],
-        "glm": {"api_key": SECRET, "model": "synthetic-env-model"},
-    })
+    config = AppConfig(
+        llm={
+            "provider_order": ["glm"],
+            "glm": {"api_key": SECRET, "model": "synthetic-env-model"},
+        }
+    )
     h.service._environment_configuration = lambda: environment_model_configuration(settings, config)
     response = h.client.get(PREFIX + "/environment")
     snapshot = _ok(response)

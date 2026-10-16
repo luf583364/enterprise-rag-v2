@@ -212,7 +212,9 @@ class RetrievalService:
             pack.context_selected_count = len(selected.items)
             pack.context_dropped_count = context_dropped_count(reranked, selected.items)
             pack.context_tokens = selected.tokens
-            pack.context_selection_mode = "explicit_top_k" if top_k is not None else "legacy_default"
+            pack.context_selection_mode = (
+                "explicit_top_k" if top_k is not None else "legacy_default"
+            )
             pack.selected_source_count = selected.source_count
             pack.embedding_fingerprint = self._current_embedding_fingerprint()
             pack.embedding_call_count = (

@@ -50,7 +50,8 @@ def _answer_provider_configs(cfg: dict) -> tuple[tuple[str, dict], ...]:
 
 
 def environment_model_configuration(
-    settings: Settings, app_config: AppConfig,
+    settings: Settings,
+    app_config: AppConfig,
 ) -> EnvironmentModelConfigurationV1:
     """Public metadata only: no endpoint URLs, key values, tests or persistence."""
     if not settings.flags.model_environment_sync_v1:
@@ -58,15 +59,19 @@ def environment_model_configuration(
     return EnvironmentModelConfigurationV1(
         enabled=True,
         runtime_mode=(
-            "test" if settings.app_env == "test"
-            else "managed" if settings.flags.network_modes_v1 else "compatibility"
+            "test"
+            if settings.app_env == "test"
+            else "managed"
+            if settings.flags.network_modes_v1
+            else "compatibility"
         ),
         models=tuple(
             EnvironmentAnswerModelV1(
                 provider_key=provider,
-                model_id=str(config.get("model") or (
-                    GLMConfig.model if provider == "glm" else OllamaConfig.model
-                )),
+                model_id=str(
+                    config.get("model")
+                    or (GLMConfig.model if provider == "glm" else OllamaConfig.model)
+                ),
                 role="primary" if index == 0 else "fallback",
                 credential_configured=provider == "glm",
             )
@@ -301,7 +306,8 @@ def build_semantic_understander(
 
     if settings.flags.network_modes_v1:
         return LlmSemanticUnderstander(
-            PurposeModelProxy("query_understanding"), contract_version=contract_version,
+            PurposeModelProxy("query_understanding"),
+            contract_version=contract_version,
             record_range_lookup_v1=settings.flags.record_range_lookup_v1,
         )
     if settings.app_env == "test":
@@ -329,7 +335,8 @@ def build_semantic_understander(
     if generator is None:
         return None
     return LlmSemanticUnderstander(
-        generator, contract_version=contract_version,
+        generator,
+        contract_version=contract_version,
         record_range_lookup_v1=settings.flags.record_range_lookup_v1,
     )
 

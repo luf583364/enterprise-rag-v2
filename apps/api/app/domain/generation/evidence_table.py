@@ -168,7 +168,9 @@ def _validated_groups(
 
 
 def parse_evidence_table_row(item: Any, *, fallback_row_id: str = "row") -> EvidenceTableRow | None:
-    content = getattr(getattr(item, "candidate", None), "content", None) or getattr(item, "content", None)
+    content = getattr(getattr(item, "candidate", None), "content", None) or getattr(
+        item, "content", None
+    )
     source = content if content is not None else item
     text = str(getattr(source, "text", "") or "")
     file_id = str(getattr(source, "file_id", "") or "").strip()
@@ -244,7 +246,8 @@ def _normalize_cell_value(header: str, value: str) -> str:
 
     normalized_header = _NORMALIZE_RE.sub("", header.casefold())
     if not (
-        normalized_header.endswith("日期") or normalized_header in {"交期", "date", "deliverydate", "orderdate", "salesdate"}
+        normalized_header.endswith("日期")
+        or normalized_header in {"交期", "date", "deliverydate", "orderdate", "salesdate"}
     ):
         return value
     match = _EXCEL_SERIAL_RE.fullmatch(value.strip())

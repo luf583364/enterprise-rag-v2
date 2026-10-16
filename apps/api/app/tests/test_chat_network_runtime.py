@@ -205,27 +205,42 @@ def test_current_only_selection_runs_in_scope_before_http_chat_pipeline(chat_har
 
 
 @pytest.mark.parametrize("stream", [False, True])
-@pytest.mark.parametrize("reply", ['{"kind":"subject"}', '"subject"', 'subject'])
-def test_subject_reply_override_reaches_http_pipeline_without_old_history(chat_harness, monkeypatch, stream, reply):
+@pytest.mark.parametrize("reply", ['{"kind":"subject"}', '"subject"', "subject"])
+def test_subject_reply_override_reaches_http_pipeline_without_old_history(
+    chat_harness, monkeypatch, stream, reply
+):
     from app.domain.context.query_plan import QueryPlan
+
     h = chat_harness
     assert h.client.post("/api/chat", json=_payload(h)).status_code == 200
     h.container.query_rewriter = LlmQueryRewriter(PurposeModelProxy("answer"))
     h.provider.responses = full_reply(text=reply)
+
     def prepare(*, envelope, continuation, query_rewriter):
         assert continuation.pending_route_state_id == "pending:test"
         assert query_rewriter.subject_reply_kind(envelope.query_input.raw_query) == "subject"
-        return QueryPlan(raw_query=envelope.query_input.raw_query, action="rewrite",
-            effective_query=envelope.query_input.raw_query, history_scope="none", relation_type="recent_context_followup")
+        return QueryPlan(
+            raw_query=envelope.query_input.raw_query,
+            action="rewrite",
+            effective_query=envelope.query_input.raw_query,
+            history_scope="none",
+            relation_type="recent_context_followup",
+        )
+
     h.container.route_plan_service = SimpleNamespace(prepare_subject_reply=prepare)
+
     async def pipeline(request, **kwargs):
         assert request.history == []
         assert kwargs["query_plan_override"].conversation_action == "continue_topic"
         yield AnswerDeltaEvent(content="resumed original intent")
         yield DoneEvent(request_id=kwargs["request_id_override"], latency_ms=1)
+
     monkeypatch.setattr(api, "run_chat_stream", pipeline)
     body = _payload(h, message="样本科技有限公司", correlation="reply", revision=2, stream=stream)
-    body["clarification_resume"] = {"pending_route_state_id": "pending:test", "resume_token": "x" * 32}
+    body["clarification_resume"] = {
+        "pending_route_state_id": "pending:test",
+        "resume_token": "x" * 32,
+    }
     response = h.client.post("/api/chat", json=body)
     assert response.status_code == 200 and "resumed original intent" in response.text
     prompt = h.provider.calls[-1][1]["payload"]["messages"][0]["content"]

@@ -119,8 +119,13 @@ def analyze_goal_documents(
                 _analyze_record_rows(request, entry, budget)
                 if record_range_lookup_v1
                 else _terminal_entry(
-                    request, entry, None, None, outcome="refused",
-                    reason_codes=("RECORD_RANGE_LOOKUP_DISABLED",), elapsed_ms=0,
+                    request,
+                    entry,
+                    None,
+                    None,
+                    outcome="refused",
+                    reason_codes=("RECORD_RANGE_LOOKUP_DISABLED",),
+                    elapsed_ms=0,
                 )
             )
         elif fact_partial_delivery_v1 and entry.goal.subjects:
@@ -164,12 +169,15 @@ def _analyze_record_rows(request, entry, budget):
     items = tuple(i for i in request.evidence_view.items if i.goal_id == entry.goal.goal_id)
     period = (
         tuple(date.fromisoformat(v) for v in entry.directive.time_scope.split("/"))
-        if entry.directive.time_scope else (None, None)
+        if entry.directive.time_scope
+        else (None, None)
     )
-    candidate_hash = canonical_sha256({
-        "directive": entry.directive.model_dump(mode="json"),
-        "evidence": tuple(i.evidence_hash for i in items),
-    })
+    candidate_hash = canonical_sha256(
+        {
+            "directive": entry.directive.model_dump(mode="json"),
+            "evidence": tuple(i.evidence_hash for i in items),
+        }
+    )
     try:
         selected = filter_record_rows(
             entry.goal.standalone_query, items, start=period[0], end=period[1]
@@ -177,8 +185,10 @@ def _analyze_record_rows(request, entry, budget):
         if selected != items:
             raise RecordQueryUnavailable("RECORD_FILTER_BINDING_CHANGED")
         table = project_evidence_table(
-            entry.goal.standalone_query, items,
-            require_query_match=False, require_all_fields=True,
+            entry.goal.standalone_query,
+            items,
+            require_query_match=False,
+            require_all_fields=True,
         )
         if table is None:
             raise RecordQueryUnavailable("RECORD_REQUESTED_FIELDS_UNAVAILABLE")
@@ -196,34 +206,53 @@ def _analyze_record_rows(request, entry, budget):
             raise RecordQueryUnavailable("RECORD_RESULT_BUDGET_EXCEEDED")
     except RecordQueryUnavailable as exc:
         return _terminal_entry(
-            request, entry, budget, candidate_hash, outcome="refused",
-            reason_codes=(exc.code,), elapsed_ms=0,
+            request,
+            entry,
+            budget,
+            candidate_hash,
+            outcome="refused",
+            reason_codes=(exc.code,),
+            elapsed_ms=0,
         )
     by_id = {i.evidence_id: i for i in items}
     claims = tuple(
         VerifiedClaimV2(
-            claim_id="record-claim:" + canonical_sha256({
-                "goal": entry.goal.goal_id, "row": row.evidence_id,
-            })[:24],
-            statement_kind="fact", text=text,
+            claim_id="record-claim:"
+            + canonical_sha256(
+                {
+                    "goal": entry.goal.goal_id,
+                    "row": row.evidence_id,
+                }
+            )[:24],
+            statement_kind="fact",
+            text=text,
             scope=ClaimScopeV2(
                 subject_refs=tuple(s.subject_id for s in entry.goal.subjects),
                 entity_refs=entry.goal.entity_refs,
-                period_start=period[0], period_end=period[1],
+                period_start=period[0],
+                period_end=period[1],
             ),
-            evidence_refs=(EvidenceReferenceV2(
-                evidence_id=row.evidence_id,
-                evidence_hash=by_id[row.evidence_id].evidence_hash,
-                requirement_id=entry.goal.requirement_id,
-            ),),
+            evidence_refs=(
+                EvidenceReferenceV2(
+                    evidence_id=row.evidence_id,
+                    evidence_hash=by_id[row.evidence_id].evidence_hash,
+                    requirement_id=entry.goal.requirement_id,
+                ),
+            ),
             verification_reason_code="ANALYSIS_RECORD_ROW_VERIFIED",
         )
         for row, text in zip(table.rows, texts, strict=True)
     )
     return _result_entry(
-        request, entry, budget, candidate_hash, outcome="verified", verified_claims=claims,
+        request,
+        entry,
+        budget,
+        candidate_hash,
+        outcome="verified",
+        verified_claims=claims,
         limitation_codes=("RECORD_RETRIEVAL_COVERAGE_LIMITED", "RECORD_SOURCE_UPDATE_TIME_UNKNOWN"),
-        reason_codes=("ANALYSIS_RECORD_ROW_VERIFIED",), elapsed_ms=0,
+        reason_codes=("ANALYSIS_RECORD_ROW_VERIFIED",),
+        elapsed_ms=0,
     )
 
 
