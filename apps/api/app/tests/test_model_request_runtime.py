@@ -10,6 +10,7 @@ from app.application.model_request_runtime import ModelCallSources, ModelRequest
 from app.application.network_policy_service import NetworkPolicyError
 from app.application.network_source_service import NetworkSourceService
 from app.domain.retrieval.evidence import EvidencePack
+from app.domain.network_policy.contracts import NetworkPreferenceV1
 from app.infrastructure.llm.model_runtime_scope import PurposeModelProxy, published_model_scope
 from app.infrastructure.persistence.tables import NetworkPolicyAuditRow
 from app.tests.test_model_access_generator import FakeClient, full_reply
@@ -140,6 +141,63 @@ def test_database_content_cannot_be_reclassified_as_the_current_user_query(confi
             "Synthetic input", EvidencePack(query="Synthetic input")
         )
     assert call_runtime.client.calls == []
+
+
+@pytest.mark.parametrize("change_at", ["prepare", "transport", "source_read"])
+def test_binding_change_blocks_old_admission_with_context_reason_and_no_provider_io(
+    configured, monkeypatch, change_at
+):
+    h = configured
+    call_runtime = runtime(h)
+
+    def change_binding():
+        availability = h.network.availability(h.actor, h.auth.session_id, h.runtime)
+        h.network.update_session_binding(
+            NetworkPreferenceV1(
+                contract_version="network-policy.v1",
+                answer_method="cloud",
+                expected_availability_revision=availability.availability_revision,
+            ),
+            h.actor,
+            h.auth.session_id,
+            h.runtime,
+            session_id=call_runtime.context.conversation_session_id,
+            expected_binding_revision=call_runtime.context.network_binding_revision,
+            request_id="switch-context",
+            trace_id="switch-context",
+        )
+
+    if change_at == "prepare":
+        change_binding()
+    elif change_at == "transport":
+
+        class ChangingClient(FakeClient):
+            def request_json(self, *args, **kwargs):
+                change_binding()
+                return super().request_json(*args, **kwargs)
+
+        object.__setattr__(call_runtime, "client", ChangingClient(full_reply()))
+    else:
+        original = call_runtime.sources.source_authorizations
+
+        def source_authorizations(call, **kwargs):
+            # Exercise the race after the application's binding read and
+            # before the store validates this turn's original admission.
+            change_binding()
+            return original(call, **kwargs)
+
+        monkeypatch.setattr(call_runtime.sources, "source_authorizations", source_authorizations)
+    with pytest.raises(NetworkPolicyError, match="network_context_changed"):
+        call_runtime.resolve("answer", None).generate("Synthetic input", EvidencePack(query="q"))
+    assert call_runtime.client.calls == []
+    with h.sessions() as session:
+        denied = session.scalars(
+            select(NetworkPolicyAuditRow).where(
+                NetworkPolicyAuditRow.operation == "egress_decision",
+                NetworkPolicyAuditRow.outcome == "network_context_changed",
+            )
+        ).all()
+        assert len(denied) == 1
 
 
 def test_unknown_source_facts_are_not_promoted_to_current_query_authority(configured):

@@ -12,6 +12,8 @@ from app.domain.evidence.goal_admission_context import (
     GoalDocumentAdmissionContextV2,
     GoalDocumentAdmissionContextV3,
     GoalDocumentAdmissionContextV4,
+    GoalDocumentAdmissionContextV5,
+    GoalDocumentAdmissionContextV6,
 )
 from app.domain.evidence.goal_documents import GoalDocumentProcessingV1
 from app.domain.evidence.goal_evidence_status import GoalEvidenceStatusBatchV1, GoalEvidenceStatusV1
@@ -46,6 +48,8 @@ def build_goal_evidence_status_batch(
     | GoalDocumentAdmissionContextV2
     | GoalDocumentAdmissionContextV3
     | GoalDocumentAdmissionContextV4
+    | GoalDocumentAdmissionContextV5
+    | GoalDocumentAdmissionContextV6
     | None = None,
     governance: GoalDocumentGovernanceV1 | GoalDocumentGovernanceV2 | None = None,
     view: GoalDocumentEvidenceViewV1
@@ -321,10 +325,26 @@ def _status_for_goal(goal, disposition, result, governance, cited):
     if disposition == "blocked":
         return "blocked", "GOAL_DEPENDENCY_BLOCKED"
     if disposition != "scheduled":
+        from app.domain.db.slots import extract_slots
+
+        if (
+            goal.goal_type == "business.order.lookup"
+            and extract_slots(goal.standalone_query).is_record_range
+            and not any(
+                req.evidence_kind == "governed_document" for req in goal.evidence_requirements
+            )
+        ):
+            return "unsupported", "RECORD_DATABASE_RANGE_UNAVAILABLE"
         return "unsupported", "GOAL_EVIDENCE_ADAPTER_UNAVAILABLE"
     if result.status == "blocked":
         return "blocked", "GOAL_DEPENDENCY_BLOCKED"
     if result.status in {"failed", "timeout", "cancelled"}:
+        if (
+            goal.goal_type == "business.order.lookup"
+            and result.error_code
+            and result.error_code.startswith("RECORD_")
+        ):
+            return "failed", result.error_code
         return "failed", f"GOAL_EXECUTION_{result.status.upper()}"
     if goal.output_intent == "document_catalog":
         return "unsupported", "GOAL_DOCUMENT_CATALOG_SEPARATE_EVIDENCE_REQUIRED"
@@ -339,6 +359,20 @@ def _status_for_goal(goal, disposition, result, governance, cited):
     if governance is None:
         return "not_ready", "GOAL_EVIDENCE_GOVERNANCE_UNAVAILABLE"
     if goal.requirement_id in governance.unresolved_requirement_ids:
+        coverage = (
+            *(
+                item
+                for item in governance.requirement_coverage
+                if item.requirement_id == goal.requirement_id
+            ),
+            *(
+                entry.coverage
+                for entry in getattr(governance, "subject_coverage", ())
+                if entry.goal_id == goal.goal_id
+            ),
+        )
+        if any(item.status == "missing" and item.mismatched_item_ids for item in coverage):
+            return "insufficient", "GOAL_EVIDENCE_SUBJECT_UNVERIFIED"
         return "insufficient", "GOAL_EVIDENCE_INSUFFICIENT"
     if cited:
         return "ready", "GOAL_EVIDENCE_READY"

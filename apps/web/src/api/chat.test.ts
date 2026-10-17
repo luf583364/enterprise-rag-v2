@@ -8,6 +8,131 @@ describe("chat api", () => {
     vi.unstubAllGlobals();
   });
 
+  it("keeps a forced SSE failure when buffering a non-stream request", async () => {
+    const events = [
+      { type: "start", request_id: "failed-request", session_id: "session", timestamp: "now" },
+      { type: "answer_delta", content: "unfinished" },
+      { type: "error", code: "egress_source_denied", message: "资料用途许可不足" },
+      { type: "done", request_id: "failed-request", latency_ms: 1 },
+    ];
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(
+      events.map(event => `event: ${event.type}\ndata: ${JSON.stringify(event)}\n\n`).join(""),
+      { headers: { "Content-Type": "text/event-stream" } },
+    )));
+    await expect(postChat({ message: "question" })).rejects.toMatchObject({
+      code: "egress_source_denied", message: "资料用途许可不足",
+    });
+  });
+
+  function bufferedAnswer() {
+    return new Response([
+      { type: "start", request_id: "paint-1", session_id: "session", timestamp: "now" },
+      { type: "answer_delta", content: "甲".repeat(64) },
+      { type: "answer_delta", content: "乙".repeat(64) },
+      { type: "done", request_id: "paint-1", latency_ms: 1 },
+    ].map((event) => `event: ${event.type}\ndata: ${JSON.stringify(event)}\n\n`).join(""),
+    { headers: { "Content-Type": "text/event-stream" } });
+  }
+
+  function frameScheduler() {
+    const document = Object.assign(new EventTarget(), { visibilityState: "visible" });
+    const frames = new Map<number, FrameRequestCallback>();
+    let sequence = 0;
+    vi.stubGlobal("document", document);
+    vi.stubGlobal("requestAnimationFrame", (callback: FrameRequestCallback) => {
+      frames.set(++sequence, callback);
+      return sequence;
+    });
+    vi.stubGlobal("cancelAnimationFrame", (id: number) => frames.delete(id));
+    return {
+      document,
+      frames,
+      tick() {
+        const entry = [...frames.entries()][0];
+        if (!entry) throw new Error("expected a pending browser frame");
+        frames.delete(entry[0]);
+        entry[1](0);
+      },
+    };
+  }
+
+  it("renders real buffered deltas before consuming the next delta and done", async () => {
+    const scheduler = frameScheduler();
+    vi.stubGlobal("fetch", vi.fn(async () => bufferedAnswer()));
+    const events: ChatEvent[] = [];
+    const completed = streamChat({ message: "q" }, { onEvent: (event) => events.push(event) });
+    await vi.waitFor(() => expect(events.map((event) => event.type)).toEqual(["start", "answer_delta"]));
+    scheduler.tick();
+    expect(events).toHaveLength(2);
+    scheduler.tick();
+    await vi.waitFor(() => expect(events).toHaveLength(3));
+    expect(events.at(-1)?.type).toBe("answer_delta");
+    scheduler.tick();
+    scheduler.tick();
+    await completed;
+    expect(events.map((event) => event.type)).toEqual(["start", "answer_delta", "answer_delta", "done"]);
+    expect(scheduler.frames.size).toBe(0);
+  });
+
+  it("cancels a pending paint and retains only the deltas actually delivered", async () => {
+    const scheduler = frameScheduler();
+    const response = bufferedAnswer();
+    vi.stubGlobal("fetch", vi.fn(async () => response));
+    const controller = new AbortController();
+    const events: ChatEvent[] = [];
+    const completed = streamChat({ message: "q" }, {
+      signal: controller.signal, onEvent: (event) => events.push(event),
+    });
+    await vi.waitFor(() => expect(events).toHaveLength(2));
+    controller.abort();
+    await expect(completed).rejects.toMatchObject({ name: "AbortError" });
+    expect(events.map((event) => event.type)).toEqual(["start", "answer_delta"]);
+    expect(scheduler.frames.size).toBe(0);
+    expect(response.body?.locked).toBe(false);
+  });
+
+  it("keeps the paint batch across separate ready network reads", async () => {
+    const scheduler = frameScheduler();
+    const events: ChatEvent[] = [];
+    const encoder = new TextEncoder();
+    const response = new Response(new ReadableStream({ start(controller) {
+      const payloads = [
+        { type: "start", request_id: "paint-2", session_id: "session", timestamp: "now" },
+        ...Array.from({ length: 4 }, () => ({ type: "answer_delta", content: "甲".repeat(32) })),
+        { type: "done", request_id: "paint-2", latency_ms: 1 },
+      ];
+      for (const event of payloads) {
+        controller.enqueue(encoder.encode(`event: ${event.type}\ndata: ${JSON.stringify(event)}\n\n`));
+      }
+      controller.close();
+    } }), { headers: { "Content-Type": "text/event-stream" } });
+    vi.stubGlobal("fetch", vi.fn(async () => response));
+    const completed = streamChat({ message: "q" }, { onEvent: (event) => events.push(event) });
+    await vi.waitFor(() => expect(events).toHaveLength(3));
+    scheduler.tick();
+    scheduler.tick();
+    await vi.waitFor(() => expect(events).toHaveLength(5));
+    expect(events.at(-1)?.type).toBe("answer_delta");
+    scheduler.tick();
+    scheduler.tick();
+    await completed;
+    expect(events.at(-1)?.type).toBe("done");
+    expect(scheduler.frames.size).toBe(0);
+  });
+
+  it("does not stall the SSE reader when the page becomes hidden", async () => {
+    const scheduler = frameScheduler();
+    vi.stubGlobal("fetch", vi.fn(async () => bufferedAnswer()));
+    const events: ChatEvent[] = [];
+    const completed = streamChat({ message: "q" }, { onEvent: (event) => events.push(event) });
+    await vi.waitFor(() => expect(events).toHaveLength(2));
+    scheduler.document.visibilityState = "hidden";
+    scheduler.document.dispatchEvent(new Event("visibilitychange"));
+    await completed;
+    expect(events.at(-1)?.type).toBe("done");
+    expect(scheduler.frames.size).toBe(0);
+  });
+
   it("rejects EOF without done, delivers the final partial block, and releases the reader", async () => {
     const response = new Response('event: start\r\ndata: {"type":"start"}\r\n\r\nevent: answer_delta\r\ndata: {"type":"answer_delta","content":"partial"}', { headers: { "Content-Type": "text/event-stream" } });
     vi.stubGlobal("fetch", vi.fn(async () => response));

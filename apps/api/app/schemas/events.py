@@ -43,6 +43,7 @@ from pydantic import BaseModel, Field, model_validator
 from app.domain.agent_run.answer_view_model import AnswerViewModelV1
 from app.domain.agent_run.answer_view_model_v2 import AnswerViewModelV2
 from app.domain.agent_run.task_progress_v2 import ExecutionTaskProgressV2
+from app.domain.query_routing.route_plan import SubjectChoiceViewV1
 
 AnswerViewModel: TypeAlias = Annotated[
     AnswerViewModelV1 | AnswerViewModelV2,
@@ -127,6 +128,7 @@ class RouteClarificationEvent(BaseModel):
     attempt: int = Field(ge=1)
     max_attempts: int = Field(ge=1)
     expires_at: datetime
+    subject_choice: SubjectChoiceViewV1 | None = None
 
     @model_validator(mode="after")
     def _validate_credential(self) -> "RouteClarificationEvent":

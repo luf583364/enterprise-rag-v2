@@ -1,6 +1,11 @@
 """Request-scoped knowledge Analysis for the new Goal path."""
 
 import time
+from app.domain.observability.sink import observe_stage
+from app.domain.evidence.freshness import (
+    DOCUMENT_CONTENT_DATE_UNREVIEWED,
+    is_undated_document_content,
+)
 from collections.abc import Callable
 
 from app.application.claim_verifier_v2 import SEMANTIC_VERIFICATION_INCOMPLETE_REASONS
@@ -11,6 +16,7 @@ from app.application.knowledge_semantic_analysis import (
     require_goal_candidate_binding,
 )
 from app.domain.agent_run.analysis import AnalysisBudget
+from app.domain.query_routing.hashing import canonical_sha256
 from app.domain.agent_run.analysis_candidates import CandidateClaimV1
 from app.domain.agent_run.analysis_verification import SemanticVerificationDecisionV1
 from app.domain.agent_run.claims import (
@@ -30,6 +36,10 @@ from app.domain.agent_run.goal_analysis_result import (
     GoalAnalysisBatchV2,
     GoalAnalysisResultV1,
     GoalAnalysisResultV2,
+    GoalAnalysisResultV3,
+    GoalAnalysisBatchV3,
+    SubjectFactResultV1,
+    fact_analysis_outcome,
 )
 
 
@@ -55,6 +65,7 @@ def split_goal_analysis_budget(
     )
 
 
+@observe_stage("chat.goal_analysis")
 def analyze_goal_documents(
     request: GoalAnalysisRequestV1
     | GoalAnalysisRequestV2
@@ -64,9 +75,17 @@ def analyze_goal_documents(
     verifier: KnowledgeSemanticEntailmentVerifier,
     *,
     monotonic_clock_ns: Callable[[], int] = time.monotonic_ns,
+    subject_clarification_v1: bool = False,
+    fact_partial_delivery_v1: bool = False,
+    record_range_lookup_v1: bool = False,
 ) -> GoalAnalysisBatchV1 | GoalAnalysisBatchV2:
     """Produce verified per-Goal Claims without Delivery or a second orchestrator."""
     request = require_goal_analysis_request(request)
+    if fact_partial_delivery_v1 and (
+        not subject_clarification_v1
+        or any(e.outcome != "ready" for e in request.status_batch.entries)
+    ):
+        raise ValueError("GOAL_FACT_PARTIAL_ADMISSION_NOT_READY")
     ready_entries = (
         request.ready_entries if type(request) is GoalAnalysisRequestV2 else request.entries
     )
@@ -90,118 +109,346 @@ def analyze_goal_documents(
             request,
             tuple(sorted((*entries, *terminal), key=lambda item: item.ordinal)),
             elapsed_ms=_elapsed_ms(started, monotonic_clock_ns),
+            fact_partial_delivery_v1=fact_partial_delivery_v1,
         )
 
     results = []
     for entry, budget in zip(ready_entries, budgets, strict=True):
-        goal_started = monotonic_clock_ns()
-        candidates = strategy.propose_goal(
-            request,
-            entry.goal.requirement_id,
-            budget=budget,
-        )
-        require_goal_candidate_binding(
-            candidates,
-            request,
-            entry.goal.requirement_id,
-            budget=budget,
-        )
-        if candidates.outcome in {"unsupported", "budget_exceeded"}:
-            failed = candidates.outcome == "budget_exceeded" or any(
-                reason in SEMANTIC_VERIFICATION_INCOMPLETE_REASONS
-                for reason in candidates.reason_codes
-            )
+        if entry.goal.goal_type == "business.order.lookup":
             results.append(
-                _terminal_entry(
+                _analyze_record_rows(request, entry, budget)
+                if record_range_lookup_v1
+                else _terminal_entry(
+                    request,
+                    entry,
+                    None,
+                    None,
+                    outcome="refused",
+                    reason_codes=("RECORD_RANGE_LOOKUP_DISABLED",),
+                    elapsed_ms=0,
+                )
+            )
+        elif fact_partial_delivery_v1 and entry.goal.subjects:
+            results.append(
+                _analyze_subjects(
                     request,
                     entry,
                     budget,
-                    candidates.candidate_set_hash,
-                    outcome="failed" if failed else "refused",
-                    reason_codes=candidates.reason_codes,
-                    elapsed_ms=_elapsed_ms(goal_started, monotonic_clock_ns),
-                )
-            )
-            continue
-
-        semantic_claims = tuple(
-            claim
-            for claim in candidates.claims
-            if claim.verification_mode in {"semantic_entailment", "premise_bound_interpretation"}
-        )
-        elapsed = _elapsed_ms(goal_started, monotonic_clock_ns)
-        if semantic_claims and elapsed >= budget.max_duration_ms:
-            decisions = tuple(_budget_decision() for _ in semantic_claims)
-        else:
-            decisions = verifier.verify_goal_many(
-                candidates,
-                request,
-                entry.goal.requirement_id,
-                budget=budget,
-                timeout_ms=max(1, budget.max_duration_ms - elapsed),
-            )
-        by_claim = dict(zip((claim.claim_id for claim in semantic_claims), decisions, strict=True))
-        verified: list[VerifiedClaimV2] = []
-        rejected: list[ClaimRejectionV2] = []
-        for claim in candidates.claims:
-            if claim.verification_mode == "exact_excerpt":
-                result = verify_goal_exact_excerpt_claim(
-                    request,
-                    entry.goal.requirement_id,
-                    claim,
-                )
-            elif claim.claim_id in by_claim:
-                result = _semantic_result(
-                    request,
-                    entry.goal.requirement_id,
-                    claim,
-                    by_claim[claim.claim_id],
-                )
-            else:
-                result = _rejection(claim, "ANALYSIS_VERIFICATION_MODE_UNSUPPORTED")
-            (verified if isinstance(result, VerifiedClaimV2) else rejected).append(result)
-
-        reasons = tuple(dict.fromkeys(item.reason_code for item in rejected))
-        if verified:
-            results.append(
-                _result_entry(
-                    request,
-                    entry,
-                    budget,
-                    candidates.candidate_set_hash,
-                    verified_claims=tuple(verified),
-                    rejected_claims=tuple(rejected),
-                    outcome="verified",
-                    limitation_codes=("ANALYSIS_CANDIDATE_CLAIMS_REJECTED",) if rejected else (),
-                    reason_codes=("GOAL_ANALYSIS_VERIFIED", *reasons),
-                    elapsed_ms=_elapsed_ms(goal_started, monotonic_clock_ns),
+                    strategy,
+                    verifier,
+                    monotonic_clock_ns=monotonic_clock_ns,
                 )
             )
         else:
-            failed = bool(reasons) and all(
-                reason in SEMANTIC_VERIFICATION_INCOMPLETE_REASONS for reason in reasons
-            )
             results.append(
-                _result_entry(
+                _analyze_goal_entry(
                     request,
                     entry,
                     budget,
-                    candidates.candidate_set_hash,
-                    verified_claims=(),
-                    rejected_claims=tuple(rejected),
-                    outcome="failed" if failed else "refused",
-                    reason_codes=(
-                        ("GOAL_ANALYSIS_FAILED",) if failed else ("GOAL_ANALYSIS_REFUSED",)
-                    )
-                    + reasons,
-                    elapsed_ms=_elapsed_ms(goal_started, monotonic_clock_ns),
+                    strategy,
+                    verifier,
+                    subject_clarification_v1=subject_clarification_v1,
+                    monotonic_clock_ns=monotonic_clock_ns,
                 )
             )
     return _batch(
         request,
         tuple(sorted((*results, *terminal), key=lambda item: item.ordinal)),
         elapsed_ms=_elapsed_ms(started, monotonic_clock_ns),
+        fact_partial_delivery_v1=fact_partial_delivery_v1,
     )
+
+
+def _analyze_record_rows(request, entry, budget):
+    """Verify exact cell projections from admitted rows, without another model."""
+    from datetime import date
+    from app.domain.agent_run.claims import ClaimScopeV2
+    from app.domain.generation.evidence_table import project_evidence_table
+    from app.domain.retrieval.record_query import filter_record_rows, RecordQueryUnavailable
+
+    items = tuple(i for i in request.evidence_view.items if i.goal_id == entry.goal.goal_id)
+    period = (
+        tuple(date.fromisoformat(v) for v in entry.directive.time_scope.split("/"))
+        if entry.directive.time_scope
+        else (None, None)
+    )
+    candidate_hash = canonical_sha256(
+        {
+            "directive": entry.directive.model_dump(mode="json"),
+            "evidence": tuple(i.evidence_hash for i in items),
+        }
+    )
+    try:
+        selected = filter_record_rows(
+            entry.goal.standalone_query, items, start=period[0], end=period[1]
+        )
+        if selected != items:
+            raise RecordQueryUnavailable("RECORD_FILTER_BINDING_CHANGED")
+        table = project_evidence_table(
+            entry.goal.standalone_query,
+            items,
+            require_query_match=False,
+            require_all_fields=True,
+        )
+        if table is None:
+            raise RecordQueryUnavailable("RECORD_REQUESTED_FIELDS_UNAVAILABLE")
+        texts = tuple(
+            "；".join(
+                f"{header}：{value or '未提供'}"
+                for header, value in zip(table.headers, row.cells, strict=True)
+            )
+            for row in table.rows
+        )
+        if (
+            len(texts) > budget.max_claims
+            or sum(len(t.encode("utf-8")) for t in texts) > budget.max_output_tokens
+        ):
+            raise RecordQueryUnavailable("RECORD_RESULT_BUDGET_EXCEEDED")
+    except RecordQueryUnavailable as exc:
+        return _terminal_entry(
+            request,
+            entry,
+            budget,
+            candidate_hash,
+            outcome="refused",
+            reason_codes=(exc.code,),
+            elapsed_ms=0,
+        )
+    by_id = {i.evidence_id: i for i in items}
+    claims = tuple(
+        VerifiedClaimV2(
+            claim_id="record-claim:"
+            + canonical_sha256(
+                {
+                    "goal": entry.goal.goal_id,
+                    "row": row.evidence_id,
+                }
+            )[:24],
+            statement_kind="fact",
+            text=text,
+            scope=ClaimScopeV2(
+                subject_refs=tuple(s.subject_id for s in entry.goal.subjects),
+                entity_refs=entry.goal.entity_refs,
+                period_start=period[0],
+                period_end=period[1],
+            ),
+            evidence_refs=(
+                EvidenceReferenceV2(
+                    evidence_id=row.evidence_id,
+                    evidence_hash=by_id[row.evidence_id].evidence_hash,
+                    requirement_id=entry.goal.requirement_id,
+                ),
+            ),
+            verification_reason_code="ANALYSIS_RECORD_ROW_VERIFIED",
+        )
+        for row, text in zip(table.rows, texts, strict=True)
+    )
+    return _result_entry(
+        request,
+        entry,
+        budget,
+        candidate_hash,
+        outcome="verified",
+        verified_claims=claims,
+        limitation_codes=("RECORD_RETRIEVAL_COVERAGE_LIMITED", "RECORD_SOURCE_UPDATE_TIME_UNKNOWN"),
+        reason_codes=("ANALYSIS_RECORD_ROW_VERIFIED",),
+        elapsed_ms=0,
+    )
+
+
+def _analyze_goal_entry(
+    request,
+    entry,
+    budget,
+    strategy,
+    verifier,
+    *,
+    subject_clarification_v1=True,
+    subject_id=None,
+    monotonic_clock_ns=time.monotonic_ns,
+):
+    results = []
+    goal_started = monotonic_clock_ns()
+    candidates = strategy.propose_goal(
+        request,
+        entry.goal.requirement_id,
+        budget=budget,
+        **({"subject_id": subject_id} if subject_id is not None else {}),
+    )
+    require_goal_candidate_binding(
+        candidates,
+        request,
+        entry.goal.requirement_id,
+        budget=budget,
+    )
+    if candidates.outcome in {"unsupported", "budget_exceeded"}:
+        failed = candidates.outcome == "budget_exceeded" or any(
+            reason in SEMANTIC_VERIFICATION_INCOMPLETE_REASONS for reason in candidates.reason_codes
+        )
+        results.append(
+            _terminal_entry(
+                request,
+                entry,
+                budget,
+                candidates.candidate_set_hash,
+                outcome="failed" if failed else "refused",
+                reason_codes=candidates.reason_codes,
+                elapsed_ms=_elapsed_ms(goal_started, monotonic_clock_ns),
+            )
+        )
+        return results[0]
+
+    semantic_claims = tuple(
+        claim
+        for claim in candidates.claims
+        if claim.verification_mode in {"semantic_entailment", "premise_bound_interpretation"}
+    )
+    elapsed = _elapsed_ms(goal_started, monotonic_clock_ns)
+    if semantic_claims and elapsed >= budget.max_duration_ms:
+        decisions = tuple(_budget_decision() for _ in semantic_claims)
+    else:
+        decisions = verifier.verify_goal_many(
+            candidates,
+            request,
+            entry.goal.requirement_id,
+            budget=budget,
+            timeout_ms=max(1, budget.max_duration_ms - elapsed),
+        )
+    by_claim = dict(zip((claim.claim_id for claim in semantic_claims), decisions, strict=True))
+    verified: list[VerifiedClaimV2] = []
+    rejected: list[ClaimRejectionV2] = []
+    for claim in candidates.claims:
+        if claim.verification_mode == "exact_excerpt":
+            result = verify_goal_exact_excerpt_claim(
+                request,
+                entry.goal.requirement_id,
+                claim,
+            )
+        elif claim.claim_id in by_claim:
+            result = _semantic_result(
+                request,
+                entry.goal.requirement_id,
+                claim,
+                by_claim[claim.claim_id],
+            )
+        else:
+            result = _rejection(claim, "ANALYSIS_VERIFICATION_MODE_UNSUPPORTED")
+        (verified if isinstance(result, VerifiedClaimV2) else rejected).append(result)
+
+    reasons = tuple(dict.fromkeys(item.reason_code for item in rejected))
+    if (
+        subject_clarification_v1
+        and entry.goal.subjects
+        and {
+            s.subject_id
+            for s in entry.goal.subjects
+            if subject_id is None or s.subject_id == subject_id
+        }
+        != {sid for claim in verified for sid in claim.scope.subject_refs}
+    ):
+        verified = []
+        reasons = (*reasons, "KNOWLEDGE_SUBJECT_ANSWER_INCOMPLETE")
+    if verified:
+        results.append(
+            _result_entry(
+                request,
+                entry,
+                budget,
+                candidates.candidate_set_hash,
+                verified_claims=tuple(verified),
+                rejected_claims=tuple(rejected),
+                outcome="verified",
+                limitation_codes=(
+                    (("ANALYSIS_CANDIDATE_CLAIMS_REJECTED",) if rejected else ())
+                    + (
+                        (DOCUMENT_CONTENT_DATE_UNREVIEWED,)
+                        if any(
+                            item.goal_id == entry.goal.goal_id
+                            and is_undated_document_content(item.freshness, item.temporal_scope)
+                            for item in request.evidence_view.items
+                        )
+                        else ()
+                    )
+                ),
+                reason_codes=("GOAL_ANALYSIS_VERIFIED", *reasons),
+                elapsed_ms=_elapsed_ms(goal_started, monotonic_clock_ns),
+            )
+        )
+    else:
+        failed = bool(reasons) and all(
+            reason in SEMANTIC_VERIFICATION_INCOMPLETE_REASONS for reason in reasons
+        )
+        results.append(
+            _result_entry(
+                request,
+                entry,
+                budget,
+                candidates.candidate_set_hash,
+                verified_claims=(),
+                rejected_claims=tuple(rejected),
+                outcome="failed" if failed else "refused",
+                reason_codes=(("GOAL_ANALYSIS_FAILED",) if failed else ("GOAL_ANALYSIS_REFUSED",))
+                + reasons,
+                elapsed_ms=_elapsed_ms(goal_started, monotonic_clock_ns),
+            )
+        )
+    return results[0]
+
+
+def _analyze_subjects(request, entry, budget, strategy, verifier, *, monotonic_clock_ns):
+    """Reuse the same proposal/verification path with disjoint subject budgets."""
+    started = monotonic_clock_ns()
+    try:
+        budgets = split_goal_analysis_budget(budget, len(entry.goal.subjects))
+    except ValueError:
+        return _budget_failed_entry(request, entry)
+    parts, subjects = [], []
+    for subject, subject_budget in zip(entry.goal.subjects, budgets, strict=True):
+        part = _analyze_goal_entry(
+            request,
+            entry,
+            subject_budget,
+            strategy,
+            verifier,
+            subject_id=subject.subject_id,
+            monotonic_clock_ns=monotonic_clock_ns,
+        )
+        parts.append(part)
+        # Only the explicit no-fact result is insufficiency. A rejected Claim,
+        # malformed model output, scope mismatch or timeout is never relabelled.
+        missing = part.reason_codes == ("KNOWLEDGE_EVIDENCE_DOES_NOT_ANSWER_QUERY",)
+        if not missing and (part.outcome != "verified" or part.rejected_claims):
+            return GoalAnalysisResultV3(
+                **{
+                    **part.model_dump(),
+                    "allocated_budget": budget,
+                    "outcome": "failed" if part.outcome == "failed" else "refused",
+                    "verified_claims": (),
+                    "candidate_set_hash": canonical_sha256([p.candidate_set_hash for p in parts]),
+                    "elapsed_ms": _elapsed_ms(started, monotonic_clock_ns),
+                }
+            )
+        subjects.append(
+            SubjectFactResultV1(
+                subject_id=subject.subject_id,
+                display_label=subject.display_label,
+                outcome="insufficient" if missing else "verified",
+                verified_claim_ids=tuple(c.claim_id for c in part.verified_claims),
+                reason_codes=part.reason_codes,
+            )
+        )
+    values = parts[0].model_dump()
+    values.update(
+        allocated_budget=budget,
+        candidate_set_hash=canonical_sha256([p.candidate_set_hash for p in parts]),
+        outcome=fact_analysis_outcome(subjects),
+        subject_results=tuple(subjects),
+        verified_claims=tuple(c for p in parts for c in p.verified_claims),
+        limitation_codes=tuple(dict.fromkeys(c for p in parts for c in p.limitation_codes)),
+        reason_codes=("GOAL_SUBJECT_FACTS_ASSESSED",),
+        elapsed_ms=_elapsed_ms(started, monotonic_clock_ns),
+    )
+    return GoalAnalysisResultV3(**values)
 
 
 def _split_budget(total: int, count: int, *, minimum: int) -> tuple[int, ...]:
@@ -361,7 +608,7 @@ def _budget_decision() -> SemanticVerificationDecisionV1:
     )
 
 
-def _batch(request, entries, *, elapsed_ms) -> GoalAnalysisBatchV1:
+def _batch(request, entries, *, elapsed_ms, fact_partial_delivery_v1=False) -> GoalAnalysisBatchV1:
     outcomes = {entry.outcome for entry in entries}
     outcome = (
         "refused"
@@ -372,8 +619,17 @@ def _batch(request, entries, *, elapsed_ms) -> GoalAnalysisBatchV1:
         if outcomes != {"verified"}
         else "verified"
     )
+    if fact_partial_delivery_v1:
+        entries = tuple(
+            GoalAnalysisResultV3.model_validate(item.model_dump(mode="json")) for item in entries
+        )
+        outcome = fact_analysis_outcome(entries)
     batch_type = (
-        GoalAnalysisBatchV2 if isinstance(request, GoalAnalysisRequestV3) else GoalAnalysisBatchV1
+        GoalAnalysisBatchV3
+        if fact_partial_delivery_v1
+        else GoalAnalysisBatchV2
+        if isinstance(request, GoalAnalysisRequestV3)
+        else GoalAnalysisBatchV1
     )
     if batch_type is GoalAnalysisBatchV2:
         entries = tuple(

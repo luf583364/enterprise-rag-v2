@@ -73,6 +73,20 @@ class DestinationSummaryV1(ModelAccessDTO):
     base_url: Annotated[str, StringConstraints(min_length=1, max_length=2048)]
 
 
+class EnvironmentAnswerModelV1(ModelAccessDTO):
+    provider_key: Literal["glm", "ollama"]
+    model_id: ObjectId
+    role: Literal["primary", "fallback"]
+    credential_configured: bool
+
+
+class EnvironmentModelConfigurationV1(ModelAccessDTO):
+    schema_version: Literal["environment-models.v1"] = "environment-models.v1"
+    enabled: bool = False
+    runtime_mode: Literal["compatibility", "managed", "test"] | None = None
+    models: tuple[EnvironmentAnswerModelV1, ...] = Field(default=(), max_length=2)
+
+
 class ConnectionInputV1(ModelAccessDTO):
     display_name: Annotated[
         str, StringConstraints(strip_whitespace=True, min_length=1, max_length=80)

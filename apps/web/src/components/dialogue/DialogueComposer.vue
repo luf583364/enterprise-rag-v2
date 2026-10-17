@@ -9,10 +9,11 @@ import type {
 } from "@/types/chatAttachments";
 import { UPLOAD_FILE_ACCEPT } from "@/utils/uploadFileValidation";
 import { chatAttachmentStageLabel } from "@/utils/chatAttachmentJobPresentation";
-import { Cloud, Globe, LockKeyhole } from "@lucide/vue";
+import { Cloud, CornerDownRight, Globe, LockKeyhole, Pencil, Trash2 } from "@lucide/vue";
 import { networkReason } from "@/api/networkPolicy";
 import type { AnswerMethod, AnswerMethodAvailabilityV1, AnswerModelOptionV1 } from "@shared/networkPolicy";
 import type { ChatSkillShortcutV1 } from "@shared/chatSkillShortcuts";
+import type { QueuedDialogueMessage } from "@/stores/dialogue";
 
 const ACCEPTED_FILE_TYPES =
   `${UPLOAD_FILE_ACCEPT},image/png,image/jpeg,application/pdf`;
@@ -22,6 +23,8 @@ const props = withDefaults(
     modelValue?: string;
     disabled?: boolean;
     busy?: boolean;
+    queueEnabled?: boolean;
+    queuedMessages?: QueuedDialogueMessage[];
     placeholder?: string;
     hint?: string;
     attachments?: ChatAttachmentDraft[];
@@ -41,6 +44,8 @@ const props = withDefaults(
     modelValue: "",
     disabled: false,
     busy: false,
+    queueEnabled: false,
+    queuedMessages: () => [],
     placeholder: "输入订单号、销售指标或其他业务问题...",
     hint: "问题会交给理解大脑统一分析。",
     attachments: () => [],
@@ -68,6 +73,12 @@ const emit = defineEmits<{
   answerModel: [modelEntryId: string];
   refreshNetwork: [];
   loadSkills: [];
+  queueMessage: [content: string];
+  editQueuedMessage: [id: string];
+  updateQueuedMessage: [id: string, content: string];
+  saveQueuedMessage: [id: string];
+  deleteQueuedMessage: [id: string];
+  resumeQueuedMessages: [];
 }>();
 
 const methodMenu = ref<HTMLDetailsElement | null>(null);
@@ -84,15 +95,19 @@ const selectedMethodScope = computed(() => {
   const names = [...new Set(selectedMethod.value.recipients.map((item) => item.display_name))];
   return names.length ? `将发送至 ${names.join("、")}` : "";
 });
-const canOpenMethodMenu = computed(() => !props.networkBusy && props.answerMethods.length > 0);
+const canOpenMethodMenu = computed(() => !props.networkBusy && !props.busy && props.answerMethods.length > 0);
+const methodSwitchUnavailable = computed(() => !props.networkError && props.answerMethods.length > 0 &&
+  props.answerMethods.every(method => !method.available && method.reason_code === "network_modes_unavailable"));
 const answerMethodLabel = computed(() => {
   if (props.answerMethod) return methodLabels[props.answerMethod];
   if (props.networkBusy) return "正在确认回答方式…";
   if (!props.answerMethods.length) return "回答方式暂不可用";
+  if (methodSwitchUnavailable.value) return "回答方式";
   if (props.answerMethods.every((method) => !method.available)) return "回答方式暂不可用";
   return "选择回答方式";
 });
 function chooseMethod(method: AnswerMethod): void {
+  if (!canOpenMethodMenu.value) return;
   emit("answerMethod", method);
   if (methodMenu.value) methodMenu.value.open = false;
 }
@@ -157,8 +172,9 @@ const hasPendingAttachments = computed(() =>
 const canSubmit = computed(
   () =>
     !props.disabled &&
-    !props.busy &&
+    (!props.busy || (props.queueEnabled && !props.attachments.length)) &&
     slashQuery.value === undefined &&
+    (!props.queuedMessages.length || !props.attachments.length) &&
     !hasPendingAttachments.value &&
     Boolean(props.modelValue.trim() || readyAttachments.value.length),
 );
@@ -199,12 +215,16 @@ function submit(): void {
   const message =
     props.modelValue.trim() ||
     "请分析我上传的文件。请先给出结论，再按文件概览、核心发现和行动建议清晰排版。";
-  emit("sendMessage", {
-    message,
-    attachmentRefs: readyAttachments.value
-      .map((attachment) => attachment.attachmentRef)
-      .filter((value): value is string => Boolean(value)),
-  });
+  if (props.queueEnabled && (props.busy || props.queuedMessages.length) && !props.attachments.length) {
+    emit("queueMessage", message);
+  } else {
+    emit("sendMessage", {
+      message,
+      attachmentRefs: readyAttachments.value
+        .map((attachment) => attachment.attachmentRef)
+        .filter((value): value is string => Boolean(value)),
+    });
+  }
   emit("update:modelValue", "");
   autoResize();
 }
@@ -235,7 +255,7 @@ function onKeydown(event: KeyboardEvent): void {
 }
 
 function openFilePicker(): void {
-  if (props.disabled || props.busy) return;
+  if (props.disabled || props.busy || props.queuedMessages.length) return;
   fileInputRef.value?.click();
 }
 
@@ -247,7 +267,7 @@ function onFileChange(event: Event): void {
 }
 
 function onDragEnter(event: DragEvent): void {
-  if (!hasFiles(event) || props.disabled || props.busy) return;
+  if (!hasFiles(event) || props.disabled || props.busy || props.queuedMessages.length) return;
   dragDepth.value += 1;
   isDragging.value = true;
 }
@@ -260,7 +280,7 @@ function onDragLeave(): void {
 function onDrop(event: DragEvent): void {
   dragDepth.value = 0;
   isDragging.value = false;
-  if (props.disabled || props.busy) return;
+  if (props.disabled || props.busy || props.queuedMessages.length) return;
   const files = Array.from(event.dataTransfer?.files ?? []);
   if (files.length) emit("filesSelected", files);
 }
@@ -298,10 +318,28 @@ function fileType(name: string): string {
 
 <template>
   <footer class="dialogue-composer">
+    <section v-if="queuedMessages.length" class="queued-messages" aria-label="待发送提问">
+      <article v-for="(item, index) in queuedMessages" :key="item.id" class="queued-message">
+        <CornerDownRight class="queued-message-icon" :size="16" aria-hidden="true" />
+        <div class="queued-message-content">
+          <textarea v-if="item.editing" :value="item.content" :aria-label="`编辑待发送提问 ${index + 1}`"
+            @input="emit('updateQueuedMessage', item.id, ($event.target as HTMLTextAreaElement).value)"
+            @keydown.ctrl.enter.prevent="emit('saveQueuedMessage', item.id)" />
+          <p v-else :title="item.content">{{ item.content }}</p>
+          <small v-if="item.error" class="queued-error" role="status">{{ item.error }}</small>
+        </div>
+        <div class="queued-message-actions">
+          <button v-if="item.editing" type="button" :disabled="!item.content.trim()" @click="emit('saveQueuedMessage', item.id)">保存</button>
+          <button v-else type="button" :aria-label="`编辑待发送提问 ${index + 1}`" title="编辑" @click="emit('editQueuedMessage', item.id)"><Pencil :size="15" /></button>
+          <button v-if="index === 0 && item.error && !item.editing" type="button" :disabled="busy || disabled" @click="emit('resumeQueuedMessages')">发送</button>
+          <button type="button" :aria-label="`删除待发送提问 ${index + 1}`" title="删除" @click="emit('deleteQueuedMessage', item.id)"><Trash2 :size="15" /></button>
+        </div>
+      </article>
+    </section>
     <form
       class="composer-card"
       :class="{ 'is-dragging': isDragging, 'is-busy': busy }"
-      :aria-busy="busy || hasPendingAttachments"
+      :aria-busy="hasPendingAttachments"
       @submit.prevent="submit"
       @dragenter.prevent="onDragEnter"
       @dragover.prevent
@@ -333,7 +371,7 @@ function fileType(name: string): string {
       <textarea
         ref="textareaRef"
         :value="modelValue"
-        :disabled="disabled || busy"
+        :disabled="disabled"
         :placeholder="placeholder"
         aria-label="输入对话问题"
         aria-describedby="dialogue-composer-hint"
@@ -412,13 +450,13 @@ function fileType(name: string): string {
             type="file"
             multiple
             :accept="ACCEPTED_FILE_TYPES"
-            :disabled="disabled || busy"
+            :disabled="disabled || busy || queuedMessages.length > 0"
             @change="onFileChange"
           >
           <button
             class="paperclip-btn"
             type="button"
-            :disabled="disabled || busy"
+            :disabled="disabled || busy || queuedMessages.length > 0"
             aria-label="上传图片或文件"
             title="上传图片或文件"
             @click="openFilePicker"
@@ -446,10 +484,11 @@ function fileType(name: string): string {
             </summary>
             <div class="answer-method-menu" aria-label="选择回答方式">
               <strong>回答方式</strong>
+              <p v-if="methodSwitchUnavailable">回答方式切换未开放。</p>
               <button
                 v-for="method in answerMethods" :key="method.answer_method" type="button"
                 class="answer-method-option" :class="{ selected: answerMethod === method.answer_method }"
-                :disabled="networkBusy || !method.available" :aria-pressed="answerMethod === method.answer_method"
+                :disabled="networkBusy || busy || !method.available" :aria-pressed="answerMethod === method.answer_method"
                 @click="chooseMethod(method.answer_method)"
               >
                 <component :is="method.answer_method === 'cloud' ? Cloud : method.answer_method === 'web_search' ? Globe : LockKeyhole" :size="19" />
@@ -474,16 +513,17 @@ function fileType(name: string): string {
           <span v-if="selectedMethodScope" class="method-scope">{{ selectedMethodScope }}</span>
         </div>
         <div class="composer-bottom-actions">
-          <span v-if="skillsEnabled" class="skill-shortcut-hint">输入 <kbd>/</kbd> 查看技能</span>
-          <span v-if="!networkVisible" class="keyboard-hint"><kbd>Enter</kbd> 发送 / <kbd>Shift + Enter</kbd> 换行</span>
+          <span v-if="busy" class="keyboard-hint" role="status">{{ queueEnabled ? '发送后暂存，当前回答结束后自动发送' : '可先写下一条，回答结束后发送' }}</span>
+          <span v-else-if="skillsEnabled" class="skill-shortcut-hint">输入 <kbd>/</kbd> 查看技能</span>
+          <span v-if="!networkVisible && !busy" class="keyboard-hint"><kbd>Enter</kbd> 发送 / <kbd>Shift + Enter</kbd> 换行</span>
           <button
             class="send-btn"
             type="submit"
             :class="{ busy }"
             :disabled="!canSubmit"
-            :aria-label="busy ? '正在处理' : '发送消息'"
+            :aria-label="busy && queueEnabled ? '暂存提问' : busy ? '正在处理' : '发送消息'"
           >
-            <AppIcon :name="busy ? 'activity' : 'send'" :size="17" />
+            <AppIcon :name="busy && !queueEnabled ? 'activity' : 'send'" :size="17" />
           </button>
         </div>
       </div>
@@ -503,21 +543,25 @@ function fileType(name: string): string {
   padding: 14px var(--workspace-pad-x) 30px;
 }
 
-.composer-card {
-  position: relative;
+.composer-card,
+.queued-messages {
   width: min(100%, var(--chat-content-width));
   margin: 0 auto;
+}
+
+.composer-card {
+  position: relative;
   overflow: visible;
   border: 1px solid var(--c-border-strong);
-  border-radius: 24px;
+  border-radius: 14px;
   background: var(--c-surface-soft);
-  box-shadow: var(--panel-shadow);
+  box-shadow: none;
   padding: 14px 18px 12px;
 }
 
 .composer-card:focus-within {
   border-color: var(--c-brand-link);
-  box-shadow: var(--panel-shadow);
+  box-shadow: none;
 }
 
 .composer-card.is-dragging {
@@ -550,6 +594,19 @@ textarea:focus-visible {
 textarea::placeholder {
   color: var(--c-text-muted);
 }
+
+.queued-messages { display: grid; gap: 6px; max-height: min(210px, 25dvh); overflow-y: auto; margin-bottom: 8px; padding: 2px; }
+.queued-message { display: flex; align-items: flex-start; gap: 10px; min-width: 0; border: 1px solid var(--c-border); border-radius: 14px; padding: 6px 10px; background: var(--c-surface-soft); }
+.queued-message-icon { flex: none; margin-top: 8px; color: var(--c-text-muted); }
+.queued-message-content { flex: 1; min-width: 0; }
+.queued-message-content p { margin: 0; overflow: hidden; color: var(--c-text); font-size: 14px; line-height: 32px; text-overflow: ellipsis; white-space: nowrap; }
+.queued-message-content textarea { padding: 4px 6px; border: 1px solid var(--c-border-strong); border-radius: 6px; font-size: 14px; }
+.queued-message-content textarea:focus-visible { outline: 2px solid var(--c-brand); }
+.queued-message-content .queued-error { display: block; margin: 3px 0; color: var(--c-warning); font-size: 12px; overflow-wrap: anywhere; }
+.queued-message-actions { display: flex; gap: 4px; flex: none; }
+.queued-message-actions button { display: grid; place-items: center; min-width: 32px; min-height: 32px; border: 0; border-radius: 6px; background: transparent; color: var(--c-text-sub); font-size: 12px; }
+.queued-message-actions button:hover { background: var(--c-brand-soft); }
+.queued-message-actions button:focus-visible { outline: 2px solid var(--c-brand); }
 
 .skill-menu {
   position: absolute;
@@ -758,8 +815,7 @@ textarea::placeholder {
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  border-top: 1px solid var(--c-border);
-  padding-top: 11px;
+  padding-top: 8px;
 }
 
 .attachment-control,
@@ -859,12 +915,19 @@ kbd {
 }
 
 @media (max-width: 760px) {
+  .composer-bottom { align-items: flex-end; }
+  .attachment-control { flex: 1; flex-wrap: wrap; gap: 4px; }
+  .paperclip-btn:has(span) span { display: none; }
+  .answer-method-picker { max-width: 100%; }
+  .answer-method-picker summary { white-space: normal; overflow-wrap: anywhere; }
+  .answer-method-menu { left: auto; right: 0; width: min(280px, calc(100vw - 100px)); }
+
   .dialogue-composer {
     padding: 10px 10px 16px;
   }
 
   .composer-card {
-    border-radius: 20px;
+    border-radius: 14px;
     padding: 14px 14px 11px;
   }
 

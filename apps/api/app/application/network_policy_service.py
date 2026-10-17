@@ -525,7 +525,7 @@ class NetworkPolicyService:
             binding = self.store.get_binding(
                 scope, context.conversation_session_id, actor_id=actor.actor_id
             )
-            if binding is None:
+            if binding is None or binding.revision != context.network_binding_revision:
                 raise NetworkPolicyError("network_context_changed", 409)
             snapshot = self.models.load(context.model_access_release_id)
             if (

@@ -38,15 +38,16 @@ _LOGISTICS_KEYWORDS = (
 )
 
 # V1 MySQL seam only. Do not map brand/model queries to the Oracle order tables.
+_BRAND_END = r"(?![A-Za-z0-9]|\s*[年月日])"
 _BRAND_KEYWORD_RE = re.compile(
     r"(?:\u724c\u53f7|\u4ea7\u54c1\u724c\u53f7|\u5546\u54c1\u724c\u53f7|"
     r"\u578b\u53f7|\u4ea7\u54c1\u578b\u53f7)[:\uff1a\s]*"
-    r"(?P<brand>[\u4e00-\u9fffA-Z]{1,8}[-\uff0d]?\d{1,6}[A-Z]?)",
+    r"(?P<brand>[\u4e00-\u9fffA-Z]{1,8}[-\uff0d]?\d{1,6}[A-Z]?)" + _BRAND_END,
     re.IGNORECASE,
 )
 _BRAND_RE = re.compile(
     r"(?<![A-Za-z0-9])(?:[A-Z]{1,4}|[\u4e00-\u9fff]{1,6})[-\uff0d]?"
-    r"\d{2,5}[A-Z]?(?![A-Za-z0-9])",
+    r"\d{2,5}[A-Z]?" + _BRAND_END,
     re.IGNORECASE,
 )
 _ORDER_KEYWORDS = (
@@ -55,6 +56,7 @@ _ORDER_KEYWORDS = (
     "\u914d\u9001",
     "\u5ba2\u6237",
 )
+_SALES_RECORD_TERMS = ("销售记录", "销售明细", "销售流水", "成交记录", "成交明细")
 _BRAND_KEYWORDS = (
     "\u724c\u53f7",
     "\u4ea7\u54c1\u724c\u53f7",
@@ -89,6 +91,15 @@ class DbSlots(BaseModel):
     @property
     def has_valid_slot(self) -> bool:
         return bool(self.filters)
+
+    @property
+    def is_record_range(self) -> bool:
+        """A grade identifies a set of order rows, not one RD document."""
+        return bool(self.brand_number) and (
+            self.query_type == "order_by_brand"
+            or self.query_type == "brand_info"
+            and any(term in self.raw_query for term in _SALES_RECORD_TERMS)
+        )
 
 
 def extract_slots(query: str) -> DbSlots:

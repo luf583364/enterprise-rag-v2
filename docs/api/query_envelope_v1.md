@@ -349,4 +349,15 @@ stores only the envelope hash and a bounded reference.
 
 ## Downstream contract
 
+Subject continuation adds optional `selected_option_id` to the existing
+`clarification_resume` request. The client sends only an opaque option identifier
+with the existing pending ID/token; company labels, entity IDs or resource
+scope supplied by the client never create bindings or permissions. The server
+restores the original factual requirement from its actor/session-bound encrypted
+pending context, validates current authorization and emits a fresh route revision.
+Text input uses the same resolution boundary. A resume token alone does not force
+an independent new question to inherit the pending subject. Credentials remain
+frontend memory only, are not persisted in message history, and cannot be reused
+after consumption/expiry or transferred across sessions.
+
 - `docs/api/route_plan_v1.md`

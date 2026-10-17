@@ -5,8 +5,12 @@ from __future__ import annotations
 import re
 from typing import Any, Callable
 
-from app.domain.context.query_plan import QueryPlan, history_recall_plan
-from app.domain.context.resolver import resolve_context
+from app.domain.context.query_plan import QueryPlan, history_recall_plan, preserves_rewrite_query
+from app.domain.context.resolver import (
+    _last_substantive_user_message,
+    _replacement_query,
+    resolve_context,
+)
 from app.domain.db.slots import extract_slots
 from app.domain.network_policy.errors import EgressPolicyDenied
 from app.schemas.chat import ChatTurn
@@ -79,6 +83,8 @@ class ConversationQueryAgent:
         if resolution.dialogue_act == "clarify":
             if slots.query_type != "unknown":
                 return self._pass_through(raw_query, rule_hit="db_intent")
+            if _replacement_query(raw_query, None)[0]:
+                return self._clarify(raw_query, rule_hit="unresolved_context_replacement")
             # A short feedback turn (for example, "答案不正确") is not a
             # malformed request. Give the constrained JSON planner one chance
             # to classify it against the recent transcript before clarifying.
@@ -167,6 +173,15 @@ class ConversationQueryAgent:
             if callable(planner):
                 plan = planner(query, history)
                 if isinstance(plan, QueryPlan) and plan.confidence >= 0.6:
+                    # model_copy does not validate. Recheck against the actual
+                    # request, including providers/fakes returning typed plans.
+                    plan = QueryPlan.model_validate({**plan.model_dump(), "raw_query": query})
+                    if (
+                        plan.action == "rewrite"
+                        and plan.conversation_action == "continue_topic"
+                        and not preserves_rewrite_query(query, plan.effective_query or "")
+                    ):
+                        return None
                     tags = list(dict.fromkeys([*plan.reason_tags, "llm_called"]))
                     return plan.model_copy(update={"raw_query": query, "reason_tags": tags})
                 return None
@@ -177,6 +192,8 @@ class ConversationQueryAgent:
         except Exception:
             return None
         if not rewritten or not str(rewritten).strip():
+            return None
+        if not preserves_rewrite_query(query, str(rewritten)):
             return None
         return QueryPlan(
             raw_query=query,
@@ -225,13 +242,7 @@ class ConversationQueryAgent:
 
     @staticmethod
     def _latest_user_question(history: list[ChatTurn]) -> str | None:
-        for turn in reversed(history):
-            if turn.role != "user":
-                continue
-            content = turn.content.strip()
-            if content:
-                return content
-        return None
+        return _last_substantive_user_message(history)
 
     @staticmethod
     def _pass_through(

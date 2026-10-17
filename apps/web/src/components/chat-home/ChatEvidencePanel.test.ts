@@ -313,6 +313,29 @@ describe("ChatEvidencePanel compact drawer", () => {
     expect(stepText(html, "分析生成")).not.toContain("失败");
   });
 
+  it.each(["execution", "evidence", "analysis", "delivery"] as const)(
+    "keeps routing complete when the server terminates at %s without a context event",
+    async (terminalStage) => {
+      const labels = ["执行处理", "证据整理", "分析生成", "结果交付"];
+      const index = ["execution", "evidence", "analysis", "delivery"].indexOf(terminalStage);
+      const html = await renderPanel(
+        trace({
+          context: null,
+          route: { ...route("clarify"), terminal_stage: terminalStage,
+            flags: { route_plan_disposition: "reject" } },
+          latencyMs: 33_171,
+        }),
+        assistant({ status: "complete", content: "未能核验本次问题的主体。" }),
+      );
+      expect(stepText(html, "查询路由")).toContain("完成");
+      labels.forEach((label, position) => {
+        expect(stepText(html, label)).toContain(
+          position < index ? "完成" : position === index ? "失败" : "等待",
+        );
+      });
+    },
+  );
+
   it("keeps document retrieval completion driven by the retrieval event", async () => {
     const html = await renderPanel(
       trace({

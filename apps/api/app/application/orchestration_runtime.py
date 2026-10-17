@@ -25,11 +25,14 @@ from app.domain.agent_run.goal_continuation import (
 )
 from app.domain.skill_runtime.knowledge_scope import GoalKnowledgeScopeV1
 from app.domain.agent_run.knowledge_revision_full_text import GoalRevisionReadReceiptV1
+from app.domain.evidence.subject_clarification import SubjectNameProposalV1
 from app.domain.evidence.goal_admission_context import (
     GoalDocumentAdmissionContextV1,
     GoalDocumentAdmissionContextV2,
     GoalDocumentAdmissionContextV3,
     GoalDocumentAdmissionContextV4,
+    GoalDocumentAdmissionContextV5,
+    GoalDocumentAdmissionContextV6,
 )
 
 
@@ -50,9 +53,12 @@ class GoalExecutionOutcomeV1:
         | GoalDocumentAdmissionContextV2
         | GoalDocumentAdmissionContextV3
         | GoalDocumentAdmissionContextV4
+        | GoalDocumentAdmissionContextV5
+        | GoalDocumentAdmissionContextV6
         | None
     ) = None
     revision_read_receipts: tuple[GoalRevisionReadReceiptV1, ...] = ()
+    subject_name_proposals: tuple[SubjectNameProposalV1, ...] = ()
 
 
 class GoalOrchestrationRuntime(Protocol):

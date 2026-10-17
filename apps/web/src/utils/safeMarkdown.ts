@@ -176,10 +176,14 @@ function isSeparatorRow(line: string): boolean {
 }
 
 function splitTableRow(line: string): string[] {
-  return line
-    .trim()
-    .replace(/^\|/, "")
-    .replace(/\|$/, "")
-    .split("|")
-    .map((cell) => cell.trim());
+  const source = line.trim().replace(/^\|/, "").replace(/(?<!\\)\|$/, "");
+  const cells = [""];
+  for (let index = 0; index < source.length; index += 1) {
+    const char = source[index];
+    if (char === "\\" && (source[index + 1] === "|" || source[index + 1] === "\\")) {
+      cells[cells.length - 1] += source[++index];
+    } else if (char === "|") cells.push("");
+    else cells[cells.length - 1] += char;
+  }
+  return cells.map((cell) => cell.trim());
 }

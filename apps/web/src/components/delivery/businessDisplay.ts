@@ -1,4 +1,6 @@
 const businessLabels: Record<string, string> = {
+  category: "类别",
+  requirement: "要求",
   "metric.sales_order_count": "销售订单数",
   "metric.sales_amount_total": "销售总额",
   "metric.sales_actual_payable_total": "实际应付金额",

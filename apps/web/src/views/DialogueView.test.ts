@@ -33,7 +33,7 @@ describe("Unified dialogue entry boundaries", () => {
 
     expect(source).not.toContain("<template #controls>");
     expect(source).not.toContain("DialogueWorkspaceSettings");
-    expect(source).toContain(':busy="dialogue.isStreaming"');
+    expect(source).toContain(':busy="dialogue.inputLocked"');
     expect(source).toContain("sessions.selectSession(sessionId, attachmentUploadBusy.value)");
     expect(source).toContain(':unread-session-ids="dialogue.unreadSessionIds"');
     expect(source).toContain("show-conversation-navigator");
@@ -62,7 +62,6 @@ describe("Unified dialogue entry boundaries", () => {
     expect(source).toContain('auth.hasCapability("business.analytics.execute")');
     expect(source).toContain('auth.hasCapability("knowledge.query.execute")');
     expect(source).toContain("auth.user?.primary_department?.display_name");
-    expect(source).toContain("if (!canUseAnalytics.value) return;");
     expect(source).toContain(":placeholder=\"dialogueGuide.placeholder\"");
     expect(source).not.toContain("支持订单精确查询、销售描述性分析与普通对话");
   });

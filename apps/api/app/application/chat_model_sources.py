@@ -2,6 +2,7 @@
 
 from collections.abc import Callable
 from hashlib import sha256
+import logging
 from threading import Lock
 
 from pydantic import Field, ValidationError
@@ -13,6 +14,7 @@ from app.application.network_source_service import NetworkSourceService
 from app.application.server_memory_service import PreparedServerMemory
 from app.domain.agent_run.evidence import GovernedEvidenceBundle
 from app.domain.context.session_store import StoredConversationMessage
+from app.domain.context.query_plan import HistorySelectionUnavailable, QueryPlan
 from app.domain.context.temporary_attachment_scope import TemporaryAttachmentManifestBindingV1
 from app.domain.model_access.contracts import ModelAccessDTO
 from app.domain.network_policy.contracts import (
@@ -26,6 +28,7 @@ from app.schemas.events import TableEvent
 
 
 NETWORK_MESSAGE_SOURCES_KEY = "_network_model_sources"
+logger = logging.getLogger(__name__)
 
 
 class StoredModelSourcesV1(ModelAccessDTO):
@@ -81,6 +84,8 @@ class ChatModelSources:
         ):
             raise NetworkPolicyError("network_context_required", 409)
         self.context, self.sources, self.require_owned = context, sources, require_owned
+        self._current_query = prepared.request.message
+        self.query_plan_override: QueryPlan | None = None
         self._attachment_bindings = attachments
         self._lock = Lock()
         saved_by_message = {}
@@ -149,6 +154,57 @@ class ChatModelSources:
         )
         self.observed = self.base
         self.user_source = message_source(prepared.user_message)
+
+    def select_history(
+        self,
+        rewriter: object | None,
+        prepare_subject_reply: Callable[[], QueryPlan | None] | None = None,
+    ) -> list[ChatTurn]:
+        """Select prompt text and its source closure together, before routing."""
+        planner = getattr(rewriter, "requires_history", None)
+        if prepare_subject_reply is None and (not self.safe_history or not callable(planner)):
+            return self.safe_history
+        previous = self.base
+        current = ModelCallSources(
+            input_sources=(self.user_source,),
+            conversation_sources=tuple(
+                fact for fact in previous.conversation_sources if fact.source == self.user_source
+            ),
+        )
+        # This serial preflight sees only the current owned user message. The
+        # normal model adapter still checks identity, destination and admission.
+        self.base = self.observed = current
+        try:
+            self.query_plan_override = prepare_subject_reply() if prepare_subject_reply else None
+            needs_history = (
+                False
+                if self.query_plan_override is not None or not self.safe_history
+                else planner(self._current_query)
+                if callable(planner)
+                else True
+            )
+        finally:
+            self.base = self.observed = previous
+        if type(needs_history) is not bool:
+            logger.info(
+                "chat history selection request_id=%s outcome=unavailable", self.context.request_id
+            )
+            raise HistorySelectionUnavailable()
+        standalone = not needs_history
+        if standalone:
+            self.safe_history = []
+            self.base = self.observed = current
+        logger.info(
+            "chat history selection request_id=%s outcome=%s history_turns=%s",
+            self.context.request_id,
+            "pending_subject"
+            if self.query_plan_override is not None
+            else "standalone"
+            if standalone
+            else "retained_dependent",
+            len(self.safe_history),
+        )
+        return self.safe_history
 
     def _evidence(
         self, pack: EvidencePack | None, bundle: GovernedEvidenceBundle | None

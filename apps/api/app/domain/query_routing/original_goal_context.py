@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from datetime import datetime
-from typing import Literal, Mapping, Protocol, runtime_checkable
+from typing import TYPE_CHECKING, Literal, Mapping, Protocol, runtime_checkable
 
 from pydantic import Field, model_validator
 
@@ -28,6 +28,9 @@ from app.domain.query_routing.query_envelope import (
 )
 
 ORIGINAL_GOAL_ROUTING_CONTEXT_V1 = "original-goal-routing-context.v1"
+
+if TYPE_CHECKING:
+    from app.domain.query_routing.subject_continuation import SubjectRoutingContextV1
 
 
 class OriginalContextPacketProjectionV1(ContractModel):
@@ -136,7 +139,7 @@ class OriginalGoalContextStore(Protocol):
     def create_with_original_context(
         self,
         state: PendingRouteStateV2 | PendingRouteStateV4 | PendingRouteStateV5,
-        context: OriginalGoalRoutingContextV1 | GoalSlotRoutingContextV1,
+        context: OriginalGoalRoutingContextV1 | GoalSlotRoutingContextV1 | SubjectRoutingContextV1,
     ) -> PendingRouteStateV2 | PendingRouteStateV4 | PendingRouteStateV5: ...
 
     def read_original_context_for_resume(
@@ -144,7 +147,7 @@ class OriginalGoalContextStore(Protocol):
         state: PendingRouteStateV2 | PendingRouteStateV4 | PendingRouteStateV5,
         *,
         now: datetime,
-    ) -> OriginalGoalRoutingContextV1 | GoalSlotRoutingContextV1: ...
+    ) -> OriginalGoalRoutingContextV1 | GoalSlotRoutingContextV1 | SubjectRoutingContextV1: ...
 
     def supersede_with_original_context(
         self,

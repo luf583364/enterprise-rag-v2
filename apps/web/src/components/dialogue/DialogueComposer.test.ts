@@ -6,6 +6,33 @@ import { renderToString } from "vue/server-renderer";
 import DialogueComposer from "./DialogueComposer.vue";
 
 describe("DialogueComposer focus treatment", () => {
+  it("allows editing the next draft while busy but keeps submission disabled", async () => {
+    const html = await renderToString(createSSRApp(DialogueComposer, {
+      modelValue: "next draft", busy: true,
+    }));
+    expect(/<textarea[^>]*disabled/.test(html)).toBe(false);
+    expect(html).toMatch(/<button[^>]*class="[^"]*send-btn[^>]*disabled/);
+  });
+
+  it("enables text buffering while busy and exposes edit/delete for pending items", async () => {
+    const html = await renderToString(createSSRApp(DialogueComposer, {
+      modelValue: "next question", busy: true, queueEnabled: true,
+      queuedMessages: [{ id: "pending", content: "queued question", editing: false, error: null, bindingRevision: 1 }],
+    }));
+    expect(html).toContain('aria-label="暂存提问"');
+    expect(html).not.toMatch(/<button[^>]*class="[^"]*send-btn[^>]*disabled/);
+    expect(html).toContain("queued question");
+    expect(html).toContain('aria-label="编辑待发送提问 1"');
+    expect(html).toContain('aria-label="删除待发送提问 1"');
+  });
+  it.each([true, false])("locks answer method changes during streaming without locking the initial choice (%s)", async busy => {
+    const html = await renderToString(createSSRApp(DialogueComposer, {
+      networkVisible: true, disabled: true, busy,
+      answerMethods: [{ answer_method: "cloud", available: true, recipients: [], model_summary: [] }],
+    }));
+    expect(html).toContain(`aria-label="回答方式" aria-disabled="${busy}"`);
+    expect(/<button[^>]*class="answer-method-option[^>]*disabled/.test(html)).toBe(busy);
+  });
   it("keeps saved originals out of sendable attachments until processing succeeds", async () => {
     const html = await renderToString(createSSRApp(DialogueComposer, {
       modelValue: "分析此文件",
@@ -77,6 +104,21 @@ describe("DialogueComposer focus treatment", () => {
     expect(html).toContain("回答方式暂不可用");
     expect(html).not.toContain("选择回答方式</summary>");
   });
+  it.each(["", "回答方式暂时无法确认，请刷新后重试"])("distinguishes disabled switching from a service failure (%s)", async (networkError) => {
+    const html = await renderToString(createSSRApp(DialogueComposer, {
+      networkVisible: true,
+      networkError,
+      answerMethods: (["intranet", "cloud", "web_search"] as const).map(answer_method => ({
+        answer_method, available: false, reason_code: "network_modes_unavailable",
+        recipients: [], model_summary: [],
+      })),
+    }));
+    expect(html).toContain(networkError ? "回答方式暂不可用" : "回答方式切换未开放");
+    expect(html).toContain('aria-label="回答方式"');
+    const summary = html.match(/<summary[^>]*>([\s\S]*?)<\/summary>/)?.[1] ?? "";
+    expect(summary).toContain(networkError ? "回答方式暂不可用" : "回答方式");
+    if (!networkError) expect(summary).not.toContain("切换未开放");
+  });
   it("restores complete shortcut prompts after an attachment is ready", async () => {
     const html = await renderToString(createSSRApp(DialogueComposer, {
       attachments: [{
@@ -108,7 +150,7 @@ describe("DialogueComposer focus treatment", () => {
 
   it("uses the shared palette without changing the file selection workflow", () => {
     const source = readFileSync(fileURLToPath(new URL("./DialogueComposer.vue", import.meta.url)), "utf8");
-    expect(source).toContain("border-radius: 24px");
+    expect(source).toContain("border-radius: 14px");
     expect(source).toContain("color: var(--c-on-brand)");
     expect(source).toContain('aria-label="上传图片或文件"');
     expect(source).toContain('emit("filesSelected", files)');

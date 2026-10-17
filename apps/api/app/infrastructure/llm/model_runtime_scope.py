@@ -19,6 +19,7 @@ from sqlalchemy.engine import make_url
 
 from app.core.config import get_settings
 from app.domain.generation.generator import Generator
+from app.domain.observability.sink import observe_stage
 from app.domain.ingestion.parsers.advanced import OcrEngine, OcrResult
 from app.domain.network_policy.errors import EgressPolicyDenied
 from app.domain.retrieval.evidence import EvidencePack
@@ -232,12 +233,13 @@ class PurposeModelProxy:
         max_tokens: int | None = None,
         usage_sink: dict | None = None,
     ) -> str:
-        return self._resolve(evidence).generate(
-            prompt,
-            evidence,
-            max_tokens=max_tokens,
-            usage_sink=usage_sink,
-        )
+        with observe_stage("model.completion", purpose=self.purpose, operation="generate"):
+            return self._resolve(evidence).generate(
+                prompt,
+                evidence,
+                max_tokens=max_tokens,
+                usage_sink=usage_sink,
+            )
 
     def stream_generate(
         self,
@@ -247,15 +249,17 @@ class PurposeModelProxy:
         max_tokens: int | None = None,
         usage_sink: dict | None = None,
     ) -> Iterator[str]:
-        yield from self._resolve(evidence).stream_generate(
-            prompt,
-            evidence,
-            max_tokens=max_tokens,
-            usage_sink=usage_sink,
-        )
+        with observe_stage("model.completion", purpose=self.purpose, operation="stream_generate"):
+            yield from self._resolve(evidence).stream_generate(
+                prompt,
+                evidence,
+                max_tokens=max_tokens,
+                usage_sink=usage_sink,
+            )
 
     def complete(self, request: BoundedAnalysisCompletionRequest) -> str:
-        return self._resolve(None).complete(request)
+        with observe_stage("model.completion", purpose=self.purpose, operation="complete"):
+            return self._resolve(None).complete(request)
 
 
 @dataclass(frozen=True)

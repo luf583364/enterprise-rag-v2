@@ -200,7 +200,7 @@ describe("attachment document reading", () => {
     expect(html.match(/>行动建议<\/h2>/g)).toHaveLength(1);
     expect(html).toMatch(/<h3[^>]*>员工端<\/h3>/);
     expect(html).toMatch(/<h3[^>]*>HR端<\/h3>/);
-    expect(html.indexOf("HR端")).toBeLessThan(html.indexOf("限制说明"));
+    expect(html.indexOf("HR端")).toBeLessThan(html.lastIndexOf("限制说明"));
   });
 
   it("keeps one core heading, continuous topic numbers, typed records and grouped actions before notices", async () => {
@@ -225,7 +225,7 @@ describe("attachment document reading", () => {
     expect(html).toContain("is-grouped");
     expect(html.match(/>建议提前准备。/g)).toHaveLength(2);
     for (const text of ["员工端：", "HR端：", "证明原件4", "5个工作日内4"]) expect(html).toContain(text);
-    expect(html.indexOf("行动建议")).toBeLessThan(html.indexOf("限制说明"));
+    expect(html.indexOf("行动建议")).toBeLessThan(html.lastIndexOf("限制说明"));
     expect(html.indexOf("HR端：")).toBeLessThan(html.indexOf("部分交付"));
     expect(html.indexOf("HR端：")).toBeLessThan(html.indexOf("数据截止："));
   });
@@ -236,6 +236,8 @@ describe("attachment document reading", () => {
     const html = await renderToString(h(AnswerViewRenderer, { viewModel: model }));
 
     expect(html).toContain("is-document");
+    expect(html).toMatch(/<details[^>]*class="delivery-section document-disclosure"[^>]*><summary[^>]*>文件概览/);
+    expect(html).not.toMatch(/<details[^>]*open[^>]*class="delivery-section document-disclosure"/);
     for (const hidden of ["已验证交付", "结构化分析", "分析要点", "2 项", "1 项", "1 条"]) {
       expect(html.replace(/<[^>]*>/g, "")).not.toContain(hidden);
     }
@@ -245,14 +247,14 @@ describe("attachment document reading", () => {
       "核心发现",
       "满1年不满10年5天；满10年不满20年10天；满20年15天。",
       "附件仍有未完成处理的内容",
-      "考勤4.png · p.1",
+      "考勤4.png",
       "数据截止：2026-07-27 12:00:00",
     ]) {
       expect(html).toContain(retained);
     }
     expect(html.indexOf("本文件包括")).toBeLessThan(html.indexOf("满1年不满10年5天"));
-    expect(html).toContain('aria-label="考勤4.png，查看 1 条引用详情"');
-    expect(html).toContain('title="考勤4.png · p.1 · 1 条引用：可定位的附件原文。"');
+    expect(html).toContain('aria-label="图片 · 考勤4.png · 第 1 页 · 1 条引用"');
+    expect(html).not.toContain("可定位的附件原文。");
     expect(JSON.stringify(model)).toBe(before);
   });
 
@@ -266,11 +268,11 @@ describe("attachment document reading", () => {
     expect(html).not.toMatch(/<img|<script|href="javascript:/);
   });
 
-  it("moves the attachment partial notice after the content while retaining limitations", async () => {
+  it("shows attachment coverage before the content and retains full limitations", async () => {
     const html = await renderToString(h(AnswerViewRenderer, { viewModel: attachmentView("partial") }));
-    expect(html).not.toContain('class="delivery-notice is-partial"');
-    expect(html).not.toContain("当前结果只覆盖已验证证据");
-    expect(html.indexOf("部分交付")).toBeGreaterThan(html.indexOf("限制说明"));
+    expect(html).toContain('class="delivery-notice is-partial"');
+    expect(html.indexOf("当前结果只覆盖已验证证据")).toBeLessThan(html.indexOf('class="block-stack"'));
+    expect(html.indexOf("部分交付")).toBeGreaterThan(html.lastIndexOf("限制说明"));
     expect(html.indexOf('class="document-status"')).toBeGreaterThan(html.indexOf('class="block-stack"'));
     expect(html).toContain("附件仍有未完成处理的内容");
     expect(html).toContain("本次仅展示已核验内容。");
@@ -476,7 +478,7 @@ describe("AnswerViewRenderer", () => {
 
     expect(rendererSource).toContain("gap: 0");
     expect(narrativeSource).toContain("border-top: 1px solid var(--c-border)");
-    expect(narrativeSource).toContain("border-left: 3px solid var(--c-brand)");
+    expect(narrativeSource).not.toContain("border-left: 3px solid var(--c-brand)");
     expect(narrativeSource).not.toContain("box-shadow: var(--panel-shadow-soft)");
   });
 

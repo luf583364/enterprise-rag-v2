@@ -30,6 +30,20 @@ const item = (id, text, statement_kind = "fact") => ({
   finding_id: id, claim_id: "claim-" + id, text, statement_kind,
   evidence_ids: [evidenceId], citation_ids: [citationId],
 });
+const documentTable = (id, label, order, rows) => ({
+  ...block(id, "data_table", label, order),
+  binding: { ...binding, claim_ids: [`claim-${id}`] },
+  data_view_id: `view-${id}`,
+  columns: [
+    { column_id: "category", label: "category", value_type: "string", width_hint: "normal" },
+    { column_id: "requirement", label: "requirement", value_type: "string", width_hint: "wide" },
+  ],
+  rows: rows.map((values, index) => ({ row_id: `row-${index}`, cells: values.map((value, column) => ({
+    column_id: column === 0 ? "category" : "requirement", value, status: "supported", citation_ids: [citationId],
+  })) })),
+  row_count: rows.length, preview_row_count: rows.length,
+  overflow: "horizontal_scroll", wrap_cells: true, sticky_header: true,
+});
 const fixture = fixturePath ? JSON.parse(readFileSync(fixturePath, "utf8")) : {
   schema_version: "answer-view-model.v1", view_model_id: "synthetic-view",
   delivery_plan_ref: { artifact_id: "synthetic-plan", revision: 1, artifact_hash: "a".repeat(64) },
@@ -44,11 +58,22 @@ const fixture = fixturePath ? JSON.parse(readFileSync(fixturePath, "utf8")) : {
       item("three", "归还安排：使用结束后及时归还。需要延期时，先确认新的归还日期，并更新对应登记记录。"),
       item("four", "**记录追溯**：交接记录应保留原设备编号；不得用另一设备的记录代替本次交接信息。"),
     ] },
-    { ...block("actions", "key_findings", "行动建议", 2), items: [
+    documentTable("short-table", "不同借用情形的办理要求", 2, [
+      ["临时借用", "登记设备编号与预计归还日期"],
+      ["长期借用（超过一个自然月）", "补充使用计划，并由负责人确认"],
+      ["跨部门借用（涉及多个项目组）", "明确交接人和负责部门"],
+      ["延期借用（原借用期限已届满）", "更新归还安排并保留原记录"],
+    ]),
+    documentTable("long-table", "交接材料与提交要求", 3, [
+      ["设备领取、归还", "办理设备交接时，提交完整的设备清单（包括型号、编号、配件及外观情况），由交接双方逐项核对后签字确认，并将原始记录交至设备管理部门留存。"],
+      ["延期", "说明延期原因，并补充预计归还时间。\n保留原借用单编号，方便核对同一设备的完整借用记录。"],
+      ["异常情况", "记录发现日期、具体情况和相关说明；保留原始记录，不以其他设备的材料代替。"],
+    ]),
+    { ...block("actions", "key_findings", "行动建议", 4), items: [
       item("action-1", "领取前：检查设备与配件，并确认交接登记信息完整。", "recommendation"),
       item("action-2", "需要延期时：及时确认新日期，在设备借用登记中更新归还安排。", "recommendation"),
     ] },
-    { ...block("citations", "citations", "引用来源", 4), display: "capsules" },
+    { ...block("citations", "citations", "引用来源", 6), display: "capsules" },
   ],
   citations: [{ schema_version: "citation-item.v2", citation_id: citationId,
     evidence_id: evidenceId, source_type: "temporary_attachment",
@@ -58,7 +83,7 @@ const fixture = fixturePath ? JSON.parse(readFileSync(fixturePath, "utf8")) : {
   created_at: "2026-09-05T04:00:00Z", content_hash: "b".repeat(64),
 };
 const limitation = {
-  ...block("limitations", "limitations", "限制说明", 3),
+  ...block("limitations", "limitations", "限制说明", 5),
   items: [{ limitation_id: "synthetic-limitation", severity: "warning",
     code: "ATTACHMENT_CHUNKS_UNPROCESSED", message: "ATTACHMENT_CHUNKS_UNPROCESSED" }],
 };
@@ -176,10 +201,10 @@ try {
         for (const table of typedTables) {
           const renderedTable = page.locator(".table-block").filter({ hasText: table.label });
           await renderedTable.waitFor();
-          if (table.columns.length <= 3) {
+          if (table.columns.length <= 3 && width >= 720) {
             assert.ok(await renderedTable.locator(".result-table__scroll").evaluate((el) => el.scrollWidth <= el.clientWidth + 1), "Document table fits its container with wrapped cells");
           }
-          for (const column of table.columns) assert.ok((await renderedTable.innerText()).includes(column.label));
+          for (const column of table.columns) assert.ok((await renderedTable.innerText()).includes(({ category: "类别", requirement: "要求" })[column.label] ?? column.label));
           for (const row of table.rows) for (const cell of row.cells) {
             if (cell.status === "supported") assert.ok((await renderedTable.innerText()).includes(String(cell.formatted_value ?? cell.value)));
           }
@@ -188,6 +213,32 @@ try {
       } else {
         assert.ok(metrics.emphasizedText.includes("领取登记："), "Plain strategy output retains topic emphasis");
         assert.ok(metrics.emphasizedText.includes("记录追溯"), "Historical explicit Markdown emphasis is retained");
+      }
+      for (const table of await page.locator(".result-table--document").all()) {
+        assert.equal(await table.locator(".result-table__head").count(), 0, "No redundant table heading");
+        const geometry = await table.evaluate((el) => {
+          const scroll = el.querySelector(".result-table__scroll");
+          const cells = [...el.querySelectorAll("tbody td")];
+          const headers = el.querySelectorAll("thead th");
+          return {
+            fits: scroll.scrollWidth <= scroll.clientWidth + 1,
+            clippedCells: cells.filter((cell) => cell.scrollWidth > cell.clientWidth + 1).length,
+            firstColumnRatio: headers[0].getBoundingClientRect().width / el.querySelector("table").getBoundingClientRect().width,
+          };
+        });
+        assert.equal(geometry.clippedCells, 0, "Every cell retains its complete text");
+        if (width >= 720) assert.equal(geometry.fits, true, "Desktop document tables fit the message");
+        assert.ok(geometry.firstColumnRatio >= 0.30, "Long categories receive enough width");
+        const scroll = table.locator(".result-table__scroll");
+        await page.keyboard.press("Tab");
+        await scroll.focus();
+        assert.equal(await scroll.evaluate((el) => getComputedStyle(el).outlineStyle !== "none"), true);
+        if (width < 720) {
+          await page.keyboard.press("End");
+          await scroll.evaluate((el) => { el.scrollLeft = el.scrollWidth; });
+          assert.ok(await scroll.evaluate((el) => el.scrollLeft > 0), "Narrow tables scroll inside the message");
+          await scroll.evaluate((el) => { el.scrollLeft = 0; });
+        }
       }
       const documentNode = await cdp.send("DOM.getDocument");
       const summaryNode = await cdp.send("DOM.querySelector", {
@@ -198,10 +249,12 @@ try {
       })).fonts;
       if (mode === "partial") {
         await page.getByText("部分交付", { exact: true }).waitFor();
+        await page.locator(".limitation-details summary").click();
         await page.getByText("附件仍有未完成处理的内容，本次结果只覆盖已成功读取的部分。").waitFor();
       }
       const citation = page.locator(".citation-capsules button").first();
       assert.ok((await citation.getAttribute("title")).includes(fixture.citations[0].preview_text));
+      await page.keyboard.press("Tab");
       await citation.focus();
       assert.equal(await citation.evaluate((el) => el === document.activeElement), true);
       const citationHasVisibleFocus = await citation.evaluate((el) => {

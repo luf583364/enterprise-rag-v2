@@ -37,6 +37,7 @@ dist/
 
 # runtime-generated observability output (local dev backend)
 /logs/
+/apps/api/logs/
 
 # local agent/browser validation artifacts
 /.claude/settings.local.json
@@ -126,3 +127,7 @@ Thumbs.db
 /apps/api/data/analytics-runtime/
 /apps/api/data/analytics_quality_gates/
 *.startup.lock
+
+# AOCI agent host integration (machine-bound; do not commit)
+.codex/config.toml
+.codex/config.toml.backup.*

@@ -10,7 +10,8 @@ import json
 import hashlib
 import logging
 import re
-from typing import Annotated, Literal, Protocol
+from typing import Annotated, Literal, Protocol, get_args
+from app.domain.observability.sink import observe_stage
 
 from pydantic import (
     BaseModel,
@@ -20,6 +21,7 @@ from pydantic import (
     ValidationError,
     model_validator,
 )
+from pydantic_core import PydanticCustomError
 
 from app.domain.agent_run.models import ContextPacket
 from app.domain.network_policy.errors import EgressPolicyDenied
@@ -93,6 +95,7 @@ class SubjectMentionV1(BaseModel):
     subject_id: str = Field(pattern=r"^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$")
     label: str = Field(min_length=1, max_length=256)
     span: RequirementSpanV1 | None = None
+    needs_identity_confirmation: bool = False
 
 
 class GoalConstraintCandidateV1(BaseModel):
@@ -183,35 +186,55 @@ class UnderstandingCandidateV2(BaseModel):
     @model_validator(mode="after")
     def _ordered_requirements(self) -> "UnderstandingCandidateV2":
         if len(self.intent_families) != len(set(self.intent_families)):
-            raise ValueError("intent families must be unique")
+            raise PydanticCustomError(
+                "intent_families_not_unique", "intent families must be unique"
+            )
         if len(self.intent_subtypes) != len(set(self.intent_subtypes)):
-            raise ValueError("intent subtypes must be unique")
+            raise PydanticCustomError(
+                "intent_subtypes_not_unique", "intent subtypes must be unique"
+            )
         has_analytical_delivery = IntentFamily.ANALYTICAL_DELIVERY in self.intent_families
         if has_analytical_delivery != bool(self.intent_subtypes):
-            raise ValueError("analytical delivery and subtype must be paired")
+            raise PydanticCustomError(
+                "intent_subtype_pair_mismatch", "analytical delivery and subtype must be paired"
+            )
         if IntentFamily.OTHER in self.intent_families and len(self.intent_families) > 1:
-            raise ValueError("other intent family must be exclusive")
+            raise PydanticCustomError(
+                "other_intent_not_exclusive", "other intent family must be exclusive"
+            )
         combined = sorted(
             [*self.goal_candidates, *self.unmapped_requirements], key=lambda item: item.ordinal
         )
         if not combined or len(combined) > 32:
-            raise ValueError("v2 requires 1-32 requirement instances")
+            raise PydanticCustomError(
+                "requirement_count_invalid", "v2 requires 1-32 requirement instances"
+            )
         if [item.ordinal for item in combined] != list(range(1, len(combined) + 1)):
-            raise ValueError("requirement ordinals must be contiguous")
+            raise PydanticCustomError(
+                "requirement_ordinals_invalid", "requirement ordinals must be contiguous"
+            )
         ids = [item.candidate_id for item in combined]
         if len(ids) != len(set(ids)):
-            raise ValueError("requirement candidate ids must be unique")
+            raise PydanticCustomError(
+                "requirement_ids_not_unique", "requirement candidate ids must be unique"
+            )
         ordinal_by_id = {item.candidate_id: item.ordinal for item in combined}
         for item in combined:
             if any(
                 dependency not in ordinal_by_id or ordinal_by_id[dependency] >= item.ordinal
                 for dependency in item.depends_on_candidate_ids
             ):
-                raise ValueError("requirement dependencies must precede the dependent")
+                raise PydanticCustomError(
+                    "requirement_dependencies_invalid",
+                    "requirement dependencies must precede the dependent",
+                )
         registered = {item.candidate_id for item in self.goal_candidates}
         for item in self.shared_constraints:
             if not set(item.target_candidate_ids).issubset(registered):
-                raise ValueError("shared condition targets must be registered goals")
+                raise PydanticCustomError(
+                    "shared_targets_unregistered",
+                    "shared condition targets must be registered goals",
+                )
         return self
 
 
@@ -349,7 +372,37 @@ class SemanticUnderstanding:
                 raise MultiGoalUnderstandingError("SEMANTIC_UNDERSTANDING_UNAVAILABLE") from exc
             return UnderstandingCandidate.empty()
         if self._contract_version == "v2":
-            return parse_understanding_candidate_v2(raw, effective_query=packet.effective_query)
+            with observe_stage(
+                "routing.candidate_validation", response_chars=len(str(raw or ""))
+            ) as diagnosis:
+                try:
+                    return parse_understanding_candidate_v2(
+                        raw, effective_query=packet.effective_query
+                    )
+                except MultiGoalUnderstandingError as exc:
+                    cause = exc.__cause__
+                    text = str(raw or "").strip()
+                    diagnosis.update(
+                        reason_code=exc.code,
+                        error_type=type(cause or exc).__name__,
+                        response_shape=(
+                            "empty"
+                            if not text
+                            else "code_fence"
+                            if text.startswith("```")
+                            else "object"
+                            if text.startswith("{")
+                            else "other"
+                        ),
+                    )
+                    if isinstance(cause, ValidationError):
+                        diagnosis["schema_issues"] = "|".join(
+                            _safe_validation_location(error["loc"]) + ":" + error["type"]
+                            for error in cause.errors(
+                                include_input=False, include_context=False, include_url=False
+                            )[:8]
+                        )
+                    raise
         return parse_understanding_candidate(raw)
 
 
@@ -434,6 +487,29 @@ def validate_shared_constraint_scope(
         scopes.append((scope.start, scope.end))
 
 
+def _safe_validation_location(location: tuple[str | int, ...]) -> str:
+    """Retain declared schema paths without logging model-authored field names."""
+
+    model: type[BaseModel] | None = UnderstandingCandidateV2
+    path: list[str] = []
+    for part in location:
+        if isinstance(part, int) and path:
+            path[-1] += "[*]"
+            continue
+        if model is None or part not in model.model_fields:
+            return ".".join((*path, "<extra>")) if path else "candidate"
+        path.append(part)
+        annotations = [model.model_fields[part].annotation]
+        model = None
+        while annotations:
+            annotation = annotations.pop()
+            if isinstance(annotation, type) and issubclass(annotation, BaseModel):
+                model = annotation
+                break
+            annotations.extend(get_args(annotation))
+    return ".".join(path) or "candidate"
+
+
 def parse_understanding_candidate_v2(raw: str, *, effective_query: str) -> UnderstandingCandidateV2:
     """Validate one complete v2 candidate without turning it into authority."""
 
@@ -456,13 +532,7 @@ def parse_understanding_candidate_v2(raw: str, *, effective_query: str) -> Under
         # Only fixed schema fields and error types; never model values or exception text.
         issues = sorted(
             {
-                (
-                    str(error["loc"][0])
-                    if error["loc"] and error["loc"][0] in UnderstandingCandidateV2.model_fields
-                    else "candidate"
-                )
-                + ":"
-                + error["type"]
+                _safe_validation_location(error["loc"]) + ":" + error["type"]
                 for error in exc.errors(
                     include_input=False, include_context=False, include_url=False
                 )

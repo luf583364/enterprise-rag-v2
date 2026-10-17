@@ -21,9 +21,8 @@ const heading = computed(() => {
 
 <template>
   <section class="execution-progress" aria-label="任务处理进度">
-    <p role="status" aria-live="polite">{{ heading }}</p>
     <details v-if="progress.nodes.length">
-      <summary>查看 {{ progress.nodes.length }} 个处理步骤<span v-if="progress.plan_revision > 1">（计划已修订）</span></summary>
+      <summary><span role="status" aria-live="polite">{{ heading }}</span><span class="execution-progress__count">查看 {{ progress.nodes.length }} 个处理步骤<span v-if="progress.plan_revision > 1">（计划已修订）</span></span></summary>
       <ol>
         <li v-for="node in progress.nodes" :key="node.node_id">
           <span>步骤 {{ node.ordinal }}</span><span>{{ statuses[node.status] }}</span>
@@ -31,14 +30,18 @@ const heading = computed(() => {
       </ol>
       <small v-if="progress.status === 'running'">步骤完成后，还需核验资料和答案。</small>
     </details>
+    <p v-else role="status" aria-live="polite">{{ heading }}</p>
   </section>
 </template>
 
 <style scoped>
-.execution-progress { margin: 0 0 1rem; padding: 10px 12px; border: 1px solid var(--c-border); color: var(--c-text-sub); background: var(--c-surface-2); border-radius: 10px; font-size: 13px; }
+.execution-progress { margin: 0 0 16px; color: var(--c-text-sub); font-size: 12px; }
 p { margin: 0; color: var(--c-text); }
-summary { cursor: pointer; margin-top: .4rem; }
+summary { cursor: pointer; width: fit-content; border-radius: 4px; }
+summary:focus-visible { outline: var(--focus-outline); outline-offset: 4px; }
+.execution-progress__count { margin-left: 12px; color: var(--c-text-sub); }
 ol { padding: 0; list-style: none; }
 li { display: flex; justify-content: space-between; gap: 1rem; margin-top: .35rem; }
 small { color: var(--c-text-sub); }
+@media (pointer: coarse) { summary { min-height: 44px; padding-block: 10px; } }
 </style>

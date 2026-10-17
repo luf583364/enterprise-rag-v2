@@ -1,3 +1,4 @@
+import { flushPromises } from "@vue/test-utils";
 import { effectScope, nextTick, reactive, type Ref } from "vue";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import Page from "./ModelConfigPage.vue";
@@ -7,7 +8,7 @@ import type { ConnectionWriteV1, ModelAccessDraftV1, ModelAccessReleaseV1, Model
 
 vi.mock("vue", async load => ({ ...await load<typeof import("vue")>(), useSSRContext: () => ({ modules: new Set<string>() }) }));
 vi.mock("@/stores/auth", () => ({ useAuthStore: () => auth }));
-vi.mock("@/api/modelAccess", () => ({ modelAccessApi: Object.fromEntries(["providers", "destinations", "draft", "state", "save", "catalog", "refreshCatalog", "test", "validate", "publish", "releases", "release", "rollback", "connectionState", "uploadLogo", "logoUrl"].map(name => [name, vi.fn()])) }));
+vi.mock("@/api/modelAccess", () => ({ modelAccessApi: Object.fromEntries(["environment", "providers", "destinations", "draft", "state", "save", "catalog", "refreshCatalog", "test", "validate", "publish", "releases", "release", "rollback", "connectionState", "uploadLogo", "logoUrl"].map(name => [name, vi.fn()])) }));
 const auth = reactive({ identityRevision: 0, capabilities: ["model_access.read", "model_access.manage", "model_access.publish"], hasCapability(key: string) { return this.capabilities.includes(key); } });
 const initial: ModelAccessDraftV1 = {
   draft_id: "draft-1", revision: 2, connections: [{ connection_id: "conn-1", revision: 1, display_name: "测试云服务", provider_key: "compatible", adapter_id: "openai_compatible", service_kind: "model", base_url: "https://model.test/v1", destination_id: "destination-1", destination_revision: 1, credential_configured: true, credential_source: "encrypted", state: "ready", updated_at: "2026-09-14T00:00:00Z" }],
@@ -20,6 +21,8 @@ interface State {
   drawerOpen: Ref<boolean>; error: Ref<string>; message: Ref<string>; reason: Ref<string>; pendingBindings: Ref<boolean>;
   bindings: Ref<PurposeBindingWriteV1[]>; search: Ref<SearchServiceWriteV1 | null>;
   activeCapabilityNotice: Ref<string>;
+  environment: Ref<import("@shared/modelAccess").EnvironmentModelConfigurationV1 | undefined>;
+  environmentError: Ref<string>; environmentNotice: Ref<string>; configurationStatus: Ref<string>;
   modelProviders: Ref<{ adapter_ids: string[] }[]>;
   modelConnections: Ref<ModelAccessDraftV1["connections"]>;
   load(): Promise<void>; saveConnection(value: ConnectionWriteV1): Promise<void>; saveBindings(): Promise<void>;
@@ -31,9 +34,10 @@ interface State {
 }
 const scopes: ReturnType<typeof effectScope>[] = [];
 function setup() { const scope = effectScope(); scopes.push(scope); return scope.run(() => (Page as unknown as { setup(props: object, ctx: object): State }).setup({}, { expose: vi.fn() }))!; }
-async function settle() { await Promise.resolve(); await Promise.resolve(); await nextTick(); }
+async function settle() { await flushPromises(); await nextTick(); }
 beforeEach(() => {
   vi.resetAllMocks(); auth.capabilities = ["model_access.read", "model_access.manage", "model_access.publish"];
+  vi.mocked(modelAccessApi.environment).mockResolvedValue({ schema_version: "environment-models.v1", enabled: false, runtime_mode: null, models: [] });
   vi.mocked(modelAccessApi.draft).mockResolvedValue(structuredClone(initial));
   vi.mocked(modelAccessApi.state).mockResolvedValue({ activation_revision: 0, disabled_connection_ids: [] });
   vi.mocked(modelAccessApi.providers).mockResolvedValue([]);
@@ -43,6 +47,45 @@ beforeEach(() => {
 afterEach(() => scopes.splice(0).forEach(scope => scope.stop()));
 
 describe("model access configuration behavior", () => {
+  it("automatically shows environment models without inserting them in the editable draft", async () => {
+    vi.mocked(modelAccessApi.environment).mockResolvedValue({
+      schema_version: "environment-models.v1", enabled: true, runtime_mode: "compatibility",
+      models: [{ provider_key: "glm", model_id: "glm-test", role: "primary", credential_configured: true }],
+    });
+    const page = setup(); await settle();
+    expect(page.environment.value?.models[0].model_id).toBe("glm-test");
+    expect(page.configurationStatus.value).toBe("环境配置已识别");
+    expect(page.environmentNotice.value).toContain("连接状态尚未测试");
+    await page.load();
+    expect(page.environment.value?.models).toHaveLength(1);
+    expect(page.draft.value?.connections).toHaveLength(1);
+    expect(modelAccessApi.save).not.toHaveBeenCalled();
+    expect(modelAccessApi.test).not.toHaveBeenCalled();
+    expect(modelAccessApi.publish).not.toHaveBeenCalled();
+    auth.capabilities = []; auth.identityRevision += 1; await nextTick();
+    expect(page.environment.value).toBeUndefined();
+  });
+  it("keeps managed configuration usable if environment synchronization fails", async () => {
+    vi.mocked(modelAccessApi.environment).mockRejectedValue(new Error("读取失败"));
+    const page = setup(); await settle();
+    expect(page.draft.value?.revision).toBe(2);
+    expect(page.environmentError.value).toContain("环境配置同步失败");
+    expect(page.environment.value).toBeUndefined();
+    expect(page.error.value).toBe("");
+    vi.mocked(modelAccessApi.environment).mockResolvedValue({ schema_version: "environment-models.v1", enabled: false, runtime_mode: null, models: [] });
+    await page.load();
+    expect(page.environmentError.value).toBe("");
+    expect(page.configurationStatus.value).toBe("草稿尚未发布");
+  });
+  it("reports published runtime selection without claiming environment models are active", async () => {
+    vi.mocked(modelAccessApi.environment).mockResolvedValue({
+      schema_version: "environment-models.v1", enabled: true, runtime_mode: "managed",
+      models: [{ provider_key: "glm", model_id: "glm-test", role: "primary", credential_configured: true }],
+    });
+    const page = setup(); await settle();
+    expect(page.configurationStatus.value).toBe("发布配置管理中");
+    expect(page.environmentNotice.value).toContain("以下环境模型仅供核对");
+  });
   it("loads authoritative configuration without claiming saved/tested connections are enabled", async () => {
     const page = setup(); await settle();
     expect(page.draft.value?.connections[0].display_name).toBe("测试云服务");
@@ -77,6 +120,7 @@ describe("model access configuration behavior", () => {
   it("does not load configuration without read permission", async () => {
     auth.capabilities = []; const page = setup(); await settle();
     expect(modelAccessApi.draft).not.toHaveBeenCalled(); expect(page.canManage.value).toBe(false);
+    expect(modelAccessApi.environment).not.toHaveBeenCalled();
   });
   it("keeps read/manage/publish permissions distinct", async () => {
     auth.capabilities = ["model_access.read"]; const page = setup(); await settle();

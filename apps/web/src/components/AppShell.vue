@@ -7,7 +7,8 @@ import {
   Bell,
   BookOpen,
   CalendarClock,
-  ChevronLeft,
+  PanelLeftClose,
+  PanelLeftOpen,
   ChevronRight,
   House,
   FileDown,
@@ -63,6 +64,7 @@ watch(collapsed, (value) => {
 
 const isAuthRoute = computed(() => route.meta.layout === "auth");
 const isConsoleRoute = computed(() => route.path.startsWith("/admin"));
+const isRefinedLayout = computed(() => route.name === "dialogue" || isConsoleRoute.value);
 const displayUserName = computed(() => auth.user?.display_name || auth.user?.username || "未登录");
 const avatarLetter = computed(() => displayUserName.value.slice(0, 1).toUpperCase());
 const displayUserRole = computed(() =>
@@ -264,6 +266,7 @@ async function signOut(): Promise<void> {
     :class="{
       'sidebar-collapsed': collapsed,
       'obs-mode': isConsoleRoute,
+      'is-refined': isRefinedLayout,
       'compact-viewport': compactViewport,
     }"
     :style="appShellStyle"
@@ -296,8 +299,8 @@ async function signOut(): Promise<void> {
           :aria-expanded="!collapsed"
           @click="collapsed = !collapsed"
         >
-          <ChevronRight v-if="collapsed" :size="15" />
-          <ChevronLeft v-else :size="15" />
+          <PanelLeftOpen v-if="collapsed" :size="19" :stroke-width="1.7" />
+          <PanelLeftClose v-else :size="19" :stroke-width="1.7" />
         </button>
       </div>
 
@@ -451,7 +454,7 @@ async function signOut(): Promise<void> {
             <Bell :size="17" />
             <i v-if="reportNotificationUnread" aria-hidden="true">{{ reportNotificationUnread }}</i>
           </button>
-          <button class="topbar-profile" type="button" title="个人中心" @click="openProfile">
+          <button v-if="!isRefinedLayout" class="topbar-profile" type="button" title="个人中心" @click="openProfile">
             <span>{{ avatarLetter }}</span>
             <strong>{{ displayUserName }}</strong>
           </button>
@@ -475,6 +478,7 @@ async function signOut(): Promise<void> {
 }
 
 .app-shell {
+  position: relative;
   --font-display: var(--font-sans);
   --chat-sidebar-w: var(--primary-sidebar-w, var(--sidebar-w));
   --chat-sidebar-collapsed: 64px;
@@ -493,14 +497,6 @@ async function signOut(): Promise<void> {
   overflow: hidden;
 }
 
-.app-shell.obs-mode .main-panel {
-  background: var(--c-bg);
-}
-
-.app-shell.obs-mode .workspace-atmosphere {
-  opacity: 0.2;
-}
-
 .sidebar {
   position: sticky;
   top: 0;
@@ -511,13 +507,12 @@ async function signOut(): Promise<void> {
   gap: 24px;
   width: var(--chat-sidebar-w);
   height: 100vh;
-  border-right: 1px solid var(--side-line);
+  border-right: 1px solid var(--c-border);
   background:
     radial-gradient(circle at 16% 20%, rgba(var(--c-brand-rgb), 0.05), transparent 31%),
     var(--panel-bg);
   color: var(--side-ink);
   padding: 20px 16px 16px;
-  box-shadow: 10px 0 34px rgba(36, 35, 31, 0.025);
   backdrop-filter: blur(16px);
   transition:
     flex-basis 0.18s ease,
@@ -525,28 +520,18 @@ async function signOut(): Promise<void> {
 }
 
 .primary-rail-resizer {
-  position: relative;
+  position: absolute;
+  top: 0;
+  left: calc(var(--primary-sidebar-w) - 4px);
   z-index: 11;
-  flex: 0 0 8px;
   width: 8px;
   height: 100vh;
-  margin-left: -4px;
   cursor: col-resize;
 }
 
-.primary-rail-resizer::after {
-  content: "";
-  position: absolute;
-  top: 12px;
-  bottom: 12px;
-  left: 3px;
-  width: 2px;
-  border-radius: 999px;
-  background: transparent;
-}
-
-.primary-rail-resizer:hover::after {
-  background: rgba(var(--c-brand-rgb), 0.34);
+.primary-rail-resizer:focus-visible {
+  outline: var(--focus-outline);
+  outline-offset: -2px;
 }
 
 .sidebar.collapsed {
@@ -880,8 +865,9 @@ async function signOut(): Promise<void> {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 24px;
-  height: 24px;
+  width: 32px;
+  height: 32px;
+  flex: none;
   border: 0;
   border-radius: 7px;
   background: transparent;
@@ -1275,4 +1261,12 @@ async function signOut(): Promise<void> {
     transform: none;
   }
 }
+.app-shell.is-refined { --app-topbar-h: 56px; --workspace-pad-x: clamp(20px, 3vw, 56px); }
+.app-shell.is-refined .app-topbar { backdrop-filter: none; }
+.app-shell.is-refined :deep(.result-table--document) { border: 0; border-radius: 4px; }
+.app-shell.is-refined :deep(.result-table--document th) { color: var(--c-text-sub); font-size: 12px; }
+.app-shell.is-refined :deep(.result-table--document td + td),
+.app-shell.is-refined :deep(.result-table--document th + th) { border-left: 0; }
+.app-shell.is-refined :deep(.result-table--document td) { border-bottom-color: color-mix(in srgb, var(--c-border) 45%, transparent); }
+.app-shell.is-refined :deep(.result-table--document tbody tr:nth-child(even)) { background: transparent; }
 </style>

@@ -20,6 +20,7 @@ import { modelAccessApi, type ModelDestination } from "@/api/modelAccess";
 import type {
   ConnectionDraftV1,
   ConnectionWriteV1,
+  EnvironmentModelConfigurationV1,
   ModelAccessDraftV1,
   ModelAccessDraftWriteV1,
   ModelAccessReleaseV1,
@@ -38,6 +39,8 @@ const canPublish = computed(() => canManage.value && auth.hasCapability("model_a
 const draft = ref<ModelAccessDraftV1>();
 const state = ref<ModelAccessStateV1>();
 const active = ref<ModelAccessReleaseV1>();
+const environment = ref<EnvironmentModelConfigurationV1>();
+const environmentError = ref("");
 const providers = ref<ProviderDescriptorV1[]>([]);
 const destinations = ref<ModelDestination[]>([]);
 const releases = ref<ModelAccessReleaseV1[]>([]);
@@ -102,6 +105,23 @@ const modelProviders = computed(() =>
 const modelConnections = computed(
   () => draft.value?.connections.filter((item) => item.service_kind === "model") ?? [],
 );
+const environmentNotice = computed(() => {
+  if (!environment.value?.enabled || !environment.value.models.length) return "";
+  const mode = environment.value.runtime_mode;
+  const status = mode === "managed"
+    ? "当前由发布配置管理模型，以下环境模型仅供核对。"
+    : mode === "test" ? "测试环境不启用这些模型。"
+    : "对话模型从环境配置读取，实际调用仍受权限和网络策略约束。";
+  return `${status}环境配置变更后需重启服务，再重新加载此页；连接状态尚未测试。`;
+});
+const configurationStatus = computed(() => {
+  if (environment.value?.enabled) {
+    if (environment.value.runtime_mode === "managed") return "发布配置管理中";
+    if (environment.value.runtime_mode === "test") return "测试环境";
+    if (environment.value.models.length) return "环境配置已识别";
+  }
+  return state.value?.active_release_id ? "已有发布配置" : "草稿尚未发布";
+});
 const activeCapabilityNotice = computed(() => {
   if (!active.value) return "";
   return "模型配置已发布；知识库问答是否可用以当前运行状态为准。";
@@ -114,6 +134,8 @@ watch(
     draft.value = undefined;
     state.value = undefined;
     active.value = undefined;
+    environment.value = undefined;
+    environmentError.value = "";
     providers.value = [];
     destinations.value = [];
     releases.value = [];
@@ -172,12 +194,16 @@ async function load() {
   loading.value = true;
   error.value = "";
   try {
-    const [config, currentState, providerList, destinationList, history] = await Promise.all([
+    const [config, currentState, providerList, destinationList, history, environmentResult] = await Promise.all([
       modelAccessApi.draft(),
       modelAccessApi.state(),
       modelAccessApi.providers(),
       modelAccessApi.destinations(),
       modelAccessApi.releases(),
+      modelAccessApi.environment().then(
+        value => ({ value, error: "" }),
+        caught => ({ value: undefined, error: `环境配置同步失败：${displayError(caught)}` }),
+      ),
     ]);
     const currentRelease = currentState.active_release_id
       ? await modelAccessApi.release(currentState.active_release_id)
@@ -186,6 +212,8 @@ async function load() {
     acceptDraft(config);
     state.value = currentState;
     active.value = currentRelease;
+    environment.value = environmentResult.value;
+    environmentError.value = environmentResult.error;
     providers.value = providerList;
     destinations.value = destinationList;
     releases.value = history.items;
@@ -575,16 +603,34 @@ async function moreHistory() {
         <header class="section-heading">
           <div>
             <h2>模型服务</h2>
-            <p>已连接 {{ modelConnections.length }} 个模型服务。</p>
+            <p v-if="environment?.enabled">自动识别 {{ environment.models.length }} 个环境服务；已保存 {{ modelConnections.length }} 个管理连接。</p>
+            <p v-else>已保存 {{ modelConnections.length }} 个管理连接。</p>
           </div>
-          <span class="draft-state">{{
-            state.active_release_id ? "已有发布配置" : "草稿尚未发布"
-          }}</span>
+          <span class="draft-state">{{ configurationStatus }}</span>
         </header>
         <p v-if="activeCapabilityNotice" class="capability-notice" role="status">
           {{ activeCapabilityNotice }}
         </p>
+        <p v-if="environmentError" class="error" role="alert">{{ environmentError }}请重新加载。</p>
+        <p v-if="environmentNotice" class="capability-notice" role="status">{{ environmentNotice }}</p>
         <div class="connection-grid">
+          <article
+            v-for="model in environment?.models ?? []"
+            :key="`environment-${model.provider_key}`"
+            class="connection-card environment-card"
+          >
+            <header>
+              <img v-if="model.provider_key === 'glm'" :src="glmLogo" alt="" class="provider-logo" />
+              <span v-else class="provider-logo"><Server :size="25" /></span>
+              <div><h3>{{ model.provider_key === 'glm' ? '智谱 GLM' : 'Ollama' }}</h3><p>来自环境配置 · 自动同步</p></div>
+            </header>
+            <div class="connection-state">
+              {{ model.role === 'primary' ? '对话主模型' : '对话备用模型' }}
+              <small>{{ model.credential_configured ? '凭据已配置 · 未验证连通性' : '本地服务 · 未验证连通性' }}</small>
+            </div>
+            <div class="model-chips"><span>{{ model.model_id }}</span></div>
+            <p class="connection-time">由部署环境维护；无需重复添加。</p>
+          </article>
           <article
             v-for="connection in modelConnections"
             :key="connection.connection_id"
@@ -668,7 +714,7 @@ async function moreHistory() {
             ><span>选择服务、填写凭据并确认模型</span>
           </button>
         </div>
-        <p v-if="!modelConnections.length" class="empty-inline">
+        <p v-if="!modelConnections.length && !environment?.models.length" class="empty-inline">
           添加第一个模型连接，保存时会自动测试保存版本。
         </p>
       </section>

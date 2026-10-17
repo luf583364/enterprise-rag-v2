@@ -11,7 +11,14 @@ from app.domain.observability.models import QueryLogRecord
 from app.domain.observability.sink import NullSink
 from app.infrastructure.observability.jsonl_sink import JsonlSink
 from app.schemas.chat import ChatRequest
-from app.schemas.events import AnswerDeltaEvent, DoneEvent, ErrorEvent, RouteEvent, StartEvent
+from app.schemas.events import (
+    AnswerDeltaEvent,
+    DoneEvent,
+    ErrorEvent,
+    RetrievalEvent,
+    RouteEvent,
+    StartEvent,
+)
 from app.tests._report_export_fixtures import report_principal
 
 
@@ -58,7 +65,8 @@ def test_new_primary_is_logged_before_done_with_trusted_identity(tmp_path):
     assert record.answer_preview == "answer with [phone]"
 
 
-def test_legacy_after_done_metrics_are_preserved_without_duplicate(tmp_path):
+@pytest.mark.parametrize("recorded_latency", [25, 125, 200])
+def test_legacy_after_done_metrics_are_preserved_without_duplicate(tmp_path, recorded_latency):
     sink = JsonlSink(tmp_path)
     observer = _observer(sink)
 
@@ -70,7 +78,7 @@ def test_legacy_after_done_metrics_are_preserved_without_duplicate(tmp_path):
                 request_id="request-1",
                 route="doc",
                 query_type="legacy",
-                latency_ms=125,
+                latency_ms=recorded_latency,
                 rerank_hits=17,
                 prompt_tokens=1900,
                 authorization_outcome="partial",
@@ -85,6 +93,7 @@ def test_legacy_after_done_metrics_are_preserved_without_duplicate(tmp_path):
     events = asyncio.run(run())
     (record,) = sink.read_queries()
     assert isinstance(events[-1], DoneEvent)
+    assert record.latency_ms == max(recorded_latency, 125)
     assert record.rerank_hits == 17
     assert record.prompt_tokens == 1900
     assert record.authorization_outcome == "partial"
@@ -182,6 +191,47 @@ def test_disabled_observability_keeps_transport_unchanged():
         ]
 
     assert len(asyncio.run(run())) == 4
+
+
+@pytest.mark.parametrize(
+    "planner,invoked",
+    [
+        ("direct_answer_no_tools", False),
+        ("p1_stub", False),
+        ("route_plan_guard", False),
+        ("table_fact_first_vector_fallback", True),
+        ("goal_execution_plan.v1", True),
+    ],
+)
+def test_diagnostics_distinguish_skipped_retrieval_from_a_real_zero_hit_call(
+    tmp_path,
+    planner,
+    invoked,
+):
+    from app.application.chat_service import _QueryLogState
+
+    sink = JsonlSink(tmp_path)
+    observer = _observer(sink)
+
+    async def source():
+        yield StartEvent(request_id="request-1", session_id="conversation", timestamp="now")
+        yield RetrievalEvent(planner=planner, table_fact_hits=0, vector_hits=0, rerank_hits=0)
+        yield DoneEvent(request_id="request-1", latency_ms=1)
+
+    async def collect():
+        return [event async for event in observer.wrap_stream(source(), progress_text="")]
+
+    events = asyncio.run(collect())
+    (record,) = sink.read_queries()
+    assert record.retrieval_invoked is invoked
+    assert record.execution_invoked is invoked
+    assert record.table_fact_hits == record.vector_hits == record.rerank_hits == 0
+    assert isinstance(events[-1], DoneEvent)
+    detailed = _QueryLogState(execution_invoked=invoked)
+    detailed.observe(RetrievalEvent(planner=planner, table_fact_hits=0, vector_hits=0))
+    detailed_record = detailed.to_record("request-1", 1)
+    assert detailed_record.retrieval_invoked is invoked
+    assert detailed_record.execution_invoked is invoked
 
 
 def test_actor_filter_applies_before_limit_and_actor_options_cover_old_records(tmp_path):

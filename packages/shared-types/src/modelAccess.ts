@@ -11,6 +11,19 @@ export type ModelValidationState = "draft" | "validation_failed" | "ready";
 
 export interface ModelAccessRequestV1 { schema_version: "model-access.v1" }
 
+/** Read-only startup configuration; never contains endpoints or credential values. */
+export interface EnvironmentModelConfigurationV1 {
+  schema_version: "environment-models.v1";
+  enabled: boolean;
+  runtime_mode: "compatibility" | "managed" | "test" | null;
+  models: {
+    provider_key: "glm" | "ollama";
+    model_id: string;
+    role: "primary" | "fallback";
+    credential_configured: boolean;
+  }[];
+}
+
 export interface ProviderDescriptorV1 {
   provider_key: string;
   display_name: string;

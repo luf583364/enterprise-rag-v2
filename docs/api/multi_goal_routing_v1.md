@@ -469,3 +469,57 @@ P2 先建独立案例与失败测试；P3 理解；P4 逐目标解析/授权/澄
 所有者明确批准[附件单目的兼容恢复 v1](p6_attachment_single_goal_recovery_v1.md)，取代上文“P6 入口整体拒绝附件”在完整单目的请求上的限制。一次正式 V2 理解只读原问题、空历史及服务器附件选择标记；完整原文 span/hash、唯一原生附件 Goal、零 unmapped/依赖/共享/V2-only 约束验证通过后，显式构造原候选，重新经原 ScopeGrant issuer 与原 RoutePlan V1，进入同一 PlanExecutor 和原附件 Evidence/Analysis/Delivery。原 V2 lineage 只记录一次；执行仍使用原问题，不使用模型改写，不强转可执行 V3。
 
 附件混合订单/KB/历史引用/联网/独立报告等仍明确拒绝，旧附件作用域、当前 owner/session/manifest/hash/ACL、OCR 出网及预算要求不变。能力未就绪和候选无效按已有 SSE 的 routing 阶段交付，真实拒权仍为 authorization；没有新增公开事件或字段。依赖现有多目标入口及原附件开关，关闭入口恢复原兼容行为；九旗状态不变。该批准不覆盖历史比较、产品来源和 PDF/DOCX 全文草案。
+
+
+### 2026-10-14 已批准：逐主体事实不足与部分交付
+
+批准依据：[主体澄清 ADR](../decisions/2026-10-13-subject-clarification-continuation-v1.md) 的负责人已批准节。
+`FF_V2_GOAL_FACT_PARTIAL_DELIVERY_V1` 依赖 `FF_V2_SUBJECT_CLARIFICATION_V1` 及现有受治理知识分析，
+仅用于所有 Goal 的权限、来源、版本、主体匹配、Evidence 准入均已通过，且无依赖的知识事实问答。
+不修改原 Goal、原需求、原 Evidence；不纳入业务工具、报告或目录部分交付。
+
+- 新内部 `GoalAnalysisResultV3/GoalAnalysisBatchV3`，Batch 标记 `goal-analysis-batch.v3`。
+  结果增加 `partial/insufficient`，`subject_results: SubjectFactResultV1[]` 按原 `subject_ids` 完整有序覆盖。
+  单项含 `subject_id/display_label/outcome/verified_claim_ids/reason_codes`；verified 必须引用本结果的独立已核验 Claim，
+  Claim 的 subject_refs 必须恰好等于该主体；insufficient 不含 Claim，只允许明确 missing_fact 原因。
+  名称必须与服务端 Goal 一致。单 Goal 多主体与多 Goal 使用同一 Analysis 实现。
+- `GoalDeliveryRequestV3/GoalDeliveryProjectionV3` 标记 `goal-delivery-request.v3` / `goal-delivery-projection.v3`；
+  复用原请求/actor/release/route/grant/hash/引用闭包，Projection 增加 insufficient。
+  `GoalCompositeDeliveryProjectionV2` 仅接收该新版知识请求；不与目录、业务或报告混编。
+  旧 V1/V2 合同不接受新版字段或语义，关闭开关仍使用旧合同。
+- 全 verified → ready；verified 与明确 insufficient 共存 → partial；全不足 → insufficient（无事实、无引用）；
+  任意真实拒绝 → refused，全体不交付事实；任意分析异常 → failed，全体不交付事实。
+  冲突、未满足时效、主体混用、未核验候选、模型格式错误不得转成不足。
+- Analysis 在原请求预算内再分配逐主体预算，仍通过同一 proposal/verifier 端口；最多每主体一次提议和一次独立核验。
+  模型只读原获准 Evidence；不得自行检索或读历史。模型需显式区分 missing_fact、conflicting_evidence、time_unverified、unresolved_subject、other。
+- Delivery 按主体顺序呈现事实及 Evidence 原引用，未知业务日期只可描述文档内容并明确限制；不足项说明对应主体缺事实。
+  部分结果正文明确“部分完成”。保留原 Start/Context/Route/Retrieval/AnswerDelta/Citations/Done SSE；不新增公开事件或字段。
+  QueryLog 记录 GOAL_DELIVERY_PARTIAL / GOAL_DELIVERY_INSUFFICIENT（Composite 使用同名 COMPOSITE 前缀），不伪造全量事实完成。
+
+路由适配器遇到模型片段位置不完整/越界时，最多重新生成一次完整候选；不自动补片段、不降低覆盖检查。
+第二次仍无效时保留原 typed 终止原因，权限失败不进入该修正；普通日志仅记固定原因与次数。
+
+### 2026-10-15 记录范围查询的条件合同（负责人已批准）
+
+`FF_V2_RECORD_RANGE_LOOKUP_V1=true` 时，`business.order.lookup` 可保留由共享槽位解析得到的
+`order_by_brand` 实例；缺 `time_scope` 时使用原 pending V2 澄清，补时间只更新当前 Goal。
+原片段、牌号、输出字段、其它 Goal 的时间和授权范围不得改变。完整 RD 沿用单笔合同。
+仅月份的续答不满足执行条件：保存到同一 Goal 的既有加密补充区，并明确追问年份；后续明确年份
+与已保存月份合并后重新确定性解析，不能扩大成全年。新月份替换旧月份，完整年月可直接指定。
+原始 Goal/Scope、CAS/续接令牌、过期和次数上限均不变；不另读历史或新增公开字段。
+模型提示词说明多个输出列不是多个目标、已有“总额”列名不是统计指令；真正的分析请求仍独立路由。
+顶层 `desired_output` 仍只允许 `answer/analysis/report`；列表/表格不能填入该字段，逐目标列出记录
+使用原 `output_intent=list`。格式失败最多修正一次，反馈固定字段错误及合同 Literal 的允许值，
+严格重验完整候选；不增加枚举别名、不自动转换模型目的。
+
+文件实例需要逐 Goal 双能力授权与原 KB/Release/source binding，required Evidence 为
+`governed_document`，执行能力仍为 `knowledge_search`。订单日期只在原表行中筛选，不能以
+文档日期、交期或装船日期替代。缺订单/销售日期列、非法值、字段缺失、表绑定歧义和结果超预算
+均为明确终态，无未筛选行和备用来源。数据库未注册联合过滤模板时保持 unavailable。
+
+`AnalysisDirective.time_scope` 只接受与 Route 中既有 slot 指纹相符的时间；已准入行的逐列投影
+形成原 `VerifiedClaimV2`，再经现有 Goal Delivery 与 Citation catalog 交付。检索结果不构成全量
+证明，正文必须说明覆盖限制；资料更新时间未知不能表述成订单日期未筛选。
+公开 SSE 字段、事件序列和 Citation 身份不变；false 恢复原逐 Goal RD 行为。
+
+扩展点、依赖、错误/回退和代码位置见[决策](../decisions/2026-10-15-record-range-query-clarification-v1.md)。

@@ -1,6 +1,8 @@
 import asyncio
 from datetime import timedelta
 
+import pytest
+
 from app.application.evidence_assembler import EvidenceAssembler
 from app.application.execution_evidence_orchestrator import (
     ExecutionEvidenceOrchestrator,
@@ -134,7 +136,7 @@ class _SequencedRuntime:
         del agent_run_id
 
 
-def _setup(statuses: tuple[str, ...], *, trace_recorder=None):
+def _setup(statuses: tuple[str, ...], *, trace_recorder=None, sufficiency_judge=None):
     node = ExecutionNode(
         node_id="lookup-orders",
         tool_name="business_lookup",
@@ -169,6 +171,7 @@ def _setup(statuses: tuple[str, ...], *, trace_recorder=None):
             default_admission_policy(policy_snapshot_version="policy-v1")
         ),
         trace_recorder=trace_recorder,
+        sufficiency_judge=sufficiency_judge,
     )
     requirement = EvidenceRequirementSpec(
         requirement_id="orders-required",
@@ -237,3 +240,27 @@ def test_terminal_empty_fingerprint_is_not_reexecuted() -> None:
     assert run.final_decision.outcome == "stop_with_limitations"
     assert run.delta_plan_result is not None
     assert run.delta_plan_result.reason_codes == ("DELTA_CALL_FINGERPRINT_ALREADY_TERMINAL",)
+
+
+def test_unavailable_sufficiency_check_is_a_failure_without_delta() -> None:
+    class UnavailableJudge:
+        def judge(self, *args, **kwargs):
+            raise RuntimeError("sufficiency check unavailable")
+
+    runtime, orchestrator, plan, context, requirements = _setup(
+        ("empty",),
+        sufficiency_judge=UnavailableJudge(),
+    )
+    with pytest.raises(RuntimeError, match="sufficiency check unavailable"):
+        asyncio.run(
+            orchestrator.run(
+                plan,
+                context,
+                requirements,
+                ExecutionRunOptions(
+                    idempotency_key="unavailable", expected_plan_revision=plan.revision
+                ),
+                assessed_at=NOW,
+            )
+        )
+    assert len(runtime.calls) == 1

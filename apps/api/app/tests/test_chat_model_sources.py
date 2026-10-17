@@ -1,6 +1,7 @@
 """Owned SQLite history and typed Evidence source projection, without live models."""
 
 from dataclasses import replace
+from types import SimpleNamespace
 
 import pytest
 
@@ -33,6 +34,8 @@ from app.domain.agent_run.evidence import EvidenceRequirementSpec
 from app.domain.retrieval.evidence import EvidenceItem, EvidencePack
 from app.infrastructure.persistence.sqlite_session_message_store import SqliteSessionMessageStore
 from app.schemas.chat import ChatRequest
+from app.domain.context.query_plan import HistorySelectionUnavailable
+from app.domain.context.rewriter import LlmQueryRewriter
 from app.schemas.events import TableEvent
 from app.tests import _evidence_ingress_fixtures as ingress
 from app.tests._analysis_v2_fixtures import metric_envelope, requirement
@@ -123,7 +126,7 @@ def collector(h, prepared=None, context=None, attachments=()):
     )
 
 
-def complete(h, first, *, metadata=None):
+def complete(h, first, *, metadata=None, text="Follow up"):
     content = "A grounded synthetic answer"
     saved = metadata if metadata is not None else first.completed_sources(content)
     h.messages.complete_turn(
@@ -135,7 +138,7 @@ def complete(h, first, *, metadata=None):
         expected_revision=h.prepared.user_revision,
         structured_result={NETWORK_MESSAGE_SOURCES_KEY: saved},
     )
-    return prepare(h, "Follow up", "correlation-2")
+    return prepare(h, text, "correlation-2")
 
 
 def document_pack(h):
@@ -327,6 +330,166 @@ def test_stored_assistant_keeps_document_parents_in_the_next_owned_turn(chat):
             document_lineages=selected.document_lineages,
             conversation_sources=selected.conversation_sources,
         )
+
+
+@pytest.mark.parametrize(
+    "query",
+    [
+        "你好，你是谁啊？",
+        "解释牛顿第一定律",
+        "公司的报销流程是什么？",
+        "介绍公司制度并查询订单 RD1234567890",
+    ],
+)
+def test_independent_input_excludes_old_text_and_revoked_sources_together(chat, query):
+    h = chat
+    first = collector(h)
+    first.for_model("answer", document_pack(h))
+    prepared = complete(h, first, text=query)
+    second = collector(h, prepared)
+    h.readable = False
+    prompts = []
+
+    def generate(prompt, evidence, **kwargs):
+        prompts.append(prompt)
+        selected = second.for_model("query_rewrite", evidence)
+        assert selected.input_sources == (second.user_source,)
+        assert selected.document_lineages == ()
+        assert "A grounded synthetic answer" not in prompt
+        assert "Initial question" not in prompt
+        assert kwargs["max_tokens"] == 128
+        return '{"needs_history":false,"confidence":0.99}'
+
+    assert second.select_history(LlmQueryRewriter(SimpleNamespace(generate=generate))) == []
+    assert len(prompts) == 1
+    assert second.for_model("answer", None).input_sources == (second.user_source,)
+    saved = StoredModelSourcesV1.model_validate(second.completed_sources("New answer"))
+    assert saved.sources.document_lineages == ()
+
+
+def test_dependent_input_keeps_revoked_history_denied(chat):
+    h = chat
+    first = collector(h)
+    first.for_model("answer", document_pack(h))
+    second = collector(h, complete(h, first))
+    original = second.base
+    h.readable = False
+    raw = '{"needs_history":true,"confidence":0.99}'
+    assert second.select_history(LlmQueryRewriter(SimpleNamespace(generate=lambda *_, **kw: raw)))
+    assert second.base == original
+    selected = second.for_model("answer", None)
+    with pytest.raises(NetworkPolicyError):
+        h.sources.source_authorizations(
+            _call(h, h.context, second.user_source),
+            document_lineages=selected.document_lineages,
+            conversation_sources=selected.conversation_sources,
+        )
+
+
+@pytest.mark.parametrize("pending", [True, False])
+def test_subject_preflight_only_sees_current_source_and_other_topics_keep_history_policy(
+    chat, pending
+):
+    from app.domain.context.query_plan import QueryPlan
+
+    first = collector(chat)
+    first.for_model("answer", document_pack(chat))
+    second = collector(chat, complete(chat, first))
+    original = second.base
+    chat.readable = False
+
+    def prepare():
+        selected = second.for_model("query_rewrite", None)
+        assert selected.input_sources == (second.user_source,)
+        assert selected.document_lineages == ()
+        return (
+            QueryPlan(
+                raw_query="补充主体",
+                action="clarify",
+                history_scope="none",
+                relation_type="ambiguous",
+                router_required=False,
+                execution_mode="clarification",
+            )
+            if pending
+            else None
+        )
+
+    calls = []
+
+    def requires_history(query):
+        calls.append(query)
+        return True
+
+    history = second.select_history(SimpleNamespace(requires_history=requires_history), prepare)
+    if pending:
+        assert not history and not calls
+        assert second.query_plan_override.conversation_action == "clarify"
+        assert second.for_model("answer", None).document_lineages == ()
+    else:
+        assert history and len(calls) == 1
+        assert second.base == original
+        selected = second.for_model("answer", None)
+        with pytest.raises(NetworkPolicyError):
+            chat.sources.source_authorizations(
+                _call(chat, chat.context, second.user_source),
+                document_lineages=selected.document_lineages,
+                conversation_sources=selected.conversation_sources,
+            )
+
+
+@pytest.mark.parametrize(
+    "raw",
+    [
+        "not json",
+        '{"needs_history":false,"confidence":0.7}',
+        '{"needs_history":"false","confidence":0.99}',
+        '{"needs_history":false,"confidence":true}',
+        '{"needs_history":false,"confidence":NaN}',
+        '{"needs_history":false,"confidence":0.99,"router_required":false}',
+    ],
+)
+def test_unusable_dependency_verdict_stops_before_reusing_old_sources(chat, raw):
+    first = collector(chat)
+    first.for_model("answer", document_pack(chat))
+    second = collector(chat, complete(chat, first))
+    previous = second.base
+    calls = []
+
+    def generate(*args, **kwargs):
+        calls.append(1)
+        return raw
+
+    with pytest.raises(HistorySelectionUnavailable):
+        second.select_history(LlmQueryRewriter(SimpleNamespace(generate=generate)))
+    assert second.base == second.observed == previous and calls == [1]
+
+
+def test_selection_policy_denial_restores_sources_and_never_retries(chat):
+    first = collector(chat)
+    first.for_model("answer", document_pack(chat))
+    second = collector(chat, complete(chat, first))
+    original = second.base
+
+    def denied(*_, **kwargs):
+        raise NetworkPolicyError("egress_destination_denied")
+
+    with pytest.raises(NetworkPolicyError, match="egress_destination_denied"):
+        second.select_history(LlmQueryRewriter(SimpleNamespace(generate=denied)))
+    assert second.base == second.observed == original
+
+
+@pytest.mark.parametrize("wrapper", ["{}", "```json\n{}\n```", "```\r\n{}\r\n```"])
+@pytest.mark.parametrize("needs_history", [True, False])
+def test_dependency_verdict_accepts_one_json_object_with_optional_code_fence(
+    wrapper, needs_history
+):
+    raw = wrapper.format('{"needs_history":' + str(needs_history).lower() + ',"confidence":0.99}')
+    model = SimpleNamespace(generate=lambda *_, **kw: raw)
+    assert (
+        LlmQueryRewriter(model).requires_history("A self-contained synthetic question")
+        is needs_history
+    )
 
 
 @pytest.mark.parametrize(

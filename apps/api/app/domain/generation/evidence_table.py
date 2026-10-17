@@ -87,6 +87,7 @@ def project_evidence_table(
     items: Iterable[Any],
     *,
     require_query_match: bool = True,
+    require_all_fields: bool = False,
 ) -> EvidenceTableProjection | None:
     """Select one closed canonical table without reconstructing rows with an LLM.
 
@@ -119,7 +120,7 @@ def project_evidence_table(
         not explicit_table_request and best.title_overlap < _MIN_TITLE_OVERLAP
     ):
         return None
-    return _project_requested_columns(query, best)
+    return _project_requested_columns(query, best, require_all_fields=require_all_fields)
 
 
 def _validated_groups(
@@ -132,7 +133,7 @@ def _validated_groups(
         row
         for ordinal, item in enumerate(items, start=1)
         if (
-            row := _parse_item(
+            row := parse_evidence_table_row(
                 item,
                 fallback_row_id=f"retrieval-{ordinal:04d}",
             )
@@ -166,8 +167,10 @@ def _validated_groups(
     return groups
 
 
-def _parse_item(item: Any, *, fallback_row_id: str) -> EvidenceTableRow | None:
-    content = getattr(getattr(item, "candidate", None), "content", None)
+def parse_evidence_table_row(item: Any, *, fallback_row_id: str = "row") -> EvidenceTableRow | None:
+    content = getattr(getattr(item, "candidate", None), "content", None) or getattr(
+        item, "content", None
+    )
     source = content if content is not None else item
     text = str(getattr(source, "text", "") or "")
     file_id = str(getattr(source, "file_id", "") or "").strip()
@@ -243,7 +246,8 @@ def _normalize_cell_value(header: str, value: str) -> str:
 
     normalized_header = _NORMALIZE_RE.sub("", header.casefold())
     if not (
-        normalized_header.endswith("日期") or normalized_header in {"交期", "date", "deliverydate"}
+        normalized_header.endswith("日期")
+        or normalized_header in {"交期", "date", "deliverydate", "orderdate", "salesdate"}
     ):
         return value
     match = _EXCEL_SERIAL_RE.fullmatch(value.strip())
@@ -267,6 +271,8 @@ def _fallback_table_title(source: Any, item: Any, *, table_id: str) -> str:
 def _project_requested_columns(
     query: str,
     group: EvidenceTableProjection,
+    *,
+    require_all_fields: bool = False,
 ) -> EvidenceTableProjection | None:
     clause = _output_clause(query)
     if clause is None:
@@ -291,6 +297,11 @@ def _project_requested_columns(
         if positions:
             matches.append((min(positions), index))
 
+    if require_all_fields and (
+        len(matches) != len(requested_fields)
+        or {position for position, _ in matches} != set(range(len(requested_fields)))
+    ):
+        return None
     if not matches:
         return group if len(group.headers) <= _MAX_OUTPUT_COLUMNS else None
     matches.sort()
@@ -319,7 +330,7 @@ def _output_clause(query: str) -> str | None:
     if first is None:
         return None
     position, marker = first
-    return query[position + len(marker) :]
+    return query[position + len(marker) :].split("。", 1)[0].split("\n", 1)[0]
 
 
 def _unique_naturally_sorted_rows(rows: list[EvidenceTableRow]) -> list[EvidenceTableRow]:

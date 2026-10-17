@@ -77,7 +77,9 @@ from app.domain.context.temporary_attachment_scope import (
 )
 from app.domain.context.attachment_query_strategy import select_attachment_query_strategy
 from app.domain.db.slots import DbQueryType, extract_slots
+from app.domain.analytics.time_model import incomplete_month_expression, complete_month_expression
 from app.domain.observability.lineage import LineageProjection, TraceLineageRecorder
+from app.domain.observability.sink import observe_stage
 from app.domain.query.classifier import classify_query
 from app.domain.query_routing.goal_registry import GoalDefinition, GoalRegistry
 from app.domain.query_routing.goal_adjudication import (
@@ -244,6 +246,7 @@ class GoalRoutingService:
         legacy_hybrid_enabled: bool = True,
         knowledge_record_enabled: bool = False,
         automatic_record_source_binding_enabled: bool = False,
+        record_range_lookup_enabled: bool = False,
         registered_record_query_types: frozenset[DbQueryType] = frozenset(),
         record_query_source_bindings: dict[DbQueryType, str] | None = None,
         compact_date_range_enabled: bool = False,
@@ -283,6 +286,7 @@ class GoalRoutingService:
         self._legacy_hybrid_enabled = legacy_hybrid_enabled
         self._knowledge_record_enabled = knowledge_record_enabled
         self._automatic_record_source_binding_enabled = automatic_record_source_binding_enabled
+        self._record_range_lookup_enabled = record_range_lookup_enabled
         self._registered_record_query_types = frozenset(registered_record_query_types)
         self._record_query_source_bindings = (
             dict(record_query_source_bindings) if record_query_source_bindings is not None else None
@@ -383,18 +387,40 @@ class GoalRoutingService:
         ) = prepared
         if isinstance(candidate, UnderstandingCandidateV2):
             if self._multi_goal_route_entry_enabled:
-                return self._prepare_multi_goal_v2(
-                    candidate=candidate,
-                    packet=packet,
-                    envelope=envelope,
-                    lineage=lineage,
+                direct_candidate = _single_social_v2_candidate(candidate, packet.effective_query)
+                registered = {item.goal_type for item in self._goal_registry.goals}
+                logging.getLogger(__name__).info(
+                    "v2 routing candidate request_id=%s families=%s goals=%s unmapped=%s "
+                    "direct_conversation=%s subjects=%s constraints=%s output=%s",
+                    envelope.request_context.request_id,
+                    tuple(item.value for item in candidate.intent_families),
+                    tuple(
+                        item.goal_type if item.goal_type in registered else "<unregistered>"
+                        for item in candidate.goal_candidates
+                    ),
+                    tuple(item.safe_reason_code for item in candidate.unmapped_requirements),
+                    direct_candidate is not None,
+                    sum(len(item.subject_mentions) for item in candidate.goal_candidates),
+                    sum(len(item.per_goal_constraints) for item in candidate.goal_candidates),
+                    candidate.desired_output,
                 )
-            # Flag-off preserves the reviewed v1 compatibility boundary.
-            return GoalRoutingResult(
-                status="reject",
-                handling_action="unsupported",
-                reason_codes=("MULTI_GOAL_ROUTE_PLAN_UNAVAILABLE",),
-            )
+                if direct_candidate is None:
+                    return self._prepare_multi_goal_v2(
+                        candidate=candidate,
+                        packet=packet,
+                        envelope=envelope,
+                        lineage=lineage,
+                    )
+                _record_candidate(lineage, candidate)
+                candidate = direct_candidate
+                fallback_reason = ("SOCIAL_SINGLE_GOAL_V2_VERIFIED",)
+            else:
+                # Flag-off preserves the reviewed v1 compatibility boundary.
+                return GoalRoutingResult(
+                    status="reject",
+                    handling_action="unsupported",
+                    reason_codes=("MULTI_GOAL_ROUTE_PLAN_UNAVAILABLE",),
+                )
         attachment_context_requested = bool(envelope.requested_resources.attachment_refs)
         mapping_origin: Literal["explicit_candidate", "taxonomy"] = "explicit_candidate"
         preference_reason = (
@@ -472,7 +498,10 @@ class GoalRoutingService:
 
         # Singleton recovery already recorded the authoritative V2 artifact;
         # the explicit native projection is not a second understanding stage.
-        if "ATTACHMENT_SINGLE_GOAL_V2_VERIFIED" not in fallback_reason:
+        if not {
+            "ATTACHMENT_SINGLE_GOAL_V2_VERIFIED",
+            "SOCIAL_SINGLE_GOAL_V2_VERIFIED",
+        }.intersection(fallback_reason):
             _record_candidate(lineage, candidate)
         try:
             time_reference_date, timezone_reason = _time_reference_date(
@@ -934,6 +963,18 @@ class GoalRoutingService:
             self._registry_for_envelope(envelope)
         ), self._goal_registry
 
+    def resolve_subject_reply(
+        self,
+        *,
+        candidate: UnderstandingCandidateV2,
+        packet: ContextPacket,
+        envelope: QueryEnvelope,
+    ) -> GoalRoutingResult | MultiGoalRoutingCandidateV1:
+        """Resolve a sealed subject selection through the ordinary deterministic slots."""
+        return self._prepare_multi_goal_v2(
+            candidate=candidate, packet=packet, envelope=envelope, lineage=None
+        )
+
     def resolve_slot_reply(
         self,
         *,
@@ -961,6 +1002,24 @@ class GoalRoutingService:
         )
         if requirement not in original_local.missing_requirements:
             raise ValueError("SLOT_CONTINUATION_TARGET_CHANGED")
+        supplemental_query = target.standalone_query
+        supplement_prefix = "\n本目标补充："
+        pending_month = None
+        previous_month = None
+        if (
+            self._record_range_lookup_enabled
+            and original_local.record_query_type == "order_by_brand"
+            and requirement in {"time_scope", "time_range"}
+        ):
+            base, separator, prior = supplemental_query.rpartition(supplement_prefix)
+            # Original text is immutable; only a server-appended supplement may be reused.
+            span = target.requirement_span
+            original_text = source.packet.effective_query[span.start : span.end]
+            if separator and base.startswith(original_text) and incomplete_month_expression(prior):
+                supplemental_query = base
+                previous_month = prior
+                reply = complete_month_expression(prior, reply)
+            pending_month = incomplete_month_expression(reply)
         single = target.model_copy(
             update={
                 "ordinal": 1,
@@ -1001,6 +1060,9 @@ class GoalRoutingService:
                 update={
                     "raw_query": envelope.query_input.raw_query,
                     "effective_query": reply,
+                    "action": "rewrite"
+                    if reply != envelope.query_input.raw_query.strip()
+                    else source.packet.query_plan.action,
                 }
             ),
             mode="clarification",
@@ -1023,6 +1085,34 @@ class GoalRoutingService:
         refs = tuple(
             ref for ref in parsed.resolved_slot_refs if ref.startswith(f"slot:{slot_kind}:")
         )
+        if pending_month is not None:
+            refs = ()
+        if (
+            self._record_range_lookup_enabled
+            and original_local.record_query_type == "order_by_brand"
+            and slot_kind == "time_scope"
+            and parsed.time_scope is not None
+            and parsed.time_scope.period_type == "year"
+        ):
+            from app.domain.analytics.time_model import (
+                resolve_time_expression,
+                contains_unscoped_month,
+            )
+
+            span = target.requirement_span
+            original_text = source.packet.effective_query[span.start : span.end]
+            original_time = resolve_time_expression(
+                original_text,
+                reference_date=self._source_reference_date,
+                compact_same_year_ranges=self._compact_date_range_enabled,
+                relative_periods=self._relative_time_enabled,
+            )
+            if (
+                previous_month is not None
+                or "year" in original_time.missing_slots
+                or contains_unscoped_month(original_text)
+            ):
+                refs = ()  # A bare year cannot silently widen an existing month/quarter.
         changes = {}
         if slot_kind == "entity" and parsed.entity_refs:
             changes["entity_refs"] = parsed.entity_refs
@@ -1072,10 +1162,10 @@ class GoalRoutingService:
                 "goal_candidates": tuple(
                     item.model_copy(
                         update={
-                            "standalone_query": f"{item.standalone_query}\n本目标补充：{supplement}"
+                            "standalone_query": f"{supplemental_query}{supplement_prefix}{pending_month or supplement}"
                         }
                     )
-                    if item.candidate_id == candidate_id and changes
+                    if item.candidate_id == candidate_id and (changes or pending_month is not None)
                     else item
                     for item in saved.candidate.goal_candidates
                 ),
@@ -1140,13 +1230,43 @@ class GoalRoutingService:
                 if isinstance(self._scope_registry_provider, EntityResolvingScopeRegistryProvider)
                 else registry
             )
-            resolved = DeterministicResolver(
-                entity_registry=entity_registry,
-                source_binding_registry=_SourceBindingAdapter(registry),
-                reference_date=reference_date,
-                compact_date_range_enabled=self._compact_date_range_enabled,
-                relative_time_enabled=self._relative_time_enabled,
-            ).resolve_goals(candidate, packet, goal_registry=self._goal_registry)
+            with observe_stage(
+                "routing.goal_resolution", goal_count=len(candidate.goal_candidates)
+            ) as diagnosis:
+                resolved = DeterministicResolver(
+                    entity_registry=entity_registry,
+                    source_binding_registry=_SourceBindingAdapter(registry),
+                    reference_date=reference_date,
+                    compact_date_range_enabled=self._compact_date_range_enabled,
+                    relative_time_enabled=self._relative_time_enabled,
+                    record_range_lookup_enabled=self._record_range_lookup_enabled,
+                ).resolve_goals(candidate, packet, goal_registry=self._goal_registry)
+                diagnosis["goal_types"] = "|".join(
+                    sorted({goal.goal_type for goal in resolved.candidate.goal_candidates})
+                )
+                diagnosis["record_query_types"] = "|".join(
+                    sorted({goal.record_query_type for goal in resolved.goal_resolutions})
+                )
+                diagnosis["unresolved_goal_count"] = sum(
+                    bool(goal.missing_requirements) for goal in resolved.goal_resolutions
+                )
+                diagnosis["resolved_slot_count"] = sum(
+                    len(goal.resolved_slot_refs) for goal in resolved.goal_resolutions
+                )
+                diagnosis["missing_requirement_count"] = sum(
+                    len(goal.missing_requirements) for goal in resolved.goal_resolutions
+                )
+                for requirement in (
+                    "business_identifier",
+                    "time_scope",
+                    "entity",
+                    "version_basis",
+                    "comparison_basis",
+                ):
+                    diagnosis[f"needs_{requirement}"] = any(
+                        requirement in goal.missing_requirements
+                        for goal in resolved.goal_resolutions
+                    )
         except _RequestTimezoneUnavailable:
             return GoalRoutingResult(
                 status="reject",
@@ -1760,6 +1880,41 @@ class _SourceBindingAdapter:
                 return None
             return SourceBindingReference(binding_id=self._source_id, status="enabled")
         return self._registry.analytics_binding(workspace)
+
+
+def _single_social_v2_candidate(
+    candidate: UnderstandingCandidateV2,
+    query: str,
+) -> UnderstandingCandidate | None:
+    """Preserve the zero-tool boundary for a complete, plain conversational goal."""
+    if (
+        candidate.workspace_candidate != "general_chat"
+        or len(candidate.goal_candidates) != 1
+        or candidate.unmapped_requirements
+        or candidate.shared_constraints
+        or candidate.desired_output != "answer"
+        or candidate.deliverable_spec.response_mode != "answer_only"
+        or candidate.deliverable_spec.report_mode != "none"
+        or candidate.deliverable_spec.export_formats
+    ):
+        return None
+    goal = candidate.goal_candidates[0]
+    if (
+        goal.goal_type != "conversation.social_reply"
+        or goal.depends_on_candidate_ids
+        or goal.subject_mentions
+        or goal.per_goal_constraints
+        or goal.output_intent != "answer"
+        or query[: goal.requirement_span.start].strip()
+        or query[goal.requirement_span.end :].strip()
+    ):
+        return None
+    validate_requirement_spans(candidate, query)
+    payload = candidate.model_dump(include=set(UnderstandingCandidate.model_fields))
+    payload["goal_candidates"] = [
+        goal.model_dump(include=set(GoalUnderstandingCandidate.model_fields))
+    ]
+    return UnderstandingCandidate.model_validate(payload)
 
 
 def _deterministic_fallback(

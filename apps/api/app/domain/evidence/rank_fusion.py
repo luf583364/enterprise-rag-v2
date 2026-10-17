@@ -31,8 +31,8 @@ def reciprocal_rank_fusion(
     """Fuse per-resource ranks without comparing provider-specific raw scores.
 
     The input group order is the already-governed routing order. A dynamic
-    per-resource quota is applied before the global limit so one index cannot
-    occupy the entire answer context merely because it returns more hits.
+    per-resource quota is applied before the global limit. Unused capacity is
+    then filled from the remaining governed candidates in stable rank order.
     """
 
     if max_items <= 0:
@@ -49,6 +49,7 @@ def reciprocal_rank_fusion(
     per_resource_quota = ceil(max_items / len(resource_rankings))
     protected = frozenset(protected_identities)
     fused_by_identity: dict[tuple[str, ...], _FusedEvidence] = {}
+    overflow_by_identity: dict[tuple[str, ...], _FusedEvidence] = {}
     for resource_order, (resource_id, items) in enumerate(resource_rankings):
         seen_in_resource: set[tuple[str, ...]] = set()
         accepted = 0
@@ -60,14 +61,14 @@ def reciprocal_rank_fusion(
                 continue
             seen_in_resource.add(identity)
             is_protected = identity in protected
-            if not is_protected and accepted >= per_resource_quota:
-                continue
-            if not is_protected:
+            within_quota = is_protected or accepted < per_resource_quota
+            if within_quota and not is_protected:
                 accepted += 1
+            pool = fused_by_identity if within_quota else overflow_by_identity
             contribution = 1 / (RRF_K + local_rank)
-            existing = fused_by_identity.get(identity)
+            existing = pool.get(identity)
             if existing is None:
-                fused_by_identity[identity] = _FusedEvidence(
+                pool[identity] = _FusedEvidence(
                     item=item,
                     score=contribution,
                     resource_order=resource_order,
@@ -86,9 +87,14 @@ def reciprocal_rank_fusion(
                     existing.resource_order = resource_order
                     existing.local_rank = local_rank
 
+    fair_identities = frozenset(fused_by_identity)
+    if len(fused_by_identity) < max_items:
+        for identity, candidate in overflow_by_identity.items():
+            fused_by_identity.setdefault(identity, candidate)
     ordered = sorted(
         fused_by_identity.values(),
         key=lambda value: (
+            value.identity not in fair_identities,
             not value.protected,
             -value.score,
             value.resource_order,

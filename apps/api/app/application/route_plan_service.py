@@ -3,10 +3,14 @@
 from __future__ import annotations
 
 import hashlib
+from app.domain.observability.sink import observe_stage
+import logging
 from collections.abc import Callable, Mapping
 from datetime import datetime
 from typing import Literal
 from uuid import uuid4
+from dataclasses import replace
+from app.domain.context.query_plan import QueryPlan, SubjectReplySelectionUnavailable
 
 from pydantic import BaseModel, ConfigDict, model_validator
 
@@ -49,11 +53,15 @@ from app.application.route_clarification_service import (
     IssuedPendingRouteState,
     MultiGoalClarificationTransition,
     RouteClarificationService,
+    SubjectReplyResolution,
     clarification_focus,
     document_identity_question,
     document_subject_question_v5,
     goal_slot_question,
     slot_clarification_target,
+    _resolved_goal_states,
+    _fresh_goal_grant,
+    _require_goal_scope_ceiling,
 )
 from app.domain.agent_run.models import ContextPacket
 from app.domain.agent_run.resolver import ResolvedGoalsV1
@@ -117,6 +125,10 @@ from app.domain.query_routing.route_plan_validator import (
 )
 from app.domain.query_routing.scope_grant import AuthorizedScopeGrant, AuthorizedScopeGrantV3
 from app.domain.query_routing.scope_registry_provider import ScopeRegistryVersionUnavailable
+from app.domain.query_routing.subject_continuation import SubjectRoutingContextV1
+from app.domain.evidence.subject_clarification import SubjectClarificationEvidenceV1
+
+logger = logging.getLogger(__name__)
 
 
 class MultiGoalRouteCompositionUnavailable(ValueError):
@@ -213,6 +225,7 @@ class RoutePlanService:
         document_available: Callable[[str, str], bool] | None = None,
         multi_goal_execution_enabled: bool = False,
         goal_continuation_references: GoalContinuationReferenceReader | None = None,
+        subject_clarification_v1: bool = False,
     ) -> None:
         self._goal_routing = goal_routing
         self._validator = validator
@@ -227,7 +240,67 @@ class RoutePlanService:
         self._document_available = document_available
         self._multi_goal_execution_enabled = multi_goal_execution_enabled
         self._goal_continuation_references = goal_continuation_references
+        self._subject_clarification_v1 = subject_clarification_v1
 
+    def prepare_subject_reply(
+        self,
+        *,
+        envelope: QueryEnvelope,
+        continuation: PendingRouteResume | None,
+        query_rewriter: object | None,
+    ) -> QueryPlan | None:
+        if not (continuation and self._multi_goal_route_entry_enabled and self._clarification):
+            return None
+        try:
+            pending = self._clarification.subject_context(
+                envelope=envelope,
+                continuation=continuation,
+                registry=lambda: self._goal_routing.continuation_authorization(envelope)[1],
+                now=self._clock(),
+                enabled=self._subject_clarification_v1,
+            )
+            if pending is None:
+                return None
+            _, context = pending
+            reply = envelope.query_input.raw_query.strip()
+            labels = {s.option.label for s in context.evidence.sources}
+            if (
+                continuation.selected_option_id is not None
+                or reply in labels
+                or reply in {"都看一下", "分别回答"}
+            ):
+                kind = "subject"
+            else:
+                classify = getattr(query_rewriter, "subject_reply_kind", None)
+                if not callable(classify):
+                    raise SubjectReplySelectionUnavailable()
+                kind = classify(reply)
+                if kind not in {"subject", "incomplete", "other"}:
+                    raise SubjectReplySelectionUnavailable()
+            if kind == "other":
+                return None
+        except PendingRouteStateUnavailable:
+            # The normal route validator emits the authoritative rejection; no model reads history first.
+            kind = "incomplete"
+        logger.info(
+            "subject reply preflight request_id=%s outcome=%s",
+            envelope.request_context.request_id,
+            kind,
+        )
+        query = envelope.query_input.raw_query
+        return QueryPlan(
+            raw_query=query,
+            effective_query=query,
+            history_scope="none",
+            action="rewrite" if kind == "subject" else "clarify",
+            relation_type="recent_context_followup" if kind == "subject" else "ambiguous",
+            conversation_action="continue_topic" if kind == "subject" else "clarify",
+            router_required=kind == "subject",
+            execution_mode="normal" if kind == "subject" else "clarification",
+            rule_hit="validated_subject_reply",
+        )
+
+    @observe_stage("chat.query_routing")
     def plan(
         self,
         *,
@@ -243,6 +316,31 @@ class RoutePlanService:
             and continuation is not None
         ):
             try:
+                selection = self._clarification.select_subject(
+                    envelope=envelope,
+                    packet=packet,
+                    continuation=continuation,
+                    registry=lambda: self._goal_routing.continuation_authorization(envelope)[1],
+                    now=now,
+                    enabled=self._subject_clarification_v1,
+                )
+                if selection is not None:
+                    if selection.action == "selected":
+                        return self._advance_subject(
+                            selection, envelope=envelope, packet=packet, now=now
+                        )
+                    if selection.action == "clarify":
+                        return RoutePlanningResult(
+                            status="clarify",
+                            clarification=self._clarification.repeat_subject(
+                                selection, envelope=envelope, now=now
+                            ),
+                            reason_codes=("SUBJECT_CLARIFICATION_REQUIRED",),
+                        )
+                    if selection.action == "new_question":
+                        continuation = None
+                elif continuation.selected_option_id is not None:
+                    raise PendingRouteStateUnavailable("unknown subject choice")
                 slot_state = self._clarification.select_slot_continuation(
                     envelope=envelope,
                     continuation=continuation,
@@ -275,10 +373,18 @@ class RoutePlanService:
                         continuation=continuation,
                         now=now,
                     )
-            except PendingRouteStateUnavailable:
+            except PendingRouteStateUnavailable as exc:
                 return RoutePlanningResult(
                     status="failed",
-                    reason_codes=("PENDING_ROUTE_STATE_UNAVAILABLE",),
+                    reason_codes=(
+                        (str(exc),)
+                        if str(exc)
+                        in {
+                            "SUBJECT_CLARIFICATION_DISABLED",
+                            "SUBJECT_CLARIFICATION_ATTEMPTS_EXHAUSTED",
+                        }
+                        else ("PENDING_ROUTE_STATE_UNAVAILABLE",)
+                    ),
                 )
         try:
             previous = (
@@ -421,6 +527,152 @@ class RoutePlanService:
             issued.state if issued is not None else None,
             lineage,
         )
+
+    def open_subject_clarification(
+        self,
+        *,
+        handoff: MultiGoalRouteHandoffV1,
+        proof: SubjectClarificationEvidenceV1,
+        now: datetime,
+    ) -> ClarificationRequest | None:
+        if (
+            not self._subject_clarification_v1
+            or not self._pending_enabled
+            or self._clarification is None
+        ):
+            return None
+        if handoff.route.revision != 1 or handoff.previous_pending_state is not None:
+            return None  # A confirmed subject with missing facts must not start an identity loop.
+        original = OriginalGoalRoutingContextV1.capture(
+            envelope=handoff.envelope,
+            packet=handoff.packet,
+            resolved=handoff.resolved,
+            goal_ids=handoff.goal_ids,
+            requirement_ids={
+                c: next(g.requirement_id for g in handoff.route.goals if g.goal_id == gid)
+                for c, gid in handoff.goal_ids.items()
+            },
+        )
+        return self._clarification.open_subject(
+            SubjectRoutingContextV1(
+                original=original, route=handoff.route, ceiling=handoff.grant, evidence=proof
+            ),
+            now=now,
+        )
+
+    @property
+    def subject_clarification_enabled(self) -> bool:
+        return (
+            self._subject_clarification_v1
+            and self._pending_enabled
+            and self._clarification is not None
+        )
+
+    @property
+    def record_range_lookup_enabled(self) -> bool:
+        return getattr(self._goal_routing, "_record_range_lookup_enabled", False)
+
+    def _advance_subject(
+        self,
+        selection: SubjectReplyResolution,
+        *,
+        envelope: QueryEnvelope,
+        packet: ContextPacket,
+        now: datetime,
+    ) -> RoutePlanningResult:
+        from app.domain.query_routing.subject_continuation import SubjectSelectionProofV1
+
+        state = selection.state
+        proof = SubjectSelectionProofV1(context=selection.context, labels=selection.labels)
+        original = proof.context.original
+        packet = packet.model_copy(
+            update={
+                "effective_query": original.packet.effective_query,
+                "query_plan": original.packet.query_plan,
+                "selected_turns": [],
+                "recent_window": [],
+                "memory_summary": "",
+            }
+        )
+        try:
+            routed = self._goal_routing.resolve_subject_reply(
+                candidate=proof.context.select(proof.labels), packet=packet, envelope=envelope
+            )
+            if not isinstance(routed, MultiGoalRoutingCandidateV1):
+                raise ValueError("subject routing unavailable")
+            routed = replace(
+                routed, goal_ids=original.goal_ids, requirement_ids=original.requirement_ids
+            )
+            grant, decision = _fresh_goal_grant(
+                routed.authorization,
+                envelope=envelope,
+                packet=packet,
+                resolved=routed.resolved,
+                goal_ids=routed.goal_ids,
+                goal_registry=routed.goal_registry,
+                grant_id=f"grant:{uuid4().hex}",
+                now=now,
+                snapshot_service=self._knowledge_snapshot_service,
+                document_available=self._document_available,
+            )
+            if grant.scope_outcome != "full":
+                return RoutePlanningResult(
+                    status="failed",
+                    authorization_outcome=grant.scope_outcome,
+                    reason_codes=("SUBJECT_CONTINUATION_AUTHORIZATION_DENIED",),
+                )
+            _require_goal_scope_ceiling(proof.context, grant)
+            transition = MultiGoalClarificationTransition(
+                goal_states=_resolved_goal_states(
+                    routed.resolved, routed.goal_ids, routed.requirement_ids
+                ),
+                grant=grant,
+                pending=None,
+                document_decision=decision,
+                subject_selection=proof,
+            )
+            route = self.compose_v3(
+                packet=packet,
+                envelope=envelope,
+                resolved=routed.resolved,
+                grant=grant,
+                goal_ids=routed.goal_ids,
+                goal_registry=routed.goal_registry,
+                previous_pending_state=state,
+                transition=transition,
+                document_decision=decision,
+            )
+            self._clarification.consume_subject(state, now=now)
+            logger.info(
+                "subject clarification resumed request_id=%s pending_id=%s goal_id=%s subject_count=%s",
+                envelope.request_context.request_id,
+                state.pending_state_id,
+                state.clarification_target_goal_id,
+                len(selection.labels),
+            )
+            return self._multi_goal_result(
+                MultiGoalRouteHandoffV1(
+                    route=route,
+                    grant=grant,
+                    envelope=envelope,
+                    packet=packet,
+                    resolved=routed.resolved,
+                    goal_ids=dict(routed.goal_ids),
+                    previous_pending_state=state,
+                    transition=transition,
+                    document_decision=decision,
+                )
+            )
+        except (ValueError, RuntimeError) as exc:
+            logger.warning(
+                "subject clarification resume failed request_id=%s pending_id=%s error_type=%s",
+                envelope.request_context.request_id,
+                state.pending_state_id,
+                type(exc).__name__,
+            )
+            return RoutePlanningResult(
+                status="failed", reason_codes=("SUBJECT_CONTINUATION_UNAVAILABLE",)
+            )
 
     def _document_clarification_result(
         self,
@@ -667,7 +919,9 @@ class RoutePlanService:
                     document_available=available,
                 )
                 route = plans[0]
-            except (ValueError, RuntimeError):
+            except MultiGoalRouteCompositionUnavailable as exc:
+                return RoutePlanningResult(status="failed", reason_codes=(exc.code,))
+            except (ValueError, RuntimeError, PendingRouteStateUnavailable):
                 return RoutePlanningResult(
                     status="failed",
                     reason_codes=("MULTI_GOAL_CLARIFICATION_UNAVAILABLE",),
@@ -1007,7 +1261,9 @@ class RoutePlanService:
             previous_pending_state=previous_pending_state,
             transition=transition,
         )
-        return MultiGoalRoutePlanValidator(goal_registry).validate_v3(
+        return MultiGoalRoutePlanValidator(
+            goal_registry, record_range_lookup_enabled=self.record_range_lookup_enabled
+        ).validate_v3(
             plan,
             grant=grant,
             envelope=envelope,
@@ -1115,7 +1371,15 @@ class RoutePlanService:
             if definition.structured_file_evidence_kinds and (
                 instance.knowledge_base_ids or instance.document_ids or instance.attachment_refs
             ):
-                raise MultiGoalRouteCompositionUnavailable("STRUCTURED_FILE_BINDING_UNAVAILABLE")
+                from app.domain.query_routing.scope_grant import has_goal_file_record_binding
+
+                if not (
+                    self.record_range_lookup_enabled
+                    and has_goal_file_record_binding(item.goal_type, instance)
+                ):
+                    raise MultiGoalRouteCompositionUnavailable(
+                        "STRUCTURED_FILE_BINDING_UNAVAILABLE"
+                    )
             entity_refs = tuple(ref.entity_id for ref in local.entity_refs)
             pending_goal = pending_by_candidate.get(item.candidate_id)
             blocked_by = tuple(
@@ -1131,7 +1395,10 @@ class RoutePlanService:
                     evidence_kind=kind,
                     subject_refs=entity_refs,
                 )
-                for kind in definition.required_kinds_for_source(structured_file_lookup=False)
+                for kind in definition.required_kinds_for_source(
+                    structured_file_lookup=bool(instance.knowledge_base_ids)
+                    and item.goal_type == "business.order.lookup"
+                )
             )
             goals.append(
                 GoalSpecV2(
@@ -1225,7 +1492,12 @@ class RoutePlanService:
                     ),
                     pending_route_state_ref=pending_state.pending_state_id,
                     missing_requirements=pending_state.missing_requirements,
-                    safe_question=goal_slot_question(pending_state),
+                    safe_question=goal_slot_question(
+                        pending_state,
+                        time_reply=envelope.query_input.raw_query
+                        if self.record_range_lookup_enabled
+                        else None,
+                    ),
                     attempt=pending_state.attempt,
                     max_attempts=pending_state.max_attempts,
                     expires_at=pending_state.expires_at,
@@ -1327,7 +1599,9 @@ class RoutePlanService:
                 ),
             }
         )
-        return MultiGoalRoutePlanValidator(goal_registry).validate_v5(
+        return MultiGoalRoutePlanValidator(
+            goal_registry, record_range_lookup_enabled=self.record_range_lookup_enabled
+        ).validate_v5(
             plan,
             grant=decision.grant,
             envelope=current_envelope,

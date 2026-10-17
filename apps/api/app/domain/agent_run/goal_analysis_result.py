@@ -50,7 +50,7 @@ class GoalAnalysisResultV1(ContractModel):
             or len(self.limitation_codes) != len(set(self.limitation_codes))
         ):
             raise ValueError("Goal Analysis result Evidence closure mismatch")
-        if self.outcome == "verified":
+        if self.outcome in {"verified", "partial"}:
             if not self.verified_claims or self.candidate_set_hash is None:
                 raise ValueError("verified Goal Analysis requires verified Claims")
         elif self.verified_claims:
@@ -98,6 +98,8 @@ class GoalAnalysisBatchV1(ContractModel):
             if outcomes != {"verified"}
             else "verified"
         )
+        if self.schema_version == "goal-analysis-batch.v3":
+            expected = fact_analysis_outcome(self.entries)
         budgets = tuple(
             entry.allocated_budget for entry in self.entries if entry.allocated_budget is not None
         )
@@ -177,3 +179,74 @@ class GoalAnalysisBatchV2(GoalAnalysisBatchV1):
         payload = {"schema_version": "goal-analysis-batch.v2", **values}
         normalized = cls.model_construct(**payload).model_dump(mode="json")
         return cls(**payload, content_hash=canonical_sha256(normalized))
+
+
+class SubjectFactResultV1(ContractModel):
+    subject_id: ContractId
+    display_label: NonEmptyStr
+    outcome: Literal["verified", "insufficient"]
+    verified_claim_ids: tuple[ContractId, ...] = ()
+    reason_codes: tuple[NonEmptyStr, ...] = Field(min_length=1)
+
+    @model_validator(mode="after")
+    def _closed(self):
+        if (
+            (self.outcome == "verified") != bool(self.verified_claim_ids)
+            or len(set(self.verified_claim_ids)) != len(self.verified_claim_ids)
+            or self.outcome == "insufficient"
+            and self.reason_codes != ("KNOWLEDGE_EVIDENCE_DOES_NOT_ANSWER_QUERY",)
+        ):
+            raise ValueError("subject fact result is not closed")
+        return self
+
+
+def fact_analysis_outcome(entries):
+    outcomes = {entry.outcome for entry in entries}
+    if "refused" in outcomes:
+        return "refused"
+    if outcomes - {"verified", "partial", "insufficient"}:
+        return "failed"
+    if outcomes == {"insufficient"}:
+        return "insufficient"
+    return "verified" if outcomes == {"verified"} else "partial"
+
+
+class GoalAnalysisResultV3(GoalAnalysisResultV2):
+    outcome: Literal[
+        "verified", "partial", "insufficient", "refused", "failed", "unsupported", "blocked"
+    ]
+    subject_results: tuple[SubjectFactResultV1, ...] = ()
+
+    @model_validator(mode="after")
+    def _subject_closure(self):
+        if self.outcome in {"verified", "partial", "insufficient"} and self.subject_ids:
+            if tuple(s.subject_id for s in self.subject_results) != self.subject_ids:
+                raise ValueError("subject fact coverage incomplete")
+            claims = {c.claim_id: c for c in self.verified_claims}
+            used = []
+            for subject in self.subject_results:
+                for cid in subject.verified_claim_ids:
+                    if cid not in claims or claims[cid].scope.subject_refs != (subject.subject_id,):
+                        raise ValueError("subject fact claim scope mismatch")
+                    used.append(cid)
+            if len(used) != len(set(used)) or set(used) != set(claims):
+                raise ValueError("subject fact claims incomplete")
+            if fact_analysis_outcome(self.subject_results) != self.outcome:
+                raise ValueError("subject fact outcome mismatch")
+        elif self.subject_results or self.outcome in {"partial", "insufficient"}:
+            raise ValueError("terminal or unbound result cannot carry subject facts")
+        return self
+
+
+class GoalAnalysisBatchV3(GoalAnalysisBatchV2):
+    schema_version: Literal["goal-analysis-batch.v3"] = "goal-analysis-batch.v3"
+    outcome: Literal["verified", "partial", "insufficient", "refused", "failed"]
+    entries: tuple[GoalAnalysisResultV3, ...] = Field(min_length=1, max_length=32)
+
+    @classmethod
+    def build(cls, **values):
+        payload = {"schema_version": cls.model_fields["schema_version"].default, **values}
+        return cls(
+            **payload,
+            content_hash=canonical_sha256(cls.model_construct(**payload).model_dump(mode="json")),
+        )

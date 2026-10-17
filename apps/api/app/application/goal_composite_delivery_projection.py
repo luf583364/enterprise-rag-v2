@@ -18,7 +18,11 @@ from app.domain.agent_run.goal_catalog_delivery import (
     _safe_markdown,
     render_goal_catalog_entry,
 )
-from app.domain.agent_run.goal_delivery import GoalDeliveryEntryV2, GoalDeliveryRequestV2
+from app.domain.agent_run.goal_delivery import (
+    GoalDeliveryEntryV2,
+    GoalDeliveryRequestV2,
+    GoalDeliveryRequestV3,
+)
 from app.domain.evidence.goal_evidence_status import GoalEvidenceStatusBatchV1
 from app.domain.query_routing.continuation_route_plan import RoutePlanV4, RoutePlanV5
 from app.domain.query_routing.hashing import canonical_sha256
@@ -72,6 +76,14 @@ class GoalCompositeDeliveryProjectionV1(ContractModel):
         return (f"GOAL_COMPOSITE_DELIVERY_{self.outcome.upper()}",)
 
 
+class GoalCompositeDeliveryProjectionV2(GoalCompositeDeliveryProjectionV1):
+    schema_version: Literal["goal-composite-delivery-projection.v2"] = (
+        "goal-composite-delivery-projection.v2"
+    )
+    knowledge_request: GoalDeliveryRequestV3
+    outcome: Literal["ready", "partial", "insufficient", "refused", "failed"]
+
+
 def _compose(request: GoalCompositeDeliveryProjectionV1):
     route, grant, status = request.route_plan, request.grant, request.status
     route_hash = canonical_sha256(route)
@@ -120,6 +132,24 @@ def _compose(request: GoalCompositeDeliveryProjectionV1):
         or request.knowledge_request.requested_at > request.projected_at
     ):
         raise ValueError("GOAL_COMPOSITE_DELIVERY_KNOWLEDGE_MISMATCH")
+    if type(request) is GoalCompositeDeliveryProjectionV2:
+        if status.outcome != "ready" or any(e.outcome != "ready" for e in status.entries):
+            raise ValueError("GOAL_FACT_PARTIAL_ADMISSION_NOT_READY")
+        if (
+            request.catalog
+            or request.business
+            or request.report_enabled
+            or request.report_artifacts
+        ):
+            raise ValueError("GOAL_FACT_PARTIAL_KNOWLEDGE_ONLY")
+        from app.application.goal_delivery_projection import render_goal_delivery_text
+
+        text = (
+            render_goal_delivery_text(knowledge)
+            if knowledge.outcome in {"ready", "partial", "insufficient"}
+            else "\n\n".join(render_goal_delivery_entry(e, {}) for e in knowledge.entries)
+        )
+        return knowledge.outcome, text, knowledge.citation_catalog
     for projection in (request.catalog, request.business):
         if projection and (
             (
@@ -133,6 +163,14 @@ def _compose(request: GoalCompositeDeliveryProjectionV1):
             or projection.projected_at > request.projected_at
         ):
             raise ValueError("GOAL_COMPOSITE_DELIVERY_PROVIDER_MISMATCH")
+    if status.outcome == "ready" and knowledge and knowledge.outcome == "refused":
+        # Retain Analysis's safe missing-fact explanation; the refused projection
+        # already withholds every claim, including otherwise-ready sibling Goals.
+        return (
+            "refused",
+            "\n\n".join(render_goal_delivery_entry(entry, {}) for entry in knowledge.entries),
+            (),
+        )
     if (
         status.outcome == "refused"
         or any(

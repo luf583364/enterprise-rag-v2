@@ -66,6 +66,12 @@ export interface RouteClarification {
   attempt: number;
   max_attempts: number;
   expires_at: string;
+  subject_choice?: {
+    schema_version: "subject-choice.v1";
+    question: string;
+    options: Array<{ option_id: string; label: string }>;
+    all_option_id?: string | null;
+  } | null;
 }
 export interface RouteEvent {
   type: "route";

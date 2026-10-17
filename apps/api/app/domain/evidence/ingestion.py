@@ -25,6 +25,8 @@ from app.domain.evidence.goal_admission_context import (
     GoalDocumentAdmissionContextV2,
     GoalDocumentAdmissionContextV3,
     GoalDocumentAdmissionContextV4,
+    GoalDocumentAdmissionContextV5,
+    GoalDocumentAdmissionContextV6,
 )
 from app.domain.agent_run.goal_continuation import GoalExecutionBatchV2
 from app.domain.evidence.goal_documents import GoalDocumentProcessingV1
@@ -157,7 +159,9 @@ class EvidenceAdmissionGate:
         admission_context: GoalDocumentAdmissionContextV1
         | GoalDocumentAdmissionContextV2
         | GoalDocumentAdmissionContextV3
-        | GoalDocumentAdmissionContextV4,
+        | GoalDocumentAdmissionContextV4
+        | GoalDocumentAdmissionContextV5
+        | GoalDocumentAdmissionContextV6,
         batch: GoalExecutionBatchV1 | GoalExecutionBatchV2,
         grant: AuthorizedScopeGrantV3,
         route: RoutePlanV3,

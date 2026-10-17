@@ -6,7 +6,12 @@ from typing import Literal
 from pydantic import Field, model_validator
 
 from app.domain.agent_run.delivery_v1 import CitationCatalogItemV1
-from app.domain.agent_run.goal_analysis_result import GoalAnalysisBatchV1, GoalAnalysisBatchV2
+from app.domain.agent_run.goal_analysis_result import (
+    GoalAnalysisBatchV1,
+    GoalAnalysisBatchV2,
+    GoalAnalysisBatchV3,
+    SubjectFactResultV1,
+)
 from app.domain.query_routing.hashing import canonical_sha256
 from app.domain.query_routing.query_envelope import ContractId, ContractModel, NonEmptyStr
 from app.domain.query_routing.route_plan import AuthorizedScopeGrantRefV3
@@ -54,7 +59,7 @@ class GoalDeliveryEntryV1(ContractModel):
             or len(self.reason_codes) != len(set(self.reason_codes))
             or len(self.limitation_codes) != len(set(self.limitation_codes))
             or len({claim.claim_id for claim in self.claims}) != len(self.claims)
-            or (self.outcome == "ready") != bool(self.claims)
+            or (self.outcome in {"ready", "partial"}) != bool(self.claims)
         ):
             raise ValueError("Goal Delivery entry content mismatch")
         return self
@@ -160,6 +165,8 @@ class GoalDeliveryProjectionV1(ContractModel):
             if statuses - {"ready", "withheld"}
             else "ready"
         )
+        if self.schema_version == "goal-delivery-projection.v3":
+            expected = fact_delivery_outcome(self.entries)
         used = tuple(
             dict.fromkeys(
                 citation_id
@@ -230,3 +237,91 @@ class GoalDeliveryProjectionV2(GoalDeliveryProjectionV1):
         payload = {"schema_version": "goal-delivery-projection.v2", **values}
         normalized = cls.model_construct(**payload).model_dump(mode="json")
         return cls(**payload, content_hash=canonical_sha256(normalized))
+
+
+def fact_delivery_outcome(entries):
+    statuses = {e.outcome for e in entries}
+    if "refused" in statuses:
+        return "refused"
+    if statuses & {"failed", "blocked", "unsupported"}:
+        return "failed"
+    if statuses == {"insufficient"}:
+        return "insufficient"
+    return "ready" if statuses == {"ready"} else "partial"
+
+
+class GoalDeliveryEntryV3(GoalDeliveryEntryV2):
+    outcome: Literal[
+        "ready",
+        "partial",
+        "insufficient",
+        "withheld",
+        "refused",
+        "failed",
+        "blocked",
+        "unsupported",
+    ]
+    subject_results: tuple[SubjectFactResultV1, ...] = ()
+
+    @model_validator(mode="after")
+    def _subjects(self):
+        if self.outcome in {"ready", "partial", "insufficient"} and self.subject_ids:
+            if tuple(s.subject_id for s in self.subject_results) != self.subject_ids:
+                raise ValueError("Delivery subject coverage incomplete")
+            claims = {c.claim_id: c for c in self.claims}
+            used = []
+            for subject in self.subject_results:
+                for cid in subject.verified_claim_ids:
+                    if cid not in claims or claims[cid].subject_ids != (subject.subject_id,):
+                        raise ValueError("Delivery subject Claim mismatch")
+                    used.append(cid)
+            if len(used) != len(set(used)) or set(used) != set(claims):
+                raise ValueError("Delivery subject Claim coverage incomplete")
+            outcomes = {s.outcome for s in self.subject_results}
+            expected = (
+                "ready"
+                if outcomes == {"verified"}
+                else "insufficient"
+                if outcomes == {"insufficient"}
+                else "partial"
+            )
+            if self.outcome != expected:
+                raise ValueError("Delivery subject outcome mismatch")
+        elif self.subject_results or self.outcome in {"partial", "insufficient"}:
+            raise ValueError("terminal Delivery cannot carry subject results")
+        return self
+
+
+class GoalDeliveryRequestV3(GoalDeliveryRequestV2):
+    schema_version: Literal["goal-delivery-request.v3"] = "goal-delivery-request.v3"
+    analysis_batch: GoalAnalysisBatchV3
+
+    @classmethod
+    def build(cls, **values):
+        payload = {"schema_version": cls.model_fields["schema_version"].default, **values}
+        return cls(
+            **payload,
+            content_hash=canonical_sha256(cls.model_construct(**payload).model_dump(mode="json")),
+        )
+
+
+class GoalDeliveryProjectionV3(GoalDeliveryProjectionV2):
+    schema_version: Literal["goal-delivery-projection.v3"] = "goal-delivery-projection.v3"
+    outcome: Literal["ready", "partial", "insufficient", "refused", "failed"]
+    entries: tuple[GoalDeliveryEntryV3, ...] = Field(min_length=1, max_length=32)
+
+    @classmethod
+    def build(cls, **values):
+        payload = {"schema_version": cls.model_fields["schema_version"].default, **values}
+        return cls(
+            **payload,
+            content_hash=canonical_sha256(cls.model_construct(**payload).model_dump(mode="json")),
+        )
+
+    @model_validator(mode="after")
+    def _fail_closed(self):
+        if self.outcome in {"refused", "failed"} and (
+            self.citation_catalog or any(e.claims for e in self.entries)
+        ):
+            raise ValueError("failed factual Delivery cannot carry facts")
+        return self

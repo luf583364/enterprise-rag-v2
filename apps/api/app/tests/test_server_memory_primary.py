@@ -149,6 +149,55 @@ def test_primary_turn_is_single_writer_and_context_excludes_pending_user(tmp_pat
     ]
 
 
+def test_primary_single_writer_is_per_session_and_completion_does_not_release_others(
+    tmp_path: Path,
+) -> None:
+    service = _service(tmp_path)
+    for session_id in ("session-a", "session-b"):
+        service.create_session(session_type="dialogue", title=session_id, session_id=session_id)
+        service.begin_turn(
+            session_id,
+            correlation_id=f"turn-{session_id}",
+            role="user",
+            content=f"question-{session_id}",
+            expected_revision=0,
+            lease_seconds=300,
+        )
+    service.complete_turn(
+        "session-a",
+        correlation_id="turn-session-a",
+        content="answer-a",
+        citations=None,
+        request_id="request-a",
+        expected_revision=1,
+    )
+    with pytest.raises(SessionTurnInProgress):
+        service.begin_turn(
+            "session-b",
+            correlation_id="second-b",
+            role="user",
+            content="second question",
+            expected_revision=1,
+            lease_seconds=300,
+        )
+    service.complete_turn(
+        "session-b",
+        correlation_id="turn-session-b",
+        content="answer-b",
+        citations=None,
+        request_id="request-b",
+        expected_revision=1,
+    )
+    assert [turn.content for turn in service.context_history("session-a")] == [
+        "question-session-a",
+        "answer-a",
+    ]
+    assert [turn.content for turn in service.context_history("session-b")] == [
+        "question-session-b",
+        "answer-b",
+    ]
+
+
 def test_route_rejection_is_visible_but_excluded_from_future_model_history(
     tmp_path: Path,
     monkeypatch,

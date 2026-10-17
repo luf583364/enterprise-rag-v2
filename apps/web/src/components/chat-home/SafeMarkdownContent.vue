@@ -3,6 +3,7 @@ import { computed } from "vue";
 
 import DynamicResultTable from "@/components/DynamicResultTable.vue";
 import SafeInlineText from "@/components/chat-home/SafeInlineText.vue";
+import { businessDisplayLabel } from "@/components/delivery/businessDisplay";
 import { parseSafeMarkdown } from "@/utils/safeMarkdown";
 
 const props = withDefaults(defineProps<{ content: string; allowTables?: boolean }>(), { allowTables: true });
@@ -35,8 +36,8 @@ const blocks = computed(() => parseSafeMarkdown(props.content));
       </component>
       <DynamicResultTable
         v-else-if="block.type === 'table' && allowTables"
-        title="表格结果"
-        :columns="block.columns"
+        :layout="block.columns.length <= 3 ? 'document' : 'data'"
+        :columns="block.columns.map((column) => businessDisplayLabel(column, '字段'))"
         :rows="block.rows"
       />
       <p v-else-if="block.type === 'table'">{{ [block.columns, ...block.rows].map((row) => row.join(' | ')).join('\n') }}</p>
@@ -66,24 +67,11 @@ const blocks = computed(() => parseSafeMarkdown(props.content));
 }
 
 .safe-markdown h2 {
-  margin-top: 11px;
-  border-bottom: 1px solid var(--c-border);
-  padding: 0 0 8px 12px;
+  margin-top: 14px;
   color: var(--c-text);
-  font-size: 18px;
+  font-size: 19px;
+  font-weight: 600;
   line-height: 1.45;
-  position: relative;
-}
-
-.safe-markdown h2::before {
-  position: absolute;
-  top: 0.18em;
-  bottom: 0.55em;
-  left: 0;
-  width: 3px;
-  border-radius: var(--r-pill);
-  background: var(--c-brand);
-  content: "";
 }
 
 .safe-markdown h2:first-child {
@@ -98,6 +86,7 @@ const blocks = computed(() => parseSafeMarkdown(props.content));
 }
 
 .safe-markdown p {
+  max-width: 75ch;
   color: var(--c-text);
   overflow-wrap: anywhere;
 }
@@ -135,7 +124,7 @@ const blocks = computed(() => parseSafeMarkdown(props.content));
 }
 
 .safe-markdown blockquote {
-  border-left: 3px solid var(--c-copper);
+  border-left: 1px solid var(--c-border-strong);
   border-radius: 0 var(--r-md) var(--r-md) 0;
   background: var(--c-copper-soft);
   padding: 10px 13px;

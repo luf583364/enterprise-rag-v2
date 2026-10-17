@@ -215,7 +215,10 @@ def test_validated_attachment_ref_reaches_query_routing_boundary(monkeypatch) ->
         return _empty_events()
 
     async def _finish_without_events(events):
-        del events
+        # History/subject preparation intentionally defers producer creation
+        # until iteration inside the governed request scope.
+        async for _ in events:
+            pass
         return SimpleNamespace(route="chat")
 
     monkeypatch.setattr(chat_module, "run_chat_stream", _capture_stream)
@@ -319,7 +322,8 @@ def test_full_text_attachment_route_skips_preview_and_legacy_ingress(monkeypatch
         return _empty_events()
 
     async def _finish_without_events(events):
-        del events
+        async for _ in events:
+            pass
         return SimpleNamespace(route="chat")
 
     monkeypatch.setattr(chat_module, "run_chat_stream", _capture_stream)

@@ -15,6 +15,7 @@ async function setup(page: Page, conflict = false) {
     if (path === "/api/auth/me/preferences") return route.fulfill({ json: { page_size: 20, streaming_output: true } });
     if (!path.startsWith("/api/model-access/v1")) return route.fulfill({ json: [] });
     const endpoint = path.replace("/api/model-access/v1", "");
+    if (endpoint === "/environment") return route.fulfill({ json: { schema_version: "environment-models.v1", enabled: false, runtime_mode: null, models: [] } });
     if (endpoint === "/providers") return route.fulfill({ json: [{ provider_key: "test-provider", display_name: "测试兼容服务", adapter_ids: ["openai_compatible"], catalog_discovery: "unsupported" }] });
     if (endpoint === "/destinations") return route.fulfill({ json: [{ destination_id: "test-destination", destination_revision: 1, display_name: "合成测试接收方", network_mode: "connected", base_url: "https://model.invalid/v1" }] });
     if (endpoint === "/state") return route.fulfill({ json: state });

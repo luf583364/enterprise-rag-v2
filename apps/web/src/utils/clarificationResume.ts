@@ -1,8 +1,8 @@
 import type { ClarificationResume, RouteClarification } from "@/types/events";
 
 export type PendingClarification = Pick<
-  RouteClarification, "pending_route_state_id" | "resume_token" | "expires_at"
->;
+  RouteClarification, "pending_route_state_id" | "resume_token" | "expires_at" | "subject_choice"
+> & { messageId?: string };
 
 /** Expired credentials must not turn a new question into a failed resume. */
 export function activeClarificationResume(

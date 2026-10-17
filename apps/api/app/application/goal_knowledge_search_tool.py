@@ -67,10 +67,13 @@ class GoalKnowledgeSearchTool:
         registry: ScopeRegistryProvider,
         clock: Callable[[], datetime] | None = None,
         topic_review_reader: CatalogTopicReviewReader | None = None,
+        record_range_lookup_enabled: bool = False,
     ):
         self._tool, self._snapshots, self._registry = tool, snapshots, registry
         self._topic_review_reader = topic_review_reader
         self._clock = clock or (lambda: datetime.now(UTC))
+        self._record_range_lookup_enabled = record_range_lookup_enabled
+        self._record_nodes: set[str] = set()
         self._scopes: dict[str, GoalKnowledgeScopeV1] = {}
         self._periods: dict[str, tuple[date | None, date | None]] = {}
         self._membership_checks: dict[str, tuple[str, datetime]] = {}
@@ -86,6 +89,7 @@ class GoalKnowledgeSearchTool:
             registry=self._registry,
             clock=self._clock,
             topic_review_reader=self._topic_review_reader,
+            record_range_lookup_enabled=self._record_range_lookup_enabled,
         )
         versions = await anyio.to_thread.run_sync(lambda: bound._bind(context, handoff))
         return GoalToolBinding(
@@ -158,6 +162,11 @@ class GoalKnowledgeSearchTool:
                 sorted({kb for node in nodes for kb in node.knowledge_base_ids})
             ),
             include_document_identities=True,
+            **(
+                {"allow_structured_business_lookup": True}
+                if self._record_range_lookup_enabled
+                else {}
+            ),
         )
         result = {}
         multi_document = isinstance(handoff.document_decision, GoalDocumentAuthorizationDecisionV2)
@@ -174,6 +183,13 @@ class GoalKnowledgeSearchTool:
         for node in nodes:
             scope = context.scope_for(node.node_id)
             instance = scope.goal_grant
+            from app.domain.query_routing.scope_grant import has_goal_file_record_binding
+
+            record_goal = has_goal_file_record_binding(instance.goal_type, instance)
+            if record_goal:
+                if not self._record_range_lookup_enabled:
+                    raise ExecutionScopeViolation("GOAL_FILE_RECORD_LOOKUP_DISABLED")
+                self._record_nodes.add(node.node_id)
             selected = tuple(
                 ref
                 for ref in capture.snapshot.knowledge_bases
@@ -292,6 +308,17 @@ class GoalKnowledgeSearchTool:
                 if time_scopes
                 else (None, None)
             )
+            if record_goal:
+                local = next(
+                    item
+                    for item in handoff.resolved.goal_resolutions
+                    if handoff.goal_ids[item.candidate_id] == scope.goal_id
+                )
+                period = (
+                    (local.time_scope.start, local.time_scope.end)
+                    if local.time_scope
+                    else (None, None)
+                )
             if len(period) != 2 or (period[0] is not None and period[1] < period[0]):
                 raise ExecutionScopeViolation("GOAL_TIME_SCOPE_INVALID")
             self._periods[node.node_id] = period
@@ -314,12 +341,13 @@ class GoalKnowledgeSearchTool:
         if cancellation.is_cancelled:
             return GoalToolResponseV1(status="failed", error_code="EXECUTION_CANCELLED")
         start, end = self._periods[invocation.node_id]
+        record_goal = invocation.node_id in self._record_nodes
         try:
             pack = await self._tool.retrieve_scoped(
                 scope=scope,
                 query=invocation.query,
-                period_start=start,
-                period_end=end,
+                period_start=None if record_goal else start,
+                period_end=None if record_goal else end,
                 trace_id=scope.grant.trace_id,
                 release_id=scope.grant.release_id,
             )
@@ -345,6 +373,14 @@ class GoalKnowledgeSearchTool:
             ):
                 raise ExecutionScopeViolation("GOAL_KNOWLEDGE_ACCESS_OR_LINEAGE_INVALID") from exc
             raise
+        if record_goal:
+            from app.domain.retrieval.record_query import filter_record_rows, RecordQueryUnavailable
+
+            try:
+                selected = filter_record_rows(invocation.query, pack.items, start=start, end=end)
+            except RecordQueryUnavailable as exc:
+                return GoalToolResponseV1(status="failed", error_code=exc.code)
+            pack = pack.model_copy(update={"items": list(selected)})
         allowed = {source.kb_id: source.document_ids for source in scope.sources}
         if any(
             item.kb_id not in allowed

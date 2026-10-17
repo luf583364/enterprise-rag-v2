@@ -71,3 +71,24 @@ CrossEncoder calls/request. It rejects unlabelled observations rather than fabri
 Set `FF_V2_GLOBAL_KB_RERANK_V1=false` and restart the API, or set
 `retrieval.multi_kb_profile.rerank_strategy=per_resource` and restart. Neither rollback changes
 indexes, ScopeGrant, Release bindings, citations, stored Evidence or SSE.
+
+## 2026-10-14：问题预算与 Profile 衔接修复
+
+已有 QueryPolicy 时，Profile 是部署上限，不再覆盖问题预算。每库召回取
+`min(policy.candidate_k, profile.per_resource_recall_top_k)`；每个检索 Goal 的全局重排
+取 `min(policy.rerank_top_n, profile.global_rerank_top_n)`；上下文仍由原 CoverageSelector
+按该问题预算选择。没有 QueryPolicy 的旧调用方保留 Profile；显式 `retrieve(top_k=...)`
+保留兼容路径。所有 raw result 必须携带同一份问题预算。
+
+当前 single_fact 的 15/8/4 在四库下是最多 4×15 条普通召回候选、全局 8 条重排候选、
+默认 4 条上下文，不是四库各重排 8 条。介绍/比较/表格等仍使用自己的策略，不统一成
+15/8/4。RRF 保留现有来源覆盖和空库额度回填；编号/完整表格保护沿既有 ADR 可扩大
+名义候选预算，`retrieval.result.protected_budget_expanded` 明确记录此情况。
+
+这些是每库和每 Goal 的名义预算。请求级调用/时间上限仍由现有 Execution 执行，
+查询日志累计真实候选及重排用量；不能把一个 Goal 的预算声称为请求总预算。
+现有合同没有全请求候选数硬上限。增加这类硬上限、跨 Goal 分配或保护冲突的新拒绝
+语义需单列合同评审，本修复不隐式实现。
+
+复用 `FF_V2_GLOBAL_KB_RERANK_V1`，不新增运行时能力或配置。关闭后仍使用原逐库路径。
+验证和未完成的真实验收记录见 `docs/reports/2026-10-14-simple-fact-budget.md`。

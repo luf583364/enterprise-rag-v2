@@ -11,8 +11,19 @@ from app.application.route_plan_service import RoutePlanService
 from app.domain.query_routing.query_envelope import RequestedResources
 from app.domain.query_routing.route_plan import GoalSpec, ScopeIntent
 from app.domain.query_routing.scope_grant import AuthorizedScopeGrant
+from app.domain.network_policy.errors import EgressPolicyDenied
+from app.infrastructure.llm.generator import LLMGenerationError
+from app.infrastructure.observability.jsonl_sink import JsonlSink
 from app.schemas.chat import ChatRequest
-from app.schemas.events import AnswerDeltaEvent, CitationsEvent, RetrievalEvent, RouteEvent
+from app.schemas.events import (
+    AnswerDeltaEvent,
+    CitationsEvent,
+    DoneEvent,
+    ErrorEvent,
+    RetrievalEvent,
+    RouteEvent,
+    sse,
+)
 from app.tests.test_route_plan_fixtures import (
     NOW,
     _FakeGoalRouting,
@@ -64,7 +75,7 @@ class _ForbiddenDocumentRuntime:
 
 
 @pytest.mark.parametrize("query", ["你好", "解释一下牛顿第一定律"])
-def test_direct_answer_calls_only_the_plain_generator(monkeypatch, query: str) -> None:
+def test_direct_answer_calls_only_the_plain_generator(monkeypatch, tmp_path, query: str) -> None:
     monkeypatch.setattr("app.application.chat_service._shared_context_tool_enabled", lambda: True)
     monkeypatch.setattr(
         "app.application.chat_service._conversation_memory_actions_enabled",
@@ -72,6 +83,7 @@ def test_direct_answer_calls_only_the_plain_generator(monkeypatch, query: str) -
     )
     generator = _CountingGenerator()
     planned = _direct_answer_plan(query)
+    sink = JsonlSink(tmp_path)
 
     events = asyncio.run(
         _collect(
@@ -82,6 +94,7 @@ def test_direct_answer_calls_only_the_plain_generator(monkeypatch, query: str) -
                 _validator(), clock=lambda: NOW
             ),
             generator=generator,
+            observability_sink=sink,
             answer_service=_ForbiddenAnswerService(),
             db_service=_ForbiddenDbService(),
             business_service=_ForbiddenBusinessService(),
@@ -109,6 +122,159 @@ def test_direct_answer_calls_only_the_plain_generator(monkeypatch, query: str) -
     assert retrieval.table_fact_hits == retrieval.vector_hits == retrieval.rerank_hits == 0
     assert citations.items == []
     assert answer == "这是一次不调用业务工具的直接回答。"
+    (record,) = sink.read_queries()
+    assert not record.retrieval_invoked and not record.execution_invoked
+
+
+class _InterruptedGenerator:
+    def __init__(self, *, emit_partial=False):
+        self.emit_partial = emit_partial
+        self.calls = 0
+
+    def stream_generate(self, *_args):
+        self.calls += 1
+        if self.emit_partial:
+            yield "synthetic permitted partial"
+        raise LLMGenerationError("MODEL_STREAM_INCOMPLETE") from RuntimeError(
+            "SYNTHETIC_PRIVATE_PROVIDER_DETAIL"
+        )
+
+
+def _enable_direct_context(monkeypatch):
+    monkeypatch.setattr("app.application.chat_service._shared_context_tool_enabled", lambda: True)
+    monkeypatch.setattr(
+        "app.application.chat_service._conversation_memory_actions_enabled",
+        lambda: True,
+    )
+
+
+def _direct_stream(request, generator, **kwargs):
+    return run_chat_stream(
+        request,
+        query_envelope=_env("request-1"),
+        route_plan_service=_FixedRoutePlanService(_direct_answer_plan(request.message)),
+        legacy_execution_intent_adapter=LegacyExecutionIntentAdapter(
+            _validator(),
+            clock=lambda: NOW,
+        ),
+        generator=generator,
+        answer_service=_ForbiddenAnswerService(),
+        db_service=_ForbiddenDbService(),
+        business_service=_ForbiddenBusinessService(),
+        **kwargs,
+    )
+
+
+@pytest.mark.parametrize("emit_partial", [False, True])
+def test_direct_stream_failure_is_typed_before_done_without_failure_text_deltas(
+    monkeypatch,
+    emit_partial,
+    caplog,
+):
+    _enable_direct_context(monkeypatch)
+    generator = _InterruptedGenerator(emit_partial=emit_partial)
+
+    async def collect():
+        return [event async for event in _direct_stream(ChatRequest(message="你好"), generator)]
+
+    events = asyncio.run(collect())
+    (error,) = [event for event in events if isinstance(event, ErrorEvent)]
+    assert generator.calls == 1
+    assert error.code == "chat_pipeline_error"
+    assert isinstance(events[-1], DoneEvent)
+    assert events.index(error) < len(events) - 1
+    assert not any(
+        isinstance(event, AnswerDeltaEvent) for event in events[events.index(error) + 1 :]
+    )
+    assert [event.content for event in events if isinstance(event, AnswerDeltaEvent)] == (
+        ["synthetic permitted partial"] if emit_partial else []
+    )
+    assert "SYNTHETIC_PRIVATE_PROVIDER_DETAIL" not in "".join(sse(event) for event in events)
+    assert "SYNTHETIC_PRIVATE_PROVIDER_DETAIL" not in caplog.text
+    records = [record for record in caplog.records if "chat pipeline failed" in record.message]
+    assert len(records) == 1
+    assert records[0].exc_info is None
+    assert "error_type=LLMGenerationError" in records[0].message
+
+
+@pytest.mark.parametrize("code", ["egress_source_denied", "network_context_changed"])
+def test_direct_generate_keeps_policy_denial_as_a_safe_error(monkeypatch, tmp_path, code):
+    _enable_direct_context(monkeypatch)
+
+    class Denied:
+        calls = 0
+
+        def generate(self, *_args):
+            self.calls += 1
+            raise EgressPolicyDenied(code)
+
+    generator = Denied()
+    sink = JsonlSink(tmp_path)
+
+    async def collect():
+        return [
+            event
+            async for event in _direct_stream(
+                ChatRequest(message="你好"), generator, observability_sink=sink
+            )
+        ]
+
+    events = asyncio.run(collect())
+    (error,) = [event for event in events if isinstance(event, ErrorEvent)]
+    assert generator.calls == 1
+    assert error.code == code
+    if code == "network_context_changed":
+        assert "回答方式或模型配置已变化" in error.message
+    assert not any(isinstance(event, AnswerDeltaEvent) for event in events)
+    assert isinstance(events[-1], DoneEvent)
+    assert events.index(error) < len(events) - 1
+    (record,) = sink.read_queries()
+    assert record.terminal_stage == "authorization"
+    assert record.disposition == "reject"
+
+
+def test_direct_stream_failure_never_persists_a_complete_assistant(tmp_path, monkeypatch):
+    from app.application.server_memory_service import ServerMemoryService
+    from app.core.config import Settings
+    from app.tests.test_server_memory_primary import _enable_memory_flags, _service
+
+    _enable_memory_flags(monkeypatch)
+    _enable_direct_context(monkeypatch)
+    sessions = _service(tmp_path)
+    sessions.create_session(session_type="qa", title="Synthetic", session_id="session-1")
+    memory = ServerMemoryService(
+        sessions,
+        Settings(server_session_memory_mode="primary", _env_file=None),
+    )
+    prepared = memory.prepare(
+        ChatRequest(
+            message="你好",
+            session_id="session-1",
+            client_correlation_id="synthetic-failed",
+            expected_session_revision=0,
+        )
+    )
+    generator = _InterruptedGenerator(emit_partial=True)
+
+    async def collect():
+        return [
+            event
+            async for event in memory.wrap_stream(
+                _direct_stream(prepared.request, generator),
+                prepared,
+                retrieval_progress_text="progress",
+            )
+        ]
+
+    events = asyncio.run(collect())
+    assert generator.calls == 1
+    assert any(isinstance(event, ErrorEvent) for event in events)
+    assert isinstance(events[-1], DoneEvent)
+    messages = sessions.list_messages("session-1")
+    assert len(messages) == 1 and messages[0].role == "user"
+    assert messages[0].delivery_status == "failed"
+    assert messages[0].error_code == "chat_pipeline_error"
+    assert not sessions.turn_state("session-1").active
 
 
 class _FixedRoutePlanService:

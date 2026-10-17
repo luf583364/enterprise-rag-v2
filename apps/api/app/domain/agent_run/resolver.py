@@ -516,12 +516,14 @@ class DeterministicResolver:
         reference_date: date,
         compact_date_range_enabled: bool = False,
         relative_time_enabled: bool = False,
+        record_range_lookup_enabled: bool = False,
     ) -> None:
         self._entity_registry = entity_registry or EmptyEntityRegistry()
         self._source_binding_registry = source_binding_registry or EmptySourceBindingRegistry()
         self._reference_date = reference_date
         self._compact_date_range_enabled = compact_date_range_enabled
         self._relative_time_enabled = relative_time_enabled
+        self._record_range_lookup_enabled = record_range_lookup_enabled
 
     def resolve(
         self,
@@ -724,6 +726,7 @@ class DeterministicResolver:
                     f"shared:time:{source.text_sha256}",
                 )
         results: list[ResolvedGoalV1] = []
+        canonical_goals = []
         for goal in candidate.goal_candidates:
             definition = goal_registry.require(goal.goal_type)
             span = goal.requirement_span
@@ -739,8 +742,21 @@ class DeterministicResolver:
                 slots.order_number or slots.express_no or slots.brand_number or slots.driver_name
             )
             if goal.goal_type == "business.order.lookup":
-                # The P6 order lookup contract requires one complete RD number.
-                identifier = slots.order_number if slots.query_type == "sales_order" else None
+                identifier = (
+                    slots.brand_number
+                    if self._record_range_lookup_enabled and slots.is_record_range
+                    else slots.order_number
+                    if slots.query_type == "sales_order"
+                    else None
+                )
+            record_range = (
+                self._record_range_lookup_enabled
+                and goal.goal_type == "business.order.lookup"
+                and slots.is_record_range
+            )
+            if record_range:
+                goal = goal.model_copy(update={"standalone_query": original})
+            canonical_goals.append(goal)
             if len(identifiers) > 1 and "business_identifier" in definition.blocking_slot_types:
                 identifier = None
                 conflicts.append("AMBIGUOUS_BUSINESS_IDENTIFIER")
@@ -785,8 +801,11 @@ class DeterministicResolver:
             if (
                 "time_scope" in definition.blocking_slot_types
                 or any(item.kind == "time" for item in goal.per_goal_constraints)
+                or record_range
             ) and not shared_time:
-                missing.extend(time.missing_slots)
+                missing.extend(
+                    "time_scope" if record_range else item for item in time.missing_slots
+                )
             if effective_time is not None:
                 slot_refs.append(
                     _slot_ref(
@@ -817,7 +836,7 @@ class DeterministicResolver:
                         if definition.domain == "business"
                         else None
                     ),
-                    record_query_type=slots.query_type,
+                    record_query_type="order_by_brand" if record_range else slots.query_type,
                     resolved_slot_refs=tuple(dict.fromkeys(slot_refs)),
                     time_scope=effective_time,
                     version_intent=version_intent,
@@ -826,7 +845,10 @@ class DeterministicResolver:
                     inherited_constraint_origins=inherited_origins,
                 )
             )
-        return ResolvedGoalsV1(candidate=candidate, goal_resolutions=tuple(results))
+        return ResolvedGoalsV1(
+            candidate=candidate.model_copy(update={"goal_candidates": tuple(canonical_goals)}),
+            goal_resolutions=tuple(results),
+        )
 
 
 def is_business_identifier_mention(mention: str, identifier: str) -> bool:

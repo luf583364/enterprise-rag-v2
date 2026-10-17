@@ -2,6 +2,8 @@
 
 from pathlib import Path
 
+import pytest
+
 from app.core import app_config, config
 from app.tests._configuration_surface_fixtures import (
     _profile,
@@ -50,3 +52,22 @@ def test_runtime_fixture_stays_default_off_and_uses_controlled_configuration():
     assert (
         app_config.get_app_config().feature_flags["resource_authorization_runtime_mode"] == "legacy"
     )
+
+
+@pytest.mark.parametrize(
+    "check_name", ["test_configuration_default_off_and_mirrors", "test_fact_partial_configuration"]
+)
+def test_subject_configuration_checks_without_private_files(monkeypatch, check_name):
+    from app.tests import test_subject_clarification
+
+    root = Path(__file__).resolve().parents[4]
+    forbidden = {root / ".env", root / "apps/api/config/application.local.yaml"}
+    original_read = Path.read_text
+
+    def guarded_read(path, *args, **kwargs):
+        if path in forbidden:
+            raise FileNotFoundError("private deployment configuration is unavailable in CI")
+        return original_read(path, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "read_text", guarded_read)
+    getattr(test_subject_clarification, check_name)(monkeypatch)

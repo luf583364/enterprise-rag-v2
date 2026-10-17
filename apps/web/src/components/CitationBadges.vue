@@ -1,209 +1,72 @@
-<script setup lang="ts">
-import { computed } from "vue";
-
-import type { CitationItem } from "@/types/events";
-import {
-  citationPreview,
-  citationSourceKey,
-  citationSourceTitle,
-  citationWebUrl,
-} from "@/utils/citationSources";
+﻿<script setup lang="ts">
+import { computed, ref } from "vue";
+import SourceCapsule, { type SourceCapsuleKind } from "@/components/SourceCapsule.vue";
+import { citationSourceTitle, citationWebUrl, groupCitationSources, type SourceCitation } from "@/utils/citationSources";
 
 const props = defineProps<{
-  citations: CitationItem[];
+  citations: SourceCitation[];
+  dataAsOf?: string | null;
+  periodLabel?: string | null;
+  metricLabels?: string[];
+  limit?: number;
 }>();
-
 const emit = defineEmits<{
-  openSource: [citation: CitationItem];
-  previewSource: [citation: CitationItem | null];
+  openSource: [citation: SourceCitation];
+  previewSource: [citation: SourceCitation | null];
 }>();
-
-const MAX_VISIBLE_PAGES = 4;
-
-interface CitationSourceGroup {
-  key: string;
-  title: string;
-  count: number;
-  first: CitationItem;
-  pages: number[];
-  pagesLabel: string;
-  pagesTitle: string;
-  preview: string;
-  url: string | null;
+const expanded = ref(false);
+function kindFor(citation: SourceCitation): SourceCapsuleKind {
+  if (["analytics", "analytics_snapshot", "db_row"].includes(citation.source_type)) return "data";
+  if (citation.source_type === "public_web") return "web";
+  const extension = "file_name" in citation ? citation.file_name?.split(".").pop()?.toLowerCase() : "";
+  if (extension === "pdf") return "pdf";
+  if (["doc", "docx"].includes(extension ?? "")) return "word";
+  if (["xls", "xlsx", "csv"].includes(extension ?? "")) return "sheet";
+  if (["png", "jpg", "jpeg", "gif", "webp", "bmp"].includes(extension ?? "")) return "image";
+  return "document";
 }
-
-const sourceGroups = computed<CitationSourceGroup[]>(() => {
-  const groups = new Map<string, { key: string; title: string; count: number; first: CitationItem; pages: number[] }>();
-  for (const item of props.citations) {
-    const key = citationSourceKey(item);
-    const existing = groups.get(key);
-    if (existing) {
-      existing.count += 1;
-      addPage(existing.pages, item.page);
-      continue;
-    }
-    const pages: number[] = [];
-    addPage(pages, item.page);
-    groups.set(key, { key, title: citationSourceTitle(item), count: 1, first: item, pages });
-  }
-  return [...groups.values()].map((group) => ({
-    ...group,
-    pagesLabel: formatPages(group.pages, MAX_VISIBLE_PAGES),
-    pagesTitle: group.pages.map((page) => `p.${page}`).join(" / "),
-    preview: citationPreview(group.first),
-    url: citationWebUrl(group.first),
-  }));
+const capsules = computed(() => {
+  const businessDescription = [props.periodLabel, props.dataAsOf ? `数据截止：${props.dataAsOf}` : ""].filter(Boolean).join(" · ");
+  const sources = groupCitationSources(props.citations).map(group => {
+    const citation = group.items[0];
+    const kind = kindFor(citation);
+    const url = citationWebUrl(citation);
+    const pages = [...new Set(group.items.flatMap(item => "page" in item && item.page ? [item.page] : []))];
+    const label = kind === "data"
+      ? ("source_label_key" in citation ? citationSourceTitle(citation) : citation.source_type === "analytics_snapshot" ? "已验证分析数据" : "业务数据")
+      : group.title;
+    const description = kind === "web" ? (url ? new URL(url).hostname : "网页链接不可用")
+      : kind === "data" ? businessDescription
+      : [pages.length ? `第 ${pages.join('、')} 页` : "", `${group.items.length} 条引用`].filter(Boolean).join(" · ");
+    return { key: group.key, label, kind, description, url, citation, disabled: kind === "web" && !url };
+  });
+  if (!sources.some(source => source.kind === "data")) return sources;
+  return [...sources, ...[...new Set(props.metricLabels ?? [])].map(label => ({
+    key: `metric:${label}`, label, kind: "metric" as const, description: businessDescription,
+    url: null, citation: null, disabled: false,
+  }))];
 });
-
-function addPage(pages: number[], page?: number | null): void {
-  if (page && !pages.includes(page)) {
-    pages.push(page);
-  }
-}
-
-function formatPages(pages: number[], limit: number): string {
-  if (!pages.length) {
-    return "";
-  }
-  const visible = pages
-    .slice(0, limit)
-    .map((page) => `p.${page}`)
-    .join(" / ");
-  const remaining = pages.length - limit;
-  return remaining > 0 ? `${visible} 等${pages.length}页` : visible;
-}
-
+const visibleLimit = computed(() => props.limit ?? 2);
+const visible = computed(() => expanded.value ? capsules.value : capsules.value.slice(0, visibleLimit.value));
 </script>
 
 <template>
-  <div v-if="sourceGroups.length" class="citation-badges" aria-label="引用来源">
-    <span class="citation-badges__count">{{ citations.length }} 条引用</span>
-    <template v-for="group in sourceGroups" :key="group.key">
-      <article v-if="group.first.source_type === 'public_web'" class="citation-badges__item citation-badges__web">
-        <span>{{ group.title }}</span>
-        <small v-if="group.preview">{{ group.preview }}</small>
-        <a v-if="group.url" :href="group.url" target="_blank" rel="noopener noreferrer">打开网页</a>
-        <strong>{{ group.count }}</strong>
-      </article>
-      <button
-        v-else
-        type="button"
-        class="citation-badges__item"
-        :title="group.pagesTitle ? `${group.title} · ${group.pagesTitle}` : group.title"
-        @click="emit('openSource', group.first)"
-        @mouseenter="emit('previewSource', group.first)"
-        @mouseleave="emit('previewSource', null)"
-        @focus="emit('previewSource', group.first)"
-        @blur="emit('previewSource', null)"
-      >
-        <span>{{ group.title }}</span>
-        <small v-if="group.pagesLabel">{{ group.pagesLabel }}</small>
-        <strong>{{ group.count }}</strong>
-      </button>
-    </template>
+  <div v-if="capsules.length" class="citation-badges" aria-label="引用来源">
+    <SourceCapsule
+      v-for="item in visible" :key="item.key" :label="item.label" :kind="item.kind"
+      :description="item.description" :href="item.url" :disabled="item.disabled"
+      @activate="item.citation && emit('openSource', item.citation)"
+      @preview="emit('previewSource', $event ? item.citation : null)"
+    />
+    <SourceCapsule
+      v-if="capsules.length > visibleLimit" :label="expanded ? '收起' : `+${capsules.length - visibleLimit}`"
+      class="capsule-toggle" :class="{ 'is-expanded': expanded }"
+      :description="expanded ? '收起其余来源与依据' : '展开其余来源与依据'" :aria-expanded="expanded"
+      @activate="expanded = !expanded"
+    />
   </div>
 </template>
 
 <style scoped>
-.citation-badges {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.45rem;
-  margin-top: 0.65rem;
-  animation: citation-reveal 150ms ease-out 110ms both;
-}
-
-.citation-badges__count,
-.citation-badges__item {
-  display: inline-flex;
-  align-items: center;
-  min-height: 1.5rem;
-  border: 1px solid var(--c-border);
-  border-radius: 8px;
-  background: var(--c-surface-soft);
-  color: var(--c-text-sub);
-  padding: 0 0.55rem;
-  font-size: 0.74rem;
-  line-height: 1;
-}
-
-.citation-badges__web {
-  cursor: default;
-}
-
-.citation-badges__web small {
-  max-width: 16rem;
-}
-
-.citation-badges__web a {
-  flex: none;
-  color: var(--c-brand-link);
-  font-weight: 750;
-}
-
-.citation-badges__count {
-  border-color: var(--c-brand);
-  background: var(--c-brand);
-  color: var(--c-on-brand);
-}
-
-.citation-badges__item {
-  max-width: min(100%, 17rem);
-  gap: 0.38rem;
-  cursor: pointer;
-  transition: border-color 0.16s ease, background 0.16s ease, color 0.16s ease;
-}
-
-.citation-badges__item:hover {
-  border-color: rgba(var(--c-brand-rgb), 0.36);
-  background: var(--c-brand-soft);
-  color: var(--c-brand-link);
-}
-
-.citation-badges__item span {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.citation-badges__item small {
-  flex: none;
-  max-width: 8.5rem;
-  overflow: hidden;
-  color: var(--c-text-muted);
-  font-size: 0.68rem;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-
-.citation-badges__item strong {
-  display: inline-flex;
-  flex: none;
-  align-items: center;
-  justify-content: center;
-  min-width: 1.1rem;
-  height: 1.1rem;
-  border-radius: 999px;
-  background: var(--c-brand-soft);
-  color: var(--c-brand-link);
-  font-size: 0.68rem;
-}
-
-@keyframes citation-reveal {
-  from {
-    opacity: 0;
-    transform: translateY(3px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .citation-badges {
-    animation: none;
-  }
-}
+.citation-badges { display: flex; align-items: center; flex-wrap: wrap; gap: 7px; min-width: 0; margin-top: 9px; }
 </style>

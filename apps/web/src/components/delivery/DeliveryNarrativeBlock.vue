@@ -72,7 +72,10 @@ const displayFindings = computed(() =>
       if (parseInlineMarkdown(item.text).some((token) => token.type !== "text")) parts.lead = "";
       parts.body = item.text.slice(parts.lead.length);
     }
-    return { ...item, index: index + (props.findingStart ?? 1), ...parts };
+    const collapsible = props.documentMode && item.statement_kind !== "recommendation"
+      && Boolean(parts.lead) && hasOutline(parts.body)
+      && (parts.body.length > 240 || parts.body.split("\n").length > 4);
+    return { ...item, index: index + (props.findingStart ?? 1), ...parts, collapsible };
   }),
 );
 const groupedActions = computed(() => !props.actionGroup && props.documentMode && isActionList.value && displayFindings.value.every((item) => item.lead && hasOutline(item.body)));
@@ -105,6 +108,7 @@ const hasVisibleContent = computed(
       'is-limitation': limitations,
       'is-refusal': refusal,
       'is-document': documentMode,
+      'is-conclusion': isConclusion,
     }"
     :aria-labelledby="continuation ? undefined : `${block.block_id}-title`"
   >
@@ -130,14 +134,15 @@ const hasVisibleContent = computed(
       <component :is="groupedActions ? 'ul' : 'ol'" :start="groupedActions ? undefined : findingStart || 1" class="finding-list" :class="{ 'is-action-list': isActionList, 'is-grouped': groupedActions }">
         <li v-for="item in displayFindings" :key="item.finding_id">
           <span v-if="!groupedActions" class="item-index">{{ item.index }}.</span>
-          <div class="finding-copy">
-            <strong v-if="item.lead" v-text="item.lead" />
+          <component :is="item.collapsible ? 'details' : 'div'" class="finding-copy" :class="{ 'finding-details': item.collapsible }">
+            <summary v-if="item.collapsible">{{ item.lead }}<span>查看条款</span></summary>
+            <strong v-else-if="item.lead" v-text="item.lead" />
             <SafeMarkdownContent v-if="documentMode && hasOutline(item.body)" :content="item.body" :allow-tables="false" />
             <SafeInlineText
               v-else-if="documentMode"
               :text="item.body"
             /><template v-else> {{ item.body }}</template>
-          </div>
+          </component>
         </li>
       </component>
     </template>
@@ -216,18 +221,16 @@ header > span {
   margin: 0 0 5px;
   color: var(--c-brand);
   font-size: 11px;
-  font-weight: 800;
-  letter-spacing: 0.08em;
+  font-weight: 400;
 }
 
 h2 {
   margin: 0 0 12px;
-  border-bottom: 1px solid var(--c-border);
-  border-left: 3px solid var(--c-brand);
-  padding: 0 0 9px 10px;
+  padding: 0;
   color: var(--c-text);
-  font-size: clamp(17px, 1.6vw, 21px);
-  line-height: 1.35;
+  font-size: 19px;
+  font-weight: 600;
+  line-height: 1.45;
 }
 
 .narrative-block > .eyebrow + h2,
@@ -236,9 +239,10 @@ h2 {
 }
 
 .summary-copy {
+  max-width: 75ch;
   margin: 12px 0 0;
   color: var(--c-text);
-  font-size: 14px;
+  font-size: 15px;
   line-height: 1.8;
   overflow-wrap: anywhere;
   white-space: pre-wrap;
@@ -326,8 +330,9 @@ h2 {
 .is-document h2,
 .is-document header h2 {
   margin: 0 0 var(--sp-3);
-  padding: 0 0 var(--sp-2) var(--sp-3);
-  font-size: 18px;
+  padding: 0 0 10px;
+  border-left: 0;
+  font-size: 16px;
   line-height: 1.5;
 }
 
@@ -343,9 +348,12 @@ h2 {
   white-space: pre-wrap;
 }
 
-.is-document .is-conclusion-copy {
-  font-weight: 400;
-}
+.is-document.is-conclusion h2 { border: 0; font-size: 21px; letter-spacing: -0.025em; }
+.is-document .is-conclusion-copy { font-size: 16px; font-weight: 600; line-height: 1.85; }
+.is-document .finding-list.is-grouped { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; }
+.is-document .finding-list.is-grouped > li + li { margin-top: 0; }
+.is-document h3 { margin: 12px 0; font-size: 14px; }
+@media (max-width: 720px) { .is-document .finding-list.is-grouped { grid-template-columns: 1fr; } }
 
 .is-document .finding-list,
 .is-document .limitation-list,
@@ -369,6 +377,10 @@ h2 {
   margin-top: 8px;
   white-space: normal;
 }
+.finding-details summary { cursor: pointer; font-weight: 700; }
+.finding-details summary span { margin-left: 12px; font-size: 12px; font-weight: 400; color: var(--c-text-sub); }
+.finding-details summary:focus-visible { outline: 2px solid var(--c-brand); outline-offset: 4px; }
+.finding-details[open] summary { margin-bottom: 12px; }
 .finding-list.is-grouped > li {
   display: block;
 }

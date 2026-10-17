@@ -4,7 +4,8 @@ from __future__ import annotations
 
 import re
 import secrets
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Iterator, Mapping
+from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import Literal, Protocol, TypeVar, cast
@@ -30,6 +31,8 @@ from app.domain.query_routing.continuation_context import (
     current_continuation_packet,
 )
 from app.domain.db.slots import extract_slots
+from app.domain.observability.sink import observe_stage
+from app.domain.query_routing.route_plan_validator import RoutePlanValidationError
 from app.domain.query_routing.pending_state import (
     PendingGoalStateV1,
     PendingUnmappedRequirementV1,
@@ -49,6 +52,13 @@ from app.domain.query_routing.pending_state import (
 from app.domain.query_routing.query_envelope import QueryEnvelope
 from app.domain.query_routing.route_plan import AuthorizedScopeGrantRef, RoutePlanV3, ScopeIntent
 from app.domain.query_routing.scope_grant import AuthorizedScopeGrantV3
+from app.domain.query_routing.pending_state import PendingRouteStateV6
+from app.domain.query_routing.subject_continuation import (
+    SubjectRoutingContextV1,
+    SubjectSelectionProofV1,
+)
+from app.domain.query_routing.route_plan import SubjectChoiceViewV1
+from app.domain.query_routing.route_plan import ClarificationRequest
 
 from app.application.authorized_scope_service import (
     AuthorizedScopeService,
@@ -59,6 +69,7 @@ from app.application.authorized_scope_service import (
     GoalDocumentSubjectRevalidationV1,
     GoalDocumentSubjectReplyPreflightV1,
     GoalDocumentSubjectFinalAuthorizationV1,
+    MultiGoalAuthorizationUnavailable,
     MultiGoalDocumentClarificationRequired,
     MultiGoalDocumentClarificationRequiredV2,
     MultiGoalDocumentSubjectClarificationRequiredV1,
@@ -106,6 +117,36 @@ _SAFE_QUESTIONS = {
 }
 _GENERIC_SAFE_QUESTION = "请补充完成本次请求所需的关键信息。"
 _DocumentStateT = TypeVar("_DocumentStateT", bound=PendingRouteStateV3)
+
+
+@contextmanager
+def _observe_clarification(step: str) -> Iterator[None]:
+    """Keep failure location and category, never exception text, values or locals."""
+    with observe_stage("routing.clarification", step=step) as attributes:
+        try:
+            yield
+        except Exception as exc:
+            attributes["error_type"] = type(exc).__name__
+            attributes["reason_code"] = (
+                exc.code
+                if isinstance(exc, RoutePlanValidationError)
+                else "CLARIFICATION_PENDING_UNAVAILABLE"
+                if isinstance(exc, PendingRouteStateUnavailable)
+                else "CLARIFICATION_AUTHORIZATION_UNAVAILABLE"
+                if isinstance(exc, MultiGoalAuthorizationUnavailable)
+                else "CLARIFICATION_CONTRACT_INVALID"
+                if isinstance(exc, ValidationError)
+                else "CLARIFICATION_INTERNAL_ERROR"
+            )
+            traceback = exc.__traceback__
+            while traceback is not None:
+                frame = traceback.tb_frame
+                module = frame.f_globals.get("__name__", "")
+                if module.startswith("app."):
+                    attributes["error_site"] = f"{module}.{frame.f_code.co_name}"
+                    attributes["error_line"] = traceback.tb_lineno
+                traceback = traceback.tb_next
+            raise
 
 
 @dataclass(frozen=True, slots=True)
@@ -158,11 +199,26 @@ def slot_clarification_target(state: PendingRouteStateV2) -> PendingGoalStateV1:
     return next(item for item in state.goal_states if item.status == "needs_clarification")
 
 
-def goal_slot_question(state: PendingRouteStateV2) -> str:
+def goal_slot_question(state: PendingRouteStateV2, *, time_reply: str | None = None) -> str:
     target = slot_clarification_target(state)
-    return (
-        f"第 {target.ordinal} 项：{clarification_focus(target.missing_requirements).safe_question}"
-    )
+    focus = clarification_focus(target.missing_requirements)
+    if target.goal_type == "business.order.lookup" and focus.requirement in {
+        "time_scope",
+        "time_range",
+    }:
+        if time_reply is not None:
+            from app.domain.analytics.time_model import incomplete_month_expression
+
+            if incomplete_month_expression(time_reply) is not None:
+                return f"第 {target.ordinal} 项：已收到月份，还缺年份。请补充年份（如2025年），或提供完整年月。将按订单/销售日期筛选。"
+        return f"第 {target.ordinal} 项：请补充包含年份的订单/销售日期或时间范围（如2025年7月）。"
+    if target.goal_type == "business.order.lookup" and focus.requirement == "business_identifier":
+        return (
+            f"第 {target.ordinal} 项：当前逐目标订单查询仅支持完整 RD 订单号；"
+            "牌号、运单号和司机姓名不能替代订单号。"
+            "如需查询具体订单，请补充完整 RD 订单号。"
+        )
+    return f"第 {target.ordinal} 项：{focus.safe_question}"
 
 
 def document_subject_question_v5(state: PendingRouteStateV5) -> str:
@@ -193,6 +249,15 @@ class MultiGoalClarificationTransition:
     document_decision: (
         GoalDocumentAuthorizationDecisionV1 | GoalDocumentAuthorizationDecisionV2 | None
     ) = None
+    subject_selection: SubjectSelectionProofV1 | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class SubjectReplyResolution:
+    state: PendingRouteStateV6
+    context: SubjectRoutingContextV1
+    action: Literal["selected", "clarify", "new_question"]
+    labels: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True, slots=True)
@@ -282,6 +347,221 @@ class RouteClarificationService:
         self._token_factory = token_factory or (lambda: secrets.token_urlsafe(32))
         self._state_id_factory = state_id_factory or (lambda: f"pending:{secrets.token_hex(16)}")
 
+    def open_subject(
+        self, context: SubjectRoutingContextV1, *, now: datetime
+    ) -> ClarificationRequest:
+        if not isinstance(self._store, OriginalGoalContextStore):
+            raise PendingRouteStateUnavailable("encrypted subject context unavailable")
+        original, proof = context.original, context.evidence
+        envelope = original.query_envelope
+        goals = []
+        blocked = set()
+        for item in _resolved_goal_states(
+            original.resolved_goals, original.goal_ids, original.requirement_ids
+        ):
+            missing = (
+                ("subject_identity",)
+                if item.goal_id == proof.goal_id
+                else item.missing_requirements
+            )
+            status = (
+                "needs_clarification"
+                if missing
+                else "blocked"
+                if blocked.intersection(item.depends_on_goal_ids)
+                else "ready"
+            )
+            if status != "ready":
+                blocked.add(item.goal_id)
+            goals.append(
+                item.model_copy(update={"status": status, "missing_requirements": missing})
+            )
+        token = self._token_factory()
+        state = PendingRouteStateV6(
+            pending_state_id=self._state_id_factory(),
+            actor_id=proof.actor_id,
+            conversation_session_id=proof.session_id,
+            original_request_id=proof.request_id,
+            original_trace_id=envelope.request_context.trace_id,
+            current_request_id=proof.request_id,
+            current_trace_id=envelope.request_context.trace_id,
+            route_plan_id=context.route.route_plan_id,
+            route_plan_revision=1,
+            missing_requirements=_missing_union(tuple(goals)),
+            scope_intent=context.route.scope.scope_intent,
+            attempt=1,
+            max_attempts=self._max_attempts,
+            resume_token_hash=hash_resume_token(token),
+            created_at=now,
+            expires_at=min(proof.expires_at, now + timedelta(seconds=self._ttl_seconds)),
+            query_envelope_hash=canonical_sha256(envelope),
+            auth_session_id=envelope.actor_context.auth_session_id,
+            identity_version=envelope.actor_context.identity_version,
+            actor_role=envelope.actor_context.role,
+            authorization_revision=envelope.actor_context.authorization_revision,
+            authorization_grant_hash=context.ceiling.grant_hash,
+            goal_states=tuple(goals),
+            goal_registry_version=context.ceiling.goal_registry_version,
+            unmapped_requirements=_unmapped_requirement_refs(original.resolved_goals),
+            subject_context_hash=canonical_sha256(context),
+            subject_proof_hash=proof.proof_hash,
+            clarification_target_goal_id=proof.goal_id,
+            clarification_target_subject_id=proof.subject_id,
+            **{
+                name: getattr(envelope.runtime_snapshot, name)
+                for name in (
+                    "release_id",
+                    "configuration_version",
+                    "capability_registry_version",
+                    "standard_business_model_version",
+                    "source_binding_version",
+                    "data_profile_version",
+                )
+            },
+        )
+        self._store.create_with_original_context(state, context)
+        return self._subject_question(state, context, token)
+
+    @staticmethod
+    def _subject_question(
+        state: PendingRouteStateV6, context: SubjectRoutingContextV1, token: str
+    ) -> ClarificationRequest:
+        proof = context.evidence
+        view = SubjectChoiceViewV1(
+            question="你指的是哪个主体？请选择，或补充完整公司名称。"
+            if proof.sources
+            else "请补充完整公司或主体名称，以继续原来的查询。",
+            options=tuple(s.option for s in proof.sources),
+            all_option_id="all" if len(proof.sources) > 1 else None,
+        )
+        return ClarificationRequest(
+            clarification_id=state.pending_state_id,
+            pending_route_state_ref=state.pending_state_id,
+            missing_requirements=state.missing_requirements,
+            safe_question=view.question,
+            attempt=state.attempt,
+            max_attempts=state.max_attempts,
+            expires_at=state.expires_at,
+            resume_token=token,
+            subject_choice=view,
+        )
+
+    def subject_context(
+        self,
+        *,
+        envelope: QueryEnvelope,
+        continuation: PendingRouteResume,
+        registry: Callable[[], GoalRegistry],
+        now: datetime,
+        enabled: bool,
+    ) -> tuple[PendingRouteStateV6, SubjectRoutingContextV1] | None:
+        """Read and validate the existing intent before ordinary history selection."""
+        state = self._store.find_open(
+            actor_id=envelope.actor_context.actor_id,
+            session_id=envelope.conversation_context.conversation_session_id,
+            now=now,
+        )
+        if type(state) is not PendingRouteStateV6:
+            return None
+        if state.pending_state_id != continuation.pending_route_state_id or not state.token_matches(
+            continuation.resume_token
+        ):
+            raise PendingRouteStateUnavailable("subject choice expired or unavailable")
+        if not enabled:
+            raise PendingRouteStateUnavailable("SUBJECT_CLARIFICATION_DISABLED")
+        _require_goal_resume_context(state, envelope, registry())
+        context = self._store.read_original_context_for_resume(state, now=now)
+        if not isinstance(context, SubjectRoutingContextV1):
+            raise PendingRouteStateUnavailable("subject context unavailable")
+        old_network = getattr(context.original.query_envelope, "network_context", None)
+        new_network = getattr(envelope, "network_context", None)
+        if (
+            (old_network is None) != (new_network is None)
+            or old_network
+            and (
+                old_network.model_dump(exclude={"request_id", "trace_id"})
+                != new_network.model_dump(exclude={"request_id", "trace_id"})
+            )
+        ):
+            raise PendingRouteStateUnavailable("subject network binding changed")
+        return state, context
+
+    def select_subject(
+        self,
+        *,
+        envelope: QueryEnvelope,
+        packet: ContextPacket,
+        continuation: PendingRouteResume,
+        registry: Callable[[], GoalRegistry],
+        now: datetime,
+        enabled: bool,
+    ) -> SubjectReplyResolution | None:
+        pending = self.subject_context(
+            envelope=envelope,
+            continuation=continuation,
+            registry=registry,
+            now=now,
+            enabled=enabled,
+        )
+        if pending is None:
+            return None
+        state, context = pending
+        labels = {s.option.option_id: s.option.label for s in context.evidence.sources}
+        reply = envelope.query_input.raw_query.strip()
+        option = continuation.selected_option_id
+        if option == "all" or option is None and reply in {"都看一下", "分别回答"}:
+            if len(labels) < 2:
+                raise PendingRouteStateUnavailable("multiple verified choices unavailable")
+            selected = tuple(labels.values())
+        elif option is not None:
+            if option not in labels:
+                raise PendingRouteStateUnavailable("unknown subject option")
+            selected = (labels[option],)
+        elif reply in labels.values() or (
+            packet.query_plan.conversation_action in {"clarify", "continue_topic"}
+            and re.fullmatch(r"[^\n？?。!！]{2,240}(?:有限公司|有限责任公司|集团公司)", reply)
+        ):
+            selected = (reply,)
+        else:
+            if (
+                packet.query_plan.conversation_action in {"clarify", "continue_topic"}
+                or packet.query_plan.relation_type == "ambiguous"
+            ):
+                return SubjectReplyResolution(state, context, "clarify")
+            # A different question is routed independently; it never inherits this intent.
+            self.consume_subject(state, now=now)
+            return SubjectReplyResolution(state, context, "new_question")
+        return SubjectReplyResolution(state, context, "selected", selected)
+
+    def repeat_subject(
+        self, resolution: SubjectReplyResolution, *, envelope: QueryEnvelope, now: datetime
+    ) -> ClarificationRequest:
+        state = resolution.state
+        if state.attempt >= state.max_attempts:
+            self.consume_subject(state, now=now)
+            raise PendingRouteStateUnavailable("SUBJECT_CLARIFICATION_ATTEMPTS_EXHAUSTED")
+        token = self._token_factory()
+        successor = PendingRouteStateV6.model_validate(
+            state.model_copy(
+                update={
+                    "pending_state_id": self._state_id_factory(),
+                    "previous_pending_state_id": state.pending_state_id,
+                    "route_plan_revision": state.route_plan_revision + 1,
+                    "attempt": state.attempt + 1,
+                    "resume_token_hash": hash_resume_token(token),
+                    "current_request_id": envelope.request_context.request_id,
+                    "current_trace_id": envelope.request_context.trace_id,
+                }
+            ).model_dump()
+        )
+        self._store.supersede(state, successor, expected_state_hash=state.state_hash)
+        return self._subject_question(successor, resolution.context, token)
+
+    def consume_subject(self, state: PendingRouteStateV6, *, now: datetime):
+        self._store.mark_terminal(
+            state, status="closed", expected_state_hash=state.state_hash, closed_at=now
+        )
+
     def open(
         self,
         *,
@@ -320,6 +600,7 @@ class RouteClarificationService:
         self._store.create(state)
         return IssuedPendingRouteState(state=state, resume_token=token)
 
+    @_observe_clarification("slots.open")
     def open_goals(
         self,
         *,
@@ -403,13 +684,14 @@ class RouteClarificationService:
         if capture_original_context:
             if not isinstance(self._store, OriginalGoalContextStore):
                 raise PendingRouteStateUnavailable("trusted slot context store unavailable")
-            source = OriginalGoalRoutingContextV1.capture(
-                envelope=envelope,
-                packet=packet,
-                resolved=resolved,
-                goal_ids=goal_ids,
-                requirement_ids=requirement_ids,
-            )
+            with _observe_clarification("slots.capture_original"):
+                source = OriginalGoalRoutingContextV1.capture(
+                    envelope=envelope,
+                    packet=packet,
+                    resolved=resolved,
+                    goal_ids=goal_ids,
+                    requirement_ids=requirement_ids,
+                )
             state = state.model_copy(
                 update={
                     "expires_at": min(
@@ -431,18 +713,21 @@ class RouteClarificationService:
             document_decision=document_decision,
         )
         if validate_transition is not None:
-            validate_transition(transition)
+            with _observe_clarification("slots.validate_plan"):
+                validate_transition(transition)
         if capture_original_context:
-            self._store.create_with_original_context(
-                state,
-                GoalSlotRoutingContextV1(
-                    original=source,
-                    current=source,
-                    scope_ceiling=grant.goal_grants,
-                ),
-            )
+            with _observe_clarification("slots.persist"):
+                self._store.create_with_original_context(
+                    state,
+                    GoalSlotRoutingContextV1(
+                        original=source,
+                        current=source,
+                        scope_ceiling=grant.goal_grants,
+                    ),
+                )
         else:
-            self._store.create(state)
+            with _observe_clarification("slots.persist"):
+                self._store.create(state)
         return transition
 
     def open_document_identity_goals(
@@ -481,6 +766,7 @@ class RouteClarificationService:
             state_version=3,
         )
 
+    @_observe_clarification("documents.open")
     def open_document_identity_goals_v4(
         self,
         *,
@@ -519,6 +805,7 @@ class RouteClarificationService:
             capture_original_context=capture_original_context,
         )
 
+    @_observe_clarification("document_subjects.open")
     def open_document_subjects_v5(
         self,
         *,
@@ -1734,6 +2021,7 @@ class RouteClarificationService:
             raise PendingRouteStateUnavailable("pending state unavailable")
         return cast(_DocumentStateT, state)
 
+    @_observe_clarification("slots.advance")
     def advance_goals(
         self,
         *,
@@ -1963,7 +2251,7 @@ class RouteClarificationService:
                 raise PendingRouteStateUnavailable("pending state unavailable")
             return None
         if continuation is None and (
-            type(state) in {PendingRouteStateV4, PendingRouteStateV5}
+            type(state) in {PendingRouteStateV4, PendingRouteStateV5, PendingRouteStateV6}
             or (replace_multi_goal_pending and type(state) is PendingRouteStateV2)
         ):
             # Rollback may disable the new entry while a V4 chain is open.

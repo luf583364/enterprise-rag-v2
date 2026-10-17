@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from "vue";
-import { Building2, Check, KeyRound, Pencil, Plus, Power, RefreshCw, Search, ShieldCheck, UserRound, X } from "@lucide/vue";
+import { Building2, Check, KeyRound, Pencil, Plus, Power, Search, ShieldCheck, X } from "@lucide/vue";
 import { useRouter } from "vue-router";
 
 import { identityApi, IdentityApiError } from "@/api/identity";
@@ -8,6 +8,7 @@ import AppDatePicker from "@/components/ui/AppDatePicker.vue";
 import AppActionMenu from "@/components/ui/AppActionMenu.vue";
 import type { ActionMenuItem } from "@/components/ui/AppActionMenu.vue";
 import RoleBadgeList from "@/modules/console/components/authorization/RoleBadgeList.vue";
+import ConsoleRefreshButton from "@/modules/console/components/ConsoleRefreshButton.vue";
 import { useAuthStore } from "@/stores/auth";
 import type { AuthorizationRoleReference } from "@/types/authorization";
 import type {
@@ -622,28 +623,31 @@ function messageFor(caught: unknown): string { return caught instanceof Identity
 <template>
   <section class="user-page">
     <header class="page-head">
-      <div><p class="eyebrow">IDENTITY & ACCESS</p><h1>人员管理</h1><p>维护人员档案、角色与账号状态。</p></div>
+      <div><p class="breadcrumb">组织与权限 / 人员管理</p><h1>人员管理</h1><p>维护人员档案、角色与账号状态。</p></div>
       <div class="head-actions">
         <button v-if="canReadDepartments" class="ghost" type="button" @click="openDepartmentManager"><Building2 :size="16" />部门目录</button>
         <button v-if="auth.hasCapability('identity.user.create')" class="primary" type="button" @click="openCreate"><Plus :size="16" />新增人员</button>
       </div>
     </header>
 
-    <p class="access-hint"><ShieldCheck :size="16" aria-hidden="true" />操作范围以当前权限为准；部门归属不等于资源访问授权。</p>
-
-    <div class="metrics">
-      <article><UserRound :size="18" /><div><span>全部人员</span><strong>{{ allCount }}</strong></div></article>
-      <article><Check :size="18" /><div><span>启用账号</span><strong>{{ activeCount }}</strong></div></article>
-      <article><ShieldCheck :size="18" /><div><span>管理员</span><strong>{{ adminCount }}</strong></div></article>
-      <article :class="{ warning: lockedCount > 0 }"><KeyRound :size="18" /><div><span>临时锁定</span><strong>{{ lockedCount }}</strong></div></article>
-    </div>
-
     <p v-if="notice" class="notice"><Check :size="15" />{{ notice }}<button type="button" @click="notice = ''"><X :size="14" /></button></p>
     <p v-if="error" class="error" role="alert">{{ error }}<button type="button" @click="error = ''"><X :size="14" /></button></p>
 
-    <section class="directory">
-      <header class="toolbar">
-        <label class="search"><Search :size="16" /><input v-model="searchText" placeholder="搜索姓名、账号、部门或邮箱"></label>
+    <section class="directory" aria-labelledby="personnel-directory-title">
+      <header class="directory-head">
+        <div class="directory-summary">
+          <h2 id="personnel-directory-title">人员目录</h2>
+          <span class="total-count" title="全部人员（含归档）">共 {{ allCount }} 人</span>
+          <dl class="directory-stats" aria-label="人员统计">
+            <div><dt><i class="active-dot" aria-hidden="true" />使用中</dt><dd>{{ activeCount }}</dd></div>
+            <div><dt><ShieldCheck :size="15" aria-hidden="true" />管理员</dt><dd>{{ adminCount }}</dd></div>
+            <div :class="{ warning: lockedCount > 0 }"><dt><KeyRound :size="15" aria-hidden="true" />临时锁定</dt><dd>{{ lockedCount }}</dd></div>
+          </dl>
+        </div>
+        <ConsoleRefreshButton :loading="loading" @refresh="loadUsers" />
+      </header>
+      <div class="toolbar" role="search" aria-label="筛选人员">
+        <label class="search"><Search :size="16" aria-hidden="true" /><input v-model="searchText" type="search" aria-label="搜索人员" placeholder="搜索姓名、账号、部门或邮箱"></label>
         <AppSelect
           v-model="statusFilter"
           :options="[
@@ -655,12 +659,12 @@ function messageFor(caught: unknown): string { return caught instanceof Identity
           size="small"
           aria-label="用户状态"
         />
-        <button class="refresh" type="button" :disabled="loading" @click="loadUsers"><RefreshCw :size="15" :class="{ spin: loading }" />刷新</button>
-      </header>
+      </div>
 
       <div class="table-wrap">
-        <table>
-          <thead><tr><th><span class="person-header-label">人员</span></th><th><span class="role-header-label">角色</span></th><th>部门 / 邮箱</th><th>状态</th><th>最近登录</th><th class="actions">操作</th></tr></thead>
+        <table aria-label="人员目录" :aria-busy="loading">
+          <colgroup><col class="person-col"><col class="roles-col"><col class="department-col"><col class="email-col"><col class="status-col"><col class="login-col"><col class="actions-col"></colgroup>
+          <thead><tr><th scope="col">人员</th><th scope="col">角色</th><th scope="col">主部门</th><th scope="col">邮箱</th><th scope="col">账号状态</th><th scope="col">最近登录</th><th scope="col" class="actions">操作</th></tr></thead>
           <tbody>
             <tr v-for="user in users" :key="user.user_id">
               <td><div class="person"><span class="avatar">{{ (user.display_name || user.username).slice(0, 1).toUpperCase() }}</span><span><strong>{{ user.display_name }}</strong><small>@{{ user.username }}</small></span></div></td>
@@ -669,16 +673,15 @@ function messageFor(caught: unknown): string { return caught instanceof Identity
                 <div v-if="user.primary_department" class="secondary department-cell">
                   <span>{{ user.primary_department.display_name }}</span>
                   <small>{{ user.primary_department.department_code }} · {{ departmentStatusLabels[user.primary_department.status] }}</small>
-                  <em>{{ user.email || "未设置邮箱" }}</em>
                 </div>
                 <div v-else class="secondary department-cell unassigned">
                   <span>未分配</span>
-                  <small>暂无主部门</small>
-                  <em>{{ user.email || "未设置邮箱" }}</em>
+                  <small>—</small>
                 </div>
               </td>
+              <td class="email-cell" :class="{ muted: !user.email }">{{ user.email || "未设置" }}</td>
               <td><span class="status" :class="user.status.toLocaleLowerCase()" :data-locked="isLocked(user) || undefined"><i />{{ isLocked(user) && user.status === 'ACTIVE' ? "已锁定" : statusLabels[user.status] }}</span><small v-if="user.must_change_password" class="password-flag">待修改初始密码</small></td>
-              <td>{{ formatDate(user.last_login_at) }}</td>
+              <td><time v-if="user.last_login_at" class="last-login" :datetime="user.last_login_at"><span>{{ new Date(user.last_login_at).toLocaleDateString('zh-CN', { dateStyle: 'medium' }) }}</span><small>{{ new Date(user.last_login_at).toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' }) }}</small></time><span v-else class="muted">尚未登录</span></td>
               <td class="actions">
                 <div class="action-group">
                   <button v-if="auth.hasCapability('identity.user.edit')" class="text-action" type="button" :disabled="!user.actions.edit.allowed" :title="user.actions.edit.reason ?? '编辑'" @click="openEdit(user)"><Pencil :size="15" />编辑</button>
@@ -686,7 +689,7 @@ function messageFor(caught: unknown): string { return caught instanceof Identity
                 </div>
               </td>
             </tr>
-            <tr v-if="!loading && users.length === 0"><td colspan="6" class="empty">没有符合当前条件的人员。</td></tr>
+            <tr v-if="!loading && users.length === 0"><td colspan="7" class="empty">没有符合当前条件的人员。</td></tr>
           </tbody>
         </table>
       </div>
@@ -695,6 +698,8 @@ function messageFor(caught: unknown): string { return caught instanceof Identity
         <div><button type="button" :disabled="page <= 1 || loading" @click="changePage(page - 1)">上一页</button><button type="button" :disabled="page >= totalPages || loading" @click="changePage(page + 1)">下一页</button></div>
       </footer>
     </section>
+
+    <p class="access-hint"><ShieldCheck :size="16" aria-hidden="true" />操作范围以当前权限为准；部门归属不等于资源访问授权。</p>
 
     <div v-if="lifecycleTarget && lifecycleAction" class="modal-backdrop" @click.self="lifecycleTarget = null">
       <form class="modal compact" @submit.prevent="submitLifecycle">
@@ -945,8 +950,75 @@ function messageFor(caught: unknown): string { return caught instanceof Identity
 </template>
 
 <style scoped>
-.user-page { display: grid; min-width: 0; gap: 22px; }.page-head { display: flex; align-items: end; justify-content: space-between; flex-wrap: wrap; gap: 24px; padding-bottom: 18px; border-bottom: 1px solid var(--console-border); }.page-head h1 { margin: 4px 0 6px; font-family: var(--font-display); font-size: clamp(30px, 2.4vw, 38px); }.page-head p { margin: 0; color: var(--console-text-secondary); font-size: 13px; }.eyebrow { color: var(--console-primary-ink) !important; font-size: 10px !important; font-weight: 800; letter-spacing: .12em; }.primary,.ghost,.refresh { display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 36px; padding: 0 14px; border-radius: 8px; font-weight: 700; }.primary { border: 0; background: var(--console-primary); color: var(--c-on-brand); }.primary:disabled { opacity: .45; }.ghost,.refresh { border: 1px solid var(--console-border); background: var(--console-card-bg); color: var(--console-text-secondary); }.metrics { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 0; overflow: hidden; border: 1px solid var(--console-border); border-radius: var(--console-card-radius); background: var(--console-card-bg); }.metrics article { display: flex; min-width: 0; align-items: center; gap: 12px; min-height: 92px; padding: 18px 20px; border-right: 1px solid var(--console-border); color: var(--console-primary-ink); }.metrics article:last-child { border-right: 0; }.metrics article > div { display: grid; gap: 4px; }.metrics span { color: var(--console-text-secondary); font-size: 12px; }.metrics strong { color: var(--console-text-primary); font-family: var(--font-display); font-size: 30px; font-weight: 650; font-variant-numeric: tabular-nums; }.metrics .warning { color: var(--console-warning); }.notice,.error { display: flex; align-items: center; gap: 8px; margin: 0; padding: 10px 12px; border-radius: 8px; font-size: 12px; }.notice { background: var(--console-success-soft); color: var(--console-success); }.error { background: var(--console-danger-soft); color: var(--console-danger); }.notice button,.error button { display: grid; place-items: center; margin-left: auto; border: 0; background: transparent; color: currentColor; }.directory { min-width: 0; overflow: hidden; border: 1px solid var(--console-border); border-radius: var(--console-card-radius); background: var(--console-card-bg); box-shadow: var(--console-card-shadow-soft); }.toolbar { display: flex; flex-wrap: wrap; gap: 12px; padding: 16px; border-bottom: 1px solid var(--console-border); }.search { display: flex; align-items: center; gap: 8px; flex: 1; max-width: 440px; height: 36px; padding: 0 11px; border: 1px solid var(--console-border); border-radius: 8px; color: var(--console-text-muted); }.search input { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; color: var(--console-text-primary); }.toolbar select,.form-grid select { height: 36px; padding: 0 10px; border: 1px solid var(--console-border); border-radius: 8px; background: var(--console-card-bg); color: var(--console-text-secondary); }.table-wrap { overflow: auto; }table { width: 100%; min-width: 980px; border-collapse: collapse; }th { padding: 11px 14px; background: var(--c-surface-2); color: var(--console-text-muted); font-size: 10px; letter-spacing: .04em; text-align: left; }td { padding: 13px 14px; border-top: 1px solid var(--console-border); color: var(--console-text-secondary); font-size: 12px; }tr:hover td { background: var(--c-surface-hover); }.person { display: flex; align-items: center; gap: 9px; }.person .avatar { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; background: var(--console-primary-soft); color: var(--console-primary-ink); font-weight: 800; }.person > span:last-child,.secondary { display: grid; gap: 2px; }.person strong { color: var(--console-text-primary); }.person small,.secondary small { color: var(--console-text-muted); }.role,.status { display: inline-flex; align-items: center; gap: 6px; min-height: 24px; padding: 0 8px; border-radius: 999px; font-size: 11px; }.role { background: var(--console-neutral-soft); color: var(--console-neutral); }.role.admin { background: var(--console-primary-soft); color: var(--console-primary-ink); }.role.analyst { background: var(--console-info-soft); color: var(--console-info); }.status i { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }.status.active { background: var(--console-success-soft); color: var(--console-success); }.status.inactive { color: var(--console-text-muted); }.status.locked { color: var(--console-warning); }.password-flag { display: block; margin-top: 4px; color: var(--console-warning); font-size: 9px; }.actions { text-align: right; white-space: nowrap; }.actions button { display: inline-grid; place-items: center; width: 29px; height: 29px; margin-left: 3px; border: 1px solid transparent; border-radius: 7px; background: transparent; color: var(--console-text-secondary); }.actions button:hover:not(:disabled) { border-color: var(--console-border); background: var(--console-card-bg); color: var(--console-primary-ink); }.actions button:disabled { opacity: .25; }.empty { height: 120px; text-align: center; }.modal-backdrop { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; padding: 24px; background: rgba(26,28,25,.36); backdrop-filter: blur(3px); }.modal { display: grid; gap: 18px; width: min(620px,100%); max-height: calc(100vh - 48px); overflow: auto; padding: 25px; border: 1px solid rgba(255,255,255,.8); border-radius: 14px; background: var(--console-card-bg); box-shadow: 0 28px 80px rgba(23,24,22,.24); }.modal.compact { width: min(470px,100%); }.modal header { display: flex; justify-content: space-between; align-items: start; }.modal h2 { margin: 3px 0 0; font-family: var(--font-display); font-size: 22px; }.modal header > button { display: grid; place-items: center; width: 30px; height: 30px; border: 0; border-radius: 7px; background: var(--console-page-bg); color: var(--console-text-secondary); }.form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }.form-grid .wide { grid-column: 1 / -1; }.modal label { display: grid; gap: 7px; color: var(--console-text-secondary); font-size: 12px; font-weight: 650; }.modal input { height: 39px; padding: 0 11px; border: 1px solid var(--console-border); border-radius: 8px; outline: 0; }.modal input:focus,.modal select:focus { border-color: var(--console-primary-ink); box-shadow: 0 0 0 3px rgba(var(--c-brand-rgb), .1); }.modal aside { display: flex; gap: 8px; padding: 10px; border-radius: 8px; background: var(--console-primary-soft); color: var(--console-primary-ink); font-size: 11px; line-height: 1.6; }.modal aside svg { flex: none; }.modal footer { display: flex; justify-content: flex-end; gap: 8px; padding-top: 3px; }.modal-copy { margin: 0; color: var(--console-text-secondary); font-size: 12px; line-height: 1.7; }.spin { animation: spin 1s linear infinite; }@keyframes spin { to { transform: rotate(360deg); } }@media (max-width: 1000px) { .metrics { grid-template-columns: repeat(2,1fr); }.page-head { align-items: start; }.form-grid { grid-template-columns: 1fr; }.form-grid .wide { grid-column: auto; } }@media (max-width: 620px) { .metrics { grid-template-columns: 1fr 1fr; }.page-head { display: grid; }.toolbar { flex-wrap: wrap; }.search { flex-basis: 100%; }.user-page { min-width: 0; } }
-.department-cell em { color: var(--console-text-muted); font-size: 10px; font-style: normal; }
+
+.user-page { display: grid; width: 100%; max-width: 1600px; min-width: 0; margin-inline: auto; gap: 20px; }
+.page-head { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 20px; margin-bottom: 4px; }
+.page-head h1 { margin: 8px 0; color: var(--console-text-primary); font-size: 28px; line-height: 1.3; }
+.page-head p { margin: 0; color: var(--console-text-secondary); font-size: 13px; line-height: 1.6; }
+.page-head .breadcrumb { color: var(--console-text-muted); font-size: 12px; }
+.eyebrow { color: var(--console-primary-ink) !important; font-size: 10px !important; font-weight: 800; letter-spacing: .12em; }
+.primary,.ghost { display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 38px; padding: 0 14px; border-radius: 8px; font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; }
+.primary { border: 1px solid transparent; background: var(--console-primary); color: var(--c-on-brand); }
+.primary:hover:not(:disabled) { background: var(--console-primary-active); }
+.primary:disabled { opacity: .45; cursor: not-allowed; }
+.ghost { border: 1px solid var(--console-border); background: var(--console-card-bg); color: var(--console-text-secondary); }
+.ghost:hover:not(:disabled) { border-color: var(--console-primary); color: var(--console-primary-ink); }
+.user-page button:focus-visible { outline: 2px solid var(--console-primary); outline-offset: 3px; }
+.notice,.error { display: flex; align-items: center; gap: 8px; margin: 0; padding: 10px 12px; border-radius: 8px; font-size: 12px; }
+.notice { background: var(--console-success-soft); color: var(--console-success); }
+.error { background: var(--console-danger-soft); color: var(--console-danger); }
+.notice button,.error button { display: grid; place-items: center; margin-left: auto; border: 0; background: transparent; color: currentColor; }
+.directory { min-width: 0; overflow: hidden; border: 1px solid var(--console-border); border-radius: 12px; background: var(--console-card-bg); }
+.directory-head { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 16px; min-height: 76px; padding: 18px 20px; border-bottom: 1px solid var(--console-border); }
+.directory-summary { display: flex; min-width: 0; align-items: center; flex-wrap: wrap; gap: 16px; }
+.directory-summary h2 { margin: 0; color: var(--console-text-primary); font-size: 20px; line-height: 1.4; white-space: nowrap; }
+.total-count { padding-inline: 16px; border-inline: 1px solid var(--console-border); color: var(--console-text-secondary); font-size: 12px; white-space: nowrap; }
+.directory-stats { display: flex; align-items: center; flex-wrap: wrap; gap: 14px 24px; margin: 0; }
+.directory-stats > div,.directory-stats dt { display: flex; align-items: center; gap: 8px; }
+.directory-stats dt { color: var(--console-text-secondary); font-size: 12px; white-space: nowrap; }
+.directory-stats dd { margin: 0; color: var(--console-text-primary); font-size: 16px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.directory-stats .warning dt,.directory-stats .warning dd { color: var(--console-warning); }
+.active-dot,.status i { flex: none; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+.active-dot { color: var(--console-success); }
+.toolbar { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; padding: 14px 20px; border-bottom: 1px solid var(--console-border); }
+.search { display: flex; align-items: center; gap: 8px; flex: 0 1 420px; min-width: 0; height: 38px; padding: 0 11px; border: 1px solid var(--console-border); border-radius: 8px; color: var(--console-text-muted); }
+.search svg { flex: none; }
+.search input { flex: 1; width: 100%; min-width: 0; border: 0; outline: 0; background: transparent; color: var(--console-text-primary); font: inherit; font-size: 12px; }
+.search input::placeholder { color: var(--console-text-muted); }
+.search:focus-within { border-color: var(--console-primary); box-shadow: 0 0 0 3px rgba(var(--c-brand-rgb), .1); }
+.toolbar > .app-select { flex: 0 1 208px; }
+.form-grid select { height: 36px; padding: 0 10px; border: 1px solid var(--console-border); border-radius: 8px; background: var(--console-card-bg); color: var(--console-text-secondary); }
+.table-wrap { overflow-x: auto; }
+.directory table { width: 100%; min-width: 1120px; table-layout: fixed; border-collapse: collapse; text-align: left; }
+.person-col { width: 19%; }.roles-col { width: 18%; }.department-col { width: 11%; }.email-col { width: 12%; }.status-col { width: 10%; }.login-col,.actions-col { width: 15%; }
+.directory th { padding: 14px 16px; background: var(--c-surface-2); color: var(--console-text-primary); font-size: 12px; font-weight: 650; text-align: left; }
+.directory td { padding: 20px 16px; border-top: 1px solid var(--console-border); background: var(--console-card-bg); color: var(--console-text-secondary); font-size: 12px; vertical-align: middle; overflow-wrap: anywhere; }
+.directory tbody tr:hover td { background: color-mix(in srgb, var(--console-primary) 4%, var(--console-card-bg)); }
+.person { display: flex; min-width: 0; align-items: center; gap: 12px; }
+.person .avatar { display: grid; flex: none; place-items: center; width: 36px; height: 36px; border-radius: 50%; background: var(--console-primary-soft); color: var(--console-primary-ink); font-size: 16px; font-weight: 700; }
+.person > span:last-child,.secondary,.last-login { display: grid; min-width: 0; gap: 5px; }
+.person strong { color: var(--console-text-primary); font-size: 13px; }
+.person small,.secondary small,.last-login small,.muted { color: var(--console-text-muted); font-size: 12px; }
+.directory :deep(.role-badges) { min-width: 0; flex-direction: column; align-items: flex-start; gap: 5px; }
+.directory :deep(.role-badge) { max-width: 100%; border-radius: 6px; font-size: 11px; overflow-wrap: anywhere; }
+.directory :deep(.role-badge.active) { background: var(--c-surface-2); color: var(--console-text-secondary); }
+.status { display: inline-flex; align-items: center; gap: 6px; min-height: 24px; padding: 0 8px; border-radius: 6px; font-size: 11px; white-space: nowrap; }
+.status.active { background: var(--console-success-soft); color: var(--console-success); }
+.password-flag { display: block; margin-top: 5px; color: var(--console-warning); font-size: 10px; }
+.last-login span { white-space: nowrap; }
+.directory th.actions,.directory td.actions { text-align: left; }
+.action-group { display: flex; align-items: center; gap: 6px; white-space: nowrap; }
+.actions .text-action { display: inline-flex; flex: none; align-items: center; justify-content: center; gap: 4px; min-height: 34px; padding: 0 6px; border: 1px solid transparent; border-radius: 7px; background: transparent; color: var(--console-text-secondary); font: inherit; font-size: 12px; font-weight: 650; cursor: pointer; }
+.actions .text-action:hover:not(:disabled) { border-color: var(--console-border); background: var(--console-card-bg); color: var(--console-primary-ink); }
+.actions .text-action:disabled { cursor: not-allowed; opacity: .4; }
+.directory td.empty { height: 120px; text-align: center; }
+.pagination { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; min-height: 50px; padding: 10px 16px; border-top: 1px solid var(--console-border); color: var(--console-text-muted); font-size: 12px; }
+.pagination div { display: flex; gap: 6px; }
+.pagination button { min-height: 30px; padding: 0 10px; border: 1px solid var(--console-border); border-radius: 7px; background: var(--console-card-bg); color: var(--console-text-secondary); font: inherit; font-size: 12px; cursor: pointer; }
+.pagination button:disabled { opacity: .4; cursor: not-allowed; }
+.access-hint { display: flex; align-items: flex-start; gap: 8px; margin: 0; padding: 0 4px; color: var(--console-text-secondary); font-size: 12px; line-height: 1.6; }
+.access-hint svg { flex: none; margin-top: 2px; }
+.modal-backdrop { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; padding: 24px; background: rgba(26,28,25,.36); backdrop-filter: blur(3px); }.modal { display: grid; gap: 18px; width: min(620px,100%); max-height: calc(100vh - 48px); overflow: auto; padding: 25px; border: 1px solid rgba(255,255,255,.8); border-radius: 14px; background: var(--console-card-bg); box-shadow: 0 28px 80px rgba(23,24,22,.24); }.modal.compact { width: min(470px,100%); }.modal header { display: flex; justify-content: space-between; align-items: start; }.modal h2 { margin: 3px 0 0; font-family: var(--font-display); font-size: 22px; }.modal header > button { display: grid; place-items: center; width: 30px; height: 30px; border: 0; border-radius: 7px; background: var(--console-page-bg); color: var(--console-text-secondary); }.form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }.form-grid .wide { grid-column: 1 / -1; }.modal label { display: grid; gap: 7px; color: var(--console-text-secondary); font-size: 12px; font-weight: 650; }.modal input { height: 39px; padding: 0 11px; border: 1px solid var(--console-border); border-radius: 8px; outline: 0; }.modal input:focus,.modal select:focus { border-color: var(--console-primary-ink); box-shadow: 0 0 0 3px rgba(var(--c-brand-rgb), .1); }.modal aside { display: flex; gap: 8px; padding: 10px; border-radius: 8px; background: var(--console-primary-soft); color: var(--console-primary-ink); font-size: 11px; line-height: 1.6; }.modal aside svg { flex: none; }.modal footer { display: flex; justify-content: flex-end; gap: 8px; padding-top: 3px; }.modal-copy { margin: 0; color: var(--console-text-secondary); font-size: 12px; line-height: 1.7; }
 .department-cell.unassigned > span { color: var(--console-warning); }
 .field-help { color: var(--console-text-muted); font-size: 10px; font-weight: 500; line-height: 1.45; }
 .head-actions { display: flex; align-items: center; gap: 9px; }
@@ -996,21 +1068,6 @@ function messageFor(caught: unknown): string { return caught instanceof Identity
 .status.disabled { color: var(--console-text-muted); }
 .status.archived { background: var(--console-neutral-soft); color: var(--console-neutral); }
 .status[data-locked="true"] { color: var(--console-warning); }
-.directory th:nth-child(n + 3), .directory td:nth-child(n + 3) { text-align: center; vertical-align: middle; }
-.directory thead th { color: var(--console-text-primary); font-size: 13px; font-weight: 750; letter-spacing: 0.02em; }
-.person-header-label, .role-header-label { position: relative; display: inline-block; }
-.person-header-label { left: -16px; }
-.role-header-label { left: 16px; }
-.directory th:first-child, .directory td:first-child { text-align: center; vertical-align: middle; }
-.directory td:first-child .person { display: inline-flex; width: min(190px, 100%); max-width: 100%; justify-content: flex-start; text-align: left; }
-th.actions, td.actions { display: table-cell; text-align: center; vertical-align: middle; }
-.action-group { display: flex; align-items: center; justify-content: center; gap: 4px; white-space: nowrap; }
-.actions .text-action { display: inline-flex; width: auto; min-height: 30px; height: auto; align-items: center; gap: 4px; margin: 0; padding: 0 8px; font-size: 11px; font-weight: 700; }
-.actions .text-action:disabled { cursor: not-allowed; opacity: .4; }
-.pagination { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 13px; border-top: 1px solid var(--console-border); color: var(--console-text-muted); font-size: 10px; }
-.pagination div { display: flex; gap: 6px; }
-.pagination button { min-height: 29px; padding: 0 10px; border: 1px solid var(--console-border); border-radius: 7px; background: var(--console-card-bg); color: var(--console-text-secondary); font-size: 10px; }
-.pagination button:disabled { opacity: .4; }
 .danger-copy { color: var(--console-danger) !important; }
 .eligibility { display: grid; gap: 8px; margin: 0; padding: 11px 12px; border-radius: 9px; font-size: 11px; line-height: 1.55; }
 .eligibility.eligible { background: var(--console-success-soft); color: var(--console-success); }
@@ -1023,12 +1080,23 @@ th.actions, td.actions { display: table-cell; text-align: center; vertical-align
 .retention-footer { align-items: center; justify-content: space-between !important; }
 .retention-footer > span { color: var(--console-text-muted); font-size: 11px; }
 .purge-modal .danger-action { margin-right: 0; background: var(--console-danger); color: white; }
-.toolbar { align-items: center; }
-.toolbar > .app-select { flex: 1 1 260px; }
-.refresh { flex: 0 0 auto; min-width: 88px; white-space: nowrap; }
+
 .form-grid { align-items: start; }
-.search:focus-within { border-color: var(--console-primary); box-shadow: 0 0 0 3px rgba(var(--c-brand-rgb), .1); }
-.access-hint { display: flex; align-items: center; gap: 9px; margin: 0; padding: 11px 14px; border: 1px solid var(--console-border); border-radius: 9px; background: var(--console-primary-soft); color: var(--console-primary-ink); font-size: 12px; line-height: 1.6; }.access-hint svg { flex: none; }
-@media (max-width: 1000px) { .metrics article:nth-child(even) { border-right: 0; }.metrics article:nth-child(n + 3) { border-top: 1px solid var(--console-border); } }
-@media (prefers-reduced-motion: reduce) { .spin { animation: none; } }
+@media (max-width: 1000px) {
+  .directory-stats { flex-basis: 100%; }
+  .form-grid { grid-template-columns: 1fr; }
+  .form-grid .wide { grid-column: auto; }
+}
+@media (max-width: 620px) {
+  .user-page { gap: 16px; }
+  .page-head { align-items: flex-start; }
+  .head-actions { flex-direction: row; flex-wrap: wrap; }
+  .directory-head { align-items: flex-start; padding: 16px; }
+  .directory-summary { flex: 1 1 180px; gap: 12px; }
+  .directory-stats { gap: 12px 16px; }
+  .total-count { border-right: 0; padding-right: 0; }
+  .toolbar { padding: 12px 16px; }
+  .search { flex-basis: 100%; }
+  .toolbar > .app-select { flex-basis: 100%; }
+}
 </style>

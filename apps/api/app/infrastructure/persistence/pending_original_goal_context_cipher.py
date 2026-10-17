@@ -22,7 +22,10 @@ from app.domain.query_routing.pending_state import (
     PendingRouteStateV2,
     PendingRouteStateV4,
     PendingRouteStateV5,
+    PendingRouteStateV6,
 )
+from app.domain.query_routing.subject_continuation import SubjectRoutingContextV1
+from app.domain.query_routing.hashing import canonical_sha256
 from app.infrastructure.persistence.tables import PendingOriginalGoalContextRow
 from app.infrastructure.secrets import SecretProvider
 
@@ -43,7 +46,7 @@ def require_original_goal_context_key(provider: SecretProvider) -> None:
 
 def seal_original_goal_context(
     state: PendingRouteStateV2 | PendingRouteStateV4 | PendingRouteStateV5,
-    context: OriginalGoalRoutingContextV1 | GoalSlotRoutingContextV1,
+    context: OriginalGoalRoutingContextV1 | GoalSlotRoutingContextV1 | SubjectRoutingContextV1,
     secrets_provider: SecretProvider,
 ) -> PendingOriginalGoalContextRow:
     _require_binding(state, context)
@@ -85,8 +88,13 @@ def open_original_goal_context(
     secrets_provider: SecretProvider,
     *,
     now: datetime,
-) -> OriginalGoalRoutingContextV1 | GoalSlotRoutingContextV1:
-    if type(state) not in {PendingRouteStateV2, PendingRouteStateV4, PendingRouteStateV5}:
+) -> OriginalGoalRoutingContextV1 | GoalSlotRoutingContextV1 | SubjectRoutingContextV1:
+    if type(state) not in {
+        PendingRouteStateV2,
+        PendingRouteStateV4,
+        PendingRouteStateV5,
+        PendingRouteStateV6,
+    }:
         raise OriginalGoalContextUnavailable("routing context state version unavailable")
     if now.tzinfo is None or now.utcoffset() is None:
         raise OriginalGoalContextUnavailable("context read time is invalid")
@@ -114,6 +122,10 @@ def open_original_goal_context(
                 }
             )
         )
+        or (
+            type(state) is PendingRouteStateV6
+            and metadata["schema_version"] != "subject-routing-context.v1"
+        )
         or metadata["key_version"] != _KEY_VERSION
     ):
         raise OriginalGoalContextUnavailable("original routing context binding changed")
@@ -140,7 +152,9 @@ def open_original_goal_context(
     try:
         plaintext = AESGCM(key).decrypt(nonce, ciphertext, _canonical_json(metadata))
         model = (
-            OriginalGoalRoutingContextV1
+            SubjectRoutingContextV1
+            if type(state) is PendingRouteStateV6
+            else OriginalGoalRoutingContextV1
             if type(state) in {PendingRouteStateV4, PendingRouteStateV5}
             else GoalSlotRoutingContextV2
             if row.schema_version == "goal-slot-routing-context.v2"
@@ -150,15 +164,43 @@ def open_original_goal_context(
     except (InvalidTag, ValidationError, ValueError) as exc:
         raise OriginalGoalContextUnavailable("original routing context integrity failed") from exc
     _require_binding(state, context)
-    if isinstance(context, GoalSlotRoutingContextV1) and context.scope_hash != row.scope_seal_hash:
+    if (
+        isinstance(context, (GoalSlotRoutingContextV1, SubjectRoutingContextV1))
+        and context.scope_hash != row.scope_seal_hash
+    ):
         raise OriginalGoalContextUnavailable("slot scope ceiling changed")
     return context
 
 
 def _require_binding(
     state: PendingRouteStateV2 | PendingRouteStateV4 | PendingRouteStateV5,
-    context: OriginalGoalRoutingContextV1 | GoalSlotRoutingContextV1,
+    context: OriginalGoalRoutingContextV1 | GoalSlotRoutingContextV1 | SubjectRoutingContextV1,
 ) -> None:
+    if type(state) is PendingRouteStateV6:
+        if not isinstance(context, SubjectRoutingContextV1):
+            raise OriginalGoalContextUnavailable("subject context version unavailable")
+        envelope = context.original.query_envelope
+        if (
+            state.subject_context_hash != canonical_sha256(context)
+            or state.subject_proof_hash != context.evidence.proof_hash
+            or state.query_envelope_hash != context.original.query_envelope_hash
+            or state.original_request_id != envelope.request_context.request_id
+            or state.actor_id != envelope.actor_context.actor_id
+            or state.conversation_session_id
+            != envelope.conversation_context.conversation_session_id
+            or state.route_plan_id != context.route.route_plan_id
+            or state.original_trace_id != envelope.request_context.trace_id
+            or tuple(
+                (i.candidate_id, i.goal_id, i.requirement_id) for i in context.original.identities
+            )
+            != tuple((i.candidate_id, i.goal_id, i.requirement_id) for i in state.goal_states)
+            or state.authorization_grant_hash != context.ceiling.grant_hash
+            or state.clarification_target_goal_id != context.evidence.goal_id
+            or state.clarification_target_subject_id != context.evidence.subject_id
+            or state.expires_at > context.evidence.expires_at
+        ):
+            raise OriginalGoalContextUnavailable("subject context binding changed")
+        return
     if type(state) is PendingRouteStateV2:
         if not isinstance(context, GoalSlotRoutingContextV1):
             raise OriginalGoalContextUnavailable("slot context version unavailable")

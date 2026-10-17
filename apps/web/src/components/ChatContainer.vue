@@ -1,14 +1,23 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
 
+import { List, X } from "@lucide/vue";
+
 import MessageBubble from "@/components/MessageBubble.vue";
+import { useAuthStore } from "@/stores/auth";
 import type { ChatMessage } from "@/stores/chat";
 import type { SourceCitation as CitationItem } from "@/utils/citationSources";
+import type { RouteClarification } from "@/types/events";
 
 const props = withDefaults(
   defineProps<{
     messages: ChatMessage[];
     showConversationNavigator?: boolean;
+    subjectChoice?: (NonNullable<RouteClarification["subject_choice"]> & {
+      messageId: string; pendingId: string; expiresAt: string;
+    }) | null;
+    submitting?: boolean;
+    relatedConcepts?: Record<string, { label: string; prompt: string }[]>;
   }>(),
   {
     showConversationNavigator: false,
@@ -21,145 +30,74 @@ const emit = defineEmits<{
   openProcessing: [message: ChatMessage];
   businessPrompt: [message: string];
   reanalyzeAttachment: [message: ChatMessage];
+  subjectChoice: [payload: { pendingId: string; optionId: string }];
 }>();
 
 const scrollRef = ref<HTMLElement | null>(null);
+const auth = useAuthStore();
+const activeAssistantId = ref<string | null>(null);
+watch(
+  () => [props.submitting, props.messages[props.messages.length - 1]?.id, props.messages[props.messages.length - 1]?.status] as const,
+  ([running, id, status], previous) => {
+    const latest = props.messages[props.messages.length - 1];
+    if (running && latest?.role === "assistant" && status === "streaming") activeAssistantId.value = latest.id;
+    // Keep a just-finished request long enough to show done, never activate restored pending history.
+    else if ((running && !previous?.[0]) || id !== activeAssistantId.value || status !== "complete") activeAssistantId.value = null;
+  },
+  { immediate: true },
+);
 const bottomAnchorRef = ref<HTMLElement | null>(null);
 const shouldStickToBottom = ref(true);
 const showScrollBottomButton = ref(false);
-const navigatorStyle = ref<Record<string, string>>({});
-const navigatorAvailable = ref(false);
-const previewMessageId = ref<string | null>(null);
-const navigatorPointerActive = ref(false);
-const navigatorRevealed = ref(false);
-const navigatorRef = ref<HTMLElement | null>(null);
+const navigatorOpen = ref(typeof window === "undefined" || window.innerWidth >= 1440);
+const navigatorToggleRef = ref<HTMLButtonElement | null>(null);
+const activeMessageId = ref("");
 const BOTTOM_THRESHOLD = 120;
-const NAVIGATOR_SNAP_RADIUS = 32;
-const NAVIGATOR_AUTO_HIDE_THRESHOLD = 12;
-const NAVIGATOR_REVEAL_MS = 1400;
 let previousMessageCount = props.messages.length;
-let navigatorResizeObserver: ResizeObserver | null = null;
-let navigatorRevealTimer: number | null = null;
 const messageElements = new Map<string, HTMLElement>();
-
 const navigatorEntries = computed(() => {
-  const userMessages = props.messages.filter((message) => message.role === "user");
-  const total = Math.max(userMessages.length - 1, 1);
-  const span = Math.min(74, Math.max(0, (userMessages.length - 1) * 9));
-  const start = 50 - span / 2;
-  return userMessages.map((message, index) => ({
-    id: message.id,
-    label: "用户消息",
-    preview: previewText(message),
-    role: message.role,
-    position: `${start + (index / total) * span}%`,
-  }));
+  const entries: { id: string; preview: string; children: { id: string; preview: string }[] }[] = [];
+  props.messages.forEach((message, index) => {
+    if (message.role !== "user") return;
+    const previous = props.messages[index - 1];
+    const answer = props.messages[index + 1];
+    const context = answer?.role === "assistant" ? answer.traceSnapshot?.context : null;
+    const continuation = previous?.role === "assistant" && previous.traceSnapshot?.route?.route === "clarify"
+      && context?.inherits_previous_turn && ["clarify", "follow_up"].includes(context.dialogue_act);
+    const entry = { id: message.id, preview: previewText(message) };
+    // Only server-confirmed clarification continuations are grouped. History
+    // without trace context stays separate rather than guessing from its text.
+    if (continuation && entries.length) entries[entries.length - 1].children.push(entry);
+    else entries.push({ ...entry, children: [] });
+  });
+  return entries;
 });
-const showConversationNavigator = computed(
-  () =>
-    props.showConversationNavigator
-    && navigatorAvailable.value
-    && navigatorEntries.value.length > 0,
-);
-const navigatorIsCrowded = computed(
-  () => navigatorEntries.value.length > NAVIGATOR_AUTO_HIDE_THRESHOLD,
-);
-const previewEntry = computed(
-  () => navigatorEntries.value.find((entry) => entry.id === previewMessageId.value) ?? null,
-);
-const previewStyle = computed(() => {
-  const entry = previewEntry.value;
-  return entry ? { top: `calc(${entry.position} - 28px)` } : {};
-});
+const navigatorMessages = computed(() => navigatorEntries.value.flatMap(entry => [entry, ...entry.children]));
+const showConversationNavigator = computed(() => props.showConversationNavigator && navigatorEntries.value.length > 0);
+const navigatorId = computed(() => `conversation-directory-${navigatorEntries.value[0]?.id ?? "empty"}`);
+
 onMounted(() => {
   void scrollToBottomIfNeeded(true);
-  window.addEventListener("resize", updateNavigatorPosition);
-  if (scrollRef.value && typeof ResizeObserver !== "undefined") {
-    navigatorResizeObserver = new ResizeObserver(updateNavigatorPosition);
-    navigatorResizeObserver.observe(scrollRef.value);
-  }
-  updateNavigatorPosition();
 });
-
-onBeforeUnmount(() => {
-  window.removeEventListener("resize", updateNavigatorPosition);
-  navigatorResizeObserver?.disconnect();
-  navigatorResizeObserver = null;
-  clearNavigatorRevealTimer();
-  messageElements.clear();
-});
+onBeforeUnmount(() => messageElements.clear());
 
 function updateScrollState(): void {
   const el = scrollRef.value;
   if (!el) return;
-  const scrollableHeight = Math.max(el.scrollHeight - el.clientHeight, 0);
-  const distanceToBottom = scrollableHeight - el.scrollTop;
-  shouldStickToBottom.value = distanceToBottom < BOTTOM_THRESHOLD;
+  shouldStickToBottom.value = el.scrollHeight - el.clientHeight - el.scrollTop < BOTTOM_THRESHOLD;
   showScrollBottomButton.value = !shouldStickToBottom.value;
-}
-
-function onScroll(): void {
-  updateScrollState();
-}
-
-function clearNavigatorRevealTimer(): void {
-  if (navigatorRevealTimer !== null) {
-    window.clearTimeout(navigatorRevealTimer);
-    navigatorRevealTimer = null;
+  const readingLine = el.getBoundingClientRect().top + el.clientHeight * 0.28;
+  let current = navigatorEntries.value[0]?.id ?? "";
+  for (const entry of navigatorMessages.value) {
+    const target = messageElements.get(entry.id);
+    if (target && target.getBoundingClientRect().top <= readingLine) current = entry.id;
   }
+  activeMessageId.value = current;
 }
 
-function revealNavigator(holdWhilePointerActive = false): void {
-  if (!navigatorIsCrowded.value) return;
-  navigatorRevealed.value = true;
-  clearNavigatorRevealTimer();
-  if (holdWhilePointerActive) return;
-  navigatorRevealTimer = window.setTimeout(() => {
-    if (!navigatorPointerActive.value && !navigatorRef.value?.contains(document.activeElement)) {
-      navigatorRevealed.value = false;
-      previewMessageId.value = null;
-    }
-  }, NAVIGATOR_REVEAL_MS);
-}
-
-function hideNavigatorWhenIdle(): void {
-  navigatorPointerActive.value = false;
-  previewMessageId.value = null;
-  if (!navigatorIsCrowded.value) return;
-  clearNavigatorRevealTimer();
-  navigatorRevealTimer = window.setTimeout(() => {
-    if (!navigatorRef.value?.contains(document.activeElement)) {
-      navigatorRevealed.value = false;
-      previewMessageId.value = null;
-    }
-  }, NAVIGATOR_REVEAL_MS);
-}
-
-function onNavigatorFocusOut(): void {
-  window.setTimeout(() => {
-    if (!navigatorRef.value?.contains(document.activeElement)) {
-      hideNavigatorWhenIdle();
-    }
-  });
-}
-
-function revealNavigatorFromWheel(): void {
-  revealNavigator();
-}
-
-function updateNavigatorPosition(): void {
-  const el = scrollRef.value;
-  if (!el) return;
-  navigatorAvailable.value = el.clientWidth >= 1180;
-  if (!navigatorAvailable.value) return;
-  const rect = el.getBoundingClientRect();
-  const height = Math.max(190, Math.min(420, Math.round(rect.height * 0.6)));
-  navigatorStyle.value = {
-    top: `${Math.round(rect.top + (rect.height - height) / 2)}px`,
-    left: `${Math.round(rect.left + 16)}px`,
-    height: `${height}px`,
-  };
-  updateScrollState();
+function closeNavigator(): void {
+  navigatorOpen.value = false;
+  navigatorToggleRef.value?.focus();
 }
 
 function setMessageElement(messageId: string, element: Element | null): void {
@@ -177,40 +115,19 @@ function navigateToMessage(messageId: string): void {
   const offset = target.getBoundingClientRect().top
     - scrollContainer.getBoundingClientRect().top
     + scrollContainer.scrollTop;
+  activeMessageId.value = messageId;
+  // Stop following the stream immediately; the scroll event may arrive later.
+  shouldStickToBottom.value = false;
+  showScrollBottomButton.value = true;
   scrollContainer.scrollTo({
     top: Math.max(0, offset - scrollContainer.clientHeight * 0.28),
-    behavior: "smooth",
+    behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
   });
-}
-
-function previewNearestNavigatorEntry(event: PointerEvent): void {
-  revealNavigator(true);
-  const navigator = event.currentTarget as HTMLElement;
-  const rect = navigator.getBoundingClientRect();
-  const pointerY = event.clientY - rect.top;
-  let nearestId: string | null = null;
-  let nearestDistance = Number.POSITIVE_INFINITY;
-
-  for (const entry of navigatorEntries.value) {
-    const markY = rect.height * Number.parseFloat(entry.position) / 100;
-    const distance = Math.abs(pointerY - markY);
-    if (distance < nearestDistance) {
-      nearestDistance = distance;
-      nearestId = entry.id;
-    }
-  }
-
-  previewMessageId.value = nearestDistance <= NAVIGATOR_SNAP_RADIUS ? nearestId : null;
-}
-
-function navigateToPreviewedMessage(): void {
-  if (previewEntry.value) navigateToMessage(previewEntry.value.id);
+  if (window.innerWidth < 1100) closeNavigator();
 }
 
 function previewText(message: ChatMessage): string {
-  const text = message.content.replace(/\s+/g, " ").trim();
-  if (!text) return message.role === "assistant" ? "正在生成回答…" : "用户消息";
-  return text.length > 72 ? `${text.slice(0, 72)}…` : text;
+  return message.content.replace(/\s+/g, " ").trim() || "用户消息";
 }
 
 watch(
@@ -220,16 +137,6 @@ watch(
     previousMessageCount = nextCount;
     await scrollToBottomIfNeeded(forceScroll);
   },
-);
-
-watch(
-  navigatorIsCrowded,
-  (crowded) => {
-    clearNavigatorRevealTimer();
-    navigatorRevealed.value = !crowded;
-    if (!crowded) previewMessageId.value = null;
-  },
-  { immediate: true },
 );
 
 // A session switch replaces the messages array.  Its message count may be
@@ -278,52 +185,15 @@ function scrollToBottom(behavior: ScrollBehavior = "smooth"): void {
 </script>
 
 <template>
-  <section
-    ref="scrollRef"
-    class="chat-scroll"
-    @scroll="onScroll"
-    @wheel.passive="revealNavigatorFromWheel"
-  >
-    <aside
-      v-if="showConversationNavigator"
-      ref="navigatorRef"
-      class="conversation-navigator"
-      :class="{
-        'is-crowded': navigatorIsCrowded,
-        'is-revealed': navigatorRevealed,
-      }"
-      :style="navigatorStyle"
-      aria-label="对话预览导航"
-      @click.self="navigateToPreviewedMessage"
-      @pointerenter="() => { navigatorPointerActive = true; revealNavigator(true); }"
-      @pointerleave="hideNavigatorWhenIdle"
-      @pointermove="previewNearestNavigatorEntry"
-      @focusin="revealNavigator(true)"
-      @focusout="onNavigatorFocusOut"
-    >
-      <button
-        v-for="entry in navigatorEntries"
-        :key="entry.id"
-        type="button"
-        class="conversation-navigator__mark"
-        :class="[`is-${entry.role}`, { 'is-previewed': previewMessageId === entry.id }]"
-        :style="{ top: entry.position }"
-        :aria-label="`跳转到${entry.label}：${entry.preview}`"
-        @click="navigateToMessage(entry.id)"
-        @focus="previewMessageId = entry.id"
-        @blur="previewMessageId = null"
-        @mouseenter="previewMessageId = entry.id"
-      />
-      <div
-        v-if="previewEntry"
-        class="conversation-navigator__preview"
-        :style="previewStyle"
-        role="tooltip"
-      >
-        <strong>{{ previewEntry.label }}</strong>
-        <span>{{ previewEntry.preview }}</span>
-      </div>
-    </aside>
+  <section class="chat-container" @keydown.esc="navigatorOpen && closeNavigator()">
+    <div v-if="showConversationNavigator" class="conversation-toolbar">
+      <button ref="navigatorToggleRef" type="button" class="directory-toggle"
+        :aria-expanded="navigatorOpen" :aria-controls="navigatorId" @click="navigatorOpen = !navigatorOpen">
+        <List :size="16" aria-hidden="true" /> 对话目录 <span>{{ navigatorEntries.length }} 个问题</span>
+      </button>
+    </div>
+    <div class="conversation-body">
+    <div ref="scrollRef" class="chat-scroll" @scroll="updateScrollState">
     <div class="message-list">
       <div
         v-for="message in messages"
@@ -333,11 +203,17 @@ function scrollToBottom(behavior: ScrollBehavior = "smooth"): void {
       >
         <MessageBubble
           :message="message"
+          :user="auth.user"
+          :related-concepts="relatedConcepts?.[message.id]"
+          :active="message.id === activeAssistantId"
+          :subject-choice="subjectChoice?.messageId === message.id ? subjectChoice : null"
+          :submitting="submitting"
           @open-citation-source="emit('openCitationSource', $event)"
           @preview-citation-source="emit('previewCitationSource', $event)"
           @open-processing="emit('openProcessing', $event)"
           @business-prompt="emit('businessPrompt', $event)"
           @reanalyze-attachment="emit('reanalyzeAttachment', $event)"
+          @subject-choice="emit('subjectChoice', $event)"
         />
       </div>
     </div>
@@ -350,6 +226,27 @@ function scrollToBottom(behavior: ScrollBehavior = "smooth"): void {
     >
       到底部
     </button>
+    </div>
+    <aside v-if="showConversationNavigator && navigatorOpen" :id="navigatorId" class="conversation-navigator" aria-label="对话目录">
+      <header><strong>对话目录</strong><button type="button" aria-label="收起对话目录" @click="closeNavigator"><X :size="16" aria-hidden="true" /></button></header>
+      <ol>
+        <li v-for="entry in navigatorEntries" :key="entry.id">
+          <button type="button" class="conversation-navigator__entry" :class="{ 'is-active': activeMessageId === entry.id || entry.children.some(child => child.id === activeMessageId) }"
+            :aria-current="activeMessageId === entry.id ? 'location' : undefined" :title="entry.preview"
+            @click="navigateToMessage(entry.id)">
+            <span class="entry-dot" aria-hidden="true" /><span class="entry-preview">{{ entry.preview }}</span>
+          </button>
+          <ol v-if="entry.children.length" class="conversation-navigator__children">
+            <li v-for="child in entry.children" :key="child.id"><button type="button"
+              :class="{ 'is-active': activeMessageId === child.id }" :title="child.preview"
+              :aria-current="activeMessageId === child.id ? 'location' : undefined" @click="navigateToMessage(child.id)">
+              <span class="continuation-label">补充条件</span><span class="entry-preview">{{ child.preview }}</span>
+            </button></li>
+          </ol>
+        </li>
+      </ol>
+    </aside>
+    </div>
   </section>
 </template>
 
@@ -357,6 +254,7 @@ function scrollToBottom(behavior: ScrollBehavior = "smooth"): void {
 .chat-scroll {
   position: relative;
   flex: 1;
+  min-width: 0;
   min-height: 0;
   overflow-y: auto;
   background: transparent;
@@ -364,115 +262,39 @@ function scrollToBottom(behavior: ScrollBehavior = "smooth"): void {
 
 .message-list {
   display: grid;
-  gap: 16px;
+  gap: 26px;
   width: min(calc(100% - 2 * var(--workspace-pad-x)), var(--chat-content-width));
   margin: 0 auto;
-  padding: 14px 0 24px;
+  padding: 24px 0 32px;
 }
 
 .message-anchor {
   min-width: 0;
 }
 
-.conversation-navigator {
-  position: fixed;
-  z-index: 8;
-  width: 22px;
-  opacity: 0.38;
-  cursor: pointer;
-  transition: opacity var(--motion-standard) ease;
+.chat-container { position: relative; display: flex; flex: 1; flex-direction: column; min-width: 0; min-height: 0; container-type: inline-size; }
+.conversation-toolbar { display: flex; justify-content: flex-end; padding: 8px 24px 4px; }
+.directory-toggle, .conversation-navigator header button { display: inline-flex; align-items: center; gap: 7px; min-height: 34px; border: 0; border-radius: 6px; background: transparent; color: var(--c-text-sub); padding: 5px 8px; cursor: pointer; }
+.directory-toggle:hover, .conversation-navigator header button:hover { background: var(--c-brand-soft); }
+.directory-toggle span { color: var(--c-text-muted); font-variant-numeric: tabular-nums; }
+.conversation-body { display: flex; flex: 1; min-width: 0; min-height: 0; }
+.conversation-navigator { flex: 0 0 184px; min-width: 0; overflow-y: auto; margin: 20px 20px 24px 0; border-left: 1px solid var(--c-border); padding: 0 0 0 16px; }
+.conversation-navigator header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; color: var(--c-text-sub); font-size: 12px; }
+.conversation-navigator ol { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.conversation-navigator__entry { display: flex; align-items: baseline; gap: 10px; width: 100%; min-height: 44px; border: 0; border-radius: 6px; background: transparent; padding: 10px; color: var(--c-text-sub); text-align: left; cursor: pointer; }
+.conversation-navigator__entry:hover, .conversation-navigator__entry.is-active { background: var(--c-brand-soft); color: var(--c-brand-deep); }
+.entry-dot { flex: none; width: 5px; height: 5px; border-radius: 50%; margin-top: 7px; background: currentColor; }
+.entry-preview { display: -webkit-box; overflow: hidden; font-size: 12px; line-height: 1.7; overflow-wrap: anywhere; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.conversation-navigator .conversation-navigator__children { margin: 4px 0 12px 15px; gap: 2px; }
+.conversation-navigator__children button { width: 100%; min-height: 44px; border: 0; border-radius: 6px; background: transparent; color: var(--c-text-sub); padding: 6px 10px; text-align: left; cursor: pointer; }
+.conversation-navigator__children button:hover, .conversation-navigator__children .is-active { background: var(--c-brand-soft); color: var(--c-brand-deep); }
+.continuation-label { display: block; font-size: 11px; color: var(--c-text-muted); }
+button:focus-visible { outline: 2px solid var(--c-brand); outline-offset: 2px; }
+@media (max-width: 1099px) {
+  .conversation-navigator { position: absolute; z-index: 9; top: 46px; bottom: 0; right: 12px; width: min(260px, calc(100% - 24px)); margin: 0 0 12px; border: 1px solid var(--c-border); border-radius: 10px; background: var(--c-surface-soft); box-shadow: var(--shadow-md); padding: 16px; }
 }
-
-.conversation-navigator:hover,
-.conversation-navigator:focus-within,
-.conversation-navigator.is-crowded.is-revealed {
-  opacity: 1;
-}
-
-.conversation-navigator.is-crowded:not(.is-revealed) {
-  opacity: 0;
-}
-
-.conversation-navigator__mark {
-  position: absolute;
-  right: 0;
-  left: 0;
-  height: 22px;
-  border: 0;
-  border-radius: 8px;
-  background: transparent;
-  cursor: pointer;
-  transform: translateY(-50%);
-}
-
-.conversation-navigator__mark::before {
-  content: "";
-  position: absolute;
-  top: 50%;
-  right: 7px;
-  left: 7px;
-  height: 1px;
-  border-radius: 2px;
-  background: rgba(74, 81, 75, 0.56);
-  transform: translateY(-50%);
-  transition:
-    inset var(--motion-fast) ease,
-    height var(--motion-fast) ease,
-    background var(--motion-fast) ease,
-    opacity var(--motion-fast) ease;
-}
-
-.conversation-navigator__mark:hover,
-.conversation-navigator__mark.is-previewed,
-.conversation-navigator__mark:focus-visible {
-  outline: 0;
-}
-
-.conversation-navigator__mark:hover::before,
-.conversation-navigator__mark.is-previewed::before,
-.conversation-navigator__mark:focus-visible::before {
-  right: 1px;
-  left: 1px;
-  height: 3px;
-  background: var(--c-brand-link);
-}
-
-.conversation-navigator__preview {
-  position: absolute;
-  left: calc(100% + 16px);
-  z-index: 1;
-  display: grid;
-  gap: 4px;
-  width: 208px;
-  border: 1px solid rgba(31, 35, 32, 0.08);
-  border-radius: 10px;
-  background: var(--c-surface-soft);
-  box-shadow: 0 8px 18px rgba(36, 35, 31, 0.1);
-  padding: 9px 10px;
-  pointer-events: none;
-}
-
-.conversation-navigator__preview strong {
-  color: var(--c-brand-link);
-  font-size: 11px;
-}
-
-.conversation-navigator__preview span {
-  display: -webkit-box;
-  overflow: hidden;
-  color: var(--c-text-sub);
-  font-size: 12px;
-  line-height: 1.5;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 3;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .conversation-navigator,
-  .conversation-navigator__mark,
-  .conversation-navigator__mark::before {
-    transition: none;
-  }
+@container (max-width: 800px) {
+  .conversation-navigator { position: absolute; z-index: 9; top: 46px; bottom: 0; right: 12px; width: min(260px, calc(100% - 24px)); margin: 0 0 12px; border: 1px solid var(--c-border); border-radius: 10px; background: var(--c-surface-soft); box-shadow: var(--sh-2); padding: 16px; }
 }
 
 .scroll-anchor {

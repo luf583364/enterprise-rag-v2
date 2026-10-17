@@ -18,6 +18,19 @@ class RetrievalProfile:
     per_resource_recall_top_k: int = 20
     global_rerank_top_n: int = 30
 
+    def effective_limits(self, budget: RetrievalBudget | None) -> tuple[int, int]:
+        """Per-resource recall and per-Goal fusion caps, before protected rows.
+
+        Profile is a deployment ceiling, not a replacement for query intent.
+        Execution's existing request call/deadline budget still bounds Goals.
+        """
+        if budget is None:
+            return self.per_resource_recall_top_k, self.global_rerank_top_n
+        return (
+            min(self.per_resource_recall_top_k, budget.candidate_k),
+            min(self.global_rerank_top_n, budget.rerank_top_n),
+        )
+
     @classmethod
     def from_config(cls, config: Mapping[str, Any] | None) -> "RetrievalProfile":
         values = config if isinstance(config, Mapping) else {}

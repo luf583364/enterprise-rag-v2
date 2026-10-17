@@ -10,6 +10,7 @@ from typing import Literal
 from app.domain.agent_run.policy import GOAL_CAPABILITY_REQUIREMENTS
 from app.domain.agent_run.models import ContextPacket
 from app.domain.agent_run.resolver import ResolvedGoalsV1
+from app.domain.db.slots import extract_slots
 from app.application.authorized_scope_service import (
     GoalDocumentAuthorizationDecisionV1,
     GoalDocumentAuthorizationDecisionV2,
@@ -53,6 +54,7 @@ class GoalExecutionResolver:
         knowledge_record_enabled: bool = False,
         document_full_text_goal_enabled: bool = False,
         multi_goal_order_lookup_enabled: bool = False,
+        record_range_lookup_enabled: bool = False,
     ) -> None:
         self._validator = validator
         self._clock = clock
@@ -61,6 +63,7 @@ class GoalExecutionResolver:
         self._knowledge_record_enabled = knowledge_record_enabled
         self._document_full_text_goal_enabled = document_full_text_goal_enabled
         self._multi_goal_order_lookup_enabled = multi_goal_order_lookup_enabled
+        self._record_range_lookup_enabled = record_range_lookup_enabled
 
     def resolve_v3_bindings(
         self,
@@ -162,8 +165,13 @@ class GoalExecutionResolver:
                 or goal.output_intent == "summary"
                 and not full_text
             )
+            from app.domain.query_routing.scope_grant import has_goal_file_record_binding
+
+            file_record = has_goal_file_record_binding(goal.goal_type, instance)
             required = (
-                frozenset({"knowledge_catalog"})
+                frozenset({"knowledge_search"})
+                if file_record and self._record_range_lookup_enabled
+                else frozenset({"knowledge_catalog"})
                 if goal.output_intent == "document_catalog"
                 else frozenset({"knowledge_document_full_text"})
                 if full_text
@@ -178,9 +186,17 @@ class GoalExecutionResolver:
             elif (
                 unsupported_knowledge_intent
                 or goal.output_intent == "export"
+                or self._record_range_lookup_enabled
+                and goal.goal_type == "business.order.lookup"
+                and not file_record
+                and extract_slots(goal.standalone_query).is_record_range
                 or goal.goal_type == "business.order.lookup"
                 and (
-                    not self._multi_goal_order_lookup_enabled
+                    not (
+                        self._record_range_lookup_enabled
+                        if file_record
+                        else self._multi_goal_order_lookup_enabled
+                    )
                     or goal.output_intent not in {"answer", "list"}
                 )
             ):

@@ -57,6 +57,7 @@ export async function streamChat(
   const parser = new SseParser();
   const decoder = new TextDecoder();
   const reader = response.body.getReader();
+  let unpaintedCharacters = 0;
 
   try {
     while (true) {
@@ -65,7 +66,19 @@ export async function streamChat(
       // event, so an interrupted response retains the text already received.
       const chunk = done ? `${decoder.decode()}\n\n` : decoder.decode(value, { stream: true });
       for (const event of parser.feed(chunk)) {
+        if (event.type !== "answer_delta" && unpaintedCharacters) {
+          await yieldForStreamPaint(options.signal);
+          unpaintedCharacters = 0;
+        }
+        options.signal?.throwIfAborted();
         options.onEvent(event);
+        if (event.type === "answer_delta") {
+          unpaintedCharacters += event.content.length;
+          if (unpaintedCharacters >= 64) {
+            await yieldForStreamPaint(options.signal);
+            unpaintedCharacters = 0;
+          }
+        }
       }
       if (done) {
         for (const event of parser.finish()) options.onEvent(event);
@@ -78,6 +91,27 @@ export async function streamChat(
   } finally {
     reader.releaseLock();
   }
+}
+
+async function yieldForStreamPaint(signal?: AbortSignal): Promise<void> {
+  if (typeof document === "undefined" || document.visibilityState === "hidden" ||
+      typeof requestAnimationFrame !== "function" || signal?.aborted) return;
+  // A network read can contain the entire verified answer and done. Vue's
+  // microtask flush alone cannot paint between them. Yield to actual frames,
+  // without a typing timer, while keeping hidden tabs and cancellation live.
+  await new Promise<void>((resolve) => {
+    let frame = 0;
+    const finish = () => {
+      cancelAnimationFrame(frame);
+      signal?.removeEventListener("abort", finish);
+      document.removeEventListener("visibilitychange", hidden);
+      resolve();
+    };
+    const hidden = () => { if (document.visibilityState === "hidden") finish(); };
+    signal?.addEventListener("abort", finish, { once: true });
+    document.addEventListener("visibilitychange", hidden);
+    frame = requestAnimationFrame(() => { frame = requestAnimationFrame(finish); });
+  });
 }
 
 export async function postChat(request: OrdinaryChatRequest): Promise<ChatResponse> {
@@ -188,7 +222,9 @@ function chatResponseFromEvents(events: ChatEvent[]): ChatResponse {
   let clarification: ChatResponse["clarification"] = null;
 
   for (const event of events) {
-    if (event.type === "route") {
+    if (event.type === "error") {
+      throw Object.assign(new Error(event.message), { code: event.code });
+    } else if (event.type === "route") {
       route = event.route;
       clarification = event.clarification ?? null;
     } else if (event.type === "table") {

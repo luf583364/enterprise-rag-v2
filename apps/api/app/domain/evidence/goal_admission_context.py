@@ -479,6 +479,104 @@ class GoalDocumentAdmissionContextV3(GoalDocumentAdmissionContextV1):
         )
 
 
+class GoalContentSubjectMatchV1(ContractModel):
+    candidate_id: ContractId
+    subject_id: ContractId
+    char_start: int = Field(ge=0)
+    char_end: int = Field(gt=0)
+    excerpt_hash: str = Field(pattern=r"^[0-9a-f]{64}$")
+
+
+class GoalDocumentAdmissionContextV5(GoalDocumentAdmissionContextV3):
+    """Literal content matches are candidates for verification, not reviewed ownership."""
+
+    schema_version: Literal["goal-document-admission-context.v5"] = (
+        "goal-document-admission-context.v5"
+    )
+    topic_proofs: tuple[GoalTopicReviewProofV1, ...] = ()
+    content_subject_matches: tuple[GoalContentSubjectMatchV1, ...] = Field(min_length=1)
+
+    @classmethod
+    def build(cls, **values):
+        payload = {"schema_version": "goal-document-admission-context.v5", **values}
+        normalized = cls.model_construct(**payload).model_dump(mode="json")
+        return cls(**payload, content_hash=canonical_sha256(normalized))
+
+    def require_processing(self, processing, *, batch, grant, route, scopes):
+        from app.domain.evidence.document_content_policy import allows_undated_content
+
+        candidates = {item.candidate_id: item for item in processing.candidates}
+        multi = type(self) is GoalDocumentAdmissionContextV6
+        if (len(route.goals) != 1 and not multi) or type(batch) is GoalExecutionBatchV2:
+            raise ValueError("GOAL_CONTENT_TOPIC_SCOPE_INVALID")
+        goals = {goal.goal_id: goal for goal in route.goals}
+        matched_goals = {
+            candidates[m.candidate_id].goal_id
+            for m in self.content_subject_matches
+            if m.candidate_id in candidates
+        }
+        if any(
+            not allows_undated_content(goals[gid], query=goals[gid].standalone_query, enabled=True)
+            or (len(goals[gid].subjects) != 1 and not multi)
+            or any(s.resolved_entity_ref is not None for s in goals[gid].subjects)
+            for gid in matched_goals
+        ) or any(
+            item.document_ids or item.authorized_entity_ids
+            for item in grant.goal_grants
+            if item.goal_id in matched_goals
+        ):
+            raise ValueError("GOAL_CONTENT_TOPIC_SCOPE_INVALID")
+        ids = [(item.candidate_id, item.subject_id) for item in self.content_subject_matches]
+        if len(ids) != len(set(ids)):
+            raise ValueError("GOAL_CONTENT_TOPIC_DUPLICATE")
+        for match in self.content_subject_matches:
+            candidate = candidates.get(match.candidate_id)
+            goal = goals.get(candidate.goal_id) if candidate is not None else None
+            subject = (
+                next((s for s in goal.subjects if s.subject_id == match.subject_id), None)
+                if goal
+                else None
+            )
+            if (
+                candidate is None
+                or subject is None
+                or len(subject.display_label.strip()) < 2
+                or match.char_end > len(candidate.content.text)
+                or match.char_end - match.char_start != len(subject.display_label)
+                or canonical_sha256(candidate.content.text) != match.excerpt_hash
+                or candidate.content.text[match.char_start : match.char_end]
+                != subject.display_label
+            ):
+                raise ValueError("GOAL_CONTENT_TOPIC_EXCERPT_MISMATCH")
+        super().require_processing(processing, batch=batch, grant=grant, route=route, scopes=scopes)
+
+    def _document_identity_matches(self, item, goal, instance, lineage):
+        matches = [
+            part for part in self.content_subject_matches if part.candidate_id == item.candidate_id
+        ]
+        if matches:
+            return (
+                not instance.document_ids
+                and item.exact_document_binding is None
+                and item.observed_subject_refs == tuple(sorted(m.subject_id for m in matches))
+            )
+        return super()._document_identity_matches(item, goal, instance, lineage)
+
+
+class GoalDocumentAdmissionContextV6(GoalDocumentAdmissionContextV5):
+    """Independent literal anchors for each subject; no name-to-fact assertion."""
+
+    schema_version: Literal["goal-document-admission-context.v6"] = (
+        "goal-document-admission-context.v6"
+    )
+
+    @classmethod
+    def build(cls, **values):
+        payload = {"schema_version": "goal-document-admission-context.v6", **values}
+        normalized = cls.model_construct(**payload).model_dump(mode="json")
+        return cls(**payload, content_hash=canonical_sha256(normalized))
+
+
 class GoalDocumentAdmissionContextV4(GoalDocumentAdmissionContextV1):
     """New request authority with exact original membership proof for resumed chunks."""
 

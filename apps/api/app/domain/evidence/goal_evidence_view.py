@@ -8,6 +8,7 @@ from pydantic import Field, model_validator
 from app.domain.agent_run.delivery_v1 import CitationCatalogItemV1
 from app.domain.agent_run.execution_result import Freshness, SourceProvenance, TemporalScope
 from app.domain.evidence.candidates import DocumentSupportContent
+from app.domain.evidence.freshness import is_undated_document_content
 from app.domain.query_routing.hashing import canonical_sha256
 from app.domain.query_routing.query_envelope import ContractId, ContractModel
 
@@ -40,7 +41,10 @@ class GoalEvidenceDocumentItemV1(ContractModel):
             or self.citation.source_span != self.content.source_span
             or self.content.knowledge_base_lineage is None
             or self.provenance.document_id != self.content.file_id
-            or self.freshness.status == "unknown"
+            or (
+                self.freshness.status == "unknown"
+                and not is_undated_document_content(self.freshness, self.temporal_scope)
+            )
         ):
             raise ValueError("Goal Evidence document citation or source mismatch")
         return self

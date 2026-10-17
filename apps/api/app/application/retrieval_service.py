@@ -39,6 +39,8 @@ from app.domain.retrieval.evidence import (
 )
 from app.domain.retrieval.planner import RetrievalPlanner
 from app.domain.retrieval.policy import RetrievalBudget, RetrievalPolicy, RetrievalProfile
+from app.domain.observability.models import RETRIEVAL_RESULT_COUNTS
+from app.domain.observability.sink import observe_stage
 from app.domain.retrieval.request_context import RetrievalRequestContext
 from app.domain.retrieval.rerank import NoopReranker, Reranker, RerankResult
 from app.domain.retrieval.selection import (
@@ -118,6 +120,7 @@ class RetrievalService:
         ):
             raise ValueError("pinned retrieval access guard dependencies are required")
 
+    @observe_stage("retrieval.local")
     def retrieve(
         self,
         query: str,
@@ -179,6 +182,7 @@ class RetrievalService:
                 request_context=request_context,
             )
             _guard_rerank_input()
+            retrieved_count = len(pack.items)
             reranked = self._reranker.rerank(query, pack.items)
             if self._identifier_hybrid_enabled:
                 reranked = prioritize_identifier_matches(
@@ -199,6 +203,19 @@ class RetrievalService:
             )
             pack.items = selected.items
             pack.reranked = not isinstance(self._reranker, NoopReranker)
+            pack.candidate_k = effective_top_k
+            pack.retrieved_count = retrieved_count
+            pack.rerank_top_n = retrieved_count
+            pack.rerank_input_count = retrieved_count
+            pack.rerank_output_count = len(reranked)
+            pack.context_default_top_n = effective_top_k
+            pack.context_selected_count = len(selected.items)
+            pack.context_dropped_count = context_dropped_count(reranked, selected.items)
+            pack.context_tokens = selected.tokens
+            pack.context_selection_mode = (
+                "explicit_top_k" if top_k is not None else "legacy_default"
+            )
+            pack.selected_source_count = selected.source_count
             pack.embedding_fingerprint = self._current_embedding_fingerprint()
             pack.embedding_call_count = (
                 request_context.embedding_call_count if request_context is not None else 0
@@ -209,6 +226,7 @@ class RetrievalService:
             pack.retrieval_total_latency_ms = max(
                 0, int((time.monotonic() - retrieval_started) * 1000)
             )
+            self._observe_result(pack)
             return pack
 
         budget = self._policy.for_query(query)
@@ -307,6 +325,7 @@ class RetrievalService:
         )
         pack.coverage_latency_ms = coverage_latency_ms
         pack.retrieval_total_latency_ms = max(0, int((time.monotonic() - retrieval_started) * 1000))
+        self._observe_result(pack)
         return pack
 
     @property
@@ -318,6 +337,7 @@ class RetrievalService:
     def prepare_request_context(self, query: str) -> RetrievalRequestContext:
         return self._planner.prepare_request_context(query)
 
+    @observe_stage("retrieval.raw")
     def retrieve_raw(
         self,
         query: str,
@@ -354,7 +374,9 @@ class RetrievalService:
             period_end=period_end,
         )
         budget = self._budget_for_query(query)
-        recall_top_k = self._multi_kb_profile.per_resource_recall_top_k
+        recall_top_k, rerank_top_n = self._multi_kb_profile.effective_limits(
+            budget if self._policy is not None else None
+        )
         pack = self._plan(
             query,
             kb_id,
@@ -366,7 +388,7 @@ class RetrievalService:
         )
         pack.candidate_k = recall_top_k
         pack.retrieved_count = len(pack.items)
-        pack.rerank_top_n = self._multi_kb_profile.global_rerank_top_n
+        pack.rerank_top_n = rerank_top_n
         pack.rerank_strategy = "global"
         pack.embedding_fingerprint = (
             request_context.embedding_fingerprint
@@ -392,6 +414,7 @@ class RetrievalService:
             identity_version=identity_version,
         )
 
+    @observe_stage("retrieval.fusion")
     def finalize_multi_kb(
         self,
         query: str,
@@ -420,7 +443,7 @@ class RetrievalService:
         ):
             raise ValueError("raw retrieval results must preserve governed resource order")
         budget = raw_results[0].budget
-        if any(item.budget.query_type != budget.query_type for item in raw_results):
+        if any(item.budget != budget for item in raw_results):
             raise ValueError("multi-KB retrieval budgets must resolve from one query")
 
         rankings: list[tuple[str, tuple[EvidenceItem, ...]]] = []
@@ -448,7 +471,9 @@ class RetrievalService:
                 ):
                     protected.add(identity)
 
-        global_top_n = self._multi_kb_profile.global_rerank_top_n
+        _, global_top_n = self._multi_kb_profile.effective_limits(
+            budget if self._policy is not None else None
+        )
         rrf_started = time.monotonic()
         fused = reciprocal_rank_fusion(
             tuple(rankings),
@@ -520,7 +545,7 @@ class RetrievalService:
             )
             for raw in raw_results
         ]
-        return EvidencePack(
+        pack = EvidencePack(
             query=query,
             index_version=packs[0].index_version if len(packs) == 1 else None,
             items=selected.items,
@@ -531,7 +556,7 @@ class RetrievalService:
                 (pack.detected_company for pack in packs if pack.detected_company),
                 None,
             ),
-            candidate_k=len(raw_results) * self._multi_kb_profile.per_resource_recall_top_k,
+            candidate_k=sum(pack.candidate_k for pack in packs),
             retrieved_count=sum(len(pack.items) for pack in packs),
             rerank_top_n=global_top_n,
             rerank_input_count=len(deduped),
@@ -569,6 +594,27 @@ class RetrievalService:
             partial_result=bool(failed_resource_ids),
             unavailable_source_count=len(failed_resource_ids),
         )
+
+        self._observe_result(pack)
+        return pack
+
+    def _observe_result(self, pack: EvidencePack) -> None:
+        budget = self._budget_for_query(pack.query)
+        attributes = {field: getattr(pack, field) for field in RETRIEVAL_RESULT_COUNTS}
+        attributes.update(
+            query_type=budget.query_type,
+            context_selection_mode=pack.context_selection_mode,
+            strategy=pack.rerank_strategy,
+            selected_kb_count=len(pack.searched_resource_ids) or 1,
+            candidate_source_count=pack.candidate_source_count,
+            selected_source_count=pack.selected_source_count,
+            rerank_calls=pack.rerank_invocation_count,
+            rerank_queue_wait_ms=pack.rerank_queue_wait_ms,
+            rerank_inference_ms=pack.rerank_inference_ms,
+            protected_budget_expanded=pack.rerank_input_count > pack.rerank_top_n,
+        )
+        with observe_stage("retrieval.result", **attributes):
+            pass
 
     def _budget_for_query(self, query: str) -> RetrievalBudget:
         policy = self._policy or RetrievalPolicy(

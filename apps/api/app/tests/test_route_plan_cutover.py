@@ -44,6 +44,8 @@ from app.tests.test_route_plan_fixtures import (
 
 
 class _FixedRoutePlanService:
+    subject_clarification_enabled = False
+
     def __init__(self, result) -> None:
         self.result = result
 

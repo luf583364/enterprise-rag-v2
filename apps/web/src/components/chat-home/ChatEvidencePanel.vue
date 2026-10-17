@@ -227,7 +227,10 @@ const layerSteps = computed(() => {
   return [
     {
       label: "查询路由",
-      done: !routingFailed && understanding.done && planning.done,
+      done: !routingFailed && (
+        (understanding.done && planning.done) ||
+        ["execution", "evidence", "analysis", "delivery"].includes(terminalFailureStage.value ?? "")
+      ),
       failed: routingFailed,
       active: understanding.active || planning.active,
     },

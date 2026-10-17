@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref } from "vue";
-import { MoreHorizontal, Pencil, Plus, SlidersHorizontal, Trash2 } from "@lucide/vue";
+import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
+import { LoaderCircle, MoreHorizontal, PanelLeftClose, PanelLeftOpen, Pencil, Plus, SlidersHorizontal, Trash2 } from "@lucide/vue";
 import type { ChatSession } from "@/stores/sessions";
 
 const props = withDefaults(
@@ -10,12 +10,16 @@ const props = withDefaults(
     actionsLocked: boolean;
     navigationLocked: boolean;
     unreadSessionIds: string[];
+    runningSessionIds?: string[];
     title: string;
     description: string;
     createLabel?: string;
+    collapsed?: boolean;
   }>(),
   {
     createLabel: "新建对话",
+    runningSessionIds: () => [],
+    collapsed: false,
   },
 );
 
@@ -24,6 +28,7 @@ const emit = defineEmits<{
   select: [sessionId: string];
   rename: [sessionId: string, title: string];
   remove: [sessionId: string];
+  toggleCollapse: [];
 }>();
 
 const railRef = ref<HTMLElement | null>(null);
@@ -41,6 +46,12 @@ const sessionPreview = computed(
   () => props.sessions.find((session) => session.id === previewSessionId.value) ?? null,
 );
 const unreadSessionIdSet = computed(() => new Set(props.unreadSessionIds));
+const runningSessionIdSet = computed(() => new Set(props.runningSessionIds));
+watch(() => props.collapsed, () => {
+  closeMenu();
+  closeControls();
+  previewSessionId.value = null;
+});
 const sessionPreviewStatus = computed(() => {
   const session = sessionPreview.value;
   if (!session) {
@@ -48,6 +59,7 @@ const sessionPreviewStatus = computed(() => {
   }
 
   const labels = [session.id === props.activeSessionId ? "当前会话" : "历史会话"];
+  if (runningSessionIdSet.value.has(session.id)) labels.push("正在处理");
   if (unreadSessionIdSet.value.has(session.id)) {
     labels.push("有未读回答");
   }
@@ -152,6 +164,7 @@ function requestRenameOpenSession(): void {
 
 function requestDelete(session: ChatSession): void {
   closeMenu();
+  if (props.actionsLocked || runningSessionIdSet.value.has(session.id)) return;
   const confirmed = window.confirm(
     `确定删除会话“${session.title}”吗？此操作不会影响其他模块的会话。`,
   );
@@ -232,13 +245,25 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <section ref="railRef" class="session-rail" aria-label="会话列表">
+  <section ref="railRef" class="session-rail" :class="{ 'is-collapsed': collapsed }" aria-label="会话列表">
     <div class="rail-head">
-      <div class="rail-head-copy">
+      <div v-show="!collapsed" class="rail-head-copy">
         <strong>{{ title }}</strong>
         <span>{{ description }}</span>
       </div>
       <div class="rail-head-actions">
+        <button
+          type="button"
+          class="rail-icon-button rail-collapse-button"
+          :title="collapsed ? '展开对话历史' : '收起对话历史'"
+          :aria-label="collapsed ? '展开对话历史' : '收起对话历史'"
+          :aria-expanded="!collapsed"
+          aria-controls="session-history-list"
+          @click="emit('toggleCollapse')"
+        >
+          <PanelLeftOpen v-if="collapsed" :size="18" :stroke-width="1.7" />
+          <PanelLeftClose v-else :size="18" :stroke-width="1.7" />
+        </button>
         <slot name="actions" />
         <div v-if="$slots.controls" ref="controlsRef" class="rail-settings-control">
           <button
@@ -277,12 +302,12 @@ onBeforeUnmount(() => {
       </div>
     </div>
 
-    <div class="session-list-heading">
+    <div v-show="!collapsed" class="session-list-heading">
       <span>对话历史</span>
       <small>{{ props.sessions.length }}</small>
     </div>
 
-    <div class="session-list">
+    <div v-show="!collapsed" id="session-history-list" class="session-list">
       <article
         v-for="session in props.sessions"
         :key="session.id"
@@ -316,11 +341,15 @@ onBeforeUnmount(() => {
           <small>{{ formatSessionTime(session) }}</small>
         </button>
 
+        <span v-if="runningSessionIdSet.has(session.id)" class="session-running" role="status" aria-label="正在处理" title="正在处理">
+          <LoaderCircle :size="15" aria-hidden="true" />
+        </span>
+
         <div class="session-actions">
           <button
             type="button"
             class="more-btn"
-            :disabled="actionsLocked"
+            :disabled="actionsLocked || runningSessionIdSet.has(session.id)"
             aria-label="更多会话操作"
             :aria-expanded="openMenuSessionId === session.id"
             @click.stop="toggleMenu(session.id, $event)"
@@ -344,7 +373,7 @@ onBeforeUnmount(() => {
         <Pencil :size="14" />
         <span>重命名会话</span>
       </button>
-      <button type="button" class="danger" @click="requestDeleteOpenSession">
+      <button type="button" class="danger" :disabled="actionsLocked || runningSessionIdSet.has(openMenuSession.id)" @click="requestDeleteOpenSession">
         <Trash2 :size="14" />
         <span>删除会话</span>
       </button>
@@ -374,10 +403,24 @@ onBeforeUnmount(() => {
   gap: 12px;
   min-height: 0;
   width: 100%;
-  border-right: 1px solid rgba(31, 35, 32, 0.08);
-  background: var(--panel-bg);
-  backdrop-filter: blur(10px);
+  border-right: 1px solid var(--c-border);
+  background: var(--c-surface);
   padding: 14px 10px 12px;
+}
+
+.session-rail.is-collapsed {
+  padding-inline: 8px;
+  align-items: center;
+}
+.session-rail.is-collapsed .rail-head,
+.session-rail.is-collapsed .rail-head-actions {
+  flex-direction: column;
+  align-items: center;
+}
+.rail-icon-button.rail-collapse-button {
+  border-color: transparent;
+  background: transparent;
+  color: var(--c-text-sub);
 }
 
 .rail-head {
@@ -542,6 +585,18 @@ onBeforeUnmount(() => {
   align-items: center;
   gap: 7px;
 }
+
+.session-running {
+  position: absolute;
+  top: 21px;
+  right: 14px;
+  color: var(--c-brand-deep);
+}
+
+.session-running svg { animation: session-spin 900ms linear infinite; }
+@keyframes session-spin { to { transform: rotate(360deg); } }
+.session-item:has(.session-running) .session-actions { display: none; }
+@media (prefers-reduced-motion: reduce) { .session-running svg { animation: none; } }
 
 .session-title {
   font-size: 14px;

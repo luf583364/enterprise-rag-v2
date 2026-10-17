@@ -4,6 +4,7 @@ import type {
   ModelAccessStateV1, ModelAccessReleaseV1, CatalogSnapshotV1,
   ConnectionTestResultV1, DraftValidationResultV1,
   ConnectionOperationInputV1, DestinationSummaryV1, ModelPurposeId,
+  EnvironmentModelConfigurationV1,
 } from "@shared/modelAccess";
 
 const base = "/api/model-access/v1";
@@ -16,6 +17,7 @@ export type ConnectionProbe = ConnectionOperationInputV1;
 export interface ReleaseResult { release: ModelAccessReleaseV1; state: ModelAccessStateV1 }
 
 export const modelAccessApi = {
+  environment: () => request<EnvironmentModelConfigurationV1>(`${base}/environment`, { signal: AbortSignal.timeout(5000) }),
   providers: () => request<ProviderDescriptorV1[]>(`${base}/providers`),
   destinations: () => request<ModelDestination[]>(`${base}/destinations`),
   draft: () => request<ModelAccessDraftV1>(`${base}/draft`),

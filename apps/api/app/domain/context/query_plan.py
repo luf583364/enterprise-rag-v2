@@ -27,6 +27,15 @@ ConversationAction = Literal[
     "clarify",
 ]
 
+
+class HistorySelectionUnavailable(RuntimeError):
+    """Current-input dependency selection failed before historical data was used."""
+
+
+class SubjectReplySelectionUnavailable(HistorySelectionUnavailable):
+    """A pending subject reply could not be classified; its intent stays open."""
+
+
 _HISTORY_RECALL_RE = re.compile(
     r"(?:第(?:一|1)个问题|最开始(?:问|提)(?:的)?(?:问题)?|上(?:一|个)问题|刚才(?:问|提)(?:的)?(?:问题)?|"
     r"你刚才回答了什么|我都问过什么|第(?P<ordinal>\d+)个问题)"
@@ -72,6 +81,9 @@ class QueryPlan(BaseModel):
 
     @model_validator(mode="after")
     def validate_action_contract(self) -> QueryPlan:
+        if self.action == "pass_through" and self.effective_query is not None:
+            if self.effective_query.strip() != self.raw_query.strip():
+                raise ValueError("pass_through must preserve the original query")
         if self.action == "rewrite" and not (self.effective_query or "").strip():
             raise ValueError("rewrite requires effective_query")
         if self.action in {"pass_through", "rewrite"} and (
@@ -106,6 +118,22 @@ class QueryPlan(BaseModel):
         if self.action == "pass_through" and self.conversation_action != "new_question":
             raise ValueError("pass_through only supports a new_question conversation_action")
         return self
+
+
+def preserves_rewrite_query(original: str, rewritten: str) -> bool:
+    """Allow context insertion, but retain the current non-deictic request in order."""
+
+    core = re.sub(
+        r"^(?:(?:我)?(?:最开始|第一个)(?:问的)?(?:那个|这个)?|"
+        r"(?:那么|那|它们?|他们|这个|那个|上述)(?:的)?)",
+        "",
+        original.strip(),
+        count=1,
+    ).strip("呢吗吧？?。！!，, ")
+    if not core:
+        return False
+    remaining = iter(rewritten)
+    return all(char in remaining for char in core)
 
 
 def history_recall_plan(query: str, history: list[ChatTurn]) -> QueryPlan | None:

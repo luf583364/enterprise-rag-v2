@@ -59,9 +59,10 @@
   --workspace-wide: var(--workspace-content-max);
   --workspace-readable: var(--workspace-content-max);
   --workspace-pad-x: clamp(24px, 4vw, 160px);
-  /* 对话保持可读行宽，消息列表、输入框和空会话使用同一宽度来源。 */
+  /* 已有会话的消息列表与输入框共用阅读宽度。 */
   --chat-content-width: clamp(1040px, 62vw, 1680px);
-  --chat-start-width: var(--chat-content-width);
+  /* 欢迎态仅收敛输入区域；完整对话仍沿用消息阅读宽度。 */
+  --chat-start-width: 860px;
   --workspace-pad-y: clamp(20px, 2vw, 34px);
   --workspace-gap: 16px;
   --workspace-gap-lg: 20px;

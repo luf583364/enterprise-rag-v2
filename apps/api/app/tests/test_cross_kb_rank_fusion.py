@@ -4,7 +4,7 @@ from collections import Counter
 
 import pytest
 
-from app.domain.evidence.rank_fusion import reciprocal_rank_fusion
+from app.domain.evidence.rank_fusion import evidence_identity_key, reciprocal_rank_fusion
 from app.domain.knowledge_base.evidence_lineage import KnowledgeBaseEvidenceLineageV1
 from app.domain.retrieval.evidence import EvidenceItem
 
@@ -66,6 +66,99 @@ def test_rrf_applies_a_fair_dynamic_quota_before_the_global_limit() -> None:
     assert len(fused) == 20
     assert counts == {"kb-a": 7, "kb-b": 7, "kb-c": 6}
     assert max(counts.values()) <= 7
+    assert [item.knowledge_base_lineage.chunk_id for item in fused] == [
+        *(f"chunk-{kb}-{rank}" for rank in range(1, 7) for kb in ("kb-a", "kb-b", "kb-c")),
+        "chunk-kb-a-7",
+        "chunk-kb-b-7",
+    ]
+
+
+@pytest.mark.parametrize("empty_count", [1, 2, 9])
+def test_rrf_backfills_unused_empty_kb_capacity(empty_count: int) -> None:
+    full = tuple(_item("kb-a", "release-a", f"a-{i}", raw_score=i) for i in range(20))
+    rankings = (
+        ("kb-a", full),
+        *((f"kb-empty-{i}", ()) for i in range(empty_count)),
+    )
+
+    fused = reciprocal_rank_fusion(rankings, max_items=30, require_lineage=True)
+
+    assert len(fused) == 20
+    assert [item.knowledge_base_lineage.chunk_id for item in fused] == [f"a-{i}" for i in range(20)]
+    assert [item.score for item in fused] == pytest.approx([1 / (61 + i) for i in range(20)])
+    assert [item.retrieval_score for item in fused] == list(range(20))
+
+
+@pytest.mark.parametrize("limit, expected_count", [(30, 21), (12, 12)])
+def test_rrf_backfills_sparse_capacity_after_preserving_fair_candidates(
+    limit: int, expected_count: int
+) -> None:
+    full = tuple(_item("kb-a", "release-a", f"a-{i}", raw_score=i) for i in range(20))
+    sparse = (_item("kb-b", "release-b", "b-0", raw_score=1000),)
+
+    fused = reciprocal_rank_fusion(
+        (("kb-a", full), ("kb-b", sparse)), max_items=limit, require_lineage=True
+    )
+
+    assert len(fused) == expected_count
+    assert fused[1].kb_id == "kb-b"
+    assert [item.knowledge_base_lineage.chunk_id for item in fused if item.kb_id == "kb-a"] == [
+        f"a-{i}" for i in range(expected_count - 1)
+    ]
+    assert fused == reciprocal_rank_fusion(
+        (("kb-a", full), ("kb-b", sparse)), max_items=limit, require_lineage=True
+    )
+
+
+def test_rrf_backfill_deduplicates_without_renumbering_local_ranks() -> None:
+    full = tuple(_item("kb-a", "release-a", f"a-{i}", raw_score=i) for i in range(6))
+    duplicated = (full[0], full[0], full[1], full[2], full[2], *full[3:])
+
+    fused = reciprocal_rank_fusion(
+        (("kb-a", duplicated), ("kb-b", ()), ("kb-c", ())),
+        max_items=6,
+        require_lineage=True,
+    )
+
+    assert len(fused) == len({evidence_identity_key(item) for item in fused}) == 6
+    assert [item.knowledge_base_lineage.chunk_id for item in fused] == [f"a-{i}" for i in range(6)]
+    assert [item.score for item in fused] == pytest.approx(
+        [1 / (60 + rank) for rank in (1, 3, 4, 6, 7, 8)]
+    )
+
+
+def test_rrf_backfill_preserves_protected_priority_and_hard_limit() -> None:
+    full = tuple(_item("kb-a", "release-a", f"a-{i}", raw_score=i) for i in range(20))
+
+    fused = reciprocal_rank_fusion(
+        (("kb-a", full), ("kb-b", ())),
+        max_items=6,
+        require_lineage=True,
+        protected_identities=(evidence_identity_key(full[-1]),),
+    )
+
+    assert [item.knowledge_base_lineage.chunk_id for item in fused] == [
+        "a-19",
+        "a-0",
+        "a-1",
+        "a-2",
+        "a-3",
+        "a-4",
+    ]
+    assert fused[0].score == pytest.approx(1 / 80)
+
+
+@pytest.mark.parametrize("violation", ["kb", "lineage"])
+def test_rrf_validates_over_quota_candidates_before_backfill(violation: str) -> None:
+    valid = _item("kb-a", "release-a", "a-0", raw_score=1)
+    invalid = _item("kb-a", "release-a", "a-1", raw_score=1).model_copy(
+        update={"kb_id": "kb-outside"} if violation == "kb" else {"knowledge_base_lineage": None}
+    )
+
+    with pytest.raises(ValueError, match="resource ranking" if violation == "kb" else "lineage"):
+        reciprocal_rank_fusion(
+            (("kb-a", (valid, invalid)), ("kb-b", ())), max_items=2, require_lineage=True
+        )
 
 
 def test_rrf_identity_keeps_distinct_kb_and_release_atoms_but_deduplicates_exact_atom() -> None:

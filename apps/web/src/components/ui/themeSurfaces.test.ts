@@ -35,7 +35,7 @@ describe("shared theme surfaces", () => {
   });
 
   it("themes shared citation, identity and empty-state controls while keeping the streaming indicator semantic", () => {
-    expect(styles("../CitationBadges.vue")).toMatch(/\.citation-badges__count\s*\{[^}]*color: var\(--c-on-brand\)/s);
+    expect(styles("../SourceCapsule.vue")).toMatch(/\.source-capsule\s*\{[^}]*color: var\(--c-text-sub\)/s);
     expect(styles("../WorkspaceIdentityActions.vue")).toContain("color: var(--c-brand-link)");
     expect(styles("../business/AnalyticsEmptyState.vue")).toMatch(/\.empty-state__mark\s*\{[^}]*color: var\(--c-on-brand\)/s);
     expect(styles("../StreamingOutputToggle.vue")).toMatch(/\.dot\.on\s*\{[^}]*background: var\(--c-success\)/s);

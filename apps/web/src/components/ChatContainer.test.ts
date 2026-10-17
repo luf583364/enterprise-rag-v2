@@ -1,6 +1,11 @@
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
+import { createSSRApp, h } from "vue";
+import { renderToString } from "vue/server-renderer";
+import { createPinia } from "pinia";
+import ChatContainer from "./ChatContainer.vue";
+import type { ChatMessage, TraceState } from "@/stores/chat";
 
 const source = readFileSync(
   fileURLToPath(new URL("./ChatContainer.vue", import.meta.url)),
@@ -8,6 +13,29 @@ const source = readFileSync(
 );
 
 describe("ChatContainer", () => {
+  it.each(["clarify", "follow_up", "new_question", null] as const)(
+    "groups a time reply only when the server confirms a clarification continuation: %s", async act => {
+      const trace: TraceState = { requestId: "r", workspaceTraceId: "", sessionId: "s", startedAt: null,
+        context: null, route: { type: "route", route: "clarify", reason: "", flags: {} },
+        retrieval: null, warnings: [], error: "", latencyMs: null };
+      const messages: ChatMessage[] = [
+        { id: "q", role: "user", content: "查询 T03 订单", citations: [], status: "complete" },
+        { id: "clarification", role: "assistant", content: "查询哪个时间范围？", citations: [], status: "complete", traceSnapshot: trace },
+        { id: "time", role: "user", content: "上个月", citations: [], status: "complete" },
+        { id: "answer", role: "assistant", content: "查询结果", citations: [], status: "complete",
+          traceSnapshot: act ? { ...trace, route: null, context: { type: "context", dialogue_act: act,
+            standalone_query: "查询上个月 T03 订单", inherits_previous_turn: act !== "new_question" } } : null },
+      ];
+      const html = await renderToString(createSSRApp({ render: () => h(ChatContainer, {
+        messages, showConversationNavigator: true,
+      }) }).use(createPinia()));
+      const grouped = act === "clarify" || act === "follow_up";
+      expect(html.match(/class="conversation-navigator__entry/g)).toHaveLength(grouped ? 1 : 2);
+      expect(html.includes('class="continuation-label"')).toBe(grouped);
+      expect(html).toContain('title="上个月"');
+      expect(html).toContain('title="查询 T03 订单"');
+    },
+  );
   it("opens a conversation and a switched message source at the latest message", () => {
     expect(source).toContain("onMounted(() => {");
     expect(source).toContain("void scrollToBottomIfNeeded(true);");
@@ -15,40 +43,23 @@ describe("ChatContainer", () => {
     expect(source).toContain("scrollContainer.scrollTo({ top: scrollContainer.scrollHeight, behavior });");
   });
 
-  it("provides an opt-in desktop conversation navigator with previews and message jumps", () => {
-    expect(source).toContain("showConversationNavigator?: boolean");
-    expect(source).toContain('aria-label="对话预览导航"');
-    expect(source).toContain("conversation-navigator__preview");
-    expect(source).toContain("function navigateToMessage(messageId: string)");
-    expect(source).toContain("navigatorAvailable.value = el.clientWidth >= 1180;");
-    expect(source).toContain('props.messages.filter((message) => message.role === "user")');
-    expect(source).toContain("const span = Math.min(74, Math.max(0, (userMessages.length - 1) * 9));");
-    expect(source).toContain("navigatorEntries.value.length > 0");
-  });
-
-  it("keeps the dense navigator narrow, proximity-revealed, and wheel-recoverable", () => {
-    expect(source).toContain("const NAVIGATOR_SNAP_RADIUS = 32;");
-    expect(source).toContain("const NAVIGATOR_AUTO_HIDE_THRESHOLD = 12;");
-    expect(source).toContain("const NAVIGATOR_REVEAL_MS = 1400;");
-    expect(source).toContain("function revealNavigatorFromWheel");
-    expect(source).toContain('@wheel.passive="revealNavigatorFromWheel"');
-    expect(source).toContain("'is-crowded': navigatorIsCrowded");
-    expect(source).toContain("'is-revealed': navigatorRevealed");
-    expect(source).toContain(".conversation-navigator.is-crowded:not(.is-revealed)");
-    expect(source).toContain("width: 22px;");
-    expect(source).toContain("opacity: 0;");
-  });
-
-  it("snaps pointer previews to nearby conversation marks with a larger hit area", () => {
-    expect(source).toContain("function previewNearestNavigatorEntry");
-    expect(source).toContain('@pointermove="previewNearestNavigatorEntry"');
-    expect(source).toContain("@pointerenter");
-    expect(source).toContain("@pointerleave");
-    expect(source).toContain('@click.self="navigateToPreviewedMessage"');
-    expect(source).toContain("height: 22px;");
-    expect(source).toContain("conversation-navigator__mark.is-previewed");
-    expect(source).not.toContain("background: rgba(47, 109, 85, 0.06)");
-    expect(source).not.toContain("background: rgba(47, 109, 85, 0.1)");
-    expect(source).not.toContain("box-shadow: 0 0 0 3px");
+  it("renders an opt-in, ordered directory with every user question", async () => {
+    const messages = Array.from({ length: 32 }, (_, index) => ({
+      id: `u-${index}`, role: "user" as const, status: "complete" as const,
+      content: `Question ${index + 1}`, citations: [], createdAt: "2026-10-14T00:00:00Z",
+    }));
+    const { h } = await import("vue");
+    const { renderToString } = await import("vue/server-renderer");
+    const { createPinia } = await import("pinia");
+    const { createSSRApp } = await import("vue");
+    const { default: ChatContainer } = await import("./ChatContainer.vue");
+    const render = (enabled: boolean) => renderToString(createSSRApp({
+      render: () => h(ChatContainer, { messages, showConversationNavigator: enabled }),
+    }).use(createPinia()));
+    const html = await render(true);
+    expect(html).toContain('aria-label="对话目录"');
+    expect(html.match(/class="conversation-navigator__entry/g)).toHaveLength(32);
+    expect(html.indexOf('title="Question 1"')).toBeLessThan(html.indexOf('title="Question 32"'));
+    expect(await render(false)).not.toContain('aria-label="对话目录"');
   });
 });

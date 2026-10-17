@@ -14,6 +14,7 @@ from app.domain.agent_run.resolver import DeterministicResolver
 from app.domain.query_routing.goal_registry import GoalDefinition, GoalRegistry
 from app.domain.agent_run.understanding import (
     GoalUnderstandingCandidate,
+    GoalUnderstandingCandidateV2,
     UnderstandingCandidate,
     UnderstandingCandidateV2,
     MultiGoalUnderstandingError,
@@ -92,6 +93,24 @@ def _packet(query: str) -> ContextPacket:
             history_scope="none",
         ),
     )
+
+
+def test_v2_prompt_preserves_existing_general_and_business_classification_boundaries():
+    prompt = build_understanding_prompt("解释科学原理并举例", [], contract_version="v2")
+    assert "general_conversation" in prompt and "conversation.social_reply" in prompt
+    assert "只有 analytical_delivery 可以携带 intent_subtypes" in prompt
+    assert "普通聊天也必须保留完整 Goal" in prompt
+    assert "混合不同独立目的" in prompt
+
+
+def test_v2_invariant_failure_reports_fixed_code_without_raw_values(caplog):
+    query = "查询订单 RD12345678"
+    payload = _candidate_v2([_goal_v2(1, query, query, identifier="RD12345678")])
+    payload.update(intent_families=["general_conversation"], intent_subtypes=["causal_explanation"])
+    with pytest.raises(MultiGoalUnderstandingError):
+        parse_understanding_candidate_v2(json.dumps(payload), effective_query=query)
+    assert "intent_subtype_pair_mismatch" in caplog.text
+    assert query not in caplog.text and "RD12345678" not in caplog.text
 
 
 @pytest.mark.parametrize("with_provider_status", [False, True])
@@ -230,6 +249,59 @@ def test_prompt_requests_instances_subjects_and_unmapped_requirements() -> None:
     assert "unmapped_requirements" in prompt
     assert "独立完成条件" in prompt
     assert "用户要列出事实要点时仍用 list" in prompt
+
+
+@pytest.mark.parametrize("attachment_context", [False, True])
+def test_v2_prompt_closes_nested_goal_fields_against_the_actual_contract(attachment_context):
+    prompt = build_understanding_prompt(
+        "分析所选附件", [], contract_version="v2", attachment_context=attachment_context
+    )
+    declared = prompt.split("每个 goal_candidates 元素必须含且只允许 ", 1)[1].split("。", 1)[0]
+    assert set(declared.split("、")) == set(GoalUnderstandingCandidateV2.model_fields)
+    assert "所有嵌套对象同样禁止额外字段" in prompt
+    assert "不能把排版、格式、结论顺序或自定义元数据新增到 Goal" in prompt
+
+
+@pytest.mark.parametrize(
+    ("parent_path", "safe_path"),
+    [
+        (("goal_candidates", 0), "goal_candidates[*].<extra>"),
+        (
+            ("goal_candidates", 0, "subject_mentions", 0),
+            "goal_candidates[*].subject_mentions[*].<extra>",
+        ),
+        (
+            ("goal_candidates", 0, "slot_candidates", 0),
+            "goal_candidates[*].slot_candidates[*].<extra>",
+        ),
+        (("goal_candidates", 0, "requirement_span"), "goal_candidates[*].requirement_span.<extra>"),
+        (("deliverable_spec",), "deliverable_spec.<extra>"),
+    ],
+)
+def test_v2_nested_extra_fields_stay_rejected_with_private_schema_diagnostics(
+    caplog, parent_path, safe_path
+):
+    query = "查订单 RD12345678"
+    payload = _candidate_v2([_goal_v2(1, query, query, identifier="RD12345678")])
+    target = payload
+    for segment in parent_path:
+        target = target[segment]
+    secret = "private-field-and-value"
+    target[secret] = secret
+    with pytest.raises(MultiGoalUnderstandingError, match="MULTI_GOAL_CANDIDATE_INVALID"):
+        parse_understanding_candidate_v2(json.dumps(payload), effective_query=query)
+    assert f"{safe_path}:extra_forbidden" in caplog.text
+    assert secret not in caplog.text and query not in caplog.text
+
+
+def test_v2_nested_schema_error_logs_fixed_field_without_model_value(caplog):
+    query = "查订单 RD12345678"
+    payload = _candidate_v2([_goal_v2(1, query, query, identifier="RD12345678")])
+    payload["goal_candidates"][0]["slot_candidates"][0]["slot_type"] = "private-slot-value"
+    with pytest.raises(MultiGoalUnderstandingError, match="MULTI_GOAL_CANDIDATE_INVALID"):
+        parse_understanding_candidate_v2(json.dumps(payload), effective_query=query)
+    assert "goal_candidates[*].slot_candidates[*].slot_type:literal_error" in caplog.text
+    assert "private-slot-value" not in caplog.text
 
 
 def test_attachment_context_reaches_the_same_model_once_without_affecting_other_prompts() -> None:
@@ -416,3 +488,32 @@ def test_v2_model_adapter_selects_v2_prompt_without_second_memory_read() -> None
         )
         == "{}"
     )
+
+
+@pytest.mark.parametrize("repaired", [True, False])
+def test_model_span_repair_is_bounded_and_keeps_full_coverage(repaired):
+    query = "查询订单RD12345678"
+    good = _candidate_v2([_goal_v2(1, query, query, identifier="RD12345678")])
+    bad = json.loads(json.dumps(good))
+    bad["goal_candidates"][0]["requirement_span"] = {"start": 0, "end": len(query) - 1}
+
+    class Generator:
+        def __init__(self):
+            self.calls = []
+
+        def generate(self, prompt, evidence):
+            self.calls.append(prompt)
+            return json.dumps(good if repaired and len(self.calls) == 2 else bad)
+
+    generator = Generator()
+    understanding = SemanticUnderstanding(
+        LlmSemanticUnderstander(generator, contract_version="v2"), contract_version="v2"
+    )
+    if repaired:
+        result = understanding.understand(_packet(query))
+        assert result.goal_candidates[0].requirement_span.end == len(query)
+    else:
+        with pytest.raises(MultiGoalUnderstandingError, match="REQUIREMENT_COVERAGE_INCOMPLETE"):
+            understanding.understand(_packet(query))
+    assert len(generator.calls) == 2
+    assert "REQUIREMENT_COVERAGE_INCOMPLETE" in generator.calls[-1]
