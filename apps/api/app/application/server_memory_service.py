@@ -107,6 +107,19 @@ class ServerMemoryService:
             expected_revision=request.expected_session_revision,
             lease_seconds=self._settings.session_memory_turn_lease_seconds,
             history_limit=self._settings.session_memory_max_turns,
+            structured_result={
+                "version": "message-structured-result.v1",
+                "blocks": [
+                    {
+                        "kind": "attachments",
+                        "payload": {
+                            "attachment_refs": list(request.attachment_refs),
+                        },
+                    }
+                ],
+            }
+            if request.attachment_refs
+            else None,
         )
         return PreparedServerMemory(
             mode="primary",
@@ -146,7 +159,9 @@ class ServerMemoryService:
                 elif isinstance(event, RouteEvent):
                     disposition = event.flags.get("route_plan_disposition")
                     if disposition == "reject":
-                        conversation_outcome = "refused"
+                        conversation_outcome = (
+                            "ready" if event.reason == "CANCELLED_BY_USER" else "refused"
+                        )
                     raw_reasons = event.flags.get("reason_codes")
                     if isinstance(raw_reasons, (list, tuple)):
                         conversation_reason_codes = tuple(

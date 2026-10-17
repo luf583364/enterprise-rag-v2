@@ -509,6 +509,15 @@ class PendingRouteStateUnavailable(LookupError):
 
 
 class PendingRouteStateStore(Protocol):
+    def rotate_resume_token(
+        self,
+        state: PendingRouteStateV2,
+        *,
+        expected_state_hash: str,
+        new_token_hash: str,
+        now: datetime,
+    ) -> PendingRouteStateV2: ...
+
     def create(self, state: PendingRouteState) -> PendingRouteState: ...
 
     def find_open(

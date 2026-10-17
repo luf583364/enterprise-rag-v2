@@ -550,9 +550,9 @@ function openDialogue(question = quickQuestion.value): void {
 }
 .welcome-kicker {
   color: var(--c-text-sub);
-  font-size: 12px;
+  font-size: var(--text-caption);
   letter-spacing: 0.13em;
-  font-weight: 700;
+  font-weight: var(--weight-semibold);
 }
 .welcome-heading {
   display: flex;
@@ -575,12 +575,12 @@ function openDialogue(question = quickQuestion.value): void {
 }
 .welcome-name {
   color: var(--c-text-sub);
-  font-size: 13px;
+  font-size: var(--text-label);
 }
 .welcome-block p {
   margin: 0;
   max-width: 920px;
-  font-size: 14px;
+  font-size: var(--text-body);
   line-height: 1.7;
   color: var(--c-text-sub);
 }
@@ -612,7 +612,7 @@ function openDialogue(question = quickQuestion.value): void {
   padding-top: 16px;
   font-family: var(--font-display, var(--font-sans));
   font-size: 20px;
-  font-weight: 700;
+  font-weight: var(--weight-semibold);
   line-height: 1.3;
 }
 .section-head h2::before {
@@ -626,7 +626,7 @@ function openDialogue(question = quickQuestion.value): void {
 }
 .section-note {
   color: var(--c-text-sub);
-  font-size: 13px;
+  font-size: var(--text-label);
 }
 .ask-panel {
   border: 1px solid var(--c-border-strong);
@@ -655,7 +655,7 @@ function openDialogue(question = quickQuestion.value): void {
   border: 0;
   color: var(--c-text);
   font-family: var(--font-sans);
-  font-size: 16px;
+  font-size: var(--text-chat);
   line-height: 1.8;
   outline: none;
 }
@@ -681,8 +681,8 @@ function openDialogue(question = quickQuestion.value): void {
   background: transparent;
   color: var(--c-brand-link);
   cursor: pointer;
-  font-size: 13px;
-  font-weight: 650;
+  font-size: var(--text-label);
+  font-weight: var(--weight-semibold);
 }
 .attachment-entry {
   padding: 8px 2px;
@@ -692,7 +692,7 @@ function openDialogue(question = quickQuestion.value): void {
   padding-left: 12px;
   border-left: 1px solid var(--c-border);
   color: var(--c-text-sub);
-  font-size: 12px;
+  font-size: var(--text-caption);
 }
 .send-btn {
   display: inline-flex;
@@ -706,8 +706,8 @@ function openDialogue(question = quickQuestion.value): void {
   background: var(--c-brand);
   color: var(--c-on-brand, #fff);
   padding: 11px 18px;
-  font-size: 14px;
-  font-weight: 650;
+  font-size: var(--text-body);
+  font-weight: var(--weight-semibold);
 }
 .send-btn:hover {
   background: var(--c-brand-hover);
@@ -716,7 +716,7 @@ function openDialogue(question = quickQuestion.value): void {
 .ask-status {
   margin: 10px 3px 0;
   color: var(--c-text-sub);
-  font-size: 12px;
+  font-size: var(--text-caption);
   line-height: 1.6;
 }
 .ask-examples {
@@ -726,11 +726,11 @@ function openDialogue(question = quickQuestion.value): void {
   gap: 8px 16px;
   margin-top: 13px;
   color: var(--c-text-sub);
-  font-size: 12px;
+  font-size: var(--text-caption);
 }
 .ask-examples button {
   padding: 2px 0;
-  font-size: 12px;
+  font-size: var(--text-caption);
   text-align: left;
   text-decoration: underline;
   text-underline-offset: 4px;
@@ -804,8 +804,8 @@ function openDialogue(question = quickQuestion.value): void {
 .row-copy strong {
   color: var(--c-text);
   font-family: var(--font-display, var(--font-sans));
-  font-size: 16px;
-  font-weight: 700;
+  font-size: var(--text-chat);
+  font-weight: var(--weight-semibold);
   line-height: 1.5;
   overflow-wrap: anywhere;
 }
@@ -814,7 +814,7 @@ function openDialogue(question = quickQuestion.value): void {
   align-items: center;
   gap: 6px;
   color: var(--c-text-sub);
-  font-size: 13px;
+  font-size: var(--text-label);
   line-height: 1.6;
 }
 .row-copy small svg {
@@ -823,7 +823,7 @@ function openDialogue(question = quickQuestion.value): void {
 .row-copy .work-meta {
   flex-wrap: wrap;
   gap: 6px 16px;
-  font-size: 13px;
+  font-size: var(--text-label);
 }
 .work-meta > span {
   display: inline-flex;
@@ -840,7 +840,7 @@ function openDialogue(question = quickQuestion.value): void {
   align-items: center;
   gap: 10px;
   color: var(--c-brand-link);
-  font-size: 12px;
+  font-size: var(--text-caption);
 }
 .row-tail > span {
   opacity: 0;
@@ -861,7 +861,7 @@ function openDialogue(question = quickQuestion.value): void {
 }
 time {
   color: var(--c-text-sub);
-  font-size: 12px;
+  font-size: var(--text-caption);
 }
 .feature-links {
   display: grid;
@@ -897,8 +897,8 @@ time {
 }
 .feature-copy strong {
   color: var(--c-text);
-  font-size: 14px;
-  font-weight: 650;
+  font-size: var(--text-body);
+  font-weight: var(--weight-semibold);
 }
 .feature-copy small {
   display: -webkit-box;
@@ -906,9 +906,9 @@ time {
   -webkit-box-orient: vertical;
   overflow: hidden;
   color: var(--c-text-sub);
-  font-size: 12px;
+  font-size: var(--text-caption);
   line-height: 1.6;
-  font-weight: 400;
+  font-weight: var(--weight-regular);
 }
 .feature-arrow {
   transition: transform 180ms ease;
@@ -933,7 +933,7 @@ time {
 .knowledge-scope {
   color: var(--c-text-sub);
   margin: 0 0 12px;
-  font-size: 13px;
+  font-size: var(--text-label);
 }
 .knowledge-list {
   flex: 1;
@@ -992,7 +992,7 @@ time {
   font-size: 17px;
 }
 .kb-row .row-copy small {
-  font-size: 12px;
+  font-size: var(--text-caption);
 }
 .knowledge-description {
   display: -webkit-box !important;
@@ -1026,8 +1026,8 @@ time {
 }
 .book-cover b {
   font-family: var(--font-display, var(--font-sans));
-  font-size: 13px;
-  font-weight: 600;
+  font-size: var(--text-label);
+  font-weight: var(--weight-semibold);
 }
 .book-cover > span {
   margin: 2px 0 8px;
@@ -1056,7 +1056,7 @@ time {
   margin-top: auto;
   padding-top: 16px;
   color: var(--c-text-sub);
-  font-size: 12px;
+  font-size: var(--text-caption);
 }
 .knowledge-more {
   margin-left: auto;
@@ -1068,7 +1068,7 @@ time {
   gap: 10px;
   padding: 24px 0;
   color: var(--c-text-sub);
-  font-size: 13px;
+  font-size: var(--text-label);
   line-height: 1.7;
 }
 .empty-list strong {
@@ -1105,7 +1105,7 @@ time {
   color: var(--c-text);
   font-family: var(--font-display, var(--font-sans));
   font-size: 20px;
-  font-weight: 600;
+  font-weight: var(--weight-semibold);
 }
 .system-card .section-head h2 svg {
   color: var(--c-brand-link);
@@ -1129,7 +1129,7 @@ time {
 .kpi-card > span,
 .kpi-card small {
   color: var(--c-text-sub);
-  font-size: 12px;
+  font-size: var(--text-caption);
 }
 .kpi-label {
   display: flex;
@@ -1147,7 +1147,7 @@ time {
   font-variant-numeric: tabular-nums;
   letter-spacing: -0.035em;
   color: var(--c-text);
-  font-weight: 650;
+  font-weight: var(--weight-semibold);
 }
 .overview-state {
   display: flex;
@@ -1155,7 +1155,7 @@ time {
   align-items: center;
   gap: 12px;
   color: var(--c-text-sub);
-  font-size: 12px;
+  font-size: var(--text-caption);
 }
 .overview-state.is-error {
   color: var(--c-danger);
@@ -1245,7 +1245,7 @@ time {
     gap: 12px;
   }
   .welcome-name {
-    font-size: 11px;
+    font-size: var(--text-caption);
   }
   .welcome-block {
     margin-bottom: 26px;
@@ -1266,11 +1266,11 @@ time {
     gap: 8px;
   }
   .attachment-entry {
-    font-size: 12px;
+    font-size: var(--text-caption);
   }
   .send-btn {
     padding: 10px 13px;
-    font-size: 13px;
+    font-size: var(--text-label);
     gap: 6px;
   }
   .list-row {

@@ -251,6 +251,11 @@ class AnswerModelOptionV1(ModelAccessDTO):
     display_name: Annotated[str, StringConstraints(min_length=1, max_length=120)]
     model_id: ObjectId
     is_default: bool = False
+    provider_key: ObjectId | None = None
+    provider_display_name: (
+        Annotated[str, StringConstraints(min_length=1, max_length=120)] | None
+    ) = None
+    logo_asset_id: ObjectId | None = None
 
 
 class AnswerMethodAvailabilityV1(ModelAccessDTO):

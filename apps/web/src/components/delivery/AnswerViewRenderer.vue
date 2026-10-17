@@ -333,7 +333,7 @@ async function waitForArtifact(
 .view-meta p {
   margin: 0;
   color: var(--c-text-muted);
-  font-size: 11px;
+  font-size: var(--text-caption);
 }
 
 .view-meta > div > span:first-child {
@@ -341,8 +341,8 @@ async function waitForArtifact(
   background: var(--c-success-soft);
   padding: 4px 9px;
   color: var(--c-success);
-  font-size: 11px;
-  font-weight: 800;
+  font-size: var(--text-caption);
+  font-weight: var(--weight-semibold);
 }
 
 .view-meta .status-partial {
@@ -385,7 +385,7 @@ async function waitForArtifact(
   gap: 8px;
   margin-top: 14px;
   color: var(--c-text-muted);
-  font-size: 12px;
+  font-size: var(--text-caption);
   line-height: 1.6;
 }
 
@@ -416,8 +416,8 @@ async function waitForArtifact(
 
 .report-inline-summary > header > span {
   color: var(--c-success);
-  font-size: 12px;
-  font-weight: 700;
+  font-size: var(--text-caption);
+  font-weight: var(--weight-semibold);
 }
 
 .report-inline-summary > header > span.is-limited {
@@ -439,7 +439,7 @@ async function waitForArtifact(
 .report-kpi-grid article > span,
 .report-kpi-grid .comparison {
   color: var(--c-text-muted);
-  font-size: 12px;
+  font-size: var(--text-caption);
 }
 
 .report-kpi-grid p {
@@ -458,7 +458,7 @@ async function waitForArtifact(
   margin: 0;
   padding-left: 20px;
   color: var(--c-warning);
-  font-size: 12px;
+  font-size: var(--text-caption);
 }
 
 .block-stack {
@@ -469,23 +469,23 @@ async function waitForArtifact(
 
 .is-document .block-stack {
   gap: 24px;
-  font-size: 15px;
-  line-height: 1.78;
+  font-size: var(--text-chat);
+  line-height: var(--leading-reading);
 }
 
 .delivery-section { min-width: 0; }
 .is-document .delivery-section + .delivery-section--sources { margin-top: -24px; }
 .document-disclosure { border-block: 1px solid var(--c-border); padding: 12px 0; }
-.document-disclosure > summary { cursor: pointer; color: var(--c-text-sub); font-size: 13px; font-weight: 600; }
+.document-disclosure > summary { cursor: pointer; color: var(--c-text-sub); font-size: var(--text-label); font-weight: var(--weight-semibold); }
 .document-disclosure > summary:focus-visible { outline: 2px solid var(--c-brand); outline-offset: 4px; }
 .document-disclosure[open] > summary { margin-bottom: 16px; }
 .document-disclosure :deep(.narrative-block > h2) { display: none; }
-.is-document .delivery-notice { font-size: 12px; padding: 9px 12px; margin-bottom: 20px; }
+.is-document .delivery-notice { font-size: var(--text-caption); padding: 9px 12px; margin-bottom: 20px; }
 
 .report-action-status {
   margin: 10px 0 0;
   color: var(--c-text-sub);
-  font-size: 12px;
+  font-size: var(--text-caption);
 }
 
 .renderer-state {
@@ -504,7 +504,7 @@ async function waitForArtifact(
 
 .renderer-state strong {
   color: var(--c-text);
-  font-size: 16px;
+  font-size: var(--text-chat);
 }
 
 .renderer-state p {

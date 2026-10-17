@@ -81,3 +81,38 @@ contextual “会话附件” drawer for the current actor and current session o
 Deleting an owned conversation also removes its owned attachment directories.
 Automatic time-based expiry is not part of v1; a retention duration must be
 approved before the store can be treated as a long-lived upload archive.
+
+## Message image presentation (2026-10-16)
+
+Desktop screenshot and PNG/JPEG paste are input methods for the existing upload
+capability; they do not bypass parsing, network grants, or actor/session checks.
+The composer shows a local thumbnail. Sending stores only this association in
+the **user message** using the existing `message-structured-result.v1` envelope:
+
+```json
+{"version":"message-structured-result.v1","blocks":[{"kind":"attachments","payload":{"attachment_refs":["att_example"]}}]}
+```
+
+The payload accepts 1–32 references, each 1–128 characters, with no extra fields.
+Its shared type is `ChatMessageAttachmentsBlockV1`. It contains no image bytes,
+local path, object URL, parser text, or authorization. Server-memory primary
+persists it in the same transaction as the user turn; legacy client message
+writes use the same block. Retrying the same correlation with different
+references fails with an idempotency conflict. Plain messages retain a null
+structured result. Existing messages without the association are not guessed
+or backfilled from attachment upload time or adjacent answer content.
+
+History hydration restores the references. Visible message images load through
+the existing authenticated content API with the original session ID; missing,
+deleted or unauthorized content remains unavailable. Object URLs and pending
+requests are cleared on identity/session change and component destruction.
+This is a frontend/session-persistence completion of existing attachment
+behavior, with no new runtime executor, SSE field, database column or flag.
+
+Browser capture uses [getDisplayMedia](https://developer.mozilla.org/en-US/docs/Web/API/MediaDevices/getDisplayMedia)
+only after a button click, takes one PNG frame and stops all tracks. The desktop
+shell exposes a main-frame/origin-bound, one-shot source picker through its
+preload; selecting no source returns no bytes. It retains the existing blanket
+denial of generic media permissions. The native boundary uses Electron's
+[desktopCapturer](https://www.electronjs.org/docs/latest/api/desktop-capturer)
+and existing Menu pattern; it exposes no filesystem or arbitrary IPC methods.

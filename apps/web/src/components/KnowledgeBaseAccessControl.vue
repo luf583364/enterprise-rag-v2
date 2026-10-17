@@ -457,8 +457,8 @@ function messageFor(caught: unknown, fallback: string): string {
 .access-settings > summary {
   padding: 10px 20px;
   color: var(--c-brand-link);
-  font-size: 13px;
-  font-weight: 600;
+  font-size: var(--text-label);
+  font-weight: var(--weight-semibold);
   cursor: pointer;
 }
 .access-settings[open] > summary {
@@ -509,18 +509,18 @@ function messageFor(caught: unknown, fallback: string): string {
   gap: 10px;
   margin-top: 2px;
   color: var(--kb-text);
-  font-size: 16px;
+  font-size: var(--text-chat);
 }
 .access-classification {
   color: var(--c-text-sub);
-  font-size: 13px;
-  font-weight: 500;
+  font-size: var(--text-label);
+  font-weight: var(--weight-medium);
 }
 .access-heading div > span {
   display: block;
   margin-top: 3px;
   color: var(--kb-muted);
-  font-size: 13px;
+  font-size: var(--text-label);
 }
 .refresh-btn,
 .access-footer button,
@@ -535,8 +535,8 @@ function messageFor(caught: unknown, fallback: string): string {
   background: var(--c-surface-soft);
   color: var(--kb-sub);
   padding: 0 11px;
-  font-size: 11px;
-  font-weight: 750;
+  font-size: var(--text-caption);
+  font-weight: var(--weight-semibold);
 }
 .refresh-btn:disabled,
 .access-footer button:disabled,
@@ -550,7 +550,7 @@ function messageFor(caught: unknown, fallback: string): string {
   margin: 14px 20px;
   border-radius: 8px;
   padding: 10px 12px;
-  font-size: 12px;
+  font-size: var(--text-caption);
 }
 .access-state {
   color: var(--kb-muted);
@@ -579,8 +579,8 @@ function messageFor(caught: unknown, fallback: string): string {
   display: grid;
   gap: 7px;
   color: var(--kb-sub);
-  font-size: 12px;
-  font-weight: 750;
+  font-size: var(--text-caption);
+  font-weight: var(--weight-semibold);
 }
 .governance-grid :deep(.app-select__trigger) {
   border-color: var(--kb-border);
@@ -588,8 +588,8 @@ function messageFor(caught: unknown, fallback: string): string {
 }
 .governance-grid small {
   color: var(--kb-muted);
-  font-size: 10px;
-  font-weight: 500;
+  font-size: var(--text-caption);
+  font-weight: var(--weight-medium);
   line-height: 1.5;
 }
 .scope-fieldset {
@@ -601,8 +601,8 @@ function messageFor(caught: unknown, fallback: string): string {
 .scope-fieldset legend {
   color: var(--kb-text);
   padding: 0 10px 0 0;
-  font-size: 13px;
-  font-weight: 800;
+  font-size: var(--text-label);
+  font-weight: var(--weight-semibold);
 }
 .scope-options {
   display: grid;
@@ -633,11 +633,11 @@ function messageFor(caught: unknown, fallback: string): string {
 }
 .scope-options strong {
   color: var(--kb-text);
-  font-size: 12px;
+  font-size: var(--text-caption);
 }
 .scope-options small {
   color: var(--kb-muted);
-  font-size: 10px;
+  font-size: var(--text-caption);
   line-height: 1.35;
 }
 .department-picker {
@@ -720,14 +720,14 @@ function messageFor(caught: unknown, fallback: string): string {
   overflow: hidden;
   color: var(--kb-text);
   font-size: 11.5px;
-  font-weight: 780;
+  font-weight: var(--weight-semibold);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 .department-copy small {
   color: var(--kb-muted);
   font-family: var(--font-mono);
-  font-size: 9px;
+  font-size: var(--text-caption);
   letter-spacing: 0.01em;
 }
 .department-option.selected .department-copy small {
@@ -737,7 +737,7 @@ function messageFor(caught: unknown, fallback: string): string {
   grid-column: 1/-1;
   margin: 8px;
   color: var(--kb-muted);
-  font-size: 11px;
+  font-size: var(--text-caption);
   text-align: center;
 }
 .grant-section {
@@ -756,19 +756,19 @@ function messageFor(caught: unknown, fallback: string): string {
   background: linear-gradient(135deg, rgba(240, 246, 255, 0.94), rgba(255, 255, 255, 0.92));
 }
 .shadow-section header { display: grid; gap: 4px; }
-.shadow-section header p { margin: 0; color: var(--console-info); font-size: 10px; font-weight: 850; letter-spacing: .08em; }
-.shadow-section header h3 { margin: 0; color: var(--kb-text); font-size: 14px; }
-.shadow-section header span,.shadow-readonly,.shadow-state { color: var(--kb-muted); font-size: 11px; line-height: 1.55; }
+.shadow-section header p { margin: 0; color: var(--console-info); font-size: var(--text-caption); font-weight: var(--weight-semibold); letter-spacing: .08em; }
+.shadow-section header h3 { margin: 0; color: var(--kb-text); font-size: var(--text-body); }
+.shadow-section header span,.shadow-readonly,.shadow-state { color: var(--kb-muted); font-size: var(--text-caption); line-height: 1.55; }
 .shadow-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-.shadow-grid label { display: grid; gap: 6px; color: var(--kb-sub); font-size: 11px; font-weight: 750; }
+.shadow-grid label { display: grid; gap: 6px; color: var(--kb-sub); font-size: var(--text-caption); font-weight: var(--weight-semibold); }
 .shadow-grid input { min-width: 0; height: 36px; border: 1px solid var(--kb-border); border-radius: 8px; background: var(--c-surface-soft); padding: 0 10px; color: var(--kb-text); }
 .shadow-wide { grid-column: 1 / -1; }
 .shadow-actions { display: flex; flex-wrap: wrap; gap: 8px; }
-.shadow-actions button { min-height: 33px; border: 1px solid var(--kb-border); border-radius: 8px; background: var(--c-surface-soft); color: var(--kb-sub); padding: 0 10px; font-size: 11px; font-weight: 750; }
+.shadow-actions button { min-height: 33px; border: 1px solid var(--kb-border); border-radius: 8px; background: var(--c-surface-soft); color: var(--kb-sub); padding: 0 10px; font-size: var(--text-caption); font-weight: var(--weight-semibold); }
 .shadow-actions button:first-child { border-color: var(--console-info); color: var(--console-info); }
 .shadow-actions button:disabled { cursor: not-allowed; opacity: .46; }
 .shadow-readonly,.shadow-state { margin: 0; padding: 8px 10px; border-radius: 7px; background: rgba(255,255,255,.72); }
-.diagnostic-output { max-height: 260px; overflow: auto; margin: 0; border: 1px solid rgba(66, 105, 156, 0.2); border-radius: 8px; background: #17212f; color: #dceaff; padding: 11px; font: 10px/1.55 var(--font-mono, ui-monospace, monospace); white-space: pre-wrap; overflow-wrap: anywhere; }
+.diagnostic-output { max-height: 260px; overflow: auto; margin: 0; border: 1px solid rgba(66, 105, 156, 0.2); border-radius: 8px; background: #17212f; color: #dceaff; padding: 11px; font: var(--text-caption)/1.55 var(--font-mono, ui-monospace, monospace); white-space: pre-wrap; overflow-wrap: anywhere; }
 .grant-section > header {
   display: flex;
   align-items: center;
@@ -783,16 +783,16 @@ function messageFor(caught: unknown, fallback: string): string {
 }
 .grant-section h3 {
   color: var(--kb-text);
-  font-size: 13px;
+  font-size: var(--text-label);
 }
 .grant-section header p {
   margin-top: 2px;
   color: var(--kb-muted);
-  font-size: 10px;
+  font-size: var(--text-caption);
 }
 .grant-section header > strong {
   color: var(--c-brand-link);
-  font-size: 12px;
+  font-size: var(--text-caption);
 }
 .grant-section ul {
   margin: 0;
@@ -828,20 +828,20 @@ function messageFor(caught: unknown, fallback: string): string {
 .grant-copy strong {
   overflow: hidden;
   color: var(--kb-text);
-  font-size: 11px;
+  font-size: var(--text-caption);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 .grant-copy small {
   color: var(--kb-muted);
-  font-size: 9px;
+  font-size: var(--text-caption);
 }
 .grant-status {
   min-height: 23px;
   border-radius: 999px;
   padding: 4px 8px;
-  font-size: 10px;
-  font-weight: 750;
+  font-size: var(--text-caption);
+  font-weight: var(--weight-semibold);
 }
 .grant-status.active {
   background: var(--c-success-soft);
@@ -856,7 +856,7 @@ function messageFor(caught: unknown, fallback: string): string {
   border-top: 1px solid var(--kb-border);
   color: var(--kb-muted);
   padding: 18px;
-  font-size: 11px;
+  font-size: var(--text-caption);
   text-align: center;
 }
 .access-footer {
@@ -872,7 +872,7 @@ function messageFor(caught: unknown, fallback: string): string {
   gap: 6px;
   margin: 0;
   color: var(--kb-muted);
-  font-size: 10px;
+  font-size: var(--text-caption);
 }
 .access-footer button {
   min-width: 132px;

@@ -6,6 +6,7 @@ import secrets
 from datetime import UTC, datetime, timedelta
 from functools import lru_cache
 from pathlib import Path
+from urllib.parse import urlsplit
 
 from fastapi import Depends, Header, HTTPException, Request, status
 
@@ -21,6 +22,7 @@ from app.core.config import (
     get_settings,
 )
 from app.domain.authorization.capabilities import (
+    DEPLOYMENT_API_KEY_CAPABILITIES,
     KNOWLEDGE_QUERY_CAPABILITY,
     PLATFORM_MANAGEMENT_CAPABILITY,
     capabilities_for_roles,
@@ -67,7 +69,73 @@ def optional_principal(
     settings: Settings = Depends(get_settings),
     identity_service: IdentityService = Depends(get_identity_service),
 ) -> IdentityPrincipal | None:
+    if request.cookies.get(settings.auth_cookie_name) and request.method not in {
+        "GET",
+        "HEAD",
+        "OPTIONS",
+    }:
+        require_trusted_origin(request, settings)
     return identity_service.authenticate(request.cookies.get(settings.auth_cookie_name))
+
+
+def require_trusted_origin(request: Request, settings: Settings) -> None:
+    """Reject cross-site cookie writes; JSON-only clients without browser headers remain supported."""
+    origin = request.headers.get("origin")
+    fetch_site = request.headers.get("sec-fetch-site")
+    if fetch_site == "cross-site":
+        raise HTTPException(403, detail={"code": "untrusted_origin"})
+    if origin is None:
+        if (
+            fetch_site is None
+            and request.headers.get("content-type", "").split(";", 1)[0].strip().lower()
+            == "application/json"
+        ):
+            return
+        raise HTTPException(403, detail={"code": "origin_required"})
+
+    candidate = _normalized_origin(origin)
+    allowed = {
+        _normalized_origin(str(request.base_url)),
+        *(_normalized_origin(url) for url in settings.cors_origin_list),
+    }
+    if candidate is None or candidate not in allowed:
+        raise HTTPException(403, detail={"code": "untrusted_origin"})
+
+
+def _normalized_origin(value: str) -> tuple[str, str, int] | None:
+    try:
+        parsed = urlsplit(value)
+        if (
+            parsed.scheme not in {"http", "https"}
+            or not parsed.hostname
+            or parsed.username
+            or parsed.password
+        ):
+            return None
+        if parsed.path not in {"", "/"} or parsed.query or parsed.fragment:
+            return None
+        return (
+            parsed.scheme,
+            parsed.hostname.lower(),
+            parsed.port if parsed.port is not None else (443 if parsed.scheme == "https" else 80),
+        )
+    except ValueError:
+        return None
+
+
+def validate_auth_configuration(settings: Settings) -> None:
+    origins = tuple(_normalized_origin(value) for value in settings.cors_origin_list)
+    if any(value is None for value in origins):
+        raise RuntimeError("credentialed CORS requires explicit HTTP(S) origins")
+    if settings.app_env.lower() in {"staging", "prod", "production"}:
+        if (
+            not settings.auth_cookie_secure
+            or not origins
+            or any(value[0] != "https" for value in origins)
+        ):
+            raise RuntimeError(
+                "production authentication requires Secure cookies and explicit HTTPS origins"
+            )
 
 
 def require_authenticated(
@@ -124,7 +192,7 @@ def require_admin(
     settings: Settings = Depends(get_settings),
     identity_service: IdentityService = Depends(get_identity_service),
 ) -> IdentityPrincipal:
-    principal = identity_service.authenticate(request.cookies.get(settings.auth_cookie_name))
+    principal = optional_principal(request, settings, identity_service)
     if principal is None and _is_valid_api_key(x_api_key, settings):
         principal = _legacy_admin_principal(settings)
     if principal is None:
@@ -297,7 +365,7 @@ def _authenticated_or_api_key_principal(
     settings: Settings,
     identity_service: IdentityService,
 ) -> IdentityPrincipal | None:
-    principal = identity_service.authenticate(request.cookies.get(settings.auth_cookie_name))
+    principal = optional_principal(request, settings, identity_service)
     if principal is not None:
         return principal
     if _is_valid_api_key(x_api_key, settings):
@@ -319,16 +387,19 @@ def _authorization_context(
         # server-authenticated principal. The production IdentityService always
         # owns an EffectiveCapabilityService and therefore re-reads persistence.
         role_keys = (principal.role.value,)
+        capabilities = (
+            capabilities_for_roles(role_keys)
+            if principal.status is UserStatus.ACTIVE
+            else frozenset()
+        )
+        if principal.credential_kind == "legacy_api_key":
+            capabilities &= DEPLOYMENT_API_KEY_CAPABILITIES
         context = AuthorizationContext(
             actor_id=principal.user_id,
             actor_username=principal.username,
             user_status=principal.status,
             role_keys=role_keys,
-            capability_keys=(
-                capabilities_for_roles(role_keys)
-                if principal.status is UserStatus.ACTIVE
-                else frozenset()
-            ),
+            capability_keys=capabilities,
             authorization_revision=1,
             credential_kind=principal.credential_kind,
         )

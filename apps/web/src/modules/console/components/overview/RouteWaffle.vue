@@ -96,13 +96,13 @@ const dots = computed(() =>
   gap: 2px;
 }
 .route-list strong {
-  font-size: 13px;
-  font-weight: 650;
+  font-size: var(--text-label);
+  font-weight: var(--weight-semibold);
 }
 .route-list small {
   overflow: hidden;
   color: var(--console-text-muted);
-  font-size: 11px;
+  font-size: var(--text-caption);
   text-overflow: ellipsis;
   white-space: nowrap;
 }

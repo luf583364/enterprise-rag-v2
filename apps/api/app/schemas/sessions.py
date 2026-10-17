@@ -64,11 +64,24 @@ class ConversationTitleSuggestionDTO(BaseModel):
     source: Literal["model", "fallback"]
 
 
+class MessageAttachmentRefsDTO(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    attachment_refs: list[Annotated[str, Field(min_length=1, max_length=128)]] = Field(
+        min_length=1, max_length=32
+    )
+
+
 class StructuredResultBlockDTO(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     kind: str = Field(min_length=1, max_length=64, pattern=r"^[a-z][a-z0-9_-]*$")
     payload: dict[str, Any]
+
+    @model_validator(mode="after")
+    def validate_attachments(self):
+        if self.kind == "attachments":
+            self.payload = MessageAttachmentRefsDTO.model_validate(self.payload).model_dump()
+        return self
 
 
 class MessageStructuredResultV1DTO(BaseModel):

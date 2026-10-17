@@ -1095,12 +1095,22 @@ async def test_handoff_does_not_release_results_when_grant_expires_during_retrie
     assert not runtime._goal_replay
 
 
+@pytest.mark.parametrize("progress_enabled", [False, True])
 def test_chat_dispatches_handoff_but_does_not_present_unverified_tool_payload(
-    tmp_path, monkeypatch
+    tmp_path, monkeypatch, progress_enabled
 ):
     import app.application.chat_service as chat_service
 
     _enable_shared_context(monkeypatch)
+    from app.schemas.events import TaskProgressEvent
+
+    monkeypatch.setattr(
+        chat_service,
+        "get_settings",
+        lambda: SimpleNamespace(
+            flags=SimpleNamespace(execution_progress_sse_v1=progress_enabled),
+        ),
+    )
 
     class FixtureDateTime(chat_service.datetime):
         @classmethod
@@ -1113,7 +1123,11 @@ def test_chat_dispatches_handoff_but_does_not_present_unverified_tool_payload(
         status="planned", authorization_outcome="full", multi_goal_handoff=handoff
     )
     events = _collect(
-        ChatRequest(message=handoff.envelope.query_input.raw_query, kb_id="kb-a"),
+        ChatRequest(
+            message=handoff.envelope.query_input.raw_query,
+            kb_id="kb-a",
+            execution_progress_version="execution-task-progress.v2",
+        ),
         query_envelope=handoff.envelope,
         route_plan_service=_FixedRoutePlanService(planned),
         goal_orchestration_runtime=runtime,
@@ -1127,6 +1141,13 @@ def test_chat_dispatches_handoff_but_does_not_present_unverified_tool_payload(
     assert "governed excerpt" not in _answer_text(events)
     assert all(not event.items for event in events if isinstance(event, CitationsEvent))
     assert not runtime._goal_replay
+
+    names = [event.type.value for event in events]
+    assert names.count("start") == names.count("done") == 1
+    progress = [event.progress for event in events if isinstance(event, TaskProgressEvent)]
+    assert bool(progress) is progress_enabled
+    if progress:
+        assert progress[-1].status == "failed"
 
 
 def test_chat_evidence_gate_refuses_unknown_business_freshness(tmp_path, monkeypatch, caplog):
@@ -1257,12 +1278,24 @@ def test_chat_explains_independent_failure_without_exposing_sibling_payload(tmp_
     assert len(retrieval.calls) == 2 and not runtime._goal_replay
 
 
-def test_chat_delivers_only_verified_goal_claims_with_original_citations(tmp_path, monkeypatch):
+@pytest.mark.parametrize("progress_enabled", [False, True])
+def test_chat_delivers_only_verified_goal_claims_with_original_citations(
+    tmp_path, monkeypatch, progress_enabled
+):
     import app.application.chat_service as chat_service
+    from app.schemas.events import TaskProgressEvent
     from app.tests import test_multi_goal_route_entry_v1 as route_fixture
     from app.domain.query_routing.goal_registry import GoalDefinition, GoalRegistry
 
     _enable_shared_context(monkeypatch)
+    settings = chat_service.get_settings()
+    monkeypatch.setattr(
+        chat_service,
+        "get_settings",
+        lambda: SimpleNamespace(
+            flags=settings.flags.model_copy(update={"execution_progress_sse_v1": progress_enabled}),
+        ),
+    )
     registry = GoalRegistry(
         registry_version="test-v1",
         goals=(
@@ -1348,8 +1381,13 @@ def test_chat_delivers_only_verified_goal_claims_with_original_citations(tmp_pat
     planned = RoutePlanningResult(
         status="planned", authorization_outcome="full", multi_goal_handoff=handoff
     )
+    assert chat_service.get_settings().flags.execution_progress_sse_v1 is progress_enabled
     events = _collect(
-        ChatRequest(message=handoff.envelope.query_input.raw_query, kb_id="kb-a"),
+        ChatRequest(
+            message=handoff.envelope.query_input.raw_query,
+            kb_id="kb-a",
+            execution_progress_version="execution-task-progress.v2",
+        ),
         query_envelope=handoff.envelope,
         route_plan_service=_FixedRoutePlanService(planned),
         goal_orchestration_runtime=_KnownSourceRuntime(),
@@ -1375,6 +1413,17 @@ def test_chat_delivers_only_verified_goal_claims_with_original_citations(tmp_pat
     assert len(citations.items) == 2
     assert {item.file_id for item in citations.items} == {"doc-a", "doc-b"}
     assert not runtime._goal_replay
+
+    names = [event.type.value for event in events]
+    assert names.count("start") == names.count("done") == 1
+    progress = [event.progress for event in events if isinstance(event, TaskProgressEvent)]
+    assert bool(progress) is progress_enabled
+    if progress:
+        assert progress[0].phase == "planning"
+        assert progress[-1].status == "completed"
+        assert names.index("task_progress") < names.index("answer_delta")
+        assert [item.sequence for item in progress] == sorted({item.sequence for item in progress})
+        assert {item.phase for item in progress} >= {"execution", "analysis", "delivery"}
 
 
 @pytest.mark.parametrize("known_source", [True, False])

@@ -52,6 +52,7 @@ class CatalogTopicReviewReader(Protocol):
 
 
 class GoalKnowledgeSearchTool:
+    supports_goal_dependencies = False
     tool_name = "knowledge_search"
     capability_id = "knowledge_search"
     output_type = "document_excerpts.v1"

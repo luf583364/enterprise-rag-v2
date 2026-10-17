@@ -11,8 +11,10 @@ const { create, list, listMessages, rename, suggestTitle } = vi.hoisted(() => ({
   suggestTitle: vi.fn(),
 }));
 
-vi.mock("@/api/sessions", () => ({
+vi.mock("@/api/sessions", async (importOriginal) => ({
+  ...await importOriginal<typeof import("@/api/sessions")>(),
   sessionsApi: {
+    pendingTask: vi.fn().mockResolvedValue({ schema_version: "pending-task-view.v1", enabled: false, status: "none", task: null }),
     appendMessage: vi.fn(),
     create,
     list,

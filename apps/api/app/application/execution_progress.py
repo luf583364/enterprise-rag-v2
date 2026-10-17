@@ -137,6 +137,7 @@ async def stream_execution_progress(
     request_id: str,
     continue_on_disconnect: bool = False,
     heartbeat_seconds: float = 10.0,
+    progress: ExecutionProgress | None = None,
 ) -> AsyncIterator[ExecutionTaskProgressV2 | ObservedResult[_T]]:
     """Coalesce intermediate snapshots in one slot; never block the executor.
 
@@ -147,7 +148,19 @@ async def stream_execution_progress(
     if heartbeat_seconds <= 0:
         raise ValueError("progress heartbeat must be positive")
     changed = asyncio.Event()
-    observer = ExecutionProgress(request_id, changed.set)
+    loop = asyncio.get_running_loop()
+
+    def notify() -> None:
+        loop.call_soon_threadsafe(changed.set)
+
+    if progress is not None and (
+        progress.snapshot.request_id != request_id or progress.snapshot.status != "running"
+    ):
+        raise ValueError("progress continuation must belong to the same running request")
+    observer = progress or ExecutionProgress(request_id, notify)
+    if progress is not None:
+        observer._changed = notify
+        observer.update()
 
     async def execute() -> _T:
         token = _observer.set(observer)

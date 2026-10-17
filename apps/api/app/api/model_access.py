@@ -482,6 +482,34 @@ def logo(
     actor: AuthorizationContext = Depends(read_access),
     service: ModelAccessService = Depends(get_model_access_service),
 ):
+    return _logo_response(service, asset_id)
+
+
+@router.get("/chat-logo-assets/{asset_id}")
+def chat_logo(
+    asset_id: str,
+    request: Request,
+    principal: IdentityPrincipal = Depends(require_authenticated),
+    actor: AuthorizationContext = Depends(get_authorization_context),
+    settings: Settings = Depends(get_settings),
+    container: Container = Depends(get_container),
+):
+    from app.api.network_policy import network_control_service, network_runtime
+
+    runtime = network_runtime(container, principal, actor)
+    service = network_control_service(request, settings, container)
+    available = service.availability(actor, principal.session_id, runtime)
+    if not any(
+        option.logo_asset_id == asset_id
+        for method in available.methods
+        if method.available
+        for option in method.answer_model_options
+    ):
+        raise ModelAccessError("MODEL_ACCESS_NOT_FOUND", 404)
+    return _logo_response(request.state.model_access_service, asset_id)
+
+
+def _logo_response(service: ModelAccessService, asset_id: str):
     if not re.fullmatch(r"[a-f0-9]{32}", asset_id):
         raise ModelAccessError("MODEL_ACCESS_NOT_FOUND", 404)
     path = _logo_directory(service) / f"{asset_id}.png"

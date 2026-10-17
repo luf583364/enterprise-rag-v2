@@ -25,6 +25,7 @@ from app.domain.observability.sink import AuditPersistenceError
 
 
 class GoalBusinessLookupTool:
+    supports_goal_dependencies = False
     tool_name = "business_lookup"
     capability_id = "business_lookup"
     output_type = "business_records.v1"

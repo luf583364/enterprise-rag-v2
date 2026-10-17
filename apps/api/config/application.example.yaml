@@ -185,6 +185,8 @@ feature_flags:
   multi_goal_route_entry_v1: false
   # P5 逐目标执行安全模板；依赖路由/逐 Goal 授权、Release、0052 和续接密钥；仅访问节点范围，P6 未就绪不交付原始结果；默认关闭，关闭并重启回滚。
   multi_goal_execution_v1: false
+  # 受控执行反馈；依赖既有多目标路由与执行，只重试原授权数据范围内的只读知识检索且每请求最多一次；示例默认关闭，关闭并重启恢复原入口与单次执行。
+  goal_execution_feedback_v1: false
   # 多目标订单按实例 Grant 复核审核 QueryCatalog；依赖受治理订单能力，关闭撤销新订单工具。
   multi_goal_order_lookup_v1: false
   # 多目标报告交付；依赖多目标执行及已核验结果，只组合原事实与引用；关闭并重启恢复报告未就绪，根 .env 生效。
@@ -209,8 +211,12 @@ feature_flags:
   global_kb_rerank_v1: false
   # 自动记录查询来源绑定；依赖 QueryEnvelope/RoutePlan、授权资源选择、已发布版本固定和文件查询主路径，仅在原有记录查询与知识检索权限内绑定未注册查询类型；关闭后恢复 DB/显式文件分流。
   automatic_record_source_binding_v1: false
-  # 记录范围查询与候选格式一次修正；依赖多目标路由/执行、pending及自动来源绑定，仅在原授权数据内筛选订单/销售日期；关闭恢复原RD路径与格式拒绝，修改需重启。
+  # 记录范围查询、共享槽位续接与候选格式一次修正；依赖多目标路由/执行、pending及自动来源绑定，仅在原授权数据内筛选订单/销售日期；关闭恢复原RD路径、原续接与格式拒绝，修改需重启。
   record_range_lookup_v1: false
+  # 语义能力目录、紧凑理解候选与通用澄清动作；依赖多目标路由、pending和理解模型，仅处理原授权上下文与当前消息数据；关闭恢复原理解和续接，修改需重启。
+  semantic_task_context_v1: false
+  # 待办展示与刷新续接；依赖会话归属、SQLite、QueryEnvelope与pending路由，仅换发原授权数据任务凭据且不续期、不执行查询；关闭保留原聊天续接，修改需重启。
+  pending_task_recovery_v1: false
   ui: false
   # 知识库运行态只读快照；依赖持久化注册表/任务/向量/索引版本，安全模板默认关闭。
   kb_runtime_console: false

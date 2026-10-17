@@ -84,7 +84,7 @@ function actionIcon(action: DeliveryActionV1) {
 .artifact-block p,
 .artifact-block small {
   color: var(--c-text-sub);
-  font-size: 11px;
+  font-size: var(--text-caption);
 }
 
 .artifact-block h2 {
@@ -113,7 +113,7 @@ function actionIcon(action: DeliveryActionV1) {
   background: var(--c-surface);
   padding: 0 12px;
   color: var(--c-text);
-  font-weight: 700;
+  font-weight: var(--weight-semibold);
 }
 
 .actions-block button:hover:not(:disabled) {

@@ -80,7 +80,7 @@ async def _enforce_and_serialize(events: AsyncIterator[BaseModel]) -> AsyncItera
                 await close()
 
 
-def answer_delta_chunks(text: str, *, max_chars: int = 480) -> tuple[str, ...]:
+def answer_delta_chunks(text: str, *, max_chars: int = 64) -> tuple[str, ...]:
     """Split permitted Delivery text losslessly into bounded paragraph frames."""
     if max_chars < 1:
         raise ValueError("answer delta size must be positive")

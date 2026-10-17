@@ -1,15 +1,16 @@
 <script setup lang="ts">
-import { computed, nextTick, ref, watch } from "vue";
+import { computed, nextTick, onBeforeUnmount, ref, watch } from "vue";
 
 import AppIcon from "@/components/AppIcon.vue";
-import AppSelect from "@/components/ui/AppSelect.vue";
+import AnswerModelPicker from "./AnswerModelPicker.vue";
 import type {
   ChatAttachmentDraft,
   DialogueSubmitPayload,
 } from "@/types/chatAttachments";
 import { UPLOAD_FILE_ACCEPT } from "@/utils/uploadFileValidation";
 import { chatAttachmentStageLabel } from "@/utils/chatAttachmentJobPresentation";
-import { Cloud, CornerDownRight, Globe, LockKeyhole, Pencil, Trash2 } from "@lucide/vue";
+import { Cloud, CornerDownRight, Globe, LockKeyhole, Pencil, Plus, ScanLine, Trash2 } from "@lucide/vue";
+import { captureScreenshot } from "@/utils/captureScreenshot";
 import { networkReason } from "@/api/networkPolicy";
 import type { AnswerMethod, AnswerMethodAvailabilityV1, AnswerModelOptionV1 } from "@shared/networkPolicy";
 import type { ChatSkillShortcutV1 } from "@shared/chatSkillShortcuts";
@@ -21,6 +22,8 @@ const ACCEPTED_FILE_TYPES =
 const props = withDefaults(
   defineProps<{
     modelValue?: string;
+    sessionId?: string;
+    identityRevision?: number;
     disabled?: boolean;
     busy?: boolean;
     queueEnabled?: boolean;
@@ -33,6 +36,7 @@ const props = withDefaults(
     answerMethods?: AnswerMethodAvailabilityV1[];
     answerModelId?: string | null;
     answerModels?: AnswerModelOptionV1[];
+    canConfigureModels?: boolean;
     networkBusy?: boolean;
     networkError?: string;
     skillsEnabled?: boolean;
@@ -42,6 +46,8 @@ const props = withDefaults(
   }>(),
   {
     modelValue: "",
+    sessionId: "",
+    identityRevision: 0,
     disabled: false,
     busy: false,
     queueEnabled: false,
@@ -54,6 +60,7 @@ const props = withDefaults(
     answerMethods: () => [],
     answerModelId: null,
     answerModels: () => [],
+    canConfigureModels: false,
     networkBusy: false,
     networkError: "",
     skillsEnabled: false,
@@ -81,6 +88,7 @@ const emit = defineEmits<{
   resumeQueuedMessages: [];
 }>();
 
+const fallbackModelLabel = computed(() => selectedMethod.value?.model_summary.find(item => item.purpose_id === "answer")?.display_name ?? "暂无可用模型");
 const methodMenu = ref<HTMLDetailsElement | null>(null);
 const methodLabels: Record<AnswerMethod, string> = { intranet: "内网问答", cloud: "云端问答", web_search: "联网搜索" };
 const methodHints: Record<AnswerMethod, string> = {
@@ -123,6 +131,35 @@ function closeMethodMenu(event: KeyboardEvent): void {
 
 const textareaRef = ref<HTMLTextAreaElement | null>(null);
 const fileInputRef = ref<HTMLInputElement | null>(null);
+const capturing = ref(false);
+const captureError = ref("");
+let captureController: AbortController | undefined;
+watch([() => props.sessionId, () => props.identityRevision], () => { captureController?.abort(); captureError.value = ""; }, { flush: "sync" });
+onBeforeUnmount(() => captureController?.abort());
+async function takeScreenshot(): Promise<void> {
+  if (props.disabled || props.busy || props.queuedMessages.length || capturing.value) return;
+  const controller = new AbortController();
+  captureController = controller;
+  capturing.value = true;
+  captureError.value = "";
+  try {
+    const file = await captureScreenshot(controller.signal);
+    if (!controller.signal.aborted && !props.disabled && !props.busy && !props.queuedMessages.length) emit("filesSelected", [file]);
+  } catch (error) {
+    if (!controller.signal.aborted && !(error instanceof DOMException && ["AbortError", "NotAllowedError"].includes(error.name))) {
+      captureError.value = error instanceof Error ? error.message : "截图失败，请使用系统截图后粘贴。";
+    }
+  } finally {
+    if (captureController === controller) capturing.value = false;
+  }
+}
+function onPaste(event: ClipboardEvent): void {
+  if (props.disabled || props.busy || props.queuedMessages.length) return;
+  const images = Array.from(event.clipboardData?.files ?? []).filter(file => ["image/png", "image/jpeg"].includes(file.type));
+  if (!images.length) return;
+  event.preventDefault();
+  emit("filesSelected", images);
+}
 const dragDepth = ref(0);
 const isDragging = ref(false);
 const composerFocused = ref(false);
@@ -148,6 +185,7 @@ function focusComposer(): void {
   skillsDismissed.value = false;
   composerFocused.value = true;
 }
+defineExpose({ focus: () => textareaRef.value?.focus() });
 function chooseSkill(item: ChatSkillShortcutV1): void {
   if (!skillMenuOpen.value || props.skillsLoading || props.skillsError || !item.available) return;
   skillsDismissed.value = true;
@@ -322,9 +360,11 @@ function fileType(name: string): string {
       <article v-for="(item, index) in queuedMessages" :key="item.id" class="queued-message">
         <CornerDownRight class="queued-message-icon" :size="16" aria-hidden="true" />
         <div class="queued-message-content">
-          <textarea v-if="item.editing" :value="item.content" :aria-label="`编辑待发送提问 ${index + 1}`"
+          <textarea
+            v-if="item.editing" :value="item.content" :aria-label="`编辑待发送提问 ${index + 1}`"
             @input="emit('updateQueuedMessage', item.id, ($event.target as HTMLTextAreaElement).value)"
-            @keydown.ctrl.enter.prevent="emit('saveQueuedMessage', item.id)" />
+            @keydown.ctrl.enter.prevent="emit('saveQueuedMessage', item.id)"
+          />
           <p v-else :title="item.content">{{ item.content }}</p>
           <small v-if="item.error" class="queued-error" role="status">{{ item.error }}</small>
         </div>
@@ -384,6 +424,7 @@ function fileType(name: string): string {
         @blur="composerFocused = false"
         @input="updateDraft(($event.target as HTMLTextAreaElement).value)"
         @keydown="onKeydown"
+        @paste="onPaste"
       />
 
       <div v-if="attachments.length" class="attachment-list" aria-label="已选择的附件">
@@ -393,7 +434,8 @@ function fileType(name: string): string {
           class="attachment-card"
           :class="`is-${attachment.status}`"
         >
-          <span class="attachment-icon" aria-hidden="true">
+          <img v-if="attachment.previewUrl" class="attachment-thumbnail" :src="attachment.previewUrl" :alt="attachment.name">
+          <span v-else class="attachment-icon" aria-hidden="true">
             <AppIcon name="file" :size="17" />
             <small>{{ fileType(attachment.name) }}</small>
           </span>
@@ -461,11 +503,20 @@ function fileType(name: string): string {
             title="上传图片或文件"
             @click="openFilePicker"
           >
-            <AppIcon name="paperclip" :size="21" />
-            <span v-if="networkVisible">上传文件</span>
+            <Plus :size="21" />
           </button>
           <span v-if="isDragging" class="drop-prompt">松开即可上传</span>
           <span v-else-if="!networkVisible" class="file-support">图片、PDF、Word、Excel 或文本</span>
+          <button
+            class="paperclip-btn"
+            type="button"
+            :disabled="disabled || busy || queuedMessages.length > 0 || capturing"
+            aria-label="截图"
+            :title="capturing ? '正在获取截图' : '截图屏幕或窗口，也可用系统截图后 Ctrl+V 粘贴'"
+            @click="takeScreenshot"
+          >
+            <ScanLine :size="20" /><span v-if="capturing" class="sr-only">正在获取截图</span>
+          </button>
           <details
             v-if="networkVisible"
             ref="methodMenu"
@@ -500,22 +551,16 @@ function fileType(name: string): string {
               <p>{{ answerModels.length > 1 ? "已选择的回答模型从下一次发送开始生效。" : "模型由管理员配置，按任务自动选择。" }}</p>
             </div>
           </details>
-          <label v-if="answerModels.length > 1" class="answer-model-picker">
-            <span>回答模型</span>
-            <AppSelect
-              :model-value="answerModelId ?? ''"
-              :options="answerModels.map((model) => ({ value: model.model_entry_id, label: model.display_name }))"
-              :disabled="networkBusy || disabled || busy"
-              aria-label="回答模型"
-              @update:model-value="emit('answerModel', String($event))"
-            />
-          </label>
-          <span v-if="selectedMethodScope" class="method-scope">{{ selectedMethodScope }}</span>
         </div>
         <div class="composer-bottom-actions">
           <span v-if="busy" class="keyboard-hint" role="status">{{ queueEnabled ? '发送后暂存，当前回答结束后自动发送' : '可先写下一条，回答结束后发送' }}</span>
           <span v-else-if="skillsEnabled" class="skill-shortcut-hint">输入 <kbd>/</kbd> 查看技能</span>
           <span v-if="!networkVisible && !busy" class="keyboard-hint"><kbd>Enter</kbd> 发送 / <kbd>Shift + Enter</kbd> 换行</span>
+          <AnswerModelPicker
+            v-if="networkVisible" :options="answerModels" :model-value="answerModelId"
+            :fallback-label="fallbackModelLabel" :disabled="networkBusy || disabled || busy"
+            :can-configure="canConfigureModels" @update:model-value="emit('answerModel', $event)"
+          />
           <button
             class="send-btn"
             type="submit"
@@ -527,6 +572,8 @@ function fileType(name: string): string {
           </button>
         </div>
       </div>
+      <p v-if="captureError" class="attachment-error" role="alert">{{ captureError }}</p>
+      <p v-if="selectedMethodScope" class="method-scope">{{ selectedMethodScope }}</p>
       <p v-if="networkError" class="network-error" role="alert">
         <span>{{ networkError }}</span>
         <button type="button" @click="emit('refreshNetwork')">重试</button>
@@ -543,6 +590,8 @@ function fileType(name: string): string {
   padding: 14px var(--workspace-pad-x) 30px;
 }
 
+.attachment-thumbnail { flex: none; width: 54px; height: 54px; object-fit: contain; border-radius: var(--r-sm); background: var(--c-surface-soft); }
+
 .composer-card,
 .queued-messages {
   width: min(100%, var(--chat-content-width));
@@ -554,7 +603,7 @@ function fileType(name: string): string {
   overflow: visible;
   border: 1px solid var(--c-border-strong);
   border-radius: 14px;
-  background: var(--c-surface-soft);
+  background: var(--c-surface);
   box-shadow: none;
   padding: 14px 18px 12px;
 }
@@ -582,8 +631,8 @@ textarea {
   background: transparent;
   color: var(--c-text);
   font-family: inherit;
-  font-size: 15px;
-  line-height: 1.65;
+  font-size: var(--text-chat);
+  line-height: var(--leading-reading);
 }
 
 textarea:focus-visible {
@@ -599,12 +648,12 @@ textarea::placeholder {
 .queued-message { display: flex; align-items: flex-start; gap: 10px; min-width: 0; border: 1px solid var(--c-border); border-radius: 14px; padding: 6px 10px; background: var(--c-surface-soft); }
 .queued-message-icon { flex: none; margin-top: 8px; color: var(--c-text-muted); }
 .queued-message-content { flex: 1; min-width: 0; }
-.queued-message-content p { margin: 0; overflow: hidden; color: var(--c-text); font-size: 14px; line-height: 32px; text-overflow: ellipsis; white-space: nowrap; }
-.queued-message-content textarea { padding: 4px 6px; border: 1px solid var(--c-border-strong); border-radius: 6px; font-size: 14px; }
+.queued-message-content p { margin: 0; overflow: hidden; color: var(--c-text); font-size: var(--text-body); line-height: 32px; text-overflow: ellipsis; white-space: nowrap; }
+.queued-message-content textarea { padding: 4px 6px; border: 1px solid var(--c-border-strong); border-radius: 6px; font-size: var(--text-body); }
 .queued-message-content textarea:focus-visible { outline: 2px solid var(--c-brand); }
-.queued-message-content .queued-error { display: block; margin: 3px 0; color: var(--c-warning); font-size: 12px; overflow-wrap: anywhere; }
+.queued-message-content .queued-error { display: block; margin: 3px 0; color: var(--c-warning); font-size: var(--text-caption); overflow-wrap: anywhere; }
 .queued-message-actions { display: flex; gap: 4px; flex: none; }
-.queued-message-actions button { display: grid; place-items: center; min-width: 32px; min-height: 32px; border: 0; border-radius: 6px; background: transparent; color: var(--c-text-sub); font-size: 12px; }
+.queued-message-actions button { display: grid; place-items: center; min-width: 32px; min-height: 32px; border: 0; border-radius: 6px; background: transparent; color: var(--c-text-sub); font-size: var(--text-caption); }
 .queued-message-actions button:hover { background: var(--c-brand-soft); }
 .queued-message-actions button:focus-visible { outline: 2px solid var(--c-brand); }
 
@@ -620,16 +669,16 @@ textarea::placeholder {
   box-shadow: var(--panel-shadow);
 }
 .skill-menu header, .skill-menu-error { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-.skill-menu header strong { font-size: 13px; }
-.skill-menu header span, .skill-menu footer, .skill-shortcut-hint { color: var(--c-text-muted); font-size: 11px; }
-.skill-menu p, .skill-menu-error { padding: 12px 6px; color: var(--c-text-muted); font-size: 13px; }
+.skill-menu header strong { font-size: var(--text-label); }
+.skill-menu header span, .skill-menu footer, .skill-shortcut-hint { color: var(--c-text-muted); font-size: var(--text-caption); }
+.skill-menu p, .skill-menu-error { padding: 12px 6px; color: var(--c-text-muted); font-size: var(--text-label); }
 .skill-menu [role="listbox"] { max-height: 240px; overflow-y: auto; margin: 8px 0; }
 .skill-option { display: flex; align-items: center; gap: 12px; width: 100%; padding: 12px; border: 0; border-radius: 10px; background: transparent; text-align: left; color: var(--c-text); cursor: pointer; }
 .skill-option.active, .skill-option:hover:not(.unavailable) { background: var(--c-brand-soft); }
 .skill-option span { display: grid; flex: 1; gap: 4px; min-width: 0; }
-.skill-option b { font-size: 13px; }
-.skill-option small { font-size: 12px; color: var(--c-text-muted); overflow-wrap: anywhere; }
-.skill-option code { font-size: 10px; color: var(--c-text-muted); overflow-wrap: anywhere; }
+.skill-option b { font-size: var(--text-label); }
+.skill-option small { font-size: var(--text-caption); color: var(--c-text-muted); overflow-wrap: anywhere; }
+.skill-option code { font-size: var(--text-caption); color: var(--c-text-muted); overflow-wrap: anywhere; }
 .skill-option.unavailable { cursor: not-allowed; opacity: .65; }
 .skill-menu footer { padding: 8px 6px 0; border-top: 1px solid var(--c-border); line-height: 1.6; }
 .skill-menu-error button { border: 0; background: transparent; color: var(--c-brand-link); cursor: pointer; }
@@ -695,8 +744,8 @@ textarea::placeholder {
 .attachment-details strong {
   overflow: hidden;
   color: var(--c-text);
-  font-size: 12px;
-  font-weight: 750;
+  font-size: var(--text-caption);
+  font-weight: var(--weight-semibold);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -704,7 +753,7 @@ textarea::placeholder {
 .attachment-details small {
   overflow: hidden;
   color: var(--c-text-muted);
-  font-size: 10px;
+  font-size: var(--text-caption);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -719,7 +768,7 @@ textarea::placeholder {
   background: transparent;
   padding: 0;
   color: var(--c-brand-link);
-  font-size: 10px;
+  font-size: var(--text-caption);
 }
 
 .upload-track {
@@ -746,26 +795,24 @@ textarea::placeholder {
   color: var(--c-text-sub);
 }
 
-.paperclip-btn:has(span) { display: flex; width: auto; gap: 7px; white-space: nowrap; font-size: 12px; }
+.paperclip-btn:has(span) { display: flex; width: auto; gap: 7px; white-space: nowrap; font-size: var(--text-caption); }
 .answer-method-picker { position: relative; }
-.answer-method-picker summary { display: flex; align-items: center; gap: 7px; list-style: none; cursor: pointer; border: 1px solid var(--c-border); border-radius: 999px; padding: 8px 11px; color: var(--c-text); font-size: 12px; white-space: nowrap; }
+.answer-method-picker summary { display: flex; align-items: center; gap: 7px; list-style: none; cursor: pointer; border: 1px solid var(--c-border); border-radius: 999px; padding: 8px 11px; color: var(--c-text); font-size: var(--text-caption); white-space: nowrap; }
 .answer-method-picker summary::-webkit-details-marker { display: none; }
 .answer-method-picker.disabled summary { cursor: default; color: var(--c-text-muted); }
-.answer-model-picker { display: flex; align-items: center; gap: 7px; color: var(--c-text-muted); font-size: 11px; }
-.answer-model-picker select { max-width: 180px; border: 1px solid var(--c-border); border-radius: 999px; background: var(--c-surface); color: var(--c-text); padding: 7px 10px; font: inherit; }
 .answer-method-menu { position: absolute; z-index: 25; bottom: calc(100% + 14px); left: 0; width: min(350px, 70vw); max-height: 65vh; overflow-y: auto; padding: 12px; border: 1px solid var(--c-border); border-radius: 16px; background: var(--c-surface); box-shadow: var(--panel-shadow); }
-.answer-method-menu > strong { display: block; margin: 0 7px 9px; font-size: 13px; }
+.answer-method-menu > strong { display: block; margin: 0 7px 9px; font-size: var(--text-label); }
 .answer-method-option { display: flex; align-items: start; text-align: left; width: 100%; gap: 10px; padding: 11px 8px; border: 0; border-radius: 10px; background: transparent; color: var(--c-text); }
 .answer-method-option.selected { background: var(--c-brand-soft); }
 .answer-method-option:not(:disabled):hover { background: var(--c-surface-soft); }
 .answer-method-option:disabled { color: var(--c-text-muted); cursor: not-allowed; }
 .answer-method-option > span { display: grid; flex: 1; gap: 4px; }
-.answer-method-option b { font-size: 13px; }
-.answer-method-option small { font-size: 11px; line-height: 1.5; color: var(--c-text-sub); }
-.answer-method-menu p { border-top: 1px solid var(--c-border); padding-top: 9px; margin: 8px 0; font-size: 11px; line-height: 1.6; color: var(--c-text-muted); }
-.method-scope { overflow: hidden; color: var(--c-text-muted); font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
-.network-error { display: flex; align-items: center; gap: 8px; margin: 8px 0 0; color: var(--c-danger); font-size: 12px; }
-.network-error button { min-height: 26px; border: 0; background: transparent; color: inherit; padding: 0 4px; font: inherit; font-weight: 700; }
+.answer-method-option b { font-size: var(--text-label); }
+.answer-method-option small { font-size: var(--text-caption); line-height: 1.5; color: var(--c-text-sub); }
+.answer-method-menu p { border-top: 1px solid var(--c-border); padding-top: 9px; margin: 8px 0; font-size: var(--text-caption); line-height: 1.6; color: var(--c-text-muted); }
+.method-scope { margin: 5px 0 0; overflow: hidden; color: var(--c-text-muted); font-size: var(--text-caption); text-overflow: ellipsis; white-space: nowrap; }
+.network-error { display: flex; align-items: center; gap: 8px; margin: 8px 0 0; color: var(--c-danger); font-size: var(--text-caption); }
+.network-error button { min-height: 26px; border: 0; background: transparent; color: inherit; padding: 0 4px; font: inherit; font-weight: var(--weight-semibold); }
 
 .remove-attachment {
   width: 28px;
@@ -790,7 +837,7 @@ textarea::placeholder {
 .attachment-actions > span {
   flex: none;
   color: var(--c-text-muted);
-  font-size: 11px;
+  font-size: var(--text-caption);
 }
 
 .attachment-actions button {
@@ -801,8 +848,8 @@ textarea::placeholder {
   background: var(--c-brand-soft);
   color: var(--c-brand-deep);
   padding: 0 10px;
-  font-size: 11px;
-  font-weight: 700;
+  font-size: var(--text-caption);
+  font-weight: var(--weight-semibold);
 }
 
 .attachment-actions button:hover {
@@ -849,24 +896,24 @@ textarea::placeholder {
 .drop-prompt {
   overflow: hidden;
   color: var(--c-text-muted);
-  font-size: 11px;
+  font-size: var(--text-caption);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .drop-prompt {
   color: var(--c-brand-link);
-  font-weight: 750;
+  font-weight: var(--weight-semibold);
 }
 
 .composer-bottom-actions {
   flex: none;
-  gap: 15px;
+  gap: 8px;
 }
 
 .keyboard-hint {
   color: var(--c-text-sub);
-  font-size: 12px;
+  font-size: var(--text-caption);
   white-space: nowrap;
 }
 
@@ -888,8 +935,8 @@ kbd {
   box-shadow: none;
   color: var(--c-on-brand);
   padding: 0;
-  font-size: 14px;
-  font-weight: 800;
+  font-size: var(--text-body);
+  font-weight: var(--weight-semibold);
 }
 
 .send-btn:hover:not(:disabled) {
@@ -923,7 +970,7 @@ kbd {
   .answer-method-menu { left: auto; right: 0; width: min(280px, calc(100vw - 100px)); }
 
   .dialogue-composer {
-    padding: 10px 10px 16px;
+    padding: 10px var(--workspace-pad-x) 16px;
   }
 
   .composer-card {
@@ -950,6 +997,13 @@ kbd {
 }
 
 @media (max-width: 430px) {
+  .composer-card { padding-inline: 10px; }
+  .attachment-control { flex: none; }
+  .paperclip-btn { width: 30px; height: 36px; }
+  .answer-method-picker summary { padding: 6px 5px; gap: 4px; white-space: nowrap; }
+  .answer-method-picker summary > svg:first-child { display: none; }
+  .composer-bottom-actions { gap: 4px; }
+  .send-btn { width: 36px; min-width: 36px; min-height: 36px; }
   .attachment-actions > span {
     display: none;
   }

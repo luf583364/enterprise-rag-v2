@@ -1,5 +1,9 @@
 # 系统运行机制操作手册（当前仓库真值）
 
+> 2026-10-16 聊天截图：对话输入支持屏幕/窗口单帧截图和 PNG/JPEG 粘贴，复用现有附件上传/解析/授权。用户消息的 `message-structured-result.v1` 新增类型化 attachments block，仅保存引用，在 primary 用户轮次事务与兼容写入中保持一致；刷新历史后按原会话重新鉴权读取原件并显示缩略图。前端展示属于五层主链外消费者，不新增 Execution 能力、SSE 或数据库列。桌面壳提供限定主窗口、主框架和本地应用 origin 的单次来源选择，通用媒体权限仍全部拒绝。沿用本地 true 的 `FF_V2_CHAT_ATTACHMENTS_V1`、`FF_V2_QUERY_ENVELOPE_V1`、`FF_V2_SERVER_SESSION_MEMORY`，模式 primary；API 重启生效，桌面壳更新需重开客户端，浏览器刷新即可。回退仅撤销本任务增量，原件保留；历史无引用的旧消息不猜测补绑。见 [实现计划](../plans/2026-10-16-chat-screenshots.md) 与 [附件合同](../api/chat_attachments_v1.md)。
+
+> 2026-10-16 模型设置与聊天展示：设置页现为单列默认模型、服务列表、内联连接编辑和折叠高级设置，沿用草稿/测试/验证发布；聊天模型在发送旁展示，支持图标、分组搜索与键盘操作。图标仅投影当前授权已发布候选，受限读取复用原控制面，不改变资料外发授权、历史归属或 SSE。三个既有模型/网络/会话选择开关本地均为 true，未新增或改动；后端需重启 API，本次尚未重启。911 项前端、78 项定向后端/冻结评估与 14 项合成 API 浏览器测试通过，真实供应商及整体后端全库未验收。回退仅撤销任务补丁并重启，保留工作区其他修改。见 [交付与验证记录](../plans/2026-10-16-model-settings-dialogue-ui.md)。
+
 > 2026-10-12 本地 MCP：Codex 已注册 `enterprise_rag_v2_readonly` STDIO 连接，四个 GET 工具查看知识库、发布文档目录和 ChangeJob；Owner 批准的四个写工具复用既有 API 上传、重命名、启停和重新处理文档。接入位于五层主链之外的管理控制面，不直接访问数据库/索引。`FF_V2_MCP_READONLY_V1` 与 `FF_V2_MCP_DOCUMENT_OPERATIONS_V1` 本地 true、安全示例 false，依赖有效 API_KEY、本地 API、table_facts 和发布管线，写工具另依赖 UI；每次调用检查开关，关闭写开关保留读取及已提交任务。上传仅限 MCP_UPLOAD_ROOT（当前 data/raw_documents），操作编号复用原 API 幂等，不自动发布。任务成功与活动发布沿用原契约分别展示。新增工具/代码/凭据/端口变化需重连 MCP，API 无需为适配器重启。见 [读取接口](../api/mcp_readonly_v1.md)、[文档操作接口](../api/mcp_document_operations_v1.md)及 [操作边界决定](../decisions/2026-10-12-mcp-document-operations-v1.md)。
 
 > 2026-10-08 10:09 最新同题结论：默认范围已按所有者批准规则排除未发布旧库，来源/文档及每个子目标同步收窄；Goal 检索与日志使用既有十库上限，原 Fixed E0 自动三库上限保持。真实请求 `885f986b-e8e0-4920-979f-bf398b8b87cc` 已通过路由并完成三项目标检索，当前终止原因是三项证据均缺已审核业务日期；`release_business_date_reviews` 只读核验为0行。聊天现逐项说明日期未审核，不能通过关闭准入规则解决。资料日期与活动文件身份已整理到[默认范围修复决定](../decisions/2026-10-08-default-published-knowledge-scope-fix.md)供所有者审核；没有改资料/权限、创建审核或发布/激活 Release。120项范围/路由/执行/评估、后续24项候选、26项检索/日志、最后30项交接/终态检查通过（有重叠不相加），前端51项相关检查通过。API 10:08就绪、正常 Vite 与登录桌面可用；下方前端停机记录为历史。事实回答和引用尚未验收完成。
@@ -1252,6 +1256,12 @@ readiness 与激活门禁现已接入。独立标题、画像和原件处理按�
 
 模型接入的实际操作顺序如下：
 
+2026-10-16 的 PC 设置页将默认对话模型收为一行，已配置连接优先，其余厂商以 2–3 列紧凑目录展示。
+目录支持名称/key 搜索，点击厂商只预选原内联编辑器，不保存配置；同厂商多个连接仍可从“添加模型服务”创建。
+准入详情与高级设置默认折叠，保存/测试/发布仍遵守下列流程。新增常见厂商身份复用已存在的
+`openai_compatible`，不新增适配器、目的地或外发授权；未默认填写型号和能力。详情见
+[PC 模型服务目录](../plans/2026-10-16-model-provider-directory.md)。
+
 1. 先备份数据库以及当前 `MODEL_ACCESS_ENCRYPTION_KEY`、`MODEL_ACCESS_ENCRYPTION_KEY_ID`。密钥不进入代码库；恢复时必须使用原 key 与 key_id。当前未提供在线密钥轮换，不能直接替换后再期待旧凭据可解密。
 2. 运行启动迁移并检查 `/readyz`，再开启 `FF_V2_MODEL_ACCESS_V1`。此时只能管理和发布配置，不代表聊天已经切换。
 3. 若模型已通过环境配置维护，可开启 `FF_V2_MODEL_ENVIRONMENT_SYNC_V1` 并重启：页面通过受权只读 `/api/model-access/v1/environment` 自动展示 GLM 主模型和已启用的 Ollama 备用模型，注明来源及未测试状态。环境变更需重启后重新加载，重复刷新不会导入凭据或生成草稿；关闭该开关恢复原页面。需要转为页面管理时，在“平台配置 → 模型配置”保存连接，用固定合成输入测试，再显式发布。页面的“配置已发布”只表示不可变配置版本已建立。
@@ -1797,6 +1807,10 @@ QueryPlan 的 pass_through 校验只允许首尾空白差异；模型补全保�
 2. 用户回复月份等时间，沿原 slot 续接恢复目标、输出字段及其它条件，不重新让模型解释原目标。
    只回复“7月份”时保存该月份并追问年份，再回复“2025年”解析为2025年7月；不会默认今年。
    月份更正覆盖前一部分，完整年月直接采用本次回复。部分月份仍在原加密 pending 内，澄清次数上限不增加。
+   该处理依据缺失的时间槽位，与订单/分析类型无关；订单特有的日期口径仅决定查询语义和追问说明。
+   正式 API 会先验证带令牌的槽位 pending，给共享 ContextPacket 一个无历史 QueryPlan；
+   不先调用通用历史依赖模型。预检只校验续接，不授予数据访问权限，Route/Execution 仍重新授权。
+   同样的预检适用于补订单号等非日期槽位，不能将这些短回复当成脱离原目标的新问题重新分类。
    新主题、含糊时间、失效 token、越权及版本变化继续按原合同处理。
 3. 原授权选择文件来源时，仅在该 Goal 的 KB、发布快照和双能力授权内检索。范围时间不传给
    文档日期过滤器，而是在 canonical 原行里对牌号和订单/销售日期逐项核对；不会用交期代替。
@@ -1813,3 +1827,86 @@ DB 来源只使用已批准 QueryCatalog。当前接口没有牌号与订单日�
 回退：`.env` 中此开关改 false，local YAML 同步审计意图并重启 API；保留 pending/续接密钥、
 索引和其它开关。代码关闭路径、权限/版本校验和原公开 SSE 都保持兼容。详细配置、验证与
 剩余真实数据限制见[实施报告](../reports/2026-10-15-record-range-query-repair.md)。
+
+### 2026-10-16：现有身份与 Cookie 边界的认证加固
+
+身份仍由原 Python `IdentityService` / `IdentityStore` 提供。新密码用
+scrypt N=16384/r=8/p=5；原 p=1 哈希可继续验证，正确登录后才升级。
+已验证密码哈希、有效状态和锁定条件与会话创建同事务核对；并发升级最多重新验证一次，
+不能用旧密码绕过刚发生的重置，也不会覆盖新密码。
+
+Cookie 非 GET/HEAD/OPTIONS 请求经原共享 principal 入口先检查 Origin；登录/退出同样覆盖。
+可信来源为当前来源及显式 CORS 来源，拒绝跨站 Fetch、null/畸形来源和通配符；非浏览器
+JSON 客户端保留兼容，Cookie 的上传/无正文写操作须带可信 Origin。staging/prod 配置必须
+启用 Secure Cookie 并使用明确的 HTTPS 来源，本地 dev/test HTTP 不变。
+部署 API-key 仅保留现有 KB 内容操作和运维六项能力的交集，不继承新管理员能力；
+MCP 继续使用原 API、原管理范围和可选文档操作开关，不能换发用户待办凭据或进入交互业务执行。
+
+这些修改属于强制认证控制面，没有可关闭的安全绕过开关；配置/代码变化需重启 API。
+旧验证器可验证升级哈希，无数据迁移、批量重置、Java、额外身份库或自动 SSO/MFA 接入。
+实际 HTTPS/可信代理和企业身份提供方仍须在部署环境验证，详细依据与回退见
+`docs/decisions/2026-10-16-local-authentication-hardening-v1.md`。
+
+### 2026-10-16：PC 对话的待办展示与刷新恢复
+
+`FF_V2_PENDING_TASK_RECOVERY_V1` 在 Query Routing 的原 `RouteClarificationService` 和
+SQLite pending store 上增加安全摘要读取与凭据换发。前端刷新/切换已保存会话后读取
+`GET /api/sessions/{id}/pending-task`；只展示仍待补充的目标和缺项，不读历史气泡推断状态。
+用户点击“继续补充”才 POST 原待办 ID 和摘要版本；原 CAS 更新令牌哈希并在同一事务写审计，
+旧凭据立即失效，原 attempt、TTL、已确认条件和加密原任务不变。恢复不执行查询，下一条用户回复
+仍走原 `/api/chat` 续接、重新授权与五层链路。文档/主体澄清沿用原版本与选择合同。
+
+两个接口要求交互登录、查询能力和会话归属，API-key 不能换发用户凭据；身份/授权/发布版本变化
+返回不可恢复，状态服务故障明确提示未知。响应 no-store，浏览器只在当前 Pinia 内暂存续接凭据，
+不写 localStorage/sessionStorage；身份变化、会话删除和迟到响应不能把凭据带到其它任务。
+多标签页按一代凭据生效，不自动重试覆盖冲突。后台工具运行中断/事件续传不属于此能力。
+
+依赖 SQLite、QueryEnvelope、server_session_memory、pending_route_state、goal_routing_v1、
+multi_goal_route_entry_v1 和 route_plan_v1。代码默认关闭，根 `.env` 为运行真源；本地审计镜像
+true，示例 false。修改需重启 API；关闭后保留原实时聊天续答，不删除待办或原任务密文。
+合同与回退见 `docs/api/pending_task_recovery_v1.md`。
+
+### 2026-10-15：语义任务上下文与通用澄清动作
+
+`FF_V2_SEMANTIC_TASK_CONTEXT_V1` 将 OpenClaw/DeepSeek Harness 的能力描述、会话续接和参数反馈机制接在现有 Query Routing 内。
+它不注册新查询工具：已注册语义 Goal 投影成模型可读目录；紧凑候选由服务端补齐编号、分类和原文副本，再用原 v2 理解/RoutePlan校验。
+正常理解一次，格式失败最多重做一次；无法修正时返回独立原因，而非授权错误。
+
+V2 pending先验证身份/令牌/版本，正式Route再解释当前回复为补充、更正、新任务、取消或含糊。
+模型只读当前消息、目标类型/序号和缺项名。补充与更正必须指向当前目标，值从当前原文取，原resolver解析；原文封存与当前状态分开。
+不完整更正先使旧条件失效；部分值复用原加密补充区和同一时间解析器，不绑定某个牌号或日期句式。
+新任务关闭旧pending后以当前消息重新授权路由；取消复用原非执行取消合同。含糊或模型故障不执行，令牌与原TTL不会自动续期。
+取消经过原文校验后投影CANCELLED_BY_USER，两个前端与会话保存均标为完成；真实错误仍优先判失败。
+
+原 ScopeGrant 上界、其它Goal隔离、Execution预算、Evidence校验和引用仍强制；本旗不新增SQL、数据源或第二条记忆/编排链。
+主体/文档选择与附件专用理解保持原路径。多条件/其它Goal更正、部分取消需进一步澄清，不悄悄执行其中一段。
+本地.env/local YAML=true，代码/example=false；API重启生效。关闭新旗并重启恢复开工路径，保留数据和续接密钥。
+协议与来源说明见[内部合同](../api/semantic_task_context_v1.md)和[ADR](../decisions/2026-10-15-semantic-task-context-v1.md)。
+
+审查后的修复：合法低置信度候选不再走格式重试；SEMANTIC_REPLY_UNAVAILABLE 同时保留两端续接凭证和原到期时间。部分周期从当前目标的时间补充恢复，首轮已有条件和交错标识更正不丢失；共享时间解析器完整读取保存的 ISO 起止区间。原有次数上限与权限上界不变。
+
+自动文件记录查询现在复用知识问答的 EligibleKnowledgeBaseResolver；授权不等于可执行，已删除、未确认、未发布、停用或索引不可重开的库不得混入自动快照。过滤只收窄原 Grant，不能扩权。显式选择仍严格校验原资料；`routing.knowledge_base_eligibility` 只记录候选/可用/排除数量。出现资料源故障时直接解释资料状态及下一步，内部请求编号与原因码继续保留在处理详情。详见[本次修复与验证记录](../reports/2026-10-15-semantic-task-context-integration.md)。
+
+### 2026-10-16：Goal 聊天进度与介绍类交付
+
+现有 Goal 入口的 Execution 与后续 Evidence／Analysis／Delivery 复用同一个 `ExecutionProgress` 观察器，经现有 `task_progress` V2 事件发送真实阶段。接线同时要求客户端协商 V2 与 `FF_V2_EXECUTION_PROGRESS_SSE_V1=true`（当前本地 `.env` 为 true）；前提是原 Goal 路由、执行及相应资料能力已启用。关闭该开关并重启 API 只回退进度事件，不改变授权、引用或答案核验。事件字段和五层职责没有变化，前端不解释模型隐含思维过程。
+
+Delivery 只根据已验证的主体数量、目标数量和 `output_intent` 选展示：单目标、单主体、非 comparison 的事实结果用原 Claim 段落与独立限制说明；多主体、多目标或明确 comparison 保留 Markdown 对照表。判断位于 `goal_delivery_projection.py`，没有在前端按用户关键词改写内容。缺资料仍直说不足，原文、Claim 与引用对应不变。
+
+答案仍须经过原 Evidence／Analysis 核验边界；之后用现有 `answer_delta` 无损分段（默认最多 64 字符），客户端按实际帧刷新，流式表格只提交完整行，`done` 后补齐最后一行。等待区展开真实步骤，完成后折叠；进度高度变化时只在用户原本停在底部的情况下跟随，不打断历史阅读。界面耗时显示整数秒，诊断中的原始毫秒不变。旧历史表格不自动改写，需要重新生成才采用新的 Delivery 选择。API 重启生效，无数据迁移、索引重建或新开关。
+
+### 2026-10-16：Goal 能力准入与一次只读恢复
+
+`FF_V2_GOAL_EXECUTION_FEEDBACK_V1` 依赖原多目标执行及其传递依赖。编译器继续从同一 PlanExecutor 的发布清单选择能力；依赖目标只有在工具明确声明支持类型化依赖结果时才能排入计划，不能把忽略依赖当作串联成功。普通企业介绍和产品优势问题仍走一个知识 Goal，不按企业名称或用户句式增加路由分支。
+
+启用后，纯联网请求可复用原 Web Primary，内部资源、历史材料和公网源授权继续经过原守卫。知识检索出现明确的暂时不可用或超时时，原调度器最多恢复一次；Chat 提供一个额外调用额度，执行器为所有初次调用保留额度，不扩大调用者预算。参数、Grant、发布快照和节点不变，每次调用重新走访问验证，退避和调用都计入原时间预算。空结果、读取失败、未知错误、撤权、版本变化和证据失败不重试。
+
+`execution.goal_recovery` 只记录安全原因码、节点与尝试序号；最终 Batch 的 used_calls 包括全部尝试。持续失败明确显示检索故障，不要求用户改问法；成功仍须经过原 Evidence、Analysis 和 Delivery。原 V1 Delta 未放宽，通用字段依赖、未接通的分析适配器和未批准数据库模板不因此成为可用能力。
+
+本地 `.env` 与 local YAML 为 true，类型和示例为 false，API 重启生效。关闭该旗并重启恢复原入口与单次执行，保留全部数据、索引和密钥。内部合同与可替换边界见 [Goal 执行反馈 v1](../api/goal_execution_feedback_v1.md)及 [ADR](../decisions/2026-10-16-goal-execution-feedback-v1.md)。
+
+### 2026-10-16：知识回答稳定输入与阶段文案
+
+当前 published 模型适配器对结构化提议、核验及理解请求显式使用 temperature=0（Ollama 使用 options.temperature），普通自由文本回答不受影响。知识 Analysis 的提议、单条核验和批量核验在调用内把 Evidence／subject／claim 编号转成稳定模型代号；返回值经原 schema 解析后恢复当前请求真实编号，再通过原主体、范围和独立核验。正文、文件版本、权限、引用身份不变，没有跨请求缓存或权限复用。
+
+这是现有知识分析与模型访问能力内的缺陷修正，无新旗和合同字段；后端重启生效。前端依照实际 phase 显示思考、处理、整理回答，明确收到检索活动才显示检索。稳定性验收比较核心事实与文件／版本／定位，允许措辞变化；temperature=0 不等同于提供商严格确定性。三次真实请求的诊断、合成回归与尚未完成的真实模型验收见 [聊天源代码研究及修复记录](../reports/2026-10-15-chat-bubble-source-study.md)。

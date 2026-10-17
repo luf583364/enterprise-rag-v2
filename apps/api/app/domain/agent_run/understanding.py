@@ -316,7 +316,14 @@ class UnderstandingCandidate(BaseModel):
 
 
 class SemanticUnderstander(Protocol):
-    def generate(self, query: str, memory: list, *, attachment_context: bool = False) -> str: ...
+    def generate(
+        self,
+        query: str,
+        memory: list,
+        *,
+        attachment_context: bool = False,
+        semantic_goals: tuple[str, ...] | None = None,
+    ) -> str: ...
 
 
 class SemanticUnderstanding:
@@ -331,11 +338,38 @@ class SemanticUnderstanding:
         self._understander = understander
         self._contract_version = contract_version
 
+    def interpret_reply(
+        self,
+        query: str,
+        *,
+        goal_types: tuple[str, ...],
+        missing: tuple[str, ...],
+        target_ordinal: int,
+    ):
+        from app.domain.query_routing.semantic_task_context import PendingReplyDecisionV1
+
+        try:
+            method = getattr(self._understander, "interpret_reply", None)
+            if not callable(method):
+                raise ValueError("reply provider unavailable")
+            decision = method(
+                query, goal_types=goal_types, missing=missing, target_ordinal=target_ordinal
+            )
+            if not isinstance(decision, PendingReplyDecisionV1):
+                raise ValueError("reply contract invalid")
+            decision.verified_text(query, expected_ordinal=target_ordinal)
+            return decision
+        except EgressPolicyDenied:
+            raise
+        except Exception as exc:
+            raise MultiGoalUnderstandingError("SEMANTIC_REPLY_UNAVAILABLE") from exc
+
     def understand(
         self,
         packet: ContextPacket,
         *,
         attachment_context: bool = False,
+        semantic_goals: tuple[str, ...] | None = None,
     ) -> UnderstandingCandidate | UnderstandingCandidateV2:
         if self._understander is None:
             if self._contract_version == "v2":
@@ -346,12 +380,22 @@ class SemanticUnderstanding:
                 self._understander.generate(
                     packet.effective_query,
                     packet.selected_turns,
-                    attachment_context=True,
+                    semantic_goals=semantic_goals,
                 )
-                if attachment_context
-                else self._understander.generate(packet.effective_query, packet.selected_turns)
+                if semantic_goals is not None
+                else (
+                    self._understander.generate(
+                        packet.effective_query,
+                        packet.selected_turns,
+                        attachment_context=True,
+                    )
+                    if attachment_context
+                    else self._understander.generate(packet.effective_query, packet.selected_turns)
+                )
             )
         except EgressPolicyDenied:
+            raise
+        except MultiGoalUnderstandingError:
             raise
         except Exception as exc:
             provider_error = exc.__cause__ or exc.__context__

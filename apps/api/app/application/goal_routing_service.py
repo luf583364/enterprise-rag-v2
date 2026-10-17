@@ -77,7 +77,11 @@ from app.domain.context.temporary_attachment_scope import (
 )
 from app.domain.context.attachment_query_strategy import select_attachment_query_strategy
 from app.domain.db.slots import DbQueryType, extract_slots
-from app.domain.analytics.time_model import incomplete_month_expression, complete_month_expression
+from app.domain.analytics.time_model import (
+    incomplete_month_expression,
+    complete_month_expression,
+    complete_time_expression,
+)
 from app.domain.observability.lineage import LineageProjection, TraceLineageRecorder
 from app.domain.observability.sink import observe_stage
 from app.domain.query.classifier import classify_query
@@ -241,12 +245,14 @@ class GoalRoutingService:
         goal_routing_enabled: bool,
         authorized_scope_enabled: bool,
         multi_goal_route_entry_enabled: bool = False,
+        goal_execution_feedback_enabled: bool = False,
         document_catalog_goal_enabled: bool = False,
         document_full_text_goal_enabled: bool = False,
         legacy_hybrid_enabled: bool = True,
         knowledge_record_enabled: bool = False,
         automatic_record_source_binding_enabled: bool = False,
         record_range_lookup_enabled: bool = False,
+        semantic_task_context_enabled: bool = False,
         registered_record_query_types: frozenset[DbQueryType] = frozenset(),
         record_query_source_bindings: dict[DbQueryType, str] | None = None,
         compact_date_range_enabled: bool = False,
@@ -281,12 +287,14 @@ class GoalRoutingService:
         self._goal_routing_enabled = goal_routing_enabled
         self._authorized_scope_enabled = authorized_scope_enabled
         self._multi_goal_route_entry_enabled = multi_goal_route_entry_enabled
+        self._goal_execution_feedback_enabled = goal_execution_feedback_enabled
         self._document_catalog_goal_enabled = document_catalog_goal_enabled
         self._document_full_text_goal_enabled = document_full_text_goal_enabled
         self._legacy_hybrid_enabled = legacy_hybrid_enabled
         self._knowledge_record_enabled = knowledge_record_enabled
         self._automatic_record_source_binding_enabled = automatic_record_source_binding_enabled
         self._record_range_lookup_enabled = record_range_lookup_enabled
+        self._semantic_task_context_enabled = semantic_task_context_enabled
         self._registered_record_query_types = frozenset(registered_record_query_types)
         self._record_query_source_bindings = (
             dict(record_query_source_bindings) if record_query_source_bindings is not None else None
@@ -343,6 +351,7 @@ class GoalRoutingService:
             or (
                 isinstance(envelope, QueryEnvelopeV3)
                 and envelope.network_context.answer_method == "web_search"
+                and not self._goal_execution_feedback_enabled
             )
             or envelope.requested_resources.attachment_refs
             and (
@@ -902,12 +911,23 @@ class GoalRoutingService:
             self._multi_goal_route_entry_enabled
             and self._eligible_knowledge_base_resolver is not None
             and grant.scope_outcome == "full"
-            and "knowledge.question_answer" in grant.authorized_goal_types
+            and (
+                "knowledge.question_answer" in grant.authorized_goal_types
+                or self._record_range_lookup_enabled
+                and has_structured_file_lookup_binding(grant)
+            )
             and not (
                 requested.knowledge_base_ids or requested.document_ids or requested.attachment_refs
             )
         ):
-            eligible = self._eligible_knowledge_base_resolver.resolve(grant=grant)
+            with observe_stage(
+                "routing.knowledge_base_eligibility", authorized_count=len(grant.knowledge_base_ids)
+            ) as attributes:
+                eligible = self._eligible_knowledge_base_resolver.resolve(grant=grant)
+                attributes.update(
+                    runnable_count=len(eligible.knowledge_base_ids),
+                    excluded_count=len(eligible.exclusions),
+                )
             if (
                 eligible.scope_grant_id != grant.grant_id
                 or eligible.scope_grant_hash != grant.grant_hash
@@ -928,6 +948,11 @@ class GoalRoutingService:
                 grant=grant,
                 retrieval_target_ids=targets.knowledge_base_ids,
                 include_document_identities=True,
+                **(
+                    {"allow_structured_business_lookup": True}
+                    if has_structured_file_lookup_binding(grant)
+                    else {}
+                ),
             )
             active_docs = {item.document_id for item in capture.document_identities}
             document_ids = tuple(doc for doc in grant.document_ids if doc in active_docs)
@@ -970,9 +995,27 @@ class GoalRoutingService:
         packet: ContextPacket,
         envelope: QueryEnvelope,
     ) -> GoalRoutingResult | MultiGoalRoutingCandidateV1:
-        """Resolve a sealed subject selection through the ordinary deterministic slots."""
+        """Resolve a continuation candidate through the ordinary deterministic slots."""
         return self._prepare_multi_goal_v2(
             candidate=candidate, packet=packet, envelope=envelope, lineage=None
+        )
+
+    @property
+    def semantic_task_context_enabled(self) -> bool:
+        return self._semantic_task_context_enabled
+
+    def interpret_pending_reply(
+        self,
+        query: str,
+        *,
+        goal_types: tuple[str, ...],
+        missing: tuple[str, ...],
+        target_ordinal: int,
+    ):
+        if not self._semantic_task_context_enabled:
+            raise MultiGoalUnderstandingError("SEMANTIC_REPLY_UNAVAILABLE")
+        return self._understanding.interpret_reply(
+            query, goal_types=goal_types, missing=missing, target_ordinal=target_ordinal
         )
 
     def resolve_slot_reply(
@@ -982,6 +1025,9 @@ class GoalRoutingService:
         candidate_id: str,
         requirement: str,
         envelope: QueryEnvelope,
+        reply_text: str | None = None,
+        correction: bool = False,
+        original_source: OriginalGoalRoutingContextV1 | None = None,
     ) -> tuple[MultiGoalRoutingCandidateV1, ContextPacket]:
         """Resolve one pinned reply using the existing deterministic resolver only."""
 
@@ -990,7 +1036,7 @@ class GoalRoutingService:
 
         if not isinstance(source, OriginalGoalRoutingContextV1):
             raise ValueError("SLOT_CONTINUATION_SOURCE_INVALID")
-        reply = envelope.query_input.raw_query.strip()
+        reply = (reply_text if reply_text is not None else envelope.query_input.raw_query).strip()
         if not reply:
             raise ValueError("SLOT_CONTINUATION_REPLY_EMPTY")
         saved = source.resolved_goals
@@ -1000,15 +1046,78 @@ class GoalRoutingService:
         original_local = next(
             item for item in saved.goal_resolutions if item.candidate_id == candidate_id
         )
-        if requirement not in original_local.missing_requirements:
+        if requirement not in original_local.missing_requirements and not (
+            self._semantic_task_context_enabled and correction
+        ):
             raise ValueError("SLOT_CONTINUATION_TARGET_CHANGED")
         supplemental_query = target.standalone_query
         supplement_prefix = "\n本目标补充："
         pending_month = None
         previous_month = None
+        prior_time_text = None
+        if self._semantic_task_context_enabled:
+            original_target = (
+                next(
+                    (
+                        g
+                        for g in original_source.resolved_goals.candidate.goal_candidates
+                        if g.candidate_id == candidate_id
+                    ),
+                    None,
+                )
+                if original_source
+                else None
+            )
+            saved_reply = (
+                original_target is not None
+                and target.standalone_query != original_target.standalone_query
+                and source.query_envelope.request_context.request_id
+                != original_source.query_envelope.request_context.request_id
+            )
+            if not correction and requirement in {"time_scope", "time_range"}:
+                original = (
+                    original_target.standalone_query if original_target else supplemental_query
+                )
+                prior = original
+                if saved_reply:
+                    supplements = supplemental_query.split(supplement_prefix)[
+                        original.count(supplement_prefix) + 1 :
+                    ]
+                    for supplement in supplements:
+                        if supplement.startswith("时间条件："):
+                            prior = supplement.removeprefix("时间条件：")
+                        elif complete_time_expression(supplement, reply) != reply:
+                            prior = supplement  # Resume a pending created by the previous implementation.
+                prior_time_text = prior
+                reply = complete_time_expression(prior, reply)
+            if requirement in {"business_identifier", "order_identifier"}:
+                old_slots, new_slots = extract_slots(supplemental_query), extract_slots(reply)
+                if old_slots.brand_number and not new_slots.has_valid_slot:
+                    new_slots = extract_slots("牌号 " + reply)
+                old_id = (
+                    old_slots.order_number
+                    or old_slots.express_no
+                    or old_slots.brand_number
+                    or old_slots.driver_name
+                )
+                new_id = (
+                    new_slots.order_number
+                    or new_slots.express_no
+                    or new_slots.brand_number
+                    or new_slots.driver_name
+                )
+                if old_id and new_id:
+                    import re
+
+                    supplemental_query = re.sub(
+                        re.escape(old_id), lambda _: new_id, supplemental_query, flags=re.IGNORECASE
+                    )
+                    reply = supplemental_query
+                elif new_id:
+                    reply = supplemental_query + "\n查询标识：" + reply
         if (
             self._record_range_lookup_enabled
-            and original_local.record_query_type == "order_by_brand"
+            and not self._semantic_task_context_enabled
             and requirement in {"time_scope", "time_range"}
         ):
             base, separator, prior = supplemental_query.rpartition(supplement_prefix)
@@ -1088,9 +1197,9 @@ class GoalRoutingService:
         if pending_month is not None:
             refs = ()
         if (
-            self._record_range_lookup_enabled
-            and original_local.record_query_type == "order_by_brand"
+            (self._record_range_lookup_enabled or self._semantic_task_context_enabled)
             and slot_kind == "time_scope"
+            and not (self._semantic_task_context_enabled and correction)
             and parsed.time_scope is not None
             and parsed.time_scope.period_type == "year"
         ):
@@ -1101,6 +1210,8 @@ class GoalRoutingService:
 
             span = target.requirement_span
             original_text = source.packet.effective_query[span.start : span.end]
+            if prior_time_text is not None:
+                original_text = prior_time_text
             original_time = resolve_time_expression(
                 original_text,
                 reference_date=self._source_reference_date,
@@ -1114,6 +1225,17 @@ class GoalRoutingService:
             ):
                 refs = ()  # A bare year cannot silently widen an existing month/quarter.
         changes = {}
+        slot_resolved = bool(refs) or slot_kind == "entity" and bool(parsed.entity_refs)
+        if self._semantic_task_context_enabled and correction and not slot_resolved:
+            changes["resolved_slot_refs"] = tuple(
+                ref
+                for ref in original_local.resolved_slot_refs
+                if not ref.startswith(f"slot:{slot_kind}:")
+            )
+            if slot_kind == "time_scope":
+                changes.update(time_scope=None, inherited_constraint_origins=())
+            elif slot_kind == "entity":
+                changes["entity_refs"] = ()
         if slot_kind == "entity" and parsed.entity_refs:
             changes["entity_refs"] = parsed.entity_refs
         elif refs and slot_kind in {"business_identifier", "time_scope", "comparison_basis"}:
@@ -1134,10 +1256,14 @@ class GoalRoutingService:
                 "time_scope": {"time_scope", "time_range"},
                 "business_identifier": {"business_identifier", "order_identifier"},
             }.get(slot_kind, {requirement, slot_kind})
-            changes["missing_requirements"] = tuple(
-                item
-                for item in original_local.missing_requirements
-                if item not in resolved_requirements
+            changes["missing_requirements"] = (
+                tuple(
+                    item
+                    for item in original_local.missing_requirements
+                    if item not in resolved_requirements
+                )
+                if slot_resolved
+                else tuple(dict.fromkeys((*original_local.missing_requirements, requirement)))
             )
             resolved_conflicts = {
                 "business_identifier": {"AMBIGUOUS_BUSINESS_IDENTIFIER"},
@@ -1149,13 +1275,17 @@ class GoalRoutingService:
         local = type(original_local).model_validate(
             original_local.model_copy(update=changes).model_dump(mode="json")
         )
-        supplement = reply
-        if changes and slot_kind == "time_scope":
+        supplement = (
+            "时间条件：" + reply
+            if self._semantic_task_context_enabled and slot_kind == "time_scope"
+            else reply
+        )
+        if changes and slot_resolved and slot_kind == "time_scope":
             supplement = f"时间范围：{parsed.time_scope.start.isoformat()} 至 {parsed.time_scope.end.isoformat()}"
-        elif changes and slot_kind == "business_identifier":
+        elif changes and slot_resolved and slot_kind == "business_identifier":
             slots = extract_slots(reply)
             supplement = f"查询标识：{slots.order_number or slots.express_no or slots.brand_number or slots.driver_name}"
-        elif changes and slot_kind == "entity":
+        elif changes and slot_resolved and slot_kind == "entity":
             supplement = "实体：" + "、".join(item.entity_id for item in parsed.entity_refs)
         merged_candidate = saved.candidate.model_copy(
             update={
@@ -1165,7 +1295,10 @@ class GoalRoutingService:
                             "standalone_query": f"{supplemental_query}{supplement_prefix}{pending_month or supplement}"
                         }
                     )
-                    if item.candidate_id == candidate_id and (changes or pending_month is not None)
+                    if item.candidate_id == candidate_id
+                    and (
+                        changes or pending_month is not None or self._semantic_task_context_enabled
+                    )
                     else item
                     for item in saved.candidate.goal_candidates
                 ),
@@ -1732,7 +1865,16 @@ class GoalRoutingService:
                     "EXPLICIT_KNOWLEDGE_GOAL_OVERRIDE",
                 )
             elif candidate is None:
-                candidate = self._understanding.understand(packet)
+                candidate = self._understanding.understand(
+                    packet,
+                    **(
+                        {
+                            "semantic_goals": tuple(g.goal_type for g in self._goal_registry.goals),
+                        }
+                        if self._semantic_task_context_enabled
+                        else {}
+                    ),
+                )
             if (
                 not isinstance(candidate, UnderstandingCandidateV2)
                 and preference.constraint != "knowledge"

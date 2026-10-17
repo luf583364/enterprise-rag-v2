@@ -377,7 +377,7 @@ onBeforeUnmount(invalidate);
 }
 .eyebrow {
   color: var(--c-brand-link);
-  font-size: 12px;
+  font-size: var(--text-caption);
   letter-spacing: 0.12em;
   margin: 0 0 8px;
 }
@@ -401,10 +401,18 @@ a {
   background: var(--c-surface-2);
   border-radius: 12px;
 }
+.filters input,
+.filters > button,
+.filters :deep(.app-select__trigger),
+.filters :deep(.date-picker__trigger) {
+  height: 40px;
+  min-height: 40px;
+  padding-block: 0;
+}
 label {
   display: grid;
   gap: 7px;
-  font-size: 12px;
+  font-size: var(--text-caption);
 }
 .filename {
   flex: 1;
@@ -444,12 +452,12 @@ table {
   border-collapse: collapse;
   width: 100%;
   text-align: left;
-  font-size: 13px;
+  font-size: var(--text-label);
 }
 th {
   color: var(--c-text-sub);
-  font-size: 12px;
-  font-weight: 500;
+  font-size: var(--text-caption);
+  font-weight: var(--weight-medium);
 }
 th,
 td {
@@ -463,7 +471,7 @@ td strong {
 small {
   display: block;
   color: var(--c-text-muted);
-  font-size: 11px;
+  font-size: var(--text-caption);
   margin-top: 6px;
 }
 .actions {
@@ -513,7 +521,7 @@ small {
   align-items: center;
   gap: 16px;
   margin-top: 20px;
-  font-size: 12px;
+  font-size: var(--text-caption);
 }
 .preview {
   width: min(1000px, 90vw);

@@ -53,6 +53,10 @@ describe("chat api", () => {
         frames.delete(entry[0]);
         entry[1](0);
       },
+      paint() {
+        // A normal 64-character burst receives sixteen browser frames.
+        for (let index = 0; index < 16; index++) this.tick();
+      },
     };
   }
 
@@ -62,13 +66,12 @@ describe("chat api", () => {
     const events: ChatEvent[] = [];
     const completed = streamChat({ message: "q" }, { onEvent: (event) => events.push(event) });
     await vi.waitFor(() => expect(events.map((event) => event.type)).toEqual(["start", "answer_delta"]));
-    scheduler.tick();
+    for (let index = 0; index < 15; index++) scheduler.tick();
     expect(events).toHaveLength(2);
     scheduler.tick();
     await vi.waitFor(() => expect(events).toHaveLength(3));
     expect(events.at(-1)?.type).toBe("answer_delta");
-    scheduler.tick();
-    scheduler.tick();
+    scheduler.paint();
     await completed;
     expect(events.map((event) => event.type)).toEqual(["start", "answer_delta", "answer_delta", "done"]);
     expect(scheduler.frames.size).toBe(0);
@@ -109,12 +112,10 @@ describe("chat api", () => {
     vi.stubGlobal("fetch", vi.fn(async () => response));
     const completed = streamChat({ message: "q" }, { onEvent: (event) => events.push(event) });
     await vi.waitFor(() => expect(events).toHaveLength(3));
-    scheduler.tick();
-    scheduler.tick();
+    scheduler.paint();
     await vi.waitFor(() => expect(events).toHaveLength(5));
     expect(events.at(-1)?.type).toBe("answer_delta");
-    scheduler.tick();
-    scheduler.tick();
+    scheduler.paint();
     await completed;
     expect(events.at(-1)?.type).toBe("done");
     expect(scheduler.frames.size).toBe(0);
@@ -130,6 +131,31 @@ describe("chat api", () => {
     scheduler.document.dispatchEvent(new Event("visibilitychange"));
     await completed;
     expect(events.at(-1)?.type).toBe("done");
+    expect(scheduler.frames.size).toBe(0);
+  });
+
+  it("increases the render batch for a long buffered answer without changing its events", async () => {
+    const scheduler = frameScheduler();
+    const payloads: ChatEvent[] = [
+      { type: "start", request_id: "long", session_id: "session", timestamp: "now" },
+      ...Array.from({ length: 200 }, () => ({ type: "answer_delta" as const, content: "甲".repeat(64) })),
+      { type: "done", request_id: "long", latency_ms: 1 },
+    ];
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(payloads.map(event =>
+      `event: ${event.type}\ndata: ${JSON.stringify(event)}\n\n`,
+    ).join(""), { headers: { "Content-Type": "text/event-stream" } })));
+    const events: ChatEvent[] = [];
+    const completed = streamChat({ message: "q" }, { onEvent: event => events.push(event) });
+    await vi.waitFor(() => expect(scheduler.frames.size).toBe(1));
+    expect(events.filter(event => event.type === "answer_delta")).toHaveLength(4);
+    let paints = 0;
+    while (events.at(-1)?.type !== "done") {
+      if (scheduler.frames.size) { scheduler.tick(); paints++; }
+      await new Promise(resolve => setTimeout(resolve, 0));
+      expect(paints).toBeLessThan(200);
+    }
+    await completed;
+    expect(events).toEqual(payloads);
     expect(scheduler.frames.size).toBe(0);
   });
 

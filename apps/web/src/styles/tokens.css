@@ -42,10 +42,23 @@
     linear-gradient(116deg, #e5f0e9 0%, #f7f4eb 48%, #eee5d8 100%);
 
   --font-sans:
-    -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei",
-    "Hiragino Sans GB", "Helvetica Neue", sans-serif;
-  --font-mono: ui-monospace, "SF Mono", "Cascadia Mono", Consolas, monospace;
-  --font-display: "Noto Serif SC", "Source Han Serif SC", "Songti SC", "STSong", "SimSun", serif;
+    -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB",
+    "Microsoft YaHei", "Helvetica Neue", Helvetica, Arial, sans-serif;
+  --font-mono:
+    "SF Mono", "JetBrains Mono", "Fira Code", Consolas, "Liberation Mono", Menlo,
+    Courier, "PingFang SC", "Microsoft YaHei";
+  --font-display: var(--font-sans);
+  --text-caption: 0.75rem;
+  --text-label: 0.8125rem;
+  --text-body: 0.875rem;
+  --text-chat: 1rem;
+  --text-section: 1.125rem;
+  --text-title: 1.5rem;
+  --weight-regular: 400;
+  --weight-medium: 500;
+  --weight-semibold: 600;
+  --leading-ui: 1.6;
+  --leading-reading: 1.8;
 
   --sidebar-w: 232px;
   --sidebar-w-collapsed: 64px;
@@ -104,7 +117,7 @@
 body {
   margin: 0;
   min-width: 320px;
-  font: 400 14px/1.55 var(--font-sans);
+  font: var(--weight-regular) var(--text-body)/var(--leading-ui) var(--font-sans);
   background: var(--c-bg);
 }
 
@@ -119,8 +132,31 @@ body.is-resizing-rail {
 
 button,
 input,
+select,
 textarea {
   font: inherit;
+}
+
+h1,
+h2,
+h3,
+h4,
+h5,
+h6,
+strong,
+b {
+  font-weight: var(--weight-semibold);
+}
+
+small {
+  font-size: var(--text-caption);
+}
+
+code,
+kbd,
+samp,
+pre {
+  font-family: var(--font-mono);
 }
 
 button,

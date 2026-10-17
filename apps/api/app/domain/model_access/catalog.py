@@ -24,6 +24,25 @@ PROVIDERS: Final = (
         adapter_ids=("openai_compatible",),
         catalog_discovery="authenticated",
     ),
+    # Compatibility entries reuse the existing adapter; they grant no destination access.
+    *(
+        ProviderDescriptorV1(
+            provider_key=key,
+            display_name=name,
+            adapter_ids=("openai_compatible",),
+            catalog_discovery="unsupported",
+        )
+        for key, name in (
+            ("deepseek", "DeepSeek"),
+            ("qwen", "通义千问 · 百炼"),
+            ("doubao", "豆包 · 火山方舟"),
+            ("moonshot", "Kimi · Moonshot"),
+            ("minimax", "MiniMax"),
+            ("siliconflow", "硅基流动"),
+            ("gemini", "Google Gemini"),
+            ("openrouter", "OpenRouter"),
+        )
+    ),
     ProviderDescriptorV1(
         provider_key="custom",
         display_name="自定义兼容服务",
@@ -68,7 +87,7 @@ BUILTIN_MODELS: Final = {
     "ollama": ("qwen3:8b",),  # https://ollama.com/library/qwen3:8b
     "openai": ("gpt-4.1",),  # https://developers.openai.com/api/docs/models/gpt-4.1
 }
-CATALOG_VERSION = "model-catalog.2026-09-14.v1"
+CATALOG_VERSION = "model-catalog.2026-10-16.v1"
 STRUCTURED_PURPOSES: Final = frozenset(
     {
         "query_understanding",

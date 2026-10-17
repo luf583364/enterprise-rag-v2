@@ -16,7 +16,7 @@ withDefaults(
   height: 20px;
   padding: 0 8px;
   border-radius: 6px;
-  font-size: 12px;
+  font-size: var(--text-caption);
   white-space: nowrap;
 }
 .tone-neutral {

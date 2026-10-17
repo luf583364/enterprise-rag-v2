@@ -295,12 +295,14 @@ export async function fetchChatAttachment(
   sessionId: string,
   attachmentRef: string,
   apiKey?: string,
+  signal?: AbortSignal,
 ): Promise<Blob> {
   const response = await fetch(
     `/api/chat/attachments/${encodeURIComponent(attachmentRef)}/content?session_id=${encodeURIComponent(sessionId)}`,
     {
       headers: requestHeaders(apiKey),
       credentials: "include",
+      signal,
     },
   );
   if (!response.ok) {

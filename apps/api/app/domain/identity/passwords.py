@@ -16,7 +16,7 @@ import os
 _SCHEME = "scrypt"
 _N = 2**14
 _R = 8
-_P = 1
+_P = 5
 _DKLEN = 32
 _SALT_BYTES = 16
 _MIN_PASSWORD_LENGTH = 8
@@ -51,6 +51,12 @@ def hash_password(password: str) -> str:
 
 
 def verify_password(password: str, encoded: str) -> bool:
+    if (
+        not isinstance(password, str)
+        or len(password) > _MAX_PASSWORD_LENGTH
+        or not isinstance(encoded, str)
+    ):
+        return False
     try:
         scheme, n_raw, r_raw, p_raw, salt_raw, expected_raw = encoded.split("$", 5)
         if scheme != _SCHEME:
@@ -63,7 +69,7 @@ def verify_password(password: str, encoded: str) -> bool:
         if len(salt) < 16 or len(expected) != _DKLEN:
             return False
         actual = hashlib.scrypt(
-            str(password).encode("utf-8"),
+            password.encode("utf-8"),
             salt=salt,
             n=n,
             r=r,
@@ -73,6 +79,15 @@ def verify_password(password: str, encoded: str) -> bool:
     except (TypeError, ValueError, UnicodeError):
         return False
     return hmac.compare_digest(actual, expected)
+
+
+def password_needs_rehash(encoded: str) -> bool:
+    """Upgrade the observed legacy profile without downgrading higher-memory hashes."""
+    try:
+        scheme, n, r, p, *_ = encoded.split("$")
+        return scheme == _SCHEME and (int(n), int(r)) == (_N, _R) and int(p) < _P
+    except (ValueError, TypeError):
+        return False
 
 
 def _validate_password(password: str) -> str:

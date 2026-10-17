@@ -1,5 +1,6 @@
 import { AnalyticsApiError, type AnalyticsRequestOptions } from "@/api/analytics";
 import { ChatApiError, streamChat } from "@/api/chat";
+import { isRouteCancellation, isRouteFailure } from "@/utils/chatHistory";
 import { SseContractError } from "@/utils/sseParser";
 import type {
   ChatEvent,
@@ -192,18 +193,20 @@ async function runChatTurn(
     const table = tables.at(-1) ?? null;
     // Query Routing owns execution; the client only projects canonical SSE
     // facts and never infers an engine from a separate preflight decision.
-    const capability = chatCapability(request.message, table, warnings);
     const terminalError = errors.at(-1) ?? null;
     const answerView = [...events].reverse().find((event) => event.type === "answer_view");
     const terminalRoute = [...events].reverse().find((event) => event.type === "route");
-    const routeRejected = terminalRoute?.flags.route_plan_disposition === "reject";
-    const responseStatus = terminalError
+    const capability = terminalRoute?.route === "clarify" ? "clarify" : chatCapability(request.message, table, warnings);
+    const routeRejected = isRouteFailure(terminalRoute);
+    const responseStatus = routeRejected && terminalRoute?.terminal_stage === "authorization"
+      ? "permission_denied"
+      : terminalError
       ? "failed"
       : routeRejected
-        ? terminalRoute.terminal_stage === "authorization" ? "permission_denied" : "failed"
+        ? "failed"
         : answerView && ["refused", "failed"].includes(answerView.view_model.status)
           ? "failed"
-          : chatStatus(capability, table, warnings, answerView?.view_model);
+          : isRouteCancellation(terminalRoute) ? "success" : chatStatus(capability, table, warnings, answerView?.view_model);
     return {
       kind: table ? "lookup" : "text",
       capability,
@@ -229,7 +232,7 @@ async function runChatTurn(
         endpoint: CHAT_ENDPOINT,
         http_status: status,
         latency_ms: serverLatency || elapsed(startedAt),
-        error_code: terminalError?.code ?? (routeRejected ? terminalRoute.reason : warnings[0]?.code) ?? null,
+        error_code: terminalError?.code ?? (routeRejected ? terminalRoute?.reason : warnings[0]?.code) ?? null,
       },
       raw_response: { events },
       citations,

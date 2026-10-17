@@ -527,6 +527,34 @@ def test_embedding_snapshot_freezes_then_checks_indexes_before_activation(harnes
     assert republished["state"]["active_release_id"] != frozen["release"]["release_id"]
 
 
+@pytest.mark.parametrize(
+    "provider_key",
+    ["deepseek", "qwen", "doubao", "moonshot", "minimax", "siliconflow", "gemini", "openrouter"],
+)
+def test_compatible_directory_preserves_destination_and_adapter_validation(harness, provider_key):
+    h = harness
+    providers = _ok(h.client.get(PREFIX + "/providers"))
+    assert provider_key in {item["provider_key"] for item in providers}
+    payload = _new_draft()
+    connection = payload["connections"][0]["input"]
+    connection["provider_key"] = provider_key
+    connection["destination_id"] = "unapproved"
+    denied = h.client.put(PREFIX + "/draft", json=payload)
+    assert denied.status_code == 403
+    assert h.probe.calls == []
+    assert h.store.get_draft(h.scope) is None
+    connection["destination_id"] = "approved-model"
+    connection["adapter_id"] = "ollama"
+    invalid = h.client.put(PREFIX + "/draft", json=payload)
+    assert invalid.status_code == 422
+    assert h.probe.calls == []
+    connection["adapter_id"] = "openai_compatible"
+    draft = _ok(h.client.put(PREFIX + "/draft", json=payload))
+    assert draft["connections"][0]["provider_key"] == provider_key
+    _ok(h.client.post(PREFIX + "/connection-tests", json=_saved_test(draft)))
+    assert len(h.probe.calls) == 1
+
+
 def test_unknown_destination_permissions_and_revocation_make_zero_provider_calls(harness):
     h = harness
     bad = _new_draft()

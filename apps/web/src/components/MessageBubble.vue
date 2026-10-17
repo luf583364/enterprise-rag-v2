@@ -9,11 +9,14 @@ import UserAvatar from "@/components/UserAvatar.vue";
 import ThinkingOrb from "@/components/ThinkingOrb.vue";
 import DynamicResultTable from "@/components/DynamicResultTable.vue";
 import SafeMarkdownContent from "@/components/chat-home/SafeMarkdownContent.vue";
+import MessageAttachments from "@/components/dialogue/MessageAttachments.vue";
+import type { ChatAttachmentItem } from "@/types/chatAttachments";
 import AnswerViewRenderer from "@/components/delivery/AnswerViewRenderer.vue";
 import type { ChatMessage } from "@/stores/chat";
 import type { SourceCitation as CitationItem } from "@/utils/citationSources";
 import { copyPlainText } from "@/utils/copyPlainText";
 import { formatMessageTimestamp } from "@/utils/dateTime";
+import { messageRecovery } from "@/utils/messageRecovery";
 import type { RouteClarification } from "@/types/events";
 import type { IdentityUser } from "@/types/identity";
 
@@ -23,6 +26,8 @@ const BusinessMessageRenderer = defineAsyncComponent(
 
 const props = defineProps<{
   message: ChatMessage;
+  sessionId?: string;
+  attachments?: ChatAttachmentItem[];
   user?: Pick<IdentityUser, "display_name" | "username"> | null;
   active?: boolean;
   relatedConcepts?: { label: string; prompt: string }[];
@@ -30,6 +35,8 @@ const props = defineProps<{
     pendingId: string; expiresAt: string;
   }) | null;
   submitting?: boolean;
+  clarification?: { expiresAt: string } | null;
+  canFocusComposer?: boolean;
 }>();
 
 const emit = defineEmits<{
@@ -39,17 +46,22 @@ const emit = defineEmits<{
   businessPrompt: [message: string];
   reanalyzeAttachment: [message: ChatMessage];
   subjectChoice: [payload: { pendingId: string; optionId: string }];
+  focusComposer: [];
 }>();
 
 const copyState = ref<"idle" | "copied" | "error">("idle");
 let copyResetTimer: ReturnType<typeof setTimeout> | null = null;
 const choiceExpired = ref(false);
 let expiryTimer: ReturnType<typeof setTimeout> | undefined;
-watch(() => props.subjectChoice, choice => {
+watch(() => props.clarification?.expiresAt ?? props.subjectChoice?.expiresAt, expiresAt => {
   clearTimeout(expiryTimer);
-  const remaining = choice ? Date.parse(choice.expiresAt) - Date.now() : 0;
-  choiceExpired.value = remaining <= 0;
-  if (typeof window !== "undefined" && remaining > 0) expiryTimer = setTimeout(() => { choiceExpired.value = true; }, remaining);
+  const checkExpiry = () => {
+    const remaining = expiresAt ? Date.parse(expiresAt) - Date.now() : 0;
+    choiceExpired.value = !Number.isFinite(remaining) || remaining <= 0;
+    if (typeof window !== "undefined" && !choiceExpired.value)
+      expiryTimer = setTimeout(checkExpiry, Math.min(remaining, 2_147_483_647));
+  };
+  checkExpiry();
 }, { immediate: true });
 onBeforeUnmount(() => clearTimeout(expiryTimer));
 
@@ -79,14 +91,19 @@ const avatarState = computed(() => {
   return props.message.activity === "retrieving" && (!phase || phase === "execution") ? "retrieving" : "thinking";
 });
 const thinkingOrbState = computed(() => {
-  if (props.message.activity === "retrieving") return "searching";
   switch (props.message.executionProgress?.phase) {
+    case "planning": return "working";
     case "evidence": return "weaving";
     case "analysis": return "solving";
     case "delivery": return "composing";
-    default: return "working";
+    default: return props.message.activity === "retrieving" ? "searching" : "working";
   }
 });
+const thinkingLabel = computed(() => props.message.executionProgress?.phase === "execution"
+  && thinkingOrbState.value === "working" ? "正在处理" : ({
+  working: "正在思考", searching: "正在检索资料", weaving: "正在处理",
+  solving: "正在处理", composing: "正在整理回答",
+})[thinkingOrbState.value]);
 const observedElapsedMs = ref<number | null>(null);
 let elapsedTimer: ReturnType<typeof setInterval> | undefined;
 let timingStartedAt: number | null = null;
@@ -110,7 +127,7 @@ const processingDuration = computed(() => {
   if (milliseconds === null) return null;
   return {
     label: props.message.status === "streaming" ? `${Math.floor(milliseconds / 1000)} 秒`
-      : `用时 ${(milliseconds / 1000).toFixed(2)} 秒`,
+      : `用时 ${Math.round(milliseconds / 1000)} 秒`,
     title: measured ? "服务端记录的本次处理时间" : "本页计时的本次处理时间",
   };
 });
@@ -131,6 +148,19 @@ const usesBusinessRenderer = computed(
 // analyses. Rendering one common view prevents a document response from
 // bypassing the verified headings, limitations, citations, and table rules.
 const rendersAnswerView = computed(() => Boolean(props.message.answerView));
+const recovery = computed(() => {
+  const message = props.message;
+  if (message.role !== "assistant" || message.status === "streaming"
+    || (usesBusinessRenderer.value && !rendersAnswerView.value)) return null;
+  const status = message.business?.status;
+  if (message.status !== "error" && !["no_data", "capability_not_ready", "source_binding_not_ready",
+    "source_unavailable", "permission_denied", "failed"].includes(status ?? "")) return null;
+  const route = message.traceSnapshot?.route;
+  const reasons = route?.flags.reason_codes;
+  return messageRecovery(status, [message.business?.diagnostics.error_code, route?.reason,
+    ...(Array.isArray(reasons) ? reasons : []), ...(message.answerView?.reason_codes ?? [])]
+    .filter((code): code is string => typeof code === "string"));
+});
 onBeforeUnmount(() => {
   if (copyResetTimer) clearTimeout(copyResetTimer);
 });
@@ -152,20 +182,26 @@ async function copyMessage(): Promise<void> {
   <button v-if="isThinking" class="assistant-thinking" type="button" title="查看本次处理过程" aria-label="查看本次处理过程" @click="emit('openProcessing', message)">
     <span role="status" aria-label="助手正在处理请求" aria-live="polite">助手</span>
     <ThinkingOrb :state="thinkingOrbState" :size="20" />
-    <span>{{ avatarState === 'retrieving' ? '正在检索资料' : '正在思考' }}</span>
+    <span role="status" aria-live="polite">{{ thinkingLabel }}</span>
     <span v-if="processingDuration" class="message__duration" :title="processingDuration.title">{{ processingDuration.label }}</span>
   </button>
+  <ExecutionTaskProgress v-if="isThinking && message.executionProgress" :progress="message.executionProgress"
+    :awaiting-input="message.traceSnapshot?.route?.route === 'clarify'" class="message-row__progress" />
+  <p v-else-if="isThinking" class="message-row__progress assistant-thinking-note">正在理解问题，确认可用的回答方式。</p>
   <article
-    v-else
+    v-if="!isThinking"
     class="message"
     :aria-label="message.role === 'user' ? '用户消息' : '助手回答'"
     :class="[`message--${message.role}`, { 'message--business': usesBusinessRenderer }]"
   >
     <header v-if="message.role === 'assistant'" class="message__meta">
       <span>DHE 助手</span>
+      <span v-if="message.executionProgress && processingDuration" class="message__duration" :title="processingDuration.title">{{ processingDuration.label }}</span>
       <span v-if="message.status === 'error'" class="message__error-label">处理失败</span>
       <span v-else-if="message.status === 'streaming'">正在生成</span>
     </header>
+    <MessageAttachments v-if="message.role === 'user' && sessionId && message.attachmentRefs?.length"
+      :session-id="sessionId" :refs="message.attachmentRefs" :items="attachments ?? []" />
 
     <button v-if="message.role === 'assistant' && processingDuration && !message.executionProgress"
       type="button" class="message__processing" @click="emit('openProcessing', message)">
@@ -176,6 +212,7 @@ async function copyMessage(): Promise<void> {
       v-if="message.executionProgress"
       :progress="message.executionProgress"
       :interrupted="message.status === 'error'"
+      :awaiting-input="message.traceSnapshot?.route?.route === 'clarify'"
     />
 
     <AnswerViewRenderer
@@ -192,19 +229,36 @@ async function copyMessage(): Promise<void> {
       @prompt="emit('businessPrompt', $event)"
     />
 
-    <SafeMarkdownContent v-else-if="hasRenderableContent" :content="message.content" />
-    <div v-if="subjectChoice" class="subject-choices" role="group" aria-label="确认查询主体">
-      <template v-if="!choiceExpired">
-        <button v-for="option in subjectChoice.options" :key="option.option_id" type="button"
-          :disabled="submitting" @click="emit('subjectChoice', { pendingId: subjectChoice.pendingId, optionId: option.option_id })">
-          {{ option.label }}
-        </button>
-        <button v-if="subjectChoice.all_option_id" type="button" :disabled="submitting"
-          @click="emit('subjectChoice', { pendingId: subjectChoice.pendingId, optionId: subjectChoice.all_option_id })">都看一下</button>
-        <p>也可以在输入框补充完整公司名称，我会继续原来的查询。</p>
-      </template>
-      <p v-else role="status">该选择已过期，请重新提出原问题。</p>
-    </div>
+    <SafeMarkdownContent v-else-if="hasRenderableContent" :content="message.content" :streaming="message.status === 'streaming'" />
+      <section v-if="clarification || subjectChoice" class="clarification-card" aria-label="补充查询条件">
+        <strong>{{ choiceExpired ? '本次补充已过期' : '等待你补充' }}</strong>
+        <details v-if="message.traceSnapshot?.context?.standalone_query" class="clarification-question">
+          <summary>查看当前问题</summary>
+          <p>{{ message.traceSnapshot.context.standalone_query }}</p>
+        </details>
+        <div v-if="subjectChoice" class="subject-choices" role="group" aria-label="确认查询主体">
+          <template v-if="!choiceExpired">
+            <button
+              v-for="option in subjectChoice.options" :key="option.option_id" type="button"
+              :disabled="submitting" @click="emit('subjectChoice', { pendingId: subjectChoice.pendingId, optionId: option.option_id })"
+            >
+              {{ option.label }}
+            </button>
+            <button
+              v-if="subjectChoice.all_option_id" type="button" :disabled="submitting"
+              @click="emit('subjectChoice', { pendingId: subjectChoice.pendingId, optionId: subjectChoice.all_option_id })"
+            >
+              都看一下
+            </button>
+            <p>也可以在输入框补充完整公司名称，我会继续原来的查询。</p>
+          </template>
+        </div>
+        <p v-if="choiceExpired" role="status">本次补充已过期，请重新提出完整问题。</p>
+        <template v-else>
+          <p v-if="!subjectChoice">请在输入框补充上方所需的条件，继续当前问题。</p>
+          <button v-if="canFocusComposer" type="button" :disabled="submitting" @click="emit('focusComposer')">补充条件</button>
+        </template>
+      </section>
     <p
       v-if="!hasRenderableContent && !rendersAnswerView && !usesBusinessRenderer && !message.table && message.status !== 'streaming'"
       class="message__content message__content--muted"
@@ -228,10 +282,16 @@ async function copyMessage(): Promise<void> {
     >
       本次回答未完成，当前展示内容可能不完整，请重试。
     </p>
-    <div v-if="message.role === 'assistant' && message.status === 'error'" class="message__failure-help">
-      <span>{{ message.requestId ? '如需协助，可将处理详情中的请求编号提供给管理员。' : '可查看失败阶段与提示；如需协助，请联系管理员。' }}</span>
-      <button type="button" @click="emit('openProcessing', message)">查看处理详情</button>
-    </div>
+      <div v-if="recovery" class="message__failure-help" role="status">
+        <div>
+          <strong>{{ recovery.title }}</strong><p>{{ recovery.hint }}</p>
+          <span v-if="message.requestId">如需协助，可将处理详情中的请求编号提供给管理员。</span>
+        </div>
+        <div class="recovery-actions">
+          <button v-if="canFocusComposer" type="button" :disabled="submitting" @click="emit('focusComposer')">返回输入框</button>
+          <button type="button" @click="emit('openProcessing', message)">查看处理详情</button>
+        </div>
+      </div>
 
     <AnswerFooter v-if="message.role === 'assistant'" :message="message" :related-concepts="relatedConcepts"
       @open-source="emit('openCitationSource', { citation: $event, message })"
@@ -280,13 +340,16 @@ async function copyMessage(): Promise<void> {
 .message-row--user { flex-direction: row-reverse; }
 .message-row--user > .message-row__avatar { display: none; }
 .message-row--assistant > .message-row__avatar { width: 18px; height: 18px; margin-top: 2px; }
-.message-row--thinking .message-row__avatar { margin-top: 0; }
+.message-row--thinking { display: grid; grid-template-columns: 18px minmax(0, 1fr); align-items: center; }
+.message-row__progress { grid-column: 2; margin: 0; }
+.assistant-thinking-note { color: var(--c-text-sub); font-size: var(--text-caption); line-height: 1.6; }
+.message-row--assistant.message-row--thinking > .message-row__avatar { margin-top: 0; }
 .subject-choices { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--c-border); }
 .subject-choices button { margin: 0 8px 8px 0; padding: 7px 12px; max-width: 100%; overflow-wrap: anywhere; border: 1px solid var(--c-border); border-radius: 16px; background: var(--c-surface); color: var(--c-brand-link); font: inherit; cursor: pointer; }
 .subject-choices button:hover { border-color: var(--c-brand-link); }
 .subject-choices button:focus-visible { outline: var(--focus-outline); outline-offset: 3px; }
 .subject-choices button:disabled { opacity: .5; cursor: wait; }
-.subject-choices p { margin: 2px 0 0; font-size: 13px; color: var(--c-text-sub); }
+.subject-choices p { margin: 2px 0 0; font-size: var(--text-label); color: var(--c-text-sub); }
 .message__interruption {
   padding: 10px 12px;
   border: 1px solid var(--c-danger);
@@ -295,8 +358,19 @@ async function copyMessage(): Promise<void> {
   background: var(--c-danger-bg);
 }
 
-.message__failure-help { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--c-border); color: var(--c-text-sub); font-size: 13px; }
-.message__failure-help button { border: 0; background: transparent; padding: 6px 0; color: var(--c-brand-link); font-size: 13px; font-weight: 600; cursor: pointer; }
+.message__failure-help { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--c-border); color: var(--c-text-sub); font-size: var(--text-label); }
+.message__failure-help button { border: 0; background: transparent; padding: 6px 0; color: var(--c-brand-link); font-size: var(--text-label); font-weight: var(--weight-semibold); cursor: pointer; }
+.message__failure-help strong { color: var(--c-text); }
+.message__failure-help p { margin: 6px 0; line-height: 1.65; }
+.message__failure-help span { font-size: var(--text-caption); }
+.recovery-actions { display: flex; flex-wrap: wrap; gap: 16px; }
+.clarification-card { display: grid; gap: 10px; margin-top: 16px; padding: 16px; border: 1px solid var(--c-border); border-radius: 12px; background: var(--c-surface); font-size: var(--text-body); overflow-wrap: anywhere; }
+.clarification-card p { margin: 0; color: var(--c-text-sub); line-height: 1.65; }
+.clarification-question summary { cursor: pointer; color: var(--c-text-sub); }
+.clarification-question p { margin-top: 8px; white-space: pre-wrap; }
+.clarification-card > button { justify-self: start; padding: 8px 12px; border: 1px solid var(--c-border); border-radius: 7px; background: var(--c-surface-2); color: var(--c-text); font: inherit; cursor: pointer; }
+.clarification-card button:disabled,.recovery-actions button:disabled { opacity: .5; cursor: not-allowed; }
+.clarification-card button:focus-visible,.clarification-question summary:focus-visible { outline: var(--focus-outline); outline-offset: 3px; }
 
 .assistant-thinking {
   display: inline-flex;
@@ -309,13 +383,13 @@ async function copyMessage(): Promise<void> {
   padding: 0;
   background: transparent;
   color: var(--c-text-sub);
-  font-size: 13px;
+  font-size: var(--text-label);
   cursor: pointer;
 }
 .assistant-thinking:hover { color: var(--c-brand-link); }
 .assistant-thinking:focus-visible { outline: var(--focus-outline); outline-offset: 4px; }
-.message__duration { color: var(--c-text-sub); font-size: 11px; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.message__processing { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; margin: 0 0 14px; border: 0; border-radius: 4px; padding: 0; background: transparent; color: var(--c-text-sub); font: inherit; font-size: 12px; cursor: pointer; }
+.message__duration { color: var(--c-text-sub); font-size: var(--text-caption); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.message__processing { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; margin: 0 0 14px; border: 0; border-radius: 4px; padding: 0; background: transparent; color: var(--c-text-sub); font: inherit; font-size: var(--text-caption); cursor: pointer; }
 .message__processing:hover { color: var(--c-brand-link); }
 .message__processing:focus-visible { outline: var(--focus-outline); outline-offset: 4px; }
 .message__error-label { color: var(--c-danger); }
@@ -335,8 +409,8 @@ async function copyMessage(): Promise<void> {
   border-radius: 16px 16px 5px 16px;
   background: var(--c-copper-soft);
   padding: 12px 17px;
-  font-size: 14px;
-  line-height: 1.75;
+  font-size: var(--text-chat);
+  line-height: var(--leading-reading);
 }
 
 .message--assistant {
@@ -365,14 +439,14 @@ async function copyMessage(): Promise<void> {
   min-height: 22px;
   margin-bottom: 10px;
   color: var(--c-text-sub);
-  font-size: 12px;
+  font-size: var(--text-caption);
 }
 
 .message__content {
   margin: 0;
   color: var(--c-text);
-  font-size: 15px;
-  line-height: 1.65;
+  font-size: var(--text-chat);
+  line-height: var(--leading-reading);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
@@ -399,7 +473,7 @@ async function copyMessage(): Promise<void> {
 
 .message__timestamp {
   color: var(--c-text-muted);
-  font-size: 11px;
+  font-size: var(--text-caption);
   line-height: 24px;
   white-space: nowrap;
 }

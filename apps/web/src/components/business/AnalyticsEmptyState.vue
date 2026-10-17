@@ -65,8 +65,8 @@ const icons = [Sparkles, BarChart3, LineChart, LineChart, LineChart, BarChart3];
 .empty-state__eyebrow {
   margin: 18px 0 0;
   color: var(--c-brand-link);
-  font-size: 11px;
-  font-weight: 800;
+  font-size: var(--text-caption);
+  font-weight: var(--weight-semibold);
   letter-spacing: 0.11em;
 }
 

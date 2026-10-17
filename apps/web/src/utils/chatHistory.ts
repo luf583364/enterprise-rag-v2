@@ -1,4 +1,12 @@
-import type { ChatTurn } from "@/types/events";
+import type { ChatTurn, RouteEvent } from "@/types/events";
+
+export function isRouteCancellation(route: RouteEvent | null | undefined): boolean {
+  return route?.flags.route_plan_disposition === "reject" && route.reason === "CANCELLED_BY_USER";
+}
+
+export function isRouteFailure(route: RouteEvent | null | undefined): boolean {
+  return route?.flags.route_plan_disposition === "reject" && !isRouteCancellation(route);
+}
 
 interface HistoryMessage {
   role: "user" | "assistant";

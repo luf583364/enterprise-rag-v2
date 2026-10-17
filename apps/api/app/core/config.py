@@ -251,6 +251,10 @@ class FeatureFlags(BaseSettings):
     automatic_record_source_binding_v1: bool = False
     # Grade-based record queries require order/sales dates and governed source bindings.
     record_range_lookup_v1: bool = False
+    # QR-only semantic catalog/compact proposals and stateful reply actions; no new data access.
+    semantic_task_context_v1: bool = False
+    # Recover only the current login's existing pending state; never execute a task.
+    pending_task_recovery_v1: bool = False
     # QR-09 actor/session-bound, expiring and bounded clarification state.
     # Off preserves the existing stateless clarification behavior.
     pending_route_state: bool = False
@@ -265,6 +269,8 @@ class FeatureFlags(BaseSettings):
     # P5 permits the same PlanExecutor to consume verified v3 Goal node scopes.
     # Off rejects that method without changing V1/V2 execution or chat routing.
     multi_goal_execution_v1: bool = False
+    # Existing Goal capability admission and one bounded read-only retrieval recovery.
+    goal_execution_feedback_v1: bool = False
     # V3 instance-bound order lookup through the reviewed runtime QueryCatalog.
     multi_goal_order_lookup_v1: bool = False
     # Delivery reports reference verified dependency sections; no source access.
@@ -554,6 +560,8 @@ class FeatureFlags(BaseSettings):
                 "FF_V2_MULTI_GOAL_EXECUTION_V1 requires multi_goal_route_entry_v1 "
                 "and goal_execution_resolution_v1"
             )
+        if self.goal_execution_feedback_v1 and not self.multi_goal_execution_v1:
+            raise ValueError("FF_V2_GOAL_EXECUTION_FEEDBACK_V1 requires multi_goal_execution_v1")
         if self.goal_fact_partial_delivery_v1 and not self.subject_clarification_v1:
             raise ValueError(
                 "FF_V2_GOAL_FACT_PARTIAL_DELIVERY_V1 requires FF_V2_SUBJECT_CLARIFICATION_V1"

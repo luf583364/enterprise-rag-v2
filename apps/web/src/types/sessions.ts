@@ -3,6 +3,7 @@
 import type { CitationItem } from "@/types/events";
 import type { AnswerViewModel } from "@shared/answer-view-model";
 import type { NetworkPreferenceV1, SessionNetworkBindingV1 } from "@shared/networkPolicy";
+export type { PendingTaskViewV1, PendingTaskSummaryV1, RecoverPendingTaskRequestV1 } from "@shared/pending-task";
 
 export type ServerSessionType = "dialogue" | "qa";
 

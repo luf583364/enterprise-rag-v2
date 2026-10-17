@@ -1,6 +1,8 @@
 // Server-side sessions API client (P1-2). No API key: gated only by
 // FF_V2_CHAT_API, same surface as /api/chat. Every call is meant to be used
 // best-effort by the stores — callers decide how to fall back on failure.
+import type { RouteClarification } from "@/types/events";
+import type { PendingTaskViewV1, RecoverPendingTaskRequestV1 } from "@/types/sessions";
 import type {
   AppendMessageRequest,
   ConversationTitleSuggestionDTO,
@@ -56,6 +58,10 @@ async function send<T>(
 }
 
 export const sessionsApi = {
+  pendingTask: (sessionId: string) =>
+    getJson<PendingTaskViewV1>(`/api/sessions/${encodeURIComponent(sessionId)}/pending-task`),
+  recoverPendingTask: (sessionId: string, request: RecoverPendingTaskRequestV1) =>
+    send<RouteClarification>(`/api/sessions/${encodeURIComponent(sessionId)}/pending-task/resume`, "POST", request),
   list: (sessionType?: ServerSessionType, apiKey?: string, signal?: AbortSignal) =>
     getJson<SessionDTO[]>(
       sessionType ? `/api/sessions?session_type=${sessionType}` : "/api/sessions",

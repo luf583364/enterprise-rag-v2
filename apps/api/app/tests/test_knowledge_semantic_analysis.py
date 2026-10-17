@@ -156,6 +156,94 @@ def answer(
     )
 
 
+def test_repeat_requests_keep_model_inputs_and_source_choice_stable_without_reusing_evidence_ids():
+    from dataclasses import replace
+    from app.application.knowledge_semantic_analysis import _legacy_knowledge_context
+
+    value = knowledge_input(
+        "Company A is based in Nanjing.",
+        "Company A produces polypropylene.",
+        query="Introduce Company A",
+    )
+    baseline = _legacy_knowledge_context(value, None, allow_business_records=False)
+
+    def respond(request):
+        data = json.loads(request.prompt.split("\n", 1)[1])
+        if request.operation == "knowledge_answer":
+            return json.dumps(
+                {
+                    "answer_kind": "direct_answer",
+                    "missing_conditions": [],
+                    "insufficient_reason": None,
+                    "claims": [
+                        {
+                            "text": data["EVIDENCE"][0]["text"],
+                            "evidence_ids": [data["EVIDENCE"][0]["evidence_id"]],
+                            "risk_level": "high",
+                            "subject_id": data["REQUESTED_SUBJECTS"][0]["subject_id"],
+                        }
+                    ],
+                }
+            )
+        return json.dumps(
+            {
+                "decisions": [
+                    {
+                        "claim_id": claim["claim_id"],
+                        "outcome": "supported",
+                        "relevance": "answers_question",
+                        "evidence_ids": claim["evidence_ids"],
+                    }
+                    for claim in data["CLAIMS"]
+                ]
+            }
+        )
+
+    completion = Completion(*([respond] * 6))
+    strategy = KnowledgeQuestionAnswerStrategy(completion)
+    verifier = KnowledgeSemanticEntailmentVerifier(completion)
+    sources, real_ids = [], []
+    for run in range(3):
+        sid = f"request-{run}-subject"
+        context = replace(
+            baseline,
+            request_id=f"request-{run}",
+            analysis_input_id=f"analysis-{run}",
+            analysis_input_hash=f"{run:064x}",
+            subject_labels=((sid, "Company A"),),
+            subject_fact=True,
+            items=tuple(
+                replace(
+                    item,
+                    evidence_id=f"request-{run}-evidence-{index}",
+                    candidate=replace(item.candidate, subject_refs=(sid,)),
+                )
+                for index, item in enumerate(baseline.items)
+            ),
+        )
+        candidate = strategy._propose(context, started=strategy._completion.clock())
+        assert len(candidate.claims) == 1
+        decisions = verifier._verify_many_documents(
+            candidate.claims,
+            items=context.items,
+            question=context.question,
+            request_id=context.request_id,
+            subject_labels=context.subject_labels,
+            timeout_ms=None,
+        )
+        assert all(decision.outcome == "supported" for decision in decisions)
+        claim = candidate.claims[0]
+        assert claim.scope.subject_refs == (sid,)
+        assert claim.evidence_ids == decisions[0].evidence_ids
+        assert claim.evidence_ids == (context.items[0].evidence_id,)
+        real_ids.append(claim.evidence_ids)
+        sources.append((claim.text, context.items[0].candidate.content.file_id))
+    assert len(set(real_ids)) == 3
+    assert len(set(sources)) == 1
+    assert len({request.prompt for request in completion.requests[::2]}) == 1
+    assert len({request.prompt for request in completion.requests[1::2]}) == 1
+
+
 def supported(ids, *, relevance="answers_question"):
     return json.dumps({"outcome": "supported", "relevance": relevance, "evidence_ids": ids})
 
@@ -180,7 +268,13 @@ def test_question_specific_candidate_passes_independent_verification_and_snapsho
         "knowledge_verify",
     ]
     assert value.directive.resolved_query in completion.requests[0].prompt
-    assert all(item.evidence_id in completion.requests[1].prompt for item in value.evidence.items)
+    sent = json.loads(completion.requests[1].prompt.split("\n", 1)[1])["EVIDENCE"]
+    assert {item["text"] for item in sent} == {
+        item.candidate.content.text for item in value.evidence.items
+    }
+    assert all(
+        item.evidence_id not in completion.requests[1].prompt for item in value.evidence.items
+    )
     assert "policy_snapshot_version" not in completion.requests[0].prompt
     assert "grant_hash" not in completion.requests[0].prompt
 
@@ -318,8 +412,11 @@ def test_table_answer_requires_both_header_and_value_evidence(include_header):
         data = json.loads(request.prompt.split("\n", 1)[1])
         assert len(data["EVIDENCE"]) == 2
         return (
-            supported(cited_ids)
-            if header.evidence_id in data["CLAIM"]["evidence_ids"]
+            supported(data["CLAIM"]["evidence_ids"])
+            if any(
+                "header" in item["text"] and item["evidence_id"] in data["CLAIM"]["evidence_ids"]
+                for item in data["EVIDENCE"]
+            )
             else '{"outcome":"unsupported","relevance":"off_topic","evidence_ids":[]}'
         )
 
@@ -428,6 +525,10 @@ def test_unbound_knowledge_verifier_refuses_without_calling_a_model():
         ),
         (
             '{"answer_kind":"direct_answer","missing_conditions":[],"claims":[{"text":"data","evidence_ids":["other-tenant"]}]}',
+            "KNOWLEDGE_SEMANTIC_EVIDENCE_OUT_OF_SCOPE",
+        ),
+        (
+            '{"answer_kind":"direct_answer","missing_conditions":[],"claims":[{"text":"data","evidence_ids":["model-evidence-999"]}]}',
             "KNOWLEDGE_SEMANTIC_EVIDENCE_OUT_OF_SCOPE",
         ),
     ],
@@ -582,7 +683,10 @@ def test_conflicting_uncited_evidence_reaches_independent_verifier():
         .verify(claim, value.evidence)
     )
     assert verdict.outcome == "unsupported"
-    assert all(item.evidence_id in completion.requests[1].prompt for item in value.evidence.items)
+    sent = json.loads(completion.requests[1].prompt.split("\n", 1)[1])["EVIDENCE"]
+    assert {item["text"] for item in sent} == {
+        item.candidate.content.text for item in value.evidence.items
+    }
     assert "conflicting statements" in completion.requests[1].prompt
 
 

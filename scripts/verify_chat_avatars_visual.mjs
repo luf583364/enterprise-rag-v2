@@ -155,7 +155,7 @@ try {
   const failedTime=await page.locator('.message__duration').last().textContent();
   await page.waitForTimeout(1100);assert.equal(await page.locator('.message__duration').last().textContent(),failedTime);
   await page.evaluate(()=>window.fixture.patch({traceSnapshot:{startedAt:1,latencyMs:17719}}));
-  assert.equal(await page.locator('.message__duration').last().textContent(),'用时 17.72 秒');
+  assert.equal(await page.locator('.message__duration').last().textContent(),'用时 18 秒');
   await page.screenshot({path:path.join(output,'failed-seconds.png'),fullPage:true});
   await page.evaluate(() => { window.fixture.reset(); window.fixture.start(); });
   await page.waitForFunction(() => document.querySelectorAll('[data-avatar-state="thinking"]').length === 1);

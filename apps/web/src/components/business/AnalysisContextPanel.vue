@@ -114,8 +114,8 @@ function listLabel(values: string[]): string {
 
 .context-panel header p {
   color: var(--c-brand);
-  font-size: 10px;
-  font-weight: 800;
+  font-size: var(--text-caption);
+  font-weight: var(--weight-semibold);
   letter-spacing: 0.13em;
   text-transform: uppercase;
 }
@@ -141,14 +141,14 @@ function listLabel(values: string[]): string {
   align-items: center;
   gap: 5px;
   color: var(--c-text-muted);
-  font-size: 11px;
+  font-size: var(--text-caption);
 }
 
 .context-panel dd {
   margin: 4px 0 0;
   color: var(--c-text);
-  font-size: 12px;
-  font-weight: 650;
+  font-size: var(--text-caption);
+  font-weight: var(--weight-semibold);
   line-height: 1.5;
   overflow-wrap: anywhere;
 }
@@ -182,12 +182,12 @@ function listLabel(values: string[]): string {
 }
 
 .context-panel footer strong {
-  font-size: 12px;
+  font-size: var(--text-caption);
 }
 
 .context-panel footer p {
   margin-top: 4px;
-  font-size: 11px;
+  font-size: var(--text-caption);
   line-height: 1.6;
 }
 </style>

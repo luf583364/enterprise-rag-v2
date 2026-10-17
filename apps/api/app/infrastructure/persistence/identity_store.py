@@ -479,17 +479,6 @@ class IdentityStore:
             row.locked_until = locked_until
             row.updated_at = _utc(now)
 
-    def record_login_success(self, user_id: str, *, now: datetime | None = None) -> None:
-        timestamp = _utc(now)
-        with self._sessions.begin() as session:
-            row = session.get(UserRow, user_id)
-            if row is None:
-                return
-            row.failed_login_count = 0
-            row.locked_until = None
-            row.last_login_at = timestamp
-            row.updated_at = timestamp
-
     def create_session(
         self,
         *,
@@ -497,6 +486,8 @@ class IdentityStore:
         token_hash: str,
         expires_at: datetime,
         now: datetime | None = None,
+        verified_password_hash: str | None = None,
+        replacement_password_hash: str | None = None,
     ) -> StoredSession:
         timestamp = _utc(now)
         row = AuthSessionRow(
@@ -508,6 +499,32 @@ class IdentityStore:
             last_seen_at=timestamp,
         )
         with self._sessions.begin() as session:
+            if verified_password_hash is not None:
+                values = dict(
+                    failed_login_count=0,
+                    locked_until=None,
+                    last_login_at=timestamp,
+                    updated_at=timestamp,
+                )
+                if replacement_password_hash is not None:
+                    values["password_hash"] = replacement_password_hash
+                result = session.execute(
+                    update(UserRow)
+                    .where(
+                        UserRow.user_id == user_id,
+                        UserRow.password_hash == verified_password_hash,
+                        UserRow.status == UserStatus.ACTIVE.value,
+                        UserRow.is_active.is_(True),
+                        or_(UserRow.locked_until.is_(None), UserRow.locked_until <= timestamp),
+                    )
+                    .values(**values)
+                )
+                if result.rowcount != 1:
+                    raise IdentityStoreConflict(
+                        "login_credentials_changed", "login credentials changed"
+                    )
+            elif replacement_password_hash is not None:
+                raise ValueError("password replacement requires verified credentials")
             session.add(row)
         return _stored_session(row)
 

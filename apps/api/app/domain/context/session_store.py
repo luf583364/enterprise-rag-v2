@@ -198,6 +198,7 @@ class SessionPersistenceStore(SessionMessageStore, Protocol):
         expected_revision: int,
         lease_seconds: int,
         history_limit: int,
+        structured_result: dict[str, Any] | None = None,
     ) -> StartedConversationTurn: ...
 
     def complete_turn(

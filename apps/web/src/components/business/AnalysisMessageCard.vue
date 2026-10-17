@@ -766,7 +766,7 @@ function closeReportPreview(): void {
   flex-wrap: wrap;
   gap: 8px 16px;
   color: var(--c-text-sub);
-  font-size: 12px;
+  font-size: var(--text-caption);
 }
 
 .analysis-card__context span + span::before {
@@ -779,8 +779,8 @@ function closeReportPreview(): void {
   align-items: center;
   gap: 6px;
   color: var(--c-brand-link);
-  font-size: 11px;
-  font-weight: 800;
+  font-size: var(--text-caption);
+  font-weight: var(--weight-semibold);
   letter-spacing: 0.08em;
 }
 
@@ -794,8 +794,8 @@ function closeReportPreview(): void {
   background: var(--c-warning-soft);
   color: var(--c-warning);
   padding: 5px 10px;
-  font-size: 12px;
-  font-weight: 700;
+  font-size: var(--text-caption);
+  font-weight: var(--weight-semibold);
 }
 
 .analysis-card__narrative {
@@ -831,8 +831,8 @@ function closeReportPreview(): void {
   width: fit-content;
   cursor: pointer;
   color: var(--c-brand-link);
-  font-size: 12px;
-  font-weight: 700;
+  font-size: var(--text-caption);
+  font-weight: var(--weight-semibold);
 }
 
 .analysis-card__summary details .analysis-card__narrative {
@@ -880,7 +880,7 @@ function closeReportPreview(): void {
 .analysis-card__pager,
 .analysis-card__details-error {
   color: var(--c-text-sub);
-  font-size: 12px;
+  font-size: var(--text-caption);
 }
 
 .analysis-card__details-head button,
@@ -890,7 +890,7 @@ function closeReportPreview(): void {
   background: var(--c-surface);
   padding: 7px 11px;
   color: var(--c-text);
-  font-weight: 700;
+  font-weight: var(--weight-semibold);
 }
 
 .analysis-card__details-head button:disabled,
@@ -945,8 +945,8 @@ function closeReportPreview(): void {
 
 .analysis-detail-modal__head p {
   color: var(--c-brand-link);
-  font-size: 11px;
-  font-weight: 800;
+  font-size: var(--text-caption);
+  font-weight: var(--weight-semibold);
   letter-spacing: 0.08em;
 }
 
@@ -960,7 +960,7 @@ function closeReportPreview(): void {
   display: block;
   margin-top: 5px;
   color: var(--c-text-sub);
-  font-size: 12px;
+  font-size: var(--text-caption);
 }
 
 .analysis-detail-modal__head button {
@@ -986,7 +986,7 @@ function closeReportPreview(): void {
   min-height: 240px;
   place-items: center;
   color: var(--c-text-sub);
-  font-size: 14px;
+  font-size: var(--text-body);
 }
 
 .analysis-detail-modal :deep(.result-table) {
@@ -1025,26 +1025,26 @@ function closeReportPreview(): void {
 .analysis-card__knowledge > header span {
   justify-content: flex-start;
   color: var(--c-brand-link);
-  font-weight: 800;
+  font-weight: var(--weight-semibold);
 }
 
 .analysis-card__knowledge small {
   color: var(--c-text-sub);
-  font-size: 11px;
+  font-size: var(--text-caption);
 }
 
 .analysis-card__disclaimer {
   margin: 0;
   color: var(--c-text-sub);
-  font-size: 12px;
+  font-size: var(--text-caption);
   line-height: 1.6;
 }
 
 .analysis-card__knowledge-status {
   margin: 0;
   color: var(--c-text);
-  font-size: 12px;
-  font-weight: 650;
+  font-size: var(--text-caption);
+  font-weight: var(--weight-semibold);
 }
 
 .analysis-card__knowledge ul {
@@ -1065,7 +1065,7 @@ function closeReportPreview(): void {
 .analysis-card__knowledge li p {
   margin: 0;
   color: var(--c-text-sub);
-  font-size: 12px;
+  font-size: var(--text-caption);
   line-height: 1.55;
 }
 
@@ -1085,7 +1085,7 @@ function closeReportPreview(): void {
   align-items: center;
   gap: 6px;
   color: var(--c-text-sub);
-  font-size: 12px;
+  font-size: var(--text-caption);
 }
 
 .analysis-card__meta button {
@@ -1098,7 +1098,7 @@ function closeReportPreview(): void {
   background: var(--c-surface);
   color: var(--c-text);
   padding: 8px 13px;
-  font-weight: 700;
+  font-weight: var(--weight-semibold);
 }
 
 .analysis-card__meta button:hover {
@@ -1114,7 +1114,7 @@ function closeReportPreview(): void {
 
 .analysis-card__export-action small {
   color: var(--c-text-sub);
-  font-size: 11px;
+  font-size: var(--text-caption);
 }
 
 .analysis-card__loading-copy {

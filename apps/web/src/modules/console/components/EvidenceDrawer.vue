@@ -85,15 +85,15 @@ header {
 
 header span {
   color: var(--console-primary-ink);
-  font-size: 11px;
-  font-weight: 700;
+  font-size: var(--text-caption);
+  font-weight: var(--weight-semibold);
   letter-spacing: 0.04em;
   text-transform: uppercase;
 }
 
 h2 {
   margin: 4px 0 0;
-  font-size: 16px;
+  font-size: var(--text-chat);
   line-height: 1.45;
 }
 
@@ -133,13 +133,13 @@ dl div {
 
 dt {
   color: var(--console-text-muted);
-  font-size: 12px;
+  font-size: var(--text-caption);
 }
 
 dd {
   margin: 0;
   color: var(--console-text-primary);
-  font-size: 12px;
+  font-size: var(--text-caption);
   line-height: 1.5;
 }
 
@@ -167,7 +167,7 @@ dd {
 .ev-head strong {
   min-width: 0;
   overflow: hidden;
-  font-size: 13px;
+  font-size: var(--text-label);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -175,13 +175,13 @@ dd {
 .ev-head span {
   flex: none;
   color: var(--console-text-muted);
-  font-size: 11px;
+  font-size: var(--text-caption);
 }
 
 .evidence-list p {
   margin: 8px 0 0;
   color: var(--console-text-secondary);
-  font-size: 12px;
+  font-size: var(--text-caption);
   line-height: 1.55;
 }
 </style>

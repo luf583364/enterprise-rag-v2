@@ -57,6 +57,27 @@ try {
     ];
   });
   await page.locator('.message--assistant h2').getByText('T03 订单 / 销售记录',{exact:true}).waitFor();
+  for(const theme of ['original','slate','apricot','violet']) {
+    await page.evaluate(async theme => {
+      const {useColorTheme}=await import('/src/composables/useColorTheme.ts');
+      useColorTheme().setColorTheme(theme);
+    },theme);
+    const surfaces=await page.evaluate(() => ({
+      canvas:getComputedStyle(document.querySelector('.main-panel')).backgroundImage,
+      layers:['.route-stage','.dialogue-page','.dialogue-main','.chat-scroll'].map(selector=>{
+        const style=getComputedStyle(document.querySelector(selector));
+        return {selector,color:style.backgroundColor,image:style.backgroundImage};
+      }),
+    }));
+    await page.screenshot({path:path.join(output,'background-'+theme+'.png')});
+    assert(surfaces.canvas.includes('radial-gradient')&&surfaces.canvas.includes('linear-gradient'),'Shared theme gradient must remain present');
+    for(const layer of surfaces.layers) {
+      assert.equal(layer.color,'rgba(0, 0, 0, 0)',theme+': '+layer.selector+' must reveal the shared canvas');
+      assert.equal(layer.image,'none',theme+': '+layer.selector+' must not repaint the shared canvas');
+    }
+  }
+  await page.evaluate(async()=>{const {useColorTheme}=await import('/src/composables/useColorTheme.ts');useColorTheme().setColorTheme('original');});
+  checks.push('All four themes reveal the shared workspace gradient through the dialogue layers');
   const table = page.locator('.chat-scroll .result-table').first();
   for(const width of [1440,1680,1920,390,320]) {
     await page.setViewportSize({width,height:width<600?960:1050});

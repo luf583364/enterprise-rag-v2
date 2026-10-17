@@ -118,7 +118,7 @@ async function loadPage(): Promise<void> {
 table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 13px;
+  font-size: var(--text-label);
   table-layout: fixed;
 }
 
@@ -140,7 +140,7 @@ tbody tr:hover {
 }
 
 .mono {
-  font-family: "Cascadia Mono", Consolas, monospace;
+  font-family: var(--font-mono);
   word-break: break-all;
 }
 
@@ -150,8 +150,8 @@ tbody tr:hover {
   color: var(--console-primary-ink);
   background: var(--console-primary-soft);
   border-radius: 999px;
-  font-size: 11px;
-  font-weight: 700;
+  font-size: var(--text-caption);
+  font-weight: var(--weight-semibold);
 }
 
 .slot-tag {
@@ -162,7 +162,7 @@ tbody tr:hover {
   background: #fbfaf5;
   border: 1px solid var(--console-border);
   border-radius: 6px;
-  font-size: 11px;
+  font-size: var(--text-caption);
 }
 
 .ghost {
@@ -172,6 +172,6 @@ tbody tr:hover {
   background: #fff;
   border: 1px solid var(--console-border-strong);
   border-radius: 9px;
-  font-size: 13px;
+  font-size: var(--text-label);
 }
 </style>

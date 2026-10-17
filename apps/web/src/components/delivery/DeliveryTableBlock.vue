@@ -64,18 +64,18 @@ function displayCell(cell?: DataTableCellV1): string {
   margin: 0 0 12px;
   color: var(--c-text);
   font-size: 15px;
-  font-weight: 700;
+  font-weight: var(--weight-semibold);
 }
 .document-core-title {
   margin: 0 0 16px;
   padding-bottom: 10px;
   border-bottom: 1px solid var(--c-border);
-  font-size: 16px;
+  font-size: var(--text-chat);
 }
 
 .table-note {
   margin: 8px 2px 0;
   color: var(--c-text-muted);
-  font-size: 12px;
+  font-size: var(--text-caption);
 }
 </style>

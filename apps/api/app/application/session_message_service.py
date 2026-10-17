@@ -107,6 +107,7 @@ class SessionMessageService:
         expected_revision: int,
         lease_seconds: int,
         history_limit: int = 40,
+        structured_result: dict[str, Any] | None = None,
     ) -> StartedConversationTurn:
         if role != "user":
             raise ValueError("a server memory turn must begin with a user message")
@@ -119,6 +120,7 @@ class SessionMessageService:
             expected_revision=expected_revision,
             lease_seconds=lease_seconds,
             history_limit=history_limit,
+            structured_result=structured_result,
         )
 
     def complete_turn(

@@ -192,6 +192,34 @@ def validate_query_routing_runtime_dependencies(
 ) -> None:
     """Fail before provider construction when a QR rollout combination is unsafe."""
 
+    if flags.pending_task_recovery_v1:
+        required = (
+            "query_envelope_v1",
+            "server_session_memory",
+            "pending_route_state",
+            "goal_routing_v1",
+            "multi_goal_route_entry_v1",
+            "route_plan_v1",
+        )
+        if persistence_backend != "sqlite" or not all(getattr(flags, name) for name in required):
+            raise RuntimeError(
+                "pending task recovery requires SQLite and owned query/route/pending services"
+            )
+    if flags.semantic_task_context_v1:
+        required = {
+            "goal_routing_v1": flags.goal_routing_v1,
+            "query_understanding_brain_v1": flags.query_understanding_brain_v1,
+            "multi_goal_route_entry_v1": flags.multi_goal_route_entry_v1,
+            "pending_route_state": flags.pending_route_state,
+            "authorized_scope_grant": flags.authorized_scope_grant,
+            "route_plan_v1": flags.route_plan_v1,
+        }
+        missing = sorted(name for name, enabled in required.items() if not enabled)
+        if persistence_backend != "sqlite":
+            missing.append("sqlite_persistence")
+        if missing:
+            raise RuntimeError("semantic task context missing dependencies: " + ",".join(missing))
+
     if flags.chat_attachments_v1:
         attachment_requirements = {
             "chat_api": flags.chat_api,
@@ -1270,6 +1298,7 @@ class Container:
             goal_routing_enabled=settings.flags.goal_routing_v1,
             authorized_scope_enabled=settings.flags.authorized_scope_grant,
             multi_goal_route_entry_enabled=settings.flags.multi_goal_route_entry_v1,
+            goal_execution_feedback_enabled=settings.flags.goal_execution_feedback_v1,
             document_catalog_goal_enabled=settings.flags.kb_document_catalog_goal_v1,
             document_full_text_goal_enabled=settings.flags.kb_document_full_text_goal_v1,
             legacy_hybrid_enabled=not settings.flags.enterprise_resource_authorization_v1,
@@ -1278,6 +1307,7 @@ class Container:
                 settings.flags.automatic_record_source_binding_v1
             ),
             record_range_lookup_enabled=settings.flags.record_range_lookup_v1,
+            semantic_task_context_enabled=settings.flags.semantic_task_context_v1,
             registered_record_query_types=frozenset(
                 item.query_type for item in self.query_catalog.all()
             ),
@@ -1770,6 +1800,7 @@ class Container:
             execution_tools,
             goal_tools=goal_tools,
             goal_execution_enabled=settings.flags.multi_goal_execution_v1,
+            goal_feedback_enabled=settings.flags.goal_execution_feedback_v1,
         )
         self.goal_orchestration_runtime = None
         if settings.flags.multi_goal_execution_v1:

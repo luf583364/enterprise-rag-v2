@@ -24,11 +24,12 @@ import type {
 } from "@/types/sessions";
 import {
   answerViewFromStructuredResult,
+  attachmentRefsFromStructuredResult,
   structuredResultFromMessage,
   tableFromStructuredResult,
 } from "@/utils/messageStructuredResult";
-import { chatMessageStatus, completedChatHistory } from "@/utils/chatHistory";
-import { activeClarificationResume, type PendingClarification } from "@/utils/clarificationResume";
+import { chatMessageStatus, completedChatHistory, isRouteFailure } from "@/utils/chatHistory";
+import { activeClarificationResume, isRetryableClarificationFailure, type PendingClarification } from "@/utils/clarificationResume";
 import type { BusinessMessagePayload } from "@shared/business";
 import type { AnswerViewModel } from "@shared/answer-view-model";
 import type { ExecutionTaskProgressV2 } from "@shared/events";
@@ -38,6 +39,7 @@ export type MessageStatus = "streaming" | "complete" | "error";
 export type MessageActivity = "retrieving";
 
 export interface ChatMessage {
+  attachmentRefs?: string[];
   attachmentAnalysisRequest?: { message: string; attachment_refs: string[] } | null;
   id: string;
   role: MessageRole;
@@ -332,7 +334,7 @@ export const useChatStore = defineStore("chat", () => {
             resume_token: event.clarification.resume_token,
             expires_at: event.clarification.expires_at,
           };
-        } else {
+        } else if (!isRetryableClarificationFailure(event)) {
           const targetSessionId = activeStreamSessionId ?? sessionId.value;
           delete pendingClarificationsBySession.value[targetSessionId];
         }
@@ -391,7 +393,7 @@ export const useChatStore = defineStore("chat", () => {
         trace.value.latencyMs = event.latency_ms;
         syncAssistantTrace();
         if (isStreaming.value) {
-          sealAssistant(trace.value.route?.flags.route_plan_disposition === "reject" ? "error" : "complete");
+          sealAssistant(isRouteFailure(trace.value.route) ? "error" : "complete");
         }
         break;
     }
@@ -594,6 +596,7 @@ function toChatMessage(dto: MessageDTO): ChatMessage {
     status: chatMessageStatus(dto.delivery_status),
     citations: dto.citations ?? [],
     answerView: answerViewFromStructuredResult(dto.structured_result),
+    attachmentRefs: dto.role === "user" ? attachmentRefsFromStructuredResult(dto.structured_result) : [],
     table: tableFromStructuredResult(dto.structured_result),
   };
 }

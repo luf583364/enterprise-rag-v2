@@ -2363,8 +2363,8 @@ function sleep(ms: number): Promise<void> {
 .kb-hero .hero-eyebrow,
 .detail-title span {
   color: var(--kb-green);
-  font-size: 12px;
-  font-weight: 800;
+  font-size: var(--text-caption);
+  font-weight: var(--weight-semibold);
   letter-spacing: 0.14em;
   text-transform: uppercase;
 }
@@ -2391,7 +2391,7 @@ function sleep(ms: number): Promise<void> {
 
 .kb-hero .hero-tagline {
   margin-bottom: 4px;
-  font-weight: 650;
+  font-weight: var(--weight-semibold);
 }
 
 .hero-actions {
@@ -2412,7 +2412,7 @@ function sleep(ms: number): Promise<void> {
   outline: 0;
   background: transparent;
   color: var(--kb-text);
-  font-size: 14px;
+  font-size: var(--text-body);
 }
 
 .kb-summary {
@@ -2431,7 +2431,7 @@ function sleep(ms: number): Promise<void> {
 .kb-summary span {
   display: block;
   color: var(--kb-muted);
-  font-size: 12px;
+  font-size: var(--text-caption);
 }
 
 .kb-summary strong {
@@ -2527,8 +2527,8 @@ function sleep(ms: number): Promise<void> {
   display: block;
   margin-bottom: 6px;
   color: var(--kb-green);
-  font-size: 12px;
-  font-weight: 750;
+  font-size: var(--text-caption);
+  font-weight: var(--weight-semibold);
 }
 
 .readable-tags {
@@ -2543,7 +2543,7 @@ function sleep(ms: number): Promise<void> {
   background: var(--kb-green-soft);
   color: var(--kb-green);
   padding: 5px 9px;
-  font-size: 12px;
+  font-size: var(--text-caption);
 }
 
 .readable-chat-link {
@@ -2554,8 +2554,8 @@ function sleep(ms: number): Promise<void> {
   background: transparent;
   color: var(--kb-green);
   padding: 5px 0;
-  font-size: 13px;
-  font-weight: 750;
+  font-size: var(--text-label);
+  font-weight: var(--weight-semibold);
 }
 
 .readable-chat-link:hover {
@@ -2607,8 +2607,8 @@ function sleep(ms: number): Promise<void> {
   background: var(--kb-surface-soft);
   color: var(--kb-sub);
   padding: 0 10px;
-  font-size: 12px;
-  font-weight: 750;
+  font-size: var(--text-caption);
+  font-weight: var(--weight-semibold);
 }
 
 .space-badge.public {
@@ -2642,7 +2642,7 @@ function sleep(ms: number): Promise<void> {
   margin: 0;
   color: var(--kb-text);
   font-family: var(--font-display, var(--font-sans));
-  font-size: 18px;
+  font-size: var(--text-section);
   line-height: 1.35;
 }
 
@@ -2656,7 +2656,7 @@ function sleep(ms: number): Promise<void> {
 .section-head p {
   margin: 0;
   color: var(--kb-sub);
-  font-size: 13px;
+  font-size: var(--text-label);
   line-height: 1.5;
 }
 
@@ -2689,14 +2689,14 @@ function sleep(ms: number): Promise<void> {
 .space-card footer span {
   display: block;
   color: var(--kb-muted);
-  font-size: 12px;
+  font-size: var(--text-caption);
 }
 
 .space-metrics strong {
   display: block;
   margin-top: 4px;
   color: var(--kb-text);
-  font-size: 18px;
+  font-size: var(--text-section);
 }
 
 .space-metrics .retrieval-status {
@@ -2731,7 +2731,7 @@ function sleep(ms: number): Promise<void> {
   align-items: center;
   gap: 4px;
   color: var(--kb-green);
-  font-size: 13px;
+  font-size: var(--text-label);
 }
 
 .create-space-card {
@@ -2783,8 +2783,8 @@ function sleep(ms: number): Promise<void> {
   background: transparent;
   color: var(--kb-green);
   padding: 0 14px;
-  font-size: 13px;
-  font-weight: 700;
+  font-size: var(--text-label);
+  font-weight: var(--weight-semibold);
 }
 
 .knowledge-page button:focus-visible,
@@ -2842,8 +2842,8 @@ function sleep(ms: number): Promise<void> {
 
 .create-dialog header span {
   color: var(--kb-green);
-  font-size: 11px;
-  font-weight: 850;
+  font-size: var(--text-caption);
+  font-weight: var(--weight-semibold);
   letter-spacing: 0.12em;
   text-transform: uppercase;
 }
@@ -2851,8 +2851,8 @@ function sleep(ms: number): Promise<void> {
 .chunk-dialog header span,
 .publish-dialog header > div > span {
   color: var(--kb-green);
-  font-size: 11px;
-  font-weight: 850;
+  font-size: var(--text-caption);
+  font-weight: var(--weight-semibold);
   letter-spacing: 0.12em;
   text-transform: uppercase;
 }
@@ -2867,28 +2867,28 @@ function sleep(ms: number): Promise<void> {
 .create-dialog h2 {
   margin-top: 6px;
   color: var(--kb-text);
-  font-size: 24px;
+  font-size: var(--text-title);
   line-height: 1.2;
 }
 
 .chunk-dialog h2 {
   margin-top: 6px;
   color: var(--kb-text);
-  font-size: 24px;
+  font-size: var(--text-title);
   line-height: 1.22;
 }
 
 .publish-dialog h2 {
   margin-top: 6px;
   color: var(--kb-text);
-  font-size: 24px;
+  font-size: var(--text-title);
   line-height: 1.22;
 }
 
 .create-dialog p {
   margin-top: 8px;
   color: var(--kb-sub);
-  font-size: 13px;
+  font-size: var(--text-label);
   line-height: 1.6;
 }
 
@@ -2896,7 +2896,7 @@ function sleep(ms: number): Promise<void> {
 .publish-dialog header p {
   margin: 6px 0 0;
   color: var(--kb-sub);
-  font-size: 13px;
+  font-size: var(--text-label);
   line-height: 1.55;
 }
 
@@ -2916,14 +2916,14 @@ function sleep(ms: number): Promise<void> {
 .chunk-dialog-meta small {
   display: block;
   color: var(--kb-muted);
-  font-size: 12px;
+  font-size: var(--text-caption);
 }
 
 .chunk-dialog-meta strong {
   display: block;
   margin-top: 4px;
   color: var(--kb-text);
-  font-size: 18px;
+  font-size: var(--text-section);
 }
 
 .chunk-dialog-body {
@@ -2953,13 +2953,13 @@ function sleep(ms: number): Promise<void> {
 
 .chunk-dialog-list strong {
   color: var(--kb-text);
-  font-size: 12px;
+  font-size: var(--text-caption);
 }
 
 .chunk-dialog-list p {
   margin-top: 7px;
   color: var(--kb-sub);
-  font-size: 13px;
+  font-size: var(--text-label);
   line-height: 1.65;
 }
 
@@ -2967,8 +2967,8 @@ function sleep(ms: number): Promise<void> {
   display: grid;
   gap: 7px;
   color: var(--kb-sub);
-  font-size: 13px;
-  font-weight: 700;
+  font-size: var(--text-label);
+  font-weight: var(--weight-semibold);
 }
 
 .create-dialog input {
@@ -2978,7 +2978,7 @@ function sleep(ms: number): Promise<void> {
   background: var(--c-surface);
   color: var(--kb-text);
   padding: 0 12px;
-  font-size: 14px;
+  font-size: var(--text-body);
 }
 
 .create-dialog input:focus {
@@ -3031,8 +3031,8 @@ function sleep(ms: number): Promise<void> {
   height: 38px;
   border-radius: 8px;
   padding: 0 14px;
-  font-size: 13px;
-  font-weight: 700;
+  font-size: var(--text-label);
+  font-weight: var(--weight-semibold);
 }
 
 .create-space-card button,
@@ -3134,7 +3134,7 @@ function sleep(ms: number): Promise<void> {
   gap: 4px;
   height: auto;
   color: var(--kb-muted);
-  font-size: 12px;
+  font-size: var(--text-caption);
 }
 
 .upload-panel.disabled .upload-area {
@@ -3165,12 +3165,12 @@ function sleep(ms: number): Promise<void> {
 
 .upload-queue > header strong {
   color: var(--kb-text);
-  font-size: 13px;
+  font-size: var(--text-label);
 }
 
 .upload-queue > header span {
   color: var(--kb-muted);
-  font-size: 11px;
+  font-size: var(--text-caption);
 }
 
 .queue-actions {
@@ -3186,8 +3186,8 @@ function sleep(ms: number): Promise<void> {
   background: var(--c-surface);
   color: var(--kb-sub);
   padding: 0 10px;
-  font-size: 11px;
-  font-weight: 700;
+  font-size: var(--text-caption);
+  font-weight: var(--weight-semibold);
 }
 
 .queue-actions button:hover:not(:disabled) {
@@ -3237,13 +3237,13 @@ function sleep(ms: number): Promise<void> {
 
 .queue-file strong {
   color: var(--kb-text);
-  font-size: 12px;
+  font-size: var(--text-caption);
   line-height: 1.4;
 }
 
 .queue-file small {
   color: var(--kb-muted);
-  font-size: 10px;
+  font-size: var(--text-caption);
 }
 
 .queue-status {
@@ -3251,8 +3251,8 @@ function sleep(ms: number): Promise<void> {
   background: var(--kb-surface-soft);
   color: var(--kb-sub);
   padding: 4px 8px;
-  font-size: 11px;
-  font-weight: 750;
+  font-size: var(--text-caption);
+  font-weight: var(--weight-semibold);
   white-space: nowrap;
 }
 
@@ -3274,7 +3274,7 @@ function sleep(ms: number): Promise<void> {
 .queue-error {
   grid-column: 2 / -1;
   color: var(--kb-red);
-  font-size: 11px;
+  font-size: var(--text-caption);
   line-height: 1.45;
 }
 
@@ -3334,7 +3334,7 @@ function sleep(ms: number): Promise<void> {
   gap: 14px;
   margin-top: 12px;
   color: var(--kb-muted);
-  font-size: 12px;
+  font-size: var(--text-caption);
 }
 
 .table-pagination > div {
@@ -3361,8 +3361,8 @@ function sleep(ms: number): Promise<void> {
   background: var(--kb-surface);
   color: var(--kb-sub);
   padding: 0 10px;
-  font-size: 12px;
-  font-weight: 700;
+  font-size: var(--text-caption);
+  font-weight: var(--weight-semibold);
 }
 
 .table-pagination button:hover:not(:disabled) {
@@ -3381,7 +3381,7 @@ table {
   min-width: 1120px;
   border-collapse: collapse;
   table-layout: fixed;
-  font-size: 13px;
+  font-size: var(--text-label);
 }
 
 th,
@@ -3400,7 +3400,7 @@ th {
   z-index: 1;
   background: var(--kb-surface);
   color: var(--kb-text);
-  font-weight: 800;
+  font-weight: var(--weight-semibold);
 }
 
 tbody tr:hover,
@@ -3437,8 +3437,8 @@ tbody tr.disabled {
   padding: 0 10px;
   background: var(--kb-green-soft);
   color: var(--kb-green);
-  font-size: 12px;
-  font-weight: 700;
+  font-size: var(--text-caption);
+  font-weight: var(--weight-semibold);
   white-space: nowrap;
 }
 
@@ -3472,13 +3472,13 @@ tbody tr.disabled {
 td small {
   margin-top: 3px;
   color: var(--kb-muted);
-  font-size: 11px;
+  font-size: var(--text-caption);
 }
 
 .parse-method {
   display: block;
   color: var(--kb-text);
-  font-weight: 700;
+  font-weight: var(--weight-semibold);
 }
 
 .status {
@@ -3492,8 +3492,8 @@ td small {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: 12px;
-  font-weight: 800;
+  font-size: var(--text-caption);
+  font-weight: var(--weight-semibold);
 }
 
 .status.success {
@@ -3588,7 +3588,7 @@ td small {
 
 .chunk-summary span {
   color: var(--kb-muted);
-  font-size: 13px;
+  font-size: var(--text-label);
 }
 
 .chunk-summary strong {
@@ -3613,7 +3613,7 @@ td small {
 
 .quality-grid span {
   color: var(--kb-muted);
-  font-size: 12px;
+  font-size: var(--text-caption);
 }
 
 .quality-grid strong {
@@ -3632,14 +3632,14 @@ td small {
 
 .chunk-list strong {
   color: var(--kb-text);
-  font-size: 12px;
+  font-size: var(--text-caption);
 }
 
 .chunk-list p,
 .empty-text {
   margin: 6px 0 0;
   color: var(--kb-sub);
-  font-size: 12px;
+  font-size: var(--text-caption);
   line-height: 1.55;
 }
 
@@ -3687,7 +3687,7 @@ td small {
   background: var(--kb-red-soft);
   color: var(--kb-red);
   padding: 9px 11px;
-  font-size: 12px;
+  font-size: var(--text-caption);
 }
 
 .publish-icon {
@@ -3702,13 +3702,13 @@ td small {
 
 .publish-banner strong {
   color: var(--kb-text);
-  font-size: 14px;
+  font-size: var(--text-body);
 }
 
 .publish-banner p {
   margin: 3px 0 0;
   color: var(--kb-sub);
-  font-size: 12px;
+  font-size: var(--text-caption);
   line-height: 1.5;
 }
 
@@ -3716,7 +3716,7 @@ td small {
   display: block;
   margin-top: 3px;
   color: var(--kb-muted);
-  font-size: 11px;
+  font-size: var(--text-caption);
 }
 
 .publish-btn {
@@ -3732,8 +3732,8 @@ td small {
   align-items: center;
   gap: 7px;
   color: var(--kb-green);
-  font-size: 12px;
-  font-weight: 700;
+  font-size: var(--text-caption);
+  font-weight: var(--weight-semibold);
 }
 
 .publish-working svg,
@@ -3761,7 +3761,7 @@ td small {
   background: var(--kb-surface-soft);
   color: var(--kb-sub);
   padding: 12px 14px;
-  font-size: 12px;
+  font-size: var(--text-caption);
   line-height: 1.65;
 }
 
@@ -3791,13 +3791,13 @@ td small {
 
 .profile-suggestion-state strong {
   color: var(--kb-text);
-  font-size: 13px;
+  font-size: var(--text-label);
 }
 
 .profile-suggestion-state p {
   margin: 4px 0 0;
   color: var(--kb-sub);
-  font-size: 12px;
+  font-size: var(--text-caption);
   line-height: 1.55;
 }
 
@@ -3811,8 +3811,8 @@ td small {
 .profile-suggestion-title span {
   border-radius: 999px;
   padding: 2px 8px;
-  font-size: 10px;
-  font-weight: 750;
+  font-size: var(--text-caption);
+  font-weight: var(--weight-semibold);
 }
 
 .confidence-high {
@@ -3834,7 +3834,7 @@ td small {
   min-width: 82px;
   height: 32px;
   padding: 0 10px;
-  font-size: 11px;
+  font-size: var(--text-caption);
 }
 
 .profile-review-notes {
@@ -3843,7 +3843,7 @@ td small {
   background: var(--kb-amber-soft);
   color: var(--kb-sub);
   padding: 11px 13px;
-  font-size: 12px;
+  font-size: var(--text-caption);
 }
 
 .profile-review-notes strong {
@@ -3863,8 +3863,8 @@ td small {
   display: grid;
   gap: 7px;
   color: var(--kb-sub);
-  font-size: 12px;
-  font-weight: 700;
+  font-size: var(--text-caption);
+  font-weight: var(--weight-semibold);
 }
 
 .profile-form input:not([type="checkbox"]),
@@ -3878,7 +3878,7 @@ td small {
   color: var(--kb-text);
   padding: 10px 12px;
   font: inherit;
-  font-weight: 400;
+  font-weight: var(--weight-regular);
 }
 
 .profile-form textarea {
@@ -3930,7 +3930,7 @@ td small {
   background: var(--kb-red-soft);
   color: var(--kb-red);
   padding: 10px 12px;
-  font-size: 12px;
+  font-size: var(--text-caption);
 }
 
 .publish-dialog footer {
@@ -3976,12 +3976,12 @@ td small {
 
 .task-identity strong {
   color: var(--kb-text);
-  font-size: 12px;
+  font-size: var(--text-caption);
 }
 
 .task-identity small {
   color: var(--kb-muted);
-  font-size: 10px;
+  font-size: var(--text-caption);
 }
 
 .progress-cell {
@@ -4009,7 +4009,7 @@ td small {
 
 .progress-cell b {
   color: var(--kb-sub);
-  font-size: 12px;
+  font-size: var(--text-caption);
 }
 
 .empty-overview {
@@ -4028,7 +4028,7 @@ td small {
 
 .empty-overview strong {
   color: var(--kb-text);
-  font-size: 16px;
+  font-size: var(--text-chat);
 }
 
 .empty-overview p {

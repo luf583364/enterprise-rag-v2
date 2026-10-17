@@ -1,4 +1,8 @@
 import asyncio
+import threading
+
+import anyio
+import pytest
 
 from app.application.execution_progress import (
     ExecutionProgress,
@@ -9,6 +13,49 @@ from app.application.execution_progress import (
 from app.infrastructure.orchestration.langgraph_five_layer_runtime import LangGraphFiveLayerRuntime
 from app.tests.test_knowledge_skill_selected_scope import _Retrieval, _runtime, _selected_packet
 from app.domain.agent_run.execution_result import ArtifactRef
+
+
+def test_progress_continues_across_operations_and_wakes_for_real_thread_work():
+    async def run():
+        async def execute():
+            observe_phase("continued", "execution")
+            return "executed"
+
+        first = [item async for item in stream_execution_progress(execute, request_id="continued")]
+        progress = first[-1].progress
+        release = threading.Event()
+
+        def analyze():
+            observe_phase("continued", "analysis")
+            assert release.wait(3), "analysis progress must be visible before work finishes"
+            observe_phase("continued", "delivery")
+            return "verified"
+
+        async def finish():
+            return await anyio.to_thread.run_sync(analyze)
+
+        stream = stream_execution_progress(finish, request_id="continued", progress=progress)
+        snapshots = []
+        try:
+            while True:
+                item = await asyncio.wait_for(anext(stream), timeout=2)
+                snapshots.append(item)
+                if item.phase == "analysis":
+                    release.set()
+                    break
+            rest = [item async for item in stream]
+            assert rest[-1].value == "verified"
+            assert rest[-1].progress is progress
+            sequences = [item.sequence for item in first[:-1] + snapshots + rest[:-1]]
+            assert sequences == sorted(set(sequences))
+        finally:
+            release.set()
+            await stream.aclose()
+
+        with pytest.raises(ValueError, match="same running request"):
+            await anext(stream_execution_progress(execute, request_id="foreign", progress=progress))
+
+    asyncio.run(run())
 
 
 def test_real_graph_executor_emits_safe_progress_and_preserves_citations():

@@ -39,6 +39,9 @@ class NonPersistingPendingRouteStore:
         del pending_state_id, actor_id, session_id, now
         raise PendingRouteStateUnavailable("shadow pending state is not resumable")
 
+    def rotate_resume_token(self, *args, **kwargs):
+        raise PendingRouteStateUnavailable("shadow pending state is not resumable")
+
     def supersede(
         self,
         previous: PendingRouteState,

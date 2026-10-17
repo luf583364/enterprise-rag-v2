@@ -58,6 +58,9 @@ _FULL_DATE_RANGE_RE = re.compile(
     r"((?:19|20)\d{2})\s*年\s*(\d{1,2})\s*月\s*(\d{1,2})\s*日?"
 )
 _ISO_DATE_RE = re.compile(r"(?<!\d)((?:19|20)\d{2})[-/.](\d{1,2})[-/.](\d{1,2})(?!\d)")
+_ISO_DATE_RANGE_RE = re.compile(
+    _ISO_DATE_RE.pattern + r"\s*(?:到|至|[-~])\s*" + _ISO_DATE_RE.pattern
+)
 _CHINESE_DATE_RE = re.compile(r"((?:19|20)\d{2})\s*年\s*(\d{1,2})\s*月\s*(\d{1,2})\s*(?:日|号)?")
 _MONTH_DAY_RE = re.compile(r"(?<!\d)(\d{1,2})\s*月\s*(\d{1,2})\s*(?:日|号)")
 _SAME_MONTH_DATE_RANGE_RE = re.compile(
@@ -81,13 +84,13 @@ _EXPLICIT_MONTH_RANGE_RE = re.compile(
 )
 _YEAR_RANGE_RE = re.compile(r"((?:19|20)\d{2})\s*年?\s*(?:到|至|[-~])\s*((?:19|20)\d{2})\s*年?")
 _QUARTER_RE = re.compile(
-    r"((?:19|20)\d{2})\s*年?\s*(?:第\s*)?([一二三四1-4])\s*(?:季度|季)|"
+    r"((?:19|20)\d{2})?\s*年?\s*(?:第\s*)?([一二三四1-4])\s*(?:季度|季)|"
     r"((?:19|20)\d{2})\s*年?\s*[Qq]\s*([1-4])"
 )
 _MONTH_RE = re.compile(
     r"(?:((?:19|20)\d{2})\s*年\s*)?([一二三四五六七八九十]{1,3}|1[0-2]|0?[1-9])\s*(?:月|月份)"
 )
-_HALF_YEAR_RE = re.compile(r"((?:19|20)\d{2})\s*年?\s*(上|下)\s*半(?:年|年度)")
+_HALF_YEAR_RE = re.compile(r"((?:19|20)\d{2})?\s*年?\s*(上|下)\s*半(?:年|年度)")
 _RECENT_MONTHS_RE = re.compile(r"(?:最近|近)\s*(\d{1,2})\s*个?月")
 _RELATIVE_COUNT_RE = re.compile(
     r"(?:最近|近|过去)\s*([一二三四五六七八九十百\d]{1,4})\s*个?\s*(天|日|周|月|年)"
@@ -158,7 +161,7 @@ def resolve_time_expression(
     normalized = text.strip()
     granularity = _requested_granularity(normalized)
 
-    full_range = _FULL_DATE_RANGE_RE.search(normalized)
+    full_range = _FULL_DATE_RANGE_RE.search(normalized) or _ISO_DATE_RANGE_RE.search(normalized)
     if full_range:
         start = _safe_date(*(int(full_range.group(index)) for index in (1, 2, 3)))
         end = _safe_date(*(int(full_range.group(index)) for index in (4, 5, 6)))
@@ -273,6 +276,8 @@ def resolve_time_expression(
 
     quarter = _QUARTER_RE.search(normalized)
     if quarter:
+        if not (quarter.group(1) or quarter.group(3)):
+            return TimeResolution(granularity=granularity, missing_slots=["year"])
         year = int(quarter.group(1) or quarter.group(3))
         raw_quarter = quarter.group(2) or quarter.group(4)
         quarter_number = int(raw_quarter) if raw_quarter.isdigit() else _QUARTERS[raw_quarter]
@@ -304,6 +309,8 @@ def resolve_time_expression(
 
     half_year = _HALF_YEAR_RE.search(normalized)
     if half_year:
+        if half_year.group(1) is None:
+            return TimeResolution(granularity=granularity, missing_slots=["year"])
         year = int(half_year.group(1))
         is_first = half_year.group(2) == "上"
         return TimeResolution(
@@ -394,6 +401,24 @@ def complete_month_expression(partial: str, reply: str) -> str:
     if year is not None and incomplete_month_expression(partial) is not None:
         return f"{year.group(1)}年{partial}"
     return reply
+
+
+def complete_time_expression(partial: str, reply: str) -> str:
+    """Complete one unscoped period with an explicit year, using the parser's grammar."""
+    year = _YEAR_RE.fullmatch(reply.strip())
+    if year is None:
+        return reply
+    matches = [
+        match
+        for pattern in (_MONTH_RE, _QUARTER_RE, _HALF_YEAR_RE)
+        for match in pattern.finditer(partial)
+        if _YEAR_RE.search(match.group()) is None
+    ]
+    if not matches:
+        return reply
+    if len(matches) != 1:
+        return partial  # Ambiguous periods stay unresolved instead of dropping a condition.
+    return f"{year.group(1)}年{matches[0].group().strip()}"
 
 
 def contains_relative_period_expression(text: str) -> bool:

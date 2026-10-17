@@ -256,13 +256,24 @@ def test_partial_month_cannot_expand_to_a_year_via_a_relative_year_reply():
     assert third.clarification.max_attempts == 3
 
 
-def test_partial_month_does_not_inherit_a_sibling_goals_year():
+@pytest.mark.parametrize(
+    "goal_type,query,other",
+    [
+        (
+            "business.order.lookup",
+            "查询牌号 Y40 的订单记录，输出数量",
+            "查询2024年6月牌号 ZT7H 的订单记录，输出交期",
+        ),
+        ("business.descriptive_analysis", "分析东丽销售额", "分析其他公司2024年6月销售额"),
+    ],
+)
+def test_partial_month_does_not_inherit_a_sibling_goals_year(goal_type, query, other, monkeypatch):
     from app.tests.test_multi_goal_scope_issuance import _query_context
 
     candidate, envelope, packet = _query_context(
         (
-            ("查询牌号 Y40 的订单记录，输出数量", "business.order.lookup"),
-            ("查询2024年6月牌号 ZT7H 的订单记录，输出交期", "business.order.lookup"),
+            (query, goal_type),
+            (other, goal_type),
         )
     )
     service, model, store, _, _, _ = _runtime(packet.effective_query)
@@ -281,8 +292,88 @@ def test_partial_month_does_not_inherit_a_sibling_goals_year():
     local = saved.current.resolved_goals.goal_resolutions
     assert local[0].time_scope is None
     assert (local[1].time_scope.start.year, local[1].time_scope.start.month) == (2024, 6)
+    assert saved.current.resolved_goals.candidate.goal_candidates[0].standalone_query.endswith(
+        "7月份"
+    )
+    captured = []
+    resolve = service._goal_routing.resolve_slot_reply
+
+    def capture(**kwargs):
+        result = resolve(**kwargs)
+        captured.append(result[0].resolved)
+        return result
+
+    monkeypatch.setattr(service._goal_routing, "resolve_slot_reply", capture)
     final = _reply(service, envelope, packet, second, request_id="request:year", text="2025年")
     assert final.reason_codes == ("MULTI_GOAL_EXECUTION_NOT_ENABLED",)
+    resolved = captured[0]
+    assert [
+        (g.time_scope.start.year, g.time_scope.start.month, g.time_scope.period_type)
+        for g in resolved.goal_resolutions
+    ] == [(2025, 7, "month"), (2024, 6, "month")]
+    assert [g.goal_type for g in resolved.candidate.goal_candidates] == [goal_type, goal_type]
+    assert resolved.candidate.goal_candidates[0].standalone_query.startswith(query)
+    assert resolved.goal_resolutions[1] == local[1]
+    assert len(model.calls) == 1
+
+
+@pytest.mark.parametrize(
+    "changed", ["token", "identity_version", "configuration_version", "authority"]
+)
+def test_slot_preflight_keeps_invalid_continuations_closed(changed, monkeypatch):
+    from app.domain.query_routing.pending_state import PendingRouteResume
+
+    service, model, _, _, envelope, packet = _runtime("查询牌号 Y40 的销售记录，输出数量。")
+    service._goal_routing._record_range_lookup_enabled = True
+    first = service.plan(envelope=envelope, packet=packet)
+    resume = PendingRouteResume(
+        pending_route_state_id=first.clarification.pending_route_state_ref,
+        resume_token=first.clarification.resume_token,
+    )
+    current = envelope.model_copy(
+        update={
+            "request_context": envelope.request_context.model_copy(
+                update={"request_id": "request:bad", "trace_id": "request:bad"}
+            ),
+            "query_input": envelope.query_input.model_copy(update={"raw_query": "7月份"}),
+        }
+    )
+    if changed == "token":
+        resume = resume.model_copy(update={"resume_token": "invalid-token"})
+    elif changed == "identity_version":
+        current = current.model_copy(
+            update={
+                "actor_context": current.actor_context.model_copy(
+                    update={"identity_version": "changed-version"}
+                )
+            }
+        )
+    elif changed == "configuration_version":
+        current = current.model_copy(
+            update={
+                "runtime_snapshot": current.runtime_snapshot.model_copy(
+                    update={"configuration_version": "changed-version"}
+                )
+            }
+        )
+    else:
+        from app.application.authorized_scope_service import MultiGoalAuthorizationUnavailable
+
+        def unavailable(*args):
+            raise MultiGoalAuthorizationUnavailable("KNOWLEDGE_BASE_ELIGIBILITY_EMPTY")
+
+        monkeypatch.setattr(service._goal_routing, "continuation_authorization", unavailable)
+    override = service.prepare_subject_reply(
+        envelope=current, continuation=resume, query_rewriter=None
+    )
+    assert override.history_scope == "none"
+    assert override.action == "clarify"
+    rejected = service.plan(
+        envelope=current,
+        packet=packet.model_copy(update={"query_plan": override}),
+        continuation=resume,
+    )
+    assert rejected.status == "failed"
     assert len(model.calls) == 1
 
 

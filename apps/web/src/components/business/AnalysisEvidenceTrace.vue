@@ -47,13 +47,13 @@ const iconFor = {
   justify-content: space-between;
   cursor: pointer;
   color: var(--c-text);
-  font-size: 13px;
-  font-weight: 700;
+  font-size: var(--text-label);
+  font-weight: var(--weight-semibold);
 }
 
 .evidence-trace summary b {
   color: var(--c-brand);
-  font-size: 11px;
+  font-size: var(--text-caption);
 }
 
 .evidence-trace ol {
@@ -86,14 +86,14 @@ const iconFor = {
 
 .evidence-trace strong {
   color: var(--c-text);
-  font-size: 12px;
+  font-size: var(--text-caption);
 }
 
 .evidence-trace li p,
 .evidence-trace__limits {
   margin-top: 2px;
   color: var(--c-text-sub);
-  font-size: 11px;
+  font-size: var(--text-caption);
   line-height: 1.55;
 }
 
