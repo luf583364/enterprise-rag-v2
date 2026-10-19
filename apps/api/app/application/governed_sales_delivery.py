@@ -2,10 +2,12 @@
 
 from __future__ import annotations
 
+from app.domain.analytics.monthly_summary import PREFIX as MONTHLY_SUMMARY_PREFIX
+
 from collections.abc import Iterable
 from datetime import datetime
 from decimal import Decimal, ROUND_HALF_UP
-from typing import TypeAlias
+from typing import TypeAlias, Protocol, Literal
 
 from pydantic import ValidationError
 
@@ -17,12 +19,18 @@ from app.domain.agent_run.analysis_output_v2 import (
     is_p0_monthly_sales_view,
 )
 from app.domain.agent_run.answer_view_model import (
+    ActionsBlockV1,
+    ArtifactBlockV1,
+    ArtifactDescriptorV1,
+    DeliveryActionV1,
     CitationsBlockV1,
     DataTableColumnV1,
     LimitationItemV1,
     LimitationsBlockV1,
 )
 from app.domain.agent_run.answer_view_model_v2 import (
+    ReportInlineKpiV1,
+    ReportInlineSummaryV1,
     AnswerBlockV2,
     AnswerViewModelV2,
     ChartBlockV2,
@@ -34,6 +42,8 @@ from app.domain.agent_run.answer_view_model_v2 import (
     MetricItemV2,
 )
 from app.domain.agent_run.delivery_v1 import (
+    ActionOptionsV1,
+    ArtifactOptionsV1,
     ChartOptionsV1,
     CitationsOptionsV1,
     ContentBindingV1,
@@ -57,12 +67,22 @@ from app.domain.agent_run.evidence_v2 import EvidenceCitationCatalogV2
 from app.domain.query_routing.analysis_directive_v2 import AnalysisDirectiveV2
 from app.domain.query_routing.hashing import canonical_sha256
 from app.domain.reporting.snapshot_v2 import ReportSnapshotV2
+from app.domain.reporting.snapshot_v4 import ReportSnapshotRequestAssociationV1
+from app.domain.agent_run.execution_result import ArtifactRef
+from app.domain.reporting.render_model import REPORT_LIMITATION_MESSAGES
 
 DeliveryArtifactsV2: TypeAlias = tuple[
     DeliveryPlanResultV2,
     AnswerViewModelV2 | None,
     ReportSnapshotV2 | None,
 ]
+
+
+class ReportDeliveryObserverV1(Protocol):
+    """Declared Delivery-to-orchestrator handoff, never an Execution callback."""
+
+    def publish(self, view: AnswerViewModelV2) -> None: ...
+
 
 _NUMERIC_TYPES = frozenset({"integer", "decimal", "percentage", "currency"})
 _CATEGORY_TYPES = frozenset({"string", "date", "datetime", "status"})
@@ -75,6 +95,8 @@ __all__ = [
     "GovernedSalesDeliveryCoordinator",
     "GovernedStandardDeliveryCoordinator",
     "project_governed_answer_blocks_v2",
+    "build_report_answer_view",
+    "ReportDeliveryObserverV1",
 ]
 
 _AMOUNT_METRICS = frozenset({"sales_amount_total", "sales_actual_payable_total"})
@@ -447,6 +469,39 @@ def _append_calculation_metric_grid(
         PERIOD_ABSOLUTE_CHANGE_FORMULA_ID,
         PERIOD_PERCENT_CHANGE_FORMULA_ID,
     }
+    summary_labels = {}
+    anchors = tuple(item for item in calculations if item.calculation_kind == "period_sum")
+    if any(item.formula_id.startswith(MONTHLY_SUMMARY_PREFIX) for item in calculations):
+        anchor, = anchors
+        evidence = {item.evidence_id: item for item in snapshot.analysis_input.evidence.items}
+        observations = tuple(evidence[key].candidate.content.observation for key in anchor.input_evidence_ids)
+        months = tuple(f"{item.period_start:%Y-%m}" for item in observations)
+        names = {"mean": "月均", "peak": "最高月份", "low": "最低月份", "latest": "末月",
+                 "half_change": "期间变化", "latest_change": "末月环比", "peak_vs_mean": "最高月较月均",
+                 "low_vs_mean": "最低月较月均", "peak_share": "最高月占期间合计", "largest_decline": "最大月度回落"}
+        for item in calculations:
+            if not item.formula_id.startswith(MONTHLY_SUMMARY_PREFIX):
+                continue
+            key = item.formula_id.removeprefix(MONTHLY_SUMMARY_PREFIX)
+            period = ""
+            if key in {"peak", "low"}:
+                period = next(month for month, observation in zip(months, observations, strict=True) if observation.value_decimal == item.result_decimal)
+            elif key == "latest":
+                period = months[-1]
+            elif key == "latest_change":
+                period = f"{months[-1]} 较 {months[-2]}"
+            elif key == "half_change":
+                period = f"后 {len(months) // 2} 个月较前 {len(months) // 2} 个月" if len(months) % 2 == 0 else "末月较上月（所选月份数为奇数）"
+            elif key.startswith("largest_decline."):
+                current = key.split(".", 1)[1]
+                period = f"{current} 较 {months[months.index(current) - 1]}"
+            elif key.startswith("quarter."):
+                period = key.split(".", 1)[1]
+            elif key.startswith("quarter_change."):
+                period = key.split(".", 1)[1] + " 较上个完整季度"
+            name = "季度合计" if key.startswith("quarter.") else "季度变化" if key.startswith("quarter_change.") else "最大月度回落" if key.startswith("largest_decline.") else names[key]
+            summary_labels[item.formula_id] = f"{name} · {period}" if period else name
+        approved_registered.update(summary_labels)
     if any(
         item.calculation_kind != "period_sum"
         and (
@@ -495,7 +550,7 @@ def _append_calculation_metric_grid(
             items=tuple(
                 MetricItemV2(
                     metric_id=item.formula_id,
-                    label=f"metric.{item.formula_id}",
+                    label=summary_labels.get(item.formula_id, f"metric.{item.formula_id}"),
                     value_type="decimal",
                     value=item.result_decimal,
                     formatted_value=_format_calculation(item),
@@ -510,7 +565,7 @@ def _append_calculation_metric_grid(
 
 
 def _format_calculation(item) -> str:
-    if item.formula_id == PERIOD_PERCENT_CHANGE_FORMULA_ID:
+    if item.unit == "percent":
         displayed = item.result_decimal.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
         return f"{format(displayed, 'f')}%"
     return _format_value(item.result_decimal, item.unit) or ""
@@ -723,3 +778,200 @@ def _stable_id(prefix: str, value: object) -> str:
 
 # Neutral public name for additional governed standard report families.
 GovernedStandardDeliveryCoordinator = GovernedSalesDeliveryCoordinator
+
+
+def build_report_answer_view(
+    *,
+    answer: AnswerViewModelV2,
+    delivery_plan: DeliveryPlanV2,
+    analysis_output,
+    citation_catalog,
+    report,
+    request_association: ReportSnapshotRequestAssociationV1 | None = None,
+    artifact_status: Literal["pending", "ready", "failed"] = "ready",
+    report_only: bool = False,
+    error_type=ValueError,
+) -> AnswerViewModelV2:
+    family = getattr(report, "report_family", "sales_standard_v1")
+    family_label = "物流报告" if family == "logistics_standard_v1" else "销售报告"
+    report_title = f"{report.reporting_period.period_label}{family_label}"
+    if getattr(report, "schema_version", None) == "report-snapshot.v4":
+        if not _report_request_lineage_matches(
+            report,
+            analysis_output.request_ref,
+            request_association,
+        ):
+            raise error_type("REPORT_INLINE_REQUEST_LINEAGE_MISMATCH")
+    verified_snapshot = analysis_output.verified_snapshot
+    if verified_snapshot is None:
+        raise error_type("LF_SALES_REPORT_VERIFIED_ANALYSIS_MISSING")
+    next_order = max(item.order for item in delivery_plan.sections) + 1
+    if next_order + 1 > 31:
+        raise error_type("LF_SALES_REPORT_DELIVERY_BLOCK_LIMIT")
+    artifact_id = report.report_snapshot_id
+    artifact_binding = delivery_plan.sections[0].binding
+    artifact_section = DeliverySectionSpecV1(
+        section_id=f"section:lf-sales-report:{report.content_hash[:20]}",
+        kind="artifact",
+        label_key=family_label,
+        order=next_order,
+        binding=artifact_binding,
+        options=ArtifactOptionsV1(open_mode="drawer"),
+    )
+    actions_section = DeliverySectionSpecV1(
+        section_id=f"section:lf-sales-report-actions:{report.content_hash[:20]}",
+        kind="actions",
+        label_key="报告操作",
+        order=next_order + 1,
+        binding=ContentBindingV1(),
+        options=ActionOptionsV1(
+            allowed_actions=(
+                "open_artifact",
+                "export_pdf",
+                "export_xlsx",
+                "export_csv",
+            )
+        ),
+    )
+    sections = (*(() if report_only else delivery_plan.sections), artifact_section, actions_section)
+    augmented_plan = DeliveryPlanV2.create(
+        delivery_plan_id=(
+            "delivery-plan:lf-sales-report:"
+            f"{canonical_sha256({'delivery_plan_ref': delivery_plan.to_ref().model_dump(mode='json'), 'report_ref': report.to_ref().model_dump(mode='json')})[:24]}"
+        ),
+        revision=1,
+        analysis_output_ref=analysis_output.to_ref(),
+        analysis_output_hash=analysis_output.content_hash,
+        request_ref=analysis_output.request_ref,
+        content_inventory=delivery_plan.content_inventory,
+        surface=delivery_plan.surface,
+        format=delivery_plan.format,
+        detail_level=delivery_plan.detail_level,
+        locale=delivery_plan.locale,
+        timezone=delivery_plan.timezone,
+        sections=sections,
+        citation_ids=delivery_plan.citation_ids,
+        artifact_policy=delivery_plan.artifact_policy,
+        created_at=report.frozen_at,
+    )
+    artifact = ArtifactDescriptorV1(
+        artifact_id=artifact_id,
+        kind="report",
+        version=report.schema_version,
+        title=report_title,
+        status=artifact_status,
+        snapshot_ref=ArtifactRef(
+            artifact_id=artifact_id,
+            revision=report.revision,
+            artifact_hash=report.content_hash,
+        ),
+        available_formats=("html", "pdf", "xlsx", "csv") if artifact_status == "ready" else (),
+        created_at=report.frozen_at,
+    )
+    artifact_block = ArtifactBlockV1(
+        block_id=artifact_section.section_id,
+        label=family_label,
+        order=artifact_section.order,
+        binding=artifact_binding,
+        artifact_id=artifact_id,
+        title=artifact.title,
+        status=artifact_status,
+        open_mode="drawer",
+    )
+    actions_block = ActionsBlockV1(
+        block_id=actions_section.section_id,
+        label="报告操作",
+        order=actions_section.order,
+        binding=ContentBindingV1(),
+        actions=tuple(
+            DeliveryActionV1(
+                action_id=f"action:{action_type}:{report.content_hash[:20]}",
+                action_type=action_type,
+                label=label,
+                enabled=artifact_status == "ready",
+                disabled_reason=None
+                if artifact_status == "ready"
+                else "报告尚未生成，请等待任务完成或重新生成。",
+                target_artifact_id=artifact_id,
+            )
+            for action_type, label in (
+                ("open_artifact", "打开 HTML 预览"),
+                ("export_pdf", "下载 PDF"),
+                ("export_xlsx", "下载 XLSX"),
+                ("export_csv", "下载 CSV"),
+            )
+        ),
+    )
+    return AnswerViewModelV2.create_from_plan(
+        view_model_id=f"answer-view:lf-sales-report:{report.content_hash[:24]}:{artifact_status}",
+        delivery_plan=augmented_plan,
+        content_inventory=augmented_plan.content_inventory,
+        analysis_output=analysis_output,
+        verified_snapshot=verified_snapshot,
+        citation_catalog=citation_catalog,
+        status="partial"
+        if artifact_status == "failed" or getattr(report, "quality", None) == "limited"
+        else answer.status,
+        blocks=(*(() if report_only else answer.blocks), artifact_block, actions_block),
+        reason_codes=tuple(
+            dict.fromkeys(
+                (
+                    *answer.reason_codes,
+                    (
+                        f"GOVERNED_STANDARD_REPORT_V4_{artifact_status.upper()}"
+                        if getattr(report, "schema_version", None) == "report-snapshot.v4"
+                        else "SALES_MONTHLY_REPORT_READY"
+                    ),
+                    *(
+                        ("REPORT_ALL_CORE_KPIS_INLINE",)
+                        if getattr(report, "schema_version", None) == "report-snapshot.v4"
+                        else ()
+                    ),
+                )
+            )
+        ),
+        created_at=report.frozen_at,
+        artifacts=(artifact,),
+        capabilities=answer.capabilities,
+        report_summary=(
+            _report_inline_summary(report)
+            if not report_only and getattr(report, "schema_version", None) == "report-snapshot.v4"
+            else None
+        ),
+    )
+
+
+def _report_request_lineage_matches(
+    report,
+    current_request_ref,
+    association: ReportSnapshotRequestAssociationV1 | None,
+) -> bool:
+    if report.request_ref == current_request_ref:
+        return True
+    return (
+        isinstance(association, ReportSnapshotRequestAssociationV1)
+        and association.request_id == current_request_ref.request_id
+        and association.actor_id == current_request_ref.actor_id
+        and association.report_snapshot_ref == report.to_ref()
+    )
+
+
+def _report_inline_summary(report) -> ReportInlineSummaryV1:
+    return ReportInlineSummaryV1(
+        snapshot_ref=report.to_ref(),
+        report_family=report.report_family,
+        period_label=report.reporting_period.period_label,
+        quality=report.quality,
+        kpis=tuple(
+            ReportInlineKpiV1.model_validate(item.model_dump())
+            for item in report.presentation_snapshot.kpis
+        ),
+        limitations=tuple(
+            item.model_copy(
+                update={"message": REPORT_LIMITATION_MESSAGES.get(item.code, item.message)}
+            )
+            if item.message == item.code
+            else item
+            for item in report.limitations
+        ),
+    )

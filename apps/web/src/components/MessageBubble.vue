@@ -16,7 +16,7 @@ import type { ChatMessage } from "@/stores/chat";
 import type { SourceCitation as CitationItem } from "@/utils/citationSources";
 import { copyPlainText } from "@/utils/copyPlainText";
 import { formatMessageTimestamp } from "@/utils/dateTime";
-import { messageRecovery } from "@/utils/messageRecovery";
+import { CLIENT_STREAM_STOPPED, messageRecovery } from "@/utils/messageRecovery";
 import { useStreamingText } from "@/composables/useStreamingText";
 import type { RouteClarification } from "@/types/events";
 import type { IdentityUser } from "@/types/identity";
@@ -161,9 +161,10 @@ const usesBusinessRenderer = computed(
 // analyses. Rendering one common view prevents a document response from
 // bypassing the verified headings, limitations, citations, and table rules.
 const rendersAnswerView = computed(() => Boolean(props.message.answerView) && !isRevealing.value);
+const locallyStopped = computed(() => props.message.business?.diagnostics.error_code === CLIENT_STREAM_STOPPED);
 const recovery = computed(() => {
   const message = props.message;
-  if (message.role !== "assistant" || message.status === "streaming"
+  if (locallyStopped.value || message.role !== "assistant" || message.status === "streaming"
     || (usesBusinessRenderer.value && !rendersAnswerView.value)) return null;
   const status = message.business?.status;
   if (message.status !== "error" && !["no_data", "capability_not_ready", "source_binding_not_ready",
@@ -198,9 +199,6 @@ async function copyMessage(): Promise<void> {
     <span role="status" aria-live="polite">{{ thinkingLabel }}</span>
     <span v-if="processingDuration" class="message__duration" :title="processingDuration.title">{{ processingDuration.label }}</span>
   </button>
-  <ExecutionTaskProgress v-if="isThinking && message.executionProgress" :progress="message.executionProgress"
-    :awaiting-input="message.traceSnapshot?.route?.route === 'clarify'" class="message-row__progress" />
-  <p v-else-if="isThinking" class="message-row__progress assistant-thinking-note">正在理解问题，确认可用的回答方式。</p>
   <article
     v-if="!isThinking"
     class="message"
@@ -210,7 +208,7 @@ async function copyMessage(): Promise<void> {
     <header v-if="message.role === 'assistant'" class="message__meta">
       <span>DHE 助手</span>
       <span v-if="message.executionProgress && processingDuration" class="message__duration" :title="processingDuration.title">{{ processingDuration.label }}</span>
-      <span v-if="message.status === 'error'" class="message__error-label">处理失败</span>
+      <span v-if="message.status === 'error'" :class="locallyStopped ? 'message__stopped-label' : 'message__error-label'">{{ locallyStopped ? '已停止' : '处理失败' }}</span>
       <span v-else-if="message.status === 'streaming'">正在生成</span>
     </header>
     <MessageAttachments v-if="message.role === 'user' && sessionId && message.attachmentRefs?.length"
@@ -235,6 +233,7 @@ async function copyMessage(): Promise<void> {
       v-if="rendersAnswerView && message.answerView"
       ref="answerRenderer"
       :view-model="message.answerView"
+      :artifact-interrupted="locallyStopped"
       compact-sources
       external-sources
       @open-source="emit('openCitationSource', { citation: $event, message })"
@@ -248,7 +247,7 @@ async function copyMessage(): Promise<void> {
 
     <SafeMarkdownContent v-else-if="hasRenderableContent" :content="visibleContent" :streaming="message.status === 'streaming' || isRevealing" />
       <section v-if="clarification || subjectChoice" class="clarification-card" aria-label="补充查询条件">
-        <strong>{{ choiceExpired ? '本次补充已过期' : '等待你补充' }}</strong>
+        <strong>{{ choiceExpired ? '本次补充已过期' : '还需要一点信息' }}</strong>
         <details v-if="message.traceSnapshot?.context?.standalone_query" class="clarification-question">
           <summary>查看当前问题</summary>
           <p>{{ message.traceSnapshot.context.standalone_query }}</p>
@@ -272,7 +271,7 @@ async function copyMessage(): Promise<void> {
         </div>
         <p v-if="choiceExpired" role="status">本次补充已过期，请重新提出完整问题。</p>
         <template v-else>
-          <p v-if="!subjectChoice">请在输入框补充上方所需的条件，继续当前问题。</p>
+          <p v-if="!subjectChoice">已确认的条件会保留。在输入框直接补充或更正即可。</p>
           <button v-if="canFocusComposer" type="button" :disabled="submitting" @click="emit('focusComposer')">补充条件</button>
         </template>
       </section>
@@ -302,7 +301,6 @@ async function copyMessage(): Promise<void> {
       <div v-if="recovery" class="message__failure-help" role="status">
         <div>
           <strong>{{ recovery.title }}</strong><p>{{ recovery.hint }}</p>
-          <span v-if="message.requestId">如需协助，可将处理详情中的请求编号提供给管理员。</span>
         </div>
         <div class="recovery-actions">
           <button type="button" @click="emit('openProcessing', message)">查看处理详情</button>
@@ -381,7 +379,8 @@ async function copyMessage(): Promise<void> {
 .message__failure-help p { margin: 6px 0; line-height: 1.65; }
 .message__failure-help span { font-size: var(--text-caption); }
 .recovery-actions { display: flex; flex-wrap: wrap; gap: 16px; }
-.clarification-card { display: grid; gap: 10px; margin-top: 16px; padding: 16px; border: 1px solid var(--c-border); border-radius: 12px; background: var(--c-surface); font-size: var(--text-body); overflow-wrap: anywhere; }
+.message__stopped-label { color: var(--c-text-sub); }
+.clarification-card { display: grid; gap: 8px; margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--c-border); font-size: var(--text-body); overflow-wrap: anywhere; }
 .clarification-card p { margin: 0; color: var(--c-text-sub); line-height: 1.65; }
 .clarification-question summary { cursor: pointer; color: var(--c-text-sub); }
 .clarification-question p { margin-top: 8px; white-space: pre-wrap; }

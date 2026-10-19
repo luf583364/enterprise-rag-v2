@@ -17,6 +17,7 @@ from app.domain.agent_run.artifact_schema_versions import (
 from app.domain.agent_run.execution_result_v2 import (
     AnalyticsFieldPolicyProjectionV1,
     AnalyticsReportWindowV1,
+    AnalyticsReportWindowV2,
     AnalyticsSemanticClosureV1,
 )
 from app.domain.agent_run.governed_analytics_policy import (
@@ -42,6 +43,7 @@ from app.domain.query_routing.scope_grant import AuthorizedScopeGrant
 
 
 GovernedReportWindowV1 = AnalyticsReportWindowV1
+GovernedReportWindowV2 = AnalyticsReportWindowV2
 
 
 class _GovernedAnalyticsExecutionInputPayloadV2(ContractModel):
@@ -64,7 +66,7 @@ class _GovernedAnalyticsExecutionInputPayloadV2(ContractModel):
     semantic_closure: AnalyticsSemanticClosureV1
     runtime_lineage: RuntimeLineageRefV1
     timezone: NonEmptyStr
-    report_window: AnalyticsReportWindowV1 | None = None
+    report_window: AnalyticsReportWindowV2 | AnalyticsReportWindowV1 | None = None
 
     @field_validator("timezone")
     @classmethod
@@ -85,7 +87,11 @@ class _GovernedAnalyticsExecutionInputPayloadV2(ContractModel):
         gate = SalesLogisticsDataQualityGateV1.model_validate(self.data_quality_gate.model_dump())
         spec.require_analysis_directive(directive)
         if (
-            self.query_envelope_ref.artifact_schema_version != QUERY_ENVELOPE_SCHEMA_VERSION
+            self.query_envelope_ref.artifact_schema_version
+            not in {
+                QUERY_ENVELOPE_SCHEMA_VERSION,
+                "structured-data-query-envelope.v1",
+            }
             or self.query_envelope_ref.artifact_id != grant.request_id
         ):
             raise ValueError("Execution input QueryEnvelope ref must bind the authorized request")
@@ -204,4 +210,4 @@ class GovernedAnalyticsExecutionInputV2(_GovernedAnalyticsExecutionInputPayloadV
         )
 
 
-__all__ = ["GovernedAnalyticsExecutionInputV2", "GovernedReportWindowV1"]
+__all__ = ["GovernedAnalyticsExecutionInputV2", "GovernedReportWindowV1", "GovernedReportWindowV2"]

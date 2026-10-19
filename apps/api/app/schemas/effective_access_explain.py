@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from datetime import datetime
+from dataclasses import asdict
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -13,7 +14,7 @@ class EffectiveAccessExplainRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     user_id: str = Field(min_length=1, max_length=64)
-    resource_type: str = Field(pattern="^(KNOWLEDGE_BASE|DATABASE_SOURCE)$")
+    resource_type: str = Field(pattern="^(KNOWLEDGE_BASE|DATABASE_SOURCE|DATA_QUERY_RULE)$")
     resource_id: str = Field(min_length=1, max_length=128)
     action: str = Field(pattern="^QUERY$")
 
@@ -58,6 +59,19 @@ class ExplainedGrantSourceResponse(BaseModel):
     grant_reason: str | None
 
 
+class ExplainedDataQueryRuleResponse(BaseModel):
+    model_config = ConfigDict(extra="forbid", from_attributes=True)
+
+    rule_id: str
+    source_id: str
+    source_authorized: bool
+    rule_authorized: bool
+    enabled: bool
+    ready: bool
+    source_ready: bool
+    source_sources: tuple[ExplainedGrantSourceResponse, ...]
+
+
 class EffectiveAccessExplainResponse(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -81,6 +95,7 @@ class EffectiveAccessExplainResponse(BaseModel):
     resource_sources: tuple[ExplainedGrantSourceResponse, ...]
     reason_codes: tuple[str, ...]
     evaluated_at: datetime
+    data_query_rule: ExplainedDataQueryRuleResponse | None = None
 
     @classmethod
     def from_domain(cls, value: EffectiveAccessExplanation) -> "EffectiveAccessExplainResponse":
@@ -138,4 +153,9 @@ class EffectiveAccessExplainResponse(BaseModel):
             ),
             reason_codes=value.reason_codes,
             evaluated_at=value.evaluated_at,
+            data_query_rule=ExplainedDataQueryRuleResponse.model_validate(
+                asdict(value.data_query_rule)
+            )
+            if value.data_query_rule
+            else None,
         )

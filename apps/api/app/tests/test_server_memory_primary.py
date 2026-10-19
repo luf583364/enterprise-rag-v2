@@ -42,6 +42,44 @@ from app.tests.test_delivery_planner_v1 import _delivery_case
 client = TestClient(app)
 
 
+@pytest.mark.parametrize("mode", ["disabled", "shadow", "primary"])
+def test_closing_chat_memory_awaits_upstream_cleanup_before_releasing_the_turn(
+    tmp_path, monkeypatch, mode
+):
+    from app.application.server_memory_service import PreparedServerMemory
+
+    _enable_memory_flags(monkeypatch)
+    service = _service(tmp_path)
+    service.create_session(session_type="dialogue", title="停止回答", session_id="session-1")
+    memory = ServerMemoryService(service, Settings(server_session_memory_mode=mode, _env_file=None))
+    request = ChatRequest(
+        session_id="session-1",
+        message="查询资料",
+        client_correlation_id="stopped-turn",
+        expected_session_revision=0,
+    )
+    prepared = memory.prepare(request) if mode == "primary" else PreparedServerMemory(mode, request)
+    cleaned = []
+
+    async def source():
+        try:
+            yield AnswerDeltaEvent(content="已核验的段落")
+            raise AssertionError("closing must not advance the next step")
+        finally:
+            await asyncio.sleep(0)
+            cleaned.append("upstream-closed")
+
+    async def close():
+        stream = memory.wrap_stream(source(), prepared, retrieval_progress_text="检索中")
+        await anext(stream)
+        await stream.aclose()
+        assert cleaned == ["upstream-closed"]
+
+    asyncio.run(close())
+    if mode == "primary":
+        assert service.list_messages("session-1")[0].delivery_status == "failed"
+
+
 def _service(tmp_path: Path) -> SessionMessageService:
     engine = make_engine(f"sqlite:///{(tmp_path / 'primary-memory.db').as_posix()}")
     init_db(engine)

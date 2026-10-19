@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+import re
 from typing import Literal
 
 
@@ -139,6 +140,37 @@ _REPORT_GRANULARITY_TERMS = {
     "month": ("月报", "月度报告", "月份报告", "monthlyreport"),
 }
 
+_REPORT_NEGATION = re.compile(r"(?:不要|不用|无需|不需要|别|不生成|不做|不出).{0,8}(?:报告|报表|[日周月季年]报|半年报)")
+_REPORT_PURPOSE = re.compile(r"(?:用于|用来|给|供|准备|拿去).{0,18}(?:经营会|管理层|董事会|汇报|例会)")
+_DOCUMENT_NAME = re.compile(r"《[^》]*》|[^\s，。；,;]*\.(?:docx?|pdf|xlsx?|pptx?)", re.I)
+
+
+def _report_request_text(query: str) -> str:
+    """Ignore source titles and resolve explicit report instructions by clause."""
+    def source_or_output(match: re.Match[str]) -> str:
+        name = match.group()
+        # A requested output filename is an instruction; an input filename is opaque.
+        return name if re.match(r"(?:请)?(?:帮我)?(?:生成|导出|制作|输出)", name) else ""
+
+    text = "".join(_DOCUMENT_NAME.sub(source_or_output, query).split()).lower()
+    selected = ""
+    for clause in re.split(r"[，。；,;！!？?]", text):
+        if not any(term in clause for term in _REPORT_TERMS) and not _REPORT_PURPOSE.search(clause):
+            continue
+        selected = "" if _REPORT_NEGATION.search(clause) else clause
+    return selected
+
+
+def report_response_mode(query: str) -> Literal["report_only", "analysis_and_report"]:
+    """Select existing delivery modes without granting any data capability."""
+    text = _report_request_text(query)
+    return (
+        "report_only"
+        if re.search(r"(?:只|仅)(?:要|需|生成|输出|给我|提供)?[^，。；,;]{0,16}(?:报告|报表|[日周月季年]报)", text)
+        or re.search(r"(?:不需要|不要|不用)(?:再)?(?:解释|分析正文|文字说明)", query)
+        else "analysis_and_report"
+    )
+
 
 def select_lf_metric_intent(query: str) -> LfMetricIntent | None:
     normalized = "".join(query.split()).lower()
@@ -181,7 +213,7 @@ def is_lf_two_month_comparison_request(query: str) -> bool:
 
 def requests_lf_fixed_sales_monthly_report(query: str) -> bool:
     normalized = "".join(query.split()).lower()
-    if not normalized or any(term in normalized for term in _BLOCKED):
+    if not _report_request_text(query) or any(term in normalized for term in _BLOCKED):
         return False
     if any(term in normalized for term in ("物流", "履约", "成本", "客户", "产品")):
         return False
@@ -201,9 +233,10 @@ def classify_lf_report_intent(
     outcomes so an incomplete phrase can never fall through to sales V1.
     """
 
-    normalized = "".join(query.split()).lower()
-    if not normalized or not any(term in normalized for term in _REPORT_TERMS):
-        return LfReportIntent(requested=False)
+    requested_text = _report_request_text(query)
+    normalized = "".join(_DOCUMENT_NAME.sub("", query).split()).lower()
+    if not requested_text:
+        return LfReportIntent(requested=False, reason_code="REPORT_DELIVERY_DECLINED" if _REPORT_NEGATION.search(normalized) else None)
     logistics_requested = any(term in normalized for term in ("物流", "logistics"))
     unsupported_scope_terms = tuple(
         term for term in _UNSUPPORTED_REPORT_SCOPE_TERMS if term not in {"物流", "logistics"}
@@ -218,12 +251,13 @@ def classify_lf_report_intent(
     if any(term in normalized for term in _UNSUPPORTED_REPORT_PERIOD_TERMS):
         return LfReportIntent(
             requested=True,
+            family="sales_standard_v1" if any(term in normalized for term in _SALES_REPORT_TERMS) else None,
             reason_code="REPORT_GRANULARITY_NOT_SUPPORTED",
         )
     granularities = tuple(
         granularity
         for granularity, terms in _REPORT_GRANULARITY_TERMS.items()
-        if any(term in normalized for term in terms)
+        if any(term in requested_text for term in terms)
     )
     if len(granularities) > 1:
         return LfReportIntent(

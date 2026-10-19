@@ -26,6 +26,12 @@ export const router = createRouter({
       component: () => import("@/views/DialogueView.vue"),
     },
     { path: "/business", name: "business", component: () => import("@/views/BusinessView.vue") },
+    {
+      path: "/sales-bi",
+      name: "sales-bi",
+      component: () => import("@/views/SalesBiView.vue"),
+      meta: { requiredAnyCapabilities: ["business.analytics.execute"] },
+    },
     { path: "/knowledge", name: "knowledge", component: () => import("@/views/KnowledgeView.vue") },
     { path: "/attachments", name: "attachments", component: () => import("@/views/MyAttachmentsView.vue") },
     ...consoleRoutes,

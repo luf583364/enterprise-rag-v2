@@ -7,6 +7,23 @@ describe("authorization role api", () => {
     vi.unstubAllGlobals();
   });
 
+  it("uses the archive view and versioned lifecycle routes with explicit deletion confirmation", async () => {
+    const fetchMock = vi.fn(async () => new Response(null, { status: 204 }));
+    vi.stubGlobal("fetch", fetchMock);
+    const payload = { expected_version: 3, reason: "清理旧角色" };
+    await authorizationApi.listRoles(true);
+    await authorizationApi.archiveRole("custom/one", payload);
+    await authorizationApi.restoreRole("custom/one", payload);
+    await authorizationApi.deleteRole("custom/one", { ...payload, confirm_key: "custom.one" });
+    const calls = fetchMock.mock.calls as unknown as Array<[string, RequestInit]>;
+    expect(calls.map(([path]) => path)).toEqual([
+      "/api/admin/roles?archived=true", "/api/admin/roles/custom%2Fone/archive",
+      "/api/admin/roles/custom%2Fone/restore", "/api/admin/roles/custom%2Fone",
+    ]);
+    expect(calls[3][1]).toMatchObject({ method: "DELETE", credentials: "include" });
+    expect(JSON.parse(String(calls[3][1].body))).toEqual({ ...payload, confirm_key: "custom.one" });
+  });
+
   it("uses the frozen role, catalog and preview endpoints with the session cookie", async () => {
     const fetchMock = vi.fn(async () => new Response(JSON.stringify({ items: [] })));
     vi.stubGlobal("fetch", fetchMock);

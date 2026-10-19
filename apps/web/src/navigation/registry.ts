@@ -4,6 +4,7 @@ export type PrimaryNavigationIcon =
   | "home"
   | "dialogue"
   | "knowledge"
+  | "sales-bi"
   | "operations"
   | "organization"
   | "platform"
@@ -128,7 +129,7 @@ export const consoleNavigationAreas: Record<ConsoleAreaId, ConsoleNavigationArea
             label: "Query Catalog",
             to: "/admin/query-catalog",
             icon: "list-tree",
-            requiredAnyCapabilities: ["system.data_policy.read"],
+            requiredAnyCapabilities: ["system.data_policy.read", "authorization.grant.read"],
           },
         ],
       },
@@ -249,12 +250,26 @@ export const primaryNavigationGroups: PrimaryNavigationGroup[] = [
         icon: "dialogue",
         activePaths: ["/dialogue", "/business"],
       },
+    ],
+  },
+  {
+    id: "knowledge-data",
+    title: "知识与数据",
+    items: [
       {
         id: "knowledge",
         label: "知识库",
         to: "/knowledge",
         icon: "knowledge",
         activePaths: ["/knowledge"],
+      },
+      {
+        id: "sales-bi",
+        label: "销售 BI",
+        to: "/sales-bi",
+        icon: "sales-bi",
+        activePaths: ["/sales-bi"],
+        requiredAnyCapabilities: ["business.analytics.execute"],
       },
     ],
   },

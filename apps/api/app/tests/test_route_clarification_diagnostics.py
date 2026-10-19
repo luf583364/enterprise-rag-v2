@@ -100,7 +100,10 @@ def test_brand_field_request_explains_the_approved_rd_boundary_and_preserves_ori
     assert resolution.attributes["resolved_slot_count"] == 0
     assert all(span.status == "ok" for span in sink.spans)
     assert len(model.calls) == 1
-    serialized = json.dumps([span.model_dump(mode="json") for span in sink.spans])
+    # ISO timestamps can contain a literal product code such as T03 at 03:00 UTC.
+    serialized = json.dumps(
+        [span.model_dump(mode="json", exclude={"start_ts", "end_ts"}) for span in sink.spans]
+    )
     assert query not in serialized and brand not in serialized
 
 
@@ -139,6 +142,16 @@ def test_order_question_preserves_existing_missing_requirement_priority():
     assert goal_slot_question(state) == "第 1 项：请明确这次希望完成的任务。"
 
 
+@pytest.mark.parametrize("requirement", ["time_scope", "entity", "objective"])
+def test_single_goal_clarification_drops_only_the_ordinal_not_the_required_condition(requirement):
+    state = _state()
+    target = state.goal_states[0].model_copy(update={"missing_requirements": (requirement,)})
+    single = state.model_copy(update={"goal_states": (target,)})
+    assert goal_slot_question(single) == goal_slot_question(
+        state.model_copy(update={"goal_states": (target, *state.goal_states[1:])})
+    ).removeprefix(f"第 {target.ordinal} 项：")
+
+
 @pytest.mark.parametrize("fault", ["validation", "persistence"])
 def test_internal_failure_is_separate_from_missing_information_and_never_logs_payload(
     monkeypatch, fault
@@ -171,7 +184,9 @@ def test_internal_failure_is_separate_from_missing_information_and_never_logs_pa
     assert target.trace_id == envelope.request_context.request_id
     assert "error_type" in target.attributes
     assert "error_site" in target.attributes
-    serialized = json.dumps([span.model_dump(mode="json") for span in sink.spans])
+    serialized = json.dumps(
+        [span.model_dump(mode="json", exclude={"start_ts", "end_ts"}) for span in sink.spans]
+    )
     for value in [secret, "very-private", "SELECT", "T03"]:
         assert value not in serialized
     with sessions() as session:

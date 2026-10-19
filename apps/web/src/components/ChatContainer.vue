@@ -296,8 +296,9 @@ function scrollToBottom(behavior: ScrollBehavior = "smooth"): void {
 .message-list {
   display: grid;
   gap: 26px;
-  width: min(calc(100% - 2 * var(--workspace-pad-x)), var(--chat-content-width));
-  margin: 0 auto;
+  width: min(calc(100cqw - 2 * var(--workspace-pad-x)), var(--chat-content-width));
+  margin: 0;
+  margin-inline-start: max(var(--workspace-pad-x), calc((100cqw - var(--chat-content-width)) / 2));
   padding: 24px 0 32px;
 }
 

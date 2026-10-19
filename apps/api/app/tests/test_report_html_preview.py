@@ -52,7 +52,7 @@ def test_packaged_template_renders_formal_offline_html_without_json_paths():
 def test_formal_template_uses_the_approved_governed_enterprise_cover():
     model = ReportRenderService().build(sample_snapshot())
 
-    html = HtmlReportRenderer().render(model).decode("utf-8")
+    html = HtmlReportRenderer().render_export(model, max_detail_rows=1000).decode("utf-8")
 
     assert 'class="cover-brand-logo"' in html
     assert 'src="data:image/png;base64,' in html
@@ -67,7 +67,8 @@ def test_formal_template_uses_the_approved_governed_enterprise_cover():
     assert "报告范围" in html
     assert "数据截至" in html
     assert "报告版本" in html
-    assert "报告编号将由系统自动生成" in html
+    assert "报告编号将由系统自动生成" not in html
+    assert model.report.report_id in html
     assert "ENTERPRISE INTELLIGENCE" not in html
     assert "MANAGEMENT PERFORMANCE REPORT" not in html
     assert "管理层决策版" not in html
@@ -111,10 +112,10 @@ def test_formal_template_skips_unavailable_analysis_pages_without_empty_placehol
     model = ReportRenderService().build(snapshot)
     html = HtmlReportRenderer().render(model).decode("utf-8")
 
-    assert model.template_version == "2.6.1"
+    assert model.template_version == "2.7.0"
     # Cover, executive summary, and the combined appendix remain; KPI/trend/
     # dimension and detail pages are omitted rather than rendered as blanks.
-    assert html.count('class="report-page') == 3
+    assert html.count('class="report-page') == 2
     assert "数据口径与附录" in html
     assert "产品组合" not in html
     assert "客户与区域" not in html
@@ -217,7 +218,7 @@ def test_formal_template_expands_from_frozen_sections_without_inventing_pages():
         }
     )
 
-    html = HtmlReportRenderer().render(ReportRenderService().build(expanded)).decode("utf-8")
+    html = HtmlReportRenderer().render_export(ReportRenderService().build(expanded), max_detail_rows=1000).decode("utf-8")
 
     assert "产品组合" in html
     assert "客户与区域" in html
@@ -299,7 +300,7 @@ def test_formal_template_renders_only_sealed_optional_narratives_in_declared_slo
         }
     )
 
-    html = HtmlReportRenderer().render(ReportRenderService().build(enriched)).decode("utf-8")
+    html = HtmlReportRenderer().render_export(ReportRenderService().build(enriched), max_detail_rows=1000).decode("utf-8")
 
     assert "收入结果与盈利质量需要联合阅读。" in html
     assert "本段只描述冻结趋势，不解释变化原因。" in html

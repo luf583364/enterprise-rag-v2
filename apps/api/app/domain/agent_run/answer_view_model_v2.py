@@ -14,7 +14,14 @@ from datetime import datetime
 from decimal import ROUND_HALF_UP, Decimal
 from typing import Annotated, Literal, TypeAlias
 
-from pydantic import Field, StrictBool, StrictInt, field_validator, model_validator
+from pydantic import (
+    Field,
+    StrictBool,
+    StrictInt,
+    field_validator,
+    model_serializer,
+    model_validator,
+)
 
 from app.domain.agent_run.analysis_output import AnalysisLimitationV1, DataValueType
 from app.domain.agent_run.analysis_output_v2 import (
@@ -231,6 +238,14 @@ class _AnswerViewModelPayloadV2(ContractModel):
     capabilities: tuple[DeliveryCapabilityV1, ...] = Field(default_factory=tuple, max_length=32)
     reason_codes: tuple[NonEmptyStr, ...] = Field(min_length=1, max_length=64)
     created_at: datetime
+
+    @model_serializer(mode="wrap")
+    def _serialize_pre_summary_shape(self, handler):
+        payload = handler(self)
+        # Preserve old frozen payloads while retaining current explicit-null hashes.
+        if self.report_summary is None and "report_summary" not in self.model_fields_set:
+            payload.pop("report_summary", None)
+        return payload
 
     @field_validator("data_as_of", "created_at")
     @classmethod

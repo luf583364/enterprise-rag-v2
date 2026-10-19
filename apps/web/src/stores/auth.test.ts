@@ -276,6 +276,28 @@ describe("database-backed authentication store", () => {
     expect(auth.capabilities).toEqual([]);
   });
 
+  it("silently refreshes the current context with cancellation while keeping existing callers fail-closed", async () => {
+    const late = deferred<Response>(); const fetcher = vi.fn(() => late.promise); vi.stubGlobal("fetch", fetcher);
+    const auth = useAuthStore(); auth.user = admin; auth.accessContext = accessContext();
+    const controller = new AbortController(); const pending = auth.loadAccessContext({ silent: true, signal: controller.signal });
+    expect(auth.hasCapability("system.platform.manage")).toBe(true);
+    expect(fetcher).toHaveBeenCalledWith("/api/auth/me/access-context", expect.objectContaining({ signal: controller.signal }));
+    controller.abort(); late.resolve(new Response(JSON.stringify(accessContext([])), { status: 200 })); await pending;
+    expect(auth.hasCapability("system.platform.manage")).toBe(true);
+    const next = deferred<Response>(); vi.stubGlobal("fetch", vi.fn(() => next.promise));
+    const defaultRefresh = auth.loadAccessContext(); expect(auth.accessContext).toBeNull();
+    next.resolve(new Response(JSON.stringify(accessContext()), { status: 200 })); await defaultRefresh;
+  });
+
+  it("does not overwrite a newer authority snapshot with a slower silent refresh", async () => {
+    const late = deferred<Response>(); const newer = { ...accessContext([]), authorization_revision: 4 };
+    vi.stubGlobal("fetch", vi.fn().mockReturnValueOnce(late.promise).mockResolvedValueOnce(new Response(JSON.stringify(newer), { status: 200 })));
+    const auth = useAuthStore(); auth.user = admin; auth.accessContext = accessContext();
+    const oldRefresh = auth.loadAccessContext({ silent: true }); await auth.loadAccessContext({ silent: true });
+    late.resolve(new Response(JSON.stringify(accessContext()), { status: 200 })); await oldRefresh;
+    expect(auth.accessContext?.authorization_revision).toBe(4); expect(auth.capabilities).toEqual([]);
+  });
+
   it("clears immediately on logout and does not clear a later identity when logout settles", async () => {
     const late = deferred<Response>();
     vi.stubGlobal("fetch", vi.fn(() => late.promise));

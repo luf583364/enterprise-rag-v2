@@ -190,12 +190,12 @@ def _seed_artifacts():
     }, request_ref
 
 
-def test_registry_has_twenty_two_exact_unique_checkpoint_codecs() -> None:
+def test_registry_has_twenty_three_exact_unique_checkpoint_codecs() -> None:
     codecs = governed_sales_artifact_codecs()
 
-    assert len(codecs) == 22
-    assert len({item.artifact_kind for item in codecs}) == 22
-    assert len({item.artifact_schema_version for item in codecs}) == 22
+    assert len(codecs) == 23
+    assert len({item.artifact_kind for item in codecs}) == 23
+    assert len({item.artifact_schema_version for item in codecs}) == 23
     assert all(item.ref_type is VersionedArtifactRefV1 for item in codecs)
 
 

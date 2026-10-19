@@ -1,4 +1,5 @@
 // Frontend re-export of the canonical SSE contract.
+// report_summary carries one verified V2 view with a pending artifact before final delivery.
 // task_progress is opt-in execution-task-progress.v2; it never supplies answer facts.
 // Canonical source: packages/shared-types/src/events.ts (via @shared alias).
 // Do not redefine event shapes here — import them, so the contract stays single-source.

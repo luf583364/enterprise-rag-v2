@@ -2,7 +2,7 @@ import { h } from "vue";
 import { renderToString } from "vue/server-renderer";
 import { describe, expect, it } from "vitest";
 import AppDatePicker from "./AppDatePicker.vue";
-import { dateValue, localDate, monthDays, parseDateValue, shiftMonth, validTime } from "./calendar";
+import { dateValue, localDate, monthDays, monthInRange, monthValue, parseDateValue, shiftMonth, validTime } from "./calendar";
 
 describe("calendar civil dates", () => {
   it("keeps local dates intact including leap days and years before 100", () => {
@@ -36,6 +36,13 @@ describe("calendar civil dates", () => {
 });
 
 describe("AppDatePicker trigger", () => {
+  it("announces a month without adding a day or changing the wire value", async () => {
+    const html = await renderToString(h(AppDatePicker, {
+      modelValue: "2025-02", monthOnly: true, min: "2024-01", max: "2025-12", ariaLabel: "开始月份",
+    }));
+    expect(html).toContain('aria-label="开始月份，2025 年 02 月"');
+    expect(html).not.toContain('type="month"');
+  });
   it("announces the field and exact local value without timezone conversion", async () => {
     const html = await renderToString(h(AppDatePicker, {
       modelValue: "2026-09-10T15:47", withTime: true, ariaLabel: "到期时间",
@@ -51,5 +58,19 @@ describe("AppDatePicker trigger", () => {
     expect(html).toContain("请选择日期");
     expect(html).toContain("开始日期，未选择");
     expect(html).toContain("disabled");
+  });
+});
+
+describe("month selection boundaries", () => {
+  it("keeps inclusive months across year boundaries", () => {
+    expect(monthValue(localDate(2024, 1, 29))).toBe("2024-02");
+    for (const month of ["2024-01", "2024-02", "2025-12"]) {
+      expect(monthInRange(month, "2024-01", "2025-12")).toBe(true);
+    }
+    for (const month of ["2023-12", "2026-01", "2025-00", "2025-13", "2025-2", "0000-01", "2025-02-01", ""]) {
+      expect(monthInRange(month, "2024-01", "2025-12")).toBe(false);
+    }
+    expect(monthInRange("2025-06", "bad", "2025-12")).toBe(false);
+    expect(monthInRange("2025-06", "2025-12", "2024-01")).toBe(false);
   });
 });

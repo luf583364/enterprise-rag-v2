@@ -560,6 +560,7 @@ class DeterministicResolver:
         compact_date_range_enabled: bool = False,
         relative_time_enabled: bool = False,
         record_range_lookup_enabled: bool = False,
+        order_range_reference_date: date | None = None,
     ) -> None:
         self._entity_registry = entity_registry or EmptyEntityRegistry()
         self._source_binding_registry = source_binding_registry or EmptySourceBindingRegistry()
@@ -567,6 +568,7 @@ class DeterministicResolver:
         self._compact_date_range_enabled = compact_date_range_enabled
         self._relative_time_enabled = relative_time_enabled
         self._record_range_lookup_enabled = record_range_lookup_enabled
+        self._order_range_reference_date = order_range_reference_date
 
     def resolve(
         self,
@@ -819,6 +821,11 @@ class DeterministicResolver:
                 reference_date=self._reference_date,
                 compact_same_year_ranges=self._compact_date_range_enabled,
                 relative_periods=self._relative_time_enabled,
+                unscoped_month_year=(
+                    self._order_range_reference_date.year
+                    if record_range and self._order_range_reference_date is not None
+                    else None
+                ),
             )
             inherited_origins: tuple[str, ...] = ()
             shared_time = shared_times.get(goal.candidate_id)

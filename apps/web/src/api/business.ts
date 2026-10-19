@@ -153,6 +153,7 @@ async function runChatTurn(
         stream: true,
         workspace_mode: "auto",
         execution_progress_version: "execution-task-progress.v2",
+        report_delivery_progress_version: "report-delivery-progress.v1",
         client_correlation_id: request.clientCorrelationId,
         expected_session_revision: request.expectedSessionRevision,
         attachment_refs: request.attachmentRefs ?? [],

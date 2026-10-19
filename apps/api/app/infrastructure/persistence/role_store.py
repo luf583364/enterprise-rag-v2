@@ -20,6 +20,7 @@ from app.domain.authorization.roles import (
     ResolvedRoleAuthorization,
     Role,
     RoleCapability,
+    RoleLifecycleOperation,
     RoleStatus,
     RoleType,
     UserRoleAssignment,
@@ -89,6 +90,8 @@ class RoleStore:
                 .where(
                     UserRoleAssignmentRow.user_id == user_id,
                     RoleRow.status == RoleStatus.ACTIVE.value,
+                    RoleRow.archived_at.is_(None),
+                    RoleRow.deleted_at.is_(None),
                     *_assignment_effective_filters(timestamp),
                 )
                 .order_by(RoleRow.role_key)
@@ -108,6 +111,8 @@ class RoleStore:
                 select(RoleRow).where(
                     RoleRow.role_key == normalized,
                     RoleRow.status == RoleStatus.ACTIVE.value,
+                    RoleRow.archived_at.is_(None),
+                    RoleRow.deleted_at.is_(None),
                 )
             )
             if row is None:
@@ -121,18 +126,22 @@ class RoleStore:
 
     def list_roles(self) -> tuple[Role, ...]:
         with self._sessions() as session:
-            rows = session.scalars(select(RoleRow).order_by(RoleRow.role_key)).all()
+            rows = session.scalars(
+                select(RoleRow).where(RoleRow.deleted_at.is_(None)).order_by(RoleRow.role_key)
+            ).all()
             return tuple(_role(row) for row in rows)
 
     def get_role(self, role_id: str) -> Role | None:
         with self._sessions() as session:
             row = session.get(RoleRow, role_id)
-            return _role(row) if row is not None else None
+            return _role(row) if row is not None and row.deleted_at is None else None
 
     def get_role_by_key(self, role_key: str) -> Role | None:
         with self._sessions() as session:
             row = session.scalar(
-                select(RoleRow).where(RoleRow.role_key == _normalized_key(role_key))
+                select(RoleRow).where(
+                    RoleRow.role_key == _normalized_key(role_key), RoleRow.deleted_at.is_(None)
+                )
             )
             return _role(row) if row is not None else None
 
@@ -342,6 +351,81 @@ class RoleStore:
             result = _role(row)
         return result
 
+    def change_role_lifecycle(
+        self,
+        *,
+        role_id: str,
+        operation: RoleLifecycleOperation,
+        expected_version: int,
+        actor_user_id: str,
+        reason: str,
+        confirm_key: str | None = None,
+        now: datetime | None = None,
+    ) -> Role:
+        timestamp = _utc(now)
+        if operation not in {"archive", "restore", "delete"}:
+            raise ValueError("unknown role lifecycle operation")
+        with self._serialized_write() as session:
+            actor = self._required_user(session, actor_user_id, actor=True)
+            row = self._required_role(
+                session, role_id, expected_version=expected_version, allow_archived=True
+            )
+            if row.role_type != RoleType.CUSTOM.value or row.protected:
+                raise RoleStoreConflict("ROLE_PROTECTED", "内置或受保护角色不能归档、恢复或删除。")
+            if row.status != RoleStatus.DISABLED.value:
+                raise RoleStoreConflict("ROLE_MUST_BE_DISABLED", "请先停用角色，再归档。")
+            if operation == "archive":
+                if row.archived_at is not None:
+                    raise RoleStoreConflict("ROLE_ALREADY_ARCHIVED", "角色已归档。")
+                row.archived_at = timestamp
+            else:
+                if row.archived_at is None:
+                    raise RoleStoreConflict("ROLE_NOT_ARCHIVED", "请先将角色归档。")
+                if operation == "restore":
+                    row.archived_at = None
+                else:
+                    if confirm_key != row.role_key:
+                        raise RoleStoreConflict(
+                            "ROLE_DELETE_CONFIRMATION_REQUIRED", "请输入完整角色 key 确认删除。"
+                        )
+                    if session.scalar(
+                        select(UserRoleAssignmentRow.assignment_id)
+                        .where(UserRoleAssignmentRow.role_id == role_id)
+                        .limit(1)
+                    ):
+                        raise RoleStoreConflict(
+                            "ROLE_HAS_MEMBERS", "请先撤销全部成员的角色分配，再删除。"
+                        )
+                    row.deleted_at = timestamp
+            row.version += 1
+            row.updated_by = actor_user_id
+            row.updated_at = timestamp
+            revision = self.increment_revision_in_session(
+                session, actor_user_id=actor_user_id, reason=reason, now=timestamp
+            )
+            self._add_activity_in_session(
+                session,
+                target=actor,
+                actor_user_id=actor_user_id,
+                action={
+                    "archive": "ROLE_ARCHIVED",
+                    "restore": "ROLE_RESTORED",
+                    "delete": "ROLE_DELETED",
+                }[operation],
+                reason=_required_reason(reason),
+                metadata={
+                    "role_id": row.role_id,
+                    "role_key": row.role_key,
+                    "role_name": row.name,
+                    "role_version": row.version,
+                    "authorization_revision": revision,
+                    "archived_at": row.archived_at.isoformat() if row.archived_at else None,
+                    "deleted_at": row.deleted_at.isoformat() if row.deleted_at else None,
+                },
+                now=timestamp,
+            )
+            return _role(row)
+
     def replace_role_capabilities(
         self,
         *,
@@ -511,6 +595,7 @@ class RoleStore:
                 session,
                 row.role_id,
                 expected_version=expected_role_version,
+                allow_archived=True,
             )
             removed = self.revoke_assignment_in_session(session, assignment_id)
             self.project_builtin_role_in_session(session, user_id=row.user_id, now=timestamp)
@@ -787,6 +872,7 @@ class RoleStore:
         reason: str,
         now: datetime | None = None,
     ) -> UserRoleAssignment:
+        self._required_role(session, role_id)
         start, end = _assignment_window(valid_from, valid_until)
         existing = session.scalar(
             select(UserRoleAssignmentRow).where(
@@ -1072,12 +1158,13 @@ class RoleStore:
         role_id: str,
         *,
         expected_version: int | None = None,
+        allow_archived: bool = False,
     ) -> RoleRow:
         statement = select(RoleRow).where(RoleRow.role_id == role_id)
         if session.get_bind().dialect.name != "sqlite":
             statement = statement.with_for_update()
         row = session.scalar(statement)
-        if row is None:
+        if row is None or row.deleted_at is not None:
             raise RoleStoreConflict("ROLE_NOT_FOUND", "role not found")
         if expected_version is not None and int(row.version) != int(expected_version):
             raise RoleStoreConflict(
@@ -1085,6 +1172,8 @@ class RoleStore:
                 "role version does not match",
                 current_version=int(row.version),
             )
+        if row.archived_at is not None and not allow_archived:
+            raise RoleStoreConflict("ROLE_ARCHIVED", "角色已归档，请先恢复；恢复后仍需手动启用。")
         return row
 
     def _required_user(self, session: Session, user_id: str, *, actor: bool = False) -> UserRow:
@@ -1193,6 +1282,8 @@ def _role(row: RoleRow) -> Role:
         created_by=row.created_by,
         created_at=row.created_at,
         updated_at=row.updated_at,
+        archived_at=row.archived_at,
+        deleted_at=row.deleted_at,
     )
 
 

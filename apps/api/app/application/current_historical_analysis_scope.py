@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
+
 from app.application.effective_capability_service import (
     AuthorizationContext,
     EffectiveCapabilityService,
@@ -11,6 +13,8 @@ from app.application.historical_analysis_access import (
     HistoricalAnalysisAccessService,
 )
 from app.domain.agent_run.versioned_refs import VersionedArtifactRefV1
+from app.domain.agent_run.governed_analytics_query_spec import GovernedAnalyticsQuerySpecV2
+from app.domain.db.catalog import LF_SALES_SOURCE_ID, P0_SALES_DEFAULT_METRIC_IDS
 from app.domain.identity.models import UserStatus
 from app.domain.query_routing.query_envelope import AnalysisOutputArtifactRefV2, QueryEnvelopeV2
 from app.domain.query_routing.route_plan import REPORT_REQUEST_GOAL_TYPE
@@ -33,10 +37,18 @@ class CurrentHistoricalAnalysisScopeRevalidator:
         identities: IdentityStore,
         capabilities: EffectiveCapabilityService,
         registry_provider: ScopeRegistryProvider,
+        query_access_guard: Callable[
+            [AuthorizationContext, HistoricalAnalysisArtifactV1, str], None
+        ]
+        | None = None,
     ) -> None:
         self._identities = identities
         self._capabilities = capabilities
         self._registries = registry_provider
+        self._query_access_guard = query_access_guard
+
+    def attach_query_access_guard(self, guard) -> None:
+        self._query_access_guard = guard
 
     def is_currently_authorized(
         self,
@@ -67,6 +79,8 @@ class CurrentHistoricalAnalysisScopeRevalidator:
             identity_version="identity.v1",
             primary_department_id=user.primary_department_id,
         )
+        if self._query_access_guard is not None:
+            self._query_access_guard(current, artifact, action)
         return self._intersects_current(
             artifact,
             context=context,
@@ -106,6 +120,8 @@ class CurrentHistoricalAnalysisScopeRevalidator:
             identity_version=actor.identity_version,
             primary_department_id=user.primary_department_id,
         )
+        if self._query_access_guard is not None:
+            self._query_access_guard(current, artifact, "report.create")
         return self._intersects_current(
             artifact,
             context=context,
@@ -145,6 +161,22 @@ class CurrentHistoricalAnalysisScopeRevalidator:
         frozen_row_ids = {item.artifact_id for item in frozen.row_policy_refs}
         frozen_field_ids = {item.artifact_id for item in frozen.field_policy_refs}
         return frozen_row_ids <= current_row_refs and frozen_field_ids <= current_field_refs
+
+
+def historical_sales_query_rule_ids(artifact: HistoricalAnalysisArtifactV1) -> tuple[str, ...]:
+    snapshot = artifact.analysis_output.verified_snapshot
+    specs = snapshot.analysis_input.evidence.query_specs if snapshot is not None else ()
+    sales_specs = tuple(
+        spec
+        for spec in specs
+        if isinstance(spec, GovernedAnalyticsQuerySpecV2) and spec.source_id == LF_SALES_SOURCE_ID
+    )
+    if not sales_specs and LF_SALES_SOURCE_ID not in artifact.frozen_scope.source_ids:
+        return ()
+    metric_ids = {metric_id for spec in sales_specs for metric_id in spec.metric_ids}
+    if not metric_ids or not metric_ids.issubset(P0_SALES_DEFAULT_METRIC_IDS):
+        raise ValueError("HISTORICAL_SALES_RULE_SCOPE_UNAVAILABLE")
+    return tuple(sorted(metric_ids))
 
 
 class HistoricalAnalysisReportArtifactScopeRevalidator:
@@ -214,4 +246,5 @@ def _same_ref(left: VersionedArtifactRefV1, right: VersionedArtifactRefV1) -> bo
 __all__ = [
     "CurrentHistoricalAnalysisScopeRevalidator",
     "HistoricalAnalysisReportArtifactScopeRevalidator",
+    "historical_sales_query_rule_ids",
 ]

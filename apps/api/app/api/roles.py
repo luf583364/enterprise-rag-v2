@@ -15,7 +15,13 @@ from app.application.role_management_service import (
     RoleSummary,
     UserRoleOverview,
 )
-from app.domain.authorization.roles import RoleStatus, UserRoleAssignment
+from app.domain.authorization.roles import (
+    Role,
+    RoleLifecycleOperation,
+    RoleStatus,
+    UserRoleAssignment,
+)
+from app.core.config import get_settings
 from app.infrastructure.persistence.role_store import RoleStoreConflict
 from app.schemas.authorization import (
     AssignRoleRequest,
@@ -24,6 +30,7 @@ from app.schemas.authorization import (
     AuthorizationChangePreviewResponse,
     CapabilityDefinitionResponse,
     CreateRoleRequest,
+    DeleteArchivedRoleRequest,
     RevokeRoleRequest,
     RoleAssignmentResponse,
     RoleCapabilitiesResponse,
@@ -67,11 +74,20 @@ def list_capabilities(
 
 @router.get("/roles", response_model=RoleListResponse)
 def list_roles(
+    archived: bool = False,
     principal: AuthorizationContext = Depends(require_role_control),
     service: RoleManagementService = Depends(get_role_management_service),
 ) -> RoleListResponse:
+    enabled = get_settings().flags.role_archive_v1
+    if archived:
+        _require_role_archive()
     return RoleListResponse(
-        items=[_role_response(item) for item in service.list_roles(actor=principal)]
+        items=[
+            _role_response(item)
+            for item in service.list_roles(actor=principal)
+            if bool(item.role.archived_at) == archived
+        ],
+        archive_enabled=enabled,
     )
 
 
@@ -158,6 +174,67 @@ def deactivate_role(
         principal=principal,
         service=service,
     )
+
+
+def _require_role_archive() -> None:
+    if not get_settings().flags.role_archive_v1:
+        raise HTTPException(
+            status_code=404,
+            detail={"code": "ROLE_ARCHIVE_DISABLED", "message": "角色归档功能未开启。"},
+        )
+
+
+@router.post("/roles/{role_id}/archive", response_model=RoleResponse)
+def archive_role(
+    role_id: str,
+    payload: RoleStatusChangeRequest,
+    principal: AuthorizationContext = Depends(require_role_control),
+    service: RoleManagementService = Depends(get_role_management_service),
+) -> RoleResponse:
+    _change_role_lifecycle(role_id, "archive", payload, principal, service)
+    return _role_response(service.get_role(actor=principal, role_id=role_id))
+
+
+@router.post("/roles/{role_id}/restore", response_model=RoleResponse)
+def restore_role(
+    role_id: str,
+    payload: RoleStatusChangeRequest,
+    principal: AuthorizationContext = Depends(require_role_control),
+    service: RoleManagementService = Depends(get_role_management_service),
+) -> RoleResponse:
+    _change_role_lifecycle(role_id, "restore", payload, principal, service)
+    return _role_response(service.get_role(actor=principal, role_id=role_id))
+
+
+@router.delete("/roles/{role_id}", status_code=204)
+def delete_archived_role(
+    role_id: str,
+    payload: DeleteArchivedRoleRequest,
+    principal: AuthorizationContext = Depends(require_role_control),
+    service: RoleManagementService = Depends(get_role_management_service),
+) -> None:
+    _change_role_lifecycle(role_id, "delete", payload, principal, service)
+
+
+def _change_role_lifecycle(
+    role_id: str,
+    operation: RoleLifecycleOperation,
+    payload: RoleStatusChangeRequest | DeleteArchivedRoleRequest,
+    principal: AuthorizationContext,
+    service: RoleManagementService,
+) -> Role:
+    _require_role_archive()
+    try:
+        return service.change_role_lifecycle(
+            actor=principal,
+            role_id=role_id,
+            operation=operation,
+            expected_version=payload.expected_version,
+            reason=payload.reason,
+            confirm_key=getattr(payload, "confirm_key", None),
+        )
+    except RoleStoreConflict as exc:
+        raise _role_error(exc) from None
 
 
 @router.get("/roles/{role_id}/capabilities", response_model=RoleCapabilitiesResponse)
@@ -385,6 +462,7 @@ def _role_response(value: RoleSummary) -> RoleResponse:
         value.role,
         capability_count=value.capability_count,
         member_count=value.member_count,
+        archive_enabled=get_settings().flags.role_archive_v1,
     )
 
 

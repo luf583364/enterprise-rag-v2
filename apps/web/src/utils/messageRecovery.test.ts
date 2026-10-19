@@ -1,7 +1,17 @@
 import { describe, expect, it } from "vitest";
-import { messageRecovery } from "./messageRecovery";
+import { CLIENT_STREAM_STOPPED, messageRecovery } from "./messageRecovery";
 
 describe("published outcome recovery guidance", () => {
+  it.each([CLIENT_STREAM_STOPPED, "stream_incomplete", "RETRIEVAL_TIMEOUT",
+    "RETRIEVAL_BACKEND_UNAVAILABLE", "SEMANTIC_REPLY_UNAVAILABLE", "QUERY_HISTORY_SELECTION_UNAVAILABLE"])(
+    "provides an outcome-specific next step for %s without inferring a business condition", code => {
+      const result = messageRecovery("failed", [code]);
+      expect(result).not.toEqual(messageRecovery("failed"));
+      expect(result.title.length).toBeGreaterThan(0);
+      expect(result.hint.length).toBeGreaterThan(0);
+      expect(result.hint).not.toContain("请补充订单号");
+    },
+  );
   it.each([
     ["RECORD_ORDER_DATE_FIELD_MISSING", "资料缺少订单/销售日期", "交期和文件名日期不能代替"],
     ["RECORD_ORDER_DATE_FIELD_AMBIGUOUS", "资料的业务日期口径不明确", "确认"],

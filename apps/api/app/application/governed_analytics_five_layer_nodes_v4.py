@@ -261,8 +261,9 @@ class GovernedAnalyticsEvidenceNodeV4:
 class GovernedAnalyticsAnalysisNodeV4:
     node_id = "analysis"
 
-    def __init__(self, *, coordinator: GovernedSalesAnalysisCoordinator) -> None:
+    def __init__(self, *, coordinator: GovernedSalesAnalysisCoordinator, monthly_summary_enabled: bool = False) -> None:
         self._coordinator = coordinator
+        self._monthly_summary_enabled = monthly_summary_enabled
 
     async def run(self, state, artifacts, *, cancellation) -> AgentRunStatePatchV4:
         del cancellation
@@ -282,7 +283,8 @@ class GovernedAnalyticsAnalysisNodeV4:
             artifacts, state.analysis_input_ref, ANALYSIS_INPUT_ARTIFACT_KIND, AnalysisInputV2
         )
         produced_at = max(state.updated_at, analysis_input.handoff_at)
-        output = self._coordinator.analyze(analysis_input, produced_at=produced_at)
+        summary = self._monthly_summary_enabled and state.query_envelope_ref.artifact_schema_version == "structured-data-query-envelope.v1"
+        output = self._coordinator.analyze(analysis_input, produced_at=produced_at, **({"monthly_summary": True} if summary else {}))
         output_ref = artifacts.put(ANALYSIS_OUTPUT_ARTIFACT_KIND, output)
         _require_ref(output_ref, _base_ref(output.to_ref()), "Analysis output")
         if output.outcome in {"not_ready", "refused"}:

@@ -73,7 +73,12 @@ _ENABLED_FLAGS = (
     "skill_catalog_v1",
     "chat_skill_shortcuts_v1",
     "sales_logistics_analytics_v1",
+    "controlled_data_api_v1",
+    "sales_bi_summary_v1",
+    "data_query_rule_access_v1",
+    "role_archive_v1",
     "governed_standard_reports_v1",
+    "sales_report_interaction_v1",
     "governed_report_schedules_v1",
     "governed_report_narratives_v1",
     "analysis_directive_v1",
@@ -110,6 +115,7 @@ _ENABLED_FLAGS = (
     "skill_multi_kb_retrieval_v1",
     "skill_knowledge_selected_scope_v1",
     "delivery_view_sse_v1",
+    "execution_progress_sse_v1",
 )
 _SURFACE_DIRECTORIES: list[TemporaryDirectory] = []
 

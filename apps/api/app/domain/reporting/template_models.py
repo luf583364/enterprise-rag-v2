@@ -24,7 +24,7 @@ SALES_ANALYSIS_V1 = ReportTemplateDefinition(
     # this version so existing artifacts are never silently reused after the
     # management-report cover, optional verified narrative blocks, and the
     # appendix-only governance presentation.
-    template_version="2.6.1",
+    template_version="2.7.0",
     supported_report_types=(
         "sales_summary",
         "analysis_result",
@@ -46,7 +46,7 @@ SALES_ANALYSIS_V1 = ReportTemplateDefinition(
 
 LOGISTICS_OPERATIONS_V1 = ReportTemplateDefinition(
     template_id="logistics_operations_v1",
-    template_version="1.0.1",
+    template_version="1.1.0",
     supported_report_types=("logistics_standard_v1",),
     page_size="A4",
     orientation="portrait",

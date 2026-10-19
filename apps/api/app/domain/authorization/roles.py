@@ -5,6 +5,9 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from enum import Enum
+from typing import Literal
+
+RoleLifecycleOperation = Literal["archive", "restore", "delete"]
 
 
 class RoleType(str, Enum):
@@ -30,6 +33,8 @@ class Role:
     created_by: str
     created_at: datetime
     updated_at: datetime
+    archived_at: datetime | None = None
+    deleted_at: datetime | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -73,7 +78,12 @@ def assignment_is_effective(
     """Return the formal, fail-closed assignment validity decision."""
 
     status_value = getattr(user_status, "value", user_status)
-    if str(status_value) != "ACTIVE" or role.status is not RoleStatus.ACTIVE:
+    if (
+        str(status_value) != "ACTIVE"
+        or role.status is not RoleStatus.ACTIVE
+        or role.archived_at is not None
+        or role.deleted_at is not None
+    ):
         return False
     current = _utc(now)
     if assignment.valid_from is not None and current < _utc(assignment.valid_from):

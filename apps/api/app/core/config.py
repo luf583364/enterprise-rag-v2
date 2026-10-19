@@ -161,10 +161,20 @@ class FeatureFlags(BaseSettings):
     # enforcement, Evidence verification and the five-layer runtime. Off
     # preserves the existing SQLite/legacy business compatibility paths.
     sales_logistics_analytics_v1: bool = False
+    # Shared typed LF query ingress; the existing five-layer execution stays authoritative.
+    controlled_data_api_v1: bool = False
+    # BI 月度描述统计；只消费结构化查询的已验证证据，关闭恢复原期间合计。
+    sales_bi_summary_v1: bool = False
+    # Canonical per-rule grants and lifecycle; never bypasses source or field controls.
+    data_query_rule_access_v1: bool = False
+    # 自定义角色归档/恢复/归档内删除；仅角色控制面，不放宽平台管理权限或审计。
+    role_archive_v1: bool = False
     # Phase 1 销售日报、周报、月报与临时报表 V4 写入入口；依赖可信路由、
     # ScopeGrant、RoutePlan、销售分析和 DeliveryView，只读取已授权业务证据；
     # 关闭后恢复固定销售月报 V3 写入与旧报表只读路径。
     governed_standard_reports_v1: bool = False
+    # Versioned sales periods and verified-summary/report interaction.
+    sales_report_interaction_v1: bool = False
     # Phase 3 独立物流日报、周报、月报入口；依赖已批准的精确物流 SourceBinding、
     # 1900 日期策略、只读执行和标准报表五层闭包；只读授权物流聚合字段；关闭后拒绝
     # logistics_standard_v1 报表且不影响销售报表。Owner 口径未批准前必须保持 false。
@@ -533,6 +543,7 @@ class FeatureFlags(BaseSettings):
             self.skill_fixed_e0_chat_primary_v1
             or self.chat_attachment_full_text_analysis_v1
             or self.chat_attachment_targeted_retrieval_v1
+            or self.sales_logistics_analytics_v1
         ):
             raise ValueError("FF_V2_EXECUTION_PROGRESS_SSE_V1 requires a governed chat primary")
         if self.multi_goal_route_entry_v1:
@@ -677,6 +688,8 @@ class FeatureFlags(BaseSettings):
                 raise ValueError(
                     "FF_V2_GOVERNED_STANDARD_REPORTS_V1=true requires " + ",".join(missing)
                 )
+        if self.sales_report_interaction_v1 and not (self.governed_standard_reports_v1 and self.execution_progress_sse_v1 and self.delivery_view_sse_v1):
+            raise ValueError("FF_V2_SALES_REPORT_INTERACTION_V1 requires governed_standard_reports_v1, execution_progress_sse_v1 and delivery_view_sse_v1")
         if self.governed_report_schedules_v1 and not self.governed_standard_reports_v1:
             raise ValueError(
                 "FF_V2_GOVERNED_REPORT_SCHEDULES_V1=true requires "
@@ -690,6 +703,25 @@ class FeatureFlags(BaseSettings):
                 "FF_V2_GOVERNED_STANDARD_REPORTS_V1=true and "
                 "FF_V2_SALES_LOGISTICS_ANALYTICS_V1=true"
             )
+        if self.data_query_rule_access_v1 and not self.enterprise_resource_authorization_v1:
+            raise ValueError(
+                "FF_V2_DATA_QUERY_RULE_ACCESS_V1 requires enterprise resource authorization"
+            )
+        if self.controlled_data_api_v1 and not (
+            self.data_query_rule_access_v1
+            and self.sales_logistics_analytics_v1
+            and self.query_envelope_v1
+            and self.route_plan_v1
+            and self.authorized_scope_grant
+            and self.analysis_directive_v1
+            and self.delivery_view_model_v1
+            and self.resource_authorization_runtime_mode == "enforce"
+        ):
+            raise ValueError(
+                "FF_V2_CONTROLLED_DATA_API_V1 requires rule access, LF analytics, QueryEnvelope, RoutePlan, ScopeGrant, Analysis, Delivery and enforce authorization"
+            )
+        if self.sales_bi_summary_v1 and not self.controlled_data_api_v1:
+            raise ValueError("FF_V2_SALES_BI_SUMMARY_V1 requires controlled data API")
         return self
 
 

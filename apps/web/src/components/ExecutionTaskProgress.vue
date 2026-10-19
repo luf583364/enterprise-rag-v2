@@ -7,8 +7,8 @@ import ThinkingOrb from "@/components/ThinkingOrb.vue";
 const props = defineProps<{ progress: ExecutionTaskProgressV2; interrupted?: boolean; awaitingInput?: boolean; activity?: OrbState; compact?: boolean }>();
 const isRunning = computed(() => props.progress.status === "running" && !props.interrupted && !props.awaitingInput);
 const phases = {
-  planning: "正在准备执行计划", execution: "正在处理资料", evidence: "正在核对资料与来源",
-  analysis: "正在分析并核验结论", delivery: "正在整理回答",
+  planning: "正在确认任务", execution: "正在处理资料", evidence: "正在核对资料与来源",
+  analysis: "正在分析资料", delivery: "正在整理回答",
 };
 const statuses = {
   pending: "待处理", running: "处理中", completed: "处理完成",

@@ -9,7 +9,7 @@ import type {
 } from "@/types/chatAttachments";
 import { UPLOAD_FILE_ACCEPT } from "@/utils/uploadFileValidation";
 import { chatAttachmentStageLabel } from "@/utils/chatAttachmentJobPresentation";
-import { Cloud, CornerDownRight, Globe, LockKeyhole, Pencil, Plus, Trash2 } from "@lucide/vue";
+import { Cloud, CornerDownRight, Globe, LockKeyhole, Pencil, Plus, Square, Trash2 } from "@lucide/vue";
 import { networkReason } from "@/api/networkPolicy";
 import type { AnswerMethod, AnswerMethodAvailabilityV1, AnswerModelOptionV1 } from "@shared/networkPolicy";
 import type { ChatSkillShortcutV1 } from "@shared/chatSkillShortcuts";
@@ -25,6 +25,8 @@ const props = withDefaults(
     identityRevision?: number;
     disabled?: boolean;
     busy?: boolean;
+    canStop?: boolean;
+    continuingTask?: boolean;
     queueEnabled?: boolean;
     queuedMessages?: QueuedDialogueMessage[];
     placeholder?: string;
@@ -49,10 +51,12 @@ const props = withDefaults(
     identityRevision: 0,
     disabled: false,
     busy: false,
+    canStop: false,
+    continuingTask: false,
     queueEnabled: false,
     queuedMessages: () => [],
     placeholder: "输入订单号、销售指标或其他业务问题...",
-    hint: "问题会交给理解大脑统一分析。",
+    hint: "可以直接提问、补充条件或更正要求。",
     attachments: () => [],
     networkVisible: false,
     answerMethod: null,
@@ -72,6 +76,8 @@ const props = withDefaults(
 const emit = defineEmits<{
   "update:modelValue": [value: string];
   sendMessage: [payload: DialogueSubmitPayload];
+  stop: [];
+  cancelTask: [];
   filesSelected: [files: File[]];
   removeAttachment: [attachmentId: string];
   retryAttachment: [attachmentId: string];
@@ -230,7 +236,7 @@ function submit(): void {
   const message =
     props.modelValue.trim() ||
     "请分析我上传的文件。请先给出结论，再按文件概览、核心发现和行动建议清晰排版。";
-  if (props.queueEnabled && (props.busy || props.queuedMessages.length) && !props.attachments.length) {
+  if (props.queueEnabled && (props.busy || (props.queuedMessages.length && !props.continuingTask)) && !props.attachments.length) {
     emit("queueMessage", message);
   } else {
     emit("sendMessage", {
@@ -333,7 +339,12 @@ function fileType(name: string): string {
 
 <template>
   <footer class="dialogue-composer">
+    <div v-if="continuingTask" class="composer-continuation" role="status">
+      <span>继续当前问题<span class="continuation-hint"> · 已确认条件保留</span></span>
+      <button type="button" aria-label="取消当前任务" :disabled="disabled || busy" @click="emit('cancelTask')">取消当前任务</button>
+    </div>
     <section v-if="queuedMessages.length" class="queued-messages" aria-label="待发送提问">
+      <p class="queue-caption">{{ queuedMessages.length }} 条待发送<span v-if="continuingTask"> · 补充或取消当前问题后可发送</span><span v-else-if="busy"> · 当前回答结束后发送</span></p>
       <article v-for="(item, index) in queuedMessages" :key="item.id" class="queued-message">
         <CornerDownRight class="queued-message-icon" :size="16" aria-hidden="true" />
         <div class="queued-message-content">
@@ -348,7 +359,7 @@ function fileType(name: string): string {
         <div class="queued-message-actions">
           <button v-if="item.editing" type="button" :disabled="!item.content.trim()" @click="emit('saveQueuedMessage', item.id)">保存</button>
           <button v-else type="button" :aria-label="`编辑待发送提问 ${index + 1}`" title="编辑" @click="emit('editQueuedMessage', item.id)"><Pencil :size="15" /></button>
-          <button v-if="index === 0 && item.error && !item.editing" type="button" :disabled="busy || disabled" @click="emit('resumeQueuedMessages')">发送</button>
+          <button v-if="index === 0 && item.error && !item.editing" type="button" :disabled="busy || disabled || continuingTask" @click="emit('resumeQueuedMessages')">发送</button>
           <button type="button" :aria-label="`删除待发送提问 ${index + 1}`" title="删除" @click="emit('deleteQueuedMessage', item.id)"><Trash2 :size="15" /></button>
         </div>
       </article>
@@ -527,6 +538,10 @@ function fileType(name: string): string {
             :fallback-label="fallbackModelLabel" :disabled="networkBusy || disabled || busy"
             :can-configure="canConfigureModels" @update:model-value="emit('answerModel', $event)"
           />
+          <button v-if="canStop" class="stop-btn" type="button" aria-label="停止回答"
+            title="停止本次回答，保留已显示内容和待发送提问" @click="emit('stop')">
+            <Square :size="13" aria-hidden="true" />停止
+          </button>
           <button
             class="send-btn"
             type="submit"
@@ -554,6 +569,15 @@ function fileType(name: string): string {
   background: transparent;
   padding: 14px var(--workspace-pad-x) 30px;
 }
+.composer-continuation { display: flex; align-items: center; justify-content: space-between; gap: 16px; width: min(100%, var(--chat-content-width, 1080px)); box-sizing: border-box; margin: 0 auto 8px; color: var(--c-text); font-size: var(--text-label); }
+.continuation-hint,.queue-caption { color: var(--c-text-sub); }
+.queue-caption { margin: 0; font-size: var(--text-label); }
+.composer-continuation button { border: 0; padding: 4px 0; background: transparent; color: var(--c-text-sub); font: inherit; cursor: pointer; }
+.composer-continuation button:disabled { opacity: .5; cursor: not-allowed; }
+.stop-btn { display: inline-flex; align-items: center; gap: 6px; min-height: 34px; padding: 6px 10px; border: 1px solid var(--c-border); border-radius: 7px; background: var(--c-surface); color: var(--c-text); font: inherit; font-size: var(--text-label); cursor: pointer; }
+.stop-btn:hover { background: var(--c-surface-2); }
+.stop-btn:active { background: var(--c-surface-hover); }
+.stop-btn:focus-visible,.composer-continuation button:focus-visible { outline: var(--focus-outline); outline-offset: 3px; }
 
 .attachment-thumbnail { display: block; width: 112px; height: 112px; box-sizing: border-box; object-fit: contain; border: 1px solid var(--c-border); border-radius: 12px; background: var(--c-surface-soft); }
 

@@ -39,6 +39,7 @@ from app.domain.agent_run.execution_plan import (
 from app.domain.agent_run.execution_result_v2 import (
     AnalyticsDataViewPayloadV1,
     AnalyticsObservationV1,
+    AnalyticsReportWindowV2,
     ExecutionResultBatchV2,
     ToolResultEnvelopeV2,
 )
@@ -77,6 +78,8 @@ _STANDARD_SALES_METRIC_IDS = (
 _OPTIONAL_REPORT_REASON = {
     "trend": "REPORT_SECTION_TREND_OMITTED_MISSING_EVIDENCE",
     "year_over_year": "REPORT_SECTION_YEAR_OVER_YEAR_OMITTED_MISSING_EVIDENCE",
+    "previous_period": "REPORT_SECTION_PREVIOUS_PERIOD_OMITTED_MISSING_EVIDENCE",
+    "auxiliary": "REPORT_SECTION_ACTUAL_PAYABLE_OMITTED_MISSING_EVIDENCE",
 }
 
 GovernedEvidenceExecutionInput = (
@@ -96,7 +99,7 @@ class GovernedSalesEvidencePipelineResult:
 
 @dataclass(frozen=True, slots=True)
 class GovernedSalesOmittedSection:
-    section_id: Literal["trend", "year_over_year"]
+    section_id: Literal["trend", "year_over_year", "previous_period", "auxiliary"]
     reason_code: str
 
 
@@ -167,9 +170,20 @@ def build_governed_standard_evidence_pipelines(
     input_by_node = dict(zip(node_ids, inputs, strict=True))
     first_window = inputs[0].report_window
     assert first_window is not None
+    is_v2 = isinstance(first_window, AnalyticsReportWindowV2)
     optional_roles = (
         ("trend", "year_over_year") if first_window.period_type == "month" else ("trend",)
     )
+    if is_v2:
+        optional_roles = ("trend",) + (
+            ()
+            if first_window.comparison == "none"
+            else (
+                "year_over_year"
+                if first_window.comparison == "year_over_year"
+                else "previous_period",
+            )
+        )
     present_roles = {
         item.report_window.window_role for item in inputs if item.report_window is not None
     }
@@ -189,6 +203,19 @@ def build_governed_standard_evidence_pipelines(
         for role in optional_roles
         if role in omitted_roles
     )
+    active_metric_ids = core_metric_ids
+    if is_v2 and any(
+        item.query_spec.metric_ids == ("sales_actual_payable_total",)
+        and envelope_by_node[node_id].status != "ok"
+        for node_id, item in input_by_node.items()
+    ):
+        active_metric_ids = tuple(
+            metric for metric in core_metric_ids if metric != "sales_actual_payable_total"
+        )
+        omitted = (
+            *omitted,
+            GovernedSalesOmittedSection("auxiliary", _OPTIONAL_REPORT_REASON["auxiliary"]),
+        )
     metric_results = tuple(
         _build_standard_metric_evidence(
             pipeline_id=f"{pipeline_id}:{metric_id}",
@@ -202,7 +229,7 @@ def build_governed_standard_evidence_pipelines(
             budget=budget,
             coordinated_at=coordinated_at,
         )
-        for metric_id in core_metric_ids
+        for metric_id in active_metric_ids
     )
     return GovernedStandardSalesEvidenceResult(
         metric_results=metric_results,
@@ -496,7 +523,11 @@ def _validate_standard_report_batch(
         ):
             raise ValueError("standard sales inputs must share one authorized runtime closure")
         slot_metrics.setdefault((window.window_role, window.point_index), set()).add(metric_id)
-    if any(metrics != set(core_metric_ids) for metrics in slot_metrics.values()):
+    is_v2 = isinstance(first_window, AnalyticsReportWindowV2)
+    if any(
+        metrics != ({"sales_amount_total"} if is_v2 and role == "trend" else set(core_metric_ids))
+        for (role, _), metrics in slot_metrics.items()
+    ):
         raise ValueError("every standard report point requires its complete core KPI set")
     for role in {role for role, _ in slot_metrics}:
         role_inputs = tuple(
@@ -526,7 +557,26 @@ def _validate_standard_report_batch(
         envelope = next(item for item in batch.results if item.node_ref.node_id == node.node_id)
         window = execution_input.report_window
         assert window is not None
-        if window.window_role in {"primary", "previous_period"} and envelope.status != "ok":
+        is_v2 = isinstance(window, AnalyticsReportWindowV2)
+        if is_v2 and envelope.status in {"denied", "cancelled", "skipped"}:
+            raise ValueError("standard report control failure cannot degrade into partial Evidence")
+        if (
+            is_v2
+            and envelope.status in {"failed", "timeout"}
+            and (
+                envelope.error is None
+                or envelope.error.code
+                not in {"TOOL_TIMEOUT", "GOVERNED_ANALYTICS_EXECUTION_FAILED"}
+            )
+        ):
+            raise ValueError("unverified report failure cannot degrade into partial Evidence")
+        required = (
+            window.window_role == "primary"
+            and execution_input.query_spec.metric_ids != ("sales_actual_payable_total",)
+            if is_v2
+            else window.window_role in {"primary", "previous_period"}
+        )
+        if required and envelope.status != "ok":
             raise ValueError("standard sales core period Evidence must succeed")
 
 
@@ -564,6 +614,8 @@ def _build_standard_metric_evidence(
     coverages: list[RequirementCoverageV2] = []
     citations: list[EvidenceSafeCitationV2] = []
     omission_codes = tuple(item.reason_code for item in omitted)
+    if isinstance(selected[0][1].report_window, AnalyticsReportWindowV2):
+        omission_codes = (*omission_codes, "REPORT_SECTION_SOURCE_READ_CONSISTENCY_UNPROVEN")
     for selected_index, (node, execution_input, raw_envelope) in enumerate(selected):
         envelope = raw_envelope
         if envelope.status != "ok":

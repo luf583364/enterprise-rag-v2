@@ -150,6 +150,7 @@ def resolve_time_expression(
     reference_date: date,
     compact_same_year_ranges: bool = False,
     relative_periods: bool = False,
+    unscoped_month_year: int | None = None,
 ) -> TimeResolution:
     """Parse only approved deterministic period forms.
 
@@ -324,9 +325,11 @@ def resolve_time_expression(
 
     month = _MONTH_RE.search(normalized)
     if month:
-        if month.group(1) is None:
+        if month.group(1) is None and (
+            unscoped_month_year is None or years or len(list(_MONTH_RE.finditer(normalized))) != 1
+        ):
             return TimeResolution(granularity=granularity, missing_slots=["time_range"])
-        year = int(month.group(1))
+        year = int(month.group(1) or unscoped_month_year)
         raw_month = month.group(2)
         month_number = int(raw_month) if raw_month.isdigit() else _CHINESE_MONTHS[raw_month]
         return TimeResolution(

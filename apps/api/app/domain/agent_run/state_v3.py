@@ -139,11 +139,13 @@ class AgentRunStateV3(ContractModel):
     def _state_is_closed(self) -> "AgentRunStateV3":
         if self.agent_run_id != self.request_ref.agent_run_id:
             raise ValueError("state agent_run_id must match request_ref")
-        _require_schema(
-            self.query_envelope_ref,
-            QUERY_ENVELOPE_SCHEMA_VERSION,
-            "QueryEnvelope",
+        structured_ingress = (
+            self.schema_version == "agent-run-state.v4"
+            and self.query_envelope_ref.artifact_schema_version
+            == "structured-data-query-envelope.v1"
         )
+        if not structured_ingress:
+            _require_schema(self.query_envelope_ref, QUERY_ENVELOPE_SCHEMA_VERSION, "QueryEnvelope")
         if self.query_envelope_ref.artifact_hash != self.request_ref.query_envelope_hash:
             raise ValueError("query envelope ref hash must match request_ref")
         if self.context_packet_ref is not None:

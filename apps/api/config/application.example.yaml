@@ -82,7 +82,7 @@ feature_flags:
   governed_record_lookup_v1: false
   # 订单与知识规则组合；依赖正式数据库、知识语义、目标执行、选库和发布固定，分别限权；关闭则拒绝组合。
   governed_knowledge_record_composite_v1: false
-  # 允许无日期文档内容回答及完整版本归纳/比较并强制提示限制；全文需原全文开关和明确内容用途，不扩大权限，时效请求仍严格审核；关闭并重启恢复日期门禁。
+  # 允许无日期文档内容回答及完整版本归纳/比较并强制提示限制；全文需原全文开关和明确内容用途，不扩大数据权限，时效请求仍严格审核；关闭并重启恢复日期门禁。
   knowledge_undated_content_v1: false
   # 普通知识主题依据已授权发布文档原文匹配后逐项核验；依赖知识执行链，不扩展数据和实体权限，关闭恢复人工主题审核。
   knowledge_content_topic_match_v1: false
@@ -140,8 +140,18 @@ feature_flags:
   db: false
   # 销售物流五层受治理分析；依赖 QuerySpec、ScopeGrant、真实 DataProfile/SourceBinding、Oracle 只读执行与 Evidence/Delivery；安全模板默认关闭，关闭后保留 SQLite/Legacy 兼容路径且不跨 Profile 回退。
   sales_logistics_analytics_v1: false
+  # 共享销售API；依赖规则权限、LF只读源及enforce；仅授权聚合，关闭拒绝新入口。
+  controlled_data_api_v1: false
+  # BI 月度描述统计；依赖受控查询，只消费本次授权证据；关闭恢复原合计。仅审计镜像。
+  sales_bi_summary_v1: false
+  # 规则授权、启停和明确单指标 V2 适配；依赖企业授权、迁移与 LF 链；关闭管理及新适配，既有收紧保留。
+  data_query_rule_access_v1: false
+  # 角色归档/恢复/归档内删除；依赖0056与平台管理权限，不扩大数据权限；关闭不恢复旧授权，需同步.env并重启。
+  role_archive_v1: false
   # Phase 1 销售日报、周报、月报与临时报表 V4 写入安全模板；依赖 QueryEnvelope、GoalRouting、ScopeGrant、RoutePlan、销售分析和 DeliveryView，只使用已授权业务证据；关闭并重启后恢复固定销售月报 V3 与旧报表只读路径，真实开关来自根 .env。
   governed_standard_reports_v1: false
+  # 销售对话报表交付：依赖受管标准报表、任务进度与交付SSE、原授权与证据分析核验；仅原受权来源，关闭回退V1期间与交付路径。
+  sales_report_interaction_v1: false
   # Phase 3 独立物流日报、周报、月报；依赖 Owner 批准的精确 SourceBinding、1900 日期策略、Oracle 只读执行和标准报表五层闭包，只访问授权物流聚合字段；关闭后拒绝 logistics_standard_v1 且不影响销售报表，安全默认关闭。
   governed_logistics_reports_v1: false
   # Phase 2 报表计划、运行和站内投递控制面；依赖受治理标准报表 V1 与已授权 Owner/组织/部门/收件人范围，不直接读取业务表；关闭并重启后停止新调度并保留历史只读，真实开关来自根 .env。

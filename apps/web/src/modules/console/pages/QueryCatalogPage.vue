@@ -6,6 +6,7 @@ import type { PageState, QueryCatalogEntry } from "@/modules/console/api/types";
 import ConsolePageHeader from "@/modules/console/components/ConsolePageHeader.vue";
 import ConsoleRefreshButton from "@/modules/console/components/ConsoleRefreshButton.vue";
 import StatusBadge from "@/modules/console/components/StatusBadge.vue";
+import DataQueryRulesPanel from "@/modules/console/components/DataQueryRulesPanel.vue";
 
 const entries = ref<QueryCatalogEntry[]>([]);
 const pageState = ref<PageState>("loading");
@@ -36,10 +37,12 @@ async function loadPage(): Promise<void> {
       subtitle="受管查询白名单：意图识别命中后只能选用这里已审核的查询，参数由槽位绑定，不接受自由拼接的 SQL。"
     >
       <template #actions>
-        <StatusBadge tone="info">只读</StatusBadge>
+        <StatusBadge tone="info">已发布查询</StatusBadge>
         <ConsoleRefreshButton :loading="pageState === 'loading'" @refresh="loadPage" />
       </template>
     </ConsolePageHeader>
+
+    <DataQueryRulesPanel />
 
     <section v-if="pageState === 'loading'" class="state-panel">加载 Query Catalog...</section>
     <section v-else-if="pageState === 'permission-denied'" class="state-panel">

@@ -265,14 +265,14 @@ export type AccessReviewCategory =
 
 export interface AuthorizationExplainRequest {
   user_id: string;
-  resource_type: "KNOWLEDGE_BASE" | "DATABASE_SOURCE";
+  resource_type: "KNOWLEDGE_BASE" | "DATABASE_SOURCE" | "DATA_QUERY_RULE";
   resource_id: string;
   action: "QUERY";
 }
 
 export interface AuthorizationExplainResponse {
   actor_id: string;
-  resource_type: "KNOWLEDGE_BASE" | "DATABASE_SOURCE";
+  resource_type: "KNOWLEDGE_BASE" | "DATABASE_SOURCE" | "DATA_QUERY_RULE";
   resource_id: string;
   action: "QUERY";
   decision: AuthorizationDecision;
@@ -315,6 +315,16 @@ export interface AuthorizationExplainResponse {
   }>;
   reason_codes: string[];
   evaluated_at: string;
+  data_query_rule?: {
+    rule_id: string;
+    source_id: string;
+    source_authorized: boolean;
+    rule_authorized: boolean;
+    enabled: boolean;
+    ready: boolean;
+    source_ready: boolean;
+    source_sources: AuthorizationExplainResponse["resource_sources"];
+  } | null;
 }
 
 export interface AccessReviewFinding {

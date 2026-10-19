@@ -50,6 +50,7 @@ class SqliteResourceAuthorizationStore:
         canonical_organization_id: str,
         enterprise_resource_authorization_enabled: bool = False,
         database_source_ids: tuple[str, ...] = (),
+        data_query_rule_ids: tuple[str, ...] = (),
     ) -> None:
         organization_id = str(canonical_organization_id or "").strip()
         if not organization_id:
@@ -58,6 +59,7 @@ class SqliteResourceAuthorizationStore:
         self._canonical_organization_id = organization_id
         self._enterprise_enabled = enterprise_resource_authorization_enabled
         self._database_source_ids = frozenset(database_source_ids)
+        self._data_query_rule_ids = frozenset(data_query_rule_ids)
 
     def resolve(
         self,
@@ -74,7 +76,9 @@ class SqliteResourceAuthorizationStore:
                 return ResourceAuthorizationResult(actor_id, revision, (), now)
             resource_types = [ResourceType.KNOWLEDGE_BASE.value]
             if self._enterprise_enabled:
-                resource_types.append(ResourceType.DATABASE_SOURCE.value)
+                resource_types.extend(
+                    (ResourceType.DATABASE_SOURCE.value, ResourceType.DATA_QUERY_RULE.value)
+                )
 
             all_memberships = session.scalars(
                 select(UserDepartmentMembershipRow).where(
@@ -157,10 +161,19 @@ class SqliteResourceAuthorizationStore:
                     grant.knowledge_base_id
                     if kind is ResourceType.KNOWLEDGE_BASE
                     else grant.database_source_id
+                    if kind is ResourceType.DATABASE_SOURCE
+                    else grant.query_rule_id
                 )
-                if not resource_id or (
-                    kind is ResourceType.DATABASE_SOURCE
-                    and resource_id not in self._database_source_ids
+                if (
+                    not resource_id
+                    or (
+                        kind is ResourceType.DATABASE_SOURCE
+                        and resource_id not in self._database_source_ids
+                    )
+                    or (
+                        kind is ResourceType.DATA_QUERY_RULE
+                        and resource_id not in self._data_query_rule_ids
+                    )
                 ):
                     continue
                 key = (kind, resource_id)
@@ -249,6 +262,8 @@ class SqliteResourceAuthorizationStore:
                         source_map[(ResourceType.KNOWLEDGE_BASE, kb_id)].append(lineage)
                     for source_id in self._database_source_ids:
                         source_map[(ResourceType.DATABASE_SOURCE, source_id)].append(lineage)
+                    for rule_id in self._data_query_rule_ids:
+                        source_map[(ResourceType.DATA_QUERY_RULE, rule_id)].append(lineage)
             revalidate_at = _next_authorization_boundary(
                 now,
                 *(membership.valid_from for membership in all_memberships),

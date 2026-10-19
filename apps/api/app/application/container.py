@@ -1115,8 +1115,10 @@ class Container:
         self.governed_standard_reports_v1_enabled = bool(
             settings.flags.governed_standard_reports_v1
         )
+        self.sales_report_interaction_v1_enabled = settings.flags.sales_report_interaction_v1
         self.historical_analysis_store = None
         self.historical_analysis_access_service = None
+        self.historical_analysis_scope_revalidator = None
         self.historical_analysis_routing_authorizer = None
         self.historical_analysis_recorder = None
         self.historical_analysis_report_artifact_scope_revalidator = None
@@ -1144,6 +1146,7 @@ class Container:
                 capabilities=EffectiveCapabilityService(historical_identities),
                 registry_provider=self.scope_registry_provider,
             )
+            self.historical_analysis_scope_revalidator = historical_revalidator
             self.historical_analysis_store = SqliteHistoricalAnalysisStore(report_sessions)
             self.historical_analysis_access_service = HistoricalAnalysisAccessService(
                 organization_id=settings.canonical_organization_id,
@@ -1345,6 +1348,7 @@ class Container:
                 settings.flags.chat_attachment_targeted_retrieval_v1
             ),
             governed_standard_reports_v1_enabled=(settings.flags.governed_standard_reports_v1),
+            sales_report_interaction_v1_enabled=settings.flags.sales_report_interaction_v1,
             governed_logistics_reports_v1_enabled=(settings.flags.governed_logistics_reports_v1),
             temporary_attachment_scope_resolver=self.temporary_attachment_scope_resolver,
             historical_analysis_authorizer=self.historical_analysis_routing_authorizer,
@@ -1510,6 +1514,8 @@ class Container:
             query_catalog=self.query_catalog,
         )
         self.governed_analytics_chat_primary = None
+        self.governed_analytics_tool = None
+        self.governed_analytics_closure = None
         if settings.flags.sales_logistics_analytics_v1:
             from app.application.analytics_data_profile_registry import (
                 FileSystemAnalyticsDataProfileRegistry,
@@ -1585,7 +1591,9 @@ class Container:
                 executor=self.sql_executor,
                 runtime_closure_provider=closure_provider,
             )
+            self.governed_analytics_closure = closure_provider
             lf_orchestration = CurrentOrchestrationRuntime(PlanExecutor([], tools_v2=[lf_tool]))
+            self.governed_analytics_tool = lf_tool
             lf_artifacts = RequestScopedArtifactResolver(governed_analytics_artifact_codecs())
             analysis_coordinator = GovernedSalesAnalysisCoordinator(
                 strategy=StructuralAnalysisStrategy(),
@@ -1619,7 +1627,7 @@ class Container:
                             max_duration_ms=5_000,
                         )
                     ),
-                    GovernedAnalyticsAnalysisNodeV4(coordinator=analysis_coordinator),
+                    GovernedAnalyticsAnalysisNodeV4(coordinator=analysis_coordinator, monthly_summary_enabled=settings.flags.sales_bi_summary_v1),
                     GovernedAnalyticsDeliveryNodeV4(
                         coordinator=GovernedSalesDeliveryCoordinator(),
                         delivery_request_factory=_chat_delivery_request,
@@ -2454,6 +2462,7 @@ class Container:
                 governed_logistics_reports_v1_enabled=(
                     settings.flags.governed_logistics_reports_v1
                 ),
+                sales_report_interaction_v1_enabled=settings.flags.sales_report_interaction_v1,
                 historical_analysis_recorder=self.historical_analysis_recorder,
             )
             self.governed_analytics_chat_primary.attach_standard_report_coordinator(
@@ -2862,6 +2871,10 @@ class Container:
                 document_topic_review_enabled=settings.flags.kb_document_topics_v1,
                 id_factory=lambda: uuid4().hex,
             )
+
+        from app.application.data_platform_runtime import configure_data_platform
+
+        configure_data_platform(self, settings, app_config)
 
     def document_available(self, kb_id: str, document_id: str) -> bool:
         """Apply one live document-state predicate to every retrieval backend."""

@@ -31,6 +31,7 @@ from app.domain.analytics.metric_registry import governed_metric_by_id
 from app.application.lf_analytics_request import (
     LfAnalyticsRequestRejected,
     select_lf_analytics_request,
+    LfAnalyticsRequestSelection,
 )
 
 _GOAL_ANALYSIS_KIND: dict[str, AnalysisKind] = {
@@ -285,7 +286,12 @@ class AnalysisDirectiveService:
         )
         return AnalysisDirectiveBuildResult(decision=decision, directive=directive)
 
-    def build_v2(self, plan: RoutePlan) -> AnalysisDirectiveBuildResultV2:
+    def build_v2(
+        self,
+        plan: RoutePlan,
+        *,
+        selection: LfAnalyticsRequestSelection | None = None,
+    ) -> AnalysisDirectiveBuildResultV2:
         """Build one directive for exactly one owner-approved LF metric."""
 
         RoutePlan.model_validate(plan.model_dump())
@@ -294,10 +300,11 @@ class AnalysisDirectiveService:
             "business.descriptive_analysis",
             "business.comparison",
         }
-        try:
-            selection = select_lf_analytics_request(plan.query_resolution.effective_query)
-        except LfAnalyticsRequestRejected:
-            selection = None
+        if selection is None:
+            try:
+                selection = select_lf_analytics_request(plan.query_resolution.effective_query)
+            except LfAnalyticsRequestRejected:
+                selection = None
         comparison_goal_mismatch = (
             goal_type == "business.comparison"
             and selection is not None

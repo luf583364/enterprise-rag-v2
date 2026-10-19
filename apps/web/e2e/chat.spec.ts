@@ -25,6 +25,10 @@ async function mockClarificationTurns(page: Page, failureCode?: string) {
           terminal_stage: failureCode === 'permission_denied' ? 'authorization' : 'execution',
           flags: { route_plan_disposition: 'reject', reason_codes: [failureCode] } },
         { type: 'error', code: failureCode, message: '当前请求未形成可交付结果。' });
+      } else if (request.message === '取消当前任务') {
+        events.push({ type: 'route', route: 'chat', reason: 'CANCELLED_BY_USER',
+          flags: { route_plan_disposition: 'reject', reason_codes: ['CANCELLED_BY_USER'] } },
+        { type: 'answer_delta', content: '已取消当前任务。' });
       } else if (turn < 3) {
         events.push({ type: 'route', route: 'clarify', reason: 'ROUTE_PLAN_CLARIFY', flags: {},
           clarification: { pending_route_state_id: `pending-${turn}`, resume_token: String(turn).repeat(32),
@@ -53,7 +57,7 @@ for (const [width, grade] of [[1440, 'T03'], [390, 'PV20']] as const) {
     const query = `查询牌号 ${grade} 的订单/销售记录，输出成交方式、数量、销售单价、销售总额、采购单价、采购总额、交期。`;
     await textarea.fill(query); await textarea.press('Enter');
     const card = page.getByRole('region', { name: '补充查询条件' });
-    await expect(card).toContainText('等待你补充');
+    await expect(card).toContainText('还需要一点信息');
     await card.getByText('查看当前问题', { exact: true }).click();
     await expect(card).toContainText(query);
     await textarea.fill('保留的草稿');
@@ -61,7 +65,7 @@ for (const [width, grade] of [[1440, 'T03'], [390, 'PV20']] as const) {
     await expect(textarea).toBeFocused(); await expect(textarea).toHaveValue('保留的草稿');
     expect(await page.evaluate(() => (window as unknown as { usabilityRequests: unknown[] }).usabilityRequests.length)).toBe(1);
     await textarea.fill('7月份'); await textarea.press('Enter');
-    await expect(card).toContainText('等待你补充');
+    await expect(card).toContainText('还需要一点信息');
     await expect(page.getByText('已收到7月份，请补充年份。', { exact: true })).toBeVisible();
     await card.getByText('查看当前问题', { exact: true }).click();
     await expect(card).toContainText(query);
@@ -84,7 +88,7 @@ for (const [width, grade] of [[1440, 'T03'], [390, 'PV20']] as const) {
 for (const [code, expected] of [
   ['RECORD_ORDER_DATE_FIELD_MISSING', '资料缺少订单/销售日期'],
   ['permission_denied', '当前账号权限不足'],
-  ['UNKNOWN_TEST_FAILURE', '本次处理未完成'],
+  ['UNKNOWN_TEST_FAILURE', '这次回答没有完成'],
 ]) {
   test(`a ${code} failure explains the next step without redundant input actions`, async ({ page }, testInfo) => {
     await mockClarificationTurns(page, code);
@@ -508,6 +512,77 @@ async function mockConcurrentDialogue(page: Page): Promise<void> {
     };
   });
 }
+
+test("PC conversation controls stop the active response and preserve drafts and queued input", async ({ page }, testInfo) => {
+  await mockConcurrentDialogue(page);
+  const errors: string[] = [];
+  page.on("pageerror", error => errors.push(error.message));
+  await page.setViewportSize({ width: 1440, height: 1080 });
+  await page.goto("/dialogue");
+  await page.getByText("会话 A", { exact: true }).first().click();
+  const editor = page.getByLabel("输入对话问题", { exact: true });
+  await editor.fill("读取资料并归纳"); await editor.press("Enter");
+  await expect(page.getByRole("button", { name: "停止回答", exact: true })).toBeVisible();
+  await editor.fill("下一件事"); await page.getByRole("button", { name: "暂存提问", exact: true }).click();
+  await editor.fill("保留这份草稿");
+  await page.getByRole("button", { name: "停止回答", exact: true }).click();
+  await expect(page.getByRole("button", { name: "停止回答", exact: true })).toHaveCount(0);
+  await expect(editor).toHaveValue("保留这份草稿");
+  await expect(page.locator(".queued-messages")).toContainText("下一件事");
+  await expect(page.locator(".message__stopped-label")).toContainText("已停止");
+  await expect(page.locator(".message__failure-help")).toHaveCount(0);
+  await page.evaluate(() => (window as unknown as { finishDialogueTestStream(id: string): void }).finishDialogueTestStream("A"));
+  await expect(page.locator(".message--assistant")).not.toContainText("A 完成");
+  expect(await page.evaluate(() => (window as unknown as { dialogueTestRequests: unknown[] }).dialogueTestRequests.length)).toBe(1);
+  for (const width of [1440, 1920, 3840]) {
+    await page.setViewportSize({ width, height: 1080 });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    expect(await page.locator(".dialogue-page").evaluate(el => getComputedStyle(el).backgroundImage)).toBe("none");
+    await page.screenshot({ path: testInfo.outputPath(`conversation-stopped-${width}.png`) });
+  }
+  expect(errors).toEqual([]);
+});
+
+test("PC pending-task cancellation uses its credential and leaves the next draft untouched", async ({ page }) => {
+  await mockClarificationTurns(page);
+  await page.goto("/dialogue");
+  const editor = page.getByLabel("输入对话问题", { exact: true });
+  await editor.fill("查询资料中的记录"); await editor.press("Enter");
+  await expect(page.locator(".composer-continuation")).toContainText("继续当前问题");
+  await editor.fill("下一条草稿");
+  await page.getByRole("button", { name: "取消当前任务", exact: true }).click();
+  await expect(page.locator(".composer-continuation")).toHaveCount(0);
+  await expect(editor).toHaveValue("下一条草稿");
+  await expect(page.locator(".message--assistant").last()).toContainText("已取消当前任务");
+  const requests = await page.evaluate(() => (window as unknown as { usabilityRequests: { message: string; clarification_resume?: { pending_route_state_id: string } }[] }).usabilityRequests);
+  expect(requests).toHaveLength(2);
+  expect(requests[1].message).toBe("取消当前任务");
+  expect(requests[1].clarification_resume?.pending_route_state_id).toBe("pending-1");
+});
+
+test("PC clarification pauses the queue and accepts a supplement through the composer", async ({ page }) => {
+  await mockConcurrentDialogue(page);
+  await page.goto("/dialogue");
+  await page.getByText("会话 A", { exact: true }).first().click();
+  const editor = page.getByLabel("输入对话问题", { exact: true });
+  await editor.fill("查询资料"); await editor.press("Enter");
+  await editor.fill("另一个问题"); await page.getByRole("button", { name: "暂存提问", exact: true }).click();
+  await page.evaluate(() => {
+    const api = window as unknown as { emitDialogueTestEvent(id: string, event: unknown): void; finishDialogueTestStream(id: string): void };
+    api.emitDialogueTestEvent("A", { type: "route", route: "clarify", reason: "ROUTE_PLAN_CLARIFY", flags: {},
+      clarification: { pending_route_state_id: "pending-queue", resume_token: "q".repeat(32),
+        attempt: 1, max_attempts: 3, expires_at: "2099-01-01T00:00:00Z" } });
+    api.finishDialogueTestStream("A");
+  });
+  await expect(page.locator(".queued-message-actions").getByRole("button", { name: "发送", exact: true })).toBeDisabled();
+  await editor.fill("补充实际条件"); await editor.press("Enter");
+  await expect.poll(() => page.evaluate(() => (window as unknown as { dialogueTestRequests: unknown[] }).dialogueTestRequests.length)).toBe(2);
+  const request = await page.evaluate(() => (window as unknown as { dialogueTestRequests: { message: string; clarification_resume?: { pending_route_state_id: string } }[] }).dialogueTestRequests[1]);
+  expect(request.message).toBe("补充实际条件");
+  expect(request.clarification_resume?.pending_route_state_id).toBe("pending-queue");
+  await expect(page.locator(".queued-messages")).toContainText("另一个问题");
+  await page.evaluate(() => (window as unknown as { finishDialogueTestStream(id: string): void }).finishDialogueTestStream("A"));
+});
 
 test("an untitled network conversation summarizes its first question and retains the title after reload", async ({ page }) => {
   await mockConcurrentDialogue(page);

@@ -7,7 +7,7 @@ from typing import Any
 
 from markupsafe import Markup
 
-from app.domain.reporting.render_model import RenderTable, ReportRenderModel
+from app.domain.reporting.render_model import REPORT_PERIOD_TABLE_TITLES, RenderTable, ReportRenderModel
 from app.domain.reporting.template_models import ReportRenderTemplateRegistry
 from app.infrastructure.reporting.chart_renderer import ChartRenderer
 from app.infrastructure.reporting.template_loader import ReportTemplateLoader
@@ -155,6 +155,7 @@ class HtmlReportRenderer:
             chart_views=chart_views,
             tables=tuple(table for table in model.tables if not table.is_detail),
             max_kpis=definition.max_kpis,
+            include_cover=formal_export,
         )
         document = template.render(
             model=model,
@@ -202,6 +203,7 @@ def _narrative_view(
     chart_views: list[HtmlChartView],
     tables: tuple[RenderTable, ...],
     max_kpis: int,
+    include_cover: bool = True,
 ) -> HtmlNarrativeView:
     """Make the report page plan without inferring new business facts.
 
@@ -212,8 +214,11 @@ def _narrative_view(
     """
 
     kpis = tuple(model.kpis[:max_kpis])
-    primary_kpis = kpis[:4]
-    supporting_kpis = kpis[4:]
+    sales_core = tuple(kpi for kpi in kpis if kpi.metric_id in {
+        "sales_amount_total", "sales_order_count",
+    })
+    primary_kpis = tuple(sorted(sales_core, key=lambda item: item.metric_id != "sales_amount_total")) or kpis[:4]
+    supporting_kpis = tuple(kpi for kpi in kpis if kpi not in primary_kpis)
     changes = tuple(_comparison_fact(kpi) for kpi in kpis if _comparison_fact(kpi))
     trend_charts = tuple(chart for chart in chart_views if _chart_kind(chart) == "line")
     paired_trend_table_ids = {
@@ -231,7 +236,11 @@ def _narrative_view(
     structural_charts = tuple(
         chart for chart in chart_views if _chart_kind(chart) in {"bar", "pie"}
     )
-    structural_tables = tuple(table for table in tables if table not in trend_tables)
+    # Period aggregates are already shown in KPI comparisons, not distribution pages.
+    structural_tables = tuple(
+        table for table in tables
+        if table not in trend_tables and table.title not in REPORT_PERIOD_TABLE_TITLES.values()
+    )
     narratives = _report_narratives(model)
     dimension_sections = _dimension_sections(
         structural_charts,
@@ -239,7 +248,7 @@ def _narrative_view(
         narratives=narratives,
     )
 
-    keys = ["cover", "executive"]
+    keys = ["cover", "executive"] if include_cover else ["executive"]
     if kpis or trend_charts or trend_tables:
         keys.append("performance")
     keys.extend(section.key for section in dimension_sections)

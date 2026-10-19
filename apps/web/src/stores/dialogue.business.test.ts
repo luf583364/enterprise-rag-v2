@@ -8,7 +8,7 @@ import type { ChatEvent } from "@/types/events";
 import type { IdentityUser } from "@/types/identity";
 import type { MessageDTO } from "@/types/sessions";
 
-const { appendMessage, createSession, listMessages, listSessions, memoryCapability, runBusinessTurn, pendingTask, recoverPendingTask } = vi.hoisted(() => ({
+const { appendMessage, createSession, listMessages, listSessions, memoryCapability, runBusinessTurn, pendingTask, recoverPendingTask, reportTasks, reportState, recoverReport, cancelReport } = vi.hoisted(() => ({
   appendMessage: vi.fn(),
   createSession: vi.fn(),
   listMessages: vi.fn(),
@@ -17,9 +17,20 @@ const { appendMessage, createSession, listMessages, listSessions, memoryCapabili
   runBusinessTurn: vi.fn(),
   pendingTask: vi.fn(),
   recoverPendingTask: vi.fn(),
+  reportTasks: vi.fn(),
+  reportState: vi.fn(),
+  recoverReport: vi.fn(),
+  cancelReport: vi.fn(),
 }));
 
 vi.mock("@/api/business", () => ({ runBusinessTurn }));
+vi.mock("@/api/reportExport", async importOriginal => ({
+  ...await importOriginal<typeof import("@/api/reportExport")>(),
+  listReportInteractionTasks: reportTasks,
+  reportInteractionState: reportState,
+  recoverReportByRequest: recoverReport,
+  cancelReportInteraction: cancelReport,
+}));
 vi.mock("@/api/sessions", () => ({
   SessionsApiError: class SessionsApiError extends Error {
     constructor(message: string, readonly status: number) {
@@ -40,6 +51,7 @@ vi.mock("@/api/sessions", () => ({
 import { useDialogueStore } from "./dialogue";
 import { useAuthStore } from "./auth";
 import { useSessionsStore } from "./sessions";
+import { ReportExportApiError } from "@/api/reportExport";
 
 describe("dialogue business result isolation", () => {
   afterEach(() => { vi.restoreAllMocks(); });
@@ -54,6 +66,12 @@ describe("dialogue business result isolation", () => {
     pendingTask.mockReset();
     pendingTask.mockResolvedValue({ schema_version: "pending-task-view.v1", enabled: false, status: "none", task: null });
     recoverPendingTask.mockReset();
+    reportTasks.mockReset();
+    reportTasks.mockResolvedValue([]);
+    reportState.mockReset();
+    recoverReport.mockReset();
+    cancelReport.mockReset();
+    cancelReport.mockResolvedValue({ state: "cancelled" });
     listSessions.mockReset();
     listSessions.mockResolvedValue([]);
     memoryCapability.mockReset();
@@ -422,6 +440,72 @@ describe("dialogue business result isolation", () => {
     expect(store.queuedMessages[0]).toMatchObject({ content: "waiting", error: expect.any(String) });
     store.deleteQueuedMessage(store.queuedMessages[0].id);
     expect(store.queuedMessages).toEqual([]);
+  });
+
+  it("pauses queued questions for clarification and lets a direct supplement use the pending credential", async () => {
+    const credential = { pending_route_state_id: "waiting", resume_token: "r".repeat(32) };
+    let finish!: () => void;
+    runBusinessTurn.mockImplementationOnce(async ({ sessionId }, options) => {
+      await new Promise<void>(resolve => { finish = resolve; });
+      options.onChatEvent({ type: "route", route: "clarify", reason: "ROUTE_PLAN_CLARIFY", flags: {},
+        clarification: { ...credential, attempt: 1, max_attempts: 3, expires_at: new Date(Date.now() + 60_000).toISOString() } });
+      return payload(sessionId);
+    });
+    const store = useDialogueStore();
+    const current = store.sendMessage("查询资料");
+    store.queueMessage("另一件事");
+    finish();
+    await current;
+    await new Promise(resolve => setTimeout(resolve, 10));
+    expect(runBusinessTurn).toHaveBeenCalledTimes(1);
+    expect(store.queuedMessages[0].error).toContain("已保留");
+    store.queueMessage("第三件事");
+    store.resumeQueuedMessages();
+    store.deleteQueuedMessage(store.queuedMessages[0].id);
+    expect(runBusinessTurn).toHaveBeenCalledTimes(1);
+    expect(await store.sendMessage("补充实际条件")).toBe(true);
+    expect(runBusinessTurn.mock.calls[1][0]).toMatchObject({ message: "补充实际条件", clarificationResume: credential });
+    expect(store.queuedMessages[0].content).toBe("第三件事");
+  });
+
+  it("cancels a pending task through its server credential without deleting the draft or queued text", async () => {
+    const credential = { pending_route_state_id: "cancel-waiting", resume_token: "r".repeat(32) };
+    runBusinessTurn.mockImplementationOnce(async ({ sessionId }, options) => {
+      options.onChatEvent({ type: "route", route: "clarify", reason: "ROUTE_PLAN_CLARIFY", flags: {},
+        clarification: { ...credential, attempt: 1, max_attempts: 3, expires_at: new Date(Date.now() + 60_000).toISOString() } });
+      return payload(sessionId);
+    });
+    const store = useDialogueStore();
+    await store.sendMessage("查询资料");
+    store.draftsBySession[store.sessionId] = "尚未发送的草稿";
+    expect(await store.cancelPendingTask()).toBe(true);
+    expect(runBusinessTurn.mock.calls[1][0]).toMatchObject({ message: "取消当前任务", clarificationResume: credential });
+    expect(store.draftsBySession[store.sessionId]).toBe("尚未发送的草稿");
+    store.selectSession("another");
+    expect(await store.cancelPendingTask()).toBe(false);
+    expect(runBusinessTurn).toHaveBeenCalledTimes(2);
+  });
+
+  it("keeps received text on stop and ignores subsequent callbacks", async () => {
+    let finish!: (result: BusinessMessagePayload) => void;
+    let options!: Parameters<typeof runBusinessTurn>[1];
+    runBusinessTurn.mockImplementationOnce((_request, callbacks) => {
+      options = callbacks;
+      return new Promise(resolve => { finish = resolve; });
+    });
+    const store = useDialogueStore();
+    const current = store.sendMessage("读取资料");
+    options.onAnswerDelta("已核验的第一段");
+    store.abortStream();
+    expect(options.signal.aborted).toBe(true);
+    const stopped = store.messages[1];
+    expect(stopped.content).toContain("已核验的第一段");
+    expect(stopped.business?.diagnostics.error_code).toBe("client_stream_stopped");
+    options.onAnswerDelta("不应显示的迟到段落");
+    finish(payload("late"));
+    await current;
+    expect(stopped.content).not.toContain("迟到");
+    expect(store.inputLocked).toBe(false);
   });
 
   it("keeps a background response on its source session and marks it unread", async () => {
@@ -842,6 +926,64 @@ describe("dialogue business result isolation", () => {
     expect(runBusinessTurn).not.toHaveBeenCalled();
     await store.sendMessage("2025年7月");
     expect(runBusinessTurn.mock.calls[0][0].clarificationResume).toEqual({ pending_route_state_id: task.pending_route_state_id, resume_token: "r".repeat(32) });
+  });
+
+  it("recovers an accepted report after refresh without resubmitting the business query", async () => {
+    authenticate();
+    listSessions.mockResolvedValueOnce([{ session_id: "report-session", session_type: "dialogue", title: "销售报告", created_at: "2026-10-19T00:00:00Z" }]);
+    const task = { schema_version: "report-interaction-state.v1", request_id: "accepted-report", state: "rendering", analysis_ready: true, updated_at: "2026-10-19T00:00:00Z", summary_view: null };
+    reportTasks.mockResolvedValueOnce([task]);
+    reportState.mockResolvedValueOnce({ ...task, state: "ready" });
+    recoverReport.mockResolvedValueOnce({ request_id: task.request_id, report_id: "report-1", revision: 1, secure_report_path: "/api/reports/report-1/preview.html?revision=1" });
+    await useSessionsStore().ensureHydrated();
+    const store = useDialogueStore();
+    store.selectSession("report-session");
+    await vi.waitFor(() => expect(store.messages.at(-1)?.content).toContain("/api/reports/report-1/preview.html"));
+    expect(store.messages.at(-1)?.requestId).toBe(task.request_id);
+    expect(runBusinessTurn).not.toHaveBeenCalled();
+    expect(cancelReport).not.toHaveBeenCalled();
+  });
+
+  it.each(["revoked", "identity"])("does not expose restored report data after %s", async change => {
+    authenticate();
+    listSessions.mockResolvedValueOnce([{ session_id: "report-session", session_type: "dialogue", title: "销售报告", created_at: "2026-10-19T00:00:00Z" }]);
+    reportTasks.mockResolvedValueOnce([{ request_id: "accepted-report", state: "rendering", analysis_ready: true, updated_at: "2026-10-19T00:00:00Z" }]);
+    let finish!: (value: unknown) => void;
+    if (change === "revoked") reportState.mockRejectedValueOnce(new ReportExportApiError("denied", 403));
+    else reportState.mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
+    await useSessionsStore().ensureHydrated();
+    const store = useDialogueStore();
+    store.selectSession("report-session");
+    await vi.waitFor(() => expect(reportState).toHaveBeenCalled());
+    if (change === "identity") {
+      useAuthStore().clearSession();
+      finish({ state: "ready", summary_view: answerView() });
+      await flushTasks();
+      expect(store.messages).toHaveLength(0);
+    } else {
+      await vi.waitFor(() => expect(store.messages.at(-1)?.content).toContain("当前权限无法恢复"));
+      expect(store.messages.at(-1)?.answerView).toBeUndefined();
+    }
+    expect(recoverReport).not.toHaveBeenCalled();
+    expect(cancelReport).not.toHaveBeenCalled();
+  });
+
+  it("sends explicit Stop to the original report task", async () => {
+    let started!: () => void;
+    const accepted = new Promise<void>(resolve => { started = resolve; });
+    runBusinessTurn.mockImplementationOnce(({ sessionId }, options) => new Promise(resolve => {
+      options.onChatEvent({ type: "start", request_id: "stop-report", session_id: sessionId, timestamp: "2026-10-19T00:00:00Z" });
+      options.onChatEvent({ type: "route", route: "analytics", reason: "REPORT_TASK_ACCEPTED", flags: { report_task: true } });
+      options.signal.addEventListener("abort", () => resolve(payload(sessionId)), { once: true });
+      started();
+    }));
+    const store = useDialogueStore();
+    const running = store.sendMessage("生成销售报告");
+    await accepted;
+    store.abortStream();
+    await running;
+    expect(cancelReport).toHaveBeenCalledWith("stop-report", expect.anything());
+    expect(store.messages.at(-1)?.business?.diagnostics.error_code).toBe("client_stream_stopped");
   });
 
   it.each(["identity", "session", "deletion"])("discards recovery credentials after a %s change", async (change) => {

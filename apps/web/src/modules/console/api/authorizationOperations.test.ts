@@ -58,4 +58,13 @@ describe("authorization operations api", () => {
       expect.objectContaining({ credentials: "include" }),
     );
   });
+
+  it("uses the same cancellable explain endpoint for data query rules", async () => {
+    const fetcher = vi.fn(async () => new Response("{}")); vi.stubGlobal("fetch", fetcher);
+    const signal = new AbortController().signal;
+    await explainEffectiveAccess({ user_id: "person-1", resource_type: "DATA_QUERY_RULE", resource_id: "sales_amount_total", action: "QUERY" }, signal);
+    expect(fetcher).toHaveBeenCalledWith("/api/admin/authorization/explain", expect.objectContaining({ signal,
+      body: JSON.stringify({ user_id: "person-1", resource_type: "DATA_QUERY_RULE", resource_id: "sales_amount_total", action: "QUERY" }),
+    }));
+  });
 });

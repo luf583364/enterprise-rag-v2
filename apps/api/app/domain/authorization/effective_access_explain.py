@@ -54,6 +54,18 @@ class ExplainedGrantSource:
 
 
 @dataclass(frozen=True, slots=True)
+class ExplainedDataQueryRule:
+    rule_id: str
+    source_id: str
+    source_authorized: bool
+    rule_authorized: bool
+    enabled: bool
+    ready: bool
+    source_ready: bool
+    source_sources: tuple[ExplainedGrantSource, ...]
+
+
+@dataclass(frozen=True, slots=True)
 class EffectiveAccessExplanation:
     actor_id: str
     resource_type: str
@@ -75,3 +87,4 @@ class EffectiveAccessExplanation:
     resource_sources: tuple[ExplainedGrantSource, ...]
     reason_codes: tuple[str, ...]
     evaluated_at: datetime
+    data_query_rule: ExplainedDataQueryRule | None = None

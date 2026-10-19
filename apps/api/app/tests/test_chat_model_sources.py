@@ -579,7 +579,7 @@ def test_valid_slot_continuation_precedes_a_failing_history_classifier(
     else:
         assert result.status == "clarify", result.reason_codes
         if kind in {"record", "semantic"}:
-            assert "还缺年份" in result.clarification.safe_question
+            assert "还需要确认年份" in result.clarification.safe_question
         else:
             assert result.clarification.safe_question.startswith("第 2 项")
     assert len(model.calls) == (2 if kind == "semantic" else 1)

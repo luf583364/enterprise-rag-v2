@@ -420,6 +420,31 @@ class ExactLfRuntimeClosureProvider:
             policy=policy,
             now=now,
         )
+        profile, binding, gate = self._load_published_artifacts(policy)
+        fingerprint = self._preflight.verify(
+            request_id=request_id,
+            source_id=policy.source_id,
+        )
+        return ResolvedLfRuntimeClosure(
+            query_id=query_id,
+            source_id=policy.source_id,
+            data_profile=profile,
+            source_binding=binding,
+            data_quality_gate=gate,
+            schema_fingerprint=fingerprint,
+            row_policy_refs=row_policy_refs,
+            field_policy_refs=field_policy_refs,
+        )
+
+    def published_profile(self, query_id: str) -> SingleSourceDataProfileV1:
+        """Control-plane metadata only; no grant or live-schema readiness is implied."""
+        profile, _, _ = self._load_published_artifacts(_policy_for_query(query_id))
+        return profile
+
+    def _load_published_artifacts(
+        self,
+        policy: _LfRuntimeSourcePolicy,
+    ) -> tuple[SingleSourceDataProfileV1, SourceBindingV2, SalesLogisticsDataQualityGateV1]:
         try:
             profile = self._profiles.load(
                 policy.profile_ref,
@@ -442,20 +467,7 @@ class ExactLfRuntimeClosureProvider:
             raise
         except Exception as exc:
             raise LfRuntimeClosureError("LF_RUNTIME_ARTIFACT_INVALID") from exc
-        fingerprint = self._preflight.verify(
-            request_id=request_id,
-            source_id=policy.source_id,
-        )
-        return ResolvedLfRuntimeClosure(
-            query_id=query_id,
-            source_id=policy.source_id,
-            data_profile=profile,
-            source_binding=binding,
-            data_quality_gate=gate,
-            schema_fingerprint=fingerprint,
-            row_policy_refs=row_policy_refs,
-            field_policy_refs=field_policy_refs,
-        )
+        return profile, binding, gate
 
 
 def _policy_for_query(query_id: str) -> _LfRuntimeSourcePolicy:

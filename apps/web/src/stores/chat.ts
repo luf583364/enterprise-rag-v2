@@ -2,9 +2,7 @@ import { defineStore } from "pinia";
 import { computed, ref, watch } from "vue";
 import { streamChat } from "@/api/chat";
 import {
-  recoverReportByRequest,
-  ReportExportApiError,
-  type ReportRequestRecovery,
+  recoverCompletedReport,
 } from "@/api/reportExport";
 import { SessionsApiError, sessionsApi } from "@/api/sessions";
 import { useAuthStore } from "@/stores/auth";
@@ -614,24 +612,4 @@ function disabledMemoryCapability(sessionId: string): SessionMemoryCapabilityDTO
     client_message_writes_allowed: true,
     expected_revision_required: false,
   };
-}
-
-async function recoverCompletedReport(
-  requestId: string,
-  apiKey: string,
-  signal: AbortSignal,
-  maxAttempts = 12,
-): Promise<ReportRequestRecovery | null> {
-  for (let attempt = 0; attempt < maxAttempts && !signal.aborted; attempt += 1) {
-    try {
-      return await recoverReportByRequest(requestId, {
-        headers: apiKey ? { "X-API-Key": apiKey } : undefined,
-        signal,
-      });
-    } catch (error) {
-      if (!(error instanceof ReportExportApiError) || error.status !== 404) return null;
-      if (attempt < maxAttempts - 1) await new Promise((resolve) => setTimeout(resolve, 500));
-    }
-  }
-  return null;
 }

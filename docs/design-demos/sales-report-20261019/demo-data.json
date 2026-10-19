@@ -1,0 +1,98 @@
+﻿{
+    "synthetic":  true,
+    "purpose":  "销售报表版式演示；不是东华能源真实经营数据，不作为Analysis或ReportSnapshot输入",
+    "title":  "销售经营简报",
+    "period":  "2025-06-01 至 2025-06-30",
+    "comparison_period":  "2025-05-01 至 2025-05-31",
+    "data_as_of":  "2025-07-01 08:00",
+    "scope":  "演示销售范围",
+    "amount_unit":  "示意单位",
+    "current_amount":  2486,
+    "previous_amount":  2240,
+    "amount_delta":  246,
+    "amount_rate_display":  "+11.0%",
+    "current_orders":  128,
+    "previous_orders":  120,
+    "orders_delta":  8,
+    "orders_rate_display":  "+6.7%",
+    "summary":  "订单销售额与订单数同步增长。本期订单销售额较上期增加246.0示意单位，订单数增加8笔。",
+    "customer_insight":  "示例客户A增加160.0示意单位，占本期净增量65.0%。这是增量分解，不代表业务原因。",
+    "customers":  [
+                      {
+                          "name":  "示例客户A",
+                          "current":  880,
+                          "previous":  720,
+                          "delta":  160
+                      },
+                      {
+                          "name":  "示例客户B",
+                          "current":  640,
+                          "previous":  600,
+                          "delta":  40
+                      },
+                      {
+                          "name":  "示例客户C",
+                          "current":  560,
+                          "previous":  520,
+                          "delta":  40
+                      },
+                      {
+                          "name":  "其他示例客户",
+                          "current":  406,
+                          "previous":  400,
+                          "delta":  6
+                      }
+                  ],
+    "products":  [
+                     {
+                         "name":  "示例产品甲",
+                         "current":  1200,
+                         "previous":  1120,
+                         "delta":  80
+                     },
+                     {
+                         "name":  "示例产品乙",
+                         "current":  800,
+                         "previous":  720,
+                         "delta":  80
+                     },
+                     {
+                         "name":  "示例产品丙",
+                         "current":  486,
+                         "previous":  400,
+                         "delta":  86
+                     }
+                 ],
+    "daily_amounts":  [
+                          62,
+                          72,
+                          76,
+                          84,
+                          88,
+                          56,
+                          54,
+                          70,
+                          80,
+                          84,
+                          90,
+                          86,
+                          64,
+                          62,
+                          78,
+                          90,
+                          96,
+                          88,
+                          102,
+                          74,
+                          68,
+                          86,
+                          92,
+                          98,
+                          104,
+                          110,
+                          82,
+                          76,
+                          100,
+                          114
+                      ]
+}

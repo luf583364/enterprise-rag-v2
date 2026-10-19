@@ -162,7 +162,8 @@ describe("UserManagementPage", () => {
     expect(source).toContain("rowMenuItems(user).length");
     expect(source).toContain("初始内置角色（兼容创建）");
     expect(source.match(/\.\.\.\(canAssignRole\.value \? \{ role: form\.role \} : \{\}\)/g)).toHaveLength(1);
-    expect(source).toContain('path: "/admin/roles"');
+    expect(source).toContain("UserRoleAssignmentsDialog");
+    expect(source).toContain("roleTarget.value = user");
     const updatePayload = source.slice(
       source.indexOf("const payload: UpdateUserInput"),
       source.indexOf("await identityApi.updateUser"),

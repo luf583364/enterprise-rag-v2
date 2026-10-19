@@ -267,6 +267,7 @@ def test_enabled_boundary_calls_the_shared_report_coordinator(monkeypatch) -> No
                     metric_results=(SimpleNamespace(citation_catalog=object()),)
                 ),
                 request_association=object(),
+                report_request_plan=SimpleNamespace(request=SimpleNamespace()),
             )
 
     primary.attach_standard_report_coordinator(_Coordinator())

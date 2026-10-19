@@ -3,9 +3,11 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+import asyncio
 from datetime import UTC, datetime, time, timedelta
 import hashlib
 from typing import Callable
+from threading import RLock
 from zoneinfo import ZoneInfo
 
 from app.application.agent_tools import ToolExecutionContextV2
@@ -14,7 +16,11 @@ from app.application.execution_control_context import (
     build_execution_control_context_v2,
 )
 from app.application.governed_sales_analysis import GovernedAggregateAnalysisCoordinator
-from app.application.governed_sales_delivery import GovernedStandardDeliveryCoordinator
+from app.application.governed_sales_delivery import (
+    GovernedStandardDeliveryCoordinator,
+    ReportDeliveryObserverV1,
+    build_report_answer_view,
+)
 from app.application.governed_sales_artifact_codecs import context_packet_artifact_revision
 from app.application.governed_sales_evidence_pipeline import (
     GovernedStandardEvidenceResult,
@@ -77,11 +83,12 @@ from app.domain.query_routing.analysis_directive_v2 import (
     TimeRoleRefV2,
 )
 from app.domain.query_routing.hashing import canonical_sha256
-from app.domain.query_routing.query_envelope import QUERY_ENVELOPE_SCHEMA_VERSION, QueryEnvelope
-from app.domain.query_routing.route_plan import ROUTE_PLAN_SCHEMA_VERSION, RoutePlan
+from app.domain.query_routing.query_envelope import QueryEnvelope
+from app.domain.query_routing.route_plan import RoutePlan
 from app.domain.query_routing.scope_grant import AuthorizedScopeGrant
 from app.domain.reporting.report_period_policy import ReportPeriodPolicy, ReportPeriodPolicyResult
 from app.domain.reporting.request_plan_v1 import ReportRequestPlanV1, StandardReportRequestV1
+from app.domain.reporting.request_plan_v2 import StandardReportRequestV2, period_policy_v2
 from app.domain.reporting.snapshot_v3 import CreatorProvenanceV3
 from app.domain.reporting.snapshot_v4 import (
     EffectiveReportSettingsV4,
@@ -101,12 +108,21 @@ _SALES_QUERY_IDS = (
     "sales_amount_total_by_month",
     "sales_actual_payable_by_month",
 )
+REPORT_ARTIFACT_RENDER_TIMEOUT_SECONDS = 45
 
 
 class GovernedStandardReportError(RuntimeError):
     def __init__(self, code: str) -> None:
         self.code = code
         super().__init__(code)
+
+
+class GovernedStandardReportArtifactFailure(GovernedStandardReportError):
+    """A verified answer remains deliverable when local artifact rendering fails."""
+
+    def __init__(self, view_model: AnswerViewModelV2) -> None:
+        self.view_model = view_model
+        super().__init__("STANDARD_REPORT_ARTIFACT_RENDER_FAILED")
 
 
 @dataclass(frozen=True, slots=True)
@@ -146,6 +162,7 @@ class GovernedStandardReportCoordinator:
         analysis_budget: AnalysisBudget | None = None,
         clock: Callable[[], datetime] | None = None,
         governed_logistics_reports_v1_enabled: bool = False,
+        sales_report_interaction_v1_enabled: bool = False,
         historical_analysis_recorder: HistoricalAnalysisRecorder | None = None,
     ) -> None:
         self._orchestration = orchestration
@@ -165,8 +182,60 @@ class GovernedStandardReportCoordinator:
         )
         self._clock = clock or (lambda: datetime.now(UTC))
         self._logistics_enabled = governed_logistics_reports_v1_enabled
+        self._sales_interaction_enabled = sales_report_interaction_v1_enabled
         self._historical_analysis_recorder = historical_analysis_recorder
+        # shortcut: prepared Delivery stays in this process until grant expiry; persist it for restart recovery only when required.
+        self._pending_artifacts: dict[
+            str, tuple[ReportSnapshotV4, datetime, AnswerViewModelV2]
+        ] = {}
+        self._pending_artifacts_lock = RLock()
 
+    def pending_artifact_snapshot(self, request_id: str, *, actor_id: str) -> ReportSnapshotV4:
+        with self._pending_artifacts_lock:
+            item = self._pending_artifacts.get(request_id)
+            if (
+                not self._sales_interaction_enabled
+                or item is None
+                or item[0].creator_provenance.actor_ref != actor_id
+                or self._aware_now() >= item[1]
+            ):
+                raise KeyError(request_id)
+            return item[0]
+
+    async def retry_artifact(self, request_id: str, *, actor_id: str) -> ReportSnapshotV4:
+        snapshot = self.pending_artifact_snapshot(request_id, actor_id=actor_id)
+        cancellation = ExecutionCancellation()
+        self._reports.retry_interaction_task(
+            request_id, actor_id=actor_id, cancellation=cancellation
+        )
+        try:
+            model = self._projector.restore(snapshot)
+            html = await asyncio.wait_for(
+                asyncio.to_thread(self._html.render_export, model, max_detail_rows=100_000),
+                timeout=REPORT_ARTIFACT_RENDER_TIMEOUT_SECONDS,
+            )
+            _require_not_cancelled(cancellation)
+            self.pending_artifact_snapshot(request_id, actor_id=actor_id)
+            version = self._reports.save_snapshot_v4(
+                snapshot,
+                canonical_html=html,
+                template_id=model.template_id,
+                template_version=model.template_version,
+                renderer_version=REPORT_RENDERER_VERSION,
+            )
+            self._reports.update_interaction_task(
+                request_id, actor_id=actor_id, state="ready", analysis_ready=True
+            )
+            with self._pending_artifacts_lock:
+                self._pending_artifacts.pop(request_id, None)
+            return version.snapshot
+        finally:
+            self._reports.update_interaction_task(request_id, actor_id=actor_id, state="failed")
+
+    def pending_artifact_view(self, request_id: str, *, actor_id: str) -> AnswerViewModelV2:
+        with self._pending_artifacts_lock:
+            self.pending_artifact_snapshot(request_id, actor_id=actor_id)
+            return self._pending_artifacts[request_id][2]
     async def generate(
         self,
         *,
@@ -175,6 +244,59 @@ class GovernedStandardReportCoordinator:
         data_as_of: datetime | None = None,
         report_request_plan: ReportRequestPlanV1 | None = None,
         cancellation: ExecutionCancellation | None = None,
+        delivery_observer: ReportDeliveryObserverV1 | None = None,
+    ) -> GovernedStandardReportResult:
+        plan = report_request_plan
+        if self._sales_interaction_enabled and plan is None:
+            plan = self._resolve_request_plan(
+                runtime_input.query_envelope, runtime_input.route_plan
+            )
+        interaction = (
+            self._sales_interaction_enabled
+            and plan is not None
+            and isinstance(plan.request, StandardReportRequestV2)
+        )
+        token = cancellation or ExecutionCancellation()
+        envelope = runtime_input.query_envelope
+        request_id = envelope.request_context.request_id
+        if interaction:
+            self._reports.start_interaction_task(
+                request_id=request_id,
+                actor_id=grant.actor_id,
+                session_id=envelope.conversation_context.conversation_session_id,
+                cancellation=token,
+            )
+        try:
+            return await self._generate(
+                runtime_input=runtime_input,
+                grant=grant,
+                data_as_of=data_as_of,
+                report_request_plan=plan,
+                cancellation=token,
+                delivery_observer=delivery_observer,
+            )
+        except GovernedStandardReportArtifactFailure:
+            raise
+        except BaseException:
+            if interaction:
+                with self._pending_artifacts_lock:
+                    self._pending_artifacts.pop(request_id, None)
+            raise
+        finally:
+            if interaction:
+                self._reports.update_interaction_task(
+                    request_id, actor_id=grant.actor_id, state="failed"
+                )
+
+    async def _generate(
+        self,
+        *,
+        runtime_input: GovernedStandardReportRuntimeInput,
+        grant: AuthorizedScopeGrant,
+        data_as_of: datetime | None = None,
+        report_request_plan: ReportRequestPlanV1 | None = None,
+        cancellation: ExecutionCancellation | None = None,
+        delivery_observer: ReportDeliveryObserverV1 | None = None,
     ) -> GovernedStandardReportResult:
         envelope = runtime_input.query_envelope
         route_plan = runtime_input.route_plan
@@ -185,6 +307,14 @@ class GovernedStandardReportCoordinator:
                 route_plan,
             )
             request = request_plan.request
+            if (
+                isinstance(request, StandardReportRequestV2)
+                and request.main_period.cutoff_at is not None
+                and request.main_period.cutoff_at != envelope.request_context.received_at
+            ):
+                raise GovernedStandardReportError("STANDARD_REPORT_CUTOFF_REQUEST_MISMATCH")
+            if isinstance(request, StandardReportRequestV2) and not self._sales_interaction_enabled:
+                raise GovernedStandardReportError("SALES_REPORT_INTERACTION_V1_DISABLED")
             if not isinstance(request, StandardReportRequestV1):
                 raise GovernedStandardReportError("STANDARD_REPORT_REQUEST_REQUIRED")
             if request.report_family_id == "logistics_standard_v1" and not self._logistics_enabled:
@@ -298,6 +428,7 @@ class GovernedStandardReportCoordinator:
         )
         cancellation = cancellation or ExecutionCancellation()
         _require_not_cancelled(cancellation)
+        interaction = isinstance(request, StandardReportRequestV2)
         self._append_audit(
             envelope=envelope,
             actor_id=grant.actor_id,
@@ -369,6 +500,15 @@ class GovernedStandardReportCoordinator:
                 self._analysis.analyze(item.analysis_input, produced_at=coordinated_at)
                 for item in evidence.metric_results
             )
+            emitted_metrics = {
+                item.analysis_input.directive.metric_refs[0].metric_id
+                for item in evidence.metric_results
+            }
+            metric_sources = tuple(
+                source
+                for source in metric_sources
+                if source.directive.metric_refs[0].metric_id in emitted_metrics
+            )
             _require_not_cancelled(cancellation)
             delivered = []
             for output, source, pipeline in zip(
@@ -438,7 +578,7 @@ class GovernedStandardReportCoordinator:
                 effective_settings=EffectiveReportSettingsV4(
                     locale=request.locale,
                     timezone=request.timezone,
-                    currency="CNY",
+                    currency="XXX" if isinstance(request, StandardReportRequestV2) else "CNY",
                 ),
                 quality="limited"
                 if any(item.outcome == "deliverable_with_limitations" for item in outputs)
@@ -474,7 +614,76 @@ class GovernedStandardReportCoordinator:
                 citation_catalogs=catalogs,
                 delivery_plans=plans,
             )
-            html = self._html.render_export(render_model, max_detail_rows=100_000)
+            if interaction:
+                self._reports.update_interaction_task(
+                    request_ref.request_id,
+                    actor_id=grant.actor_id,
+                    state="rendering",
+                    analysis_ready=True,
+                )
+                pending_view = build_report_answer_view(
+                    answer=answers[0],
+                    delivery_plan=plans[0],
+                    analysis_output=outputs[0],
+                    citation_catalog=catalogs[0],
+                    report=snapshot,
+                    artifact_status="pending",
+                    report_only=isinstance(request, StandardReportRequestV2)
+                    and request.deliverable_spec.response_mode == "report_only",
+                )
+                with self._pending_artifacts_lock:
+                    self._pending_artifacts = {
+                        key: value
+                        for key, value in self._pending_artifacts.items()
+                        if self._aware_now() < value[1]
+                    }
+                    if len(self._pending_artifacts) >= 8:
+                        self._pending_artifacts.pop(next(iter(self._pending_artifacts)))
+                    self._pending_artifacts[request_ref.request_id] = (
+                        snapshot,
+                        grant.expires_at,
+                        pending_view,
+                    )
+                if delivery_observer is not None:
+                    delivery_observer.publish(pending_view)
+            try:
+                html = await asyncio.wait_for(
+                    asyncio.to_thread(
+                        self._html.render_export, render_model, max_detail_rows=100_000
+                    ),
+                    timeout=REPORT_ARTIFACT_RENDER_TIMEOUT_SECONDS,
+                )
+            except Exception as exc:
+                if not isinstance(request, StandardReportRequestV2):
+                    raise
+                _require_not_cancelled(cancellation)
+                self._append_audit(
+                    envelope=envelope,
+                    actor_id=grant.actor_id,
+                    action="artifact_render_failed",
+                    resource_type="report_snapshot_v4",
+                    resource_id=snapshot.report_snapshot_id,
+                    resource_revision=1,
+                    outcome="failed",
+                    reason_code="STANDARD_REPORT_ARTIFACT_RENDER_FAILED",
+                    occurred_at=self._aware_now(),
+                )
+                failed_view = build_report_answer_view(
+                    answer=answers[0],
+                    delivery_plan=plans[0],
+                    analysis_output=outputs[0],
+                    citation_catalog=catalogs[0],
+                    report=snapshot,
+                    artifact_status="failed",
+                    report_only=request.deliverable_spec.response_mode == "report_only",
+                )
+                with self._pending_artifacts_lock:
+                    self._pending_artifacts[request_ref.request_id] = (
+                        snapshot,
+                        grant.expires_at,
+                        failed_view,
+                    )
+                raise GovernedStandardReportArtifactFailure(failed_view) from exc
             _require_not_cancelled(cancellation)
             version = self._reports.save_snapshot_v4(
                 snapshot,
@@ -515,6 +724,15 @@ class GovernedStandardReportCoordinator:
                 revision=stored.revision,
                 actor_id=stored.creator_provenance.actor_ref,
             )
+            if interaction:
+                self._reports.update_interaction_task(
+                    request_ref.request_id,
+                    actor_id=grant.actor_id,
+                    state="ready",
+                    analysis_ready=True,
+                )
+                with self._pending_artifacts_lock:
+                    self._pending_artifacts.pop(request_ref.request_id, None)
             return GovernedStandardReportResult(
                 answer_view=answers[0],
                 primary_analysis_output=outputs[0],
@@ -561,8 +779,14 @@ class GovernedStandardReportCoordinator:
         self, envelope: QueryEnvelope, route_plan: RoutePlan
     ) -> ReportRequestPlanV1:
         resolution = ReportRequestResolver(
-            logistics_reports_enabled=self._logistics_enabled
-        ).resolve(envelope=envelope)
+            logistics_reports_enabled=self._logistics_enabled,
+            sales_interaction_enabled=self._sales_interaction_enabled,
+        ).resolve(
+            envelope=envelope,
+            context_query=route_plan.query_resolution.effective_query
+            if self._sales_interaction_enabled
+            else None,
+        )
         report_goals = tuple(
             goal for goal in route_plan.goals if goal.goal_type == "delivery.report_request"
         )
@@ -584,6 +808,8 @@ class GovernedStandardReportCoordinator:
 def _period_policy(
     request: StandardReportRequestV1, *, as_of: datetime
 ) -> ReportPeriodPolicyResult:
+    if isinstance(request, StandardReportRequestV2):
+        return period_policy_v2(request)
     effective_as_of = as_of
     if request.period_mode == "completed":
         effective_as_of = datetime.combine(
@@ -700,6 +926,25 @@ def _metric_sources(*, request_plan, closures, grant, query_ids):
 def _reporting_period(
     request: StandardReportRequestV1, policy: ReportPeriodPolicyResult
 ) -> ReportingPeriodV4:
+    if isinstance(request, StandardReportRequestV2):
+        return ReportingPeriodV4(
+            granularity=request.main_period.granularity,
+            period_mode="exact",
+            period_label=f"{request.main_period.period_start} 至 {request.main_period.period_end}",
+            timezone=request.timezone,
+            primary_window=ReportingWindowV4(**policy.primary_window.model_dump()),
+            comparison_windows=()
+            if request.main_period.comparison == "none" or policy.comparison_window is None
+            else (
+                ReportingComparisonWindowV4(
+                    comparison_id="selected-comparison",
+                    comparison_kind="year_over_year"
+                    if request.main_period.comparison == "year_over_year"
+                    else "previous_period",
+                    window=ReportingWindowV4(**policy.comparison_window.model_dump()),
+                ),
+            ),
+        )
     labels = {"day": "%Y-%m-%d", "week": "%Y-%m-%d", "month": "%Y-%m"}
     return ReportingPeriodV4(
         granularity=request.main_period.period_type,
@@ -777,7 +1022,7 @@ def _same_source_closure(left: ResolvedLfRuntimeClosure, right: ResolvedLfRuntim
 def _query_envelope_ref(envelope: QueryEnvelope) -> VersionedArtifactRefV1:
     return VersionedArtifactRefV1(
         artifact_id=envelope.request_context.request_id,
-        artifact_schema_version=QUERY_ENVELOPE_SCHEMA_VERSION,
+        artifact_schema_version=envelope.schema_version,
         revision=1,
         artifact_hash=canonical_sha256(envelope),
     )
@@ -786,7 +1031,7 @@ def _query_envelope_ref(envelope: QueryEnvelope) -> VersionedArtifactRefV1:
 def _route_plan_ref(plan: RoutePlan) -> VersionedArtifactRefV1:
     return VersionedArtifactRefV1(
         artifact_id=plan.route_plan_id,
-        artifact_schema_version=ROUTE_PLAN_SCHEMA_VERSION,
+        artifact_schema_version=plan.schema_version,
         revision=plan.revision,
         artifact_hash=canonical_sha256(plan),
     )

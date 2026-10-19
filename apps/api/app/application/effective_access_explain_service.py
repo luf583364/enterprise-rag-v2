@@ -11,6 +11,7 @@ from app.domain.authorization.effective_access_explain import (
     ExplainedGrantSource,
     ExplainedMembership,
     ExplainedRole,
+    ExplainedDataQueryRule,
 )
 from app.domain.identity.departments import Department, UserDepartmentMembership
 from app.domain.identity.ports import ResourceAuthorizationStorePort
@@ -51,6 +52,7 @@ class EffectiveAccessExplainService:
         clock: Callable[[], datetime] | None = None,
         database_source_ids: tuple[str, ...] = (),
         available_database_source_ids: tuple[str, ...] | None = None,
+        data_query_rules=None,
     ) -> None:
         if runtime_mode not in {"legacy", "shadow", "enforce"}:
             raise ValueError("invalid_resource_authorization_runtime_mode")
@@ -67,6 +69,7 @@ class EffectiveAccessExplainService:
             if available_database_source_ids is None
             else available_database_source_ids
         )
+        self._data_query_rules = data_query_rules
 
     def explain(
         self,
@@ -79,15 +82,31 @@ class EffectiveAccessExplainService:
     ) -> EffectiveAccessExplanation:
         self._require(actor)
         is_database = resource_type == "DATABASE_SOURCE"
+        is_rule = resource_type == "DATA_QUERY_RULE"
         if (
-            resource_type not in {"KNOWLEDGE_BASE", "DATABASE_SOURCE"}
+            resource_type not in {"KNOWLEDGE_BASE", "DATABASE_SOURCE", "DATA_QUERY_RULE"}
             or action != "QUERY"
             or (is_database and not self._database_source_ids)
+            or (is_rule and self._data_query_rules is None)
         ):
             raise EffectiveAccessExplainUnsupported("effective_access_explain_target_unsupported")
         required_capability = (
-            "business.analytics.execute" if is_database else self._REQUIRED_CAPABILITY
+            "business.analytics.execute" if is_database or is_rule else self._REQUIRED_CAPABILITY
         )
+        rule = None
+        if is_rule:
+            rule = next(
+                (
+                    entry
+                    for entry in self._data_query_rules.list_rules(actor=actor, management=True)
+                    if entry.rule_id == resource_id
+                ),
+                None,
+            )
+            if rule is None:
+                raise EffectiveAccessExplainUnsupported(
+                    "effective_access_explain_target_unsupported"
+                )
         now = self._aware_now()
         user = self._identities.get_user(user_id)
         formal = self._identities.roles.resolve_user_authorization(user_id, now=now)
@@ -102,7 +121,9 @@ class EffectiveAccessExplainService:
             actor_id=user_id,
             evaluated_at=now,
         )
-        v1_allowed = not is_database and resource_id in comparison.v1_knowledge_base_ids
+        v1_allowed = (
+            not (is_database or is_rule) and resource_id in comparison.v1_knowledge_base_ids
+        )
         v2_resource = next(
             (
                 item
@@ -111,18 +132,40 @@ class EffectiveAccessExplainService:
             ),
             None,
         )
-        v2_allowed = v2_resource is not None
-        effective_source = "V2" if self._runtime_mode == "enforce" else "V1"
+        source_resource = next(
+            (
+                item
+                for item in comparison.v2.authorized_resources
+                if rule
+                and item.resource_id == rule.source_id
+                and item.resource_type is ResourceType.DATABASE_SOURCE
+            ),
+            None,
+        )
+        v2_allowed = v2_resource is not None and (not is_rule or source_resource is not None)
+        effective_source = "V2" if is_rule or self._runtime_mode == "enforce" else "V1"
         effective_resource_allowed = v2_allowed if effective_source == "V2" else v1_allowed
         grants = self._grants(resource_id, ResourceType(resource_type))
         resource_sources = v2_resource.sources if v2_resource is not None else ()
         assignments = (
             self._identities.roles.list_user_role_assignments(user_id)
-            if any(source.source_kind.value == "SUPER_ADMIN_ROLE" for source in resource_sources)
+            if any(
+                source.source_kind.value == "SUPER_ADMIN_ROLE"
+                for source in (
+                    *resource_sources,
+                    *(source_resource.sources if source_resource else ()),
+                )
+            )
             else ()
         )
         sources = self._sources(resource_sources, grants, assignments)
-        memberships = self._memberships_for(user_id, sources, now)
+        source_grants = self._grants(rule.source_id, ResourceType.DATABASE_SOURCE) if rule else ()
+        source_sources = (
+            self._sources(source_resource.sources, source_grants, assignments)
+            if source_resource
+            else ()
+        )
+        memberships = self._memberships_for(user_id, sources + source_sources, now)
         available, availability_reason = (
             (
                 resource_id in self._available_database_source_ids,
@@ -135,11 +178,41 @@ class EffectiveAccessExplainService:
                 ),
             )
             if is_database
+            else (False, None)
+            if is_rule
             else self._availability_for(resource_id)
         )
+        if is_rule:
+            available = rule.ready and rule.enabled
+            availability_reason = (
+                "DATA_QUERY_RULE_DISABLED"
+                if not rule.enabled
+                else "DATA_QUERY_RULE_DEFINITION_CONFLICT"
+                if rule.source_ready and not rule.ready
+                else "DATA_QUERY_RULE_NOT_READY"
+                if not rule.ready
+                else None
+            )
         reasons: list[str] = []
         if not capability_allowed:
             reasons.append("FUNCTION_NOT_ALLOWED")
+        if is_rule:
+            if source_resource is None:
+                reasons.append("SOURCE_NOT_AUTHORIZED")
+                reasons.extend(
+                    self._inactive_grant_reasons(source_grants, user_id, memberships, now, "SOURCE")
+                )
+            if v2_resource is None:
+                reasons.append("RULE_NOT_AUTHORIZED")
+                reasons.extend(
+                    self._inactive_grant_reasons(grants, user_id, memberships, now, "RULE")
+                )
+            if not available:
+                if effective_resource_allowed and capability_allowed:
+                    reasons.append("AUTHORIZED_BUT_UNAVAILABLE")
+                reasons.append(availability_reason)
+        elif not capability_allowed:
+            pass
         elif not effective_resource_allowed:
             reasons.append("RESOURCE_NOT_AUTHORIZED")
         elif not available:
@@ -149,6 +222,7 @@ class EffectiveAccessExplainService:
         decision = (
             "ALLOW" if capability_allowed and effective_resource_allowed and available else "DENY"
         )
+
         return EffectiveAccessExplanation(
             actor_id=user_id,
             resource_type=resource_type,
@@ -170,7 +244,41 @@ class EffectiveAccessExplainService:
             resource_sources=sources,
             reason_codes=tuple(dict.fromkeys(reasons)),
             evaluated_at=now,
+            data_query_rule=ExplainedDataQueryRule(
+                rule_id=rule.rule_id,
+                source_id=rule.source_id,
+                source_authorized=source_resource is not None,
+                rule_authorized=v2_resource is not None,
+                enabled=rule.enabled,
+                ready=rule.ready,
+                source_ready=rule.source_ready,
+                source_sources=source_sources,
+            )
+            if rule
+            else None,
         )
+
+    @staticmethod
+    def _inactive_grant_reasons(grants, user_id, memberships, now, prefix):
+        """Describe inactive relationships only; the canonical resolver decides access."""
+        department_ids = {item.department_id for item in memberships}
+        reasons = []
+        for grant in grants:
+            if not (
+                grant.subject_type.value == "ORGANIZATION"
+                or grant.subject_type.value == "USER"
+                and grant.subject_id == user_id
+                or grant.subject_type.value == "DEPARTMENT"
+                and grant.subject_id in department_ids
+            ):
+                continue
+            if grant.status.value != "ACTIVE":
+                reasons.append(f"{prefix}_GRANT_{grant.status.value}")
+            if grant.valid_from is not None and grant.valid_from > now:
+                reasons.append(f"{prefix}_GRANT_NOT_STARTED")
+            if grant.valid_until is not None and grant.valid_until <= now:
+                reasons.append(f"{prefix}_GRANT_EXPIRED")
+        return reasons
 
     def _grants(
         self, resource_id: str, resource_type: ResourceType

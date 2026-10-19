@@ -138,5 +138,5 @@ def test_ad_hoc_business_surfaces_keep_exact_verified_claim_prose(
 def test_standard_report_presentation_versions_are_explicit() -> None:
     registry = ReportRenderTemplateRegistry()
 
-    assert registry.for_report_type("sales_standard_v1").template_version == "2.6.1"
-    assert registry.for_report_type("logistics_standard_v1").template_version == "1.0.1"
+    assert registry.for_report_type("sales_standard_v1").template_version == "2.7.0"
+    assert registry.for_report_type("logistics_standard_v1").template_version == "1.1.0"

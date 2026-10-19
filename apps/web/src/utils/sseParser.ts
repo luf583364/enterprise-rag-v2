@@ -13,6 +13,7 @@ const EVENT_TYPES = new Set<EventType>([
   "table",
   "citations",
   "answer_view",
+  "report_summary",
   "task_progress",
   "warning",
   "error",
@@ -46,6 +47,8 @@ export class SseParser {
   private seenError = false;
   private seenDone = false;
   private seenAnswerView = false;
+  private seenReportSummary = false;
+  private requestId: string | null = null;
 
   feed(chunk: string): ChatEvent[] {
     this.buffer += chunk;
@@ -99,6 +102,14 @@ export class SseParser {
       validateResourceSelection(payload);
     } else if (payload.type === "answer_view") {
       validateAnswerView(payload);
+    } else if (payload.type === "report_summary") {
+      if (payload.schema_version !== "report-delivery-progress.v1" || payload.view_model?.schema_version !== "answer-view-model.v2" ||
+          !payload.view_model.artifacts?.some(item => item.status === "pending") ||
+          payload.view_model.artifacts.some(item => item.status === "ready") ||
+          payload.view_model.blocks.some(item => item.kind === "actions" && item.actions.some(action => action.enabled))) {
+        throw new SseContractError("Invalid pending report summary");
+      }
+      validateAnswerView({ type: "answer_view", view_model: payload.view_model });
     } else if (payload.type === "task_progress") {
       validateTaskProgress(payload);
     } else if (payload.type === "citations") {
@@ -115,14 +126,19 @@ export class SseParser {
     if (!this.seenAny && event.type !== "start" && event.type !== "error") {
       throw new SseContractError("SSE invariant violated: start must be first");
     }
-    if (this.seenError && ["answer_delta", "answer_view", "task_progress"].includes(event.type)) {
+    if (this.seenError && ["answer_delta", "answer_view", "report_summary", "task_progress"].includes(event.type)) {
       throw new SseContractError(`SSE invariant violated: ${event.type} emitted after error`);
     }
     if (event.type === "answer_view" && this.seenAnswerView) {
       throw new SseContractError("SSE invariant violated: answer_view emitted more than once");
     }
+    if (event.type === "report_summary") {
+      if (this.seenReportSummary || this.seenAnswerView || event.view_model.request_id !== this.requestId) throw new SseContractError("Report summary must bind this request and precede final view exactly once");
+      this.seenReportSummary = true;
+    }
 
     this.seenAny = true;
+    if (event.type === "start") this.requestId = event.request_id;
     if (event.type === "error") {
       this.seenError = true;
     }

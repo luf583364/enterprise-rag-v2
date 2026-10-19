@@ -359,7 +359,10 @@ class _GovernedAnalyticsQuerySpecPayloadV2(_GovernedAnalyticsQuerySpecPayloadV1)
 
     @field_validator("period_start", "period_end_exclusive", mode="before")
     @classmethod
-    def _periods_are_dates_not_datetimes(cls, value: object) -> object:
+    def _period_temporal_type_is_preserved(cls, value: object) -> object:
+        # A midnight ISO timestamp must not coerce to a date during JSON replay.
+        if isinstance(value, str) and ("T" in value or "t" in value or " " in value):
+            value = datetime.fromisoformat(value)
         if isinstance(value, datetime) and (value.tzinfo is None or value.utcoffset() is None):
             raise ValueError("QuerySpecV2 datetime periods must be timezone-aware")
         return value

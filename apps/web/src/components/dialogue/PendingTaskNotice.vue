@@ -20,7 +20,7 @@ const slotLabels: Record<string, string> = {
 <template>
   <section v-if="task || error" class="pending-task-notice" role="status" aria-live="polite" :aria-busy="busy">
     <div>
-      <strong>{{ task ? '等待补充条件' : '待办状态' }}</strong>
+      <strong>{{ task ? '有一个问题可以继续' : '任务状态' }}</strong>
       <span v-for="goal in task?.goals ?? []" :key="goal.ordinal" class="task-label">
         第 {{ goal.ordinal }} 项 · {{ goalLabels[goal.goal_type] ?? '当前任务' }}
         <span v-if="goal.missing_requirements.length">（{{ [...new Set(goal.missing_requirements.map(slot => slotLabels[slot] ?? '补充说明'))].join('、') }}）</span>

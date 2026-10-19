@@ -10,6 +10,7 @@ from dataclasses import dataclass
 from typing import Generic, Literal, TypeVar
 
 from app.domain.agent_run.execution_plan import ExecutionPlan
+from app.domain.agent_run.answer_view_model_v2 import AnswerViewModelV2
 from app.domain.agent_run.task_progress_v2 import (
     ExecutionNodeProgressV2,
     ExecutionTaskProgressV2,
@@ -36,6 +37,7 @@ class ExecutionProgress:
         self._changed = changed
         self._node_ids: dict[str, str] = {}
         self.retrieval_invoked = False
+        self.report_summary: ReportSummaryReadyV1 | None = None
 
     def update(self, **changes: object) -> None:
         if self.snapshot.status != "running":
@@ -131,6 +133,32 @@ class ObservedResult(Generic[_T]):
     error: Exception | None = None
 
 
+@dataclass(frozen=True)
+class ReportSummaryReadyV1:
+    view_model: AnswerViewModelV2
+
+
+class ProgressiveReportObserverV1:
+    """Publish only the already validated, request-bound Delivery view."""
+
+    def __init__(self, require_current: Callable[[], None]) -> None:
+        self._require_current = require_current
+
+    def publish(self, view: AnswerViewModelV2) -> None:
+        self._require_current()
+        if not view.artifacts or any(item.status != "pending" for item in view.artifacts):
+            raise ValueError("progressive report requires a pending artifact")
+        observer = _observer.get()
+        if observer is not None:
+            if (
+                observer.snapshot.request_id != view.request_id
+                or observer.report_summary is not None
+            ):
+                raise ValueError("report summary request or publication mismatch")
+            observer.report_summary = ReportSummaryReadyV1(view)
+            observer.update(phase="delivery")
+
+
 async def stream_execution_progress(
     run: Callable[[], Awaitable[_T]],
     *,
@@ -138,7 +166,7 @@ async def stream_execution_progress(
     continue_on_disconnect: bool = False,
     heartbeat_seconds: float = 10.0,
     progress: ExecutionProgress | None = None,
-) -> AsyncIterator[ExecutionTaskProgressV2 | ObservedResult[_T]]:
+) -> AsyncIterator[ExecutionTaskProgressV2 | ReportSummaryReadyV1 | ObservedResult[_T]]:
     """Coalesce intermediate snapshots in one slot; never block the executor.
 
     The caller seals completion only after its existing delivery consumer accepts
@@ -180,6 +208,7 @@ async def stream_execution_progress(
     yield observer.snapshot
     worker = asyncio.create_task(execute())
     delivered_sequence = observer.snapshot.sequence
+    summary_delivered = False
     try:
         while True:
             try:
@@ -190,6 +219,9 @@ async def stream_execution_progress(
                 # without exposing drafts or inventing execution facts.
                 observer.update()
             changed.clear()
+            if observer.report_summary is not None and not summary_delivered:
+                summary_delivered = True
+                yield observer.report_summary
             if observer.snapshot.sequence > delivered_sequence:
                 delivered_sequence = observer.snapshot.sequence
                 yield observer.snapshot

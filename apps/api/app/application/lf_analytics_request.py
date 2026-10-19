@@ -57,11 +57,24 @@ def select_lf_analytics_request(query: str) -> LfAnalyticsRequestSelection | Non
     intent = select_lf_metric_intent(query)
     if intent is None:
         return None
-    metric_id = intent.metric_id
+    return select_lf_metric_request(
+        intent.metric_id,
+        trend=intent.trend_requested,
+        comparison_requested=intent.comparison_requested,
+    )
+
+
+def select_lf_metric_request(
+    metric_id: str,
+    *,
+    trend: bool = True,
+    comparison_requested: bool = False,
+) -> LfAnalyticsRequestSelection:
+    """One metric-to-catalog mapping shared by text and typed Routing inputs."""
+    if metric_id not in _QUERY_BY_METRIC:
+        raise LfAnalyticsRequestRejected("LF_ANALYTICS_METRIC_NOT_APPROVED")
     query_id = _QUERY_BY_METRIC[metric_id]
-    is_sales = intent.subject_ref == "sales_order"
-    trend = intent.trend_requested
-    comparison_requested = intent.comparison_requested
+    is_sales = metric_id in _FIXED_SALES_REPORT_METRICS
     return LfAnalyticsRequestSelection(
         query_id=query_id,
         metric_id=metric_id,
@@ -98,5 +111,6 @@ __all__ = [
     "LfAnalyticsRequestSelection",
     "is_lf_two_month_comparison_request",
     "select_lf_analytics_request",
+    "select_lf_metric_request",
     "select_lf_fixed_sales_monthly_report",
 ]

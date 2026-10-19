@@ -60,6 +60,7 @@ class EventType(str, Enum):
     table = "table"
     citations = "citations"
     answer_view = "answer_view"
+    report_summary = "report_summary"
     task_progress = "task_progress"
     warning = "warning"
     error = "error"
@@ -264,6 +265,23 @@ class TaskProgressEvent(BaseModel):
 
     type: Literal[EventType.task_progress] = EventType.task_progress
     progress: ExecutionTaskProgressV2
+
+
+class ReportSummaryEvent(BaseModel):
+    """Verified summary before artifact rendering; never an additional final view."""
+
+    type: Literal[EventType.report_summary] = EventType.report_summary
+    schema_version: Literal["report-delivery-progress.v1"] = "report-delivery-progress.v1"
+    view_model: AnswerViewModelV2
+
+    @model_validator(mode="after")
+    def _pending_artifact_only(self):
+        artifacts = self.view_model.artifacts
+        if not artifacts or any(item.status != "pending" for item in artifacts):
+            raise ValueError("report summary requires pending artifacts only")
+        if any(action.enabled for block in self.view_model.blocks if block.kind == "actions" for action in block.actions):
+            raise ValueError("pending report summary cannot enable artifact actions")
+        return self
 
 
 class WarningEvent(BaseModel):

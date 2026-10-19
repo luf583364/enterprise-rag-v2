@@ -36,7 +36,7 @@ const selectedFinding = ref<AccessReviewFinding | null>(null);
 
 const userId = ref("");
 const knowledgeBaseId = ref("");
-const resourceType = ref<"KNOWLEDGE_BASE" | "DATABASE_SOURCE">("KNOWLEDGE_BASE");
+const resourceType = ref<"KNOWLEDGE_BASE" | "DATABASE_SOURCE" | "DATA_QUERY_RULE">("KNOWLEDGE_BASE");
 let explainGeneration = 0;
 const explain = ref<AuthorizationExplainResponse | null>(null);
 const explainState = ref<"idle" | "loading" | "error" | "permission-denied" | "ready">("idle");
@@ -46,7 +46,7 @@ const severity = ref("");
 const category = ref("");
 const code = ref("");
 const reviewUserId = ref("");
-const resourceTypeOptions = [{ label: "知识库", value: "KNOWLEDGE_BASE" }, { label: "数据库来源", value: "DATABASE_SOURCE" }];
+const resourceTypeOptions = [{ label: "知识库", value: "KNOWLEDGE_BASE" }, { label: "数据库来源", value: "DATABASE_SOURCE" }, { label: "数据查询规则", value: "DATA_QUERY_RULE" }];
 const fixedActionOptions = [{ label: "查询", value: "QUERY" }];
 
 const REVIEW_PAGE_SIZE = 20;
@@ -211,7 +211,7 @@ function changeReviewPage(nextPage: number): void {
           </header>
           <label>用户标识<input v-model="userId" autocomplete="off" placeholder="例如：admin 的用户标识"></label>
           <label>资源类型<AppSelect v-model="resourceType" :options="resourceTypeOptions" /></label>
-          <label>{{ resourceType === "DATABASE_SOURCE" ? "数据库来源标识" : "知识库标识" }}<input v-model="knowledgeBaseId" autocomplete="off" :placeholder="resourceType === 'DATABASE_SOURCE' ? '例如：sales_db' : '例如：pdf'"></label>
+          <label>{{ resourceType === "DATA_QUERY_RULE" ? "查询规则标识" : resourceType === "DATABASE_SOURCE" ? "数据库来源标识" : "知识库标识" }}<input v-model="knowledgeBaseId" autocomplete="off" :placeholder="resourceType === 'DATA_QUERY_RULE' ? '例如：sales_amount_total' : resourceType === 'DATABASE_SOURCE' ? '例如：sales_db' : '例如：pdf'"></label>
           <label>动作<AppSelect :options="fixedActionOptions" model-value="QUERY" disabled /></label>
           <button class="primary" type="submit" :disabled="explainState === 'loading'">
             {{ explainState === "loading" ? "诊断中…" : "开始诊断" }}
@@ -224,7 +224,7 @@ function changeReviewPage(nextPage: number): void {
             <span class="eyebrow">决策层级</span>
             <h2>决策解释</h2>
           </header>
-          <p v-if="explainState === 'idle'" class="empty-copy">提交用户与知识库或数据库来源后，显示当前有效决策及授权来源。</p>
+          <p v-if="explainState === 'idle'" class="empty-copy">提交用户与知识库、数据库来源或查询规则后，显示当前有效决策及授权来源。</p>
           <p v-else-if="explainState === 'loading'" class="empty-copy">正在读取正式授权解释…</p>
           <template v-else-if="explain">
             <div class="decision-hero">
@@ -239,9 +239,14 @@ function changeReviewPage(nextPage: number): void {
               <div v-if="explain.resource_type === 'KNOWLEDGE_BASE'"><dt>资源授权 / V1</dt><dd><StatusBadge :tone="explain.v1_allowed ? 'success' : 'danger'">{{ displayProtocolValue(explain.v1_allowed ? "ALLOW" : "DENY") }}</StatusBadge></dd></div>
               <div><dt>资源授权 / V2</dt><dd><StatusBadge :tone="explain.v2_allowed ? 'success' : 'danger'">{{ displayProtocolValue(explain.v2_allowed ? "ALLOW" : "DENY") }}</StatusBadge></dd></div>
               <div><dt>资源可用性</dt><dd><StatusBadge :tone="explain.resource_available ? 'success' : 'danger'">{{ displayProtocolValue(explain.resource_available ? "AVAILABLE" : "UNAVAILABLE") }}</StatusBadge></dd></div>
+              <template v-if="explain.data_query_rule">
+                <div><dt>来源授权</dt><dd>{{ explain.data_query_rule.source_id }} · {{ explain.data_query_rule.source_authorized ? '已授权' : '未授权' }}</dd></div>
+                <div><dt>规则授权</dt><dd>{{ explain.data_query_rule.rule_authorized ? '已授权' : '未授权' }} · {{ explain.data_query_rule.enabled ? '已启用' : '已停用' }}</dd></div>
+              </template>
             </dl>
             <div class="reason-codes"><strong>原因</strong><code v-for="reason in explain.reason_codes" :key="reason">{{ displayProtocolValue(reason) }}</code></div>
             <div v-if="explain.resource_sources.length" class="reason-codes"><strong>授权来源</strong><span v-for="source in explain.resource_sources" :key="`${source.source_kind}:${source.grant_id}:${source.membership_id ?? ''}`">{{ displayProtocolValue(source.source_kind) }} · {{ source.grant_reason || source.subject_id }}{{ source.valid_until ? ` · 有效至 ${new Date(source.valid_until).toLocaleString()}` : "" }}</span></div>
+            <div v-if="explain.data_query_rule?.source_sources.length" class="reason-codes"><strong>数据来源授权依据</strong><span v-for="source in explain.data_query_rule.source_sources" :key="`${source.source_kind}:${source.grant_id}:${source.membership_id ?? ''}`">{{ displayProtocolValue(source.source_kind) }} · {{ source.grant_reason || source.subject_id }}{{ source.valid_until ? ` · 有效至 ${new Date(source.valid_until).toLocaleString()}` : '' }}</span></div>
           </template>
         </section>
       </section>

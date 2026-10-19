@@ -1,6 +1,7 @@
 """Shared semantic planning and pending actions using the real QR composition."""
 
 import json
+from datetime import UTC, date, datetime
 
 import pytest
 
@@ -49,7 +50,7 @@ def decision(action="supplement", **kwargs):
     }
 
 
-def runtime(query, *, replies=(), tasks=None, tmp_path=None):
+def runtime(query, *, replies=(), tasks=None, tmp_path=None, operational=False):
     service, _, store, sessions, envelope, packet = _runtime(query)
     if tmp_path is not None:
         from app.infrastructure.persistence.db import make_engine, init_db, make_session_factory
@@ -70,7 +71,194 @@ def runtime(query, *, replies=(), tasks=None, tmp_path=None):
     )
     service._goal_routing._record_range_lookup_enabled = True
     service._goal_routing._semantic_task_context_enabled = True
+    if operational:
+        from app.domain.agent_run.registry import SourceRegistration
+
+        routing = service._goal_routing
+        routing._governed_order_range_lookup_enabled = True
+        routing._record_query_source_bindings = {"order_by_brand": "sales_db"}
+        routing._registered_record_query_types = frozenset({"order_by_brand"})
+        routing._agent_registry = routing._agent_registry.model_copy(
+            update={
+                "sources": [
+                    *routing._agent_registry.sources,
+                    SourceRegistration(
+                        source_id="sales_db",
+                        source_type="analytics",
+                        status="enabled",
+                        capabilities=frozenset({"governed_database_lookup"}),
+                    ),
+                ]
+            }
+        )
     return service, generator, store, sessions, envelope, packet
+
+
+@pytest.mark.parametrize("product", ["T03", "A12", "B88"])
+@pytest.mark.parametrize("reply", ["7月份", "看7月份"])
+def test_registered_order_range_month_reply_uses_request_local_year(product, reply, monkeypatch):
+    from types import SimpleNamespace
+    from app.domain.db.order_range_query import build_order_range_query
+
+    query = f"查询牌号 {product} 的订单/销售记录，输出成交方式、数量、销售单价、销售总额、采购单价、采购总额、交期。"
+    service, generator, _, _, envelope, packet = runtime(
+        query, replies=[decision()], operational=True
+    )
+    now = datetime(2031, 12, 31, 16, 30, tzinfo=UTC)
+    envelope = envelope.model_copy(
+        update={"request_context": envelope.request_context.model_copy(update={"received_at": now})}
+    )
+    routing = service._goal_routing
+    monkeypatch.setattr(routing, "_source_reference_date", date(2020, 4, 2))
+    monkeypatch.setattr(routing, "_clock", lambda: now)
+    monkeypatch.setattr(service, "_clock", lambda: now)
+    captured = []
+    resolve = routing.resolve_slot_reply
+
+    def capture(**kwargs):
+        result = resolve(**kwargs)
+        captured.append(result[0].resolved)
+        return result
+
+    monkeypatch.setattr(routing, "resolve_slot_reply", capture)
+    first = service.plan(envelope=envelope, packet=packet)
+    assert first.status == "clarify"
+    assert first.clarification.missing_requirements == ("time_scope",)
+    final = _reply(service, envelope, packet, first, request_id="range:month", text=reply)
+    local = captured[-1].goal_resolutions[0]
+    assert local.time_scope is not None, final.clarification.safe_question
+    assert (local.time_scope.start, local.time_scope.end) == (
+        date(2032, 7, 1),
+        date(2032, 7, 31),
+    )
+    candidate = captured[-1].candidate.goal_candidates[0]
+    goal = SimpleNamespace(
+        goal_id="goal:1",
+        standalone_query=candidate.standalone_query,
+        resolved_slot_refs=local.resolved_slot_refs,
+    )
+    parameters = build_order_range_query(
+        goal=goal,
+        resolved=captured[-1],
+        goal_ids={candidate.candidate_id: goal.goal_id},
+        data_profile_version="synthetic:operational",
+    )
+    assert parameters.sql_parameters() == {
+        "product_name": product,
+        "period_start": "2032-07-01",
+        "period_end_exclusive": "2032-08-01",
+    }
+    assert parameters.requested_fields == (
+        "deal_mode",
+        "sale_count",
+        "sale_price",
+        "order_total",
+        "purchase_price",
+        "purchase_total",
+        "delivery_date",
+    )
+    assert final.reason_codes == ("MULTI_GOAL_EXECUTION_NOT_ENABLED",)
+    assert len(generator.calls) == 2
+
+
+@pytest.mark.parametrize(
+    "expression,timezone_name,expected",
+    [
+        ("7月份", "Asia/Shanghai", ("2032-07-01", "2032-07-31")),
+        ("七月份", "UTC", ("2031-07-01", "2031-07-31")),
+        ("2025年7月", "Asia/Shanghai", ("2025-07-01", "2025-07-31")),
+        ("2024-02-29", "Asia/Shanghai", ("2024-02-29", "2024-02-29")),
+        (
+            "2031年12月30日到2032年1月2日",
+            "Asia/Shanghai",
+            ("2031-12-30", "2032-01-02"),
+        ),
+        ("7月份或8月份", "Asia/Shanghai", None),
+    ],
+)
+def test_registered_order_range_first_query_keeps_explicit_dates_and_timezone(
+    expression, timezone_name, expected, monkeypatch
+):
+    query = f"查询牌号 A12 {expression}的订单记录，输出数量、交期"
+    service, generator, _, _, envelope, packet = runtime(query, operational=True)
+    envelope = envelope.model_copy(
+        update={
+            "request_context": envelope.request_context.model_copy(
+                update={"received_at": datetime(2031, 12, 31, 16, 30, tzinfo=UTC)}
+            ),
+            "query_input": envelope.query_input.model_copy(update={"timezone": timezone_name}),
+        }
+    )
+    monkeypatch.setattr(service._goal_routing, "_source_reference_date", date(2020, 4, 2))
+    result = service._goal_routing.route(envelope=envelope, packet=packet).resolved
+    period = result.goal_resolutions[0].time_scope
+    if expected is None:
+        assert period is None and "time_scope" in result.goal_resolutions[0].missing_requirements
+    else:
+        assert (period.start.isoformat(), period.end.isoformat()) == expected
+    assert result.candidate.goal_candidates[0].standalone_query == query
+    assert len(generator.calls) == 1
+
+
+@pytest.mark.parametrize(
+    "boundary",
+    ["range_off", "operational_off", "unregistered", "wrong_source", "disabled_source", "file"],
+)
+def test_order_range_current_year_requires_registered_operational_source(boundary, monkeypatch):
+    from app.domain.query_routing.query_envelope import RequestedResources
+
+    query = "查询牌号 A12 七月份的订单记录，输出数量"
+    service, _, _, _, envelope, packet = runtime(query, operational=True)
+    routing = service._goal_routing
+    if boundary == "range_off":
+        monkeypatch.setattr(routing, "_record_range_lookup_enabled", False)
+    elif boundary == "operational_off":
+        monkeypatch.setattr(routing, "_governed_order_range_lookup_enabled", False)
+    elif boundary == "unregistered":
+        monkeypatch.setattr(routing, "_registered_record_query_types", frozenset())
+    elif boundary == "wrong_source":
+        monkeypatch.setattr(routing, "_record_query_source_bindings", {"order_by_brand": "other"})
+    elif boundary == "disabled_source":
+        routing._agent_registry = routing._agent_registry.model_copy(
+            update={
+                "sources": [
+                    source.model_copy(update={"status": "disabled"})
+                    if source.source_id == "sales_db"
+                    else source
+                    for source in routing._agent_registry.sources
+                ]
+            }
+        )
+    else:
+        envelope = envelope.model_copy(
+            update={"requested_resources": RequestedResources(knowledge_base_ids=("kb_default",))}
+        )
+    resolved = routing.route(envelope=envelope, packet=packet).resolved
+    assert resolved.goal_resolutions[0].time_scope is None
+
+
+def test_order_range_request_year_cannot_fill_a_sibling_analytics_month():
+    order = "查询牌号 A12 七月份的订单记录，输出数量"
+    analysis = "分析七月份销售额"
+    query = order + "；" + analysis
+    task = proposal(query)
+    task["requirements"] = [
+        dict(
+            goal_type="business.order.lookup",
+            span=dict(start=0, end=len(order)),
+            output_intent="list",
+        ),
+        dict(
+            goal_type="business.descriptive_analysis",
+            span=dict(start=len(order) + 1, end=len(query)),
+            output_intent="answer",
+        ),
+    ]
+    service, _, _, _, envelope, packet = runtime(query, tasks=[task], operational=True)
+    resolved = service._goal_routing.route(envelope=envelope, packet=packet).resolved
+    order_goal, analysis_goal = resolved.goal_resolutions
+    assert order_goal.time_scope.start.year == envelope.request_context.received_at.year
+    assert analysis_goal.time_scope is None and "time_scope" in analysis_goal.missing_requirements
 
 
 @pytest.mark.parametrize(

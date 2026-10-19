@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from "vue";
+import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from "vue";
 import { Building2, Check, KeyRound, Pencil, Plus, Power, Search, ShieldCheck, X } from "@lucide/vue";
 import { useRouter } from "vue-router";
 
@@ -8,6 +8,7 @@ import AppDatePicker from "@/components/ui/AppDatePicker.vue";
 import AppActionMenu from "@/components/ui/AppActionMenu.vue";
 import type { ActionMenuItem } from "@/components/ui/AppActionMenu.vue";
 import RoleBadgeList from "@/modules/console/components/authorization/RoleBadgeList.vue";
+import UserRoleAssignmentsDialog from "@/modules/console/components/authorization/UserRoleAssignmentsDialog.vue";
 import ConsoleRefreshButton from "@/modules/console/components/ConsoleRefreshButton.vue";
 import ConsolePageHeader from "@/modules/console/components/ConsolePageHeader.vue";
 import { useAuthStore } from "@/stores/auth";
@@ -83,6 +84,7 @@ const pageSize = 10;
 const editorOpen = ref(false);
 const editing = ref<UserDirectoryItem | null>(null);
 const resetTarget = ref<UserDirectoryItem | null>(null);
+const roleTarget = ref<UserDirectoryItem | null>(null);
 const resetPassword = ref("");
 const departmentManagerOpen = ref(false);
 const departmentEditing = ref<Department | null>(null);
@@ -602,7 +604,16 @@ function isLocked(user: UserDirectoryItem): boolean { return Boolean(user.locked
 function effectiveRoles(user: UserDirectoryItem): AuthorizationRoleReference[] { return user.roles ?? []; }
 function openRoleManagement(user: UserDirectoryItem): void {
   if (!canOpenRoleManagement.value) return;
-  void router.push({ path: "/admin/roles", query: { user_id: user.user_id } });
+  roleTarget.value = user;
+}
+function closeRoleManagement(): void {
+  const userId = roleTarget.value?.user_id;
+  roleTarget.value = null;
+  void nextTick(() => document.getElementById(`manage-roles-${userId}`)?.focus());
+}
+async function roleAssignmentsChanged(): Promise<void> {
+  if (!auth.hasCapability("identity.user.read")) { roleTarget.value = null; await router.push("/"); return; }
+  await loadUsers();
 }
 function emptyToNull(value?: string | null): string | null { return value?.trim() || null; }
 function formatDate(value: string | null): string { return value ? new Intl.DateTimeFormat("zh-CN", { dateStyle: "medium", timeStyle: "short" }).format(new Date(value)) : "尚未登录"; }
@@ -661,14 +672,14 @@ function messageFor(caught: unknown): string { return caught instanceof Identity
         />
       </div>
 
-      <div class="table-wrap">
+      <div class="table-wrap" tabindex="0" role="region" aria-label="人员列表">
         <table aria-label="人员目录" :aria-busy="loading">
           <colgroup><col class="person-col"><col class="roles-col"><col class="department-col"><col class="email-col"><col class="status-col"><col class="login-col"><col class="actions-col"></colgroup>
           <thead><tr><th scope="col">人员</th><th scope="col">角色</th><th scope="col">主部门</th><th scope="col">邮箱</th><th scope="col">账号状态</th><th scope="col">最近登录</th><th scope="col" class="actions">操作</th></tr></thead>
           <tbody>
             <tr v-for="user in users" :key="user.user_id">
               <td><div class="person"><span class="avatar">{{ (user.display_name || user.username).slice(0, 1).toUpperCase() }}</span><span><strong>{{ user.display_name }}</strong><small>@{{ user.username }}</small></span></div></td>
-              <td><RoleBadgeList :roles="effectiveRoles(user)" :assignments="user.role_assignments ?? []" :legacy-label="roleLabels[user.role]" /></td>
+              <td><RoleBadgeList :roles="effectiveRoles(user)" :assignments="user.role_assignments ?? []" :legacy-label="roleLabels[user.role]" /><button v-if="canOpenRoleManagement" :id="`manage-roles-${user.user_id}`" class="role-manage-link" type="button" :aria-label="`管理${user.display_name}的角色`" @click="openRoleManagement(user)">管理角色</button></td>
               <td>
                 <div v-if="user.primary_department" class="secondary department-cell">
                   <span>{{ user.primary_department.display_name }}</span>
@@ -700,6 +711,7 @@ function messageFor(caught: unknown): string { return caught instanceof Identity
     </section>
 
     <p class="access-hint"><ShieldCheck :size="16" aria-hidden="true" />操作范围以当前权限为准；部门归属不等于资源访问授权。</p>
+    <UserRoleAssignmentsDialog v-if="roleTarget" :key="roleTarget.user_id" :user="roleTarget" @close="closeRoleManagement" @changed="roleAssignmentsChanged" />
 
     <div v-if="lifecycleTarget && lifecycleAction" class="modal-backdrop" @click.self="lifecycleTarget = null">
       <form class="modal compact" @submit.prevent="submitLifecycle">
@@ -964,10 +976,10 @@ function messageFor(caught: unknown): string { return caught instanceof Identity
 .notice { background: var(--console-success-soft); color: var(--console-success); }
 .error { background: var(--console-danger-soft); color: var(--console-danger); }
 .notice button,.error button { display: grid; place-items: center; margin-left: auto; border: 0; background: transparent; color: currentColor; }
-.directory { min-width: 0; overflow: hidden; border: 1px solid var(--console-border); border-radius: 12px; background: var(--console-card-bg); }
-.directory-head { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 16px; min-height: 76px; padding: 18px 20px; border-bottom: 1px solid var(--console-border); }
+.directory { display: flex; flex-direction: column; gap: 14px; height: clamp(560px, calc(100dvh - 230px), 720px); min-width: 0; min-height: 0; overflow: hidden; padding: 24px 28px; border: 1px solid var(--console-border); border-radius: 12px; background: var(--console-card-bg); }
+.directory-head { display: flex; flex: none; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 16px; min-height: 36px; }
 .directory-summary { display: flex; min-width: 0; align-items: center; flex-wrap: wrap; gap: 16px; }
-.directory-summary h2 { margin: 0; color: var(--console-text-primary); font-size: 20px; line-height: 1.4; white-space: nowrap; }
+.directory-summary h2 { margin: 0; color: var(--console-text-primary); font-size: var(--text-section); line-height: 1.4; white-space: nowrap; }
 .total-count { padding-inline: 16px; border-inline: 1px solid var(--console-border); color: var(--console-text-secondary); font-size: 12px; white-space: nowrap; }
 .directory-stats { display: flex; align-items: center; flex-wrap: wrap; gap: 14px 24px; margin: 0; }
 .directory-stats > div,.directory-stats dt { display: flex; align-items: center; gap: 8px; }
@@ -976,7 +988,7 @@ function messageFor(caught: unknown): string { return caught instanceof Identity
 .directory-stats .warning dt,.directory-stats .warning dd { color: var(--console-warning); }
 .active-dot,.status i { flex: none; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
 .active-dot { color: var(--console-success); }
-.toolbar { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; padding: 14px 20px; border-bottom: 1px solid var(--console-border); }
+.toolbar { display: flex; flex: none; align-items: center; flex-wrap: wrap; gap: 12px; }
 .search { display: flex; align-items: center; gap: 8px; flex: 0 1 420px; min-width: 0; height: 38px; padding: 0 11px; border: 1px solid var(--console-border); border-radius: 8px; color: var(--console-text-muted); }
 .search svg { flex: none; }
 .search input { flex: 1; width: 100%; min-width: 0; border: 0; outline: 0; background: transparent; color: var(--console-text-primary); font: inherit; font-size: 12px; }
@@ -984,11 +996,11 @@ function messageFor(caught: unknown): string { return caught instanceof Identity
 .search:focus-within { border-color: var(--console-primary); box-shadow: 0 0 0 3px rgba(var(--c-brand-rgb), .1); }
 .toolbar > .app-select { flex: 0 1 208px; }
 .form-grid select { height: 36px; padding: 0 10px; border: 1px solid var(--console-border); border-radius: 8px; background: var(--console-card-bg); color: var(--console-text-secondary); }
-.table-wrap { overflow-x: auto; }
-.directory table { width: 100%; min-width: 1120px; table-layout: fixed; border-collapse: collapse; text-align: left; }
-.person-col { width: 19%; }.roles-col { width: 18%; }.department-col { width: 11%; }.email-col { width: 12%; }.status-col { width: 10%; }.login-col,.actions-col { width: 15%; }
-.directory th { padding: 14px 16px; background: var(--c-surface-2); color: var(--console-text-primary); font-size: 12px; font-weight: 650; text-align: left; }
-.directory td { padding: 20px 16px; border-top: 1px solid var(--console-border); background: var(--console-card-bg); color: var(--console-text-secondary); font-size: 12px; vertical-align: middle; overflow-wrap: anywhere; }
+.table-wrap { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; scrollbar-gutter: stable; border: 1px solid var(--console-border); border-radius: 10px; }
+.directory table { width: 100%; min-width: 1000px; table-layout: fixed; border-collapse: collapse; text-align: left; }
+.person-col { width: 21%; }.roles-col { width: 13%; }.department-col { width: 13%; }.email-col { width: 15%; }.status-col { width: 10%; }.actions-col { width: 168px; }
+.directory th { position: sticky; top: 0; z-index: 1; padding: 16px 14px; background: var(--console-neutral-soft); color: var(--console-text-primary); font-size: 12px; font-weight: 700; text-align: left; white-space: nowrap; }
+.directory td { padding: 16px 14px; border-top: 1px solid var(--console-border); background: var(--console-card-bg); color: var(--console-text-secondary); font-size: 12px; vertical-align: middle; overflow-wrap: anywhere; }
 .directory tbody tr:hover td { background: color-mix(in srgb, var(--console-primary) 4%, var(--console-card-bg)); }
 .person { display: flex; min-width: 0; align-items: center; gap: 12px; }
 .person .avatar { display: grid; flex: none; place-items: center; width: 36px; height: 36px; border-radius: 50%; background: var(--console-primary-soft); color: var(--console-primary-ink); font-size: 16px; font-weight: 700; }
@@ -998,6 +1010,8 @@ function messageFor(caught: unknown): string { return caught instanceof Identity
 .directory :deep(.role-badges) { min-width: 0; flex-direction: column; align-items: flex-start; gap: 5px; }
 .directory :deep(.role-badge) { max-width: 100%; border-radius: 6px; font-size: 11px; overflow-wrap: anywhere; }
 .directory :deep(.role-badge.active) { background: var(--c-surface-2); color: var(--console-text-secondary); }
+.role-manage-link { margin-top: 6px; padding: 4px 0; border: 0; background: transparent; color: var(--console-primary-ink); font: inherit; cursor: pointer; }
+.role-manage-link:hover { text-decoration: underline; }
 .status { display: inline-flex; align-items: center; gap: 6px; min-height: 24px; padding: 0 8px; border-radius: 6px; font-size: 11px; white-space: nowrap; }
 .status.active { background: var(--console-success-soft); color: var(--console-success); }
 .password-flag { display: block; margin-top: 5px; color: var(--console-warning); font-size: 10px; }
@@ -1008,7 +1022,7 @@ function messageFor(caught: unknown): string { return caught instanceof Identity
 .actions .text-action:hover:not(:disabled) { border-color: var(--console-border); background: var(--console-card-bg); color: var(--console-primary-ink); }
 .actions .text-action:disabled { cursor: not-allowed; opacity: .4; }
 .directory td.empty { height: 120px; text-align: center; }
-.pagination { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; min-height: 50px; padding: 10px 16px; border-top: 1px solid var(--console-border); color: var(--console-text-muted); font-size: 12px; }
+.pagination { display: flex; flex: none; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; min-height: 34px; color: var(--console-text-muted); font-size: 12px; }
 .pagination div { display: flex; gap: 6px; }
 .pagination button { min-height: 30px; padding: 0 10px; border: 1px solid var(--console-border); border-radius: 7px; background: var(--console-card-bg); color: var(--console-text-secondary); font: inherit; font-size: 12px; cursor: pointer; }
 .pagination button:disabled { opacity: .4; cursor: not-allowed; }

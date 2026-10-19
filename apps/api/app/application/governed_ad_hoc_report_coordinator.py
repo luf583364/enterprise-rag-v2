@@ -8,6 +8,7 @@ from typing import Callable, Literal
 from zoneinfo import ZoneInfo
 
 from app.application.governed_sales_artifact_codecs import context_packet_artifact_revision
+from app.application.current_historical_analysis_scope import historical_sales_query_rule_ids
 from app.application.governed_sales_delivery import project_governed_answer_blocks_v2
 from app.application.report_service import ReportService
 from app.application.report_snapshot_v4_projection import (
@@ -73,6 +74,7 @@ class GovernedAdHocReportCoordinator:
         render_model_builder: ReportSnapshotV4RenderModelBuilder | None = None,
         html_renderer: HtmlReportRenderer | None = None,
         clock: Callable[[], datetime] | None = None,
+        query_access_guard: Callable[[QueryEnvelopeV2, tuple[str, ...]], None] | None = None,
     ) -> None:
         self._organization_id = organization_id
         self._historical = historical_store
@@ -80,6 +82,10 @@ class GovernedAdHocReportCoordinator:
         self._projector = render_model_builder or ReportSnapshotV4RenderModelBuilder()
         self._html = html_renderer or HtmlReportRenderer()
         self._clock = clock or (lambda: datetime.now(UTC))
+        self._query_access_guard = query_access_guard
+
+    def attach_query_access_guard(self, guard) -> None:
+        self._query_access_guard = guard
 
     def generate(
         self,
@@ -99,6 +105,16 @@ class GovernedAdHocReportCoordinator:
         )
         if artifact is None:
             raise GovernedAdHocReportError("AD_HOC_ANALYSIS_OUTPUT_UNAVAILABLE")
+        try:
+            rule_ids = (
+                historical_sales_query_rule_ids(artifact)
+                if self._query_access_guard is not None
+                else ()
+            )
+        except ValueError:
+            raise GovernedAdHocReportError("AD_HOC_SALES_RULE_SCOPE_UNAVAILABLE") from None
+        if rule_ids:
+            self._query_access_guard(query_envelope, rule_ids)
         output = artifact.analysis_output
         catalog = artifact.citation_catalog
         plan = artifact.delivery_plan
@@ -186,6 +202,8 @@ class GovernedAdHocReportCoordinator:
             delivery_plans=(plan,),
         )
         html = self._html.render_export(render_model, max_detail_rows=100_000)
+        if rule_ids:
+            self._query_access_guard(query_envelope, rule_ids)
         stored = self._reports.save_snapshot_v4(
             frozen,
             canonical_html=html,
@@ -194,6 +212,8 @@ class GovernedAdHocReportCoordinator:
             renderer_version=REPORT_RENDERER_VERSION,
         ).snapshot
         answer = _answer_view(artifact, report=stored, created_at=now)
+        if rule_ids:
+            self._query_access_guard(query_envelope, rule_ids)
         return GovernedAdHocReportResult(
             answer_view=answer,
             report_snapshot=stored,

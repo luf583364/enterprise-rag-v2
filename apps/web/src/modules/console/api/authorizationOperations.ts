@@ -25,10 +25,12 @@ function queryString(query: AccessReviewQuery): string {
 /** Read-only administrator diagnostics. No browser-side access calculation. */
 export function explainEffectiveAccess(
   payload: AuthorizationExplainRequest,
+  signal?: AbortSignal,
 ): Promise<AuthorizationExplainResponse> {
   return consoleFetchJson<AuthorizationExplainResponse>("/api/admin/authorization/explain", {
     method: "POST",
     body: JSON.stringify(payload),
+    signal,
   });
 }
 

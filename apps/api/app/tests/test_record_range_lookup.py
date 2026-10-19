@@ -167,7 +167,7 @@ def test_month_reply_asks_for_year_and_resumes_the_same_record_goal(
     first = service.plan(envelope=envelope, packet=packet)
     second = _reply(service, envelope, packet, first, request_id="request:month", text=month_reply)
     assert second.status == "clarify", second.reason_codes
-    assert "还缺年份" in second.clarification.safe_question
+    assert "还需要确认年份" in second.clarification.safe_question
     assert second.clarification.missing_requirements == ("time_scope",)
     state = store.find_open(
         actor_id=envelope.actor_context.actor_id,
@@ -282,7 +282,7 @@ def test_partial_month_does_not_inherit_a_sibling_goals_year(goal_type, query, o
     first = service.plan(envelope=envelope, packet=packet)
     second = _reply(service, envelope, packet, first, request_id="request:month", text="7月份")
     assert second.status == "clarify"
-    assert "还缺年份" in second.clarification.safe_question
+    assert "还需要确认年份" in second.clarification.safe_question
     state = store.find_open(
         actor_id=envelope.actor_context.actor_id,
         session_id=envelope.conversation_context.conversation_session_id,

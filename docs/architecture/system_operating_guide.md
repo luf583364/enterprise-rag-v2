@@ -1,5 +1,18 @@
 # 系统运行机制操作手册（当前仓库真值）
 
+> 2026-10-19 PC 对话体验：主输入区增加“停止”与待补充任务取消入口，复用原 AbortController、
+> 服务端澄清凭证和用户轮次；不新建取消 API、记忆或编排。停止保留草稿、正文、引用和队列，
+> 迟到回调不更新已关闭的轮次；本页主动停止以固定诊断码 client_stream_stopped 区分服务失败。
+> 进入澄清后队列暂停，补充/主体选择/取消优先处理当前任务，队列需再确认发送，避免排队文本误作条件。
+> 主会话包装器在 primary/shadow/disabled 的收尾中显式关闭上游事件流；主模式未完成轮次仍 fail_turn，
+> 不保证强制中断正在运行的同步模型或数据库调用，原工具预算、授权、审计和取消检查保留。
+> 安全问句保留缺项优先级、原 Goal 和多目标序号；普通对话增加直接、承接上下文的表达指导。
+> 气泡/字体和 Analysis 接口不变；聊天区使用现有主题中性底色，思考区只显示一处状态，步骤留在处理详情。
+> 复用本地 true 的 FF_V2_CHAT_API、FF_V2_QUERY_ENVELOPE_V1、FF_V2_SERVER_SESSION_MEMORY、
+> FF_V2_SEMANTIC_TASK_CONTEXT_V1、FF_V2_PENDING_TASK_RECOVERY_V1；无新开关、DTO/SSE 或数据库迁移。
+> 后端需重启、前端需刷新；局部撤回本批文件补丁回退，不更改其他任务改动。验证及未验项见
+> [PC 对话体验计划](../plans/2026-10-19-conversation-experience.md)。
+
 > 2026-10-17 Delivery 一致性修复：沿用当前气泡与答案排版。SSE collector 在 error 后不再发布
 > 缓存 answer_view，并拒绝 done 后的迟到事件；普通聊天及两个历史入口同时读取原 AnswerView.status，
 > 不把传输 complete/done 当作业务成功。后续流错误保留已有正文与限制，仍标记失败。
@@ -539,7 +552,15 @@ ACTIVE|DISABLED -> ARCHIVED -> DISABLED
 
 当前账号与最后一个 ACTIVE 平台管理员在后端受保护。判定依据是正式角色聚合后的最终 `system.platform.manage`，不是角色名；任意授权变更完成后还必须保留至少一个 ACTIVE、且有非过期管理角色锚点的用户。SQLite 使用 `BEGIN IMMEDIATE` 串行化 RBAC/管理员状态变更；其他方言使用行锁或 SERIALIZABLE 防止并发消除最后管理能力与 purge 幻读。
 
-Batch 2 已落地正式 RBAC：`roles`、`role_capabilities`、`user_role_assignments` 与 `authorization_state` 是持久化真值。`admin / analyst / viewer` 是只读 BUILTIN 角色；CUSTOM 角色可以更新元数据、状态和 Capability 集合，但不能删除。人员读取、角色管理、角色分配和全部生命周期入口继续使用既有细粒度 Capability Guard；赋权变更、版本检查、审计与 revision 递增在同一串行化事务完成。
+Batch 2 已落地正式 RBAC：`roles`、`role_capabilities`、`user_role_assignments` 与 `authorization_state` 是持久化真值。`admin / analyst / viewer` 是只读 BUILTIN 角色；CUSTOM 角色可以更新元数据、状态和 Capability 集合。2026-10-19 增加已停用 CUSTOM 的归档／恢复／归档内删除：依赖 `FF_V2_ROLE_ARCHIVE_V1` 和迁移 `20261019_0056`，在角色页通过“归档角色”切换列表。删除前必须显式撤销所有成员分配，提交原因及完整 key；以墓碑保留 key 和审计，退出管理读取，不连带修改成员。恢复保持停用，归档期间不能启用、编辑或新增分配；内置及受保护角色不可归档删除。关闭开关不恢复已有权限，含生命周期状态的库不得强制降级。人员读取、角色管理、角色分配和全部生命周期入口继续使用既有细粒度 Capability Guard；赋权变更、版本检查、审计与 revision 递增在同一串行化事务完成。合同与回退见[角色归档决策](../decisions/2026-10-19-role-archive-v1.md)。
+
+人员管理 `/admin/users` 的角色栏提供“管理角色”（“更多 → 角色管理”同入口），要求现有
+`system.platform.manage` 与 `identity.role.assign`。弹窗列出这个人的全部分配，包括停用、未生效或已归档角色；
+用稳定 key 辅助识别名称异常的角色。添加只允许未分配且启用的普通目录角色，支持可选有效期；移除须先查看
+服务器影响预览、填写原因并按当前版本确认，必要基础角色和最后管理员仍受服务器保护。
+移除人员分配不删除角色定义，归档角色可清理分配但不可新分配。成功后刷新人员目录与当前操作者权限，权限
+丢失关闭管理，版本冲突取消旧确认并重读。此 UI 复用原分配 API，无新增后端开关或权限绕过；完整技术验证及
+未覆盖的真实账号操作见[角色归档实施记录](../plans/2026-10-19-role-archive.md)。
 
 Capability Catalog 仍由代码权威定义，数据库只保存角色到已注册 Capability key 的绑定；admin 的 V1 快照显式固定为当前 35 个 key，不会自动继承未来新增 key。请求从服务端身份批量加载全部 ACTIVE 且有效的正式角色并聚合一次 `AuthorizationContext`；非 ACTIVE、未知角色、未注册 key、过期 assignment 均 fail closed。`GET /api/auth/me/access-context` 投影角色对象、Capability 和独立 `authorization_revision`，不返回 Resource Grant。`require_admin` 保留为兼容 seam，但内部统一检查 `system.platform.manage`；该能力不授予任何业务 KB 或数据源。
 
@@ -1864,9 +1885,10 @@ QueryPlan 的 pass_through 校验只允许首尾空白差异；模型补全保�
 1. 现有 LLM 理解请求，字段清单保留为一个查询目标；确定性 resolver 从原文提取牌号与时间。
    有牌号但没时间时追问订单/销售日期，原需求封存在 actor/session/version 绑定的 pending。
 2. 用户回复月份等时间，沿原 slot 续接恢复目标、输出字段及其它条件，不重新让模型解释原目标。
-   只回复“7月份”时保存该月份并追问年份，再回复“2025年”解析为2025年7月；不会默认今年。
+   未绑定受管原始订单范围时，只回复“7月份”仍保存月份并追问年份，再回复“2025年”解析为2025年7月。
+   2026-10-19已批准的原始订单例外：范围工具实际注册且源/ORDERDATE绑定成立时，首问或续接的无年单月使用该请求收到时间与时区的当地年份，明确年份仍优先；不借用文件日期或快照截止年。当前目录为空时不满足此例外前提，不因代码修复自动启用原始销售源。
    月份更正覆盖前一部分，完整年月直接采用本次回复。部分月份仍在原加密 pending 内，澄清次数上限不增加。
-   该处理依据缺失的时间槽位，与订单/分析类型无关；订单特有的日期口径仅决定查询语义和追问说明。
+   部分时间续接仍共享同一时间槽位处理；分析、文件日期口径未知、关闭或未注册订单范围时，不应用上述原始订单例外。
    正式 API 会先验证带令牌的槽位 pending，给共享 ContextPacket 一个无历史 QueryPlan；
    不先调用通用历史依赖模型。预检只校验续接，不授予数据访问权限，Route/Execution 仍重新授权。
    同样的预检适用于补订单号等非日期槽位，不能将这些短回复当成脱离原目标的新问题重新分类。
@@ -2049,3 +2071,136 @@ Analysis 到 Delivery 保留；合成交付对这些已知不完整结果使用�
 缺失原因、集合完整性和阅读投影的新合同仍待审，见
 [合同差异](../decisions/2026-10-17-evidence-completeness-and-reading-view-v1.md)与
 [实施记录](../reports/2026-10-17-evidence-layer-interface-review.md)。
+
+### 2026-10-19 历史实现：独立销售报告查看页（已被本日受控数据看板替代）
+
+`/sales-bi`是前端对既有正式销售报告的独立只读消费者，沿企业系统登录和`report.read`守卫。
+列表只请求`/api/reports/center?family=sales_standard_v1`的已生成、未归档报告；预览通过既有
+`preview.html?revision=N`绑定所选版本，后端继续复核当前权限及快照完整性。页面不生成报告、
+不直查数据库、不调用模型、不新增指标，也不把最多20行的明细预览当成全集。
+
+iframe使用空sandbox与no-referrer；身份/授权版本变更、刷新、失败和卸载清除旧正文并取消旧请求，
+迟到响应不得回填。刷新是重新读取已生成快照，不是重新查询业务。无报告、无权、失败和完整性限制
+分别显示，不填写样例数字。此展示页不需要新增后端运行开关，也不代表实时BI/保存筛选合同已实施。
+
+负责人确认8765的DateResearch贸易看板只增加新标签入口，指向企业系统5173的本页面。
+该站不接收企业正文或凭据，不改CORS、代理和原有hash。撤销页面路由/组件及该链接即可回退，
+原报告、授权和贸易BI均保留。技术验证与业务未验范围见[首批记录](../reports/2026-10-19-sales-agent-batch-a.md)。
+
+### 2026-10-19追加：免登录的开发快照展示
+
+负责人当时明确开发阶段先查看已有销售快照，无需账号密码。该历史预览入口为
+`http://127.0.0.1:5173/development-sales/index.html`，8765仅提供新标签链接。
+这是显式导出的本机静态展示文件：来源为既有`validation_snapshot`的LF_CESHI历史销售对账报告，
+只展示已校验且期间在冻结数据截止内的报告；保留来源、期间、截止与限制，不查询实时业务库。
+其生成工具复用既有完整性读取、ReportRenderService与HtmlReportRenderer，明细行不发布，
+输出仅在本机`apps/web/.audit/development-sales/`，由既有忽略规则排除提交。
+Vite仅在开发服务时将`/development-sales/index.html`及`report-N.html`映射到该目录；
+文件名使用严格允许列表，生产构建不复制这些数据，也不开放任意本地文件的新路由。
+
+静态页不携带账号、令牌或原始快照，不调用企业API，不计算新指标；刷新只重读已导出的文件。
+企业`/sales-bi`及报告API继续沿原登录、能力与资源授权，未作匿名放行。
+移除开发预览文件并恢复8765原链接即可回退；不需修改数据库、运行profile或重启API。
+
+此后负责人确认正式 LF 动态查询沿企业登录，Agent 与 BI 共用受控数据服务；该最新方向及实现如下。
+历史静态文件保留既有导出性质，不能当作当前 LF2024–2025 API 的回退源。
+
+### 2026-10-19：同后端受控数据模块与销售 BI（已启用，真实登录业务验收待完成）
+
+销售 BI 已接入负责人确认的桌面六卡布局，复用现有主题 tokens、筛选器、ChartPanel、明细和证据组件。
+`FF_V2_SALES_BI_SUMMARY_V1` 在 Analysis 节点的结构化查询分支扩展 `registered_formula`，
+仅计算同一授权范围内已验证的完整月度证据。均值、峰谷、期间/季度比较在 Analysis 生成并由快照校验；
+Delivery 选择/格式化既有结果，前端不重新计算业务指标。普通聊天和报表窗口不接入这组公式。
+本地 `.env=true`，示例 false，需重启 API；关闭并重启恢复原合计和通用渲染。
+卡片月份和季度点击会重新走原查询鉴权；缺比较/零基期明确不可用，币种未确认继续保留限制。
+口径、测试和移除边界见 `docs/decisions/2026-10-19-sales-bi-monthly-summary-v1.md`。
+
+数据中台首批位于现有 API 的独立应用模块。Agent 沿原自然语言 Query Routing；BI 使用
+`GET /api/data/query-rules` 取得获准规则，以 `POST /api/data/sales/query` 提交规则版本、当前 `definition_hash` 与完整月期间。
+`ControlledDataQueryService` 经 `QueryEnvelopeService.build_data_query` 创建独立的
+`structured-data-query-envelope.v1`，无聊天会话或记忆读写，不把参数拼成自然语言再交给模型。
+结构化选择的 hash 绑定原 RoutePlan、ScopeGrant、Execution 输入和后续展示来源；
+随后复用现有授权服务、RoutePlanValidator、LF Primary／tool 和 Evidence → Analysis → Delivery。
+
+当前只公开三个 LF 销售月度规则：`sales_order_count`、`sales_amount_total`、
+`sales_actual_payable_total`，支持 `[2024-01-01, 2026-01-01)` 内的完整月范围，单次一指标。
+指标到内部 catalog 的映射与 Agent 共用；状态过滤、表字段含义、单位、只读 SQL、预算、取消、
+schema fingerprint 与质量门禁沿已有实现。未知客户／产品维度、任意 SQL 和其他来源没有因此开放。
+
+自然语言 V2 理解中的明确单个 LF 销售指标，在规则访问与 LF analytics 两开关开启时，
+经同层严格单目标投影进入已有 LF Primary；保留原理解 artifact 和唯一服务端上下文。
+时间槽和时间约束必须与原查询按同一数据来源时间基准解析一致；RD、知识选择、历史引用、
+多目标、未知条件及报告／导出仍保留原路径。规则权限在确定性业务标识裁决后、发放执行授权前检查。
+关闭规则访问开关停止新投影，不移除持久化历史的权限限制。
+
+`/sales-bi` 现沿 `business.analytics.execute`，页面使用现有设计样式、规则与月份筛选，直接渲染
+`AnswerViewModelV2` 的指标、图表、表格、引用和限制；没有先生成完整报告的步骤。
+默认期间为 2025 年全年，规则切换、期间变化、身份／授权版本变化时清理结果并取消旧请求；
+返回的规则、版本、定义 hash、期间和来源不一致时停止展示。未知币种和缺失值由既有展示合同保留。
+前台每 30 秒及窗口重新获得焦点／恢复可见时复核权限与规则元数据，10 秒超时；复核期间隐藏旧结果，
+撤权、停用、定义或授权版本变化即清空并取消旧请求。隐藏页暂停轮询，卸载时取消；复核不会自动重查业务数据。
+
+控制台查询目录新增规则权限面板，复用来源／人员／部门授权与正式 capability 管理。
+本期新增 canonical `DATA_QUERY_RULE` 资源及持久化启停状态：来源授权与规则授权必须同时成立，
+正式超级管理员派生全规则，用户名 `admin` 不构成放行依据。启停、授权和撤销使用 revision/CAS、
+有效期与不可变审计。LF Primary 和 tool 在查询前及结果返回前检查当前权限，覆盖直接工具消费者；
+HTTP／Primary／tool 已接访问审计，审计写失败停止交付。最终同步审计套 18 例通过，
+HTTP 正常授权、查询前／后审计失败与定义冲突已有测试覆盖，真实登录请求的审计闭环仍单独验收。
+规则面板区分 `source_ready` 和 `ready`：来源正常但定义过期时可确认当前定义后重新启用；来源未就绪仍禁止。
+现有权限说明接口接纳 `DATA_QUERY_RULE`，显示目标人员的功能权限、来源与规则交集、实际继承来源及有效期。
+规则定义 hash 还绑定实际 SQL template／执行槽位摘要；历史 ad-hoc 销售报告按 artifact query_specs
+重查当前规则。历史 Analysis read／route 与已保存 V4 standard／scheduled／ad-hoc 的列表、预览、导出
+也通过共享 typed 规则 helper、当前 scope revalidator 和中央 report artifact authorizer 复核；无法确定
+LF 规则则拒绝，flags 关闭但有历史权限时仍挂 guard。该封口已通过包含 HTTP 的历史结果定向回归，
+不能把旧结果复用当作撤权后的查询后门。
+
+运行装配在 Container 末尾调用 `configure_data_platform`。`ExactLfRuntimeClosureProvider.published_profile`
+只校验精确本地 profile／binding／gate，不访问 Oracle；缺失或损坏时规则显示未就绪，
+保留历史权限限制并允许无关 RAG 初始化。真正查询仍校验当前 grant 和只读 Oracle schema。
+Primary 的同步 schema 预检已移入受限 worker；调用取消后仍占用物理探测配额至驱动结束，最多四个，
+并沿用执行超时预算及 Oracle 驱动超时，防止慢连接阻塞异步事件循环或取消后无限累积连接。
+
+新配置为 `FF_V2_CONTROLLED_DATA_API_V1` 与 `FF_V2_DATA_QUERY_RULE_ACCESS_V1`：代码默认关闭，
+根 `.env` 本地意图均为 `true`，安全示例为 `false`，local/example YAML 为审计镜像。
+前者依赖后者、LF analytics、QueryEnvelope／RoutePlan／ScopeGrant／Analysis／Delivery 及资源授权 enforce；
+后者依赖企业资源授权与 `20261019_0055` 迁移。API 关闭后新入口不可用；
+一旦存在规则历史，管理开关关闭也不会把同一 LF 查询恢复为更宽旧授权。
+
+修复批只读复核发现实际状态库已为 `20261019_0055`，该变更不是本次修复执行；隔离副本 integrity／外键检查通过。
+8765 企业销售入口现指向 `http://127.0.0.1:5173/sales-bi`，原贸易页面保留；入口原文件已存本地回退副本。
+真实 LF 2025 年三项只读聚合均返回 12 个月，schema 校验通过。前端全量 1077 tests、7 个模拟 API 浏览器场景通过；
+后端 7580 项分组完整执行，九项旧测试／fixture 问题修正后已逐一复验通过，十项明确跳过；原始结果与复验分开保存。
+已重启 API，并在进程中断后于 14:24 恢复；15:09 再次只读核对健康／就绪通过，实际 OpenAPI 已加载新合同，匿名数据接口返回 401。
+真实 admin 登录后的两端同值对账仍须单独验收，不能用数据库直查或模拟接口测试替代。
+备份、迁移、重启、运行验证和保留授权历史的回退步骤见
+[本批实施记录](../reports/2026-10-19-controlled-data-platform-implementation.md)。
+
+### 2026-10-19：销售报表期间与渐进交付增量
+
+已批准的 [销售交互 ADR](../decisions/2026-10-19-sales-report-interaction-runtime-v1.md)
+继续使用同一五层主链，不新增 Router、会话记忆、数据源或任务调度器。
+`ReportRequestResolver` 在销售报表开关启用时产生显式 V2 期间与 Plan；当前多目标路由入口也接入同一 resolver。
+原始用户的明确期间、只要报表和不要报表优先于改写上下文。源文件名不等于生成报告的意图。
+
+标准编译器把 V2 主期、比较和真实日/月趋势送入原 PlanExecutor。主期超档案覆盖拒绝，不换数据；
+比较期不可用或辅助应付的已声明执行故障可以保留可独立核验主期。权限、策略、引用和 hash 失败仍关闭。
+Evidence/Analysis 仍负责数字、计算与充分性；Delivery 不重新查询、推断币种或计算增长。
+
+核验完成后通过版本化 `ReportDeliveryObserverV1` 发布 pending AnswerView；只向显式协商
+`report_delivery_progress_version=report-delivery-progress.v1` 的新客户端发送 report_summary。
+HTML 渲染在受限等待的 worker 中继续，45 秒超时；失败只使制品失败，保留原核验摘要。
+最终报告与摘要绑定同一个 ReportSnapshotV4。普通 inline 分析入口没有因此获得任意滚动期间能力。
+
+任务状态复用原 report_jobs JSON，不保存摘要/业务数据。当前 dialogue store 刷新时按 actor+session
+恢复原任务，完成后使用原 by-request 受控入口；主动停止通知同一个 ExecutionCancellation，断线不通知取消。
+换身份、撤权、原 grant 过期都不能恢复摘要或重试。失败重试只渲染进程内保留的同一核验快照，
+不再调用 SQL/模型；最多三次含首试，最多缓存八份且随原授权到期。进程重启后运行任务明确 interrupted，
+没有引入新的持久执行恢复承诺。
+
+开关 `FF_V2_SALES_REPORT_INTERACTION_V1` 默认 false，根 `.env` 本地意图 true；依赖标准报表、
+execution progress SSE、delivery view SSE 及原控制面，配置变更需 API 重启。设 false 并重启回退 V1 主路径，
+历史制品仍按当前权限读。销售模板 2.7.0、共享物流模板 1.1.0 在线先摘要/KPI/趋势，正式导出保留简化封面；
+暖白雾蓝仅应用报表，气泡不变。本期/比较期单行汇总已由 KPI 展示，不再伪装结构分布页；表格导出保留完整数据。
+
+字段/端点与限制见 [交互合同](../api/sales_report_interaction_v1.md)，自动测试与真实业务验收状态分别记录在
+[原需求执行记录](../plans/2026-10-19-sales-conversation-report-rules.md)。

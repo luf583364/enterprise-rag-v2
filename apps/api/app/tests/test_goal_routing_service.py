@@ -1539,6 +1539,66 @@ def test_governed_report_flag_preserves_non_report_lf_metric_routing() -> None:
     assert result.report_request is None
 
 
+@pytest.mark.parametrize(
+    "failure,code",
+    [
+        (PermissionError("not granted"), "DATA_QUERY_RULE_FORBIDDEN"),
+        (RuntimeError("rule disabled"), "DATA_QUERY_RULE_UNAVAILABLE"),
+    ],
+)
+def test_lf_rule_access_rejects_in_routing_before_grant_or_execution(monkeypatch, failure, code):
+    query = "统计2025年6月销售总额"
+    service = _service(_Model(RuntimeError("deterministic LF selection")))
+    checked = []
+
+    def guard(envelope, rule_ids):
+        checked.append(rule_ids)
+        raise failure
+
+    service.attach_data_query_rule_guard(guard)
+    monkeypatch.setattr(
+        service, "_authorization_service", lambda *args: pytest.fail("no grant for denied rule")
+    )
+    result = service.route(packet=_packet(query), envelope=_envelope(query))
+    assert result.status == "reject"
+    assert result.handling_action == (None if isinstance(failure, PermissionError) else "unavailable")
+    assert result.reason_codes == (code,) and result.grant is None
+    assert checked == [("sales_amount_total",)]
+
+
+def test_lf_routing_guard_checks_only_selected_allowed_rule_and_disabled_hook_keeps_compatibility():
+    query = "统计2025年6月销售订单数"
+    service = _service(_Model(RuntimeError("deterministic LF selection")))
+    checked = []
+    service.attach_data_query_rule_guard(lambda envelope, rule_ids: checked.append(rule_ids))
+    result = service.route(packet=_packet(query), envelope=_envelope(query))
+    assert result.status == "proceed"
+    assert checked == [("sales_order_count",)]
+    assert (
+        _service(_Model(RuntimeError("deterministic LF selection")))
+        .route(
+            packet=_packet(query),
+            envelope=_envelope(query),
+        )
+        .status
+        == "proceed"
+    )
+
+
+@pytest.mark.parametrize("query", ["查询RD3601803140042的销售总额", "RD3601803140042的销售额是多少"])
+def test_lf_rule_guard_preserves_deterministic_order_lookup_and_clarification(query):
+    baseline = _service(_Model(RuntimeError("use deterministic business slots"))).route(
+        packet=_packet(query), envelope=_envelope(query)
+    )
+    service = _service(_Model(RuntimeError("use deterministic business slots")))
+    service.attach_data_query_rule_guard(
+        lambda *args: pytest.fail("order slots/clarification must precede LF rule checks")
+    )
+    result = service.route(packet=_packet(query), envelope=_envelope(query))
+    assert result == baseline
+    assert result.status in {"proceed", "clarify"}
+
+
 def test_historical_analysis_report_defers_without_exact_v2_authorization() -> None:
     query = "把这个分析生成报告"
     base = _envelope(query)

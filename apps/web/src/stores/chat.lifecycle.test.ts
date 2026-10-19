@@ -23,6 +23,8 @@ vi.mock("@/api/business", () => ({ runBusinessTurn: api.runBusinessTurn }));
 vi.mock("@/api/chat", () => ({ streamChat: api.streamChat }));
 vi.mock("@/api/reportExport", () => ({
   recoverReportByRequest: api.recoverReportByRequest,
+  recoverCompletedReport: (requestId: string, apiKey: string, signal: AbortSignal) => api.recoverReportByRequest(requestId, { headers: apiKey ? { "X-API-Key": apiKey } : undefined, signal }),
+  listReportInteractionTasks: async () => [],
   ReportExportApiError: class extends Error {
     constructor(message: string, readonly status: number) {
       super(message);

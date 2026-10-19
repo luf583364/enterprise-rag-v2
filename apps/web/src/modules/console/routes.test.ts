@@ -42,6 +42,9 @@ describe("运行观测路由", () => {
   it("把页面所需 Capability 写入路由 meta", () => {
     expect(child("users")?.meta?.requiredAnyCapabilities).toEqual(["identity.user.read"]);
     expect(child("roles")?.meta?.requiredAnyCapabilities).toEqual(["system.platform.manage"]);
+    expect(child("query-catalog")?.meta?.requiredAnyCapabilities).toEqual([
+      "system.data_policy.read", "authorization.grant.read",
+    ]);
     expect(child("authorization-operations")?.meta?.requiredAnyCapabilities).toEqual([
       "authorization.grant.read",
     ]);

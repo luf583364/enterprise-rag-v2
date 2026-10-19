@@ -411,6 +411,55 @@ def test_scope_failure_happens_before_registry_or_oracle(
     assert calls == []
 
 
+def test_published_profile_checks_exact_local_closure_without_oracle_or_grant(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    provider, expected_profile, _, calls = _metadata_reader_fixture(monkeypatch, tmp_path)
+    profile = provider.published_profile("sales_order_count_by_month")
+    assert profile == expected_profile
+    assert calls == []
+    with pytest.raises(LfRuntimeClosureError, match="LF_RUNTIME_QUERY_NOT_APPROVED"):
+        provider.published_profile("unpublished-query")
+    assert calls == []
+
+
+@pytest.mark.parametrize("registry_name", ["profile", "binding", "gate"])
+def test_published_profile_rejects_unavailable_artifacts_before_oracle(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    registry_name: str,
+) -> None:
+    provider, _, paths, calls = _metadata_reader_fixture(monkeypatch, tmp_path)
+    paths[registry_name].write_text("{}", encoding="utf-8")
+    with pytest.raises(LfRuntimeClosureError, match="LF_RUNTIME_ARTIFACT_INVALID"):
+        provider.published_profile("sales_order_count_by_month")
+    assert calls == []
+
+
+def _metadata_reader_fixture(monkeypatch, tmp_path):
+    from app.tests.test_governed_analytics_execution_v2 import _fixture
+
+    _, closure, *_ = _fixture(monkeypatch, "sales_order_count_by_month")
+    profiles = FileSystemAnalyticsDataProfileRegistry(tmp_path / "profiles")
+    bindings = FileSystemAnalyticsSourceBindingRegistry(tmp_path / "bindings")
+    gates = FileSystemAnalyticsDataQualityGateRegistry(tmp_path / "gates")
+    paths = {}
+    # Fixtures exercise exact read validation; publication has its own atomic-write tests.
+    for name, registry, artifact in (
+        ("profile", profiles, closure.data_profile),
+        ("binding", bindings, closure.source_binding),
+        ("gate", gates, closure.data_quality_gate),
+    ):
+        path = registry.artifact_path(artifact.to_ref())
+        path.parent.mkdir(parents=True)
+        path.write_bytes(registry.serialize(artifact))
+        paths[name] = path
+    calls = []
+    provider = _provider(profiles=profiles, bindings=bindings, gates=gates, rows=(), calls=calls)
+    return provider, closure.data_profile, paths, calls
+
+
 def test_preflight_drift_and_read_failure_are_cached_fail_closed(
     monkeypatch: pytest.MonkeyPatch,
     tmp_path: Path,

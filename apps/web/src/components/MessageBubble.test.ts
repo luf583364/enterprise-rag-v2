@@ -5,6 +5,21 @@ import { h } from "vue";
 import { renderToString } from "vue/server-renderer";
 import MessageBubble from "./MessageBubble.vue";
 import type { AnswerViewModel } from "@shared/answer-view-model";
+import { CLIENT_STREAM_STOPPED } from "@/utils/messageRecovery";
+
+it("distinguishes a local stop from a service failure while retaining the received answer", async () => {
+  const html = await renderToString(h(MessageBubble, { message: {
+    id: "stopped", role: "assistant", status: "error", content: "已经收到的资料", citations: [],
+    business: { kind: "text", capability: "general_chat", status: "failed", text: "已经收到的资料",
+      decision: null, analytics: null, lookup: null, raw_response: null,
+      source: { source_profile: "unknown", freshness: "", data_as_of: null, limitations: [], production_binding_enabled: false },
+      diagnostics: { request_id: "stopped", endpoint: "/api/chat", http_status: null, latency_ms: 0, error_code: CLIENT_STREAM_STOPPED } },
+  } }));
+  expect(html).toContain("已经收到的资料");
+  expect(html).toContain("已停止");
+  expect(html).not.toContain('class="message__failure-help"');
+  expect(html).not.toContain("处理失败");
+});
 
 it.each([false, true])("shows an active generic clarification without inferring missing fields (expired=%s)", async expired => {
   const html = await renderToString(h(MessageBubble, {
@@ -13,7 +28,7 @@ it.each([false, true])("shows an active generic clarification without inferring 
     canFocusComposer: true,
   }));
   expect(html).toContain('aria-label="补充查询条件"');
-  expect(html).toContain(expired ? "本次补充已过期" : "等待你补充");
+  expect(html).toContain(expired ? "本次补充已过期" : "还需要一点信息");
   expect(html.includes('>补充条件</button>')).toBe(!expired);
   expect(html).not.toContain('type="date"');
 });

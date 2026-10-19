@@ -197,7 +197,11 @@ def document_identity_question(state: PendingRouteStateV3 | PendingRouteStateV4)
     target = next(
         item for item in state.goal_states if item.goal_id == state.clarification_target_goal_id
     )
-    return f"请明确第 {target.ordinal} 项所指的文档完整名称。"
+    return (
+        "请告诉我要使用的文档完整名称。"
+        if len(state.goal_states) == 1
+        else f"请明确第 {target.ordinal} 项所指的文档完整名称。"
+    )
 
 
 def slot_clarification_target(state: PendingRouteStateV2) -> PendingGoalStateV1:
@@ -207,6 +211,7 @@ def slot_clarification_target(state: PendingRouteStateV2) -> PendingGoalStateV1:
 def goal_slot_question(state: PendingRouteStateV2, *, time_reply: str | None = None) -> str:
     target = slot_clarification_target(state)
     focus = clarification_focus(target.missing_requirements)
+    prefix = f"第 {target.ordinal} 项：" if len(state.goal_states) > 1 else ""
     if focus.requirement in {"time_scope", "time_range"}:
         date_basis = (
             "将按订单/销售日期筛选。" if target.goal_type == "business.order.lookup" else ""
@@ -215,18 +220,15 @@ def goal_slot_question(state: PendingRouteStateV2, *, time_reply: str | None = N
             from app.domain.analytics.time_model import incomplete_month_expression
 
             if incomplete_month_expression(time_reply) is not None:
-                return f"第 {target.ordinal} 项：已收到月份，还缺年份。请补充年份（如2025年），或提供完整年月。{date_basis}"
+                return f"{prefix}已收到月份，还需要确认年份。请补充年份或完整年月。{date_basis}"
         if target.goal_type == "business.order.lookup":
-            return (
-                f"第 {target.ordinal} 项：请补充包含年份的订单/销售日期或时间范围（如2025年7月）。"
-            )
+            return f"{prefix}想查询哪个时间范围？请提供完整年月或起止日期，将按订单/销售日期筛选。"
     if target.goal_type == "business.order.lookup" and focus.requirement == "business_identifier":
         return (
-            f"第 {target.ordinal} 项：当前逐目标订单查询仅支持完整 RD 订单号；"
+            f"{prefix}这类查询仅支持完整 RD 订单号，请补充后继续。"
             "牌号、运单号和司机姓名不能替代订单号。"
-            "如需查询具体订单，请补充完整 RD 订单号。"
         )
-    return f"第 {target.ordinal} 项：{focus.safe_question}"
+    return f"{prefix}{focus.safe_question}"
 
 
 def document_subject_question_v5(state: PendingRouteStateV5) -> str:

@@ -11,6 +11,7 @@ from pydantic import Field, model_validator
 from app.application.governed_analytics_execution_input_v2 import (
     GovernedAnalyticsExecutionInputV2,
     GovernedReportWindowV1,
+    GovernedReportWindowV2,
 )
 from app.application.governed_analytics_execution_v2 import (
     ANALYTICS_OBSERVATION_EVIDENCE_KIND,
@@ -45,10 +46,21 @@ from app.domain.reporting.request_plan_v1 import (
     ReportRequestPlanV1,
     StandardReportRequestV1,
 )
+from app.domain.reporting.request_plan_v2 import StandardReportRequestV2
 
 REPORT_GENERATION_CAPABILITY_ID = "report_generation"
 REPORT_REQUEST_GOAL_TYPE = "delivery.report_request"
 _STANDARD_REPORT_COMPOSITE_BUDGET_POLICY = "bounded-sum-cap-v1"
+
+
+class StandardReportWindowUnavailableError(ValueError):
+    def __init__(self, role: str):
+        self.code = (
+            "STANDARD_REPORT_PRIMARY_WINDOW_OUTSIDE_SOURCE_COVERAGE"
+            if role == "primary"
+            else "STANDARD_REPORT_COMPARISON_WINDOW_OUTSIDE_SOURCE_COVERAGE"
+        )
+        super().__init__(f"standard sales {role} window is outside DataProfile coverage")
 
 
 @dataclass(frozen=True)
@@ -147,11 +159,34 @@ def compile_standard_report_plan(
     if tuple(item.query_id for item in metric_sources) != expected_query_ids:
         raise ValueError("standard report metric sources are missing, duplicated, or reordered")
 
-    profile_windows = _profile_windows(period_policy)
+    is_v2 = isinstance(request, StandardReportRequestV2)
+    if is_v2:
+        split = (
+            _split_at_midnights if request.main_period.granularity == "day" else _split_at_months
+        )
+        primary = period_policy.primary_window
+        comparison = period_policy.comparison_window
+        comparison_role = (
+            "year_over_year"
+            if request.main_period.comparison == "year_over_year"
+            else "previous_period"
+        )
+        profile_windows = (
+            ("primary", (primary,)),
+            *(
+                ((comparison_role, (comparison,)),)
+                if request.main_period.comparison != "none" and comparison is not None
+                else ()
+            ),
+            ("trend", split(primary.start_at, primary.end_at_exclusive)),
+        )
+    else:
+        profile_windows = _profile_windows(period_policy)
     available_windows = tuple(
         (role, points)
         for role, points in profile_windows
-        if role in {"primary", "previous_period"}
+        if role == "primary"
+        or (not is_v2 and role == "previous_period")
         or _windows_are_available(
             points,
             metric_sources[0].closure,
@@ -159,12 +194,14 @@ def compile_standard_report_plan(
         )
     )
     for role, points in available_windows:
-        if role in {"primary", "previous_period"} and not _windows_are_available(
+        if (
+            role == "primary" or (not is_v2 and role == "previous_period")
+        ) and not _windows_are_available(
             points,
             metric_sources[0].closure,
             time_role_id=metric_sources[0].directive.time_role_ref.time_role_id,
         ):
-            raise ValueError(f"standard sales {role} window is outside DataProfile coverage")
+            raise StandardReportWindowUnavailableError(role)
 
     compiled: list[tuple[GovernedAnalyticsExecutionInputV2, ExecutionPlan]] = []
     report_ref = report_request_plan.to_ref()
@@ -172,15 +209,22 @@ def compile_standard_report_plan(
         point_count = len(points)
         for point_index, point in enumerate(points):
             for source in metric_sources:
-                window = GovernedReportWindowV1(
+                # Profile 2 queries totals once and only the principal sales-amount trend.
+                if is_v2 and role == "trend" and source.query_id != "sales_amount_total_by_month":
+                    continue
+                window_type = GovernedReportWindowV2 if is_v2 else GovernedReportWindowV1
+                window = window_type(
                     report_request_plan_ref=report_ref,
                     window_role=role,
-                    period_type=request.main_period.period_type,
+                    period_type=request.main_period.granularity
+                    if is_v2
+                    else request.main_period.period_type,
                     point_index=point_index,
                     point_count=point_count,
                     start_at=point.start_at,
                     end_at_exclusive=point.end_at_exclusive,
                     timezone=request.timezone,
+                    **({"comparison": request.main_period.comparison} if is_v2 else {}),
                 )
                 compiled.append(
                     compile_governed_lf_analytics_execution_v2(
@@ -251,11 +295,13 @@ def _require_standard_authority(
     *,
     report_family_id: str,
 ) -> None:
+    is_v2 = isinstance(request, StandardReportRequestV2)
+    revision = 2 if is_v2 else 1
     expected_profile_hash = canonical_sha256(
         {
             "family": request.report_family_id,
             "granularity": request.main_period.period_type,
-            "revision": 1,
+            "revision": revision,
         }
     )
     primary_end = (policy.primary_window.end_at_exclusive - timedelta(microseconds=1)).date()
@@ -263,10 +309,11 @@ def _require_standard_authority(
         request.report_family_id != report_family_id
         or request.report_profile_ref.artifact_id
         != f"report-profile:{report_family_id}:{request.main_period.period_type}"
-        or request.report_profile_ref.revision != 1
+        or request.report_profile_ref.revision != revision
         or request.report_profile_ref.artifact_hash != expected_profile_hash
-        or request.main_period.period_type != policy.granularity
-        or request.period_mode != policy.period_mode
+        or (request.main_period.granularity if is_v2 else request.main_period.period_type)
+        != policy.granularity
+        or ("exact" if is_v2 else request.period_mode) != policy.period_mode
         or request.timezone != policy.timezone
         or request.main_period.period_start != policy.primary_window.start_at.date()
         or request.main_period.period_end != primary_end

@@ -15,6 +15,7 @@ export type EventType =
   | "table"
   | "citations"
   | "answer_view"
+  | "report_summary"
   | "task_progress"
   | "warning"
   | "error"
@@ -149,6 +150,11 @@ export interface AnswerViewEvent {
   type: "answer_view";
   view_model: AnswerViewModel;
 }
+export interface ReportSummaryEvent {
+  type: "report_summary";
+  schema_version: "report-delivery-progress.v1";
+  view_model: Extract<AnswerViewModel, { schema_version: "answer-view-model.v2" }>;
+}
 export interface ExecutionTaskProgressV2 {
   schema_version: "execution-task-progress.v2";
   request_id: string;
@@ -192,6 +198,7 @@ export type ChatEvent =
   | TableEvent
   | CitationsEvent
   | AnswerViewEvent
+  | ReportSummaryEvent
   | TaskProgressEvent
   | WarningEvent
   | ErrorEvent

@@ -1096,7 +1096,7 @@ async function resumePendingTask(): Promise<void> {
         </div>
         <button type="button" @click="dialogue.clearSubmissionError">知道了</button>
       </div>
-      <PendingTaskNotice :task="dialogue.pendingTask" :error="dialogue.pendingTaskError"
+      <PendingTaskNotice :task="dialogue.pendingTaskReady ? null : dialogue.pendingTask" :error="dialogue.pendingTaskError"
         :busy="dialogue.pendingTaskBusy" :ready="dialogue.pendingTaskReady" :disabled="dialogue.inputLocked"
         @resume="resumePendingTask" @refresh="dialogue.loadPendingTask()" @focus="composerRef?.focus()" />
         <Transition name="session-workspace" mode="out-in">
@@ -1142,6 +1142,10 @@ async function resumePendingTask(): Promise<void> {
           :network-busy="dialogue.inputLocked || dialogue.networkChanging || dialogue.networkState === 'loading' || attachmentPreparationBusy"
           :network-error="composerNetworkError"
           :busy="dialogue.inputLocked"
+          :can-stop="dialogue.runningSessionIds.includes(dialogue.sessionId)"
+          :continuing-task="dialogue.pendingTaskReady"
+          @stop="dialogue.abortStream()"
+          @cancel-task="dialogue.cancelPendingTask()"
           queue-enabled
           :queued-messages="dialogue.queuedMessages"
           @queue-message="dialogue.queueMessage"

@@ -1,6 +1,32 @@
 import type { BusinessExecutionStatus } from "@shared/business";
 
+export const CLIENT_STREAM_STOPPED = "client_stream_stopped";
+
 const reasons: Record<string, { title: string; hint: string }> = {
+  [CLIENT_STREAM_STOPPED]: {
+    title: "已停止本次回答",
+    hint: "已显示的内容可能不完整。你可以补充要求后重新发送，待发送的提问会继续保留。",
+  },
+  stream_incomplete: {
+    title: "回答传输中断了",
+    hint: "已收到的内容已保留。请检查连接后重新发送；若仍失败，可打开处理详情定位原因。",
+  },
+  RETRIEVAL_TIMEOUT: {
+    title: "这次查找资料超时了",
+    hint: "尚未取得完整资料。可以稍后重试，或缩小资料范围后再查。",
+  },
+  RETRIEVAL_BACKEND_UNAVAILABLE: {
+    title: "资料检索服务暂时不可用",
+    hint: "这次没有取得可核对的资料，请稍后重试。持续失败时可将请求编号提供给管理员。",
+  },
+  SEMANTIC_REPLY_UNAVAILABLE: {
+    title: "这条补充暂时没有处理成功",
+    hint: "原任务和已确认条件仍保留，可以重发这条补充。",
+  },
+  QUERY_HISTORY_SELECTION_UNAVAILABLE: {
+    title: "这次暂时没有接上前面的对话",
+    hint: "可以重发这条问题，或在问题里说明指的是哪项资料。无需重新开始整个会话。",
+  },
   RECORD_ORDER_DATE_FIELD_MISSING: {
     title: "资料缺少订单/销售日期",
     hint: "请由资料负责人补齐真实业务日期，或提供已获授权且包含该日期的资料。交期和文件名日期不能代替。",
@@ -46,6 +72,6 @@ export function messageRecovery(status: BusinessExecutionStatus | undefined, cod
     case "source_unavailable":
       return { title: "数据源暂时无法访问", hint: "请确认数据服务恢复后再发送，已显示的部分内容不能视为完整结果。" };
     default:
-      return { title: "本次处理未完成", hint: "请先查看处理详情确认失败阶段；条件和服务状态核对后，再决定是否重新发送。" };
+      return { title: "这次回答没有完成", hint: "你可以检查条件后重新发送。若仍无法完成，请打开处理详情，将请求编号提供给管理员。" };
   }
 }

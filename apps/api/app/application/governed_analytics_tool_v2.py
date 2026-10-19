@@ -87,6 +87,7 @@ class GovernedAnalyticsToolV2:
         runtime_closure_provider: ExactLfRuntimeClosureProvider,
         clock: Callable[[], datetime] | None = None,
         monotonic_clock_ns: Callable[[], int] = monotonic_ns,
+        query_access_guard: Callable[[GovernedAnalyticsExecutionInputV2], None] | None = None,
     ) -> None:
         if (catalog is None) == (request_catalog_factory is None):
             raise ValueError("LF tool requires exactly one catalog source")
@@ -100,6 +101,20 @@ class GovernedAnalyticsToolV2:
         self._runtime_closure_provider = runtime_closure_provider
         self._clock = clock or (lambda: datetime.now(UTC))
         self._monotonic_clock_ns = monotonic_clock_ns
+        self._query_access_guard = query_access_guard
+
+    def attach_query_access_guard(
+        self,
+        guard: Callable[[GovernedAnalyticsExecutionInputV2], None],
+    ) -> None:
+        self._query_access_guard = guard
+
+    def _require_query_access(self, resolved: GovernedAnalyticsExecutionInputV2) -> None:
+        if self._query_access_guard is not None:
+            try:
+                self._query_access_guard(resolved)
+            except Exception:
+                raise GovernedAnalyticsToolError("DATA_QUERY_ACCESS_DENIED") from None
 
     @property
     def supports_timezone_aware_datetime_parameters(self) -> bool:
@@ -150,6 +165,7 @@ class GovernedAnalyticsToolV2:
             logger.exception("governed LF analytics Oracle execution failed")
             raise GovernedAnalyticsToolError("GOVERNED_ANALYTICS_EXECUTION_FAILED") from None
         try:
+            self._require_query_access(resolved)
             rows = _validate_monthly_metric_rows(raw_rows, max_rows=query.result_limit)
             retrieved_at = self._aware_now()
             provenance = SourceProvenance(
@@ -267,6 +283,7 @@ class GovernedAnalyticsToolV2:
         resolved = GovernedAnalyticsExecutionInputV2.model_validate(
             typed_input.model_dump(mode="python", round_trip=True)
         )
+        self._require_query_access(resolved)
         if runtime_lineage_ref != resolved.runtime_lineage:
             raise ValueError("runtime lineage mismatch")
         spec = resolved.query_spec

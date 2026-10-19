@@ -52,3 +52,16 @@ export interface AuthorizationAccessContextV1 {
   capabilities: CapabilityKey[];
   authorization_revision: number;
 }
+
+export interface RoleArchiveMetadataV1 {
+  archived_at?: string | null;
+}
+
+export interface RoleLifecycleInputV1 {
+  expected_version: number;
+  reason: string;
+}
+
+export interface DeleteArchivedRoleInputV1 extends RoleLifecycleInputV1 {
+  confirm_key: string;
+}

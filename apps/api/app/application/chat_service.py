@@ -50,6 +50,7 @@ from app.application.attachment_delivery_access import AttachmentDeliveryAccessD
 from app.application.execution_progress import (
     ExecutionProgress,
     ObservedResult,
+    ReportSummaryReadyV1,
     observe_phase,
     stream_execution_progress,
 )
@@ -214,6 +215,7 @@ from app.domain.routing.router import RouteDecision, decide_route
 from app.schemas.chat import ChatRequest, ChatResponse
 from app.schemas.events import (
     TaskProgressEvent,
+    ReportSummaryEvent,
     AnswerDeltaEvent,
     CitationItem,
     CitationsEvent,
@@ -293,6 +295,9 @@ def _plain_chat_prompt(resolution: ContextResolution, history: list[Any]) -> str
     turns.append(f"user: {resolution.standalone_query}")
     return (
         "你是企业智能知识助手的普通智能对话模式。"
+        "根据用户本轮目标和已选上下文自然回应：简单问题直接回答，不重复完整问题、"
+        "固定编号或泛泛的自我介绍。追问优先承接已有信息，只询问真正缺少的条件。"
+        "不声称已执行本轮没有执行的查询或操作。"
         "本轮不要调用知识库、数据库、会话附件或引用来源，仅根据用户输入进行通用对话。"
         "这是本轮的执行策略，不代表整个系统缺少这些能力；不得声称自己无法调用知识库、"
         "数据库或读取文件。若用户询问你的身份或能力，应准确说明：系统可以在请求需要、"
@@ -1824,6 +1829,7 @@ async def run_chat_stream(
                     or semantic_uncertain
                     or capability_unavailable
                     or request_unsupported
+                    or "DATA_QUERY_RULE_UNAVAILABLE" in route_planning.reason_codes
                 )
                 message = (
                     plan_result.clarification.safe_question
@@ -1832,6 +1838,10 @@ async def run_chat_stream(
                     if semantic_uncertain
                     else "语义理解服务暂时不可用，请稍后重试。"
                     if semantic_understanding_unavailable
+                    else "当前账号没有这项数据查询规则的使用权限，请联系管理员核对来源和规则授权。"
+                    if "DATA_QUERY_RULE_FORBIDDEN" in route_planning.reason_codes
+                    else "这项数据查询规则暂不可用，请联系管理员核对规则启用状态和数据来源。"
+                    if "DATA_QUERY_RULE_UNAVAILABLE" in route_planning.reason_codes
                     else "当前请求所需的能力尚未就绪，本次未执行。"
                     if capability_unavailable
                     else "当前请求未通过路由校验，请调整问题后重试。"
@@ -2428,6 +2438,10 @@ async def run_chat_stream(
                         route_plan=route_planning.plan,
                         grant=route_planning.grant,
                     )
+                    if getattr(get_settings().flags, "sales_report_interaction_v1", False) and route_planning.plan.delivery_intent.mode == "report":
+                        progress_started = True
+                        yield StartEvent(request_id=request_id, session_id=request.session_id, timestamp=datetime.now(timezone.utc).isoformat())
+                        yield RouteEvent(route="db", reason="governed_lf_analytics", flags={"governed_analytics": True, "report_task": True})
                     async with aclosing(
                         _primary_progress_events(
                             run_primary,
@@ -2441,6 +2455,7 @@ async def run_chat_stream(
                                 )
                                 == "report"
                             ),
+                            start_emitted=progress_started,
                         )
                     ) as progress_events:
                         async for update in progress_events:
@@ -2497,7 +2512,7 @@ async def run_chat_stream(
                         request_id=request_id,
                         started=request_started,
                         disposition="reject",
-                        message="受治理销售物流分析暂时无法完成，且不会回退到旧数据源。",
+                        message=("当前销售数据不覆盖所选统计期间，本次未生成报表。请调整统计期间，或补齐该期间的数据后重试。" if reason == "STANDARD_REPORT_PRIMARY_WINDOW_OUTSIDE_SOURCE_COVERAGE" else "受治理销售物流分析暂时无法完成，且不会回退到旧数据源。"),
                         reason=str(reason),
                         sink=sink,
                         badcase_store=badcase_store,
@@ -4273,6 +4288,7 @@ async def _primary_progress_events(
     *,
     continue_on_disconnect: bool = False,
     progress: ExecutionProgress | None = None,
+    start_emitted: bool = False,
 ) -> AsyncIterator[BaseModel | ObservedResult[Any]]:
     """One opt-in transport adapter shared by existing governed primary profiles."""
     if request.execution_progress_version is None or not getattr(
@@ -4280,7 +4296,7 @@ async def _primary_progress_events(
     ):
         yield ObservedResult(await run(), None)
         return
-    if progress is None:
+    if progress is None and not start_emitted:
         yield StartEvent(
             request_id=request_id,
             session_id=request.session_id,
@@ -4297,6 +4313,9 @@ async def _primary_progress_events(
         async for update in stream:
             if isinstance(update, ObservedResult):
                 yield update
+            elif isinstance(update, ReportSummaryReadyV1):
+                if request.report_delivery_progress_version == "report-delivery-progress.v1":
+                    yield ReportSummaryEvent(view_model=update.view_model)
             else:
                 yield TaskProgressEvent(progress=update)
 

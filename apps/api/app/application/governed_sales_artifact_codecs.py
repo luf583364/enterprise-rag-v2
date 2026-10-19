@@ -81,6 +81,7 @@ from app.domain.query_routing.hashing import canonical_sha256
 from app.domain.query_routing.query_envelope import (
     QUERY_ENVELOPE_SCHEMA_VERSION,
     QueryEnvelope,
+    StructuredDataQueryEnvelopeV1,
 )
 from app.domain.query_routing.route_plan import (
     ROUTE_PLAN_SCHEMA_VERSION,
@@ -136,6 +137,15 @@ def governed_analytics_artifact_codecs() -> tuple[VersionedModelArtifactCodec, .
     """Return the single fixed registry for governed analytics artifacts."""
 
     return (
+        VersionedModelArtifactCodec(
+            artifact_kind="structured-data-query-envelope.v1",
+            artifact_schema_version="structured-data-query-envelope.v1",
+            model_type=StructuredDataQueryEnvelopeV1,
+            ref_type=VersionedArtifactRefV1,
+            ref_builder=_query_envelope_ref,
+            producer_stages=_EXECUTION_ONLY,
+            consumer_stages=_EXECUTION_ONLY,
+        ),
         VersionedModelArtifactCodec(
             artifact_kind=QUERY_ENVELOPE_ARTIFACT_KIND,
             artifact_schema_version=QUERY_ENVELOPE_SCHEMA_VERSION,
@@ -375,7 +385,7 @@ def _query_envelope_ref(
         raise ArtifactIntegrityError("QueryEnvelope canonical hash mismatch")
     return VersionedArtifactRefV1(
         artifact_id=request.request_id,
-        artifact_schema_version=QUERY_ENVELOPE_SCHEMA_VERSION,
+        artifact_schema_version=value.schema_version,
         revision=1,
         artifact_hash=artifact_hash,
     )

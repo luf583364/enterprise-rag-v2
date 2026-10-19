@@ -17,6 +17,7 @@ from app.domain.reporting.integrity import (
     ReportSnapshotReadResult,
 )
 from app.domain.reporting.snapshot import ReportJob, ReportRequest, ReportSnapshot
+from app.domain.reporting.interaction_task_v1 import ReportInteractionTaskV1
 from app.domain.reporting.snapshot import report_governance_snapshot, snapshot_content_hash
 from app.domain.reporting.snapshot_v3 import (
     REPORT_SNAPSHOT_V3_SCHEMA_VERSION,
@@ -235,7 +236,43 @@ class SqliteReportStore:
     def get_job(self, job_id: str) -> ReportJob | None:
         with self._sessions() as session:
             row = session.get(ReportJobRow, job_id)
-            return _to_job(row) if row is not None else None
+            return _to_job(row) if row is not None and row.report_request_json.get("schema_version") != "report-interaction-task.v1" else None
+
+    def save_interaction_task(self, task: ReportInteractionTaskV1) -> None:
+        job_id = "report-interaction:" + canonical_sha256(task.request_id)[:32]
+        with self._sessions() as session:
+            row = session.get(ReportJobRow, job_id)
+            if row is not None:
+                previous = ReportInteractionTaskV1.model_validate(row.report_request_json)
+                if (previous.request_id, previous.actor_id, previous.session_id) != (task.request_id, task.actor_id, task.session_id):
+                    raise ValueError("report interaction job identity conflict")
+                retry = previous.state == "failed" and previous.analysis_ready and task.state == "rendering" and task.attempt == previous.attempt + 1
+                if previous.terminal and task != previous and not retry:
+                    raise ValueError("terminal report interaction cannot be overwritten")
+                row.report_request_json = task.model_dump(mode="json")
+                row.status = task.state
+                row.updated_at = task.updated_at.isoformat()
+            else:
+                session.add(ReportJobRow(job_id=job_id, report_request_json=task.model_dump(mode="json"), status=task.state, created_at=task.created_at.isoformat(), updated_at=task.updated_at.isoformat()))
+            session.commit()
+
+    def get_interaction_task(self, request_id: str, *, actor_id: str) -> ReportInteractionTaskV1 | None:
+        job_id = "report-interaction:" + canonical_sha256(request_id)[:32]
+        with self._sessions() as session:
+            row = session.get(ReportJobRow, job_id)
+            if row is None or row.report_request_json.get("schema_version") != "report-interaction-task.v1":
+                return None
+            task = ReportInteractionTaskV1.model_validate(row.report_request_json)
+            return task if task.request_id == request_id and task.actor_id == actor_id else None
+
+    def list_interaction_tasks(self, *, session_id: str, actor_id: str) -> tuple[ReportInteractionTaskV1, ...]:
+        with self._sessions() as session:
+            rows = session.scalars(select(ReportJobRow).where(
+                ReportJobRow.report_request_json["schema_version"].as_string() == "report-interaction-task.v1",
+                ReportJobRow.report_request_json["actor_id"].as_string() == actor_id,
+                ReportJobRow.report_request_json["session_id"].as_string() == session_id,
+            ).order_by(ReportJobRow.created_at.desc()).limit(8)).all()
+            return tuple(ReportInteractionTaskV1.model_validate(row.report_request_json) for row in rows)
 
     def save_snapshot(self, snapshot: PersistedReportSnapshot) -> PersistedReportSnapshot:
         """Insert once and atomically flip prior versions' is_latest flag."""

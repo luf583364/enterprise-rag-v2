@@ -17,6 +17,11 @@ REPORT_LIMITATION_MESSAGES = {
     "ORDER_HEADER_CONFLICT": "存在订单头冲突，受影响订单已排除。",
     "SHIPMENT_CONFLICT": "存在运单核心字段冲突，受影响运单已排除。",
     "POLICY_FILTER_COUNTS_UNAVAILABLE": "当前快照未提供筛选或脱敏的数据条数；这些数量未知，不能按零处理。",
+    "REPORT_SECTION_PREVIOUS_PERIOD_OMITTED_MISSING_EVIDENCE": "比较期数据不可用，保留本期结果，不计算增长。",
+    "REPORT_SECTION_YEAR_OVER_YEAR_OMITTED_MISSING_EVIDENCE": "同期数据不可用，本次不计算同比。",
+    "REPORT_SECTION_TREND_OMITTED_MISSING_EVIDENCE": "趋势数据不完整，已保留可核验的本期汇总。",
+    "REPORT_SECTION_ACTUAL_PAYABLE_OMITTED_MISSING_EVIDENCE": "实际应付辅助指标不可用，不影响独立核验的销售额和订单数。",
+    "REPORT_SECTION_SOURCE_READ_CONSISTENCY_UNPROVEN": "各次查询绑定相同来源版本，但尚无跨连接同一事务快照的证明。",
 }
 
 
@@ -53,6 +58,13 @@ class RenderKpi(BaseModel):
     comparison_value: str | None = None
     comparison_rate: str | None = None
     status: str = "ready"
+
+
+REPORT_PERIOD_TABLE_TITLES = {
+    "primary": "本期数据",
+    "previous_period": "上期数据",
+    "year_over_year": "同比数据",
+}
 
 
 class RenderTable(BaseModel):

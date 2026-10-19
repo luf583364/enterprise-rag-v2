@@ -1,4 +1,5 @@
 const businessLabels: Record<string, string> = {
+  "delivery.period_sum_metrics": "期间指标",
   category: "类别",
   requirement: "要求",
   "metric.sales_order_count": "销售订单数",

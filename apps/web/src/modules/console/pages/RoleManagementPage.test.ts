@@ -9,7 +9,7 @@ const source = readFileSync(
 
 describe("RoleManagementPage", () => {
   it("keeps formal role management separate from the legacy data-policy page", () => {
-    expect(source).toContain("authorizationApi.listRoles()");
+    expect(source).toContain("authorizationApi.listRoles(archived)");
     expect(source).toContain("authorizationApi.listCapabilities()");
     expect(source).toContain("authorizationApi.getRoleCapabilities");
     expect(source).toContain("authorizationApi.listRoleUsers");
@@ -65,7 +65,7 @@ describe("RoleManagementPage", () => {
     expect(source).toContain("member.assignment.effective ? 'success' : 'neutral'");
   });
 
-  it("supports custom role lifecycle, catalog selection and member assignment without hard delete", () => {
+  it("supports custom role lifecycle, archived deletion and member assignment", () => {
     for (const method of [
       "createRole",
       "updateRole",
@@ -74,11 +74,15 @@ describe("RoleManagementPage", () => {
       "replaceRoleCapabilities",
       "assignUserRole",
       "revokeUserRole",
+      "archiveRole",
+      "restoreRole",
+      "deleteRole",
     ]) {
       expect(source).toContain(`authorizationApi.${method}`);
     }
     expect(source).toContain("CapabilityCatalogPicker");
-    expect(source).not.toContain("deleteRole");
+    expect(source).toContain('lifecycle.confirmKey !== role.key');
+    expect(source).toContain('role.archived_at');
   });
 
   it("localizes capability labels while preserving English capability keys in API payloads", () => {

@@ -1,0 +1,317 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>问题闭环 · 聚焦复核</title>
+  <style>
+    :root {
+      --ink: #282b36; --secondary: #606370; --muted: #696c79;
+      --canvas: #f4f5f7; --surface: #fff; --soft: #f5f6f8; --rail: #fafafa;
+      --accent: #41476f; --accent-hover: #323956; --selected: #e8eaf3;
+      --field: #d9dce5; --warning: #895b19; --warning-soft: #f8eedb; --danger: #a4443c;
+      --font: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; color: var(--ink); background: var(--canvas); font: 14px/1.6 var(--font); -webkit-font-smoothing: antialiased; }
+    button, input, select, textarea { font: inherit; }
+    button { cursor: pointer; }
+    button, select, textarea { transition: background .16s ease, color .16s ease, border-color .16s ease; }
+    :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+    ::selection { color: #252a48; background: #dde1f0; }
+    textarea { caret-color: var(--accent); }
+    [hidden] { display: none !important; }
+    svg.icon { width: 18px; height: 18px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.65; stroke-linecap: round; stroke-linejoin: round; }
+    .sprite { position: absolute; width: 0; height: 0; overflow: hidden; }
+    .app { display: grid; grid-template-columns: 216px minmax(0, 1fr); height: 100dvh; min-width: 1280px; overflow: hidden; }
+    .sidebar { display: flex; flex-direction: column; padding: 23px 14px 18px; background: var(--rail); }
+    .brand { display: flex; align-items: center; gap: 9px; padding: 0 6px 26px; }
+    .brand img { width: 34px; height: 34px; object-fit: contain; flex: none; }
+    .brand > div { min-width: 0; }
+    .brand strong { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 14px; font-weight: 600; }
+    .brand small { display: block; margin-top: 1px; color: var(--secondary); font-size: 13px; }
+    .nav-group { margin-bottom: 20px; }
+    .nav-label { margin: 0 12px 7px; color: var(--muted); font-size: 13px; }
+    .nav-item { display: flex; align-items: center; gap: 10px; width: 100%; height: 37px; padding: 0 11px; margin: 3px 0; border: 0; border-radius: 7px; background: transparent; color: #555b6a; text-align: left; font-size: 14px; }
+    .nav-item:hover { background: #eeeff3; }
+    .nav-item .chevron { margin-left: auto; width: 13px; height: 13px; }
+    .nav-item.current-group { font-weight: 600; color: var(--accent); }
+    .subnav { padding-left: 21px; margin: 5px 0 7px; }
+    .subnav .nav-item { height: 33px; font-size: 13px; gap: 8px; }
+    .subnav .icon { width: 16px; height: 16px; }
+    .nav-item.active { background: var(--selected); color: var(--accent); font-weight: 600; }
+    .account { display: flex; gap: 10px; align-items: center; margin-top: auto; padding: 20px 8px 0; }
+    .avatar { display: inline-grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; background: #e7e9f2; color: var(--accent); font-size: 13px; font-weight: 500; }
+    .account strong { display: block; font-size: 13px; font-weight: 600; }
+    .account small { display: block; font-size: 13px; color: var(--secondary); }
+    .account > .icon { width: 16px; margin-left: auto; }
+    .workspace { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+    .toolbar { display: flex; flex: none; align-items: center; height: 52px; padding: 0 28px; background: #fcfcfd; }
+    .toolbar-label { font-size: 13px; color: var(--secondary); }
+    .toolbar-right { display: flex; gap: 16px; align-items: center; margin-left: auto; color: var(--muted); font-size: 13px; }
+    .icon-button { display: inline-grid; place-items: center; width: 30px; height: 30px; padding: 0; background: transparent; color: var(--secondary); border: 0; border-radius: 6px; }
+    .icon-button:hover { background: #e9ebf1; }
+    .icon-button:disabled { cursor: not-allowed; color: #9296a1; }
+    .main { display: flex; flex: 1; flex-direction: column; width: 100%; max-width: 1920px; min-height: 0; padding: 25px 28px 18px; }
+    .page-heading { display: flex; flex: none; align-items: center; justify-content: space-between; gap: 20px; margin-bottom: 21px; }
+    h1 { margin: 0; font-size: 26px; line-height: 1.35; font-weight: 600; letter-spacing: -.4px; }
+    .page-description { margin: 6px 0 0; color: var(--secondary); font-size: 14px; }
+    .heading-actions { display: flex; align-items: center; gap: 18px; }
+    .offline { display: flex; align-items: center; gap: 6px; color: var(--secondary); font-size: 13px; white-space: nowrap; }
+    .offline .icon { width: 15px; height: 15px; }
+    .button { display: inline-flex; align-items: center; justify-content: center; gap: 7px; height: 36px; padding: 0 14px; border: 0; border-radius: 7px; background: #eceef3; color: #3d4456; font-size: 14px; font-weight: 500; white-space: nowrap; }
+    .button:hover { background: #dfe3ed; }
+    .button.primary { background: var(--accent); color: white; }
+    .button.primary:hover { background: var(--accent-hover); }
+    .button.primary:disabled { color: #5b6173; background: #e6e8ef; cursor: not-allowed; }
+    .button.text { background: transparent; color: var(--accent); }
+    .button.text:hover { background: #eeeef5; }
+    .button.danger { color: var(--danger); }
+    .button .icon { width: 15px; height: 15px; }
+    .workbench { display: grid; grid-template-columns: 300px minmax(0, 1fr); align-items: stretch; gap: 20px; flex: 0 1 900px; min-height: 0; }
+    .queue { display: flex; flex-direction: column; min-height: 0; border-radius: 12px; background: #edeff3; overflow: hidden; }
+    .queue-header { flex: none; padding: 17px 16px 12px; }
+    .tabs { display: flex; align-items: center; gap: 7px; margin-bottom: 14px; }
+    .tabs button { display: flex; align-items: center; justify-content: center; gap: 8px; height: 34px; padding: 0 12px; border: 0; border-radius: 7px; background: transparent; color: var(--secondary); font-size: 14px; }
+    .tabs button[aria-selected="true"] { color: #30384b; background: white; font-weight: 600; }
+    .tabs .count { font-size: 13px; font-variant-numeric: tabular-nums; color: var(--secondary); }
+    .filters { display: flex; gap: 8px; }
+    .select-wrap { position: relative; flex: 1; min-width: 0; }
+    .select-wrap > .icon { position: absolute; pointer-events: none; right: 10px; top: 50%; transform: translateY(-50%); width: 13px; height: 13px; color: var(--muted); }
+    select { display: block; appearance: none; height: 38px; width: 100%; padding: 0 31px 0 12px; border: 1px solid var(--field); border-radius: 7px; color: var(--ink); background: white; font-size: 14px; cursor: pointer; }
+    .filters select { height: 33px; font-size: 13px; border-color: transparent; padding-left: 10px; }
+    .case-list { flex: 1; min-height: 0; padding: 0 8px 8px; overflow: auto; }
+    .case-row { display: block; width: 100%; margin-bottom: 6px; padding: 15px 13px 14px; border: 0; border-radius: 8px; text-align: left; background: transparent; color: var(--ink); }
+    .case-row:hover { background: #e3e6ed; }
+    .case-row[aria-pressed="true"] { background: #fff; }
+    .case-row strong { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; color: #30384c; font-size: 14px; font-weight: 600; line-height: 1.65; overflow-wrap: anywhere; }
+    .case-row p { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; margin: 7px 0 10px; font-size: 13px; line-height: 1.65; color: var(--secondary); }
+    .case-row-meta { display: flex; align-items: center; gap: 6px; color: var(--muted); font-size: 13px; }
+    .case-row-meta time { margin-left: auto; font-variant-numeric: tabular-nums; }
+    .dot { width: 5px; height: 5px; border-radius: 50%; background: #9e7428; flex: none; }
+    .queue-footer { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex: none; padding: 8px 11px; color: var(--secondary); font-size: 13px; }
+    .empty { padding: 35px 16px; color: var(--secondary); font-size: 14px; line-height: 1.8; }
+    .empty strong { display: block; margin-bottom: 7px; color: var(--ink); font-weight: 500; }
+    .review { display: flex; flex-direction: column; min-width: 0; min-height: 0; overflow: hidden; background: white; border-radius: 12px; }
+    .review-scroll { flex: 1; min-height: 0; padding: 26px 32px 24px; overflow: auto; }
+    .case-heading { display: flex; align-items: center; gap: 12px; }
+    .case-heading h2 { margin: 0; font-size: 22px; line-height: 1.45; font-weight: 600; letter-spacing: -.3px; }
+    .badge { display: inline-flex; align-items: center; gap: 5px; padding: 3px 8px; border-radius: 5px; font-size: 13px; white-space: nowrap; color: var(--warning); background: var(--warning-soft); }
+    .case-heading .button { margin-left: auto; height: 32px; padding: 0 8px; font-size: 13px; }
+    .case-meta { display: flex; flex-wrap: wrap; gap: 8px 18px; margin-top: 8px; color: var(--muted); font-size: 13px; }
+    .request-block { margin-top: 22px; padding: 18px 20px; background: var(--soft); border-radius: 8px; }
+    .request-block h3 { margin: 0 0 7px; color: #505766; font-size: 13px; font-weight: 500; }
+    .request { max-width: 64ic; margin: 0; font-size: 16px; line-height: 1.85; color: var(--ink); overflow-wrap: anywhere; }
+    .result-summary { display: flex; flex-wrap: wrap; gap: 10px 20px; align-items: center; margin-top: 15px; font-size: 13px; color: var(--secondary); }
+    .result-summary > span { display: flex; align-items: center; gap: 7px; }
+    .result-summary .icon { width: 14px; height: 14px; }
+    .result-summary .warning { color: var(--warning); }
+    .result-summary .quiet { color: var(--muted); }
+    .review-section { margin-top: 28px; }
+    .section-title { display: flex; align-items: baseline; gap: 12px; margin-bottom: 17px; }
+    .section-title h3 { margin: 0; font-size: 16px; font-weight: 600; }
+    .section-title p { margin: 0; font-size: 13px; color: var(--secondary); }
+    .review-form { display: grid; grid-template-columns: 1.15fr 1fr 1.3fr; gap: 19px 16px; }
+    .field { display: flex; flex-direction: column; min-width: 0; gap: 8px; }
+    .field > label { display: flex; align-items: baseline; gap: 7px; font-size: 14px; font-weight: 500; color: #424a5a; }
+    .field > label small { color: var(--muted); font-size: 13px; font-weight: 400; }
+    .field.full { grid-column: 1 / -1; }
+    textarea { display: block; width: 100%; min-height: 110px; padding: 12px 14px; border: 1px solid var(--field); border-radius: 7px; background: white; color: var(--ink); font-size: 14px; line-height: 1.8; resize: vertical; }
+    textarea::placeholder { color: #757a88; }
+    textarea:hover, select:hover { border-color: #a7afc1; }
+    textarea:focus, select:focus { border-color: var(--accent); }
+    #note { min-height: 76px; }
+    .review-footer { flex: none; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; padding: 17px 32px; background: #f9fafc; }
+    .footer-note { display: flex; align-items: center; gap: 7px; font-size: 13px; color: var(--secondary); }
+    .footer-note .icon { width: 15px; height: 15px; color: var(--muted); }
+    .actions { display: flex; flex: none; align-items: center; gap: 9px; margin-left: auto; }
+    .page-footnote { display: flex; flex: none; align-items: center; gap: 6px; padding-top: 12px; font-size: 13px; color: var(--muted); }
+    .page-footnote .icon { width: 14px; height: 14px; }
+    .page-footnote > span:last-child { margin-left: auto; }
+    .evidence-drawer { position: fixed; inset: 0 0 0 auto; width: 440px; max-width: 90vw; height: 100dvh; max-height: none; margin: 0; padding: 0; overflow: hidden; border: 0; color: var(--ink); background: white; }
+    .evidence-drawer[open] { display: flex; flex-direction: column; animation: drawer-in .2s ease-out; }
+    .evidence-drawer::backdrop { background: #242b3d30; }
+    .drawer-head { display: flex; flex: none; align-items: center; justify-content: space-between; gap: 12px; padding: 25px 28px 15px; }
+    .drawer-head h2 { margin: 0; font-size: 22px; font-weight: 600; }
+    .drawer-body { flex: 1; min-height: 0; overflow: auto; padding: 0 28px 28px; }
+    .drawer-body > p { margin: 0 0 22px; font-size: 13px; color: var(--secondary); }
+    .drawer-section { margin-bottom: 22px; }
+    .drawer-section h3 { margin: 0 0 10px; font-size: 14px; font-weight: 600; }
+    .facts { margin: 0; padding: 12px 14px; background: var(--soft); border-radius: 8px; }
+    .facts > div { display: grid; grid-template-columns: 108px minmax(0, 1fr); gap: 12px; padding: 6px 0; font-size: 13px; line-height: 1.7; }
+    .facts dt { color: var(--secondary); overflow-wrap: anywhere; }
+    .facts dd { margin: 0; color: var(--ink); overflow-wrap: anywhere; }
+    .facts .warning { color: var(--warning); }
+    code { font: inherit; overflow-wrap: anywhere; }
+    .technical summary { display: flex; justify-content: space-between; gap: 12px; margin-bottom: 10px; font-size: 14px; font-weight: 600; cursor: pointer; list-style: none; }
+    .technical summary::-webkit-details-marker { display: none; }
+    .technical summary .icon { width: 14px; height: 14px; margin-top: 4px; }
+    .technical[open] summary .icon { transform: rotate(90deg); }
+    .technical p { color: var(--secondary); font-size: 13px; }
+    .toast { position: fixed; left: calc(50% + 100px); bottom: 30px; max-width: 660px; transform: translateX(-50%); padding: 12px 18px; border-radius: 8px; background: #303747; color: white; font-size: 14px; z-index: 5; }
+    @keyframes drawer-in { from { transform: translateX(20px); opacity: .7; } to { transform: translateX(0); opacity: 1; } }
+    @media (max-width: 1530px) {
+      .app { grid-template-columns: 200px minmax(0, 1fr); }
+      .main { padding: 24px 24px 16px; }
+      .toolbar { padding: 0 24px; }
+      .workbench { grid-template-columns: 278px minmax(0, 1fr); gap: 16px; }
+      .review-scroll { padding: 23px 24px; }
+      .review-footer { padding: 15px 24px; }
+      .case-heading { gap: 8px; }
+      .case-heading h2 { font-size: 22px; }
+      .case-heading .button { font-size: 13px; }
+      .review-form { gap: 18px 12px; }
+    }
+    @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+  </style>
+</head>
+<body>
+  <svg class="sprite" aria-hidden="true" xmlns="http://www.w3.org/2000/svg"><defs>
+    <symbol id="home" viewBox="0 0 24 24"><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-8H9v8H4a1 1 0 0 1-1-1Z"/></symbol>
+    <symbol id="chat" viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H8l-5 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2Z"/></symbol>
+    <symbol id="book" viewBox="0 0 24 24"><path d="M12 4v17M3 3h5a4 4 0 0 1 4 2 4 4 0 0 1 4-2h5v16h-5a4 4 0 0 0-4 2 4 4 0 0 0-4-2H3Z"/></symbol>
+    <symbol id="chart" viewBox="0 0 24 24"><path d="M4 3v17h17M9 15v-5m5 5V6m5 9v-4"/></symbol>
+    <symbol id="file" viewBox="0 0 24 24"><path d="M14 2H5v20h14V7Zm0 0v5h5M8 12h8m-8 4h6"/></symbol>
+    <symbol id="calendar" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 11h18m-13 4h2m4 0h2"/></symbol>
+    <symbol id="bell" viewBox="0 0 24 24"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></symbol>
+    <symbol id="pulse" viewBox="0 0 24 24"><path d="M2 12h4l3-9 5 18 3-9h5"/></symbol>
+    <symbol id="route" viewBox="0 0 24 24"><circle cx="5" cy="5" r="2"/><circle cx="19" cy="19" r="2"/><path d="M7 5h8a4 4 0 0 1 0 8H9a4 4 0 0 0 0 8h8"/></symbol>
+    <symbol id="bug" viewBox="0 0 24 24"><rect x="7" y="7" width="10" height="14" rx="5"/><path d="m9 3 1 4m5-4-1 4M3 9l4 2m-4 7 4-2m14-7-4 2m4 7-4-2M2 14h5m10 0h5M12 8v12"/></symbol>
+    <symbol id="users" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2m20 0v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8"/><circle cx="9" cy="7" r="4"/></symbol>
+    <symbol id="settings" viewBox="0 0 24 24"><path d="m9 3 6 0 1 3 3 1 2 5-2 5-3 1-1 3H9l-1-3-3-1-2-5 2-5 3-1Z"/><circle cx="12" cy="12" r="3"/></symbol>
+    <symbol id="chevron" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></symbol>
+    <symbol id="down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+    <symbol id="left" viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></symbol>
+    <symbol id="refresh" viewBox="0 0 24 24"><path d="M20 7v5h-5M4 17v-5h5M6 6a8 8 0 0 1 13 2M5 16a8 8 0 0 0 13 2"/></symbol>
+    <symbol id="shield" viewBox="0 0 24 24"><path d="m12 3 8 3v6c0 5-8 9-8 9s-8-4-8-9V6Z"/><path d="m9 12 2 2 4-4"/></symbol>
+    <symbol id="info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v6m0-10v.01"/></symbol>
+    <symbol id="clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+    <symbol id="layers" viewBox="0 0 24 24"><path d="m12 3 10 5-10 5L2 8Zm-10 9 10 5 10-5M2 16l10 5 10-5"/></symbol>
+    <symbol id="logout" viewBox="0 0 24 24"><path d="M9 5H4v14h5m4-3 4-4-4-4m-5 4h13"/></symbol>
+  <symbol id="close" viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></symbol></defs></svg>
+  <div class="app">
+    <aside class="sidebar" aria-label="应用导航">
+      <div class="brand"><img src="./brand.png" alt="DHE"><div><strong>DHE 企业智能助手</strong><small>企业工作台</small></div></div>
+      <nav>
+        <div class="nav-group"><p class="nav-label">工作区</p>
+          <button class="nav-item" data-preview="工作台导航"><svg class="icon"><use href="#home"/></svg>工作台</button>
+          <button class="nav-item" data-preview="智能对话导航"><svg class="icon"><use href="#chat"/></svg>智能对话</button>
+        </div>
+        <div class="nav-group"><p class="nav-label">知识与数据</p>
+          <button class="nav-item" data-preview="知识库导航"><svg class="icon"><use href="#book"/></svg>知识库</button>
+          <button class="nav-item" data-preview="销售 BI 导航"><svg class="icon"><use href="#chart"/></svg>销售 BI</button>
+        </div>
+        <div class="nav-group"><p class="nav-label">报告中心</p>
+          <button class="nav-item" data-preview="报告导出导航"><svg class="icon"><use href="#file"/></svg>报告导出</button>
+          <button class="nav-item" data-preview="定时报告导航"><svg class="icon"><use href="#calendar"/></svg>定时报告</button>
+          <button class="nav-item" data-preview="报告通知导航"><svg class="icon"><use href="#bell"/></svg>报告通知</button>
+        </div>
+        <div class="nav-group"><p class="nav-label">管理控制台</p>
+          <button class="nav-item current-group" aria-expanded="true" id="navigation-toggle"><svg class="icon"><use href="#pulse"/></svg>运行与质量<svg class="icon chevron"><use href="#down"/></svg></button>
+          <div class="subnav" id="quality-navigation">
+            <button class="nav-item" data-preview="运行总览导航"><svg class="icon"><use href="#home"/></svg>运行总览</button>
+            <button class="nav-item" data-preview="请求诊断导航"><svg class="icon"><use href="#route"/></svg>请求诊断</button>
+            <button class="nav-item active" aria-current="page"><svg class="icon"><use href="#bug"/></svg>问题闭环</button>
+            <button class="nav-item" data-preview="知识库运行健康导航"><svg class="icon"><use href="#book"/></svg>知识库运行健康</button>
+          </div>
+          <button class="nav-item" data-preview="组织与权限导航"><svg class="icon"><use href="#users"/></svg>组织与权限<svg class="icon chevron"><use href="#chevron"/></svg></button>
+          <button class="nav-item" data-preview="平台配置导航"><svg class="icon"><use href="#settings"/></svg>平台配置<svg class="icon chevron"><use href="#chevron"/></svg></button>
+        </div>
+      </nav>
+      <div class="account"><span class="avatar">A</span><div><strong>admin</strong><small>超级管理员</small></div><svg class="icon"><use href="#logout"/></svg></div>
+    </aside>
+    <div class="workspace">
+      <header class="toolbar"><span class="toolbar-label">运行与质量</span><div class="toolbar-right"><span>设计预览 · 示例内容</span><button class="icon-button" aria-label="通知" data-preview="通知"><svg class="icon"><use href="#bell"/></svg></button><span class="avatar" aria-label="管理员">A</span></div></header>
+      <main class="main">
+        <div class="page-heading"><div><h1>问题闭环</h1><p class="page-description">复核问题样本，确认根因与正确结果，再进入训练候选。</p></div><div class="heading-actions"><span class="offline"><svg class="icon"><use href="#shield"/></svg>离线飞轮</span><button class="button" id="refresh"><svg class="icon"><use href="#refresh"/></svg>刷新</button></div></div>
+        <div class="workbench">
+          <section class="queue" aria-label="问题队列">
+            <div class="queue-header"><div class="tabs" role="tablist" aria-label="样本来源"><button role="tab" id="queue-tab" aria-controls="queue-items" aria-selected="true">待复核<span class="count">61</span></button><button role="tab" id="candidate-tab" aria-controls="queue-items" aria-selected="false">候选<span class="count">0</span></button></div>
+              <div class="filters"><div class="select-wrap"><select id="category" aria-label="问题分类"><option value="all">全部分类</option><option value="routing">路由判断</option><option value="context">上下文理解</option></select><svg class="icon"><use href="#down"/></svg></div><div class="select-wrap"><select id="status" aria-label="样本状态"><option value="pending">待复核</option><option value="promoted">已进入候选</option><option value="all">全部状态</option></select><svg class="icon"><use href="#down"/></svg></div></div>
+            </div>
+            <div class="case-list" id="queue-items" role="tabpanel" aria-labelledby="queue-tab">
+              <button class="case-row" data-index="0" data-category="routing" aria-pressed="true"><strong>文档比较与归纳</strong><p>比较两份文档的用途、核心内容和关注重点，说明差异并引用原文。</p><span class="case-row-meta"><span class="dot"></span>路由判断<time>10/17 15:02</time></span></button>
+              <button class="case-row" data-index="1" data-category="routing" aria-pressed="false"><strong>碳纤维技术特点与产品定位</strong><p>完整阅读宣传页正文和表格，归纳项目的技术特点与产品定位。</p><span class="case-row-meta"><span class="dot"></span>路由判断<time>10/17 14:43</time></span></button>
+              <button class="case-row" data-index="2" data-category="context" aria-pressed="false"><strong>范仲淹还有什么代表作？</strong><span class="case-row-meta" style="margin-top:10px"><span class="dot"></span>上下文理解<time>10/17 13:12</time></span></button>
+              <button class="case-row" data-index="3" data-category="context" aria-pressed="false"><strong>f173bfdc-b8e0-4193-8a87-40ceeb0c26bf</strong><p>来源记录仅提供编号，未在预览中补写问题。</p><span class="case-row-meta"><span class="dot"></span>上下文理解<time>10/17 12:52</time></span></button>
+              <button class="case-row" data-index="4" data-category="context" aria-pressed="false"><strong>作者是谁？介绍他的生平</strong><span class="case-row-meta" style="margin-top:10px"><span class="dot"></span>上下文理解<time>10/17 12:46</time></span></button>
+              <div class="empty" hidden><strong>暂无符合条件的样本</strong>返回待复核队列，可继续查看问题。</div>
+            </div>
+            <div class="queue-footer"><button class="icon-button" aria-label="上一页" disabled><svg class="icon"><use href="#left"/></svg></button><span>第 1 / 13 页</span><button class="icon-button" aria-label="下一页" data-preview="此预览只包含第一页的五条样本"><svg class="icon"><use href="#chevron"/></svg></button></div>
+          </section>
+          <section class="review" aria-label="样本复核">
+            <div class="review-scroll">
+              <div class="case-heading"><h2 id="case-title">文档比较与归纳</h2><span class="badge"><span class="dot"></span>待复核</span><button class="button text" id="show-evidence"><svg class="icon"><use href="#file"/></svg>请求证据</button></div>
+              <div class="case-meta"><span id="created-at">创建于 2026-10-17 15:02:56</span><span>数据结构 v1</span><span>尚未提升</span></div>
+              <section class="request-block" aria-label="原始问题"><h3>原始问题</h3><p class="request" id="request">请比较知识库中的《20251222宣传页.docx》和《事业合伙人协议谈判与修改建议汇总.docx》，分别归纳文档用途、核心内容和关注重点，并说明差异、引用原文。仅比较文档写了什么，不判断其当前有效性，不提供法律建议。</p></section>
+              <div class="result-summary" id="result-summary"><span class="warning"><svg class="icon"><use href="#info"/></svg>拒绝执行</span><span>终止于路由阶段</span><span>授权不可用</span><span class="quiet">未检索 · 未执行</span></div>
+              <section class="review-section" aria-labelledby="review-heading"><div class="section-title"><h3 id="review-heading">人工复核</h3><p>标注只用于离线复核，不会直接改变线上路由。</p></div>
+                <div class="review-form">
+                  <div class="field"><label for="issue-type">问题类型</label><div class="select-wrap"><select id="issue-type"><option>受治理路由终态异常</option><option>上下文理解异常</option><option>检索召回不足</option></select><svg class="icon"><use href="#down"/></svg></div></div>
+                  <div class="field"><label for="root-cause">根因分类</label><div class="select-wrap"><select id="root-cause"><option>路由判断</option><option>上下文理解</option><option>授权范围</option><option>检索召回</option><option>执行编排</option><option>证据治理与映射</option><option>分析生成</option><option>其他</option></select><svg class="icon"><use href="#down"/></svg></div></div>
+                  <div class="field"><label for="disposition">处理方式</label><div class="select-wrap"><select id="disposition"><option value="promote">通过隔离门后提升</option><option value="hold">暂缓，等待更多同类样本</option><option value="reject">不进入训练集</option></select><svg class="icon"><use href="#down"/></svg></div></div>
+                  <div class="field full"><label for="expected">正确结果<small>提升前必填</small></label><textarea id="expected" placeholder="写下希望系统给出的正确回答或关键判定。"></textarea></div>
+                  <div class="field full"><label for="note">复核备注<small>选填</small></label><textarea id="note" placeholder="记录人工判断、复现方式和期望修复路径。"></textarea></div>
+                </div>
+              </section>
+            </div>
+            <footer class="review-footer"><span class="footer-note"><svg class="icon"><use href="#shield"/></svg><span id="action-help">补充正确结果后，才可申请提升。</span></span><div class="actions"><button class="button text danger" data-preview="驳回">驳回</button><button class="button" data-preview="保存标注">保存标注</button><button class="button primary" id="promote" disabled data-preview="通过隔离门并提升">通过隔离门并提升</button></div></footer>
+          </section>
+        </div>
+        <div class="page-footnote"><svg class="icon"><use href="#info"/></svg><span>本页为布局预览，使用截图示例，不连接业务服务。</span><span>PC 端</span></div>
+      </main>
+    </div>
+  </div>
+  <dialog class="evidence-drawer" id="evidence" aria-labelledby="evidence-title"><div class="drawer-head"><h2 id="evidence-title">请求证据</h2><button class="icon-button" aria-label="关闭请求证据" id="close-evidence"><svg class="icon"><use href="#close"/></svg></button></div><div class="drawer-body"><p>来自后端问题样本记录的元数据 · 只读</p>
+    <section class="drawer-section"><h3>请求结果</h3><dl class="facts"><div><dt>终止阶段</dt><dd>路由阶段</dd></div><div><dt>处理结论</dt><dd>拒绝执行</dd></div><div><dt>授权结果</dt><dd class="warning">授权不可用</dd></div><div><dt>是否发生检索</dt><dd>否 · false</dd></div><div><dt>是否进入执行</dt><dd>否 · false</dd></div></dl></section>
+    <section class="drawer-section"><h3>来源记录</h3><dl class="facts"><div><dt>来源请求 ID</dt><dd>492f42f4-d5c5-4f71-9a26-0844783dc43d</dd></div><div><dt>样本 ID</dt><dd>776fd1f5-f4f5-4511-adeb-1d69b0a39110</dd></div><div><dt>候选原因</dt><dd>受治理路由终态异常</dd></div><div><dt>目标模块</dt><dd>路由判断</dd></div><div><dt>耗时</dt><dd>32,812 毫秒</dd></div></dl></section>
+    <details class="technical drawer-section" open><summary>技术字段与原因代码<svg class="icon"><use href="#chevron"/></svg></summary><dl class="facts"><div><dt>路由</dt><dd><code>route_guard</code></dd></div><div><dt>查询类型</dt><dd><code>route_terminal</code></dd></div><div><dt>知识库 ID</dt><dd><code>null</code></dd></div><div><dt>原因代码</dt><dd><code>ROUTE_PLAN_UNAVAILABLE<br>PER_GOAL_RESOURCE_BINDING_UNAVAILABLE</code></dd></div><div><dt>trigger_code</dt><dd><code>ROUTE_PLAN_UNAVAILABLE</code></dd></div><div><dt>auto_detected</dt><dd><code>true</code></dd></div><div><dt>requires_human_review</dt><dd><code>true</code></dd></div></dl></details>
+    <details class="technical drawer-section"><summary>后续治理字段<svg class="icon"><use href="#chevron"/></svg></summary><p>训练集分区、样本权重、多轮迁移和指标汇总由后端契约提供。预览不补造这些字段。</p></details>
+  </div></dialog>
+  <div class="toast" role="status" hidden></div>
+  <script>
+    // A local design artifact: no fetch, business mutations or persistent storage.
+    const $ = selector => document.querySelector(selector);
+    const rows = [...document.querySelectorAll('.case-row')];
+    const queries = [$('#request').textContent,
+      '请完整阅读知识库中《20251222宣传页.docx》的正文和表格，归纳东华能源碳纤维项目的技术特点和产品定位，并引用原文。不判断资料当前是否有效，只概括这份文档写了什么。',
+      '范仲淹还有什么代表作？', 'f173bfdc-b8e0-4193-8a87-40ceeb0c26bf', '它的作者是谁啊？介绍一下他的生平'];
+    const times = ['15:02:56', '14:43:30', '13:12:12', '12:52:39', '12:46:30'];
+    const drafts = rows.map(() => ({ expected: '', note: '', rootCause: '路由判断', issueType: '受治理路由终态异常', disposition: 'promote' }));
+    let selected = 0, tab = 'queue', toastTimer;
+    function notify(message) { clearTimeout(toastTimer); $('.toast').textContent = message; $('.toast').hidden = false; toastTimer = setTimeout(() => { $('.toast').hidden = true; }, 3200); }
+    function filterRows() {
+      let visible = 0;
+      rows.forEach(row => { row.hidden = tab !== 'queue' || $('#status').value === 'promoted' || !['all', row.dataset.category].includes($('#category').value); if (!row.hidden) visible++; });
+      $('.empty').hidden = visible > 0; $('#queue-items').setAttribute('aria-labelledby', tab + '-tab');
+    }
+    function updateAction() {
+      const hasAnswer = $('#expected').value.trim() !== '', promotable = $('#disposition').value === 'promote';
+      $('#promote').disabled = !hasAnswer || !promotable;
+      $('#action-help').textContent = !promotable ? '当前处理方式不申请提升。' : hasAnswer ? '提交后仍需通过隔离检查。' : '补充正确结果后，才可申请提升。';
+    }
+    function selectCase(index) {
+      selected = index; rows.forEach((row, i) => row.setAttribute('aria-pressed', String(i === index)));
+      $('#case-title').textContent = rows[index].querySelector('strong').textContent; $('#request').textContent = queries[index]; $('#created-at').textContent = '创建于 2026-10-17 ' + times[index];
+      for (const [selector, key] of [['#expected', 'expected'], ['#note', 'note'], ['#root-cause', 'rootCause'], ['#issue-type', 'issueType'], ['#disposition', 'disposition']]) $(selector).value = drafts[index][key];
+      $('#show-evidence').disabled = index !== 0; $('#show-evidence').title = index === 0 ? '查看请求证据' : '本预览只提供首条样本的证据';
+      $('#result-summary').hidden = index !== 0; $('.review-scroll').scrollTop = 0; updateAction();
+    }
+    rows.forEach((row, index) => row.addEventListener('click', () => selectCase(index)));
+    for (const [selector, key] of [['#expected', 'expected'], ['#note', 'note'], ['#root-cause', 'rootCause'], ['#issue-type', 'issueType'], ['#disposition', 'disposition']]) $(selector).addEventListener('input', event => { drafts[selected][key] = event.target.value; updateAction(); });
+    for (const name of ['queue', 'candidate']) $('#' + name + '-tab').addEventListener('click', () => { tab = name; for (const other of ['queue', 'candidate']) $('#' + other + '-tab').setAttribute('aria-selected', String(other === name)); filterRows(); });
+    $('.tabs').addEventListener('keydown', event => {
+      if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
+      event.preventDefault(); const next = event.key === 'Home' ? 'queue' : event.key === 'End' ? 'candidate' : tab === 'queue' ? 'candidate' : 'queue'; $('#' + next + '-tab').click(); $('#' + next + '-tab').focus();
+    });
+    $('#category').addEventListener('change', filterRows); $('#status').addEventListener('change', filterRows);
+    $('#show-evidence').addEventListener('click', () => $('#evidence').showModal()); $('#close-evidence').addEventListener('click', () => $('#evidence').close());
+    $('#evidence').addEventListener('click', event => { const r = $('#evidence').getBoundingClientRect(); if (event.clientX < r.left || event.clientX > r.right || event.clientY < r.top || event.clientY > r.bottom) $('#evidence').close(); });
+    document.querySelectorAll('[data-preview]').forEach(button => button.addEventListener('click', () => notify('视觉预览：' + button.dataset.preview + '，未访问或修改业务系统。')));
+    $('#refresh').addEventListener('click', () => { filterRows(); notify('已重新显示预览样本，未访问业务服务。'); });
+    $('#navigation-toggle').addEventListener('click', () => { const expanded = $('#navigation-toggle').getAttribute('aria-expanded') === 'true'; $('#navigation-toggle').setAttribute('aria-expanded', String(!expanded)); $('#quality-navigation').hidden = expanded; });
+    filterRows(); updateAction();
+  </script>
+</body>
+</html>

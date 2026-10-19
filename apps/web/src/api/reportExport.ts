@@ -239,6 +239,45 @@ export interface ReportRequestRecovery {
   secure_report_path: string;
 }
 
+export type ReportInteractionState = import("@shared/reporting").ReportInteractionStateV1;
+
+export async function listReportInteractionTasks(sessionId: string, options: ReportExportOptions = {}): Promise<ReportInteractionState[]> {
+  return parseJson(await fetch(`/api/reports/tasks?session_id=${encodeURIComponent(sessionId)}`, { headers: { Accept: "application/json", ...options.headers }, signal: options.signal }));
+}
+
+export async function reportInteractionState(requestId: string, options: ReportExportOptions = {}): Promise<ReportInteractionState> {
+  return parseJson(await fetch(`/api/reports/tasks/by-request/${encodeURIComponent(requestId)}`, { headers: { Accept: "application/json", ...options.headers }, signal: options.signal }));
+}
+
+export async function cancelReportInteraction(requestId: string, options: ReportExportOptions = {}): Promise<ReportInteractionState> {
+  return parseJson(await fetch(`/api/reports/tasks/by-request/${encodeURIComponent(requestId)}/cancel`, { method: "POST", headers: { Accept: "application/json", ...options.headers }, signal: options.signal }));
+}
+
+export async function retryReportInteraction(requestId: string, options: ReportExportOptions = {}): Promise<ReportRequestRecovery> {
+  return parseJson(await fetch(`/api/reports/tasks/by-request/${encodeURIComponent(requestId)}/retry`, { method: "POST", headers: { Accept: "application/json", ...options.headers }, signal: options.signal }));
+}
+
+export async function recoverCompletedReport(requestId: string, apiKey: string, signal: AbortSignal, maxAttempts = 12): Promise<ReportRequestRecovery | null> {
+  for (let attempt = 0; attempt < maxAttempts && !signal.aborted; attempt += 1) {
+    try {
+      return await recoverReportByRequest(requestId, { headers: apiKey ? { "X-API-Key": apiKey } : undefined, signal });
+    } catch (error) {
+      if (!(error instanceof ReportExportApiError) || error.status !== 404) return null;
+      if (attempt < maxAttempts - 1) await reportPollDelay(500, signal);
+    }
+  }
+  return null;
+}
+
+export function reportPollDelay(milliseconds: number, signal: AbortSignal): Promise<void> {
+  return new Promise(resolve => {
+    if (signal.aborted) return resolve();
+    const finish = () => { clearTimeout(timer); signal.removeEventListener("abort", finish); resolve(); };
+    const timer = setTimeout(finish, milliseconds);
+    signal.addEventListener("abort", finish, { once: true });
+  });
+}
+
 export class ReportExportApiError extends Error {
   constructor(
     message: string,
