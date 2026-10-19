@@ -14,10 +14,11 @@ vi.mock("@/api/sessions", () => ({
   SessionsApiError: class extends Error {},
 }));
 
-function failureStream(code: string, message: string): string {
+function failureStream(code: string, message: string, content?: string): string {
   const events: ChatEvent[] = [
     { type: "start", request_id: "composite-1", session_id: "review", timestamp: "2026-09-11T00:00:00Z" },
     { type: "route", route: "hybrid", reason: "governed_composite", flags: {} },
+    ...(content ? [{ type: "answer_delta" as const, content }] : []),
     { type: "error", code, message },
     { type: "done", request_id: "composite-1", latency_ms: 12 },
   ];
@@ -107,6 +108,18 @@ describe("safe failure delivery across chat consumers", () => {
     expect(result.lookup).toBeNull();
     expect(result.citations).toEqual([]);
     expect(result.diagnostics.error_code).toBe("governed_database_access_denied");
+  });
+
+  it("keeps received answer text and its limitations when a later transport error arrives", async () => {
+    const text = "已核验的部分内容。【1】\n\n限制：资料尚未覆盖全部问题。";
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(
+      failureStream("stream_interrupted", "连接已中断。", text),
+      { headers: { "content-type": "text/event-stream" } },
+    )));
+    const result = await runBusinessTurn({ message: "问题", sessionId: "review", history: [] });
+    expect(result.status).toBe("failed");
+    expect(result.text).toBe(text);
+    expect(result.diagnostics.error_code).toBe("stream_interrupted");
   });
 
   it.each(["查询订单 RD3601803140042 并解释相关规则", "查询销售记录并解释相关规则"])(

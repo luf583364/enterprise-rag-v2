@@ -212,3 +212,51 @@ def _optional_text(value: Any) -> str | None:
         return None
     text = str(value).strip()
     return text or None
+
+
+def order_range_payload(result, *, query, catalog_hash):
+    from app.domain.db.order_range_catalog import RANGE_COLUMNS
+    from app.domain.db.order_range_query import CONFIRMED_FIELDS, HEADER_FIELDS, ITEM_FIELDS
+    from app.domain.db.order_range_result import validate_order_range_rows
+    from app.domain.agent_run.execution_result import (
+        BusinessRecord,
+        BusinessRecordsPayload,
+        OrderRangeRecordsPayloadV1,
+    )
+    from app.domain.query_routing.hashing import canonical_sha256
+
+    if tuple(result.columns) != RANGE_COLUMNS or result.warnings:
+        raise ValueError("ORDER_RANGE_RESULT_POLICY_MISMATCH")
+    validate_order_range_rows(result.rows)
+    requested = set(query.requested_fields)
+    header_columns = tuple(
+        key for key in HEADER_FIELDS if key in requested or key in {"order_id", "order_date"}
+    )
+    item_columns = tuple(
+        key
+        for key in ITEM_FIELDS
+        if key in requested or key in {"item_id", "order_id", "product_name"}
+    )
+    headers, items = {}, []
+    for row in result.rows:
+        values = dict(zip(RANGE_COLUMNS, row, strict=True))
+        if values["matched_count"] == 0:
+            continue
+        order_key = _safe_scalar(values["order_id"])
+        headers[order_key] = BusinessRecord(
+            record_id="order:" + canonical_sha256(order_key)[:32],
+            values={key: _safe_scalar(values[key]) for key in header_columns},
+        )
+        items.append(
+            BusinessRecord(
+                record_id="item:" + canonical_sha256(_safe_scalar(values["item_id"]))[:32],
+                values={key: _safe_scalar(values[key]) for key in item_columns},
+            )
+        )
+    return OrderRangeRecordsPayloadV1(
+        query=query,
+        catalog_hash=catalog_hash,
+        headers=BusinessRecordsPayload(columns=header_columns, records=tuple(headers.values())),
+        items=BusinessRecordsPayload(columns=item_columns, records=tuple(items)),
+        missing_fields=tuple(key for key in query.requested_fields if key not in CONFIRMED_FIELDS),
+    )

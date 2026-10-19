@@ -11,6 +11,8 @@ from app.domain.agent_run.goal_analysis_result import (
     GoalAnalysisBatchV2,
     GoalAnalysisBatchV3,
     SubjectFactResultV1,
+    is_incomplete_answer,
+    has_limited_answer,
 )
 from app.domain.query_routing.hashing import canonical_sha256
 from app.domain.query_routing.query_envelope import ContractId, ContractModel, NonEmptyStr
@@ -167,6 +169,8 @@ class GoalDeliveryProjectionV1(ContractModel):
         )
         if self.schema_version == "goal-delivery-projection.v3":
             expected = fact_delivery_outcome(self.entries)
+        elif expected == "ready" and has_limited_answer(self.entries):
+            expected = "partial"
         used = tuple(
             dict.fromkeys(
                 citation_id
@@ -244,10 +248,15 @@ def fact_delivery_outcome(entries):
     if "refused" in statuses:
         return "refused"
     if statuses & {"failed", "blocked", "unsupported"}:
+        if statuses & {"ready", "partial"} and all(
+            e.outcome in {"ready", "partial", "insufficient"} or is_incomplete_answer(e)
+            for e in entries
+        ):
+            return "partial"
         return "failed"
     if statuses == {"insufficient"}:
         return "insufficient"
-    return "ready" if statuses == {"ready"} else "partial"
+    return "ready" if statuses == {"ready"} and not has_limited_answer(entries) else "partial"
 
 
 class GoalDeliveryEntryV3(GoalDeliveryEntryV2):

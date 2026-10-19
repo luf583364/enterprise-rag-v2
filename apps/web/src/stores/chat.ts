@@ -393,7 +393,8 @@ export const useChatStore = defineStore("chat", () => {
         trace.value.latencyMs = event.latency_ms;
         syncAssistantTrace();
         if (isStreaming.value) {
-          sealAssistant(isRouteFailure(trace.value.route) ? "error" : "complete");
+          const outcome = activeAssistant()?.answerView?.status;
+          sealAssistant(isRouteFailure(trace.value.route) ? "error" : chatMessageStatus("complete", outcome));
         }
         break;
     }
@@ -587,15 +588,16 @@ function newMessageId(prefix: MessageRole): string {
 }
 
 function toChatMessage(dto: MessageDTO): ChatMessage {
+  const answerView = answerViewFromStructuredResult(dto.structured_result);
   return {
     id: dto.message_id,
     role: dto.role,
     content: dto.content,
     createdAt: dto.created_at,
     requestId: dto.request_id ?? undefined,
-    status: chatMessageStatus(dto.delivery_status),
+    status: chatMessageStatus(dto.delivery_status, answerView?.status),
     citations: dto.citations ?? [],
-    answerView: answerViewFromStructuredResult(dto.structured_result),
+    answerView,
     attachmentRefs: dto.role === "user" ? attachmentRefsFromStructuredResult(dto.structured_result) : [],
     table: tableFromStructuredResult(dto.structured_result),
   };

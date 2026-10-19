@@ -12,6 +12,7 @@ from app.domain.agent_run.goal_analysis_result import (
     GoalAnalysisBatchV1,
     GoalAnalysisBatchV2,
     GoalAnalysisBatchV3,
+    has_limited_answer,
 )
 from app.domain.agent_run.goal_delivery import (
     GoalDeliveryClaimV1,
@@ -28,6 +29,10 @@ from app.domain.agent_run.goal_delivery import (
 )
 from app.domain.query_routing.scope_grant import AuthorizedScopeGrantV3
 from app.domain.agent_run.goal_revision_analysis_request import GoalAnalysisRequestV4
+from app.domain.agent_run.goal_catalog_analysis_request import (
+    GoalAnalysisRequestV5,
+    GoalDeliveryRequestV4,
+)
 
 
 def build_goal_delivery_request(
@@ -90,11 +95,27 @@ def build_goal_delivery_request_v4(
     )
 
 
+def build_goal_delivery_request_v5(
+    analysis_request: GoalAnalysisRequestV5,
+    analysis_batch: GoalAnalysisBatchV2,
+    grant: AuthorizedScopeGrantV3,
+    *,
+    requested_at: datetime,
+) -> GoalDeliveryRequestV4:
+    analysis_request = GoalAnalysisRequestV5.model_validate(
+        analysis_request.model_dump(mode="json")
+    )
+    return _build_goal_delivery_request(
+        analysis_request, analysis_batch, grant, requested_at=requested_at
+    )
+
+
 def _build_goal_delivery_request(
     analysis_request: GoalAnalysisRequestV1
     | GoalAnalysisRequestV2
     | GoalAnalysisRequestV3
-    | GoalAnalysisRequestV4,
+    | GoalAnalysisRequestV4
+    | GoalAnalysisRequestV5,
     analysis_batch: GoalAnalysisBatchV1 | GoalAnalysisBatchV2,
     grant: AuthorizedScopeGrantV3,
     *,
@@ -194,6 +215,25 @@ def _build_goal_delivery_request(
         or not grant.issued_at <= requested_at < deadline
     ):
         raise ValueError("GOAL_DELIVERY_HANDOFF_NOT_READY")
+    from app.domain.evidence.freshness import (
+        DOCUMENT_CONTENT_DATE_UNREVIEWED,
+        is_undated_document_content,
+    )
+
+    undated_goals = {
+        item.goal_id
+        for item in analysis_request.evidence_view.items
+        if item.goal_id in goals
+        and goals[item.goal_id].goal_type == "knowledge.question_answer"
+        and is_undated_document_content(item.freshness, item.temporal_scope)
+    }
+    if any(
+        entry.outcome == "verified"
+        and entry.goal_id in undated_goals
+        and DOCUMENT_CONTENT_DATE_UNREVIEWED not in entry.limitation_codes
+        for entry in analysis_batch.entries
+    ):
+        raise ValueError("GOAL_DELIVERY_DATE_LIMITATION_MISSING")
     citations = {item.evidence_id: item.citation for item in analysis_request.evidence_view.items}
     catalog = tuple(
         citations[evidence_id]
@@ -212,6 +252,8 @@ def _build_goal_delivery_request(
             labels = {s.subject_id: s.display_label for s in goal.subjects}
             if any(labels.get(s.subject_id) != s.display_label for s in result.subject_results):
                 raise ValueError("GOAL_DELIVERY_SUBJECT_LABEL_MISMATCH")
+    if type(analysis_request) is GoalAnalysisRequestV5:
+        request_type = GoalDeliveryRequestV4
     return request_type.build(
         request_id=analysis_batch.request_id,
         trace_id=analysis_batch.trace_id,
@@ -222,6 +264,7 @@ def _build_goal_delivery_request(
         analysis_batch=analysis_batch,
         citation_catalog=catalog,
         requested_at=requested_at,
+        **({"analysis_request": analysis_request} if request_type is GoalDeliveryRequestV4 else {}),
     )
 
 
@@ -229,11 +272,21 @@ def _build_goal_delivery_request(
 def project_goal_delivery(
     request: GoalDeliveryRequestV1 | GoalDeliveryRequestV2,
 ) -> GoalDeliveryProjectionV1 | GoalDeliveryProjectionV2:
-    if type(request) not in {GoalDeliveryRequestV1, GoalDeliveryRequestV2, GoalDeliveryRequestV3}:
+    if type(request) not in {
+        GoalDeliveryRequestV1,
+        GoalDeliveryRequestV2,
+        GoalDeliveryRequestV3,
+        GoalDeliveryRequestV4,
+    }:
         raise ValueError("GOAL_DELIVERY_REQUEST_VERSION_UNSUPPORTED")
     request = type(request).model_validate(request.model_dump(mode="json"))
     by_goal = {entry.goal_id: entry for entry in request.analysis_batch.entries}
     resolved: dict[str, str] = {}
+    catalog_dependencies = (
+        request.analysis_request.evidence_view.catalog_dependencies
+        if type(request) is GoalDeliveryRequestV4
+        else {}
+    )
 
     def outcome(goal_id: str) -> str:
         if goal_id in resolved:
@@ -241,7 +294,11 @@ def project_goal_delivery(
         entry = by_goal[goal_id]
         if entry.outcome not in {"verified", "partial"}:
             resolved[goal_id] = entry.outcome
-        elif any(outcome(dependency_id) != "ready" for dependency_id in entry.depends_on_goal_ids):
+        elif any(
+            dependency_id not in catalog_dependencies.get(goal_id, ())
+            and outcome(dependency_id) != "ready"
+            for dependency_id in entry.depends_on_goal_ids
+        ):
             resolved[goal_id] = "blocked"
         else:
             resolved[goal_id] = "partial" if entry.outcome == "partial" else "ready"
@@ -292,7 +349,7 @@ def project_goal_delivery(
             GoalDeliveryEntryV3
             if fact_mode
             else GoalDeliveryEntryV2
-            if type(request) is GoalDeliveryRequestV2
+            if isinstance(request, GoalDeliveryRequestV2)
             else GoalDeliveryEntryV1
         )
         entries.append(
@@ -340,11 +397,13 @@ def project_goal_delivery(
     )
     if fact_mode:
         overall = fact_delivery_outcome(entries)
+    elif overall == "ready" and has_limited_answer(entries):
+        overall = "partial"
     projection_type = (
         GoalDeliveryProjectionV3
         if fact_mode
         else GoalDeliveryProjectionV2
-        if type(request) is GoalDeliveryRequestV2
+        if isinstance(request, GoalDeliveryRequestV2)
         else GoalDeliveryProjectionV1
     )
     return projection_type.build(
@@ -363,6 +422,8 @@ def project_goal_delivery(
 
 def render_goal_delivery_text(
     projection: GoalDeliveryProjectionV1 | GoalDeliveryProjectionV2,
+    *,
+    document_narrative: bool = False,
 ) -> str:
     """Present only Delivery-approved claims in Goal order, with stable citation numbers."""
     if type(projection) not in {
@@ -411,7 +472,8 @@ def render_goal_delivery_text(
     return (
         "部分完成：已核实内容与资料缺口分别列出。\n\n" if projection.outcome == "partial" else ""
     ) + "\n\n".join(
-        render_goal_delivery_entry(entry, citation_numbers) for entry in projection.entries
+        render_goal_delivery_entry(entry, citation_numbers, document_narrative=document_narrative)
+        for entry in projection.entries
     )
 
 
@@ -423,11 +485,39 @@ def unmapped_requirement_message(reason: str) -> str:
 
 
 GOAL_FAILURE_MESSAGES = {
+    "KNOWLEDGE_DOCUMENT_QUOTE_UNSUPPORTED": "原文摘录无法与所引资料逐字对应，暂不交付该回答",
+    "KNOWLEDGE_FULLTEXT_BYTE_LIMIT": "文档大小超出本次处理上限，请缩小文档范围",
+    "KNOWLEDGE_FULLTEXT_CHAR_LIMIT": "文档正文超出本次处理上限，请缩小文档范围",
+    "KNOWLEDGE_FULLTEXT_PAYLOAD_LIMIT": "所选文档总量超出本次处理上限，请减少文档数量或大小",
+    "KNOWLEDGE_FULLTEXT_SOURCE_EMPTY": "文档没有可读取正文，暂不能完成归纳或比较",
+    "KNOWLEDGE_FULLTEXT_ENCODING_UNSUPPORTED": "文本文件编码无法读取，请提供 UTF-8 编码版本",
+    "KNOWLEDGE_FULLTEXT_PARSER_COMPLETENESS_UNAVAILABLE": "该文档格式的完整解析能力尚未启用或不可用",
+    "KNOWLEDGE_FULLTEXT_NEEDS_OCR": "文档含无法完整读取的扫描页、图片或文字，需要完成文字识别后再比较",
+    "KNOWLEDGE_FULLTEXT_ENCRYPTED": "文档已加密，请提供可读取的版本",
+    "KNOWLEDGE_FULLTEXT_PARSE_FAILED": "文档无法完整解析，请检查文件是否损坏或提供可读取版本",
+    "KNOWLEDGE_FULLTEXT_DOCUMENT_STRUCTURE_UNSUPPORTED": "文档含尚无法完整解析的图片、嵌入对象或复杂结构，暂不能完成整篇比较",
+    "KNOWLEDGE_FULLTEXT_DOCUMENT_INCOMPLETE": "未能完整读取文档内容，暂不能完成整篇比较",
+    "KNOWLEDGE_FULLTEXT_STRUCTURE_LIMIT": "文档结构或解压规模超出本次处理上限，请缩小文档范围",
+    "KNOWLEDGE_ANSWER_INCOMPLETE": "已核验的内容尚未覆盖本次问题的全部必要部分，请补充对应资料或缩小问题范围",
+    "KNOWLEDGE_ANSWER_REQUIRES_CLARIFICATION": "现有回答仍需补充条件，尚未完成本次查询",
+    "KNOWLEDGE_ANSWER_CONFLICT": "现有结论存在未解决的冲突，无法交付确定答案",
+    "KNOWLEDGE_ANSWER_REQUIREMENTS_UNRESOLVED": "所需分析维度尚未完成绑定，无法判断回答是否完整",
+    "KNOWLEDGE_ANSWER_COVERAGE_INVALID": "本次回答完整性检查未完成，请重试",
+    "KNOWLEDGE_DOCUMENT_SYNTHESIS_DISABLED": "文档内容比较能力尚未启用",
+    "KNOWLEDGE_DOCUMENT_SYNTHESIS_FULL_TEXT_REQUIRED": "需要所选文档的完整可用正文，当前证据不足以完成归纳或比较",
+    "KNOWLEDGE_DOCUMENT_COMPARISON_NEEDS_MULTIPLE_DOCUMENTS": "请明确选择至少两份文档进行内容比较",
+    "KNOWLEDGE_ANSWER_COVERAGE_SCOPE_MISMATCH": "本次回答完整性校验未通过，请重试",
     "RETRIEVAL_BACKEND_UNAVAILABLE": "知识检索服务暂时不可用，未取得可核验证据，请稍后重试",
     "RETRIEVAL_TIMEOUT": "知识检索超时，未取得可核验证据，请稍后重试",
     "RETRIEVAL_READ_FAILURE": "知识资料读取失败，未取得可核验证据，请联系管理员检查资料索引",
     "TOOL_TIMEOUT": "本次工具调用超时，未取得可核验证据，请稍后重试",
     "RECORD_DATABASE_RANGE_UNAVAILABLE": "当前数据库查询能力尚未配置牌号与订单/销售日期的联合筛选，无法执行该范围明细查询",
+    "ORDER_RANGE_DATE_OR_JOIN_INVALID": "候选记录缺少订单/销售日期，或订单与商品明细关联异常，无法可靠筛选该时间范围；请先核对源数据",
+    "ORDER_RANGE_ROW_BUDGET_EXCEEDED": "结果超出本次查询的明细数量上限，请缩小订单日期范围",
+    "ORDER_RANGE_DUPLICATE_ITEM": "源数据存在重复商品明细标识，无法核验记录对应关系",
+    "ORDER_RANGE_HEADER_CONFLICT": "同一订单的日期或总额存在冲突，暂不交付该批明细",
+    "ORDER_RANGE_RESULT_INCOMPLETE": "本次返回的记录不完整，无法作为完整范围结果交付",
+    "ORDER_RANGE_RESULT_INVALID": "查询结果与已批准的产品、日期或字段合同不一致，未交付明细",
     "RECORD_ORDER_DATE_FIELD_MISSING": "资料缺少订单/销售日期字段，无法按该时间范围筛选；请补充带该日期的资料",
     "RECORD_ORDER_DATE_FIELD_AMBIGUOUS": "资料存在多个订单/销售日期字段，请先确认使用的业务日期口径",
     "RECORD_ORDER_DATE_VALUE_INVALID": "资料中的订单/销售日期缺失或无法解析，无法可靠筛选记录",
@@ -439,14 +529,25 @@ GOAL_FAILURE_MESSAGES = {
 
 
 def render_goal_delivery_entry(
-    entry: GoalDeliveryEntryV1 | GoalDeliveryEntryV2, citation_numbers: dict[str, int]
+    entry: GoalDeliveryEntryV1 | GoalDeliveryEntryV2,
+    citation_numbers: dict[str, int],
+    *,
+    document_narrative: bool = False,
 ) -> str:
     """Render a verified Delivery section without rebuilding citation identity."""
     if type(entry) not in {GoalDeliveryEntryV1, GoalDeliveryEntryV2, GoalDeliveryEntryV3}:
         raise ValueError("GOAL_DELIVERY_ENTRY_VERSION_UNSUPPORTED")
     entry = type(entry).model_validate(entry.model_dump(mode="json"))
+    narrative = (
+        document_narrative
+        and entry.output_intent in {"summary", "comparison"}
+        and entry.outcome == "ready"
+        and not (type(entry) is GoalDeliveryEntryV3 and entry.subject_results)
+    )
     title = entry.standalone_query.replace("\n", " ").strip()
-    lines = [f"### {entry.ordinal}. {title}"]
+    if narrative:
+        title = "文档归纳" if entry.output_intent == "summary" else "文档比较"
+    lines = [f"{'##' if narrative else '###'} {entry.ordinal}. {title}"]
     if type(entry) is GoalDeliveryEntryV3 and entry.subject_results:
         lines.extend(
             [
@@ -459,15 +560,28 @@ def render_goal_delivery_entry(
     elif entry.outcome == "ready":
         from app.domain.evidence.freshness import DOCUMENT_CONTENT_DATE_UNREVIEWED
 
+        if "KNOWLEDGE_ANSWER_INCOMPLETE" in entry.limitation_codes:
+            lines.append("以下仅为已核验的部分回答，尚未覆盖本次问题的全部必要内容。")
         if DOCUMENT_CONTENT_DATE_UNREVIEWED in entry.limitation_codes:
             lines.append("业务日期未审核：以下仅描述所引文档内容，不代表当前状态或政策有效性。")
         if "RECORD_RETRIEVAL_COVERAGE_LIMITED" in entry.limitation_codes:
             lines.append("以下为本次检索并核验的记录，不代表该时间范围内的全部记录。")
         if "RECORD_SOURCE_UPDATE_TIME_UNKNOWN" in entry.limitation_codes:
             lines.append("记录按行内订单/销售日期筛选；资料更新时间尚未核实。")
-        for claim in entry.claims:
+        claims = entry.claims
+        if narrative:
+            groups: dict[tuple[str, str], list[GoalDeliveryClaimV1]] = {}
+            for claim in claims:
+                key = (
+                    ("dimension", claim.dimension_id)
+                    if claim.dimension_id
+                    else ("claim", claim.claim_id)
+                )
+                groups.setdefault(key, []).append(claim)
+            claims = tuple(claim for group in groups.values() for claim in group)
+        for claim in claims:
             references = "".join(f"〔{citation_numbers[item]}〕" for item in claim.citation_ids)
-            lines.append(f"- {claim.text}{references}")
+            lines.append(f"{'' if narrative else '- '}{claim.text}{references}")
     else:
         reason = next(
             (
@@ -527,7 +641,7 @@ def render_goal_delivery_entry(
             )
         )
         lines.append(f"- {reason}，暂无可交付的事实回答。")
-    return "\n".join(lines)
+    return ("\n\n" if narrative else "\n").join(lines)
 
 
 def _single_subject_narrative(entries: tuple[GoalDeliveryEntryV3, ...]) -> bool:
@@ -543,9 +657,14 @@ def _subject_limitation(entry: GoalDeliveryEntryV3, *, insufficient: bool) -> st
 
     if insufficient:
         return "现有获准资料不足以证明该主体所问事实，请补充相关文档；暂无可核验的适用时间。"
+    coverage = (
+        "仅为已核验的部分回答，尚未覆盖本次问题的全部必要内容。"
+        if "KNOWLEDGE_ANSWER_INCOMPLETE" in entry.limitation_codes
+        else ""
+    )
     if DOCUMENT_CONTENT_DATE_UNREVIEWED in entry.limitation_codes:
-        return "业务日期未审核：仅描述所引文档内容，不代表当前状态或政策有效性。"
-    return "时间范围以所引资料明确记载为限；未记载的时间不作推定。"
+        return coverage + "业务日期未审核：仅描述所引文档内容，不代表当前状态或政策有效性。"
+    return coverage + "时间范围以所引资料明确记载为限；未记载的时间不作推定。"
 
 
 def _render_subject_narrative(entry: GoalDeliveryEntryV3, citation_numbers: dict[str, int]) -> str:

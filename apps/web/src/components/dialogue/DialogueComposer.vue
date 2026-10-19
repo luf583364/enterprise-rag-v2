@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, ref, watch } from "vue";
+import { computed, nextTick, ref, watch } from "vue";
 
 import AppIcon from "@/components/AppIcon.vue";
 import AnswerModelPicker from "./AnswerModelPicker.vue";
@@ -9,8 +9,7 @@ import type {
 } from "@/types/chatAttachments";
 import { UPLOAD_FILE_ACCEPT } from "@/utils/uploadFileValidation";
 import { chatAttachmentStageLabel } from "@/utils/chatAttachmentJobPresentation";
-import { Cloud, CornerDownRight, Globe, LockKeyhole, Pencil, Plus, ScanLine, Trash2 } from "@lucide/vue";
-import { captureScreenshot } from "@/utils/captureScreenshot";
+import { Cloud, CornerDownRight, Globe, LockKeyhole, Pencil, Plus, Trash2 } from "@lucide/vue";
 import { networkReason } from "@/api/networkPolicy";
 import type { AnswerMethod, AnswerMethodAvailabilityV1, AnswerModelOptionV1 } from "@shared/networkPolicy";
 import type { ChatSkillShortcutV1 } from "@shared/chatSkillShortcuts";
@@ -131,28 +130,6 @@ function closeMethodMenu(event: KeyboardEvent): void {
 
 const textareaRef = ref<HTMLTextAreaElement | null>(null);
 const fileInputRef = ref<HTMLInputElement | null>(null);
-const capturing = ref(false);
-const captureError = ref("");
-let captureController: AbortController | undefined;
-watch([() => props.sessionId, () => props.identityRevision], () => { captureController?.abort(); captureError.value = ""; }, { flush: "sync" });
-onBeforeUnmount(() => captureController?.abort());
-async function takeScreenshot(): Promise<void> {
-  if (props.disabled || props.busy || props.queuedMessages.length || capturing.value) return;
-  const controller = new AbortController();
-  captureController = controller;
-  capturing.value = true;
-  captureError.value = "";
-  try {
-    const file = await captureScreenshot(controller.signal);
-    if (!controller.signal.aborted && !props.disabled && !props.busy && !props.queuedMessages.length) emit("filesSelected", [file]);
-  } catch (error) {
-    if (!controller.signal.aborted && !(error instanceof DOMException && ["AbortError", "NotAllowedError"].includes(error.name))) {
-      captureError.value = error instanceof Error ? error.message : "截图失败，请使用系统截图后粘贴。";
-    }
-  } finally {
-    if (captureController === controller) capturing.value = false;
-  }
-}
 function onPaste(event: ClipboardEvent): void {
   if (props.disabled || props.busy || props.queuedMessages.length) return;
   const images = Array.from(event.clipboardData?.files ?? []).filter(file => ["image/png", "image/jpeg"].includes(file.type));
@@ -408,31 +385,12 @@ function fileType(name: string): string {
         </div>
         <footer>选择后填入提问示例，补充内容再发送；执行时重新校验权限。</footer>
       </section>
-      <textarea
-        ref="textareaRef"
-        :value="modelValue"
-        :disabled="disabled"
-        :placeholder="placeholder"
-        aria-label="输入对话问题"
-        aria-describedby="dialogue-composer-hint"
-        :role="skillsEnabled ? 'combobox' : undefined"
-        :aria-expanded="skillsEnabled ? skillMenuOpen : undefined"
-        :aria-controls="skillMenuOpen && !skillsLoading && !skillsError && matchingSkills.length ? 'dialogue-skill-menu' : undefined"
-        :aria-activedescendant="!skillsLoading && !skillsError ? activeSkillId : undefined"
-        :aria-autocomplete="skillsEnabled ? 'list' : undefined"
-        @focus="focusComposer"
-        @blur="composerFocused = false"
-        @input="updateDraft(($event.target as HTMLTextAreaElement).value)"
-        @keydown="onKeydown"
-        @paste="onPaste"
-      />
-
-      <div v-if="attachments.length" class="attachment-list" aria-label="已选择的附件">
+      <div v-if="attachments.length" class="attachment-list" role="group" aria-label="已选择的附件" tabindex="0">
         <article
           v-for="attachment in attachments"
           :key="attachment.id"
           class="attachment-card"
-          :class="`is-${attachment.status}`"
+          :class="[`is-${attachment.status}`, { 'is-image': attachment.previewUrl }]"
         >
           <img v-if="attachment.previewUrl" class="attachment-thumbnail" :src="attachment.previewUrl" :alt="attachment.name">
           <span v-else class="attachment-icon" aria-hidden="true">
@@ -441,15 +399,14 @@ function fileType(name: string): string {
           </span>
           <span class="attachment-details">
             <strong :title="attachment.name">{{ attachment.name }}</strong>
-            <small v-if="attachment.status === 'uploading'">
+            <small class="attachment-meta">{{ fileType(attachment.name) }} · {{ formatFileSize(attachment.size) }}</small>
+            <small v-if="attachment.status === 'uploading'" class="attachment-status">
               正在上传 · {{ attachment.progress }}%
             </small>
-            <small v-else-if="attachment.status === 'processing'">
-              {{ chatAttachmentStageLabel(attachment.jobStage) }}
+            <small v-else-if="attachment.status === 'processing'" class="attachment-status" :title="chatAttachmentStageLabel(attachment.jobStage)">
+              处理中<span class="sr-only">：{{ chatAttachmentStageLabel(attachment.jobStage) }}</span>
             </small>
-            <small v-else-if="attachment.status === 'ready'">
-              {{ formatFileSize(attachment.size) }} · 已就绪
-            </small>
+            <span v-else-if="attachment.status === 'ready'" class="sr-only">已就绪</span>
             <small v-else class="attachment-error" :title="attachment.error">
               {{ attachment.error || "上传失败" }}
             </small>
@@ -476,6 +433,25 @@ function fileType(name: string): string {
           </button>
         </article>
       </div>
+
+      <textarea
+        ref="textareaRef"
+        :value="modelValue"
+        :disabled="disabled"
+        :placeholder="placeholder"
+        aria-label="输入对话问题"
+        aria-describedby="dialogue-composer-hint"
+        :role="skillsEnabled ? 'combobox' : undefined"
+        :aria-expanded="skillsEnabled ? skillMenuOpen : undefined"
+        :aria-controls="skillMenuOpen && !skillsLoading && !skillsError && matchingSkills.length ? 'dialogue-skill-menu' : undefined"
+        :aria-activedescendant="!skillsLoading && !skillsError ? activeSkillId : undefined"
+        :aria-autocomplete="skillsEnabled ? 'list' : undefined"
+        @focus="focusComposer"
+        @blur="composerFocused = false"
+        @input="updateDraft(($event.target as HTMLTextAreaElement).value)"
+        @keydown="onKeydown"
+        @paste="onPaste"
+      />
 
       <div v-if="readyAttachments.length" class="attachment-actions" aria-label="文件分析快捷操作">
         <span>基于文件提问</span>
@@ -507,16 +483,6 @@ function fileType(name: string): string {
           </button>
           <span v-if="isDragging" class="drop-prompt">松开即可上传</span>
           <span v-else-if="!networkVisible" class="file-support">图片、PDF、Word、Excel 或文本</span>
-          <button
-            class="paperclip-btn"
-            type="button"
-            :disabled="disabled || busy || queuedMessages.length > 0 || capturing"
-            aria-label="截图"
-            :title="capturing ? '正在获取截图' : '截图屏幕或窗口，也可用系统截图后 Ctrl+V 粘贴'"
-            @click="takeScreenshot"
-          >
-            <ScanLine :size="20" /><span v-if="capturing" class="sr-only">正在获取截图</span>
-          </button>
           <details
             v-if="networkVisible"
             ref="methodMenu"
@@ -572,7 +538,6 @@ function fileType(name: string): string {
           </button>
         </div>
       </div>
-      <p v-if="captureError" class="attachment-error" role="alert">{{ captureError }}</p>
       <p v-if="selectedMethodScope" class="method-scope">{{ selectedMethodScope }}</p>
       <p v-if="networkError" class="network-error" role="alert">
         <span>{{ networkError }}</span>
@@ -590,7 +555,7 @@ function fileType(name: string): string {
   padding: 14px var(--workspace-pad-x) 30px;
 }
 
-.attachment-thumbnail { flex: none; width: 54px; height: 54px; object-fit: contain; border-radius: var(--r-sm); background: var(--c-surface-soft); }
+.attachment-thumbnail { display: block; width: 112px; height: 112px; box-sizing: border-box; object-fit: contain; border: 1px solid var(--c-border); border-radius: 12px; background: var(--c-surface-soft); }
 
 .composer-card,
 .queued-messages {
@@ -690,34 +655,40 @@ textarea::placeholder {
 
 .attachment-list {
   display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin: 2px 0 10px;
+  align-items: flex-start;
+  gap: 12px;
+  overflow-x: auto;
+  max-width: 100%;
+  margin: 0 0 14px;
+  padding: 4px 0;
+  scrollbar-width: thin;
 }
+.attachment-list:focus-visible { outline: var(--focus-outline); outline-offset: 3px; border-radius: 4px; }
 
 .attachment-card {
   display: grid;
+  position: relative;
+  box-sizing: border-box;
   grid-template-columns: 40px minmax(0, 1fr) 28px;
   align-items: center;
-  flex: 0 1 220px;
+  flex: 0 0 220px;
   width: min(220px, 100%);
   gap: 9px;
   min-width: 0;
   border: 1px solid var(--c-border);
-  border-radius: 11px;
-  background: var(--c-surface-2);
+  border-radius: 12px;
+  background: var(--c-surface);
   padding: 8px 8px 8px 9px;
 }
 
-.attachment-card.is-ready {
-  border-color: rgba(47, 143, 107, 0.2);
-  background: var(--c-success-bg);
-}
+.attachment-card.is-image { grid-template-columns: minmax(0, 1fr); flex-basis: 112px; width: 112px; gap: 7px; padding: 0; border: 0; background: transparent; }
+.attachment-card.is-image .remove-attachment { position: absolute; top: 4px; right: 4px; background: var(--c-surface); border: 1px solid var(--c-border); border-radius: 50%; }
+.attachment-card.is-image .attachment-details { padding-inline: 2px; }
 
 .attachment-card.is-error {
-  border-color: rgba(159, 63, 50, 0.2);
-  background: var(--c-danger-bg);
+  border-color: var(--c-danger);
 }
+.attachment-card.is-image.is-error .attachment-thumbnail { border-color: var(--c-danger); }
 
 .attachment-icon {
   display: grid;
@@ -760,7 +731,10 @@ textarea::placeholder {
 
 .attachment-details .attachment-error {
   color: var(--c-danger);
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
+.attachment-details .attachment-status { justify-self: start; max-width: 100%; border-radius: 5px; background: var(--c-brand-soft); color: var(--c-brand-deep); padding: 2px 5px; white-space: normal; overflow-wrap: anywhere; }
 
 .retry-attachment {
   width: fit-content;
@@ -1002,8 +976,9 @@ kbd {
   .paperclip-btn { width: 30px; height: 36px; }
   .answer-method-picker summary { padding: 6px 5px; gap: 4px; white-space: nowrap; }
   .answer-method-picker summary > svg:first-child { display: none; }
-  .composer-bottom-actions { gap: 4px; }
-  .send-btn { width: 36px; min-width: 36px; min-height: 36px; }
+  .composer-bottom-actions { flex: 1; justify-content: flex-end; gap: 4px; }
+  .composer-bottom-actions :deep(.answer-model-trigger) { flex: 1; min-width: 0; }
+  .send-btn { flex: none; width: 36px; min-width: 36px; min-height: 36px; }
   .attachment-actions > span {
     display: none;
   }

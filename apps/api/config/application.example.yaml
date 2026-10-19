@@ -54,6 +54,12 @@ feature_flags:
   subject_clarification_v1: false
   # 逐主体交付已核验事实并列明事实缺口；依赖主体澄清及既有 Evidence 准入，不扩大资料权限；关闭恢复原合同与整体拒绝。
   goal_fact_partial_delivery_v1: false
+  # 分析层完整性、共享模型预算与一次格式修正；依赖知识语义分析，仅使用获准证据，关闭恢复旧路径，需重启 API。
+  goal_analysis_quality_v1: false
+  # 已选文档归纳与比较；依赖全文读取及分析质量，仅获准完整版本，关闭恢复旧汇总并禁用比较。
+  goal_document_synthesis_v1: false
+  # PDF/DOCX 全文解析；依赖原全文能力，仅已授权活动版本，关闭恢复纯文本通道。
+  kb_document_binary_full_text_v1: false
   # Codex 只读 MCP：依赖本地 API、有效 API_KEY、table_facts 和发布管线；只读授权知识库目录与任务数据，关闭停止 MCP 调用，原 API 不变。
   mcp_readonly_v1: false
   # Codex 文档操作：依赖只读 MCP、UI 和发布管线及有效管理身份；只改指定知识库文档数据，不删除/发布/改权限；关闭停止新写请求，保留只读及已提交任务。
@@ -76,7 +82,7 @@ feature_flags:
   governed_record_lookup_v1: false
   # 订单与知识规则组合；依赖正式数据库、知识语义、目标执行、选库和发布固定，分别限权；关闭则拒绝组合。
   governed_knowledge_record_composite_v1: false
-  # 普通知识问答可引用已发布但业务日期未审核的文档并提示限制；依赖多目标知识执行，不扩大数据权限，关闭恢复日期严格校验。
+  # 允许无日期文档内容回答及完整版本归纳/比较并强制提示限制；全文需原全文开关和明确内容用途，不扩大权限，时效请求仍严格审核；关闭并重启恢复日期门禁。
   knowledge_undated_content_v1: false
   # 普通知识主题依据已授权发布文档原文匹配后逐项核验；依赖知识执行链，不扩展数据和实体权限，关闭恢复人工主题审核。
   knowledge_content_topic_match_v1: false
@@ -187,6 +193,10 @@ feature_flags:
   multi_goal_execution_v1: false
   # 受控执行反馈；依赖既有多目标路由与执行，只重试原授权数据范围内的只读知识检索且每请求最多一次；示例默认关闭，关闭并重启恢复原入口与单次执行。
   goal_execution_feedback_v1: false
+  # 依赖执行反馈；暂时故障按原授权与预算串行恢复一次，关闭回到原样重试；仅审计镜像。
+  goal_execution_adaptive_recovery_v1: false
+  # 目录身份结果绑定及已核验目录的依赖回答；依赖执行反馈与目录能力，不扩大授权；关闭恢复独立查询且不构建新证据交接版本。
+  goal_result_binding_v1: false
   # 多目标订单按实例 Grant 复核审核 QueryCatalog；依赖受治理订单能力，关闭撤销新订单工具。
   multi_goal_order_lookup_v1: false
   # 多目标报告交付；依赖多目标执行及已核验结果，只组合原事实与引用；关闭并重启恢复报告未就绪，根 .env 生效。
@@ -199,7 +209,7 @@ feature_flags:
   kb_document_topics_v1: false
   # 普通用户完整文档目录 Goal；依赖多目标执行及审核主题，只读授权活跃 Release；关闭不发布目录工具。
   kb_document_catalog_goal_v1: false
-  # 指定文档完整 TXT/MD 原文；依赖多目标执行和业务日期审核，只读授权活跃 Release 的精确 revision；关闭撤销全文工具，真实值以根 .env 为准。
+  # 文档全文归纳与请求内范围派生；依赖多目标执行、KB QUERY 权限及日期审核，只绑定授权活跃 Release 的精确文档/版本，不改全局注册表；PDF/Word 还需二进制开关，关闭并重启撤销全文工具与派生入口。
   kb_document_full_text_goal_v1: false
   # 按 Goal 绑定既有能力；依赖受治理路由和授权，保持范围；关闭恢复旧投影。仅审计镜像，根 .env 生效。
   goal_execution_resolution_v1: false
@@ -213,6 +223,8 @@ feature_flags:
   automatic_record_source_binding_v1: false
   # 记录范围查询、共享槽位续接与候选格式一次修正；依赖多目标路由/执行、pending及自动来源绑定，仅在原授权数据内筛选订单/销售日期；关闭恢复原RD路径、原续接与格式拒绝，修改需重启。
   record_range_lookup_v1: false
+  # 产品/订单日期范围查询；依赖订单、范围槽位和企业授权，仅限原始 operational 档案，关闭恢复范围不可用。
+  governed_order_range_lookup_v1: false
   # 语义能力目录、紧凑理解候选与通用澄清动作；依赖多目标路由、pending和理解模型，仅处理原授权上下文与当前消息数据；关闭恢复原理解和续接，修改需重启。
   semantic_task_context_v1: false
   # 待办展示与刷新续接；依赖会话归属、SQLite、QueryEnvelope与pending路由，仅换发原授权数据任务凭据且不续期、不执行查询；关闭保留原聊天续接，修改需重启。

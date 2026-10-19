@@ -40,6 +40,9 @@ export function parseSafeMarkdown(content: string, streaming = false): SafeMarkd
       continue;
     }
 
+    // A partial marker must not create a paragraph that disappears on the next tick.
+    if (streaming && index === lines.length - 1 && isPendingBlockLine(line)) break;
+
     const fence = line.match(FENCE_RE);
     if (fence) {
       const body: string[] = [];
@@ -67,7 +70,7 @@ export function parseSafeMarkdown(content: string, streaming = false): SafeMarkd
         if (body.slice(offset).trim()) lines.splice(index, 0, body.slice(offset));
       } else {
         // Keep an unfinished streaming formula inert until its closing delimiter arrives.
-        blocks.push({ type: "code", text: math[1] + body });
+        if (!streaming) blocks.push({ type: "code", text: math[1] + body });
       }
       continue;
     }
@@ -145,7 +148,8 @@ export function parseSafeMarkdown(content: string, streaming = false): SafeMarkd
 
     const paragraph: string[] = [line.trim()];
     index += 1;
-    while (index < lines.length && lines[index].trim() && !startsBlock(lines, index)) {
+    while (index < lines.length && lines[index].trim() && !startsBlock(lines, index)
+      && !(streaming && index === lines.length - 1 && isPendingBlockLine(lines[index]))) {
       paragraph.push(lines[index].trim());
       index += 1;
     }
@@ -153,6 +157,15 @@ export function parseSafeMarkdown(content: string, streaming = false): SafeMarkd
   }
 
   return blocks;
+}
+
+function isPendingBlockLine(line: string): boolean {
+  const text = line.trim();
+  if (/^(?:#{1,3}|[-+*](?:\s*[-*]){0,2}|\d+[.)]?|`{1,2}|~{1,2}|\\|\$)$/.test(text)) return true;
+  if (!text.startsWith("**")) return false;
+  const closing = text.indexOf("**", 2);
+  // A standalone bold line becomes a heading only once the line is complete.
+  return closing < 0 || /^[:：]?$/.test(text.slice(closing + 2).trim());
 }
 
 export function parseInlineMarkdown(content: string): InlineToken[] {

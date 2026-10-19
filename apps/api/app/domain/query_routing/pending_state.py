@@ -417,7 +417,7 @@ class PendingRouteStateV5(PendingRouteStateV3):
     max_attempts: int = Field(ge=1, le=16)
     authorization_scope_seal: AuthorizationScopeSealV1
     document_subject_states: tuple[PendingDocumentSubjectStateV1, ...] = Field(
-        min_length=2,
+        min_length=1,
         max_length=128,
     )
     clarification_target_subject_id: ContractId

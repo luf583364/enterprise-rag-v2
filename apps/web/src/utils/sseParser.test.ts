@@ -13,6 +13,15 @@ const ROUTE_TERMINAL_STAGES = [
 ] as const satisfies readonly RouteTerminalStage[];
 
 describe("SseParser", () => {
+  it.each([
+    { page: 2, table_id: "doc-a:t1", source_span: "revision:r1:page:2:table:1:chars:80-120" },
+    { page: null, table_id: "doc-b:t0", source_span: "revision:r2:body:3:table:chars:10-80" },
+  ])("preserves server PDF/DOCX full-revision citation locators ($source_span)", (locator) => {
+    const parser = new SseParser();
+    parser.feed('event: start\ndata: {"type":"start"}\n\n');
+    const event = { type: "citations", items: [{ citation_id: "c1", source_type: "chunk", file_id: "doc-a", file_name: "policy", ...locator }] };
+    expect(parser.feed(`event: citations\ndata: ${JSON.stringify(event)}\n\n`)).toEqual([event]);
+  });
   it("preserves subject choices and rejects duplicate or fabricated all-choice views", () => {
     const choice = { schema_version: "subject-choice.v1", question: "你指的是哪家公司？",
       options: [{ option_id: "one", label: "样本科技有限公司" }, { option_id: "two", label: "样本材料有限公司" }], all_option_id: "all" };

@@ -146,6 +146,9 @@ class GoalKnowledgeFullTextTool(GoalKnowledgeSearchTool):
                 )
             except KnowledgeRevisionFullTextUnavailable as exc:
                 return GoalToolResponseV1(status="failed", error_code=exc.code)
+            if source.full_text is not None:
+                documents.append(source.full_text)
+                continue
             text = source.document.blocks[0].text
             chunks = tuple(
                 KnowledgeRevisionTextChunkV1(

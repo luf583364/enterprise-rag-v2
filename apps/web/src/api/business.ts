@@ -194,6 +194,7 @@ async function runChatTurn(
     // Query Routing owns execution; the client only projects canonical SSE
     // facts and never infers an engine from a separate preflight decision.
     const terminalError = errors.at(-1) ?? null;
+    const answerText = answerParts.join("");
     const answerView = [...events].reverse().find((event) => event.type === "answer_view");
     const terminalRoute = [...events].reverse().find((event) => event.type === "route");
     const capability = terminalRoute?.route === "clarify" ? "clarify" : chatCapability(request.message, table, warnings);
@@ -211,7 +212,7 @@ async function runChatTurn(
       kind: table ? "lookup" : "text",
       capability,
       status: responseStatus,
-      text: terminalError?.message.trim() || answerParts.join(""),
+      text: answerText.trim() || !terminalError ? answerText : terminalError.message.trim(),
       decision: null,
       analytics: null,
       lookup: table

@@ -1,0 +1,30 @@
+# 2026-10-17 负责人确认：admin 可查订单，销售单价与订单总额暂不脱敏。
+# 待装配目录片段，不由运行时自动加载，也不能单独用作 V2_CONFIG_FILE。
+# 仅合入已绑定 or-ep-operational.v1 的原始销售库配置；不得合入 LF 验收档案。
+# 负责人限定本轮仅现有 admin 账号；管理层角色未分配，销售暂不授权。
+# 此处是目录角色准入，仍须账号资源授权；不能将 analyst 或其它账号整体放行。
+# 仍须通过现有功能权限、数据库资源授权、只读执行和审计；本片段不授予账号权限。
+governed_query:
+  catalog:
+    - id: sales_order_detail
+      query_type: sales_order
+      db_slot: sales_db
+      description: 原始销售订单基础查询；范围工具继承此目录的 admin 策略
+      required_slots: [order_no]
+      roles: [admin]
+      max_rows: 1
+      sql: >-
+        SELECT ORDERID, ORDERNUM, ORDERDATE, TOTALAMOUNT
+        FROM DISSUSER.OR_ORDER
+        WHERE ORDERNUM = :order_no AND ROWNUM <= 1
+      result_fields: [ORDERID, ORDERNUM, ORDERDATE, TOTALAMOUNT]
+      sensitive_fields: []
+      presentation_title: 销售订单
+      field_labels:
+        ORDERID: 订单标识
+        ORDERNUM: 订单编号
+        ORDERDATE: 订单日期
+        TOTALAMOUNT: 销售订单总额
+      field_formats:
+        ORDERDATE: date
+        TOTALAMOUNT: decimal_2

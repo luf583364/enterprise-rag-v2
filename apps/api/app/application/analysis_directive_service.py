@@ -81,7 +81,9 @@ class AnalysisDirectiveService:
             plan.disposition != "proceed"
             or len(goals) != 1
             or goals[0].goal_type not in {"knowledge.question_answer", "business.order.lookup"}
-            or goals[0].output_intent not in {"answer", "list", "summary"}
+            or goals[0].output_intent not in {"answer", "list", "summary", "comparison"}
+            or goals[0].output_intent == "comparison"
+            and goals[0].goal_type != "knowledge.question_answer"
         ):
             raise ValueError("GOAL_ANALYSIS_ROUTING_UNSUPPORTED")
         goal = goals[0]

@@ -21,14 +21,19 @@ from app.domain.agent_run.knowledge_revision_full_text import (
     KnowledgeRevisionFullTextPayloadV1,
     KnowledgeRevisionFullTextV1,
     KnowledgeRevisionTextChunkV1,
+    KnowledgeRevisionFullTextV2,
+    KnowledgeRevisionTextChunkV2,
+    RevisionSourceLocationV1,
 )
 from app.domain.evidence.candidates import DocumentSupportContent
 from app.domain.evidence.citation_mapper import document_citation_item
 from app.domain.evidence.decisions import EvidenceAdmissionPolicy
-from app.domain.evidence.freshness import assess_freshness
+from app.domain.evidence.freshness import DOCUMENT_CONTENT_DATE_UNREVIEWED, assess_freshness
+from app.domain.evidence.document_content_policy import allows_undated_full_revision
 from app.domain.evidence.goal_admission import (
     GoalDocumentAdmissionDecisionV1,
     _GoalAssessmentCandidate,
+    admits_undated_document_content,
 )
 from app.domain.evidence.goal_admission_context import (
     GoalAdmissionSubjectBindingV2,
@@ -72,7 +77,8 @@ class GoalRevisionBlobProofV1(ContractModel):
     def _exact_identity(self):
         identity, review = self.identity, self.business_date_review
         if (
-            (identity.document_id, identity.revision_id, identity.content_hash)
+            review is not None
+            and (identity.document_id, identity.revision_id, identity.content_hash)
             != (review.document_id, review.revision_id, review.content_hash)
             or (identity.kb_id, identity.release_id)
             != (self.release_ref.kb_id, self.release_ref.release_id)
@@ -81,6 +87,42 @@ class GoalRevisionBlobProofV1(ContractModel):
             or self.chunk_ordinal > self.total_chunks
         ):
             raise ValueError("GOAL_FULLTEXT_REVISION_PROOF_MISMATCH")
+        return self
+
+
+class GoalRevisionBlobProofV2(GoalRevisionBlobProofV1):
+    schema_version: Literal["goal-revision-blob-proof.v2"] = "goal-revision-blob-proof.v2"
+    parser_name: Literal["pymupdf-complete-text", "python-docx-complete-text"]
+    parser_version: NonEmptyStr
+    unit_count: int = Field(ge=1, le=1000)
+    location: RevisionSourceLocationV1
+
+
+class GoalRevisionBlobProofV3(GoalRevisionBlobProofV1):
+    """Complete revision content; no claim of a reviewed business date."""
+
+    schema_version: Literal["goal-revision-blob-proof.v3"] = "goal-revision-blob-proof.v3"
+    date_basis: Literal["document_content_only"] = "document_content_only"
+    business_date_review: None = None
+    business_date_review_hash: None = None
+    parser_name: Literal[
+        "strict-utf8-revision-text", "pymupdf-complete-text", "python-docx-complete-text"
+    ]
+    parser_version: NonEmptyStr
+    unit_count: int | None = Field(default=None, ge=1, le=1000)
+    location: RevisionSourceLocationV1 | None = None
+
+    @model_validator(mode="after")
+    def _parser_shape(self):
+        if self.parser_name == "strict-utf8-revision-text":
+            if (
+                self.parser_version != "v1"
+                or self.unit_count is not None
+                or self.location is not None
+            ):
+                raise ValueError("GOAL_FULLTEXT_CONTENT_PROOF_PARSER_MISMATCH")
+        elif self.unit_count is None or self.location is None:
+            raise ValueError("GOAL_FULLTEXT_CONTENT_PROOF_PARSER_MISMATCH")
         return self
 
 
@@ -97,7 +139,7 @@ class GoalRevisionEvidenceDocumentV1(ContractModel):
     freshness: Freshness
     temporal_scope: TemporalScope
     citation: CitationCatalogItemV1
-    revision_blob_proof: GoalRevisionBlobProofV1
+    revision_blob_proof: GoalRevisionBlobProofV1 | GoalRevisionBlobProofV2 | GoalRevisionBlobProofV3
     policy_proof: PolicyProof
 
     @property
@@ -117,6 +159,19 @@ class GoalRevisionEvidenceDocumentV1(ContractModel):
         expected_span = (
             f"revision:{proof.identity.revision_id}:chars:{proof.char_start}-{proof.char_end}"
         )
+        location = getattr(proof, "location", None)
+        expected_freshness = (
+            Freshness(status="unknown", reason_code=DOCUMENT_CONTENT_DATE_UNREVIEWED)
+            if isinstance(proof, GoalRevisionBlobProofV3)
+            else Freshness(
+                status="known",
+                data_as_of=datetime.combine(
+                    proof.business_date_review.effective_date, time.min, UTC
+                ),
+            )
+        )
+        if location:
+            expected_span = f"revision:{proof.identity.revision_id}:{location.source_span}:chars:{proof.char_start}-{proof.char_end}"
         candidate_hash = canonical_sha256(
             [
                 value.model_dump(mode="json")
@@ -139,7 +194,8 @@ class GoalRevisionEvidenceDocumentV1(ContractModel):
                 proof.identity.display_name,
                 expected_span,
             )
-            or content.page is not None
+            or content.page != (location.page if location else None)
+            or content.table_id != (location.table_id if location else None)
             or content.retrieval_score is not None
             or (
                 provenance.source_kind,
@@ -157,13 +213,8 @@ class GoalRevisionEvidenceDocumentV1(ContractModel):
                 proof.read_receipt.verified_at,
                 None,
             )
-            or self.freshness
-            != Freshness(
-                status="known",
-                data_as_of=datetime.combine(
-                    proof.business_date_review.effective_date, time.min, UTC
-                ),
-            )
+            or self.freshness != expected_freshness
+            or self.temporal_scope != TemporalScope()
             or self.citation.evidence_id != self.evidence_id
             or (
                 self.citation.file_id,
@@ -178,7 +229,7 @@ class GoalRevisionEvidenceDocumentV1(ContractModel):
                 content.file_name,
                 content.source_type,
                 content.source_span,
-                None,
+                content.page,
                 content.text[:1_000],
             )
             or self.policy_proof.authorized_capability_id != "knowledge_document_full_text"
@@ -275,6 +326,10 @@ class GoalRevisionFullTextEvidenceBatchV1(ContractModel):
             if (
                 decision is None
                 or decision.outcome != "accepted"
+                and not (
+                    isinstance(proof, GoalRevisionBlobProofV3)
+                    and admits_undated_document_content(decision, item)
+                )
                 or decision.policy_hash != self.policy_hash
                 or decision.candidate_hash != item.evidence_id.removeprefix("evidence-")
                 or (decision.goal_id, decision.requirement_id, decision.node_id)
@@ -283,25 +338,25 @@ class GoalRevisionFullTextEvidenceBatchV1(ContractModel):
                 or (item.policy_proof.grant_hash, item.provenance.release_id)
                 != (self.grant_hash, self.release_id)
                 or proof.read_receipt.verified_at > self.assessed_at
-                or proof.business_date_review.reviewed_at > self.assessed_at
+                or proof.business_date_review is not None
+                and proof.business_date_review.reviewed_at > self.assessed_at
             ):
                 raise ValueError("GOAL_FULLTEXT_EVIDENCE_ADMISSION_MISMATCH")
             groups.setdefault((item.goal_id, proof.document_manifest_hash), []).append(item)
         for items in groups.values():
             items.sort(key=lambda item: item.revision_blob_proof.chunk_ordinal)
             head = items[0].revision_blob_proof
-            metadata = head.model_dump(
-                exclude={"chunk_ordinal", "char_start", "char_end", "text_hash"}
-            )
+            varying_fields = {"chunk_ordinal", "char_start", "char_end", "text_hash", "location"}
+            metadata = head.model_dump(exclude=varying_fields)
             if len(items) != head.total_chunks or any(
-                item.revision_blob_proof.model_dump(
-                    exclude={"chunk_ordinal", "char_start", "char_end", "text_hash"}
-                )
-                != metadata
+                item.revision_blob_proof.model_dump(exclude=varying_fields) != metadata
                 for item in items
             ):
                 raise ValueError("GOAL_FULLTEXT_EVIDENCE_DOCUMENT_INCOMPLETE")
-            doc = KnowledgeRevisionFullTextV1(
+            binary = getattr(head, "location", None) is not None
+            document_type = KnowledgeRevisionFullTextV2 if binary else KnowledgeRevisionFullTextV1
+            chunk_type = KnowledgeRevisionTextChunkV2 if binary else KnowledgeRevisionTextChunkV1
+            doc = document_type(
                 **head.model_dump(
                     include={
                         "identity",
@@ -311,15 +366,17 @@ class GoalRevisionFullTextEvidenceBatchV1(ContractModel):
                         "parser_version",
                         "decoded_text_hash",
                         "decoded_char_count",
+                        *(("unit_count",) if binary else ()),
                     }
                 ),
                 chunks=tuple(
-                    KnowledgeRevisionTextChunkV1(
+                    chunk_type(
                         ordinal=item.revision_blob_proof.chunk_ordinal,
                         char_start=item.revision_blob_proof.char_start,
                         char_end=item.revision_blob_proof.char_end,
                         text=item.content.text,
                         text_hash=item.revision_blob_proof.text_hash,
+                        **({"location": item.revision_blob_proof.location} if binary else {}),
                     )
                     for item in items
                 ),
@@ -343,6 +400,7 @@ def govern_goal_revision_full_text(
     subject_bindings: tuple[GoalAdmissionSubjectBindingV2, ...],
     policy: EvidenceAdmissionPolicy,
     assessed_at: datetime,
+    undated_content_enabled: bool = False,
 ) -> GoalRevisionFullTextEvidenceBatchV1:
     """Pure ingress: source reads and review reads belong to server-owned producers."""
     if type(batch) not in {GoalExecutionBatchV1, GoalExecutionBatchV2}:
@@ -381,6 +439,11 @@ def govern_goal_revision_full_text(
         or compilation.resolution.route_plan_hash != canonical_sha256(route)
     ):
         raise ValueError("GOAL_FULLTEXT_CURRENT_RELEASE_PROOF_INVALID")
+    if (derivation := grant.document_scope_derivation) is not None:
+        try:
+            derivation.require_current(grant, current_snapshot, current_identities, at=assessed_at)
+        except ValueError as exc:
+            raise ValueError("GOAL_FULLTEXT_DOCUMENT_DERIVATION_INVALID") from exc
     pins = {ref.kb_id: ref for ref in current_snapshot.knowledge_bases}
     identities = {}
     for identity in current_identities:
@@ -458,7 +521,10 @@ def govern_goal_revision_full_text(
             continue
         scope, goal = scope_by_node[result.node_id], goals[result.goal_id]
         ordinal = ordinals[goal.goal_id]
-        if goal.goal_type != "knowledge.question_answer" or goal.output_intent != "summary":
+        if goal.goal_type != "knowledge.question_answer" or goal.output_intent not in {
+            "summary",
+            "comparison",
+        }:
             raise ValueError("GOAL_FULLTEXT_ROUTE_UNSUPPORTED")
         requirements = [
             requirement
@@ -556,17 +622,22 @@ def govern_goal_revision_full_text(
             ):
                 raise ValueError("GOAL_FULLTEXT_SUBJECT_DOCUMENT_MISMATCH")
             review = reviewed_dates.get(key)
-            if review is None:
+            content_only = review is None and allows_undated_full_revision(
+                goal, enabled=undated_content_enabled
+            )
+            if review is None and not content_only:
                 reasons.append("DOCUMENT_BUSINESS_DATE_UNKNOWN")
                 continue
-            entry, review_hash = review
-            entry = DocumentBusinessDateReviewV1.model_validate(entry.model_dump())
-            if (entry.document_id, entry.revision_id, entry.content_hash) != (
-                identity.document_id,
-                identity.revision_id,
-                identity.content_hash,
-            ) or entry.reviewed_at > assessed_at:
-                raise ValueError("GOAL_FULLTEXT_BUSINESS_DATE_PROOF_MISMATCH")
+            entry, review_hash = None, None
+            if review is not None:
+                entry, review_hash = review
+                entry = DocumentBusinessDateReviewV1.model_validate(entry.model_dump())
+                if (entry.document_id, entry.revision_id, entry.content_hash) != (
+                    identity.document_id,
+                    identity.revision_id,
+                    identity.content_hash,
+                ) or entry.reviewed_at > assessed_at:
+                    raise ValueError("GOAL_FULLTEXT_BUSINESS_DATE_PROOF_MISMATCH")
             instance = scope.node_scope.goal_grant
             proof = PolicyProof(
                 grant_id=grant.grant_id,
@@ -597,8 +668,12 @@ def govern_goal_revision_full_text(
                 data_profile_version=grant.data_profile_version,
                 retrieved_at=receipt.verified_at,
             )
-            freshness = Freshness(
-                status="known", data_as_of=datetime.combine(entry.effective_date, time.min, UTC)
+            freshness = (
+                Freshness(status="unknown", reason_code=DOCUMENT_CONTENT_DATE_UNREVIEWED)
+                if content_only
+                else Freshness(
+                    status="known", data_as_of=datetime.combine(entry.effective_date, time.min, UTC)
+                )
             )
             for part in doc.chunks:
                 candidate_id = "goal-revision-candidate-" + canonical_sha256(
@@ -612,9 +687,32 @@ def govern_goal_revision_full_text(
                     file_id=identity.document_id,
                     file_name=identity.display_name,
                     source_span=f"revision:{identity.revision_id}:chars:{part.char_start}-{part.char_end}",
+                    **(
+                        {
+                            "page": part.location.page,
+                            "table_id": part.location.table_id,
+                        }
+                        if isinstance(doc, KnowledgeRevisionFullTextV2)
+                        else {}
+                    ),
                 )
-                blob_proof = GoalRevisionBlobProofV1(
-                    **doc.model_dump(exclude={"chunks"}),
+                binary = isinstance(doc, KnowledgeRevisionFullTextV2)
+                if binary:
+                    content = content.model_copy(
+                        update={
+                            "source_span": f"revision:{identity.revision_id}:{part.location.source_span}:chars:{part.char_start}-{part.char_end}"
+                        }
+                    )
+                proof_type = (
+                    GoalRevisionBlobProofV3
+                    if content_only
+                    else GoalRevisionBlobProofV2
+                    if binary
+                    else GoalRevisionBlobProofV1
+                )
+                blob_proof = proof_type(
+                    **doc.model_dump(exclude={"chunks", "schema_version"}),
+                    **({"location": part.location} if binary else {}),
                     total_chunks=len(doc.chunks),
                     document_manifest_hash=doc.manifest_hash,
                     chunk_ordinal=part.ordinal,
@@ -676,9 +774,6 @@ def govern_goal_revision_full_text(
                         assessed_at=assessed_at,
                     )
                 )
-                if outcome != "accepted":
-                    reasons.extend(codes)
-                    continue
                 evidence_id = "evidence-" + candidate_hash
                 citation = document_citation_item(
                     evidence_id=evidence_id,
@@ -686,23 +781,27 @@ def govern_goal_revision_full_text(
                     content=content,
                     provenance=(provenance,),
                 )
-                selected.append(
-                    GoalRevisionEvidenceDocumentV1(
-                        ordinal=ordinal,
-                        goal_id=goal.goal_id,
-                        requirement_id=result.requirement_id,
-                        evidence_id=evidence_id,
-                        candidate_id=candidate_id,
-                        subject_refs=tuple(binding.subject_id for binding in matched),
-                        content=content,
-                        provenance=provenance,
-                        freshness=freshness,
-                        temporal_scope=TemporalScope(),
-                        citation=citation,
-                        revision_blob_proof=blob_proof,
-                        policy_proof=proof,
-                    )
+                candidate_item = GoalRevisionEvidenceDocumentV1(
+                    ordinal=ordinal,
+                    goal_id=goal.goal_id,
+                    requirement_id=result.requirement_id,
+                    evidence_id=evidence_id,
+                    candidate_id=candidate_id,
+                    subject_refs=tuple(binding.subject_id for binding in matched),
+                    content=content,
+                    provenance=provenance,
+                    freshness=freshness,
+                    temporal_scope=TemporalScope(),
+                    citation=citation,
+                    revision_blob_proof=blob_proof,
+                    policy_proof=proof,
                 )
+                if outcome != "accepted" and not (
+                    content_only and admits_undated_document_content(decisions[-1], candidate_item)
+                ):
+                    reasons.extend(codes)
+                    continue
+                selected.append(candidate_item)
         selected.sort(key=lambda item: (item.ordinal, item.evidence_id))
         if reasons:
             selected = []

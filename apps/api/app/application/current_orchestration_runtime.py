@@ -103,6 +103,7 @@ class CurrentOrchestrationRuntime:
                 validator=goal_validator,
                 goal_tools=executor.published_goal_tools,
                 feedback_enabled=executor.goal_feedback_enabled,
+                result_binding_enabled=executor.goal_result_binding_enabled,
             )
             if goal_resolver is not None and goal_validator is not None
             else None

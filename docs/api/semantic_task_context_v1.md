@@ -4,6 +4,11 @@
 `apps/api/app/domain/query_routing/semantic_task_context.py` 的 Pydantic schema。
 对下游仍输出现有 `UnderstandingCandidateV2` 和 RoutePlan；没有新增公开请求、SSE 或前端 DTO 字段。
 
+2026-10-17 已批准完整文档的内容/时效分离：可选用途沿上述两个合同及原续答传递，null 保持旧序列化。
+归纳/比较的确定性条件解析复核原文 subject 片段的字面值、哈希与所属 Goal，排除来源名称本身；
+不改原问题或日期解析器。名称之外的条件以及与名称重叠的正式 constraint 仍保守解析。
+后续仍需精确授权目录身份与当前版本核验；用途不能代替权限或正式时间条件。详见原分析质量 ADR。
+
 ## semantic-task-candidate.v1
 
 顶层：schema_version、requirements（1–32）、shared_constraints、desired_output、deliverable_spec、confidence。
@@ -16,11 +21,16 @@
 | span | 当前有效输入的 Unicode start/end，服务端验边界与原有覆盖规则 |
 | objective | 可选摘要；不代替原文 |
 | output_intent | 原有 answer/list/summary/comparison/export/report/document_catalog |
+| document_answer_purpose | 可选 document_content / business_validity / null；复述文档内容与判断业务时效分离，不明确时 null |
 | subjects / constraints | 原 SubjectMentionV1 / GoalConstraintCandidateV1 候选，不授权 |
 | depends_on | 前面需求的1起始序号，服务端转为g1/g2等候选ID |
 | unmapped_reason | 原未注册、无能力、取消、不确定原因之一；不能与非空Goal并存 |
 
 服务端从原文片段构造 standalone，从已批准语义映射派生 intent/workspace，生成 candidate_id/ordinal，按原理解 v2 的解析器验哈希、完整覆盖、依赖和类型。目标包含列表/总额列不能因此自动升级分析；未映射的独立需求不能被删除。shared_constraints仍须符合原显式共享范围合同。
+
+语义目录按当前请求的资源前提收窄：没有 `attachment_refs` 的普通理解请求不提供临时附件专用 Goal。提示词、候选 schema 与适配器校验使用同一集合；即使模型仍输出附件 Goal，也只进入既有一次候选修正，不能进入附件授权或自动改成知识问答。显式选择附件仍沿原附件专用理解及所有权/会话/版本校验；目录可见性不是数据授权。
+
+`conversation.social_reply` 的 `subjects` 必须为空；公开人物、作品等仍保留在原文片段中。矛盾候选以 `ordinary_reply_subjects_must_be_empty` 进入既有一次候选修正，持续不合法则明确拒绝。服务端不自动删除主体，不强制将企业目标改成普通回答；修正后的企业目标仍保留主体并执行原数据控制。下游零工具准入条件不变。
 
 ## pending-reply-decision.v1
 

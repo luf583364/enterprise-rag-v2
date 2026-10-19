@@ -74,16 +74,20 @@ class RuntimeSnapshotProvider:
                 },
             ),
             standard_business_model_version=self._business_model_version,
-            data_profile_version=_version(
-                "data-profile",
-                {
-                    "source_profile": source_profile,
-                    "source_name": analytics.get("source_name"),
-                    "source_limitations": analytics.get("source_limitations", []),
-                },
-            ),
+            data_profile_version=runtime_data_profile_version(analytics),
             source_binding_version=_source_binding_version(self._registry_provider, registry),
         )
+
+
+def runtime_data_profile_version(analytics: dict) -> str:
+    return _version(
+        "data-profile",
+        {
+            "source_profile": str(analytics.get("source_profile") or "").strip(),
+            "source_name": analytics.get("source_name"),
+            "source_limitations": analytics.get("source_limitations", []),
+        },
+    )
 
 
 def _version(namespace: str, value: Any) -> str:

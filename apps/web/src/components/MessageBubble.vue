@@ -17,6 +17,7 @@ import type { SourceCitation as CitationItem } from "@/utils/citationSources";
 import { copyPlainText } from "@/utils/copyPlainText";
 import { formatMessageTimestamp } from "@/utils/dateTime";
 import { messageRecovery } from "@/utils/messageRecovery";
+import { useStreamingText } from "@/composables/useStreamingText";
 import type { RouteClarification } from "@/types/events";
 import type { IdentityUser } from "@/types/identity";
 
@@ -47,9 +48,20 @@ const emit = defineEmits<{
   reanalyzeAttachment: [message: ChatMessage];
   subjectChoice: [payload: { pendingId: string; optionId: string }];
   focusComposer: [];
+  textRevealed: [];
 }>();
 
+const { text: visibleContent, isRevealing } = useStreamingText(() => props.message,
+  () => Boolean(props.active && props.message.role === "assistant" &&
+    !["analytics", "lookup"].includes(props.message.business?.kind ?? "")));
+watch(visibleContent, () => { if (props.active) emit("textRevealed"); }, { flush: "post" });
+
 const copyState = ref<"idle" | "copied" | "error">("idle");
+const answerRenderer = ref<InstanceType<typeof AnswerViewRenderer> | null>(null);
+
+function answerCopyText(): string {
+  return answerRenderer.value?.copyText() ?? "";
+}
 let copyResetTimer: ReturnType<typeof setTimeout> | null = null;
 const choiceExpired = ref(false);
 let expiryTimer: ReturnType<typeof setTimeout> | undefined;
@@ -65,11 +77,12 @@ watch(() => props.clarification?.expiresAt ?? props.subjectChoice?.expiresAt, ex
 }, { immediate: true });
 onBeforeUnmount(() => clearTimeout(expiryTimer));
 
+const isProcessing = computed(() => props.active && props.message.role === "assistant"
+  && props.message.status === "streaming" && props.message.traceSnapshot?.route?.route !== "clarify"
+  && (!props.message.executionProgress || props.message.executionProgress.status === "running"));
 const isThinking = computed(
   () =>
-    props.active &&
-    props.message.role === "assistant" &&
-    props.message.status === "streaming" &&
+    isProcessing.value &&
     !hasRenderableContent.value &&
     !props.message.table &&
     !props.message.answerView,
@@ -86,7 +99,7 @@ onBeforeUnmount(() => clearTimeout(completionTimer));
 const avatarState = computed(() => {
   if (!props.active) return "default";
   if (justCompleted.value) return "done";
-  if (props.message.status !== "streaming") return "default";
+  if (!isProcessing.value) return "default";
   const phase = props.message.executionProgress?.phase;
   return props.message.activity === "retrieving" && (!phase || phase === "execution") ? "retrieving" : "thinking";
 });
@@ -133,7 +146,7 @@ const processingDuration = computed(() => {
 });
 const hasRenderableContent = computed(() => props.message.content.trim().length > 0);
 const canCopy = computed(
-  () => hasRenderableContent.value && props.message.status !== "streaming",
+  () => hasRenderableContent.value && props.message.status !== "streaming" && !isRevealing.value,
 );
 const messageTimestamp = computed(() =>
   props.message.createdAt
@@ -147,7 +160,7 @@ const usesBusinessRenderer = computed(
 // Delivery owns every approved AnswerView, including temporary-attachment
 // analyses. Rendering one common view prevents a document response from
 // bypassing the verified headings, limitations, citations, and table rules.
-const rendersAnswerView = computed(() => Boolean(props.message.answerView));
+const rendersAnswerView = computed(() => Boolean(props.message.answerView) && !isRevealing.value);
 const recovery = computed(() => {
   const message = props.message;
   if (message.role !== "assistant" || message.status === "streaming"
@@ -205,18 +218,22 @@ async function copyMessage(): Promise<void> {
 
     <button v-if="message.role === 'assistant' && processingDuration && !message.executionProgress"
       type="button" class="message__processing" @click="emit('openProcessing', message)">
+        <ThinkingOrb v-if="isProcessing" :state="thinkingOrbState" :size="20" />
       <span>查看处理过程</span><span class="message__duration" :title="processingDuration.title">{{ processingDuration.label }}</span>
     </button>
 
     <ExecutionTaskProgress
       v-if="message.executionProgress"
+      compact
       :progress="message.executionProgress"
       :interrupted="message.status === 'error'"
       :awaiting-input="message.traceSnapshot?.route?.route === 'clarify'"
+        :activity="isProcessing ? thinkingOrbState : undefined"
     />
 
     <AnswerViewRenderer
       v-if="rendersAnswerView && message.answerView"
+      ref="answerRenderer"
       :view-model="message.answerView"
       compact-sources
       external-sources
@@ -229,7 +246,7 @@ async function copyMessage(): Promise<void> {
       @prompt="emit('businessPrompt', $event)"
     />
 
-    <SafeMarkdownContent v-else-if="hasRenderableContent" :content="message.content" :streaming="message.status === 'streaming'" />
+    <SafeMarkdownContent v-else-if="hasRenderableContent" :content="visibleContent" :streaming="message.status === 'streaming' || isRevealing" />
       <section v-if="clarification || subjectChoice" class="clarification-card" aria-label="补充查询条件">
         <strong>{{ choiceExpired ? '本次补充已过期' : '等待你补充' }}</strong>
         <details v-if="message.traceSnapshot?.context?.standalone_query" class="clarification-question">
@@ -288,12 +305,12 @@ async function copyMessage(): Promise<void> {
           <span v-if="message.requestId">如需协助，可将处理详情中的请求编号提供给管理员。</span>
         </div>
         <div class="recovery-actions">
-          <button v-if="canFocusComposer" type="button" :disabled="submitting" @click="emit('focusComposer')">返回输入框</button>
           <button type="button" @click="emit('openProcessing', message)">查看处理详情</button>
         </div>
       </div>
 
-    <AnswerFooter v-if="message.role === 'assistant'" :message="message" :related-concepts="relatedConcepts"
+    <AnswerFooter v-if="message.role === 'assistant' && message.status !== 'streaming' && !isRevealing" :message="message" :related-concepts="relatedConcepts"
+      :copy-text="message.answerView ? answerCopyText : undefined"
       @open-source="emit('openCitationSource', { citation: $event, message })"
       @preview-source="emit('previewCitationSource', { citation: $event, message })"
       @concept="emit('businessPrompt', $event)" @processing="emit('openProcessing', message)"

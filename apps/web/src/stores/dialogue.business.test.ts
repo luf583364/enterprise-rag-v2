@@ -865,8 +865,8 @@ describe("dialogue business result isolation", () => {
     expect(runBusinessTurn).not.toHaveBeenCalled();
   });
 
-  it("restores a persisted answer view after session hydration", async () => {
-    const view = answerView();
+  it.each(["ready", "partial", "refused", "failed"] as const)("restores a persisted %s answer view after session hydration", async status => {
+    const view = { ...answerView(), status };
     authenticate();
     listSessions.mockResolvedValueOnce([
       {
@@ -890,6 +890,7 @@ describe("dialogue business result isolation", () => {
     await vi.waitFor(() => expect(store.messages).toHaveLength(1));
 
     expect(store.messages[0].answerView).toEqual(view);
+    expect(store.messages[0].status).toBe(["failed", "refused"].includes(status) ? "error" : "complete");
   });
 
   it("restores a failed server-memory turn as failed and excludes it from history", async () => {

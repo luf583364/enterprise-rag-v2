@@ -2,11 +2,16 @@
 
 from dataclasses import dataclass
 from datetime import datetime
-from typing import Literal
+from typing import Literal, Protocol
 
 from pydantic import Field, model_validator
 
-from app.domain.agent_run.execution_result import Freshness, RuntimeRef, SourceProvenance
+from app.domain.agent_run.execution_result import (
+    Freshness,
+    RuntimeRef,
+    SourceProvenance,
+    TemporalScope,
+)
 from app.domain.agent_run.goal_execution_result import GoalExecutionBatchV1
 from app.domain.agent_run.goal_continuation import GoalExecutionBatchV2
 from app.domain.evidence.candidates import DocumentSupportContent
@@ -23,7 +28,6 @@ from app.domain.evidence.goal_admission_context import (
     GoalDocumentAdmissionContextV4,
     GoalDocumentAdmissionContextV5,
     GoalDocumentAdmissionContextV6,
-    GoalDocumentAdmissionItemV1,
 )
 from app.domain.evidence.goal_documents import GoalDocumentProcessingV1
 from app.domain.evidence.provenance import ProvenanceAssessment, assess_provenance
@@ -64,8 +68,13 @@ class GoalDocumentAdmissionDecisionV1(ContractModel):
     assessed_at: datetime
 
 
+class DocumentDateProof(Protocol):
+    freshness: Freshness
+    temporal_scope: TemporalScope
+
+
 def admits_undated_document_content(
-    decision: GoalDocumentAdmissionDecisionV1, proof: GoalDocumentAdmissionItemV1
+    decision: GoalDocumentAdmissionDecisionV1, proof: DocumentDateProof
 ) -> bool:
     return (
         decision.outcome == "accepted_with_limitation"

@@ -3,6 +3,12 @@
 from __future__ import annotations
 
 import re
+
+from app.domain.context.requested_fields import (
+    NORMALIZE_FIELD_RE as _NORMALIZE_RE,
+    output_clause as _output_clause,
+    requested_output_fields,
+)
 from collections import defaultdict
 from collections.abc import Iterable
 from dataclasses import dataclass, replace
@@ -33,14 +39,11 @@ _TABLE_QUERY_TOKENS = (
 )
 _EXPLICIT_TABLE_TOKENS = ("表格", "表形式", "表的形式")
 _NATURAL_PART_RE = re.compile(r"(\d+)")
-_NORMALIZE_RE = re.compile(r"[^0-9a-z\u3400-\u9fff]+", re.IGNORECASE)
 _MAX_ROWS = 50
 _MAX_OUTPUT_COLUMNS = 12
 _MAX_SOURCE_COLUMNS = 32
 _MIN_TITLE_OVERLAP = 0.2
-_OUTPUT_MARKERS = ("输出", "列出", "展示", "显示")
 _ASCII_UNIT_SUFFIX_RE = re.compile(r"\s+[a-z]{1,8}$", re.IGNORECASE)
-_OUTPUT_FIELD_SPLIT_RE = re.compile(r"[、,，/；;。]+")
 _EXCEL_SERIAL_RE = re.compile(r"^(?P<serial>\d{5})(?:\.0+)?$")
 _EXCEL_EPOCH = date(1899, 12, 30)
 _MIN_EXCEL_DATE_SERIAL = 20_000
@@ -278,11 +281,7 @@ def _project_requested_columns(
     if clause is None:
         return group if len(group.headers) <= _MAX_OUTPUT_COLUMNS else None
 
-    requested_fields = tuple(
-        normalized
-        for part in _OUTPUT_FIELD_SPLIT_RE.split(clause)
-        if (normalized := _NORMALIZE_RE.sub("", part.casefold()))
-    )
+    requested_fields = requested_output_fields(query)
     matches: list[tuple[int, int]] = []
     for index, header in enumerate(group.headers):
         candidates = {_NORMALIZE_RE.sub("", header.casefold())}
@@ -320,17 +319,6 @@ def _project_requested_columns(
             for row in group.rows
         ),
     )
-
-
-def _output_clause(query: str) -> str | None:
-    matches = (
-        (position, marker) for marker in _OUTPUT_MARKERS if (position := query.find(marker)) >= 0
-    )
-    first = min(matches, default=None, key=lambda item: item[0])
-    if first is None:
-        return None
-    position, marker = first
-    return query[position + len(marker) :].split("。", 1)[0].split("\n", 1)[0]
 
 
 def _unique_naturally_sorted_rows(rows: list[EvidenceTableRow]) -> list[EvidenceTableRow]:

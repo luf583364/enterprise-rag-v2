@@ -17,7 +17,7 @@ from app.schemas.chat import ChatTurn
 
 _AMBIGUOUS_PRONOUN_RE = re.compile(r"^(?:它|它们|那个|这个)呢?[？?]?$|^(?:它|它们|那个|这个)[？?]$")
 _CONTEXT_DEPENDENT_RE = re.compile(
-    r"(?:它|它们|那个|这个|该(?:订单|产品|记录|对象)|此(?:订单|产品|记录|对象)|"
+    r"(?:[他她它]们?|那个|这个|该(?:订单|产品|记录|对象)|此(?:订单|产品|记录|对象)|"
     r"上述|上面|前面|继续|刚才|上个)"
 )
 _DISTANT_FOLLOWUP_RE = re.compile(r"(?:最开始|第一个).*(?:那个|产品|公司|问题)")
@@ -76,10 +76,8 @@ class ConversationQueryAgent:
         if _AMBIGUOUS_PRONOUN_RE.match(raw_query):
             return self._clarify(raw_query, rule_hit="ambiguous_pronoun")
 
-        resolution = self._resolver(
-            raw_query,
-            recent_memory if resolver_memory is None else resolver_memory,
-        )
+        selected_memory = recent_memory if resolver_memory is None else resolver_memory
+        resolution = self._resolver(raw_query, selected_memory)
         if resolution.dialogue_act == "clarify":
             if slots.query_type != "unknown":
                 return self._pass_through(raw_query, rule_hit="db_intent")
@@ -88,7 +86,7 @@ class ConversationQueryAgent:
             # A short feedback turn (for example, "答案不正确") is not a
             # malformed request. Give the constrained JSON planner one chance
             # to classify it against the recent transcript before clarifying.
-            llm_plan = self._plan_with_llm(raw_query, recent_memory)
+            llm_plan = self._plan_with_llm(raw_query, selected_memory)
             if llm_plan is not None:
                 return self._normalize_feedback_plan(llm_plan, recent_memory)
             return self._clarify(raw_query, rule_hit="resolver_clarify")
@@ -141,7 +139,8 @@ class ConversationQueryAgent:
         llm_history, selected_indices = (
             _select_distant_history(raw_query, full_history, recent_memory)
             if distant
-            else (recent_memory, [])
+            # Reintroducing discarded rounds makes resolved local references ambiguous again.
+            else (selected_memory, [])
         )
         llm_plan = self._plan_with_llm(raw_query, llm_history)
         if llm_plan is not None:

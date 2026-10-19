@@ -14,6 +14,12 @@ from app.core.app_config import DatabaseSlotConfig
 from app.domain.agent_run.execution_plan import ExecutionNode
 from app.domain.db.access import supports_governed_database_execution
 from app.domain.db.policy import enforce_query_policy
+from app.domain.db.order_range_query import (
+    OrderRangeQueryV1,
+    ORDER_RANGE_CAPABILITY,
+    ORDER_RANGE_QUERY_ID,
+    build_order_range_query,
+)
 from app.domain.db.slots import extract_order_identifiers, extract_slots
 from app.domain.query_routing.hashing import canonical_sha256
 from app.domain.query_routing.scope_registry_provider import (
@@ -33,6 +39,7 @@ class CurrentGoalDatabaseQueryAccess:
     query_id: str
     db_slot: str
     catalog_hash: str
+    range_query: OrderRangeQueryV1 | None = None
 
     @property
     def query(self) -> str:
@@ -40,7 +47,13 @@ class CurrentGoalDatabaseQueryAccess:
 
     @property
     def source_versions(self) -> dict[str, str]:
-        return {"catalog": self.query_id, "catalog_hash": self.catalog_hash}
+        versions = {"catalog": self.query_id, "catalog_hash": self.catalog_hash}
+        if self.range_query is not None:
+            versions.update(
+                parameters=self.range_query.content_hash,
+                data_profile=self.range_query.data_profile_version,
+            )
+        return versions
 
     def require_current(self, *, query_id, db_slot, role, request_id, catalog_fingerprint):
         context, grant, envelope = self.context, self.context.grant, self.handoff.envelope
@@ -55,22 +68,47 @@ class CurrentGoalDatabaseQueryAccess:
             slots = extract_slots(self.query)
             identifiers = extract_order_identifiers(self.query)
             runtime, actor = envelope.runtime_snapshot, envelope.actor_context
+            is_range = self.range_query is not None
+            if is_range:
+                expected = build_order_range_query(
+                    goal=goal,
+                    resolved=self.handoff.resolved,
+                    goal_ids=self.handoff.goal_ids,
+                    data_profile_version=runtime.data_profile_version,
+                )
+                if (
+                    not self.factory.range_profile_version
+                    or runtime.data_profile_version != self.factory.range_profile_version
+                    or self.range_query != expected
+                    or OrderRangeQueryV1.model_validate_json(self.node.inputs["order_range_query"])
+                    != expected
+                    or self.query_id != ORDER_RANGE_QUERY_ID
+                ):
+                    raise ValueError("range parameters/profile changed")
             if (
                 self.handoff.route != context.route
                 or self.handoff.grant != grant
                 or grant.query_envelope_hash != canonical_sha256(envelope)
                 or context.route.request_ref.query_envelope_hash != canonical_sha256(envelope)
                 or context.route.scope.authorized_scope_grant_ref != grant.to_route_ref_v3()
-                or self.node.tool_name != "business_lookup"
-                or scope.capability_id != "business_lookup"
-                or scope.output_type != "business_records.v1"
+                or self.node.tool_name
+                != (ORDER_RANGE_CAPABILITY if is_range else "business_lookup")
+                or scope.capability_id
+                != (ORDER_RANGE_CAPABILITY if is_range else "business_lookup")
+                or scope.output_type
+                != ("order_range_records.v1" if is_range else "business_records.v1")
                 or goal.goal_type != "business.order.lookup"
                 or goal.output_intent not in {"answer", "list"}
                 or goal.standalone_query != self.query
-                or slots.query_type != "sales_order"
-                or identifiers != (slots.order_number,)
-                or slots.order_number is None
-                or not slots.order_number.startswith("RD")
+                or (
+                    not is_range
+                    and (
+                        slots.query_type != "sales_order"
+                        or identifiers != (slots.order_number,)
+                        or slots.order_number is None
+                        or not slots.order_number.startswith("RD")
+                    )
+                )
                 or instance.authorized_source_ids != (self.db_slot,)
                 or instance.authorized_entity_ids
                 or instance.knowledge_base_ids
@@ -103,6 +141,7 @@ class CurrentGoalDatabaseQueryAccess:
                 and config.is_complete
                 and config.readonly
                 and supports_governed_database_execution(config.driver)
+                and (not is_range or config.driver in {"oracle", "oracle+oracledb"})
             ):
                 raise ValueError("database execution unavailable")
             registry_context = ScopeRegistryContext(
@@ -129,9 +168,22 @@ class CurrentGoalDatabaseQueryAccess:
             ):
                 raise ValueError("database source changed")
             catalog = self.factory.access_factory.catalog
-            item = catalog.match(slots)
+            item = catalog.resolve(ORDER_RANGE_QUERY_ID) if is_range else catalog.match(slots)
             if item is None or item.id != query_id or item.db_slot != db_slot:
                 raise ValueError("catalog selection changed")
+            if is_range:
+                from app.domain.db.order_range_catalog import ORDER_RANGE_SQL, RANGE_COLUMNS
+                from app.domain.db.order_range_query import ORDER_RANGE_ROW_LIMIT
+
+                if (
+                    item.sql != ORDER_RANGE_SQL
+                    or item.result_fields != RANGE_COLUMNS
+                    or item.max_rows != ORDER_RANGE_ROW_LIMIT + 1
+                    or item.row_filters
+                    or item.role_fields
+                    or item.enum_labels
+                ):
+                    raise ValueError("range catalog is not the approved template")
             enforce_query_policy(item, role=role)
         except Exception as exc:
             raise DatabaseQueryAccessDenied("governed_database_node_scope_mismatch") from exc
@@ -166,8 +218,10 @@ class GoalDatabaseQueryAccessFactory:
         *,
         registry: ScopeRegistryProvider,
         databases: Mapping[str, DatabaseSlotConfig],
+        range_profile_version: str | None = None,
     ):
         self.access_factory, self.registry, self.databases = access_factory, registry, databases
+        self.range_profile_version = range_profile_version
 
     def bind(
         self,
@@ -176,7 +230,14 @@ class GoalDatabaseQueryAccessFactory:
         handoff: MultiGoalRouteHandoffV1,
         node: ExecutionNode,
     ) -> CurrentGoalDatabaseQueryAccess:
-        item = self.access_factory.catalog.match(extract_slots(node.inputs.get("query", "")))
+        range_query = None
+        if node.tool_name == ORDER_RANGE_CAPABILITY:
+            if not self.range_profile_version:
+                raise DatabaseQueryAccessDenied("governed_database_query_not_registered")
+            range_query = OrderRangeQueryV1.model_validate_json(node.inputs["order_range_query"])
+            item = self.access_factory.catalog.resolve(ORDER_RANGE_QUERY_ID)
+        else:
+            item = self.access_factory.catalog.match(extract_slots(node.inputs.get("query", "")))
         if item is None:
             raise DatabaseQueryAccessDenied("governed_database_query_not_registered")
         access = CurrentGoalDatabaseQueryAccess(
@@ -187,6 +248,7 @@ class GoalDatabaseQueryAccessFactory:
             item.id,
             item.db_slot,
             canonical_sha256(asdict(item)),
+            range_query,
         )
         access.revalidate()
         return access

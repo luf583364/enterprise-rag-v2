@@ -39,6 +39,9 @@ class FeatureFlags(BaseSettings):
     knowledge_content_topic_match_v1: bool = False
     subject_clarification_v1: bool = False
     goal_fact_partial_delivery_v1: bool = False
+    goal_analysis_quality_v1: bool = False
+    goal_document_synthesis_v1: bool = False
+    kb_document_binary_full_text_v1: bool = False
     # Local STDIO inspection through existing authenticated GET APIs only.
     # Disabling this adapter leaves API/UI/query behavior unchanged.
     mcp_readonly_v1: bool = False
@@ -251,6 +254,8 @@ class FeatureFlags(BaseSettings):
     automatic_record_source_binding_v1: bool = False
     # Grade-based record queries require order/sales dates and governed source bindings.
     record_range_lookup_v1: bool = False
+    # Approved operational Oracle range query; requires its independent profile binding.
+    governed_order_range_lookup_v1: bool = False
     # QR-only semantic catalog/compact proposals and stateful reply actions; no new data access.
     semantic_task_context_v1: bool = False
     # Recover only the current login's existing pending state; never execute a task.
@@ -271,6 +276,10 @@ class FeatureFlags(BaseSettings):
     multi_goal_execution_v1: bool = False
     # Existing Goal capability admission and one bounded read-only retrieval recovery.
     goal_execution_feedback_v1: bool = False
+    # Keep original scope/budget while retrying transient retrieval serially.
+    goal_execution_adaptive_recovery_v1: bool = False
+    # Bind supported typed Goal outputs to governed knowledge inputs.
+    goal_result_binding_v1: bool = False
     # V3 instance-bound order lookup through the reviewed runtime QueryCatalog.
     multi_goal_order_lookup_v1: bool = False
     # Delivery reports reference verified dependency sections; no source access.
@@ -287,7 +296,8 @@ class FeatureFlags(BaseSettings):
     # Requires reviewed topics for subject filtering; off removes this tool.
     kb_document_catalog_goal_v1: bool = False
     # Exact active KB revision bytes for complete TXT/Markdown Goal summaries;
-    # off removes the tool. Evidence still requires reviewed business dates.
+    # Also derives exact request-only documents from verified KB QUERY authority;
+    # off removes derivation and the tool. Evidence still requires reviewed dates.
     kb_document_full_text_goal_v1: bool = False
     # AN-05 publishes a framework-neutral AnalysisDirective from governed
     # RoutePlan semantics. It never reads Evidence or changes Legacy delivery;
@@ -562,6 +572,30 @@ class FeatureFlags(BaseSettings):
             )
         if self.goal_execution_feedback_v1 and not self.multi_goal_execution_v1:
             raise ValueError("FF_V2_GOAL_EXECUTION_FEEDBACK_V1 requires multi_goal_execution_v1")
+        if self.goal_execution_adaptive_recovery_v1 and not self.goal_execution_feedback_v1:
+            raise ValueError(
+                "FF_V2_GOAL_EXECUTION_ADAPTIVE_RECOVERY_V1 requires goal_execution_feedback_v1"
+            )
+        if self.goal_result_binding_v1 and not (
+            self.goal_execution_feedback_v1 and self.kb_document_catalog_goal_v1
+        ):
+            raise ValueError(
+                "FF_V2_GOAL_RESULT_BINDING_V1 requires goal_execution_feedback_v1 and kb_document_catalog_goal_v1"
+            )
+        if self.goal_analysis_quality_v1 and not self.knowledge_semantic_analysis_v1:
+            raise ValueError(
+                "FF_V2_GOAL_ANALYSIS_QUALITY_V1 requires knowledge_semantic_analysis_v1"
+            )
+        if self.goal_document_synthesis_v1 and not (
+            self.goal_analysis_quality_v1 and self.kb_document_full_text_goal_v1
+        ):
+            raise ValueError(
+                "FF_V2_GOAL_DOCUMENT_SYNTHESIS_V1 requires goal_analysis_quality_v1 and kb_document_full_text_goal_v1"
+            )
+        if self.kb_document_binary_full_text_v1 and not self.kb_document_full_text_goal_v1:
+            raise ValueError(
+                "FF_V2_KB_DOCUMENT_BINARY_FULL_TEXT_V1 requires kb_document_full_text_goal_v1"
+            )
         if self.goal_fact_partial_delivery_v1 and not self.subject_clarification_v1:
             raise ValueError(
                 "FF_V2_GOAL_FACT_PARTIAL_DELIVERY_V1 requires FF_V2_SUBJECT_CLARIFICATION_V1"
@@ -598,6 +632,14 @@ class FeatureFlags(BaseSettings):
             raise ValueError(
                 "FF_V2_MULTI_GOAL_ORDER_LOOKUP_V1 requires multi_goal_execution_v1 "
                 "and governed_record_lookup_v1"
+            )
+        if self.governed_order_range_lookup_v1 and not (
+            self.multi_goal_order_lookup_v1
+            and self.record_range_lookup_v1
+            and self.enterprise_resource_authorization_v1
+        ):
+            raise ValueError(
+                "FF_V2_GOVERNED_ORDER_RANGE_LOOKUP_V1 requires order lookup, range slots and enterprise authorization"
             )
         if self.kb_document_topics_v1 and not self.knowledge_base_release_pipeline:
             raise ValueError("FF_V2_KB_DOCUMENT_TOPICS_V1 requires knowledge_base_release_pipeline")

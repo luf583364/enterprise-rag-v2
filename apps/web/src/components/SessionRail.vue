@@ -354,7 +354,7 @@ onBeforeUnmount(() => {
             :aria-expanded="openMenuSessionId === session.id"
             @click.stop="toggleMenu(session.id, $event)"
           >
-            <MoreHorizontal :size="16" />
+            <MoreHorizontal :size="16" aria-hidden="true" />
           </button>
         </div>
       </article>
@@ -619,9 +619,10 @@ onBeforeUnmount(() => {
 
 .session-actions {
   position: absolute;
-  top: 15px;
+  top: 50%;
   right: 9px;
   z-index: 2;
+  transform: translateY(-50%);
 }
 
 .more-btn {
@@ -629,6 +630,7 @@ onBeforeUnmount(() => {
   place-items: center;
   width: 26px;
   height: 26px;
+  padding: 0;
   border: 1px solid rgba(31, 35, 32, 0.1);
   border-radius: 8px;
   background: var(--panel-bg);

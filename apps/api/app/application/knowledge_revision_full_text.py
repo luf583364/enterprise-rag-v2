@@ -21,7 +21,11 @@ from app.domain.ingestion.parsers.base import ParsedBlock, ParsedDocument
 from app.domain.agent_run.knowledge_revision_full_text import (
     KNOWLEDGE_FULLTEXT_CAPABILITY,
     KNOWLEDGE_FULLTEXT_OUTPUT,
+    KnowledgeRevisionFullTextV2,
+    KnowledgeRevisionTextChunkV2,
+    RevisionSourceLocationV1,
 )
+from app.domain.ingestion.parsers.full_revision import FullRevisionParse, FullRevisionParseError
 from app.domain.knowledge_base.documents import DocumentRevision, is_live_document_revision_binding
 from app.domain.knowledge_base.ports import KnowledgeBaseVersionReader
 from app.domain.knowledge_base.snapshots import (
@@ -72,6 +76,7 @@ class KnowledgeRevisionText:
     verified_at: datetime
     parser_name: str = "strict-utf8-revision-text"
     parser_version: str = "v1"
+    full_text: KnowledgeRevisionFullTextV2 | None = None
 
 
 class KnowledgeRevisionFullTextReader:
@@ -83,10 +88,12 @@ class KnowledgeRevisionFullTextReader:
         snapshots: AuthorizedKnowledgeBaseSnapshotService,
         access_tool: KnowledgeSearchTool,
         clock: Callable[[], datetime] | None = None,
+        binary_parser: Callable[..., FullRevisionParse] | None = None,
     ):
         self._versions, self._blobs = versions, blobs
         self._snapshots, self._access_tool = snapshots, access_tool
         self._clock = clock or (lambda: datetime.now(UTC))
+        self._binary_parser = binary_parser
 
     def read(
         self,
@@ -96,11 +103,15 @@ class KnowledgeRevisionFullTextReader:
         revision, ref = self._require_current(scope, identity)
         if revision.byte_size > MAX_REVISION_FULLTEXT_BYTES:
             raise KnowledgeRevisionFullTextUnavailable("KNOWLEDGE_FULLTEXT_BYTE_LIMIT")
-        if revision.media_type.lower().split(";", 1)[
-            0
-        ].strip() not in _TEXT_MEDIA_TYPES or PurePath(
-            identity.display_name
-        ).suffix.lower() not in {".txt", ".md"}:
+        media = revision.media_type.lower().split(";", 1)[0].strip()
+        suffix = PurePath(identity.display_name).suffix.lower()
+        binary = (media, suffix) in {
+            ("application/pdf", ".pdf"),
+            ("application/vnd.openxmlformats-officedocument.wordprocessingml.document", ".docx"),
+        }
+        if not (media in _TEXT_MEDIA_TYPES and suffix in {".txt", ".md"}) and not (
+            binary and self._binary_parser is not None
+        ):
             raise KnowledgeRevisionFullTextUnavailable(
                 "KNOWLEDGE_FULLTEXT_PARSER_COMPLETENESS_UNAVAILABLE"
             )
@@ -120,6 +131,8 @@ class KnowledgeRevisionFullTextReader:
             or sha256(raw).hexdigest() != identity.content_hash
         ):
             raise ExecutionScopeViolation("KNOWLEDGE_FULLTEXT_BLOB_HASH_OR_SIZE_MISMATCH")
+        if binary:
+            return self._read_binary(raw, scope, identity, revision, ref)
         try:
             text = raw.decode("utf-8-sig", errors="strict")
         except UnicodeError as exc:
@@ -150,6 +163,74 @@ class KnowledgeRevisionFullTextReader:
                         source_span=f"revision:{identity.revision_id}:chars:0-{len(text)}",
                     )
                 ],
+            ),
+        )
+
+    def _read_binary(self, raw, scope, identity, revision, ref):
+        try:
+            parsed = self._binary_parser(
+                raw,
+                file_id=identity.document_id,
+                file_name=identity.display_name,
+                content_type=revision.media_type,
+            )
+        except FullRevisionParseError as exc:
+            raise KnowledgeRevisionFullTextUnavailable(exc.code) from exc
+        chunks, offset = [], 0
+        for index, unit in enumerate(parsed.units, start=1):
+            text = unit.text + "\n"
+            if offset + len(text) > MAX_REVISION_FULLTEXT_CHARS:
+                raise KnowledgeRevisionFullTextUnavailable("KNOWLEDGE_FULLTEXT_CHAR_LIMIT")
+            location = RevisionSourceLocationV1(
+                unit_index=index,
+                page=unit.page,
+                source_span=unit.source_span,
+                table_id=unit.block_id if unit.kind == "table" else None,
+            )
+            for start in range(0, len(text), 4000):
+                if len(chunks) >= 100:
+                    raise KnowledgeRevisionFullTextUnavailable("KNOWLEDGE_FULLTEXT_STRUCTURE_LIMIT")
+                part = text[start : start + 4000]
+                chunks.append(
+                    KnowledgeRevisionTextChunkV2(
+                        ordinal=len(chunks) + 1,
+                        char_start=offset + start,
+                        char_end=offset + start + len(part),
+                        text=part,
+                        text_hash=sha256(part.encode("utf-8")).hexdigest(),
+                        location=location,
+                    )
+                )
+            offset += len(text)
+        text = "".join(part.text for part in chunks)
+        full = KnowledgeRevisionFullTextV2(
+            identity=identity,
+            release_ref=ref,
+            raw_byte_size=len(raw),
+            parser_name=parsed.parser_name,
+            parser_version=parsed.parser_version,
+            unit_count=len(parsed.units),
+            decoded_text_hash=sha256(text.encode()).hexdigest(),
+            decoded_char_count=len(text),
+            chunks=tuple(chunks),
+        )
+        current_revision, current_ref = self._require_current(scope, identity)
+        if current_revision != revision or current_ref != ref:
+            raise ExecutionScopeViolation("KNOWLEDGE_FULLTEXT_REVISION_CHANGED")
+        return KnowledgeRevisionText(
+            identity=identity,
+            release_ref=ref,
+            raw_byte_size=len(raw),
+            decoded_text_hash=full.decoded_text_hash,
+            verified_at=self._clock(),
+            parser_name=parsed.parser_name,
+            parser_version=parsed.parser_version,
+            full_text=full,
+            document=ParsedDocument(
+                file_id=identity.document_id,
+                file_name=identity.display_name,
+                content_type=revision.media_type,
+                blocks=list(parsed.units),
             ),
         )
 

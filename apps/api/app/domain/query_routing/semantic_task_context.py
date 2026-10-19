@@ -6,6 +6,7 @@ import json
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, StrictInt, model_validator
+from pydantic_core import PydanticCustomError
 
 from app.domain.agent_run.understanding import (
     DeliverableSpec,
@@ -15,23 +16,25 @@ from app.domain.agent_run.understanding import (
     UnderstandingCandidateV2,
     parse_understanding_candidate_v2,
 )
-from app.domain.query_routing.goal_registry import GoalOutputIntent
+from app.domain.query_routing.goal_registry import DocumentAnswerPurpose, GoalOutputIntent
 from app.domain.query_routing.intent_taxonomy import (
     DIRECT_GOAL_BY_INTENT_FAMILY,
+    DOCUMENT_ANSWER_PURPOSE_RULES,
     GOAL_BY_INTENT_SUBTYPE,
+    QUERY_SOURCE_BOUNDARY_RULES,
 )
 
 
 # Describes semantic outcomes only; registry membership still decides availability.
 GOAL_DESCRIPTIONS = {
-    "conversation.social_reply": "普通交流或公开概念解释；不需要企业私有资料。解释、举例不自动构成业务分析。",
-    "knowledge.question_answer": "依据企业资料回答事实或条款；主体、来源名和报告标题不等于订单或生成报告。",
+    "conversation.social_reply": "不依赖企业私有资料的普通回答，包括公开知识、文学默写、翻译、写作及概念讲解。解释、举例不自动构成业务分析。",
+    "knowledge.question_answer": "依据企业资料回答事实、归纳全文或比较文档内容/条款；归纳/比较用output_intent表达，subjects绑定文档原名，内容焦点写objective；来源名和报告标题不等于订单或生成报告。",
     "business.order.lookup": "查询已有业务订单/销售记录及其字段；多个字段、总额列不等于统计分析。",
     "business.descriptive_analysis": "对业务数据做汇总、统计或趋势分析；与列出现有明细记录区分。",
-    "business.comparison": "对明确对象、时期或指标进行比较；各目标条件保持独立。",
+    "business.comparison": "对业务数据的明确对象、时期或数值指标进行比较；文档内容差异属于知识目标，各目标条件保持独立。",
     "delivery.report_request": "用户明确要求生成独立报告；查已有报告中的事实属于知识问答。",
     "knowledge.document_catalog": "查找或列出资料文件目录；与从资料中回答事实区分。",
-    "knowledge.document_full_text": "读取明确文档的全文；不自行解释为版本比较。",
+    "knowledge.document_full_text": "读取明确的内部或已选资料文档全文；公开文学作品默写不属于内部文档读取，不自行解释为版本比较。",
     "knowledge.attachment_full_text_analysis": "对本次所选临时附件做整体总结或分析。",
     "knowledge.attachment_targeted_question": "针对本次所选临时附件的具体条款、段落或字段回答。",
 }
@@ -62,6 +65,7 @@ class TaskRequirementV1(_ClosedModel):
     span: TextSpan
     objective: str = Field(default="", max_length=1000)
     output_intent: GoalOutputIntent = "answer"
+    document_answer_purpose: DocumentAnswerPurpose | None = None
     subjects: tuple[SubjectMentionV1, ...] = Field(default=(), max_length=16)
     constraints: tuple[GoalConstraintCandidateV1, ...] = Field(default=(), max_length=16)
     depends_on: tuple[StrictInt, ...] = Field(default=(), max_length=16)
@@ -74,6 +78,16 @@ class TaskRequirementV1(_ClosedModel):
         ]
         | None
     ) = None
+
+    @model_validator(mode="after")
+    def ordinary_reply_has_no_governed_subjects(self):
+        if self.goal_type == "conversation.social_reply" and self.subjects:
+            # Repair the contradictory candidate; never silently discard governed subjects.
+            raise PydanticCustomError(
+                "ordinary_reply_subjects_must_be_empty",
+                "Ordinary replies keep public subjects in the source text, not subjects",
+            )
+        return self
 
 
 class SemanticTaskCandidateV1(_ClosedModel):
@@ -136,13 +150,17 @@ def task_prompt(query: str, history: str, goal_types: tuple[str, ...]) -> str:
         "仅按下列可用语义目录选择目标，不选择数据库/知识库实例或工具，不填写SQL。"
         "每个独立完成条件是一项requirement，保留全部目标、否定、输出字段和限制，不按逗号机械拆分。"
         "多主体的同一事实查询可用一个目标，subjects保留每个主体。主体简称有歧义时标记needs_identity_confirmation。"
+        "普通回答目标的subjects/constraints留空，作品名、公开概念和用户提供的句子保留在需求原文中，不是待核验的企业主体。"
         "没有能力、取消或不确定的需求goal_type=null并填写unmapped_reason，不能降成普通问答。"
         "所有span只给当前输入Unicode字符区间[start,end)，不填写text_sha256，哈希由服务器生成；全部片段与共享条件必须覆盖全部文字；"
         "id/ordinal/standalone由服务器生成。depends_on是之前requirement的1起始序号；共享条件target_candidate_ids用g1/g2等序号。"
-        "subjects/constraints使用合同；时间不猜年份、实体不猜全名。模型条件只是候选，确定性解析优先。"
+        "subjects逐一给出label及其精确原文span；constraints使用合同；时间不猜年份、实体不猜全名。模型条件只是候选，确定性解析优先。"
         "desired_output是整体answer/analysis/report；列表和表格使用output_intent，交付要求保留在deliverable_spec。"
         "仅输出符合schema的一个JSON对象。\n语义目录："
         + semantic_catalog(goal_types)
+        + "\n任务来源边界："
+        + QUERY_SOURCE_BOUNDARY_RULES
+        + DOCUMENT_ANSWER_PURPOSE_RULES
         + "\n输出schema："
         + json.dumps(schema, ensure_ascii=False)
         + "\n已有授权会话上下文："
@@ -205,6 +223,7 @@ def adapt_task_candidate(
                 subject_mentions=[s.model_dump() for s in item.subjects],
                 per_goal_constraints=[c.model_dump() for c in item.constraints],
                 output_intent=item.output_intent,
+                document_answer_purpose=item.document_answer_purpose,
                 confidence=proposal.confidence,
             )
         )

@@ -70,6 +70,8 @@ class CitationItem(BaseModel):
     """Single source of truth for a citation, end-to-end (iron law #9).
     Mirrored in packages/shared-types/src/chat.ts."""
 
+    # PDF/DOCX full-revision citations reuse page/table_id/source_span from Evidence.
+
     citation_id: str
     source_type: Literal["table_fact", "chunk", "db_row", "public_web"] = "chunk"
     file_id: str | None = None

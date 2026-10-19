@@ -84,6 +84,7 @@ class GoalCatalogEvidenceBatchV1(ContractModel):
 
 
 CatalogFailureReason = Literal[
+    "GOAL_CATALOG_EXECUTION_EMPTY",
     "GOAL_CATALOG_EXECUTION_FAILED",
     "GOAL_CATALOG_EXECUTION_TIMEOUT",
     "GOAL_CATALOG_EXECUTION_CANCELLED",
@@ -207,10 +208,17 @@ def govern_goal_catalog(
         ):
             raise ValueError("GOAL_CATALOG_EVIDENCE_SOURCE_MISMATCH")
         scope.require_current(current_snapshot.captured_at)
-        if contract_version == 2 and result.status in {"failed", "timeout", "cancelled", "blocked"}:
+        if contract_version == 2 and result.status in {
+            "empty",
+            "failed",
+            "timeout",
+            "cancelled",
+            "blocked",
+        }:
             if payload is not None or result.source_versions:
                 raise ValueError("GOAL_CATALOG_TERMINAL_PAYLOAD_FORBIDDEN")
             reason = {
+                "empty": "GOAL_CATALOG_EXECUTION_EMPTY",
                 "failed": "GOAL_CATALOG_EXECUTION_FAILED",
                 "timeout": "GOAL_CATALOG_EXECUTION_TIMEOUT",
                 "cancelled": "GOAL_CATALOG_EXECUTION_CANCELLED",

@@ -1139,15 +1139,16 @@ function emptyCompletionText(trace: TraceState): string {
 }
 
 function toChatMessage(dto: MessageDTO): ChatMessage {
+  const answerView = answerViewFromStructuredResult(dto.structured_result);
   return {
     id: dto.message_id,
     role: dto.role,
     content: dto.content,
     createdAt: dto.created_at,
     requestId: dto.request_id ?? undefined,
-    status: chatMessageStatus(dto.delivery_status),
+    status: chatMessageStatus(dto.delivery_status, answerView?.status),
     citations: dto.citations ?? [],
-    answerView: answerViewFromStructuredResult(dto.structured_result),
+    answerView,
     attachmentRefs: dto.role === "user" ? attachmentRefsFromStructuredResult(dto.structured_result) : [],
     attachmentAnalysisRequest: dto.structured_result?.version === "message-structured-result.v2"
       ? dto.structured_result.attachment_analysis_request : null,

@@ -3,6 +3,24 @@ import { describe, expect, it } from "vitest";
 import { parseInlineMarkdown, parseSafeMarkdown } from "./safeMarkdown";
 
 describe("safe markdown presentation", () => {
+  it("waits for ambiguous trailing block markers without changing completed paragraphs", () => {
+    for (const tail of ["*", "- ", "---", "1.", "##", "**标题", "**标题**", "**提示**："]) {
+      expect(parseSafeMarkdown(`正文\n\n${tail}`, true)).toEqual([{ type: "paragraph", text: "正文" }]);
+    }
+    expect(parseSafeMarkdown("正文\n*", true)).toEqual([{ type: "paragraph", text: "正文" }]);
+    expect(parseSafeMarkdown("**提示**：具体内容", true)).toEqual([{ type: "paragraph", text: "**提示**：具体内容" }]);
+    expect(parseSafeMarkdown("**标题**\n", true)).toEqual([{ type: "heading", level: 2, text: "标题" }]);
+    expect(parseSafeMarkdown("*", false)).toEqual([{ type: "paragraph", text: "*" }]);
+    expect(parseSafeMarkdown("---", false)).toEqual([{ type: "rule" }]);
+  });
+
+  it("buffers an unfinished display formula but preserves malformed final source", () => {
+    const source = "$$\\frac{a}{";
+    expect(parseSafeMarkdown(source, true)).toEqual([]);
+    expect(parseSafeMarkdown(source, false)).toEqual([{ type: "code", text: source }]);
+    expect(parseSafeMarkdown("$$x^2$$", true)).toEqual([{ type: "math", text: "x^2", source: "$$x^2$$" }]);
+  });
+
   it("buffers an unfinished Markdown table row during SSE and retains the final row on completion", () => {
     const header = "| 主体 | 结果 |\n| --- | --- |\n";
     expect(parseSafeMarkdown("| 主体 | 结", true)).toEqual([]);

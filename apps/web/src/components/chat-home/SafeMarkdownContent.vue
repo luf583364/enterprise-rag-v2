@@ -96,7 +96,7 @@ const SafeMath = defineAsyncComponent(() => import("./SafeMath.vue"));
 
 .safe-markdown :deep(strong) {
   color: var(--c-text);
-  font-weight: var(--weight-semibold);
+  font-weight: inherit;
 }
 
 .safe-markdown :deep(code) {

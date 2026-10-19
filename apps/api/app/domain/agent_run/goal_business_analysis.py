@@ -5,9 +5,12 @@ from typing import Literal
 
 from pydantic import Field, model_validator
 
-from app.domain.agent_run.execution_result import BusinessRecordsPayload
+from app.domain.agent_run.execution_result import BusinessRecordsPayload, OrderRangeRecordsPayloadV1
 from app.domain.evidence.citation_mapper import CitationProjection
-from app.domain.evidence.goal_business_records import GoalBusinessEvidenceBatchV1
+from app.domain.evidence.goal_business_records import (
+    GoalBusinessEvidenceBatchV1,
+    GoalBusinessEvidenceBatchV2,
+)
 from app.domain.query_routing.hashing import canonical_sha256
 from app.domain.query_routing.query_envelope import ContractId, ContractModel, NonEmptyStr
 from app.domain.query_routing.route_plan import RoutePlanV3
@@ -25,11 +28,19 @@ class GoalBusinessAnalysisEntryV1(ContractModel):
     citations: tuple[CitationProjection, ...] = ()
     limitation_codes: tuple[ContractId, ...] = ()
 
+    @property
+    def has_known_gaps(self) -> bool:
+        """Available records do not imply complete requested fields or rows."""
+        return bool(self.payload is not None and self.payload.missing_fields) or (
+            "RESULT_TRUNCATED" in self.limitation_codes
+        )
+
     @model_validator(mode="after")
     def _closed(self):
         count = len(self.payload.records) if self.payload is not None else 0
         if (
-            (self.outcome == "ready") != bool(count)
+            (self.outcome == "ready")
+            != (bool(count) or isinstance(self.payload, OrderRangeRecordsPayloadV1))
             or count != len(self.evidence_ids)
             or count != len(self.citations)
             or len(set(self.evidence_ids)) != count
@@ -74,6 +85,15 @@ class GoalBusinessAnalysisBatchV1(ContractModel):
         return self
 
 
+class GoalBusinessAnalysisEntryV2(GoalBusinessAnalysisEntryV1):
+    payload: BusinessRecordsPayload | OrderRangeRecordsPayloadV1 | None = None
+
+
+class GoalBusinessAnalysisBatchV2(GoalBusinessAnalysisBatchV1):
+    schema_version: Literal["goal-business-analysis-batch.v2"] = "goal-business-analysis-batch.v2"
+    entries: tuple[GoalBusinessAnalysisEntryV2, ...] = Field(min_length=1, max_length=32)
+
+
 def analyze_goal_business(
     evidence: GoalBusinessEvidenceBatchV1,
     route: RoutePlanV3,
@@ -81,7 +101,19 @@ def analyze_goal_business(
     *,
     analyzed_at: datetime,
 ):
-    evidence = GoalBusinessEvidenceBatchV1.model_validate(evidence.model_dump(mode="json"))
+    if type(evidence) not in {GoalBusinessEvidenceBatchV1, GoalBusinessEvidenceBatchV2}:
+        raise ValueError("GOAL_BUSINESS_EVIDENCE_VERSION_UNSUPPORTED")
+    evidence = type(evidence).model_validate(evidence.model_dump(mode="json"))
+    entry_type = (
+        GoalBusinessAnalysisEntryV2
+        if type(evidence) is GoalBusinessEvidenceBatchV2
+        else GoalBusinessAnalysisEntryV1
+    )
+    batch_type = (
+        GoalBusinessAnalysisBatchV2
+        if type(evidence) is GoalBusinessEvidenceBatchV2
+        else GoalBusinessAnalysisBatchV1
+    )
     route = type(route).model_validate(route.model_dump(mode="json"))
     grant = AuthorizedScopeGrantV3.model_validate(grant.model_dump(mode="json"))
     if (
@@ -128,10 +160,17 @@ def analyze_goal_business(
             or (goal.ordinal, goal.requirement_id) != (entry.ordinal, entry.requirement_id)
         ):
             raise ValueError("GOAL_BUSINESS_ANALYSIS_GOAL_MISMATCH")
+        if isinstance(entry.payload, OrderRangeRecordsPayloadV1) and (
+            entry.payload.query.goal_id != goal.goal_id
+            or entry.payload.query.query_hash != canonical_sha256(goal.standalone_query)
+            or entry.payload.query.resolved_slot_refs != goal.resolved_slot_refs
+            or entry.payload.query.data_profile_version != grant.data_profile_version
+        ):
+            raise ValueError("ORDER_RANGE_ANALYSIS_PARAMETER_MISMATCH")
         # Each scalar is an exact copy of the corresponding Evidence row;
         # there is no model, calculation, field guessing or inferred status.
         entries.append(
-            GoalBusinessAnalysisEntryV1(
+            entry_type(
                 ordinal=entry.ordinal,
                 goal_id=entry.goal_id,
                 requirement_id=entry.requirement_id,
@@ -143,7 +182,7 @@ def analyze_goal_business(
                 limitation_codes=entry.limitation_codes,
             )
         )
-    return GoalBusinessAnalysisBatchV1.build(
+    return batch_type.build(
         request_id=grant.request_id,
         trace_id=grant.trace_id,
         actor_id=grant.actor_id,

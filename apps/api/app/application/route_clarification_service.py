@@ -2696,7 +2696,9 @@ def _fresh_goal_grant(
     confirmed_context: GoalSlotRoutingContextV2 | None = None,
 ) -> tuple[AuthorizedScopeGrantV3, GoalDocumentAuthorizationDecisionV1 | None]:
     document_decision = None
-    if needs_goal_document_binding(envelope, resolved):
+    if needs_goal_document_binding(
+        envelope, resolved, full_text_enabled=authorization.document_full_text_goal_enabled
+    ):
         if snapshot_service is None or document_available is None:
             raise PendingRouteStateUnavailable("document binding prerequisites unavailable")
         document_decision = authorization.authorize_goal_document_instances(

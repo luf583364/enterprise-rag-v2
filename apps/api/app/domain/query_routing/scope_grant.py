@@ -5,7 +5,12 @@ from __future__ import annotations
 from datetime import datetime
 from typing import TYPE_CHECKING, Literal
 
-from pydantic import Field, field_validator, model_validator
+from pydantic import Field, field_validator, model_serializer, model_validator
+
+from app.domain.knowledge_base.snapshots import (
+    AuthorizedDocumentIdentityV1,
+    AuthorizedKnowledgeBaseCatalogSnapshot,
+)
 
 from app.domain.query_routing.hashing import canonical_sha256
 from app.domain.query_routing.query_envelope import (
@@ -307,6 +312,141 @@ class GoalScopeGrantV1(ContractModel):
         return self
 
 
+class GoalDocumentScopePairV1(ContractModel):
+    """One exact, server-selected document in an authorized source/KB pair."""
+
+    goal_id: ContractId
+    candidate_id: ContractId
+    subject_id: ContractId | None = None
+    source_id: ContractId
+    identity: AuthorizedDocumentIdentityV1
+    matched_name_sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
+    selection_origin: Literal["query", "clarification"]
+
+
+class GoalDocumentScopeDerivationV1(ContractModel):
+    """Request-only child authority; never a mutation of the source registry."""
+
+    schema_version: Literal["goal-document-scope-derivation.v1"] = (
+        "goal-document-scope-derivation.v1"
+    )
+    parent_grant: AuthorizedScopeGrant
+    catalog_snapshot: AuthorizedKnowledgeBaseCatalogSnapshot
+    pairs: tuple[GoalDocumentScopePairV1, ...] = Field(min_length=1, max_length=128)
+
+    @model_validator(mode="after")
+    def _bind_parent_and_catalog(self) -> "GoalDocumentScopeDerivationV1":
+        import hashlib
+
+        parent, catalog = self.parent_grant, self.catalog_snapshot
+        if (
+            type(parent) is not AuthorizedScopeGrant
+            or parent.scope_outcome != "full"
+            or not parent.knowledge_query_capability_granted
+            or catalog.request_id != parent.request_id
+            or catalog.trace_id != parent.trace_id
+            or catalog.scope_grant_id != parent.grant_id
+            or catalog.scope_grant_hash != parent.grant_hash
+            or not parent.issued_at <= catalog.captured_at < parent.expires_at
+            or catalog.expires_at > parent.expires_at
+        ):
+            raise ValueError("document derivation requires its original QUERY authority")
+        refs = {ref.kb_id: ref for ref in catalog.knowledge_bases}
+        seen = set()
+        for pair in self.pairs:
+            doc = pair.identity
+            key = (pair.goal_id, pair.subject_id)
+            if (
+                key in seen
+                or pair.source_id not in parent.authorized_source_ids
+                or doc.kb_id not in parent.knowledge_base_ids
+                or (parent.document_ids and doc.document_id not in parent.document_ids)
+                or doc.kb_id not in refs
+                or refs[doc.kb_id].release_id != doc.release_id
+                or hashlib.sha256(doc.display_name.encode("utf-8")).hexdigest()
+                != pair.matched_name_sha256
+            ):
+                raise ValueError("document derivation pair is outside its parent/catalog")
+            seen.add(key)
+        return self
+
+    def require_grant(self, grant: "AuthorizedScopeGrantV3") -> None:
+        parent = self.parent_grant
+        for field in (*_IDENTITY_FIELDS, "issued_at", "expires_at", "authorization_revalidate_at"):
+            if getattr(grant, field) != getattr(parent, field):
+                raise ValueError("document derivation changed parent authority")
+        for field in _SET_FIELDS:
+            if field != "document_ids" and not set(getattr(grant, field)) <= set(
+                getattr(parent, field)
+            ):
+                raise ValueError("document derivation broadened non-document authority")
+        if grant.parent_grant_hash != parent.grant_hash or grant.scope_outcome != "full":
+            raise ValueError("document derivation parent mismatch")
+        goals = {item.goal_id: item for item in grant.goal_grants}
+        for field in ("knowledge_base_ids", "authorized_source_ids"):
+            if set(getattr(grant, field)) != {
+                value for goal in grant.goal_grants for value in getattr(goal, field)
+            }:
+                raise ValueError("document derivation request scope is not exact")
+        if set(grant.document_ids) != {pair.identity.document_id for pair in self.pairs}:
+            raise ValueError("document derivation does not cover the exact child scope")
+        for goal_id in {pair.goal_id for pair in self.pairs}:
+            pairs = [pair for pair in self.pairs if pair.goal_id == goal_id]
+            goal = goals.get(goal_id)
+            if (
+                goal is None
+                or goal.goal_type != "knowledge.question_answer"
+                or set(goal.document_ids) != {pair.identity.document_id for pair in pairs}
+                or set(goal.knowledge_base_ids) != {pair.identity.kb_id for pair in pairs}
+                or set(goal.authorized_source_ids) != {pair.source_id for pair in pairs}
+            ):
+                raise ValueError("document derivation does not match goal scope")
+        if any(
+            goal.document_ids and not any(pair.goal_id == goal.goal_id for pair in self.pairs)
+            for goal in grant.goal_grants
+        ):
+            raise ValueError("document derivation is missing a goal")
+
+    def require_current(
+        self,
+        grant: "AuthorizedScopeGrantV3",
+        snapshot: AuthorizedKnowledgeBaseCatalogSnapshot,
+        identities: tuple[AuthorizedDocumentIdentityV1, ...],
+        *,
+        at: datetime,
+    ) -> None:
+        """Execution/Evidence independently recheck exact lineage, never rematch names."""
+        self.require_grant(grant)
+        parent = self.parent_grant
+        if (
+            not self.catalog_snapshot.captured_at <= snapshot.captured_at <= at
+            or not grant.issued_at <= at < min(grant.expires_at, snapshot.expires_at)
+            or (
+                parent.authorization_revalidate_at is not None
+                and at >= parent.authorization_revalidate_at
+            )
+            or snapshot.request_id != grant.request_id
+            or snapshot.trace_id != grant.trace_id
+            or snapshot.scope_grant_id != grant.grant_id
+            or snapshot.scope_grant_hash != grant.grant_hash
+        ):
+            raise ValueError("document derivation expired or changed request")
+        original_refs = {ref.kb_id: ref for ref in self.catalog_snapshot.knowledge_bases}
+        current_refs = {ref.kb_id: ref for ref in snapshot.knowledge_bases}
+        by_pair = {(item.kb_id, item.document_id): item for item in identities}
+        if len(by_pair) != len(identities) or any(
+            current_refs.get(pair.identity.kb_id) != original_refs.get(pair.identity.kb_id)
+            or by_pair.get((pair.identity.kb_id, pair.identity.document_id)) != pair.identity
+            for pair in self.pairs
+            if pair.identity.kb_id in current_refs
+        ):
+            raise ValueError("document derivation release/revision changed")
+        # A capability may consume only some goals; every consumed document must be proved.
+        selected = {(pair.identity.kb_id, pair.identity.document_id) for pair in self.pairs}
+        if any((item.kb_id, item.document_id) not in selected for item in identities):
+            raise ValueError("document derivation contains an unselected document")
+
+
 class AuthorizedScopeGrantV3(AuthorizedScopeGrant):
     """Dormant per-instance grant contract; issuance requires P4 authorization."""
 
@@ -320,6 +460,14 @@ class AuthorizedScopeGrantV3(AuthorizedScopeGrant):
     release_id: ContractId
     goal_registry_version: NonEmptyStr
     goal_grants: tuple[GoalScopeGrantV1, ...] = Field(min_length=1, max_length=32)
+    document_scope_derivation: GoalDocumentScopeDerivationV1 | None = None
+
+    @model_serializer(mode="wrap")
+    def _legacy_shape_without_derivation(self, handler):
+        payload = handler(self)
+        if self.document_scope_derivation is None:
+            payload.pop("document_scope_derivation", None)
+        return payload
 
     @model_validator(mode="after")
     def _bind_instances_to_request_upper_bound(self) -> "AuthorizedScopeGrantV3":
@@ -341,6 +489,8 @@ class AuthorizedScopeGrantV3(AuthorizedScopeGrant):
             for field in _GOAL_SCOPE_FIELDS:
                 if not set(getattr(item, field)).issubset(getattr(self, field)):
                     raise ValueError(f"goal scope broadens request {field}")
+        if self.document_scope_derivation is not None:
+            self.document_scope_derivation.require_grant(self)
         return self
 
     def to_execution_ref(self) -> "ScopeGrantRef":
@@ -488,6 +638,8 @@ def assert_scope_not_broadened(
         ):
             raise ScopeBroadeningError("retry broadened authorized_analysis_output_ref")
     if isinstance(previous, AuthorizedScopeGrantV3) and isinstance(current, AuthorizedScopeGrantV3):
+        if current.document_scope_derivation != previous.document_scope_derivation:
+            raise ScopeBroadeningError("retry changed document derivation")
         for field in ("query_envelope_hash", "release_id", "goal_registry_version"):
             if getattr(current, field) != getattr(previous, field):
                 raise ScopeBroadeningError(f"retry changed immutable field: {field}")

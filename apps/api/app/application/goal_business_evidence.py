@@ -5,7 +5,8 @@ from datetime import datetime
 from app.application.goal_database_query_access import GoalDatabaseQueryAccessFactory
 from app.application.multi_goal_execution_context import GoalToolExecutionContext
 from app.application.multi_goal_route_handoff import MultiGoalRouteHandoffV1
-from app.domain.agent_run.execution_result import BusinessRecordsPayload
+from app.domain.agent_run.execution_result import BusinessRecordsPayload, OrderRangeRecordsPayloadV1
+from app.domain.db.order_range_query import ORDER_RANGE_CAPABILITY, ORDER_RANGE_LIMITATIONS
 from app.domain.agent_run.goal_execution_plan import GoalExecutionPlanCompilationV1
 from app.domain.agent_run.goal_execution_result import GoalExecutionBatchV1
 from app.domain.agent_run.goal_continuation import GoalExecutionBatchV2
@@ -18,6 +19,8 @@ from app.domain.evidence.citation_mapper import canonical_citations_from_busines
 from app.domain.evidence.goal_business_records import (
     GoalBusinessEvidenceBatchV1,
     GoalBusinessEvidenceEntryV1,
+    GoalBusinessEvidenceEntryV2,
+    GoalBusinessEvidenceBatchV2,
 )
 from app.domain.query_routing.hashing import canonical_sha256
 
@@ -87,7 +90,10 @@ def build_goal_business_evidence(
     entries = []
     for result in batch.results:
         node = nodes[result.node_id]
-        if node.tool_name != "business_lookup" or result.status not in {"ok", "empty"}:
+        if node.tool_name not in {
+            "business_lookup",
+            ORDER_RANGE_CAPABILITY,
+        } or result.status not in {"ok", "empty"}:
             continue
         scope = context.scope_for(node.node_id)
         if scope.goal_id in reused:
@@ -112,7 +118,24 @@ def build_goal_business_evidence(
             raise ValueError("GOAL_BUSINESS_CATALOG_CHANGED")
         payload = result.typed_payload
         evidence_ids, citations = (), ()
-        if result.status == "ok":
+        if node.tool_name == ORDER_RANGE_CAPABILITY:
+            if type(payload) is not OrderRangeRecordsPayloadV1:
+                raise ValueError("ORDER_RANGE_PAYLOAD_MISSING")
+            payload = OrderRangeRecordsPayloadV1.model_validate(payload.model_dump(mode="json"))
+            item = access_factory.access_factory.catalog.resolve(access.query_id)
+            if (
+                payload.query != access.range_query
+                or payload.catalog_hash != access.catalog_hash
+                or payload.query_id != access.query_id
+                or item.row_filters
+                or item.role_fields
+                or result.limitation_codes != ORDER_RANGE_LIMITATIONS
+            ):
+                raise ValueError("ORDER_RANGE_EVIDENCE_BINDING_INVALID")
+            for row in payload.records:
+                if any(row.values.get(key) not in {None, "***"} for key in item.sensitive_fields):
+                    raise ValueError("ORDER_RANGE_FIELD_POLICY_MISMATCH")
+        elif result.status == "ok":
             if not isinstance(payload, BusinessRecordsPayload) or not payload.records:
                 raise ValueError("GOAL_BUSINESS_RECORDS_MISSING")
             item = access_factory.access_factory.catalog.resolve(access.query_id)
@@ -146,6 +169,7 @@ def build_goal_business_evidence(
                 or "result_truncated" in protected.warnings
             ):
                 raise ValueError("GOAL_BUSINESS_RESULT_POLICY_MISMATCH")
+        if payload is not None:
             evidence_ids = tuple(
                 "order-evidence:"
                 + canonical_sha256(
@@ -165,7 +189,11 @@ def build_goal_business_evidence(
             )
         access.revalidate()
         entries.append(
-            GoalBusinessEvidenceEntryV1(
+            (
+                GoalBusinessEvidenceEntryV2
+                if type(payload) is OrderRangeRecordsPayloadV1
+                else GoalBusinessEvidenceEntryV1
+            )(
                 ordinal=goal.ordinal,
                 goal_id=goal.goal_id,
                 requirement_id=goal.requirement_id,
@@ -184,7 +212,13 @@ def build_goal_business_evidence(
         )
     if not entries:
         raise ValueError("GOAL_BUSINESS_NO_ADMISSIBLE_RESULTS")
-    return GoalBusinessEvidenceBatchV1.build(
+    range_batch = any(type(entry) is GoalBusinessEvidenceEntryV2 for entry in entries)
+    if range_batch:
+        entries = [
+            GoalBusinessEvidenceEntryV2.model_validate(entry.model_dump(mode="json"))
+            for entry in entries
+        ]
+    return (GoalBusinessEvidenceBatchV2 if range_batch else GoalBusinessEvidenceBatchV1).build(
         request_id=grant.request_id,
         trace_id=grant.trace_id,
         actor_id=grant.actor_id,

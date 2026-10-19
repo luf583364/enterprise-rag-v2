@@ -107,6 +107,19 @@ describe("chat D5 delivery view", () => {
     vi.stubGlobal("crypto", { randomUUID: () => "00000000-0000-4000-8000-000000000001" });
   });
 
+  it.each(["failed", "refused", "partial", "ready"] as const)(
+    "keeps the AnswerView %s outcome when transport finishes", status => {
+      const store = useChatStore();
+      store.beginTurn("default", "question", { persist: false });
+      store.applyEvent({ type: "start", request_id: "request-1", session_id: "default", timestamp: "2026-07-27T00:00:00Z" });
+      store.applyEvent({ type: "answer_delta", content: "compatible text" });
+      store.applyEvent({ type: "answer_view", view_model: { ...answerView, status } });
+      store.applyEvent({ type: "done", request_id: "request-1", latency_ms: 4 });
+      expect(store.messages[1].status).toBe(["failed", "refused"].includes(status) ? "error" : "complete");
+      expect(store.messages[1].answerView?.status).toBe(status);
+    },
+  );
+
   it("renders the same AnswerView DOM from live SSE and hydrated v2 history", async () => {
     const live = useChatStore();
     live.beginTurn("default", "question", { persist: false });
@@ -155,6 +168,19 @@ describe("chat D5 delivery view", () => {
     expect(hydratedDom).not.toContain('class="message__duration"');
     expect(hydratedDom).toBe(liveDom.replace(/<button[^>]*class="message__processing"[\s\S]*?<\/button>/, "<!---->"));
   });
+
+  it.each(["refused", "failed", "partial", "ready"] as const)(
+    "restores the AnswerView %s outcome even when history records transport completion", async status => {
+      mocks.listMessages.mockResolvedValueOnce([{ message_id: "saved", role: "assistant", content: "compatible text",
+        delivery_status: "complete", citations: [], structured_result: { version: "message-structured-result.v2",
+          answer_view_model: { ...answerView, status } }, request_id: "request-1", created_at: "2026-07-27T00:00:00Z" }]);
+      const store = useChatStore();
+      store.selectSession("saved");
+      await vi.waitFor(() => expect(store.messages).toHaveLength(1));
+      expect(store.messages[0].status).toBe(["refused", "failed"].includes(status) ? "error" : "complete");
+      expect(store.messages[0].answerView?.status).toBe(status);
+    },
+  );
 
   it("persists message-structured-result.v2 on the compatibility writer path", async () => {
     mocks.streamChat.mockImplementation(async (_request, options) => {

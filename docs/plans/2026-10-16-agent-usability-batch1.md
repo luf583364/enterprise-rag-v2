@@ -57,3 +57,16 @@
 回退以本轮前 `before/` 快照作差异依据，逐块撤销本批增量；API 适配器另有 `before/business.ts` / `before/business.test.ts`。新 `messageRecovery.ts` 及测试在移除所有引用后可移除。工作区已有其它任务改动，不能用 `git restore` 或整文件覆盖回到 HEAD。回退后重跑本批测试；无配置/索引切换或后端迁移要撤销。pending bad-case 是审查记录，回退 UI 不自动删除它们。
 
 本批解决的是补条件入口不清楚、客户端错误状态投影和失败后不知道下一步的问题。待理解点：为什么用户输入中已有 RD 编号，客户端仍应展示服务端明确返回的“需要澄清”？编号只表示一个确定槽位，不表示其它执行条件/授权均已满足；前端必须消费服务器决定，不能再自行判成空结果。负责人尚未就这个判断给出本轮解释，下一次可沿 `runChatTurn` 的 route → capability/status 与三条测试核对，不阻塞交付。
+
+## 2026-10-17：进度动效与失败区精简
+
+负责人反馈上方进度行缺少思考动画，下方“返回输入框”冗余。本次只修改 `MessageBubble` / `ExecutionTaskProgress` 及相关测试，保留同日其它任务的布局、附件和空白页改动。
+
+- 根因已沿全部调用方核对：原球形动效只由 `isThinking` 分支显示，正文首帧出现后切换到没有动效的进度组件；无 task_progress 的兼容入口也有同样的展示缺口。现在两个入口都复用现有 20px ThinkingOrb，不新增依赖、动效引擎、SSE 或后台调用。当前页面每条活动请求仅显示一处动效，阶段仍来自现有事件。
+- 活动状态同时检查消息、进度终态与澄清状态。完成、失败、取消、等待补充和非活动历史不循环播放；保留整数秒计时。复用 ThinkingOrb 现有的减少动态效果、页面隐藏及离屏停播处理。进度步骤完成不表示答案已经核验。
+- “返回输入框”原本只聚焦输入框，不恢复任务、不重试、不自动发送。按负责人意见移除这个失败区按钮；安全失败说明、请求详情和真正澄清时的“补充条件”保留。
+- 验收使用合成 SSE 及真实 Vue/Canvas：检查正文首帧后的动效、无进度事件的兼容入口、画面随时间变化、减少动态效果时静止、终态停播、草稿不丢及不自动重试；桌面与手机截图保存在 `logs/chat-thinking-20261017/browser-results/`。截图里的主体核验失败仍属于后端结果，本次没有改写或绕过该拒绝。
+- 最新全量 Vitest：139 文件、984 项通过（`vitest-latest.log`）；vue-tsc / Vite 构建通过（`build-latest.log`）；目标 ESLint 零错误、无新增警告（MessageBubble 保留原有 116 项存量格式警告），diff 无空白错误。全量检查期间其它任务更新了 DialogueView 及测试，早先的占位文字断言失败在最新工作区复跑已通过，本轮未改这些文件。
+- 本次范围的六项浏览器验收全部通过，见 `browser-scope.log`。整份 chat.spec 最近一次运行结果为 18 passed、2 failed（`playwright.log`）；失败项是 `screenshots and pasted images remain on the user message after transcript reload` 和 `answer method stays independent and a single published model remains visible`。定向复核仍失败在查找内联“截图”按钮，见 `browser-latest.log`。截图入口对应的 Composer 正被其它任务修改，本轮未覆盖该生产代码或删除断言，整套浏览器门禁不能报告为全绿，也不能据此合并/发布。动效用例额外等待视口切换后的布局稳定，避免把侧栏过渡帧当作最终手机布局。
+
+验收日志、修改前五文件快照与增量回退依据位于 `logs/chat-thinking-20261017/`。共享 `e2e/chat.spec.ts` 原有未提交修改已保留，回退必须对照本轮快照逐块撤销，不能整文件覆盖。未提交、部署或重启真实服务；未执行后端全量及真实模型/资料查询。负责人尚未确认能独立判断动画生命周期；待理解点是“动画说明仍在处理，不能被当成真实推理内容或核验通过”。

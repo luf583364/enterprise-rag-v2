@@ -14,6 +14,7 @@ import {
   type ReportPreviewModel,
 } from "@/api/reportExport";
 import { useAuthStore } from "@/stores/auth";
+import { renderedAnswerText } from "@/utils/copyPlainText";
 import { resolveDeliveryBlockComponent } from "./blockRegistry";
 import { citationPresentation } from "./citationPresentation";
 import type { SourceCitation } from "@/utils/citationSources";
@@ -43,6 +44,8 @@ const props = withDefaults(
   },
 );
 const emit = defineEmits<{ action: [action: DeliveryActionV1]; openSource: [citation: SourceCitation] }>();
+const answerElement = ref<HTMLElement | null>(null);
+defineExpose({ copyText: () => renderedAnswerText(answerElement.value) });
 
 const orderedBlocks = computed(() => {
   const blocks = [...(props.viewModel?.blocks ?? [])].sort((left, right) => left.order - right.order);
@@ -199,6 +202,7 @@ async function waitForArtifact(
 
 <template>
   <section
+    ref="answerElement"
     class="answer-view"
     :class="{ 'is-document': isAttachmentDocument }"
     :aria-label="isAttachmentDocument ? '附件分析报告' : '结构化交付结果'"

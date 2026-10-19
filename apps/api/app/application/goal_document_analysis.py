@@ -13,6 +13,7 @@ from app.application.goal_analysis_handoff import verify_goal_exact_excerpt_clai
 from app.application.knowledge_semantic_analysis import (
     KnowledgeQuestionAnswerStrategy,
     KnowledgeSemanticEntailmentVerifier,
+    goal_analysis_call_scope,
     require_goal_candidate_binding,
 )
 from app.domain.agent_run.analysis import AnalysisBudget
@@ -40,6 +41,8 @@ from app.domain.agent_run.goal_analysis_result import (
     GoalAnalysisBatchV3,
     SubjectFactResultV1,
     fact_analysis_outcome,
+    ANSWER_INCOMPLETE_REASONS,
+    has_limited_answer,
 )
 
 
@@ -78,17 +81,28 @@ def analyze_goal_documents(
     subject_clarification_v1: bool = False,
     fact_partial_delivery_v1: bool = False,
     record_range_lookup_v1: bool = False,
+    quality_v1: bool = False,
+    document_synthesis_v1: bool = False,
+    check_active: Callable[[], None] | None = None,
 ) -> GoalAnalysisBatchV1 | GoalAnalysisBatchV2:
     """Produce verified per-Goal Claims without Delivery or a second orchestrator."""
     request = require_goal_analysis_request(request)
+    ready_entries = (
+        request.ready_entries if type(request) is GoalAnalysisRequestV2 else request.entries
+    )
+    if document_synthesis_v1 and not quality_v1:
+        raise ValueError("GOAL_DOCUMENT_SYNTHESIS_REQUIRES_QUALITY")
+    if (
+        document_synthesis_v1
+        and fact_partial_delivery_v1
+        and any(e.goal.output_intent in {"summary", "comparison"} for e in ready_entries)
+    ):
+        raise ValueError("GOAL_DOCUMENT_SYNTHESIS_REQUIRES_JOINT_ANALYSIS")
     if fact_partial_delivery_v1 and (
         not subject_clarification_v1
         or any(e.outcome != "ready" for e in request.status_batch.entries)
     ):
         raise ValueError("GOAL_FACT_PARTIAL_ADMISSION_NOT_READY")
-    ready_entries = (
-        request.ready_entries if type(request) is GoalAnalysisRequestV2 else request.entries
-    )
     terminal = (
         tuple(_failed_execution_entry(request, goal) for goal in request.terminal_goals)
         if type(request) is GoalAnalysisRequestV2
@@ -114,6 +128,11 @@ def analyze_goal_documents(
 
     results = []
     for entry, budget in zip(ready_entries, budgets, strict=True):
+        if quality_v1:
+            (check_active or _check_worker_active)()
+            if _elapsed_ms(started, monotonic_clock_ns) >= request.budget.max_duration_ms:
+                results.append(_budget_failed_entry(request, entry))
+                continue
         if entry.goal.goal_type == "business.order.lookup":
             results.append(
                 _analyze_record_rows(request, entry, budget)
@@ -128,7 +147,25 @@ def analyze_goal_documents(
                     elapsed_ms=0,
                 )
             )
-        elif fact_partial_delivery_v1 and entry.goal.subjects:
+        elif entry.goal.output_intent == "comparison" and not document_synthesis_v1:
+            results.append(
+                _terminal_entry(
+                    request,
+                    entry,
+                    budget,
+                    None,
+                    outcome="failed",
+                    reason_codes=("KNOWLEDGE_DOCUMENT_SYNTHESIS_DISABLED",),
+                    elapsed_ms=0,
+                )
+            )
+        elif (
+            fact_partial_delivery_v1
+            and entry.goal.subjects
+            and not (
+                document_synthesis_v1 and entry.goal.output_intent in {"summary", "comparison"}
+            )
+        ):
             results.append(
                 _analyze_subjects(
                     request,
@@ -137,6 +174,8 @@ def analyze_goal_documents(
                     strategy,
                     verifier,
                     monotonic_clock_ns=monotonic_clock_ns,
+                    quality_v1=quality_v1,
+                    check_active=check_active,
                 )
             )
         else:
@@ -148,7 +187,13 @@ def analyze_goal_documents(
                     strategy,
                     verifier,
                     subject_clarification_v1=subject_clarification_v1,
+                    document_synthesis=(
+                        document_synthesis_v1
+                        and entry.goal.output_intent in {"summary", "comparison"}
+                    ),
                     monotonic_clock_ns=monotonic_clock_ns,
+                    quality_v1=quality_v1,
+                    check_active=check_active,
                 )
             )
     return _batch(
@@ -256,7 +301,32 @@ def _analyze_record_rows(request, entry, budget):
     )
 
 
+def _check_worker_active():
+    import anyio
+
+    try:
+        anyio.from_thread.check_cancelled()
+    except RuntimeError:
+        # Synchronous/offline callers have no AnyIO host cancellation scope.
+        pass
+
+
 def _analyze_goal_entry(
+    request, entry, budget, strategy, verifier, *, quality_v1=False, check_active=None, **kwargs
+):
+    if not quality_v1:
+        return _analyze_goal_entry_impl(request, entry, budget, strategy, verifier, **kwargs)
+    with goal_analysis_call_scope(
+        budget,
+        clock=kwargs.get("monotonic_clock_ns", time.monotonic_ns),
+        check_active=check_active or _check_worker_active,
+    ):
+        return _analyze_goal_entry_impl(
+            request, entry, budget, strategy, verifier, quality_v1=True, **kwargs
+        )
+
+
+def _analyze_goal_entry_impl(
     request,
     entry,
     budget,
@@ -265,6 +335,8 @@ def _analyze_goal_entry(
     *,
     subject_clarification_v1=True,
     subject_id=None,
+    quality_v1=False,
+    document_synthesis=False,
     monotonic_clock_ns=time.monotonic_ns,
 ):
     results = []
@@ -274,6 +346,7 @@ def _analyze_goal_entry(
         entry.goal.requirement_id,
         budget=budget,
         **({"subject_id": subject_id} if subject_id is not None else {}),
+        **({"document_synthesis": True} if document_synthesis else {}),
     )
     require_goal_candidate_binding(
         candidates,
@@ -313,6 +386,7 @@ def _analyze_goal_entry(
             entry.goal.requirement_id,
             budget=budget,
             timeout_ms=max(1, budget.max_duration_ms - elapsed),
+            **({"document_synthesis": True} if document_synthesis else {}),
         )
     by_claim = dict(zip((claim.claim_id for claim in semantic_claims), decisions, strict=True))
     verified: list[VerifiedClaimV2] = []
@@ -338,6 +412,7 @@ def _analyze_goal_entry(
     reasons = tuple(dict.fromkeys(item.reason_code for item in rejected))
     if (
         subject_clarification_v1
+        and not document_synthesis
         and entry.goal.subjects
         and {
             s.subject_id
@@ -348,6 +423,24 @@ def _analyze_goal_entry(
     ):
         verified = []
         reasons = (*reasons, "KNOWLEDGE_SUBJECT_ANSWER_INCOMPLETE")
+    coverage_limitations = ()
+    if quality_v1 and verified:
+        coverage_reason = verifier.assess_goal_coverage(
+            request,
+            entry,
+            tuple(verified),
+            subject_id=subject_id,
+            **({"document_synthesis": True} if document_synthesis else {}),
+        )
+        if coverage_reason:
+            reasons = tuple(dict.fromkeys((*reasons, coverage_reason)))
+            if (
+                coverage_reason == "KNOWLEDGE_ANSWER_INCOMPLETE"
+                and entry.directive.completeness_policy == "allow_limited"
+            ):
+                coverage_limitations = (coverage_reason,)
+            else:
+                verified = []
     if verified:
         results.append(
             _result_entry(
@@ -359,7 +452,8 @@ def _analyze_goal_entry(
                 rejected_claims=tuple(rejected),
                 outcome="verified",
                 limitation_codes=(
-                    (("ANALYSIS_CANDIDATE_CLAIMS_REJECTED",) if rejected else ())
+                    coverage_limitations
+                    + (("ANALYSIS_CANDIDATE_CLAIMS_REJECTED",) if rejected else ())
                     + (
                         (DOCUMENT_CONTENT_DATE_UNREVIEWED,)
                         if any(
@@ -376,7 +470,11 @@ def _analyze_goal_entry(
         )
     else:
         failed = bool(reasons) and all(
-            reason in SEMANTIC_VERIFICATION_INCOMPLETE_REASONS for reason in reasons
+            reason in SEMANTIC_VERIFICATION_INCOMPLETE_REASONS
+            or reason in ANSWER_INCOMPLETE_REASONS
+            or reason
+            in {"KNOWLEDGE_ANSWER_COVERAGE_INVALID", "KNOWLEDGE_ANSWER_COVERAGE_SCOPE_MISMATCH"}
+            for reason in reasons
         )
         results.append(
             _result_entry(
@@ -395,7 +493,17 @@ def _analyze_goal_entry(
     return results[0]
 
 
-def _analyze_subjects(request, entry, budget, strategy, verifier, *, monotonic_clock_ns):
+def _analyze_subjects(
+    request,
+    entry,
+    budget,
+    strategy,
+    verifier,
+    *,
+    monotonic_clock_ns,
+    quality_v1=False,
+    check_active=None,
+):
     """Reuse the same proposal/verification path with disjoint subject budgets."""
     started = monotonic_clock_ns()
     try:
@@ -412,6 +520,8 @@ def _analyze_subjects(request, entry, budget, strategy, verifier, *, monotonic_c
             verifier,
             subject_id=subject.subject_id,
             monotonic_clock_ns=monotonic_clock_ns,
+            quality_v1=quality_v1,
+            check_active=check_active,
         )
         parts.append(part)
         # Only the explicit no-fact result is insufficiency. A rejected Claim,
@@ -619,6 +729,8 @@ def _batch(request, entries, *, elapsed_ms, fact_partial_delivery_v1=False) -> G
         if outcomes != {"verified"}
         else "verified"
     )
+    if outcome == "verified" and has_limited_answer(entries):
+        outcome = "partial"
     if fact_partial_delivery_v1:
         entries = tuple(
             GoalAnalysisResultV3.model_validate(item.model_dump(mode="json")) for item in entries

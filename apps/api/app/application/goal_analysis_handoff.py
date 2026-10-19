@@ -34,6 +34,10 @@ from app.domain.agent_run.goal_revision_analysis_request import (
     GoalAnalysisRequestV4,
     GoalDocumentEvidenceViewV4,
 )
+from app.domain.agent_run.goal_catalog_analysis_request import (
+    GoalAnalysisRequestV5,
+    GoalDocumentEvidenceViewV5,
+)
 
 
 def build_goal_analysis_request(
@@ -217,6 +221,27 @@ def build_goal_analysis_request_v4(
         request_type=GoalAnalysisRequestV4,
         view_type=GoalDocumentEvidenceViewV4,
         record_time_scopes=record_time_scopes,
+    )
+
+
+def build_goal_analysis_request_v5(
+    route: RoutePlanV3,
+    grant: AuthorizedScopeGrantV3,
+    status: GoalEvidenceStatusBatchV1,
+    view: GoalDocumentEvidenceViewV5,
+    budget: AnalysisBudget,
+    *,
+    handoff_at: datetime,
+) -> GoalAnalysisRequestV5:
+    return _build_goal_analysis_request_v3(
+        route,
+        grant,
+        status,
+        view,
+        budget,
+        handoff_at=handoff_at,
+        request_type=GoalAnalysisRequestV5,
+        view_type=GoalDocumentEvidenceViewV5,
     )
 
 

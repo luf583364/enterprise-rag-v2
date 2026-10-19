@@ -12,6 +12,39 @@ from app.domain.context.working_memory import WorkingMemorySelection
 from app.schemas.chat import ChatRequest, ChatTurn
 
 
+@pytest.mark.parametrize("pronoun", ["他", "她", "它", "他们", "她们", "它们"])
+def test_repeated_pronoun_wording_is_not_a_named_entity_from_an_old_topic(pronoun):
+    from app.domain.context.working_memory import select_working_memory
+
+    query = f"{pronoun}还有什么特点？"
+    old = [
+        ChatTurn(role="user", content=query),
+        ChatTurn(role="assistant", content="样本甲的特点。"),
+    ]
+    latest = [
+        ChatTurn(role="user", content="介绍样本乙"),
+        ChatTurn(role="assistant", content="样本乙的介绍。"),
+    ]
+    selection = select_working_memory(query, old + latest)
+    assert selection.selected_turns == latest
+
+
+def test_explicit_company_reference_still_selects_its_named_round():
+    from app.domain.context.working_memory import select_working_memory
+
+    company = [
+        ChatTurn(role="user", content="东华能源的主营业务"),
+        ChatTurn(role="assistant", content="企业业务介绍。"),
+    ]
+    latest = [
+        ChatTurn(role="user", content="介绍样本作品"),
+        ChatTurn(role="assistant", content="文学作品介绍。"),
+    ]
+    assert (
+        select_working_memory("东华能源还有什么产品？", company + latest).selected_turns == company
+    )
+
+
 def _settings(mode: str) -> SimpleNamespace:
     return SimpleNamespace(
         flags=SimpleNamespace(

@@ -10,7 +10,7 @@ export interface ActionMenuItem {
   danger?: boolean;
 }
 
-defineProps<{ items: readonly ActionMenuItem[]; label?: string; iconOnly?: boolean }>();
+const props = defineProps<{ items: readonly ActionMenuItem[]; label?: string; iconOnly?: boolean; align?: "start" | "end" }>();
 const emit = defineEmits<{ select: [id: string] }>();
 const root = ref<HTMLElement | null>(null);
 const trigger = ref<HTMLButtonElement | null>(null);
@@ -31,9 +31,10 @@ async function openMenu(last = false): Promise<void> {
   const menu = panel.value.getBoundingClientRect();
   const top = anchor.bottom + menu.height + 6 > window.innerHeight - 12
     ? anchor.top - menu.height - 6 : anchor.bottom + 6;
+  const left = props.align === "start" ? anchor.left : anchor.right - menu.width;
   panelPosition.value = {
     top: `${Math.max(12, Math.min(top, window.innerHeight - menu.height - 12))}px`,
-    left: `${Math.max(12, Math.min(anchor.right - menu.width, window.innerWidth - menu.width - 12))}px`,
+    left: `${Math.max(12, Math.min(left, window.innerWidth - menu.width - 12))}px`,
   };
   const items = panel.value.querySelectorAll<HTMLButtonElement>('button:not(:disabled)');
   items[last ? items.length - 1 : 0]?.focus();

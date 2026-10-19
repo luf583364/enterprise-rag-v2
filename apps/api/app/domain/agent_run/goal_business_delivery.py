@@ -8,7 +8,10 @@ from pydantic import Field, model_validator
 from app.domain.agent_run.goal_business_analysis import (
     GoalBusinessAnalysisBatchV1,
     GoalBusinessAnalysisEntryV1,
+    GoalBusinessAnalysisBatchV2,
 )
+from app.domain.agent_run.execution_result import OrderRangeRecordsPayloadV1
+from app.domain.db.order_range_query import FIELD_LABELS
 from app.domain.agent_run.goal_catalog_delivery import _safe_markdown
 from app.domain.evidence.citation_mapper import CitationProjection
 from app.domain.query_routing.hashing import canonical_sha256
@@ -24,7 +27,45 @@ def render_goal_business_entry(
         item.citation_id: index for index, item in enumerate(entry.citations, start=1)
     }
     lines = [f"### {entry.ordinal}. {_safe_markdown(entry.standalone_query)}"]
-    if entry.outcome == "empty":
+    if isinstance(entry.payload, OrderRangeRecordsPayloadV1):
+        payload = entry.payload
+        citations = dict(
+            zip((row.record_id for row in payload.records), entry.citations, strict=True)
+        )
+        if not payload.headers.records:
+            lines.append("- 本次授权产品及订单日期范围内未返回记录。")
+        for header in payload.headers.records:
+            lines.append(f"#### 订单 {_safe_markdown(str(header.values['order_id']))}")
+            for key, value in header.values.items():
+                if key != "order_id":
+                    lines.append(
+                        f"- {FIELD_LABELS.get(key, key)}：{_safe_markdown(str(value)) if value is not None else '未提供'}"
+                    )
+            lines.append(f"- 订单来源：【{numbers[citations[header.record_id].citation_id]}】")
+            columns = tuple(
+                key for key in payload.items.columns if key not in {"item_id", "order_id"}
+            )
+            lines += [
+                "| " + " | ".join(FIELD_LABELS.get(key, key) for key in columns) + " | 来源 |",
+                "| " + " | ".join("---" for _ in columns) + " | --- |",
+            ]
+            for row in payload.items.records:
+                if row.values["order_id"] != header.values["order_id"]:
+                    continue
+                cells = [
+                    _safe_markdown(str(row.values[key]))
+                    if row.values[key] is not None
+                    else "未提供"
+                    for key in columns
+                ]
+                lines.append(
+                    "| "
+                    + " | ".join(cells)
+                    + f" | 【{numbers[citations[row.record_id].citation_id]}】 |"
+                )
+        lines.append("- 订单总额包含该订单其它商品，并非所选产品金额；未按商品明细重复累计。")
+        lines.append("- 销售数量单位及金额币种尚未确认。")
+    elif entry.outcome == "empty":
         lines.append("- 本次授权查询未返回订单记录。")
     else:
         lines += [
@@ -41,10 +82,20 @@ def render_goal_business_entry(
                 for column in entry.payload.columns
             ]
             lines.append("| " + " | ".join(cells) + f" | 【{numbers[citation.citation_id]}】 |")
+    if entry.payload is not None and entry.payload.missing_fields:
+        fields = "、".join(
+            _safe_markdown(
+                FIELD_LABELS.get(field, field)
+                if isinstance(entry.payload, OrderRangeRecordsPayloadV1)
+                else field
+            )
+            for field in entry.payload.missing_fields
+        )
+        lines.append(f"- 本次查询结果缺少所需字段：{fields}。未提供这些字段的值。")
     if "DB_RECORD_SOURCE_TIMESTAMP_UNKNOWN" in entry.limitation_codes:
         lines.append("- 数据源未提供更新时间，无法确认记录更新时间。")
     if "RESULT_TRUNCATED" in entry.limitation_codes:
-        lines.append("- 查询结果受批准的行数上限限制。")
+        lines.append("- 查询结果受批准的行数上限限制，不代表全部记录，不能据此计算全量汇总。")
     return "\n".join(lines)
 
 
@@ -102,10 +153,19 @@ class GoalBusinessDeliveryProjectionV1(ContractModel):
         return self
 
 
+class GoalBusinessDeliveryProjectionV2(GoalBusinessDeliveryProjectionV1):
+    schema_version: Literal["goal-business-delivery-projection.v2"] = (
+        "goal-business-delivery-projection.v2"
+    )
+    analysis: GoalBusinessAnalysisBatchV2
+
+
 def project_goal_business(
     analysis: GoalBusinessAnalysisBatchV1, grant: AuthorizedScopeGrantV3, *, projected_at: datetime
 ):
-    analysis = GoalBusinessAnalysisBatchV1.model_validate(analysis.model_dump(mode="json"))
+    if type(analysis) not in {GoalBusinessAnalysisBatchV1, GoalBusinessAnalysisBatchV2}:
+        raise ValueError("GOAL_BUSINESS_ANALYSIS_VERSION_UNSUPPORTED")
+    analysis = type(analysis).model_validate(analysis.model_dump(mode="json"))
     grant = AuthorizedScopeGrantV3.model_validate(grant.model_dump(mode="json"))
     if (
         analysis.request_id != grant.request_id
@@ -113,7 +173,12 @@ def project_goal_business(
         or analysis.grant_hash != grant.grant_hash
     ):
         raise ValueError("GOAL_BUSINESS_DELIVERY_LINEAGE_MISMATCH")
-    return GoalBusinessDeliveryProjectionV1.build(
+    projection_type = (
+        GoalBusinessDeliveryProjectionV2
+        if type(analysis) is GoalBusinessAnalysisBatchV2
+        else GoalBusinessDeliveryProjectionV1
+    )
+    return projection_type.build(
         request_id=grant.request_id,
         actor_id=grant.actor_id,
         grant_ref=grant.to_route_ref_v3(),

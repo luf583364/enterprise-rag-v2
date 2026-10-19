@@ -11,11 +11,27 @@ from app.domain.knowledge_base.snapshots import (
     KnowledgeBaseSnapshotRef,
 )
 from app.domain.query_routing.hashing import canonical_json, canonical_sha256
-from app.domain.query_routing.query_envelope import ContractModel
+from app.domain.query_routing.query_envelope import ContractModel, NonEmptyStr
 
 KNOWLEDGE_FULLTEXT_CAPABILITY = "knowledge_document_full_text"
 KNOWLEDGE_FULLTEXT_OUTPUT = "kb_document_full_text.v1"
 MAX_KNOWLEDGE_FULLTEXT_PAYLOAD_BYTES = 2 * 1024 * 1024
+KNOWLEDGE_FULLTEXT_SOURCE_FAILURES = frozenset(
+    {
+        "KNOWLEDGE_FULLTEXT_PARSER_COMPLETENESS_UNAVAILABLE",
+        "KNOWLEDGE_FULLTEXT_NEEDS_OCR",
+        "KNOWLEDGE_FULLTEXT_ENCRYPTED",
+        "KNOWLEDGE_FULLTEXT_PARSE_FAILED",
+        "KNOWLEDGE_FULLTEXT_DOCUMENT_STRUCTURE_UNSUPPORTED",
+        "KNOWLEDGE_FULLTEXT_DOCUMENT_INCOMPLETE",
+        "KNOWLEDGE_FULLTEXT_STRUCTURE_LIMIT",
+        "KNOWLEDGE_FULLTEXT_BYTE_LIMIT",
+        "KNOWLEDGE_FULLTEXT_CHAR_LIMIT",
+        "KNOWLEDGE_FULLTEXT_SOURCE_EMPTY",
+        "KNOWLEDGE_FULLTEXT_ENCODING_UNSUPPORTED",
+        "KNOWLEDGE_FULLTEXT_PAYLOAD_LIMIT",
+    }
+)
 
 
 class KnowledgeRevisionTextChunkV1(ContractModel):
@@ -68,9 +84,49 @@ class KnowledgeRevisionFullTextV1(ContractModel):
         return self
 
 
+class RevisionSourceLocationV1(ContractModel):
+    unit_index: int = Field(ge=1, le=1000)
+    source_span: NonEmptyStr
+    page: int | None = Field(default=None, ge=1)
+    table_id: NonEmptyStr | None = None
+
+
+class KnowledgeRevisionTextChunkV2(KnowledgeRevisionTextChunkV1):
+    location: RevisionSourceLocationV1
+
+
+class KnowledgeRevisionFullTextV2(KnowledgeRevisionFullTextV1):
+    schema_version: Literal["kb-revision-document.v2"] = "kb-revision-document.v2"
+    parser_name: Literal["pymupdf-complete-text", "python-docx-complete-text"]
+    parser_version: NonEmptyStr
+    unit_count: int = Field(ge=1, le=1000)
+    chunks: tuple[KnowledgeRevisionTextChunkV2, ...] = Field(min_length=1, max_length=100)
+
+    @model_validator(mode="after")
+    def _source_units_are_complete(self):
+        indexes = tuple(part.location.unit_index for part in self.chunks)
+        if (
+            tuple(sorted(set(indexes))) != tuple(range(1, self.unit_count + 1))
+            or indexes != tuple(sorted(indexes))
+            or any(
+                len({part.location for part in self.chunks if part.location.unit_index == index})
+                != 1
+                for index in set(indexes)
+            )
+            or self.parser_name == "pymupdf-complete-text"
+            and any(part.location.page is None for part in self.chunks)
+            or self.parser_name == "python-docx-complete-text"
+            and any(part.location.page is not None for part in self.chunks)
+        ):
+            raise ValueError("full-text source unit coverage mismatch")
+        return self
+
+
 class KnowledgeRevisionFullTextPayloadV1(ContractModel):
     payload_kind: Literal["kb_document_full_text.v1"] = KNOWLEDGE_FULLTEXT_OUTPUT
-    documents: tuple[KnowledgeRevisionFullTextV1, ...] = Field(min_length=1, max_length=16)
+    documents: tuple[KnowledgeRevisionFullTextV1 | KnowledgeRevisionFullTextV2, ...] = Field(
+        min_length=1, max_length=16
+    )
 
     @model_validator(mode="after")
     def _closed(self):

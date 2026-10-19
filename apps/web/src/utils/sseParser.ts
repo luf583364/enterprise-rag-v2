@@ -224,6 +224,7 @@ const V1_CITATION_SOURCE_TYPES = new Set([
 ]);
 
 const LEGACY_CITATION_SOURCE_TYPES = new Set(["table_fact", "chunk", "db_row", "public_web"]);
+// Full-revision PDF/DOCX locators stay opaque; preserve page/table_id/source_span as received.
 
 function invalidPublicWebCitation(citation: Record<string, unknown>): boolean {
   return (

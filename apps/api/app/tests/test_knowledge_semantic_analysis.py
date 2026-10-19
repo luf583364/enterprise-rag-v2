@@ -56,7 +56,10 @@ from app.tests.test_route_plan_fixtures import _env, _packet as context_packet
 
 
 def knowledge_input(
-    *texts: str, query="普通员工出差住宿标准是多少？", extra_envelopes=()
+    *texts: str,
+    query="普通员工出差住宿标准是多少？",
+    extra_envelopes=(),
+    file_name=None,
 ) -> AnalysisInputV1:
     payload = DocumentExcerptsPayload(
         excerpts=tuple(
@@ -66,6 +69,7 @@ def knowledge_input(
                 text=text,
                 knowledge_base_id="policy",
                 file_id=f"policy-{i}",
+                file_name=file_name,
                 page=1,
             )
             for i, text in enumerate(texts or ("普通员工境内出差住宿标准为每晚300元。",))
@@ -665,6 +669,68 @@ def test_invented_number_rejected_before_model_verification():
         verification.rejected_claims[0].reason_code == "KNOWLEDGE_SEMANTIC_NUMBER_NOT_IN_EVIDENCE"
     )
     assert len(completion.requests) == 1
+
+
+@pytest.mark.parametrize("batched", [False, True])
+@pytest.mark.parametrize(
+    "text,valid",
+    [
+        ("《20251222宣传页.docx》记载住宿标准为300元。", True),
+        ("20251222宣传页.docx记载住宿标准为300元。", True),
+        ("《20251222宣传页.docx》记载住宿标准为900元。", False),
+        ("《20251222宣传页.docx》于2025年生效。", False),
+        ("《20261222宣传页.docx》记载住宿标准为300元。", False),
+    ],
+)
+def test_source_title_numbers_are_metadata_but_body_numbers_still_require_support(
+    batched, text, valid
+):
+    value = knowledge_input(file_name="20251222宣传页.docx")
+    completion = Completion(answer(value, text))
+    candidates = KnowledgeQuestionAnswerStrategy(completion).propose(value)
+    claim = candidates.claims[0]
+    completion.outputs.append(
+        json.dumps(
+            {
+                "decisions": [
+                    {
+                        "claim_id": claim.claim_id,
+                        "outcome": "supported",
+                        "relevance": "answers_question",
+                        "evidence_ids": list(claim.evidence_ids),
+                    }
+                ]
+            }
+            if batched
+            else {
+                "outcome": "supported",
+                "relevance": "answers_question",
+                "evidence_ids": list(claim.evidence_ids),
+            },
+        )
+    )
+    verifier = KnowledgeSemanticEntailmentVerifier(completion).for_analysis(value)
+    decision = (
+        verifier.verify_many((claim,), value.evidence)[0]
+        if batched
+        else verifier.verify(claim, value.evidence)
+    )
+    assert (decision.outcome == "supported") == valid
+    if not valid:
+        assert decision.reason_code == "KNOWLEDGE_SEMANTIC_NUMBER_NOT_IN_EVIDENCE"
+        assert len(completion.requests) == 1
+
+
+def test_unquoted_number_is_never_exempted_by_a_numeric_source_title():
+    value = knowledge_input(file_name="900")
+    completion = Completion(answer(value, "住宿标准为900元。"))
+    claim = KnowledgeQuestionAnswerStrategy(completion).propose(value).claims[0]
+    decision = (
+        KnowledgeSemanticEntailmentVerifier(completion)
+        .for_analysis(value)
+        .verify(claim, value.evidence)
+    )
+    assert decision.reason_code == "KNOWLEDGE_SEMANTIC_NUMBER_NOT_IN_EVIDENCE"
 
 
 def test_conflicting_uncited_evidence_reaches_independent_verifier():

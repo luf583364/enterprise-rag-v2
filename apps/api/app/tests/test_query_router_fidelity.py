@@ -153,6 +153,27 @@ def test_pass_through_allows_outer_whitespace_but_no_semantic_change():
     assert parse_query_plan(json.dumps(invalid), original=original) is None
 
 
+@pytest.mark.parametrize("pronoun", ["他", "她", "他们", "她们", "它", "它们"])
+def test_person_and_object_pronouns_allow_subject_resolution_without_losing_the_request(pronoun):
+    original = f"{pronoun}还有什么代表作？"
+    effective = "样本作者还有什么代表作？"
+    assert parse_query_plan(json.dumps(_candidate(original, effective)), original=original)
+    assert (
+        parse_query_plan(
+            json.dumps(_candidate(original, "样本作者是什么职业？")), original=original
+        )
+        is None
+    )
+
+
+@pytest.mark.parametrize("query", ["他还有什么代表作？", "她有哪些作品？"])
+def test_unresolved_person_reference_is_not_treated_as_a_complete_new_question(query):
+    plan = ConversationQueryAgent(SimpleNamespace(plan=lambda *args: None)).plan(
+        query, _history("介绍样本作者"), _history("介绍样本作者")
+    )
+    assert plan.action == "clarify"
+
+
 @pytest.mark.parametrize(
     "original,effective",
     [

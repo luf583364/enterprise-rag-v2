@@ -39,7 +39,9 @@ from app.tests.test_route_plan_cutover import (
 )
 
 
-def _setup(tmp_path, monkeypatch, query, source_text, *, transient=False, persistent=False):
+def _setup(
+    tmp_path, monkeypatch, query, source_text, *, transient=False, persistent=False, adaptive=False
+):
     import app.application.chat_service as chat
 
     registry = GoalRegistry(
@@ -129,12 +131,23 @@ def _setup(tmp_path, monkeypatch, query, source_text, *, transient=False, persis
 
     monkeypatch.setattr(runtime_fixtures, "_Retrieval", Retrieval)
     handoff, _, retrieval, tool = runtime_fixtures._handoff_runtime(tmp_path)
+    if adaptive:
+        from app.application.goal_knowledge_search_tool import GoalKnowledgeSearchTool
+
+        tool = GoalKnowledgeSearchTool(
+            tool._tool,
+            snapshots=tool._snapshots,
+            registry=tool._registry,
+            clock=tool._clock,
+            adaptive_recovery_enabled=True,
+        )
     runtime = CurrentOrchestrationRuntime(
         PlanExecutor(
             (),
             goal_tools=(tool,),
             goal_execution_enabled=True,
             goal_feedback_enabled=True,
+            goal_adaptive_recovery_enabled=adaptive,
             clock=lambda: NOW + timedelta(seconds=1),
         ),
         clock=lambda: NOW + timedelta(seconds=1),
@@ -202,7 +215,7 @@ class _Completion:
         )
 
 
-def _chat(handoff, runtime, completion):
+def _chat(handoff, runtime, completion, **kwargs):
     return _collect(
         ChatRequest(message=handoff.envelope.query_input.raw_query),
         query_envelope=handoff.envelope,
@@ -220,6 +233,7 @@ def _chat(handoff, runtime, completion):
         ),
         answer_service=_ForbiddenTool(),
         db_service=_ForbiddenTool(),
+        **kwargs,
     )
 
 
@@ -277,7 +291,7 @@ async def test_recovery_revalidates_current_access_before_a_second_read(
     from app.domain.retrieval.snapshot_validation import SnapshotEvidenceMismatch
 
     handoff, runtime, retrieval = _setup(
-        tmp_path, monkeypatch, "介绍一下样本材料公司", "合成资料", transient=True
+        tmp_path, monkeypatch, "介绍一下样本材料公司", "合成资料", transient=True, adaptive=True
     )
     original = retrieval.revalidate_snapshot_access
 

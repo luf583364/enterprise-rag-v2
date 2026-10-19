@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import re
 import hashlib
+import logging
 from collections.abc import Callable
 from datetime import date
 from typing import Literal, Protocol
@@ -13,6 +14,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 from app.domain.agent_run.models import ContextPacket
 from app.domain.agent_run.understanding import (
     MultiGoalUnderstandingError,
+    GoalUnderstandingCandidateV2,
     RequirementSpanV1,
     SubjectMentionV1,
     UnderstandingCandidate,
@@ -291,6 +293,10 @@ def _match_document_subject(
         or effective_query[span.start : span.end] != subject.label
         or hashlib.sha256(subject.label.encode("utf-8")).hexdigest() != span.text_sha256
     ):
+        logging.getLogger(__name__).info(
+            "document subject match unavailable reason=SPAN_MISMATCH span_present=%s",
+            span is not None,
+        )
         return None
     matching = [item for item in identities if item.display_name == subject.label]
     live: list[AuthorizedDocumentIdentityV1] = []
@@ -302,6 +308,11 @@ def _match_document_subject(
         if available:
             live.append(identity)
     if len(live) != 1:
+        logging.getLogger(__name__).info(
+            "document subject match unavailable reason=TITLE_IDENTITY_UNRESOLVED title_matches=%d available_matches=%d",
+            len(matching),
+            len(live),
+        )
         return None
     identity = live[0]
     return GoalDocumentSubjectBindingV1(
@@ -503,6 +514,38 @@ _VERSION_SIGNAL_RE = re.compile(
     r"(?:最新|新版|旧版|两版|新旧版|历史版本?|修订版|(?:19|20)\d{2}\s*年?\s*版|"
     r"第[一二三四五六七八九十\d]+版|版本(?:号)?)"
 )
+
+
+def _document_condition_text(goal: GoalUnderstandingCandidateV2, query: str) -> str:
+    """Named source text is not a business condition; verify its span before masking."""
+    requirement = goal.requirement_span
+    text = query[requirement.start : requirement.end]
+    if goal.goal_type != "knowledge.question_answer" or goal.output_intent not in {
+        "summary",
+        "comparison",
+    }:
+        return text
+    characters = list(text)
+    for subject in goal.subject_mentions:
+        span = subject.span
+        if span is None:
+            continue
+        if (
+            not requirement.start <= span.start < span.end <= requirement.end
+            or query[span.start : span.end] != subject.label
+            or hashlib.sha256(subject.label.encode("utf-8")).hexdigest() != span.text_sha256
+        ):
+            raise MultiGoalUnderstandingError("REQUIREMENT_SPAN_MISMATCH")
+        if any(
+            constraint.span is not None
+            and constraint.span.start < span.end
+            and span.start < constraint.span.end
+            for constraint in goal.per_goal_constraints
+        ):
+            continue  # A named source cannot erase an explicit semantic condition.
+        start, end = span.start - requirement.start, span.end - requirement.start
+        characters[start:end] = " " * (end - start)
+    return "".join(characters)
 
 
 class DeterministicResolver:
@@ -731,13 +774,14 @@ class DeterministicResolver:
             definition = goal_registry.require(goal.goal_type)
             span = goal.requirement_span
             original = packet.effective_query[span.start : span.end]
+            condition_text = _document_condition_text(goal, packet.effective_query)
 
             missing: list[str] = []
             conflicts: list[str] = []
             slot_refs: list[str] = []
             entity_refs = tuple(self._entity_registry.resolve([original]))
-            slots = extract_slots(original)
-            identifiers = extract_order_identifiers(original)
+            slots = extract_slots(condition_text)
+            identifiers = extract_order_identifiers(condition_text)
             identifier = (
                 slots.order_number or slots.express_no or slots.brand_number or slots.driver_name
             )
@@ -771,7 +815,7 @@ class DeterministicResolver:
                     conflicts.append("BUSINESS_IDENTIFIER_CANDIDATE_OVERRIDDEN")
 
             time = resolve_time_expression(
-                mask_order_identifiers(original),
+                mask_order_identifiers(condition_text),
                 reference_date=self._reference_date,
                 compact_same_year_ranges=self._compact_date_range_enabled,
                 relative_periods=self._relative_time_enabled,
@@ -813,11 +857,15 @@ class DeterministicResolver:
                         f"{effective_time.start.isoformat()}:{effective_time.end.isoformat()}",
                     )
                 )
-            if time.comparison_time_range is not None or "同比" in original or "环比" in original:
+            if (
+                time.comparison_time_range is not None
+                or "同比" in condition_text
+                or "环比" in condition_text
+            ):
                 slot_refs.append(_slot_ref("comparison_basis", original))
 
             version_intent = None
-            if _VERSION_SIGNAL_RE.search(original) or any(
+            if _VERSION_SIGNAL_RE.search(condition_text) or any(
                 item.kind == "version" for item in goal.per_goal_constraints
             ):
                 # Catalog-backed effective-version selection belongs to a later

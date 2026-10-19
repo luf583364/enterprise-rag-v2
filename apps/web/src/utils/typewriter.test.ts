@@ -41,6 +41,14 @@ describe("createTypewriter", () => {
     expect(revealed.join("")).toBe("abcdef");
   });
 
+  it("keeps emoji intact at the reveal boundary", () => {
+    const chunks: string[] = [];
+    const writer = createTypewriter(chunk => chunks.push(chunk), { charsPerTick: 1 });
+    writer.push("😀中文");
+    vi.runAllTimers();
+    expect(chunks).toEqual(["😀", "中", "文"]);
+  });
+
   it("drain() preserves the configured reveal pace until the buffer is empty", async () => {
     const revealed: string[] = [];
     const typewriter = createTypewriter((text) => revealed.push(text), {

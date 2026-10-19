@@ -84,7 +84,7 @@ approved before the store can be treated as a long-lived upload archive.
 
 ## Message image presentation (2026-10-16)
 
-Desktop screenshot and PNG/JPEG paste are input methods for the existing upload
+Uploaded screenshots and PNG/JPEG paste are input methods for the existing upload
 capability; they do not bypass parsing, network grants, or actor/session checks.
 The composer shows a local thumbnail. Sending stores only this association in
 the **user message** using the existing `message-structured-result.v1` envelope:
@@ -109,10 +109,7 @@ requests are cleared on identity/session change and component destruction.
 This is a frontend/session-persistence completion of existing attachment
 behavior, with no new runtime executor, SSE field, database column or flag.
 
-Browser capture uses [getDisplayMedia](https://developer.mozilla.org/en-US/docs/Web/API/MediaDevices/getDisplayMedia)
-only after a button click, takes one PNG frame and stops all tracks. The desktop
-shell exposes a main-frame/origin-bound, one-shot source picker through its
-preload; selecting no source returns no bytes. It retains the existing blanket
-denial of generic media permissions. The native boundary uses Electron's
-[desktopCapturer](https://www.electronjs.org/docs/latest/api/desktop-capturer)
-and existing Menu pattern; it exposes no filesystem or arbitrary IPC methods.
+As of 2026-10-17, the composer has no screen-capture button. Users take screenshots
+with their system tools, then paste, drop, or upload them. Sent thumbnails appear
+above the user text and open a larger preview. The desktop shell's existing
+capture bridge is not invoked by this UI; its permission restrictions remain intact.

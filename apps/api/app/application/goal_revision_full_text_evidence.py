@@ -46,6 +46,7 @@ def build_goal_revision_full_text_evidence(
     *,
     policy: EvidenceAdmissionPolicy | None = None,
     clock: Callable[[], datetime] | None = None,
+    undated_content_enabled: bool = False,
 ) -> GoalRevisionFullTextEvidenceBatchV1:
     grant, route = handoff.grant, handoff.route
     if outcome.batch is None or outcome.compilation is None:
@@ -121,4 +122,5 @@ def build_goal_revision_full_text_evidence(
         subject_bindings=tuple(bindings),
         policy=policy,
         assessed_at=assessed_at,
+        undated_content_enabled=undated_content_enabled,
     )

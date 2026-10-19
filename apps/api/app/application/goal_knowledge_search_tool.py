@@ -10,7 +10,10 @@ from app.application.agent_tools import KnowledgeSearchTool
 from app.application.authorized_knowledge_base_snapshot_service import (
     AuthorizedKnowledgeBaseSnapshotService,
 )
-from app.application.authorized_scope_service import GoalDocumentAuthorizationDecisionV2
+from app.application.authorized_scope_service import (
+    GoalDocumentAuthorizationDecisionV2,
+    require_document_scope_derivation,
+)
 from app.application.execution_control_context import ExecutionScopeViolation
 from app.application.knowledge_base_access_guard import KnowledgeBaseRealtimeAccessDenied
 from app.application.knowledge_base_evidence_membership import KnowledgeBaseEvidenceMembershipDenied
@@ -69,11 +72,22 @@ class GoalKnowledgeSearchTool:
         clock: Callable[[], datetime] | None = None,
         topic_review_reader: CatalogTopicReviewReader | None = None,
         record_range_lookup_enabled: bool = False,
+        adaptive_recovery_enabled: bool = False,
+        result_binding_enabled: bool = False,
     ):
         self._tool, self._snapshots, self._registry = tool, snapshots, registry
         self._topic_review_reader = topic_review_reader
         self._clock = clock or (lambda: datetime.now(UTC))
         self._record_range_lookup_enabled = record_range_lookup_enabled
+        self.supports_serial_recovery = (
+            adaptive_recovery_enabled and self.capability_id == "knowledge_search"
+        )
+        self.supports_goal_dependencies = (
+            result_binding_enabled and self.capability_id == "knowledge_search"
+        )
+        self.dependency_input_types = (
+            ("document_catalog.v1",) if self.supports_goal_dependencies else ()
+        )
         self._record_nodes: set[str] = set()
         self._scopes: dict[str, GoalKnowledgeScopeV1] = {}
         self._periods: dict[str, tuple[date | None, date | None]] = {}
@@ -91,6 +105,8 @@ class GoalKnowledgeSearchTool:
             clock=self._clock,
             topic_review_reader=self._topic_review_reader,
             record_range_lookup_enabled=self._record_range_lookup_enabled,
+            adaptive_recovery_enabled=self.supports_serial_recovery,
+            result_binding_enabled=self.supports_goal_dependencies,
         )
         versions = await anyio.to_thread.run_sync(lambda: bound._bind(context, handoff))
         return GoalToolBinding(
@@ -155,6 +171,13 @@ class GoalKnowledgeSearchTool:
             version = source_binding_version(registry)
         if version != grant.source_binding_version:
             raise ExecutionScopeViolation("GOAL_SOURCE_BINDING_CHANGED")
+        if grant.document_scope_derivation is not None:
+            if handoff.document_decision is None or handoff.document_decision.grant != grant:
+                raise ExecutionScopeViolation("GOAL_DOCUMENT_DERIVATION_INVALID")
+            try:
+                require_document_scope_derivation(handoff.document_decision)
+            except ValueError as exc:
+                raise ExecutionScopeViolation("GOAL_DOCUMENT_DERIVATION_INVALID") from exc
         capture = self._snapshots.capture(
             request_id=grant.request_id,
             trace_id=grant.trace_id,
@@ -170,6 +193,28 @@ class GoalKnowledgeSearchTool:
             ),
         )
         result = {}
+        if (derivation := grant.document_scope_derivation) is not None:
+            try:
+                derivation.require_current(
+                    grant, capture.snapshot, capture.document_identities, at=self._clock()
+                )
+                current_sources = {
+                    source.source_id: source for source in registry.enabled_sources("knowledge")
+                }
+                for pair in derivation.pairs:
+                    source = current_sources.get(pair.source_id)
+                    if (
+                        source is None
+                        or pair.identity.kb_id not in source.knowledge_base_ids
+                        or "knowledge_text_search" not in source.capability_ids()
+                        or (
+                            source.document_ids
+                            and pair.identity.document_id not in source.document_ids
+                        )
+                    ):
+                        raise ValueError("document source pair changed")
+            except ValueError as exc:
+                raise ExecutionScopeViolation("GOAL_DOCUMENT_DERIVATION_INVALID") from exc
         multi_document = isinstance(handoff.document_decision, GoalDocumentAuthorizationDecisionV2)
         proofs = (
             {item.goal_id: item.binding for item in handoff.document_decision.document_bindings}
@@ -278,7 +323,7 @@ class GoalKnowledgeSearchTool:
             # Current authorization is read even when a completed result will be reused.
             self._tool.revalidate_scope(narrow)
             self._scopes[node.node_id] = narrow
-            if self.output_type == "document_catalog.v1":
+            if self.output_type == "document_catalog.v1" or self.supports_goal_dependencies:
                 source_docs = {source.kb_id: source.document_ids for source in sources}
                 catalog = tuple(
                     sorted(
@@ -294,7 +339,7 @@ class GoalKnowledgeSearchTool:
                         key=lambda item: (item.kb_id, item.document_id),
                     )
                 )
-                if len(catalog) > 1_000:
+                if self.output_type == "document_catalog.v1" and len(catalog) > 1_000:
                     raise ExecutionScopeViolation("GOAL_DOCUMENT_CATALOG_TOO_LARGE")
                 self._catalog_identities[node.node_id] = catalog
             time_scopes = {
@@ -326,6 +371,28 @@ class GoalKnowledgeSearchTool:
             result[scope.goal_id] = {f"kb:{ref.kb_id}": ref.ref_hash for ref in selected}
         return result
 
+    def _dependency_documents(
+        self, invocation: GoalNodeInvocation, dependencies: Mapping[str, BoundGoalDependency]
+    ) -> dict[str, str]:
+        scope = self._scopes[invocation.node_id]
+        identities = set(self._catalog_identities[invocation.node_id])
+        versions = {f"kb:{ref.kb_id}": ref.ref_hash for ref in scope.snapshot.knowledge_bases}
+        selected: dict[str, str] = {}
+        for dependency in dependencies.values():
+            payload = dependency.typed_payload
+            if not isinstance(payload, DocumentCatalogPayloadV1) or not payload.items:
+                raise ValueError("DEPENDENCY_DOCUMENT_BINDING_INVALID")
+            for item in payload.items:
+                identity = item.identity
+                if identity not in identities or dependency.source_versions.get(
+                    f"kb:{identity.kb_id}"
+                ) != versions.get(f"kb:{identity.kb_id}"):
+                    raise ValueError("DEPENDENCY_DOCUMENT_BINDING_INVALID")
+                previous = selected.setdefault(identity.kb_id, identity.document_id)
+                if previous != identity.document_id:
+                    raise ValueError("DEPENDENCY_DOCUMENT_CARDINALITY_UNSUPPORTED")
+        return selected
+
     async def execute_goal(
         self,
         invocation: GoalNodeInvocation,
@@ -335,12 +402,23 @@ class GoalKnowledgeSearchTool:
         scope = self._scopes.get(invocation.node_id)
         if scope is None or scope.node_scope != invocation.scope:
             raise ExecutionScopeViolation("GOAL_TOOL_REQUEST_BINDING_MISSING")
-        if dependencies:
+        if dependencies and not self.supports_goal_dependencies:
             return GoalToolResponseV1(
                 status="failed", error_code="GOAL_RETRIEVAL_DEPENDENCY_UNSUPPORTED"
             )
         if cancellation.is_cancelled:
             return GoalToolResponseV1(status="failed", error_code="EXECUTION_CANCELLED")
+        if invocation.retrieval_mode != "default" and not self.supports_serial_recovery:
+            return GoalToolResponseV1(status="failed", error_code="GOAL_RECOVERY_MODE_UNSUPPORTED")
+        options = {}
+        if invocation.retrieval_mode == "serial_resources":
+            options["serial_resources"] = True
+            options["cancellation"] = cancellation
+        if dependencies:
+            try:
+                options["document_selection"] = self._dependency_documents(invocation, dependencies)
+            except ValueError as exc:
+                return GoalToolResponseV1(status="failed", error_code=str(exc))
         start, end = self._periods[invocation.node_id]
         record_goal = invocation.node_id in self._record_nodes
         try:
@@ -351,6 +429,7 @@ class GoalKnowledgeSearchTool:
                 period_end=None if record_goal else end,
                 trace_id=scope.grant.trace_id,
                 release_id=scope.grant.release_id,
+                **options,
             )
         except (
             KnowledgeBaseRealtimeAccessDenied,
@@ -386,6 +465,8 @@ class GoalKnowledgeSearchTool:
         if any(
             item.kb_id not in allowed
             or (allowed[item.kb_id] and item.file_id not in allowed[item.kb_id])
+            or dependencies
+            and options["document_selection"].get(item.kb_id) != item.file_id
             for item in pack.items
         ):
             raise ExecutionScopeViolation("GOAL_RETRIEVAL_RESULT_OUTSIDE_SCOPE")

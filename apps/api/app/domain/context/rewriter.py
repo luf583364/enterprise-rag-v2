@@ -45,9 +45,11 @@ from app.domain.generation.generator import Generator
 from app.domain.network_policy.errors import EgressPolicyDenied
 from app.domain.query_routing.intent_taxonomy import (
     DIRECT_GOAL_BY_INTENT_FAMILY,
+    DOCUMENT_ANSWER_PURPOSE_RULES,
     GOAL_BY_INTENT_SUBTYPE,
     IntentFamily,
     IntentSubtype,
+    QUERY_SOURCE_BOUNDARY_RULES,
 )
 from app.domain.retrieval.evidence import EvidencePack
 from app.schemas.chat import ChatTurn
@@ -243,7 +245,7 @@ _UNDERSTANDING_SYSTEM_V2 = (
     "goal_type 只能从注册语义 Goal 选择：{registered_semantic_goals}。"
     "每个 goal_candidates 元素必须含且只允许 candidate_id、ordinal、goal_type、objective、standalone_query、"
     "entity_mentions、time_expression、slot_candidates、depends_on_candidate_ids、confidence、"
-    "requirement_span、subject_mentions、per_goal_constraints、output_intent。"
+    "requirement_span、subject_mentions、per_goal_constraints、output_intent、document_answer_purpose。"
     "每个 unmapped_requirements 元素只允许 candidate_id、ordinal、requirement_span、safe_reason_code、"
     "depends_on_candidate_ids；理解明确但未注册/无能力、取消、语义不确定的需求仍要保留，"
     "不得伪装成 knowledge.question_answer，不得静默删除。"
@@ -306,7 +308,7 @@ _UNDERSTANDING_SYSTEM_V2 = (
     '"entity_mentions":[],"time_expression":null,"slot_candidates":[],"depends_on_candidate_ids":[], '
     '"confidence":0.95,"requirement_span":{"start":0,"end":3},'
     '"subject_mentions":[{"subject_id":"s1","label":"制度","needs_identity_confirmation":false}],'
-    '"per_goal_constraints":[],"output_intent":"answer"}],"unmapped_requirements":[], '
+    '"per_goal_constraints":[],"output_intent":"answer","document_answer_purpose":null}],"unmapped_requirements":[], '
     '"shared_constraints":[],"entity_mentions":[],"time_expression":null,"desired_output":"answer",'
     '"deliverable_spec":{"response_mode":"answer_only","inline_components":["citations"],'
     '"report_mode":"none","report_type":null,"report_detail":"summary","export_formats":[]},'
@@ -331,7 +333,11 @@ def build_understanding_prompt(
     attachment_context: bool = False,
     record_range_lookup_v1: bool = False,
 ) -> str:
-    system = _UNDERSTANDING_SYSTEM_V2 if contract_version == "v2" else _UNDERSTANDING_SYSTEM
+    system = QUERY_SOURCE_BOUNDARY_RULES + (
+        _UNDERSTANDING_SYSTEM_V2 if contract_version == "v2" else _UNDERSTANDING_SYSTEM
+    )
+    if contract_version == "v2":
+        system = DOCUMENT_ANSWER_PURPOSE_RULES + system
     if contract_version == "v2" and record_range_lookup_v1:
         system = _RECORD_RANGE_UNDERSTANDING_RULES + system
     goals = _REGISTERED_SEMANTIC_GOALS

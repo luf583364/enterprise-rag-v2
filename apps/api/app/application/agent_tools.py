@@ -8,7 +8,7 @@ import inspect
 import time
 from threading import BoundedSemaphore, Lock
 from datetime import UTC, date, datetime
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from typing import Any, Literal, Protocol, runtime_checkable
 from uuid import uuid4
 
@@ -762,15 +762,35 @@ class KnowledgeSearchTool:
         period_end: date | None,
         trace_id: str,
         release_id: str,
+        serial_resources: bool = False,
+        document_selection: Mapping[str, str] | None = None,
+        cancellation: ExecutionCancellation | None = None,
     ) -> EvidencePack:
         """Shared retrieval capability for legacy and exact Goal scopes; no answer orchestration."""
+
+        def require_active() -> None:
+            if cancellation is not None and cancellation.is_cancelled:
+                raise RuntimeError("EXECUTION_CANCELLED")
+
+        require_active()
         stage = ranking_stage_for_strategy(self._service.multi_kb_rerank_strategy)
         scope.require_current(self._clock())
+        sources = scope.sources
+        if document_selection is not None:
+            allowed = {source.kb_id: source.document_ids for source in sources}
+            if not document_selection or any(
+                kb not in allowed
+                or not isinstance(document, str)
+                or not document
+                or allowed[kb]
+                and document not in allowed[kb]
+                for kb, document in document_selection.items()
+            ):
+                raise ExecutionScopeViolation("GOAL_DOCUMENT_SELECTION_INVALID")
+            sources = tuple(source for source in sources if source.kb_id in document_selection)
         refs = {ref.kb_id: ref for ref in scope.snapshot.knowledge_bases}
-        snapshot_refs = tuple(refs[source.kb_id] for source in scope.sources)
-        bindings = tuple(
-            KnowledgeBaseSourceBinding(**source.model_dump()) for source in scope.sources
-        )
+        snapshot_refs = tuple(refs[source.kb_id] for source in sources)
+        bindings = tuple(KnowledgeBaseSourceBinding(**source.model_dump()) for source in sources)
         # The guard's canonical tuple is sorted; retrieval itself keeps route order.
         guard_bindings = tuple(
             sorted(bindings, key=lambda item: (item.source_id, item.kb_id, item.document_ids))
@@ -789,6 +809,7 @@ class KnowledgeSearchTool:
                 **common,
             )
         )
+        require_active()
         embedding_started_at = self._clock()
         embedding_started = time.monotonic()
         request_context = await anyio.to_thread.run_sync(
@@ -800,7 +821,7 @@ class KnowledgeSearchTool:
             release_id=release_id,
             projection=FixedE0RetrievalSpanProjection(
                 stage="request_embedding",
-                selected_kb_count=len(scope.sources),
+                selected_kb_count=len(sources),
                 strategy="global" if stage == "retrieval_finalized" else "per_resource",
                 embedding_calls=request_context.embedding_call_count,
                 embedding_ms=request_context.embedding_latency_ms,
@@ -809,10 +830,11 @@ class KnowledgeSearchTool:
             completed_at=self._clock(),
             duration_ms=max(0, int((time.monotonic() - embedding_started) * 1000)),
         )
-        results: list[Any] = [None] * len(scope.sources)
+        results: list[Any] = [None] * len(sources)
 
         async def retrieve_one(ordinal: int) -> None:
-            source = scope.sources[ordinal]
+            require_active()
+            source = sources[ordinal]
             snapshot_ref = snapshot_refs[ordinal]
             kwargs = {
                 "period_start": period_start,
@@ -822,6 +844,8 @@ class KnowledgeSearchTool:
                 "request_context": request_context,
                 **common,
             }
+            if document_selection is not None:
+                kwargs["metadata_filter"] = {"file_id": document_selection[source.kb_id]}
             if stage == "evidence_fusion":
                 kwargs["revalidate_before_rerank"] = True
             method = (
@@ -839,6 +863,11 @@ class KnowledgeSearchTool:
                 )
                 pack = result.pack if stage == "retrieval_finalized" else result
                 require_pack_matches_snapshot(pack, snapshot_ref)
+                if document_selection is not None and any(
+                    item.kb_id != source.kb_id or item.file_id != document_selection[source.kb_id]
+                    for item in pack.items
+                ):
+                    raise ExecutionScopeViolation("GOAL_RETRIEVAL_RESULT_OUTSIDE_SCOPE")
                 if pack.partial_result or pack.failed_resource_ids:
                     raise ExecutionScopeViolation("KNOWLEDGE_SKILL_RETRIEVAL_INCOMPLETE")
                 results[ordinal] = result
@@ -850,7 +879,7 @@ class KnowledgeSearchTool:
                     release_id=release_id,
                     projection=FixedE0RetrievalSpanProjection(
                         stage="resource",
-                        selected_kb_count=len(scope.sources),
+                        selected_kb_count=len(sources),
                         strategy="global" if stage == "retrieval_finalized" else "per_resource",
                         resource_ordinal=ordinal,
                         candidate_count=(pack.retrieved_count or len(pack.items)) if pack else None,
@@ -879,13 +908,18 @@ class KnowledgeSearchTool:
                 )
 
         try:
-            async with anyio.create_task_group() as group:
-                for ordinal in range(len(scope.sources)):
-                    group.start_soon(retrieve_one, ordinal)
+            if serial_resources:
+                for ordinal in range(len(sources)):
+                    await retrieve_one(ordinal)
+            else:
+                async with anyio.create_task_group() as group:
+                    for ordinal in range(len(sources)):
+                        group.start_soon(retrieve_one, ordinal)
         except ExceptionGroup as exc:
             if len(exc.exceptions) == 1:
                 raise exc.exceptions[0] from exc
             raise
+        require_active()
         if stage == "retrieval_finalized":
             # Raw recall may outlive a grant; reopen the exact selected set
             # immediately before sending those candidates to the model.
@@ -897,13 +931,14 @@ class KnowledgeSearchTool:
                     **common,
                 )
             )
+            require_active()
             rerank_started_at = self._clock()
             rerank_started = time.monotonic()
             pack = await anyio.to_thread.run_sync(
                 lambda: self._service.finalize_multi_kb(
                     query,
                     tuple(results),
-                    searched_resource_ids=tuple(source.kb_id for source in scope.sources),
+                    searched_resource_ids=tuple(source.kb_id for source in sources),
                     failed_resource_ids=(),
                     require_knowledge_base_lineage=True,
                 )
@@ -914,7 +949,7 @@ class KnowledgeSearchTool:
                 release_id=release_id,
                 projection=FixedE0RetrievalSpanProjection(
                     stage="global_rerank",
-                    selected_kb_count=len(scope.sources),
+                    selected_kb_count=len(sources),
                     strategy="global",
                     candidate_count=pack.rerank_input_count,
                     selected_count=len(pack.items),
@@ -939,7 +974,7 @@ class KnowledgeSearchTool:
                 embedding_latency_ms=request_context.embedding_latency_ms,
                 rerank_strategy="per_resource",
                 rerank_invocation_count=sum(local.rerank_invocation_count for local in packs),
-                searched_resource_ids=[source.kb_id for source in scope.sources],
+                searched_resource_ids=[source.kb_id for source in sources],
             )
         if pack.partial_result or pack.failed_resource_ids:
             raise ExecutionScopeViolation("KNOWLEDGE_SKILL_RETRIEVAL_INCOMPLETE")
@@ -959,6 +994,7 @@ class KnowledgeSearchTool:
                 **common,
             )
         )
+        require_active()
         return pack
 
     def revalidate_scope(self, scope: KnowledgeSkillScopeV1) -> None:

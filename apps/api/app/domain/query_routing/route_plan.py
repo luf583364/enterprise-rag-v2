@@ -9,7 +9,7 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Literal
 
-from pydantic import Field, field_validator, model_validator
+from pydantic import Field, field_validator, model_validator, model_serializer
 
 from app.domain.query_routing.query_envelope import (
     AnalysisOutputArtifactRefV2,
@@ -19,7 +19,12 @@ from app.domain.query_routing.query_envelope import (
     NonEmptyStr,
     RequestedResources,
 )
-from app.domain.query_routing.goal_registry import EvidenceKind, GoalDomain, GoalOutputIntent
+from app.domain.query_routing.goal_registry import (
+    DocumentAnswerPurpose,
+    EvidenceKind,
+    GoalDomain,
+    GoalOutputIntent,
+)
 
 ROUTE_PLAN_SCHEMA_VERSION = "route-plan.v1"
 ROUTE_PLAN_V2_SCHEMA_VERSION = "route-plan.v2"
@@ -375,12 +380,20 @@ class GoalConstraintRefV1(ContractModel):
 
 
 class GoalSpecV2(GoalSpec):
+    document_answer_purpose: DocumentAnswerPurpose | None = None
     requirement_id: ContractId
     requirement_span_ref: RequirementSpanRefV1
     subjects: tuple[GoalSubjectRefV1, ...] = Field(default_factory=tuple, max_length=16)
     constraint_refs: tuple[GoalConstraintRefV1, ...] = Field(default_factory=tuple, max_length=16)
     output_intent: GoalOutputIntent
     blocked_by_requirement_ids: tuple[ContractId, ...] = Field(default_factory=tuple, max_length=32)
+
+    @model_serializer(mode="wrap")
+    def _omit_absent_purpose(self, handler):
+        values = handler(self)
+        if self.document_answer_purpose is None:
+            values.pop("document_answer_purpose", None)
+        return values
 
 
 class UnmappedRequirementRefV1(ContractModel):

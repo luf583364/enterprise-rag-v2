@@ -10,6 +10,22 @@ export interface ClipboardFallbackDocument {
   execCommand(commandId: string): boolean;
 }
 
+/** Read the existing render, including collapsed limitations, without changing its layout. */
+export function renderedAnswerText(element: HTMLElement | null): string {
+  if (!element) return "";
+  const clone = element.cloneNode(true) as HTMLElement;
+  clone.setAttribute("aria-hidden", "true");
+  clone.style.cssText = `position:fixed;left:-10000px;top:0;opacity:0;pointer-events:none;width:${element.getBoundingClientRect().width}px`;
+  clone.querySelectorAll("details").forEach(details => { details.open = true; });
+  clone.querySelectorAll("button, [role='dialog']").forEach(control => control.remove());
+  element.ownerDocument.body.appendChild(clone);
+  try {
+    return clone.innerText;
+  } finally {
+    clone.remove();
+  }
+}
+
 export async function copyPlainText(
   value: string,
   clipboard: ClipboardWriter | undefined = globalThis.navigator?.clipboard,

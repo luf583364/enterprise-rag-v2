@@ -33,6 +33,7 @@ from app.application.authorized_scope_service import (
     MultiGoalDocumentClarificationRequiredV2,
     MultiGoalDocumentSubjectsUnresolved,
     needs_goal_document_binding,
+    needs_goal_document_subject_binding,
 )
 from app.application.authorized_knowledge_base_snapshot_service import (
     AuthorizedKnowledgeBaseSnapshotService,
@@ -278,6 +279,34 @@ class RoutePlanService:
                         relation_type="recent_context_followup",
                         conversation_action="continue_topic",
                         rule_hit="validated_slot_reply",
+                    )
+            for select, resume in (
+                (
+                    self._clarification.select_document_subjects_v5_continuation,
+                    self._clarification.resume_document_subjects_v5_with_token,
+                ),
+                (
+                    self._clarification.select_document_identity_v4_continuation,
+                    self._clarification.resume_document_identity_v4_with_token,
+                ),
+            ):
+                if select(envelope=envelope, continuation=continuation, now=self._clock()):
+                    resume(
+                        pending_state_id=continuation.pending_route_state_id,
+                        resume_token=continuation.resume_token,
+                        envelope=envelope,
+                        goal_registry=self._goal_routing.continuation_authorization(envelope)[1],
+                        now=self._clock(),
+                    )
+                    query = envelope.query_input.raw_query
+                    return QueryPlan(
+                        raw_query=query,
+                        effective_query=query,
+                        history_scope="none",
+                        action="rewrite",
+                        relation_type="recent_context_followup",
+                        conversation_action="continue_topic",
+                        rule_hit="validated_document_reply",
                     )
             pending = self._clarification.subject_context(
                 envelope=envelope,
@@ -909,10 +938,11 @@ class RoutePlanService:
             envelope,
             routed.resolved,
             require_selected_document_proof=True,
+            full_text_enabled=routed.authorization.document_full_text_goal_enabled,
         )
-        multi_document = len(envelope.requested_resources.document_ids) > 1 and any(
-            goal.goal_type == "knowledge.question_answer" and len(goal.subject_mentions) > 1
-            for goal in routed.resolved.candidate.goal_candidates
+        multi_document = document_binding and needs_goal_document_subject_binding(
+            routed.resolved,
+            full_text_enabled=routed.authorization.document_full_text_goal_enabled,
         )
         decision: (
             GoalDocumentAuthorizationDecisionV1 | GoalDocumentAuthorizationDecisionV2 | None
@@ -1574,6 +1604,7 @@ class RoutePlanService:
                         for subject in item.subject_mentions
                     ),
                     output_intent=item.output_intent,
+                    document_answer_purpose=item.document_answer_purpose,
                     entity_refs=entity_refs,
                     resolved_slot_refs=local.resolved_slot_refs,
                     constraint_refs=goal_constraint_refs(

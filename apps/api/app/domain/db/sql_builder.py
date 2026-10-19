@@ -53,7 +53,11 @@ def build_query(
     if item is None:
         return None
 
-    params_by_name = _slot_params(slots)
+    return compile_lookup_parameters(item, _slot_params(slots), role=role)
+
+
+def compile_lookup_parameters(item, params_by_name: Mapping[str, str], *, role: str | None):
+    """Compile a catalog-selected lookup with the same role and result policy."""
     if any(slot not in params_by_name for slot in item.required_slots):
         return None
 

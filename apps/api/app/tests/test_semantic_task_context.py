@@ -109,6 +109,95 @@ def test_catalog_is_semantic_and_uses_the_registered_menu():
     assert "SQL" not in catalog and "source_id" not in catalog
 
 
+@pytest.mark.parametrize(
+    "query",
+    ["请比较两份文档的主要内容差异。", "总结公司的请假制度", "提取采购合同中的付款条款"],
+)
+@pytest.mark.parametrize(
+    "attachment_goal",
+    ["knowledge.attachment_targeted_question", "knowledge.attachment_full_text_analysis"],
+)
+@pytest.mark.parametrize("repair_succeeds", [True, False])
+def test_unselected_attachment_goal_is_rejected_before_routing(
+    query, attachment_goal, repair_succeeds
+):
+    from app.application.goal_routing_service import MultiGoalRoutingCandidateV1
+    from app.tests.test_goal_routing_service import _envelope, _packet, _service
+
+    generator = Generator(
+        [
+            proposal(query, attachment_goal, output="answer"),
+            proposal(
+                query,
+                "knowledge.question_answer" if repair_succeeds else attachment_goal,
+                output="answer",
+            ),
+        ]
+    )
+    routing = _service(
+        LlmSemanticUnderstander(generator, contract_version="v2"), understanding_version="v2"
+    )
+    routing._multi_goal_route_entry_enabled = True
+    routing._semantic_task_context_enabled = True
+    envelope = _envelope(query, workspace_preference="knowledge")
+    routed = routing.route(packet=_packet(query, workspace_mode="knowledge"), envelope=envelope)
+
+    assert len(generator.calls) == 2
+    assert not envelope.requested_resources.attachment_refs
+    assert "knowledge.attachment_targeted_question" not in generator.calls[0]
+    assert "knowledge.attachment_full_text_analysis" not in generator.calls[0]
+    if repair_succeeds:
+        assert isinstance(routed, MultiGoalRoutingCandidateV1)
+        item = routed.resolved.candidate.goal_candidates[0]
+        assert item.goal_type == "knowledge.question_answer"
+        assert item.standalone_query == query
+    else:
+        assert routed.status == "reject"
+        assert "SEMANTIC_TASK_CANDIDATE_INVALID" in routed.reason_codes
+
+
+@pytest.mark.parametrize(
+    "goal,query",
+    [
+        ("knowledge.question_answer", "解释请假制度"),
+        ("business.order.lookup", "查询订单销售明细"),
+        ("business.descriptive_analysis", "统计年度销售额"),
+    ],
+)
+def test_ordinary_goals_remain_available_without_attachments(goal, query):
+    from app.tests.test_goal_routing_service import _envelope, _packet, _service
+
+    generator = Generator([proposal(query, goal)])
+    routing = _service(
+        LlmSemanticUnderstander(generator, contract_version="v2"), understanding_version="v2"
+    )
+    routing._multi_goal_route_entry_enabled = True
+    routing._semantic_task_context_enabled = True
+    routed = routing.route(packet=_packet(query), envelope=_envelope(query))
+    assert routed.resolved.candidate.goal_candidates[0].goal_type == goal
+    assert len(generator.calls) == 1
+
+
+@pytest.mark.parametrize("semantic_enabled", [False, True])
+@pytest.mark.parametrize(
+    "attachment_goal",
+    ["knowledge.attachment_targeted_question", "knowledge.attachment_full_text_analysis"],
+)
+def test_selected_attachment_keeps_native_scope_checks(semantic_enabled, attachment_goal):
+    from app.tests.test_p6_attachment_single_goal_recovery import _case, _candidate, QUERY, REF
+
+    routing, model, store, _, envelope, packet = _case(
+        _candidate(goal_type=attachment_goal), full=True, targeted=True
+    )
+    routing._semantic_task_context_enabled = semantic_enabled
+    routed = routing.route(packet=packet, envelope=envelope)
+
+    assert routed.status == "proceed"
+    assert routed.goals[0].goal_type == attachment_goal
+    assert model.calls == [(QUERY, [], True)]
+    assert store.calls == [(REF, "user-1", "session-1")]
+
+
 def test_repair_is_bounded_and_uses_the_original_strict_parser():
     query = "查制度"
     generator = Generator(["not json", proposal(query, "knowledge.question_answer")])

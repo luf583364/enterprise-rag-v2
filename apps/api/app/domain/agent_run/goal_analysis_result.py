@@ -10,6 +10,32 @@ from app.domain.agent_run.claims import ClaimRejectionV2, VerifiedClaimV2
 from app.domain.query_routing.hashing import canonical_sha256
 from app.domain.query_routing.query_envelope import ContractId, ContractModel, NonEmptyStr
 from app.domain.query_routing.goal_registry import GoalOutputIntent
+from app.domain.evidence.freshness import DOCUMENT_CONTENT_DATE_UNREVIEWED
+
+
+ANSWER_INCOMPLETE_REASONS = frozenset(
+    {
+        "KNOWLEDGE_ANSWER_INCOMPLETE",
+        "KNOWLEDGE_ANSWER_REQUIRES_CLARIFICATION",
+    }
+)
+
+
+def is_incomplete_answer(entry):
+    reasons = set(entry.reason_codes)
+    return (
+        entry.outcome == "failed"
+        and bool(reasons & ANSWER_INCOMPLETE_REASONS)
+        and reasons <= ANSWER_INCOMPLETE_REASONS | {"GOAL_ANALYSIS_FAILED"}
+    )
+
+
+def has_limited_answer(entries):
+    return any(
+        {"KNOWLEDGE_ANSWER_INCOMPLETE", DOCUMENT_CONTENT_DATE_UNREVIEWED}
+        & set(getattr(entry, "limitation_codes", ()))
+        for entry in entries
+    )
 
 
 class GoalAnalysisResultV1(ContractModel):
@@ -98,6 +124,8 @@ class GoalAnalysisBatchV1(ContractModel):
             if outcomes != {"verified"}
             else "verified"
         )
+        if expected == "verified" and has_limited_answer(self.entries):
+            expected = "partial"
         if self.schema_version == "goal-analysis-batch.v3":
             expected = fact_analysis_outcome(self.entries)
         budgets = tuple(
@@ -205,10 +233,15 @@ def fact_analysis_outcome(entries):
     if "refused" in outcomes:
         return "refused"
     if outcomes - {"verified", "partial", "insufficient"}:
+        if outcomes & {"verified", "partial"} and all(
+            e.outcome in {"verified", "partial", "insufficient"} or is_incomplete_answer(e)
+            for e in entries
+        ):
+            return "partial"
         return "failed"
     if outcomes == {"insufficient"}:
         return "insufficient"
-    return "verified" if outcomes == {"verified"} else "partial"
+    return "verified" if outcomes == {"verified"} and not has_limited_answer(entries) else "partial"
 
 
 class GoalAnalysisResultV3(GoalAnalysisResultV2):

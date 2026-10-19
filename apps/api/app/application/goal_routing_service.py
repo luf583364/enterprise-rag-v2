@@ -255,6 +255,7 @@ class GoalRoutingService:
         semantic_task_context_enabled: bool = False,
         registered_record_query_types: frozenset[DbQueryType] = frozenset(),
         record_query_source_bindings: dict[DbQueryType, str] | None = None,
+        governed_order_range_lookup_enabled: bool = False,
         compact_date_range_enabled: bool = False,
         relative_time_enabled: bool = False,
         attachment_full_text_analysis_enabled: bool = False,
@@ -296,6 +297,7 @@ class GoalRoutingService:
         self._record_range_lookup_enabled = record_range_lookup_enabled
         self._semantic_task_context_enabled = semantic_task_context_enabled
         self._registered_record_query_types = frozenset(registered_record_query_types)
+        self._governed_order_range_lookup_enabled = governed_order_range_lookup_enabled
         self._record_query_source_bindings = (
             dict(record_query_source_bindings) if record_query_source_bindings is not None else None
         )
@@ -400,7 +402,8 @@ class GoalRoutingService:
                 registered = {item.goal_type for item in self._goal_registry.goals}
                 logging.getLogger(__name__).info(
                     "v2 routing candidate request_id=%s families=%s goals=%s unmapped=%s "
-                    "direct_conversation=%s subjects=%s constraints=%s output=%s",
+                    "direct_conversation=%s subjects=%s constraints=%s output=%s query_rewritten=%s "
+                    "goal_outputs=%s document_purposes=%s",
                     envelope.request_context.request_id,
                     tuple(item.value for item in candidate.intent_families),
                     tuple(
@@ -412,6 +415,9 @@ class GoalRoutingService:
                     sum(len(item.subject_mentions) for item in candidate.goal_candidates),
                     sum(len(item.per_goal_constraints) for item in candidate.goal_candidates),
                     candidate.desired_output,
+                    packet.effective_query.strip() != envelope.query_input.raw_query.strip(),
+                    tuple(item.output_intent for item in candidate.goal_candidates),
+                    tuple(item.document_answer_purpose for item in candidate.goal_candidates),
                 )
                 if direct_candidate is None:
                     return self._prepare_multi_goal_v2(
@@ -880,6 +886,7 @@ class GoalRoutingService:
             automatic_record_source_binding_enabled=self._automatic_record_source_binding_enabled,
             registered_record_query_types=self._registered_record_query_types,
             record_query_source_bindings=self._record_query_source_bindings,
+            governed_order_range_lookup_enabled=self._governed_order_range_lookup_enabled,
             knowledge_record_enabled=self._knowledge_record_enabled,
             document_catalog_goal_enabled=self._document_catalog_goal_enabled,
             document_full_text_goal_enabled=self._document_full_text_goal_enabled,
@@ -1869,7 +1876,16 @@ class GoalRoutingService:
                     packet,
                     **(
                         {
-                            "semantic_goals": tuple(g.goal_type for g in self._goal_registry.goals),
+                            # Attachment goals require the selected-resource path above.
+                            "semantic_goals": tuple(
+                                g.goal_type
+                                for g in self._goal_registry.goals
+                                if g.goal_type
+                                not in {
+                                    TEMPORARY_ATTACHMENT_FULL_TEXT_GOAL,
+                                    TEMPORARY_ATTACHMENT_TARGETED_GOAL,
+                                }
+                            ),
                         }
                         if self._semantic_task_context_enabled
                         else {}

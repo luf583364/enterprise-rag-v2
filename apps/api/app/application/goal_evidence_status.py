@@ -33,6 +33,7 @@ from app.domain.query_routing.continuation_route_plan import RoutePlanV4, RouteP
 from app.domain.query_routing.scope_grant import AuthorizedScopeGrantV3
 from app.domain.skill_runtime.knowledge_scope import GoalKnowledgeScopeV1
 from app.domain.agent_run.goal_revision_analysis_request import GoalDocumentEvidenceViewV4
+from app.domain.agent_run.goal_catalog_analysis_request import GoalDocumentEvidenceViewV5
 
 
 def build_goal_evidence_status_batch(
@@ -56,6 +57,7 @@ def build_goal_evidence_status_batch(
     | GoalDocumentEvidenceViewV2
     | GoalDocumentEvidenceViewV3
     | GoalDocumentEvidenceViewV4
+    | GoalDocumentEvidenceViewV5
     | None = None,
     scopes: tuple[GoalKnowledgeScopeV1, ...] = (),
 ) -> GoalEvidenceStatusBatchV1:
@@ -172,6 +174,21 @@ def build_goal_evidence_status_batch(
                 admission_context=admission_context,
                 governance=governance,
                 scopes=scopes,
+            )
+        elif type(view) is GoalDocumentEvidenceViewV5:
+            view = GoalDocumentEvidenceViewV5.model_validate(view.model_dump(mode="json"))
+            expected_view = EvidenceAssembler.build_goal_document_evidence_view_v5(
+                processing,
+                admission,
+                admission_context,
+                route,
+                governance,
+                grant,
+                batch,
+                compilation,
+                scopes,
+                view.catalog_evidence,
+                built_at=view.built_at,
             )
         elif type(view) is GoalDocumentEvidenceViewV3:
             view = GoalDocumentEvidenceViewV3.model_validate(view.model_dump(mode="json"))
@@ -340,6 +357,17 @@ def _status_for_goal(goal, disposition, result, governance, cited):
         return "blocked", "GOAL_DEPENDENCY_BLOCKED"
     if result.status in {"failed", "timeout", "cancelled"}:
         from app.domain.retrieval.errors import RetrievalOperationalError
+        from app.domain.agent_run.knowledge_revision_full_text import (
+            KNOWLEDGE_FULLTEXT_CAPABILITY,
+            KNOWLEDGE_FULLTEXT_SOURCE_FAILURES,
+        )
+
+        if (
+            result.status == "failed"
+            and result.capability_id == KNOWLEDGE_FULLTEXT_CAPABILITY
+            and result.error_code in KNOWLEDGE_FULLTEXT_SOURCE_FAILURES
+        ):
+            return "failed", result.error_code
 
         if (
             result.error_code in RetrievalOperationalError.CODES
@@ -349,7 +377,7 @@ def _status_for_goal(goal, disposition, result, governance, cited):
         if (
             goal.goal_type == "business.order.lookup"
             and result.error_code
-            and result.error_code.startswith("RECORD_")
+            and result.error_code.startswith(("RECORD_", "ORDER_RANGE_"))
         ):
             return "failed", result.error_code
         return "failed", f"GOAL_EXECUTION_{result.status.upper()}"

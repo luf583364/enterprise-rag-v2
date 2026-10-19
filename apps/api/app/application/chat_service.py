@@ -107,6 +107,7 @@ from app.application.goal_analysis_handoff import (
     build_goal_analysis_request_v2,
     build_goal_analysis_request_v3,
     build_goal_analysis_request_v4,
+    build_goal_analysis_request_v5,
 )
 from app.application.goal_document_analysis import analyze_goal_documents
 from app.application.goal_delivery_projection import (
@@ -114,6 +115,7 @@ from app.application.goal_delivery_projection import (
     build_goal_delivery_request_v2,
     build_goal_delivery_request_v3,
     build_goal_delivery_request_v4,
+    build_goal_delivery_request_v5,
     project_goal_delivery,
     render_goal_delivery_entry,
     render_goal_delivery_text,
@@ -122,6 +124,7 @@ from app.application.goal_delivery_projection import (
 from app.domain.agent_run.goal_delivery import GoalDeliveryRequestV3
 from app.application.goal_composite_delivery_projection import GoalCompositeDeliveryProjectionV2
 from app.application.goal_composite_delivery_projection import GoalCompositeDeliveryProjectionV1
+from app.application.goal_composite_delivery_projection import render_goal_composite_delivery_text
 from app.application.goal_database_query_access import GoalDatabaseQueryAccessFactory
 from app.application.goal_business_evidence import build_goal_business_evidence
 from app.application.goal_revision_full_text_evidence import (
@@ -749,7 +752,8 @@ async def run_chat_stream(
                                 finish_business_delivery()
                                 if goal_database_query_access_factory is not None
                                 and any(
-                                    result.capability_id == "business_lookup"
+                                    result.capability_id
+                                    in {"business_lookup", "business_order_range_lookup"}
                                     and result.status in {"ok", "empty"}
                                     for result in outcome.batch.results
                                 )
@@ -840,8 +844,7 @@ async def run_chat_stream(
                                 report_artifacts=tuple(results),
                             )
 
-                        def finish_catalog_delivery():
-                            nonlocal stage
+                        def read_catalog_evidence():
                             observe_phase(request_id, "evidence")
                             if (
                                 goal_catalog_snapshot_service is None
@@ -869,7 +872,7 @@ async def run_chat_stream(
                                 )
                                 for item in capture.document_identities
                             }
-                            evidence = govern_goal_catalog(
+                            return govern_goal_catalog(
                                 handoff.route,
                                 handoff.grant,
                                 outcome.batch,
@@ -879,6 +882,20 @@ async def run_chat_stream(
                                 reviewed,
                                 contract_version=2,
                             )
+
+                        catalog_dependency_evidence = None
+
+                        def finish_catalog_delivery():
+                            nonlocal stage
+                            evidence = read_catalog_evidence()
+                            if catalog_dependency_evidence is not None:
+                                # Fresh captures have new timestamps; revalidate selection, not time hashes.
+                                excluded = {"current_snapshot_hash", "content_hash"}
+                                if evidence.model_dump(exclude=excluded) != (
+                                    catalog_dependency_evidence.model_dump(exclude=excluded)
+                                ):
+                                    raise ValueError("GOAL_CATALOG_DEPENDENCY_PROOF_CHANGED")
+                                evidence = catalog_dependency_evidence
                             stage = "analysis"
                             observe_phase(request_id, stage)
                             analysis = analyze_goal_catalog(
@@ -952,7 +969,8 @@ async def run_chat_stream(
                                     and (
                                         result.capability_id == "knowledge_catalog"
                                         and goal_document_catalog_enabled
-                                        or result.capability_id == "business_lookup"
+                                        or result.capability_id
+                                        in {"business_lookup", "business_order_range_lookup"}
                                         and goal_database_query_access_factory is not None
                                     )
                                     for result in outcome.batch.results
@@ -981,7 +999,7 @@ async def run_chat_stream(
                         else:
 
                             def finish_goal_delivery():
-                                nonlocal stage, clarification
+                                nonlocal stage, clarification, catalog_dependency_evidence
                                 observe_phase(request_id, "evidence")
                                 assessed_at = datetime.now(timezone.utc)
                                 batch = outcome.batch
@@ -1204,6 +1222,7 @@ async def run_chat_stream(
                                         goal_revision_date_reader,
                                         datetime.now(timezone.utc),
                                         clock=lambda: datetime.now(timezone.utc),
+                                        undated_content_enabled=get_settings().flags.knowledge_undated_content_v1,
                                     )
                                     if any(
                                         entry.outcome == "refused"
@@ -1260,6 +1279,37 @@ async def run_chat_stream(
                                         admission_context=context,
                                         governance=governance,
                                         scopes=outcome.knowledge_scopes,
+                                    )
+                                elif (
+                                    partial_v3
+                                    and goal_document_catalog_enabled
+                                    and getattr(
+                                        get_settings().flags, "goal_result_binding_v1", False
+                                    )
+                                    and any(
+                                        goal.depends_on_goal_ids
+                                        for goal in handoff.route.goals
+                                        if goal.goal_id
+                                        in {
+                                            item.goal_id
+                                            for item in status.entries
+                                            if item.outcome == "covered_not_ready"
+                                        }
+                                    )
+                                ):
+                                    catalog_dependency_evidence = read_catalog_evidence()
+                                    view = assembler.build_goal_document_evidence_view_v5(
+                                        processing,
+                                        admission,
+                                        context,
+                                        handoff.route,
+                                        governance,
+                                        handoff.grant,
+                                        batch,
+                                        outcome.compilation,
+                                        outcome.knowledge_scopes,
+                                        catalog_dependency_evidence,
+                                        built_at=datetime.now(timezone.utc),
                                     )
                                 elif partial_v3:
                                     view = assembler.build_goal_document_partial_evidence_view_v3(
@@ -1353,7 +1403,16 @@ async def run_chat_stream(
                                     if local.time_scope is not None
                                     and handoff.goal_ids[local.candidate_id] in record_ids
                                 }
-                                if full_text:
+                                if view.schema_version == "goal-document-evidence-view.v5":
+                                    analysis_request = build_goal_analysis_request_v5(
+                                        handoff.route,
+                                        handoff.grant,
+                                        status,
+                                        view,
+                                        goal_analysis_budget,
+                                        handoff_at=datetime.now(timezone.utc),
+                                    )
+                                elif full_text:
                                     analysis_request = build_goal_analysis_request_v4(
                                         handoff.route,
                                         handoff.grant,
@@ -1399,6 +1458,14 @@ async def run_chat_stream(
                                     and all(
                                         g.goal_type == "knowledge.question_answer"
                                         and g.output_intent != "document_catalog"
+                                        and not (
+                                            getattr(
+                                                get_settings().flags,
+                                                "goal_document_synthesis_v1",
+                                                False,
+                                            )
+                                            and g.output_intent in {"summary", "comparison"}
+                                        )
                                         and not g.depends_on_goal_ids
                                         for g in handoff.route.goals
                                     )
@@ -1412,6 +1479,12 @@ async def run_chat_stream(
                                     record_range_lookup_v1=getattr(
                                         route_plan_service, "record_range_lookup_enabled", False
                                     ),
+                                    quality_v1=getattr(
+                                        get_settings().flags, "goal_analysis_quality_v1", False
+                                    ),
+                                    document_synthesis_v1=getattr(
+                                        get_settings().flags, "goal_document_synthesis_v1", False
+                                    ),
                                 )
                                 for entry in analysis.entries:
                                     logger.info(
@@ -1424,7 +1497,9 @@ async def run_chat_stream(
                                 stage = "delivery"
                                 observe_phase(request_id, stage)
                                 delivery_builder = (
-                                    build_goal_delivery_request_v4
+                                    build_goal_delivery_request_v5
+                                    if view.schema_version == "goal-document-evidence-view.v5"
+                                    else build_goal_delivery_request_v4
                                     if full_text
                                     else build_goal_delivery_request_v3
                                     if partial_v3
@@ -1483,10 +1558,19 @@ async def run_chat_stream(
                     lambda: route_plan_service.terminate_multi_goal_handoff(handoff)
                 )
                 logger.error(
-                    "multi-goal request stopped request_id=%s stage=%s error_type=%s frames=%s",
+                    "multi-goal request stopped request_id=%s stage=%s error_type=%s error_code=%s frames=%s",
                     request_id,
                     stage,
                     type(exc).__name__,
+                    str(exc)
+                    if str(exc)
+                    in {
+                        "GOAL_FULLTEXT_SUBJECT_COVERAGE_INCOMPLETE",
+                        "GOAL_FULLTEXT_SUBJECT_DOCUMENT_MISMATCH",
+                        "GOAL_FULLTEXT_DOCUMENT_DERIVATION_INVALID",
+                        "GOAL_FULLTEXT_CURRENT_RELEASE_PROOF_INVALID",
+                    }
+                    else "UNCLASSIFIED",
                     [
                         (frame.f_code.co_name, line)
                         for frame, line in traceback.walk_tb(exc.__traceback__)
@@ -1503,16 +1587,17 @@ async def run_chat_stream(
                     goal_orchestration_runtime.release(request_id)
             if projection is not None:
                 catalog_projection = isinstance(projection, GoalCatalogDeliveryProjectionV1)
+                document_narrative = get_settings().flags.goal_document_synthesis_v1
                 answer_text = (
                     projection.text
-                    if isinstance(
-                        projection,
-                        (
-                            GoalCatalogDeliveryProjectionV1,
-                            GoalCompositeDeliveryProjectionV1,
-                        ),
+                    if catalog_projection
+                    else render_goal_composite_delivery_text(
+                        projection, document_narrative=document_narrative
                     )
-                    else render_goal_delivery_text(projection)
+                    if isinstance(projection, GoalCompositeDeliveryProjectionV1)
+                    else render_goal_delivery_text(
+                        projection, document_narrative=document_narrative
+                    )
                 )
                 if goal_progress is None:
                     yield StartEvent(

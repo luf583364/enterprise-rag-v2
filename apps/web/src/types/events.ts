@@ -18,3 +18,4 @@ export type * from "@shared/chat";
 // RetrievalEvent.resource_selection is an authorized, payload-free Execution projection.
 // Temporary attachment Citations exist only in nested AnswerViewModelV1.citations.
 // Legacy CitationsEvent also supports public_web with a validated HTTPS source_span.
+// PDF/DOCX full-revision citations retain Evidence-owned page/table_id/source_span.

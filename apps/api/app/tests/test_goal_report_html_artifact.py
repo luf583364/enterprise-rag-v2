@@ -58,6 +58,8 @@ async def report_case(
     access_factory=None,
     authorization=None,
     now=None,
+    missing_fields=(),
+    truncated=False,
 ):
     at = now or NOW
     source = None
@@ -82,6 +84,15 @@ async def report_case(
         access_factory=access_factory,
         now=at,
     )
+    query = tool._service.query
+
+    def with_gaps(*args, **kwargs):
+        result = query(*args, **kwargs, requested_fields=list(missing_fields))
+        if truncated:
+            result = result.model_copy(update={"warnings": [*result.warnings, "result_truncated"]})
+        return result
+
+    tool._service.query = with_gaps
     bound = await tool.bind_request(context, handoff)
     batch = await PlanExecutor(
         (), goal_tools=(bound.tool,), goal_execution_enabled=True, clock=lambda: at
@@ -236,6 +247,24 @@ async def test_report_failed_dependency_stays_blocked_without_snapshot(tmp_path)
 
 
 @pytest.mark.anyio
+@pytest.mark.parametrize("gap", ["missing_fields", "truncated"])
+async def test_report_known_incomplete_dependency_stays_blocked_without_snapshot(tmp_path, gap):
+    request, actor, service, _, checker, sessions, _ = await report_case(
+        tmp_path,
+        missing_fields=("采购单价", "采购总额") if gap == "missing_fields" else (),
+        truncated=gap == "truncated",
+    )
+    assert request.composite.outcome == "partial"
+    assert "RD0792504250068" in request.composite.text
+    assert request.composite.citation_catalog
+    result = service.create_goal_report_html(request, actor)
+    assert result.outcome == "blocked" and result.artifact is None
+    assert not checker.calls
+    with sessions() as session:
+        assert session.scalars(select(GoalReportArtifactRow)).all() == []
+
+
+@pytest.mark.anyio
 async def test_report_download_current_authority_and_stored_hash_are_required(tmp_path):
     request, actor, service, _, checker, sessions, engine = await report_case(tmp_path)
     artifact = service.create_goal_report_html(request, actor).artifact
@@ -257,6 +286,34 @@ async def test_report_download_current_authority_and_stored_hash_are_required(tm
         session.commit()
     with pytest.raises(ReportSnapshotIntegrityError):
         service.read_goal_report_html(artifact.report_snapshot_id, actor)
+
+
+def test_undated_content_cannot_satisfy_a_complete_report_dependency():
+    from types import SimpleNamespace as View
+    from app.domain.reporting.goal_report_artifact import _parts, GoalReportDependencyBlocked
+
+    report = View(goal_id="report", depends_on_goal_ids=("source",))
+    composite = View(
+        outcome="partial",
+        report_enabled=True,
+        route_plan=View(goals=(report,)),
+        status=View(entries=(View(goal_id="report", execution_disposition="delivery_only"),)),
+        knowledge_request=View(
+            analysis_batch=View(
+                entries=(
+                    View(
+                        goal_id="source",
+                        outcome="verified",
+                        limitation_codes=("DOCUMENT_CONTENT_DATE_UNREVIEWED",),
+                    ),
+                )
+            )
+        ),
+        catalog=None,
+        business=None,
+    )
+    with pytest.raises(GoalReportDependencyBlocked, match="GOAL_REPORT_DEPENDENCIES_NOT_READY"):
+        _parts(View(composite=composite, report_goal_id="report"))
 
 
 @pytest.mark.anyio

@@ -13,6 +13,7 @@ import { formatMessageTimestamp } from "@/utils/dateTime";
 const props = defineProps<{
   message: ChatMessage;
   relatedConcepts?: { label: string; prompt: string }[];
+  copyText?: () => string;
 }>();
 const emit = defineEmits<{
   openSource: [citation: SourceCitation];
@@ -26,7 +27,7 @@ const citations = computed(() => !ready.value ? [] : props.message.answerView
   ? footerCitations(props.message.answerView) : props.message.citations);
 const sourceProps = computed(() => props.message.answerView ? citationPresentation(props.message.answerView) : {});
 const concepts = computed(() => ready.value ? props.relatedConcepts ?? [] : []);
-const canCopy = computed(() => ready.value && Boolean(props.message.content.trim()));
+const canCopy = computed(() => ready.value && Boolean(props.message.content.trim() || props.message.answerView?.blocks.length));
 const canReanalyze = computed(() => {
   if (!ready.value) return false;
   if (props.message.attachmentAnalysisRequest) return true;
@@ -58,7 +59,7 @@ onBeforeUnmount(() => clearTimeout(copyTimer));
 
 async function copy(): Promise<void> {
   if (!canCopy.value) return;
-  copyState.value = await copyPlainText(props.message.content) ? "copied" : "error";
+  copyState.value = await copyPlainText(props.copyText ? props.copyText() : props.message.content) ? "copied" : "error";
   notice.value = copyState.value === "copied" ? "内容已复制" : "复制失败，请重试";
   clearTimeout(copyTimer);
   copyTimer = setTimeout(() => { copyState.value = "idle"; }, 1800);
@@ -108,7 +109,7 @@ function selectAction(id: string): void {
       >
         <ThumbsDown :size="15" aria-hidden="true" />
       </button>
-      <AppActionMenu :items="menuItems" label="更多回答操作" icon-only @select="selectAction" />
+      <AppActionMenu :items="menuItems" label="更多回答操作" icon-only align="start" @select="selectAction" />
       <time v-if="timestamp" class="answer-footer__timestamp" :datetime="message.createdAt">{{ timestamp }}</time>
     </div>
     <p class="sr-only" role="status" aria-live="polite">{{ notice }}</p>

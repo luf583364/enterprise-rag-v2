@@ -20,6 +20,7 @@ it.each([false, true])("shows an active generic clarification without inferring 
 
 it("shows safe next steps for a failed plain-text record query and preserves the server answer", async () => {
   const html = await renderToString(h(MessageBubble, {
+    canFocusComposer: true,
     message: { id: "record", role: "assistant", status: "error", content: "原始安全失败说明", citations: [],
       traceSnapshot: { requestId: "record", workspaceTraceId: "", sessionId: "s", startedAt: null,
         context: null, retrieval: null, warnings: [], error: "", latencyMs: null,
@@ -182,7 +183,7 @@ describe("MessageBubble retrieval activity", () => {
     expect(source).toContain("previewCitationSource: [payload: { citation: CitationItem | null; message: ChatMessage }]");
     expect(source).toContain("@preview-source=\"emit('previewCitationSource', { citation: $event, message })\"");
     expect(source).toContain("SafeMarkdownContent");
-    expect(source).toContain(':content="message.content"');
+    expect(source).toContain(':content="visibleContent"');
     expect(source).toContain("copyPlainText(props.message.content)");
     expect(source).toContain('import { formatMessageTimestamp } from "@/utils/dateTime"');
     expect(source).toContain("const messageTimestamp = computed");
@@ -253,6 +254,32 @@ describe("MessageBubble brand avatar lifecycle", () => {
 });
 
 describe("message processing time", () => {
+  it("keeps activity visible after the first answer text without progress events", async () => {
+    const html = await renderToString(h(MessageBubble, { active: true, message: {
+      id: "legacy-stream", role: "assistant", status: "streaming", content: "已开始输出", citations: [],
+    } }));
+    expect(html).toContain('class="message__processing"');
+    expect(html.match(/class="thinking-orb"/g)).toHaveLength(1);
+    expect(html).not.toContain('class="assistant-thinking"');
+  });
+
+  it.each([
+    [true, "streaming", "running", true],
+    [false, "streaming", "running", false],
+    [true, "complete", "running", false],
+    [true, "error", "running", false],
+    [true, "streaming", "failed", false],
+  ] as const)("keeps progress motion truthful for active=%s, message=%s, progress=%s", async (active, status, progressStatus, animated) => {
+    const html = await renderToString(h(MessageBubble, { active, message: {
+      id: "progress", role: "assistant", status, content: "已经开始输出的回答", citations: [],
+      executionProgress: { schema_version: "execution-task-progress.v2", request_id: "progress", agent_run_id: "run",
+        sequence: 1, plan_revision: 1, phase: "analysis", status: progressStatus, nodes: [] },
+    } }));
+    expect(html.includes('class="thinking-orb"')).toBe(animated);
+    if (animated) expect(html).toContain('data-orb-state="solving"');
+    expect(html).not.toContain("返回输入框");
+  });
+
   it.each(["complete", "error"] as const)("shows recorded seconds for %s", async status => {
     const html = await renderToString(h(MessageBubble, { message: {
       id: "timed", role: "assistant", status, content: "已处理", citations: [],

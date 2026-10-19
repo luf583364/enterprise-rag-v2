@@ -9,6 +9,7 @@ import AppActionMenu from "@/components/ui/AppActionMenu.vue";
 import type { ActionMenuItem } from "@/components/ui/AppActionMenu.vue";
 import RoleBadgeList from "@/modules/console/components/authorization/RoleBadgeList.vue";
 import ConsoleRefreshButton from "@/modules/console/components/ConsoleRefreshButton.vue";
+import ConsolePageHeader from "@/modules/console/components/ConsolePageHeader.vue";
 import { useAuthStore } from "@/stores/auth";
 import type { AuthorizationRoleReference } from "@/types/authorization";
 import type {
@@ -622,13 +623,12 @@ function messageFor(caught: unknown): string { return caught instanceof Identity
 
 <template>
   <section class="user-page">
-    <header class="page-head">
-      <div><p class="breadcrumb">组织与权限 / 人员管理</p><h1>人员管理</h1><p>维护人员档案、角色与账号状态。</p></div>
-      <div class="head-actions">
+    <ConsolePageHeader crumb="组织与权限 / 人员管理" title="人员管理" subtitle="维护人员档案、角色与账号状态。">
+      <template #actions>
         <button v-if="canReadDepartments" class="ghost" type="button" @click="openDepartmentManager"><Building2 :size="16" />部门目录</button>
         <button v-if="auth.hasCapability('identity.user.create')" class="primary" type="button" @click="openCreate"><Plus :size="16" />新增人员</button>
-      </div>
-    </header>
+      </template>
+    </ConsolePageHeader>
 
     <p v-if="notice" class="notice"><Check :size="15" />{{ notice }}<button type="button" @click="notice = ''"><X :size="14" /></button></p>
     <p v-if="error" class="error" role="alert">{{ error }}<button type="button" @click="error = ''"><X :size="14" /></button></p>
@@ -951,11 +951,7 @@ function messageFor(caught: unknown): string { return caught instanceof Identity
 
 <style scoped>
 
-.user-page { display: grid; width: 100%; max-width: 1600px; min-width: 0; margin-inline: auto; gap: 20px; }
-.page-head { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 20px; margin-bottom: 4px; }
-.page-head h1 { margin: 8px 0; color: var(--console-text-primary); font-size: 28px; line-height: 1.3; }
-.page-head p { margin: 0; color: var(--console-text-secondary); font-size: 13px; line-height: 1.6; }
-.page-head .breadcrumb { color: var(--console-text-muted); font-size: 12px; }
+.user-page { display: grid; width: 100%; min-width: 0; margin-inline: auto; gap: var(--console-section-gap); }
 .eyebrow { color: var(--console-primary-ink) !important; font-size: 10px !important; font-weight: 800; letter-spacing: .12em; }
 .primary,.ghost { display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 38px; padding: 0 14px; border-radius: 8px; font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; }
 .primary { border: 1px solid transparent; background: var(--console-primary); color: var(--c-on-brand); }
@@ -1021,7 +1017,6 @@ function messageFor(caught: unknown): string { return caught instanceof Identity
 .modal-backdrop { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; padding: 24px; background: rgba(26,28,25,.36); backdrop-filter: blur(3px); }.modal { display: grid; gap: 18px; width: min(620px,100%); max-height: calc(100vh - 48px); overflow: auto; padding: 25px; border: 1px solid rgba(255,255,255,.8); border-radius: 14px; background: var(--console-card-bg); box-shadow: 0 28px 80px rgba(23,24,22,.24); }.modal.compact { width: min(470px,100%); }.modal header { display: flex; justify-content: space-between; align-items: start; }.modal h2 { margin: 3px 0 0; font-family: var(--font-display); font-size: 22px; }.modal header > button { display: grid; place-items: center; width: 30px; height: 30px; border: 0; border-radius: 7px; background: var(--console-page-bg); color: var(--console-text-secondary); }.form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }.form-grid .wide { grid-column: 1 / -1; }.modal label { display: grid; gap: 7px; color: var(--console-text-secondary); font-size: 12px; font-weight: 650; }.modal input { height: 39px; padding: 0 11px; border: 1px solid var(--console-border); border-radius: 8px; outline: 0; }.modal input:focus,.modal select:focus { border-color: var(--console-primary-ink); box-shadow: 0 0 0 3px rgba(var(--c-brand-rgb), .1); }.modal aside { display: flex; gap: 8px; padding: 10px; border-radius: 8px; background: var(--console-primary-soft); color: var(--console-primary-ink); font-size: 11px; line-height: 1.6; }.modal aside svg { flex: none; }.modal footer { display: flex; justify-content: flex-end; gap: 8px; padding-top: 3px; }.modal-copy { margin: 0; color: var(--console-text-secondary); font-size: 12px; line-height: 1.7; }
 .department-cell.unassigned > span { color: var(--console-warning); }
 .field-help { color: var(--console-text-muted); font-size: 10px; font-weight: 500; line-height: 1.45; }
-.head-actions { display: flex; align-items: center; gap: 9px; }
 .department-modal { width: min(920px, 100%); }
 .department-workspace { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(320px, .9fr); gap: 18px; height: min(646px, calc(100vh - 190px)); min-height: 430px; }
 .department-list { height: 100%; min-height: 0; overflow-x: hidden; overflow-y: auto; border: 1px solid var(--console-border); border-radius: 11px; background: var(--c-surface-2); padding: 9px; }
@@ -1063,7 +1058,7 @@ function messageFor(caught: unknown): string { return caught instanceof Identity
 .wide-help { margin-top: -7px; }
 .danger-action { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; margin-right: auto; padding: 0 12px; border: 1px solid rgba(183,77,69,.25); border-radius: 8px; background: var(--console-card-bg); color: var(--console-danger); font-size: 11px; font-weight: 700; }
 .danger-action:disabled { opacity: .45; }
-@media (max-width: 800px) { .department-workspace,.membership-workspace { grid-template-columns: 1fr; }.department-list,.membership-list { max-height: 260px; }.membership-editor { grid-template-columns: 1fr; }.membership-editor > div,.membership-editor footer,.membership-editor .wide,.membership-editor .wide-help { grid-column: auto; }.head-actions { align-items: stretch; flex-direction: column-reverse; } }
+@media (max-width: 800px) { .department-workspace,.membership-workspace { grid-template-columns: 1fr; }.department-list,.membership-list { max-height: 260px; }.membership-editor { grid-template-columns: 1fr; }.membership-editor > div,.membership-editor footer,.membership-editor .wide,.membership-editor .wide-help { grid-column: auto; }}
 @media (max-width: 800px) { .department-workspace { height: auto; min-height: 0; }.department-list { height: auto; max-height: 260px; } }
 .status.disabled { color: var(--console-text-muted); }
 .status.archived { background: var(--console-neutral-soft); color: var(--console-neutral); }
@@ -1089,8 +1084,6 @@ function messageFor(caught: unknown): string { return caught instanceof Identity
 }
 @media (max-width: 620px) {
   .user-page { gap: 16px; }
-  .page-head { align-items: flex-start; }
-  .head-actions { flex-direction: row; flex-wrap: wrap; }
   .directory-head { align-items: flex-start; padding: 16px; }
   .directory-summary { flex: 1 1 180px; gap: 12px; }
   .directory-stats { gap: 12px 16px; }

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from datetime import timedelta
+from hashlib import sha256
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -264,6 +265,138 @@ def test_complete_multi_document_goal_uses_existing_v2_authorization(tmp_path) -
     )
 
 
+def _ordinary_synthesis(tmp_path, intent, *, enabled=True, kb_wide=False):
+    from app.application.query_envelope_service import _ordinary_chat_requested_resources
+    from app.schemas.chat_ingress import ChatIngressRequest
+    from app.tests.test_multi_goal_document_identity import _with_document_subjects
+
+    names = ("差旅制度.pdf",) if intent == "summary" else ("差旅制度.pdf", "产品手册.pdf")
+    candidate, envelope, packet = _query_context(
+        (("归纳比较" + "和".join(f"《{name}》" for name in names), "knowledge.question_answer"),)
+    )
+    candidate = _with_document_subjects(candidate, packet.effective_query, names)
+    goal = candidate.goal_candidates[0].model_copy(
+        update={
+            "output_intent": intent,
+            "document_answer_purpose": "document_content",
+        }
+    )
+    candidate = candidate.model_copy(update={"goal_candidates": (goal,)})
+    ingress = ChatIngressRequest(
+        contract_version="chat-ingress.v1",
+        message=packet.effective_query,
+        conversation_session_id=envelope.conversation_context.conversation_session_id,
+        workspace_preference="auto",
+        delivery_preference={"mode": "answer", "stream": True},
+    )
+    envelope = envelope.model_copy(
+        update={"requested_resources": _ordinary_chat_requested_resources(ingress)}
+    )
+    routing, service, model, _, _, _ = _runtime(tmp_path, enabled=True)
+    routing._document_full_text_goal_enabled = enabled
+    if kb_wide:
+        payload = routing._agent_registry.model_dump(mode="json")
+        for source in payload["sources"]:
+            source["document_ids"] = []
+        routing._agent_registry = type(routing._agent_registry).model_validate(payload)
+        routing._resource_authorization_runtime = SimpleNamespace(
+            decorate=lambda **values: SimpleNamespace(
+                grant=values["grant"].model_copy(
+                    update={"knowledge_query_capability_granted": True}
+                )
+            )
+        )
+    service._multi_goal_execution_enabled = True
+    model.response = candidate.model_dump(mode="json")
+    return service, envelope, packet
+
+
+@pytest.mark.parametrize("intent", ("summary", "comparison"))
+@pytest.mark.parametrize("kb_wide", (False, True))
+def test_ordinary_chat_synthesis_binds_only_named_authorized_documents(tmp_path, intent, kb_wide):
+    service, envelope, packet = _ordinary_synthesis(tmp_path, intent, kb_wide=kb_wide)
+    planned = service.plan(packet=packet, envelope=envelope)
+    assert planned.status == "planned", planned.reason_codes
+    handoff = planned.multi_goal_handoff
+    assert handoff is not None
+    assert handoff.document_decision is not None
+    assert handoff.grant.goal_grants[0].document_ids == (
+        ("doc-a",) if intent == "summary" else ("doc-a", "doc-b")
+    )
+    assert handoff.envelope.requested_resources == envelope.requested_resources
+    assert (handoff.grant.document_scope_derivation is not None) == kb_wide
+
+
+@pytest.mark.parametrize("intent", ("summary", "comparison"))
+@pytest.mark.parametrize("kb_wide", (False, True))
+def test_ordinary_chat_synthesis_missing_document_clarifies_without_authority(
+    tmp_path, intent, kb_wide
+):
+    service, envelope, packet = _ordinary_synthesis(tmp_path, intent, kb_wide=kb_wide)
+    service._document_available = lambda _kb, _doc: False
+    planned = service.plan(packet=packet, envelope=envelope)
+    assert planned.status == "clarify", planned.reason_codes
+    assert planned.multi_goal_handoff is None
+    assert planned.grant is None
+    assert planned.clarification is not None
+
+
+@pytest.mark.parametrize("intent", ("summary", "comparison"))
+def test_ordinary_chat_full_text_off_preserves_old_unbound_rejection(tmp_path, intent, monkeypatch):
+    service, envelope, packet = _ordinary_synthesis(tmp_path, intent, enabled=False)
+    for method in (
+        "authorize_goal_document_subjects_v2",
+        "authorize_goal_document_clarification_v2",
+    ):
+        monkeypatch.setattr(
+            AuthorizedScopeService,
+            method,
+            lambda *_args, **_kwargs: pytest.fail("disabled document binding"),
+        )
+    planned = service.plan(packet=packet, envelope=envelope)
+    assert planned.status == "failed"
+    assert planned.reason_codes == ("DOCUMENT_LINEAGE_MISMATCH",)
+    assert planned.multi_goal_handoff is None
+
+
+@pytest.mark.parametrize("kb_wide", (False, True))
+def test_ordinary_chat_document_reply_preserves_original_summary(tmp_path, kb_wide):
+    from app.infrastructure.persistence.sqlite_goal_continuation_store import (
+        SqliteGoalContinuationStore,
+    )
+
+    service, envelope, packet = _ordinary_synthesis(tmp_path, "summary", kb_wide=kb_wide)
+    service._goal_continuation_references = SqliteGoalContinuationStore(
+        service._clarification._store._sessions, _Secrets(), enabled=True
+    )
+    service._document_available = lambda _kb, _doc: False
+    first = service.plan(packet=packet, envelope=envelope)
+    assert first.status == "clarify"
+    service._document_available = lambda _kb, _doc: True
+    followup = _followup(envelope)
+    followup = followup.model_copy(
+        update={
+            "query_input": followup.query_input.model_copy(update={"raw_query": "差旅制度.pdf"})
+        }
+    )
+    resumed = service.plan(
+        packet=packet,
+        envelope=followup,
+        continuation=PendingRouteResume(
+            pending_route_state_id=first.clarification.pending_route_state_ref,
+            resume_token=first.clarification.resume_token,
+        ),
+    )
+    assert resumed.status == "planned", resumed.reason_codes
+    handoff = resumed.multi_goal_handoff
+    assert handoff is not None
+    assert handoff.grant.goal_grants[0].document_ids == ("doc-a",)
+    assert handoff.route.goals[0].output_intent == "summary"
+    assert handoff.route.goals[0].document_answer_purpose == "document_content"
+    assert handoff.original_context.packet.effective_query == packet.effective_query
+    assert (handoff.grant.document_scope_derivation is not None) == kb_wide
+
+
 def test_unresolved_multi_document_goal_clarifies_without_execution(tmp_path) -> None:
     candidate, envelope, packet = _same_goal_subject_case()
     _, service, model, store, _, _ = _runtime(
@@ -284,6 +417,112 @@ def test_unresolved_multi_document_goal_clarifies_without_execution(tmp_path) ->
         now=NOW + timedelta(seconds=1),
     )
     assert state is not None and state.schema_version == "pending-route-state.v5"
+
+
+def test_kb_wide_comparison_reply_reuses_confirmed_subject_and_original_goal(tmp_path):
+    from app.infrastructure.persistence.sqlite_goal_continuation_store import (
+        SqliteGoalContinuationStore,
+    )
+
+    service, envelope, packet = _ordinary_synthesis(tmp_path, "comparison", kb_wide=True)
+    service._goal_continuation_references = SqliteGoalContinuationStore(
+        service._clarification._store._sessions, _Secrets(), enabled=True
+    )
+    service._document_available = lambda kb, _doc: kb != "kb-b"
+    first = service.plan(packet=packet, envelope=envelope)
+    assert first.status == "clarify", first.reason_codes
+    service._document_available = lambda _kb, _doc: True
+    followup = _followup(envelope)
+    followup = followup.model_copy(
+        update={
+            "query_input": followup.query_input.model_copy(update={"raw_query": "产品手册.pdf"})
+        }
+    )
+    resumed = service.plan(
+        packet=packet,
+        envelope=followup,
+        continuation=PendingRouteResume(
+            pending_route_state_id=first.clarification.pending_route_state_ref,
+            resume_token=first.clarification.resume_token,
+        ),
+    )
+    assert resumed.status == "planned", resumed.reason_codes
+    handoff = resumed.multi_goal_handoff
+    assert handoff.route.goals[0].output_intent == "comparison"
+    assert handoff.grant.goal_grants[0].document_ids == ("doc-a", "doc-b")
+    assert (
+        handoff.grant.document_scope_derivation.parent_grant.request_id
+        == followup.request_context.request_id
+    )
+    assert len(handoff.grant.document_scope_derivation.pairs) == 2
+
+
+def test_explicit_filename_is_not_replaced_by_model_content_topic(tmp_path):
+    service, envelope, packet = _ordinary_synthesis(tmp_path, "summary", kb_wide=True)
+    model = service._goal_routing._understanding._understander
+    candidate = model.response
+    subject = candidate["goal_candidates"][0]["subject_mentions"][0]
+    subject["label"] = packet.effective_query[:4]
+    subject["span"] = {
+        "start": 0,
+        "end": 4,
+        "text_sha256": sha256(subject["label"].encode()).hexdigest(),
+    }
+    planned = service.plan(packet=packet, envelope=envelope)
+    assert planned.status == "planned", planned.reason_codes
+    assert planned.multi_goal_handoff.route.goals[0].subjects[0].display_label == "差旅制度.pdf"
+    assert planned.multi_goal_handoff.route.goals[0].output_intent == "summary"
+
+
+@pytest.mark.parametrize("version", (4, 5))
+@pytest.mark.parametrize("valid_token", (False, True))
+def test_document_continuation_is_validated_before_general_history_without_consuming_token(
+    tmp_path, version, valid_token
+):
+    if version == 4:
+        _, service, _, _, envelope, packet = _runtime(
+            tmp_path, enabled=True, second_name="其他手册.pdf"
+        )
+    else:
+        service, envelope, packet = _ordinary_synthesis(tmp_path, "comparison", kb_wide=True)
+        service._document_available = lambda kb, _doc: kb != "kb-b"
+    first = service.plan(packet=packet, envelope=envelope)
+    assert first.status == "clarify", first.reason_codes
+    credential = PendingRouteResume(
+        pending_route_state_id=first.clarification.pending_route_state_ref,
+        resume_token=first.clarification.resume_token
+        if valid_token
+        else "wrong-token-with-24-characters",
+    )
+    followup = _followup(envelope)
+    followup = followup.model_copy(
+        update={
+            "query_input": followup.query_input.model_copy(update={"raw_query": "产品手册.pdf"})
+        }
+    )
+    # A valid pending reply must not depend on a generic history model call.
+    before = service._clarification._store.find_open(
+        actor_id=envelope.actor_context.actor_id,
+        session_id=envelope.conversation_context.conversation_session_id,
+        now=NOW + timedelta(seconds=1),
+    )
+    plan = service.prepare_subject_reply(
+        envelope=followup,
+        continuation=credential,
+        query_rewriter=SimpleNamespace(
+            subject_reply_kind=lambda _reply: pytest.fail("unexpected history model")
+        ),
+    )
+    assert plan is not None and plan.history_scope == "none"
+    assert plan.rule_hit == (
+        "validated_document_reply" if valid_token else "validated_subject_reply"
+    )
+    after = service._clarification._store.find_open(
+        actor_id=envelope.actor_context.actor_id,
+        session_id=envelope.conversation_context.conversation_session_id,
+        now=NOW + timedelta(seconds=1),
+    )
+    assert before.state_hash == after.state_hash
 
 
 def test_multiple_theme_mentions_without_selected_documents_do_not_claim_v2_identity(

@@ -9,6 +9,7 @@ import {
 } from "@lucide/vue";
 import ProviderIcon from "@/components/ui/ProviderIcon.vue";
 import ModelConnectionDrawer from "@/modules/console/components/ModelConnectionDrawer.vue";
+import ConsolePageHeader from "@/modules/console/components/ConsolePageHeader.vue";
 import AppSelect from "@/components/ui/AppSelect.vue";
 import { useAuthStore } from "@/stores/auth";
 import { IdentityApiError } from "@/api/identity";
@@ -632,10 +633,11 @@ async function moreHistory() {
 
 <template>
   <div class="model-page">
-    <header class="page-heading page-header">
-      <div><h1>模型</h1><p>连接模型服务，选择你要使用的模型。</p></div>
-      <button class="reload" :disabled="loading || busy || !canRead || drawerOpen" aria-label="重新加载模型配置" @click="load"><RefreshCw :size="17" /></button>
-    </header>
+    <ConsolePageHeader crumb="平台配置 / 模型配置" title="模型" subtitle="连接模型服务，选择你要使用的模型。">
+      <template #actions>
+        <button class="reload" :disabled="loading || busy || !canRead || drawerOpen" aria-label="重新加载模型配置" @click="load"><RefreshCw :size="17" /></button>
+      </template>
+    </ConsolePageHeader>
     <p v-if="!canRead" class="empty" role="status">当前账号没有模型配置读取权限，请联系管理员。</p>
     <p v-if="error" class="error" role="alert">{{ error }}</p>
     <p v-if="message" class="notice" role="status">{{ message }}</p>
@@ -906,10 +908,8 @@ async function moreHistory() {
 </template>
 
 <style scoped>
-.model-page { --workspace-content-max: 1440px; width: 100%; min-width: 0; margin: 0 auto; display: grid; gap: 16px; color: var(--console-text-primary); }
+.model-page { width: 100%; min-width: 0; margin: 0 auto; display: grid; gap: var(--console-section-gap); color: var(--console-text-primary); }
 h1,h2,h3,p { margin: 0; } h1 { font-size: var(--text-title); font-weight: var(--weight-semibold); } h2 { font-size: var(--text-chat); } h3 { font-size: var(--text-body); } p { line-height: 1.65; }
-.page-heading { display: flex; justify-content: space-between; align-items: center; gap: 16px; } .page-heading p { margin-top: 8px; font-size: var(--text-body); color: var(--console-text-secondary); }
-.page-heading.page-header { margin: 0; padding-bottom: 4px; border: 0; }
 .muted,small { color: var(--console-text-secondary); font-size: var(--text-caption); } small { overflow-wrap: anywhere; }
 button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 36px; border: 1px solid var(--console-border); border-radius: 7px; background: var(--console-card-bg); padding: 8px 14px; color: inherit; font: inherit; font-size: var(--text-body); cursor: pointer; }
 button:hover:not(:disabled) { background: var(--console-neutral-soft); } button:disabled { opacity: .48; cursor: not-allowed; }

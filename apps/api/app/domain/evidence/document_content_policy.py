@@ -19,6 +19,7 @@ def allows_undated_content(goal: GoalSpecV2, *, query: str, enabled: bool) -> bo
         enabled
         and goal.goal_type == "knowledge.question_answer"
         and goal.output_intent == "answer"
+        and goal.document_answer_purpose != "business_validity"
         and not goal.depends_on_goal_ids
         and not any(ref.kind != "entity" for ref in goal.constraint_refs)
         and bool(goal.evidence_requirements)
@@ -30,4 +31,25 @@ def allows_undated_content(goal: GoalSpecV2, *, query: str, enabled: bool) -> bo
             for req in goal.evidence_requirements
         )
         and not _DATE_SENSITIVE_CONTENT.search(query + "\n" + goal.standalone_query)
+    )
+
+
+def allows_undated_full_revision(goal: GoalSpecV2, *, enabled: bool) -> bool:
+    """Source-bound semantic purpose cannot override resolved business conditions."""
+    return (
+        enabled
+        and goal.document_answer_purpose == "document_content"
+        and goal.goal_type == "knowledge.question_answer"
+        and goal.output_intent in {"summary", "comparison"}
+        and bool(goal.subjects)
+        and not goal.depends_on_goal_ids
+        and not any(ref.kind != "entity" for ref in goal.constraint_refs)
+        and bool(goal.evidence_requirements)
+        and all(
+            req.evidence_kind == "governed_document"
+            and req.time_scope is None
+            and req.freshness_requirement is None
+            and req.granularity is None
+            for req in goal.evidence_requirements
+        )
     )

@@ -1016,6 +1016,23 @@ class Container:
             agent_run_registry_path = Path(__file__).resolve().parents[2] / agent_run_registry_path
         self.agent_run_registry = AgentRunRegistry.from_yaml(agent_run_registry_path)
         self.query_catalog = build_query_catalog(app_config)
+        from app.application.runtime_snapshot_provider import runtime_data_profile_version
+        from app.domain.db.order_range_catalog import with_order_range_catalog
+        from app.domain.db.order_range_query import ORDER_RANGE_QUERY_ID
+
+        self.query_catalog = with_order_range_catalog(
+            self.query_catalog,
+            source_profile=str(app_config.analytics.get("source_profile") or ""),
+            enabled=(
+                settings.flags.governed_order_range_lookup_v1
+                and settings.flags.multi_goal_order_lookup_v1
+                and settings.flags.record_range_lookup_v1
+                and settings.flags.enterprise_resource_authorization_v1
+            ),
+        )
+        order_range_enabled = any(
+            item.id == ORDER_RANGE_QUERY_ID for item in self.query_catalog.all()
+        )
         self.database_authorization_sources = ()
         record_query_source_bindings = None
         if settings.flags.enterprise_resource_authorization_v1:
@@ -1312,6 +1329,7 @@ class Container:
                 item.query_type for item in self.query_catalog.all()
             ),
             record_query_source_bindings=record_query_source_bindings,
+            governed_order_range_lookup_enabled=order_range_enabled,
             compact_date_range_enabled=settings.flags.compact_date_range_v1,
             relative_time_enabled=settings.flags.relative_time_v1,
             clock=lambda: datetime.now(UTC),
@@ -1446,7 +1464,9 @@ class Container:
                     knowledge_record_enabled=settings.flags.governed_knowledge_record_composite_v1,
                     multi_goal_order_lookup_enabled=settings.flags.multi_goal_order_lookup_v1,
                     record_range_lookup_enabled=settings.flags.record_range_lookup_v1,
+                    governed_order_range_lookup_enabled=order_range_enabled,
                     document_full_text_goal_enabled=settings.flags.kb_document_full_text_goal_v1,
+                    document_synthesis_enabled=settings.flags.goal_document_synthesis_v1,
                 )
         self.question_decomposer = build_question_decomposer(settings, app_config)
         self.query_rewriter = build_query_rewriter(settings, app_config)
@@ -1484,7 +1504,10 @@ class Container:
             ),
         )
         self.sql_executor = build_sql_executor(
-            settings, app_config, secret_provider=self.secret_provider
+            settings,
+            app_config,
+            secret_provider=self.secret_provider,
+            query_catalog=self.query_catalog,
         )
         self.governed_analytics_chat_primary = None
         if settings.flags.sales_logistics_analytics_v1:
@@ -1740,6 +1763,8 @@ class Container:
                     snapshots=self.authorized_knowledge_base_snapshot_service,
                     registry=self.scope_registry_provider,
                     record_range_lookup_enabled=settings.flags.record_range_lookup_v1,
+                    adaptive_recovery_enabled=settings.flags.goal_execution_adaptive_recovery_v1,
+                    result_binding_enabled=settings.flags.goal_result_binding_v1,
                 ),
             )
             if settings.flags.multi_goal_order_lookup_v1:
@@ -1752,6 +1777,11 @@ class Container:
                     database_access_factory,
                     registry=self.scope_registry_provider,
                     databases=app_config.databases,
+                    range_profile_version=(
+                        runtime_data_profile_version(dict(app_config.analytics))
+                        if order_range_enabled
+                        else None
+                    ),
                 )
                 goal_tools += (
                     GoalBusinessLookupTool(
@@ -1760,6 +1790,16 @@ class Container:
                         query_slots=database_query_slots,
                     ),
                 )
+                if order_range_enabled:
+                    from app.application.goal_business_lookup_tool import GoalOrderRangeLookupTool
+
+                    goal_tools += (
+                        GoalOrderRangeLookupTool(
+                            self.db_service,
+                            access_factory=self.goal_database_query_access_factory,
+                            query_slots=database_query_slots,
+                        ),
+                    )
             if settings.flags.kb_document_catalog_goal_v1:
                 goal_tools += (
                     GoalKnowledgeCatalogTool(
@@ -1782,11 +1822,23 @@ class Container:
                     or self.file_store is None
                 ):
                     raise RuntimeError("KB revision full-text prerequisites unavailable")
+                binary_parser = None
+                if settings.flags.kb_document_binary_full_text_v1:
+                    from app.domain.ingestion.parsers.advanced import AdvancedPdfParser
+                    from app.domain.ingestion.parsers.full_revision import (
+                        FullRevisionDocumentParser,
+                    )
+                    from app.infrastructure.ocr.pymupdf_extractor import PymupdfTableExtractor
+
+                    binary_parser = FullRevisionDocumentParser(
+                        pdf_parser=AdvancedPdfParser(table_extractor=PymupdfTableExtractor())
+                    ).parse
                 self.knowledge_revision_full_text_reader = KnowledgeRevisionFullTextReader(
                     versions=self.knowledge_base_version_store,
                     blobs=self.file_store,
                     snapshots=self.authorized_knowledge_base_snapshot_service,
                     access_tool=knowledge_execution_tool,
+                    binary_parser=binary_parser,
                 )
                 goal_tools += (
                     GoalKnowledgeFullTextTool(
@@ -1801,6 +1853,8 @@ class Container:
             goal_tools=goal_tools,
             goal_execution_enabled=settings.flags.multi_goal_execution_v1,
             goal_feedback_enabled=settings.flags.goal_execution_feedback_v1,
+            goal_adaptive_recovery_enabled=settings.flags.goal_execution_adaptive_recovery_v1,
+            goal_result_binding_enabled=settings.flags.goal_result_binding_v1,
         )
         self.goal_orchestration_runtime = None
         if settings.flags.multi_goal_execution_v1:

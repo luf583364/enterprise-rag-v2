@@ -129,6 +129,15 @@
   font-weight: var(--weight-semibold);
 }
 
+/* These management pages share one header-to-card rhythm. */
+.ai-console .content > :is(.user-page, .role-page, .model-page) {
+  row-gap: var(--console-section-gap);
+}
+
+.ai-console .content > :is(.user-page, .role-page, .model-page) > .page-header {
+  margin-bottom: 0;
+}
+
 .ai-console .content :is(.metric-value, .metrics strong) {
   font-variant-numeric: tabular-nums;
 }

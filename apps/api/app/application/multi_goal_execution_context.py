@@ -3,9 +3,9 @@
 from __future__ import annotations
 
 from collections.abc import Callable, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime
-from typing import Protocol, TYPE_CHECKING, runtime_checkable
+from typing import Literal, Protocol, TYPE_CHECKING, runtime_checkable
 
 from pydantic import ValidationError
 
@@ -39,6 +39,15 @@ if TYPE_CHECKING:
 class BoundGoalDependency:
     ref: GoalResultRefV1
     typed_payload: ToolPayload
+    source_versions: Mapping[str, str] = field(default_factory=dict)
+
+    def __post_init__(self) -> None:
+        GoalResultRefV1.model_validate(self.ref.model_dump())
+        if (
+            self.ref.output_type != self.typed_payload.payload_kind
+            or self.ref.output_hash != canonical_sha256(self.typed_payload)
+        ):
+            raise ValueError("DEPENDENCY_PAYLOAD_MISMATCH")
 
 
 @dataclass(frozen=True, slots=True)
@@ -50,6 +59,11 @@ class GoalNodeInvocation:
     requirement_id: str
     query: str
     scope: GoalNodeScopeBindingV1
+    retrieval_mode: Literal["default", "serial_resources"] = "default"
+
+    def __post_init__(self) -> None:
+        if self.retrieval_mode not in {"default", "serial_resources"}:
+            raise ValueError("GOAL_RETRIEVAL_MODE_INVALID")
 
 
 class GoalAgentTool(Protocol):

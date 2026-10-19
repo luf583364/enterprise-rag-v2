@@ -182,7 +182,8 @@ async function scrollToBottomIfNeeded(force = false): Promise<void> {
     updateScrollState();
     return;
   }
-  scrollToBottom(force ? "auto" : "smooth");
+  // Streaming updates must not restart a smooth-scroll animation on every character.
+  scrollToBottom("auto");
 }
 
 function scrollToBottom(behavior: ScrollBehavior = "smooth"): void {
@@ -223,6 +224,7 @@ function scrollToBottom(behavior: ScrollBehavior = "smooth"): void {
           :user="auth.user"
           :related-concepts="relatedConcepts?.[message.id]"
           :active="message.id === activeAssistantId"
+          @text-revealed="scrollToBottomIfNeeded()"
           :subject-choice="subjectChoice?.messageId === message.id ? subjectChoice : null"
           :submitting="submitting"
               :clarification="pendingClarification?.messageId === message.id ? pendingClarification : null"
@@ -238,6 +240,7 @@ function scrollToBottom(behavior: ScrollBehavior = "smooth"): void {
       </div>
     </div>
     <div ref="bottomAnchorRef" class="scroll-anchor" aria-hidden="true" />
+    </div>
     <button
       v-if="showScrollBottomButton"
       type="button"
@@ -246,7 +249,6 @@ function scrollToBottom(behavior: ScrollBehavior = "smooth"): void {
     >
       到底部
     </button>
-    </div>
     <aside v-if="showConversationNavigator && navigatorOpen" :id="navigatorId" class="conversation-navigator" aria-label="对话目录">
       <header class="conversation-navigator__header">
         <div><strong>本次对话</strong><span>{{ navigatorEntries.length }} 个问题</span></div>
@@ -286,6 +288,8 @@ function scrollToBottom(behavior: ScrollBehavior = "smooth"): void {
   min-width: 0;
   min-height: 0;
   overflow-y: auto;
+  scrollbar-gutter: stable;
+  overflow-anchor: none;
   background: transparent;
 }
 
@@ -307,7 +311,7 @@ function scrollToBottom(behavior: ScrollBehavior = "smooth"): void {
 .directory-toggle:hover, .directory-toggle[aria-expanded="true"] { color: var(--c-brand-link); background: var(--c-brand-soft); border-color: transparent; }
 .directory-count { display: inline-grid; place-items: center; min-width: 20px; height: 20px; border-radius: 50%; background: color-mix(in srgb, var(--c-brand) 9%, var(--c-surface-soft)); color: var(--c-brand-deep); font-size: var(--text-caption); font-variant-numeric: tabular-nums; }
 .directory-toggle[aria-expanded="true"] .directory-chevron { transform: rotate(180deg); }
-.conversation-body { display: flex; flex: 1; min-width: 0; min-height: 0; }
+.conversation-body { position: relative; display: flex; flex: 1; min-width: 0; min-height: 0; }
 .conversation-navigator {
   position: absolute;
   z-index: 9;
@@ -364,15 +368,15 @@ button:focus-visible { outline: 2px solid var(--c-brand); outline-offset: 2px; }
 }
 
 .scroll-bottom-btn {
-  position: sticky;
-  left: calc(100% - 110px);
+  position: absolute;
+  right: 24px;
   bottom: 22px;
   z-index: 4;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   min-height: 36px;
-  margin: 0 24px 18px auto;
+  margin: 0;
   border: 1px solid rgba(var(--c-brand-rgb), 0.2);
   border-radius: var(--r-pill);
   background: var(--c-surface-soft);
@@ -393,7 +397,7 @@ button:focus-visible { outline: 2px solid var(--c-brand); outline-offset: 2px; }
   }
 
   .scroll-bottom-btn {
-    margin-right: 14px;
+    right: 14px;
   }
 }
 </style>

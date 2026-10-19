@@ -13,7 +13,7 @@ import uuid
 from dataclasses import asdict
 
 from app.domain.db.catalog import QueryCatalog, build_query_catalog
-from app.domain.db.executor import SqlExecutionError, SqlExecutor
+from app.domain.db.executor import SqlExecutionError, SqlExecutor, SqlCancellationToken
 from app.domain.db.models import DbResultDTO
 from app.domain.db.access import DatabaseQueryAccess
 from app.domain.db.policy import QueryPolicyError, enforce_query_policy
@@ -21,6 +21,8 @@ from app.domain.db.result_formatter import format_result
 from app.domain.db.result_policy import apply_result_policy
 from app.domain.db.slots import extract_slots
 from app.domain.db.sql_builder import build_query
+from app.domain.db.sql_builder import compile_lookup_parameters
+from app.domain.db.order_range_query import OrderRangeQueryV1, ORDER_RANGE_QUERY_ID
 from app.domain.query_routing.hashing import canonical_sha256
 from app.domain.observability.models import AuditRecord
 from app.domain.observability.sink import (
@@ -62,11 +64,24 @@ class DbService:
         role: str | None = None,
         request_id: str | None = None,
         query_access: DatabaseQueryAccess | None = None,
+        order_range: OrderRangeQueryV1 | None = None,
+        cancellation_token: SqlCancellationToken | None = None,
     ) -> DbResultDTO:
         audit_request_id = request_id or str(uuid.uuid4())
         started = time.monotonic()
         slots = extract_slots(user_input)
         catalog_item = self._catalog.match(slots)
+        if order_range is not None:
+            order_range = OrderRangeQueryV1.model_validate(order_range.model_dump(mode="json"))
+            if (
+                query_access is None
+                or getattr(query_access, "range_query", None) != order_range
+                or order_range.query_hash != canonical_sha256(user_input)
+            ):
+                raise QueryPolicyError(
+                    "governed_database_query_mismatch", "Range query requires its bound Goal proof"
+                )
+            catalog_item = self._catalog.resolve(ORDER_RANGE_QUERY_ID)
         active_role = role or self._default_role
         if slots.query_type == "express_by_driver" and not self._driver_waybill_lookup_enabled:
             result = DbResultDTO(
@@ -95,7 +110,13 @@ class DbService:
         # Compile the exact item whose identity and policies are checked below.
         # Do not independently match a second mutable catalog snapshot.
         sql_query = (
-            build_query(slots, QueryCatalog((catalog_item,)), role=active_role)
+            (
+                compile_lookup_parameters(
+                    catalog_item, order_range.sql_parameters(), role=active_role
+                )
+                if order_range is not None
+                else build_query(slots, QueryCatalog((catalog_item,)), role=active_role)
+            )
             if catalog_item is not None
             else None
         )
@@ -166,7 +187,23 @@ class DbService:
             return result
 
         try:
-            rows = self._executor.execute(sql_query)
+            rows = self._executor.execute(
+                sql_query,
+                **(
+                    {"cancellation_token": cancellation_token}
+                    if cancellation_token is not None
+                    else {}
+                ),
+            )
+            if order_range is not None:
+                from app.domain.db.order_range_result import validate_order_range_rows
+
+                try:
+                    validate_order_range_rows(rows)
+                except ValueError as exc:
+                    raise SqlExecutionError(
+                        str(exc).lower(), "Range result quality check failed"
+                    ) from exc
         except SqlExecutionError as exc:
             result = DbResultDTO(
                 warnings=[exc.code],

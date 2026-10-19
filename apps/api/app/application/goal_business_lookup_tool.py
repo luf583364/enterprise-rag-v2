@@ -96,6 +96,11 @@ class GoalBusinessLookupTool:
                 role=access.context.grant.role,
                 request_id=access.context.grant.request_id,
                 query_access=access,
+                **(
+                    {"order_range": access.range_query, "cancellation_token": cancellation}
+                    if access.range_query is not None
+                    else {}
+                ),
             )
 
         try:
@@ -117,13 +122,40 @@ class GoalBusinessLookupTool:
                 source_versions=access.source_versions,
             )
         # Final check also protects a provider implementation that returned a DTO directly.
+        if cancellation.is_cancelled:
+            return GoalToolResponseV1(status="failed", error_code="EXECUTION_CANCELLED")
         try:
             await anyio.to_thread.run_sync(access.revalidate)
         except QueryPolicyError as exc:
             return GoalToolResponseV1(status="denied", error_code=exc.code.upper())
+        if cancellation.is_cancelled:
+            return GoalToolResponseV1(status="failed", error_code="EXECUTION_CANCELLED")
+        if access.range_query is not None:
+            from app.application.tool_payload_adapters import order_range_payload
+            from app.domain.db.order_range_query import ORDER_RANGE_LIMITATIONS
+
+            try:
+                payload = order_range_payload(
+                    result, query=access.range_query, catalog_hash=access.catalog_hash
+                )
+            except ValueError:
+                return GoalToolResponseV1(status="failed", error_code="ORDER_RANGE_RESULT_INVALID")
+            return GoalToolResponseV1(
+                status="ok",
+                source_versions=access.source_versions,
+                typed_payload=payload,
+                limitation_codes=ORDER_RANGE_LIMITATIONS,
+            )
         return GoalToolResponseV1(
             status=disposition.status,
             source_versions=access.source_versions,
             typed_payload=db_result_to_business_records(result) if result.rows else None,
             limitation_codes=(DB_RECORD_SOURCE_TIMESTAMP_UNKNOWN, *disposition.limitation_codes),
         )
+
+
+class GoalOrderRangeLookupTool(GoalBusinessLookupTool):
+    from app.domain.db.order_range_query import ORDER_RANGE_CAPABILITY
+
+    tool_name = capability_id = ORDER_RANGE_CAPABILITY
+    output_type = "order_range_records.v1"

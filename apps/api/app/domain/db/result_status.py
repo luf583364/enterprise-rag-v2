@@ -47,6 +47,14 @@ _FAILURE_CODES = _PRE_EXECUTION_FAILURES | frozenset(
         "oracle_statement_timeout",
         "audit_persistence_unavailable",
         "governed_database_security_unavailable",
+        "order_range_quality_proof_missing",
+        "order_range_quality_proof_conflict",
+        "order_range_date_or_join_invalid",
+        "order_range_row_budget_exceeded",
+        "order_range_empty_proof_invalid",
+        "order_range_result_incomplete",
+        "order_range_duplicate_item",
+        "order_range_header_conflict",
     }
 )
 

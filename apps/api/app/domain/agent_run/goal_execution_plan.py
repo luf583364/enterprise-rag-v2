@@ -126,6 +126,9 @@ class GoalExecutionPlanCompilationV1(ContractModel):
                     decision.disposition == "blocked"
                     and binding.disposition in {"candidate", "delivery_only"}
                 )
+                and not (
+                    decision.disposition == "unavailable" and binding.disposition == "candidate"
+                )
             )
             for decision, binding in zip(self.decisions, bindings)
         ):
@@ -183,7 +186,12 @@ class GoalExecutionPlanCompilationV1(ContractModel):
                     or scope.parent_grant_hash != self.resolution.grant_hash
                     or scope.goal_id not in by_binding
                     or scope.goal_grant_hash != by_binding[scope.goal_id].goal_grant_hash
-                    or set(node.inputs) != {"query"}
+                    or set(node.inputs)
+                    != (
+                        {"query", "order_range_query"}
+                        if scope.capability_id == "business_order_range_lookup"
+                        else {"query"}
+                    )
                 ):
                     raise ValueError("node scope does not match its Goal resolution")
         elif self.node_scopes or self.result_inputs:

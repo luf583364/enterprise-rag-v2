@@ -37,7 +37,7 @@ _LOGISTICS_KEYWORDS = (
     "\u627f\u8fd0",  # carrier
 )
 
-# V1 MySQL seam only. Do not map brand/model queries to the Oracle order tables.
+# A brand is only a selector. Oracle range use requires the separate approved typed contract.
 _BRAND_END = r"(?![A-Za-z0-9]|\s*[年月日])"
 _BRAND_KEYWORD_RE = re.compile(
     r"(?:\u724c\u53f7|\u4ea7\u54c1\u724c\u53f7|\u5546\u54c1\u724c\u53f7|"

@@ -27,6 +27,34 @@ def _history() -> list[ChatTurn]:
     ]
 
 
+@pytest.mark.parametrize(
+    "query", ["他是谁", "它的作者是谁啊？介绍一下他的生平", "它的生产基地在哪里？"]
+)
+def test_recent_planner_consumes_the_same_selected_memory_as_the_resolver(query):
+    selected = [
+        ChatTurn(role="user", content="介绍一下样本作品甲"),
+        ChatTurn(role="assistant", content="这是一篇文学作品。"),
+    ]
+    window = _history() + selected
+    calls = []
+
+    def planner(text, history):
+        calls.append((text, history))
+        return None
+
+    ConversationQueryAgent(SimpleNamespace(plan=planner)).plan(query, window, window, selected)
+    assert calls == [(query, selected)]
+
+
+def test_explicitly_empty_selected_memory_does_not_restore_old_topics_for_the_model():
+    calls = []
+    agent = ConversationQueryAgent(
+        SimpleNamespace(plan=lambda query, history: calls.append(history))
+    )
+    agent.plan("介绍一下另一篇公开作品", _history(), _history(), [])
+    assert calls == [[]]
+
+
 def test_agent_rules_cover_standalone_recent_recall_and_ambiguous():
     agent = ConversationQueryAgent()
 

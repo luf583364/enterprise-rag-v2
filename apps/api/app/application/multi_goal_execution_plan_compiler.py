@@ -51,6 +51,7 @@ class MultiGoalExecutionPlanCompiler:
         validator: MultiGoalRoutePlanValidator,
         goal_tools: tuple[GoalAgentTool, ...],
         feedback_enabled: bool = False,
+        result_binding_enabled: bool = False,
     ) -> None:
         if len({tool.capability_id for tool in goal_tools}) != len(goal_tools):
             raise ValueError("PUBLISHED_GOAL_CAPABILITY_DUPLICATE")
@@ -61,6 +62,7 @@ class MultiGoalExecutionPlanCompiler:
         self._resolver = resolver
         self._validator = validator
         self._tools = {tool.capability_id: tool for tool in goal_tools}
+        self._result_binding_enabled = result_binding_enabled
         self._dependency_capability_ids = (
             frozenset(
                 tool.capability_id
@@ -139,14 +141,46 @@ class MultiGoalExecutionPlanCompiler:
                 raise GoalPlanCompilationError("GOAL_CAPABILITY_CARDINALITY_UNSUPPORTED")
             capability_id = binding.capability_ids[0]
             tool = self._tools[capability_id]
+            if self._result_binding_enabled and goal.depends_on_goal_ids:
+                accepted = getattr(tool, "dependency_input_types", ())
+                if (
+                    getattr(tool, "supports_goal_dependencies", False) is not True
+                    or not isinstance(accepted, tuple)
+                    or any(
+                        tools_by_goal[dependency].output_type not in accepted
+                        for dependency in goal.depends_on_goal_ids
+                    )
+                ):
+                    decisions.append(
+                        GoalCompilationDecisionV1(
+                            goal_id=goal.goal_id,
+                            requirement_id=goal.requirement_id,
+                            ordinal=goal.ordinal,
+                            disposition="unavailable",
+                        )
+                    )
+                    continue
             instance = grants[goal.goal_id]
             node_id = f"node:goal:{goal.ordinal}:{canonical_sha256(goal.goal_id)[:16]}"
             dependencies = [scheduled[item] for item in goal.depends_on_goal_ids]
+            inputs = {"query": goal.standalone_query}
+            from app.domain.db.order_range_query import (
+                ORDER_RANGE_CAPABILITY,
+                build_order_range_query,
+            )
+
+            if capability_id == ORDER_RANGE_CAPABILITY:
+                inputs["order_range_query"] = build_order_range_query(
+                    goal=goal,
+                    resolved=resolved,
+                    goal_ids=goal_ids,
+                    data_profile_version=envelope.runtime_snapshot.data_profile_version,
+                ).model_dump_json()
             node = ExecutionNode(
                 node_id=node_id,
                 tool_name=tool.tool_name,
                 capability_id=capability_id,
-                inputs={"query": goal.standalone_query},
+                inputs=inputs,
                 depends_on=dependencies,
                 requirement_ids=[goal.requirement_id],
                 source_ids=instance.authorized_source_ids,

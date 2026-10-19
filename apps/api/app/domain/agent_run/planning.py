@@ -14,6 +14,7 @@ ToolName = Literal[
     "external_news_read",
     "descriptive_analytics",
     "business_lookup",
+    "business_order_range_lookup",
     "knowledge_search",
     "knowledge_catalog",
     "knowledge_document_full_text",

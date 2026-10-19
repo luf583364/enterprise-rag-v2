@@ -51,7 +51,7 @@ class _KnowledgeTool:
         )
 
 
-def _context(tool, *, enabled=True, dependent=False, max_calls=3):
+def _context(tool, *, enabled=True, dependent=False, max_calls=3, result_binding=False):
     route, grant, envelope, packet, resolved, decision = _proof()
     if dependent:
         candidate = resolved.candidate
@@ -82,6 +82,7 @@ def _context(tool, *, enabled=True, dependent=False, max_calls=3):
         validator=MultiGoalRoutePlanValidator(_GOAL_REGISTRY),
         goal_tools=(tool,),
         feedback_enabled=enabled,
+        result_binding_enabled=result_binding,
     ).compile(
         route=route,
         grant=grant,

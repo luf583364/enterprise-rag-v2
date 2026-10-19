@@ -16,8 +16,10 @@ hard to scan.
 Conversation titles are display metadata adjacent to the chat ingress, not a
 second Query Routing or answer-generation chain. After the first question is
 submitted, the frontend requests a bounded title suggestion from
-`POST /api/sessions/{session_id}/title-suggestion` in parallel with the normal
-chat turn. The endpoint:
+`POST /api/sessions/{session_id}/title-suggestion`. Legacy sessions request it
+in parallel with the normal chat turn; network-bound sessions wait for the
+first turn to complete so the server can reuse its original admission and
+source metadata. The endpoint:
 
 1. requires a server-authenticated identity and validates ownership of the
    actor-scoped session before calling a model;
@@ -33,6 +35,12 @@ chat turn. The endpoint:
 
 The chat request is never blocked by title generation. A manual rename always
 wins over an in-flight automatic suggestion.
+
+The first-turn trigger accepts empty titles as well as the legacy default
+labels (`普通对话`, `智能对话 …`): controlled session creation defaults to an
+empty title. Text and attachment submissions share this condition. Later turns
+and custom titles do not trigger automatic naming. This restores the missing
+trigger for controlled sessions without changing the API or network controls.
 
 ## Rollout and rollback
 

@@ -54,6 +54,7 @@ const draft = computed({
   set: (value: string) => { dialogue.draft = value; },
 });
 const composerRef = ref<InstanceType<typeof DialogueComposer> | null>(null);
+const composerRegion = ref<HTMLElement | null>(null);
 const skills = ref<ChatSkillShortcutV1[]>([]);
 const skillsLoading = ref(false);
 const skillsError = ref("");
@@ -129,6 +130,24 @@ const workspaceRail = useResizableRail({
 
 const dialogueSessions = computed(() => sessions.sessionsByType("dialogue"));
 const hasMessages = computed(() => dialogue.messages.length > 0);
+watch([hasMessages, () => sessions.activeDialogueSessionId], async ([has, session], [had, previousSession], onCleanup) => {
+  if (!has || had || session !== previousSession || !dialogue.inputLocked ||
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  const card = composerRegion.value?.querySelector<HTMLElement>(".composer-card");
+  if (!card) return;
+  const before = card.getBoundingClientRect();
+  let cancelled = false;
+  onCleanup(() => { cancelled = true; });
+  await nextTick();
+  if (cancelled || !card.isConnected) return;
+  const after = card.getBoundingClientRect();
+  // Keep the same input alive and animate only its displacement, never the text scale.
+  const motion = card.animate([
+    { transform: `translateY(${before.top - after.top}px)`, width: `${before.width}px` },
+    { transform: "translateY(0)", width: `${after.width}px` },
+  ], { duration: 320, easing: "cubic-bezier(0.22, 1, 0.36, 1)" });
+  onCleanup(() => motion.cancel());
+});
 const attachmentUploadBusy = computed(
   () =>
     attachmentPreparationBusy.value ||
@@ -450,7 +469,7 @@ function requestGeneratedTitle(
 ): void {
   if (
     !firstTurn ||
-    !(currentTitle === "普通对话" || currentTitle.startsWith("智能对话 "))
+    !(currentTitle === "" || currentTitle === "普通对话" || currentTitle.startsWith("智能对话 "))
   ) {
     return;
   }
@@ -1080,9 +1099,9 @@ async function resumePendingTask(): Promise<void> {
       <PendingTaskNotice :task="dialogue.pendingTask" :error="dialogue.pendingTaskError"
         :busy="dialogue.pendingTaskBusy" :ready="dialogue.pendingTaskReady" :disabled="dialogue.inputLocked"
         @resume="resumePendingTask" @refresh="dialogue.loadPendingTask()" @focus="composerRef?.focus()" />
-      <template v-if="hasMessages">
         <Transition name="session-workspace" mode="out-in">
           <ChatContainer
+            v-if="hasMessages"
             :key="sessions.activeDialogueSessionId"
             :messages="dialogue.messages"
             :session-id="sessions.activeDialogueSessionId"
@@ -1101,48 +1120,8 @@ async function resumePendingTask(): Promise<void> {
             @focus-composer="composerRef?.focus()"
           />
         </Transition>
-        <DialogueComposer
-          :session-id="sessions.activeDialogueSessionId"
-          :identity-revision="auth.identityRevision"
-          ref="composerRef"
-          :can-configure-models="auth.hasCapability('model_access.read')"
-          v-model="draft"
-          :disabled="attachmentPreparationBusy || dialogue.networkBlocked"
-          :network-visible="networkVisible"
-          :answer-method="dialogue.networkBinding?.answer_method"
-          :answer-methods="dialogue.networkAvailability?.methods ?? []"
-          :answer-model-id="dialogue.networkBinding?.answer_model_entry_id"
-          :answer-models="answerModelOptions"
-          :network-busy="dialogue.inputLocked || dialogue.networkChanging || dialogue.networkState === 'loading' || attachmentPreparationBusy"
-          :network-error="composerNetworkError"
-          :busy="dialogue.inputLocked"
-          queue-enabled
-          :queued-messages="dialogue.queuedMessages"
-          @queue-message="dialogue.queueMessage"
-          @edit-queued-message="dialogue.editQueuedMessage"
-          @update-queued-message="dialogue.updateQueuedMessage"
-          @save-queued-message="dialogue.saveQueuedMessage"
-          @delete-queued-message="dialogue.deleteQueuedMessage"
-          @resume-queued-messages="dialogue.resumeQueuedMessages"
-          :attachments="composerAttachments"
-          :placeholder="dialogueGuide.placeholder"
-          :hint="composerHint"
-          skills-enabled
-          :skills="skills"
-          :skills-loading="skillsLoading"
-          :skills-error="skillsError"
-          @load-skills="loadSkills"
-          @answer-method="changeAnswerMethod"
-          @answer-model="changeAnswerModel"
-          @refresh-network="dialogue.loadNetworkAvailability"
-          @files-selected="handleFilesSelected"
-          @remove-attachment="removeComposerAttachment"
-          @retry-attachment="retryComposerAttachment"
-          @send-message="submitWithAttachments"
-        />
-      </template>
-      <section v-else class="agentos-empty">
-        <div class="empty-card">
+      <section ref="composerRegion" class="composer-region" :class="{ 'agentos-empty': !hasMessages }">
+        <div v-if="!hasMessages" class="empty-card">
           <img class="welcome-logo" :src="brandSealUrl" alt="DHE 企业智能助手" width="56" height="56" />
           <h1>今天想解决什么问题？</h1>
           <p v-if="!canUseKnowledge && !canUseAnalytics" class="subtitle" role="status">{{ dialogueGuide.subtitle }}</p>
@@ -1150,9 +1129,10 @@ async function resumePendingTask(): Promise<void> {
         <DialogueComposer
           :session-id="sessions.activeDialogueSessionId"
           :identity-revision="auth.identityRevision"
+          ref="composerRef"
+          :class="{ 'empty-dialogue-composer': !hasMessages }"
           :can-configure-models="auth.hasCapability('model_access.read')"
           v-model="draft"
-          class="empty-dialogue-composer"
           :disabled="attachmentPreparationBusy || dialogue.networkBlocked"
           :network-visible="networkVisible"
           :answer-method="dialogue.networkBinding?.answer_method"
@@ -1171,7 +1151,7 @@ async function resumePendingTask(): Promise<void> {
           @delete-queued-message="dialogue.deleteQueuedMessage"
           @resume-queued-messages="dialogue.resumeQueuedMessages"
           :attachments="composerAttachments"
-          placeholder="输入问题，或上传文件…"
+          :placeholder="hasMessages ? dialogueGuide.placeholder : '输入问题，或上传文件…'"
           :hint="composerHint"
           skills-enabled
           :skills="skills"
@@ -1292,10 +1272,6 @@ async function resumePendingTask(): Promise<void> {
   background: transparent;
 }
 
-.dialogue-main.is-welcome {
-  background: var(--c-surface);
-}
-
 .history-sync-notice {
   display: flex;
   align-items: center;
@@ -1349,6 +1325,11 @@ async function resumePendingTask(): Promise<void> {
 .session-workspace-enter-from,
 .session-workspace-leave-to {
   opacity: 0;
+}
+
+.composer-region {
+  flex: none;
+  min-width: 0;
 }
 
 .agentos-empty {
