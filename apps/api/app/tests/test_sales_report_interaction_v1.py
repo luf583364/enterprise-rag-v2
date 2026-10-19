@@ -99,11 +99,16 @@ def test_report_window_json_roundtrip_preserves_v1_and_rejects_wrong_offset(monk
 def test_raw_period_and_explicit_delivery_negation_outrank_rewritten_context():
     from app.application.report_request_resolver import ReportRequestResolver
     from app.tests.test_goal_routing_service import _envelope
+
     resolver = ReportRequestResolver(sales_interaction_enabled=True)
-    result = resolver.resolve(envelope=_envelope("只生成2025年6月销售报告"), context_query="生成2024年3月销售报告")
+    result = resolver.resolve(
+        envelope=_envelope("只生成2025年6月销售报告"), context_query="生成2024年3月销售报告"
+    )
     assert result.request.main_period.period_start.isoformat() == "2025-06-01"
     assert result.request.deliverable_spec.response_mode == "report_only"
-    declined = resolver.resolve(envelope=_envelope("不要生成销售报告，直接回答"), context_query="生成2025年6月销售报告")
+    declined = resolver.resolve(
+        envelope=_envelope("不要生成销售报告，直接回答"), context_query="生成2025年6月销售报告"
+    )
     assert declined.status == "not_report"
 
 
@@ -203,14 +208,29 @@ def test_report_interaction_jobs_reuse_store_preserve_owner_and_cancel_token(tmp
     assert (
         restarted.get_interaction_task("request-two", actor_id="actor-one").state == "interrupted"
     )
-    service.start_interaction_task(request_id="retry-limited", actor_id="actor-one", session_id="session-one", cancellation=ExecutionCancellation())
+    service.start_interaction_task(
+        request_id="retry-limited",
+        actor_id="actor-one",
+        session_id="session-one",
+        cancellation=ExecutionCancellation(),
+    )
     for attempt in (2, 3):
-        service.update_interaction_task("retry-limited", actor_id="actor-one", state="failed", analysis_ready=True)
-        service.retry_interaction_task("retry-limited", actor_id="actor-one", cancellation=ExecutionCancellation())
-        assert service.get_interaction_task("retry-limited", actor_id="actor-one").attempt == attempt
-    service.update_interaction_task("retry-limited", actor_id="actor-one", state="failed", analysis_ready=True)
+        service.update_interaction_task(
+            "retry-limited", actor_id="actor-one", state="failed", analysis_ready=True
+        )
+        service.retry_interaction_task(
+            "retry-limited", actor_id="actor-one", cancellation=ExecutionCancellation()
+        )
+        assert (
+            service.get_interaction_task("retry-limited", actor_id="actor-one").attempt == attempt
+        )
+    service.update_interaction_task(
+        "retry-limited", actor_id="actor-one", state="failed", analysis_ready=True
+    )
     with pytest.raises(ValueError, match="retry unavailable"):
-        service.retry_interaction_task("retry-limited", actor_id="actor-one", cancellation=ExecutionCancellation())
+        service.retry_interaction_task(
+            "retry-limited", actor_id="actor-one", cancellation=ExecutionCancellation()
+        )
     engine.dispose()
 
 
@@ -344,8 +364,10 @@ def test_new_interaction_flag_defaults_off_and_configuration_mirrors_match(monke
     with pytest.raises(ValidationError):
         FeatureFlags(_env_file=None, sales_report_interaction_v1=True)
     assert _flags_with_dependencies(
-        governed_standard_reports_v1=True, sales_report_interaction_v1=True,
-        execution_progress_sse_v1=True, delivery_view_sse_v1=True,
+        governed_standard_reports_v1=True,
+        sales_report_interaction_v1=True,
+        execution_progress_sse_v1=True,
+        delivery_view_sse_v1=True,
     ).sales_report_interaction_v1
     root = Path(__file__).resolve().parents[4]
     assert f"{key}=false" in (root / ".env.example").read_text(encoding="utf-8")
@@ -372,25 +394,53 @@ def test_progressive_summary_requires_explicit_client_version(monkeypatch, opt_i
 
     report, output, catalog, plan = _v4()
     _, answer, _ = _deliver(output, catalog=catalog)
-    pending = build_report_answer_view(answer=answer, delivery_plan=plan, analysis_output=output, citation_catalog=catalog, report=report, artifact_status="pending")
-    monkeypatch.setattr(chat_service, "get_settings", lambda: SimpleNamespace(flags=SimpleNamespace(execution_progress_sse_v1=True)))
-    request = ChatRequest(message="销售报告", session_id="session", execution_progress_version="execution-task-progress.v2", report_delivery_progress_version="report-delivery-progress.v1" if opt_in else None)
+    pending = build_report_answer_view(
+        answer=answer,
+        delivery_plan=plan,
+        analysis_output=output,
+        citation_catalog=catalog,
+        report=report,
+        artifact_status="pending",
+    )
+    monkeypatch.setattr(
+        chat_service,
+        "get_settings",
+        lambda: SimpleNamespace(flags=SimpleNamespace(execution_progress_sse_v1=True)),
+    )
+    request = ChatRequest(
+        message="销售报告",
+        session_id="session",
+        execution_progress_version="execution-task-progress.v2",
+        report_delivery_progress_version="report-delivery-progress.v1" if opt_in else None,
+    )
 
     async def run():
         async def execute():
             ProgressiveReportObserverV1(lambda: None).publish(pending)
             return "ready"
-        return [event async for event in chat_service._primary_progress_events(execute, request, pending.request_id)]
+
+        return [
+            event
+            async for event in chat_service._primary_progress_events(
+                execute, request, pending.request_id
+            )
+        ]
 
     events = asyncio.run(run())
     assert sum(getattr(event, "type", None) == "report_summary" for event in events) == int(opt_in)
     with pytest.raises(ValidationError, match="requires execution"):
-        ChatRequest(message="销售报告", report_delivery_progress_version="report-delivery-progress.v1")
+        ChatRequest(
+            message="销售报告", report_delivery_progress_version="report-delivery-progress.v1"
+        )
 
 
 def test_period_policy_keeps_primary_when_equal_progress_is_unavailable(monkeypatch):
     _, plan = _compilation_v2(monkeypatch)
-    period = resolve_period_selection_v2("本月销售报告", as_of=datetime(2025, 3, 31, tzinfo=ZoneInfo("Asia/Shanghai")), timezone="Asia/Shanghai")
+    period = resolve_period_selection_v2(
+        "本月销售报告",
+        as_of=datetime(2025, 3, 31, tzinfo=ZoneInfo("Asia/Shanghai")),
+        timezone="Asia/Shanghai",
+    )
     policy = period_policy_v2(plan.request.model_copy(update={"main_period": period}))
     assert policy.primary_window.start_at.month == 3
     assert policy.comparison_window is None
@@ -408,46 +458,102 @@ def test_failed_artifact_retry_reuses_frozen_snapshot_without_execution_or_analy
     from app.tests.test_governed_sales_delivery import _deliver
     from app.tests._report_export_fixtures import export_context
     from app.application.governed_sales_delivery import build_report_answer_view
-    from app.application.governed_standard_report_coordinator import GovernedStandardReportCoordinator
+    from app.application.governed_standard_report_coordinator import (
+        GovernedStandardReportCoordinator,
+    )
     from app.domain.agent_run.budget import ExecutionCancellation
 
     snapshot, output, catalog, plan = _v4()
     _, answer, _ = _deliver(output, catalog=catalog)
-    failed_view = build_report_answer_view(answer=answer, delivery_plan=plan, analysis_output=output, citation_catalog=catalog, report=snapshot, artifact_status="failed")
+    failed_view = build_report_answer_view(
+        answer=answer,
+        delivery_plan=plan,
+        analysis_output=output,
+        citation_catalog=catalog,
+        report=snapshot,
+        artifact_status="failed",
+    )
     container, _, _, _ = export_context(tmp_path)
     reports = container.report_service
     request_id, actor_id = output.request_ref.request_id, output.request_ref.actor_id
-    reports.start_interaction_task(request_id=request_id, actor_id=actor_id, session_id="session", cancellation=ExecutionCancellation())
-    reports.update_interaction_task(request_id, actor_id=actor_id, state="failed", analysis_ready=True)
+    reports.start_interaction_task(
+        request_id=request_id,
+        actor_id=actor_id,
+        session_id="session",
+        cancellation=ExecutionCancellation(),
+    )
+    reports.update_interaction_task(
+        request_id, actor_id=actor_id, state="failed", analysis_ready=True
+    )
+
     def forbidden(*args, **kwargs):
         raise AssertionError("retry cannot query or analyze")
-    html = SimpleNamespace(render_export=lambda *args, **kwargs: b"<!doctype html><html><body>verified report</body></html>")
-    coordinator = GovernedStandardReportCoordinator(orchestration=SimpleNamespace(execute_v2=forbidden), closure_provider=SimpleNamespace(resolve=forbidden), analysis_coordinator=SimpleNamespace(analyze=forbidden), delivery_coordinator=SimpleNamespace(), report_service=reports, audit_store=SimpleNamespace(), organization_id="org", html_renderer=html, clock=lambda: snapshot.frozen_at, sales_report_interaction_v1_enabled=True)
-    coordinator._pending_artifacts[request_id] = (snapshot, snapshot.creator_provenance.authorization_ref.expires_at, failed_view)
+
+    html = SimpleNamespace(
+        render_export=lambda *args, **kwargs: (
+            b"<!doctype html><html><body>verified report</body></html>"
+        )
+    )
+    coordinator = GovernedStandardReportCoordinator(
+        orchestration=SimpleNamespace(execute_v2=forbidden),
+        closure_provider=SimpleNamespace(resolve=forbidden),
+        analysis_coordinator=SimpleNamespace(analyze=forbidden),
+        delivery_coordinator=SimpleNamespace(),
+        report_service=reports,
+        audit_store=SimpleNamespace(),
+        organization_id="org",
+        html_renderer=html,
+        clock=lambda: snapshot.frozen_at,
+        sales_report_interaction_v1_enabled=True,
+    )
+    coordinator._pending_artifacts[request_id] = (
+        snapshot,
+        snapshot.creator_provenance.authorization_ref.expires_at,
+        failed_view,
+    )
     with pytest.raises(KeyError):
         coordinator.pending_artifact_snapshot(request_id, actor_id="other")
     result = asyncio.run(coordinator.retry_artifact(request_id, actor_id=actor_id))
     assert result.content_hash == snapshot.content_hash
     assert reports.get_interaction_task(request_id, actor_id=actor_id).state == "ready"
-    assert reports.get_snapshot_v4_by_request_id(request_id, actor_id=actor_id).content_hash == snapshot.content_hash
+    assert (
+        reports.get_snapshot_v4_by_request_id(request_id, actor_id=actor_id).content_hash
+        == snapshot.content_hash
+    )
 
 
 @pytest.mark.parametrize("enabled", [False, True])
-def test_report_period_selection_reaches_current_multi_goal_entry_without_asking_model_to_invent_scope(enabled):
+def test_report_period_selection_reaches_current_multi_goal_entry_without_asking_model_to_invent_scope(
+    enabled,
+):
     from app.tests.test_goal_routing_service import _Model, _registries, _packet, _envelope, NOW
     from app.application.goal_routing_service import GoalRoutingService
     from app.domain.agent_run.understanding import SemanticUnderstanding
 
     model = _Model(RuntimeError("no semantic provider in this test"))
     goals, agents = _registries("agent_run_registry.smoke.yaml")
-    service = GoalRoutingService(goal_registry=goals, agent_registry=agents, semantic_understanding=SemanticUnderstanding(model, contract_version="v2"), reference_date=NOW.date(), goal_routing_enabled=True, authorized_scope_enabled=True, multi_goal_route_entry_enabled=True, governed_standard_reports_v1_enabled=True, sales_report_interaction_v1_enabled=enabled, clock=lambda: NOW, grant_id_factory=lambda: "grant-report")
+    service = GoalRoutingService(
+        goal_registry=goals,
+        agent_registry=agents,
+        semantic_understanding=SemanticUnderstanding(model, contract_version="v2"),
+        reference_date=NOW.date(),
+        goal_routing_enabled=True,
+        authorized_scope_enabled=True,
+        multi_goal_route_entry_enabled=True,
+        governed_standard_reports_v1_enabled=True,
+        sales_report_interaction_v1_enabled=enabled,
+        clock=lambda: NOW,
+        grant_id_factory=lambda: "grant-report",
+    )
     query = "最近一个季度销售报告"
     result = service.route(packet=_packet(query), envelope=_envelope(query))
     if enabled:
         assert result.status == "proceed"
         assert isinstance(result.report_request, StandardReportRequestV2)
         assert result.report_request.main_period.period_type == "quarter"
-        assert result.model_dump()["report_request"]["schema_version"] == "standard-report-request.v2"
+        assert (
+            result.model_dump()["report_request"]["schema_version"] == "standard-report-request.v2"
+        )
         assert result.goals[-1].goal_type == "delivery.report_request"
         assert not model.calls
     else:

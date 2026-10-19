@@ -30,9 +30,12 @@ const cards = computed(() => [
   { key: "latest", title: "末月表现", item: statistic("latest"), note: statistic("latest")?.label, secondary: statistic("latest_change"), chart: true, jump: true },
 ]);
 function display(item?: MetricItemV2) {
-  return !item ? { value: "—", scale: "" } : item.unit === "percent"
-    ? { value: item.formatted_value, scale: "" } : compactDecimal(item.value);
+  if (!item) return { value: "—", scale: "" };
+  if (item.unit === "percent") return { value: item.formatted_value, scale: "" };
+  const compact = compactDecimal(item.value);
+  return { value: compact.value, scale: compact.scale + (item.unit === "CNY" ? "元" : "") };
 }
+const currencyLabel = computed(() => total.value?.unit === "CNY" ? "金额单位：人民币（CNY）" : "");
 function trend(item?: MetricItemV2): string {
   return item?.unit === "percent" ? String(item.value).startsWith("-") ? "is-down" : /^0(?:\.0+)?$/.test(String(item.value)) ? "" : "is-up" : "";
 }
@@ -93,6 +96,7 @@ const focusMetrics = computed(() => [
       <span class="quality">{{ view.status === 'ready' ? '已验证数据' : '数据受限' }}</span>
       <span>数据截止：{{ view.data_as_of || '来源未提供' }}</span>
       <span v-if="view.status === 'partial'">仅覆盖本次已验证证据，详见口径与限制。</span>
+      <span v-if="currencyLabel">{{ currencyLabel }}</span>
     </div>
     <section class="bi-cards" aria-label="销售核心指标">
       <article v-for="card in cards" :key="card.key" class="bi-card" :class="{ 'bi-card--total': card.key === 'total' }" :data-metric="card.key">
@@ -107,7 +111,7 @@ const focusMetrics = computed(() => [
     <aside class="bi-summary" aria-label="期间观察"><Info :size="17" /><p>期间合计 <strong>{{ display(total).value }}{{ display(total).scale }}</strong>，月均 <strong>{{ display(statistic('mean')).value }}{{ display(statistic('mean')).scale }}</strong>。<template v-if="statistic('half_change')">{{ statistic('half_change')!.label }} <strong>{{ statistic('half_change')!.formatted_value }}</strong>。</template></p><span>描述统计 · 不代表原因判断</span></aside>
     <div class="bi-analysis">
       <section class="bi-trend" aria-label="销售月度趋势">
-        <ChartPanel v-if="chart" :title="businessDisplayLabel(chart.title, '月度趋势')" subtitle="实线为月度值，虚线为期间月均；精确值见明细" :option="chartOption" :height="290" :empty="!chart.series.length" />
+        <ChartPanel v-if="chart" :title="businessDisplayLabel(chart.title, '月度趋势')" :subtitle="`实线为月度值，虚线为期间月均；精确值见明细${currencyLabel ? ' · 人民币（元）' : ''}`" :option="chartOption" :height="290" :empty="!chart.series.length" />
         <div v-if="quarters.length" class="bi-quarters" aria-label="完整季度对比">
           <button v-for="quarter in quarters" :key="quarter.metric_id" type="button" @click="selectQuarter(quarter)"><span>{{ quarter.label }}</span><strong :title="quarter.formatted_value">{{ display(quarter).value }}<small>{{ display(quarter).scale }}</small></strong><span :class="trend(statistic(`quarter_change.${quarter.metric_id.split('.').at(-1)}`))">{{ statistic(`quarter_change.${quarter.metric_id.split('.').at(-1)}`)?.formatted_value || '暂无可比变化率' }}</span></button>
         </div>

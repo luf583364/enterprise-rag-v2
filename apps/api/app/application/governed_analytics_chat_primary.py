@@ -57,7 +57,10 @@ from app.application.governed_sales_evidence_pipeline import (
 )
 from app.application.orchestration_runtime import ExecutionRunOptions, OrchestrationRuntimeV2
 from app.application.governed_sales_analysis import GovernedSalesAnalysisCoordinator
-from app.application.governed_sales_delivery import GovernedSalesDeliveryCoordinator, build_report_answer_view
+from app.application.governed_sales_delivery import (
+    GovernedSalesDeliveryCoordinator,
+    build_report_answer_view,
+)
 from app.application.execution_progress import ProgressiveReportObserverV1
 from app.domain.agent_run.analysis import AnalysisBudget
 from app.domain.agent_run.answer_view_model_v2 import (
@@ -326,7 +329,10 @@ class GovernedAnalyticsChatPrimary:
                 GovernedStandardReportRuntimeInput,
             )
 
-            from app.application.governed_standard_report_coordinator import GovernedStandardReportArtifactFailure
+            from app.application.governed_standard_report_coordinator import (
+                GovernedStandardReportArtifactFailure,
+            )
+
             try:
                 generated = await self._standard_reports.generate(
                     runtime_input=GovernedStandardReportRuntimeInput(
@@ -336,15 +342,38 @@ class GovernedAnalyticsChatPrimary:
                     ),
                     grant=grant,
                     delivery_observer=ProgressiveReportObserverV1(
-                        lambda: self._query_access_guard(query_envelope, ("sales_order_count", "sales_amount_total", "sales_actual_payable_total")) if self._query_access_guard is not None else None
+                        lambda: (
+                            self._query_access_guard(
+                                query_envelope,
+                                (
+                                    "sales_order_count",
+                                    "sales_amount_total",
+                                    "sales_actual_payable_total",
+                                ),
+                            )
+                            if self._query_access_guard is not None
+                            else None
+                        )
                     ),
                 )
             except GovernedStandardReportArtifactFailure as exc:
                 if self._query_access_guard is not None:
-                    self._query_access_guard(query_envelope, ("sales_order_count", "sales_amount_total", "sales_actual_payable_total"))
+                    self._query_access_guard(
+                        query_envelope,
+                        ("sales_order_count", "sales_amount_total", "sales_actual_payable_total"),
+                    )
                 return exc.view_model
-            if self._query_access_guard is not None and getattr(generated.report_snapshot, "report_family", None) == "sales_standard_v1":
-                self._query_access_guard(query_envelope, tuple(ref.metric_id for ref in generated.report_snapshot.metric_definition_versions))
+            if (
+                self._query_access_guard is not None
+                and getattr(generated.report_snapshot, "report_family", None) == "sales_standard_v1"
+            ):
+                self._query_access_guard(
+                    query_envelope,
+                    tuple(
+                        ref.metric_id
+                        for ref in generated.report_snapshot.metric_definition_versions
+                    ),
+                )
             primary_pipeline = generated.evidence.metric_results[0]
             return _answer_with_report_artifact(
                 answer=generated.answer_view,
@@ -353,7 +382,12 @@ class GovernedAnalyticsChatPrimary:
                 citation_catalog=primary_pipeline.citation_catalog,
                 report=generated.report_snapshot,
                 request_association=generated.request_association,
-                report_only=getattr(getattr(generated.report_request_plan.request, "deliverable_spec", None), "response_mode", None) == "report_only",
+                report_only=getattr(
+                    getattr(generated.report_request_plan.request, "deliverable_spec", None),
+                    "response_mode",
+                    None,
+                )
+                == "report_only",
             )
         if report_ingress.target == "reject":
             raise GovernedAnalyticsChatPrimaryError(report_ingress.reason_code)

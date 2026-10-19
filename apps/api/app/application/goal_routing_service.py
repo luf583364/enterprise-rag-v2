@@ -173,7 +173,9 @@ class GoalRoutingResult(BaseModel):
     goals: tuple[GoalSpec, ...] = Field(default_factory=tuple, max_length=32)
     scope_intent: ScopeIntent | None = None
     grant: AuthorizedScopeGrant | None = None
-    report_request: StandardReportRequestV2 | StandardReportRequestV1 | AdHocReportRequestV1 | None = None
+    report_request: (
+        StandardReportRequestV2 | StandardReportRequestV1 | AdHocReportRequestV1 | None
+    ) = None
     reason_codes: tuple[str, ...] = Field(default_factory=tuple, max_length=32)
     missing_requirements: tuple[str, ...] = Field(default_factory=tuple, max_length=32)
 
@@ -1961,7 +1963,9 @@ class GoalRoutingService:
                 (not self._multi_goal_route_entry_enabled or self._sales_report_interaction_enabled)
                 and self._governed_standard_reports_v1_enabled
             ) and (preference.constraint != "knowledge" or has_historical_analysis_ref(envelope)):
-                report_resolution = self._report_request_resolver.resolve(envelope=envelope, context_query=packet.effective_query)
+                report_resolution = self._report_request_resolver.resolve(
+                    envelope=envelope, context_query=packet.effective_query
+                )
                 if report_resolution.status == "clarify":
                     return GoalRoutingResult(
                         status="clarify",
@@ -2805,7 +2809,15 @@ def _governed_sales_report_candidate(
 ) -> UnderstandingCandidate:
     """Build the phase-one sales report DAG from a resolved request."""
 
-    labels = {"day": "日报", "week": "周报", "month": "月报", "quarter": "季报", "half_year": "半年报", "year": "年报", "custom": "期间报告"}
+    labels = {
+        "day": "日报",
+        "week": "周报",
+        "month": "月报",
+        "quarter": "季报",
+        "half_year": "半年报",
+        "year": "年报",
+        "custom": "期间报告",
+    }
     label = labels[request.main_period.period_type]
     period_expression = (
         f"{request.main_period.period_start.isoformat()}至"

@@ -72,7 +72,10 @@ class ChatRequest(BaseModel):
 
     @model_validator(mode="after")
     def _validate_resource_scope(self) -> "ChatRequest":
-        if self.report_delivery_progress_version is not None and self.execution_progress_version is None:
+        if (
+            self.report_delivery_progress_version is not None
+            and self.execution_progress_version is None
+        ):
             raise ValueError("report delivery progress requires execution-task-progress.v2")
         normalized_ids = [item.strip() for item in self.resource_ids]
         normalized_attachments = [item.strip() for item in self.attachment_refs]

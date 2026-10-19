@@ -98,9 +98,9 @@ class ReportRequestPlanV2(ReportRequestPlanV1):
 class ReportPeriodPolicyResultV2(ReportPeriodPolicyResult):
     schema_version: Literal["report-period-policy.v2"] = "report-period-policy.v2"
     comparison_window: ReportPeriodWindow | None
-    comparison_unavailable_reason: Literal[
-        "REPORT_COMPARISON_PROGRESS_UNAVAILABLE", "REPORT_COMPARISON_NOT_REQUESTED"
-    ] | None = None
+    comparison_unavailable_reason: (
+        Literal["REPORT_COMPARISON_PROGRESS_UNAVAILABLE", "REPORT_COMPARISON_NOT_REQUESTED"] | None
+    ) = None
 
     @model_validator(mode="after")
     def _windows_match_policy(self):
@@ -285,8 +285,10 @@ def resolve_period_selection_v2(
         mode = "current_to_date" if is_current else "completed"
     elif any(term in text for term in ("上周", "上星期", "周报", "本周", "这周")):
         current = today - timedelta(days=today.weekday())
-        is_current = "本周" in text or "这周" in text or (
-            cutoff is not None and "上周" not in text and "上星期" not in text
+        is_current = (
+            "本周" in text
+            or "这周" in text
+            or (cutoff is not None and "上周" not in text and "上星期" not in text)
         )
         start, end = (current, today) if is_current else (current - timedelta(days=7), current)
         kind, mode = "week", "current_to_date" if is_current else "completed"
@@ -381,7 +383,10 @@ def period_policy_v2(request: StandardReportRequestV2) -> ReportPeriodPolicyResu
         primary_window=primary,
         comparison_window=None if unavailable or period.comparison == "none" else comparison,
         comparison_unavailable_reason=(
-            "REPORT_COMPARISON_NOT_REQUESTED" if period.comparison == "none"
-            else "REPORT_COMPARISON_PROGRESS_UNAVAILABLE" if unavailable else None
+            "REPORT_COMPARISON_NOT_REQUESTED"
+            if period.comparison == "none"
+            else "REPORT_COMPARISON_PROGRESS_UNAVAILABLE"
+            if unavailable
+            else None
         ),
     )

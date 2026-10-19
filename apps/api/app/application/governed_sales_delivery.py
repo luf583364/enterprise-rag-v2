@@ -472,26 +472,45 @@ def _append_calculation_metric_grid(
     summary_labels = {}
     anchors = tuple(item for item in calculations if item.calculation_kind == "period_sum")
     if any(item.formula_id.startswith(MONTHLY_SUMMARY_PREFIX) for item in calculations):
-        anchor, = anchors
+        (anchor,) = anchors
         evidence = {item.evidence_id: item for item in snapshot.analysis_input.evidence.items}
-        observations = tuple(evidence[key].candidate.content.observation for key in anchor.input_evidence_ids)
+        observations = tuple(
+            evidence[key].candidate.content.observation for key in anchor.input_evidence_ids
+        )
         months = tuple(f"{item.period_start:%Y-%m}" for item in observations)
-        names = {"mean": "月均", "peak": "最高月份", "low": "最低月份", "latest": "末月",
-                 "half_change": "期间变化", "latest_change": "末月环比", "peak_vs_mean": "最高月较月均",
-                 "low_vs_mean": "最低月较月均", "peak_share": "最高月占期间合计", "largest_decline": "最大月度回落"}
+        names = {
+            "mean": "月均",
+            "peak": "最高月份",
+            "low": "最低月份",
+            "latest": "末月",
+            "half_change": "期间变化",
+            "latest_change": "末月环比",
+            "peak_vs_mean": "最高月较月均",
+            "low_vs_mean": "最低月较月均",
+            "peak_share": "最高月占期间合计",
+            "largest_decline": "最大月度回落",
+        }
         for item in calculations:
             if not item.formula_id.startswith(MONTHLY_SUMMARY_PREFIX):
                 continue
             key = item.formula_id.removeprefix(MONTHLY_SUMMARY_PREFIX)
             period = ""
             if key in {"peak", "low"}:
-                period = next(month for month, observation in zip(months, observations, strict=True) if observation.value_decimal == item.result_decimal)
+                period = next(
+                    month
+                    for month, observation in zip(months, observations, strict=True)
+                    if observation.value_decimal == item.result_decimal
+                )
             elif key == "latest":
                 period = months[-1]
             elif key == "latest_change":
                 period = f"{months[-1]} 较 {months[-2]}"
             elif key == "half_change":
-                period = f"后 {len(months) // 2} 个月较前 {len(months) // 2} 个月" if len(months) % 2 == 0 else "末月较上月（所选月份数为奇数）"
+                period = (
+                    f"后 {len(months) // 2} 个月较前 {len(months) // 2} 个月"
+                    if len(months) % 2 == 0
+                    else "末月较上月（所选月份数为奇数）"
+                )
             elif key.startswith("largest_decline."):
                 current = key.split(".", 1)[1]
                 period = f"{current} 较 {months[months.index(current) - 1]}"
@@ -499,7 +518,15 @@ def _append_calculation_metric_grid(
                 period = key.split(".", 1)[1]
             elif key.startswith("quarter_change."):
                 period = key.split(".", 1)[1] + " 较上个完整季度"
-            name = "季度合计" if key.startswith("quarter.") else "季度变化" if key.startswith("quarter_change.") else "最大月度回落" if key.startswith("largest_decline.") else names[key]
+            name = (
+                "季度合计"
+                if key.startswith("quarter.")
+                else "季度变化"
+                if key.startswith("quarter_change.")
+                else "最大月度回落"
+                if key.startswith("largest_decline.")
+                else names[key]
+            )
             summary_labels[item.formula_id] = f"{name} · {period}" if period else name
         approved_registered.update(summary_labels)
     if any(
@@ -512,12 +539,12 @@ def _append_calculation_metric_grid(
     ):
         raise ValueError("safe Answer projection received an unapproved calculation")
     limitation_codes = {item.code for item in output.limitations}
-    if any(item.formula_id in _AMOUNT_METRICS for item in calculations) and (
+    if any(item.formula_id in _AMOUNT_METRICS and item.unit is None for item in calculations) and (
         _SOURCE_CURRENCY_UNCONFIRMED not in limitation_codes
     ):
         raise ValueError("amount period_sum requires the source currency limitation")
     for item in calculations:
-        if item.formula_id in _AMOUNT_METRICS and item.unit is not None:
+        if item.formula_id in _AMOUNT_METRICS and item.unit not in {None, "CNY"}:
             raise ValueError("unconfirmed amount period_sum cannot expose a currency unit")
         if item.formula_id == "delivery_quantity_total" and item.unit != "tonne":
             raise ValueError("delivery quantity period_sum must be presented in tonne")
@@ -693,6 +720,7 @@ def _chart_block(
         citation_ids=table.citation_ids,
         chart_type="line",
         title=_view_label(view),
+        unit="CNY" if {column.unit for column in value_columns} == {"CNY"} else None,
         categories=categories,
         series=tuple(series),
         accessible_summary=_CHART_ACCESSIBLE_SUMMARY,

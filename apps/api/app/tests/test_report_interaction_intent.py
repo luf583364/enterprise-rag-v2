@@ -69,7 +69,16 @@ def test_period_totals_do_not_create_repetitive_distribution_pages():
     from app.tests._report_export_fixtures import sample_snapshot
 
     model = ReportRenderService().build(sample_snapshot())
-    totals = [RenderTable(table_id=role, title=title, columns=["统计周期", "销售总额"], rows=[["2025-06", "42.00"]], total_rows=1) for role, title in REPORT_PERIOD_TABLE_TITLES.items()]
+    totals = [
+        RenderTable(
+            table_id=role,
+            title=title,
+            columns=["统计周期", "销售总额"],
+            rows=[["2025-06", "42.00"]],
+            total_rows=1,
+        )
+        for role, title in REPORT_PERIOD_TABLE_TITLES.items()
+    ]
     model = model.model_copy(update={"tables": totals, "charts": []})
     html = HtmlReportRenderer().render(model).decode()
     assert "结构与分布" not in html

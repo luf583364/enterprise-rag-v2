@@ -60,13 +60,18 @@ class ChartRenderer:
         if spec.chart_type == "table" or not spec.labels or not spec.series:
             raise ChartRenderError("chart has no renderable frozen series")
 
-        with _PLOT_LOCK, matplotlib.rc_context(
-            {
-                "font.family": _available_font_family(),
-                "axes.unicode_minus": False,
-                "svg.hashsalt": "enterprise-rag-report-v1",
-                "axes.prop_cycle": plt.cycler(color=["#5a6f8d", "#8f9ead", "#b3a392", "#74818e", "#c4cbd3"]),
-            }
+        with (
+            _PLOT_LOCK,
+            matplotlib.rc_context(
+                {
+                    "font.family": _available_font_family(),
+                    "axes.unicode_minus": False,
+                    "svg.hashsalt": "enterprise-rag-report-v1",
+                    "axes.prop_cycle": plt.cycler(
+                        color=["#5a6f8d", "#8f9ead", "#b3a392", "#74818e", "#c4cbd3"]
+                    ),
+                }
+            ),
         ):
             figure, axis = plt.subplots(figsize=(9.2, 4.6), dpi=120)
             figure.patch.set_facecolor("#ffffff")

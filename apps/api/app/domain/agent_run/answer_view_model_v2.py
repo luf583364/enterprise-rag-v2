@@ -680,13 +680,14 @@ def _validate_chart_projection(
     )
     if block.categories not in category_candidates:
         raise ValueError("chart categories must exactly project its accessible table")
+    series_units: set[str | None] = set()
     for series in block.series:
         _assert_subset((series.data_view_id,), inventory.data_view_ids, "data view")
         _assert_subset(series.evidence_ids, inventory.evidence_ids, "Evidence")
         if series.data_view_id != table.data_view_id:
             raise ValueError("chart series must use its accessible table data view")
         view = data_views[series.data_view_id]
-        candidates: list[tuple[tuple[object, ...], tuple[str, ...]]] = []
+        candidates: list[tuple[tuple[object, ...], tuple[str, ...], str | None]] = []
         for column in view.columns:
             cells = tuple(
                 next(cell for cell in row.cells if cell.column_id == column.column_id)
@@ -705,9 +706,12 @@ def _validate_chart_projection(
                     or series.label == canonical_p0_sales_column_label_key(column.semantic_field_id)
                 )
             ):
-                candidates.append((values, evidence))
+                candidates.append((values, evidence, column.unit))
         if len(candidates) != 1:
             raise ValueError("chart series values must resolve uniquely to Verified Data View")
+        series_units.add(candidates[0][2])
+    if block.unit is not None and series_units != {block.unit}:
+        raise ValueError("chart unit must match every verified source series")
 
 
 def _citation_ids_for_evidence(

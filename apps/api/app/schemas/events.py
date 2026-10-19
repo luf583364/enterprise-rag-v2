@@ -279,7 +279,12 @@ class ReportSummaryEvent(BaseModel):
         artifacts = self.view_model.artifacts
         if not artifacts or any(item.status != "pending" for item in artifacts):
             raise ValueError("report summary requires pending artifacts only")
-        if any(action.enabled for block in self.view_model.blocks if block.kind == "actions" for action in block.actions):
+        if any(
+            action.enabled
+            for block in self.view_model.blocks
+            if block.kind == "actions"
+            for action in block.actions
+        ):
             raise ValueError("pending report summary cannot enable artifact actions")
         return self
 

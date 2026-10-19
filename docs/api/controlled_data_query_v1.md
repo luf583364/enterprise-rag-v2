@@ -30,6 +30,11 @@ changed definition returns 409. A missing or malformed hash returns 422, so
 pre-release clients must refresh with the matching frontend version. The server
 does not silently fill in the latest definition for an old client.
 The period must contain complete months inside `[2024-01-01, 2026-01-01)`.
+The owner confirmed the LF sales currency on 2026-10-19. Current LF amount
+selections use metric definition v2 with unit CNY; order counts remain unchanged.
+The rule hash includes that exact definition. Legacy v1 evidence and other sources
+retain their original units and limitations. This is a currency confirmation,
+not a numeric conversion. When present, chart.unit must match all verified series.
 Unknown fields, SQL, physical table/source selectors, role/grant claims,
 unsupported versions and unsupported dimensions are rejected before execution.
 
@@ -146,6 +151,12 @@ Configuration mirrors and exact local state are maintained in the implementation
 handoff. No runtime source or database binding is silently changed by this API.
 
 ## Verification
+
+The sales BI page loads only the rule directory on entry and queries business
+data after a user action. It has no periodic polling. Focus/visibility checks
+revalidate authorization without remounting unchanged charts; denial, changed
+definition, failure or timeout clears the result. Backend checks before/after
+each execution remain authoritative.
 
 ### Optional monthly descriptive statistics
 

@@ -140,13 +140,18 @@ _REPORT_GRANULARITY_TERMS = {
     "month": ("月报", "月度报告", "月份报告", "monthlyreport"),
 }
 
-_REPORT_NEGATION = re.compile(r"(?:不要|不用|无需|不需要|别|不生成|不做|不出).{0,8}(?:报告|报表|[日周月季年]报|半年报)")
-_REPORT_PURPOSE = re.compile(r"(?:用于|用来|给|供|准备|拿去).{0,18}(?:经营会|管理层|董事会|汇报|例会)")
+_REPORT_NEGATION = re.compile(
+    r"(?:不要|不用|无需|不需要|别|不生成|不做|不出).{0,8}(?:报告|报表|[日周月季年]报|半年报)"
+)
+_REPORT_PURPOSE = re.compile(
+    r"(?:用于|用来|给|供|准备|拿去).{0,18}(?:经营会|管理层|董事会|汇报|例会)"
+)
 _DOCUMENT_NAME = re.compile(r"《[^》]*》|[^\s，。；,;]*\.(?:docx?|pdf|xlsx?|pptx?)", re.I)
 
 
 def _report_request_text(query: str) -> str:
     """Ignore source titles and resolve explicit report instructions by clause."""
+
     def source_or_output(match: re.Match[str]) -> str:
         name = match.group()
         # A requested output filename is an instruction; an input filename is opaque.
@@ -166,7 +171,10 @@ def report_response_mode(query: str) -> Literal["report_only", "analysis_and_rep
     text = _report_request_text(query)
     return (
         "report_only"
-        if re.search(r"(?:只|仅)(?:要|需|生成|输出|给我|提供)?[^，。；,;]{0,16}(?:报告|报表|[日周月季年]报)", text)
+        if re.search(
+            r"(?:只|仅)(?:要|需|生成|输出|给我|提供)?[^，。；,;]{0,16}(?:报告|报表|[日周月季年]报)",
+            text,
+        )
         or re.search(r"(?:不需要|不要|不用)(?:再)?(?:解释|分析正文|文字说明)", query)
         else "analysis_and_report"
     )
@@ -236,7 +244,10 @@ def classify_lf_report_intent(
     requested_text = _report_request_text(query)
     normalized = "".join(_DOCUMENT_NAME.sub("", query).split()).lower()
     if not requested_text:
-        return LfReportIntent(requested=False, reason_code="REPORT_DELIVERY_DECLINED" if _REPORT_NEGATION.search(normalized) else None)
+        return LfReportIntent(
+            requested=False,
+            reason_code="REPORT_DELIVERY_DECLINED" if _REPORT_NEGATION.search(normalized) else None,
+        )
     logistics_requested = any(term in normalized for term in ("物流", "logistics"))
     unsupported_scope_terms = tuple(
         term for term in _UNSUPPORTED_REPORT_SCOPE_TERMS if term not in {"物流", "logistics"}
@@ -251,7 +262,9 @@ def classify_lf_report_intent(
     if any(term in normalized for term in _UNSUPPORTED_REPORT_PERIOD_TERMS):
         return LfReportIntent(
             requested=True,
-            family="sales_standard_v1" if any(term in normalized for term in _SALES_REPORT_TERMS) else None,
+            family="sales_standard_v1"
+            if any(term in normalized for term in _SALES_REPORT_TERMS)
+            else None,
             reason_code="REPORT_GRANULARITY_NOT_SUPPORTED",
         )
     granularities = tuple(

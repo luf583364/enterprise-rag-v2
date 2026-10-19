@@ -44,12 +44,12 @@ function summaryAnswerView() {
     ["monthly_summary.quarter_change.2025-Q4", "季度变化 · 2025-Q4 较上个完整季度", "-26.6342", "percent"],
   ] as const;
   const grid = view.blocks.find(block => block.kind === "metric_grid")!;
-  grid.items = metrics.map(([metric_id, label, value, unit]) => ({ metric_id, label, value, unit, value_type: "decimal", formatted_value: unit === "percent" ? `${Number(value).toFixed(2)}%` : value, trend: "unknown", evidence_ids: [] }));
+  grid.items = metrics.map(([metric_id, label, value, unit]) => ({ metric_id, label, value, unit: unit ?? "CNY", value_type: "decimal", formatted_value: unit === "percent" ? `${Number(value).toFixed(2)}%` : `${value} CNY`, trend: "unknown", evidence_ids: [] }));
   const table = view.blocks.find(block => block.kind === "data_table")!;
   table.rows = values.map((value, index) => ({ ...table.rows![0], row_id: months[index], cells: [{ ...table.rows![0].cells[0], value: months[index], formatted_value: months[index] }, { ...table.rows![0].cells[1], value, formatted_value: value }] }));
   table.row_count = table.preview_row_count = 12;
   const chart = view.blocks.find(block => block.kind === "chart")!;
-  chart.categories = months; chart.series![0].values = values;
+  chart.categories = months; chart.series![0].values = values; chart.unit = "CNY";
   return view;
 }
 async function authenticate(page: Page, capabilities = ["business.analytics.execute"]): Promise<void> {
@@ -202,7 +202,8 @@ test("sales BI summary follows desktop tokens, keeps exact details and queries c
   expect(inputs).toEqual([]);
   await page.getByRole("button", { name: "查询数据", exact: true }).click();
   await expect(page.locator(".bi-card")).toHaveCount(6);
-  await expect(page.locator('[data-metric="total"] .bi-card__value')).toHaveText("142.05亿");
+  await expect(page.locator('[data-metric="total"] .bi-card__value')).toHaveText("142.05亿元");
+  await expect(page.getByText("金额单位：人民币（CNY）", { exact: true })).toBeVisible();
   await expect(page.locator('[data-metric="half_change"]')).toContainText("13.07%");
   await expect(page.getByRole("table")).toBeHidden();
   for (const width of [1440, 1680, 1920]) {
@@ -232,6 +233,43 @@ test("sales BI summary follows desktop tokens, keeps exact details and queries c
   await expect.poll(() => inputs.at(-1)?.period_start).toBe("2025-10-01");
   expect(inputs.at(-1)?.period_end_exclusive).toBe("2026-01-01");
   expect(errors).toEqual([]);
+});
+
+test("sales BI stays unchanged while idle and rechecks permission without remounting its charts", async ({ page }) => {
+  await authenticate(page);
+  let metadataReads = 0, queries = 0, release: (() => void) | undefined;
+  await page.route("**/api/data/query-rules", async route => {
+    metadataReads++;
+    if (metadataReads === 2) await new Promise<void>(resolve => { release = resolve; });
+    await route.fulfill({ json: [rule()] });
+  });
+  await page.route("**/api/data/sales/query", route => {
+    queries++; const input = route.request().postDataJSON();
+    return route.fulfill({ json: { ...input, schema_version: "sales-data-result.v1", source_id: "synthetic-lf", request_id: "synthetic-query", trace_id: "synthetic-trace", answer_view: summaryAnswerView() } });
+  });
+  await page.goto("/sales-bi");
+  await expect(page.getByRole("button", { name: "查询数据", exact: true })).toBeEnabled();
+  expect(queries).toBe(0);
+  await page.getByRole("button", { name: "查询数据", exact: true }).click();
+  const region = page.getByLabel("销售数据结果");
+  await expect(region).toBeVisible();
+  await expect.poll(() => page.locator(".bi-trend canvas").count()).toBeGreaterThan(0);
+  const dashboard = (await page.locator(".bi-dashboard").elementHandle())!;
+  await page.locator(".bi-details > summary").click();
+  await page.clock.install();
+  await page.clock.fastForward(300_000);
+  expect(metadataReads).toBe(1); expect(queries).toBe(1);
+  await expect(page.getByRole("table")).toBeVisible();
+  await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+  await expect.poll(() => metadataReads).toBe(2);
+  await expect(region).toHaveAttribute("aria-busy", "true");
+  await expect(region).toBeVisible();
+  expect(await dashboard.evaluate(element => element.isConnected)).toBe(true);
+  release!();
+  await expect(region).toHaveAttribute("aria-busy", "false");
+  expect(await dashboard.evaluate(element => element.isConnected)).toBe(true);
+  await expect(page.getByRole("table")).toBeVisible();
+  expect(queries).toBe(1);
 });
 
 test("query catalog manages rule state and department and personal grants with revisions", async ({ page }) => {

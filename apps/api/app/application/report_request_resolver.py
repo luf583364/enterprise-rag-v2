@@ -123,10 +123,16 @@ class ReportRequestResolver:
             )
 
         raw_query = envelope.query_input.raw_query
-        raw_signal = classify_lf_report_intent(raw_query, logistics_reports_enabled=self._logistics_reports_enabled)
+        raw_signal = classify_lf_report_intent(
+            raw_query, logistics_reports_enabled=self._logistics_reports_enabled
+        )
         if raw_signal.reason_code == "REPORT_DELIVERY_DECLINED":
             return ReportRequestResolution(status="not_report")
-        resolved_query = context_query if self._sales_interaction_enabled and context_query and not raw_signal.requested else raw_query
+        resolved_query = (
+            context_query
+            if self._sales_interaction_enabled and context_query and not raw_signal.requested
+            else raw_query
+        )
         signal = classify_lf_report_intent(
             resolved_query,
             logistics_reports_enabled=self._logistics_reports_enabled,
@@ -145,7 +151,11 @@ class ReportRequestResolver:
                     timezone=envelope.query_input.timezone,
                 )
                 if period is None and not raw_signal.requested and resolved_query != raw_query:
-                    period = resolve_period_selection_v2(resolved_query, as_of=envelope.request_context.received_at, timezone=envelope.query_input.timezone)
+                    period = resolve_period_selection_v2(
+                        resolved_query,
+                        as_of=envelope.request_context.received_at,
+                        timezone=envelope.query_input.timezone,
+                    )
             except (ValueError, ZoneInfoNotFoundError):
                 period = None
             if period is None:

@@ -777,7 +777,10 @@ test("dialogue buffers editable text and dispatches it in its original session",
       const cardBounds = await card.boundingBox();
       expect(queuedBounds!.y + queuedBounds!.height).toBeLessThan(cardBounds!.y);
       expect(Math.abs(queuedBounds!.x - cardBounds!.x)).toBeLessThan(1);
-      expect(queuedBounds!.height).toBeLessThan(60);
+      const rowBounds = await queued.locator(".queued-message").boundingBox();
+      expect(rowBounds!.height).toBeLessThan(60);
+      await expect(queued.locator(".queue-caption")).toBeVisible();
+      expect(queuedBounds!.height).toBeLessThan(90);
     }).toPass();
     await expect(queued.getByRole("button", { name: "删除待发送提问 1" })).toBeInViewport();
   }

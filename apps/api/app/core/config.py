@@ -688,8 +688,14 @@ class FeatureFlags(BaseSettings):
                 raise ValueError(
                     "FF_V2_GOVERNED_STANDARD_REPORTS_V1=true requires " + ",".join(missing)
                 )
-        if self.sales_report_interaction_v1 and not (self.governed_standard_reports_v1 and self.execution_progress_sse_v1 and self.delivery_view_sse_v1):
-            raise ValueError("FF_V2_SALES_REPORT_INTERACTION_V1 requires governed_standard_reports_v1, execution_progress_sse_v1 and delivery_view_sse_v1")
+        if self.sales_report_interaction_v1 and not (
+            self.governed_standard_reports_v1
+            and self.execution_progress_sse_v1
+            and self.delivery_view_sse_v1
+        ):
+            raise ValueError(
+                "FF_V2_SALES_REPORT_INTERACTION_V1 requires governed_standard_reports_v1, execution_progress_sse_v1 and delivery_view_sse_v1"
+            )
         if self.governed_report_schedules_v1 and not self.governed_standard_reports_v1:
             raise ValueError(
                 "FF_V2_GOVERNED_REPORT_SCHEDULES_V1=true requires "

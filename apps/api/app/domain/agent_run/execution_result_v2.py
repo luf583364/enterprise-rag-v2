@@ -136,7 +136,11 @@ class AnalyticsReportWindowV1(ContractModel):
 
     @model_validator(mode="after")
     def _window_is_closed(self) -> "AnalyticsReportWindowV1":
-        expected = "report-request-plan.v2" if isinstance(self, AnalyticsReportWindowV2) else "report-request-plan.v1"
+        expected = (
+            "report-request-plan.v2"
+            if isinstance(self, AnalyticsReportWindowV2)
+            else "report-request-plan.v1"
+        )
         if self.report_request_plan_ref.artifact_schema_version != expected:
             raise ValueError("report window requires a ReportRequestPlanV1 ref")
         if self.point_index >= self.point_count:
@@ -149,7 +153,9 @@ class AnalyticsReportWindowV1(ContractModel):
             raise ValueError("report window timezone is invalid") from exc
         for field in ("start_at", "end_at_exclusive"):
             boundary = getattr(self, field)
-            if (isinstance(boundary.tzinfo, ZoneInfo) and boundary.tzinfo.key != zone.key) or boundary.astimezone(zone).utcoffset() != boundary.utcoffset():
+            if (
+                isinstance(boundary.tzinfo, ZoneInfo) and boundary.tzinfo.key != zone.key
+            ) or boundary.astimezone(zone).utcoffset() != boundary.utcoffset():
                 raise ValueError("report window boundary timezone mismatch")
             # JSON retains the offset, not the IANA object; preserve the instant and hash.
             object.__setattr__(self, field, boundary.astimezone(zone))

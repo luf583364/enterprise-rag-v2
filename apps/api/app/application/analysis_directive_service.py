@@ -27,7 +27,7 @@ from app.domain.query_routing.analysis_directive_v2 import (
     StatusPolicyRefV1,
     TimeRoleRefV2,
 )
-from app.domain.analytics.metric_registry import governed_metric_by_id
+from app.domain.analytics.metric_registry import lf_governed_metric_by_id
 from app.application.lf_analytics_request import (
     LfAnalyticsRequestRejected,
     select_lf_analytics_request,
@@ -327,7 +327,7 @@ class AnalysisDirectiveService:
             metric_refs=(
                 MetricRefV2(
                     metric_id=selection.metric_id,
-                    definition_version=governed_metric_by_id(
+                    definition_version=lf_governed_metric_by_id(
                         selection.metric_id
                     ).definition_version,
                 ),

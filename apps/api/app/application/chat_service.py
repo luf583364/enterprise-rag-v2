@@ -2438,10 +2438,21 @@ async def run_chat_stream(
                         route_plan=route_planning.plan,
                         grant=route_planning.grant,
                     )
-                    if getattr(get_settings().flags, "sales_report_interaction_v1", False) and route_planning.plan.delivery_intent.mode == "report":
+                    if (
+                        getattr(get_settings().flags, "sales_report_interaction_v1", False)
+                        and route_planning.plan.delivery_intent.mode == "report"
+                    ):
                         progress_started = True
-                        yield StartEvent(request_id=request_id, session_id=request.session_id, timestamp=datetime.now(timezone.utc).isoformat())
-                        yield RouteEvent(route="db", reason="governed_lf_analytics", flags={"governed_analytics": True, "report_task": True})
+                        yield StartEvent(
+                            request_id=request_id,
+                            session_id=request.session_id,
+                            timestamp=datetime.now(timezone.utc).isoformat(),
+                        )
+                        yield RouteEvent(
+                            route="db",
+                            reason="governed_lf_analytics",
+                            flags={"governed_analytics": True, "report_task": True},
+                        )
                     async with aclosing(
                         _primary_progress_events(
                             run_primary,
@@ -2512,7 +2523,11 @@ async def run_chat_stream(
                         request_id=request_id,
                         started=request_started,
                         disposition="reject",
-                        message=("当前销售数据不覆盖所选统计期间，本次未生成报表。请调整统计期间，或补齐该期间的数据后重试。" if reason == "STANDARD_REPORT_PRIMARY_WINDOW_OUTSIDE_SOURCE_COVERAGE" else "受治理销售物流分析暂时无法完成，且不会回退到旧数据源。"),
+                        message=(
+                            "当前销售数据不覆盖所选统计期间，本次未生成报表。请调整统计期间，或补齐该期间的数据后重试。"
+                            if reason == "STANDARD_REPORT_PRIMARY_WINDOW_OUTSIDE_SOURCE_COVERAGE"
+                            else "受治理销售物流分析暂时无法完成，且不会回退到旧数据源。"
+                        ),
                         reason=str(reason),
                         sink=sink,
                         badcase_store=badcase_store,

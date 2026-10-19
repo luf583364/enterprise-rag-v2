@@ -1627,7 +1627,10 @@ class Container:
                             max_duration_ms=5_000,
                         )
                     ),
-                    GovernedAnalyticsAnalysisNodeV4(coordinator=analysis_coordinator, monthly_summary_enabled=settings.flags.sales_bi_summary_v1),
+                    GovernedAnalyticsAnalysisNodeV4(
+                        coordinator=analysis_coordinator,
+                        monthly_summary_enabled=settings.flags.sales_bi_summary_v1,
+                    ),
                     GovernedAnalyticsDeliveryNodeV4(
                         coordinator=GovernedSalesDeliveryCoordinator(),
                         delivery_request_factory=_chat_delivery_request,

@@ -340,7 +340,10 @@ def with_period_sum_calculation(
     }
     source_unit = observations[0].unit_code
     unit = (
-        None if metric_id in {"sales_amount_total", "sales_actual_payable_total"} else source_unit
+        None
+        if metric_id in {"sales_amount_total", "sales_actual_payable_total"}
+        and source_unit == "UNCONFIRMED"
+        else source_unit
     )
     calculation = CalculationLineageV3(
         calculation_id=_stable_id("period-sum", calculation_identity),
@@ -373,21 +376,39 @@ def with_period_sum_calculation(
 
 def with_monthly_summary(snapshot: VerifiedAnalysisSnapshotV3) -> VerifiedAnalysisSnapshotV3:
     """Extend the existing verified period sum without reading another source."""
-    anchor, = snapshot.calculations
+    (anchor,) = snapshot.calculations
     evidence = {item.evidence_id: item for item in snapshot.analysis_input.evidence.items}
-    points = tuple((evidence[key].candidate.content.observation.period_start,
-                    evidence[key].candidate.content.observation.value_decimal)
-                   for key in anchor.input_evidence_ids)
-    calculations = tuple(CalculationLineageV3(
-        calculation_id=_stable_id("monthly-summary", {"anchor": anchor.calculation_id, "formula": item.formula_id}),
-        formula_id=item.formula_id, input_evidence_ids=anchor.input_evidence_ids,
-        result_decimal=item.value, unit=item.unit,
-    ) for item in monthly_statistics(points, unit=anchor.unit))
-    payload = snapshot.model_dump(mode="python", round_trip=True,
-        exclude={"schema_version", "content_hash", "verified_snapshot_id", "calculations"})
-    return VerifiedAnalysisSnapshotV3.create(**payload,
-        verified_snapshot_id=_stable_id("verified-monthly-summary", {"source": snapshot.content_hash}),
-        calculations=(*snapshot.calculations, *calculations))
+    points = tuple(
+        (
+            evidence[key].candidate.content.observation.period_start,
+            evidence[key].candidate.content.observation.value_decimal,
+        )
+        for key in anchor.input_evidence_ids
+    )
+    calculations = tuple(
+        CalculationLineageV3(
+            calculation_id=_stable_id(
+                "monthly-summary", {"anchor": anchor.calculation_id, "formula": item.formula_id}
+            ),
+            formula_id=item.formula_id,
+            input_evidence_ids=anchor.input_evidence_ids,
+            result_decimal=item.value,
+            unit=item.unit,
+        )
+        for item in monthly_statistics(points, unit=anchor.unit)
+    )
+    payload = snapshot.model_dump(
+        mode="python",
+        round_trip=True,
+        exclude={"schema_version", "content_hash", "verified_snapshot_id", "calculations"},
+    )
+    return VerifiedAnalysisSnapshotV3.create(
+        **payload,
+        verified_snapshot_id=_stable_id(
+            "verified-monthly-summary", {"source": snapshot.content_hash}
+        ),
+        calculations=(*snapshot.calculations, *calculations),
+    )
 
 
 def calculate_two_period_change(
@@ -457,7 +478,11 @@ def with_two_month_comparison(
     absolute, percent = calculate_two_period_change(baseline, current)
     evidence_ids = tuple(item.evidence_id for item in evidence)
     amount_metric = metric_id in {"sales_amount_total", "sales_actual_payable_total"}
-    absolute_unit = None if amount_metric else observations[0].unit_code
+    absolute_unit = (
+        None
+        if amount_metric and observations[0].unit_code == "UNCONFIRMED"
+        else observations[0].unit_code
+    )
     absolute_calculation = CalculationLineageV3(
         calculation_id=_stable_id(
             "period-absolute-change",
@@ -733,7 +758,8 @@ def _build_monthly_metric_view(snapshot: VerifiedAnalysisSnapshotV3) -> Verified
     units = {item[1].candidate.content.observation.unit_code for item in monthly}
     if len(units) != 1:
         raise ValueError("one governed LF metric cannot mix units across months")
-    metric_unit = None if amount_metric else next(iter(units))
+    source_unit = next(iter(units))
+    metric_unit = None if amount_metric and source_unit == "UNCONFIRMED" else source_unit
     columns = (
         VerifiedDataColumnV1(
             column_id=dimension_ref.dimension_id,

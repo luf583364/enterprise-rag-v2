@@ -41,7 +41,11 @@ from app.domain.agent_run.execution_result import (
 from app.domain.agent_run.versioned_refs import RuntimeLineageRefV1, VersionedArtifactRefV1
 from app.domain.query_routing.hashing import canonical_sha256
 from app.domain.query_routing.query_envelope import ContractId, ContractModel, NonEmptyStr
-from app.domain.analytics.monthly_summary import PREFIX as MONTHLY_SUMMARY_PREFIX, SALES_METRICS, monthly_statistics
+from app.domain.analytics.monthly_summary import (
+    PREFIX as MONTHLY_SUMMARY_PREFIX,
+    SALES_METRICS,
+    monthly_statistics,
+)
 
 GOVERNED_EVIDENCE_BUNDLE_V2_SCHEMA_VERSION = "governed-evidence-bundle.v2"
 EVIDENCE_SUFFICIENCY_DECISION_V2_SCHEMA_VERSION = "evidence-sufficiency-decision.v2"
@@ -479,8 +483,10 @@ class VerifiedAnalysisSnapshotPayloadV3(ContractModel):
             if definition.availability not in {"disabled", "pending_owner_confirmation"}
         }
         comparison_calculations = tuple(
-            item for item in self.calculations
-            if item.calculation_kind == "registered_formula" and not item.formula_id.startswith(MONTHLY_SUMMARY_PREFIX)
+            item
+            for item in self.calculations
+            if item.calculation_kind == "registered_formula"
+            and not item.formula_id.startswith(MONTHLY_SUMMARY_PREFIX)
         )
         if comparison_calculations:
             if any(
@@ -493,7 +499,10 @@ class VerifiedAnalysisSnapshotPayloadV3(ContractModel):
             self._validate_period_comparison(comparison_calculations)
         for calculation in self.calculations:
             if calculation.calculation_kind == "registered_formula":
-                if calculation.formula_id not in _PERIOD_COMPARISON_FORMULA_IDS and not calculation.formula_id.startswith(MONTHLY_SUMMARY_PREFIX):
+                if (
+                    calculation.formula_id not in _PERIOD_COMPARISON_FORMULA_IDS
+                    and not calculation.formula_id.startswith(MONTHLY_SUMMARY_PREFIX)
+                ):
                     raise ValueError("registered Analysis formula is not approved")
                 continue
             if calculation.formula_id not in calculated_metric_ids:
@@ -501,7 +510,9 @@ class VerifiedAnalysisSnapshotPayloadV3(ContractModel):
                     "Calculation formula must resolve to an enabled Analysis Input metric definition"
                 )
             self._validate_period_sum(calculation)
-        summary_calculations = tuple(item for item in self.calculations if item.formula_id.startswith(MONTHLY_SUMMARY_PREFIX))
+        summary_calculations = tuple(
+            item for item in self.calculations if item.formula_id.startswith(MONTHLY_SUMMARY_PREFIX)
+        )
         if summary_calculations:
             self._validate_monthly_summary(summary_calculations)
         allowed_dimension_ids = {
@@ -521,14 +532,28 @@ class VerifiedAnalysisSnapshotPayloadV3(ContractModel):
             raise ValueError("monthly summary requires one approved sales period_sum anchor")
         anchor = anchors[0]
         evidence = {item.evidence_id: item for item in self.analysis_input.evidence.items}
-        observations = tuple(evidence[item].candidate.content.observation for item in anchor.input_evidence_ids)
+        observations = tuple(
+            evidence[item].candidate.content.observation for item in anchor.input_evidence_ids
+        )
         if any(item.report_window is not None for item in observations):
             raise ValueError("monthly summary cannot reinterpret report comparison windows")
-        expected = monthly_statistics(tuple((item.period_start, item.value_decimal) for item in observations), unit=anchor.unit)
-        actual = tuple((item.formula_id, item.result_decimal, item.unit, item.input_evidence_ids) for item in calculations)
-        required = tuple((item.formula_id, item.value, item.unit, anchor.input_evidence_ids) for item in expected)
-        if actual != required or any(item.calculation_kind != "registered_formula" for item in calculations):
-            raise ValueError("monthly summary calculations must exactly match verified monthly Evidence")
+        expected = monthly_statistics(
+            tuple((item.period_start, item.value_decimal) for item in observations),
+            unit=anchor.unit,
+        )
+        actual = tuple(
+            (item.formula_id, item.result_decimal, item.unit, item.input_evidence_ids)
+            for item in calculations
+        )
+        required = tuple(
+            (item.formula_id, item.value, item.unit, anchor.input_evidence_ids) for item in expected
+        )
+        if actual != required or any(
+            item.calculation_kind != "registered_formula" for item in calculations
+        ):
+            raise ValueError(
+                "monthly summary calculations must exactly match verified monthly Evidence"
+            )
 
     def _validate_period_sum(self, calculation: CalculationLineageV3) -> None:
         evidence_by_id = {item.evidence_id: item for item in self.analysis_input.evidence.items}
@@ -773,10 +798,22 @@ class VerifiedAnalysisSnapshotPayloadV3(ContractModel):
             raise ValueError("period comparison requires present Decimal observations")
         if not baseline.period_start < current.period_start:
             raise ValueError("period comparison Evidence must preserve baseline/current order")
-        is_report_v2 = all(getattr(item.report_window, "schema_version", None) == "analytics-report-window.v2" for item in observations)
+        is_report_v2 = all(
+            getattr(item.report_window, "schema_version", None) == "analytics-report-window.v2"
+            for item in observations
+        )
         if is_report_v2:
             previous, primary = (item.report_window for item in observations)
-            if previous.window_role not in {"previous_period", "year_over_year"} or primary.window_role != "primary" or previous.report_request_plan_ref != primary.report_request_plan_ref or previous.end_at_exclusive > primary.start_at or any(window.point_count != 1 or window.point_index != 0 for window in (previous, primary)):
+            if (
+                previous.window_role not in {"previous_period", "year_over_year"}
+                or primary.window_role != "primary"
+                or previous.report_request_plan_ref != primary.report_request_plan_ref
+                or previous.end_at_exclusive > primary.start_at
+                or any(
+                    window.point_count != 1 or window.point_index != 0
+                    for window in (previous, primary)
+                )
+            ):
                 raise ValueError("V2 comparison requires two exact ordered periods from one report")
         elif any(
             item.period_start.day != 1 or item.period_end != _month_end(item.period_start)
@@ -983,8 +1020,12 @@ def _period_sum_unit(metric_id: str, source_unit: str) -> str | None:
     if metric_id not in _PERIOD_SUM_METRIC_IDS:
         raise ValueError("period_sum is not approved for this metric")
     if metric_id in _AMOUNT_PERIOD_SUM_METRIC_IDS:
+        if source_unit == "CNY":
+            return "CNY"
         if source_unit != "UNCONFIRMED":
-            raise ValueError("amount period_sum requires unconfirmed source currency semantics")
+            raise ValueError(
+                "amount period_sum requires approved CNY or legacy unconfirmed currency"
+            )
         return None
     if metric_id in {"sales_order_count", "shipment_count"} and source_unit != "count":
         raise ValueError("count period_sum requires count source observations")

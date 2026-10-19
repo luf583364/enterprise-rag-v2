@@ -1561,7 +1561,9 @@ def test_lf_rule_access_rejects_in_routing_before_grant_or_execution(monkeypatch
     )
     result = service.route(packet=_packet(query), envelope=_envelope(query))
     assert result.status == "reject"
-    assert result.handling_action == (None if isinstance(failure, PermissionError) else "unavailable")
+    assert result.handling_action == (
+        None if isinstance(failure, PermissionError) else "unavailable"
+    )
     assert result.reason_codes == (code,) and result.grant is None
     assert checked == [("sales_amount_total",)]
 
@@ -1585,7 +1587,9 @@ def test_lf_routing_guard_checks_only_selected_allowed_rule_and_disabled_hook_ke
     )
 
 
-@pytest.mark.parametrize("query", ["查询RD3601803140042的销售总额", "RD3601803140042的销售额是多少"])
+@pytest.mark.parametrize(
+    "query", ["查询RD3601803140042的销售总额", "RD3601803140042的销售额是多少"]
+)
 def test_lf_rule_guard_preserves_deterministic_order_lookup_and_clarification(query):
     baseline = _service(_Model(RuntimeError("use deterministic business slots"))).route(
         packet=_packet(query), envelope=_envelope(query)

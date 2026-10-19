@@ -236,6 +236,7 @@ class GovernedStandardReportCoordinator:
         with self._pending_artifacts_lock:
             self.pending_artifact_snapshot(request_id, actor_id=actor_id)
             return self._pending_artifacts[request_id][2]
+
     async def generate(
         self,
         *,

@@ -218,7 +218,11 @@ def test_formal_template_expands_from_frozen_sections_without_inventing_pages():
         }
     )
 
-    html = HtmlReportRenderer().render_export(ReportRenderService().build(expanded), max_detail_rows=1000).decode("utf-8")
+    html = (
+        HtmlReportRenderer()
+        .render_export(ReportRenderService().build(expanded), max_detail_rows=1000)
+        .decode("utf-8")
+    )
 
     assert "产品组合" in html
     assert "客户与区域" in html
@@ -300,7 +304,11 @@ def test_formal_template_renders_only_sealed_optional_narratives_in_declared_slo
         }
     )
 
-    html = HtmlReportRenderer().render_export(ReportRenderService().build(enriched), max_detail_rows=1000).decode("utf-8")
+    html = (
+        HtmlReportRenderer()
+        .render_export(ReportRenderService().build(enriched), max_detail_rows=1000)
+        .decode("utf-8")
+    )
 
     assert "收入结果与盈利质量需要联合阅读。" in html
     assert "本段只描述冻结趋势，不解释变化原因。" in html

@@ -14,7 +14,9 @@ def test_report_task_api_is_owner_scoped_payload_free_cancellable_and_switchable
     container, _, _, outbox = export_context(tmp_path)
     container.sales_report_interaction_v1_enabled = True
     token = ExecutionCancellation()
-    container.report_service.start_interaction_task(request_id="request-1", actor_id="owner", session_id="session-1", cancellation=token)
+    container.report_service.start_interaction_task(
+        request_id="request-1", actor_id="owner", session_id="session-1", cancellation=token
+    )
     app = FastAPI()
     app.include_router(router)
     actor = report_authorization(report_principal())
@@ -23,7 +25,14 @@ def test_report_task_api_is_owner_scoped_payload_free_cancellable_and_switchable
     with TestClient(app) as client:
         response = client.get("/api/reports/tasks/by-request/request-1")
         assert response.status_code == 200
-        assert set(response.json()) == {"schema_version", "request_id", "state", "analysis_ready", "updated_at", "summary_view"}
+        assert set(response.json()) == {
+            "schema_version",
+            "request_id",
+            "state",
+            "analysis_ready",
+            "updated_at",
+            "summary_view",
+        }
         assert response.json()["summary_view"] is None
         assert len(client.get("/api/reports/tasks?session_id=session-1").json()) == 1
         actor = report_authorization(report_principal("other"))
@@ -31,7 +40,10 @@ def test_report_task_api_is_owner_scoped_payload_free_cancellable_and_switchable
         assert client.post("/api/reports/tasks/by-request/request-1/cancel").status_code == 404
         assert not token.is_cancelled
         actor = report_authorization(report_principal())
-        assert client.post("/api/reports/tasks/by-request/request-1/cancel").json()["state"] == "cancelled"
+        assert (
+            client.post("/api/reports/tasks/by-request/request-1/cancel").json()["state"]
+            == "cancelled"
+        )
         assert token.is_cancelled
         container.sales_report_interaction_v1_enabled = False
         assert client.get("/api/reports/tasks/by-request/request-1").status_code == 404
@@ -45,18 +57,40 @@ def test_restored_summary_rechecks_current_source_permission_before_exposing_val
 
     snapshot, output, catalog, plan = _v4()
     _, answer, _ = _deliver(output, catalog=catalog)
-    view = build_report_answer_view(answer=answer, delivery_plan=plan, analysis_output=output, citation_catalog=catalog, report=snapshot, artifact_status="pending")
+    view = build_report_answer_view(
+        answer=answer,
+        delivery_plan=plan,
+        analysis_output=output,
+        citation_catalog=catalog,
+        report=snapshot,
+        artifact_status="pending",
+    )
     container, _, _, _ = export_context(tmp_path)
     container.sales_report_interaction_v1_enabled = True
-    container.report_service.start_interaction_task(request_id=view.request_id, actor_id=output.request_ref.actor_id, session_id="session-1", cancellation=ExecutionCancellation())
-    container.report_service.update_interaction_task(view.request_id, actor_id=output.request_ref.actor_id, state="rendering", analysis_ready=True)
-    container.governed_standard_report_coordinator = SimpleNamespace(pending_artifact_snapshot=lambda *args, **kwargs: snapshot, pending_artifact_view=lambda *args, **kwargs: view)
+    container.report_service.start_interaction_task(
+        request_id=view.request_id,
+        actor_id=output.request_ref.actor_id,
+        session_id="session-1",
+        cancellation=ExecutionCancellation(),
+    )
+    container.report_service.update_interaction_task(
+        view.request_id,
+        actor_id=output.request_ref.actor_id,
+        state="rendering",
+        analysis_ready=True,
+    )
+    container.governed_standard_report_coordinator = SimpleNamespace(
+        pending_artifact_snapshot=lambda *args, **kwargs: snapshot,
+        pending_artifact_view=lambda *args, **kwargs: view,
+    )
     permission = SimpleNamespace(allowed=True)
     checks = []
+
     class Revalidator:
         def is_currently_authorized(self, **kwargs):
             checks.append(kwargs["action"])
             return permission.allowed
+
     container.report_artifact_scope_authorizer = ReportArtifactScopeAuthorizer(Revalidator())
     app = FastAPI()
     app.include_router(router)

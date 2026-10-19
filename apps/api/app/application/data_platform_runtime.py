@@ -4,7 +4,7 @@ from datetime import UTC, datetime
 from uuid import uuid4
 
 from app.application.lf_analytics_request import select_lf_metric_request
-from app.domain.analytics.metric_registry import governed_metric_by_id
+from app.domain.analytics.metric_registry import lf_governed_metric_by_id
 from app.domain.db.catalog import P0_SALES_DEFAULT_METRIC_IDS, lf_acceptance_execution_shape
 from app.domain.query_routing.hashing import canonical_sha256
 from app.schemas.data_query_rules import DataQueryRuleDefinition
@@ -20,7 +20,7 @@ def published_sales_query_rules(profile=None) -> tuple[DataQueryRuleDefinition, 
     rules = []
     for metric_id in P0_SALES_DEFAULT_METRIC_IDS:
         selection = select_lf_metric_request(metric_id)
-        metric = governed_metric_by_id(metric_id)
+        metric = lf_governed_metric_by_id(metric_id)
         sql_template, database_slot = lf_acceptance_execution_shape(selection.query_id)
         rules.append(
             DataQueryRuleDefinition(
