@@ -40,7 +40,7 @@ function view(
     status,
     locale: "zh-CN",
     timezone: "Asia/Shanghai",
-    data_as_of: "2026-07-27 12:00:00",
+    data_as_of: "2026-07-27T12:00:00+08:00",
     blocks,
     citations: [],
     artifacts: [],
