@@ -8,6 +8,7 @@ import pytest
 
 from app.application.analytics_explanation import AnalyticsExplanationService
 from app.application.model_evidence_scope import current_model_evidence, model_evidence_scope
+from app.application.analytics_summary_scope import current_analytics_summary
 from app.application.network_policy_service import NetworkPolicyError
 from app.domain.agent_run.analysis_output_v2 import AnalysisOutputEnvelopeV2
 from app.domain.agent_run.analytics_explanation import (
@@ -53,7 +54,7 @@ class Completion:
         self.supported, self.failure, self.text = supported, failure, text
 
     def complete(self, request):
-        assert current_model_evidence() is not None
+        assert current_model_evidence() is not None or current_analytics_summary() is not None
         assert 0 < request.timeout_ms <= 5000
         self.calls.append(request)
         if self.failure:

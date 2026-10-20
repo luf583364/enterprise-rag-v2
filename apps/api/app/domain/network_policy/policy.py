@@ -13,6 +13,7 @@ from app.domain.network_policy.contracts import (
     EgressDecisionV1,
     NetworkPolicyFactsV1,
     MAX_OCR_IMAGE_PIXELS,
+    AnalyticsSummaryPermitV1,
 )
 
 if TYPE_CHECKING:
@@ -101,6 +102,11 @@ def authorize_egress(
     if len(source_map) != len(facts.sources):
         return decision("egress_source_denied")
     permit = call.analytics_summary
+    if permit is not None:
+        try:
+            AnalyticsSummaryPermitV1.model_validate(permit.model_dump())
+        except ValueError:
+            return decision("egress_source_denied")
     summary_sources = tuple(item for item in call.input_sources if item.kind == "analytics_summary")
     if permit is not None or summary_sources:
         if (
