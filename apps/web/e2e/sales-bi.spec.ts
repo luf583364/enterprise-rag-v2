@@ -323,10 +323,10 @@ test("empty and unready sales catalogs show explicit states without report reque
   expect(queries).toEqual([]); await expect(page.locator("iframe")).toHaveCount(0);
 });
 
-test("a role label without analytics capability cannot request sales data", async ({ page }) => {
+test("a role label without analytics capability cannot request sales data", async ({ page, baseURL }) => {
   await authenticate(page, ["report.read"]);
   const requests: string[] = []; page.on("request", request => { if (request.url().includes("/api/data/")) requests.push(request.url()); });
-  await page.goto("/sales-bi"); await expect(page).toHaveURL(/127\.0\.0\.1:5173\/$/); expect(requests).toEqual([]);
+  await page.goto("/sales-bi"); await expect(page).toHaveURL(new URL("/", baseURL).href); expect(requests).toEqual([]);
   await expect(page.getByRole("link", { name: "销售数据库", exact: true })).toHaveCount(0);
 });
 
@@ -343,7 +343,7 @@ test("sales BI renders verified metrics, trends and a table; changed filters cle
   await page.getByRole("button", { name: "查询数据", exact: true }).click();
   await expect(page.getByLabel("销售数据结果")).toContainText("9007199254740993.0100");
   await expect(page.getByRole("table")).toBeVisible();
-  await page.getByLabel("销售数据结果").locator(".limitation-details > summary").click();
+  await expect(page.getByRole("region", { name: "数据限制", exact: true })).toBeVisible();
   await expect(page.getByText("金额单位尚未确认。")).toBeVisible();
   await expect(page.getByLabel("数据范围")).toContainText("lf-2024-2025.synthetic-v1");
   expect(inputs[0]).toEqual({ schema_version: "sales-data-query.v1", rule_id: "sales_amount_total", rule_version: "1", definition_hash: "a".repeat(64), period_start: "2025-01-01", period_end_exclusive: "2026-01-01", granularity: "month" });

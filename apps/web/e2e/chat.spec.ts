@@ -494,6 +494,7 @@ async function mockConcurrentDialogue(page: Page): Promise<void> {
           nodes: [{ node_id: "step-0123456789abcdef", ordinal: 1, status: "completed" }],
         } });
       }, finishDialogueTestStream(id: string) {
+      if (!streams.has(id)) return;
       emit(id, { type: "answer_delta", content: `；${id} 完成` });
       emit(id, { type: "done", request_id: `request-${id}`, latency_ms: 100 });
       streams.get(id)!.close(); streams.delete(id);
@@ -507,7 +508,7 @@ async function mockConcurrentDialogue(page: Page): Promise<void> {
         emit(request.session_id, { type: "start", request_id: `request-${request.session_id}`,
           session_id: request.session_id, timestamp: new Date().toISOString() });
         emit(request.session_id, { type: "answer_delta", content: `${request.session_id} 正在回答` });
-      } });
+      }, cancel() { streams.delete(request.session_id); } });
       return new Response(body, { headers: { "Content-Type": "text/event-stream" } });
     };
   });
@@ -523,7 +524,7 @@ test("PC conversation controls stop the active response and preserve drafts and 
   const editor = page.getByLabel("输入对话问题", { exact: true });
   await editor.fill("读取资料并归纳"); await editor.press("Enter");
   await expect(page.getByRole("button", { name: "停止回答", exact: true })).toBeVisible();
-  await editor.fill("下一件事"); await page.getByRole("button", { name: "暂存提问", exact: true }).click();
+  await editor.fill("下一件事"); await editor.press("Enter");
   await editor.fill("保留这份草稿");
   await page.getByRole("button", { name: "停止回答", exact: true }).click();
   await expect(page.getByRole("button", { name: "停止回答", exact: true })).toHaveCount(0);
@@ -566,7 +567,8 @@ test("PC clarification pauses the queue and accepts a supplement through the com
   await page.getByText("会话 A", { exact: true }).first().click();
   const editor = page.getByLabel("输入对话问题", { exact: true });
   await editor.fill("查询资料"); await editor.press("Enter");
-  await editor.fill("另一个问题"); await page.getByRole("button", { name: "暂存提问", exact: true }).click();
+  await expect(page.getByText("A 正在回答", { exact: true })).toBeVisible();
+  await editor.fill("另一个问题"); await editor.press("Enter");
   await page.evaluate(() => {
     const api = window as unknown as { emitDialogueTestEvent(id: string, event: unknown): void; finishDialogueTestStream(id: string): void };
     api.emitDialogueTestEvent("A", { type: "route", route: "clarify", reason: "ROUTE_PLAN_CLARIFY", flags: {},
@@ -706,7 +708,7 @@ test("dialogue isolates concurrent sessions, preserves drafts and shows running 
   await expect(item("A").getByLabel("正在处理", { exact: true })).toBeVisible();
   await expect(textarea).toBeEnabled();
   await textarea.fill("A 下一条草稿");
-  await expect(page.getByRole("button", { name: "暂存提问", exact: true })).toBeEnabled();
+  await expect(page.getByRole("button", { name: "停止回答", exact: true })).toBeEnabled();
   await expect(page.getByLabel("回答方式", { exact: true })).toHaveAttribute("aria-disabled", "true");
   await item("B").locator(".session-main").click();
   await expect(textarea).toHaveValue("");
@@ -722,7 +724,7 @@ test("dialogue isolates concurrent sessions, preserves drafts and shows running 
   await expect(item("A").getByLabel("有未读回答")).toBeVisible();
   await expect(item("B").getByLabel("正在处理", { exact: true })).toBeVisible();
   await expect(textarea).toHaveValue("B 下一条草稿");
-  await expect(page.getByRole("button", { name: "暂存提问", exact: true })).toBeEnabled();
+  await expect(page.getByRole("button", { name: "停止回答", exact: true })).toBeEnabled();
   await expect(page.getByTitle("新建业务对话")).toBeEnabled();
   await page.getByTitle("新建业务对话").click();
   await expect(textarea).toHaveValue("");

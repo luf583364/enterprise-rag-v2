@@ -157,7 +157,7 @@ test("route transitions never move or resize page modules", async ({ page }) => 
   await page.setViewportSize({ width: 1600, height: 900 });
   await page.goto("/");
   await expect(page).toHaveURL(/\/$/);
-  await page.waitForTimeout(500);
+  await expect(page.locator(".home-dashboard")).toBeVisible();
   expect(pageErrors).toEqual([]);
   const initialRender = await page.evaluate(() => ({
       appShells: document.querySelectorAll(".app-shell").length,
@@ -172,8 +172,6 @@ test("route transitions never move or resize page modules", async ({ page }) => 
     routeStages: 1,
     routeRoots: 1,
   });
-  await expect(page.locator(".home-dashboard")).toBeVisible();
-
   for (const target of ["/dialogue", "/", "/knowledge", "/"] as const) {
     await beginMotionSampling(page);
     await page.locator(`a.menu-item[href="${target}"]`).click();
