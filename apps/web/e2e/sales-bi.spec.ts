@@ -486,7 +486,7 @@ test("sales BI single-month analysis separates the selected month, context and e
   expect(await page.locator(".month-detail").innerText()).toBe(unchanged); expect(inputs).toHaveLength(3);
   comparisonFailure = 503;
   await page.getByRole("button", { name: "查询数据", exact: true }).click();
-  await expect(page.getByRole("status")).toContainText("对比数据暂不可用");
+  await expect(page.getByLabel("近期趋势对比").getByRole("status")).toContainText("对比数据暂不可用");
   await expect(page.locator('[data-metric="month-total"] .month-card__value')).toHaveText("11.58亿元");
   await expect(page.locator('[data-metric="month-change"] .month-card__value')).toHaveText("—");
   await expect(page.locator(".month-detail__trend canvas")).toHaveCount(0);
