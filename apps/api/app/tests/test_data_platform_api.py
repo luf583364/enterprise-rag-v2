@@ -176,10 +176,15 @@ def test_query_failure_logs_location_without_exception_payload(caplog):
         raise exc
 
     container.controlled_data_query_service.query = fail
-    response = api.post("/api/data/logistics/query", json={
-        "rule_id": rule.rule_id, "definition_hash": rule.definition_hash,
-        "period_start": "2025-01-01", "period_end_exclusive": "2026-01-01",
-    })
+    response = api.post(
+        "/api/data/logistics/query",
+        json={
+            "rule_id": rule.rule_id,
+            "definition_hash": rule.definition_hash,
+            "period_start": "2025-01-01",
+            "period_end_exclusive": "2026-01-01",
+        },
+    )
     assert response.status_code == 503
     assert response.json() == {"detail": "data_query_unavailable"}
     assert "shipment_count" in caplog.text and "RuntimeError" in caplog.text

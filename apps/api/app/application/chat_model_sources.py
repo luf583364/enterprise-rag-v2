@@ -127,9 +127,14 @@ class ChatModelSources:
                 excluded_summaries.add(message.message_id)
         # An explicit file analysis is self-contained. Reusing prior chat turns
         # here can add unrelated old-file provenance to the new model call.
-        history = () if attachments else tuple(
-            message for message in prepared.history_messages[history_start:]
-            if message.message_id not in excluded_summaries
+        history = (
+            ()
+            if attachments
+            else tuple(
+                message
+                for message in prepared.history_messages[history_start:]
+                if message.message_id not in excluded_summaries
+            )
         )
         self.safe_history = [ChatTurn(role=item.role, content=item.content) for item in history]
         messages = (*history, prepared.user_message)
@@ -222,8 +227,11 @@ class ChatModelSources:
     ) -> ModelCallSources:
         roots, facts, lineages, bindings = [], [], [], []
         runtime = (
-            bundle.runtime_lineage_ref if isinstance(bundle, GovernedEvidenceBundleV2)
-            else bundle.runtime_ref if bundle is not None else None
+            bundle.runtime_lineage_ref
+            if isinstance(bundle, GovernedEvidenceBundleV2)
+            else bundle.runtime_ref
+            if bundle is not None
+            else None
         )
         if isinstance(bundle, GovernedEvidenceBundleV2):
             GovernedEvidenceBundleV2.model_validate(bundle.model_dump())
@@ -232,14 +240,16 @@ class ChatModelSources:
             if (
                 self._query_envelope_hash is None
                 or bundle.request_ref.query_envelope_hash != self._query_envelope_hash
-                or bundle.scope_grant_ref.authorization_revision != self.context.authorization_revision
+                or bundle.scope_grant_ref.authorization_revision
+                != self.context.authorization_revision
             ):
                 raise NetworkPolicyError("network_context_changed", 409)
         if bundle is not None and (
             bundle.request_ref.request_id != self.context.request_id
             or bundle.request_ref.actor_id != self.context.actor_id
             or runtime.release_id != self.context.release_id
-            or not isinstance(bundle, GovernedEvidenceBundleV2) and (
+            or not isinstance(bundle, GovernedEvidenceBundleV2)
+            and (
                 runtime.runtime_data_profile_version != self.context.data_profile_version
                 or runtime.source_binding_version != self.context.source_binding_version
             )
@@ -274,7 +284,11 @@ class ChatModelSources:
                     raise NetworkPolicyError("source_lineage_unresolved")
                 bindings.append(binding)
                 roots.append(self.sources.attachment_source(binding))
-            elif content.content_kind in {"business_record", "metric_observation", "analytics_observation"}:
+            elif content.content_kind in {
+                "business_record",
+                "metric_observation",
+                "analytics_observation",
+            }:
                 source = SourceVersionRefV1(
                     kind="database_record",
                     source_id=item.evidence_id,
@@ -317,21 +331,30 @@ class ChatModelSources:
         if scoped is not None and self.context.answer_method == "cloud":
             snapshot, summary = scoped.snapshot, scoped.summary
             if (
-                not self._summary_egress_enabled or purpose != "answer" or evidence is not None
+                not self._summary_egress_enabled
+                or purpose != "answer"
+                or evidence is not None
                 or snapshot.request_ref.request_id != self.context.request_id
                 or snapshot.request_ref.actor_id != self.context.actor_id
                 or snapshot.runtime_lineage_ref.release_id != self.context.release_id
                 or summary.query_envelope_hash != self._query_envelope_hash
-                or snapshot.scope_grant_ref.authorization_revision != self.context.authorization_revision
+                or snapshot.scope_grant_ref.authorization_revision
+                != self.context.authorization_revision
             ):
                 raise NetworkPolicyError("egress_source_denied")
             selected = ModelCallSources(
                 input_sources=(self.user_source, summary.source),
                 conversation_sources=(
-                    *(fact for fact in self.base.conversation_sources if fact.source == self.user_source),
+                    *(
+                        fact
+                        for fact in self.base.conversation_sources
+                        if fact.source == self.user_source
+                    ),
                     SourceAuthorizationV1(
-                        source=summary.source, in_request_scope=True,
-                        currently_readable=True, lineage_resolved=True,
+                        source=summary.source,
+                        in_request_scope=True,
+                        currently_readable=True,
+                        lineage_resolved=True,
                     ),
                 ),
                 analytics_summaries=(summary,),

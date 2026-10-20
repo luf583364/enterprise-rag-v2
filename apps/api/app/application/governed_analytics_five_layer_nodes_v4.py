@@ -306,7 +306,8 @@ class GovernedAnalyticsAnalysisNodeV4:
             **({"monthly_summary": True} if summary else {}),
         )
         if (
-            summary and self._explanation_service is not None
+            summary
+            and self._explanation_service is not None
             and state.query_envelope_ref.artifact_schema_version == "query-envelope.v3"
         ):
             if cancellation is not None and cancellation.is_cancelled:
@@ -317,7 +318,8 @@ class GovernedAnalyticsAnalysisNodeV4:
                 cancellation.register_cancel_callback(
                     lambda: loop.call_soon_threadsafe(task.cancel)
                 )
-                if cancellation is not None else lambda: None
+                if cancellation is not None
+                else lambda: None
             )
             try:
                 output = await task

@@ -159,11 +159,16 @@ async def _query(request, actor, principal, container, identities):
         # Keep SQL, credentials and result rows out of diagnostic logs.
         logger.warning(
             "Controlled data query failed: rule=%s request_id=%s type=%s code=%s locations=%s outcomes=%s",
-            request.rule_id, request_id, type(exc).__name__, getattr(exc, "code", None),
+            request.rule_id,
+            request_id,
+            type(exc).__name__,
+            getattr(exc, "code", None),
             [(frame.name, frame.lineno) for frame in traceback.extract_tb(exc.__traceback__)],
-            [note for note in getattr(exc, "__notes__", ()) if re.fullmatch(
-                r"internal_(?:state|execution)=[A-Za-z0-9_.:/,;=-]{1,1024}", note
-            )],
+            [
+                note
+                for note in getattr(exc, "__notes__", ())
+                if re.fullmatch(r"internal_(?:state|execution)=[A-Za-z0-9_.:/,;=-]{1,1024}", note)
+            ],
         )
         raise _error(exc) from None
     finally:

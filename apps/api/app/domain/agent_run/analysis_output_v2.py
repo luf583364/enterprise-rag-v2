@@ -12,7 +12,14 @@ from datetime import date, datetime
 from decimal import Decimal
 from typing import Literal, TypeAlias
 
-from pydantic import Field, StrictBool, StrictInt, field_validator, model_validator, model_serializer
+from pydantic import (
+    Field,
+    StrictBool,
+    StrictInt,
+    field_validator,
+    model_validator,
+    model_serializer,
+)
 from app.domain.agent_run.analytics_explanation import AnalyticsExplanationV1
 
 from app.domain.agent_run.analysis_output import (

@@ -738,9 +738,13 @@ class FeatureFlags(BaseSettings):
         if self.analytics_explanation_v1 and not (
             self.sales_bi_summary_v1 and self.network_modes_v1 and self.model_access_v1
         ):
-            raise ValueError("FF_V2_ANALYTICS_EXPLANATION_V1 requires monthly summary and network modes with published model access")
+            raise ValueError(
+                "FF_V2_ANALYTICS_EXPLANATION_V1 requires monthly summary and network modes with published model access"
+            )
         if self.analytics_summary_egress_v1 and not self.analytics_explanation_v1:
-            raise ValueError("FF_V2_ANALYTICS_SUMMARY_EGRESS_V1 requires verified analytics explanation")
+            raise ValueError(
+                "FF_V2_ANALYTICS_SUMMARY_EGRESS_V1 requires verified analytics explanation"
+            )
         return self
 
 

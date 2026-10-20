@@ -145,8 +145,11 @@ def test_chat_reaches_verified_answer_with_original_network_binding(
                 )
             ),
             GovernedAnalyticsAnalysisNodeV4(
-                coordinator=coordinator, monthly_summary_enabled=True,
-                explanation_service=AnalyticsExplanationService(explanation_port) if network else None,
+                coordinator=coordinator,
+                monthly_summary_enabled=True,
+                explanation_service=AnalyticsExplanationService(explanation_port)
+                if network
+                else None,
             ),
             GovernedAnalyticsDeliveryNodeV4(
                 coordinator=GovernedSalesDeliveryCoordinator(),

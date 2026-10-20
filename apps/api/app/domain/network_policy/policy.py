@@ -110,11 +110,15 @@ def authorize_egress(
     summary_sources = tuple(item for item in call.input_sources if item.kind == "analytics_summary")
     if permit is not None or summary_sources:
         if (
-            permit is None or summary_sources != (permit.summary.source,)
-            or permit.context != context or permit.binding != binding
-            or binding.purpose != "answer" or context.answer_method != "cloud"
+            permit is None
+            or summary_sources != (permit.summary.source,)
+            or permit.context != context
+            or permit.binding != binding
+            or binding.purpose != "answer"
+            or context.answer_method != "cloud"
             or permit.summary.authorized_until <= now
-            or permit.summary.prompt_hash != sha256(call.input_text.get_secret_value().encode()).hexdigest()
+            or permit.summary.prompt_hash
+            != sha256(call.input_text.get_secret_value().encode()).hexdigest()
             or source_map.get((permit.summary.source.kind, permit.summary.source.source_id)) is None
             or source_map[(permit.summary.source.kind, permit.summary.source.source_id)].parents
         ):

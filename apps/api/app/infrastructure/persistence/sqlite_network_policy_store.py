@@ -749,13 +749,25 @@ class SQLiteNetworkPolicyStore:
                 summary = analytics_summary.summary
                 call_hash = sha256(decision.call_id.encode()).hexdigest()
                 for operation, value in (
-                    ("analytics_summary_scope", summary.snapshot_hash + ":" + summary.scope_grant_hash),
-                    ("analytics_summary_content", summary.source.content_hash + ":" + summary.prompt_hash),
+                    (
+                        "analytics_summary_scope",
+                        summary.snapshot_hash + ":" + summary.scope_grant_hash,
+                    ),
+                    (
+                        "analytics_summary_content",
+                        summary.source.content_hash + ":" + summary.prompt_hash,
+                    ),
                     ("analytics_summary_destination", canonical_sha256(analytics_summary.binding)),
                 ):
                     self._audit(
-                        session, scope, actor_id, request_id, trace_id,
-                        operation, call_hash + ":" + value, decision.policy_revision,
+                        session,
+                        scope,
+                        actor_id,
+                        request_id,
+                        trace_id,
+                        operation,
+                        call_hash + ":" + value,
+                        decision.policy_revision,
                         decision.reason_code,
                     )
             return decision

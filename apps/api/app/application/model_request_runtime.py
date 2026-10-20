@@ -173,9 +173,12 @@ class ModelRequestRuntime:
                 deadline=deadline,
                 analytics_summary=(
                     AnalyticsSummaryPermitV1(
-                        summary=trusted.analytics_summaries[0], context=self.context,
+                        summary=trusted.analytics_summaries[0],
+                        context=self.context,
                         binding=policy_binding,
-                    ) if trusted.analytics_summaries else None
+                    )
+                    if trusted.analytics_summaries
+                    else None
                 ),
             )
             try:

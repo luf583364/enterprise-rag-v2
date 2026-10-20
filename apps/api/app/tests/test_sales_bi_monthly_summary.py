@@ -31,10 +31,16 @@ VALUES = (
 
 @pytest.mark.parametrize("enabled", [False, True])
 @pytest.mark.parametrize("structured", [False, True])
-@pytest.mark.parametrize("metric", [
-    "sales_order_count", "sales_amount_total", "sales_actual_payable_total",
-    "shipment_count", "delivery_quantity_total",
-])
+@pytest.mark.parametrize(
+    "metric",
+    [
+        "sales_order_count",
+        "sales_amount_total",
+        "sales_actual_payable_total",
+        "shipment_count",
+        "delivery_quantity_total",
+    ],
+)
 def test_shared_analysis_node_only_requests_sales_summary(monkeypatch, enabled, structured, metric):
     from app.application import governed_analytics_five_layer_nodes_v4 as nodes
 
@@ -54,9 +60,13 @@ def test_shared_analysis_node_only_requests_sales_summary(monkeypatch, enabled, 
             raise ReachedAnalysis
 
     state = SimpleNamespace(
-        lifecycle="analyzing", updated_at=1, analysis_input_ref=None,
+        lifecycle="analyzing",
+        updated_at=1,
+        analysis_input_ref=None,
         query_envelope_ref=SimpleNamespace(
-            artifact_schema_version="structured-data-query-envelope.v1" if structured else "query-envelope.v1"
+            artifact_schema_version="structured-data-query-envelope.v1"
+            if structured
+            else "query-envelope.v1"
         ),
     )
     node = nodes.GovernedAnalyticsAnalysisNodeV4(
@@ -64,9 +74,12 @@ def test_shared_analysis_node_only_requests_sales_summary(monkeypatch, enabled, 
     )
     with pytest.raises(ReachedAnalysis):
         asyncio.run(node.run(state, None, cancellation=None))
-    assert calls == [{"produced_at": 1, **(
-        {"monthly_summary": True} if enabled and metric.startswith("sales_") else {}
-    )}]
+    assert calls == [
+        {
+            "produced_at": 1,
+            **({"monthly_summary": True} if enabled and metric.startswith("sales_") else {}),
+        }
+    ]
 
 
 def test_approved_twelve_month_example_uses_exact_decimals_and_comparable_windows():
@@ -140,7 +153,9 @@ def test_summary_round_trips_through_snapshot_delivery_and_answer_contracts():
     narrative = next(block for block in answer.blocks if block.kind == "summary")
     assert "合计为" in narrative.body
     assert "读图时" not in narrative.body
-    assert narrative.binding.calculation_ids == tuple(item.calculation_id for item in snapshot.calculations)
+    assert narrative.binding.calculation_ids == tuple(
+        item.calculation_id for item in snapshot.calculations
+    )
     from app.domain.agent_run.answer_view_model_v2 import AnswerViewModelV2
 
     for changed in (

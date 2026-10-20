@@ -1,4 +1,5 @@
 """Admin-only delivery of precomputed local trade observations; no live queries."""
+
 from datetime import UTC, datetime
 from uuid import uuid4
 
@@ -55,12 +56,21 @@ def snapshot(
         try:
             # Direct store API intentionally fails closed; login's best-effort audit is unsuitable.
             identities.store.record_activity(
-                user_id=actor.actor_id, username=actor.actor_username,
-                action="foreign_trade.snapshot.read", module="foreign_trade", outcome=outcome,
-                detail="", ip_address=None, now=datetime.now(UTC),
-                metadata=dict(request_id=request_id, trace_id=request_id,
-                              source_id="foreign_trade_local", snapshot_id=version,
-                              authorization_revision=actor.authorization_revision),
+                user_id=actor.actor_id,
+                username=actor.actor_username,
+                action="foreign_trade.snapshot.read",
+                module="foreign_trade",
+                outcome=outcome,
+                detail="",
+                ip_address=None,
+                now=datetime.now(UTC),
+                metadata=dict(
+                    request_id=request_id,
+                    trace_id=request_id,
+                    source_id="foreign_trade_local",
+                    snapshot_id=version,
+                    authorization_revision=actor.authorization_revision,
+                ),
             )
         except Exception:
             raise HTTPException(503, detail="foreign_trade_audit_unavailable") from None

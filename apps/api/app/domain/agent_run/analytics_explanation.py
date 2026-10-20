@@ -75,10 +75,20 @@ class ExplanationCandidateV1(ContractModel):
 class ExplanationVerdictV1(ContractModel):
     candidate_hash: str = Field(pattern=r"^[0-9a-f]{64}$")
     supported: tuple[StrictBool, ...] = Field(min_length=1, max_length=5)
-    reason_codes: tuple[Literal[
-        "SUPPORTED", "WRONG_NUMBER", "WRONG_PERIOD", "WRONG_UNIT", "UNSUPPORTED_FACT",
-        "UNGROUNDED_CAUSE", "IRRELEVANT_QUESTION", "MISCLASSIFIED", "OTHER",
-    ], ...] = Field(default=(), max_length=5)
+    reason_codes: tuple[
+        Literal[
+            "SUPPORTED",
+            "WRONG_NUMBER",
+            "WRONG_PERIOD",
+            "WRONG_UNIT",
+            "UNSUPPORTED_FACT",
+            "UNGROUNDED_CAUSE",
+            "IRRELEVANT_QUESTION",
+            "MISCLASSIFIED",
+            "OTHER",
+        ],
+        ...,
+    ] = Field(default=(), max_length=5)
 
     @model_serializer(mode="wrap")
     def _preserve_old_verdict(self, handler):
@@ -91,7 +101,10 @@ class ExplanationVerdictV1(ContractModel):
     def _reason_matches_verdict(self):
         if self.reason_codes and (
             len(self.reason_codes) != len(self.supported)
-            or any(value != (reason == "SUPPORTED") for value, reason in zip(self.supported, self.reason_codes))
+            or any(
+                value != (reason == "SUPPORTED")
+                for value, reason in zip(self.supported, self.reason_codes)
+            )
         ):
             raise ValueError("semantic reason count or support mismatch")
         return self
@@ -122,7 +135,8 @@ class AnalyticsExplanationV1(ContractModel):
                 or len(self.verification.supported) != len(self.candidate.paragraphs)
                 or not any(self.verification.supported)
                 or (self.outcome == "verified") != all(self.verification.supported)
-                or self.reason_code != ("EXPLANATION_VERIFIED" if self.outcome == "verified" else "EXPLANATION_PARTIAL")
+                or self.reason_code
+                != ("EXPLANATION_VERIFIED" if self.outcome == "verified" else "EXPLANATION_PARTIAL")
             ):
                 raise ValueError("explanation requires a complete matching verification")
         elif (
@@ -140,10 +154,15 @@ class AnalyticsExplanationV1(ContractModel):
         if not facts:
             raise ValueError("explanation requires verified monthly calculations")
         if self.outcome in {"verified", "partially_verified"}:
-            accepted = ExplanationCandidateV1(paragraphs=tuple(
-                paragraph for paragraph, supported in zip(self.candidate.paragraphs, self.verification.supported)
-                if supported
-            ))
+            accepted = ExplanationCandidateV1(
+                paragraphs=tuple(
+                    paragraph
+                    for paragraph, supported in zip(
+                        self.candidate.paragraphs, self.verification.supported
+                    )
+                    if supported
+                )
+            )
             body = accepted.render(facts)
             if self.outcome == "partially_verified":
                 body += "\n\n部分补充解读未通过证据核验，已移除；原始数据保留在本次结果中。"

@@ -2506,7 +2506,7 @@ async def run_chat_stream(
                     narrative = "\n\n".join(
                         block.body for block in answer_view.blocks if block.kind == "summary"
                     )
-                    for chunk in (_answer_delta_chunks(narrative) if narrative else ()):
+                    for chunk in _answer_delta_chunks(narrative) if narrative else ():
                         yield AnswerDeltaEvent(content=chunk)
                         await anyio.lowlevel.checkpoint()
                     yield CitationsEvent(items=[])

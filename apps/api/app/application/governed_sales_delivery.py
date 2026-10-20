@@ -334,9 +334,11 @@ def _project_sections(
         if output.explanation is not None and output.explanation.outcome != "verified":
             degraded.append(output.explanation.reason_code)
         if narrative is not None:
-            evidence_ids = tuple(dict.fromkeys(
-                key for item in snapshot.calculations for key in item.input_evidence_ids
-            ))
+            evidence_ids = tuple(
+                dict.fromkeys(
+                    key for item in snapshot.calculations for key in item.input_evidence_ids
+                )
+            )
             section = _section(
                 kind="summary",
                 label_key="结果解读",
@@ -347,14 +349,16 @@ def _project_sections(
                 options=SummaryOptionsV1(),
             ).model_copy(update={"order": len(sections)})
             sections.append(section)
-            blocks.append(SummaryBlockV1(
-                block_id=section.section_id,
-                label=section.label_key,
-                order=section.order,
-                binding=section.binding,
-                citation_ids=_citation_ids(evidence_ids, citation_by_evidence),
-                body=narrative,
-            ))
+            blocks.append(
+                SummaryBlockV1(
+                    block_id=section.section_id,
+                    label=section.label_key,
+                    order=section.order,
+                    binding=section.binding,
+                    citation_ids=_citation_ids(evidence_ids, citation_by_evidence),
+                    body=narrative,
+                )
+            )
         _append_calculation_metric_grid(
             output,
             citation_by_evidence,

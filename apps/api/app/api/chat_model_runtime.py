@@ -59,7 +59,9 @@ def prepare_chat_models(
             scoped = current_analytics_summary()
             guard = getattr(container, "data_query_model_access", None)
             if (
-                not settings.flags.analytics_summary_egress_v1 or scoped is None or guard is None
+                not settings.flags.analytics_summary_egress_v1
+                or scoped is None
+                or guard is None
                 or call.analytics_summary is None
                 or scoped.summary != call.analytics_summary.summary
                 or source != scoped.summary.source
@@ -67,14 +69,19 @@ def prepare_chat_models(
                 return False
             current_registry = container.scope_registry_provider.snapshot(
                 ScopeRegistryContext(
-                    actor_id=actor.actor_id, role=actor.role,
+                    actor_id=actor.actor_id,
+                    role=actor.role,
                     workspace_preference=envelope.workspace_preference,
                     authorization_revision=actor.authorization_revision,
-                    auth_session_id=actor.auth_session_id, identity_version=actor.identity_version,
+                    auth_session_id=actor.auth_session_id,
+                    identity_version=actor.identity_version,
                     primary_department_id=actor.primary_department_id,
                 )
             )
-            if _source_binding_version(container.scope_registry_provider, current_registry) != context.source_binding_version:
+            if (
+                _source_binding_version(container.scope_registry_provider, current_registry)
+                != context.source_binding_version
+            ):
                 raise NetworkPolicyError("network_context_changed", 409)
             try:
                 guard(envelope, scoped.summary.metric_ids, stage="analytics_summary_egress")

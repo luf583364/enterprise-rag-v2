@@ -87,9 +87,7 @@ class Completion:
 def test_verified_prose_survives_delivery_without_changing_data(monthly):
     output, catalog = monthly
     port = Completion()
-    enriched = asyncio.run(
-        AnalyticsExplanationService(port).enrich(output)
-    )
+    enriched = asyncio.run(AnalyticsExplanationService(port).enrich(output))
     assert len(port.calls) == 2
     assert (
         sum(call.max_output_tokens for call in port.calls)
@@ -115,13 +113,7 @@ def test_verified_prose_survives_delivery_without_changing_data(monthly):
         "看一下全年的情况",
         "只需要销售总额",
         "请解读年度月度走势，说明哪些月份值得关注",
-        pytest.param(
-            "为什么后半年的销售发生变化",
-            marks=pytest.mark.xfail(
-                strict=True,
-                reason="Existing LF comparison predicate treats any 变化 as exactly two months; see monthly explanation ADR.",
-            ),
-        ),
+        "为什么后半年的销售发生变化",
     ],
     indirect=True,
 )
@@ -145,9 +137,7 @@ def test_question_is_preserved_for_both_proposal_and_verification(monthly):
 )
 def test_explicit_degradation_retains_accurate_data(monthly, failure, reason):
     output, catalog = monthly
-    result = asyncio.run(
-        AnalyticsExplanationService(Completion(failure=failure)).enrich(output)
-    )
+    result = asyncio.run(AnalyticsExplanationService(Completion(failure=failure)).enrich(output))
     assert result.explanation.reason_code == reason
     assert result.explanation.candidate is None
     assert result.verified_data_views == output.verified_data_views
@@ -173,16 +163,24 @@ def test_mixed_verdict_preserves_verified_paragraph_and_removes_unsupported_caus
         def complete(self, request):
             reply = json.loads(super().complete(request))
             if request.operation.endswith("propose"):
-                reply["paragraphs"].append({
-                    "kind": "interpretation", "text": "增长来自客户需求旺盛。", "fact_ids": ["f0"],
-                })
+                reply["paragraphs"].append(
+                    {
+                        "kind": "interpretation",
+                        "text": "增长来自客户需求旺盛。",
+                        "fact_ids": ["f0"],
+                    }
+                )
             else:
-                reply.update(supported=[True, False], reason_codes=["SUPPORTED", "UNGROUNDED_CAUSE"])
+                reply.update(
+                    supported=[True, False], reason_codes=["SUPPORTED", "UNGROUNDED_CAUSE"]
+                )
             return json.dumps(reply, ensure_ascii=False)
 
     result = asyncio.run(AnalyticsExplanationService(Mixed()).enrich(output))
     assert result.explanation.outcome == "partially_verified"
-    assert result.explanation.verification.candidate_hash == canonical_sha256(result.explanation.candidate)
+    assert result.explanation.verification.candidate_hash == canonical_sha256(
+        result.explanation.candidate
+    )
     assert result.verified_data_views == output.verified_data_views
     delivery, answer, _ = _deliver(result, catalog=catalog)
     body = next(block.body for block in answer.blocks if block.kind == "summary")
@@ -212,9 +210,7 @@ def test_invalid_numbers_and_markup_stop_before_semantic_call(monthly, text):
 def test_access_revocation_and_cancellation_propagate(monthly, failure):
     output, _ = monthly
     with pytest.raises(type(failure)):
-        asyncio.run(
-            AnalyticsExplanationService(Completion(failure=failure)).enrich(output)
-        )
+        asyncio.run(AnalyticsExplanationService(Completion(failure=failure)).enrich(output))
 
 
 def test_legacy_hash_unchanged_and_new_snapshot_binding_required(monthly):
@@ -371,7 +367,9 @@ def test_owner_stop_interrupts_analysis_wait_without_persisting_candidate(monthl
     source = output.verified_snapshot.analysis_input
     monkeypatch.setattr(nodes, "_resolve", lambda *_: source)
     state = SimpleNamespace(
-        lifecycle="analyzing", updated_at=source.handoff_at, analysis_input_ref=None,
+        lifecycle="analyzing",
+        updated_at=source.handoff_at,
+        analysis_input_ref=None,
         query_envelope_ref=SimpleNamespace(artifact_schema_version="query-envelope.v3"),
     )
 
@@ -386,7 +384,8 @@ def test_owner_stop_interrupts_analysis_wait_without_persisting_candidate(monthl
         cancellation = ExecutionCancellation()
         node = nodes.GovernedAnalyticsAnalysisNodeV4(
             coordinator=SimpleNamespace(analyze=lambda *args, **kwargs: output),
-            monthly_summary_enabled=True, explanation_service=Pending(),
+            monthly_summary_enabled=True,
+            explanation_service=Pending(),
         )
         task = asyncio.create_task(node.run(state, None, cancellation=cancellation))
         await asyncio.wait_for(started.wait(), 1)

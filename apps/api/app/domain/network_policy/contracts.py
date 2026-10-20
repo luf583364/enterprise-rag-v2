@@ -26,7 +26,14 @@ from app.domain.network_policy.targets import DestinationPolicy
 
 AnswerMethod = Literal["intranet", "cloud", "web_search"]
 EgressPurpose = PurposeId | Literal["web_search"]
-SourceKind = Literal["document", "attachment", "conversation_turn", "public_web", "database_record", "analytics_summary"]
+SourceKind = Literal[
+    "document",
+    "attachment",
+    "conversation_turn",
+    "public_web",
+    "database_record",
+    "analytics_summary",
+]
 ContentHash = Annotated[str, StringConstraints(pattern=r"^[a-f0-9]{64}$")]
 MAX_EGRESS_WIRE_BYTES = 5_242_880
 MAX_OCR_SOURCE_BYTES = 50 * 1024 * 1024

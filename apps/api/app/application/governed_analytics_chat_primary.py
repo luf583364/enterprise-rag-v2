@@ -265,11 +265,7 @@ class GovernedAnalyticsChatPrimary:
                 rule_ids = (
                     report.metric_ids
                     if report
-                    else (
-                        (selected.metric_id,)
-                        if selected is not None
-                        else ()
-                    )
+                    else ((selected.metric_id,) if selected is not None else ())
                 )
             if rule_ids:
                 guard(query_envelope, rule_ids)

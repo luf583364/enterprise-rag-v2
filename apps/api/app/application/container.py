@@ -1627,7 +1627,9 @@ class Container:
                             max_claims=24,
                             max_comparison_cells=128,
                             max_output_tokens=2_048,
-                            max_duration_ms=40_000 if settings.flags.analytics_explanation_v1 else 5_000,
+                            max_duration_ms=40_000
+                            if settings.flags.analytics_explanation_v1
+                            else 5_000,
                         )
                     ),
                     GovernedAnalyticsAnalysisNodeV4(
@@ -1638,7 +1640,8 @@ class Container:
                                 PurposeModelProxy("answer"),
                                 summary_egress_enabled=settings.flags.analytics_summary_egress_v1,
                             )
-                            if settings.flags.analytics_explanation_v1 else None
+                            if settings.flags.analytics_explanation_v1
+                            else None
                         ),
                     ),
                     GovernedAnalyticsDeliveryNodeV4(

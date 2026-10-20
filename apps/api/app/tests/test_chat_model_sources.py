@@ -820,16 +820,28 @@ def test_request_bound_summary_is_not_replayed_as_next_turn_model_input(chat):
 
     h = chat
     first = collector(h)
-    summary = SourceVersionRefV1(kind="analytics_summary", source_id="summary", version="a" * 64, content_hash="b" * 64)
+    summary = SourceVersionRefV1(
+        kind="analytics_summary", source_id="summary", version="a" * 64, content_hash="b" * 64
+    )
     first.observed = ModelCallSources(
         input_sources=(*first.observed.input_sources, summary),
-        conversation_sources=(*first.observed.conversation_sources, SourceAuthorizationV1(
-            source=summary, in_request_scope=True, currently_readable=True, lineage_resolved=True,
-        )),
+        conversation_sources=(
+            *first.observed.conversation_sources,
+            SourceAuthorizationV1(
+                source=summary,
+                in_request_scope=True,
+                currently_readable=True,
+                lineage_resolved=True,
+            ),
+        ),
     )
     next_prepared = complete(h, first)
-    next_context = ResolvedNetworkContextV1.model_validate(h.context.model_dump() | {"request_id": "next-summary-request"})
+    next_context = ResolvedNetworkContextV1.model_validate(
+        h.context.model_dump() | {"request_id": "next-summary-request"}
+    )
     second = collector(h, next_prepared, next_context)
     assert any(item.role == "user" for item in second.safe_history)
     assert not any(item.role == "assistant" for item in second.safe_history)
-    assert not any(item.kind == "analytics_summary" for item in second.for_model("answer", None).input_sources)
+    assert not any(
+        item.kind == "analytics_summary" for item in second.for_model("answer", None).input_sources
+    )

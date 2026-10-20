@@ -15,7 +15,9 @@ def monthly_delivery_narrative(snapshot: VerifiedAnalysisSnapshotV3) -> str | No
         return None
     anchor = anchors[0]
     evidence = {item.evidence_id: item for item in snapshot.analysis_input.evidence.items}
-    observations = [evidence[key].candidate.content.observation for key in anchor.input_evidence_ids]
+    observations = [
+        evidence[key].candidate.content.observation for key in anchor.input_evidence_ids
+    ]
     label = {
         "sales_amount_total": "销售额",
         "sales_actual_payable_total": "实际应付金额",
@@ -41,11 +43,18 @@ def monthly_delivery_narrative(snapshot: VerifiedAnalysisSnapshotV3) -> str | No
         return calculations[PREFIX + key]
 
     def month_for(item):
-        return next(f"{obs.period_start:%Y年%m月}" for obs in observations
-                    if obs.value_decimal == item.result_decimal)
+        return next(
+            f"{obs.period_start:%Y年%m月}"
+            for obs in observations
+            if obs.value_decimal == item.result_decimal
+        )
 
     def change_text(item):
-        return ("增加 " if item.result_decimal > 0 else "减少 ") + display(item) if item.result_decimal else "持平"
+        return (
+            ("增加 " if item.result_decimal > 0 else "减少 ") + display(item)
+            if item.result_decimal
+            else "持平"
+        )
 
     start, end = observations[0].period_start, observations[-1].period_start
     period = f"{start:%Y年%m月}" if start == end else f"{start:%Y年%m月}至{end:%Y年%m月}"
@@ -58,25 +67,33 @@ def monthly_delivery_narrative(snapshot: VerifiedAnalysisSnapshotV3) -> str | No
         if peak.result_decimal == low.result_decimal:
             paragraphs.append("各月数值相同，当前月度序列没有出现高低波动。")
         else:
+
             def extreme(item, direction):
                 tied = sum(obs.value_decimal == item.result_decimal for obs in observations) > 1
                 return (
                     f"{month_for(item)}{'并列' if tied else ''}{direction}，为 {display(item)}"
                     + ("（并列月份中列出最早月份）" if tied else "")
                 )
+
             paragraphs.append(extreme(peak, "最高") + "；" + extreme(low, "最低") + "。")
         half = calculations.get(PREFIX + "half_change")
         # A signed negative baseline reverses the ratio's directional meaning.
-        if (half is not None and len(observations) % 2 == 0
-                and peak.result_decimal != low.result_decimal
-                and all(obs.value_decimal >= 0 for obs in observations)):
+        if (
+            half is not None
+            and len(observations) % 2 == 0
+            and peak.result_decimal != low.result_decimal
+            and all(obs.value_decimal >= 0 for obs in observations)
+        ):
             count = len(observations) // 2
             paragraphs.append(
                 f"分阶段看，后 {count} 个月合计较前 {count} 个月{change_text(half)}。"
                 "这是所选期间内部的比较，不代表同比增长。"
             )
-        declines = [item for key, item in calculations.items()
-                    if key.startswith(PREFIX + "largest_decline.")]
+        declines = [
+            item
+            for key, item in calculations.items()
+            if key.startswith(PREFIX + "largest_decline.")
+        ]
         if declines:
             decline = declines[0]
             month = decline.formula_id.rsplit(".", 1)[1]

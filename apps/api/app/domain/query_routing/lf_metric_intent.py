@@ -56,12 +56,15 @@ _COMPARISON_TERMS = (
     "比较",
     "相比",
     "环比",
-    "变化",
     "增幅",
     "增长率",
     "compare",
-    "change",
 )
+_CHANGE_TERMS = ("变化", "change")
+_MONTH_REFERENCE = re.compile(
+    r"(?:[12]\d{3}年)?(?:1[0-2]|0?[1-9])月|[12]\d{3}[-/](?:0[1-9]|1[0-2])(?!\d)|(?:本|上|当)月"
+)
+_TWO_MONTH_SCOPE = re.compile(r"(?:两|二)个?月|(?<!\d)2个月")
 _ANALYTICS_ACTION_TERMS = (
     "统计",
     "汇总",
@@ -216,7 +219,18 @@ def select_lf_metric_intent(query: str) -> LfMetricIntent | None:
 
 def is_lf_two_month_comparison_request(query: str) -> bool:
     normalized = "".join(query.split()).lower()
-    return any(term in normalized for term in _COMPARISON_TERMS)
+    if any(term in normalized for term in _COMPARISON_TERMS):
+        return True
+    # Change alone also describes a trend; it does not select a two-month calculation.
+    if not any(term in normalized for term in _CHANGE_TERMS):
+        return False
+    if _TWO_MONTH_SCOPE.search(normalized) is not None:
+        return True
+    months = tuple(_MONTH_REFERENCE.finditer(normalized))
+    if len(months) != 2:
+        return False
+    between = normalized[months[0].end() : months[1].start()]
+    return not any(separator in between for separator in ("到", "至", "-", "—", "–", "~", "～"))
 
 
 def requests_lf_fixed_sales_monthly_report(query: str) -> bool:
