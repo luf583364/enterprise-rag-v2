@@ -236,10 +236,14 @@ def test_missing_revision_blob_has_typed_failure(tmp_path: Path) -> None:
 
 
 @pytest.mark.parametrize("first_publish_round", range(5))
+@pytest.mark.parametrize("long_path", [False, True])
 def test_concurrent_identical_writes_publish_one_complete_blob(
     tmp_path: Path,
     first_publish_round: int,
+    long_path: bool,
 ) -> None:
+    if long_path:
+        tmp_path = tmp_path / ("nested-" + "x" * 90) / ("nested-" + "y" * 90)
     root = tmp_path / f"raw-{first_publish_round}"
     store = FileStore(root)
     payload = b"concurrent immutable payload" * 1024
@@ -255,8 +259,31 @@ def test_concurrent_identical_writes_publish_one_complete_blob(
 
     assert len({item.storage_ref for item in stored}) == 1
     assert len({item.path for item in stored}) == 1
+    if long_path:
+        assert len(str(stored[0].path)) > 260
     assert stored[0].path.read_bytes() == payload
+    assert (
+        store.read_revision_blob(
+            "kb-1", stored[0].storage_ref, expected_content_hash=stored[0].content_hash
+        )
+        == payload
+    )
     assert [path for path in stored[0].path.parent.iterdir() if path.is_file()] == [stored[0].path]
+
+
+@pytest.mark.parametrize(
+    ("path", "expected"),
+    [
+        (r"E:\revision-root", r"\\?\E:\revision-root"),
+        (r"\\server\share\revision-root", r"\\?\UNC\server\share\revision-root"),
+        (r"\\?\E:\revision-root", r"\\?\E:\revision-root"),
+        (r"\\?\UNC\server\share\revision-root", r"\\?\UNC\server\share\revision-root"),
+    ],
+)
+def test_windows_extended_path_preserves_drive_unc_and_existing_prefix(
+    path: str, expected: str
+) -> None:
+    assert file_store_module._windows_extended_path(Path(path)) == expected
 
 
 @pytest.mark.skipif(os.name != "nt", reason="Windows extended-path comparison")
