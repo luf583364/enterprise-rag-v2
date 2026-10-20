@@ -151,6 +151,7 @@ LF_ACCEPTANCE_QUERY_IDS = (
 )
 _LF_SALES_QUERY_IDS = LF_ACCEPTANCE_QUERY_IDS[:3]
 _LF_LOGISTICS_QUERY_IDS = LF_ACCEPTANCE_QUERY_IDS[3:]
+LF_LOGISTICS_METRIC_IDS = ("shipment_count", "delivery_quantity_total")
 _LF_SALES_EXECUTION_DB_SLOT = "sales_db"
 _LF_LOGISTICS_EXECUTION_DB_SLOT = "express_db"
 ORACLE_LOGISTICS_PROFILE_QUERY_ID = "analytics.logistics_shipment.profile_observation.v1"

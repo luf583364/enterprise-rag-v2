@@ -382,7 +382,7 @@ class NetworkSourceService:
                 parents=parents,
             )
         for fact in conversation_sources:
-            if fact.source.kind not in {"conversation_turn", "database_record"}:
+            if fact.source.kind not in {"conversation_turn", "database_record", "analytics_summary"}:
                 raise NetworkPolicyError("source_lineage_unresolved")
             facts[_key(fact.source)] = fact.model_copy(
                 update={

@@ -668,7 +668,25 @@ test("thinking motion continues in the progress row and stops at a terminal outc
   }).progressDialogueTestStream("A", 2, "failed"));
   await expect(page.locator(".thinking-orb")).toHaveCount(0);
   await expect(page.getByText("本次处理未完成", { exact: true })).toBeVisible();
-  await page.evaluate(() => (window as unknown as { finishDialogueTestStream(id: string): void }).finishDialogueTestStream("A"));
+  await expect(page.locator(".message__meta")).not.toContainText("正在生成");
+  await expect(page.locator(".message__failure-help")).toContainText("详细说明尚未返回");
+  const duration = page.locator(".message--assistant .message__duration");
+  const frozenDuration = await duration.innerText();
+  await page.waitForTimeout(1200);
+  expect(await duration.innerText()).toBe(frozenDuration);
+  await page.evaluate(() => {
+    const emit = (window as unknown as { emitDialogueTestEvent(id: string, event: object): void }).emitDialogueTestEvent;
+    emit("A", { type: "route", route: "clarify", reason: "GOVERNED_ANALYTICS_CONTRACT_INVALID", terminal_stage: "execution",
+      flags: { route_plan_disposition: "reject", reason_codes: ["GOVERNED_ANALYTICS_CONTRACT_INVALID"] } });
+    emit("A", { type: "answer_delta", content: "接口一致性校验未通过，请核对接口版本与授权绑定。" });
+    emit("A", { type: "done", request_id: "request-A", latency_ms: 13000 });
+  });
+  await expect(page.locator(".message__failure-help")).toContainText("业务分析接口校验未通过");
+  await expect(page.locator(".message__meta")).toContainText("处理失败");
+  await expect(page.getByRole("button", { name: "停止回答", exact: true })).toHaveCount(0);
+  await expect(page.locator(".message--assistant")).toContainText("接口一致性校验未通过");
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.screenshot({ path: testInfo.outputPath("terminal-reason.png"), animations: "disabled" });
 });
 
 test("dialogue isolates concurrent sessions, preserves drafts and shows running sessions", async ({ page }, testInfo) => {
@@ -938,7 +956,7 @@ test("streaming Markdown does not shrink as list, heading and formula markers fi
   expect(Math.max(...drops)).toBeLessThan(1);
 });
 
-for (const governed of [false, true]) {
+for (const governed of [false, true, "analytics"] as const) {
 test(`bursty SSE text keeps typing after done (governed=${governed})`, async ({ page }, testInfo) => {
   await mockConcurrentDialogue(page);
   await page.setViewportSize({ width: 1920, height: 1080 });
@@ -953,8 +971,10 @@ test(`bursty SSE text keeps typing after done (governed=${governed})`, async ({ 
     const emit = (window as unknown as { emitDialogueTestEvent(id: string, event: object): void }).emitDialogueTestEvent;
     emit("A", { type: "answer_delta", content: `\n\n${body}` });
     if (governed) emit("A", { type: "answer_view", view_model: {
-      schema_version: "answer-view-model.v1", view_model_id: "typing-view",
-      delivery_plan_ref: { artifact_id: "typing-plan", revision: 1, artifact_hash: "a".repeat(64) },
+      schema_version: governed === "analytics" ? "answer-view-model.v2" : "answer-view-model.v1",
+      revision: 1, view_model_id: "typing-view",
+      delivery_plan_ref: { artifact_id: "typing-plan", revision: 1, artifact_hash: "a".repeat(64),
+        ...(governed === "analytics" ? { schema_version: "versioned-artifact-ref.v1", artifact_schema_version: "delivery-plan.v2" } : {}) },
       request_id: "request-A", trace_id: "request-A", status: "ready", locale: "zh-CN", timezone: "Asia/Shanghai",
       data_as_of: null, citations: [], artifacts: [], capabilities: [], reason_codes: [],
       created_at: "2026-10-17T00:00:00Z", content_hash: "a".repeat(64), blocks: [{

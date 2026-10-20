@@ -10,13 +10,18 @@ from app.application.chat_service import run_chat_stream
 from app.application.legacy_execution_intent_adapter import LegacyExecutionIntentAdapter
 from app.core import config
 from app.core.config import FeatureFlags
+from app.domain.context.agent import ConversationQueryAgent
 from app.domain.context.current_time import render_current_time_reply
-from app.schemas.chat import ChatRequest
-from app.schemas.events import AnswerDeltaEvent
+from app.schemas.chat import ChatRequest, ChatTurn
+from app.schemas.events import AnswerDeltaEvent, ErrorEvent
 from app.tests.test_direct_answer_no_tools_v1 import (
     _CountingGenerator,
     _FixedRoutePlanService,
+    _ForbiddenAnswerService,
+    _ForbiddenBusinessService,
+    _ForbiddenDbService,
     _direct_answer_plan,
+    _enable_direct_context,
 )
 from app.tests.test_route_plan_fixtures import NOW, _env, _validator
 from app.tests._configuration_surface_fixtures import configuration_surface_path
@@ -93,6 +98,42 @@ def test_current_time_direct_answer_rolls_back_to_plain_chat_when_disabled(monke
     )
 
     assert generator.calls == 1
+
+
+def test_clock_shortcut_does_not_replace_current_feedback_requirements(monkeypatch) -> None:
+    _enable_direct_context(monkeypatch)
+    monkeypatch.setenv("FF_V2_CURRENT_TIME_DIRECT_ANSWER_V1", "true")
+    config.get_settings.cache_clear()
+    previous = "今天是几号啊？"
+    current = "只用四位数字回答年份，这个答案准确吗？"
+    history = [
+        ChatTurn(role="user", content=previous),
+        ChatTurn(role="assistant", content="今天是2026年7月21日，星期二（中国标准时间）。"),
+    ]
+    plan = ConversationQueryAgent().plan(current, history, history)
+    assert plan.conversation_action == "verify_previous_answer"
+    assert plan.effective_query == previous
+    generator = _CountingGenerator()
+    events = asyncio.run(
+        _collect(
+            ChatRequest(message=current, history=history),
+            query_plan_override=plan,
+            query_envelope=_env("request-1"),
+            route_plan_service=_FixedRoutePlanService(_direct_answer_plan(previous)),
+            legacy_execution_intent_adapter=LegacyExecutionIntentAdapter(
+                _validator(), clock=lambda: NOW
+            ),
+            generator=generator,
+            answer_service=_ForbiddenAnswerService(),
+            db_service=_ForbiddenDbService(),
+            business_service=_ForbiddenBusinessService(),
+        )
+    )
+    assert not any(isinstance(event, ErrorEvent) for event in events)
+    assert generator.calls == 1
+    assert generator.evidence_sizes == [0]
+    assert previous in generator.prompts[0]
+    assert generator.prompts[0].endswith(f"user: {current}")
 
 
 def test_current_time_flag_defaults_off_and_configuration_surfaces_are_synced() -> None:

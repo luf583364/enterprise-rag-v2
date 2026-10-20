@@ -2,6 +2,7 @@
 
 from app.api.network_grants import build_network_source_service
 from app.application.chat_model_sources import ChatModelSources
+from app.application.analytics_summary_scope import current_analytics_summary
 from app.application.model_request_runtime import ModelRequestRuntime
 from app.application.network_policy_service import NetworkPolicyError, NetworkPolicyService
 from app.application.runtime_snapshot_provider import _source_binding_version
@@ -11,6 +12,7 @@ from app.core.config import Settings
 from app.domain.network_policy.contracts import TurnAdmissionV1, original_attachment_source_id
 from app.domain.context.session_store import SessionNotFound
 from app.domain.query_routing.query_envelope import QueryEnvelopeV3
+from app.domain.query_routing.hashing import canonical_sha256
 from app.domain.query_routing.scope_registry_provider import ScopeRegistryContext
 from app.infrastructure.persistence.sqlite_network_policy_store import NetworkPolicyScope
 
@@ -53,6 +55,32 @@ def prepare_chat_models(
     def original_scope_contains(call, source, kb_id):
         if call.context != context:
             return False
+        if source.kind == "analytics_summary":
+            scoped = current_analytics_summary()
+            guard = getattr(container, "data_query_model_access", None)
+            if (
+                not settings.flags.analytics_summary_egress_v1 or scoped is None or guard is None
+                or call.analytics_summary is None
+                or scoped.summary != call.analytics_summary.summary
+                or source != scoped.summary.source
+            ):
+                return False
+            current_registry = container.scope_registry_provider.snapshot(
+                ScopeRegistryContext(
+                    actor_id=actor.actor_id, role=actor.role,
+                    workspace_preference=envelope.workspace_preference,
+                    authorization_revision=actor.authorization_revision,
+                    auth_session_id=actor.auth_session_id, identity_version=actor.identity_version,
+                    primary_department_id=actor.primary_department_id,
+                )
+            )
+            if _source_binding_version(container.scope_registry_provider, current_registry) != context.source_binding_version:
+                raise NetworkPolicyError("network_context_changed", 409)
+            try:
+                guard(envelope, scoped.summary.metric_ids, stage="analytics_summary_egress")
+            except PermissionError:
+                raise NetworkPolicyError("source_not_readable") from None
+            return True
         if kb_id is not None:
             return (
                 kb_id in allowed_kbs
@@ -105,6 +133,8 @@ def prepare_chat_models(
         source_service,
         require_owned=require_owned,
         attachments=attachments,
+        query_envelope_hash=canonical_sha256(envelope),
+        summary_egress_enabled=settings.flags.analytics_summary_egress_v1,
     )
     holder.append(sources)
     runtime = ModelRequestRuntime(

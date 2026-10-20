@@ -242,7 +242,8 @@ async function runChatTurn(
   } catch (error) {
     const failed = failurePayload(error, CHAT_ENDPOINT, startedAt);
     if (events.length || (error instanceof SseContractError && error.code === "stream_incomplete")) {
-      failed.text = [answerParts.join(""), "回答传输已中断，当前内容不完整，请重试。"].filter(Boolean).join("\n\n");
+      failed.text = [answerParts.join(""), error instanceof SseContractError && error.code === "stream_timeout"
+        ? error.message : "回答传输已中断，当前内容不完整，请重试。"].filter(Boolean).join("\n\n");
       failed.diagnostics.request_id = requestId;
       failed.diagnostics.error_code = error instanceof SseContractError ? error.code : "stream_incomplete";
       failed.raw_response = { events };
@@ -310,6 +311,7 @@ function failurePayload(
     error instanceof AnalyticsApiError || error instanceof ChatApiError ? error.status : null;
   const executionStatus = status === 401 || status === 403 ? "permission_denied" : "failed";
   const ingressCode = chatIngressErrorCode(error);
+  const streamTimeout = error instanceof SseContractError && error.code === "stream_timeout";
   return {
     kind: "text",
     capability: "general_chat",
@@ -317,7 +319,7 @@ function failurePayload(
     text:
       executionStatus === "permission_denied"
         ? "当前账号无权执行该请求。"
-        : "请求失败，请稍后重试。",
+        : streamTimeout ? error.message : "请求失败，请稍后重试。",
     decision: null,
     analytics: null,
     lookup: null,
@@ -326,7 +328,7 @@ function failurePayload(
       endpoint,
       status,
       startedAt,
-      ingressCode ?? (executionStatus === "permission_denied" ? "permission_denied" : "request_failed"),
+      ingressCode ?? (streamTimeout ? "stream_timeout" : executionStatus === "permission_denied" ? "permission_denied" : "request_failed"),
     ),
     raw_response: {
       error: error instanceof Error ? error.message : String(error),

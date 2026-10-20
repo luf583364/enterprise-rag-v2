@@ -1,8 +1,9 @@
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { h } from "vue";
+import { createSSRApp, h } from "vue";
 import { renderToString } from "vue/server-renderer";
+import { createPinia } from "pinia";
 import MessageBubble from "./MessageBubble.vue";
 import type { AnswerViewModel } from "@shared/answer-view-model";
 import { CLIENT_STREAM_STOPPED } from "@/utils/messageRecovery";
@@ -19,6 +20,53 @@ it("distinguishes a local stop from a service failure while retaining the receiv
   expect(html).toContain("已停止");
   expect(html).not.toContain('class="message__failure-help"');
   expect(html).not.toContain("处理失败");
+});
+
+it.each(["failed", "refused", "cancelled"] as const)("stops the running presentation on terminal progress %s before done arrives", async status => {
+  const html = await renderToString(h(MessageBubble, { active: true, message: {
+    id: "terminal-progress", requestId: "terminal-progress", role: "assistant", status: "streaming", content: "", citations: [],
+    executionProgress: { schema_version: "execution-task-progress.v2", request_id: "terminal-progress",
+      agent_run_id: null, sequence: 2, plan_revision: 0, phase: "execution", status, nodes: [] },
+  } }));
+  expect(html).not.toContain("正在生成");
+  expect(html).not.toContain('class="thinking-orb"');
+  expect(html).toContain("详细说明尚未返回");
+  expect(html).toContain("查看处理详情");
+});
+
+it.each([
+  ["error", "这条提问未完成", "请检查连接后重新发送。"],
+  ["streaming", "这条提问的状态尚待确认", "请刷新会话查看结果，避免重复发送。"],
+] as const)("explains a restored %s user turn without inventing a running task", async (status, title, hint) => {
+  const html = await renderToString(createSSRApp({ render: () => h(MessageBubble, {
+    sessionId: "restored-session",
+    submitting: false,
+    message: { id: "restored-user", role: "user", status, content: "原始提问内容", citations: [],
+      attachmentRefs: ["original-attachment"] },
+    attachments: [{ attachment_ref: "original-attachment", file_name: "原始附件.txt", content_type: "text/plain",
+      size_bytes: 12, source_type: "document", content_truncated: false, created_at: "2026-10-20T00:00:00Z" }],
+  }) }).use(createPinia()));
+
+  const help = html.match(/<div class="message__failure-help"[^>]*>[\s\S]*?<\/div>/)?.[0];
+  expect(help).toContain('role="status"');
+  expect(help).toContain(title);
+  expect(help).toContain(hint);
+  expect(html).toContain("原始提问内容");
+  expect(html).toContain("原始附件.txt");
+  expect(html.includes('aria-label="复制用户问题"')).toBe(status === "error");
+  expect(html).not.toContain("查看处理详情");
+  expect(html).not.toContain("正在生成");
+  expect(html).not.toContain('class="assistant-thinking"');
+});
+
+it.each([
+  ["complete", false], ["complete", true], ["streaming", true],
+] as const)("keeps user recovery hints hidden for status=%s and submitting=%s", async (status, submitting) => {
+  const html = await renderToString(h(MessageBubble, { submitting, message: {
+    id: "user", role: "user", status, content: "已发送的原始问题", citations: [],
+  } }));
+  expect(html).not.toContain('class="message__failure-help"');
+  expect(html).toContain("已发送的原始问题");
 });
 
 it.each([false, true])("shows an active generic clarification without inferring missing fields (expired=%s)", async expired => {

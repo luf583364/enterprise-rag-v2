@@ -592,6 +592,7 @@ class NetworkPolicyService:
                 actor_id=context.actor_id,
                 request_id=context.request_id,
                 trace_id=context.trace_id,
+                **({"analytics_summary": call.analytics_summary} if call.analytics_summary else {}),
             )
         except (SQLAlchemyError, NetworkPolicyStoreError):
             raise NetworkPolicyError("required_audit_unavailable", 503) from None

@@ -1,5 +1,8 @@
 import type { ChatEvent, ChatRequest, ChatResponse } from "@/types/events";
-import { SseParser } from "@/utils/sseParser";
+import { SseContractError, SseParser } from "@/utils/sseParser";
+
+// Transport silence only; active task heartbeats keep server-owned budgets in charge.
+const STREAM_IDLE_TIMEOUT_MS = 90_000;
 
 export type OrdinaryChatRequest = Omit<
   ChatRequest,
@@ -32,36 +35,57 @@ export async function streamChat(
   request: OrdinaryChatRequest,
   options: StreamChatOptions,
 ): Promise<StreamChatResult> {
-  const response = await fetch("/api/chat", {
-    method: "POST",
-    headers: {
-      Accept: "text/event-stream",
-      "Content-Type": "application/json",
-      ...(options.apiKey ? { "X-API-Key": options.apiKey } : {}),
-    },
-    body: JSON.stringify({ ...request, stream: true }),
-    signal: options.signal,
-  });
-
-  if (!response.ok) {
-    throw new ChatApiError(await response.text(), response.status);
-  }
-  if (isJsonResponse(response)) {
-    emitJsonChatResponse(request, (await response.json()) as ChatResponse, options.onEvent);
-    return { status: response.status };
-  }
-  if (!response.body) {
-    throw new Error("Chat stream response has no body");
-  }
-
-  const parser = new SseParser();
-  const decoder = new TextDecoder();
-  const reader = response.body.getReader();
-  let unpaintedCharacters = 0;
+  const controller = new AbortController();
+  const signal = controller.signal;
+  let reader: ReadableStreamDefaultReader<Uint8Array> | undefined;
+  let idleTimer: ReturnType<typeof setTimeout> | undefined;
+  const forwardAbort = () => controller.abort(options.signal?.reason);
+  const cancelReader = () => { void reader?.cancel(signal.reason).catch(() => {}); };
+  const armTimeout = () => {
+    clearTimeout(idleTimer);
+    idleTimer = setTimeout(() => controller.abort(new SseContractError(
+      "连接长时间没有返回新数据，已停止等待。本次结果尚未确认，请查看任务状态后再决定是否重试。", "stream_timeout",
+    )), STREAM_IDLE_TIMEOUT_MS);
+  };
+  if (options.signal?.aborted) forwardAbort();
+  else options.signal?.addEventListener("abort", forwardAbort, { once: true });
+  signal.addEventListener("abort", cancelReader, { once: true });
 
   try {
+    signal.throwIfAborted();
+    armTimeout();
+    const response = await fetch("/api/chat", {
+      method: "POST",
+      headers: {
+        Accept: "text/event-stream",
+        "Content-Type": "application/json",
+        ...(options.apiKey ? { "X-API-Key": options.apiKey } : {}),
+      },
+      body: JSON.stringify({ ...request, stream: true }),
+      signal,
+    });
+
+    if (!response.ok) {
+      throw new ChatApiError(await response.text(), response.status);
+    }
+    if (isJsonResponse(response)) {
+      emitJsonChatResponse(request, (await response.json()) as ChatResponse, options.onEvent);
+      return { status: response.status };
+    }
+    if (!response.body) {
+      throw new Error("Chat stream response has no body");
+    }
+
+    const parser = new SseParser();
+    const decoder = new TextDecoder();
+    reader = response.body.getReader();
+    let unpaintedCharacters = 0;
+
     while (true) {
+      armTimeout();
       const { done, value } = await reader.read();
+      clearTimeout(idleTimer);
+      signal.throwIfAborted();
       // Deliver a final unterminated block before enforcing the mandatory done
       // event, so an interrupted response retains the text already received.
       const chunk = done ? `${decoder.decode()}\n\n` : decoder.decode(value, { stream: true });
@@ -73,17 +97,22 @@ export async function streamChat(
       ) / 120));
       for (const event of events) {
         if (event.type !== "answer_delta" && unpaintedCharacters) {
-          await yieldForStreamPaint(options.signal, Math.ceil(unpaintedCharacters / charactersPerFrame));
+          await yieldForStreamPaint(signal, Math.ceil(unpaintedCharacters / charactersPerFrame));
           unpaintedCharacters = 0;
         }
-        options.signal?.throwIfAborted();
+        signal.throwIfAborted();
         options.onEvent(event);
         if (event.type === "answer_delta") {
           unpaintedCharacters += event.content.length;
           if (unpaintedCharacters >= Math.max(64, charactersPerFrame * 2)) {
-            await yieldForStreamPaint(options.signal, Math.ceil(unpaintedCharacters / charactersPerFrame));
+            await yieldForStreamPaint(signal, Math.ceil(unpaintedCharacters / charactersPerFrame));
             unpaintedCharacters = 0;
           }
+        }
+        if (event.type === "done") {
+          parser.finish();
+          cancelReader();
+          return { status: response.status };
         }
       }
       if (done) {
@@ -92,10 +121,13 @@ export async function streamChat(
       }
     }
   } catch (error) {
-    await reader.cancel().catch(() => {});
-    throw error;
+    cancelReader();
+    throw signal.aborted ? signal.reason : error;
   } finally {
-    reader.releaseLock();
+    clearTimeout(idleTimer);
+    options.signal?.removeEventListener("abort", forwardAbort);
+    signal.removeEventListener("abort", cancelReader);
+    reader?.releaseLock();
   }
 }
 

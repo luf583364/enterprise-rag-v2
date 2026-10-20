@@ -17,6 +17,7 @@ import type { SourceCitation as CitationItem } from "@/utils/citationSources";
 import { copyPlainText } from "@/utils/copyPlainText";
 import { formatMessageTimestamp } from "@/utils/dateTime";
 import { CLIENT_STREAM_STOPPED, messageRecovery } from "@/utils/messageRecovery";
+import { isRouteFailure } from "@/utils/chatHistory";
 import { useStreamingText } from "@/composables/useStreamingText";
 import type { RouteClarification } from "@/types/events";
 import type { IdentityUser } from "@/types/identity";
@@ -53,7 +54,8 @@ const emit = defineEmits<{
 
 const { text: visibleContent, isRevealing } = useStreamingText(() => props.message,
   () => Boolean(props.active && props.message.role === "assistant" &&
-    !["analytics", "lookup"].includes(props.message.business?.kind ?? "")));
+    (!["analytics", "lookup"].includes(props.message.business?.kind ?? "") ||
+      props.message.answerView?.blocks.some(block => block.kind === "summary"))));
 watch(visibleContent, () => { if (props.active) emit("textRevealed"); }, { flush: "post" });
 
 const copyState = ref<"idle" | "copied" | "error">("idle");
@@ -77,9 +79,13 @@ watch(() => props.clarification?.expiresAt ?? props.subjectChoice?.expiresAt, ex
 }, { immediate: true });
 onBeforeUnmount(() => clearTimeout(expiryTimer));
 
+const awaitingClarification = computed(() => props.message.traceSnapshot?.route?.route === "clarify"
+  && !isRouteFailure(props.message.traceSnapshot?.route));
 const isProcessing = computed(() => props.active && props.message.role === "assistant"
-  && props.message.status === "streaming" && props.message.traceSnapshot?.route?.route !== "clarify"
+  && props.message.status === "streaming" && !awaitingClarification.value
   && (!props.message.executionProgress || props.message.executionProgress.status === "running"));
+const progressFailure = computed(() => !awaitingClarification.value
+  && ["failed", "refused", "cancelled"].includes(props.message.executionProgress?.status ?? ""));
 const isThinking = computed(
   () =>
     isProcessing.value &&
@@ -120,11 +126,11 @@ const thinkingLabel = computed(() => props.message.executionProgress?.phase === 
 const observedElapsedMs = ref<number | null>(null);
 let elapsedTimer: ReturnType<typeof setInterval> | undefined;
 let timingStartedAt: number | null = null;
-watch(() => [props.active, props.message.status, props.message.id] as const, ([active, status]) => {
+watch(() => [isProcessing.value, props.message.id] as const, ([processing]) => {
   clearInterval(elapsedTimer);
   if (timingStartedAt !== null) observedElapsedMs.value = Math.max(0, Date.now() - timingStartedAt);
   timingStartedAt = null;
-  if (!active || status !== "streaming") return;
+  if (!processing) return;
   const startedAt = props.message.traceSnapshot?.startedAt ?? Date.now();
   timingStartedAt = startedAt;
   const tick = () => { observedElapsedMs.value = Math.max(0, Date.now() - startedAt); };
@@ -134,12 +140,12 @@ watch(() => [props.active, props.message.status, props.message.id] as const, ([a
 onBeforeUnmount(() => clearInterval(elapsedTimer));
 const processingDuration = computed(() => {
   const serverMs = props.message.traceSnapshot?.latencyMs;
-  const measured = props.message.status !== "streaming" && typeof serverMs === "number"
+  const measured = !isProcessing.value && typeof serverMs === "number"
     && Number.isFinite(serverMs) && serverMs >= 0;
   const milliseconds = measured ? serverMs : observedElapsedMs.value;
   if (milliseconds === null) return null;
   return {
-    label: props.message.status === "streaming" ? `${Math.floor(milliseconds / 1000)} 秒`
+    label: isProcessing.value ? `${Math.floor(milliseconds / 1000)} 秒`
       : `用时 ${Math.round(milliseconds / 1000)} 秒`,
     title: measured ? "服务端记录的本次处理时间" : "本页计时的本次处理时间",
   };
@@ -164,8 +170,12 @@ const rendersAnswerView = computed(() => Boolean(props.message.answerView) && !i
 const locallyStopped = computed(() => props.message.business?.diagnostics.error_code === CLIENT_STREAM_STOPPED);
 const recovery = computed(() => {
   const message = props.message;
-  if (locallyStopped.value || message.role !== "assistant" || message.status === "streaming"
+  if (locallyStopped.value || message.role !== "assistant"
     || (usesBusinessRenderer.value && !rendersAnswerView.value)) return null;
+  if (message.status === "streaming") return progressFailure.value ? {
+    title: "任务已结束，正在接收处理说明",
+    hint: "服务器已报告任务终止，详细说明尚未返回。可查看处理详情；请勿重复发送。",
+  } : null;
   const status = message.business?.status;
   if (message.status !== "error" && !["no_data", "capability_not_ready", "source_binding_not_ready",
     "source_unavailable", "permission_denied", "failed"].includes(status ?? "")) return null;
@@ -209,7 +219,8 @@ async function copyMessage(): Promise<void> {
       <span>DHE 助手</span>
       <span v-if="message.executionProgress && processingDuration" class="message__duration" :title="processingDuration.title">{{ processingDuration.label }}</span>
       <span v-if="message.status === 'error'" :class="locallyStopped ? 'message__stopped-label' : 'message__error-label'">{{ locallyStopped ? '已停止' : '处理失败' }}</span>
-      <span v-else-if="message.status === 'streaming'">正在生成</span>
+      <span v-else-if="progressFailure">{{ message.executionProgress?.status === 'cancelled' ? '已取消' : '处理未完成' }}</span>
+      <span v-else-if="isProcessing">正在生成</span>
     </header>
     <MessageAttachments v-if="message.role === 'user' && sessionId && message.attachmentRefs?.length"
       :session-id="sessionId" :refs="message.attachmentRefs" :items="attachments ?? []" />
@@ -225,7 +236,7 @@ async function copyMessage(): Promise<void> {
       compact
       :progress="message.executionProgress"
       :interrupted="message.status === 'error'"
-      :awaiting-input="message.traceSnapshot?.route?.route === 'clarify'"
+      :awaiting-input="awaitingClarification"
         :activity="isProcessing ? thinkingOrbState : undefined"
     />
 
@@ -298,6 +309,15 @@ async function copyMessage(): Promise<void> {
     >
       本次回答未完成，当前展示内容可能不完整，请重试。
     </p>
+      <div
+        v-if="message.role === 'user' && (message.status === 'error' || (message.status === 'streaming' && !submitting))"
+        class="message__failure-help" role="status"
+      >
+        <div>
+          <strong>{{ message.status === 'error' ? '这条提问未完成' : '这条提问的状态尚待确认' }}</strong>
+          <p>{{ message.status === 'error' ? '请检查连接后重新发送。' : '请刷新会话查看结果，避免重复发送。' }}</p>
+        </div>
+      </div>
       <div v-if="recovery" class="message__failure-help" role="status">
         <div>
           <strong>{{ recovery.title }}</strong><p>{{ recovery.hint }}</p>

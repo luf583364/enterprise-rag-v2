@@ -18,6 +18,7 @@ const statistic = (key: string) => metrics.value.find(item => item.metric_id ===
 const total = computed(() => metrics.value.find(item => item.metric_id === props.metricId));
 const metricLabel = computed(() => businessDisplayLabel(total.value?.label, "销售指标"));
 const chart = computed(() => props.view.blocks.find((block): block is ChartBlockV2 => block.kind === "chart" && block.chart_type === "line"));
+const hasMonthlyComparison = computed(() => props.startMonth !== props.endMonth && (chart.value?.categories.length ?? 0) > 1);
 const table = computed(() => props.view.blocks.find((block): block is DataTableBlockV2 => block.kind === "data_table" && block.block_id === chart.value?.accessible_table_block_id));
 const details = computed(() => props.view.blocks.filter(block => !["metric_grid", "chart", "data_table"].includes(block.kind)));
 const quarters = computed(() => metrics.value.filter(item => item.metric_id.startsWith("monthly_summary.quarter.")));
@@ -39,9 +40,13 @@ const currencyLabel = computed(() => total.value?.unit === "CNY" ? "金额单位
 function trend(item?: MetricItemV2): string {
   return item?.unit === "percent" ? String(item.value).startsWith("-") ? "is-down" : /^0(?:\.0+)?$/.test(String(item.value)) ? "" : "is-up" : "";
 }
-function selectMonth(item?: MetricItemV2) {
+function selectableMonth(item?: MetricItemV2): string | undefined {
   // Month selection uses evidence-bound chart categories, never a guessed business entity.
   const match = chart.value?.categories.find(month => item?.label.endsWith(month));
+  return match && !(props.startMonth === match && props.endMonth === match) ? match : undefined;
+}
+function selectMonth(item?: MetricItemV2) {
+  const match = selectableMonth(item);
   if (match) emit("selectPeriod", match, match);
 }
 function selectQuarter(item: MetricItemV2) {
@@ -100,10 +105,10 @@ const focusMetrics = computed(() => [
     </div>
     <section class="bi-cards" aria-label="销售核心指标">
       <article v-for="card in cards" :key="card.key" class="bi-card" :class="{ 'bi-card--total': card.key === 'total' }" :data-metric="card.key">
-        <header><span>{{ card.title }}</span><button v-if="card.jump && card.item" type="button" :aria-label="`查看${card.note}`" @click="selectMonth(card.item)"><ArrowUpRight :size="16" /></button></header>
+        <header><span>{{ card.title }}</span><button v-if="card.jump && selectableMonth(card.item)" type="button" :aria-label="`查看该月并查询：${card.note}`" :title="`查看该月并查询：${card.note}`" @click="selectMonth(card.item)">查看该月</button></header>
         <p class="bi-card__value" :class="trend(card.item)" :title="card.item?.formatted_value"><strong>{{ display(card.item).value }}</strong><span>{{ display(card.item).scale }}</span></p>
         <p class="bi-card__note">{{ card.note }}</p>
-        <div v-if="card.chart || card.bars" class="mini-chart" aria-hidden="true"><ChartPanel title="" :height="38" :option="card.bars ? barsMini : card.key === 'latest' ? latestMini : lineMini" /></div>
+        <div v-if="hasMonthlyComparison && (card.chart || card.bars)" class="mini-chart" aria-hidden="true"><ChartPanel title="" :height="38" :option="card.bars ? barsMini : card.key === 'latest' ? latestMini : lineMini" /></div>
         <footer v-if="card.secondary || card.share"><span v-if="card.secondary" :class="trend(card.secondary)">{{ card.secondary.label }} <b>{{ card.secondary.formatted_value }}</b></span><span v-if="card.share">占期间 <b>{{ card.share.formatted_value }}</b></span></footer>
         <p v-else-if="!card.item" class="bi-card__note">暂无可比较数据</p>
       </article>
@@ -133,8 +138,9 @@ const focusMetrics = computed(() => [
 .quality { padding: var(--sp-1) var(--sp-2); border-radius: var(--r-sm); background: var(--c-brand-soft); color: var(--c-brand); font-weight: var(--weight-semibold); }
 .bi-cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--sp-4); }
 .bi-card { min-width: 0; position: relative; border: var(--panel-border); border-radius: var(--r-lg); background: var(--panel-bg); padding: var(--sp-5); }
-.bi-card header { display: flex; justify-content: space-between; align-items: center; min-height: 24px; color: var(--c-text-sub); font-size: var(--text-label); }
-.bi-card header button { display: grid; place-items: center; border: 0; border-radius: var(--r-sm); padding: var(--sp-1); background: transparent; color: var(--c-brand); cursor: pointer; }
+.bi-card header { display: flex; justify-content: space-between; align-items: center; gap: var(--sp-2); min-height: 24px; color: var(--c-text-sub); font-size: var(--text-label); }
+.bi-card header button { flex: none; border: 0; border-radius: var(--r-sm); padding: var(--sp-1); background: transparent; color: var(--c-brand-link); font: inherit; font-size: var(--text-caption); cursor: pointer; }
+.bi-card header button:hover { background: var(--c-brand-soft); }
 .bi-card__value { display: flex; align-items: baseline; gap: var(--sp-2); margin: var(--sp-2) 0; font-variant-numeric: tabular-nums; }
 .bi-card__value strong { font-size: clamp(26px, 2.1vw, 38px); line-height: 1.25; font-weight: var(--weight-semibold); letter-spacing: -.035em; overflow-wrap: anywhere; }
 .bi-card__value > span { font-size: var(--text-section); }

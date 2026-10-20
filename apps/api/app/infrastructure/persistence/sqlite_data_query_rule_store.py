@@ -66,18 +66,22 @@ class SqliteDataQueryRuleStore:
         except Exception:
             raise AuditPersistenceError() from None
 
-    def has_history(self) -> bool:
+    def has_history(self, rule_ids: tuple[str, ...] | None = None) -> bool:
+        states = select(DataQueryRuleStateRow.rule_id)
+        audits = select(DataQueryRuleAuditRow.audit_id)
+        grants = select(KnowledgeBaseAccessGrantRow.grant_id).where(
+            KnowledgeBaseAccessGrantRow.resource_type == "DATA_QUERY_RULE"
+        )
+        if rule_ids is not None:
+            states = states.where(DataQueryRuleStateRow.rule_id.in_(rule_ids))
+            audits = audits.where(DataQueryRuleAuditRow.rule_id.in_(rule_ids))
+            grants = grants.where(KnowledgeBaseAccessGrantRow.query_rule_id.in_(rule_ids))
         with self._sessions() as session:
             return any(
                 (
-                    session.scalar(select(DataQueryRuleStateRow.rule_id).limit(1)) is not None,
-                    session.scalar(select(DataQueryRuleAuditRow.audit_id).limit(1)) is not None,
-                    session.scalar(
-                        select(KnowledgeBaseAccessGrantRow.grant_id)
-                        .where(KnowledgeBaseAccessGrantRow.resource_type == "DATA_QUERY_RULE")
-                        .limit(1)
-                    )
-                    is not None,
+                    session.scalar(states.limit(1)) is not None,
+                    session.scalar(audits.limit(1)) is not None,
+                    session.scalar(grants.limit(1)) is not None,
                 )
             )
 

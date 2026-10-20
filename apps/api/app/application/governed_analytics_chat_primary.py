@@ -38,7 +38,6 @@ from app.application.governed_sales_artifact_codecs import (
     EXECUTION_BATCH_ARTIFACT_KIND,
     EXECUTION_PLAN_ARTIFACT_KIND,
     DELIVERY_PLAN_ARTIFACT_KIND,
-    QUERY_ENVELOPE_ARTIFACT_KIND,
     ROUTE_PLAN_ARTIFACT_KIND,
     context_packet_artifact_revision,
 )
@@ -268,7 +267,7 @@ class GovernedAnalyticsChatPrimary:
                     if report
                     else (
                         (selected.metric_id,)
-                        if selected is not None and selected.subject_ref == "sales_order"
+                        if selected is not None
                         else ()
                     )
                 )
@@ -535,9 +534,7 @@ class GovernedAnalyticsChatPrimary:
         try:
             refs = {
                 "query": bound.put(
-                    query_envelope.schema_version
-                    if isinstance(query_envelope, StructuredDataQueryEnvelopeV1)
-                    else QUERY_ENVELOPE_ARTIFACT_KIND,
+                    query_envelope.schema_version,
                     query_envelope,
                 ),
                 "context": bound.put(CONTEXT_PACKET_ARTIFACT_KIND, context_packet),

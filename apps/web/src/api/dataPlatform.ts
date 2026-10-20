@@ -1,7 +1,7 @@
 import { requestIdentityJson as request } from "@/api/identity";
 import type {
   DataQueryRule, DataQueryRuleGrant, DataQueryRuleGrantInput,
-  SalesDataQueryRequestV1, SalesDataQueryResponseV1,
+  DataQueryRequestV1, DataQueryResponseV1,
 } from "@shared/dataPlatform";
 export type { DataQueryRule, DataQueryRuleGrant, DataQueryRuleGrantInput } from "@shared/dataPlatform";
 
@@ -9,8 +9,9 @@ const adminPath = "/api/admin/data-query-rules";
 const rulePath = (rule: string) => `${adminPath}/${encodeURIComponent(rule)}`;
 export const dataPlatformApi = {
   rules: (signal?: AbortSignal) => request<DataQueryRule[]>("/api/data/query-rules", { signal }),
-  query: (input: SalesDataQueryRequestV1, signal?: AbortSignal) => request<SalesDataQueryResponseV1>(
-    "/api/data/sales/query", { method: "POST", body: JSON.stringify(input), signal },
+  query: (input: DataQueryRequestV1, signal?: AbortSignal) => request<DataQueryResponseV1>(
+    input.schema_version === "logistics-data-query.v1" ? "/api/data/logistics/query" : "/api/data/sales/query",
+    { method: "POST", body: JSON.stringify(input), signal },
   ),
   adminRules: (signal?: AbortSignal) => request<DataQueryRule[]>(adminPath, { signal }),
   setEnabled: (rule: DataQueryRule, enabled: boolean, reason: string, signal?: AbortSignal) => request<DataQueryRule>(

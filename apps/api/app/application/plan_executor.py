@@ -1001,9 +1001,11 @@ class _V2ExecutionMode:
         if (
             isinstance(typed_input, GovernedAnalyticsExecutionInputV2)
             and typed_input.report_window is not None
-            and getattr(tool, "supports_timezone_aware_datetime_parameters", None) is False
         ):
-            return "PRECISE_DATETIME_UNAVAILABLE"
+            capability = getattr(tool, "supports_timezone_aware_datetime_parameters", None)
+            supported = (capability(typed_input) is True) if callable(capability) else capability
+            if supported is False:
+                return "PRECISE_DATETIME_UNAVAILABLE"
         return None
 
     async def invoke(

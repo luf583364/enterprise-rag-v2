@@ -96,6 +96,60 @@ def test_report_window_json_roundtrip_preserves_v1_and_rejects_wrong_offset(monk
         type(window).model_validate(payload)
 
 
+def test_network_report_execution_preserves_closure_and_rejects_scope_or_hash_changes(monkeypatch):
+    compilation, _ = _compilation_v2(monkeypatch, "生成2025年6月销售月报")
+    current = compilation.inputs[0]
+    values = current.model_dump(exclude={"schema_version", "content_hash"})
+    values["query_envelope_ref"]["artifact_schema_version"] = "query-envelope.v3"
+    network_input = type(current).create(**values)
+    assert type(current).model_validate_json(network_input.model_dump_json()) == network_input
+    assert network_input.report_window == current.report_window
+    assert network_input.scope_grant == current.scope_grant
+    assert network_input.resolved_policies == current.resolved_policies
+    for schema in ("query-envelope.v2", "query-envelope.v99"):
+        with pytest.raises(ValidationError, match="QueryEnvelope ref"):
+            type(current).create(
+                **{
+                    **values,
+                    "query_envelope_ref": {
+                        **values["query_envelope_ref"],
+                        "artifact_schema_version": schema,
+                    },
+                }
+            )
+    inline_input = type(current).create(**{**values, "report_window": None})
+    assert inline_input.query_envelope_ref == network_input.query_envelope_ref
+    with pytest.raises(ValidationError, match="QueryEnvelope ref"):
+        type(current).create(
+            **{
+                **values,
+                "query_envelope_ref": {
+                    **values["query_envelope_ref"],
+                    "artifact_id": "another-request",
+                },
+            }
+        )
+    with pytest.raises(ValidationError, match="RoutePlan ref"):
+        type(current).create(
+            **{
+                **values,
+                "route_plan_ref": {
+                    **values["route_plan_ref"],
+                    "artifact_schema_version": "route-plan.v2",
+                },
+            }
+        )
+    for field in ("artifact_hash", "revision"):
+        payload = network_input.model_dump(mode="json")
+        payload["query_envelope_ref"][field] = "f" * 64 if field == "artifact_hash" else 2
+        with pytest.raises(ValidationError, match="content hash mismatch"):
+            type(current).model_validate(payload)
+    payload = network_input.model_dump(mode="json")
+    payload["content_hash"] = "0" * 64
+    with pytest.raises(ValidationError, match="content hash mismatch"):
+        type(current).model_validate(payload)
+
+
 def test_raw_period_and_explicit_delivery_negation_outrank_rewritten_context():
     from app.application.report_request_resolver import ReportRequestResolver
     from app.tests.test_goal_routing_service import _envelope

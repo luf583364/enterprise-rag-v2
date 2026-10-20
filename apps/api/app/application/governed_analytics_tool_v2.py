@@ -45,7 +45,7 @@ from app.domain.db.catalog import (
     LF_ACCEPTANCE_QUERY_IDS,
     QueryCatalog,
 )
-from app.domain.db.executor import SqlExecutor
+from app.domain.db.executor import SqlExecutor, has_precise_datetime_support
 from app.domain.db.sql_builder import compile_analytics_query, require_catalog_compiled_query
 from app.domain.query_routing.hashing import canonical_sha256
 from app.domain.query_routing.query_envelope import ContractModel
@@ -116,15 +116,21 @@ class GovernedAnalyticsToolV2:
             except Exception:
                 raise GovernedAnalyticsToolError("DATA_QUERY_ACCESS_DENIED") from None
 
-    @property
-    def supports_timezone_aware_datetime_parameters(self) -> bool:
-        return bool(
-            getattr(
-                self._executor,
-                "supports_timezone_aware_datetime_parameters",
-                False,
+    def supports_timezone_aware_datetime_parameters(
+        self, resolved: GovernedAnalyticsExecutionInputV2
+    ) -> bool:
+        try:
+            catalog = (
+                self._catalog
+                if self._catalog is not None
+                else self._request_catalog_factory(resolved)
             )
-        )
+            return has_precise_datetime_support(
+                self._executor, catalog.execution_db_slot(resolved.query_spec.query_id)
+            )
+        except Exception:
+            logger.exception("governed LF precise datetime capability unavailable")
+            return False
 
     async def execute_v2(
         self,
@@ -149,6 +155,7 @@ class GovernedAnalyticsToolV2:
                 now=started_at,
             )
             query, item = self._compile(resolved)
+            _require_precise_time_support(self._executor, resolved, db_slot=query.db_slot)
         except GovernedAnalyticsToolError:
             raise
         except Exception:
@@ -292,7 +299,6 @@ class GovernedAnalyticsToolV2:
         report_window = resolved.report_window
         if report_window is not None:
             _require_report_node_binding(node, resolved)
-            _require_precise_time_support(self._executor, resolved)
         if (
             spec.query_id not in LF_ACCEPTANCE_QUERY_IDS
             or node.tool_name != self.tool_name
@@ -553,12 +559,10 @@ def _require_report_node_binding(
 def _require_precise_time_support(
     executor: SqlExecutor,
     resolved: GovernedAnalyticsExecutionInputV2,
+    *,
+    db_slot: str,
 ) -> None:
-    if resolved.report_window is not None and not getattr(
-        executor,
-        "supports_timezone_aware_datetime_parameters",
-        False,
-    ):
+    if resolved.report_window is not None and not has_precise_datetime_support(executor, db_slot):
         raise GovernedAnalyticsToolError("GOVERNED_ANALYTICS_PRECISE_TIME_UNAVAILABLE")
 
 

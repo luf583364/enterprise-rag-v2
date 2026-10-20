@@ -4,6 +4,7 @@ import { computed } from "vue";
 import SafeInlineText from "@/components/chat-home/SafeInlineText.vue";
 import SafeMarkdownContent from "@/components/chat-home/SafeMarkdownContent.vue";
 import { parseInlineMarkdown } from "@/utils/safeMarkdown";
+import { businessDisplayLabel } from "./businessDisplay";
 
 import type {
   AnswerBlockV1,
@@ -32,6 +33,7 @@ const isConclusion = computed(() => summary.value?.label === "结论");
 const isActionList = computed(() => props.actionGroup || findings.value?.label === "行动建议");
 
 const limitationMessageByCode: Record<string, string> = {
+  POLICY_FILTER_COUNTS_UNAVAILABLE: "当前快照未提供筛选或脱敏的数据条数；这些数量未知，不能按零处理。",
   SOURCE_CURRENCY_UNCONFIRMED: "金额单位尚未确认。",
   PERIOD_PERCENT_CHANGE_UNDEFINED_ZERO_BASELINE:
     "基准月份数值为零，因此本次只展示绝对变化，不展示变化率。",
@@ -147,10 +149,10 @@ const hasVisibleContent = computed(
     </template>
 
     <template v-else-if="limitations && displayLimitations.length">
-      <h2 :id="`${block.block_id}-title`" class="limitation-heading">{{ block.label || "限制说明" }}</h2>
-      <p class="limitation-summary">本次结果存在资料或分析限制，请结合引用来源使用。</p>
+      <h2 :id="`${block.block_id}-title`" class="limitation-heading">{{ businessDisplayLabel(block.label, "限制说明") }}</h2>
+      <p class="limitation-summary">{{ displayLimitations.length === 1 ? displayLimitations[0].displayMessage : "本次结果存在以下资料或分析限制。" }}</p>
       <p v-for="item in displayLimitations.filter(item => item.severity === 'blocking')" :key="item.limitation_id" class="blocking-notice" role="alert">{{ item.displayMessage }}</p>
-      <details class="limitation-details">
+      <details v-if="displayLimitations.length > 1" class="limitation-details">
         <summary>查看详情<span v-if="!documentMode"> · {{ displayLimitations.length }} 项</span></summary>
         <ul class="limitation-list">
         <li

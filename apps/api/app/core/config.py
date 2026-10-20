@@ -163,8 +163,13 @@ class FeatureFlags(BaseSettings):
     sales_logistics_analytics_v1: bool = False
     # Shared typed LF query ingress; the existing five-layer execution stays authoritative.
     controlled_data_api_v1: bool = False
-    # BI 月度描述统计；只消费结构化查询的已验证证据，关闭恢复原期间合计。
+    # Existing LF logistics metrics through the shared query/rule boundaries.
+    controlled_logistics_data_v1: bool = False
+    foreign_trade_dashboard_v1: bool = False
+    # BI 与聊天月度解读；只消费本次已验证证据，关闭恢复原期间合计。
     sales_bi_summary_v1: bool = False
+    analytics_explanation_v1: bool = False
+    analytics_summary_egress_v1: bool = False
     # Canonical per-rule grants and lifecycle; never bypasses source or field controls.
     data_query_rule_access_v1: bool = False
     # 自定义角色归档/恢复/归档内删除；仅角色控制面，不放宽平台管理权限或审计。
@@ -726,8 +731,16 @@ class FeatureFlags(BaseSettings):
             raise ValueError(
                 "FF_V2_CONTROLLED_DATA_API_V1 requires rule access, LF analytics, QueryEnvelope, RoutePlan, ScopeGrant, Analysis, Delivery and enforce authorization"
             )
+        if self.controlled_logistics_data_v1 and not self.controlled_data_api_v1:
+            raise ValueError("FF_V2_CONTROLLED_LOGISTICS_DATA_V1 requires controlled data API")
         if self.sales_bi_summary_v1 and not self.controlled_data_api_v1:
             raise ValueError("FF_V2_SALES_BI_SUMMARY_V1 requires controlled data API")
+        if self.analytics_explanation_v1 and not (
+            self.sales_bi_summary_v1 and self.network_modes_v1 and self.model_access_v1
+        ):
+            raise ValueError("FF_V2_ANALYTICS_EXPLANATION_V1 requires monthly summary and network modes with published model access")
+        if self.analytics_summary_egress_v1 and not self.analytics_explanation_v1:
+            raise ValueError("FF_V2_ANALYTICS_SUMMARY_EGRESS_V1 requires verified analytics explanation")
         return self
 
 
@@ -742,6 +755,7 @@ class Settings(BaseSettings):
     api_key: str = "change_me"
     # Local MCP upload source boundary; relative paths resolve from the repository.
     mcp_upload_root: Path = _REPO_ROOT / "data" / "raw_documents"
+    foreign_trade_data_root: Path | None = None
     admin_role: str = "admin"
     auth_cookie_name: str = "v2_session"
     auth_cookie_secure: bool = False

@@ -32,11 +32,27 @@ def test_published_rule_hash_changes_with_its_execution_template(monkeypatch):
 
 
 def test_data_platform_defaults_dependencies_and_local_mirrors(monkeypatch):
-    for name in ("CONTROLLED_DATA_API_V1", "DATA_QUERY_RULE_ACCESS_V1", "SALES_BI_SUMMARY_V1"):
+    for name in (
+        "CONTROLLED_DATA_API_V1",
+        "DATA_QUERY_RULE_ACCESS_V1",
+        "SALES_BI_SUMMARY_V1",
+        "ANALYTICS_EXPLANATION_V1",
+        "ANALYTICS_SUMMARY_EGRESS_V1",
+        "CONTROLLED_LOGISTICS_DATA_V1",
+    ):
         monkeypatch.delenv(f"FF_V2_{name}", raising=False)
     flags = FeatureFlags(_env_file=None)
     assert not flags.controlled_data_api_v1 and not flags.data_query_rule_access_v1
     assert not flags.sales_bi_summary_v1
+    assert not flags.analytics_explanation_v1
+    assert not flags.analytics_summary_egress_v1
+    with pytest.raises(ValueError, match="verified analytics explanation"):
+        FeatureFlags(_env_file=None, analytics_summary_egress_v1=True)
+    with pytest.raises(ValueError, match="monthly summary and network modes"):
+        FeatureFlags(_env_file=None, analytics_explanation_v1=True)
+    assert not flags.controlled_logistics_data_v1
+    with pytest.raises(ValueError):
+        FeatureFlags(_env_file=None, controlled_logistics_data_v1=True)
     with pytest.raises(ValueError):
         FeatureFlags(_env_file=None, sales_bi_summary_v1=True)
     with pytest.raises(ValueError):
@@ -46,6 +62,7 @@ def test_data_platform_defaults_dependencies_and_local_mirrors(monkeypatch):
     flags = FeatureFlags(
         _env_file=None,
         controlled_data_api_v1=True,
+        controlled_logistics_data_v1=True,
         data_query_rule_access_v1=True,
         enterprise_resource_authorization_v1=True,
         resource_authorization_v2=True,
@@ -59,7 +76,14 @@ def test_data_platform_defaults_dependencies_and_local_mirrors(monkeypatch):
     )
     assert flags.controlled_data_api_v1
     root = Path(__file__).resolve().parents[4]
-    for field in ("controlled_data_api_v1", "data_query_rule_access_v1", "sales_bi_summary_v1"):
+    for field in (
+        "controlled_data_api_v1",
+        "data_query_rule_access_v1",
+        "sales_bi_summary_v1",
+        "analytics_explanation_v1",
+        "analytics_summary_egress_v1",
+        "controlled_logistics_data_v1",
+    ):
         env = f"FF_V2_{field.upper()}"
         assert f"{env}=false" in (root / ".env.example").read_text(encoding="utf-8")
         assert f"{env}=true" in local_environment_text(root)

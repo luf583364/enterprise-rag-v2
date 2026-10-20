@@ -5,7 +5,13 @@ from uuid import uuid4
 
 from app.application.lf_analytics_request import select_lf_metric_request
 from app.domain.analytics.metric_registry import lf_governed_metric_by_id
-from app.domain.db.catalog import P0_SALES_DEFAULT_METRIC_IDS, lf_acceptance_execution_shape
+from app.domain.db.catalog import (
+    P0_SALES_DEFAULT_METRIC_IDS,
+    LF_LOGISTICS_METRIC_IDS,
+    LF_SALES_SOURCE_ID,
+    LF_LOGISTICS_SOURCE_ID,
+    lf_acceptance_execution_shape,
+)
 from app.domain.query_routing.hashing import canonical_sha256
 from app.schemas.data_query_rules import DataQueryRuleDefinition
 
@@ -17,8 +23,34 @@ def published_sales_query_rules(profile=None) -> tuple[DataQueryRuleDefinition, 
         LF_SALES_PROFILE_REF,
     )
 
+    return _published_query_rules(
+        P0_SALES_DEFAULT_METRIC_IDS,
+        profile,
+        LF_SALES_PROFILE_REF,
+        LF_SALES_BINDING_REF,
+        LF_SALES_GATE_REF,
+    )
+
+
+def published_logistics_query_rules(profile=None) -> tuple[DataQueryRuleDefinition, ...]:
+    from app.application.lf_runtime_closure import (
+        LF_LOGISTICS_BINDING_REF,
+        LF_LOGISTICS_GATE_REF,
+        LF_LOGISTICS_PROFILE_REF,
+    )
+
+    return _published_query_rules(
+        LF_LOGISTICS_METRIC_IDS,
+        profile,
+        LF_LOGISTICS_PROFILE_REF,
+        LF_LOGISTICS_BINDING_REF,
+        LF_LOGISTICS_GATE_REF,
+    )
+
+
+def _published_query_rules(metric_ids, profile, profile_ref, binding_ref, gate_ref):
     rules = []
-    for metric_id in P0_SALES_DEFAULT_METRIC_IDS:
+    for metric_id in metric_ids:
         selection = select_lf_metric_request(metric_id)
         metric = lf_governed_metric_by_id(metric_id)
         sql_template, database_slot = lf_acceptance_execution_shape(selection.query_id)
@@ -39,9 +71,9 @@ def published_sales_query_rules(profile=None) -> tuple[DataQueryRuleDefinition, 
                         "execution_shape_hash": canonical_sha256(
                             {"sql_template": sql_template, "database_slot": database_slot}
                         ),
-                        "profile": LF_SALES_PROFILE_REF.model_dump(mode="json"),
-                        "binding": LF_SALES_BINDING_REF.model_dump(mode="json"),
-                        "quality_gate": LF_SALES_GATE_REF.model_dump(mode="json"),
+                        "profile": profile_ref.model_dump(mode="json"),
+                        "binding": binding_ref.model_dump(mode="json"),
+                        "quality_gate": gate_ref.model_dump(mode="json"),
                     }
                 ),
             )
@@ -50,14 +82,31 @@ def published_sales_query_rules(profile=None) -> tuple[DataQueryRuleDefinition, 
 
 
 class CurrentDataQueryRuleAccess:
-    def __init__(self, *, identities, capabilities, rules, clock=None, record_access=None) -> None:
+    def __init__(
+        self,
+        *,
+        identities,
+        capabilities,
+        rules,
+        clock=None,
+        record_access=None,
+        logistics_managed=False,
+    ) -> None:
         self._identities = identities
         self._capabilities = capabilities
         self._rules = rules
         self._clock = clock or (lambda: datetime.now(UTC))
         self._record_access = record_access
+        self._logistics_managed = logistics_managed
+        self._metric_ids = (
+            *P0_SALES_DEFAULT_METRIC_IDS,
+            *(LF_LOGISTICS_METRIC_IDS if logistics_managed else ()),
+        )
 
     def __call__(self, envelope, rule_ids: tuple[str, ...], *, stage: str = "primary") -> None:
+        rule_ids = tuple(rule for rule in rule_ids if rule in self._metric_ids)
+        if not rule_ids:
+            return
         actor = envelope.actor_context
         outcome = "denied"
         try:
@@ -83,7 +132,7 @@ class CurrentDataQueryRuleAccess:
         rule_ids = tuple(
             metric_id
             for metric_id in typed_input.query_spec.metric_ids
-            if metric_id in P0_SALES_DEFAULT_METRIC_IDS
+            if metric_id in self._metric_ids
         )
         self._require_current_rules(grant, grant.request_id, rule_ids, "tool")
 
@@ -92,28 +141,42 @@ class CurrentDataQueryRuleAccess:
             historical_sales_query_rule_ids,
         )
 
-        rule_ids = historical_sales_query_rule_ids(artifact)
+        rule_ids = historical_sales_query_rule_ids(
+            artifact,
+            include_logistics=self._logistics_managed,
+        )
         if rule_ids:
             self._require_current_rules(actor, str(uuid4()), rule_ids, "historical")
 
     def require_report_artifact(self, actor, snapshot, action) -> None:
-        from app.application.lf_runtime_closure import LF_SALES_PROFILE_REF
+        from app.application.lf_runtime_closure import (
+            LF_SALES_PROFILE_REF,
+            LF_LOGISTICS_PROFILE_REF,
+        )
 
-        if not any(
-            ref.artifact_id == LF_SALES_PROFILE_REF.artifact_id
-            for ref in snapshot.data_profile_refs
-        ):
+        profile_ids = {LF_SALES_PROFILE_REF.artifact_id}
+        if self._logistics_managed:
+            profile_ids.add(LF_LOGISTICS_PROFILE_REF.artifact_id)
+        if not any(ref.artifact_id in profile_ids for ref in snapshot.data_profile_refs):
             return
         metric_ids = tuple(ref.metric_id for ref in snapshot.metric_definition_versions)
-        rule_ids = tuple(metric for metric in metric_ids if metric in P0_SALES_DEFAULT_METRIC_IDS)
-        if snapshot.report_family == "sales_standard_v1" and (
-            not rule_ids or set(metric_ids) - set(P0_SALES_DEFAULT_METRIC_IDS)
-        ):
+        allowed = (
+            P0_SALES_DEFAULT_METRIC_IDS
+            if any(
+                ref.artifact_id == LF_SALES_PROFILE_REF.artifact_id
+                for ref in snapshot.data_profile_refs
+            )
+            else LF_LOGISTICS_METRIC_IDS
+        )
+        rule_ids = tuple(metric for metric in metric_ids if metric in allowed)
+        if not rule_ids or set(metric_ids) - set(allowed):
             raise PermissionError("data_query_rule_scope_unavailable")
         if rule_ids:
             self._require_current_rules(actor, str(uuid4()), rule_ids, "report_artifact")
 
     def _require_current_rules(self, actor, request_id, rule_ids, stage) -> None:
+        if not rule_ids:
+            return
         outcome = "denied"
         try:
             current = self._capabilities.resolve_actor(actor.actor_id)
@@ -156,6 +219,7 @@ def configure_data_platform(container, settings, app_config) -> None:
     container.data_query_rule_service = None
     container.controlled_data_query_service = None
     container.data_query_audit = None
+    container.data_query_model_access = None
     sessions = container.state_sessions
     if sessions is None:
         if settings.flags.data_query_rule_access_v1 or settings.flags.controlled_data_api_v1:
@@ -168,14 +232,26 @@ def configure_data_platform(container, settings, app_config) -> None:
     ):
         return
     closure = getattr(container, "governed_analytics_closure", None)
-    profile = None
-    if closure is not None:
+    logistics_enabled = getattr(settings.flags, "controlled_logistics_data_v1", False)
+    logistics_managed = logistics_enabled or rule_store.has_history(LF_LOGISTICS_METRIC_IDS)
+    source_queries = {LF_SALES_SOURCE_ID: ("sales_amount_total_by_month", "sales_db")}
+    if logistics_managed:
+        source_queries[LF_LOGISTICS_SOURCE_ID] = (
+            "shipment_count_by_outbound_month",
+            "express_db",
+        )
+    profiles = {}
+    for source_id, (query_id, _) in source_queries.items():
         try:
-            profile = closure.published_profile("sales_amount_total_by_month")
+            profiles[source_id] = closure.published_profile(query_id)
         except Exception:
             # Missing optional source metadata must not stop unrelated RAG capabilities.
-            profile = None
-    rules = published_sales_query_rules(profile)
+            profiles[source_id] = None
+    rules = published_sales_query_rules(profiles[LF_SALES_SOURCE_ID])
+    if logistics_managed:
+        rules += published_logistics_query_rules(
+            profiles[LF_LOGISTICS_SOURCE_ID],
+        )
     rule_ids = tuple(rule.rule_id for rule in rules)
     source_ids = tuple(
         source.source_id
@@ -195,23 +271,26 @@ def configure_data_platform(container, settings, app_config) -> None:
         database_source_ids=source_ids,
         data_query_rule_ids=rule_ids,
     )
-    sales = app_config.databases.get("sales_db")
 
     def source_ready(source_id):
+        query_id, slot_name = source_queries[source_id]
+        slot = app_config.databases.get(slot_name)
+        if slot_name == "express_db" and not logistics_enabled:
+            return False
         configured = bool(
             source_id in source_ids
-            and profile is not None
-            and sales is not None
-            and sales.enabled
-            and sales.is_complete
-            and sales.readonly
-            and supports_governed_database_execution(sales.driver)
+            and profiles[source_id] is not None
+            and slot is not None
+            and slot.enabled
+            and slot.is_complete
+            and slot.readonly
+            and supports_governed_database_execution(slot.driver)
             and container.governed_analytics_chat_primary is not None
         )
         if not configured:
             return False
         try:
-            closure.published_profile("sales_amount_total_by_month")
+            closure.published_profile(query_id)
         except Exception:
             return False
         return True
@@ -230,7 +309,9 @@ def configure_data_platform(container, settings, app_config) -> None:
         capabilities=EffectiveCapabilityService(identities),
         rules=container.data_query_rule_service,
         record_access=container.data_query_audit,
+        logistics_managed=logistics_managed,
     )
+    container.data_query_model_access = access
     # Persisted restrictions survive a rollout switch being turned off.
     if container.governed_analytics_chat_primary is not None and (
         settings.flags.data_query_rule_access_v1 or history
@@ -246,6 +327,7 @@ def configure_data_platform(container, settings, app_config) -> None:
                     settings.flags.data_query_rule_access_v1
                     and settings.flags.sales_logistics_analytics_v1
                 ),
+                enable_logistics_projection=logistics_enabled,
             )
         historical = getattr(container, "historical_analysis_scope_revalidator", None)
         if historical is not None:

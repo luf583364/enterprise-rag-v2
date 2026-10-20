@@ -29,6 +29,46 @@ VALUES = (
 )
 
 
+@pytest.mark.parametrize("enabled", [False, True])
+@pytest.mark.parametrize("structured", [False, True])
+@pytest.mark.parametrize("metric", [
+    "sales_order_count", "sales_amount_total", "sales_actual_payable_total",
+    "shipment_count", "delivery_quantity_total",
+])
+def test_shared_analysis_node_only_requests_sales_summary(monkeypatch, enabled, structured, metric):
+    from app.application import governed_analytics_five_layer_nodes_v4 as nodes
+
+    analysis_input = SimpleNamespace(
+        handoff_at=1, directive=SimpleNamespace(metric_refs=[SimpleNamespace(metric_id=metric)])
+    )
+    monkeypatch.setattr(nodes, "_resolve", lambda *_: analysis_input)
+    calls = []
+
+    class ReachedAnalysis(Exception):
+        pass
+
+    class Coordinator:
+        def analyze(self, value, **kwargs):
+            assert value is analysis_input
+            calls.append(kwargs)
+            raise ReachedAnalysis
+
+    state = SimpleNamespace(
+        lifecycle="analyzing", updated_at=1, analysis_input_ref=None,
+        query_envelope_ref=SimpleNamespace(
+            artifact_schema_version="structured-data-query-envelope.v1" if structured else "query-envelope.v1"
+        ),
+    )
+    node = nodes.GovernedAnalyticsAnalysisNodeV4(
+        coordinator=Coordinator(), monthly_summary_enabled=enabled
+    )
+    with pytest.raises(ReachedAnalysis):
+        asyncio.run(node.run(state, None, cancellation=None))
+    assert calls == [{"produced_at": 1, **(
+        {"monthly_summary": True} if enabled and metric.startswith("sales_") else {}
+    )}]
+
+
 def test_approved_twelve_month_example_uses_exact_decimals_and_comparable_windows():
     points = tuple((date(2025, index + 1, 1), Decimal(value)) for index, value in enumerate(VALUES))
     stats = {
@@ -89,7 +129,7 @@ def test_summary_round_trips_through_snapshot_delivery_and_answer_contracts():
         reason_codes=output.reason_codes,
         produced_at=output.produced_at,
     )
-    _, answer, report = GovernedSalesDeliveryCoordinator().deliver(
+    result, answer, report = GovernedSalesDeliveryCoordinator().deliver(
         output,
         delivery_request=request,
         citation_catalog=catalog,
@@ -97,6 +137,29 @@ def test_summary_round_trips_through_snapshot_delivery_and_answer_contracts():
         frozen_at=output.produced_at,
     )
     assert report.answer_view == answer
+    narrative = next(block for block in answer.blocks if block.kind == "summary")
+    assert "合计为" in narrative.body
+    assert "读图时" not in narrative.body
+    assert narrative.binding.calculation_ids == tuple(item.calculation_id for item in snapshot.calculations)
+    from app.domain.agent_run.answer_view_model_v2 import AnswerViewModelV2
+
+    for changed in (
+        narrative.model_copy(update={"body": narrative.body + "市场需求强劲导致增长。"}),
+        narrative.model_copy(update={"citation_ids": ()}),
+    ):
+        with pytest.raises(ValueError):
+            AnswerViewModelV2.create_from_plan(
+                view_model_id="tampered-summary",
+                delivery_plan=result.plan,
+                content_inventory=result.plan.content_inventory,
+                analysis_output=output,
+                verified_snapshot=snapshot,
+                citation_catalog=catalog,
+                status=answer.status,
+                blocks=(changed, *answer.blocks[1:]),
+                reason_codes=answer.reason_codes,
+                created_at=answer.created_at,
+            )
     items = next(block for block in answer.blocks if block.kind == "metric_grid").items
     assert (
         next(item for item in items if item.metric_id == "monthly_summary.mean").formatted_value
@@ -177,7 +240,9 @@ def test_summary_fails_closed_on_tampered_result_unit_formula_or_evidence(change
     [
         (False, "structured-data-query-envelope.v1", False),
         (True, "structured-data-query-envelope.v1", True),
-        (True, "query-envelope.v1", False),
+        (True, "query-envelope.v1", True),
+        (True, "query-envelope.v3", True),
+        (True, "query-envelope.v2", False),
     ],
 )
 def test_runtime_flag_only_extends_structured_bi_queries(monkeypatch, enabled, schema, expected):

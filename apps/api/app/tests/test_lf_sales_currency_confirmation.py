@@ -29,6 +29,66 @@ def test_lf_cny_is_versioned_and_does_not_relabel_legacy_sources(metric_id):
         lf_governed_metric_by_id(metric_id, definition_version="v99")
 
 
+@pytest.mark.parametrize(
+    "query",
+    ("生成2025年6月销售月报", "生成2025年第三季度销售报告"),
+)
+@pytest.mark.parametrize(
+    ("metric_id", "version", "unit"),
+    (
+        ("sales_amount_total", "v2", "CNY"),
+        ("sales_actual_payable_total", "v2", "CNY"),
+        ("sales_order_count", "v1", "count"),
+    ),
+)
+def test_new_standard_report_compiles_current_lf_metric_definition(
+    monkeypatch, query, metric_id, version, unit
+):
+    from app.application.governed_standard_report_coordinator import (
+        _metric_sources,
+        _SALES_QUERY_IDS,
+    )
+    from app.application.standard_sales_report_plan_compiler import (
+        compile_standard_sales_report_plan,
+    )
+    from app.domain.reporting.request_plan_v2 import period_policy_v2
+    from app.tests.test_governed_analytics_execution_v2 import _fixture
+    from app.tests.test_sales_report_interaction_v1 import _compilation_v2
+
+    _, report_plan = _compilation_v2(monkeypatch, query)
+    closures = []
+    for query_id in _SALES_QUERY_IDS:
+        _, closure, grant, _, runtime, row_refs, field_refs, _ = _fixture(
+            monkeypatch, query_id, report_authorized=True
+        )
+        closures.append(closure)
+    sources, catalog = _metric_sources(
+        request_plan=report_plan,
+        closures=tuple(closures),
+        grant=grant,
+        query_ids=_SALES_QUERY_IDS,
+    )
+    compilation = compile_standard_sales_report_plan(
+        report_request_plan=report_plan,
+        period_policy=period_policy_v2(report_plan.request),
+        catalog=catalog,
+        metric_sources=sources,
+        grant=grant,
+        runtime_lineage=runtime,
+        row_policy_refs=row_refs,
+        field_policy_refs=field_refs,
+    )
+    inputs = [item for item in compilation.inputs if item.query_spec.metric_ids == (metric_id,)]
+    assert {"primary", "previous_period"}.issubset(
+        item.report_window.window_role for item in inputs
+    )
+    for item in inputs:
+        definition = item.semantic_closure.metric_definitions[0]
+        assert (definition.definition_version, definition.unit_code) == (version, unit)
+        assert item.analysis_directive.metric_refs[0].definition_version == version
+        assert item.query_spec.metric_refs[0].definition_version == version
+
+
 @pytest.mark.parametrize("metric_id", ["sales_amount_total", "sales_actual_payable_total"])
 def test_cny_survives_execution_evidence_analysis_and_delivery(monkeypatch, metric_id):
     from app.application.governed_analytics_execution_v2 import (

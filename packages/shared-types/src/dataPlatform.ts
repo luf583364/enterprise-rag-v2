@@ -5,6 +5,8 @@ export type SalesDataRuleId =
   | "sales_amount_total"
   | "sales_actual_payable_total";
 
+export type LogisticsDataRuleId = "shipment_count" | "delivery_quantity_total";
+
 export interface SalesDataQueryRequestV1 {
   schema_version: "sales-data-query.v1";
   rule_id: SalesDataRuleId;
@@ -28,6 +30,19 @@ export interface SalesDataQueryResponseV1 {
   source_id: string;
   answer_view: AnswerViewModelV2;
 }
+
+export interface LogisticsDataQueryRequestV1 extends Omit<SalesDataQueryRequestV1, "schema_version" | "rule_id"> {
+  schema_version: "logistics-data-query.v1";
+  rule_id: LogisticsDataRuleId;
+}
+
+export interface LogisticsDataQueryResponseV1 extends Omit<SalesDataQueryResponseV1, "schema_version" | "rule_id"> {
+  schema_version: "logistics-data-result.v1";
+  rule_id: LogisticsDataRuleId;
+}
+
+export type DataQueryRequestV1 = SalesDataQueryRequestV1 | LogisticsDataQueryRequestV1;
+export type DataQueryResponseV1 = SalesDataQueryResponseV1 | LogisticsDataQueryResponseV1;
 
 export interface DataQueryRule {
   rule_id: string;

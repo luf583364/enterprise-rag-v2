@@ -255,16 +255,18 @@ onBeforeUnmount(() => {
         :aria-label="`${ariaLabel} · ${title}`" :style="position" @toggle="onToggle" @keydown="panelKey"
       >
         <header class="date-picker__header">
-          <div><span v-if="!monthOnly" class="date-picker__eyebrow">{{ ariaLabel }}</span><h3>{{ monthOnly ? ariaLabel : title }}</h3></div>
-          <button type="button" class="date-picker__icon" aria-label="关闭日历" @click="close()"><X :size="17" /></button>
+          <h3 v-if="monthOnly" aria-live="polite">{{ yearInput }} 年</h3>
+          <div v-else><span class="date-picker__eyebrow">{{ ariaLabel }}</span><h3>{{ title }}</h3></div>
+          <div class="date-picker__header-actions">
+            <template v-if="monthOnly">
+              <button type="button" class="date-picker__icon" aria-label="上一年" :disabled="!yearAvailable(Number(yearInput) - 1)" @click="navigateYear(-1)"><ChevronLeft :size="16" /></button>
+              <button type="button" class="date-picker__icon" aria-label="下一年" :disabled="!yearAvailable(Number(yearInput) + 1)" @click="navigateYear(1)"><ChevronRight :size="16" /></button>
+            </template>
+            <button type="button" class="date-picker__icon" aria-label="关闭日历" @click="close()"><X :size="16" /></button>
+          </div>
         </header>
         <div class="date-picker__body">
-          <div v-if="monthOnly" class="date-picker__navigation date-picker__year-navigation">
-            <button type="button" class="date-picker__icon" aria-label="上一年" :disabled="!yearAvailable(Number(yearInput) - 1)" @click="navigateYear(-1)"><ChevronLeft :size="17" /></button>
-            <strong aria-live="polite">{{ yearInput }} 年</strong>
-            <button type="button" class="date-picker__icon" aria-label="下一年" :disabled="!yearAvailable(Number(yearInput) + 1)" @click="navigateYear(1)"><ChevronRight :size="17" /></button>
-          </div>
-          <div v-else class="date-picker__navigation">
+          <div v-if="!monthOnly" class="date-picker__navigation">
             <button type="button" class="date-picker__month" :aria-expanded="choosingMonth" @click="choosingMonth = !choosingMonth">
               <span aria-live="polite">{{ monthTitle }}</span><ChevronDown :size="14" />
             </button>
@@ -313,9 +315,9 @@ onBeforeUnmount(() => {
             <small>24 小时制</small>
           </div>
           <p v-if="!timeValid && !choosingMonth" :id="`${uid}-error`" class="date-picker__error" role="alert">小时为 0–23，分钟为 0–59。</p>
-          <p v-if="monthOnly && (min || max)" class="date-picker__range">可选范围：{{ min || '不限' }} — {{ max || '不限' }}</p>
           <div class="date-picker__selection">
-            <span>{{ monthOnly ? (selected ? `${selected.slice(0, 4)} 年 ${selected.slice(5, 7)} 月` : '尚未选择月份') : selected || '尚未选择日期' }}</span>
+            <span v-if="monthOnly" class="date-picker__range">{{ min || max ? `${min || '不限'} — ${max || '不限'}` : '选择所需月份' }}</span>
+            <span v-else>{{ selected || '尚未选择日期' }}</span>
             <button type="button" :disabled="monthOnly && !monthAllowed(today.slice(0, 7))" @click="pickToday">{{ monthOnly ? '本月' : '今天' }}</button>
           </div>
         </div>
@@ -345,6 +347,7 @@ onBeforeUnmount(() => {
 .date-picker__header { display: flex; align-items: center; justify-content: space-between; padding: 16px 18px 13px; border-bottom: 1px solid var(--c-border); background: linear-gradient(115deg, var(--c-brand-soft), var(--c-surface-soft) 80%); }
 .date-picker__eyebrow { color: var(--c-brand-link); font-size: var(--text-caption); }
 .date-picker__header h3 { margin: 3px 0 0; font-size: var(--text-chat); font-weight: var(--weight-semibold); letter-spacing: .02em; }
+.date-picker__header-actions { display: flex; align-items: center; gap: var(--sp-1); }
 .date-picker__icon { display: inline-grid; place-items: center; width: 30px; height: 30px; padding: 0; border: 0; border-radius: 7px; background: transparent; color: var(--c-text-sub); }
 .date-picker__icon:hover:not(:disabled) { color: var(--c-brand-link); background: var(--c-brand-soft); }
 .date-picker__icon:disabled { opacity: .35; }
@@ -383,16 +386,23 @@ onBeforeUnmount(() => {
 .date-picker__months button { min-height: 40px; border: 1px solid var(--c-border); border-radius: 8px; background: var(--c-surface); color: var(--c-text); }
 .date-picker__months button:hover:not(:disabled), .date-picker__months .is-selected { border-color: var(--c-brand-link); background: var(--c-brand-soft); color: var(--c-brand-link); }
 .date-picker__months button:disabled, .date-picker__selection button:disabled { opacity: .38; cursor: not-allowed; }
-.date-picker__panel.is-month-only { width: min(320px, calc(100vw - 24px)); background: var(--c-surface); }
-.is-month-only .date-picker__header { padding: 16px 18px; background: var(--c-surface); }
-.is-month-only .date-picker__header h3 { margin: 0; letter-spacing: 0; }
-.date-picker__year-navigation { margin: 0 0 4px; }
-.date-picker__year-navigation strong { font-size: var(--text-chat); font-weight: var(--weight-semibold); font-variant-numeric: tabular-nums; }
-.is-month-only .date-picker__months { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-.is-month-only .date-picker__months button { min-height: 42px; border-color: transparent; background: var(--c-surface-2); }
-.is-month-only .date-picker__months button:hover:not(:disabled) { background: var(--c-brand-soft); }
+.date-picker__panel.is-month-only { width: min(288px, calc(100vw - 24px)); border-color: var(--c-border); border-radius: var(--r-lg); background: var(--c-surface); box-shadow: 0 8px 24px rgba(var(--c-brand-rgb), .10); }
+.is-month-only .date-picker__header { padding: var(--sp-3) var(--sp-4) var(--sp-2); border-bottom: 0; background: transparent; }
+.is-month-only .date-picker__header h3 { margin: 0; font-size: var(--text-body); letter-spacing: 0; font-variant-numeric: tabular-nums; }
+.is-month-only .date-picker__header-actions { gap: 0; }
+.is-month-only .date-picker__icon { width: 28px; height: 28px; border-radius: var(--r-sm); }
+.is-month-only .date-picker__body { padding: 0 var(--sp-4); }
+.is-month-only .date-picker__months { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--sp-2); padding: var(--sp-2) 0; }
+.is-month-only .date-picker__months button { min-height: 36px; border-color: transparent; border-radius: var(--r-sm); background: transparent; font-size: var(--text-label); font-variant-numeric: tabular-nums; cursor: pointer; }
+.is-month-only .date-picker__months button:hover:not(:disabled) { background: var(--c-brand-soft); color: var(--c-brand-link); }
 .is-month-only .date-picker__months .is-selected, .is-month-only .date-picker__months .is-selected:hover { border-color: var(--c-brand); background: var(--c-brand); color: var(--c-on-brand); font-weight: var(--weight-semibold); }
-.date-picker__range { margin: 0; color: var(--c-text-sub); font-size: var(--text-caption); }
+.is-month-only .date-picker__selection { min-height: 36px; gap: var(--sp-2); }
+.date-picker__range { color: var(--c-text-sub); font-size: var(--text-caption); font-variant-numeric: tabular-nums; }
+.is-month-only .date-picker__footer { gap: var(--sp-2); padding: var(--sp-2) var(--sp-4) var(--sp-3); }
+.is-month-only .date-picker__footer button { min-height: 30px; padding: var(--sp-1) var(--sp-2); border-radius: var(--r-sm); font-size: var(--text-caption); cursor: pointer; }
+.is-month-only .date-picker__cancel { border-color: transparent; background: transparent; color: var(--c-text-sub); }
+.is-month-only .date-picker__cancel:hover { background: var(--c-surface-hover); color: var(--c-text); }
+.date-picker__panel button:focus-visible { outline: var(--focus-outline); outline-offset: 2px; }
 .date-picker__year { display: flex; align-items: center; justify-content: space-between; padding: 8px 0; color: var(--c-text-sub); }
 .date-picker__year input { width: 112px; }
 .date-picker__error { margin: 0 0 8px; color: var(--c-danger); font-size: var(--text-caption); }

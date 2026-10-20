@@ -230,6 +230,11 @@ class SalesDataQueryV1(ContractModel):
         return self
 
 
+class LogisticsDataQueryV1(SalesDataQueryV1):
+    schema_version: Literal["logistics-data-query.v1"] = "logistics-data-query.v1"
+    rule_id: Literal["shipment_count", "delivery_quantity_total"]
+
+
 class StructuredDataQueryEnvelopeV1(QueryEnvelope):
     """Authenticated, memory-free Routing ingress for a published data rule."""
 
@@ -237,7 +242,7 @@ class StructuredDataQueryEnvelopeV1(QueryEnvelope):
         "structured-data-query-envelope.v1"
     )
     conversation_context: None = None
-    data_query: SalesDataQueryV1
+    data_query: SalesDataQueryV1 | LogisticsDataQueryV1
 
     @model_validator(mode="after")
     def _structured_scope(self) -> "StructuredDataQueryEnvelopeV1":

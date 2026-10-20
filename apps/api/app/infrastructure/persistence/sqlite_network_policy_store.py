@@ -6,6 +6,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Literal
 from uuid import uuid4
+from hashlib import sha256
 
 from sqlalchemy import select, tuple_
 from sqlalchemy.dialects.sqlite import insert
@@ -25,6 +26,7 @@ from app.domain.network_policy.contracts import (
     SessionNetworkBindingV1,
     SourceVersionRefV1,
     TurnAdmissionV1,
+    AnalyticsSummaryPermitV1,
 )
 from app.infrastructure.persistence.db import SessionFactory
 from app.infrastructure.persistence.sqlite_session_message_store import _session_record
@@ -717,6 +719,7 @@ class SQLiteNetworkPolicyStore:
         actor_id: str,
         request_id: str,
         trace_id: str,
+        analytics_summary: AnalyticsSummaryPermitV1 | None = None,
     ) -> EgressDecisionV1:
         with self._sessions.begin() as session:
             state = self._ensure_state(session, scope)
@@ -740,6 +743,21 @@ class SQLiteNetworkPolicyStore:
                 decision.policy_revision,
                 decision.reason_code,
             )
+            if analytics_summary is not None:
+                from app.domain.query_routing.hashing import canonical_sha256
+
+                summary = analytics_summary.summary
+                call_hash = sha256(decision.call_id.encode()).hexdigest()
+                for operation, value in (
+                    ("analytics_summary_scope", summary.snapshot_hash + ":" + summary.scope_grant_hash),
+                    ("analytics_summary_content", summary.source.content_hash + ":" + summary.prompt_hash),
+                    ("analytics_summary_destination", canonical_sha256(analytics_summary.binding)),
+                ):
+                    self._audit(
+                        session, scope, actor_id, request_id, trace_id,
+                        operation, call_hash + ":" + value, decision.policy_revision,
+                        decision.reason_code,
+                    )
             return decision
 
     def record_operation(

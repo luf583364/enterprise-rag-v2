@@ -8,6 +8,7 @@ this module.
 
 from __future__ import annotations
 
+import asyncio
 from collections.abc import Callable, Mapping
 from datetime import date, timedelta
 
@@ -19,6 +20,8 @@ from app.application.governed_analytics_execution_input_v2 import (
     GovernedAnalyticsExecutionInputV2,
 )
 from app.application.governed_sales_analysis import GovernedSalesAnalysisCoordinator
+from app.application.analytics_explanation import AnalyticsExplanationService
+from app.application.current_five_layer_runtime import FiveLayerCancellationRequested
 from app.application.governed_sales_artifact_codecs import (
     ANALYTICS_EXECUTION_INPUT_ARTIFACT_KIND,
     ANALYSIS_DIRECTIVE_ARTIFACT_KIND,
@@ -50,6 +53,7 @@ from app.domain.agent_run.state import ExecutionBudgetState
 from app.domain.agent_run.state_v2 import AgentRunNextActionV2, SafeRunErrorV2
 from app.domain.agent_run.state_v4 import AgentRunStatePatchV4, AgentRunStateV4
 from app.domain.agent_run.versioned_refs import VersionedArtifactRefV1
+from app.domain.analytics.monthly_summary import SALES_METRICS
 from app.domain.db.catalog import LF_ACCEPTANCE_QUERY_IDS
 from app.domain.query_routing.analysis_directive_v2 import AnalysisDirectiveV2
 
@@ -266,12 +270,13 @@ class GovernedAnalyticsAnalysisNodeV4:
         *,
         coordinator: GovernedSalesAnalysisCoordinator,
         monthly_summary_enabled: bool = False,
+        explanation_service: AnalyticsExplanationService | None = None,
     ) -> None:
         self._coordinator = coordinator
         self._monthly_summary_enabled = monthly_summary_enabled
+        self._explanation_service = explanation_service
 
     async def run(self, state, artifacts, *, cancellation) -> AgentRunStatePatchV4:
-        del cancellation
         if state.lifecycle in {"evidence_ready", "evidence_ready_limited"}:
             limited = state.lifecycle == "evidence_ready_limited"
             return _phase_started(
@@ -291,13 +296,37 @@ class GovernedAnalyticsAnalysisNodeV4:
         summary = (
             self._monthly_summary_enabled
             and state.query_envelope_ref.artifact_schema_version
-            == "structured-data-query-envelope.v1"
+            in {"structured-data-query-envelope.v1", "query-envelope.v1", "query-envelope.v3"}
+            and len(analysis_input.directive.metric_refs) == 1
+            and analysis_input.directive.metric_refs[0].metric_id in SALES_METRICS
         )
         output = self._coordinator.analyze(
             analysis_input,
             produced_at=produced_at,
             **({"monthly_summary": True} if summary else {}),
         )
+        if (
+            summary and self._explanation_service is not None
+            and state.query_envelope_ref.artifact_schema_version == "query-envelope.v3"
+        ):
+            if cancellation is not None and cancellation.is_cancelled:
+                raise FiveLayerCancellationRequested("Analysis explanation cancelled")
+            task = asyncio.create_task(self._explanation_service.enrich(output))
+            loop = asyncio.get_running_loop()
+            unregister = (
+                cancellation.register_cancel_callback(
+                    lambda: loop.call_soon_threadsafe(task.cancel)
+                )
+                if cancellation is not None else lambda: None
+            )
+            try:
+                output = await task
+            except asyncio.CancelledError:
+                if cancellation is not None and cancellation.is_cancelled:
+                    raise FiveLayerCancellationRequested("Analysis explanation cancelled") from None
+                raise
+            finally:
+                unregister()
         output_ref = artifacts.put(ANALYSIS_OUTPUT_ARTIFACT_KIND, output)
         _require_ref(output_ref, _base_ref(output.to_ref()), "Analysis output")
         if output.outcome in {"not_ready", "refused"}:

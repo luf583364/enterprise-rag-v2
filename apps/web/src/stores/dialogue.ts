@@ -1086,6 +1086,9 @@ export const useDialogueStore = defineStore("dialogue", () => {
         if (event.type === "report_summary" && event.view_model.request_id !== activeAssistant(run)?.requestId) break;
         if (event.type === "report_summary") run.reportRequested = true;
         patchAssistant({ answerView: event.view_model, activity: undefined }, run);
+        if (event.type === "answer_view" && ["failed", "refused"].includes(event.view_model.status)) {
+          sealAssistant("error", run);
+        }
         break;
       case "task_progress": {
         const assistant = activeAssistant(run);
@@ -1108,6 +1111,8 @@ export const useDialogueStore = defineStore("dialogue", () => {
         break;
       case "error":
         runTrace.error = `${event.code}: ${event.message}`;
+        if (!activeAssistant(run)?.content.trim()) patchAssistant({ content: event.message }, run);
+        sealAssistant("error", run);
         break;
       case "done":
         runTrace.requestId = event.request_id;

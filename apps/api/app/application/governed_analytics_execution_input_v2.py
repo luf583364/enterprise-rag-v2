@@ -37,7 +37,10 @@ from app.domain.analytics.source_binding import SourceBindingV2
 from app.domain.query_routing.analysis_directive_v2 import AnalysisDirectiveV2
 from app.domain.query_routing.hashing import canonical_sha256
 from app.domain.query_routing.query_envelope import ContractId, ContractModel, NonEmptyStr
-from app.domain.query_routing.query_envelope import QUERY_ENVELOPE_SCHEMA_VERSION
+from app.domain.query_routing.query_envelope import (
+    QUERY_ENVELOPE_SCHEMA_VERSION,
+    QUERY_ENVELOPE_V3_SCHEMA_VERSION,
+)
 from app.domain.query_routing.route_plan import ROUTE_PLAN_SCHEMA_VERSION
 from app.domain.query_routing.scope_grant import AuthorizedScopeGrant
 
@@ -86,12 +89,13 @@ class _GovernedAnalyticsExecutionInputPayloadV2(ContractModel):
         binding = SourceBindingV2.model_validate(self.source_binding.model_dump())
         gate = SalesLogisticsDataQualityGateV1.model_validate(self.data_quality_gate.model_dump())
         spec.require_analysis_directive(directive)
+        allowed_envelope_schemas = {
+            QUERY_ENVELOPE_SCHEMA_VERSION,
+            QUERY_ENVELOPE_V3_SCHEMA_VERSION,
+            "structured-data-query-envelope.v1",
+        }
         if (
-            self.query_envelope_ref.artifact_schema_version
-            not in {
-                QUERY_ENVELOPE_SCHEMA_VERSION,
-                "structured-data-query-envelope.v1",
-            }
+            self.query_envelope_ref.artifact_schema_version not in allowed_envelope_schemas
             or self.query_envelope_ref.artifact_id != grant.request_id
         ):
             raise ValueError("Execution input QueryEnvelope ref must bind the authorized request")

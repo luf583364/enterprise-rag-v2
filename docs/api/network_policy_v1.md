@@ -1,5 +1,10 @@
 # Network policy v1 — 实施合同
 
+2026-10-20 普通受控分析兼容补充：原始 `QueryEnvelopeV3` 通过精确 codec 进入现有
+`GovernedAnalyticsExecutionInputV2` / `AgentRunStateV4`，完整 network context 参与 canonical hash，
+不得伪装为 V1。旧 StateV3、QueryEnvelopeV2 的历史报告范围和外发策略不扩大；字段及 SSE 格式不变，
+shared-types 的通用版本引用无需改形状。见[兼容修复决策](../decisions/2026-10-20-inline-analytics-network-v3-compatibility.md)。
+
 状态：`ACCEPTED_FOR_IMPLEMENTATION`，2026-09-14。用户已确认按建议开始实施。产品边界沿用[已确认手册](../plans/2026-09-14-model-access-network-modes.md)，连接及发布结构见 [model_access_v1](model_access_v1.md)。批准不代表运行能力已实现、启用或验收。
 
 2026-09-14 补充：用户倾向通过本机网络使用百度等免费搜索网页，不再采用 Brave 作为首版默认。先验证本机浏览器读取可行性；具体适配方式尚未定稿，以下来源、许可、证据与引用边界仍适用。免费模型是否提供可调用的搜索接口须单独验证，不因选择搜索而自动更换模型或接收方。

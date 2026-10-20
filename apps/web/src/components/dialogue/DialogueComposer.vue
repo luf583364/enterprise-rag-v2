@@ -250,6 +250,13 @@ function submit(): void {
   autoResize();
 }
 
+function stopIfRunning(event: MouseEvent): void {
+  if (!props.canStop) return;
+  // Vue may restore type="submit" before the browser performs the click's default action.
+  event.preventDefault();
+  emit("stop");
+}
+
 function onKeydown(event: KeyboardEvent): void {
   if (event.isComposing) return;
   if (skillMenuOpen.value && ["ArrowDown", "ArrowUp", "Enter", "Escape"].includes(event.key)) {
@@ -530,7 +537,7 @@ function fileType(name: string): string {
           </details>
         </div>
         <div class="composer-bottom-actions">
-          <span v-if="busy" class="keyboard-hint" role="status">{{ queueEnabled ? '发送后暂存，当前回答结束后自动发送' : '可先写下一条，回答结束后发送' }}</span>
+          <span v-if="busy" class="keyboard-hint" role="status">{{ queueEnabled ? 'Enter 暂存提问，当前回答结束后自动发送' : '可先写下一条，回答结束后发送' }}</span>
           <span v-else-if="skillsEnabled" class="skill-shortcut-hint">输入 <kbd>/</kbd> 查看技能</span>
           <span v-if="!networkVisible && !busy" class="keyboard-hint"><kbd>Enter</kbd> 发送 / <kbd>Shift + Enter</kbd> 换行</span>
           <AnswerModelPicker
@@ -538,18 +545,19 @@ function fileType(name: string): string {
             :fallback-label="fallbackModelLabel" :disabled="networkBusy || disabled || busy"
             :can-configure="canConfigureModels" @update:model-value="emit('answerModel', $event)"
           />
-          <button v-if="canStop" class="stop-btn" type="button" aria-label="停止回答"
-            title="停止本次回答，保留已显示内容和待发送提问" @click="emit('stop')">
-            <Square :size="13" aria-hidden="true" />停止
-          </button>
           <button
             class="send-btn"
-            type="submit"
-            :class="{ busy }"
-            :disabled="!canSubmit"
-            :aria-label="busy && queueEnabled ? '暂存提问' : busy ? '正在处理' : '发送消息'"
+            :type="canStop ? 'button' : 'submit'"
+            :class="{ busy, 'is-stop': canStop }"
+            :disabled="!canStop && !canSubmit"
+            :aria-label="canStop ? '停止回答' : busy && queueEnabled ? '暂存提问' : busy ? '正在处理' : '发送消息'"
+            :title="canStop ? '停止本次回答，保留已显示内容和待发送提问' : '发送消息'"
+            @click="stopIfRunning"
           >
-            <AppIcon :name="busy && !queueEnabled ? 'activity' : 'send'" :size="17" />
+            <Transition name="composer-action" mode="out-in">
+              <Square v-if="canStop" key="stop" class="composer-action-icon" :size="15" fill="currentColor" aria-hidden="true" />
+              <AppIcon v-else key="send" class="composer-action-icon" :name="busy && !queueEnabled ? 'activity' : 'send'" :size="17" />
+            </Transition>
           </button>
         </div>
       </div>
@@ -574,10 +582,7 @@ function fileType(name: string): string {
 .queue-caption { margin: 0; font-size: var(--text-label); }
 .composer-continuation button { border: 0; padding: 4px 0; background: transparent; color: var(--c-text-sub); font: inherit; cursor: pointer; }
 .composer-continuation button:disabled { opacity: .5; cursor: not-allowed; }
-.stop-btn { display: inline-flex; align-items: center; gap: 6px; min-height: 34px; padding: 6px 10px; border: 1px solid var(--c-border); border-radius: 7px; background: var(--c-surface); color: var(--c-text); font: inherit; font-size: var(--text-label); cursor: pointer; }
-.stop-btn:hover { background: var(--c-surface-2); }
-.stop-btn:active { background: var(--c-surface-hover); }
-.stop-btn:focus-visible,.composer-continuation button:focus-visible { outline: var(--focus-outline); outline-offset: 3px; }
+.send-btn:focus-visible,.composer-continuation button:focus-visible { outline: var(--focus-outline); outline-offset: 3px; }
 
 .attachment-thumbnail { display: block; width: 112px; height: 112px; box-sizing: border-box; object-fit: contain; border: 1px solid var(--c-border); border-radius: 12px; background: var(--c-surface-soft); }
 
@@ -949,14 +954,16 @@ kbd {
   color: var(--c-text-muted);
 }
 
-.send-btn.busy svg {
-  animation: send-pulse 1.1s ease-in-out infinite;
-}
-
-@keyframes send-pulse {
-  50% {
-    opacity: 0.42;
-  }
+.send-btn { transition: background-color 160ms ease, color 160ms ease; }
+.send-btn.is-stop { background: var(--c-brand-soft); color: var(--c-brand-link); }
+.send-btn.is-stop:hover { background: var(--c-interactive-hover); transform: none; }
+.composer-action-enter-active { transition: opacity 140ms ease, transform 140ms cubic-bezier(.16, 1, .3, 1); }
+.composer-action-leave-active { transition: opacity 80ms ease, transform 80ms ease; }
+.composer-action-enter-from { opacity: 0; transform: scale(.65) rotate(-20deg); }
+.composer-action-leave-to { opacity: 0; transform: scale(.65) rotate(20deg); }
+@media (prefers-reduced-motion: reduce) {
+  .composer-action-enter-active,.composer-action-leave-active { transition: opacity 80ms linear; }
+  .composer-action-enter-from,.composer-action-leave-to { transform: none; }
 }
 
 @media (max-width: 760px) {

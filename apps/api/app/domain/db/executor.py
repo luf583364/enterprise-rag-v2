@@ -44,6 +44,11 @@ class DatabaseSlotNotConfigured(SqlExecutionError):
         super().__init__("db_slot_not_configured", f"database slot is not configured: {db_slot}")
 
 
+def has_precise_datetime_support(executor: SqlExecutor, db_slot: str) -> bool:
+    capability = getattr(executor, "supports_timezone_aware_datetime_parameters", False)
+    return (capability(db_slot) if callable(capability) else capability) is True
+
+
 class UnavailableGovernedSqlExecutor:
     """Explicit refusal adapter; never opens an unqualified database provider."""
 
@@ -75,6 +80,10 @@ class RoutingSqlExecutor:
 
     def __init__(self, executors_by_slot: dict[str, SqlExecutor]) -> None:
         self._executors = dict(executors_by_slot)
+
+    def supports_timezone_aware_datetime_parameters(self, db_slot: str) -> bool:
+        executor = self._executors.get(db_slot)
+        return executor is not None and has_precise_datetime_support(executor, db_slot)
 
     def execute(
         self,

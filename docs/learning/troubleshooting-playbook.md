@@ -693,3 +693,30 @@
 - 验证：7580 项均有原始结果，九个失败身份未解决数为 0；仍明确标注“不是一次从头到尾零失败的完整执行”。
 - 下次优先检查：收集总数 → 分组互斥性 → 原失败身份 → 修复复验身份 → 代码是否再变化；不要把通过次数相加，也不要用局部复验替代发布 Gate。
 - 关联：`docs/reports/2026-10-19-controlled-data-platform-implementation.md`、`logs/data-platform-fix/backend-verification-summary.json`。
+
+## 2026-10-20｜SSE done 已到达但页面仍等待 HTTP EOF
+
+- 现象：服务端已发 done，页面仍显示流式生成；静默连接可能持续等待，失败气泡也迟迟不收尾。
+- 根因：共享读取循环仅依赖 EOF 结束，缺少无数据时限；部分失败/拒绝状态未立即映射到 UI 非 streaming。
+- 修复：有效 done 后取消 reader；读取设置 90 秒静默计时、来数据重置；failed/refused/error 结束气泡状态，不自动重试。停止按钮阻止表单误提交。
+- 验证：前端 147 files / 1140 tests、构建及真实组件合成浏览器通过；真实模型和业务会话未验收。
+- 下次优先检查：原始终态事件 → reader 是否退出 → 静默计时 → store/气泡终态 → 按钮是否误触发表单。
+- 关联：`apps/web/src/api/chat.ts`、`stores/dialogue.ts`、`docs/plans/2026-10-19-conversation-experience.md`、`logs/chat-stream-frontend-tests-20261020.log`。
+
+## 2026-10-20｜标准报表 sidecar 拒绝网络 QueryEnvelope V3
+
+- 现象：真实标准报告请求在创建报告任务前报 ValidationError：sidecar requires a QueryEnvelope schema。
+- 根因：实际网络入口已用 V3，标准 sidecar 和 report-window 执行输入仍限旧版本；不是来源不可用或用户缺槽。
+- 修复：按 Owner 批准仅扩大标准 sidecar/report-window 的 V3 接受集合；原 schema、ID、revision、hash、network context 全保留，ad-hoc/inline V3 继续拒绝。
+- 验证：边界 55 项、完整合成链 98 项通过；真实探针首次发送前失败，第二次发送 1 次仍在 execution 拒绝、任务 failed，深层原因待确认，业务验收未通过。
+- 下次优先检查：入口 envelope 版本 → sidecar 白名单 → report-window 条件 → 全链引用一致性 → 实际请求是否发送；不得重标 V1 绕过。
+- 关联：`docs/decisions/2026-10-20-standard-report-network-v3-compatibility-proposal.md`、`logs/integrated-agent-20261020/`。
+
+## 2026-10-20｜标准报告金额选择器回落到旧版币种定义
+
+- 现象：LF 当前金额指标已经确认 CNY，标准报告仍取到 v1/UNCONFIRMED 定义。
+- 根因：报告使用通用 `governed_metric_by_id`，未复用 LF 当前版本的选择规则。
+- 修复：调用已有 `lf_governed_metric_by_id`，保留指标版本、币种及 definition hash 绑定，不复制一套选择谓词。
+- 验证：聚焦 38、兼容 46、物流探针 2 和编译 6 项通过；这些套件存在重叠，不累加，也不替代财务业务金样。
+- 下次优先检查：实际 selector 调用方 → 当前发布版本 → 币种确认状态 → definition hash → 报告消费的指标引用。
+- 关联：`governed_standard_report_coordinator.py`、`test_lf_sales_currency_confirmation.py`、`docs/plans/2026-10-19-enterprise-agent-integrated-execution-plan.md`。

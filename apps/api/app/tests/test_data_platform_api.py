@@ -16,19 +16,27 @@ from app.core.config import FeatureFlags, Settings, get_settings
 from app.core.flags import require_flag
 from app.domain.identity.models import IdentityPrincipal
 from app.domain.knowledge_base.access_grants import GrantStatus, GrantSubjectType, ResourceType
-from app.schemas.data_platform import SalesDataQueryResponseV1
+from app.schemas.data_platform import SalesDataQueryResponseV1, LogisticsDataQueryResponseV1
+from app.domain.db.catalog import LF_LOGISTICS_SOURCE_ID
 from app.schemas.data_query_rules import DataQueryRuleResponse
 from app.tests.test_answer_view_model_contract_v2 import _answer
 from app.tests.test_data_query_rule_service import stack, actor
 
 
-def client(*, flag=True, authenticate=True):
-    _, identities, admin, _, grants, _, _, rules = stack()
-    for resource_type, resource_id in (
+def client(*, flag=True, authenticate=True, logistics=False):
+    _, identities, admin, _, grants, _, _, rules = stack(logistics=logistics)
+    resources = (
         (ResourceType.DATABASE_SOURCE, "sales_db"),
         (ResourceType.DATA_QUERY_RULE, "sales_amount_total"),
         (ResourceType.DATA_QUERY_RULE, "sales_order_count"),
-    ):
+    )
+    if logistics:
+        resources += (
+            (ResourceType.DATABASE_SOURCE, LF_LOGISTICS_SOURCE_ID),
+            (ResourceType.DATA_QUERY_RULE, "shipment_count"),
+            (ResourceType.DATA_QUERY_RULE, "delivery_quantity_total"),
+        )
+    for resource_type, resource_id in resources:
         grants.upsert_grant(
             resource_id,
             resource_type=resource_type,
@@ -56,14 +64,15 @@ def client(*, flag=True, authenticate=True):
     class Queries:
         async def query(self, request, **kwargs):
             calls.append((request, kwargs))
-            return SalesDataQueryResponseV1(
+            response_type = LogisticsDataQueryResponseV1 if logistics else SalesDataQueryResponseV1
+            return response_type(
                 request_id=kwargs["request_id"],
                 trace_id=kwargs["request_id"],
                 rule_id=request.rule_id,
                 definition_hash=request.definition_hash,
                 period_start=request.period_start,
                 period_end_exclusive=request.period_end_exclusive,
-                source_id="sales_lf_2024_2025",
+                source_id=LF_LOGISTICS_SOURCE_ID if logistics else "sales_lf_2024_2025",
                 answer_view=_answer()[-1],
             )
 
@@ -92,6 +101,8 @@ def client(*, flag=True, authenticate=True):
     if flag:
         for key in ("controlled_data_api_v1", "data_query_rule_access_v1"):
             app.dependency_overrides[require_flag(key)] = lambda: None
+    if logistics:
+        app.dependency_overrides[require_flag("controlled_logistics_data_v1")] = lambda: None
     return TestClient(app), container, context, calls
 
 
@@ -100,6 +111,80 @@ def test_new_routes_require_session_and_flag():
     assert api.get("/api/data/query-rules").status_code == 401
     api, *_ = client(flag=False)
     assert api.get("/api/data/query-rules").status_code == 503
+
+
+@pytest.mark.parametrize("metric", ["shipment_count", "delivery_quantity_total"])
+def test_logistics_endpoint_uses_same_rules_definition_and_lifecycle(metric):
+    api, container, context, calls = client(logistics=True)
+    rule = container.data_query_rule_service.require_query(actor=context, rule_id=metric)
+    payload = dict(
+        schema_version="logistics-data-query.v1",
+        rule_id=metric,
+        definition_hash=rule.definition_hash,
+        period_start="2025-01-01",
+        period_end_exclusive="2026-01-01",
+    )
+    response = api.post("/api/data/logistics/query", json=payload)
+    assert response.status_code == 200, response.text
+    assert response.json()["schema_version"] == "logistics-data-result.v1"
+    assert response.json()["source_id"] == LF_LOGISTICS_SOURCE_ID
+    assert len(calls) == 1
+    assert api.post("/api/data/sales/query", json=payload).status_code == 422
+    assert (
+        api.post("/api/data/logistics/query", json={**payload, "sql": "select secret"}).status_code
+        == 422
+    )
+    assert (
+        api.post(
+            "/api/data/logistics/query", json={**payload, "definition_hash": "0" * 64}
+        ).status_code
+        == 409
+    )
+    container.data_query_rule_service.set_state(
+        actor=context,
+        rule_id=metric,
+        enabled=False,
+        expected_revision=0,
+        definition_hash=rule.definition_hash,
+        reason="Test logistics rollback",
+    )
+    assert api.post("/api/data/logistics/query", json=payload).status_code == 422
+    assert len(calls) == 1
+
+
+def test_logistics_endpoint_is_closed_by_default_and_requires_a_session():
+    payload = dict(
+        rule_id="shipment_count",
+        definition_hash="a" * 64,
+        period_start="2025-01-01",
+        period_end_exclusive="2026-01-01",
+    )
+    api, *_ = client()
+    assert api.post("/api/data/logistics/query", json=payload).status_code == 503
+    api, *_ = client(logistics=True, authenticate=False)
+    assert api.post("/api/data/logistics/query", json=payload).status_code == 401
+
+
+def test_query_failure_logs_location_without_exception_payload(caplog):
+    api, container, context, _ = client(logistics=True)
+    rule = container.data_query_rule_service.require_query(actor=context, rule_id="shipment_count")
+
+    async def fail(*_, **__):
+        exc = RuntimeError("secret-dsn private-result-row")
+        exc.add_note("internal_execution=failed:EXECUTION_TIMEOUT:none")
+        exc.add_note("private_result=secret")
+        raise exc
+
+    container.controlled_data_query_service.query = fail
+    response = api.post("/api/data/logistics/query", json={
+        "rule_id": rule.rule_id, "definition_hash": rule.definition_hash,
+        "period_start": "2025-01-01", "period_end_exclusive": "2026-01-01",
+    })
+    assert response.status_code == 503
+    assert response.json() == {"detail": "data_query_unavailable"}
+    assert "shipment_count" in caplog.text and "RuntimeError" in caplog.text
+    assert "internal_execution=failed:EXECUTION_TIMEOUT:none" in caplog.text
+    assert "secret" not in caplog.text and "private-result-row" not in caplog.text
 
 
 def test_management_state_is_cas_checked_and_excludes_execution_details():
@@ -369,10 +454,74 @@ def test_missing_optional_profile_preserves_rag_startup_and_persisted_restrictio
     assert len(hooks) == 4 and store.has_history()
     assert len(routing_hooks) == 1
     assert routing_hooks[0][1] == {
-        "enable_single_lf_projection": rule_access_enabled and lf_enabled
+        "enable_single_lf_projection": rule_access_enabled and lf_enabled,
+        "enable_logistics_projection": False,
     }
     directory = container.data_query_rule_service.list_rules(
         actor=actor(admin, manage=True),
         management=True,
     )
     assert len(directory) == 3 and all(not rule.ready for rule in directory)
+
+
+def test_logistics_uses_independent_source_readiness_and_retains_history_when_disabled():
+    from app.domain.db.catalog import LF_SALES_SOURCE_ID
+
+    sessions, _, admin, _, _, _, store, _ = stack()
+    profiles = {
+        "sales_amount_total_by_month": SimpleNamespace(
+            profile_version="sales-v1", data_as_of=datetime.now(UTC)
+        ),
+        "shipment_count_by_outbound_month": SimpleNamespace(
+            profile_version="logistics-v1", data_as_of=datetime.now(UTC)
+        ),
+    }
+    slot = SimpleNamespace(enabled=True, is_complete=True, readonly=True, driver="oracle+oracledb")
+    container = SimpleNamespace(
+        state_sessions=sessions,
+        database_authorization_sources=tuple(
+            SimpleNamespace(source_id=source, status="enabled")
+            for source in (LF_SALES_SOURCE_ID, LF_LOGISTICS_SOURCE_ID)
+        ),
+        governed_analytics_closure=SimpleNamespace(published_profile=profiles.__getitem__),
+        governed_analytics_chat_primary=SimpleNamespace(attach_query_access_guard=lambda _: None),
+        governed_analytics_tool=SimpleNamespace(attach_query_access_guard=lambda _: None),
+    )
+    flags = SimpleNamespace(
+        controlled_data_api_v1=False,
+        data_query_rule_access_v1=True,
+        sales_logistics_analytics_v1=True,
+        enterprise_resource_authorization_v1=True,
+        controlled_logistics_data_v1=True,
+    )
+    settings = SimpleNamespace(flags=flags, canonical_organization_id="org")
+    config = SimpleNamespace(databases={"sales_db": slot, "express_db": slot})
+
+    def directory():
+        configure_data_platform(container, settings, config)
+        return {
+            rule.rule_id: rule
+            for rule in container.data_query_rule_service.list_rules(
+                actor=actor(admin, manage=True), management=True
+            )
+        }
+
+    rules = directory()
+    assert len(rules) == 5 and rules["shipment_count"].source_ready
+    assert rules["shipment_count"].source_version == "logistics-v1"
+    config.databases["express_db"] = SimpleNamespace(**{**vars(slot), "readonly": False})
+    rules = directory()
+    assert rules["sales_amount_total"].source_ready and not rules["shipment_count"].source_ready
+    store.record_access(
+        rule_id="shipment_count",
+        actor_id=admin.user_id,
+        request_id="rollout-test",
+        stage="http",
+        outcome="started",
+        authorization_revision=1,
+    )
+    assert store.has_history(("shipment_count",)) and not store.has_history(("sales_amount_total",))
+    flags.controlled_logistics_data_v1 = False
+    rules = directory()
+    assert len(rules) == 5 and not rules["shipment_count"].source_ready
+    assert rules["sales_amount_total"].source_ready

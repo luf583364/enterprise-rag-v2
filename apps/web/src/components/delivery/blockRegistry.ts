@@ -27,6 +27,7 @@ export const DELIVERY_BLOCK_KINDS = [
  * from the V1 registry so document-RAG delivery keeps its existing surface.
  */
 export const ANALYTICS_V2_BLOCK_KINDS = [
+  "summary",
   "metric_grid",
   "data_table",
   "chart",

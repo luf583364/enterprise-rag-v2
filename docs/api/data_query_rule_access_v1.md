@@ -1,5 +1,13 @@
 # Data query rule access v1
 
+2026-10-20：负责人确认在同一目录增加 `shipment_count`、`delivery_quantity_total`，
+精确绑定 `logistics_lf_2024_2025` 的既有 LF 物流 Profile/Binding/DQ Gate 及冻结 SQL/slot 摘要。
+不自动复制销售规则 grants；来源与规则仍求交。新开关 `FF_V2_CONTROLLED_LOGISTICS_DATA_V1`
+控制接入；关闭后若存在物流规则状态、grant 或访问审计，保留注册与历史访问约束，不能借回退绕过。
+物流源配置、只读状态与发布 metadata 单独判定，销售目录不依赖物流就绪。
+历史 Analysis 从对应来源的 typed query_specs 提取规则，已保存报告匹配精确物流 Profile ID；
+同名指标不使其他来源获得或误套 LF 权限。细节见 [物流接入 ADR](../decisions/2026-10-20-controlled-logistics-data-v1.md)。
+
 状态：已实现服务、canonical 授权资源与迁移；真实登录/数据库及整体接线验收由本批集成记录单独确认。
 
 规则权限属于既有资源授权控制面。首批规则 ID 为 `sales_amount_total`、`sales_order_count`、`sales_actual_payable_total`；它们绑定已发布 LF 查询目录，不能从 UI 提交 SQL、表名或修改指标定义。

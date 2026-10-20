@@ -5,9 +5,11 @@ import logging
 import pytest
 
 from app.application.goal_routing_service import MultiGoalRoutingCandidateV1
+from app.application.route_plan_service import RoutePlanService
 from app.domain.context.rewriter import LlmSemanticUnderstander, build_understanding_prompt
 from app.domain.query_routing.intent_taxonomy import QUERY_SOURCE_BOUNDARY_RULES
 from app.domain.query_routing.semantic_task_context import task_prompt
+from app.domain.query_routing.route_plan_validator import RoutePlanValidator
 from app.tests.test_goal_routing_service import _envelope, _packet, _service
 from app.tests.test_semantic_task_context import Generator, proposal
 
@@ -28,6 +30,7 @@ def test_all_prompt_paths_share_the_source_boundary(version):
     assert "文学作品的默写或背诵" in prompt
     assert "明确要求从内部资料中查找、引用、核对" in prompt
     assert "普通回答与内部查询并存时保留各自目标" in prompt
+    assert "数量与格式保留在原文需求中" in prompt
     assert query in prompt
 
 
@@ -39,6 +42,9 @@ def test_all_prompt_paths_share_the_source_boundary(version):
         "解释勾股定理并举例",
         "翻译这句话：Good morning",
         "写一段祝福同事生日快乐的话",
+        "给我20条提高办公效率的建议，按序号列出",
+        "给我5条会议建议，用表格展示",
+        "把这段公开文字概括成3点：先列任务，再明确优先级，最后逐项检查。",
     ],
 )
 def test_general_candidate_reaches_the_existing_zero_tool_route(query, caplog):
@@ -160,4 +166,79 @@ def test_contradictory_ordinary_subject_is_repaired_or_rejected(repaired_goal):
         assert result.resolved.candidate.goal_candidates[0].subject_mentions[0].label == "样本作者"
     else:
         assert result.status == "reject"
+        assert "SEMANTIC_TASK_CANDIDATE_INVALID" in result.reason_codes
+
+
+@pytest.mark.parametrize("output", ["list", "summary"])
+@pytest.mark.parametrize("repair", [True, False])
+def test_ordinary_presentation_uses_bounded_repair_without_relaxing_the_direct_guard(
+    output, repair
+):
+    query = (
+        "给我20条提高办公效率的通用建议"
+        if output == "list"
+        else "把这段公开文字概括成3点：先列任务，再明确优先级，最后逐项检查。"
+    )
+    invalid = proposal(query, "conversation.social_reply", output=output)
+    corrected = proposal(query, "conversation.social_reply", output="answer") if repair else invalid
+    generator = Generator([invalid, corrected])
+    service = _service(
+        LlmSemanticUnderstander(generator, contract_version="v2"), understanding_version="v2"
+    )
+    service._multi_goal_route_entry_enabled = True
+    service._semantic_task_context_enabled = True
+    planner = RoutePlanService(
+        goal_routing=service,
+        validator=RoutePlanValidator(service._goal_registry),
+        clarification=None,
+        pending_enabled=False,
+        clock=service._clock,
+        multi_goal_route_entry_enabled=True,
+        multi_goal_execution_enabled=True,
+    )
+    result = planner.plan(packet=_packet(query), envelope=_envelope(query))
+    assert len(generator.calls) == 2
+    assert "ordinary_reply_output_must_be_answer" in generator.calls[1]
+    assert query in generator.calls[1]
+    if repair:
+        assert result.plan.disposition == "proceed"
+        assert "DIRECT_ANSWER_NO_TOOLS" in result.reason_codes
+        assert result.multi_goal_handoff is None
+    else:
+        assert result.plan.disposition == "reject"
+        assert "SEMANTIC_TASK_CANDIDATE_INVALID" in result.reason_codes
+
+
+@pytest.mark.parametrize("repair", [True, False])
+def test_ordinary_incomplete_span_uses_bounded_repair(repair):
+    """Paired live writing requests exposed this shape; older candidates remain unknown."""
+    query = "写一段50字左右的春天描写。"
+    invalid = proposal(query, "conversation.social_reply", output="answer")
+    invalid["requirements"][0]["span"]["end"] -= 1
+    corrected = proposal(query, "conversation.social_reply", output="answer") if repair else invalid
+    generator = Generator([invalid, corrected])
+    service = _service(
+        LlmSemanticUnderstander(generator, contract_version="v2"), understanding_version="v2"
+    )
+    service._multi_goal_route_entry_enabled = True
+    service._semantic_task_context_enabled = True
+    planner = RoutePlanService(
+        goal_routing=service,
+        validator=RoutePlanValidator(service._goal_registry),
+        clarification=None,
+        pending_enabled=False,
+        clock=service._clock,
+        multi_goal_route_entry_enabled=True,
+        multi_goal_execution_enabled=True,
+    )
+    result = planner.plan(packet=_packet(query), envelope=_envelope(query))
+    assert len(generator.calls) == 2
+    assert "上次候选未通过校验" in generator.calls[1]
+    assert query in generator.calls[1]
+    assert result.multi_goal_handoff is None
+    if repair:
+        assert result.plan.disposition == "proceed"
+        assert "DIRECT_ANSWER_NO_TOOLS" in result.reason_codes
+    else:
+        assert result.plan.disposition == "reject"
         assert "SEMANTIC_TASK_CANDIDATE_INVALID" in result.reason_codes

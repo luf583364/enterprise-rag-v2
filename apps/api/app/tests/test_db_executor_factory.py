@@ -2,7 +2,12 @@ import pytest
 
 from app.core.app_config import AppConfig, DatabaseSlotConfig
 from app.core.config import Settings
-from app.domain.db.executor import DatabaseSlotNotConfigured, RoutingSqlExecutor
+from app.domain.db.executor import (
+    DatabaseSlotNotConfigured,
+    RoutingSqlExecutor,
+    UnavailableGovernedSqlExecutor,
+    has_precise_datetime_support,
+)
 from app.domain.db.catalog import QueryCatalog
 from app.domain.db.sql_builder import SqlQuery
 from app.infrastructure.db.factory import build_sql_executor
@@ -134,3 +139,21 @@ def test_db_factory_rejects_oracle_slot_not_declared_readonly() -> None:
 
     with pytest.raises(RuntimeError, match="configured read-only"):
         build_sql_executor(settings, config)
+
+
+@pytest.mark.parametrize("capability", [True, False, None, 1, "true"])
+def test_precise_datetime_capability_is_bound_to_selected_slot(capability) -> None:
+    class Connector:
+        supports_timezone_aware_datetime_parameters = capability
+
+        def execute(self, query, **kwargs):
+            raise AssertionError("capability discovery must not execute SQL")
+
+    executor = RoutingSqlExecutor(
+        {"selected": Connector(), "unavailable": UnavailableGovernedSqlExecutor()}
+    )
+
+    assert has_precise_datetime_support(executor, "selected") is (capability is True)
+    assert has_precise_datetime_support(executor, "unavailable") is False
+    assert has_precise_datetime_support(executor, "missing") is False
+    assert has_precise_datetime_support(RoutingSqlExecutor({}), "selected") is False

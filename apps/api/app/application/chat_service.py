@@ -22,7 +22,7 @@ from functools import partial
 from typing import Any, Literal
 
 import anyio
-from pydantic import BaseModel
+from pydantic import BaseModel, ValidationError
 from starlette.concurrency import iterate_in_threadpool
 
 from app.api.citations import (
@@ -285,18 +285,21 @@ async def _stream_text(text: str, *, chunk_size: int = 64) -> AsyncIterator[str]
         yield text[start : start + chunk_size]
 
 
-def _plain_chat_prompt(resolution: ContextResolution, history: list[Any]) -> str:
+def _plain_chat_prompt(resolution: ContextResolution, history: list[Any], *, raw_query: str) -> str:
     turns: list[str] = []
     for turn in history:
         role = _turn_value(turn, "role") or "user"
         content = _turn_value(turn, "content")
         if content:
             turns.append(f"{role}: {content}")
-    turns.append(f"user: {resolution.standalone_query}")
+    if raw_query != resolution.standalone_query:
+        turns.append(f"消歧参考（不能替代本轮要求）: {resolution.standalone_query}")
+    turns.append(f"user: {raw_query}")
     return (
         "你是企业智能知识助手的普通智能对话模式。"
         "根据用户本轮目标和已选上下文自然回应：简单问题直接回答，不重复完整问题、"
         "固定编号或泛泛的自我介绍。追问优先承接已有信息，只询问真正缺少的条件。"
+        "以用户本轮原文的要求为准，消歧参考只用于补全上下文，不能替代本轮操作、数量或格式要求。"
         "不声称已执行本轮没有执行的查询或操作。"
         "本轮不要调用知识库、数据库、会话附件或引用来源，仅根据用户输入进行通用对话。"
         "这是本轮的执行策略，不代表整个系统缺少这些能力；不得声称自己无法调用知识库、"
@@ -338,16 +341,18 @@ def _selected_turn_indices(full_history: list[Any], selected: list[Any]) -> str:
 async def _generate_reply(
     resolution: ContextResolution,
     *,
+    raw_query: str | None = None,
     generator: Any | None = None,
     history: list[Any] | None = None,
 ) -> AsyncIterator[str]:
     """Plain LLM chat for the `chat` route: no retrieval, citations, or DB."""
 
-    prompt = _plain_chat_prompt(resolution, history or [])
-    evidence = EvidencePack(query=resolution.standalone_query, items=[])
+    query = resolution.standalone_query if raw_query is None else raw_query
+    prompt = _plain_chat_prompt(resolution, history or [], raw_query=query)
+    evidence = EvidencePack(query=query, items=[])
     if generator is None:
         text = (
-            f"当前普通智能对话模型未配置，已收到你的问题：{resolution.standalone_query}。"
+            f"当前普通智能对话模型未配置，已收到你的问题：{query}。"
             "本次未调用知识库或数据库；请配置模型后获取完整回答。"
         )
         async for chunk in _stream_text(text, chunk_size=64):
@@ -2497,6 +2502,13 @@ async def run_chat_stream(
                         flags={"governed_analytics": True},
                     )
                     delivery_view_consumer(answer_view)
+                    # Stream only the narrative accepted by the same Delivery view.
+                    narrative = "\n\n".join(
+                        block.body for block in answer_view.blocks if block.kind == "summary"
+                    )
+                    for chunk in (_answer_delta_chunks(narrative) if narrative else ()):
+                        yield AnswerDeltaEvent(content=chunk)
+                        await anyio.lowlevel.checkpoint()
                     yield CitationsEvent(items=[])
                     if observed_result is not None:
                         yield TaskProgressEvent(
@@ -2518,6 +2530,8 @@ async def run_chat_stream(
                         extra={"request_id": request_id},
                     )
                     reason = getattr(exc, "code", "GOVERNED_LF_ANALYTICS_PRIMARY_FAILED")
+                    if isinstance(exc, ValidationError):
+                        reason = "GOVERNED_ANALYTICS_CONTRACT_INVALID"
                     async for event in _route_plan_terminal_events(
                         request=request,
                         request_id=request_id,
@@ -2526,6 +2540,8 @@ async def run_chat_stream(
                         message=(
                             "当前销售数据不覆盖所选统计期间，本次未生成报表。请调整统计期间，或补齐该期间的数据后重试。"
                             if reason == "STANDARD_REPORT_PRIMARY_WINDOW_OUTSIDE_SOURCE_COVERAGE"
+                            else "业务分析请求或数据未通过接口一致性校验，本次未生成结果。请联系管理员核对接口版本和授权绑定。"
+                            if reason == "GOVERNED_ANALYTICS_CONTRACT_INVALID"
                             else "受治理销售物流分析暂时无法完成，且不会回退到旧数据源。"
                         ),
                         reason=str(reason),
@@ -2539,7 +2555,8 @@ async def run_chat_stream(
                         ),
                         additional_reason_codes=("GOVERNED_SALES_LEGACY_FALLBACK_BLOCKED",),
                     ):
-                        yield event
+                        if not (progress_started and isinstance(event, StartEvent)):
+                            yield event
                     return
             async for event in _route_plan_terminal_events(
                 request=request,
@@ -3414,7 +3431,7 @@ async def run_chat_stream(
             query_log.observe(event)
             yield event
             current_time_reply = _current_time_direct_reply(
-                query=resolution.standalone_query,
+                query=request.message,
                 query_envelope=query_envelope,
             )
             if current_time_reply is not None:
@@ -3423,7 +3440,9 @@ async def run_chat_stream(
                 yield event
             else:
                 async with aclosing(
-                    _generate_reply(resolution, generator=generator, history=memory)
+                    _generate_reply(
+                        resolution, raw_query=request.message, generator=generator, history=memory
+                    )
                 ) as reply:
                     async for chunk in reply:
                         event = AnswerDeltaEvent(content=chunk)

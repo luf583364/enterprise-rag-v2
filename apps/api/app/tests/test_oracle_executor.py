@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from types import SimpleNamespace
-from datetime import date
+from datetime import UTC, date, datetime
 
 import pytest
 
@@ -601,3 +601,67 @@ def test_p0_compile_and_executor_reject_extra_missing_forged_or_unsafe_inputs() 
         with pytest.raises(SqlExecutionError) as caught:
             _executor(_Connection(result), catalog=catalog, timeout=20).execute(query)
         assert caught.value.code == "oracle_field_not_allowed"
+
+
+@pytest.mark.parametrize(
+    "query_id",
+    [
+        "sales_order_count_by_month",
+        "sales_amount_total_by_month",
+        "sales_actual_payable_by_month",
+        "shipment_count_by_outbound_month",
+        "delivery_quantity_total_by_outbound_month",
+    ],
+)
+@pytest.mark.parametrize("precise", [False, True], ids=["date", "aware-datetime"])
+def test_fixed_lf_oracle_fallback_accepts_only_compiled_time_shapes(query_id, precise) -> None:
+    from app.tests.test_lf_acceptance_query_catalog import _catalog as lf_catalog
+
+    start, end = date(2025, 6, 1), date(2025, 7, 1)
+    if precise:
+        start, end = datetime(2025, 6, 1, tzinfo=UTC), datetime(2025, 7, 1, tzinfo=UTC)
+    query = compile_analytics_query(
+        lf_catalog(), query_id, {"period_start": start, "period_end_exclusive": end}
+    )
+    connection = _Connection(_Result((("2025-06", 3),), columns=tuple(query.columns)))
+    executor = _executor(connection, catalog=QueryCatalog([]), timeout=20)
+
+    assert RoutingSqlExecutor({query.db_slot: executor}).execute(query) == [["2025-06", 3]]
+    assert connection.calls[0] == ("SET TRANSACTION READ ONLY", None)
+    assert connection.calls[1][1] == {"p0": query.params[0], "p1": query.params[1]}
+    assert connection.driver.call_timeout == query.timeout_ms
+
+
+def test_fixed_lf_oracle_fallback_rejects_tampered_precise_query_before_connection() -> None:
+    from app.tests.test_lf_acceptance_query_catalog import _catalog as lf_catalog
+
+    query = compile_analytics_query(
+        lf_catalog(),
+        "sales_amount_total_by_month",
+        {
+            "period_start": datetime(2025, 6, 1, tzinfo=UTC),
+            "period_end_exclusive": datetime(2025, 7, 1, tzinfo=UTC),
+        },
+    )
+    for changes in (
+        {"query_id": "unregistered"},
+        {"db_slot": "other"},
+        {"sql": query.sql + " UNION SELECT 1, 2 FROM dual"},
+        {"params": ("2025-06-01T00:00:00.000000", query.params[1])},
+        {"params": ("2025-06-01", query.params[1])},
+        {"params": (query.params[0],)},
+        {"columns": ["PHONE"]},
+        {"allowed_fields": ["PHONE"]},
+        {"result_limit": 121},
+        {"timeout_ms": 15001},
+        {"byte_budget": 1048577},
+        {"sensitive_fields": ["PHONE"]},
+        {"query_type": "order_info"},
+    ):
+        connection = _Connection()
+        with pytest.raises(SqlExecutionError) as caught:
+            _executor(connection, catalog=QueryCatalog([]), timeout=20).execute(
+                query.model_copy(update=changes)
+            )
+        assert caught.value.code == "oracle_catalog_rejected"
+        assert connection.calls == []

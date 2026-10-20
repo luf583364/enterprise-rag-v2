@@ -41,6 +41,35 @@ def test_historical_sales_rule_comes_from_typed_evidence_not_followup_text():
         historical_sales_query_rule_ids(artifact(metric_ids=("unknown_metric",)))
 
 
+def test_logistics_history_requires_typed_logistics_rules_and_current_permission():
+    from app.application.data_platform_runtime import CurrentDataQueryRuleAccess
+    from app.domain.db.catalog import LF_LOGISTICS_SOURCE_ID
+
+    historical = artifact(source_id=LF_LOGISTICS_SOURCE_ID, metric_ids=("shipment_count",))
+    assert historical_sales_query_rule_ids(historical, include_logistics=True) == (
+        "shipment_count",
+    )
+    assert historical_sales_query_rule_ids(historical) == ()
+    with pytest.raises(ValueError):
+        historical_sales_query_rule_ids(
+            artifact(source_id=LF_LOGISTICS_SOURCE_ID, metric_ids=("sales_amount_total",)),
+            include_logistics=True,
+        )
+    actor = SimpleNamespace(actor_id="reader", authorization_revision=1)
+
+    def denied(**_):
+        raise PermissionError("revoked logistics rule")
+
+    guard = CurrentDataQueryRuleAccess(
+        identities=object(),
+        capabilities=SimpleNamespace(resolve_actor=lambda _: actor),
+        rules=SimpleNamespace(require_query=denied),
+        logistics_managed=True,
+    )
+    with pytest.raises(PermissionError, match="revoked logistics rule"):
+        guard.require_historical_artifact(actor, historical, "report.read")
+
+
 def test_revoked_sales_rule_blocks_historical_report_before_render_or_save():
     now = datetime.now(UTC)
     calls = []
@@ -126,7 +155,7 @@ def test_historical_rule_is_rechecked_before_save_and_before_delivery(
     # The extraction test covers LF provenance; reuse the full hash-closed historical fixture for lifecycle checks.
     monkeypatch.setattr(
         "app.application.governed_ad_hoc_report_coordinator.historical_sales_query_rule_ids",
-        lambda _: ("sales_amount_total",),
+        lambda _, **kwargs: ("sales_amount_total",),
     )
     monkeypatch.setattr(GovernedAdHocReportCoordinator, "__init__", guarded_init)
     monkeypatch.setattr(ReportService, "save_snapshot_v4", save)

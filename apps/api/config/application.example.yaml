@@ -142,8 +142,16 @@ feature_flags:
   sales_logistics_analytics_v1: false
   # 共享销售API；依赖规则权限、LF只读源及enforce；仅授权聚合，关闭拒绝新入口。
   controlled_data_api_v1: false
-  # BI 月度描述统计；依赖受控查询，只消费本次授权证据；关闭恢复原合计。仅审计镜像。
+  # 物流月度票数与配送量；依赖共享 API、规则授权及 LF 只读物流闭包，仅授权聚合；关闭并重启停止新入口，保留历史限制。真实开关来自 .env。
+  controlled_logistics_data_v1: false
+  # 外贸离线观察看板：依赖已发布快照和管理员会话；仅读取外贸数据，关闭停止交付。
+  foreign_trade_dashboard_v1: false
+  # 销售 BI 与聊天月度解读；依赖受控查询，只消费本次授权证据；关闭恢复原合计，需重启。 仅审计镜像。
   sales_bi_summary_v1: false
+  # 月度解读依赖汇总、网络模式及发布模型，不扩大数据出网；关闭并重启恢复确定性摘要。
+  analytics_explanation_v1: false
+  # 受控月度汇总外发依赖解读、当前查询授权及审计；不含明细；关闭并重启恢复原拒绝策略。
+  analytics_summary_egress_v1: false
   # 规则授权、启停和明确单指标 V2 适配；依赖企业授权、迁移与 LF 链；关闭管理及新适配，既有收紧保留。
   data_query_rule_access_v1: false
   # 角色归档/恢复/归档内删除；依赖0056与平台管理权限，不扩大数据权限；关闭不恢复旧授权，需同步.env并重启。

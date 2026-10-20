@@ -16,6 +16,7 @@ import {
 } from "@/api/reportExport";
 import { useAuthStore } from "@/stores/auth";
 import { renderedAnswerText } from "@/utils/copyPlainText";
+import { formatDateTime24 } from "@/utils/dateTime";
 import { resolveDeliveryBlockComponent } from "./blockRegistry";
 import { citationPresentation } from "./citationPresentation";
 import type { SourceCitation } from "@/utils/citationSources";
@@ -80,7 +81,8 @@ const statusLabel = computed(() => {
   if (props.viewModel?.status === "failed") return "交付失败";
   return "已验证交付";
 });
-const dataAsOf = computed(() => props.viewModel?.data_as_of || null);
+const dataAsOf = computed(() => props.viewModel?.data_as_of
+  ? `${formatDateTime24(props.viewModel.data_as_of)}（北京时间）` : null);
 const actionStatus = ref("");
 const retryingReport = ref(false);
 const retriedReportId = ref("");
@@ -258,7 +260,7 @@ async function waitForArtifact(
 
       <aside v-if="viewModel.status === 'partial'" class="delivery-notice is-partial" role="status">
         <ShieldAlert :size="17" />
-        当前结果只覆盖已验证证据，未覆盖部分已在“限制说明”中列出。
+        结果已生成；使用时请留意下方的数据范围与限制。
       </aside>
       <aside
         v-else-if="viewModel.status === 'failed'"

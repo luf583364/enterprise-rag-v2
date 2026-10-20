@@ -32,6 +32,15 @@
 
 `conversation.social_reply` 的 `subjects` 必须为空；公开人物、作品等仍保留在原文片段中。矛盾候选以 `ordinary_reply_subjects_must_be_empty` 进入既有一次候选修正，持续不合法则明确拒绝。服务端不自动删除主体，不强制将企业目标改成普通回答；修正后的企业目标仍保留主体并执行原数据控制。下游零工具准入条件不变。
 
+普通建议的数量、列表、表格及普通文本总结是回答形式，`conversation.social_reply` 仍保持
+`output_intent=answer`；原文保留数量和格式，不放入企业主体或约束。紧凑候选违反此形状时以
+`ordinary_reply_output_must_be_answer` 进入原一次格式修正，持续非法仍拒绝。企业资料的
+list/summary/comparison 等输出意图不变；零工具下游守卫、业务授权和模型用途不变。
+
+仅有一个普通回答需求时，其 span 必须覆盖当前有效输入的完整非空范围，包括句末标点。
+遗漏首尾内容以内部 `ORDINARY_REPLY_SOURCE_SPAN_INCOMPLETE` 进入同一修正预算，持续不合法仍拒绝；
+不自动补写范围、不删除标点，不放宽下游严格准入。企业和复合需求继续使用原覆盖规则。
+
 ## pending-reply-decision.v1
 
 | 字段 | 约束 |

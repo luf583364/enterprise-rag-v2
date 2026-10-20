@@ -4,6 +4,24 @@ Owner-approved scope: `2026-10-19-controlled-data-platform-execution-plan.md`.
 The independent application service lives in the existing backend. Agent and BI
 share the LF execution, Evidence, Analysis and Delivery chain.
 
+2026-10-20 extension: the owner confirmed the same access pattern for the two
+existing monthly logistics metrics. See [the logistics decision](../decisions/2026-10-20-controlled-logistics-data-v1.md).
+`POST /api/data/logistics/query` accepts `logistics-data-query.v1`, with
+`rule_id=shipment_count|delivery_quantity_total`, and returns `logistics-data-result.v1`.
+All other request fields, complete-month bounds, definition binding, authentication,
+audit, cancellation and failure rules below apply. Sales and logistics schemas
+reject each other's metrics. The logistics source is server-bound to
+`logistics_lf_2024_2025`; monthly grouping uses approved actual outbound dates,
+and delivery quantity uses tonnes. No raw records or arbitrary filters are added.
+
+`StructuredDataQueryEnvelopeV1.data_query` is the typed union of these explicitly
+versioned requests. The service uses the selected metric's subject for both
+authorization provenance and evidence requirements. The new endpoint additionally
+requires `FF_V2_CONTROLLED_LOGISTICS_DATA_V1`; default false, local intent true.
+Existing source/rule restrictions persist after disabling this flag if logistics
+rule state, grants or access audit already exists. Source readiness is checked
+against the logistics profile and `express_db`, independently of sales.
+
 ## Public request
 
 `POST /api/data/sales/query` accepts `sales-data-query.v1`:

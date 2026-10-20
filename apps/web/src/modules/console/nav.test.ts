@@ -68,11 +68,12 @@ describe("类型化导航注册表", () => {
     const adminLabels = primaryNavigationForCapabilities(managementCapabilities).flatMap((group) =>
       group.items.map((item) => item.label),
     );
-    expect(viewerLabels).toEqual(["工作台", "智能对话", "知识库"]);
+    expect(viewerLabels).toEqual(["工作台", "智能对话", "企业知识库"]);
     expect(adminLabels).toEqual([
       "工作台",
       "智能对话",
-      "知识库",
+      "企业知识库",
+      "外贸数据库",
       "报告导出",
       "定时报告",
       "报告通知",
@@ -99,19 +100,25 @@ describe("类型化导航注册表", () => {
     ).toBe("/admin/traces");
   });
 
-  it("知识库和销售 BI 归入知识与数据，销售入口保留权限和激活路径", () => {
+  it("知识库和销售数据库 归入知识与数据，销售入口保留权限和激活路径", () => {
     const groups = primaryNavigationForCapabilities(["business.analytics.execute"]);
     expect(groups.find((group) => group.id === "workspace")?.items.map((item) => item.id))
       .toEqual(["home", "dialogue"]);
     const data = groups.find((group) => group.id === "knowledge-data");
-    expect(data?.items.map((item) => item.id)).toEqual(["knowledge", "sales-bi"]);
+    expect(data?.items.map((item) => item.id)).toEqual(["knowledge", "sales-bi", "logistics-bi"]);
     const sales = data?.items.find((item) => item.id === "sales-bi");
-    expect(sales?.label).toBe("销售 BI");
+    expect(sales?.label).toBe("销售数据库");
     expect(sales?.to).toBe("/sales-bi");
     expect(sales && isPrimaryNavigationActive(sales, "/sales-bi")).toBe(true);
     expect(sales && isPrimaryNavigationActive(sales, "/admin/exports")).toBe(false);
+    const logistics = data?.items.find(item => item.id === "logistics-bi");
+    expect(logistics?.to).toBe("/logistics-bi");
+    expect(logistics?.icon).toBe("logistics-bi");
+    expect(logistics && isPrimaryNavigationActive(logistics, "/logistics-bi")).toBe(true);
     expect(primaryNavigationForCapabilities(["report.read"]).flatMap((group) => group.items)
       .some((item) => item.id === "sales-bi")).toBe(false);
+    expect(primaryNavigationForCapabilities(["report.read"]).flatMap(group => group.items)
+      .some(item => item.id === "logistics-bi")).toBe(false);
   });
 
   it("只向具备运行态权限的账号展示知识库运行健康入口", () => {

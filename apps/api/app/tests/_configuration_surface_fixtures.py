@@ -21,6 +21,8 @@ from app.core.config import FeatureFlags
 # Intent under test, not a snapshot of an owner's private deployment. Unlisted
 # capabilities keep their code defaults, including unsupported rollout seams.
 _ENABLED_FLAGS = (
+    "model_access_v1",
+    "network_modes_v1",
     "model_environment_sync_v1",
     "subject_clarification_v1",
     "goal_fact_partial_delivery_v1",
@@ -74,7 +76,11 @@ _ENABLED_FLAGS = (
     "chat_skill_shortcuts_v1",
     "sales_logistics_analytics_v1",
     "controlled_data_api_v1",
+    "controlled_logistics_data_v1",
+    "foreign_trade_dashboard_v1",
     "sales_bi_summary_v1",
+    "analytics_explanation_v1",
+    "analytics_summary_egress_v1",
     "data_query_rule_access_v1",
     "role_archive_v1",
     "governed_standard_reports_v1",

@@ -130,6 +130,27 @@ describe("dialogue business result isolation", () => {
     expect(store.messages[1].executionProgress).toEqual(progress);
   });
 
+  it.each(["error", "answer_view"])("seals a published %s failure before transport cleanup finishes", async kind => {
+    let finish!: (value: BusinessMessagePayload) => void;
+    runBusinessTurn.mockImplementationOnce(({ sessionId }, options) => {
+      options.onChatEvent({ type: "start", request_id: "terminal-failure", session_id: sessionId, timestamp: "2026-10-20T00:00:00Z" });
+      if (kind === "error") options.onChatEvent({ type: "error", code: "EXECUTION_FAILED", message: "本次处理未完成" });
+      else options.onChatEvent({ type: "answer_view", view_model: {
+        schema_version: "answer-view-model.v1", request_id: "terminal-failure", content_hash: "a".repeat(64),
+        status: "failed", blocks: [], citations: [],
+      } });
+      return new Promise<BusinessMessagePayload>(resolve => { finish = resolve; });
+    });
+    const store = useDialogueStore();
+    const pending = store.sendMessage("查看年度汇总");
+    await vi.waitFor(() => expect(store.messages[1]?.status).toBe("error"));
+    expect(store.inputLocked).toBe(true);
+    finish({ ...payload("failed"), status: "failed" });
+    await pending;
+    expect(store.inputLocked).toBe(false);
+    expect(store.messages[1].status).toBe("error");
+  });
+
   it.each([false, true])("resumes only an unexpired clarification (expired=%s)", async (expired) => {
     const now = Date.parse("2026-09-10T09:00:00Z");
     const clock = vi.spyOn(Date, "now").mockReturnValue(now);

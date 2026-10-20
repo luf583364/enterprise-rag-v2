@@ -107,7 +107,7 @@ class GovernedAdHocReportCoordinator:
             raise GovernedAdHocReportError("AD_HOC_ANALYSIS_OUTPUT_UNAVAILABLE")
         try:
             rule_ids = (
-                historical_sales_query_rule_ids(artifact)
+                historical_sales_query_rule_ids(artifact, include_logistics=True)
                 if self._query_access_guard is not None
                 else ()
             )

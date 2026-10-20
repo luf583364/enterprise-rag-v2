@@ -29,7 +29,12 @@ from app.domain.query_routing.route_plan import (
     ScopeIntent,
 )
 from app.domain.query_routing.route_plan_validator import RoutePlanValidator
-from app.schemas.data_platform import SalesDataQueryRequestV1, SalesDataQueryResponseV1
+from app.schemas.data_platform import (
+    SalesDataQueryRequestV1,
+    SalesDataQueryResponseV1,
+    LogisticsDataQueryRequestV1,
+    LogisticsDataQueryResponseV1,
+)
 from app.schemas.data_query_rules import DataQueryRuleResponse
 
 
@@ -42,7 +47,8 @@ class ControlledDataQueryConflict(ValueError):
 
 
 def require_query_definition(
-    request: SalesDataQueryRequestV1, definition: DataQueryRuleResponse
+    request: SalesDataQueryRequestV1 | LogisticsDataQueryRequestV1,
+    definition: DataQueryRuleResponse,
 ) -> None:
     if (
         definition.rule_id != request.rule_id
@@ -74,15 +80,20 @@ class ControlledDataQueryService:
 
     async def query(
         self,
-        request: SalesDataQueryRequestV1,
+        request: SalesDataQueryRequestV1 | LogisticsDataQueryRequestV1,
         *,
         principal: IdentityPrincipal,
         authorization_context: AuthorizationContext,
         runtime_snapshot: RuntimeSnapshot,
         request_id: str,
         root_span_id: str,
-    ) -> SalesDataQueryResponseV1:
-        request = SalesDataQueryRequestV1.model_validate(request.model_dump())
+    ) -> SalesDataQueryResponseV1 | LogisticsDataQueryResponseV1:
+        request_type = (
+            LogisticsDataQueryRequestV1
+            if isinstance(request, LogisticsDataQueryRequestV1)
+            else SalesDataQueryRequestV1
+        )
+        request = request_type.model_validate(request.model_dump())
         if authorization_context.user_status != UserStatus.ACTIVE:
             raise ControlledDataQueryDenied("DATA_QUERY_ACTOR_UNAVAILABLE")
         require_query_definition(request, self._rule_access(authorization_context, request.rule_id))
@@ -136,7 +147,7 @@ class ControlledDataQueryService:
             resolved=resolved,
             grant_id=f"data-query-grant:{request_id}",
             issued_at=now,
-            lf_subject_ref="sales_order",
+            lf_subject_ref=selection.subject_ref,
         )
         grant = self._resource_authorization.decorate(
             envelope=envelope,
@@ -180,7 +191,7 @@ class ControlledDataQueryService:
                         EvidenceRequirement(
                             requirement_id=f"data-query-evidence:{request_id}",
                             evidence_kind="aggregate_metric",
-                            subject_refs=("sales_order",),
+                            subject_refs=(selection.subject_ref,),
                             time_scope=time_scope,
                             granularity="month",
                         ),
@@ -213,7 +224,12 @@ class ControlledDataQueryService:
             grant=grant,
         )
         require_query_definition(request, self._rule_access(authorization_context, request.rule_id))
-        return SalesDataQueryResponseV1(
+        response_type = (
+            LogisticsDataQueryResponseV1
+            if isinstance(request, LogisticsDataQueryRequestV1)
+            else SalesDataQueryResponseV1
+        )
+        return response_type(
             request_id=request_id,
             trace_id=request_id,
             rule_id=request.rule_id,

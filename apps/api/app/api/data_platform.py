@@ -1,5 +1,8 @@
 """Session-authenticated data queries and canonical per-rule administration."""
 
+import logging
+import re
+import traceback
 from uuid import uuid4
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -17,7 +20,12 @@ from app.core.flags import require_flag
 from app.domain.identity.models import IdentityPrincipal
 from app.domain.knowledge_base.access_grants import KnowledgeBaseGovernanceError
 from app.domain.query_routing.scope_registry_provider import ScopeRegistryContext
-from app.schemas.data_platform import SalesDataQueryRequestV1, SalesDataQueryResponseV1
+from app.schemas.data_platform import (
+    SalesDataQueryRequestV1,
+    SalesDataQueryResponseV1,
+    LogisticsDataQueryRequestV1,
+    LogisticsDataQueryResponseV1,
+)
 from app.schemas.data_query_rules import (
     DataQueryRuleGrantResponse,
     DataQueryRuleResponse,
@@ -27,6 +35,7 @@ from app.schemas.data_query_rules import (
 from app.schemas.knowledge_base_access import UpdateQueryGrantStatusRequest
 
 router = APIRouter(tags=["data-platform"])
+logger = logging.getLogger(__name__)
 query_enabled = require_flag("controlled_data_api_v1")
 rules_enabled = require_flag("data_query_rule_access_v1")
 query_actor = require_session_capability("business.analytics.execute")
@@ -79,6 +88,25 @@ async def sales_query(
     container: Container = Depends(get_container),
     identities: IdentityService = Depends(get_identity_service),
 ):
+    return await _query(request, actor, principal, container, identities)
+
+
+@router.post(
+    "/api/data/logistics/query",
+    response_model=LogisticsDataQueryResponseV1,
+    dependencies=[Depends(query_enabled), Depends(require_flag("controlled_logistics_data_v1"))],
+)
+async def logistics_query(
+    request: LogisticsDataQueryRequestV1,
+    actor: AuthorizationContext = Depends(query_actor),
+    principal: IdentityPrincipal = Depends(require_authenticated),
+    container: Container = Depends(get_container),
+    identities: IdentityService = Depends(get_identity_service),
+):
+    return await _query(request, actor, principal, container, identities)
+
+
+async def _query(request, actor, principal, container, identities):
     service = getattr(container, "controlled_data_query_service", None)
     audit = getattr(container, "data_query_audit", None)
     if service is None or audit is None:
@@ -128,6 +156,15 @@ async def sales_query(
     except HTTPException:
         raise
     except Exception as exc:
+        # Keep SQL, credentials and result rows out of diagnostic logs.
+        logger.warning(
+            "Controlled data query failed: rule=%s request_id=%s type=%s code=%s locations=%s outcomes=%s",
+            request.rule_id, request_id, type(exc).__name__, getattr(exc, "code", None),
+            [(frame.name, frame.lineno) for frame in traceback.extract_tb(exc.__traceback__)],
+            [note for note in getattr(exc, "__notes__", ()) if re.fullmatch(
+                r"internal_(?:state|execution)=[A-Za-z0-9_.:/,;=-]{1,1024}", note
+            )],
+        )
         raise _error(exc) from None
     finally:
         try:

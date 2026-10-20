@@ -445,6 +445,9 @@ def _validate_blocks_against_plan(
         | {item.message for item in analysis_output.limitations}
         | set(_CONTROLLED_NARRATIVE_TEMPLATES)
     )
+    from app.domain.agent_run.analytics_explanation import output_narrative
+
+    monthly_narrative = output_narrative(analysis_output)
     for block, section in zip(blocks, plan.sections, strict=True):
         if (
             block.block_id != section.section_id
@@ -458,7 +461,19 @@ def _validate_blocks_against_plan(
         if not set(block.citation_ids) <= set(plan.citation_ids):
             raise ValueError("Answer View block selects Citation outside Delivery plan")
         if isinstance(block, SummaryBlockV1):
-            _validate_narrative(block.body, approved_narrative)
+            if monthly_narrative is not None and block.body == monthly_narrative:
+                expected_calculations = tuple(item.calculation_id for item in snapshot.calculations)
+                expected_evidence = tuple(dict.fromkeys(
+                    key for item in snapshot.calculations for key in item.input_evidence_ids
+                ))
+                if (
+                    block.binding.calculation_ids != expected_calculations
+                    or block.binding.evidence_ids != expected_evidence
+                    or block.citation_ids != _citation_ids_for_evidence(expected_evidence, citation_by_evidence)
+                ):
+                    raise ValueError("monthly narrative must preserve calculation and evidence bindings")
+            else:
+                _validate_narrative(block.body, approved_narrative)
         elif isinstance(block, KeyFindingsBlockV1):
             for item in block.items:
                 _assert_subset((item.claim_id,), inventory.claim_ids, "Claim")

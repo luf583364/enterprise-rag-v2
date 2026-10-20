@@ -35,6 +35,9 @@ const option = computed<EChartsCoreOption>(() => {
     };
   }
   return {
+    tooltip: { trigger: "axis" },
+    legend: { data: chart.series.map(series => businessDisplayLabel(series.label, "受治理指标")), bottom: 0 },
+    grid: { left: 80, right: 24, top: 24, bottom: 60, containLabel: true },
     xAxis: { type: "category", data: chart.categories },
     yAxis: { type: "value" },
     series: chart.series.map((series) => ({
@@ -59,7 +62,6 @@ const option = computed<EChartsCoreOption>(() => {
     <p :id="`${block.block_id}-summary`" class="accessible-summary">
       {{ chartBlock.accessible_summary }}
     </p>
-    <p class="chart-note">同一结果中的数据表提供完整可访问数据。</p>
   </section>
 </template>
 

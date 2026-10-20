@@ -16,7 +16,9 @@ from app.tests.test_route_clarification_diagnostics import _runtime
 from app.tests.test_multi_goal_slot_continuation import _reply
 
 
-def proposal(query, goal="business.order.lookup", *, output="list", reason=None):
+def proposal(query, goal="business.order.lookup", *, output=None, reason=None):
+    if output is None:
+        output = "answer" if goal == "conversation.social_reply" else "list"
     item = dict(goal_type=goal, span=dict(start=0, end=len(query)), output_intent=output)
     if reason:
         item["unmapped_reason"] = reason
@@ -277,6 +279,7 @@ def test_compact_candidate_preserves_source_and_derives_only_known_mappings(goal
     assert item.candidate_id == "g1" and item.ordinal == 1
     assert result.intent_families and result.confidence == 0.95
     assert item.requirement_span.text_sha256
+    assert item.output_intent == ("answer" if goal == "conversation.social_reply" else "list")
 
 
 def test_unavailable_or_cancelled_requirement_is_not_downgraded_to_knowledge():

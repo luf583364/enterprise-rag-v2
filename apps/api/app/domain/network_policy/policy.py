@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+from hashlib import sha256
 from datetime import datetime
 from typing import TYPE_CHECKING
 
@@ -99,6 +100,19 @@ def authorize_egress(
     source_map = {(item.source.kind, item.source.source_id): item for item in facts.sources}
     if len(source_map) != len(facts.sources):
         return decision("egress_source_denied")
+    permit = call.analytics_summary
+    summary_sources = tuple(item for item in call.input_sources if item.kind == "analytics_summary")
+    if permit is not None or summary_sources:
+        if (
+            permit is None or summary_sources != (permit.summary.source,)
+            or permit.context != context or permit.binding != binding
+            or binding.purpose != "answer" or context.answer_method != "cloud"
+            or permit.summary.authorized_until <= now
+            or permit.summary.prompt_hash != sha256(call.input_text.get_secret_value().encode()).hexdigest()
+            or source_map.get((permit.summary.source.kind, permit.summary.source.source_id)) is None
+            or source_map[(permit.summary.source.kind, permit.summary.source.source_id)].parents
+        ):
+            return decision("egress_source_denied")
     visited, visiting = set(), set()
     ordered = []
     stack = [(source, False) for source in reversed(call.input_sources)]
@@ -173,6 +187,11 @@ def authorize_egress(
         for source in ordered:
             if source.kind == "database_record":
                 return decision("egress_source_denied")
+            if source.kind == "analytics_summary":
+                # This request-bound declassification never authorizes its raw database parents.
+                if permit is None or source != permit.summary.source:
+                    return decision("egress_source_denied")
+                continue
             if source.kind == "public_web":
                 continue
             if source.kind == "attachment" and source_map[(source.kind, source.source_id)].parents:

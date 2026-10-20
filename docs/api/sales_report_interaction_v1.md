@@ -10,7 +10,11 @@
 
 `AnalyticsReportWindowV2` 绑定精确 PlanV2 引用。Execution 输入继续使用既有 `GovernedAnalyticsExecutionInputV2`，显式区分 V1/V2 sidecar，参数、窗口、SQL fingerprint、来源和授权闭包原样验证。JSON 读回区分 date 与 datetime；固定偏移只能在与声明 IANA 时区一致时规范化，错偏移拒绝。
 
+网络入口的 `query-envelope.v3` 按[标准报表兼容修补](../decisions/2026-10-20-standard-report-network-v3-compatibility-proposal.md)原样绑定标准 sidecar 及各执行节点，包括完整 network context 的 hash。随后[普通分析兼容修复](../decisions/2026-10-20-inline-analytics-network-v3-compatibility.md)将同一 Execution 输入的 V3 接收扩展到 inline，并补齐精确 codec 和当前 StateV4；标准报告的窗口/参数/授权闭包校验保持不变。旧 V1 和 structured 输入不变，未知版本、QueryEnvelope V2 与 RoutePlan V2 执行输入仍拒绝。ad-hoc 的 V2 授权链不扩大。无新增字段、SSE 事件、配置开关或外发许可。
+
 新 profile 复用现有三指标查询，主期与比较聚合各最多三个工具调用，趋势仅对销售额按真实日/月窗口查询。受原 64 节点预算约束；超过数据档案主期覆盖则明确不可用，不截取或换来源。比较超覆盖可只保留主期；不补造增长。
+
+标准报表默认 `AnalysisBudget.max_claims` 与既有 `MAX_EXECUTION_CALLS=64` 对齐：工具要求标准窗口恰好一行，Evidence 要求每节点恰好一个 observation，因此每指标事实数不超过完整 DAG 节点数。原默认 24 无法容纳完整月报的 30/31 个日趋势加主期、比较期（32/33 条）。仅调整标准报表默认运行预算，调用方显式预算优先；2048 token、5000ms、128 比较单元格及完整事实核验保持不变。超限仍明确拒绝，不裁剪事实伪装完整，也不改变普通 inline 预算或冻结评测。
 
 Evidence/Analysis 复用既有 envelope、充分性和版本化核验结果。仅明确的工具超时/执行不可用允许可选项降级；取消、策略、授权、hash、引用失败和未知错误不降为成功。币种及跨连接同一读取时点缺乏证明时保留明确限制。
 

@@ -1,6 +1,6 @@
 # ReportRequestPlan v1
 
-状态：已定义 Query Routing 相邻 sidecar 合同；尚未接入 RoutePlan、ScopeGrant、Execution 或流量路径。
+状态：已接入受管标准报表路径；网络 V3 标准引用兼容见[已批准修补](../decisions/2026-10-20-standard-report-network-v3-compatibility-proposal.md)，运行验收单独记录。
 
 ## 目的
 
@@ -32,11 +32,11 @@ ReportRequestPlanV1
   request = StandardReportRequestV1 | AdHocReportRequestV1
 ```
 
-`query_envelope_ref` 必须指向 `query-envelope.v1` 或 additive `query-envelope.v2`，其 `artifact_id` 必须等于 `request_id`，revision 必须为 `1`。`route_plan_ref` 必须指向 `route-plan.v1` 或 additive `route-plan.v2`，并携带精确的 RoutePlan ID、revision 和 canonical hash。
+标准请求的 `query_envelope_ref` 必须指向 `query-envelope.v1/v2/v3`，其 `artifact_id` 必须等于 `request_id`，revision 必须为 `1`。V3 保留包含 network context 的完整 canonical hash，不降版或删除网络绑定。`route_plan_ref` 必须指向 `route-plan.v1` 或 additive `route-plan.v2`，并携带精确的 RoutePlan ID、revision 和 canonical hash；下游消费者仍执行各自更窄的版本限制。
 
 `report_goal_id` 必须解析到该 RoutePlan 中唯一的 `delivery.report_request` Goal。sidecar 不复制 Goal 内容；构建器和消费者必须通过绑定的 RoutePlan hash 核验 Goal。
 
-`request_id` 与 `trace_id` 分别冻结，不由 sidecar 推断。当前 QueryEnvelope V1/V2 compatibility 规则要求二者相等，因此 sidecar 同样 fail closed；未来若上游显式发布新的身份合同，sidecar 也必须显式版本化，不能静默放宽。
+`request_id` 与 `trace_id` 分别冻结，不由 sidecar 推断。当前 QueryEnvelope V1/V2/V3 compatibility 规则要求二者相等，因此 sidecar 同样 fail closed；未来若上游显式发布新的身份合同，sidecar 也必须显式版本化，不能静默放宽。
 
 ## 标准报表判别支路
 
@@ -69,7 +69,7 @@ AdHocReportRequestV1
 
 临时报表只接受一个精确的 AnalysisOutput artifact ref。字段名中的 `authorized` 不创建授权：该 ref 必须已经由同一请求的 additive ScopeGrant 合同批准，并在进入 Delivery 前解析和验证其完整 Analysis、VerifiedAnalysisSnapshot、Citation、Directive、Request 与 Scope 闭包。
 
-因此 ad-hoc sidecar 的 `query_envelope_ref` 与 `route_plan_ref` 必须分别是 additive V2；V1 引用没有历史 AnalysisOutput 授权位，必须拒绝。
+因此 ad-hoc sidecar 的 `query_envelope_ref` 与 `route_plan_ref` 必须分别是 additive V2；V1 引用没有历史 AnalysisOutput 授权位，必须拒绝。本次标准报表兼容不批准 ad-hoc V3，仍拒绝该组合。
 
 sidecar 不携带 ScopeGrant 副本，也不能把客户端提交或猜测的 artifact ID 提升为授权引用。
 

@@ -44,6 +44,7 @@ export interface ReportRequestPlanV2 {
   revision: number;
   request_id: string;
   trace_id: string;
+  /** Standard reports retain the exact V1/V2/V3 reference, including the network-bound hash. */
   query_envelope_ref: VersionedArtifactRefV1;
   route_plan_ref: VersionedArtifactRefV1;
   report_goal_id: string;

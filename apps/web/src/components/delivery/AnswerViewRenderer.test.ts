@@ -412,7 +412,7 @@ describe("AnswerViewRenderer", () => {
     expect(error).toContain("受控失败");
     expect(error).toContain('role="alert"');
     expect(partial).toContain("部分交付");
-    expect(partial).toContain("当前结果只覆盖已验证证据");
+    expect(partial).toContain("结果已生成；使用时请留意下方的数据范围与限制");
   });
 
   it("renders refused and unknown blocks without breaking the view", async () => {
@@ -621,7 +621,7 @@ describe("AnswerViewRenderer", () => {
     expect(html).toContain("14204779443.75");
     expect(html).not.toContain("is-document");
     expect(html).toContain("1418332346");
-    expect(html.match(/1890916\.125 tonne/g)).toHaveLength(1);
+    expect(html.match(/1890916\.125 吨/g)).toHaveLength(1);
     expect(html).toContain("金额单位尚未确认。");
     expect(html).toContain("销售订单数据");
     expect(html).not.toContain("SOURCE_CURRENCY_UNCONFIRMED");

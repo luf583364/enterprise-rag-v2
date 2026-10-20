@@ -5,6 +5,21 @@ import { freezeAnalysisReport, requestAnalysisDetails, runBusinessTurn } from ".
 type FetchMock = Mock<[input: RequestInfo | URL, init?: RequestInit], Promise<Response>>;
 
 describe("unified dialogue api", () => {
+  it("preserves a silent-stream timeout without automatically resending", async () => {
+    vi.useFakeTimers();
+    const response = new Response(new ReadableStream(), { headers: { "Content-Type": "text/event-stream" } });
+    const fetchMock = mockFetch(() => response);
+    vi.stubGlobal("fetch", fetchMock);
+    try {
+      const pending = runBusinessTurn(turn("查看年度汇总"));
+      await vi.advanceTimersByTimeAsync(90_000);
+      const result = await pending;
+      expect(result.status).toBe("failed");
+      expect(result.diagnostics.error_code).toBe("stream_timeout");
+      expect(result.text).toContain("结果尚未确认");
+      expect(fetchMock).toHaveBeenCalledOnce();
+    } finally { vi.useRealTimers(); }
+  });
   it.each(['authorization', 'execution'])("preserves a typed %s refusal when an error frame follows", async terminal_stage => {
     vi.stubGlobal('fetch', mockFetch(() => sseResponse([
       event('start', start('refusal')),

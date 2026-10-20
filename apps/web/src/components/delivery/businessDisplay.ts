@@ -1,4 +1,6 @@
 const businessLabels: Record<string, string> = {
+  "delivery.limitations": "数据范围与限制",
+  "delivery.citations": "数据来源",
   "delivery.period_sum_metrics": "期间指标",
   category: "类别",
   requirement: "要求",
@@ -32,4 +34,14 @@ export function businessDisplayLabel(value: string | null | undefined, fallback:
   if (approved) return approved;
   const namespace = normalized.match(/^(metric|dimension|analysis)\./)?.[1];
   return namespace ? safeFallbacks[namespace] : normalized;
+}
+
+export function businessDisplayValue(value: string, metricId: string): string {
+  if (/^[-+]?\d+(?:\.\d+)? CNY$/.test(value)) {
+    const [integer, fraction] = value.slice(0, -4).split(".");
+    return `${integer.replace(/\B(?=(\d{3})+(?!\d))/g, ",")}${fraction === undefined ? "" : `.${fraction}`} 元`;
+  }
+  if (metricId === "shipment_count") return value.replace(/^([-+]?\d[\d,]*(?:\.\d+)?) count$/, "$1 票");
+  if (metricId === "delivery_quantity_total") return value.replace(/^([-+]?\d[\d,]*(?:\.\d+)?) tonne$/, "$1 吨");
+  return value;
 }

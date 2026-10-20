@@ -80,7 +80,9 @@ from app.domain.query_routing.analysis_directive_v2 import (
 from app.domain.query_routing.hashing import canonical_sha256
 from app.domain.query_routing.query_envelope import (
     QUERY_ENVELOPE_SCHEMA_VERSION,
+    QUERY_ENVELOPE_V3_SCHEMA_VERSION,
     QueryEnvelope,
+    QueryEnvelopeV3,
     StructuredDataQueryEnvelopeV1,
 )
 from app.domain.query_routing.route_plan import (
@@ -137,6 +139,15 @@ def governed_analytics_artifact_codecs() -> tuple[VersionedModelArtifactCodec, .
     """Return the single fixed registry for governed analytics artifacts."""
 
     return (
+        VersionedModelArtifactCodec(
+            artifact_kind=QUERY_ENVELOPE_V3_SCHEMA_VERSION,
+            artifact_schema_version=QUERY_ENVELOPE_V3_SCHEMA_VERSION,
+            model_type=QueryEnvelopeV3,
+            ref_type=VersionedArtifactRefV1,
+            ref_builder=_query_envelope_ref,
+            producer_stages=_EXECUTION_ONLY,
+            consumer_stages=_EXECUTION_ONLY,
+        ),
         VersionedModelArtifactCodec(
             artifact_kind="structured-data-query-envelope.v1",
             artifact_schema_version="structured-data-query-envelope.v1",

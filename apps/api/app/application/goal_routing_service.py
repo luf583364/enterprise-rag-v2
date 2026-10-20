@@ -333,15 +333,18 @@ class GoalRoutingService:
         self._historical_analysis_authorizer = historical_analysis_authorizer
         self._data_query_rule_guard = None
         self._single_lf_projection_enabled = False
+        self._logistics_projection_enabled = False
 
     def attach_data_query_rule_guard(
         self,
         guard: Callable[[QueryEnvelope, tuple[str, ...]], None],
         *,
         enable_single_lf_projection: bool = False,
+        enable_logistics_projection: bool = False,
     ) -> None:
         self._data_query_rule_guard = guard
         self._single_lf_projection_enabled = enable_single_lf_projection
+        self._logistics_projection_enabled = enable_logistics_projection
 
     def _registry_for_envelope(self, envelope: QueryEnvelope) -> AgentRunRegistry:
         context = ScopeRegistryContext(
@@ -455,13 +458,14 @@ class GoalRoutingService:
                     reference_date=projection_date,
                     compact_date_ranges=self._compact_date_range_enabled,
                     relative_time=self._relative_time_enabled,
+                    include_logistics=self._logistics_projection_enabled,
                 )
             except _RequestTimezoneUnavailable:
                 lf_candidate = None
             if lf_candidate is not None:
                 _record_candidate(lineage, candidate)
                 candidate = lf_candidate
-                lf_subject_ref = "sales_order"
+                lf_subject_ref = select_lf_metric_intent(packet.effective_query).subject_ref
                 fallback_reason = ("LF_SINGLE_GOAL_V2_VERIFIED",)
         if isinstance(candidate, UnderstandingCandidateV2):
             if self._multi_goal_route_entry_enabled:
@@ -774,7 +778,7 @@ class GoalRoutingService:
 
         if (
             self._data_query_rule_guard is not None
-            and lf_subject_ref == "sales_order"
+            and lf_subject_ref in {"sales_order", "logistics_shipment"}
             and "business.descriptive_analysis" in goal_types
             and not has_historical_analysis_ref(envelope)
         ):
@@ -797,11 +801,7 @@ class GoalRoutingService:
             rule_ids = (
                 P0_SALES_DEFAULT_METRIC_IDS
                 if sales_report
-                else (
-                    (metric.metric_id,)
-                    if metric is not None and metric.subject_ref == "sales_order"
-                    else ()
-                )
+                else ((metric.metric_id,) if metric is not None else ())
             )
             if rule_ids:
                 try:
@@ -2205,8 +2205,9 @@ def _single_lf_sales_v2_candidate(
     reference_date: date,
     compact_date_ranges: bool = False,
     relative_time: bool = False,
+    include_logistics: bool = False,
 ) -> UnderstandingCandidate | None:
-    """Project only a complete, plain LF sales metric into its existing native path."""
+    """Project only a complete, approved LF metric into its existing native path."""
     if (
         candidate.workspace_candidate != "business"
         or len(candidate.goal_candidates) != 1
@@ -2243,7 +2244,7 @@ def _single_lf_sales_v2_candidate(
         metric = select_lf_metric_intent(query)
     except LfAnalyticsRequestRejected:
         return None
-    if metric is None or metric.subject_ref != "sales_order":
+    if metric is None or (metric.subject_ref != "sales_order" and not include_logistics):
         return None
     time_values = tuple(
         filter(

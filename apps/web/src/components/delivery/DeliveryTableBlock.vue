@@ -2,7 +2,7 @@
 import { computed } from "vue";
 
 import DynamicResultTable from "@/components/DynamicResultTable.vue";
-import { businessDisplayLabel } from "./businessDisplay";
+import { businessDisplayLabel, businessDisplayValue } from "./businessDisplay";
 import type { AnswerBlockV1, DataTableBlockV1, DataTableCellV1 } from "@shared/answer-view-model";
 
 const props = defineProps<{ block: AnswerBlockV1; documentMode?: boolean; findingStart?: number }>();
@@ -28,7 +28,7 @@ function displayCell(cell?: DataTableCellV1): string {
   if (cell.status === "masked") return "已脱敏";
   const value = cell.formatted_value ?? cell.value;
   const suffix = cell.status === "conflicted" ? "（存在冲突）" : "";
-  return `${value === null || value === "" ? "—" : String(value)}${suffix}`;
+  return `${value === null || value === "" ? "—" : businessDisplayValue(String(value), cell.column_id)}${suffix}`;
 }
 </script>
 

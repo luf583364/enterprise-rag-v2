@@ -11,6 +11,14 @@ const reasons: Record<string, { title: string; hint: string }> = {
     title: "回答传输中断了",
     hint: "已收到的内容已保留。请检查连接后重新发送；若仍失败，可打开处理详情定位原因。",
   },
+  stream_timeout: {
+    title: "连接长时间没有返回新数据",
+    hint: "已停止等待，本次结果尚未确认。请先查看处理详情或报告中心的任务状态，避免重复执行。",
+  },
+  GOVERNED_ANALYTICS_CONTRACT_INVALID: {
+    title: "业务分析接口校验未通过",
+    hint: "请求或数据的接口一致性校验失败，本次未生成结果。请联系管理员核对接口版本与授权绑定；重复发送相同问题不能修复此问题。",
+  },
   RETRIEVAL_TIMEOUT: {
     title: "这次查找资料超时了",
     hint: "尚未取得完整资料。可以稍后重试，或缩小资料范围后再查。",

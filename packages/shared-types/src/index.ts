@@ -20,3 +20,10 @@ export * from "./modelAccess";
 export * from "./networkPolicy";
 export * from "./networkGrantSelection";
 export * from "./dataPlatform";
+export * from "./foreignTrade";
+export type {
+  AnalyticsExplanationV1,
+  ExplanationParagraphV1,
+  ExplanationCandidateV1,
+  ExplanationVerdictV1,
+} from './analyticsExplanation'

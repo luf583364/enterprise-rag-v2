@@ -3419,3 +3419,31 @@
 - 开关关闭只隐藏和拒绝新操作，不得重新激活历史归档或墓碑；含生命周期事实的数据库拒绝有损降级，真实使用后采用关闭入口和前向修复。
 - 0055→0056 演练、备份、实际迁移及 61 项聚焦/115 项相邻后端验证通过；真实管理员写操作与 Owner 理解验收仍待完成。
 - **可复用结论：可删除的管理对象仍需要不可复用身份；“不再授权”与“历史关系已清理”是两个独立条件。**
+
+## 2026-10-20｜标准报表兼容要保留原 QueryEnvelope 身份
+
+- 真实网络入口已产生 QueryEnvelope V3，而标准报告 sidecar/执行输入白名单仍拒绝；Owner 批准仅为标准 sidecar 和存在 report-window 的输入恢复 V3 兼容。
+- 原 schema、ID、revision、canonical hash 和 network context 必须完整传递；不能重标 V1、裁掉网络绑定或制造替身通过校验。ad-hoc V3、无 report-window 的 V3 和错误身份/hash 继续拒绝。
+- 标准金额复用已有 `lf_governed_metric_by_id`，避免通用选择器回落到旧 v1/UNCONFIRMED。日粒度事实超过 24 时，默认 claims 预算对齐既有执行上限 64；显式小预算仍 fail closed。
+- 98 项完整合成链路通过；真实探针首次发送前失败，第二次发送 1 次但 execution 拒绝、任务 failed，因此只确认技术修复，不确认真实月报验收。原因码为 GOVERNED_LF_ANALYTICS_PRIMARY_FAILED / GOVERNED_SALES_LEGACY_FALLBACK_BLOCKED，深层根因待确认。
+- 核心入口：`request_plan_v1.py`、`governed_analytics_execution_input_v2.py`、`governed_standard_report_coordinator.py` 及 10 月 20 日 V3 兼容 ADR。
+- 可复用方法：按入口实际版本 → 下游接收集合 → 原引用完整性 → 限定负例 → 真实业务请求逐层核对；每批证据绑定快照，后续代码变化不继承原完整 Gate。
+- 待理解点：负责人尚未确认可独立解释身份绑定与受限兼容；下一步用同一个 V3 引用追踪 resolver、sidecar、编译和 coordinator。
+
+## 2026-10-20｜SSE 协议终态与 HTTP 连接结束应分别处理
+
+- 有效 done 表示协议完成，前端可取消 reader 并结束等待；HTTP EOF 可能迟到，不能用它作为唯一完成信号。failed/refused/error 同样应及时结束 UI 气泡流式状态。
+- 90 秒网络静默计时只约束无数据读取，收到数据重置；它不替代后端任务预算，不应自动重试或扩大授权。
+- 发送和停止共享一个按钮时，停止事件阻止 form 默认提交；草稿与待发送队列继续按原状态机保存。
+- 输入/输出链：`api/chat.ts::streamChat` → `stores/dialogue.ts` → `MessageBubble.vue` / `DialogueComposer.vue`；共享调用方和生命周期测试覆盖终态。
+- 前端 147 files / 1140 tests、构建、真实 Vue 组件合成状态浏览器验证通过；没有真实模型/业务调用，尚不证明慢模型长期体验。
+- 可复用结论：协议状态、连接状态和 UI 状态需要明确对应；检查收到的终态、读取循环退出及页面状态，而非只观察 HTTP 200。
+
+## 2026-10-20｜离线观察快照具有独立的可信边界
+
+- Owner 明确批准外贸管理员离线研究入口；`foreign-trade-snapshot.v1` 是版本化离线观察产物，不是 AnalysisOutputEnvelopeV2，不能直接作为聊天或正式报告的 Verified Analysis。
+- 数据链：外部数据根的原始来源 → `scripts/foreign_trade/` 离线处理 → 摘要/路径/schema/计数校验的只读适配 → 正式管理员授权与审计 → 看板。前端只展示已有值，不在线扫描或补算指标。
+- 来源 `date` 仅称来源记录日期，候选身份不等于终端客户，记录数不等于订单/独立提单，缺失月份不补零；吨数、金额、市场份额和增长率没有获准语义。
+- 首版开关 `FF_V2_FOREIGN_TRADE_DASHBOARD_V1` 本地 true、typed/example false；关闭并重启停止交付，历史产物保留。来源或权限错误明确拒绝，不降级到原始数据。
+- 依据为 10 月 20 日外贸 ADR 的明确授权及实施边界；代码仍在开发，当前快照 Gate 和业务抽查未确认。后续 Agent/部门/在线查询要走正式来源及主链合同。
+- 可复用结论：访问者具备管理员权限，不会自动提升产物的事实验证等级；展示用途、证据等级与数据授权必须分别声明。

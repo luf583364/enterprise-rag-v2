@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { CLIENT_STREAM_STOPPED, messageRecovery } from "./messageRecovery";
 
 describe("published outcome recovery guidance", () => {
-  it.each([CLIENT_STREAM_STOPPED, "stream_incomplete", "RETRIEVAL_TIMEOUT",
+  it.each([CLIENT_STREAM_STOPPED, "stream_incomplete", "stream_timeout", "RETRIEVAL_TIMEOUT",
     "RETRIEVAL_BACKEND_UNAVAILABLE", "SEMANTIC_REPLY_UNAVAILABLE", "QUERY_HISTORY_SELECTION_UNAVAILABLE"])(
     "provides an outcome-specific next step for %s without inferring a business condition", code => {
       const result = messageRecovery("failed", [code]);
@@ -13,6 +13,7 @@ describe("published outcome recovery guidance", () => {
     },
   );
   it.each([
+    ["GOVERNED_ANALYTICS_CONTRACT_INVALID", "业务分析接口校验未通过", "重复发送相同问题不能修复此问题"],
     ["RECORD_ORDER_DATE_FIELD_MISSING", "资料缺少订单/销售日期", "交期和文件名日期不能代替"],
     ["RECORD_ORDER_DATE_FIELD_AMBIGUOUS", "资料的业务日期口径不明确", "确认"],
     ["RECORD_ORDER_DATE_VALUE_INVALID", "资料中的业务日期无法使用", "缺失或无法解析"],

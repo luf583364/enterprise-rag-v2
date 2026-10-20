@@ -7,12 +7,13 @@ from threading import Lock
 
 from pydantic import Field, ValidationError
 
-from app.application.model_evidence_scope import current_model_evidence
+from app.application.model_evidence_scope import current_model_evidence, ModelEvidence
+from app.application.analytics_summary_scope import current_analytics_summary
+from app.domain.agent_run.evidence_v2 import GovernedEvidenceBundleV2
 from app.application.model_request_runtime import ModelCallSources
 from app.application.network_policy_service import NetworkPolicyError
 from app.application.network_source_service import NetworkSourceService
 from app.application.server_memory_service import PreparedServerMemory
-from app.domain.agent_run.evidence import GovernedEvidenceBundle
 from app.domain.context.session_store import StoredConversationMessage
 from app.domain.context.query_plan import HistorySelectionUnavailable, QueryPlan
 from app.domain.context.temporary_attachment_scope import TemporaryAttachmentManifestBindingV1
@@ -69,6 +70,8 @@ class ChatModelSources:
         *,
         require_owned: Callable[[], None],
         attachments: tuple[TemporaryAttachmentManifestBindingV1, ...] = (),
+        query_envelope_hash: str | None = None,
+        summary_egress_enabled: bool = False,
     ):
         if prepared.mode != "primary" or prepared.user_message is None:
             raise NetworkPolicyError("network_context_required", 409)
@@ -87,8 +90,11 @@ class ChatModelSources:
         self._current_query = prepared.request.message
         self.query_plan_override: QueryPlan | None = None
         self._attachment_bindings = attachments
+        self._query_envelope_hash = query_envelope_hash
+        self._summary_egress_enabled = summary_egress_enabled
         self._lock = Lock()
         saved_by_message = {}
+        excluded_summaries = set()
         history_start = 0
         for index, message in enumerate(prepared.history_messages):
             if message.role != "assistant":
@@ -117,9 +123,14 @@ class ChatModelSources:
                 history_start = index + 1
                 continue
             saved_by_message[message.message_id] = saved
+            if any(item.kind == "analytics_summary" for item in saved.sources.input_sources):
+                excluded_summaries.add(message.message_id)
         # An explicit file analysis is self-contained. Reusing prior chat turns
         # here can add unrelated old-file provenance to the new model call.
-        history = () if attachments else prepared.history_messages[history_start:]
+        history = () if attachments else tuple(
+            message for message in prepared.history_messages[history_start:]
+            if message.message_id not in excluded_summaries
+        )
         self.safe_history = [ChatTurn(role=item.role, content=item.content) for item in history]
         messages = (*history, prepared.user_message)
         roots, facts, inherited = [], [], []
@@ -207,15 +218,31 @@ class ChatModelSources:
         return self.safe_history
 
     def _evidence(
-        self, pack: EvidencePack | None, bundle: GovernedEvidenceBundle | None
+        self, pack: EvidencePack | None, bundle: ModelEvidence | None
     ) -> ModelCallSources:
         roots, facts, lineages, bindings = [], [], [], []
+        runtime = (
+            bundle.runtime_lineage_ref if isinstance(bundle, GovernedEvidenceBundleV2)
+            else bundle.runtime_ref if bundle is not None else None
+        )
+        if isinstance(bundle, GovernedEvidenceBundleV2):
+            GovernedEvidenceBundleV2.model_validate(bundle.model_dump())
+            # V2 has scoped profile/binding refs, not the V1 global version fields.
+            # Bind it to the exact ingress whose network versions were checked.
+            if (
+                self._query_envelope_hash is None
+                or bundle.request_ref.query_envelope_hash != self._query_envelope_hash
+                or bundle.scope_grant_ref.authorization_revision != self.context.authorization_revision
+            ):
+                raise NetworkPolicyError("network_context_changed", 409)
         if bundle is not None and (
             bundle.request_ref.request_id != self.context.request_id
             or bundle.request_ref.actor_id != self.context.actor_id
-            or bundle.runtime_ref.release_id != self.context.release_id
-            or bundle.runtime_ref.runtime_data_profile_version != self.context.data_profile_version
-            or bundle.runtime_ref.source_binding_version != self.context.source_binding_version
+            or runtime.release_id != self.context.release_id
+            or not isinstance(bundle, GovernedEvidenceBundleV2) and (
+                runtime.runtime_data_profile_version != self.context.data_profile_version
+                or runtime.source_binding_version != self.context.source_binding_version
+            )
         ):
             raise NetworkPolicyError("network_context_changed", 409)
         if pack is not None:
@@ -247,11 +274,11 @@ class ChatModelSources:
                     raise NetworkPolicyError("source_lineage_unresolved")
                 bindings.append(binding)
                 roots.append(self.sources.attachment_source(binding))
-            elif content.content_kind in {"business_record", "metric_observation"}:
+            elif content.content_kind in {"business_record", "metric_observation", "analytics_observation"}:
                 source = SourceVersionRefV1(
                     kind="database_record",
                     source_id=item.evidence_id,
-                    version=bundle.runtime_ref.release_id,
+                    version=runtime.release_id,
                     content_hash=sha256(content.model_dump_json().encode()).hexdigest(),
                 )
                 roots.append(source)
@@ -279,14 +306,42 @@ class ChatModelSources:
             ),
         )
 
-    def observe_bundle(self, bundle: GovernedEvidenceBundle) -> None:
+    def observe_bundle(self, bundle: ModelEvidence) -> None:
         selected = self._evidence(None, bundle)
         with self._lock:
             self.observed = _merge(self.observed, selected)
 
     def for_model(self, purpose: str, evidence: EvidencePack | None) -> ModelCallSources:
         self.require_owned()
+        scoped = current_analytics_summary()
+        if scoped is not None and self.context.answer_method == "cloud":
+            snapshot, summary = scoped.snapshot, scoped.summary
+            if (
+                not self._summary_egress_enabled or purpose != "answer" or evidence is not None
+                or snapshot.request_ref.request_id != self.context.request_id
+                or snapshot.request_ref.actor_id != self.context.actor_id
+                or snapshot.runtime_lineage_ref.release_id != self.context.release_id
+                or summary.query_envelope_hash != self._query_envelope_hash
+                or snapshot.scope_grant_ref.authorization_revision != self.context.authorization_revision
+            ):
+                raise NetworkPolicyError("egress_source_denied")
+            selected = ModelCallSources(
+                input_sources=(self.user_source, summary.source),
+                conversation_sources=(
+                    *(fact for fact in self.base.conversation_sources if fact.source == self.user_source),
+                    SourceAuthorizationV1(
+                        source=summary.source, in_request_scope=True,
+                        currently_readable=True, lineage_resolved=True,
+                    ),
+                ),
+                analytics_summaries=(summary,),
+            )
+            with self._lock:
+                self.observed = _merge(self.observed, selected)
+            return selected
         bundle = current_model_evidence()
+        if scoped is not None:
+            bundle = scoped.snapshot.analysis_input.evidence
         if purpose in {"knowledge_base_rerank", "knowledge_base_profile"}:
             raise NetworkPolicyError("source_lineage_unresolved")
         selected = self._evidence(evidence, bundle)

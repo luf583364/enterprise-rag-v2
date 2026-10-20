@@ -37,25 +37,33 @@ RULES = tuple(
 )
 
 
-def stack():
+def stack(*, logistics=False):
     sessions, identities, (admin, user, other), *_ = _stack()
-    ids = tuple(rule.rule_id for rule in RULES)
+    rules = RULES
+    sources = ("sales_db",)
+    if logistics:
+        from app.application.data_platform_runtime import published_logistics_query_rules
+        from app.domain.db.catalog import LF_LOGISTICS_SOURCE_ID
+
+        rules += published_logistics_query_rules()
+        sources += (LF_LOGISTICS_SOURCE_ID,)
+    ids = tuple(rule.rule_id for rule in rules)
     grants = SqliteKnowledgeBaseGovernanceStore(
         sessions,
         canonical_organization_id="org",
-        database_source_ids=("sales_db",),
+        database_source_ids=sources,
         data_query_rule_ids=ids,
     )
     resolver = SqliteResourceAuthorizationStore(
         sessions,
         canonical_organization_id="org",
-        database_source_ids=("sales_db",),
+        database_source_ids=sources,
         enterprise_resource_authorization_enabled=True,
         data_query_rule_ids=ids,
     )
     store = SqliteDataQueryRuleStore(sessions)
     service = DataQueryRuleService(
-        store, grants, resolver, rules=RULES, source_ready=lambda _: True
+        store, grants, resolver, rules=rules, source_ready=lambda _: True
     )
     return sessions, identities, admin, user, grants, resolver, store, service
 

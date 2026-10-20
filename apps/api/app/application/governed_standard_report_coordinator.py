@@ -61,12 +61,13 @@ from app.domain.agent_run.governed_analytics_policy import (
     ResolvedGovernedAnalyticsPoliciesV1,
 )
 from app.domain.agent_run.models import ContextPacket
+from app.domain.agent_run.planning import MAX_EXECUTION_CALLS
 from app.domain.agent_run.analysis_output_v2 import AnalysisOutputEnvelopeV2
 from app.domain.agent_run.versioned_refs import RuntimeLineageRefV1, VersionedArtifactRefV1
 from app.domain.analytics.dimension_registry import governed_dimension_by_id
 from app.domain.analytics.metric_registry import (
     P0_TIME_ROLE_DEFINITIONS_V1,
-    governed_metric_by_id,
+    lf_governed_metric_by_id,
     governed_status_policy_by_id,
 )
 from app.domain.db.catalog import (
@@ -175,7 +176,8 @@ class GovernedStandardReportCoordinator:
         self._projector = render_model_builder or ReportSnapshotV4RenderModelBuilder()
         self._html = html_renderer or HtmlReportRenderer()
         self._budget = analysis_budget or AnalysisBudget(
-            max_claims=24,
+            # Standard Evidence admits exactly one observation per bounded execution node.
+            max_claims=MAX_EXECUTION_CALLS,
             max_comparison_cells=128,
             max_output_tokens=2_048,
             max_duration_ms=5_000,
@@ -856,7 +858,7 @@ def _metric_sources(*, request_plan, closures, grant, query_ids):
     sources = []
     for query_id, closure in zip(query_ids, closures, strict=True):
         item = catalog.resolve_analytics(query_id)
-        metric = governed_metric_by_id(item.metric_ids[0])
+        metric = lf_governed_metric_by_id(item.metric_ids[0])
         dimension = governed_dimension_by_id(item.dimension_ids[0])
         time_role = next(
             value

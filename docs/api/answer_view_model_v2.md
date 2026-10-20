@@ -54,6 +54,10 @@ V2 复用 v1 的 summary、key findings、limitations、citations、artifact、a
 
 ## SSE 兼容边界
 
-`apps/api/app/schemas/events.py`、`packages/shared-types/src/events.ts` 和前端 SSE parser 当前仍声明
-`AnswerViewModelV1`。本后端合同不得直接塞入 v1 事件；若未来 owner 批准 V2 wire cutover，必须同批更新
-后端事件 schema、shared types、web types、parser 与回归测试。
+当前 `apps/api/app/schemas/events.py`、shared types 与前端 parser 已接受版本化的
+V1/V2 `answer_view`，两者依 schema_version 区分。事件字段变更仍需遵守五处同步规则。
+
+2026-10-20 月度聊天解读复用既有 `summary` block 和 `answer_delta`，不增加字段或事件。
+受控月度说明必须与同一已验证快照的精确文字投影一致，并完整绑定所使用的 Calculation、
+Evidence 和 Citation IDs；不允许任意追加模型归因。文字先分段交付，最终视图保留同一说明，
+见 [实施边界](../decisions/2026-10-20-monthly-chat-explanation.md)。

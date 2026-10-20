@@ -11,6 +11,7 @@ from pydantic_core import PydanticCustomError
 from app.domain.agent_run.understanding import (
     DeliverableSpec,
     GoalConstraintCandidateV1,
+    MultiGoalUnderstandingError,
     SubjectMentionV1,
     SharedConstraintCandidateV1,
     UnderstandingCandidateV2,
@@ -80,12 +81,17 @@ class TaskRequirementV1(_ClosedModel):
     ) = None
 
     @model_validator(mode="after")
-    def ordinary_reply_has_no_governed_subjects(self):
+    def ordinary_reply_keeps_zero_tool_shape(self):
         if self.goal_type == "conversation.social_reply" and self.subjects:
             # Repair the contradictory candidate; never silently discard governed subjects.
             raise PydanticCustomError(
                 "ordinary_reply_subjects_must_be_empty",
                 "Ordinary replies keep public subjects in the source text, not subjects",
+            )
+        if self.goal_type == "conversation.social_reply" and self.output_intent != "answer":
+            raise PydanticCustomError(
+                "ordinary_reply_output_must_be_answer",
+                "Ordinary replies use answer; keep the requested presentation in the source text",
             )
         return self
 
@@ -153,9 +159,11 @@ def task_prompt(query: str, history: str, goal_types: tuple[str, ...]) -> str:
         "普通回答目标的subjects/constraints留空，作品名、公开概念和用户提供的句子保留在需求原文中，不是待核验的企业主体。"
         "没有能力、取消或不确定的需求goal_type=null并填写unmapped_reason，不能降成普通问答。"
         "所有span只给当前输入Unicode字符区间[start,end)，不填写text_sha256，哈希由服务器生成；全部片段与共享条件必须覆盖全部文字；"
+        "仅有一个普通回答需求时，span须覆盖当前完整输入，包括句末标点。"
         "id/ordinal/standalone由服务器生成。depends_on是之前requirement的1起始序号；共享条件target_candidate_ids用g1/g2等序号。"
         "subjects逐一给出label及其精确原文span；constraints使用合同；时间不猜年份、实体不猜全名。模型条件只是候选，确定性解析优先。"
-        "desired_output是整体answer/analysis/report；列表和表格使用output_intent，交付要求保留在deliverable_spec。"
+        "desired_output是整体answer/analysis/report；企业资料/业务目标用output_intent表达列表或汇总，"
+        "普通回答遵守任务来源边界保持answer；独立报告交付要求保留在deliverable_spec。"
         "仅输出符合schema的一个JSON对象。\n语义目录："
         + semantic_catalog(goal_types)
         + "\n任务来源边界："
@@ -186,6 +194,12 @@ def adapt_task_candidate(
     subtype_by_goal = {v: k for k, v in GOAL_BY_INTENT_SUBTYPE.items()}
     for ordinal, item in enumerate(proposal.requirements, 1):
         text = item.span.text(query)
+        if (
+            len(proposal.requirements) == 1
+            and item.goal_type == "conversation.social_reply"
+            and (query[: item.span.start].strip() or query[item.span.end :].strip())
+        ):
+            raise MultiGoalUnderstandingError("ORDINARY_REPLY_SOURCE_SPAN_INCOMPLETE")
         common = dict(
             candidate_id=f"g{ordinal}",
             ordinal=ordinal,

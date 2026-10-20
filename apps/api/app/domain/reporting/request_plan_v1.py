@@ -20,6 +20,7 @@ from app.domain.query_routing.hashing import canonical_sha256
 from app.domain.query_routing.query_envelope import (
     QUERY_ENVELOPE_SCHEMA_VERSION,
     QUERY_ENVELOPE_V2_SCHEMA_VERSION,
+    QUERY_ENVELOPE_V3_SCHEMA_VERSION,
     ContractId,
     ContractModel,
     NonEmptyStr,
@@ -34,7 +35,11 @@ REPORTING_PERIOD_REQUEST_V1_SCHEMA_VERSION = "reporting-period-request.v1"
 REPORT_PROFILE_V1_SCHEMA_VERSION = "report-profile.v1"
 
 _QUERY_ENVELOPE_SCHEMA_VERSIONS = frozenset(
-    {QUERY_ENVELOPE_SCHEMA_VERSION, QUERY_ENVELOPE_V2_SCHEMA_VERSION}
+    {
+        QUERY_ENVELOPE_SCHEMA_VERSION,
+        QUERY_ENVELOPE_V2_SCHEMA_VERSION,
+        QUERY_ENVELOPE_V3_SCHEMA_VERSION,
+    }
 )
 _ROUTE_PLAN_SCHEMA_VERSIONS = frozenset({ROUTE_PLAN_SCHEMA_VERSION, ROUTE_PLAN_V2_SCHEMA_VERSION})
 ReportFamilyIdV1 = Literal["sales_standard_v1", "logistics_standard_v1"]

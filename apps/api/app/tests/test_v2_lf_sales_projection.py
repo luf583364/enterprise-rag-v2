@@ -57,13 +57,36 @@ def _candidate(query=QUERY):
     }
 
 
-def _routing(payload=None, *, enabled=True, guard=None):
+def _routing(payload=None, *, enabled=True, guard=None, logistics=False):
     service = _service(_Model(payload or _candidate()), understanding_version="v2")
     service._multi_goal_route_entry_enabled = True
     service.attach_data_query_rule_guard(
-        guard or (lambda *args: None), enable_single_lf_projection=enabled
+        guard or (lambda *args: None),
+        enable_single_lf_projection=enabled,
+        enable_logistics_projection=logistics,
     )
     return service
+
+
+@pytest.mark.parametrize(
+    "query,metric",
+    [
+        ("统计2024年1月物流运单数", "shipment_count"),
+        ("统计2024年1月实际出库量", "delivery_quantity_total"),
+    ],
+)
+def test_logistics_v2_projection_uses_logistics_scope_and_the_same_rule_guard(query, metric):
+    from app.domain.db.catalog import LF_LOGISTICS_SOURCE_ID
+
+    checked = []
+    routing = _routing(
+        _candidate(query), logistics=True, guard=lambda envelope, rules: checked.append(rules)
+    )
+    result = routing.route(packet=_packet(query), envelope=_envelope(query))
+    assert result.status == "proceed"
+    assert result.grant.authorized_source_ids == (LF_LOGISTICS_SOURCE_ID,)
+    assert checked == [(metric,)]
+    assert "LF_SINGLE_GOAL_V2_VERIFIED" in result.reason_codes
 
 
 @pytest.mark.parametrize("time_shape", ["none", "slots", "per_goal"])

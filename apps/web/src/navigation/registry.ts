@@ -5,6 +5,8 @@ export type PrimaryNavigationIcon =
   | "dialogue"
   | "knowledge"
   | "sales-bi"
+  | "logistics-bi"
+  | "foreign-trade"
   | "operations"
   | "organization"
   | "platform"
@@ -258,18 +260,34 @@ export const primaryNavigationGroups: PrimaryNavigationGroup[] = [
     items: [
       {
         id: "knowledge",
-        label: "知识库",
+        label: "企业知识库",
         to: "/knowledge",
         icon: "knowledge",
         activePaths: ["/knowledge"],
       },
       {
         id: "sales-bi",
-        label: "销售 BI",
+        label: "销售数据库",
         to: "/sales-bi",
         icon: "sales-bi",
         activePaths: ["/sales-bi"],
         requiredAnyCapabilities: ["business.analytics.execute"],
+      },
+      {
+        id: "logistics-bi",
+        label: "物流数据库",
+        to: "/logistics-bi",
+        icon: "logistics-bi",
+        activePaths: ["/logistics-bi"],
+        requiredAnyCapabilities: ["business.analytics.execute"],
+      },
+      {
+        id: "foreign-trade",
+        label: "外贸数据库",
+        to: "/foreign-trade",
+        icon: "foreign-trade",
+        activePaths: ["/foreign-trade"],
+        requiredAnyCapabilities: ["system.platform.manage"],
       },
     ],
   },

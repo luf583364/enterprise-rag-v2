@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from app.domain.analytics.monthly_summary import PREFIX as MONTHLY_SUMMARY_PREFIX
+from app.domain.agent_run.analytics_explanation import output_narrative
 
 from collections.abc import Iterable
 from datetime import datetime
@@ -27,6 +28,7 @@ from app.domain.agent_run.answer_view_model import (
     DataTableColumnV1,
     LimitationItemV1,
     LimitationsBlockV1,
+    SummaryBlockV1,
 )
 from app.domain.agent_run.answer_view_model_v2 import (
     ReportInlineKpiV1,
@@ -52,6 +54,7 @@ from app.domain.agent_run.delivery_v1 import (
     DeliverySectionSpecV1,
     LimitationsOptionsV1,
     MetricGridOptionsV1,
+    SummaryOptionsV1,
 )
 from app.domain.agent_run.delivery_v2 import (
     DeliveryContentInventoryV2,
@@ -102,7 +105,7 @@ __all__ = [
 _AMOUNT_METRICS = frozenset({"sales_amount_total", "sales_actual_payable_total"})
 _SOURCE_CURRENCY_UNCONFIRMED = "SOURCE_CURRENCY_UNCONFIRMED"
 _SAFE_CALCULATION_BLOCK_KINDS = frozenset(
-    {"metric_grid", "data_table", "chart", "limitations", "citations"}
+    {"summary", "metric_grid", "data_table", "chart", "limitations", "citations"}
 )
 
 
@@ -326,6 +329,32 @@ def _project_sections(
     citation_by_evidence = {item.evidence_id: item.citation_id for item in catalog.citations}
 
     if include_period_sums:
+        snapshot = output.verified_snapshot
+        narrative = output_narrative(output)
+        if output.explanation is not None and output.explanation.outcome == "degraded":
+            degraded.append(output.explanation.reason_code)
+        if narrative is not None:
+            evidence_ids = tuple(dict.fromkeys(
+                key for item in snapshot.calculations for key in item.input_evidence_ids
+            ))
+            section = _section(
+                kind="summary",
+                label_key="结果解读",
+                binding=ContentBindingV1(
+                    calculation_ids=tuple(item.calculation_id for item in snapshot.calculations),
+                    evidence_ids=evidence_ids,
+                ),
+                options=SummaryOptionsV1(),
+            ).model_copy(update={"order": len(sections)})
+            sections.append(section)
+            blocks.append(SummaryBlockV1(
+                block_id=section.section_id,
+                label=section.label_key,
+                order=section.order,
+                binding=section.binding,
+                citation_ids=_citation_ids(evidence_ids, citation_by_evidence),
+                body=narrative,
+            ))
         _append_calculation_metric_grid(
             output,
             citation_by_evidence,

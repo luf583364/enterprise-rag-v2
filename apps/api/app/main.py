@@ -43,6 +43,7 @@ from app.api.report_schedules import router as report_schedules_router
 from app.api.resource_authorization import router as resource_authorization_router
 from app.api.database_access import router as database_access_router
 from app.api.data_platform import router as data_platform_router
+from app.api.foreign_trade import router as foreign_trade_router
 from app.api.authorization_reviews import router as authorization_reviews_router
 from app.api.roles import router as roles_router
 from app.api.sessions import router as sessions_router
@@ -145,6 +146,7 @@ def create_app(*, start_background_workers: bool = False) -> FastAPI:
     app.include_router(resource_authorization_router)
     app.include_router(database_access_router)
     app.include_router(data_platform_router)
+    app.include_router(foreign_trade_router)
     app.include_router(effective_access_explain_router)
     app.include_router(authorization_reviews_router)
     app.include_router(knowledge_base_releases_router)

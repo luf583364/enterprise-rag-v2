@@ -1614,6 +1614,9 @@ class Container:
                     requested_at=state.updated_at,
                 )
 
+            from app.application.analytics_explanation import AnalyticsExplanationService
+            from app.infrastructure.llm.model_runtime_scope import PurposeModelProxy
+
             current_lf_runtime = CurrentFiveLayerRuntime(
                 nodes=(),
                 artifacts=lf_artifacts,
@@ -1624,12 +1627,19 @@ class Container:
                             max_claims=24,
                             max_comparison_cells=128,
                             max_output_tokens=2_048,
-                            max_duration_ms=5_000,
+                            max_duration_ms=40_000 if settings.flags.analytics_explanation_v1 else 5_000,
                         )
                     ),
                     GovernedAnalyticsAnalysisNodeV4(
                         coordinator=analysis_coordinator,
                         monthly_summary_enabled=settings.flags.sales_bi_summary_v1,
+                        explanation_service=(
+                            AnalyticsExplanationService(
+                                PurposeModelProxy("answer"),
+                                summary_egress_enabled=settings.flags.analytics_summary_egress_v1,
+                            )
+                            if settings.flags.analytics_explanation_v1 else None
+                        ),
                     ),
                     GovernedAnalyticsDeliveryNodeV4(
                         coordinator=GovernedSalesDeliveryCoordinator(),

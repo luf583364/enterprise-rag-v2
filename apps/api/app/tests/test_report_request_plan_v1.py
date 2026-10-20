@@ -89,6 +89,40 @@ def test_standard_sidecar_binds_exact_request_route_goal_and_profile() -> None:
     assert plan.to_ref().artifact_hash == plan.plan_hash
 
 
+@pytest.mark.parametrize("schema", ("query-envelope.v1", "query-envelope.v2", "query-envelope.v3"))
+def test_standard_sidecar_preserves_supported_envelope_reference(schema: str) -> None:
+    ref = _ref("req-1", schema, _HASH_A)
+    plan = _plan(query_envelope_ref=ref)
+    assert ReportRequestPlanV1.model_validate_json(plan.model_dump_json()).query_envelope_ref == ref
+
+
+@pytest.mark.parametrize(
+    ("ref", "message"),
+    (
+        (_ref("other", "query-envelope.v3", _HASH_A), "artifact id"),
+        (_ref("req-1", "query-envelope.v3", _HASH_A, revision=2), "revision 1"),
+        (_ref("req-1", "query-envelope.v99", _HASH_A), "QueryEnvelope schema"),
+    ),
+)
+def test_network_sidecar_keeps_identity_and_version_guards(ref, message) -> None:
+    with pytest.raises(ValidationError, match=message):
+        _plan(query_envelope_ref=ref)
+
+
+def test_network_v3_does_not_extend_ad_hoc_authorization() -> None:
+    request = AdHocReportRequestV1(
+        authorized_analysis_output_ref=_ref(
+            "analysis-output-1", "analysis-output-envelope.v2", _HASH_C
+        )
+    )
+    with pytest.raises(ValidationError, match="V2 authorization chain"):
+        _plan(
+            request=request,
+            query_envelope_ref=_ref("req-1", "query-envelope.v3", _HASH_A),
+            route_plan_ref=_ref("route-plan-1", "route-plan.v2", _HASH_B),
+        )
+
+
 @pytest.mark.parametrize(
     ("field", "value", "message"),
     [

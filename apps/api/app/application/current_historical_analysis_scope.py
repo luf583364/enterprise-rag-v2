@@ -14,7 +14,12 @@ from app.application.historical_analysis_access import (
 )
 from app.domain.agent_run.versioned_refs import VersionedArtifactRefV1
 from app.domain.agent_run.governed_analytics_query_spec import GovernedAnalyticsQuerySpecV2
-from app.domain.db.catalog import LF_SALES_SOURCE_ID, P0_SALES_DEFAULT_METRIC_IDS
+from app.domain.db.catalog import (
+    LF_SALES_SOURCE_ID,
+    P0_SALES_DEFAULT_METRIC_IDS,
+    LF_LOGISTICS_SOURCE_ID,
+    LF_LOGISTICS_METRIC_IDS,
+)
 from app.domain.identity.models import UserStatus
 from app.domain.query_routing.query_envelope import AnalysisOutputArtifactRefV2, QueryEnvelopeV2
 from app.domain.query_routing.route_plan import REPORT_REQUEST_GOAL_TYPE
@@ -163,20 +168,30 @@ class CurrentHistoricalAnalysisScopeRevalidator:
         return frozen_row_ids <= current_row_refs and frozen_field_ids <= current_field_refs
 
 
-def historical_sales_query_rule_ids(artifact: HistoricalAnalysisArtifactV1) -> tuple[str, ...]:
+def historical_sales_query_rule_ids(
+    artifact: HistoricalAnalysisArtifactV1,
+    *,
+    include_logistics: bool = False,
+) -> tuple[str, ...]:
     snapshot = artifact.analysis_output.verified_snapshot
     specs = snapshot.analysis_input.evidence.query_specs if snapshot is not None else ()
-    sales_specs = tuple(
-        spec
-        for spec in specs
-        if isinstance(spec, GovernedAnalyticsQuerySpecV2) and spec.source_id == LF_SALES_SOURCE_ID
-    )
-    if not sales_specs and LF_SALES_SOURCE_ID not in artifact.frozen_scope.source_ids:
-        return ()
-    metric_ids = {metric_id for spec in sales_specs for metric_id in spec.metric_ids}
-    if not metric_ids or not metric_ids.issubset(P0_SALES_DEFAULT_METRIC_IDS):
-        raise ValueError("HISTORICAL_SALES_RULE_SCOPE_UNAVAILABLE")
-    return tuple(sorted(metric_ids))
+    sources = {LF_SALES_SOURCE_ID: P0_SALES_DEFAULT_METRIC_IDS}
+    if include_logistics:
+        sources[LF_LOGISTICS_SOURCE_ID] = LF_LOGISTICS_METRIC_IDS
+    rules = set()
+    for source_id, allowed in sources.items():
+        source_specs = tuple(
+            spec
+            for spec in specs
+            if isinstance(spec, GovernedAnalyticsQuerySpecV2) and spec.source_id == source_id
+        )
+        if not source_specs and source_id not in artifact.frozen_scope.source_ids:
+            continue
+        metric_ids = {metric for spec in source_specs for metric in spec.metric_ids}
+        if not metric_ids or not metric_ids.issubset(allowed):
+            raise ValueError("HISTORICAL_SALES_RULE_SCOPE_UNAVAILABLE")
+        rules.update(metric_ids)
+    return tuple(sorted(rules))
 
 
 class HistoricalAnalysisReportArtifactScopeRevalidator:
