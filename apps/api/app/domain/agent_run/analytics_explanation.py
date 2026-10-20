@@ -3,7 +3,7 @@
 import re
 from typing import Literal
 
-from pydantic import Field, StrictBool, model_validator
+from pydantic import Field, StrictBool, model_validator, model_serializer
 
 from app.domain.agent_run.claims_v3 import VerifiedAnalysisSnapshotV3
 from app.domain.agent_run.monthly_delivery_narrative import monthly_delivery_narrative
@@ -75,12 +75,32 @@ class ExplanationCandidateV1(ContractModel):
 class ExplanationVerdictV1(ContractModel):
     candidate_hash: str = Field(pattern=r"^[0-9a-f]{64}$")
     supported: tuple[StrictBool, ...] = Field(min_length=1, max_length=5)
+    reason_codes: tuple[Literal[
+        "SUPPORTED", "WRONG_NUMBER", "WRONG_PERIOD", "WRONG_UNIT", "UNSUPPORTED_FACT",
+        "UNGROUNDED_CAUSE", "IRRELEVANT_QUESTION", "MISCLASSIFIED", "OTHER",
+    ], ...] = Field(default=(), max_length=5)
+
+    @model_serializer(mode="wrap")
+    def _preserve_old_verdict(self, handler):
+        payload = handler(self)
+        if not self.reason_codes:
+            payload.pop("reason_codes", None)
+        return payload
+
+    @model_validator(mode="after")
+    def _reason_matches_verdict(self):
+        if self.reason_codes and (
+            len(self.reason_codes) != len(self.supported)
+            or any(value != (reason == "SUPPORTED") for value, reason in zip(self.supported, self.reason_codes))
+        ):
+            raise ValueError("semantic reason count or support mismatch")
+        return self
 
 
 class AnalyticsExplanationV1(ContractModel):
     schema_version: Literal["analytics-explanation.v1"] = "analytics-explanation.v1"
     snapshot_hash: str = Field(pattern=r"^[0-9a-f]{64}$")
-    outcome: Literal["verified", "degraded"]
+    outcome: Literal["verified", "partially_verified", "degraded"]
     candidate: ExplanationCandidateV1 | None = None
     verification: ExplanationVerdictV1 | None = None
     reason_code: Literal[
@@ -89,18 +109,20 @@ class AnalyticsExplanationV1(ContractModel):
         "EXPLANATION_UNAVAILABLE",
         "EXPLANATION_UNVERIFIED",
         "EXPLANATION_EGRESS_DENIED",
+        "EXPLANATION_PARTIAL",
     ]
 
     @model_validator(mode="after")
     def _closed_verdict(self):
-        if self.outcome == "verified":
+        if self.outcome in {"verified", "partially_verified"}:
             if (
                 self.candidate is None
                 or self.verification is None
-                or self.reason_code != "EXPLANATION_VERIFIED"
                 or self.verification.candidate_hash != canonical_sha256(self.candidate)
                 or len(self.verification.supported) != len(self.candidate.paragraphs)
-                or not all(self.verification.supported)
+                or not any(self.verification.supported)
+                or (self.outcome == "verified") != all(self.verification.supported)
+                or self.reason_code != ("EXPLANATION_VERIFIED" if self.outcome == "verified" else "EXPLANATION_PARTIAL")
             ):
                 raise ValueError("explanation requires a complete matching verification")
         elif (
@@ -117,8 +139,15 @@ class AnalyticsExplanationV1(ContractModel):
         facts = explanation_facts(snapshot)
         if not facts:
             raise ValueError("explanation requires verified monthly calculations")
-        if self.outcome == "verified":
-            return self.candidate.render(facts)
+        if self.outcome in {"verified", "partially_verified"}:
+            accepted = ExplanationCandidateV1(paragraphs=tuple(
+                paragraph for paragraph, supported in zip(self.candidate.paragraphs, self.verification.supported)
+                if supported
+            ))
+            body = accepted.render(facts)
+            if self.outcome == "partially_verified":
+                body += "\n\n部分补充解读未通过证据核验，已移除；原始数据保留在本次结果中。"
+            return body
         return DEGRADED_MESSAGES[self.reason_code] + "\n\n" + monthly_delivery_narrative(snapshot)
 
 

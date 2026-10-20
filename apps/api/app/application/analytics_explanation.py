@@ -47,22 +47,30 @@ def _candidate(raw, facts):
         candidate = ExplanationCandidateV1.model_validate_json(raw)
         candidate.render(facts)
         return candidate
-    except (ValidationError, ValueError) as exc:
-        raise ExplanationRejected() from exc
+    except ValidationError as exc:
+        raise ExplanationRejected("candidate_shape:" + ",".join(error["type"] for error in exc.errors(include_input=False))) from exc
+    except ValueError as exc:
+        raise ExplanationRejected(str(exc)) from exc
 
 
 def _verified(raw, candidate, snapshot):
     try:
         verdict = ExplanationVerdictV1.model_validate_json(raw)
+        if verdict.candidate_hash != canonical_sha256(candidate):
+            raise ExplanationRejected("verdict_candidate_hash")
+        if len(verdict.supported) != len(candidate.paragraphs):
+            raise ExplanationRejected("verdict_count")
+        if not any(verdict.supported):
+            raise ExplanationRejected("semantic_rejected:" + ",".join(verdict.reason_codes or ("OTHER",)))
         return AnalyticsExplanationV1(
             snapshot_hash=snapshot.content_hash,
-            outcome="verified",
+            outcome="verified" if all(verdict.supported) else "partially_verified",
             candidate=candidate,
             verification=verdict,
-            reason_code="EXPLANATION_VERIFIED",
+            reason_code="EXPLANATION_VERIFIED" if all(verdict.supported) else "EXPLANATION_PARTIAL",
         )
-    except (ValidationError, ValueError) as exc:
-        raise ExplanationRejected() from exc
+    except ValidationError as exc:
+        raise ExplanationRejected("verdict_shape:" + ",".join(error["type"] for error in exc.errors(include_input=False))) from exc
 
 
 class AnalyticsExplanationService:
@@ -117,6 +125,10 @@ class AnalyticsExplanationService:
                 '仅用 facts 回答 question，输出 JSON {"paragraphs":[{"kind":"fact|interpretation|recommendation|limitation",'
                 '"text":"正文","fact_ids":["f0"]}]}。一至五段，直接回答用户，先结论后依据。'
                 "只要总数就简短回答；问全年情况则解释规模、阶段变化和值得关注的月份。"
+                "把最有用的两三个事实串成解释：关键数字之后，用一两句说明它们的关系和关注点。"
+                "有事实支持时可提出一条具体的后续核对建议，明确哪些原因仍需更多资料判断。"
+                "建议只能说明下一步需要补充什么资料，不列出或预设未经证明的业务原因。"
+                "根据问题选择重点，不要求复述所有事实。"
                 "不复述整个表，不使用空洞开场、不宣称已经显示图表。"
                 "所有数字（含年份月份）必须用 number_tokens 中的 {{n0}} 形式，不能自行算数。"
                 "每段引用支持它的 fact_ids；interpretation 只能归纳数据体现的现象，"
@@ -134,8 +146,12 @@ class AnalyticsExplanationService:
                 "拒绝捏造原因、同比、增长趋势、现行效力或无依据的定性判断。"
                 "recommendation 只能是明确的后续建议，不得夹带未经证明的事实。"
                 "回答必须回应 question；只报总数的提问不得加入无关长篇分析。"
+                "rendered_text 是数字 token 已确定性替换后的正文，优先检查它；candidate 保留段落分类与事实 ID。"
                 "逐段返回真正的 JSON 布尔值，不能省略任何段："
-                '{"candidate_hash":"原样返回输入哈希","supported":[true,false]}。\n'
+                '{"candidate_hash":"原样返回输入哈希","supported":[true,false],'
+                '"reason_codes":["SUPPORTED","UNSUPPORTED_FACT"]}。'
+                "reason_codes 与各段一一对应，只允许 SUPPORTED、WRONG_NUMBER、WRONG_PERIOD、WRONG_UNIT、"
+                "UNSUPPORTED_FACT、UNGROUNDED_CAUSE、IRRELEVANT_QUESTION、MISCLASSIFIED、OTHER。\n"
                 + json.dumps(
                     {
                         "question": question,
@@ -143,6 +159,7 @@ class AnalyticsExplanationService:
                         "limitations": list(snapshot.limitations),
                         "number_tokens": number_tokens(facts),
                         "candidate": candidate.model_dump(),
+                        "rendered_text": candidate.render(facts),
                         "candidate_hash": candidate_hash,
                     },
                     ensure_ascii=False,
@@ -155,8 +172,8 @@ class AnalyticsExplanationService:
             )
         except TimeoutError:
             reason = "EXPLANATION_TIMEOUT"
-        except LLMGenerationError:
-            reason = "EXPLANATION_UNAVAILABLE"
+        except LLMGenerationError as exc:
+            reason = "EXPLANATION_TIMEOUT" if str(exc) == "MODEL_PROVIDER_TIMEOUT" else "EXPLANATION_UNAVAILABLE"
         except NetworkPolicyError as exc:
             if exc.code == "egress_source_denied":
                 # Deny the entire optional model interpretation, preserving local facts.
@@ -165,8 +182,9 @@ class AnalyticsExplanationService:
                 reason = "EXPLANATION_UNAVAILABLE"
             else:
                 raise
-        except ExplanationRejected:
+        except ExplanationRejected as exc:
             reason = "EXPLANATION_UNVERIFIED"
+            logger.info("analytics explanation rejected request_id=%s diagnostic=%s", output.request_ref.request_id, str(exc))
         # Authorization, integrity and cancellation errors deliberately propagate.
         if result is None:
             result = AnalyticsExplanationV1(

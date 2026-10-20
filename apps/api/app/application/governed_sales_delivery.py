@@ -331,7 +331,7 @@ def _project_sections(
     if include_period_sums:
         snapshot = output.verified_snapshot
         narrative = output_narrative(output)
-        if output.explanation is not None and output.explanation.outcome == "degraded":
+        if output.explanation is not None and output.explanation.outcome != "verified":
             degraded.append(output.explanation.reason_code)
         if narrative is not None:
             evidence_ids = tuple(dict.fromkeys(

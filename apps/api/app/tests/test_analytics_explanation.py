@@ -137,6 +137,7 @@ def test_question_is_preserved_for_both_proposal_and_verification(monthly):
     "failure,reason",
     [
         (TimeoutError(), "EXPLANATION_TIMEOUT"),
+        (LLMGenerationError("MODEL_PROVIDER_TIMEOUT"), "EXPLANATION_TIMEOUT"),
         (LLMGenerationError("provider unavailable"), "EXPLANATION_UNAVAILABLE"),
         (NetworkPolicyError("egress_source_denied"), "EXPLANATION_EGRESS_DENIED"),
         (NetworkPolicyError("purpose_model_unavailable"), "EXPLANATION_UNAVAILABLE"),
@@ -163,6 +164,31 @@ def test_semantically_rejected_cause_is_never_delivered(monthly):
     assert len(port.calls) == 2
     assert result.explanation.reason_code == "EXPLANATION_UNVERIFIED"
     assert "需求旺盛" not in output_narrative(result)
+
+
+def test_mixed_verdict_preserves_verified_paragraph_and_removes_unsupported_cause(monthly):
+    output, catalog = monthly
+
+    class Mixed(Completion):
+        def complete(self, request):
+            reply = json.loads(super().complete(request))
+            if request.operation.endswith("propose"):
+                reply["paragraphs"].append({
+                    "kind": "interpretation", "text": "增长来自客户需求旺盛。", "fact_ids": ["f0"],
+                })
+            else:
+                reply.update(supported=[True, False], reason_codes=["SUPPORTED", "UNGROUNDED_CAUSE"])
+            return json.dumps(reply, ensure_ascii=False)
+
+    result = asyncio.run(AnalyticsExplanationService(Mixed()).enrich(output))
+    assert result.explanation.outcome == "partially_verified"
+    assert result.explanation.verification.candidate_hash == canonical_sha256(result.explanation.candidate)
+    assert result.verified_data_views == output.verified_data_views
+    delivery, answer, _ = _deliver(result, catalog=catalog)
+    body = next(block.body for block in answer.blocks if block.kind == "summary")
+    assert "本次查询期间" in body and "已移除" in body
+    assert "客户需求旺盛" not in body
+    assert "EXPLANATION_PARTIAL" in delivery.reason_codes
 
 
 @pytest.mark.parametrize("text", ["总额为 999999 元", "这是 {{n9999}}。", "<script>执行</script>"])
