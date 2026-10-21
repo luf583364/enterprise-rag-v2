@@ -127,13 +127,13 @@ p {
 
 h3 {
   color: var(--console-text-primary);
-  font-size: 14px;
+  font-size: var(--text-body);
 }
 
 p {
   margin-top: 4px;
   color: var(--console-text-muted);
-  font-size: 12px;
+  font-size: var(--text-caption);
 }
 
 .path {
@@ -141,8 +141,8 @@ p {
   color: var(--console-primary-ink);
   background: var(--console-primary-soft);
   border-radius: 999px;
-  font-size: 11px;
-  font-weight: 700;
+  font-size: var(--text-caption);
+  font-weight: var(--weight-semibold);
 }
 
 .rollout {
@@ -164,14 +164,14 @@ p {
 
 dt {
   color: var(--console-text-muted);
-  font-size: 11px;
+  font-size: var(--text-caption);
 }
 
 dd {
   margin: 0;
   overflow-wrap: anywhere;
   color: var(--console-text-primary);
-  font-size: 12px;
+  font-size: var(--text-caption);
 }
 
 .budget-table {
@@ -181,7 +181,7 @@ dd {
 table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 12px;
+  font-size: var(--text-caption);
 }
 
 th,

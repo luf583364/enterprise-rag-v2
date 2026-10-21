@@ -29,7 +29,7 @@ def _client(service: IdentityService) -> TestClient:
         auth_session_ttl_seconds=3600,
         _env_file=None,
     )
-    return TestClient(app)
+    return TestClient(app, headers={"Origin": "http://testserver"})
 
 
 def test_login_me_logout_use_httponly_cookie_and_never_return_password_hash():

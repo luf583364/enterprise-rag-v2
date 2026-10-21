@@ -54,6 +54,12 @@ feature_flags:
   subject_clarification_v1: false
   # 逐主体交付已核验事实并列明事实缺口；依赖主体澄清及既有 Evidence 准入，不扩大资料权限；关闭恢复原合同与整体拒绝。
   goal_fact_partial_delivery_v1: false
+  # 分析层完整性、共享模型预算与一次格式修正；依赖知识语义分析，仅使用获准证据，关闭恢复旧路径，需重启 API。
+  goal_analysis_quality_v1: false
+  # 已选文档归纳与比较；依赖全文读取及分析质量，仅获准完整版本，关闭恢复旧汇总并禁用比较。
+  goal_document_synthesis_v1: false
+  # PDF/DOCX 全文解析；依赖原全文能力，仅已授权活动版本，关闭恢复纯文本通道。
+  kb_document_binary_full_text_v1: false
   # Codex 只读 MCP：依赖本地 API、有效 API_KEY、table_facts 和发布管线；只读授权知识库目录与任务数据，关闭停止 MCP 调用，原 API 不变。
   mcp_readonly_v1: false
   # Codex 文档操作：依赖只读 MCP、UI 和发布管线及有效管理身份；只改指定知识库文档数据，不删除/发布/改权限；关闭停止新写请求，保留只读及已提交任务。
@@ -76,7 +82,7 @@ feature_flags:
   governed_record_lookup_v1: false
   # 订单与知识规则组合；依赖正式数据库、知识语义、目标执行、选库和发布固定，分别限权；关闭则拒绝组合。
   governed_knowledge_record_composite_v1: false
-  # 普通知识问答可引用已发布但业务日期未审核的文档并提示限制；依赖多目标知识执行，不扩大数据权限，关闭恢复日期严格校验。
+  # 允许无日期文档内容回答及完整版本归纳/比较并强制提示限制；全文需原全文开关和明确内容用途，不扩大数据权限，时效请求仍严格审核；关闭并重启恢复日期门禁。
   knowledge_undated_content_v1: false
   # 普通知识主题依据已授权发布文档原文匹配后逐项核验；依赖知识执行链，不扩展数据和实体权限，关闭恢复人工主题审核。
   knowledge_content_topic_match_v1: false
@@ -134,8 +140,26 @@ feature_flags:
   db: false
   # 销售物流五层受治理分析；依赖 QuerySpec、ScopeGrant、真实 DataProfile/SourceBinding、Oracle 只读执行与 Evidence/Delivery；安全模板默认关闭，关闭后保留 SQLite/Legacy 兼容路径且不跨 Profile 回退。
   sales_logistics_analytics_v1: false
+  # 共享销售API；依赖规则权限、LF只读源及enforce；仅授权聚合，关闭拒绝新入口。
+  controlled_data_api_v1: false
+  # 物流月度票数与配送量；依赖共享 API、规则授权及 LF 只读物流闭包，仅授权聚合；关闭并重启停止新入口，保留历史限制。真实开关来自 .env。
+  controlled_logistics_data_v1: false
+  # 外贸离线观察看板：依赖已发布快照和管理员会话；仅读取外贸数据，关闭停止交付。
+  foreign_trade_dashboard_v1: false
+  # 销售 BI 与聊天月度解读；依赖受控查询，只消费本次授权证据；关闭恢复原合计，需重启。 仅审计镜像。
+  sales_bi_summary_v1: false
+  # 月度解读依赖汇总、网络模式及发布模型，不扩大数据出网；关闭并重启恢复确定性摘要。
+  analytics_explanation_v1: false
+  # 受控月度汇总外发依赖解读、当前查询授权及审计；不含明细；关闭并重启恢复原拒绝策略。
+  analytics_summary_egress_v1: false
+  # 规则授权、启停和明确单指标 V2 适配；依赖企业授权、迁移与 LF 链；关闭管理及新适配，既有收紧保留。
+  data_query_rule_access_v1: false
+  # 角色归档/恢复/归档内删除；依赖0056与平台管理权限，不扩大数据权限；关闭不恢复旧授权，需同步.env并重启。
+  role_archive_v1: false
   # Phase 1 销售日报、周报、月报与临时报表 V4 写入安全模板；依赖 QueryEnvelope、GoalRouting、ScopeGrant、RoutePlan、销售分析和 DeliveryView，只使用已授权业务证据；关闭并重启后恢复固定销售月报 V3 与旧报表只读路径，真实开关来自根 .env。
   governed_standard_reports_v1: false
+  # 销售对话报表交付：依赖受管标准报表、任务进度与交付SSE、原授权与证据分析核验；仅原受权来源，关闭回退V1期间与交付路径。
+  sales_report_interaction_v1: false
   # Phase 3 独立物流日报、周报、月报；依赖 Owner 批准的精确 SourceBinding、1900 日期策略、Oracle 只读执行和标准报表五层闭包，只访问授权物流聚合字段；关闭后拒绝 logistics_standard_v1 且不影响销售报表，安全默认关闭。
   governed_logistics_reports_v1: false
   # Phase 2 报表计划、运行和站内投递控制面；依赖受治理标准报表 V1 与已授权 Owner/组织/部门/收件人范围，不直接读取业务表；关闭并重启后停止新调度并保留历史只读，真实开关来自根 .env。
@@ -185,6 +209,12 @@ feature_flags:
   multi_goal_route_entry_v1: false
   # P5 逐目标执行安全模板；依赖路由/逐 Goal 授权、Release、0052 和续接密钥；仅访问节点范围，P6 未就绪不交付原始结果；默认关闭，关闭并重启回滚。
   multi_goal_execution_v1: false
+  # 受控执行反馈；依赖既有多目标路由与执行，只重试原授权数据范围内的只读知识检索且每请求最多一次；示例默认关闭，关闭并重启恢复原入口与单次执行。
+  goal_execution_feedback_v1: false
+  # 依赖执行反馈；暂时故障按原授权与预算串行恢复一次，关闭回到原样重试；仅审计镜像。
+  goal_execution_adaptive_recovery_v1: false
+  # 目录身份结果绑定及已核验目录的依赖回答；依赖执行反馈与目录能力，不扩大授权；关闭恢复独立查询且不构建新证据交接版本。
+  goal_result_binding_v1: false
   # 多目标订单按实例 Grant 复核审核 QueryCatalog；依赖受治理订单能力，关闭撤销新订单工具。
   multi_goal_order_lookup_v1: false
   # 多目标报告交付；依赖多目标执行及已核验结果，只组合原事实与引用；关闭并重启恢复报告未就绪，根 .env 生效。
@@ -197,7 +227,7 @@ feature_flags:
   kb_document_topics_v1: false
   # 普通用户完整文档目录 Goal；依赖多目标执行及审核主题，只读授权活跃 Release；关闭不发布目录工具。
   kb_document_catalog_goal_v1: false
-  # 指定文档完整 TXT/MD 原文；依赖多目标执行和业务日期审核，只读授权活跃 Release 的精确 revision；关闭撤销全文工具，真实值以根 .env 为准。
+  # 文档全文归纳与请求内范围派生；依赖多目标执行、KB QUERY 权限及日期审核，只绑定授权活跃 Release 的精确文档/版本，不改全局注册表；PDF/Word 还需二进制开关，关闭并重启撤销全文工具与派生入口。
   kb_document_full_text_goal_v1: false
   # 按 Goal 绑定既有能力；依赖受治理路由和授权，保持范围；关闭恢复旧投影。仅审计镜像，根 .env 生效。
   goal_execution_resolution_v1: false
@@ -209,8 +239,14 @@ feature_flags:
   global_kb_rerank_v1: false
   # 自动记录查询来源绑定；依赖 QueryEnvelope/RoutePlan、授权资源选择、已发布版本固定和文件查询主路径，仅在原有记录查询与知识检索权限内绑定未注册查询类型；关闭后恢复 DB/显式文件分流。
   automatic_record_source_binding_v1: false
-  # 记录范围查询与候选格式一次修正；依赖多目标路由/执行、pending及自动来源绑定，仅在原授权数据内筛选订单/销售日期；关闭恢复原RD路径与格式拒绝，修改需重启。
+  # 记录范围查询、共享槽位续接与候选格式一次修正；依赖多目标路由/执行、pending及自动来源绑定，仅在原授权数据内筛选订单/销售日期；关闭恢复原RD路径、原续接与格式拒绝，修改需重启。
   record_range_lookup_v1: false
+  # 产品/订单日期范围查询；依赖订单、范围槽位和企业授权，仅限原始 operational 档案，关闭恢复范围不可用。
+  governed_order_range_lookup_v1: false
+  # 语义能力目录、紧凑理解候选与通用澄清动作；依赖多目标路由、pending和理解模型，仅处理原授权上下文与当前消息数据；关闭恢复原理解和续接，修改需重启。
+  semantic_task_context_v1: false
+  # 待办展示与刷新续接；依赖会话归属、SQLite、QueryEnvelope与pending路由，仅换发原授权数据任务凭据且不续期、不执行查询；关闭保留原聊天续接，修改需重启。
+  pending_task_recovery_v1: false
   ui: false
   # 知识库运行态只读快照；依赖持久化注册表/任务/向量/索引版本，安全模板默认关闭。
   kb_runtime_console: false

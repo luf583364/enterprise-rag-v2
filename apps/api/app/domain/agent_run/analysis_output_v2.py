@@ -12,7 +12,15 @@ from datetime import date, datetime
 from decimal import Decimal
 from typing import Literal, TypeAlias
 
-from pydantic import Field, StrictBool, StrictInt, field_validator, model_validator
+from pydantic import (
+    Field,
+    StrictBool,
+    StrictInt,
+    field_validator,
+    model_validator,
+    model_serializer,
+)
+from app.domain.agent_run.analytics_explanation import AnalyticsExplanationV1
 
 from app.domain.agent_run.analysis_output import (
     AnalysisLimitationV1,
@@ -280,6 +288,15 @@ class _AnalysisOutputPayloadV2(ContractModel):
     reason_codes: tuple[NonEmptyStr, ...] = Field(min_length=1, max_length=64)
     data_as_of: datetime | None = None
     produced_at: datetime
+    explanation: AnalyticsExplanationV1 | None = None
+
+    @model_serializer(mode="wrap")
+    def _legacy_hash_shape(self, handler):
+        payload = handler(self)
+        # Old stored V2 artifacts must retain their original bytes and hashes.
+        if self.explanation is None:
+            payload.pop("explanation", None)
+        return payload
 
     @field_validator("data_as_of", "produced_at")
     @classmethod
@@ -290,6 +307,11 @@ class _AnalysisOutputPayloadV2(ContractModel):
 
     @model_validator(mode="after")
     def _v1_outcome_semantics_and_v2_refs_are_closed(self) -> "_AnalysisOutputPayloadV2":
+        if self.explanation is not None:
+            if self.verified_snapshot is None:
+                raise ValueError("explanation requires a verified snapshot")
+            explanation = AnalyticsExplanationV1.model_validate(self.explanation.model_dump())
+            explanation.render(self.verified_snapshot)
         _assert_unique(
             (item.data_view_id for item in self.verified_data_views),
             "Analysis output data view IDs",

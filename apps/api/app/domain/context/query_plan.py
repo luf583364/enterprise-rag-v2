@@ -125,7 +125,7 @@ def preserves_rewrite_query(original: str, rewritten: str) -> bool:
 
     core = re.sub(
         r"^(?:(?:我)?(?:最开始|第一个)(?:问的)?(?:那个|这个)?|"
-        r"(?:那么|那|它们?|他们|这个|那个|上述)(?:的)?)",
+        r"(?:那么|那|[他她它]们?|这个|那个|上述)(?:的)?)",
         "",
         original.strip(),
         count=1,

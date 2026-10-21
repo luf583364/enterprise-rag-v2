@@ -10,7 +10,7 @@ export interface ActionMenuItem {
   danger?: boolean;
 }
 
-defineProps<{ items: readonly ActionMenuItem[]; label?: string; iconOnly?: boolean }>();
+const props = defineProps<{ items: readonly ActionMenuItem[]; label?: string; iconOnly?: boolean; align?: "start" | "end" }>();
 const emit = defineEmits<{ select: [id: string] }>();
 const root = ref<HTMLElement | null>(null);
 const trigger = ref<HTMLButtonElement | null>(null);
@@ -31,9 +31,10 @@ async function openMenu(last = false): Promise<void> {
   const menu = panel.value.getBoundingClientRect();
   const top = anchor.bottom + menu.height + 6 > window.innerHeight - 12
     ? anchor.top - menu.height - 6 : anchor.bottom + 6;
+  const left = props.align === "start" ? anchor.left : anchor.right - menu.width;
   panelPosition.value = {
     top: `${Math.max(12, Math.min(top, window.innerHeight - menu.height - 12))}px`,
-    left: `${Math.max(12, Math.min(anchor.right - menu.width, window.innerWidth - menu.width - 12))}px`,
+    left: `${Math.max(12, Math.min(left, window.innerWidth - menu.width - 12))}px`,
   };
   const items = panel.value.querySelectorAll<HTMLButtonElement>('button:not(:disabled)');
   items[last ? items.length - 1 : 0]?.focus();
@@ -115,13 +116,13 @@ onBeforeUnmount(() => {
 
 <style scoped>
 .action-menu { position: relative; display: inline-block; text-align: left; }
-.action-menu__trigger { display: inline-flex; min-height: 32px; align-items: center; gap: 5px; padding: 0 9px; border: 1px solid var(--c-border); border-radius: 7px; background: var(--c-surface); color: var(--c-text-sub); font-size: 13px; font-weight: 600; }
+.action-menu__trigger { display: inline-flex; min-height: 32px; align-items: center; gap: 5px; padding: 0 9px; border: 1px solid var(--c-border); border-radius: 7px; background: var(--c-surface); color: var(--c-text-sub); font-size: var(--text-label); font-weight: var(--weight-semibold); }
 .action-menu__trigger:hover,.action-menu__trigger:focus-visible { border-color: var(--c-brand); color: var(--c-brand-link); outline: 0; }
 .action-menu__panel { position: fixed; z-index: 60; display: grid; width: min(210px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); overflow-y: auto; gap: 3px; padding: 6px; border: 1px solid var(--c-border); border-radius: 10px; background: var(--c-surface); box-shadow: var(--panel-shadow); }
 .action-menu__panel button { display: grid; gap: 2px; width: 100%; padding: 8px 9px; border: 0; border-radius: 7px; background: transparent; color: var(--c-text); text-align: left; }
 .action-menu__panel button:hover:not(:disabled),.action-menu__panel button:focus-visible { background: var(--c-brand-soft); outline: 0; }
 .action-menu__panel button.danger { color: var(--c-danger); }
 .action-menu__panel button:disabled { cursor: not-allowed; color: var(--c-text-muted); opacity: .72; }
-.action-menu__panel strong { font-size: 13px; font-weight: 600; }
-.action-menu__panel small { font-size: 12px; line-height: 1.5; }
+.action-menu__panel strong { font-size: var(--text-label); font-weight: var(--weight-semibold); }
+.action-menu__panel small { font-size: var(--text-caption); line-height: 1.5; }
 </style>

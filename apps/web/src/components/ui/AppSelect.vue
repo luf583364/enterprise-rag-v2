@@ -317,8 +317,8 @@ onBeforeUnmount(() => {
   background: color-mix(in srgb, var(--c-surface) 96%, transparent);
   color: var(--c-text);
   padding: 0 12px 0 14px;
-  font-size: 13px;
-  font-weight: 650;
+  font-size: var(--text-label);
+  font-weight: var(--weight-semibold);
   line-height: 1.35;
   text-align: left;
   box-shadow: 0 1px 2px rgba(36, 35, 31, 0.025);
@@ -328,7 +328,7 @@ onBeforeUnmount(() => {
   min-height: 34px;
   border-radius: 11px;
   padding-inline: 11px 10px;
-  font-size: 12px;
+  font-size: var(--text-caption);
 }
 
 .app-select--fit {
@@ -364,7 +364,7 @@ onBeforeUnmount(() => {
 
 .app-select__value.is-placeholder {
   color: var(--c-text-muted);
-  font-weight: 500;
+  font-weight: var(--weight-medium);
 }
 
 .app-select__chevron {
@@ -412,7 +412,7 @@ onBeforeUnmount(() => {
   background: transparent;
   color: var(--c-text);
   padding: 8px 10px;
-  font-size: 13px;
+  font-size: var(--text-label);
   line-height: 1.35;
   text-align: left;
 }
@@ -429,7 +429,7 @@ onBeforeUnmount(() => {
 .app-select__option.is-selected {
   background: var(--c-brand-soft);
   color: var(--c-brand-link);
-  font-weight: 700;
+  font-weight: var(--weight-semibold);
 }
 
 .app-select__option.is-selected.is-active {

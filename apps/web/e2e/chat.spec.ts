@@ -2,6 +2,109 @@ import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
 import type { OperationReviewV1 } from "../../../packages/shared-types/src/operation-review";
 import type { QueryLogRecord } from "../src/types/observability";
+import type { AnswerModelOptionV1 } from "../../../packages/shared-types/src/networkPolicy";
+
+async function mockClarificationTurns(page: Page, failureCode?: string) {
+  await mockConcurrentDialogue(page);
+  await page.addInitScript(({ failureCode }) => {
+    const originalFetch = window.fetch.bind(window);
+    const requests: { message: string; clarification_resume?: { pending_route_state_id: string } }[] = [];
+    Object.assign(window, { usabilityRequests: requests });
+    window.fetch = async (input, init) => {
+      if (typeof input !== 'string' || input !== '/api/chat') return originalFetch(input, init);
+      const request = JSON.parse(String(init?.body));
+      requests.push(request);
+      const turn = requests.length, id = `usability-${turn}`;
+      const events: { type: string; [key: string]: unknown }[] = [
+        { type: 'start', request_id: id, session_id: request.session_id, timestamp: new Date().toISOString() },
+        { type: 'context', dialogue_act: turn === 1 ? 'new_question' : 'clarify',
+          inherits_previous_turn: turn > 1, standalone_query: requests[0].message + (turn > 1 ? '；已补充：' + requests.slice(1).map(r => r.message).join('、') : '') },
+      ];
+      if (failureCode) {
+        events.push({ type: 'route', route: 'doc', reason: failureCode,
+          terminal_stage: failureCode === 'permission_denied' ? 'authorization' : 'execution',
+          flags: { route_plan_disposition: 'reject', reason_codes: [failureCode] } },
+        { type: 'error', code: failureCode, message: '当前请求未形成可交付结果。' });
+      } else if (request.message === '取消当前任务') {
+        events.push({ type: 'route', route: 'chat', reason: 'CANCELLED_BY_USER',
+          flags: { route_plan_disposition: 'reject', reason_codes: ['CANCELLED_BY_USER'] } },
+        { type: 'answer_delta', content: '已取消当前任务。' });
+      } else if (turn < 3) {
+        events.push({ type: 'route', route: 'clarify', reason: 'ROUTE_PLAN_CLARIFY', flags: {},
+          clarification: { pending_route_state_id: `pending-${turn}`, resume_token: String(turn).repeat(32),
+            attempt: turn, max_attempts: 3, expires_at: '2099-01-01T00:00:00Z' } },
+        { type: 'answer_delta', content: turn === 1 ? '请补充订单/销售日期或时间范围。' : '已收到7月份，请补充年份。' });
+      } else {
+        events.push({ type: 'route', route: 'doc', reason: 'ROUTE_PLAN_READY', flags: {} },
+          { type: 'answer_delta', content: '以下为合成验收记录，条件为2026年7月，未访问真实资料。' },
+          { type: 'table', table_name: '合成订单记录',
+            columns: ['成交方式', '数量', '销售单价', '销售总额', '采购单价', '采购总额', '交期'],
+            rows: [['测试方式', '100', '10', '1000', '8', '800', '2026-08-01']] });
+      }
+      events.push({ type: 'done', request_id: id, latency_ms: 100 });
+      return new Response(events.map(event => `event: ${event.type}\ndata: ${JSON.stringify(event)}\n\n`).join(''),
+        { headers: { 'Content-Type': 'text/event-stream' } });
+    };
+  }, { failureCode });
+}
+
+for (const [width, grade] of [[1440, 'T03'], [390, 'PV20']] as const) {
+  test(`clarification keeps the current task and focuses the draft at ${width}px`, async ({ page }, testInfo) => {
+    await mockClarificationTurns(page);
+    await page.setViewportSize({ width, height: 1000 });
+    await page.goto('/dialogue');
+    const textarea = page.getByLabel('输入对话问题', { exact: true });
+    const query = `查询牌号 ${grade} 的订单/销售记录，输出成交方式、数量、销售单价、销售总额、采购单价、采购总额、交期。`;
+    await textarea.fill(query); await textarea.press('Enter');
+    const card = page.getByRole('region', { name: '补充查询条件' });
+    await expect(card).toContainText('还需要一点信息');
+    await card.getByText('查看当前问题', { exact: true }).click();
+    await expect(card).toContainText(query);
+    await textarea.fill('保留的草稿');
+    await card.getByRole('button', { name: '补充条件', exact: true }).click();
+    await expect(textarea).toBeFocused(); await expect(textarea).toHaveValue('保留的草稿');
+    expect(await page.evaluate(() => (window as unknown as { usabilityRequests: unknown[] }).usabilityRequests.length)).toBe(1);
+    await textarea.fill('7月份'); await textarea.press('Enter');
+    await expect(card).toContainText('还需要一点信息');
+    await expect(page.getByText('已收到7月份，请补充年份。', { exact: true })).toBeVisible();
+    await card.getByText('查看当前问题', { exact: true }).click();
+    await expect(card).toContainText(query);
+    await expect(card).toContainText('7月份');
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    await card.getByRole('button', { name: '补充条件', exact: true }).scrollIntoViewIfNeeded();
+    await expect(card.getByRole('button', { name: '补充条件', exact: true })).toBeInViewport();
+    await page.screenshot({ path: testInfo.outputPath('clarification.png') });
+    await textarea.fill('2026年'); await textarea.press('Enter');
+    await expect(card).toHaveCount(0);
+    await expect(page.getByRole('table')).toBeVisible();
+    await expect(page.getByRole('columnheader')).toHaveCount(7);
+    const requests = await page.evaluate(() => (window as unknown as { usabilityRequests: { message: string; clarification_resume?: { pending_route_state_id: string } }[] }).usabilityRequests);
+    expect(requests.map(item => item.message)).toEqual([query, '7月份', '2026年']);
+    expect(requests.map(item => item.clarification_resume?.pending_route_state_id)).toEqual([undefined, 'pending-1', 'pending-2']);
+    await page.screenshot({ path: testInfo.outputPath('result.png') });
+  });
+}
+
+for (const [code, expected] of [
+  ['RECORD_ORDER_DATE_FIELD_MISSING', '资料缺少订单/销售日期'],
+  ['permission_denied', '当前账号权限不足'],
+  ['UNKNOWN_TEST_FAILURE', '这次回答没有完成'],
+]) {
+  test(`a ${code} failure explains the next step without redundant input actions`, async ({ page }, testInfo) => {
+    await mockClarificationTurns(page, code);
+    await page.goto('/dialogue');
+    const textarea = page.getByLabel('输入对话问题', { exact: true });
+    await textarea.fill('查询2026年7月牌号T03的订单记录'); await textarea.press('Enter');
+    const guidance = page.locator('.message__failure-help');
+    await expect(guidance).toContainText(expected);
+    await textarea.fill('尚未发送的新草稿');
+    await expect(guidance.getByRole('button', { name: '返回输入框', exact: true })).toHaveCount(0);
+    await expect(guidance.getByRole('button', { name: '查看处理详情', exact: true })).toBeVisible();
+    await expect(textarea).toHaveValue('尚未发送的新草稿');
+    expect(await page.evaluate(() => (window as unknown as { usabilityRequests: unknown[] }).usabilityRequests.length)).toBe(1);
+    await page.screenshot({ path: testInfo.outputPath('recovery.png') });
+  });
+}
 
 async function mockAuthenticatedUser(page: Page): Promise<void> {
   await page.addInitScript(() => {
@@ -71,6 +174,276 @@ async function mockAuthenticatedUser(page: Page): Promise<void> {
   });
 }
 
+test("conversation directory keeps fixed dimensions and scrolls its questions internally", async ({ page }) => {
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await mockAuthenticatedUser(page);
+  let questionCount = 1;
+  await page.route("**/api/sessions/session-e2e/messages", route => route.fulfill({ json:
+    Array.from({ length: questionCount }, (_, index) => ({
+      message_id: `question-${index}`, session_id: "session-e2e", role: "user",
+      content: `问题 ${index + 1}：请介绍样本资料，并完整保留查询主体、时间范围、数量及来源信息。`,
+      citations: [], request_id: null, ordinal: index + 1, session_revision: index + 1,
+      idempotent_replay: false, delivery_status: "complete", error_code: null,
+      created_at: "2026-10-16T00:00:00Z",
+    })),
+  }));
+  const directory = page.getByRole("complementary", { name: "对话目录", exact: true });
+  for (const count of [1, 4, 32]) {
+    questionCount = count;
+    await page.goto("/dialogue");
+    await page.getByText("测试会话", { exact: true }).first().click();
+    await expect(page.locator(".directory-toggle")).toHaveAttribute("aria-expanded", "false");
+    await expect(directory).toHaveCount(0);
+    await page.locator(".directory-toggle").click();
+    await expect(directory.locator(".conversation-navigator__entry")).toHaveCount(count);
+    const bounds = await directory.boundingBox();
+    expect(bounds!.width).toBe(304);
+    expect(bounds!.height).toBe(392);
+  }
+  const list = directory.locator(".conversation-navigator__list");
+  expect(await list.evaluate(el => el.scrollHeight > el.clientHeight)).toBe(true);
+  const middle = directory.locator(".conversation-navigator__entry").nth(16);
+  await expect(middle).toHaveAttribute("title", "问题 17：请介绍样本资料，并完整保留查询主体、时间范围、数量及来源信息。");
+  await middle.click();
+  await expect(middle).toHaveAttribute("aria-current", "location");
+  await expect(directory.locator(".conversation-navigator__footer")).toContainText("当前阅读 17 / 32");
+  await page.keyboard.press("Escape");
+  await expect(directory).toHaveCount(0);
+  await expect(page.locator(".directory-toggle")).toBeFocused();
+  await page.locator(".directory-toggle").click();
+  await expect(directory).toBeVisible();
+  await page.setViewportSize({ width: 390, height: 900 });
+  const mobile = await directory.boundingBox();
+  expect(mobile!.x).toBeGreaterThanOrEqual(0);
+  expect(mobile!.x + mobile!.width).toBeLessThanOrEqual(390);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  const close = directory.getByRole("button", { name: "收起对话目录" });
+  const closeBounds = await close.boundingBox();
+  expect(closeBounds!.width).toBeGreaterThanOrEqual(44);
+  expect(closeBounds!.height).toBeGreaterThanOrEqual(44);
+  await close.click();
+  await expect(page.locator(".directory-toggle")).toBeFocused();
+});
+
+test("chat ellipsis is centered and the answer menu opens to the right without moving its trigger", async ({ page }) => {
+  await mockAuthenticatedUser(page);
+  await page.route("**/api/sessions/session-e2e/messages", route => route.fulfill({ json: [{
+    message_id: "menu-answer", session_id: "session-e2e", role: "assistant", content: "用于菜单布局验收的合成回答。",
+    citations: [], request_id: null, ordinal: 1, session_revision: 1, idempotent_replay: false,
+    delivery_status: "complete", error_code: null, created_at: "2026-10-17T08:00:00Z", structured_result: null,
+  }] }));
+  await page.goto("/dialogue");
+  await page.getByText("测试会话", { exact: true }).first().click();
+  const trigger = page.getByRole("button", { name: "更多回答操作", exact: true });
+  const menu = page.getByRole("menu", { name: "更多回答操作", exact: true });
+  for (const width of [1440, 1920]) {
+    await page.setViewportSize({ width, height: 1080 });
+    await page.locator(".session-item").first().hover();
+    const centers = await page.locator(".more-btn").first().evaluate(button => {
+      const box = button.getBoundingClientRect(), icon = button.querySelector("svg")!.getBoundingClientRect();
+      const row = button.closest(".session-item")!.getBoundingClientRect();
+      return { x: icon.x + icon.width / 2 - box.x - box.width / 2,
+        y: icon.y + icon.height / 2 - box.y - box.height / 2,
+        rowY: box.y + box.height / 2 - row.y - row.height / 2 };
+    });
+    for (const delta of Object.values(centers)) expect(Math.abs(delta)).toBeLessThan(1);
+    const anchor = (await trigger.boundingBox())!;
+    await trigger.click();
+    await expect(menu).toBeVisible();
+    const popup = (await menu.boundingBox())!;
+    expect(popup.x).toBeCloseTo(anchor.x, 0);
+    expect(popup.y).toBeCloseTo(anchor.y + anchor.height + 6, 0);
+    expect((await trigger.boundingBox())!.x).toBeCloseTo(anchor.x, 0);
+    await expect(menu.getByRole("menuitem", { name: "查看处理详情" })).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(menu).toHaveCount(0);
+    await expect(trigger).toBeFocused();
+  }
+  // A right-opening menu still stays visible when its trigger is near viewport edges.
+  await trigger.evaluate(button => { button.style.position = "fixed"; button.style.right = "4px"; button.style.bottom = "4px"; });
+  await trigger.press("ArrowDown");
+  await expect(menu).toBeVisible();
+  const popup = (await menu.boundingBox())!, anchor = (await trigger.boundingBox())!;
+  expect(popup.x + popup.width).toBeLessThanOrEqual(1920 - 12);
+  expect(popup.y + popup.height).toBeLessThan(anchor.y);
+  await page.locator(".rail-head-copy").click();
+  await expect(menu).toHaveCount(0);
+});
+
+test("chat prose, lists, formulas and governed summaries share the message reading column", async ({ page }, testInfo) => {
+  await mockAuthenticatedUser(page);
+  const copy = "这是用于阅读列验收的合成资料。介绍正文与列表、公式应跟随同一消息列，避免首段很窄、后续内容突然变宽。".repeat(4);
+  const binding = { claim_ids: [], data_view_ids: [], comparison_matrix_ids: [], calculation_ids: [], limitation_ids: [], evidence_ids: [] };
+  await page.route("**/api/sessions/session-e2e/messages", route => route.fulfill({ json: [
+    {
+      message_id: "reading-markdown", role: "assistant", structured_result: null,
+      content: `## 介绍示例\n\n${copy}\n\n$$ e^{ix}=\\cos(x)+i\\sin(x) $$\n\n- ${copy}\n\n> ${copy}`,
+    },
+    {
+      message_id: "reading-governed", role: "assistant", content: copy,
+      structured_result: { version: "message-structured-result.v2", answer_view_model: {
+        schema_version: "answer-view-model.v1", view_model_id: "reading-fixture",
+        delivery_plan_ref: { artifact_id: "fixture-plan", revision: 1, artifact_hash: "sha256:fixture" },
+        request_id: "fixture-request", trace_id: "fixture-trace", status: "ready", locale: "zh-CN", timezone: "Asia/Shanghai",
+        data_as_of: null, citations: [], artifacts: [], capabilities: [], reason_codes: [],
+        created_at: "2026-10-16T00:00:00Z", content_hash: "sha256:fixture",
+        blocks: [
+          { block_id: "summary", kind: "summary", order: 1, binding, citation_ids: [], visibility: "primary", headline: "资料介绍（合成数据）", body: copy },
+          { block_id: "findings", kind: "key_findings", order: 2, binding, citation_ids: [], visibility: "primary", items: [
+            { finding_id: "finding", claim_id: "fixture-claim", text: copy, statement_kind: "fact", evidence_ids: [], citation_ids: [] },
+          ] },
+        ],
+      } },
+    },
+  ].map((message, index) => ({
+    ...message, session_id: "session-e2e", citations: [], request_id: null,
+    ordinal: index + 1, session_revision: index + 1, idempotent_replay: false,
+    delivery_status: "complete", error_code: null, created_at: "2026-10-16T00:00:00Z",
+  })) }));
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  await page.goto("/dialogue");
+  await page.getByText("测试会话", { exact: true }).first().click();
+  await expect(page.locator(".message--assistant")).toHaveCount(2);
+  await expect(page.locator(".katex")).toHaveCount(1);
+  await page.evaluate(() => document.fonts.ready);
+  for (const width of [1440, 1680, 1920, 2560, 3840]) {
+    await page.setViewportSize({ width, height: 1080 });
+    const geometry = await page.evaluate(() => {
+      const markdown = document.querySelector(".message--assistant .safe-markdown")!;
+      const right = markdown.getBoundingClientRect().right;
+      const contentEdges = [...markdown.children].map(el => Math.abs(right - el.getBoundingClientRect().right));
+      const narrativeEdges = [...document.querySelectorAll(".summary-copy,.finding-copy")].map(el => {
+        const parent = el.parentElement!, style = getComputedStyle(parent);
+        return Math.abs(parent.getBoundingClientRect().right - parseFloat(style.paddingRight)
+          - parseFloat(style.borderRightWidth) - el.getBoundingClientRect().right);
+      });
+      const messages = [...document.querySelectorAll(".message--assistant")].map(el => el.getBoundingClientRect().width);
+      const list = document.querySelector(".message-list")!.getBoundingClientRect();
+      const composer = document.querySelector(".dialogue-composer .composer-card")!.getBoundingClientRect();
+      return { contentEdges, narrativeEdges, messages, listWidth: list.width,
+        composerEdges: [Math.abs(list.left - composer.left), Math.abs(list.right - composer.right)],
+        overflow: document.documentElement.scrollWidth - innerWidth };
+    });
+    expect(geometry.contentEdges).toHaveLength(5);
+    expect(geometry.narrativeEdges).toHaveLength(2);
+    for (const delta of [...geometry.contentEdges, ...geometry.narrativeEdges, ...geometry.composerEdges]) expect(delta, JSON.stringify({ width, ...geometry })).toBeLessThan(1);
+    expect(Math.abs(geometry.messages[0] - geometry.messages[1])).toBeLessThan(1);
+    expect(geometry.listWidth).toBeLessThanOrEqual(1080);
+    expect(geometry.overflow).toBeLessThanOrEqual(1);
+    if (width === 1920) await page.screenshot({ path: testInfo.outputPath("chat-reading-column.png") });
+  }
+});
+
+test("screenshots and pasted images remain on the user message after transcript reload", async ({ page }, testInfo) => {
+  await mockConcurrentDialogue(page);
+  const items: { attachment_ref: string; file_name: string; content_type: string; size_bytes: number; source_type: string; created_at: string }[] = [];
+  let history: unknown[] = [];
+  const images = new Map<string, Buffer>();
+  let denyContent = false;
+  let releaseUpload!: () => void;
+  const uploadGate = new Promise<void>(resolve => { releaseUpload = resolve; });
+  await page.route("**/api/chat/attachments**", async route => {
+    const url = new URL(route.request().url());
+    if (url.pathname.endsWith("/capability")) return route.fulfill({ json: { mode: "sync_v1" } });
+    if (url.pathname.endsWith("/content")) return denyContent
+      ? route.fulfill({ status: 403, json: { detail: "Attachment unavailable" } })
+      : route.fulfill({ contentType: "image/png", body: images.get(url.pathname.split("/").at(-2)!)! });
+    if (route.request().method() === "POST") {
+      await uploadGate;
+      const multipart = route.request().postDataBuffer()!;
+      const start = multipart.indexOf("\r\n\r\n", multipart.indexOf('name="file"')) + 4;
+      const bytes = multipart.subarray(start, multipart.indexOf("\r\n--", start));
+      expect([...bytes.subarray(0, 8)]).toEqual([137, 80, 78, 71, 13, 10, 26, 10]);
+      const item = { attachment_ref: `att-image-${items.length + 1}`, file_name: `截图-${items.length + 1}.png`,
+        content_type: "image/png", size_bytes: bytes.length, source_type: "image", created_at: "2026-10-16T00:00:00Z" };
+      images.set(item.attachment_ref, bytes);
+      items.push(item);
+      return route.fulfill({ json: { ...item, status: "ready", content_truncated: false } });
+    }
+    return route.fulfill({ json: url.searchParams.get("session_id") === "A" ? items : [] });
+  });
+  await page.route("**/api/sessions/A/messages", route => route.fulfill({ json: history }));
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  await page.goto("/dialogue");
+  await page.getByText("会话 A", { exact: true }).first().click();
+  const input = page.getByLabel("输入对话问题", { exact: true });
+  await expect(page.getByRole("button", { name: "截图", exact: true })).toHaveCount(0);
+  const png = await page.evaluate(() => {
+    const canvas = document.createElement("canvas"); canvas.width = 160; canvas.height = 100;
+    const context = canvas.getContext("2d")!; context.fillStyle = "#e7f2ed"; context.fillRect(0, 0, 160, 100);
+    context.fillStyle = "#285b49"; context.font = "14px sans-serif"; context.fillText("Uploaded screenshot", 8, 52);
+    return canvas.toDataURL("image/png").split(",")[1];
+  });
+  await page.locator('input[type="file"]').setInputFiles({ name: "screenshot.png", mimeType: "image/png", buffer: Buffer.from(png, "base64") });
+  await expect(page.locator(".attachment-thumbnail")).toHaveCount(1);
+  await expect(page.locator(".attachment-card.is-uploading")).toHaveCount(1);
+  await expect(page.getByRole("button", { name: "发送消息", exact: true })).toBeDisabled();
+  await page.locator(".composer-card").screenshot({ path: testInfo.outputPath("attachment-uploading.png") });
+  releaseUpload();
+  await expect(page.locator(".attachment-card.is-ready")).toHaveCount(1);
+  const pasteImage = () => input.evaluate(async element => {
+    const canvas = document.createElement("canvas"); canvas.width = 160; canvas.height = 100;
+    const context = canvas.getContext("2d")!; context.fillStyle = "#e5eaf3"; context.fillRect(0, 0, 160, 100);
+    context.fillStyle = "#46566e"; context.font = "14px sans-serif"; context.fillText("Pasted screenshot", 12, 52);
+    const blob = await new Promise<Blob>(resolve => canvas.toBlob(blob => resolve(blob!), "image/png"));
+    const clipboard = new DataTransfer(); clipboard.items.add(new File([blob], "系统截图.png", { type: "image/png" }));
+    element.dispatchEvent(new ClipboardEvent("paste", { bubbles: true, cancelable: true, clipboardData: clipboard }));
+  });
+  await pasteImage();
+  await expect(page.locator(".attachment-thumbnail")).toHaveCount(2);
+  await pasteImage();
+  await expect(page.locator(".attachment-thumbnail")).toHaveCount(3);
+  await page.getByRole("button", { name: "移除附件 截图-3.png", exact: true }).click();
+  await expect(page.locator(".attachment-thumbnail")).toHaveCount(2);
+  await expect(page.locator(".attachment-card.is-ready")).toHaveCount(2);
+  await input.fill("请查看这两张截图");
+  for (const width of [1440, 390]) {
+    await page.setViewportSize({ width, height: 1000 });
+    await expect.poll(async () => (await page.locator(".composer-card").boundingBox())!.width).toBeGreaterThan(220);
+    const shelf = page.getByRole("group", { name: "已选择的附件", exact: true });
+    const shelfBounds = await shelf.boundingBox(), editorBounds = await input.boundingBox();
+    expect(shelfBounds!.y + shelfBounds!.height).toBeLessThanOrEqual(editorBounds!.y);
+    const composerBounds = await page.locator(".composer-card").boundingBox();
+    const sendBounds = await page.locator(".send-btn").boundingBox();
+    expect(sendBounds!.x + sendBounds!.width).toBeLessThanOrEqual(composerBounds!.x + composerBounds!.width);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    await expect(input).toHaveValue("请查看这两张截图");
+    await page.screenshot({ path: testInfo.outputPath(`attachments-above-editor-${width}.png`), animations: "disabled" });
+  }
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  await page.locator(".send-btn").click();
+  const thumbnails = page.locator(".message--user .message-image img");
+  await expect(thumbnails).toHaveCount(2);
+  const imageBounds = await page.locator(".message--user .message-attachments").boundingBox();
+  const bubbleBounds = await page.locator(".message--user .safe-markdown").boundingBox();
+  expect(imageBounds!.y + imageBounds!.height).toBeLessThanOrEqual(bubbleBounds!.y);
+  await page.evaluate(() => (window as unknown as { finishDialogueTestStream(id: string): void }).finishDialogueTestStream("A"));
+  await expect(page.locator(".message--assistant").last()).toContainText("A 完成");
+  const refs = await page.evaluate(() => (window as unknown as { dialogueTestRequests: { attachment_refs: string[] }[] }).dialogueTestRequests[0].attachment_refs);
+  expect(refs).toEqual(["att-image-1", "att-image-2"]);
+  history = [{ message_id: "image-question", session_id: "A", role: "user", content: "请查看这两张截图", citations: [],
+    structured_result: { version: "message-structured-result.v1", blocks: [{ kind: "attachments", payload: { attachment_refs: refs } }] },
+    request_id: "request-A", delivery_status: "complete", created_at: "2026-10-16T00:00:00Z" }];
+  await page.reload();
+  await page.getByText("会话 A", { exact: true }).first().click();
+  await expect(thumbnails).toHaveCount(2);
+  await page.getByRole("button", { name: "预览图片 截图-1.png", exact: true }).click();
+  await expect(page.getByRole("dialog", { name: "图片预览" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog", { name: "图片预览" })).not.toBeVisible();
+  await expect(page.getByRole("button", { name: "预览图片 截图-1.png", exact: true })).toBeFocused();
+  await page.screenshot({ path: testInfo.outputPath("screenshots-restored.png") });
+  denyContent = true;
+  await page.reload();
+  await page.getByText("会话 A", { exact: true }).first().click();
+  await expect(page.getByText("图片不可用", { exact: true })).toHaveCount(2);
+  await expect(thumbnails).toHaveCount(0);
+  await page.getByText("会话 B", { exact: true }).first().click();
+  await expect(page.locator(".attachment-thumbnail,.message-image")).toHaveCount(0);
+  expect(items).toHaveLength(3);
+});
+
 test("unauthenticated users land on the secure workspace sign-in", async ({ page }) => {
   await page.goto("/");
 
@@ -113,7 +486,15 @@ async function mockConcurrentDialogue(page: Page): Promise<void> {
     const encoder = new TextEncoder();
     const emit = (id: string, event: { type: string; [key: string]: unknown }) =>
       streams.get(id)!.enqueue(encoder.encode(`event: ${event.type}\ndata: ${JSON.stringify(event)}\n\n`));
-    Object.assign(window, { dialogueTestRequests: requests, finishDialogueTestStream(id: string) {
+    Object.assign(window, { dialogueTestRequests: requests, emitDialogueTestEvent: emit,
+      progressDialogueTestStream(id: string, sequence: number, status: "running" | "failed") {
+        emit(id, { type: "task_progress", progress: {
+          schema_version: "execution-task-progress.v2", request_id: `request-${id}`, agent_run_id: `run-${id}`,
+          sequence, plan_revision: 1, phase: "analysis", status,
+          nodes: [{ node_id: "step-0123456789abcdef", ordinal: 1, status: "completed" }],
+        } });
+      }, finishDialogueTestStream(id: string) {
+      if (!streams.has(id)) return;
       emit(id, { type: "answer_delta", content: `；${id} 完成` });
       emit(id, { type: "done", request_id: `request-${id}`, latency_ms: 100 });
       streams.get(id)!.close(); streams.delete(id);
@@ -127,11 +508,188 @@ async function mockConcurrentDialogue(page: Page): Promise<void> {
         emit(request.session_id, { type: "start", request_id: `request-${request.session_id}`,
           session_id: request.session_id, timestamp: new Date().toISOString() });
         emit(request.session_id, { type: "answer_delta", content: `${request.session_id} 正在回答` });
-      } });
+      }, cancel() { streams.delete(request.session_id); } });
       return new Response(body, { headers: { "Content-Type": "text/event-stream" } });
     };
   });
 }
+
+test("PC conversation controls stop the active response and preserve drafts and queued input", async ({ page }, testInfo) => {
+  await mockConcurrentDialogue(page);
+  const errors: string[] = [];
+  page.on("pageerror", error => errors.push(error.message));
+  await page.setViewportSize({ width: 1440, height: 1080 });
+  await page.goto("/dialogue");
+  await page.getByText("会话 A", { exact: true }).first().click();
+  const editor = page.getByLabel("输入对话问题", { exact: true });
+  await editor.fill("读取资料并归纳"); await editor.press("Enter");
+  await expect(page.getByRole("button", { name: "停止回答", exact: true })).toBeVisible();
+  await editor.fill("下一件事"); await editor.press("Enter");
+  await editor.fill("保留这份草稿");
+  await page.getByRole("button", { name: "停止回答", exact: true }).click();
+  await expect(page.getByRole("button", { name: "停止回答", exact: true })).toHaveCount(0);
+  await expect(editor).toHaveValue("保留这份草稿");
+  await expect(page.locator(".queued-messages")).toContainText("下一件事");
+  await expect(page.locator(".message__stopped-label")).toContainText("已停止");
+  await expect(page.locator(".message__failure-help")).toHaveCount(0);
+  await page.evaluate(() => (window as unknown as { finishDialogueTestStream(id: string): void }).finishDialogueTestStream("A"));
+  await expect(page.locator(".message--assistant")).not.toContainText("A 完成");
+  expect(await page.evaluate(() => (window as unknown as { dialogueTestRequests: unknown[] }).dialogueTestRequests.length)).toBe(1);
+  for (const width of [1440, 1920, 3840]) {
+    await page.setViewportSize({ width, height: 1080 });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    expect(await page.locator(".dialogue-page").evaluate(el => getComputedStyle(el).backgroundImage)).toBe("none");
+    await page.screenshot({ path: testInfo.outputPath(`conversation-stopped-${width}.png`) });
+  }
+  expect(errors).toEqual([]);
+});
+
+test("PC pending-task cancellation uses its credential and leaves the next draft untouched", async ({ page }) => {
+  await mockClarificationTurns(page);
+  await page.goto("/dialogue");
+  const editor = page.getByLabel("输入对话问题", { exact: true });
+  await editor.fill("查询资料中的记录"); await editor.press("Enter");
+  await expect(page.locator(".composer-continuation")).toContainText("继续当前问题");
+  await editor.fill("下一条草稿");
+  await page.getByRole("button", { name: "取消当前任务", exact: true }).click();
+  await expect(page.locator(".composer-continuation")).toHaveCount(0);
+  await expect(editor).toHaveValue("下一条草稿");
+  await expect(page.locator(".message--assistant").last()).toContainText("已取消当前任务");
+  const requests = await page.evaluate(() => (window as unknown as { usabilityRequests: { message: string; clarification_resume?: { pending_route_state_id: string } }[] }).usabilityRequests);
+  expect(requests).toHaveLength(2);
+  expect(requests[1].message).toBe("取消当前任务");
+  expect(requests[1].clarification_resume?.pending_route_state_id).toBe("pending-1");
+});
+
+test("PC clarification pauses the queue and accepts a supplement through the composer", async ({ page }) => {
+  await mockConcurrentDialogue(page);
+  await page.goto("/dialogue");
+  await page.getByText("会话 A", { exact: true }).first().click();
+  const editor = page.getByLabel("输入对话问题", { exact: true });
+  await editor.fill("查询资料"); await editor.press("Enter");
+  await expect(page.getByText("A 正在回答", { exact: true })).toBeVisible();
+  await editor.fill("另一个问题"); await editor.press("Enter");
+  await page.evaluate(() => {
+    const api = window as unknown as { emitDialogueTestEvent(id: string, event: unknown): void; finishDialogueTestStream(id: string): void };
+    api.emitDialogueTestEvent("A", { type: "route", route: "clarify", reason: "ROUTE_PLAN_CLARIFY", flags: {},
+      clarification: { pending_route_state_id: "pending-queue", resume_token: "q".repeat(32),
+        attempt: 1, max_attempts: 3, expires_at: "2099-01-01T00:00:00Z" } });
+    api.finishDialogueTestStream("A");
+  });
+  await expect(page.locator(".queued-message-actions").getByRole("button", { name: "发送", exact: true })).toBeDisabled();
+  await editor.fill("补充实际条件"); await editor.press("Enter");
+  await expect.poll(() => page.evaluate(() => (window as unknown as { dialogueTestRequests: unknown[] }).dialogueTestRequests.length)).toBe(2);
+  const request = await page.evaluate(() => (window as unknown as { dialogueTestRequests: { message: string; clarification_resume?: { pending_route_state_id: string } }[] }).dialogueTestRequests[1]);
+  expect(request.message).toBe("补充实际条件");
+  expect(request.clarification_resume?.pending_route_state_id).toBe("pending-queue");
+  await expect(page.locator(".queued-messages")).toContainText("另一个问题");
+  await page.evaluate(() => (window as unknown as { finishDialogueTestStream(id: string): void }).finishDialogueTestStream("A"));
+});
+
+test("an untitled network conversation summarizes its first question and retains the title after reload", async ({ page }) => {
+  await mockConcurrentDialogue(page);
+  const session = {
+    session_id: "C", session_type: "dialogue", title: "", message_revision: 0,
+    created_at: "2026-10-17T03:00:00Z", updated_at: "2026-10-17T03:00:00Z",
+    network_binding: { session_id: "C", actor_id: "user-e2e", workspace_id: "workspace-default",
+      data_profile_version: "profile-e2e", answer_method: "cloud", revision: 1,
+      answer_model_entry_id: "model-a", recipient_set_hash: "a".repeat(64), created_at: "2026-10-17T03:00:00Z" },
+  };
+  let created = false;
+  const questions: string[] = [];
+  await page.route("**/api/sessions", async route => {
+    if (route.request().method() === "POST") {
+      created = true;
+      await route.fulfill({ status: 201, json: session });
+    } else if (created) await route.fulfill({ json: [session] });
+    else await route.fallback();
+  });
+  await page.route("**/api/sessions/C/title-suggestion", async route => {
+    questions.push(route.request().postDataJSON().first_message);
+    await route.fulfill({ json: { title: "东华能源概况", source: "model" } });
+  });
+  await page.route("**/api/sessions/C", async route => {
+    expect(route.request().method()).toBe("PATCH");
+    session.title = route.request().postDataJSON().title;
+    await route.fulfill({ json: session });
+  });
+  await page.goto("/dialogue");
+  await page.getByTitle("新建业务对话").click();
+  const textarea = page.getByLabel("输入对话问题", { exact: true });
+  await textarea.fill("介绍一下东华能源");
+  await textarea.press("Enter");
+  await expect(page.getByText("C 正在回答", { exact: true })).toBeVisible();
+  expect(questions).toEqual([]);
+  await page.evaluate(() => (window as unknown as {
+    finishDialogueTestStream(id: string): void;
+  }).finishDialogueTestStream("C"));
+  const titles = page.getByLabel("会话列表", { exact: true }).locator(".session-title");
+  await expect(titles.filter({ hasText: "东华能源概况" })).toHaveCount(1);
+  expect(questions).toEqual(["介绍一下东华能源"]);
+  await expect.poll(() => session.title).toBe("东华能源概况");
+  await page.reload();
+  await expect(titles.filter({ hasText: "东华能源概况" })).toHaveCount(1);
+  expect(questions).toHaveLength(1);
+});
+
+test("thinking motion continues in the progress row and stops at a terminal outcome", async ({ page }, testInfo) => {
+  await mockConcurrentDialogue(page);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.goto("/dialogue");
+  await page.getByText("会话 A", { exact: true }).first().click();
+  const textarea = page.getByLabel("输入对话问题", { exact: true });
+  await textarea.fill("介绍一下测试公司");
+  await textarea.press("Enter");
+  await expect(page.getByText("A 正在回答", { exact: true })).toBeVisible();
+  await expect(page.locator(".message__processing .thinking-orb")).toBeVisible();
+  await page.evaluate(() => (window as unknown as {
+    progressDialogueTestStream(id: string, sequence: number, status: "running" | "failed"): void;
+  }).progressDialogueTestStream("A", 1, "running"));
+  const orb = page.locator(".execution-progress .thinking-orb");
+  await expect(orb).toHaveAttribute("data-orb-state", "solving");
+  await expect(page.locator(".thinking-orb")).toHaveCount(1);
+  const frame = () => orb.evaluate(el => (el as HTMLCanvasElement).toDataURL());
+  const firstFrame = await frame();
+  await expect.poll(frame).not.toBe(firstFrame);
+  await expect(page.locator(".message--assistant .message__duration")).toContainText(/\d+ 秒/);
+  for (const width of [1440, 390]) {
+    await page.setViewportSize({ width, height: 900 });
+    await expect.poll(async () => (await page.locator(".message--assistant").boundingBox())!.width).toBeGreaterThan(200);
+    await expect(orb).toBeInViewport();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    await page.screenshot({ path: testInfo.outputPath(`thinking-${width}.png`), animations: "disabled" });
+  }
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve(null)))));
+  const stillFrame = await frame();
+  await page.waitForTimeout(180);
+  expect(await frame()).toBe(stillFrame);
+  await page.evaluate(() => (window as unknown as {
+    progressDialogueTestStream(id: string, sequence: number, status: "running" | "failed"): void;
+  }).progressDialogueTestStream("A", 2, "failed"));
+  await expect(page.locator(".thinking-orb")).toHaveCount(0);
+  await expect(page.getByText("本次处理未完成", { exact: true })).toBeVisible();
+  await expect(page.locator(".message__meta")).not.toContainText("正在生成");
+  await expect(page.locator(".message__failure-help")).toContainText("详细说明尚未返回");
+  const duration = page.locator(".message--assistant .message__duration");
+  const frozenDuration = await duration.innerText();
+  await page.waitForTimeout(1200);
+  expect(await duration.innerText()).toBe(frozenDuration);
+  await page.evaluate(() => {
+    const emit = (window as unknown as { emitDialogueTestEvent(id: string, event: object): void }).emitDialogueTestEvent;
+    emit("A", { type: "route", route: "clarify", reason: "GOVERNED_ANALYTICS_CONTRACT_INVALID", terminal_stage: "execution",
+      flags: { route_plan_disposition: "reject", reason_codes: ["GOVERNED_ANALYTICS_CONTRACT_INVALID"] } });
+    emit("A", { type: "answer_delta", content: "接口一致性校验未通过，请核对接口版本与授权绑定。" });
+    emit("A", { type: "done", request_id: "request-A", latency_ms: 13000 });
+  });
+  await expect(page.locator(".message__failure-help")).toContainText("业务分析接口校验未通过");
+  await expect(page.locator(".message__meta")).toContainText("处理失败");
+  await expect(page.getByRole("button", { name: "停止回答", exact: true })).toHaveCount(0);
+  await expect(page.locator(".message--assistant")).toContainText("接口一致性校验未通过");
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.screenshot({ path: testInfo.outputPath("terminal-reason.png"), animations: "disabled" });
+});
 
 test("dialogue isolates concurrent sessions, preserves drafts and shows running sessions", async ({ page }, testInfo) => {
   await page.setViewportSize({ width: 1440, height: 900 });
@@ -144,12 +702,13 @@ test("dialogue isolates concurrent sessions, preserves drafts and shows running 
   const textarea = page.getByLabel("输入对话问题", { exact: true });
   const finish = (id: string) => page.evaluate(id =>
     (window as unknown as { finishDialogueTestStream(id: string): void }).finishDialogueTestStream(id), id);
+  await item("A").locator(".session-main").click();
   await textarea.fill("A 的问题");
   await page.getByRole("button", { name: "发送消息", exact: true }).click();
   await expect(item("A").getByLabel("正在处理", { exact: true })).toBeVisible();
   await expect(textarea).toBeEnabled();
   await textarea.fill("A 下一条草稿");
-  await expect(page.getByRole("button", { name: "暂存提问", exact: true })).toBeEnabled();
+  await expect(page.getByRole("button", { name: "停止回答", exact: true })).toBeEnabled();
   await expect(page.getByLabel("回答方式", { exact: true })).toHaveAttribute("aria-disabled", "true");
   await item("B").locator(".session-main").click();
   await expect(textarea).toHaveValue("");
@@ -165,13 +724,14 @@ test("dialogue isolates concurrent sessions, preserves drafts and shows running 
   await expect(item("A").getByLabel("有未读回答")).toBeVisible();
   await expect(item("B").getByLabel("正在处理", { exact: true })).toBeVisible();
   await expect(textarea).toHaveValue("B 下一条草稿");
-  await expect(page.getByRole("button", { name: "暂存提问", exact: true })).toBeEnabled();
+  await expect(page.getByRole("button", { name: "停止回答", exact: true })).toBeEnabled();
   await expect(page.getByTitle("新建业务对话")).toBeEnabled();
   await page.getByTitle("新建业务对话").click();
   await expect(textarea).toHaveValue("");
   await textarea.fill("C 的问题");
   await page.getByRole("button", { name: "发送消息", exact: true }).click();
   await expect(item("C").getByLabel("正在处理", { exact: true })).toBeVisible();
+  await expect(page.getByText("C 正在回答", { exact: true })).toBeVisible();
   await textarea.fill("C 下一条草稿");
   await item("A").locator(".session-main").click();
   await expect(textarea).toHaveValue("A 下一条草稿");
@@ -237,7 +797,10 @@ test("dialogue buffers editable text and dispatches it in its original session",
       const cardBounds = await card.boundingBox();
       expect(queuedBounds!.y + queuedBounds!.height).toBeLessThan(cardBounds!.y);
       expect(Math.abs(queuedBounds!.x - cardBounds!.x)).toBeLessThan(1);
-      expect(queuedBounds!.height).toBeLessThan(60);
+      const rowBounds = await queued.locator(".queued-message").boundingBox();
+      expect(rowBounds!.height).toBeLessThan(60);
+      await expect(queued.locator(".queue-caption")).toBeVisible();
+      expect(queuedBounds!.height).toBeLessThan(90);
     }).toPass();
     await expect(queued.getByRole("button", { name: "删除待发送提问 1" })).toBeInViewport();
   }
@@ -263,6 +826,280 @@ test("dialogue buffers editable text and dispatches it in its original session",
   await finish("B");
   await expect(rail.getByLabel("正在处理", { exact: true })).toHaveCount(0);
   await page.emulateMedia({ reducedMotion: "reduce" });
+});
+
+test("typing follows growing lines without scroll animation jitter and respects reading position", async ({ page }, testInfo) => {
+  await mockConcurrentDialogue(page);
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.goto("/dialogue");
+  const input = page.getByLabel("输入对话问题", { exact: true });
+  await input.fill("连续输出长回答");
+  await input.press("Enter");
+  await expect(page.locator(".message--assistant")).toContainText("A 正在回答");
+  await page.evaluate(() => {
+    (window as unknown as { emitDialogueTestEvent(id: string, event: object): void }).emitDialogueTestEvent("A", {
+      type: "answer_delta", content: "\n\n" + "这是连续输出的合成测试内容，用于检查换行时的滚动位置和阅读稳定性。\n\n".repeat(45),
+    });
+  });
+  const scroll = page.locator(".chat-scroll");
+  await expect.poll(() => scroll.evaluate(el => el.scrollHeight - el.clientHeight)).toBeGreaterThan(100);
+  const samples = await scroll.evaluate(async el => {
+    const result: { top: number; gap: number; width: number }[] = [];
+    for (let i = 0; i < 100; i++) {
+      await new Promise(requestAnimationFrame);
+      result.push({ top: el.scrollTop, gap: el.scrollHeight - el.clientHeight - el.scrollTop,
+        width: el.querySelector(".safe-markdown")!.getBoundingClientRect().width });
+    }
+    return result;
+  });
+  await testInfo.attach("scroll-samples", { body: JSON.stringify(samples), contentType: "application/json" });
+  expect(Math.max(...samples.map(sample => sample.gap))).toBeLessThan(3);
+  expect(new Set(samples.map(sample => sample.width)).size).toBe(1);
+  for (let i = 1; i < samples.length; i++) expect(samples[i].top).toBeGreaterThanOrEqual(samples[i - 1].top);
+  const nonContentHeight = await scroll.evaluate(el => el.scrollHeight - el.querySelector(".message--assistant .safe-markdown")!.getBoundingClientRect().height);
+  await scroll.hover();
+  await page.mouse.wheel(0, -500);
+  await expect(page.locator(".scroll-bottom-btn")).toBeVisible();
+  expect(await scroll.evaluate(el => el.scrollHeight - el.querySelector(".message--assistant .safe-markdown")!.getBoundingClientRect().height)).toBeCloseTo(nonContentHeight, 0);
+  const readingTop = await scroll.evaluate(el => el.scrollTop);
+  const lengthBefore = await page.locator(".message--assistant .safe-markdown").textContent();
+  await expect.poll(() => page.locator(".message--assistant .safe-markdown").textContent()).not.toBe(lengthBefore);
+  await page.waitForTimeout(350);
+  expect(await scroll.evaluate(el => el.scrollTop)).toBeCloseTo(readingTop, 0);
+  await page.locator(".scroll-bottom-btn").click();
+  await expect.poll(() => scroll.evaluate(el => el.scrollHeight - el.clientHeight - el.scrollTop)).toBeLessThan(3);
+  await page.screenshot({ path: testInfo.outputPath("stable-stream.png") });
+});
+
+test("paced SSE keeps the message footer stable between chunks and only emphasizes headings", async ({ page }, testInfo) => {
+  await mockConcurrentDialogue(page);
+  await page.setViewportSize({ width: 1240, height: 995 });
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.goto("/dialogue");
+  await page.getByLabel("输入对话问题", { exact: true }).fill("检查连续出字");
+  await page.getByLabel("输入对话问题", { exact: true }).press("Enter");
+  await expect(page.locator(".message--assistant")).toContainText("A 正在回答");
+  const samples = await page.locator(".chat-scroll").evaluate(async el => {
+    const emit = (window as unknown as { emitDialogueTestEvent(id: string, event: object): void }).emitDialogueTestEvent;
+    const progress = { schema_version: "execution-task-progress.v2", request_id: "request-A", agent_run_id: "run-A",
+      sequence: 1, plan_revision: 1, phase: "delivery", status: "running",
+      nodes: [{ node_id: "step-0123456789abcdef", ordinal: 1, status: "completed" }] };
+    emit("A", { type: "task_progress", progress });
+    await new Promise(resolve => setTimeout(resolve, 100));
+    const frames: { height: number; top: number }[] = [];
+    let sampling = true;
+    const sample = () => {
+      frames.push({ height: el.querySelector(".message--assistant")!.getBoundingClientRect().height, top: el.scrollTop });
+      if (sampling) requestAnimationFrame(sample);
+    };
+    requestAnimationFrame(sample);
+    for (let i = 0; i < 15; i++) {
+      emit("A", { type: "answer_delta", content: "测试文字" });
+      await new Promise(resolve => setTimeout(resolve, 120));
+    }
+    emit("A", { type: "task_progress", progress: { ...progress, sequence: 2, status: "completed" } });
+    for (let i = 0; i < 150 && !el.querySelector(".execution-progress")?.textContent?.includes("回答已核验"); i++) {
+      await new Promise(resolve => setTimeout(resolve, 20));
+    }
+    await new Promise(requestAnimationFrame);
+    sampling = false;
+    return frames;
+  });
+  await testInfo.attach("paced-sse-message-frames", { body: JSON.stringify(samples), contentType: "application/json" });
+  await expect(page.locator(".execution-progress")).toContainText("回答已核验");
+  expect(Math.max(...samples.slice(1).map((frame, i) => samples[i].height - frame.height))).toBeLessThan(1);
+  await page.evaluate(() => {
+    const api = window as unknown as { emitDialogueTestEvent(id: string, event: object): void; finishDialogueTestStream(id: string): void };
+    api.emitDialogueTestEvent("A", { type: "answer_delta", content: "\n\n## 小节标题\n\n**普通句子**，仍然是正文。" });
+    api.finishDialogueTestStream("A");
+  });
+  const prose = page.locator(".message--assistant .safe-markdown p").last();
+  await expect(prose).toContainText("仍然是正文。");
+  const weights = await prose.evaluate(el => ({ prose: getComputedStyle(el).fontWeight,
+    emphasis: getComputedStyle(el.querySelector("strong")!).fontWeight,
+    heading: getComputedStyle(el.parentElement!.querySelector("h2")!).fontWeight }));
+  expect(weights.emphasis).toBe(weights.prose);
+  expect(Number(weights.heading)).toBeGreaterThan(Number(weights.prose));
+});
+
+test("streaming Markdown does not shrink as list, heading and formula markers finish", async ({ page }, testInfo) => {
+  await mockConcurrentDialogue(page);
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.goto("/dialogue");
+  await page.getByLabel("输入对话问题", { exact: true }).fill("混合排版稳定性");
+  await page.getByLabel("输入对话问题", { exact: true }).press("Enter");
+  await expect(page.locator(".message--assistant")).toContainText("A 正在回答");
+  const body = "\n\n" + "用于检查真实排版边界的完整段落，保持前文的位置。\n\n".repeat(12)
+    + ("**计算示例**\n\n* **已知条件**：直角边分别为三和四。\n* **求解结果**：斜边为五。\n\n"
+      + "$$\\sqrt{3^2+4^2}=5$$\n\n---\n\n").repeat(7)
+    + "检查结束。";
+  const sampling = page.locator(".chat-scroll").evaluate(async el => {
+    const result: { height: number; top: number; length: number }[] = [];
+    while (result.length < 1500) {
+      await new Promise(requestAnimationFrame);
+      const md = el.querySelector(".message--assistant .safe-markdown")!;
+      result.push({ height: md.getBoundingClientRect().height, top: el.scrollTop, length: md.textContent?.length ?? 0 });
+      if (md.textContent?.includes("检查结束。")) break;
+    }
+    return result;
+  });
+  await page.evaluate(body => {
+    (window as unknown as { emitDialogueTestEvent(id: string, event: object): void }).emitDialogueTestEvent("A", {
+      type: "answer_delta", content: body,
+    });
+    (window as unknown as { finishDialogueTestStream(id: string): void }).finishDialogueTestStream("A");
+  }, body);
+  const samples = await sampling;
+  await testInfo.attach("mixed-markdown-frames", { body: JSON.stringify(samples), contentType: "application/json" });
+  await expect(page.locator(".message--assistant")).toContainText("检查结束。");
+  const drops = samples.slice(1).map((sample, index) => samples[index].height - sample.height);
+  expect(Math.max(...drops)).toBeLessThan(1);
+});
+
+for (const governed of [false, true, "analytics"] as const) {
+test(`bursty SSE text keeps typing after done (governed=${governed})`, async ({ page }, testInfo) => {
+  await mockConcurrentDialogue(page);
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.goto("/dialogue");
+  const input = page.getByLabel("输入对话问题", { exact: true });
+  await input.fill("它的碳纤维有什么优势？");
+  await input.press("Enter");
+  await expect(page.locator(".message--assistant")).toContainText("A 正在回答");
+  const body = "这是合成验收资料中的成本与技术优势，仅用于验证连续输出，不代表真实经营结论。".repeat(10);
+  await page.evaluate(({ body, governed }) => {
+    const emit = (window as unknown as { emitDialogueTestEvent(id: string, event: object): void }).emitDialogueTestEvent;
+    emit("A", { type: "answer_delta", content: `\n\n${body}` });
+    if (governed) emit("A", { type: "answer_view", view_model: {
+      schema_version: governed === "analytics" ? "answer-view-model.v2" : "answer-view-model.v1",
+      revision: 1, view_model_id: "typing-view",
+      delivery_plan_ref: { artifact_id: "typing-plan", revision: 1, artifact_hash: "a".repeat(64),
+        ...(governed === "analytics" ? { schema_version: "versioned-artifact-ref.v1", artifact_schema_version: "delivery-plan.v2" } : {}) },
+      request_id: "request-A", trace_id: "request-A", status: "ready", locale: "zh-CN", timezone: "Asia/Shanghai",
+      data_as_of: null, citations: [], artifacts: [], capabilities: [], reason_codes: [],
+      created_at: "2026-10-17T00:00:00Z", content_hash: "a".repeat(64), blocks: [{
+        block_id: "summary", kind: "summary", order: 1, citation_ids: [], visibility: "primary",
+        binding: { claim_ids: [], data_view_ids: [], comparison_matrix_ids: [], calculation_ids: [], limitation_ids: [], evidence_ids: [] },
+        headline: "碳纤维优势（合成资料）", body,
+      }],
+    } });
+    (window as unknown as { finishDialogueTestStream(id: string): void }).finishDialogueTestStream("A");
+  }, { body, governed });
+  await expect(page.locator(".message--assistant .answer-view")).toHaveCount(0);
+  const lengths = await page.locator(".message--assistant").evaluate(async element => {
+    const samples: number[] = [];
+    for (let index = 0; index < 24; index++) {
+      samples.push(element.querySelector(".safe-markdown")?.textContent?.length ?? 0);
+      await new Promise(resolve => setTimeout(resolve, 40));
+    }
+    return samples;
+  });
+  expect(new Set(lengths).size).toBeGreaterThan(12);
+  expect(lengths.at(-1)).toBeLessThan(body.length);
+  for (let index = 1; index < lengths.length; index++) {
+    expect(lengths[index] - lengths[index - 1]).toBeGreaterThanOrEqual(0);
+    expect(lengths[index] - lengths[index - 1]).toBeLessThan(40);
+  }
+  await page.screenshot({ path: testInfo.outputPath("typing-in-progress.png") });
+  await expect(page.locator(".message--assistant")).toContainText(body);
+  await expect(page.locator(".message--assistant .answer-view")).toHaveCount(governed ? 1 : 0);
+  await expect(page.getByRole("button", { name: "复制助手回答", exact: true })).toBeVisible();
+  await page.screenshot({ path: testInfo.outputPath("typing-complete.png") });
+});
+}
+
+for (const reducedMotion of ["no-preference", "reduce"] as const) {
+test(`first message keeps its composer and transitions into chat (${reducedMotion})`, async ({ page }, testInfo) => {
+  await mockConcurrentDialogue(page);
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  await page.emulateMedia({ reducedMotion });
+  await page.goto("/dialogue");
+  await page.getByText("会话 A", { exact: true }).first().click();
+  const input = page.getByLabel("输入对话问题", { exact: true });
+  await expect(page.locator(".dialogue-main")).toHaveClass(/is-welcome/);
+  const original = await input.elementHandle();
+  await page.evaluate(() => {
+    const animate = Element.prototype.animate;
+    const motions: Animation[] = [];
+    Object.assign(window, { composerMotions: motions });
+    Element.prototype.animate = function (frames, options) {
+      const motion = animate.call(this, frames, options);
+      if (this.matches(".composer-card")) { motions.push(motion); motion.pause(); }
+      return motion;
+    };
+  });
+  await input.fill("介绍一下东华能源");
+  await input.press("Enter");
+  await expect(page.locator(".message--user")).toContainText("介绍一下东华能源");
+  await expect(page.locator(".dialogue-composer")).toHaveCount(1);
+  expect(await input.evaluate((element, previous) => element === previous, original)).toBe(true);
+  await expect(input).toBeFocused();
+  const motions = await page.evaluate(() => (window as unknown as { composerMotions: Animation[] }).composerMotions.map(motion => ({
+    frames: (motion.effect as KeyframeEffect).getKeyframes(), duration: motion.effect!.getTiming().duration,
+  })));
+  expect(motions).toHaveLength(reducedMotion === "reduce" ? 0 : 1);
+  if (motions.length) {
+    expect(motions[0].duration).toBe(320);
+    expect(motions[0].frames[0].transform).toMatch(/translateY\(-[\d.]+px\)/);
+    expect(parseFloat(String(motions[0].frames[1].width))).toBeGreaterThanOrEqual(parseFloat(String(motions[0].frames[0].width)));
+    await page.evaluate(() => { (window as unknown as { composerMotions: Animation[] }).composerMotions[0].currentTime = 100; });
+    await page.screenshot({ path: testInfo.outputPath("composer-in-transition.png") });
+    await page.evaluate(() => { (window as unknown as { composerMotions: Animation[] }).composerMotions[0].finish(); });
+  }
+  await expect.poll(async () => (await page.locator(".composer-card").boundingBox())!.y).toBeGreaterThan(800);
+  await page.screenshot({ path: testInfo.outputPath("first-message.png") });
+  await input.fill("下一条草稿");
+  await page.getByText("会话 B", { exact: true }).first().click();
+  await expect(input).toHaveValue("");
+  await expect(page.locator(".dialogue-main")).toHaveClass(/is-welcome/);
+  await page.getByText("会话 A", { exact: true }).first().click();
+  await expect(input).toHaveValue("下一条草稿");
+});
+}
+
+test("new and historical conversations share the selected theme canvas", async ({ page }, testInfo) => {
+  await mockConcurrentDialogue(page);
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.route("**/api/sessions/B/messages", route => route.fulfill({ json: [{
+    message_id: "theme-history", session_id: "B", role: "user", content: "历史会话主题检查",
+    citations: [], request_id: null, ordinal: 1, session_revision: 1,
+    idempotent_replay: false, delivery_status: "complete", error_code: null,
+    created_at: "2026-10-17T00:00:00Z",
+  }] }));
+  await page.goto("/dialogue");
+  const main = page.locator(".dialogue-main");
+  const rail = page.getByLabel("会话列表", { exact: true });
+  const selectSession = async (id: string) => rail.locator(".session-item").filter({ hasText: `会话 ${id}` }).locator(".session-main").click();
+  const canvas = () => page.locator(".main-panel").evaluate(element => getComputedStyle(element).backgroundImage);
+  const backgrounds: string[] = [];
+  for (const [index, theme] of ["original", "slate", "apricot", "violet"].entries()) {
+    await page.locator(".theme-picker__trigger").click();
+    await page.getByRole("menuitemradio").nth(index).click();
+    await expect(page.locator("html")).toHaveAttribute("data-color-theme", theme);
+    await expect(main).toHaveClass(/is-welcome/);
+    await expect(main).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+    await expect(main).toHaveCSS("background-image", "none");
+    const welcomeCanvas = await canvas();
+    expect(welcomeCanvas).toContain("gradient");
+    backgrounds.push(welcomeCanvas);
+    await page.screenshot({ path: testInfo.outputPath(`welcome-${theme}.png`) });
+    await selectSession("B");
+    await expect(main).not.toHaveClass(/is-welcome/);
+    await expect(main).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+    expect(await canvas()).toBe(welcomeCanvas);
+    await selectSession("A");
+    await expect(main).toHaveClass(/is-welcome/);
+  }
+  expect(new Set(backgrounds).size).toBe(4);
+  await page.getByTitle("新建业务对话").click();
+  await expect(main).toHaveClass(/is-welcome/);
+  await page.reload();
+  await expect(page.locator("html")).toHaveAttribute("data-color-theme", "violet");
+  await expect(main).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+  expect(await canvas()).toBe(backgrounds.at(-1));
 });
 
 test("knowledge-only HR users see the minimal welcome without sales claims", async ({ page }) => {
@@ -350,7 +1187,7 @@ test("knowledge-only HR users see the minimal welcome without sales claims", asy
 
 async function mockGovernedAnswerModelBinding(
   page: Page,
-  models: { model_entry_id: string; display_name: string; model_id: string; is_default: boolean }[],
+  models: AnswerModelOptionV1[],
 ): Promise<{ expected_binding_revision: number; network_preference: { answer_model_entry_id?: string } }[]> {
   const writes: { expected_binding_revision: number; network_preference: { answer_model_entry_id?: string } }[] = [];
   await page.route("**/api/model-access/v1/availability**", async (route) => {
@@ -403,21 +1240,21 @@ test("shared dropdown renders governed answer models and supports keyboard selec
   ]);
   await page.goto("/dialogue");
   await expect.poll(() => writes.length).toBe(1);
-  const modelPicker = page.getByRole("combobox", { name: "回答模型" });
+  const modelPicker = page.getByRole("button", { name: "回答模型", exact: true });
   await expect(modelPicker).toHaveText(/Model A/);
   await modelPicker.click();
-  const selectedOption = page.getByRole("option", { name: "Model A" });
-  await expect(selectedOption).toHaveAttribute("aria-selected", "true");
-  await expect(selectedOption.locator("svg")).toBeVisible();
+  const selectedOption = page.getByRole("menuitemradio", { name: /Model A/ });
+  await expect(selectedOption).toHaveAttribute("aria-checked", "true");
+  await expect(selectedOption.locator("svg").first()).toBeVisible();
   await page.keyboard.press("ArrowDown");
   await page.keyboard.press("Enter");
   await expect.poll(() => writes.length).toBe(2);
   expect(writes[1].network_preference.answer_model_entry_id).toBe("model-b");
   await expect(modelPicker).toHaveText(/Model B/);
-  await expect(page.getByRole("listbox", { name: "回答模型" })).toHaveCount(0);
+  await expect(page.getByRole("menu", { name: "选择回答模型" })).toHaveCount(0);
 });
 
-test("answer method menu keeps the dialogue composer to three simple controls", async ({ page }) => {
+test("answer method stays independent and a single published model remains visible", async ({ page }, testInfo) => {
   await mockAuthenticatedUser(page);
   const writes = await mockGovernedAnswerModelBinding(page, [
     { model_entry_id: "model-a", display_name: "glm-5.1", model_id: "glm-5.1", is_default: true },
@@ -427,9 +1264,9 @@ test("answer method menu keeps the dialogue composer to three simple controls", 
   await expect(page.getByTitle("新建业务对话")).toBeEnabled();
   const composer = page.locator(".dialogue-composer");
   const methodPicker = composer.locator(".answer-method-picker > summary");
-  await expect(composer.locator(".paperclip-btn, .answer-method-picker, .send-btn")).toHaveCount(3);
+  await expect(composer.getByRole("button", { name: "截图", exact: true })).toHaveCount(0);
   await expect(composer.locator(".attachment-actions")).toHaveCount(0);
-  await expect(composer.getByRole("combobox", { name: "回答模型" })).toHaveCount(0);
+  await expect(composer.getByRole("button", { name: "回答模型", exact: true })).toHaveText(/glm-5.1/);
   const uploadButton = composer.getByRole("button", { name: "上传图片或文件" });
   await expect(composer.getByLabel("输入对话问题", { exact: true })).toBeEnabled();
   await expect(uploadButton).toBeVisible();
@@ -448,9 +1285,69 @@ test("answer method menu keeps the dialogue composer to three simple controls", 
   await expect(menu.getByRole("button", { name: /联网搜索/ })).toBeDisabled();
   await expect(menu.getByText("模型由管理员配置，按任务自动选择。", { exact: true })).toBeVisible();
   await page.screenshot({
-    path: "../../docs/design/previews/model-access-2026-09-14/08-chat-answer-method-live.png",
+    path: testInfo.outputPath('answer-method.png'),
     animations: "disabled",
   });
+});
+
+test("model menu searches, returns focus, and fits mobile without exposing administration", async ({ page }, testInfo) => {
+  await mockAuthenticatedUser(page);
+  const writes = await mockGovernedAnswerModelBinding(page, Array.from({ length: 6 }, (_, index) => ({
+    model_entry_id: `model-${index}`, model_id: `test-${index}`, display_name: `测试模型 ${index}`,
+    is_default: index === 0, provider_key: 'glm', provider_display_name: '测试模型服务',
+    logo_asset_id: index === 0 ? 'a'.repeat(32) : null,
+  })));
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await page.route('**/api/sessions/session-e2e/messages', route => route.fulfill({ json: [
+    { message_id: 'question-preview', session_id: 'session-e2e', role: 'user', content: '请说明模型服务接入后的使用方式。', citations: [], request_id: null, ordinal: 1, session_revision: 1, idempotent_replay: false, delivery_status: 'complete', error_code: null, created_at: '2026-10-16T00:00:00Z' },
+    { message_id: 'answer-preview', session_id: 'session-e2e', role: 'assistant', content: '选择回答方式后，可以在输入框右下角查看当前模型。切换模型会从下一次发送开始生效。\n\n模型连接、测试和发布由管理员管理，当前对话仍遵守既有的资料授权范围。', citations: [], request_id: null, ordinal: 2, session_revision: 2, idempotent_replay: false, delivery_status: 'complete', error_code: null, created_at: '2026-10-16T00:00:01Z' },
+  ] }));
+  await page.goto('/dialogue');
+  await expect.poll(() => writes.length).toBe(1);
+  const picker = page.getByRole('button', { name: '回答模型', exact: true });
+  await expect(picker.locator('img')).toHaveCount(0); // Missing uploaded image uses the neutral fallback.
+  await picker.click();
+  await expect(page.getByRole('textbox', { name: '搜索模型' })).toBeFocused();
+  await page.getByRole('textbox', { name: '搜索模型' }).fill('不存在的型号');
+  await expect(page.getByText('没有匹配的模型', { exact: true })).toBeVisible();
+  await page.getByRole('textbox', { name: '搜索模型' }).fill('测试模型 4');
+  await expect(page.getByRole('menuitemradio')).toHaveCount(1);
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('Enter');
+  await expect.poll(() => writes.length).toBe(2);
+  expect(writes[1].network_preference.answer_model_entry_id).toBe('model-4');
+  await expect(picker).toBeFocused();
+  await picker.click();
+  await expect(page.getByRole('link', { name: '管理模型' })).toHaveCount(0);
+  await page.screenshot({ path: testInfo.outputPath('dialogue-model-menu.png') });
+  await page.keyboard.press('Escape');
+  await expect(picker).toBeFocused();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await picker.click();
+  const menu = page.locator('.answer-model-menu');
+  const bounds = await menu.boundingBox();
+  expect(bounds!.x).toBeGreaterThanOrEqual(0);
+  expect(bounds!.x + bounds!.width).toBeLessThanOrEqual(390);
+  expect(bounds!.y).toBeGreaterThanOrEqual(0);
+  await page.screenshot({ path: testInfo.outputPath('mobile-model-menu.png') });
+});
+
+test("model menu Tab navigation reaches the authorized settings link", async ({ page }) => {
+  await mockAuthenticatedUser(page);
+  await page.route('**/api/auth/me/access-context', route => route.fulfill({ json: {
+    user_id: 'user-e2e', status: 'ACTIVE', roles: ['super_admin'],
+    capabilities: ['knowledge.query.execute', 'knowledge.kb.read', 'model_access.read'], authorization_revision: 1,
+  } }));
+  await mockGovernedAnswerModelBinding(page, [{ model_entry_id: 'only', model_id: 'only', display_name: '唯一模型', is_default: true }]);
+  await page.goto('/dialogue');
+  const picker = page.getByRole('button', { name: '回答模型', exact: true });
+  await expect(picker).toBeEnabled();
+  await picker.click();
+  await expect(page.getByRole('menuitemradio')).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(page.getByRole('link', { name: '管理模型' })).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(picker).toBeFocused();
 });
 
 test("workspace identity actions stay in the shared shell across home and console", async ({ page }) => {

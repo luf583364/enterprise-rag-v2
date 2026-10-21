@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from datetime import date, datetime, timedelta
 from decimal import Decimal
+from zoneinfo import ZoneInfo
 
 from app.application.report_render_model_builder import (
     REPORT_RENDERER_VERSION,
@@ -18,6 +19,7 @@ from app.domain.query_routing.hashing import canonical_sha256
 from app.domain.query_routing.analysis_directive_v2 import DimensionRefV2, MetricRefV2
 from app.domain.reporting.render_model import (
     REPORT_LIMITATION_MESSAGES,
+    REPORT_PERIOD_TABLE_TITLES,
     ExecutiveSummaryModel,
     FrozenDetailModel,
     RenderKpi,
@@ -36,6 +38,7 @@ from app.domain.reporting.snapshot_v4 import (
     ReportingPeriodV4,
 )
 from app.domain.reporting.template_models import ReportRenderTemplateRegistry
+from app.domain.reporting.chart_spec import NormalizedChartSpec, NormalizedChartSeries
 
 _LABELS = {
     "sales_order_count": "销售订单数",
@@ -56,10 +59,8 @@ _TITLES = {
     "ad_hoc": "分析结果报告",
 }
 _TABLE_TITLES = {
-    "analysis.report.primary": "本期数据",
-    "analysis.report.previous_period": "上期数据",
+    **{f"analysis.report.{role}": title for role, title in REPORT_PERIOD_TABLE_TITLES.items()},
     "analysis.report.trend": "趋势数据",
-    "analysis.report.year_over_year": "同比数据",
     "analysis.p0_monthly_sales": "月度销售数据",
     "analysis.sales_order_count_by_month": "销售订单数月度数据",
     "analysis.sales_amount_total_by_month": "销售总额月度数据",
@@ -165,7 +166,9 @@ class ReportSnapshotV4RenderModelBuilder:
                 period_label=period.period_label,
                 period_start=period.primary_window.start_at.date(),
                 period_end=local_end.date(),
-                data_as_of=resolved.data_as_of,
+                data_as_of=resolved.data_as_of.astimezone(
+                    ZoneInfo(resolved.effective_settings.timezone)
+                ),
                 source_name=_source_name(resolved.report_family),
                 source_version=", ".join(resolved.source_binding_versions),
                 snapshot_content_hash=resolved.content_hash,
@@ -180,7 +183,25 @@ class ReportSnapshotV4RenderModelBuilder:
             ),
             narratives=narratives,
             kpis=[RenderKpi.model_validate(item.model_dump()) for item in presentation.kpis],
-            charts=[],
+            charts=[
+                NormalizedChartSpec(
+                    chart_id=table.table_id,
+                    title=table.title,
+                    chart_type="line",
+                    labels=[str(row[0]) for row in table.rows],
+                    series=[
+                        NormalizedChartSeries(
+                            name=table.columns[1],
+                            decimal_values=[str(row[1]) for row in table.rows],
+                        )
+                    ],
+                )
+                for table in presentation.tables
+                if table.title == _TABLE_TITLES["analysis.report.trend"]
+                and len(table.columns) == 2
+                and table.rows
+                and all(row[1] is not None for row in table.rows)
+            ],
             tables=[RenderTable.model_validate(item.model_dump()) for item in presentation.tables],
             detail=FrozenDetailModel(
                 available=False,
@@ -196,6 +217,7 @@ class ReportSnapshotV4RenderModelBuilder:
                     "source_name": _source_name(resolved.report_family),
                     "source_version": ", ".join(resolved.source_binding_versions),
                     "data_as_of": resolved.data_as_of.isoformat(),
+                    "timezone": resolved.effective_settings.timezone,
                 },
                 source_template_id=resolved.report_profile_ref.artifact_id,
                 source_template_version=str(resolved.report_profile_ref.revision),
@@ -392,6 +414,29 @@ def _kpis(
                     found[cell.metric_id] = (cell, columns[cell.column_id])
     if set(found) != metric_ids:
         raise ValueError("Report Snapshot v4 core KPI set is incomplete")
+    comparison_values = {}
+    comparison_rates = {}
+    for output in outputs:
+        if output.verified_snapshot is None or not any(
+            getattr(item.candidate.content.observation.report_window, "schema_version", None)
+            == "analytics-report-window.v2"
+            for item in output.verified_snapshot.analysis_input.evidence.items
+        ):
+            continue
+        for view in output.verified_data_views:
+            if view.title_key in {
+                "analysis.report.previous_period",
+                "analysis.report.year_over_year",
+            }:
+                for row in view.rows:
+                    for cell in row.cells:
+                        if cell.metric_id in metric_ids and cell.status == "supported":
+                            comparison_values[cell.metric_id] = _exact_text(cell.value)
+        if output.verified_snapshot is not None:
+            for calculation in output.verified_snapshot.calculations:
+                if calculation.formula_id == "period_percent_change":
+                    for metric in output.verified_snapshot.analysis_input.directive.metric_refs:
+                        comparison_rates[metric.metric_id] = _exact_text(calculation.result_decimal)
     return [
         RenderKpi(
             metric_id=metric_id,
@@ -400,6 +445,8 @@ def _kpis(
             display_value=_display(metric_id, found[metric_id][0].value),
             unit=found[metric_id][1].unit,
             status="ready",
+            comparison_value=comparison_values.get(metric_id),
+            comparison_rate=comparison_rates.get(metric_id),
         )
         for metric_id in sorted(metric_ids, key=_metric_order)
     ]

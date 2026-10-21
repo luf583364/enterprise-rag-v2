@@ -4,6 +4,13 @@ Status: implemented domain contract; not wired to runtime traffic.
 
 ## Schemas
 
+Current V4 compatibility (2026-10-20): `AgentRunStateV4` reuses this reducer and
+accepts original `query-envelope.v3` and `structured-data-query-envelope.v1`
+references in addition to v1. `AgentRunStateV3` remains v1-only. All request
+hash, scope and runtime lineage checks still apply; no network context is
+removed or rehashed as v1. See
+`../decisions/2026-10-20-inline-analytics-network-v3-compatibility.md`.
+
 ```text
 agent-run-state.v3
 agent-run-state-patch.v3

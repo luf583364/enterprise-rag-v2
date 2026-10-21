@@ -20,6 +20,7 @@ from app.domain.authorization.roles import (
     ResolvedRoleAuthorization,
     Role,
     RoleCapability,
+    RoleLifecycleOperation,
     RoleStatus,
     RoleType,
     UserRoleAssignment,
@@ -259,6 +260,26 @@ class RoleManagementService:
             actor_user_id=context.actor_id,
             reason=reason,
             now=now,
+        )
+
+    def change_role_lifecycle(
+        self,
+        *,
+        actor: IdentityPrincipal | AuthorizationContext,
+        role_id: str,
+        operation: RoleLifecycleOperation,
+        expected_version: int,
+        reason: str,
+        confirm_key: str | None = None,
+    ) -> Role:
+        context = self._require(actor, ROLE_CONTROL_CAPABILITY)
+        return self.store.change_role_lifecycle(
+            role_id=role_id,
+            operation=operation,
+            expected_version=expected_version,
+            actor_user_id=context.actor_id,
+            reason=reason,
+            confirm_key=confirm_key,
         )
 
     def set_role_capabilities(

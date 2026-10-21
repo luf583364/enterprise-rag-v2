@@ -6,6 +6,24 @@ const apiProxyTarget = process.env.VITE_DEV_API_PROXY_TARGET ?? "http://127.0.0.
 
 export default defineConfig({
   plugins: [vue(), {
+    name: "development-sales-preview",
+    apply: "serve",
+    configureServer(server) {
+      const root = fileURLToPath(new URL("./.audit/development-sales/", import.meta.url)).replaceAll("\\", "/");
+      server.middlewares.use((request, response, next) => {
+        const pathname = request.url?.split("?")[0] ?? "";
+        if (!pathname.startsWith("/development-sales/")) return next();
+        const filename = pathname.slice("/development-sales/".length) || "index.html";
+        if (!/^(index|report-\d+)\.html$/.test(filename)) {
+          response.statusCode = 404;
+          return response.end();
+        }
+        // Keep explicitly exported development data out of production public assets.
+        request.url = `/@fs/${root}${filename}`;
+        next();
+      });
+    },
+  }, {
     name: "reload-pinia-stores",
     handleHotUpdate({ file, server }) {
       // Component HMR retains Pinia instances and their request closures.

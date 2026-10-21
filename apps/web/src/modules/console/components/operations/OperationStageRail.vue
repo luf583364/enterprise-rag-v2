@@ -145,8 +145,8 @@ function reasonSummary(reasonCodes: string[]): string {
 .stage-index,
 .authority {
   color: var(--console-text-muted);
-  font-size: 10px;
-  font-weight: 700;
+  font-size: var(--text-caption);
+  font-weight: var(--weight-semibold);
   letter-spacing: 0.04em;
 }
 
@@ -168,21 +168,21 @@ code {
 strong {
   margin-top: 11px;
   color: var(--console-text-primary);
-  font-size: 13px;
+  font-size: var(--text-label);
 }
 
 .status-text {
   margin-top: 3px;
   color: var(--console-text-secondary);
-  font-size: 11px;
+  font-size: var(--text-caption);
 }
 
 .duration {
   margin-top: 7px;
   color: var(--console-primary-ink);
-  font-size: 12px;
+  font-size: var(--text-caption);
   font-variant-numeric: tabular-nums;
-  font-weight: 700;
+  font-weight: var(--weight-semibold);
 }
 
 code {
@@ -190,7 +190,7 @@ code {
   overflow: hidden;
   color: var(--console-text-muted);
   font-family: var(--font-mono);
-  font-size: 9px;
+  font-size: var(--text-caption);
   text-overflow: ellipsis;
   white-space: nowrap;
 }

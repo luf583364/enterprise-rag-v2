@@ -7,6 +7,9 @@ import {
   Bell,
   BookOpen,
   CalendarClock,
+  ChartColumn,
+  Truck,
+  Globe2,
   PanelLeftClose,
   PanelLeftOpen,
   ChevronRight,
@@ -83,6 +86,9 @@ const primaryIcons: Record<PrimaryNavigationIcon, VueComponent> = {
   home: House,
   dialogue: MessageSquare,
   knowledge: BookOpen,
+  "sales-bi": ChartColumn,
+  "logistics-bi": Truck,
+  "foreign-trade": Globe2,
   operations: Activity,
   organization: UsersRound,
   platform: Settings,
@@ -749,16 +755,16 @@ async function signOut(): Promise<void> {
   border-radius: 50%;
   background: var(--c-brand-soft);
   color: var(--green);
-  font-size: 11px;
-  font-weight: 800;
+  font-size: var(--text-caption);
+  font-weight: var(--weight-semibold);
 }
 
 .topbar-profile strong {
   overflow: hidden;
   max-width: 126px;
   color: var(--side-ink);
-  font-size: 12px;
-  font-weight: 700;
+  font-size: var(--text-caption);
+  font-weight: var(--weight-semibold);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -847,9 +853,9 @@ async function signOut(): Promise<void> {
 
 .brand-name {
   color: var(--side-ink);
-  font-family: "Microsoft YaHei UI", "Microsoft YaHei", sans-serif;
-  font-size: 13px;
-  font-weight: 700;
+  font-family: var(--font-sans);
+  font-size: var(--text-label);
+  font-weight: var(--weight-semibold);
   letter-spacing: 0.015em;
   line-height: 1.25;
 }
@@ -857,7 +863,7 @@ async function signOut(): Promise<void> {
 .brand-subtitle {
   display: block;
   color: var(--side-muted);
-  font-size: 11px;
+  font-size: var(--text-caption);
   line-height: 1.4;
 }
 
@@ -903,9 +909,9 @@ async function signOut(): Promise<void> {
   gap: 12px;
   margin: 0 7px 11px;
   color: var(--green);
-  font-size: 13px;
+  font-size: var(--text-label);
   line-height: 22px;
-  font-weight: 650;
+  font-weight: var(--weight-semibold);
   letter-spacing: 0.025em;
 }
 
@@ -934,7 +940,7 @@ async function signOut(): Promise<void> {
   color: var(--side-ink);
   padding: 0 13px;
   text-align: left;
-  font-size: 14px;
+  font-size: var(--text-body);
   text-decoration: none;
 }
 
@@ -961,7 +967,7 @@ async function signOut(): Promise<void> {
 .menu-item.active {
   background: var(--c-brand-soft);
   color: var(--green);
-  font-weight: 760;
+  font-weight: var(--weight-semibold);
   box-shadow: inset 0 0 0 1px rgba(var(--c-brand-rgb), 0.045);
 }
 
@@ -1026,7 +1032,7 @@ async function signOut(): Promise<void> {
   background: transparent;
   color: var(--side-ink);
   padding: 0 7px;
-  font-size: 13px;
+  font-size: var(--text-label);
   font-family: inherit;
   text-align: left;
   text-decoration: none;
@@ -1042,7 +1048,7 @@ async function signOut(): Promise<void> {
 }
 
 .submenu-item.active {
-  font-weight: 750;
+  font-weight: var(--weight-semibold);
 }
 
 .submenu-item:focus-visible {
@@ -1085,8 +1091,8 @@ async function signOut(): Promise<void> {
   gap: 6px;
   padding: 0 8px;
   color: #9a968c;
-  font-size: 11px;
-  font-weight: 600;
+  font-size: var(--text-caption);
+  font-weight: var(--weight-semibold);
 }
 
 .api-key-row input {
@@ -1097,7 +1103,7 @@ async function signOut(): Promise<void> {
   background: #f7f5ef;
   color: #555951;
   padding: 0 8px;
-  font-size: 12px;
+  font-size: var(--text-caption);
   opacity: 0.72;
 }
 
@@ -1139,8 +1145,8 @@ async function signOut(): Promise<void> {
   border-radius: 999px;
   background: var(--c-text);
   color: var(--c-surface-soft);
-  font-size: 12px;
-  font-weight: 700;
+  font-size: var(--text-caption);
+  font-weight: var(--weight-semibold);
 }
 
 .user-info {
@@ -1176,13 +1182,13 @@ async function signOut(): Promise<void> {
 
 .user-info strong {
   color: var(--side-ink);
-  font-size: 12px;
-  font-weight: 700;
+  font-size: var(--text-caption);
+  font-weight: var(--weight-semibold);
 }
 
 .user-info span {
   color: var(--side-muted);
-  font-size: 11px;
+  font-size: var(--text-caption);
 }
 
 .sidebar.collapsed .brand-copy,
@@ -1264,7 +1270,7 @@ async function signOut(): Promise<void> {
 .app-shell.is-refined { --app-topbar-h: 56px; --workspace-pad-x: clamp(20px, 3vw, 56px); }
 .app-shell.is-refined .app-topbar { backdrop-filter: none; }
 .app-shell.is-refined :deep(.result-table--document) { border: 0; border-radius: 4px; }
-.app-shell.is-refined :deep(.result-table--document th) { color: var(--c-text-sub); font-size: 12px; }
+.app-shell.is-refined :deep(.result-table--document th) { color: var(--c-text-sub); font-size: var(--text-caption); }
 .app-shell.is-refined :deep(.result-table--document td + td),
 .app-shell.is-refined :deep(.result-table--document th + th) { border-left: 0; }
 .app-shell.is-refined :deep(.result-table--document td) { border-bottom-color: color-mix(in srgb, var(--c-border) 45%, transparent); }

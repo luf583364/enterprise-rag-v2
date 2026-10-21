@@ -2,6 +2,7 @@ export type InlineToken =
   | { type: "text"; content: string }
   | { type: "strong"; content: string }
   | { type: "code"; content: string }
+  | { type: "math"; content: string; source: string; display: boolean }
   | { type: "link"; content: string; href: string };
 
 export interface MarkdownListItem {
@@ -15,15 +16,19 @@ export type SafeMarkdownBlock =
   | { type: "blockquote"; text: string }
   | { type: "list"; ordered: boolean; items: MarkdownListItem[] }
   | { type: "table"; columns: string[]; rows: string[][] }
+  | { type: "math"; text: string; source: string }
+  | { type: "code"; text: string }
   | { type: "rule" };
 
 const LIST_RE = /^(\s*)([-+*]|\d+[.)])\s+(.+)$/;
 const HEADING_RE = /^(#{1,3})\s+(.+)$/;
 const STANDALONE_STRONG_RE = /^\*\*(.+?)\*\*\s*[:：]?$/;
 const RULE_RE = /^\s{0,3}([-*_])(?:\s*\1){2,}\s*$/;
+const MATH_START_RE = /^\s*(\$\$|\\\[)/;
+const FENCE_RE = /^\s{0,3}(`{3,}|~{3,})/;
 const REPORT_ARTIFACT_LINK_RE = /^\/api\/reports\/goal-artifacts\/goal-report-[0-9a-f]{32}\/(?:preview|export\?format=html)$/;
 
-export function parseSafeMarkdown(content: string): SafeMarkdownBlock[] {
+export function parseSafeMarkdown(content: string, streaming = false): SafeMarkdownBlock[] {
   const lines = String(content || "").split(/\r?\n/);
   const blocks: SafeMarkdownBlock[] = [];
   let index = 0;
@@ -35,16 +40,59 @@ export function parseSafeMarkdown(content: string): SafeMarkdownBlock[] {
       continue;
     }
 
+    // A partial marker must not create a paragraph that disappears on the next tick.
+    if (streaming && index === lines.length - 1 && isPendingBlockLine(line)) break;
+
+    const fence = line.match(FENCE_RE);
+    if (fence) {
+      const body: string[] = [];
+      index += 1;
+      const end = new RegExp(`^\\s{0,3}${fence[1][0]}{${fence[1].length},}\\s*$`);
+      while (index < lines.length && !end.test(lines[index])) body.push(lines[index++]);
+      if (index < lines.length) index += 1;
+      blocks.push({ type: "code", text: body.join("\n") });
+      continue;
+    }
+
+    const math = line.match(MATH_START_RE);
+    if (math) {
+      const closing = math[1] === "$$" ? "$$" : "\\]";
+      let body = line.slice(math[0].length);
+      const end = closing === "$$" ? /(?<!\\)\$\$/ : /(?<!\\)\\\]/;
+      index += 1;
+      while (!end.test(body) && index < lines.length) {
+        body += "\n" + lines[index++];
+      }
+      const matched = end.exec(body);
+      if (matched) {
+        const offset = matched.index + closing.length;
+        blocks.push({ type: "math", text: body.slice(0, matched.index).trim(), source: math[1] + body.slice(0, offset) });
+        if (body.slice(offset).trim()) lines.splice(index, 0, body.slice(offset));
+      } else {
+        // Keep an unfinished streaming formula inert until its closing delimiter arrives.
+        if (!streaming) blocks.push({ type: "code", text: math[1] + body });
+      }
+      continue;
+    }
+
     if (isMarkdownTableStart(lines, index)) {
       const columns = splitTableRow(line).map(plainTextFromMarkdown);
       index += 2;
       const rows: string[][] = [];
       while (index < lines.length && isPipeRow(lines[index])) {
+        if (streaming && index === lines.length - 1) {
+          index += 1;
+          break;
+        }
         rows.push(splitTableRow(lines[index]).map(plainTextFromMarkdown));
         index += 1;
       }
       blocks.push({ type: "table", columns, rows });
       continue;
+    }
+
+    if (streaming && line.trimStart().startsWith("|") && lines.slice(index).every(value => !value.trim() || isPipeRow(value))) {
+      break;
     }
 
     const heading = line.trim().match(HEADING_RE);
@@ -100,7 +148,8 @@ export function parseSafeMarkdown(content: string): SafeMarkdownBlock[] {
 
     const paragraph: string[] = [line.trim()];
     index += 1;
-    while (index < lines.length && lines[index].trim() && !startsBlock(lines, index)) {
+    while (index < lines.length && lines[index].trim() && !startsBlock(lines, index)
+      && !(streaming && index === lines.length - 1 && isPendingBlockLine(lines[index]))) {
       paragraph.push(lines[index].trim());
       index += 1;
     }
@@ -110,19 +159,31 @@ export function parseSafeMarkdown(content: string): SafeMarkdownBlock[] {
   return blocks;
 }
 
+function isPendingBlockLine(line: string): boolean {
+  const text = line.trim();
+  if (/^(?:#{1,3}|[-+*](?:\s*[-*]){0,2}|\d+[.)]?|`{1,2}|~{1,2}|\\|\$)$/.test(text)) return true;
+  if (!text.startsWith("**")) return false;
+  const closing = text.indexOf("**", 2);
+  // A standalone bold line becomes a heading only once the line is complete.
+  return closing < 0 || /^[:：]?$/.test(text.slice(closing + 2).trim());
+}
+
 export function parseInlineMarkdown(content: string): InlineToken[] {
   const source = String(content || "");
   const tokens: InlineToken[] = [];
-  const marker = /(\*\*[^*\n]+\*\*|`[^`\n]+`|(?<!!)\[[^\]\n]+\]\([^\s()]+\))/g;
+  const marker = /(`+)([^`\n]+)\1|(?<!\\)\$\$([\s\S]+?)(?<!\\)\$\$|\\\[([\s\S]+?)\\\]|(?<![\\$])\$(?![\s$])([^$\n]*?\S)(?<!\\)\$(?![\d$])|\\\(([\s\S]+?)\\\)|(\*\*[^*\n]+\*\*|(?<!!)\[[^\]\n]+\]\([^\s()]+\))/g;
   let cursor = 0;
   for (const match of source.matchAll(marker)) {
     const offset = match.index ?? 0;
     if (offset > cursor) tokens.push({ type: "text", content: source.slice(cursor, offset) });
     const value = match[0];
-    if (value.startsWith("**")) {
+    const mathContent = match[3] ?? match[4] ?? match[5] ?? match[6];
+    if (mathContent !== undefined) {
+      tokens.push({ type: "math", content: mathContent, source: value, display: match[3] !== undefined || match[4] !== undefined });
+    } else if (value.startsWith("**")) {
       tokens.push({ type: "strong", content: value.slice(2, -2) });
     } else if (value.startsWith("`")) {
-      tokens.push({ type: "code", content: value.slice(1, -1) });
+      tokens.push({ type: "code", content: match[2] });
     } else {
       const labelEnd = value.indexOf("](");
       const href = value.slice(labelEnd + 2, -1);
@@ -138,7 +199,7 @@ export function parseInlineMarkdown(content: string): InlineToken[] {
 
 export function plainTextFromMarkdown(content: string): string {
   return parseInlineMarkdown(content)
-    .map((token) => token.content)
+    .map((token) => token.type === "math" ? token.source : token.content)
     .join("")
     .trim();
 }
@@ -151,7 +212,9 @@ function startsBlock(lines: string[], index: number): boolean {
     STANDALONE_STRONG_RE.test(value.trim()) ||
     RULE_RE.test(value) ||
     value.trimStart().startsWith(">") ||
-    LIST_RE.test(value)
+    LIST_RE.test(value) ||
+    MATH_START_RE.test(value) ||
+    FENCE_RE.test(value)
   );
 }
 

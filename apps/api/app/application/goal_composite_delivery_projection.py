@@ -11,6 +11,7 @@ from app.application.goal_delivery_projection import (
 )
 from app.domain.agent_run.goal_business_delivery import (
     GoalBusinessDeliveryProjectionV1,
+    GoalBusinessDeliveryProjectionV2,
     render_goal_business_entry,
 )
 from app.domain.agent_run.goal_catalog_delivery import (
@@ -23,6 +24,8 @@ from app.domain.agent_run.goal_delivery import (
     GoalDeliveryRequestV2,
     GoalDeliveryRequestV3,
 )
+from app.domain.agent_run.goal_analysis_result import has_limited_answer
+from app.domain.agent_run.goal_catalog_analysis_request import GoalDeliveryRequestV4
 from app.domain.evidence.goal_evidence_status import GoalEvidenceStatusBatchV1
 from app.domain.query_routing.continuation_route_plan import RoutePlanV4, RoutePlanV5
 from app.domain.query_routing.hashing import canonical_sha256
@@ -39,9 +42,9 @@ class GoalCompositeDeliveryProjectionV1(ContractModel):
     route_plan: RoutePlanV3 | RoutePlanV4 | RoutePlanV5
     grant: AuthorizedScopeGrantV3
     status: GoalEvidenceStatusBatchV1
-    knowledge_request: GoalDeliveryRequestV2 | None = None
+    knowledge_request: GoalDeliveryRequestV4 | GoalDeliveryRequestV2 | None = None
     catalog: GoalCatalogDeliveryProjectionV2 | None = None
-    business: GoalBusinessDeliveryProjectionV1 | None = None
+    business: GoalBusinessDeliveryProjectionV1 | GoalBusinessDeliveryProjectionV2 | None = None
     report_enabled: bool = False
     report_artifacts: tuple[GoalReportArtifactResultV1, ...] = ()
     projected_at: datetime
@@ -84,7 +87,20 @@ class GoalCompositeDeliveryProjectionV2(GoalCompositeDeliveryProjectionV1):
     outcome: Literal["ready", "partial", "insufficient", "refused", "failed"]
 
 
-def _compose(request: GoalCompositeDeliveryProjectionV1):
+def render_goal_composite_delivery_text(
+    projection: GoalCompositeDeliveryProjectionV1, *, document_narrative: bool = False
+) -> str:
+    """Present the sealed projection without changing its canonical text or hash."""
+    if type(projection) not in {
+        GoalCompositeDeliveryProjectionV1,
+        GoalCompositeDeliveryProjectionV2,
+    }:
+        raise ValueError("GOAL_COMPOSITE_DELIVERY_VERSION_UNSUPPORTED")
+    projection = type(projection).model_validate(projection.model_dump(mode="json"))
+    return _compose(projection, document_narrative=document_narrative)[1]
+
+
+def _compose(request: GoalCompositeDeliveryProjectionV1, *, document_narrative: bool = False):
     route, grant, status = request.route_plan, request.grant, request.status
     route_hash = canonical_sha256(route)
     deadline = min(filter(None, (grant.expires_at, grant.authorization_revalidate_at)))
@@ -132,6 +148,12 @@ def _compose(request: GoalCompositeDeliveryProjectionV1):
         or request.knowledge_request.requested_at > request.projected_at
     ):
         raise ValueError("GOAL_COMPOSITE_DELIVERY_KNOWLEDGE_MISMATCH")
+    if type(request.knowledge_request) is GoalDeliveryRequestV4 and (
+        request.catalog is None
+        or request.catalog.analysis.evidence_hash
+        != request.knowledge_request.analysis_request.evidence_view.catalog_evidence.content_hash
+    ):
+        raise ValueError("GOAL_COMPOSITE_DELIVERY_CATALOG_PROOF_MISMATCH")
     if type(request) is GoalCompositeDeliveryProjectionV2:
         if status.outcome != "ready" or any(e.outcome != "ready" for e in status.entries):
             raise ValueError("GOAL_FACT_PARTIAL_ADMISSION_NOT_READY")
@@ -145,7 +167,7 @@ def _compose(request: GoalCompositeDeliveryProjectionV1):
         from app.application.goal_delivery_projection import render_goal_delivery_text
 
         text = (
-            render_goal_delivery_text(knowledge)
+            render_goal_delivery_text(knowledge, document_narrative=document_narrative)
             if knowledge.outcome in {"ready", "partial", "insufficient"}
             else "\n\n".join(render_goal_delivery_entry(e, {}) for e in knowledge.entries)
         )
@@ -194,7 +216,7 @@ def _compose(request: GoalCompositeDeliveryProjectionV1):
     if len({item.citation_id for item in citations}) != len(citations):
         raise ValueError("GOAL_COMPOSITE_DELIVERY_CITATION_COLLISION")
     numbers = {item.citation_id: index for index, item in enumerate(citations, 1)}
-    rendered, completed = {}, set()
+    rendered, completed, limited = {}, set(), set()
     by_status = {entry.goal_id: entry for entry in status.entries if entry.goal_id is not None}
     if knowledge:
         for entry in knowledge.entries:
@@ -205,8 +227,15 @@ def _compose(request: GoalCompositeDeliveryProjectionV1):
                 )
                 if source.outcome != "ready" or not set(used) <= set(source.citation_ids):
                     raise ValueError("GOAL_COMPOSITE_DELIVERY_KNOWLEDGE_STATUS_MISMATCH")
+                rendered[entry.goal_id] = render_goal_delivery_entry(
+                    entry, numbers, document_narrative=document_narrative
+                )
+                if has_limited_answer((entry,)):
+                    limited.add(entry.goal_id)
+                else:
+                    completed.add(entry.goal_id)
+            elif entry.outcome == "failed":
                 rendered[entry.goal_id] = render_goal_delivery_entry(entry, numbers)
-                completed.add(entry.goal_id)
     for projection, goal_type, intent, render in (
         (
             request.catalog,
@@ -268,7 +297,10 @@ def _compose(request: GoalCompositeDeliveryProjectionV1):
             rendered[entry.goal_id] = (
                 render(entry, numbers) if projection is request.business else render(entry)
             )
-            completed.add(entry.goal_id)
+            if projection is request.business and entry.has_known_gaps:
+                limited.add(entry.goal_id)
+            else:
+                completed.add(entry.goal_id)
     reports = {
         goal.goal_id: goal for goal in route.goals if goal.goal_type == "delivery.report_request"
     }
@@ -303,7 +335,7 @@ def _compose(request: GoalCompositeDeliveryProjectionV1):
     sections = []
     report_results = {result.report_goal_id: result for result in request.report_artifacts}
     for item in status.entries:
-        if item.goal_id in completed:
+        if item.goal_id in rendered:
             sections.append(rendered[item.goal_id])
             continue
         goal = goals.get(item.goal_id)
@@ -344,7 +376,7 @@ def _compose(request: GoalCompositeDeliveryProjectionV1):
         )
     outcome = (
         "failed"
-        if not completed
+        if not completed and not limited
         else "ready"
         if len(completed) == len(status.entries)
         else "partial"

@@ -17,9 +17,12 @@ from pydantic import BaseModel, Field
 from app.domain.db.catalog import (
     DEFAULT_LOOKUP_QUERY_BYTE_BUDGET,
     DEFAULT_LOOKUP_QUERY_TIMEOUT_MS,
+    LF_ACCEPTANCE_EXECUTION_RESULT_MAP,
+    LF_ACCEPTANCE_PARAMETER_NAMES,
     AnalyticsQueryParameter,
     QueryCatalog,
     build_query_catalog,
+    lf_acceptance_execution_shape,
 )
 from app.domain.db.models import DbPresentationSpec
 from app.domain.db.slots import DbQueryType, DbSlots
@@ -53,7 +56,11 @@ def build_query(
     if item is None:
         return None
 
-    params_by_name = _slot_params(slots)
+    return compile_lookup_parameters(item, _slot_params(slots), role=role)
+
+
+def compile_lookup_parameters(item, params_by_name: Mapping[str, str], *, role: str | None):
+    """Compile a catalog-selected lookup with the same role and result policy."""
     if any(slot not in params_by_name for slot in item.required_slots):
         return None
 
@@ -254,6 +261,40 @@ def _require_compiled_analytics_query(query: SqlQuery, catalog: QueryCatalog) ->
         or query.sensitive_fields
     ):
         raise ValueError("compiled analytics metadata does not match the registered catalog item")
+
+
+def require_fixed_lf_compiled_query(query: SqlQuery) -> None:
+    """Verify a request-local LF query against its immutable server-owned shape."""
+    template, db_slot = lf_acceptance_execution_shape(query.query_id)
+    declarations = tuple(
+        AnalyticsQueryParameter(name=name, value_type="date")
+        for name in LF_ACCEPTANCE_PARAMETER_NAMES
+    )
+    date_sql, ordered_names = _compile_analytics_template(template, declarations)
+    datetime_sql, _ = _compile_analytics_template(
+        template, declarations, parameter_types={name: "datetime" for name in ordered_names}
+    )
+    aliases = tuple(alias for _, alias in LF_ACCEPTANCE_EXECUTION_RESULT_MAP)
+    if (
+        query.sql not in {date_sql, datetime_sql}
+        or query.db_slot != db_slot
+        or tuple(query.columns) != aliases
+        or tuple(query.allowed_fields) != aliases
+        or query.query_type != "unknown"
+        or query.result_limit != 120
+        or query.timeout_ms != 15_000
+        or query.byte_budget != 1_048_576
+        or query.sensitive_fields
+        or len(query.params) != len(ordered_names)
+    ):
+        raise ValueError("fixed LF query shape mismatch")
+    by_name = {parameter.name: parameter for parameter in declarations}
+    for name, value in zip(ordered_names, query.params, strict=True):
+        _validate_serialized_analytics_parameter(
+            by_name[name],
+            value,
+            parameter_kind="datetime" if query.sql == datetime_sql else "date",
+        )
 
 
 def _compile_analytics_template(

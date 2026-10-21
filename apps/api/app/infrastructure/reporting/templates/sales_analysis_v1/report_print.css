@@ -2,7 +2,7 @@
 html, body { background: #fff; }
 .report-shell { width: 210mm; margin: 0; box-shadow: none; }
 .report-page { min-height: 297mm; padding: 14mm 15mm 18mm 18mm; break-after: page; page-break-after: always; }
-.cover-page { padding: 0; }
+.cover-page { padding: 20mm; }
 .report-page:last-child { break-after: auto; page-break-after: auto; }
 .page-footer { right: 15mm; bottom: 7mm; left: 18mm; }
 .chart-block, .table-block, .kpi-card, .governance-card, .table-wrap, .narrative-section, .narrative-grid article, .report-usage, .analytical-lead { break-inside: avoid; page-break-inside: avoid; }

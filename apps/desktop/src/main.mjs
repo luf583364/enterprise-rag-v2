@@ -2,7 +2,8 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
-import { app, BrowserWindow, ipcMain, Menu, screen, session, shell } from "electron";
+import { app, BrowserWindow, desktopCapturer, ipcMain, Menu, screen, session, shell } from "electron";
+import { registerScreenCapture } from "./desktop/screen-capture.mjs";
 
 import { redactLogLine, startLauncherProcess } from "./desktop/launcher-process.mjs";
 import { attachTextContextMenu } from "./desktop/context-menu.mjs";
@@ -172,6 +173,7 @@ function attachNavigationGuards(window) {
 }
 
 function registerIpcHandlers() {
+  registerScreenCapture(ipcMain, { getWindow: () => mainWindow, desktopCapturer, screen, Menu });
   ipcMain.handle("launcher:retry", async (event, action) => {
     assertTrustedSender(event);
     if (!["check", "restart"].includes(action)) throw new Error("invalid launcher action");

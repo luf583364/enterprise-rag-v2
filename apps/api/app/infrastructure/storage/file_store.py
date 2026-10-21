@@ -198,7 +198,11 @@ class FileStore:
         scope_digest = _revision_scope_digest(kb_id)
         digest = _hash_from_storage_ref(storage_ref)
         candidate = self._revision_anchor / scope_digest / digest
-        return _secure_revision_path(candidate, self._revision_anchor)
+        anchor = self._revision_anchor
+        if os.name == "nt" and len(str(candidate)) >= 260:
+            candidate = Path(_windows_extended_path(candidate))
+            anchor = Path(_windows_extended_path(anchor))
+        return _secure_revision_path(candidate, anchor)
 
     def path_for(self, kb_id: str, file_id: str, *, suffix: str = "") -> Path:
         safe_kb_id = _safe_component(kb_id)
@@ -564,6 +568,14 @@ def _same_file_state(before: os.stat_result, after: os.stat_result) -> bool:
         after.st_mtime_ns,
         after.st_nlink,
     )
+
+
+def _windows_extended_path(path: Path) -> str:
+    value = str(path)
+    # Keep every filesystem operation on the same long-path identity.
+    if value.startswith("\\\\?\\"):
+        return value
+    return "\\\\?\\UNC\\" + value[2:] if value.startswith("\\\\") else "\\\\?\\" + value
 
 
 def _remove_temporary_blob(path: Path) -> None:

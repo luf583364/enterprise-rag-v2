@@ -52,9 +52,9 @@ function inactiveLabel(assignment: UserRoleAssignmentSummary): string {
 
 <style scoped>
 .role-badges { display: flex; flex-wrap: wrap; gap: 5px; min-width: 150px; }
-.role-badge { display: inline-flex; min-height: 23px; align-items: center; border-radius: 999px; padding: 3px 8px; font-size: 10px; font-weight: 700; }
+.role-badge { display: inline-flex; min-height: 23px; align-items: center; border-radius: 999px; padding: 3px 8px; font-size: var(--text-caption); font-weight: var(--weight-semibold); }
 .role-badge.active { background: var(--console-primary-soft); color: var(--console-primary-ink); }
 .role-badge.inactive { background: var(--console-neutral-soft); color: var(--console-text-muted); }
 .role-badge.compatibility { border: 1px dashed var(--console-border); background: white; color: var(--console-neutral); }
-.empty-role { color: var(--console-warning); font-size: 10px; }
+.empty-role { color: var(--console-warning); font-size: var(--text-caption); }
 </style>

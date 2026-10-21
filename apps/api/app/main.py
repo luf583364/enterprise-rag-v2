@@ -14,6 +14,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app import __version__
 from app.api.admin import router as admin_router
+from app.api.auth import validate_auth_configuration
 from app.api.chat import router as chat_router
 from app.api.chat_attachments import router as chat_attachments_router
 from app.api.chat_attachment_originals import router as chat_attachment_originals_router
@@ -41,6 +42,8 @@ from app.api.report_definitions import router as report_definitions_router
 from app.api.report_schedules import router as report_schedules_router
 from app.api.resource_authorization import router as resource_authorization_router
 from app.api.database_access import router as database_access_router
+from app.api.data_platform import router as data_platform_router
+from app.api.foreign_trade import router as foreign_trade_router
 from app.api.authorization_reviews import router as authorization_reviews_router
 from app.api.roles import router as roles_router
 from app.api.sessions import router as sessions_router
@@ -73,6 +76,7 @@ async def _purge_pending_original_contexts(store, *, interval_seconds: int = 60)
 def create_app(*, start_background_workers: bool = False) -> FastAPI:
     setup_logging()
     settings = get_settings()
+    validate_auth_configuration(settings)
 
     @asynccontextmanager
     async def lifespan(_app: FastAPI):
@@ -141,6 +145,8 @@ def create_app(*, start_background_workers: bool = False) -> FastAPI:
     app.include_router(knowledge_base_access_router)
     app.include_router(resource_authorization_router)
     app.include_router(database_access_router)
+    app.include_router(data_platform_router)
+    app.include_router(foreign_trade_router)
     app.include_router(effective_access_explain_router)
     app.include_router(authorization_reviews_router)
     app.include_router(knowledge_base_releases_router)

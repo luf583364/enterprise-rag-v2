@@ -458,18 +458,18 @@ h2 {
 }
 h3 {
   color: var(--console-text-primary);
-  font-size: 14px;
+  font-size: var(--text-body);
 }
 .eyebrow {
   color: var(--console-primary-ink);
-  font-size: 10px;
-  font-weight: 800;
+  font-size: var(--text-caption);
+  font-weight: var(--weight-semibold);
   letter-spacing: 0.12em;
 }
 .intro {
   margin-top: 7px;
   color: var(--console-text-muted);
-  font-size: 12px;
+  font-size: var(--text-caption);
 }
 .icon-button,
 .remove {
@@ -492,8 +492,8 @@ label {
   display: grid;
   gap: 7px;
   color: var(--console-text-secondary);
-  font-size: 12px;
-  font-weight: 650;
+  font-size: var(--text-caption);
+  font-weight: var(--weight-semibold);
 }
 input,
 textarea {
@@ -536,7 +536,7 @@ input:disabled {
 }
 .automation-summary span {
   color: var(--console-text-secondary);
-  font-size: 11px;
+  font-size: var(--text-caption);
 }
 .automation-summary code {
   color: var(--console-text-muted);
@@ -584,7 +584,7 @@ input:disabled {
 .bindings header p {
   margin-top: 4px;
   color: var(--console-text-muted);
-  font-size: 11px;
+  font-size: var(--text-caption);
 }
 .binding-row {
   display: grid;
@@ -614,11 +614,11 @@ input:disabled {
   background: var(--console-page-bg);
   border: 1px solid var(--console-border);
   border-radius: 8px;
-  font-size: 11px;
+  font-size: var(--text-caption);
 }
 .source-catalog-item strong {
   color: var(--console-text-primary);
-  font-weight: 650;
+  font-weight: var(--weight-semibold);
 }
 .source-catalog-item small {
   color: var(--console-text-muted);
@@ -657,7 +657,7 @@ input:disabled {
 }
 .enabled-toggle small {
   color: var(--console-text-muted);
-  font-weight: 400;
+  font-weight: var(--weight-regular);
 }
 .governance-note {
   display: flex;
@@ -666,7 +666,7 @@ input:disabled {
   border-radius: 9px;
   background: var(--console-primary-soft);
   color: var(--console-primary-ink);
-  font-size: 11px;
+  font-size: var(--text-caption);
   line-height: 1.6;
 }
 .governance-note svg {
@@ -678,7 +678,7 @@ input:disabled {
   border-radius: 8px;
   color: var(--console-danger);
   background: var(--console-danger-soft);
-  font-size: 12px;
+  font-size: var(--text-caption);
 }
 .editor footer {
   justify-content: flex-end;
@@ -693,7 +693,7 @@ input:disabled {
   min-height: 36px;
   padding: 0 14px;
   border-radius: 8px;
-  font-weight: 700;
+  font-weight: var(--weight-semibold);
 }
 .primary {
   border: 0;

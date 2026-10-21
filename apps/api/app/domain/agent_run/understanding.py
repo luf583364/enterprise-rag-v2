@@ -20,13 +20,19 @@ from pydantic import (
     StringConstraints,
     ValidationError,
     model_validator,
+    model_serializer,
 )
 from pydantic_core import PydanticCustomError
 
 from app.domain.agent_run.models import ContextPacket
 from app.domain.network_policy.errors import EgressPolicyDenied
-from app.domain.query_routing.goal_registry import GoalOutputIntent
+from app.domain.query_routing.goal_registry import DocumentAnswerPurpose, GoalOutputIntent
 from app.domain.query_routing.intent_taxonomy import IntentFamily, IntentSubtype
+
+# Explicit document slots remain untrusted names until the authorized catalog binds them.
+_EXPLICIT_FULLTEXT_FILENAME = re.compile(
+    r"《([^《》\r\n]{1,250}\.(?:pdf|docx|txt|md))》", re.IGNORECASE
+)
 
 
 _MAX_UNDERSTANDING_RESPONSE_CHARS = 65_536
@@ -126,12 +132,20 @@ class SharedConstraintCandidateV1(BaseModel):
 
 
 class GoalUnderstandingCandidateV2(GoalUnderstandingCandidate):
+    document_answer_purpose: DocumentAnswerPurpose | None = None
     requirement_span: RequirementSpanV1
     subject_mentions: tuple[SubjectMentionV1, ...] = Field(default_factory=tuple, max_length=16)
     per_goal_constraints: tuple[GoalConstraintCandidateV1, ...] = Field(
         default_factory=tuple, max_length=16
     )
     output_intent: GoalOutputIntent
+
+    @model_serializer(mode="wrap")
+    def _omit_absent_purpose(self, handler):
+        values = handler(self)
+        if self.document_answer_purpose is None:
+            values.pop("document_answer_purpose", None)
+        return values
 
     @model_validator(mode="after")
     def _unique_subjects(self) -> "GoalUnderstandingCandidateV2":
@@ -316,7 +330,14 @@ class UnderstandingCandidate(BaseModel):
 
 
 class SemanticUnderstander(Protocol):
-    def generate(self, query: str, memory: list, *, attachment_context: bool = False) -> str: ...
+    def generate(
+        self,
+        query: str,
+        memory: list,
+        *,
+        attachment_context: bool = False,
+        semantic_goals: tuple[str, ...] | None = None,
+    ) -> str: ...
 
 
 class SemanticUnderstanding:
@@ -331,11 +352,38 @@ class SemanticUnderstanding:
         self._understander = understander
         self._contract_version = contract_version
 
+    def interpret_reply(
+        self,
+        query: str,
+        *,
+        goal_types: tuple[str, ...],
+        missing: tuple[str, ...],
+        target_ordinal: int,
+    ):
+        from app.domain.query_routing.semantic_task_context import PendingReplyDecisionV1
+
+        try:
+            method = getattr(self._understander, "interpret_reply", None)
+            if not callable(method):
+                raise ValueError("reply provider unavailable")
+            decision = method(
+                query, goal_types=goal_types, missing=missing, target_ordinal=target_ordinal
+            )
+            if not isinstance(decision, PendingReplyDecisionV1):
+                raise ValueError("reply contract invalid")
+            decision.verified_text(query, expected_ordinal=target_ordinal)
+            return decision
+        except EgressPolicyDenied:
+            raise
+        except Exception as exc:
+            raise MultiGoalUnderstandingError("SEMANTIC_REPLY_UNAVAILABLE") from exc
+
     def understand(
         self,
         packet: ContextPacket,
         *,
         attachment_context: bool = False,
+        semantic_goals: tuple[str, ...] | None = None,
     ) -> UnderstandingCandidate | UnderstandingCandidateV2:
         if self._understander is None:
             if self._contract_version == "v2":
@@ -346,12 +394,22 @@ class SemanticUnderstanding:
                 self._understander.generate(
                     packet.effective_query,
                     packet.selected_turns,
-                    attachment_context=True,
+                    semantic_goals=semantic_goals,
                 )
-                if attachment_context
-                else self._understander.generate(packet.effective_query, packet.selected_turns)
+                if semantic_goals is not None
+                else (
+                    self._understander.generate(
+                        packet.effective_query,
+                        packet.selected_turns,
+                        attachment_context=True,
+                    )
+                    if attachment_context
+                    else self._understander.generate(packet.effective_query, packet.selected_turns)
+                )
             )
         except EgressPolicyDenied:
+            raise
+        except MultiGoalUnderstandingError:
             raise
         except Exception as exc:
             provider_error = exc.__cause__ or exc.__context__
@@ -568,6 +626,38 @@ def parse_understanding_candidate_v2(raw: str, *, effective_query: str) -> Under
             for child_index, value in enumerate(values):
                 if value.span is not None:
                     target[field][child_index]["span"]["text_sha256"] = verified_hash(value.span)
+                if field == "subject_mentions":
+                    # Canonical positions come from a unique literal, not model character counting.
+                    local = effective_query[goal.requirement_span.start : goal.requirement_span.end]
+                    offset = local.find(value.label)
+                    if offset >= 0 and local.find(value.label, offset + 1) < 0:
+                        start = goal.requirement_span.start + offset
+                        span = RequirementSpanV1(start=start, end=start + len(value.label))
+                        target[field][child_index]["span"] = span.model_dump() | {
+                            "text_sha256": verified_hash(span)
+                        }
+        if goal.goal_type == "knowledge.question_answer" and goal.output_intent in {
+            "summary",
+            "comparison",
+        }:
+            local = effective_query[goal.requirement_span.start : goal.requirement_span.end]
+            filenames = list(_EXPLICIT_FULLTEXT_FILENAME.finditer(local))
+            if filenames:
+                mentions = {}
+                for match in filenames:
+                    label = match.group(1)
+                    start = goal.requirement_span.start + match.start(1)
+                    span = RequirementSpanV1(start=start, end=start + len(label))
+                    mentions.setdefault(
+                        label,
+                        {
+                            "subject_id": f"document-{len(mentions) + 1}",
+                            "label": label,
+                            "span": span.model_dump() | {"text_sha256": verified_hash(span)},
+                            "needs_identity_confirmation": False,
+                        },
+                    )
+                target["subject_mentions"] = list(mentions.values())
     for index, item in enumerate(candidate.unmapped_requirements):
         normalized["unmapped_requirements"][index]["requirement_span"]["text_sha256"] = (
             verified_hash(item.requirement_span)

@@ -176,20 +176,20 @@ h2 {
 header p:last-child {
   margin-top: 7px;
   color: var(--console-text-muted);
-  font-size: 12px;
+  font-size: var(--text-caption);
 }
 .eyebrow {
   color: var(--console-primary-ink);
-  font-size: 10px;
-  font-weight: 800;
+  font-size: var(--text-caption);
+  font-weight: var(--weight-semibold);
   letter-spacing: 0.12em;
 }
 label {
   display: grid;
   gap: 7px;
   color: var(--console-text-secondary);
-  font-size: 12px;
-  font-weight: 650;
+  font-size: var(--text-caption);
+  font-weight: var(--weight-semibold);
 }
 input,
 textarea {
@@ -214,7 +214,7 @@ textarea:focus {
 .helper {
   margin-top: -10px;
   color: var(--console-text-muted);
-  font-size: 11px;
+  font-size: var(--text-caption);
 }
 .preview {
   display: grid;
@@ -233,7 +233,7 @@ textarea:focus {
 }
 .preview > div span {
   color: var(--console-text-muted);
-  font-size: 11px;
+  font-size: var(--text-caption);
 }
 .preview ol {
   display: flex;
@@ -248,13 +248,13 @@ textarea:focus {
   border-radius: 7px;
   background: var(--console-primary-soft);
   color: var(--console-primary-ink);
-  font-size: 11px;
+  font-size: var(--text-caption);
 }
 .preview li.more,
 .preview > p {
   color: var(--console-text-muted);
   background: transparent;
-  font-size: 11px;
+  font-size: var(--text-caption);
 }
 aside {
   display: flex;
@@ -263,7 +263,7 @@ aside {
   border-radius: 9px;
   background: var(--console-primary-soft);
   color: var(--console-primary-ink);
-  font-size: 11px;
+  font-size: var(--text-caption);
   line-height: 1.6;
 }
 aside svg {
@@ -285,7 +285,7 @@ aside svg {
   border-radius: 8px;
   color: var(--console-danger);
   background: var(--console-danger-soft);
-  font-size: 12px;
+  font-size: var(--text-caption);
 }
 footer {
   justify-content: flex-end;
@@ -298,7 +298,7 @@ footer {
   min-height: 36px;
   padding: 0 14px;
   border-radius: 8px;
-  font-weight: 700;
+  font-weight: var(--weight-semibold);
 }
 .primary {
   border: 0;

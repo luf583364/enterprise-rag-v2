@@ -161,8 +161,8 @@ function toggle(key: CapabilityKey, checked: boolean): void {
   background: #faf8f2;
 }
 .catalog-toolbar p { display: flex; align-items: baseline; gap: 4px; margin: 0; white-space: nowrap; }
-.catalog-toolbar p strong { color: var(--console-text-primary); font-size: 12px; }
-.catalog-toolbar p span { color: var(--console-text-muted); font-size: 10px; }
+.catalog-toolbar p strong { color: var(--console-text-primary); font-size: var(--text-caption); }
+.catalog-toolbar p span { color: var(--console-text-muted); font-size: var(--text-caption); }
 .catalog-tools { display: flex; justify-content: flex-end; gap: 8px; min-width: 0; }
 .catalog-tools input {
   width: min(320px, 42vw);
@@ -180,7 +180,7 @@ function toggle(key: CapabilityKey, checked: boolean): void {
   border-radius: 8px;
   background: white;
   color: var(--console-text-secondary);
-  font-weight: 700;
+  font-weight: var(--weight-semibold);
   white-space: nowrap;
 }
 .catalog-tools button:disabled { color: var(--console-text-muted); cursor: default; }
@@ -204,9 +204,9 @@ function toggle(key: CapabilityKey, checked: boolean): void {
 .group-toggle:hover { background: var(--console-primary-soft); }
 .group-toggle:disabled { background: #faf8f2; cursor: default; }
 .group-toggle > span:first-child { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
-.group-toggle strong { font-size: 12px; }
-.group-toggle small,.group-action { color: var(--console-text-muted); font-size: 10px; }
-.group-action { flex: 0 0 auto; font-weight: 700; }
+.group-toggle strong { font-size: var(--text-caption); }
+.group-toggle small,.group-action { color: var(--console-text-muted); font-size: var(--text-caption); }
+.group-action { flex: 0 0 auto; font-weight: var(--weight-semibold); }
 .catalog-items {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(360px, 1fr));
@@ -218,10 +218,10 @@ function toggle(key: CapabilityKey, checked: boolean): void {
 .catalog-item input { margin-top: 3px; accent-color: var(--console-primary); }
 .capability-copy { display: grid; gap: 3px; min-width: 0; }
 .capability-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; }
-.catalog-item b { color: var(--console-text-primary); font-size: 12px; }
-.catalog-item code { color: var(--console-text-muted); font-size: 10px; overflow-wrap: anywhere; }
-.catalog-item small { overflow: hidden; color: var(--console-text-muted); font-size: 10px; text-overflow: ellipsis; white-space: nowrap; }
-.catalog-item em { flex: 0 0 auto; padding: 3px 6px; border-radius: 999px; background: var(--console-neutral-soft); color: var(--console-neutral); font-size: 9px; font-style: normal; font-weight: 800; }
+.catalog-item b { color: var(--console-text-primary); font-size: var(--text-caption); }
+.catalog-item code { color: var(--console-text-muted); font-size: var(--text-caption); overflow-wrap: anywhere; }
+.catalog-item small { overflow: hidden; color: var(--console-text-muted); font-size: var(--text-caption); text-overflow: ellipsis; white-space: nowrap; }
+.catalog-item em { flex: 0 0 auto; padding: 3px 6px; border-radius: 999px; background: var(--console-neutral-soft); color: var(--console-neutral); font-size: var(--text-caption); font-style: normal; font-weight: var(--weight-semibold); }
 .catalog-item em.risk-high,.catalog-item em.risk-critical { background: var(--console-danger-soft); color: var(--console-danger); }
 .catalog-item em.risk-medium { background: var(--console-warning-soft); color: var(--console-warning); }
 .empty { margin: 0; padding: 18px; color: var(--console-text-muted); text-align: center; }

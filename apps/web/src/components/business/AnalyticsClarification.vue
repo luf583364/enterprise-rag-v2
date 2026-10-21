@@ -67,7 +67,7 @@ const emit = defineEmits<{ select: [message: string] }>();
   background: var(--c-brand-soft);
   color: var(--c-brand);
   padding: 8px 12px;
-  font-weight: 700;
+  font-weight: var(--weight-semibold);
 }
 
 .clarification__options button:hover {

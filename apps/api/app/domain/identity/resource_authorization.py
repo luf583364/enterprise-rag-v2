@@ -68,6 +68,14 @@ class ResourceAuthorizationResult:
             and GrantCapability.QUERY in resource.actions
         )
 
+    def data_query_rule_ids(self) -> tuple[str, ...]:
+        return tuple(
+            resource.resource_id
+            for resource in self.authorized_resources
+            if resource.resource_type is ResourceType.DATA_QUERY_RULE
+            and GrantCapability.QUERY in resource.actions
+        )
+
 
 @dataclass(frozen=True, slots=True)
 class ResourceAuthorizationDifference:

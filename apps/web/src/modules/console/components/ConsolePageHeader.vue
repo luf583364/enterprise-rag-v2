@@ -6,12 +6,12 @@ defineProps<{ crumb?: string; title: string; subtitle?: string }>();
   <header class="page-header">
     <div class="row">
       <div class="titles">
-        <span v-if="crumb" class="crumb">{{ crumb }} /</span>
+        <span v-if="crumb" class="crumb">{{ crumb }}</span>
         <h1>{{ title }}</h1>
+        <p v-if="subtitle" class="subtitle">{{ subtitle }}</p>
       </div>
       <div class="actions"><slot name="actions" /></div>
     </div>
-    <p v-if="subtitle" class="subtitle">{{ subtitle }}</p>
   </header>
 </template>
 
@@ -21,40 +21,48 @@ defineProps<{ crumb?: string; title: string; subtitle?: string }>();
 }
 .row {
   display: flex;
-  align-items: center;
+  align-items: flex-end;
   justify-content: space-between;
   gap: 18px;
 }
 .titles {
-  display: flex;
-  align-items: baseline;
+  display: grid;
+  flex: 1 1 320px;
   gap: 8px;
   min-width: 0;
 }
 .crumb {
   color: var(--console-text-muted);
-  font-size: 13px;
+  font-size: var(--text-label);
 }
 h1 {
   margin: 0;
-  font-family: "Songti SC", "STSong", serif;
-  font-size: 24px;
-  font-weight: 760;
+  font-family: var(--font-sans);
+  font-size: var(--text-title);
+  font-weight: var(--weight-semibold);
   line-height: 1.2;
   color: var(--console-text-primary);
 }
 .subtitle {
   max-width: 980px;
-  margin: 8px 0 0;
+  margin: 0;
   color: var(--console-text-secondary);
-  font-size: 14px;
+  font-size: var(--text-body);
   line-height: 1.6;
 }
 .actions {
   display: flex;
+  flex: 0 0 auto;
+  max-width: 100%;
   align-items: center;
   gap: 10px;
   flex-wrap: wrap;
   justify-content: flex-end;
+}
+
+@media (max-width: 620px) {
+  .row { align-items: stretch; flex-direction: column; gap: 16px; }
+  .titles { flex: none; }
+  .actions { justify-content: flex-start; }
 }
 </style>

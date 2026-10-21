@@ -22,6 +22,16 @@ export function parseDateValue(value: string): Date | null {
   return date;
 }
 
+export function monthValue(date: Date): string {
+  return dateValue(date).slice(0, 7);
+}
+
+export function monthInRange(value: string, min = "", max = ""): boolean {
+  return Boolean(parseDateValue(`${value}-01`)
+    && (!min || (parseDateValue(`${min}-01`) && value >= min))
+    && (!max || (parseDateValue(`${max}-01`) && value <= max)));
+}
+
 export function shiftMonth(date: Date, delta: number): Date {
   const start = localDate(date.getFullYear(), date.getMonth() + delta, 1);
   const lastDay = localDate(start.getFullYear(), start.getMonth() + 1, 0).getDate();

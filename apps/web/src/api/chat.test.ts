@@ -5,7 +5,103 @@ import type { ChatEvent } from "@/types/events";
 
 describe("chat api", () => {
   afterEach(() => {
+    vi.useRealTimers();
     vi.unstubAllGlobals();
+  });
+
+  it("settles on done without waiting for the HTTP connection to close", async () => {
+    let source!: ReadableStreamDefaultController<Uint8Array>;
+    const cancel = vi.fn();
+    const response = new Response(new ReadableStream<Uint8Array>({
+      start(controller) {
+        source = controller;
+        controller.enqueue(new TextEncoder().encode([
+          'event: start\ndata: {"type":"start","request_id":"terminal"}\n\n',
+          'event: done\ndata: {"type":"done","request_id":"terminal","latency_ms":10}\n\n',
+        ].join("")));
+      }, cancel,
+    }), { headers: { "Content-Type": "text/event-stream" } });
+    vi.stubGlobal("fetch", vi.fn(async () => response));
+    let settled = false;
+    const pending = streamChat({ message: "q" }, { onEvent: () => {} }).then(() => { settled = true; });
+    try {
+      await vi.waitFor(() => expect(settled).toBe(true));
+      expect(cancel).toHaveBeenCalledOnce();
+      expect(response.body?.locked).toBe(false);
+    } finally {
+      if (!cancel.mock.calls.length) source.close();
+      await pending;
+    }
+  });
+
+  it("bounds a silent stream, cancels its reader, and releases the connection", async () => {
+    vi.useFakeTimers();
+    let source!: ReadableStreamDefaultController<Uint8Array>;
+    const cancel = vi.fn();
+    const response = new Response(new ReadableStream<Uint8Array>({ start(controller) { source = controller; }, cancel }),
+      { headers: { "Content-Type": "text/event-stream" } });
+    vi.stubGlobal("fetch", vi.fn(async () => response));
+    let failure: unknown;
+    const pending = streamChat({ message: "q" }, { onEvent: () => {} }).catch(error => { failure = error; });
+    try {
+      await vi.advanceTimersByTimeAsync(90_000);
+      expect(failure).toMatchObject({ code: "stream_timeout" });
+      expect(cancel).toHaveBeenCalledOnce();
+      expect(response.body?.locked).toBe(false);
+      expect(vi.getTimerCount()).toBe(0);
+    } finally {
+      if (!cancel.mock.calls.length) source.close();
+      await pending;
+    }
+  });
+
+  it("allows slow work that keeps the stream alive and clears the timer on done", async () => {
+    vi.useFakeTimers();
+    let source!: ReadableStreamDefaultController<Uint8Array>;
+    const response = new Response(new ReadableStream<Uint8Array>({ start(controller) { source = controller; } }),
+      { headers: { "Content-Type": "text/event-stream" } });
+    vi.stubGlobal("fetch", vi.fn(async () => response));
+    const events: ChatEvent[] = [];
+    const pending = streamChat({ message: "q" }, { onEvent: event => events.push(event) });
+    source.enqueue(new TextEncoder().encode('event: start\ndata: {"type":"start","request_id":"slow"}\n\n'));
+    await vi.advanceTimersByTimeAsync(60_000);
+    source.enqueue(new TextEncoder().encode('\n\n'));
+    await vi.advanceTimersByTimeAsync(60_000);
+    source.enqueue(new TextEncoder().encode('event: done\ndata: {"type":"done","request_id":"slow","latency_ms":120000}\n\n'));
+    source.close();
+    await pending;
+    expect(events.map(event => event.type)).toEqual(["start", "done"]);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it("bounds waiting for response headers without resending the request", async () => {
+    vi.useFakeTimers();
+    const fetchMock = vi.fn((_url: string, init: RequestInit) => new Promise<Response>((_resolve, reject) => {
+      init.signal?.addEventListener("abort", () => reject(init.signal?.reason), { once: true });
+    }));
+    vi.stubGlobal("fetch", fetchMock);
+    const pending = streamChat({ message: "q" }, { onEvent: () => {} }).catch(error => error);
+    await vi.advanceTimersByTimeAsync(90_000);
+    expect(await pending).toMatchObject({ code: "stream_timeout" });
+    expect(fetchMock).toHaveBeenCalledOnce();
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it("honors a user stop during a pending read and releases its timer and reader", async () => {
+    vi.useFakeTimers();
+    const cancel = vi.fn();
+    const response = new Response(new ReadableStream<Uint8Array>({ cancel }),
+      { headers: { "Content-Type": "text/event-stream" } });
+    vi.stubGlobal("fetch", vi.fn(async () => response));
+    const controller = new AbortController();
+    const pending = streamChat({ message: "q" }, { signal: controller.signal, onEvent: () => {} }).catch(error => error);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(response.body?.locked).toBe(true);
+    controller.abort();
+    expect(await pending).toMatchObject({ name: "AbortError" });
+    expect(cancel).toHaveBeenCalledOnce();
+    expect(response.body?.locked).toBe(false);
+    expect(vi.getTimerCount()).toBe(0);
   });
 
   it("keeps a forced SSE failure when buffering a non-stream request", async () => {
@@ -53,6 +149,10 @@ describe("chat api", () => {
         frames.delete(entry[0]);
         entry[1](0);
       },
+      paint() {
+        // A normal 64-character burst receives sixteen browser frames.
+        for (let index = 0; index < 16; index++) this.tick();
+      },
     };
   }
 
@@ -62,13 +162,12 @@ describe("chat api", () => {
     const events: ChatEvent[] = [];
     const completed = streamChat({ message: "q" }, { onEvent: (event) => events.push(event) });
     await vi.waitFor(() => expect(events.map((event) => event.type)).toEqual(["start", "answer_delta"]));
-    scheduler.tick();
+    for (let index = 0; index < 15; index++) scheduler.tick();
     expect(events).toHaveLength(2);
     scheduler.tick();
     await vi.waitFor(() => expect(events).toHaveLength(3));
     expect(events.at(-1)?.type).toBe("answer_delta");
-    scheduler.tick();
-    scheduler.tick();
+    scheduler.paint();
     await completed;
     expect(events.map((event) => event.type)).toEqual(["start", "answer_delta", "answer_delta", "done"]);
     expect(scheduler.frames.size).toBe(0);
@@ -109,12 +208,10 @@ describe("chat api", () => {
     vi.stubGlobal("fetch", vi.fn(async () => response));
     const completed = streamChat({ message: "q" }, { onEvent: (event) => events.push(event) });
     await vi.waitFor(() => expect(events).toHaveLength(3));
-    scheduler.tick();
-    scheduler.tick();
+    scheduler.paint();
     await vi.waitFor(() => expect(events).toHaveLength(5));
     expect(events.at(-1)?.type).toBe("answer_delta");
-    scheduler.tick();
-    scheduler.tick();
+    scheduler.paint();
     await completed;
     expect(events.at(-1)?.type).toBe("done");
     expect(scheduler.frames.size).toBe(0);
@@ -130,6 +227,31 @@ describe("chat api", () => {
     scheduler.document.dispatchEvent(new Event("visibilitychange"));
     await completed;
     expect(events.at(-1)?.type).toBe("done");
+    expect(scheduler.frames.size).toBe(0);
+  });
+
+  it("increases the render batch for a long buffered answer without changing its events", async () => {
+    const scheduler = frameScheduler();
+    const payloads: ChatEvent[] = [
+      { type: "start", request_id: "long", session_id: "session", timestamp: "now" },
+      ...Array.from({ length: 200 }, () => ({ type: "answer_delta" as const, content: "甲".repeat(64) })),
+      { type: "done", request_id: "long", latency_ms: 1 },
+    ];
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(payloads.map(event =>
+      `event: ${event.type}\ndata: ${JSON.stringify(event)}\n\n`,
+    ).join(""), { headers: { "Content-Type": "text/event-stream" } })));
+    const events: ChatEvent[] = [];
+    const completed = streamChat({ message: "q" }, { onEvent: event => events.push(event) });
+    await vi.waitFor(() => expect(scheduler.frames.size).toBe(1));
+    expect(events.filter(event => event.type === "answer_delta")).toHaveLength(4);
+    let paints = 0;
+    while (events.at(-1)?.type !== "done") {
+      if (scheduler.frames.size) { scheduler.tick(); paints++; }
+      await new Promise(resolve => setTimeout(resolve, 0));
+      expect(paints).toBeLessThan(200);
+    }
+    await completed;
+    expect(events).toEqual(payloads);
     expect(scheduler.frames.size).toBe(0);
   });
 

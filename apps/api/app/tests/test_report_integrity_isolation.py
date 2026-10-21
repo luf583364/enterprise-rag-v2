@@ -19,6 +19,7 @@ from app.application.container import get_container
 from app.application.report_service import ReportService
 from app.domain.identity.models import UserRole
 from app.domain.query_routing.hashing import canonical_sha256
+from app.domain.reporting.integrity import ReportSnapshotIntegrityError
 from app.domain.reporting.snapshot_v3 import HistoricalReportSnapshotV3AuthorizationV1
 from app.infrastructure.observability.outbox import SqliteOutboxStore
 from app.infrastructure.persistence.db import init_db, make_engine, make_session_factory
@@ -65,6 +66,79 @@ def test_historical_v3_uses_explicit_read_only_validator(tmp_path) -> None:
     assert restored.content_hash == payload["content_hash"]
     with pytest.raises(ValueError, match="read-only"):
         store.save_snapshot(restored)
+
+
+@pytest.mark.parametrize("fault", [None, "nested_reference", "nested_content", "outer_reference"])
+def test_pre_summary_nested_v3_preserves_hashes_and_still_rejects_tampering(tmp_path, fault):
+    from app.tests.test_answer_view_model_contract_v2 import _pre_summary_payload
+
+    store, sessions, outbox = _store_context(tmp_path)
+    current = _freeze_v3()
+    store.save_snapshot(current)
+    payload = current.model_dump(mode="json", round_trip=True)
+    authorization = payload["creator_provenance"]["authorization_ref"]
+    authorization.pop("authorization_revision")
+    authorization.pop("authorization_revalidate_at")
+    for base, ref, original in zip(
+        payload["base_snapshots"],
+        payload["base_snapshot_refs"],
+        current.base_snapshots,
+        strict=True,
+    ):
+        base["answer_view"] = _pre_summary_payload(original.answer_view)
+        base["answer_view_ref"]["artifact_hash"] = base["answer_view"]["content_hash"]
+        base["content_hash"] = canonical_sha256(
+            {
+                key: value
+                for key, value in base.items()
+                if key not in {"schema_version", "content_hash"}
+            }
+        )
+        ref["artifact_hash"] = base["content_hash"]
+    if fault == "nested_reference":
+        payload["base_snapshots"][0]["answer_view_ref"]["artifact_hash"] = "0" * 64
+    elif fault == "nested_content":
+        payload["base_snapshots"][0]["answer_view"]["blocks"][0]["label"] = "合成篡改"
+    elif fault == "outer_reference":
+        payload["base_snapshot_refs"][0]["artifact_hash"] = "0" * 64
+    payload["content_hash"] = canonical_sha256(
+        {
+            key: value
+            for key, value in payload.items()
+            if key not in {"schema_version", "content_hash"}
+        }
+    )
+    with sessions.begin() as session:
+        row = session.get(ReportSnapshotRow, current.report_snapshot_id)
+        row.snapshot_payload_json = payload
+        row.content_hash = payload["content_hash"]
+    if fault is not None:
+        with pytest.raises(ReportSnapshotIntegrityError):
+            store.get_snapshot(current.report_snapshot_id)
+        return
+
+    restored = store.get_snapshot(current.report_snapshot_id)
+    assert isinstance(restored, HistoricalReportSnapshotV3AuthorizationV1)
+    assert restored.model_dump(mode="json", round_trip=True) == payload
+    actor = report_authorization(report_principal(current.creator_provenance.actor_ref))
+    app = _authorized_app(
+        SimpleNamespace(
+            report_service=ReportService(store),
+            state_sessions=sessions,
+            outbox=outbox,
+            release_id="release-test",
+            report_export_dir=tmp_path / "exports",
+        ),
+        actor,
+    )
+    with TestClient(app) as client:
+        listed = client.get("/api/reports")
+        preview = client.get(f"/api/reports/{current.report_snapshot_id}/preview.html")
+    assert listed.status_code == preview.status_code == 200
+    assert REPORT_INTEGRITY_FAILURE_COUNT_HEADER not in listed.headers
+    with sessions() as session:
+        row = session.get(ReportSnapshotRow, current.report_snapshot_id)
+        assert row.snapshot_payload_json == payload and row.content_hash == payload["content_hash"]
 
 
 def test_current_v3_list_returns_200(tmp_path) -> None:

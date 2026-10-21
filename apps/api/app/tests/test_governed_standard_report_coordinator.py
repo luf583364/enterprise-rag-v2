@@ -306,6 +306,171 @@ class _SuccessfulOrchestration:
         self.released.append(agent_run_id)
 
 
+@pytest.mark.parametrize(
+    ("query", "claim_limit"),
+    (
+        ("生成2025年6月销售月报", None),
+        ("生成2025年1月销售月报", None),
+        ("生成2025年第三季度销售报告", None),
+        ("生成2025年6月销售月报", 24),
+    ),
+)
+def test_network_v3_normal_entry_resolves_compiles_and_persists_report(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, query: str, claim_limit: int | None
+) -> None:
+    import socket
+
+    from app.domain.query_routing.hashing import canonical_sha256
+    from app.domain.agent_run.analysis import AnalysisBudget
+    from app.schemas.chat import ChatRequest
+    from app.tests.test_network_ingress import PREFERENCE, _build, _context
+    from app.tests.test_route_plan_contract import _goal, _plan
+
+    def forbid_network(*_args, **_kwargs):
+        raise AssertionError("synthetic report must not call an external service")
+
+    _, _, _, sources, common = _standard_report_compilation(monkeypatch, "day")
+    catalog, grant, runtime, _, _ = common
+    request = ChatRequest(
+        message=query, session_id="conversation-1", workspace_mode="business", **PREFERENCE
+    )
+    built = _build(request, _context(request))
+    payload = built.model_dump()
+    payload["request_context"].update(request_id=grant.request_id, trace_id=grant.trace_id)
+    payload["actor_context"]["actor_id"] = grant.actor_id
+    payload["network_context"].update(
+        request_id=grant.request_id, trace_id=grant.trace_id, actor_id=grant.actor_id
+    )
+    envelope = type(built).model_validate(payload)
+    route = _plan()
+    route_payload = route.model_dump()
+    route_payload["request_ref"].update(
+        request_id=grant.request_id,
+        trace_id=grant.trace_id,
+        query_envelope_hash=canonical_sha256(envelope),
+        context_packet_id="context:standard-sales-evidence",
+        context_packet_revision=1,
+    )
+    route_payload["query_resolution"]["effective_query"] = query
+    route_payload["scope"]["authorized_scope_grant_ref"] = grant.to_ref().model_dump()
+    goal = _goal().model_dump()
+    goal.update(goal_type="delivery.report_request", standalone_query=query)
+    route_payload["goals"] = [goal]
+    route = type(route).model_validate(route_payload)
+    monkeypatch.setattr(coordinator_module, "_metric_sources", lambda **_kwargs: (sources, catalog))
+    monkeypatch.setattr(coordinator_module, "_runtime_lineage", lambda *_args: runtime)
+    compiled = []
+    real_compile = coordinator_module.compile_standard_sales_report_plan
+
+    def capture_compilation(**kwargs):
+        result = real_compile(**kwargs)
+        compiled.append(result)
+        return result
+
+    monkeypatch.setattr(
+        coordinator_module, "compile_standard_sales_report_plan", capture_compilation
+    )
+
+    class SyntheticRows(_SuccessfulOrchestration):
+        async def execute_v2(self, *_args, **_kwargs):
+            self.batch = _standard_batch(compiled[-1])
+            return self.batch
+
+    orchestration = SyntheticRows(None)
+    engine = make_engine(f"sqlite:///{(tmp_path / 'reports.db').as_posix()}")
+    init_db(engine)
+    store = SqliteReportStore(make_session_factory(engine))
+    analyzer, _ = _analysis_coordinator()
+    audit = _AuditProbe()
+    delivery = GovernedStandardDeliveryCoordinator()
+    real_deliver = delivery.deliver
+
+    def checked_delivery(output, **kwargs):
+        result = real_deliver(output, **kwargs)
+        if output.outcome == "not_ready":
+            assert claim_limit == 24
+            assert output.reason_codes == ("ANALYSIS_V3_SNAPSHOT_BLOCKED_BY_BUDGET",)
+            assert result[0].reason_codes == ("DELIVERY_ANALYSIS_OUTPUT_NOT_READY",)
+        else:
+            assert result[0].plan is not None, (output.reason_codes, result[0].reason_codes)
+        return result
+
+    monkeypatch.setattr(delivery, "deliver", checked_delivery)
+    coordinator = GovernedStandardReportCoordinator(
+        orchestration=orchestration,
+        closure_provider=_ClosureProvider(sources),
+        analysis_coordinator=analyzer,
+        delivery_coordinator=delivery,
+        report_service=ReportService(store),
+        audit_store=audit,
+        organization_id="org-1",
+        html_renderer=_CanonicalHtmlRenderer(),
+        clock=lambda: grant.issued_at + timedelta(seconds=11),
+        sales_report_interaction_v1_enabled=True,
+        analysis_budget=None
+        if claim_limit is None
+        else AnalysisBudget(
+            max_claims=claim_limit,
+            max_comparison_cells=128,
+            max_output_tokens=2_048,
+            max_duration_ms=5_000,
+        ),
+    )
+    with asyncio.Runner() as runner:
+        # Windows initializes its event-loop wakeup socket before the application guard.
+        runner.get_loop()
+        monkeypatch.setattr(socket.socket, "connect", forbid_network)
+        monkeypatch.setattr(socket, "create_connection", forbid_network)
+        execution = coordinator.generate(
+            runtime_input=GovernedStandardReportRuntimeInput(
+                query_envelope=envelope,
+                route_plan=route,
+                context_packet=SimpleNamespace(
+                    envelope=SimpleNamespace(agent_run_id="agent-run:standard-sales-evidence")
+                ),
+            ),
+            grant=grant,
+        )
+        if claim_limit is not None:
+            with pytest.raises(
+                GovernedStandardReportError, match="STANDARD_REPORT_DELIVERY_NOT_READY"
+            ):
+                runner.run(execution)
+            assert all(item["action"] != "snapshot_created" for item in audit.events)
+            assert orchestration.released == ["agent-run:standard-sales-evidence"]
+            engine.dispose()
+            return
+        result = runner.run(execution)
+    assert len(compiled) == 1
+    for item in compiled[0].inputs:
+        assert item.query_envelope_ref.artifact_schema_version == "query-envelope.v3"
+        assert item.query_envelope_ref.artifact_id == grant.request_id
+        assert item.query_envelope_ref.revision == 1
+        assert item.query_envelope_ref.artifact_hash == canonical_sha256(envelope)
+        assert type(item).model_validate_json(item.model_dump_json()) == item
+    assert len(result.evidence.metric_results) == 3
+    amount_input = next(
+        item.analysis_input
+        for item in result.evidence.metric_results
+        if item.analysis_input.directive.metric_refs[0].metric_id == "sales_amount_total"
+    )
+    assert amount_input.budget.max_claims == 64
+    assert len(amount_input.evidence.items) == (
+        32 if "6月" in query else 33 if "1月" in query else 5
+    )
+    assert result.report_snapshot.report_family == "sales_standard_v1"
+    assert (
+        store.get_snapshot_v4(
+            result.report_snapshot.report_snapshot_id, revision=result.report_snapshot.revision
+        )
+        == result.report_snapshot
+    )
+    assert result.request_association.request_id == grant.request_id
+    assert audit.events[-1]["action"] == "snapshot_created"
+    assert orchestration.released == ["agent-run:standard-sales-evidence"]
+    engine.dispose()
+
+
 class _CanonicalHtmlRenderer:
     def __init__(self) -> None:
         self.report_family: str | None = None

@@ -124,7 +124,7 @@ function statusLabel(status: DatasourceStatus): string {
 table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 13px;
+  font-size: var(--text-label);
   table-layout: fixed;
 }
 
@@ -146,7 +146,7 @@ tbody tr:hover {
 }
 
 .mono {
-  font-family: "Cascadia Mono", Consolas, monospace;
+  font-family: var(--font-mono);
 }
 
 .ghost {
@@ -156,6 +156,6 @@ tbody tr:hover {
   background: #fff;
   border: 1px solid var(--console-border-strong);
   border-radius: 9px;
-  font-size: 13px;
+  font-size: var(--text-label);
 }
 </style>

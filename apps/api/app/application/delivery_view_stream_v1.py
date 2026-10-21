@@ -10,7 +10,7 @@ from collections.abc import AsyncIterator
 
 from pydantic import BaseModel
 
-from app.schemas.events import AnswerViewEvent, AnswerViewModel, DoneEvent, WarningEvent
+from app.schemas.events import AnswerViewEvent, AnswerViewModel, DoneEvent, ErrorEvent, WarningEvent
 
 
 class DeliveryViewConflict(RuntimeError):
@@ -44,13 +44,20 @@ class DeliveryViewCollectorV1:
         events: AsyncIterator[BaseModel],
     ) -> AsyncIterator[BaseModel]:
         done: DoneEvent | None = None
+        failed = False
         async for event in events:
+            if done is not None:
+                raise RuntimeError("SSE invariant violated: event emitted after done")
             if isinstance(event, DoneEvent):
-                if done is not None:
-                    raise RuntimeError("SSE invariant violated: done emitted more than once")
                 done = event
                 continue
+            if isinstance(event, ErrorEvent):
+                failed = True
             yield event
+        if failed:
+            if done is not None:
+                yield done
+            return
         if self._conflict_reason is not None:
             yield WarningEvent(
                 code="delivery_view_conflict",

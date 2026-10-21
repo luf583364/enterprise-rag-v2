@@ -32,6 +32,7 @@ from app.domain.analytics.metric_registry import (
     LOCKED_SALES_ORDER_ONLY_V1,
     SALES_ORDER_METRIC_VALIDITY_V1,
     SOURCE_CURRENCY_UNCONFIRMED_LIMITATION,
+    lf_governed_metric_by_id,
 )
 from app.domain.analytics.source_binding import (
     LF_LOGISTICS_SHIPMENT_SOURCE_BINDING_TEMPLATE_V2,
@@ -150,6 +151,7 @@ LF_ACCEPTANCE_QUERY_IDS = (
 )
 _LF_SALES_QUERY_IDS = LF_ACCEPTANCE_QUERY_IDS[:3]
 _LF_LOGISTICS_QUERY_IDS = LF_ACCEPTANCE_QUERY_IDS[3:]
+LF_LOGISTICS_METRIC_IDS = ("shipment_count", "delivery_quantity_total")
 _LF_SALES_EXECUTION_DB_SLOT = "sales_db"
 _LF_LOGISTICS_EXECUTION_DB_SLOT = "express_db"
 ORACLE_LOGISTICS_PROFILE_QUERY_ID = "analytics.logistics_shipment.profile_observation.v1"
@@ -1298,11 +1300,7 @@ def build_lf_acceptance_analytics_catalog(
                 row_limit=120,
                 byte_budget=1_048_576,
             ),
-            limitation_codes=(
-                (SOURCE_CURRENCY_UNCONFIRMED_LIMITATION,)
-                if metric_id in {"sales_amount_total", "sales_actual_payable_total"}
-                else ()
-            ),
+            limitation_codes=lf_governed_metric_by_id(metric_id).limitation_codes,
             sql_template_hash=sha256(sql.encode("utf-8")).hexdigest(),
         )
         items.append(item)
@@ -1405,11 +1403,7 @@ def build_lf_request_analytics_catalog(
         row_policy_refs=grant.row_policy_refs,
         field_policy_refs=grant.field_policy_refs,
         budget=QueryExecutionBudgetV1(timeout_ms=15_000, row_limit=120, byte_budget=1_048_576),
-        limitation_codes=(
-            (SOURCE_CURRENCY_UNCONFIRMED_LIMITATION,)
-            if metric_id in {"sales_amount_total", "sales_actual_payable_total"}
-            else ()
-        ),
+        limitation_codes=lf_governed_metric_by_id(metric_id).limitation_codes,
         sql_template_hash=sha256(sql.encode("utf-8")).hexdigest(),
     )
     return QueryCatalog(

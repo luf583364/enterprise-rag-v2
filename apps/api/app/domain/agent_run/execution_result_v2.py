@@ -136,7 +136,12 @@ class AnalyticsReportWindowV1(ContractModel):
 
     @model_validator(mode="after")
     def _window_is_closed(self) -> "AnalyticsReportWindowV1":
-        if self.report_request_plan_ref.artifact_schema_version != "report-request-plan.v1":
+        expected = (
+            "report-request-plan.v2"
+            if isinstance(self, AnalyticsReportWindowV2)
+            else "report-request-plan.v1"
+        )
+        if self.report_request_plan_ref.artifact_schema_version != expected:
             raise ValueError("report window requires a ReportRequestPlanV1 ref")
         if self.point_index >= self.point_count:
             raise ValueError("report window point index exceeds point count")
@@ -146,10 +151,22 @@ class AnalyticsReportWindowV1(ContractModel):
             zone = ZoneInfo(self.timezone)
         except (ZoneInfoNotFoundError, ValueError) as exc:
             raise ValueError("report window timezone is invalid") from exc
-        for boundary in (self.start_at, self.end_at_exclusive):
-            if not isinstance(boundary.tzinfo, ZoneInfo) or boundary.tzinfo.key != zone.key:
+        for field in ("start_at", "end_at_exclusive"):
+            boundary = getattr(self, field)
+            if (
+                isinstance(boundary.tzinfo, ZoneInfo) and boundary.tzinfo.key != zone.key
+            ) or boundary.astimezone(zone).utcoffset() != boundary.utcoffset():
                 raise ValueError("report window boundary timezone mismatch")
+            # JSON retains the offset, not the IANA object; preserve the instant and hash.
+            object.__setattr__(self, field, boundary.astimezone(zone))
         return self
+
+
+class AnalyticsReportWindowV2(AnalyticsReportWindowV1):
+    """Exact V2 report point, retaining all V1 scope and time checks."""
+
+    schema_version: Literal["analytics-report-window.v2"] = "analytics-report-window.v2"
+    comparison: Literal["previous_equivalent", "year_over_year", "none"] = "previous_equivalent"
 
 
 class AnalyticsObservationV1(ContractModel):
@@ -170,7 +187,7 @@ class AnalyticsObservationV1(ContractModel):
     period_start: date
     period_end: date
     timezone: NonEmptyStr
-    report_window: AnalyticsReportWindowV1 | None = None
+    report_window: AnalyticsReportWindowV2 | AnalyticsReportWindowV1 | None = None
     filter_policy_refs: tuple[FilterPolicyRefV2, ...] = Field(min_length=1, max_length=32)
     source_query_ref: VersionedArtifactRefV1
     source_provenance_refs: tuple[Sha256, ...] = Field(min_length=1, max_length=64)

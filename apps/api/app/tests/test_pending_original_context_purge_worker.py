@@ -54,6 +54,7 @@ def test_disabling_entry_and_pending_does_not_stop_retention_cleanup(monkeypatch
             main,
             "get_settings",
             lambda: SimpleNamespace(
+                app_env="test",
                 flags=SimpleNamespace(multi_goal_route_entry_v1=False),
                 cors_origin_list=[],
             ),

@@ -5,6 +5,45 @@ import { freezeAnalysisReport, requestAnalysisDetails, runBusinessTurn } from ".
 type FetchMock = Mock<[input: RequestInfo | URL, init?: RequestInit], Promise<Response>>;
 
 describe("unified dialogue api", () => {
+  it("preserves a silent-stream timeout without automatically resending", async () => {
+    vi.useFakeTimers();
+    const response = new Response(new ReadableStream(), { headers: { "Content-Type": "text/event-stream" } });
+    const fetchMock = mockFetch(() => response);
+    vi.stubGlobal("fetch", fetchMock);
+    try {
+      const pending = runBusinessTurn(turn("查看年度汇总"));
+      await vi.advanceTimersByTimeAsync(90_000);
+      const result = await pending;
+      expect(result.status).toBe("failed");
+      expect(result.diagnostics.error_code).toBe("stream_timeout");
+      expect(result.text).toContain("结果尚未确认");
+      expect(fetchMock).toHaveBeenCalledOnce();
+    } finally { vi.useRealTimers(); }
+  });
+  it.each(['authorization', 'execution'])("preserves a typed %s refusal when an error frame follows", async terminal_stage => {
+    vi.stubGlobal('fetch', mockFetch(() => sseResponse([
+      event('start', start('refusal')),
+      event('route', { type: 'route', route: 'doc', reason: 'TERMINAL_FAILURE',
+        flags: { route_plan_disposition: 'reject' }, terminal_stage }),
+      event('error', { type: 'error', code: 'failure', message: '安全失败说明' }),
+      event('done', { type: 'done', request_id: 'refusal', latency_ms: 1 }),
+    ])));
+    expect((await runBusinessTurn(turn('受控请求'))).status).toBe(terminal_stage === 'authorization' ? 'permission_denied' : 'failed');
+  });
+  it.each(['查询订单 RD3601083140042 的交期', '查询订单 RD12345678 的数量', '查询牌号 PV20 的销售记录'])(
+    'keeps a server clarification out of no-data status: %s', async question => {
+      vi.stubGlobal('fetch', mockFetch(() => sseResponse([
+        event('start', start('clarification')),
+        event('route', { type: 'route', route: 'clarify', reason: 'ROUTE_PLAN_CLARIFY', flags: {} }),
+        event('answer_delta', { type: 'answer_delta', content: '请补充所需条件' }),
+        event('done', { type: 'done', request_id: 'clarification', latency_ms: 1 }),
+      ])));
+      const result = await runBusinessTurn(turn(question));
+      expect(result.capability).toBe('clarify');
+      expect(result.status).toBe('success');
+      expect(result.lookup).toBeNull();
+    },
+  );
   it("carries only the three network preferences through the real chat transport", async () => {
     const fetchMock = mockFetch(() => sseResponse([
       event("start", start("network-1")), event("done", { type: "done", request_id: "network-1", latency_ms: 1 }),

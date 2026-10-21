@@ -11,16 +11,17 @@ class RetrievalOperationalError(RuntimeError):
     must never be converted to this type.
     """
 
-    _SAFE_CODES = frozenset(
+    CODES = frozenset(
         {
             "RETRIEVAL_BACKEND_UNAVAILABLE",
             "RETRIEVAL_READ_FAILURE",
             "RETRIEVAL_TIMEOUT",
         }
     )
+    RETRYABLE_CODES = CODES - {"RETRIEVAL_READ_FAILURE"}
 
     def __init__(self, code: str) -> None:
-        if code not in self._SAFE_CODES:
+        if code not in self.CODES:
             raise ValueError("unknown retrieval operational error code")
         self.code = code
         super().__init__(code)

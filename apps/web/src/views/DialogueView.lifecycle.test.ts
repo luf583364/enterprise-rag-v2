@@ -154,9 +154,13 @@ describe("DialogueView delayed submission lifecycle", () => {
     vi.unstubAllGlobals();
   });
 
-  it.each([false, true])("requests a bound title after completion for the original session (attachments=%s)", async (attachments) => {
+  it.each([
+    [false, ""], [true, ""],
+    [false, "智能对话 1"], [true, "智能对话 1"],
+    [false, "普通对话"], [true, "普通对话"],
+  ] as const)("requests a bound title after completion for the original session (attachments=%s, title=%s)", async (attachments, title) => {
     const sessions = dependencies.sessions as { activeDialogueSessionId: string; activeSessionFor: () => { id: string; title: string }; generateTitleFromFirstMessage: ReturnType<typeof vi.fn> };
-    sessions.activeSessionFor = () => ({ id: "A", title: "智能对话 1" });
+    sessions.activeSessionFor = () => ({ id: "A", title });
     const dialogue = dependencies.dialogue as { networkBinding: object; messagesBySession: Record<string, { status: string }[]> };
     dialogue.networkBinding = {};
     dialogue.messagesBySession = { A: [] };
@@ -170,7 +174,24 @@ describe("DialogueView delayed submission lifecycle", () => {
     dialogue.messagesBySession.A = [{ status: "complete" }];
     pending.resolve(true);
     await submitted;
-    expect(sessions.generateTitleFromFirstMessage).toHaveBeenCalledWith("A", "First question", "智能对话 1");
+    expect(sessions.generateTitleFromFirstMessage).toHaveBeenCalledWith("A", "First question", title);
+  });
+
+  it.each([
+    [false, "我手动设置的标题", false], [true, "我手动设置的标题", false],
+    [false, "", true], [true, "", true],
+  ] as const)("preserves a custom title or a later turn (attachments=%s, title=%s, hasHistory=%s)", async (attachments, title, hasHistory) => {
+    const sessions = dependencies.sessions as { activeSessionFor: () => { id: string; title: string }; generateTitleFromFirstMessage: ReturnType<typeof vi.fn> };
+    sessions.activeSessionFor = () => ({ id: "A", title });
+    Object.assign(dependencies.dialogue as object, {
+      networkBinding: {}, messages: hasHistory ? [{ role: "user", content: "Earlier question" }] : [],
+      messagesBySession: { A: [{ status: "complete" }] },
+    });
+    const view = workspace();
+    dependencies.sendMessage.mockResolvedValueOnce(true);
+    if (attachments) await view.submitWithAttachments({ message: "Question", attachmentRefs: ["A-ref"] });
+    else await view.submit("Question");
+    expect(sessions.generateTitleFromFirstMessage).not.toHaveBeenCalled();
   });
 
   it.each([false, true])("does not title a rejected or failed bound turn (accepted=%s)", async (accepted) => {

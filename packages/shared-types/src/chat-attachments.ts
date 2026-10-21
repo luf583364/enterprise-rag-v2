@@ -1,5 +1,11 @@
 export type ChatAttachmentCapabilityMode = "sync_v1" | "async_job_v1" | "original_job_v1";
 
+/** A message association only; content reads still require actor/session authorization. */
+export interface ChatMessageAttachmentsBlockV1 {
+  kind: "attachments";
+  payload: { attachment_refs: string[] };
+}
+
 export interface ChatAttachmentCapabilityV1 {
   mode: ChatAttachmentCapabilityMode;
 }

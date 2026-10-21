@@ -1068,6 +1068,22 @@ LATE_OUTBOUND_ORDER_COUNT_V1 = MetricDefinitionV2(
     ),
 )
 
+# Owner confirmed the LF sales source currency on 2026-10-19; V1 remains immutable for replay.
+LF_CNY_SALES_METRICS_V2 = tuple(
+    MetricDefinitionV2.model_validate(
+        {
+            **definition.model_dump(),
+            "definition_version": "v2",
+            "unit_code": "CNY",
+            "unit_semantics_status": "CONFIRMED",
+            "availability": "production_ready",
+            "owner_decision_ref": "LF-SALES-CNY-2026-10-19",
+            "limitation_codes": (),
+        }
+    )
+    for definition in (SALES_AMOUNT_TOTAL_V1, SALES_ACTUAL_PAYABLE_TOTAL_V1)
+)
+
 GOVERNED_METRIC_DEFINITIONS_V2 = (
     SALES_ORDER_COUNT_V1,
     SALES_AMOUNT_TOTAL_V1,
@@ -1101,6 +1117,7 @@ GOVERNED_METRIC_DEFINITIONS_V2 = (
     ORDER_SHIPMENT_QUANTITY_GAP_V1,
     UNFULFILLED_ORDER_COUNT_V1,
     LATE_OUTBOUND_ORDER_COUNT_V1,
+    *LF_CNY_SALES_METRICS_V2,
 )
 
 SALES_ORDER_PERIOD_V1 = TimeRoleDefinitionV1(
@@ -1256,6 +1273,22 @@ def governed_metric_by_id(metric_id: str) -> MetricDefinitionV2:
         if definition.metric_id == metric_id:
             return definition
     raise KeyError(metric_id)
+
+
+def lf_governed_metric_by_id(
+    metric_id: str, *, definition_version: str | None = None
+) -> MetricDefinitionV2:
+    """Current LF currency confirmation; exact V1 requests retain their old semantics."""
+    for definition in LF_CNY_SALES_METRICS_V2:
+        if definition.metric_id == metric_id and definition_version in {
+            None,
+            definition.definition_version,
+        }:
+            return definition
+    definition = governed_metric_by_id(metric_id)
+    if definition_version not in {None, definition.definition_version}:
+        raise KeyError((metric_id, definition_version))
+    return definition
 
 
 def governed_status_policy_by_id(status_policy_id: str) -> StatusPolicyDefinitionV1:

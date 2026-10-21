@@ -18,6 +18,7 @@ from app.domain.query_routing.hashing import canonical_sha256
 GOAL_REGISTRY_SCHEMA_VERSION = "goal-registry.v1"
 
 GoalDomain: TypeAlias = Literal["knowledge", "business", "conversation"]
+DocumentAnswerPurpose: TypeAlias = Literal["document_content", "business_validity"]
 GoalOutputIntent: TypeAlias = Literal[
     "answer",
     "list",

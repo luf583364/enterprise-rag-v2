@@ -15,13 +15,17 @@ import type {
 } from "@/types/sessions";
 import {
   answerViewFromStructuredResult,
+  attachmentRefsFromStructuredResult,
   structuredResultFromMessage,
   tableFromStructuredResult,
 } from "@/utils/messageStructuredResult";
 import { chatMessageStatus, completedChatHistory } from "@/utils/chatHistory";
-import { activeClarificationResume, type PendingClarification } from "@/utils/clarificationResume";
+import { activeClarificationResume, isRetryableClarificationFailure, type PendingClarification } from "@/utils/clarificationResume";
 import type { BusinessExecutionStatus, BusinessMessagePayload } from "@shared/business";
 import type { RequestedAnalysisOutputRefV2 } from "@shared/chat";
+import type { PendingTaskViewV1 } from "@shared/pending-task";
+import { CLIENT_STREAM_STOPPED } from "@/utils/messageRecovery";
+import { recoverCompletedReport, recoverReportByRequest, listReportInteractionTasks, reportInteractionState, cancelReportInteraction, reportPollDelay, ReportExportApiError } from "@/api/reportExport";
 
 const DEFAULT_DIALOGUE_SESSION_ID = "dialogue-default";
 // Keep this in sync with WorkspaceRouteRequest.history (max_length=20).
@@ -37,6 +41,7 @@ type DialogueRun = {
   assistantId: string | null;
   answerStarted: boolean;
   clientMessageWritesAllowed: boolean;
+  reportRequested?: boolean;
 };
 
 export type QueuedDialogueMessage = {
@@ -79,6 +84,18 @@ export const useDialogueStore = defineStore("dialogue", () => {
     set: (value: string) => { draftsBySession.value[sessionId.value] = value; },
   });
   const pendingClarificationsBySession = ref<Record<string, PendingClarification | undefined>>({});
+  const pendingTasksBySession = ref<Record<string, PendingTaskViewV1 | undefined>>({});
+  const pendingTaskErrors = ref<Record<string, string | undefined>>({});
+  const recoveringPendingTasks = ref<Record<string, boolean | undefined>>({});
+  const pendingTaskRequests: Record<string, number> = {};
+  const pendingTask = computed(() => pendingTasksBySession.value[sessionId.value]?.task ?? null);
+  const pendingTaskError = computed(() => pendingTaskErrors.value[sessionId.value] ?? "");
+  const pendingTaskBusy = computed(() => Boolean(recoveringPendingTasks.value[sessionId.value]));
+  const pendingTaskReady = computed(() => Boolean(activeClarificationResume(pendingClarificationsBySession.value, sessionId.value)));
+  const pendingClarification = computed(() => {
+    const pending = pendingClarificationsBySession.value[sessionId.value];
+    return pending?.messageId ? { messageId: pending.messageId, expiresAt: pending.expires_at } : null;
+  });
   const subjectChoice = computed(() => {
     const pending = pendingClarificationsBySession.value[sessionId.value];
     return pending?.subject_choice && pending.messageId ? {
@@ -97,7 +114,7 @@ export const useDialogueStore = defineStore("dialogue", () => {
     const choice = pending.subject_choice;
     const label = choice?.options.find(o => o.option_id === optionId)?.label
       ?? (optionId === choice?.all_option_id ? "都看一下" : undefined);
-    if (!label || queuedMessages.value.length) return false;
+    if (!label) return false;
     return sendMessageForSession(sessionId.value, label, [], undefined, false, undefined, optionId);
   }
   const tracesBySession = ref<Record<string, TraceState>>({
@@ -105,7 +122,7 @@ export const useDialogueStore = defineStore("dialogue", () => {
   });
   const unreadSessionIds = ref<string[]>([]);
   const trace = computed(() => traceForSession(sessionId.value));
-  const inputLocked = computed(() => Boolean(activeRuns.value[sessionId.value]));
+  const inputLocked = computed(() => Boolean(activeRuns.value[sessionId.value] || recoveringPendingTasks.value[sessionId.value]));
   const messages = computed(() => currentMessages());
   const historyLoadError = computed(() => historyLoadErrorsBySession.value[sessionId.value] ?? null);
   const submissionError = computed(() => submissionErrorsBySession.value[sessionId.value] ?? null);
@@ -118,7 +135,7 @@ export const useDialogueStore = defineStore("dialogue", () => {
   const hydratedSessions = new Set<string>();
 
   watch(() => auth.identityRevision, () => {
-    runningSessionIds.value.forEach(target => abortStream(target));
+    runningSessionIds.value.forEach(target => abortStream(target, false));
     sessionId.value = DEFAULT_DIALOGUE_SESSION_ID;
     networkAvailability.value = null;
     networkState.value = "unknown";
@@ -130,6 +147,9 @@ export const useDialogueStore = defineStore("dialogue", () => {
     historyLoadErrorsBySession.value = {};
     submissionErrorsBySession.value = {};
     pendingClarificationsBySession.value = {};
+    pendingTasksBySession.value = {};
+    pendingTaskErrors.value = {};
+    recoveringPendingTasks.value = {};
     unreadSessionIds.value = [];
     draftsBySession.value = {};
     queuedBySession.value = {};
@@ -141,7 +161,10 @@ export const useDialogueStore = defineStore("dialogue", () => {
     sessionId.value = targetSessionId;
     traceForSession(targetSessionId);
     markSessionRead(targetSessionId);
-    void hydrateMessages(targetSessionId);
+    void hydrateMessages(targetSessionId).then(async () => {
+      await loadPendingTask(targetSessionId);
+      void restoreReportTask(targetSessionId);
+    });
     return true;
   }
 
@@ -281,6 +304,76 @@ export const useDialogueStore = defineStore("dialogue", () => {
     hydratedSessions.delete(targetSessionId);
     delete historyLoadErrorsBySession.value[targetSessionId];
     await hydrateMessages(targetSessionId);
+    await loadPendingTask(targetSessionId);
+  }
+
+  async function loadPendingTask(target = sessionId.value): Promise<void> {
+    if (!auth.isAuthenticated || !sessions.isPersistedSession(target) || activeRuns.value[target] || recoveringPendingTasks.value[target]) return;
+    const identity = auth.identityRevision;
+    const generation = pendingTaskRequests[target] = (pendingTaskRequests[target] ?? 0) + 1;
+    try {
+      const result = await sessionsApi.pendingTask(target);
+      if (identity !== auth.identityRevision || generation !== pendingTaskRequests[target] || activeRuns.value[target]) return;
+      if (!result.enabled) {
+        delete pendingTasksBySession.value[target];
+        delete pendingTaskErrors.value[target];
+        return;
+      }
+      pendingTasksBySession.value[target] = result;
+      if (result.status === "unavailable") {
+        delete pendingClarificationsBySession.value[target];
+        pendingTaskErrors.value[target] = "原待办已不能继续，请重新提出完整问题。";
+      } else {
+        delete pendingTaskErrors.value[target];
+        if (result.status === "none") delete pendingClarificationsBySession.value[target];
+      }
+    } catch (error) {
+      if (identity !== auth.identityRevision || generation !== pendingTaskRequests[target] || activeRuns.value[target]) return;
+      // Older APIs have no recovery endpoint; retain their existing live clarification behavior.
+      if (error instanceof SessionsApiError && [404, 501].includes(error.status)) return;
+      pendingTaskErrors.value[target] = "待办状态暂时无法读取，请重试。";
+    }
+  }
+
+  async function recoverPendingTask(): Promise<boolean> {
+    const target = sessionId.value;
+    const task = pendingTasksBySession.value[target]?.task;
+    if (!task || activeRuns.value[target] || recoveringPendingTasks.value[target]) return false;
+    const identity = auth.identityRevision;
+    const generation = pendingTaskRequests[target] = (pendingTaskRequests[target] ?? 0) + 1;
+    recoveringPendingTasks.value[target] = true;
+    try {
+      const result = await sessionsApi.recoverPendingTask(target, {
+        pending_route_state_id: task.pending_route_state_id, expected_revision: task.revision,
+      });
+      if (identity !== auth.identityRevision || generation !== pendingTaskRequests[target] || target !== sessionId.value || activeRuns.value[target]) return false;
+      const expiry = Date.parse(result.expires_at);
+      if (result.pending_route_state_id !== task.pending_route_state_id || !Number.isFinite(expiry) || expiry <= Date.now()) {
+        throw new Error("pending task changed");
+      }
+      pendingClarificationsBySession.value[target] = { ...result,
+        messageId: [...(messagesBySession.value[target] ?? [])].reverse().find(m => m.role === "assistant")?.id };
+      delete pendingTaskErrors.value[target];
+      return true;
+    } catch {
+      if (identity !== auth.identityRevision || generation !== pendingTaskRequests[target] || target !== sessionId.value) return false;
+      delete pendingClarificationsBySession.value[target];
+      pendingTaskErrors.value[target] = "待办已变化或暂不可恢复，请刷新状态后再继续。";
+      return false;
+    } finally {
+      if (identity === auth.identityRevision) delete recoveringPendingTasks.value[target];
+    }
+  }
+
+  async function cancelPendingTask(): Promise<boolean> {
+    if (inputLocked.value) return false;
+    const target = sessionId.value;
+    const identity = auth.identityRevision;
+    if (!activeClarificationResume(pendingClarificationsBySession.value, target)
+      && !await recoverPendingTask()) return false;
+    if (target !== sessionId.value || identity !== auth.identityRevision) return false;
+    // Cancellation is a user turn; the server owns the pending state and decision.
+    return sendMessageForSession(target, "取消当前任务", []);
   }
 
   async function persistMessage(
@@ -315,7 +408,7 @@ export const useDialogueStore = defineStore("dialogue", () => {
     requestedAnalysisOutputRef?: RequestedAnalysisOutputRefV2,
     attachmentAnalysisRefresh = false,
   ): Promise<boolean> {
-    if (queuedMessages.value.length) return false;
+    if (queuedMessages.value.length && !activeClarificationResume(pendingClarificationsBySession.value, sessionId.value)) return false;
     return sendMessageForSession(sessionId.value, content, attachmentRefs,
       requestedAnalysisOutputRef, attachmentAnalysisRefresh);
   }
@@ -330,11 +423,14 @@ export const useDialogueStore = defineStore("dialogue", () => {
     selectedOptionId?: string,
   ): Promise<boolean> {
     const message = content.trim();
-    if (!message || activeRuns.value[targetSessionId] ||
+    if (!message || activeRuns.value[targetSessionId] || recoveringPendingTasks.value[targetSessionId] ||
         (!queued && targetSessionId === sessionId.value && networkBlocked.value)) return false;
 
     const revision = auth.identityRevision;
     const controller = new AbortController();
+    pendingTaskRequests[targetSessionId] = (pendingTaskRequests[targetSessionId] ?? 0) + 1;
+    delete pendingTasksBySession.value[targetSessionId];
+    delete pendingTaskErrors.value[targetSessionId];
     const run: DialogueRun = {
       sessionId: targetSessionId, controller, phase: "preparing", assistantId: null,
       answerStarted: false, clientMessageWritesAllowed: true,
@@ -400,13 +496,16 @@ export const useDialogueStore = defineStore("dialogue", () => {
       id: userMessageId,
       role: "user",
       content: message,
+      attachmentRefs: [...attachmentRefs],
       createdAt: turnStartedAt,
       citations: [],
       status: "complete",
     });
     hydratedSessions.add(targetSessionId);
     if (run.clientMessageWritesAllowed) {
-      void persistMessage(targetSessionId, { role: "user", content: message });
+      void persistMessage(targetSessionId, { role: "user", content: message,
+        structuredResult: structuredResultFromMessage({ attachmentRefs }),
+      });
     }
     current.push({
       id: run.assistantId,
@@ -487,6 +586,15 @@ export const useDialogueStore = defineStore("dialogue", () => {
         delete pendingClarificationsBySession.value[targetSessionId];
       }
       finalizeTrace(result, run);
+      if (result.diagnostics.error_code === "stream_incomplete" && result.diagnostics.request_id) {
+        const recovered = await recoverCompletedReport(result.diagnostics.request_id, auth.normalizedApiKey, controller.signal);
+        if (!isCurrent()) return false;
+        if (recovered) {
+          patchAssistant({ content: `报表已在后台完成。[打开报表](${recovered.secure_report_path})`, answerView: undefined, business: undefined, requestId: recovered.request_id }, run);
+          sealAssistant("complete", run);
+          return true;
+        }
+      }
       patchAssistant({
         content: result.text,
         requestId: result.diagnostics.request_id || undefined,
@@ -498,7 +606,8 @@ export const useDialogueStore = defineStore("dialogue", () => {
       if (result.diagnostics.error_code === "attachment_analysis_reused" && capability.mode === "primary") {
         await refreshPrimaryTranscript(targetSessionId, isCurrent);
       }
-      continueQueue = result.status !== "failed" && result.status !== "permission_denied";
+      continueQueue = result.status !== "failed" && result.status !== "permission_denied"
+        && activeTrace(run).route?.route !== "clarify";
       return true;
     } catch (error) {
       if (!isCurrent()) return false;
@@ -508,13 +617,19 @@ export const useDialogueStore = defineStore("dialogue", () => {
       const owned = isCurrent();
       releaseRejectedSubmission(run);
       if (owned) {
+        void loadPendingTask(targetSessionId);
+        if (run.reportRequested && !continueQueue) {
+          setTimeout(() => { if (revision === auth.identityRevision) void restoreReportTask(targetSessionId); }, 0);
+        }
         if (continueQueue) {
           // Finish this turn's UI callbacks before the next turn replaces the latest message.
           setTimeout(() => {
             if (revision === auth.identityRevision) void dispatchQueuedMessage(targetSessionId);
           }, 0);
         }
-        else pauseQueuedMessages(targetSessionId, "上一条未完成，暂存提问已保留，点击发送继续。");
+        else pauseQueuedMessages(targetSessionId, pendingClarificationsBySession.value[targetSessionId]
+          ? "待发送提问已保留，确认后可继续发送。"
+          : "上一条未完成，暂存提问已保留，点击发送继续。");
       }
     }
   }
@@ -556,6 +671,7 @@ export const useDialogueStore = defineStore("dialogue", () => {
   }
 
   function resumeQueuedMessages(): void {
+    if (activeClarificationResume(pendingClarificationsBySession.value, sessionId.value)) return;
     const item = queuedMessages.value[0];
     if (!item) return;
     queuedMessages.value.forEach(queued => { queued.error = null; });
@@ -570,6 +686,10 @@ export const useDialogueStore = defineStore("dialogue", () => {
 
   async function dispatchQueuedMessage(target: string): Promise<void> {
     if (activeRuns.value[target]) return;
+    if (activeClarificationResume(pendingClarificationsBySession.value, target)) {
+      pauseQueuedMessages(target, "待发送提问已保留，确认后可继续发送。");
+      return;
+    }
     const item = queuedBySession.value[target]?.[0];
     if (!item || item.editing || item.error) return;
     const identity = auth.identityRevision;
@@ -659,20 +779,88 @@ export const useDialogueStore = defineStore("dialogue", () => {
     pauseQueuedMessages(run.sessionId, reason);
   }
 
-  function abortStream(targetSessionId = sessionId.value): void {
+  function abortStream(targetSessionId = sessionId.value, cancelReport = true): void {
     const run = activeRuns.value[targetSessionId];
     if (!run) return;
+    const requestId = activeAssistant(run)?.requestId;
+    const revision = auth.identityRevision;
+    if (cancelReport && requestId && run.reportRequested) {
+      void cancelReportInteraction(requestId, { headers: auth.normalizedApiKey ? { "X-API-Key": auth.normalizedApiKey } : undefined }).catch(() => {
+        if (revision === auth.identityRevision && activeAssistant(run)) activeAssistant(run)!.content += "\n任务取消尚未确认，可在报告中心检查状态。";
+      });
+    }
     releaseRejectedSubmission(run);
     run.controller.abort();
     pauseQueuedMessages(targetSessionId, "上一条已停止，暂存提问已保留，点击发送继续。");
     if (run.phase === "streaming") {
-      activeTrace(run).error = "请求已中断。";
+      activeTrace(run).error = "已停止本次回答。";
       const assistant = activeAssistant(run);
       if (assistant) {
-        assistant.content = [assistant.content, "请求已中断，当前内容不完整。"].filter(Boolean).join("\n\n");
+        assistant.content = [assistant.content, "已停止接收回答，当前内容可能不完整。"].filter(Boolean).join("\n\n");
         assistant.business = failedPayload(assistant.content);
+        assistant.business.diagnostics.request_id = assistant.requestId ?? "";
+        assistant.business.diagnostics.error_code = CLIENT_STREAM_STOPPED;
+        assistant.business.citations = assistant.citations;
       }
       sealAssistant("error", run);
+    }
+  }
+
+  async function restoreReportTask(target: string): Promise<void> {
+    if (!auth.isAuthenticated || activeRuns.value[target] || !sessions.isPersistedSession(target)) return;
+    const revision = auth.identityRevision;
+    const headers = auth.normalizedApiKey ? { "X-API-Key": auth.normalizedApiKey } : undefined;
+    try {
+      const tasks = await listReportInteractionTasks(target, { headers });
+      if (revision !== auth.identityRevision || activeRuns.value[target] || !messagesBySession.value[target]) return;
+      const task = tasks.find(item => {
+        if (["running", "rendering"].includes(item.state)) return true;
+        return ["ready", "failed", "interrupted"].includes(item.state) && !messagesBySession.value[target].some(message =>
+          message.role === "assistant" && message.requestId === item.request_id &&
+          (message.status === "complete" || message.answerView?.artifacts.some(artifact => artifact.status === "ready")));
+      });
+      if (!task) return;
+      const controller = new AbortController();
+      let assistant = messagesBySession.value[target].find(item => item.role === "assistant" && item.requestId === task.request_id);
+      if (!assistant) {
+        assistant = { id: newMessageId("assistant"), role: "assistant", content: "报表仍在生成中，正在恢复任务状态。", citations: [], createdAt: task.updated_at, status: "streaming", requestId: task.request_id };
+        messagesBySession.value[target].push(assistant);
+      }
+      assistant.status = "streaming";
+      const run: DialogueRun = { sessionId: target, controller, phase: "streaming", assistantId: assistant.id, answerStarted: true, clientMessageWritesAllowed: false, reportRequested: true };
+      activeRuns.value = { ...activeRuns.value, [target]: run };
+      try {
+        for (let attempt = 0; attempt < 120; attempt++) {
+          if (controller.signal.aborted || revision !== auth.identityRevision || activeRuns.value[target] !== run) return;
+          const state = await reportInteractionState(task.request_id, { headers, signal: controller.signal });
+          if (controller.signal.aborted || revision !== auth.identityRevision || activeRuns.value[target] !== run) return;
+          if (state.summary_view && state.summary_view.request_id === task.request_id) {
+            patchAssistant({ answerView: state.summary_view, content: "" }, run);
+          }
+          if (state.state === "ready") {
+            const report = await recoverReportByRequest(task.request_id, { headers, signal: controller.signal });
+            if (revision !== auth.identityRevision || controller.signal.aborted) return;
+            patchAssistant({ content: `报表已完成。[打开报表](${report.secure_report_path})`, answerView: undefined, business: undefined }, run);
+            sealAssistant("complete", run);
+            return;
+          }
+          if (["failed", "cancelled", "interrupted"].includes(state.state)) {
+            patchAssistant({ content: state.summary_view ? "" : state.state === "cancelled" ? "本次报表任务已停止。" : state.state === "interrupted" ? "服务重启中断了报表任务，请重新发起。" : "报告文件未生成，请重新发起。" }, run);
+            sealAssistant("error", run);
+            return;
+          }
+          await reportPollDelay(1500, controller.signal);
+        }
+        patchAssistant({ content: "报表任务仍在后台处理，可在报告中心查看。" }, run);
+        sealAssistant("complete", run);
+      } catch (error) {
+        if (!controller.signal.aborted && revision === auth.identityRevision && activeRuns.value[target] === run) {
+          patchAssistant({ content: error instanceof ReportExportApiError && [401,403].includes(error.status) ? "当前权限无法恢复这份报表。" : "报表状态暂时无法恢复，可稍后在报告中心查看。", answerView: undefined }, run);
+          sealAssistant("error", run);
+        }
+      } finally { releaseRejectedSubmission(run); }
+    } catch (error) {
+      if (revision !== auth.identityRevision || error instanceof ReportExportApiError && [401, 403, 404].includes(error.status)) return;
     }
   }
 
@@ -705,6 +893,9 @@ export const useDialogueStore = defineStore("dialogue", () => {
     abortStream(targetSessionId);
     delete pendingClarificationsBySession.value[targetSessionId];
     hydratedSessions.delete(targetSessionId);
+    pendingTaskRequests[targetSessionId] = (pendingTaskRequests[targetSessionId] ?? 0) + 1;
+    delete pendingTasksBySession.value[targetSessionId];
+    delete pendingTaskErrors.value[targetSessionId];
     delete messagesBySession.value[targetSessionId];
     delete tracesBySession.value[targetSessionId];
     delete historyLoadErrorsBySession.value[targetSessionId];
@@ -865,6 +1056,7 @@ export const useDialogueStore = defineStore("dialogue", () => {
         runTrace.context = event;
         break;
       case "route":
+        if (event.flags.report_task === true) run.reportRequested = true;
         runTrace.route = event;
         if (event.clarification) {
           pendingClarificationsBySession.value[run.sessionId] = {
@@ -874,7 +1066,7 @@ export const useDialogueStore = defineStore("dialogue", () => {
             subject_choice: event.clarification.subject_choice,
             messageId: run.assistantId ?? undefined,
           };
-        } else {
+        } else if (!isRetryableClarificationFailure(event)) {
           delete pendingClarificationsBySession.value[run.sessionId];
         }
         break;
@@ -890,7 +1082,13 @@ export const useDialogueStore = defineStore("dialogue", () => {
         patchAssistant({ table: event, activity: undefined }, run);
         break;
       case "answer_view":
+      case "report_summary":
+        if (event.type === "report_summary" && event.view_model.request_id !== activeAssistant(run)?.requestId) break;
+        if (event.type === "report_summary") run.reportRequested = true;
         patchAssistant({ answerView: event.view_model, activity: undefined }, run);
+        if (event.type === "answer_view" && ["failed", "refused"].includes(event.view_model.status)) {
+          sealAssistant("error", run);
+        }
         break;
       case "task_progress": {
         const assistant = activeAssistant(run);
@@ -913,6 +1111,8 @@ export const useDialogueStore = defineStore("dialogue", () => {
         break;
       case "error":
         runTrace.error = `${event.code}: ${event.message}`;
+        if (!activeAssistant(run)?.content.trim()) patchAssistant({ content: event.message }, run);
+        sealAssistant("error", run);
         break;
       case "done":
         runTrace.requestId = event.request_id;
@@ -955,6 +1155,14 @@ export const useDialogueStore = defineStore("dialogue", () => {
     draft,
     draftsBySession,
     queuedMessages,
+    pendingClarification,
+    pendingTask,
+    pendingTaskError,
+    pendingTaskBusy,
+    pendingTaskReady,
+    loadPendingTask,
+    recoverPendingTask,
+    cancelPendingTask,
     queueMessage,
     editQueuedMessage,
     updateQueuedMessage,
@@ -1046,15 +1254,17 @@ function emptyCompletionText(trace: TraceState): string {
 }
 
 function toChatMessage(dto: MessageDTO): ChatMessage {
+  const answerView = answerViewFromStructuredResult(dto.structured_result);
   return {
     id: dto.message_id,
     role: dto.role,
     content: dto.content,
     createdAt: dto.created_at,
     requestId: dto.request_id ?? undefined,
-    status: chatMessageStatus(dto.delivery_status),
+    status: chatMessageStatus(dto.delivery_status, answerView?.status),
     citations: dto.citations ?? [],
-    answerView: answerViewFromStructuredResult(dto.structured_result),
+    answerView,
+    attachmentRefs: dto.role === "user" ? attachmentRefsFromStructuredResult(dto.structured_result) : [],
     attachmentAnalysisRequest: dto.structured_result?.version === "message-structured-result.v2"
       ? dto.structured_result.attachment_analysis_request : null,
     table: tableFromStructuredResult(dto.structured_result),

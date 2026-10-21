@@ -11,8 +11,10 @@ const { create, list, listMessages, rename, suggestTitle } = vi.hoisted(() => ({
   suggestTitle: vi.fn(),
 }));
 
-vi.mock("@/api/sessions", () => ({
+vi.mock("@/api/sessions", async (importOriginal) => ({
+  ...await importOriginal<typeof import("@/api/sessions")>(),
   sessionsApi: {
+    pendingTask: vi.fn().mockResolvedValue({ schema_version: "pending-task-view.v1", enabled: false, status: "none", task: null }),
     appendMessage: vi.fn(),
     create,
     list,
@@ -153,12 +155,13 @@ describe("authenticated session bootstrap", () => {
     expect(dialogue.historyLoadError).toBeNull();
   });
 
-  it("persists a concise model title without copying the first question", async () => {
+  it.each(["", "智能对话 2"])("persists a concise model title from initial title %s without copying the first question", async (title) => {
     const auth = useAuthStore();
     auth.user = admin;
     const sessions = useSessionsStore();
     const created = sessions.createSession("dialogue");
     await vi.waitFor(() => expect(sessions.isPersistedSession(created.id)).toBe(true));
+    created.title = title;
 
     const applied = await sessions.generateTitleFromFirstMessage(
       created.id,
@@ -174,6 +177,16 @@ describe("authenticated session bootstrap", () => {
       "",
     );
     expect(rename).toHaveBeenCalledWith(created.id, { title: "考勤文件要点" }, "");
+
+    list.mockResolvedValueOnce([{
+      session_id: created.id, session_type: "dialogue", title: "考勤文件要点",
+      created_at: created.createdAt, updated_at: created.createdAt,
+    }]);
+    const reloadedPinia = createPinia();
+    useAuthStore(reloadedPinia).user = admin;
+    const reloaded = useSessionsStore(reloadedPinia);
+    await reloaded.ensureHydrated();
+    expect(reloaded.activeSessionFor("dialogue").title).toBe("考勤文件要点");
   });
 
   it("does not overwrite a manual rename while the model title is pending", async () => {

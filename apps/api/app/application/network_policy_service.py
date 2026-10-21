@@ -101,6 +101,9 @@ class NetworkPolicyService:
                     display_name=model.display_name,
                     model_id=model.model_id,
                     is_default=model.model_entry_id == default_model.model_entry_id,
+                    provider_key=default_connection.provider_key,
+                    provider_display_name=default_connection.display_name,
+                    logo_asset_id=default_connection.logo_asset_id,
                 )
             )
         return tuple(result)
@@ -589,6 +592,7 @@ class NetworkPolicyService:
                 actor_id=context.actor_id,
                 request_id=context.request_id,
                 trace_id=context.trace_id,
+                **({"analytics_summary": call.analytics_summary} if call.analytics_summary else {}),
             )
         except (SQLAlchemyError, NetworkPolicyStoreError):
             raise NetworkPolicyError("required_audit_unavailable", 503) from None

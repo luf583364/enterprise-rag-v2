@@ -1,0 +1,7148 @@
+{
+  "observations": [
+    {
+      "candidate": "a",
+      "view": "chat",
+      "screenshot": "a-chat-1440.png",
+      "width": 1440,
+      "scrollWidth": 1440,
+      "headings": [
+        "智能对话",
+        "结论示例文件已按交付要求、验收材料与待确认事项整理",
+        "资料依据"
+      ],
+      "smallText": [],
+      "unnamedButtons": 0,
+      "controls": [
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "工作台",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "智能对话",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "知识库",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "报告导出",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "定时报告",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "报告通知",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "运行与质量",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "org-toggle",
+          "text": "组织与权限",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "人员管理",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "角色管理",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "平台配置",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "demo-button",
+          "text": "重新演示处理",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "示例 1",
+          "aria": "展开交付要求的示例来源",
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "示例 1",
+          "aria": "展开验收材料的示例来源",
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "示例 1",
+          "aria": "展开待确认事项的示例来源",
+          "placeholder": null
+        },
+        {
+          "tag": "SUMMARY",
+          "id": "",
+          "text": "查看完整说明",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "copy-answer",
+          "text": "复制示例回答",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "show-sources",
+          "text": "展开示例来源",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "TEXTAREA",
+          "id": "chat-input",
+          "text": "",
+          "aria": null,
+          "placeholder": "例如：把待确认事项整理成问题清单"
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "",
+          "aria": "演示发送问题",
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "source-toggle",
+          "text": "展开示例摘录",
+          "aria": null,
+          "placeholder": null
+        }
+      ]
+    },
+    {
+      "candidate": "a",
+      "view": "people",
+      "screenshot": "a-people-1440.png",
+      "width": 1440,
+      "scrollWidth": 1440,
+      "headings": [
+        "人员管理"
+      ],
+      "smallText": [],
+      "unnamedButtons": 0,
+      "controls": [
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "工作台",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "智能对话",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "知识库",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "报告导出",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "定时报告",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "报告通知",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "运行与质量",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "org-toggle",
+          "text": "组织与权限",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "人员管理",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "角色管理",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "平台配置",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "INPUT",
+          "id": "people-search",
+          "text": "",
+          "aria": null,
+          "placeholder": "搜索姓名或部门"
+        },
+        {
+          "tag": "SELECT",
+          "id": "people-status",
+          "text": "全部状态\n使用中\n已停用\n已归档",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "clear-filters",
+          "text": "清除条件",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "详情",
+          "aria": "查看示例用户 A的详情",
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "编辑",
+          "aria": "编辑示例用户 A",
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "详情",
+          "aria": "查看示例用户 B的详情",
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "编辑",
+          "aria": "编辑示例用户 B",
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "详情",
+          "aria": "查看示例用户 C的详情",
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "编辑",
+          "aria": "编辑示例用户 C",
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "详情",
+          "aria": "查看示例用户 D的详情",
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "编辑",
+          "aria": "编辑示例用户 D",
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "",
+          "aria": "上一页",
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "",
+          "aria": "下一页",
+          "placeholder": null
+        }
+      ]
+    },
+    {
+      "candidate": "a",
+      "view": "roles",
+      "screenshot": "a-roles-1440.png",
+      "width": 1440,
+      "scrollWidth": 1440,
+      "headings": [
+        "角色管理",
+        "示例管理员",
+        "基本信息"
+      ],
+      "smallText": [],
+      "unnamedButtons": 0,
+      "controls": [
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "工作台",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "智能对话",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "知识库",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "报告导出",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "定时报告",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "报告通知",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "运行与质量",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "org-toggle",
+          "text": "组织与权限",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "人员管理",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "角色管理",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "平台配置",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "示例管理员\n1 名成员 · 3 项权限\n启用",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "示例分析人员\n2 名成员 · 3 项权限\n启用",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "示例只读人员\n3 名成员 · 3 项权限\n启用",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "编辑角色",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "tab-details",
+          "text": "角色详情",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "tab-permissions",
+          "text": "权限能力3",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "tab-members",
+          "text": "成员1",
+          "aria": null,
+          "placeholder": null
+        }
+      ]
+    },
+    {
+      "candidate": "a",
+      "view": "chat",
+      "screenshot": "a-chat-1680.png",
+      "width": 1680,
+      "scrollWidth": 1680,
+      "headings": [
+        "智能对话",
+        "结论示例文件已按交付要求、验收材料与待确认事项整理",
+        "资料依据"
+      ],
+      "smallText": [],
+      "unnamedButtons": 0,
+      "controls": [
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "工作台",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "智能对话",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "知识库",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "报告导出",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "定时报告",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "报告通知",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "运行与质量",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "org-toggle",
+          "text": "组织与权限",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "人员管理",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "角色管理",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "平台配置",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "demo-button",
+          "text": "重新演示处理",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "示例 1",
+          "aria": "展开交付要求的示例来源",
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "示例 1",
+          "aria": "展开验收材料的示例来源",
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "示例 1",
+          "aria": "展开待确认事项的示例来源",
+          "placeholder": null
+        },
+        {
+          "tag": "SUMMARY",
+          "id": "",
+          "text": "查看完整说明",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "copy-answer",
+          "text": "复制示例回答",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "show-sources",
+          "text": "展开示例来源",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "TEXTAREA",
+          "id": "chat-input",
+          "text": "",
+          "aria": null,
+          "placeholder": "例如：把待确认事项整理成问题清单"
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "",
+          "aria": "演示发送问题",
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "source-toggle",
+          "text": "展开示例摘录",
+          "aria": null,
+          "placeholder": null
+        }
+      ]
+    },
+    {
+      "candidate": "a",
+      "view": "people",
+      "screenshot": "a-people-1680.png",
+      "width": 1680,
+      "scrollWidth": 1680,
+      "headings": [
+        "人员管理"
+      ],
+      "smallText": [],
+      "unnamedButtons": 0,
+      "controls": [
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "工作台",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "智能对话",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "知识库",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "报告导出",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "定时报告",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "报告通知",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "运行与质量",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "org-toggle",
+          "text": "组织与权限",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "人员管理",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "角色管理",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "平台配置",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "INPUT",
+          "id": "people-search",
+          "text": "",
+          "aria": null,
+          "placeholder": "搜索姓名或部门"
+        },
+        {
+          "tag": "SELECT",
+          "id": "people-status",
+          "text": "全部状态\n使用中\n已停用\n已归档",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "clear-filters",
+          "text": "清除条件",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "详情",
+          "aria": "查看示例用户 A的详情",
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "编辑",
+          "aria": "编辑示例用户 A",
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "详情",
+          "aria": "查看示例用户 B的详情",
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "编辑",
+          "aria": "编辑示例用户 B",
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "详情",
+          "aria": "查看示例用户 C的详情",
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "编辑",
+          "aria": "编辑示例用户 C",
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "详情",
+          "aria": "查看示例用户 D的详情",
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "编辑",
+          "aria": "编辑示例用户 D",
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "",
+          "aria": "上一页",
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "",
+          "aria": "下一页",
+          "placeholder": null
+        }
+      ]
+    },
+    {
+      "candidate": "a",
+      "view": "roles",
+      "screenshot": "a-roles-1680.png",
+      "width": 1680,
+      "scrollWidth": 1680,
+      "headings": [
+        "角色管理",
+        "示例管理员",
+        "基本信息"
+      ],
+      "smallText": [],
+      "unnamedButtons": 0,
+      "controls": [
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "工作台",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "智能对话",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "知识库",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "报告导出",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "定时报告",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "报告通知",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "运行与质量",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "org-toggle",
+          "text": "组织与权限",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "人员管理",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "角色管理",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "平台配置",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "示例管理员\n1 名成员 · 3 项权限\n启用",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "示例分析人员\n2 名成员 · 3 项权限\n启用",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "示例只读人员\n3 名成员 · 3 项权限\n启用",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "编辑角色",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "tab-details",
+          "text": "角色详情",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "tab-permissions",
+          "text": "权限能力3",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "tab-members",
+          "text": "成员1",
+          "aria": null,
+          "placeholder": null
+        }
+      ]
+    },
+    {
+      "candidate": "a",
+      "view": "chat",
+      "screenshot": "a-chat-1920.png",
+      "width": 1920,
+      "scrollWidth": 1920,
+      "headings": [
+        "智能对话",
+        "结论示例文件已按交付要求、验收材料与待确认事项整理",
+        "资料依据"
+      ],
+      "smallText": [],
+      "unnamedButtons": 0,
+      "controls": [
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "工作台",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "智能对话",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "知识库",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "报告导出",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "定时报告",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "报告通知",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "运行与质量",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "org-toggle",
+          "text": "组织与权限",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "人员管理",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "角色管理",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "平台配置",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "demo-button",
+          "text": "重新演示处理",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "示例 1",
+          "aria": "展开交付要求的示例来源",
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "示例 1",
+          "aria": "展开验收材料的示例来源",
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "示例 1",
+          "aria": "展开待确认事项的示例来源",
+          "placeholder": null
+        },
+        {
+          "tag": "SUMMARY",
+          "id": "",
+          "text": "查看完整说明",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "copy-answer",
+          "text": "复制示例回答",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "show-sources",
+          "text": "展开示例来源",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "TEXTAREA",
+          "id": "chat-input",
+          "text": "",
+          "aria": null,
+          "placeholder": "例如：把待确认事项整理成问题清单"
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "",
+          "aria": "演示发送问题",
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "source-toggle",
+          "text": "展开示例摘录",
+          "aria": null,
+          "placeholder": null
+        }
+      ]
+    },
+    {
+      "candidate": "a",
+      "view": "people",
+      "screenshot": "a-people-1920.png",
+      "width": 1920,
+      "scrollWidth": 1920,
+      "headings": [
+        "人员管理"
+      ],
+      "smallText": [],
+      "unnamedButtons": 0,
+      "controls": [
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "工作台",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "智能对话",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "知识库",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "报告导出",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "定时报告",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "报告通知",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "运行与质量",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "org-toggle",
+          "text": "组织与权限",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "人员管理",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "角色管理",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "平台配置",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "INPUT",
+          "id": "people-search",
+          "text": "",
+          "aria": null,
+          "placeholder": "搜索姓名或部门"
+        },
+        {
+          "tag": "SELECT",
+          "id": "people-status",
+          "text": "全部状态\n使用中\n已停用\n已归档",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "clear-filters",
+          "text": "清除条件",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "详情",
+          "aria": "查看示例用户 A的详情",
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "编辑",
+          "aria": "编辑示例用户 A",
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "详情",
+          "aria": "查看示例用户 B的详情",
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "编辑",
+          "aria": "编辑示例用户 B",
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "详情",
+          "aria": "查看示例用户 C的详情",
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "编辑",
+          "aria": "编辑示例用户 C",
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "详情",
+          "aria": "查看示例用户 D的详情",
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "编辑",
+          "aria": "编辑示例用户 D",
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "",
+          "aria": "上一页",
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "",
+          "aria": "下一页",
+          "placeholder": null
+        }
+      ]
+    },
+    {
+      "candidate": "a",
+      "view": "roles",
+      "screenshot": "a-roles-1920.png",
+      "width": 1920,
+      "scrollWidth": 1920,
+      "headings": [
+        "角色管理",
+        "示例管理员",
+        "基本信息"
+      ],
+      "smallText": [],
+      "unnamedButtons": 0,
+      "controls": [
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "工作台",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "智能对话",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "知识库",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "报告导出",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "定时报告",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "报告通知",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "运行与质量",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "org-toggle",
+          "text": "组织与权限",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "人员管理",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "角色管理",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "平台配置",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "示例管理员\n1 名成员 · 3 项权限\n启用",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "示例分析人员\n2 名成员 · 3 项权限\n启用",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "示例只读人员\n3 名成员 · 3 项权限\n启用",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "编辑角色",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "tab-details",
+          "text": "角色详情",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "tab-permissions",
+          "text": "权限能力3",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "tab-members",
+          "text": "成员1",
+          "aria": null,
+          "placeholder": null
+        }
+      ]
+    },
+    {
+      "candidate": "a",
+      "view": "chat",
+      "screenshot": "a-chat-2560.png",
+      "width": 2560,
+      "scrollWidth": 2560,
+      "headings": [
+        "智能对话",
+        "结论示例文件已按交付要求、验收材料与待确认事项整理",
+        "资料依据"
+      ],
+      "smallText": [],
+      "unnamedButtons": 0,
+      "controls": [
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "工作台",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "智能对话",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "知识库",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "报告导出",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "定时报告",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "报告通知",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "运行与质量",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "org-toggle",
+          "text": "组织与权限",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "人员管理",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "角色管理",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "平台配置",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "demo-button",
+          "text": "重新演示处理",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "示例 1",
+          "aria": "展开交付要求的示例来源",
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "示例 1",
+          "aria": "展开验收材料的示例来源",
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "示例 1",
+          "aria": "展开待确认事项的示例来源",
+          "placeholder": null
+        },
+        {
+          "tag": "SUMMARY",
+          "id": "",
+          "text": "查看完整说明",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "copy-answer",
+          "text": "复制示例回答",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "show-sources",
+          "text": "展开示例来源",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "TEXTAREA",
+          "id": "chat-input",
+          "text": "",
+          "aria": null,
+          "placeholder": "例如：把待确认事项整理成问题清单"
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "",
+          "aria": "演示发送问题",
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "source-toggle",
+          "text": "展开示例摘录",
+          "aria": null,
+          "placeholder": null
+        }
+      ]
+    },
+    {
+      "candidate": "a",
+      "view": "people",
+      "screenshot": "a-people-2560.png",
+      "width": 2560,
+      "scrollWidth": 2560,
+      "headings": [
+        "人员管理"
+      ],
+      "smallText": [],
+      "unnamedButtons": 0,
+      "controls": [
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "工作台",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "智能对话",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "知识库",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "报告导出",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "定时报告",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "报告通知",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "运行与质量",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "org-toggle",
+          "text": "组织与权限",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "人员管理",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "角色管理",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "平台配置",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "INPUT",
+          "id": "people-search",
+          "text": "",
+          "aria": null,
+          "placeholder": "搜索姓名或部门"
+        },
+        {
+          "tag": "SELECT",
+          "id": "people-status",
+          "text": "全部状态\n使用中\n已停用\n已归档",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "clear-filters",
+          "text": "清除条件",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "详情",
+          "aria": "查看示例用户 A的详情",
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "编辑",
+          "aria": "编辑示例用户 A",
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "详情",
+          "aria": "查看示例用户 B的详情",
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "编辑",
+          "aria": "编辑示例用户 B",
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "详情",
+          "aria": "查看示例用户 C的详情",
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "编辑",
+          "aria": "编辑示例用户 C",
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "详情",
+          "aria": "查看示例用户 D的详情",
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "编辑",
+          "aria": "编辑示例用户 D",
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "",
+          "aria": "上一页",
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "",
+          "aria": "下一页",
+          "placeholder": null
+        }
+      ]
+    },
+    {
+      "candidate": "a",
+      "view": "roles",
+      "screenshot": "a-roles-2560.png",
+      "width": 2560,
+      "scrollWidth": 2560,
+      "headings": [
+        "角色管理",
+        "示例管理员",
+        "基本信息"
+      ],
+      "smallText": [],
+      "unnamedButtons": 0,
+      "controls": [
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "工作台",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "智能对话",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "知识库",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "报告导出",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "定时报告",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "报告通知",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "运行与质量",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "org-toggle",
+          "text": "组织与权限",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "人员管理",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "角色管理",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "平台配置",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "示例管理员\n1 名成员 · 3 项权限\n启用",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "示例分析人员\n2 名成员 · 3 项权限\n启用",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "示例只读人员\n3 名成员 · 3 项权限\n启用",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "编辑角色",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "tab-details",
+          "text": "角色详情",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "tab-permissions",
+          "text": "权限能力3",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "tab-members",
+          "text": "成员1",
+          "aria": null,
+          "placeholder": null
+        }
+      ]
+    },
+    {
+      "candidate": "a",
+      "view": "chat",
+      "screenshot": "a-chat-3840.png",
+      "width": 3840,
+      "scrollWidth": 3840,
+      "headings": [
+        "智能对话",
+        "结论示例文件已按交付要求、验收材料与待确认事项整理",
+        "资料依据"
+      ],
+      "smallText": [],
+      "unnamedButtons": 0,
+      "controls": [
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "工作台",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "智能对话",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "知识库",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "报告导出",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "定时报告",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "报告通知",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "运行与质量",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "org-toggle",
+          "text": "组织与权限",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "人员管理",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "角色管理",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "平台配置",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "demo-button",
+          "text": "重新演示处理",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "示例 1",
+          "aria": "展开交付要求的示例来源",
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "示例 1",
+          "aria": "展开验收材料的示例来源",
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "示例 1",
+          "aria": "展开待确认事项的示例来源",
+          "placeholder": null
+        },
+        {
+          "tag": "SUMMARY",
+          "id": "",
+          "text": "查看完整说明",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "copy-answer",
+          "text": "复制示例回答",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "show-sources",
+          "text": "展开示例来源",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "TEXTAREA",
+          "id": "chat-input",
+          "text": "",
+          "aria": null,
+          "placeholder": "例如：把待确认事项整理成问题清单"
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "",
+          "aria": "演示发送问题",
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "source-toggle",
+          "text": "展开示例摘录",
+          "aria": null,
+          "placeholder": null
+        }
+      ]
+    },
+    {
+      "candidate": "a",
+      "view": "people",
+      "screenshot": "a-people-3840.png",
+      "width": 3840,
+      "scrollWidth": 3840,
+      "headings": [
+        "人员管理"
+      ],
+      "smallText": [],
+      "unnamedButtons": 0,
+      "controls": [
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "工作台",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "智能对话",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "知识库",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "报告导出",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "定时报告",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "报告通知",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "运行与质量",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "org-toggle",
+          "text": "组织与权限",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "人员管理",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "角色管理",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "平台配置",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "INPUT",
+          "id": "people-search",
+          "text": "",
+          "aria": null,
+          "placeholder": "搜索姓名或部门"
+        },
+        {
+          "tag": "SELECT",
+          "id": "people-status",
+          "text": "全部状态\n使用中\n已停用\n已归档",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "clear-filters",
+          "text": "清除条件",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "详情",
+          "aria": "查看示例用户 A的详情",
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "编辑",
+          "aria": "编辑示例用户 A",
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "详情",
+          "aria": "查看示例用户 B的详情",
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "编辑",
+          "aria": "编辑示例用户 B",
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "详情",
+          "aria": "查看示例用户 C的详情",
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "编辑",
+          "aria": "编辑示例用户 C",
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "详情",
+          "aria": "查看示例用户 D的详情",
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "编辑",
+          "aria": "编辑示例用户 D",
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "",
+          "aria": "上一页",
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "",
+          "aria": "下一页",
+          "placeholder": null
+        }
+      ]
+    },
+    {
+      "candidate": "a",
+      "view": "roles",
+      "screenshot": "a-roles-3840.png",
+      "width": 3840,
+      "scrollWidth": 3840,
+      "headings": [
+        "角色管理",
+        "示例管理员",
+        "基本信息"
+      ],
+      "smallText": [],
+      "unnamedButtons": 0,
+      "controls": [
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "工作台",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "智能对话",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "知识库",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "报告导出",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "定时报告",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "报告通知",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "运行与质量",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "org-toggle",
+          "text": "组织与权限",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "人员管理",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "角色管理",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "平台配置",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "示例管理员\n1 名成员 · 3 项权限\n启用",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "示例分析人员\n2 名成员 · 3 项权限\n启用",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "示例只读人员\n3 名成员 · 3 项权限\n启用",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "编辑角色",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "tab-details",
+          "text": "角色详情",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "tab-permissions",
+          "text": "权限能力3",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "tab-members",
+          "text": "成员1",
+          "aria": null,
+          "placeholder": null
+        }
+      ]
+    },
+    {
+      "candidate": "b",
+      "view": "chat",
+      "screenshot": "b-chat-1440.png",
+      "width": 1440,
+      "scrollWidth": 1440,
+      "headings": [
+        "智能对话",
+        "核心发现"
+      ],
+      "smallText": [],
+      "unnamedButtons": 0,
+      "controls": [
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "工作台",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "智能对话",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "知识库",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "报告导出",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "定时报告",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "报告通知",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "运行与质量",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "人员管理",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "角色管理",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "平台配置",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "menu-toggle",
+          "text": "",
+          "aria": "打开导航",
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "replay",
+          "text": "演示处理过程",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "source-toggle",
+          "text": "来源上下文",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "current-session",
+          "text": "示例资料整理\n结论、发现与行动建议",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "SUMMARY",
+          "id": "",
+          "text": "展开完整说明",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "source-preview-open",
+          "text": "示例文件 · 来源预览",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "TEXTAREA",
+          "id": "chat-input",
+          "text": "",
+          "aria": "继续提问",
+          "placeholder": "继续询问这份示例资料…"
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "发送",
+          "aria": "演示发送问题",
+          "placeholder": null
+        }
+      ]
+    },
+    {
+      "candidate": "b",
+      "view": "people",
+      "screenshot": "b-people-1440.png",
+      "width": 1440,
+      "scrollWidth": 1440,
+      "headings": [
+        "人员管理",
+        "示例用户 A"
+      ],
+      "smallText": [],
+      "unnamedButtons": 0,
+      "controls": [
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "工作台",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "智能对话",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "知识库",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "报告导出",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "定时报告",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "报告通知",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "运行与质量",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "人员管理",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "角色管理",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "平台配置",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "menu-toggle",
+          "text": "",
+          "aria": "打开导航",
+          "placeholder": null
+        },
+        {
+          "tag": "INPUT",
+          "id": "people-search",
+          "text": "",
+          "aria": null,
+          "placeholder": "搜索姓名、部门或角色"
+        },
+        {
+          "tag": "SELECT",
+          "id": "people-status",
+          "text": "全部状态\n使用中\n已停用\n已归档",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "清除条件",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "A\n示例用户 A",
+          "aria": "查看示例用户 A详情",
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "编辑\n示例用户 A",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "B\n示例用户 B",
+          "aria": "查看示例用户 B详情",
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "编辑\n示例用户 B",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "C\n示例用户 C",
+          "aria": "查看示例用户 C详情",
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "编辑\n示例用户 C",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "D\n示例用户 D",
+          "aria": "查看示例用户 D详情",
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "编辑\n示例用户 D",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "编辑人员\n示例用户 A",
+          "aria": null,
+          "placeholder": null
+        }
+      ]
+    },
+    {
+      "candidate": "b",
+      "view": "roles",
+      "screenshot": "b-roles-1440.png",
+      "width": 1440,
+      "scrollWidth": 1440,
+      "headings": [
+        "角色管理",
+        "示例管理员",
+        "基本信息",
+        "查看路径"
+      ],
+      "smallText": [],
+      "unnamedButtons": 0,
+      "controls": [
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "工作台",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "智能对话",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "知识库",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "报告导出",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "定时报告",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "报告通知",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "运行与质量",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "人员管理",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "角色管理",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "平台配置",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "menu-toggle",
+          "text": "",
+          "aria": "打开导航",
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "protected-edit",
+          "text": "编辑角色",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "示例管理员\n3 项权限\n1 名成员",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "示例分析人员\n3 项权限\n2 名成员",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "示例只读人员\n3 项权限\n3 名成员",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "role-tab-details",
+          "text": "角色详情",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "role-tab-permissions",
+          "text": "权限能力 3",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "role-tab-members",
+          "text": "成员 1",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "protection-toggle",
+          "text": "为什么不可编辑？",
+          "aria": null,
+          "placeholder": null
+        }
+      ]
+    },
+    {
+      "candidate": "b",
+      "view": "chat",
+      "screenshot": "b-chat-1680.png",
+      "width": 1680,
+      "scrollWidth": 1680,
+      "headings": [
+        "智能对话",
+        "核心发现"
+      ],
+      "smallText": [],
+      "unnamedButtons": 0,
+      "controls": [
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "工作台",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "智能对话",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "知识库",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "报告导出",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "定时报告",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "报告通知",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "运行与质量",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "人员管理",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "角色管理",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "平台配置",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "menu-toggle",
+          "text": "",
+          "aria": "打开导航",
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "replay",
+          "text": "演示处理过程",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "source-toggle",
+          "text": "来源上下文",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "current-session",
+          "text": "示例资料整理\n结论、发现与行动建议",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "SUMMARY",
+          "id": "",
+          "text": "展开完整说明",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "source-preview-open",
+          "text": "示例文件 · 来源预览",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "TEXTAREA",
+          "id": "chat-input",
+          "text": "",
+          "aria": "继续提问",
+          "placeholder": "继续询问这份示例资料…"
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "发送",
+          "aria": "演示发送问题",
+          "placeholder": null
+        }
+      ]
+    },
+    {
+      "candidate": "b",
+      "view": "people",
+      "screenshot": "b-people-1680.png",
+      "width": 1680,
+      "scrollWidth": 1680,
+      "headings": [
+        "人员管理",
+        "示例用户 A"
+      ],
+      "smallText": [],
+      "unnamedButtons": 0,
+      "controls": [
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "工作台",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "智能对话",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "知识库",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "报告导出",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "定时报告",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "报告通知",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "运行与质量",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "人员管理",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "角色管理",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "平台配置",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "menu-toggle",
+          "text": "",
+          "aria": "打开导航",
+          "placeholder": null
+        },
+        {
+          "tag": "INPUT",
+          "id": "people-search",
+          "text": "",
+          "aria": null,
+          "placeholder": "搜索姓名、部门或角色"
+        },
+        {
+          "tag": "SELECT",
+          "id": "people-status",
+          "text": "全部状态\n使用中\n已停用\n已归档",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "清除条件",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "A\n示例用户 A",
+          "aria": "查看示例用户 A详情",
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "编辑\n示例用户 A",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "B\n示例用户 B",
+          "aria": "查看示例用户 B详情",
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "编辑\n示例用户 B",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "C\n示例用户 C",
+          "aria": "查看示例用户 C详情",
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "编辑\n示例用户 C",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "D\n示例用户 D",
+          "aria": "查看示例用户 D详情",
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "编辑\n示例用户 D",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "编辑人员\n示例用户 A",
+          "aria": null,
+          "placeholder": null
+        }
+      ]
+    },
+    {
+      "candidate": "b",
+      "view": "roles",
+      "screenshot": "b-roles-1680.png",
+      "width": 1680,
+      "scrollWidth": 1680,
+      "headings": [
+        "角色管理",
+        "示例管理员",
+        "基本信息",
+        "查看路径"
+      ],
+      "smallText": [],
+      "unnamedButtons": 0,
+      "controls": [
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "工作台",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "智能对话",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "知识库",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "报告导出",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "定时报告",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "报告通知",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "运行与质量",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "人员管理",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "角色管理",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "平台配置",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "menu-toggle",
+          "text": "",
+          "aria": "打开导航",
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "protected-edit",
+          "text": "编辑角色",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "示例管理员\n3 项权限\n1 名成员",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "示例分析人员\n3 项权限\n2 名成员",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "示例只读人员\n3 项权限\n3 名成员",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "role-tab-details",
+          "text": "角色详情",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "role-tab-permissions",
+          "text": "权限能力 3",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "role-tab-members",
+          "text": "成员 1",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "protection-toggle",
+          "text": "为什么不可编辑？",
+          "aria": null,
+          "placeholder": null
+        }
+      ]
+    },
+    {
+      "candidate": "b",
+      "view": "chat",
+      "screenshot": "b-chat-1920.png",
+      "width": 1920,
+      "scrollWidth": 1920,
+      "headings": [
+        "智能对话",
+        "核心发现"
+      ],
+      "smallText": [],
+      "unnamedButtons": 0,
+      "controls": [
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "工作台",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "智能对话",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "知识库",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "报告导出",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "定时报告",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "报告通知",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "运行与质量",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "人员管理",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "角色管理",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "平台配置",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "menu-toggle",
+          "text": "",
+          "aria": "打开导航",
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "replay",
+          "text": "演示处理过程",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "source-toggle",
+          "text": "来源上下文",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "current-session",
+          "text": "示例资料整理\n结论、发现与行动建议",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "SUMMARY",
+          "id": "",
+          "text": "展开完整说明",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "source-preview-open",
+          "text": "示例文件 · 来源预览",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "TEXTAREA",
+          "id": "chat-input",
+          "text": "",
+          "aria": "继续提问",
+          "placeholder": "继续询问这份示例资料…"
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "发送",
+          "aria": "演示发送问题",
+          "placeholder": null
+        }
+      ]
+    },
+    {
+      "candidate": "b",
+      "view": "people",
+      "screenshot": "b-people-1920.png",
+      "width": 1920,
+      "scrollWidth": 1920,
+      "headings": [
+        "人员管理",
+        "示例用户 A"
+      ],
+      "smallText": [],
+      "unnamedButtons": 0,
+      "controls": [
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "工作台",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "智能对话",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "知识库",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "报告导出",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "定时报告",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "报告通知",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "运行与质量",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "人员管理",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "角色管理",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "平台配置",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "menu-toggle",
+          "text": "",
+          "aria": "打开导航",
+          "placeholder": null
+        },
+        {
+          "tag": "INPUT",
+          "id": "people-search",
+          "text": "",
+          "aria": null,
+          "placeholder": "搜索姓名、部门或角色"
+        },
+        {
+          "tag": "SELECT",
+          "id": "people-status",
+          "text": "全部状态\n使用中\n已停用\n已归档",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "清除条件",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "A\n示例用户 A",
+          "aria": "查看示例用户 A详情",
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "编辑\n示例用户 A",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "B\n示例用户 B",
+          "aria": "查看示例用户 B详情",
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "编辑\n示例用户 B",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "C\n示例用户 C",
+          "aria": "查看示例用户 C详情",
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "编辑\n示例用户 C",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "D\n示例用户 D",
+          "aria": "查看示例用户 D详情",
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "编辑\n示例用户 D",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "编辑人员\n示例用户 A",
+          "aria": null,
+          "placeholder": null
+        }
+      ]
+    },
+    {
+      "candidate": "b",
+      "view": "roles",
+      "screenshot": "b-roles-1920.png",
+      "width": 1920,
+      "scrollWidth": 1920,
+      "headings": [
+        "角色管理",
+        "示例管理员",
+        "基本信息",
+        "查看路径"
+      ],
+      "smallText": [],
+      "unnamedButtons": 0,
+      "controls": [
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "工作台",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "智能对话",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "知识库",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "报告导出",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "定时报告",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "报告通知",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "运行与质量",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "人员管理",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "角色管理",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "平台配置",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "menu-toggle",
+          "text": "",
+          "aria": "打开导航",
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "protected-edit",
+          "text": "编辑角色",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "示例管理员\n3 项权限\n1 名成员",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "示例分析人员\n3 项权限\n2 名成员",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "示例只读人员\n3 项权限\n3 名成员",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "role-tab-details",
+          "text": "角色详情",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "role-tab-permissions",
+          "text": "权限能力 3",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "role-tab-members",
+          "text": "成员 1",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "protection-toggle",
+          "text": "为什么不可编辑？",
+          "aria": null,
+          "placeholder": null
+        }
+      ]
+    },
+    {
+      "candidate": "b",
+      "view": "chat",
+      "screenshot": "b-chat-2560.png",
+      "width": 2560,
+      "scrollWidth": 2560,
+      "headings": [
+        "智能对话",
+        "核心发现"
+      ],
+      "smallText": [],
+      "unnamedButtons": 0,
+      "controls": [
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "工作台",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "智能对话",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "知识库",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "报告导出",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "定时报告",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "报告通知",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "运行与质量",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "人员管理",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "角色管理",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "平台配置",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "menu-toggle",
+          "text": "",
+          "aria": "打开导航",
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "replay",
+          "text": "演示处理过程",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "source-toggle",
+          "text": "来源上下文",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "current-session",
+          "text": "示例资料整理\n结论、发现与行动建议",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "SUMMARY",
+          "id": "",
+          "text": "展开完整说明",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "source-preview-open",
+          "text": "示例文件 · 来源预览",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "TEXTAREA",
+          "id": "chat-input",
+          "text": "",
+          "aria": "继续提问",
+          "placeholder": "继续询问这份示例资料…"
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "发送",
+          "aria": "演示发送问题",
+          "placeholder": null
+        }
+      ]
+    },
+    {
+      "candidate": "b",
+      "view": "people",
+      "screenshot": "b-people-2560.png",
+      "width": 2560,
+      "scrollWidth": 2560,
+      "headings": [
+        "人员管理",
+        "示例用户 A"
+      ],
+      "smallText": [],
+      "unnamedButtons": 0,
+      "controls": [
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "工作台",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "智能对话",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "知识库",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "报告导出",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "定时报告",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "报告通知",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "运行与质量",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "人员管理",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "角色管理",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "平台配置",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "menu-toggle",
+          "text": "",
+          "aria": "打开导航",
+          "placeholder": null
+        },
+        {
+          "tag": "INPUT",
+          "id": "people-search",
+          "text": "",
+          "aria": null,
+          "placeholder": "搜索姓名、部门或角色"
+        },
+        {
+          "tag": "SELECT",
+          "id": "people-status",
+          "text": "全部状态\n使用中\n已停用\n已归档",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "清除条件",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "A\n示例用户 A",
+          "aria": "查看示例用户 A详情",
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "编辑\n示例用户 A",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "B\n示例用户 B",
+          "aria": "查看示例用户 B详情",
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "编辑\n示例用户 B",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "C\n示例用户 C",
+          "aria": "查看示例用户 C详情",
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "编辑\n示例用户 C",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "D\n示例用户 D",
+          "aria": "查看示例用户 D详情",
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "编辑\n示例用户 D",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "编辑人员\n示例用户 A",
+          "aria": null,
+          "placeholder": null
+        }
+      ]
+    },
+    {
+      "candidate": "b",
+      "view": "roles",
+      "screenshot": "b-roles-2560.png",
+      "width": 2560,
+      "scrollWidth": 2560,
+      "headings": [
+        "角色管理",
+        "示例管理员",
+        "基本信息",
+        "查看路径"
+      ],
+      "smallText": [],
+      "unnamedButtons": 0,
+      "controls": [
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "工作台",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "智能对话",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "知识库",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "报告导出",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "定时报告",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "报告通知",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "运行与质量",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "人员管理",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "角色管理",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "平台配置",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "menu-toggle",
+          "text": "",
+          "aria": "打开导航",
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "protected-edit",
+          "text": "编辑角色",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "示例管理员\n3 项权限\n1 名成员",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "示例分析人员\n3 项权限\n2 名成员",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "示例只读人员\n3 项权限\n3 名成员",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "role-tab-details",
+          "text": "角色详情",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "role-tab-permissions",
+          "text": "权限能力 3",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "role-tab-members",
+          "text": "成员 1",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "protection-toggle",
+          "text": "为什么不可编辑？",
+          "aria": null,
+          "placeholder": null
+        }
+      ]
+    },
+    {
+      "candidate": "b",
+      "view": "chat",
+      "screenshot": "b-chat-3840.png",
+      "width": 3840,
+      "scrollWidth": 3840,
+      "headings": [
+        "智能对话",
+        "核心发现"
+      ],
+      "smallText": [],
+      "unnamedButtons": 0,
+      "controls": [
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "工作台",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "智能对话",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "知识库",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "报告导出",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "定时报告",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "报告通知",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "运行与质量",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "人员管理",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "角色管理",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "平台配置",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "menu-toggle",
+          "text": "",
+          "aria": "打开导航",
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "replay",
+          "text": "演示处理过程",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "source-toggle",
+          "text": "来源上下文",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "current-session",
+          "text": "示例资料整理\n结论、发现与行动建议",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "SUMMARY",
+          "id": "",
+          "text": "展开完整说明",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "source-preview-open",
+          "text": "示例文件 · 来源预览",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "TEXTAREA",
+          "id": "chat-input",
+          "text": "",
+          "aria": "继续提问",
+          "placeholder": "继续询问这份示例资料…"
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "发送",
+          "aria": "演示发送问题",
+          "placeholder": null
+        }
+      ]
+    },
+    {
+      "candidate": "b",
+      "view": "people",
+      "screenshot": "b-people-3840.png",
+      "width": 3840,
+      "scrollWidth": 3840,
+      "headings": [
+        "人员管理",
+        "示例用户 A"
+      ],
+      "smallText": [],
+      "unnamedButtons": 0,
+      "controls": [
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "工作台",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "智能对话",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "知识库",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "报告导出",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "定时报告",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "报告通知",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "运行与质量",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "人员管理",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "角色管理",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "平台配置",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "menu-toggle",
+          "text": "",
+          "aria": "打开导航",
+          "placeholder": null
+        },
+        {
+          "tag": "INPUT",
+          "id": "people-search",
+          "text": "",
+          "aria": null,
+          "placeholder": "搜索姓名、部门或角色"
+        },
+        {
+          "tag": "SELECT",
+          "id": "people-status",
+          "text": "全部状态\n使用中\n已停用\n已归档",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "清除条件",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "A\n示例用户 A",
+          "aria": "查看示例用户 A详情",
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "编辑\n示例用户 A",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "B\n示例用户 B",
+          "aria": "查看示例用户 B详情",
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "编辑\n示例用户 B",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "C\n示例用户 C",
+          "aria": "查看示例用户 C详情",
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "编辑\n示例用户 C",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "D\n示例用户 D",
+          "aria": "查看示例用户 D详情",
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "编辑\n示例用户 D",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "编辑人员\n示例用户 A",
+          "aria": null,
+          "placeholder": null
+        }
+      ]
+    },
+    {
+      "candidate": "b",
+      "view": "roles",
+      "screenshot": "b-roles-3840.png",
+      "width": 3840,
+      "scrollWidth": 3840,
+      "headings": [
+        "角色管理",
+        "示例管理员",
+        "基本信息",
+        "查看路径"
+      ],
+      "smallText": [],
+      "unnamedButtons": 0,
+      "controls": [
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "工作台",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "智能对话",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "知识库",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "报告导出",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "定时报告",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "报告通知",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "运行与质量",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "人员管理",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "角色管理",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "平台配置",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "menu-toggle",
+          "text": "",
+          "aria": "打开导航",
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "protected-edit",
+          "text": "编辑角色",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "示例管理员\n3 项权限\n1 名成员",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "示例分析人员\n3 项权限\n2 名成员",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "示例只读人员\n3 项权限\n3 名成员",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "role-tab-details",
+          "text": "角色详情",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "role-tab-permissions",
+          "text": "权限能力 3",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "role-tab-members",
+          "text": "成员 1",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "protection-toggle",
+          "text": "为什么不可编辑？",
+          "aria": null,
+          "placeholder": null
+        }
+      ]
+    },
+    {
+      "candidate": "c",
+      "view": "chat",
+      "screenshot": "c-chat-1440.png",
+      "width": 1440,
+      "scrollWidth": 1440,
+      "headings": [
+        "智能对话",
+        "示例文件已按交付要求、验收材料与待确认事项整理。"
+      ],
+      "smallText": [],
+      "unnamedButtons": 0,
+      "controls": [
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "工作台",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "智能对话",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "知识库",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "报告导出",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "定时报告",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "报告通知",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "运行与质量",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "organization-nav",
+          "text": "组织与权限\n⌄",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "平台配置",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "replay",
+          "text": "演示处理",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "new-chat",
+          "text": "新对话",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "expand-details",
+          "text": "展开完整说明",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "show-sources",
+          "text": "查看示例来源\n↗",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "SUMMARY",
+          "id": "",
+          "text": "示例来源1 份合成资料",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "TEXTAREA",
+          "id": "chat-input",
+          "text": "",
+          "aria": null,
+          "placeholder": "继续提问，或输入一段文字体验演示…"
+        },
+        {
+          "tag": "BUTTON",
+          "id": "send-button",
+          "text": "发送演示\n发送演示问题",
+          "aria": null,
+          "placeholder": null
+        }
+      ]
+    },
+    {
+      "candidate": "c",
+      "view": "people",
+      "screenshot": "c-people-1440.png",
+      "width": 1440,
+      "scrollWidth": 1440,
+      "headings": [
+        "组织与权限",
+        "人员目录"
+      ],
+      "smallText": [],
+      "unnamedButtons": 0,
+      "controls": [
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "工作台",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "智能对话",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "知识库",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "报告导出",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "定时报告",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "报告通知",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "运行与质量",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "organization-nav",
+          "text": "组织与权限\n⌄",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "人员管理",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "角色管理",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "平台配置",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "人员管理4",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "角色管理3",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "people-explanation",
+          "text": "关于示例账号",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "INPUT",
+          "id": "people-search",
+          "text": "",
+          "aria": null,
+          "placeholder": "搜索姓名、角色或部门"
+        },
+        {
+          "tag": "SELECT",
+          "id": "people-status",
+          "text": "全部状态\n使用中\n已停用\n已归档",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "clear-filters",
+          "text": "清除条件",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "编辑",
+          "aria": "编辑示例用户 A",
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "编辑",
+          "aria": "编辑示例用户 B",
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "编辑",
+          "aria": "编辑示例用户 C",
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "编辑",
+          "aria": "编辑示例用户 D",
+          "placeholder": null
+        }
+      ]
+    },
+    {
+      "candidate": "c",
+      "view": "roles",
+      "screenshot": "c-roles-1440.png",
+      "width": 1440,
+      "scrollWidth": 1440,
+      "headings": [
+        "组织与权限",
+        "示例管理员",
+        "角色身份",
+        "使用与维护"
+      ],
+      "smallText": [],
+      "unnamedButtons": 0,
+      "controls": [
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "工作台",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "智能对话",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "知识库",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "报告导出",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "定时报告",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "报告通知",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "运行与质量",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "organization-nav",
+          "text": "组织与权限\n⌄",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "人员管理",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "角色管理",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "平台配置",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "人员管理4",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "角色管理3",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "示例管理员\n3 项权限 · 1 名成员",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "示例分析人员\n3 项权限 · 2 名成员",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "示例只读人员\n3 项权限 · 3 名成员",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "protection-toggle",
+          "text": "为什么无法编辑",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "tab-details",
+          "text": "角色详情",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "tab-permissions",
+          "text": "权限能力 3",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "tab-members",
+          "text": "成员 1",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "查看权限",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "查看成员",
+          "aria": null,
+          "placeholder": null
+        }
+      ]
+    },
+    {
+      "candidate": "c",
+      "view": "chat",
+      "screenshot": "c-chat-1680.png",
+      "width": 1680,
+      "scrollWidth": 1680,
+      "headings": [
+        "智能对话",
+        "示例文件已按交付要求、验收材料与待确认事项整理。"
+      ],
+      "smallText": [],
+      "unnamedButtons": 0,
+      "controls": [
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "工作台",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "智能对话",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "知识库",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "报告导出",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "定时报告",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "报告通知",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "运行与质量",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "organization-nav",
+          "text": "组织与权限\n⌄",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "平台配置",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "replay",
+          "text": "演示处理",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "new-chat",
+          "text": "新对话",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "expand-details",
+          "text": "展开完整说明",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "show-sources",
+          "text": "查看示例来源\n↗",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "SUMMARY",
+          "id": "",
+          "text": "示例来源1 份合成资料",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "TEXTAREA",
+          "id": "chat-input",
+          "text": "",
+          "aria": null,
+          "placeholder": "继续提问，或输入一段文字体验演示…"
+        },
+        {
+          "tag": "BUTTON",
+          "id": "send-button",
+          "text": "发送演示\n发送演示问题",
+          "aria": null,
+          "placeholder": null
+        }
+      ]
+    },
+    {
+      "candidate": "c",
+      "view": "people",
+      "screenshot": "c-people-1680.png",
+      "width": 1680,
+      "scrollWidth": 1680,
+      "headings": [
+        "组织与权限",
+        "人员目录"
+      ],
+      "smallText": [],
+      "unnamedButtons": 0,
+      "controls": [
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "工作台",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "智能对话",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "知识库",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "报告导出",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "定时报告",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "报告通知",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "运行与质量",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "organization-nav",
+          "text": "组织与权限\n⌄",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "人员管理",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "角色管理",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "平台配置",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "人员管理4",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "角色管理3",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "people-explanation",
+          "text": "关于示例账号",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "INPUT",
+          "id": "people-search",
+          "text": "",
+          "aria": null,
+          "placeholder": "搜索姓名、角色或部门"
+        },
+        {
+          "tag": "SELECT",
+          "id": "people-status",
+          "text": "全部状态\n使用中\n已停用\n已归档",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "clear-filters",
+          "text": "清除条件",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "编辑",
+          "aria": "编辑示例用户 A",
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "编辑",
+          "aria": "编辑示例用户 B",
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "编辑",
+          "aria": "编辑示例用户 C",
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "编辑",
+          "aria": "编辑示例用户 D",
+          "placeholder": null
+        }
+      ]
+    },
+    {
+      "candidate": "c",
+      "view": "roles",
+      "screenshot": "c-roles-1680.png",
+      "width": 1680,
+      "scrollWidth": 1680,
+      "headings": [
+        "组织与权限",
+        "示例管理员",
+        "角色身份",
+        "使用与维护"
+      ],
+      "smallText": [],
+      "unnamedButtons": 0,
+      "controls": [
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "工作台",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "智能对话",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "知识库",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "报告导出",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "定时报告",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "报告通知",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "运行与质量",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "organization-nav",
+          "text": "组织与权限\n⌄",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "人员管理",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "角色管理",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "平台配置",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "人员管理4",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "角色管理3",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "示例管理员\n3 项权限 · 1 名成员",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "示例分析人员\n3 项权限 · 2 名成员",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "示例只读人员\n3 项权限 · 3 名成员",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "protection-toggle",
+          "text": "为什么无法编辑",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "tab-details",
+          "text": "角色详情",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "tab-permissions",
+          "text": "权限能力 3",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "tab-members",
+          "text": "成员 1",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "查看权限",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "查看成员",
+          "aria": null,
+          "placeholder": null
+        }
+      ]
+    },
+    {
+      "candidate": "c",
+      "view": "chat",
+      "screenshot": "c-chat-1920.png",
+      "width": 1920,
+      "scrollWidth": 1920,
+      "headings": [
+        "智能对话",
+        "示例文件已按交付要求、验收材料与待确认事项整理。"
+      ],
+      "smallText": [],
+      "unnamedButtons": 0,
+      "controls": [
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "工作台",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "智能对话",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "知识库",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "报告导出",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "定时报告",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "报告通知",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "运行与质量",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "organization-nav",
+          "text": "组织与权限\n⌄",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "平台配置",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "replay",
+          "text": "演示处理",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "new-chat",
+          "text": "新对话",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "expand-details",
+          "text": "展开完整说明",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "show-sources",
+          "text": "查看示例来源\n↗",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "SUMMARY",
+          "id": "",
+          "text": "示例来源1 份合成资料",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "TEXTAREA",
+          "id": "chat-input",
+          "text": "",
+          "aria": null,
+          "placeholder": "继续提问，或输入一段文字体验演示…"
+        },
+        {
+          "tag": "BUTTON",
+          "id": "send-button",
+          "text": "发送演示\n发送演示问题",
+          "aria": null,
+          "placeholder": null
+        }
+      ]
+    },
+    {
+      "candidate": "c",
+      "view": "people",
+      "screenshot": "c-people-1920.png",
+      "width": 1920,
+      "scrollWidth": 1920,
+      "headings": [
+        "组织与权限",
+        "人员目录"
+      ],
+      "smallText": [],
+      "unnamedButtons": 0,
+      "controls": [
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "工作台",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "智能对话",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "知识库",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "报告导出",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "定时报告",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "报告通知",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "运行与质量",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "organization-nav",
+          "text": "组织与权限\n⌄",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "人员管理",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "角色管理",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "平台配置",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "人员管理4",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "角色管理3",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "people-explanation",
+          "text": "关于示例账号",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "INPUT",
+          "id": "people-search",
+          "text": "",
+          "aria": null,
+          "placeholder": "搜索姓名、角色或部门"
+        },
+        {
+          "tag": "SELECT",
+          "id": "people-status",
+          "text": "全部状态\n使用中\n已停用\n已归档",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "clear-filters",
+          "text": "清除条件",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "编辑",
+          "aria": "编辑示例用户 A",
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "编辑",
+          "aria": "编辑示例用户 B",
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "编辑",
+          "aria": "编辑示例用户 C",
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "编辑",
+          "aria": "编辑示例用户 D",
+          "placeholder": null
+        }
+      ]
+    },
+    {
+      "candidate": "c",
+      "view": "roles",
+      "screenshot": "c-roles-1920.png",
+      "width": 1920,
+      "scrollWidth": 1920,
+      "headings": [
+        "组织与权限",
+        "示例管理员",
+        "角色身份",
+        "使用与维护"
+      ],
+      "smallText": [],
+      "unnamedButtons": 0,
+      "controls": [
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "工作台",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "智能对话",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "知识库",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "报告导出",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "定时报告",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "报告通知",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "运行与质量",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "organization-nav",
+          "text": "组织与权限\n⌄",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "人员管理",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "角色管理",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "平台配置",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "人员管理4",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "角色管理3",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "示例管理员\n3 项权限 · 1 名成员",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "示例分析人员\n3 项权限 · 2 名成员",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "示例只读人员\n3 项权限 · 3 名成员",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "protection-toggle",
+          "text": "为什么无法编辑",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "tab-details",
+          "text": "角色详情",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "tab-permissions",
+          "text": "权限能力 3",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "tab-members",
+          "text": "成员 1",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "查看权限",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "查看成员",
+          "aria": null,
+          "placeholder": null
+        }
+      ]
+    },
+    {
+      "candidate": "c",
+      "view": "chat",
+      "screenshot": "c-chat-2560.png",
+      "width": 2560,
+      "scrollWidth": 2560,
+      "headings": [
+        "智能对话",
+        "示例文件已按交付要求、验收材料与待确认事项整理。"
+      ],
+      "smallText": [],
+      "unnamedButtons": 0,
+      "controls": [
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "工作台",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "智能对话",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "知识库",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "报告导出",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "定时报告",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "报告通知",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "运行与质量",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "organization-nav",
+          "text": "组织与权限\n⌄",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "平台配置",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "replay",
+          "text": "演示处理",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "new-chat",
+          "text": "新对话",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "expand-details",
+          "text": "展开完整说明",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "show-sources",
+          "text": "查看示例来源\n↗",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "SUMMARY",
+          "id": "",
+          "text": "示例来源1 份合成资料",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "TEXTAREA",
+          "id": "chat-input",
+          "text": "",
+          "aria": null,
+          "placeholder": "继续提问，或输入一段文字体验演示…"
+        },
+        {
+          "tag": "BUTTON",
+          "id": "send-button",
+          "text": "发送演示\n发送演示问题",
+          "aria": null,
+          "placeholder": null
+        }
+      ]
+    },
+    {
+      "candidate": "c",
+      "view": "people",
+      "screenshot": "c-people-2560.png",
+      "width": 2560,
+      "scrollWidth": 2560,
+      "headings": [
+        "组织与权限",
+        "人员目录"
+      ],
+      "smallText": [],
+      "unnamedButtons": 0,
+      "controls": [
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "工作台",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "智能对话",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "知识库",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "报告导出",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "定时报告",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "报告通知",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "运行与质量",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "organization-nav",
+          "text": "组织与权限\n⌄",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "人员管理",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "角色管理",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "平台配置",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "人员管理4",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "角色管理3",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "people-explanation",
+          "text": "关于示例账号",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "INPUT",
+          "id": "people-search",
+          "text": "",
+          "aria": null,
+          "placeholder": "搜索姓名、角色或部门"
+        },
+        {
+          "tag": "SELECT",
+          "id": "people-status",
+          "text": "全部状态\n使用中\n已停用\n已归档",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "clear-filters",
+          "text": "清除条件",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "编辑",
+          "aria": "编辑示例用户 A",
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "编辑",
+          "aria": "编辑示例用户 B",
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "编辑",
+          "aria": "编辑示例用户 C",
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "编辑",
+          "aria": "编辑示例用户 D",
+          "placeholder": null
+        }
+      ]
+    },
+    {
+      "candidate": "c",
+      "view": "roles",
+      "screenshot": "c-roles-2560.png",
+      "width": 2560,
+      "scrollWidth": 2560,
+      "headings": [
+        "组织与权限",
+        "示例管理员",
+        "角色身份",
+        "使用与维护"
+      ],
+      "smallText": [],
+      "unnamedButtons": 0,
+      "controls": [
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "工作台",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "智能对话",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "知识库",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "报告导出",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "定时报告",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "报告通知",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "运行与质量",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "organization-nav",
+          "text": "组织与权限\n⌄",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "人员管理",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "角色管理",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "平台配置",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "人员管理4",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "角色管理3",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "示例管理员\n3 项权限 · 1 名成员",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "示例分析人员\n3 项权限 · 2 名成员",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "示例只读人员\n3 项权限 · 3 名成员",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "protection-toggle",
+          "text": "为什么无法编辑",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "tab-details",
+          "text": "角色详情",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "tab-permissions",
+          "text": "权限能力 3",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "tab-members",
+          "text": "成员 1",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "查看权限",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "查看成员",
+          "aria": null,
+          "placeholder": null
+        }
+      ]
+    },
+    {
+      "candidate": "c",
+      "view": "chat",
+      "screenshot": "c-chat-3840.png",
+      "width": 3840,
+      "scrollWidth": 3840,
+      "headings": [
+        "智能对话",
+        "示例文件已按交付要求、验收材料与待确认事项整理。"
+      ],
+      "smallText": [],
+      "unnamedButtons": 0,
+      "controls": [
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "工作台",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "智能对话",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "知识库",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "报告导出",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "定时报告",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "报告通知",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "运行与质量",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "organization-nav",
+          "text": "组织与权限\n⌄",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "平台配置",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "replay",
+          "text": "演示处理",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "new-chat",
+          "text": "新对话",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "expand-details",
+          "text": "展开完整说明",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "show-sources",
+          "text": "查看示例来源\n↗",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "SUMMARY",
+          "id": "",
+          "text": "示例来源1 份合成资料",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "TEXTAREA",
+          "id": "chat-input",
+          "text": "",
+          "aria": null,
+          "placeholder": "继续提问，或输入一段文字体验演示…"
+        },
+        {
+          "tag": "BUTTON",
+          "id": "send-button",
+          "text": "发送演示\n发送演示问题",
+          "aria": null,
+          "placeholder": null
+        }
+      ]
+    },
+    {
+      "candidate": "c",
+      "view": "people",
+      "screenshot": "c-people-3840.png",
+      "width": 3840,
+      "scrollWidth": 3840,
+      "headings": [
+        "组织与权限",
+        "人员目录"
+      ],
+      "smallText": [],
+      "unnamedButtons": 0,
+      "controls": [
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "工作台",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "智能对话",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "知识库",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "报告导出",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "定时报告",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "报告通知",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "运行与质量",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "organization-nav",
+          "text": "组织与权限\n⌄",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "人员管理",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "角色管理",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "平台配置",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "人员管理4",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "角色管理3",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "people-explanation",
+          "text": "关于示例账号",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "INPUT",
+          "id": "people-search",
+          "text": "",
+          "aria": null,
+          "placeholder": "搜索姓名、角色或部门"
+        },
+        {
+          "tag": "SELECT",
+          "id": "people-status",
+          "text": "全部状态\n使用中\n已停用\n已归档",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "clear-filters",
+          "text": "清除条件",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "编辑",
+          "aria": "编辑示例用户 A",
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "编辑",
+          "aria": "编辑示例用户 B",
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "编辑",
+          "aria": "编辑示例用户 C",
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "编辑",
+          "aria": "编辑示例用户 D",
+          "placeholder": null
+        }
+      ]
+    },
+    {
+      "candidate": "c",
+      "view": "roles",
+      "screenshot": "c-roles-3840.png",
+      "width": 3840,
+      "scrollWidth": 3840,
+      "headings": [
+        "组织与权限",
+        "示例管理员",
+        "角色身份",
+        "使用与维护"
+      ],
+      "smallText": [],
+      "unnamedButtons": 0,
+      "controls": [
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "工作台",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "智能对话",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "知识库",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "报告导出",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "定时报告",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "报告通知",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "运行与质量",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "organization-nav",
+          "text": "组织与权限\n⌄",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "人员管理",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "角色管理",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "平台配置",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "人员管理4",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "角色管理3",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "示例管理员\n3 项权限 · 1 名成员",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "示例分析人员\n3 项权限 · 2 名成员",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "示例只读人员\n3 项权限 · 3 名成员",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "protection-toggle",
+          "text": "为什么无法编辑",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "tab-details",
+          "text": "角色详情",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "tab-permissions",
+          "text": "权限能力 3",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "tab-members",
+          "text": "成员 1",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "查看权限",
+          "aria": null,
+          "placeholder": null
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "text": "查看成员",
+          "aria": null,
+          "placeholder": null
+        }
+      ]
+    }
+  ],
+  "errors": [],
+  "network": [],
+  "flows": [
+    {
+      "candidate": "a",
+      "checks": [
+        "search-empty",
+        "clear-filters",
+        "status-filter",
+        "archived-edit-denied",
+        "dialog-name",
+        "focus-enter",
+        "tab-containment",
+        "escape-close",
+        "focus-return",
+        "role-tabs",
+        "source-open",
+        "progressive-demo"
+      ],
+      "demoStates": [
+        "演示处理中",
+        "演示 · 理解问题",
+        "演示 · 查看示例资料",
+        "演示 · 整理三个要点",
+        "演示 · 逐段呈现回答",
+        "演示 · 完成演示"
+      ]
+    },
+    {
+      "candidate": "b",
+      "checks": [
+        "search-empty",
+        "clear-filters",
+        "status-filter",
+        "archived-edit-denied",
+        "dialog-name",
+        "focus-enter",
+        "tab-containment",
+        "escape-close",
+        "focus-return",
+        "role-tabs",
+        "source-open",
+        "progressive-demo"
+      ],
+      "demoStates": [
+        "演示：正在理解示例问题…",
+        "演示：正在按交付要求、验收材料与待确认事项整理…",
+        "演示：正在逐段展示回答…"
+      ]
+    },
+    {
+      "candidate": "c",
+      "checks": [
+        "search-empty",
+        "clear-filters",
+        "status-filter",
+        "archived-edit-denied",
+        "dialog-name",
+        "focus-enter",
+        "tab-containment",
+        "escape-close",
+        "focus-return",
+        "role-tabs",
+        "source-open",
+        "progressive-demo"
+      ],
+      "demoStates": [
+        "DHE 助手本地处理演示\n                正在理解问题…本地计时演示，不代表真实服务处理或 SSE。\n                \n                  示例文件已按交付要求、验收材料与待确认事项整理。\n                  \n                    01交付要求先明确需要交付的内容，核对附件版本。\n                 ",
+        "DHE 助手本地处理演示\n                正在整理示例资料…本地计时演示，不代表真实服务处理或 SSE。\n                \n                  示例文件已按交付要求、验收材料与待确认事项整理。\n                  \n                    01交付要求先明确需要交付的内容，核对附件版本。\n               ",
+        "DHE 助手本地处理演示\n                正在组织结论与重点…本地计时演示，不代表真实服务处理或 SSE。\n                \n                  示例文件已按交付要求、验收材料与待确认事项整理。\n                  \n                    01交付要求先明确需要交付的内容，核对附件版本。\n              ",
+        "DHE 助手本地处理演示\n                正在逐段展示演示回答…本地计时演示，不代表真实服务处理或 SSE。\n                \n                  示例文件已按交付要求、验收材料与待确认事项整理。\n                  \n                    01交付要求先明确需要交付的内容，核对附件版本。\n             "
+      ]
+    }
+  ]
+}

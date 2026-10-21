@@ -593,6 +593,8 @@ def _grant_resource_id(grant) -> str | None:
     return (
         grant.database_source_id
         if grant.resource_type == "DATABASE_SOURCE"
+        else grant.query_rule_id
+        if grant.resource_type == "DATA_QUERY_RULE"
         else grant.knowledge_base_id
     )
 

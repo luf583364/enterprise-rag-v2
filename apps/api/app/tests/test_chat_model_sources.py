@@ -439,6 +439,153 @@ def test_subject_preflight_only_sees_current_source_and_other_topics_keep_histor
 
 
 @pytest.mark.parametrize(
+    "kind,enabled",
+    [
+        ("record", True),
+        ("analysis", True),
+        ("identifier", True),
+        ("record", False),
+        ("semantic", True),
+    ],
+)
+def test_valid_slot_continuation_precedes_a_failing_history_classifier(
+    chat, tmp_path, kind, enabled
+):
+    from app.domain.query_routing.pending_state import PendingRouteResume
+
+    if kind == "semantic":
+        from app.tests.test_semantic_task_context import runtime, decision
+
+        service, model, store, sessions, envelope, packet = runtime(
+            "查询牌号 Y40 的销售记录，输出数量。", replies=[decision()]
+        )
+    elif kind in {"record", "identifier"}:
+        from app.tests.test_route_clarification_diagnostics import _runtime
+
+        query = (
+            "查询牌号 Y40 的销售记录，输出数量。" if kind == "record" else "查询订单，输出交期。"
+        )
+        service, model, store, sessions, envelope, packet = _runtime(query)
+    else:
+        from app.tests.test_multi_goal_slot_continuation import _runtime
+
+        service, _, model, store, _, envelope, packet = _runtime(tmp_path)
+    service._goal_routing._record_range_lookup_enabled = True
+    envelope = envelope.model_copy(
+        update={
+            "actor_context": envelope.actor_context.model_copy(
+                update={"actor_id": chat.context.actor_id}
+            ),
+            "conversation_context": envelope.conversation_context.model_copy(
+                update={"conversation_session_id": chat.context.conversation_session_id}
+            ),
+        }
+    )
+    packet = packet.model_copy(
+        update={
+            "envelope": packet.envelope.model_copy(
+                update={"session_id": chat.context.conversation_session_id}
+            )
+        }
+    )
+    if kind == "identifier":
+        from app.infrastructure.persistence.sqlite_goal_continuation_store import (
+            SqliteGoalContinuationStore,
+        )
+        from app.tests.test_multi_goal_original_context_store import _Secrets
+
+        service._goal_continuation_references = SqliteGoalContinuationStore(
+            sessions, _Secrets(), enabled=True
+        )
+        service._multi_goal_execution_enabled = True
+    first_plan = service.plan(envelope=envelope, packet=packet)
+    assert first_plan.status == "clarify"
+    resume = PendingRouteResume(
+        pending_route_state_id=first_plan.clarification.pending_route_state_ref,
+        resume_token=first_plan.clarification.resume_token,
+    )
+    text = {
+        "record": "7月份",
+        "semantic": "7月份",
+        "analysis": "2025年",
+        "identifier": "RD12345678",
+    }[kind]
+    current = envelope.model_copy(
+        update={
+            "request_context": envelope.request_context.model_copy(
+                update={"request_id": "request:follow", "trace_id": "request:follow"}
+            ),
+            "query_input": envelope.query_input.model_copy(update={"raw_query": text}),
+        }
+    )
+    first = collector(chat)
+    first.for_model("answer", document_pack(chat))
+    second = collector(chat, complete(chat, first, text=text))
+    chat.readable = False
+    calls = []
+
+    def generate(*args, **kwargs):
+        calls.append(1)
+        return "invalid dependency verdict"
+
+    rewriter = LlmQueryRewriter(SimpleNamespace(generate=generate))
+    service._goal_routing._record_range_lookup_enabled = enabled
+
+    def prepare_reply():
+        return service.prepare_subject_reply(
+            envelope=current, continuation=resume, query_rewriter=rewriter
+        )
+
+    if not enabled:
+        with pytest.raises(HistorySelectionUnavailable):
+            second.select_history(rewriter, prepare_reply)
+        assert calls == [1]
+        return
+    assert second.select_history(rewriter, prepare_reply) == []
+    assert calls == []
+    override = second.query_plan_override
+    assert override.rule_hit == "validated_slot_reply"
+    assert override.history_scope == "none" and override.effective_query == text
+    assert second.for_model("query_rewrite", None).input_sources == (second.user_source,)
+    assert second.for_model("answer", None).document_lineages == ()
+    assert store.find_open(
+        actor_id=current.actor_context.actor_id,
+        session_id=current.conversation_context.conversation_session_id,
+        now=service._clock(),
+    ).token_matches(resume.resume_token)
+    from app.domain.context.tool import ConversationContextTool
+
+    def forbidden_replan(*args):
+        raise AssertionError("a validated slot reply must not reinterpret chat history")
+
+    follow_packet = ConversationContextTool(
+        query_agent=SimpleNamespace(plan=forbidden_replan)
+    ).build_packet(
+        envelope=packet.envelope.model_copy(
+            update={"request_id": "request:follow", "raw_query": text}
+        ),
+        full_history=second.safe_history,
+        query_plan=override,
+    )
+    result = service.plan(envelope=current, packet=follow_packet, continuation=resume)
+    if kind == "identifier":
+        assert result.status == "planned", result.reason_codes
+        resolved = result.multi_goal_handoff.resolved
+        assert len(resolved.candidate.goal_candidates) == 1
+        goal = resolved.candidate.goal_candidates[0]
+        assert goal.goal_type == "business.order.lookup"
+        assert goal.standalone_query.startswith(query) and "RD12345678" in goal.standalone_query
+        assert resolved.goal_resolutions[0].missing_requirements == ()
+    else:
+        assert result.status == "clarify", result.reason_codes
+        if kind in {"record", "semantic"}:
+            assert "还需要确认年份" in result.clarification.safe_question
+        else:
+            assert result.clarification.safe_question.startswith("第 2 项")
+    assert len(model.calls) == (2 if kind == "semantic" else 1)
+
+
+@pytest.mark.parametrize(
     "raw",
     [
         "not json",
@@ -665,3 +812,36 @@ def test_profile_purposes_remain_explicitly_unavailable_without_profile_lineage(
         pytest.raises(NetworkPolicyError, match="source_lineage_unresolved"),
     ):
         collector(chat).for_model(purpose, None)
+
+
+def test_request_bound_summary_is_not_replayed_as_next_turn_model_input(chat):
+    from app.domain.network_policy.contracts import SourceVersionRefV1, SourceAuthorizationV1
+    from app.application.model_request_runtime import ModelCallSources
+
+    h = chat
+    first = collector(h)
+    summary = SourceVersionRefV1(
+        kind="analytics_summary", source_id="summary", version="a" * 64, content_hash="b" * 64
+    )
+    first.observed = ModelCallSources(
+        input_sources=(*first.observed.input_sources, summary),
+        conversation_sources=(
+            *first.observed.conversation_sources,
+            SourceAuthorizationV1(
+                source=summary,
+                in_request_scope=True,
+                currently_readable=True,
+                lineage_resolved=True,
+            ),
+        ),
+    )
+    next_prepared = complete(h, first)
+    next_context = ResolvedNetworkContextV1.model_validate(
+        h.context.model_dump() | {"request_id": "next-summary-request"}
+    )
+    second = collector(h, next_prepared, next_context)
+    assert any(item.role == "user" for item in second.safe_history)
+    assert not any(item.role == "assistant" for item in second.safe_history)
+    assert not any(
+        item.kind == "analytics_summary" for item in second.for_model("answer", None).input_sources
+    )

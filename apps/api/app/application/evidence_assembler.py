@@ -57,6 +57,8 @@ from app.application.multi_goal_execution_context import GoalToolExecutionContex
 from app.application.goal_continuation_service import verify_continuation_receipts
 from app.domain.query_routing.hashing import canonical_sha256
 from app.domain.agent_run.goal_revision_analysis_request import GoalDocumentEvidenceViewV4
+from app.domain.agent_run.goal_catalog_analysis_request import GoalDocumentEvidenceViewV5
+from app.domain.evidence.goal_catalog import GoalCatalogEvidenceBatchV2
 from app.domain.evidence.goal_revision_full_text import GoalRevisionFullTextEvidenceBatchV1
 
 
@@ -339,6 +341,88 @@ class EvidenceAssembler:
             eligible_goal_ids=eligible,
             view_type=GoalDocumentEvidenceViewV3,
         )
+
+    @staticmethod
+    def build_goal_document_evidence_view_v5(
+        processing: GoalDocumentProcessingV1,
+        admission: GoalDocumentAdmissionResultV1,
+        admission_context: GoalDocumentAdmissionContextV1
+        | GoalDocumentAdmissionContextV2
+        | GoalDocumentAdmissionContextV3
+        | GoalDocumentAdmissionContextV4
+        | GoalDocumentAdmissionContextV5
+        | GoalDocumentAdmissionContextV6,
+        route: RoutePlanV3,
+        governance: GoalDocumentGovernanceV1 | GoalDocumentGovernanceV2,
+        grant: AuthorizedScopeGrantV3,
+        batch: GoalExecutionBatchV1,
+        compilation: GoalExecutionPlanCompilationV1,
+        scopes: tuple[GoalKnowledgeScopeV1, ...],
+        catalog_evidence: GoalCatalogEvidenceBatchV2,
+        *,
+        built_at: datetime,
+    ) -> GoalDocumentEvidenceViewV5:
+        from app.application.goal_evidence_status import build_goal_evidence_status_batch
+
+        catalog = GoalCatalogEvidenceBatchV2.model_validate(
+            catalog_evidence.model_dump(mode="json")
+        )
+        status = build_goal_evidence_status_batch(
+            route,
+            compilation,
+            batch,
+            grant,
+            assessed_at=built_at,
+            processing=processing,
+            admission=admission,
+            admission_context=admission_context,
+            governance=governance,
+            scopes=scopes,
+        )
+        eligible = tuple(
+            item.goal_id for item in status.entries if item.outcome == "covered_not_ready"
+        )
+        if (
+            type(batch) is not GoalExecutionBatchV1
+            or catalog.batch_hash != batch.content_hash
+            or not eligible
+            or any(
+                item.outcome not in {"covered_not_ready", "failed", "unsupported", "blocked"}
+                for item in status.entries
+            )
+            or any(
+                goal.goal_type != "knowledge.question_answer"
+                for goal in route.goals
+                if goal.goal_id in eligible
+            )
+        ):
+            raise EvidenceIngressError("GOAL_CATALOG_DEPENDENCY_SCOPE_NOT_READY")
+        base = EvidenceAssembler._build_goal_document_evidence_view(
+            processing,
+            admission,
+            admission_context,
+            route,
+            governance,
+            grant,
+            built_at=built_at,
+            eligible_goal_ids=eligible,
+            view_type=GoalDocumentEvidenceViewV3,
+        )
+        view = GoalDocumentEvidenceViewV5.build(
+            **{
+                name: getattr(base, name)
+                for name in type(base).model_fields
+                if name not in {"schema_version", "content_hash"}
+            },
+            catalog_evidence=catalog,
+            catalog_dependencies={
+                goal.goal_id: goal.depends_on_goal_ids
+                for goal in route.goals
+                if goal.goal_id in eligible and goal.depends_on_goal_ids
+            },
+        )
+        view.require_route(route)
+        return view
 
     @staticmethod
     def build_goal_document_evidence_view_v4(

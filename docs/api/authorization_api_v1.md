@@ -76,11 +76,24 @@ Role/Catalog/Preview 管理使用现有 `system.platform.manage`。Assignment �
 | GET/PATCH | `/api/admin/roles/{role_id}` | `system.platform.manage` | 详情、名称/描述更新 |
 | POST | `/api/admin/roles/{role_id}/activate` | `system.platform.manage` | 启用 |
 | POST | `/api/admin/roles/{role_id}/deactivate` | `system.platform.manage` | 停用；保护角色拒绝 |
+| POST | `/api/admin/roles/{role_id}/archive` | `system.platform.manage` | 已停用 CUSTOM 归档；受开关控制 |
+| POST | `/api/admin/roles/{role_id}/restore` | `system.platform.manage` | 从归档恢复，仍为停用 |
+| DELETE | `/api/admin/roles/{role_id}` | `system.platform.manage` | 仅删除已归档且无任何成员分配的 CUSTOM |
 | GET/PUT | `/api/admin/roles/{role_id}/capabilities` | `system.platform.manage` | 查看、替换 CUSTOM 绑定 |
 | GET | `/api/admin/roles/{role_id}/users` | `system.platform.manage` | 查看成员 |
 | POST | `/api/admin/roles/{role_id}/change-preview` | `system.platform.manage` | Capability/停用影响预览 |
 
-BUILTIN 的 key、类型和 Capability 绑定只读；Role 不提供 DELETE。CUSTOM key 创建后不可修改，名称/描述可修改，停用代替不安全删除。
+BUILTIN 的 key、类型和 Capability 绑定只读，内置／受保护角色不允许归档或删除。CUSTOM key 创建后不可修改。
+2026-10-19 经负责人确认增加归档及归档内删除，替代之前“不提供 DELETE”的限制：
+
+- `FF_V2_ROLE_ARCHIVE_V1` 默认 false；列表返回 `archive_enabled`。正常 `GET /roles` 排除归档，`GET /roles?archived=true` 只返回归档；开关关闭时归档查询和三个新写入口均为 404。
+- RoleResponse 增加可空 `archived_at` 和 `actions`，后者提供 edit/activate/deactivate/set_capabilities/archive/restore/delete 的 allowed/reason。前端不得因缺少新字段自行放开归档能力。
+- 归档须先停用。归档后禁止编辑、启用、变更权限和新增分配，允许从成员页审计撤销现有分配。恢复保持停用；再次启用仍需既有校验。
+- 三个操作复用 `expected_version` 和至少三个非首尾空白字符的 `reason`。DELETE 另需 `confirm_key` 与完整稳定 key 精确匹配；成功为 204。缺权 403，未登录 401，陈旧版本／错误状态／仍有成员／确认不匹配 409，非法 DTO 422。
+- 删除前检查全部 Assignment，包括失效／到期分配；负责人选择先显式撤销，不连带清理人员配置。删除以 `deleted_at` 墓碑退出管理读取，详情返回 404、不可恢复，key 保留不得重用；不物理删除角色、能力绑定或审计。
+- 归档、恢复、删除与版本、授权 revision、ROLE_ARCHIVED/ROLE_RESTORED/ROLE_DELETED 审计处于同一串行事务，审计失败全部回滚。关闭开关不恢复归档／删除角色的权限。
+
+状态库依赖迁移 `20261019_0056`。恢复／关闭开关的边界见[角色归档决策](../decisions/2026-10-19-role-archive-v1.md)。
 
 角色更新和 Capability 替换携带 `expected_version`。过期提交返回：
 

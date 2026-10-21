@@ -106,12 +106,24 @@ def test_answer_model_selection_changes_only_the_answer_binding(harness):
     _ok(_publish(h, draft))
     snapshot = ModelAccessRuntime(h.store, h.scope, tuple(h.service.destinations.values())).freeze()
     default = snapshot.release.models[0]
+    default = default.model_copy(
+        update={"capabilities": default.capabilities.model_copy(update={"structured_output": True})}
+    )
     alternate = default.model_copy(
         update={"model_entry_id": "alternate-answer", "model_id": "alternate-model"}
     )
+    other_purposes = ("attachment_analysis", "query_rewrite")
+    bindings = snapshot.release.purpose_bindings
     snapshot = snapshot.__class__(
         release=snapshot.release.model_copy(
-            update={"models": snapshot.release.models + (alternate,)}
+            update={
+                "models": (default, *snapshot.release.models[1:], alternate),
+                "purpose_bindings": bindings
+                + tuple(
+                    bindings[0].model_copy(update={"purpose_id": purpose})
+                    for purpose in other_purposes
+                ),
+            }
         ),
         activation_revision=snapshot.activation_revision,
         credential_refs=snapshot.credential_refs,
@@ -124,3 +136,15 @@ def test_answer_model_selection_changes_only_the_answer_binding(harness):
     assert selected.model_id == "alternate-model"
     assert answer_binding.model_entry_id == alternate.model_entry_id
     assert snapshot.model_binding("answer", "cloud")[1].model_id == "synthetic-model"
+    for purpose in other_purposes:
+        assert snapshot.model_binding(purpose, "cloud", alternate.model_entry_id)[1] == default
+    with pytest.raises(PurposeModelUnavailable):
+        snapshot.model_binding("embedding", "cloud", alternate.model_entry_id)
+    projected = {
+        item.purpose: item.model_entry_id
+        for item in snapshot.policy_bindings("cloud", alternate.model_entry_id)
+    }
+    assert projected == {
+        "answer": alternate.model_entry_id,
+        **dict.fromkeys(other_purposes, default.model_entry_id),
+    }

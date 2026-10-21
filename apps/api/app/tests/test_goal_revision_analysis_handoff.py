@@ -55,8 +55,14 @@ from app.tests.test_route_plan_cutover import (
     ],
     ids=("single-segment", "multiple-segments"),
 )
-async def test_complete_revision_summary_is_verified_without_index_lineage(source_text):
-    handoff, runtime, _, source, _, _ = _case(source_text.encode("utf-8"))
+@pytest.mark.parametrize("content_only", [False, True])
+async def test_complete_revision_summary_is_verified_without_index_lineage(
+    source_text, content_only
+):
+    handoff, runtime, _, source, _, _ = _case(
+        source_text.encode("utf-8"),
+        document_answer_purpose="document_content" if content_only else None,
+    )
     outcome = await runtime.execute_goal_handoff(handoff, max_calls=1, max_elapsed_ms=20_000)
     capture = AuthorizedKnowledgeBaseSnapshotService(
         source, clock=lambda: NOW + timedelta(seconds=3)
@@ -102,7 +108,12 @@ async def test_complete_revision_summary_is_verified_without_index_lineage(sourc
         assessed_at=NOW + timedelta(seconds=3),
     )
     reviewed = {(identity.kb_id, identity.document_id): (date_review, "d" * 64)}
-    evidence = govern_goal_revision_full_text(*arguments, reviewed, **keywords)
+    evidence = govern_goal_revision_full_text(
+        *arguments,
+        {} if content_only else reviewed,
+        undated_content_enabled=content_only,
+        **keywords,
+    )
     assert evidence.entries[0].outcome == "ready"
     assert all(item.content.knowledge_base_lineage is None for item in evidence.items)
     view = EvidenceAssembler.build_goal_document_evidence_view_v4(
@@ -185,9 +196,65 @@ async def test_complete_revision_summary_is_verified_without_index_lineage(sourc
         requested_at=NOW + timedelta(seconds=6),
     )
     delivery = project_goal_delivery(delivery_request)
-    assert delivery.outcome == "ready" and len(delivery.citation_catalog) == 1
+    assert delivery.outcome == ("partial" if content_only else "ready")
+    assert len(delivery.citation_catalog) == 1
     assert "complete source" in render_goal_delivery_text(delivery)
     assert delivery.citation_catalog[0] == claim_item.citation
+    from app.application.goal_composite_delivery_projection import GoalCompositeDeliveryProjectionV1
+
+    composite = GoalCompositeDeliveryProjectionV1.build(
+        route_plan=handoff.route,
+        grant=handoff.grant,
+        status=status,
+        knowledge_request=delivery_request,
+        projected_at=NOW + timedelta(seconds=6),
+    )
+    assert composite.outcome == ("partial" if content_only else "ready")
+    assert composite.citation_catalog == delivery.citation_catalog
+    from app.application.goal_composite_delivery_projection import (
+        render_goal_composite_delivery_text,
+    )
+
+    sealed = composite.model_dump_json()
+    text = render_goal_composite_delivery_text(composite, document_narrative=True)
+    assert "文档归纳" in text and "- complete source" not in text
+    assert composite.model_dump_json() == sealed
+    assert type(composite).model_validate_json(sealed) == composite
+    if content_only:
+        from app.domain.evidence.freshness import DOCUMENT_CONTENT_DATE_UNREVIEWED
+
+        assert DOCUMENT_CONTENT_DATE_UNREVIEWED in analysis.entries[0].limitation_codes
+        assert "业务日期未审核" in render_goal_delivery_text(delivery)
+        stripped = type(analysis).build(
+            **{
+                **{
+                    key: getattr(analysis, key)
+                    for key in type(analysis).model_fields
+                    if key not in {"content_hash", "entries", "outcome"}
+                },
+                "entries": (analysis.entries[0].model_copy(update={"limitation_codes": ()}),),
+                "outcome": "verified",
+            }
+        )
+        with pytest.raises(ValueError, match="GOAL_DELIVERY_DATE_LIMITATION_MISSING"):
+            build_goal_delivery_request_v4(
+                request, stripped, handoff.grant, requested_at=NOW + timedelta(seconds=6)
+            )
+        changed_route = request.route_plan.model_copy(
+            update={
+                "goals": (
+                    request.route_plan.goals[0].model_copy(
+                        update={
+                            "document_answer_purpose": "business_validity",
+                        }
+                    ),
+                ),
+            }
+        )
+        with pytest.raises(ValueError, match="GOAL_FULLTEXT_CONTENT_PURPOSE_MISMATCH"):
+            request.model_copy(
+                update={"route_plan": changed_route}
+            )._full_revision_execution_is_bound()
     forged_view = view.model_copy(update={"items": ()})
     with pytest.raises(ValueError):
         build_goal_analysis_request_v4(
@@ -243,12 +310,80 @@ async def test_complete_revision_summary_is_verified_without_index_lineage(sourc
         )
 
 
-@pytest.mark.parametrize("mode", ["enabled", "unknown-date", "disabled", "analysis-refused"])
+@pytest.mark.parametrize(
+    "mode",
+    [
+        "enabled",
+        "unknown-date",
+        "disabled",
+        "analysis-refused",
+        "synthesis-summary",
+        "synthesis-comparison",
+        "synthesis-missing-document",
+        "synthesis-incomplete",
+        "synthesis-conflict",
+        "synthesis-rollback",
+        "synthesis-single",
+        "synthesis-unknown-date",
+        "synthesis-too-large",
+        "binary-summary",
+        "binary-pdf-comparison",
+        "binary-docx-comparison",
+        "binary-mixed-comparison",
+        "binary-encrypted",
+    ],
+)
 def test_full_revision_chat_uses_original_sse_and_keeps_default_rollback(monkeypatch, mode):
     import app.application.chat_service as chat_service
 
     _enable_shared_context(monkeypatch)
-    handoff, runtime, blobs, source, _, access = _case(enabled=mode != "disabled")
+    binary = mode.startswith("binary-")
+    synthesis = mode.startswith("synthesis-") or binary
+    active = synthesis and mode != "synthesis-rollback"
+    settings = chat_service.get_settings()
+    monkeypatch.setattr(
+        chat_service,
+        "get_settings",
+        lambda: SimpleNamespace(
+            flags=settings.flags.model_copy(
+                update={
+                    "goal_analysis_quality_v1": active,
+                    "goal_document_synthesis_v1": active,
+                }
+            ),
+        ),
+    )
+    raw, name, media = b"# policy\r\ncomplete source\n", "policy.md", "text/markdown"
+    extra_raw = b"complete guide " * (5000 if mode == "synthesis-too-large" else 1)
+    extra_name, extra_media = "guide.md", media
+    if binary:
+        from app.tests.test_binary_revision_full_text import pdf_bytes, docx_bytes, DOCX_TYPE
+
+        first_docx = mode == "binary-docx-comparison"
+        second_docx = mode != "binary-pdf-comparison"
+        raw = docx_bytes() if first_docx else pdf_bytes(table=True)
+        if mode == "binary-encrypted":
+            raw = pdf_bytes(encrypted=True)
+        name = "policy.docx" if first_docx else "policy.pdf"
+        media = DOCX_TYPE if first_docx else "application/pdf"
+        extra_raw = docx_bytes() if second_docx else pdf_bytes(table=True)
+        extra_name = "guide.docx" if second_docx else "guide.pdf"
+        extra_media = DOCX_TYPE if second_docx else "application/pdf"
+    handoff, runtime, blobs, source, _, access = _case(
+        raw,
+        name=name,
+        media_type=media,
+        binary_enabled=binary,
+        extra_media_types={"doc-b": extra_media},
+        enabled=mode != "disabled",
+        extra_documents=(("doc-b", extra_name, extra_raw),)
+        if synthesis and mode != "synthesis-single"
+        else (),
+        output_intent="comparison"
+        if synthesis and mode not in {"synthesis-summary", "binary-summary"}
+        else "summary",
+        synthesis_enabled=active,
+    )
 
     class FixtureDateTime(chat_service.datetime):
         @classmethod
@@ -261,7 +396,7 @@ def test_full_revision_chat_uses_original_sse_and_keeps_default_rollback(monkeyp
     )
 
     def reviewed_date(identity, _ref):
-        if mode == "unknown-date":
+        if mode in {"unknown-date", "synthesis-unknown-date"}:
             return None
         return DocumentBusinessDateReviewV1(
             document_id=identity.document_id,
@@ -275,10 +410,27 @@ def test_full_revision_chat_uses_original_sse_and_keeps_default_rollback(monkeyp
     class Completion:
         provider_id = "test"
         provider_version = "no-network"
+        calls = 0
 
         def complete(self, request):
+            self.calls += 1
             payload = json.loads(request.prompt.rsplit("\n", 1)[-1])
+            if "ANSWER_COVERAGE" in request.prompt:
+                assert payload["DOCUMENT_TASK"] in {"summary", "comparison"}
+                outcome = (
+                    "incomplete"
+                    if mode == "synthesis-incomplete"
+                    else "conflicting"
+                    if mode == "synthesis-conflict"
+                    else "complete"
+                )
+                return json.dumps(
+                    {"outcome": outcome, "claim_ids": [c["claim_id"] for c in payload["CLAIMS"]]}
+                )
             if request.operation == "knowledge_answer":
+                if active:
+                    assert payload["DOCUMENT_TASK"] in {"summary", "comparison"}
+                    assert "REQUESTED_SUBJECTS" not in payload
                 if mode == "analysis-refused":
                     return json.dumps(
                         {"answer_kind": "insufficient", "missing_conditions": [], "claims": []}
@@ -289,8 +441,16 @@ def test_full_revision_chat_uses_original_sse_and_keeps_default_rollback(monkeyp
                         "missing_conditions": [],
                         "claims": [
                             {
-                                "text": "complete source",
-                                "evidence_ids": [payload["EVIDENCE"][0]["evidence_id"]],
+                                "text": f"{name} and {extra_name} require written manager approval."
+                                if binary
+                                else f"{name} describes complete source; {extra_name} describes complete guide."
+                                if active and mode != "synthesis-missing-document"
+                                else "complete source",
+                                "evidence_ids": [
+                                    item["evidence_id"] for item in payload["EVIDENCE"]
+                                ]
+                                if active and mode != "synthesis-missing-document"
+                                else [payload["EVIDENCE"][0]["evidence_id"]],
                                 "risk_level": "high",
                             }
                         ],
@@ -327,6 +487,8 @@ def test_full_revision_chat_uses_original_sse_and_keeps_default_rollback(monkeyp
             multi_goal_handoff=handoff,
         )
     )
+    if active:
+        routing.subject_clarification_enabled = True
     events = _collect(
         ChatRequest(message=handoff.envelope.query_input.raw_query, kb_id="kb-a"),
         query_envelope=handoff.envelope,
@@ -336,8 +498,13 @@ def test_full_revision_chat_uses_original_sse_and_keeps_default_rollback(monkeyp
         goal_revision_date_reader=SimpleNamespace(active_date_review_for_identity=reviewed_date),
         goal_catalog_snapshot_service=snapshots,
         goal_evidence_assembler=EvidenceAssembler(default_normalizer_registry()),
-        goal_knowledge_strategy=KnowledgeQuestionAnswerStrategy(completion),
-        goal_knowledge_verifier=KnowledgeSemanticEntailmentVerifier(completion),
+        goal_knowledge_strategy=KnowledgeQuestionAnswerStrategy(
+            completion, subject_clarification_v1=active
+        ),
+        goal_knowledge_verifier=KnowledgeSemanticEntailmentVerifier(
+            completion, subject_clarification_v1=active
+        ),
+        goal_fact_partial_delivery_enabled=active,
         goal_analysis_budget=AnalysisBudget(
             max_claims=4, max_comparison_cells=1, max_output_tokens=1024, max_duration_ms=5000
         ),
@@ -348,15 +515,52 @@ def test_full_revision_chat_uses_original_sse_and_keeps_default_rollback(monkeyp
     citations = [event for event in events if isinstance(event, CitationsEvent)]
     assert isinstance(events[-1], DoneEvent) and access.calls == []
     assert routing.terminated == []
-    if mode == "enabled":
+    if (
+        mode in {"enabled", "synthesis-summary", "synthesis-comparison"}
+        or binary
+        and mode != "binary-encrypted"
+    ):
         assert route.reason == "multi_goal_delivery_v1"
-        assert "complete source" in _answer_text(events) and blobs.calls == 1
-        assert len(citations) == 1 and len(citations[0].items) == 1
+        assert ("written manager approval" if binary else "complete source") in _answer_text(events)
+        assert blobs.calls == (2 if active else 1)
+        assert len(citations) == 1 and len(citations[0].items) >= (2 if active else 1)
+        if binary:
+            assert {item.file_id for item in citations[0].items} == {"doc-a", "doc-b"}
+            assert (
+                any(item.page == 2 for item in citations[0].items)
+                or mode == "binary-docx-comparison"
+            )
+            assert any(item.table_id for item in citations[0].items)
+        if active:
+            assert extra_name in _answer_text(events) and completion.calls == 3
+            assert (
+                "文档归纳" if handoff.route.goals[0].output_intent == "summary" else "文档比较"
+            ) in _answer_text(events)
+            assert f"- {name}" not in _answer_text(events)
     else:
         assert "complete source" not in _answer_text(events)
         assert all(not event.items for event in citations)
-        assert blobs.calls == (0 if mode == "disabled" else 1)
-        if mode == "unknown-date":
+        if mode == "binary-encrypted":
+            assert blobs.calls == 1 and completion.calls == 0
+            assert "已加密" in _answer_text(events)
+            return
+        assert blobs.calls == (
+            0
+            if mode in {"disabled", "synthesis-rollback", "synthesis-single"}
+            else 2
+            if active
+            else 1
+        )
+        if mode in {
+            "synthesis-rollback",
+            "synthesis-single",
+            "synthesis-too-large",
+            "synthesis-unknown-date",
+        }:
+            assert completion.calls == 0
+        if mode in {"synthesis-missing-document", "synthesis-incomplete"}:
+            assert "尚未覆盖" in _answer_text(events)
+        if mode in {"unknown-date", "synthesis-unknown-date"}:
             assert route.reason == "DOCUMENT_BUSINESS_DATE_UNKNOWN"
         if mode == "analysis-refused":
             assert "不足以证明所问主体的该项事实" in _answer_text(events)

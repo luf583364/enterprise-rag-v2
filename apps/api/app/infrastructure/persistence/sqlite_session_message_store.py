@@ -194,6 +194,7 @@ class SqliteSessionMessageStore(SessionPersistenceStore):
         expected_revision: int,
         lease_seconds: int,
         history_limit: int,
+        structured_result: dict[str, Any] | None = None,
     ) -> StartedConversationTurn:
         correlation = _correlation(correlation_id)
         user_key = f"turn:{correlation}:user"
@@ -220,6 +221,8 @@ class SqliteSessionMessageStore(SessionPersistenceStore):
             history = [ChatTurn(role=item.role, content=item.content) for item in history_messages]
             if existing is not None:
                 _validate_turn_user(existing, actor_id=actor_id, content=content)
+                if existing.structured_result_json != structured_result:
+                    raise IdempotencyConflict("turn attachment payload conflict")
                 if (
                     existing.delivery_status != "failed"
                     or existing.ordinal != session_row.message_revision
@@ -288,7 +291,7 @@ class SqliteSessionMessageStore(SessionPersistenceStore):
                 role="user",
                 content=content,
                 citations_json=None,
-                structured_result_json=None,
+                structured_result_json=structured_result,
                 request_id=None,
                 ordinal=next_revision,
                 actor_id=actor_id,

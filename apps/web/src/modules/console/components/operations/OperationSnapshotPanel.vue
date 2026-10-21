@@ -217,8 +217,8 @@ function formatTime(value: string): string {
 
 .eyebrow {
   color: var(--console-primary-ink);
-  font-size: 9px;
-  font-weight: 800;
+  font-size: var(--text-caption);
+  font-weight: var(--weight-semibold);
   letter-spacing: 0.12em;
 }
 
@@ -232,7 +232,7 @@ dd {
 
 h4 {
   margin-top: 2px;
-  font-size: 16px;
+  font-size: var(--text-chat);
 }
 
 .snapshot-header p {
@@ -240,7 +240,7 @@ h4 {
   overflow: hidden;
   color: var(--console-text-muted);
   font-family: var(--font-mono);
-  font-size: 10px;
+  font-size: var(--text-caption);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -250,7 +250,7 @@ h4 {
   color: var(--console-warning);
   background: var(--console-warning-soft);
   border-radius: 7px;
-  font-size: 11px;
+  font-size: var(--text-caption);
 }
 
 .runtime-meta {
@@ -269,7 +269,7 @@ h4 {
 
 dt {
   color: var(--console-text-muted);
-  font-size: 9px;
+  font-size: var(--text-caption);
 }
 
 dd {
@@ -277,7 +277,7 @@ dd {
   overflow: hidden;
   color: var(--console-text-primary);
   font-family: var(--font-mono);
-  font-size: 10px;
+  font-size: var(--text-caption);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -302,12 +302,12 @@ dd {
 }
 
 .section-heading h5 {
-  font-size: 12px;
+  font-size: var(--text-caption);
 }
 
 .section-heading span {
   color: var(--console-text-muted);
-  font-size: 9px;
+  font-size: var(--text-caption);
 }
 
 .metric-grid {
@@ -331,12 +331,12 @@ dd {
 .availability-list span,
 .audit-summary span {
   color: var(--console-text-secondary);
-  font-size: 10px;
+  font-size: var(--text-caption);
 }
 
 .metric-grid strong {
   color: var(--console-primary-ink);
-  font-size: 11px;
+  font-size: var(--text-caption);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
@@ -363,14 +363,14 @@ dd {
   overflow: hidden;
   color: var(--console-text-muted);
   font-family: var(--font-mono);
-  font-size: 8px;
+  font-size: var(--text-caption);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .empty-note {
   color: var(--console-text-muted);
-  font-size: 10px;
+  font-size: var(--text-caption);
 }
 
 .audit-summary {
@@ -381,7 +381,7 @@ dd {
 
 .audit-summary strong {
   margin-right: auto;
-  font-size: 11px;
+  font-size: var(--text-caption);
 }
 
 @media (max-width: 900px) {

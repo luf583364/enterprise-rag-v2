@@ -354,7 +354,7 @@ onBeforeUnmount(() => {
             :aria-expanded="openMenuSessionId === session.id"
             @click.stop="toggleMenu(session.id, $event)"
           >
-            <MoreHorizontal :size="16" />
+            <MoreHorizontal :size="16" aria-hidden="true" />
           </button>
         </div>
       </article>
@@ -438,13 +438,13 @@ onBeforeUnmount(() => {
 
 .rail-head strong {
   color: var(--c-text);
-  font-size: 16px;
-  font-weight: 800;
+  font-size: var(--text-chat);
+  font-weight: var(--weight-semibold);
 }
 
 .rail-head span {
   color: var(--c-text-sub);
-  font-size: 12px;
+  font-size: var(--text-caption);
   line-height: 1.4;
 }
 
@@ -498,8 +498,8 @@ onBeforeUnmount(() => {
   gap: 8px;
   margin-top: 2px;
   color: var(--c-text-sub);
-  font-size: 11px;
-  font-weight: 750;
+  font-size: var(--text-caption);
+  font-weight: var(--weight-semibold);
   letter-spacing: 0.05em;
 }
 
@@ -511,7 +511,7 @@ onBeforeUnmount(() => {
   border-radius: 999px;
   background: rgba(var(--c-brand-rgb), 0.08);
   color: var(--c-brand-link);
-  font-size: 10px;
+  font-size: var(--text-caption);
   letter-spacing: 0;
 }
 
@@ -599,8 +599,8 @@ onBeforeUnmount(() => {
 @media (prefers-reduced-motion: reduce) { .session-running svg { animation: none; } }
 
 .session-title {
-  font-size: 14px;
-  font-weight: 750;
+  font-size: var(--text-body);
+  font-weight: var(--weight-semibold);
 }
 
 .session-unread-dot {
@@ -613,15 +613,16 @@ onBeforeUnmount(() => {
 }
 
 .session-main small {
-  font-size: 13px;
+  font-size: var(--text-label);
   color: var(--c-text-muted);
 }
 
 .session-actions {
   position: absolute;
-  top: 15px;
+  top: 50%;
   right: 9px;
   z-index: 2;
+  transform: translateY(-50%);
 }
 
 .more-btn {
@@ -629,6 +630,7 @@ onBeforeUnmount(() => {
   place-items: center;
   width: 26px;
   height: 26px;
+  padding: 0;
   border: 1px solid rgba(31, 35, 32, 0.1);
   border-radius: 8px;
   background: var(--panel-bg);
@@ -681,8 +683,8 @@ onBeforeUnmount(() => {
   background: transparent;
   color: var(--c-text);
   padding: 0 10px;
-  font-size: 13px;
-  font-weight: 700;
+  font-size: var(--text-label);
+  font-weight: var(--weight-semibold);
   text-align: left;
 }
 
@@ -726,14 +728,14 @@ onBeforeUnmount(() => {
 
 :global(.session-detail-preview strong) {
   overflow-wrap: anywhere;
-  font-size: 14px;
+  font-size: var(--text-body);
   line-height: 1.55;
 }
 
 :global(.session-detail-label) {
   color: var(--c-brand-link);
-  font-size: 11px;
-  font-weight: 800;
+  font-size: var(--text-caption);
+  font-weight: var(--weight-semibold);
   letter-spacing: 0.06em;
 }
 
@@ -745,7 +747,7 @@ onBeforeUnmount(() => {
   padding-top: 8px;
   border-top: 1px solid rgba(31, 35, 32, 0.08);
   color: var(--c-text-sub);
-  font-size: 12px;
+  font-size: var(--text-caption);
 }
 
 </style>

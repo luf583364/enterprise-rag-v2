@@ -7,6 +7,9 @@ import uuid
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Protocol
+from threading import RLock
+from app.domain.agent_run.budget import ExecutionCancellation
+from app.domain.reporting.interaction_task_v1 import ReportInteractionTaskV1
 
 from app.domain.analytics.narrative import render_template
 from app.domain.analytics.metric_registry import metric_by_id
@@ -140,6 +143,109 @@ class ReportService:
         # this short-lived hand-off in memory until a separately reviewed
         # Alembic migration introduces durable VAS report jobs.
         self._verified_jobs: dict[str, tuple[VerifiedReportJob, VerifiedAnalysisSnapshot, str]] = {}
+        self._interaction_tokens: dict[str, ExecutionCancellation] = {}
+        self._interaction_lock = RLock()
+
+    def start_interaction_task(
+        self,
+        *,
+        request_id: str,
+        actor_id: str,
+        session_id: str,
+        cancellation: ExecutionCancellation,
+    ) -> None:
+        with self._interaction_lock:
+            existing = self._store.get_interaction_task(request_id, actor_id=actor_id)
+            if existing is not None:
+                raise ValueError("report interaction request already accepted")
+            now = self._clock()
+            self._store.save_interaction_task(
+                ReportInteractionTaskV1(
+                    request_id=request_id,
+                    actor_id=actor_id,
+                    session_id=session_id,
+                    state="running",
+                    created_at=now,
+                    updated_at=now,
+                )
+            )
+            self._interaction_tokens[request_id] = cancellation
+
+    def get_interaction_task(
+        self, request_id: str, *, actor_id: str
+    ) -> ReportInteractionTaskV1 | None:
+        with self._interaction_lock:
+            task = self._store.get_interaction_task(request_id, actor_id=actor_id)
+            if (
+                task is not None
+                and not task.terminal
+                and request_id not in self._interaction_tokens
+            ):
+                task = task.model_copy(update={"state": "interrupted", "updated_at": self._clock()})
+                self._store.save_interaction_task(task)
+            return task
+
+    def update_interaction_task(
+        self, request_id: str, *, actor_id: str, state: str, analysis_ready: bool = False
+    ) -> None:
+        with self._interaction_lock:
+            task = self._store.get_interaction_task(request_id, actor_id=actor_id)
+            if task is None or task.terminal:
+                return
+            token = self._interaction_tokens.get(request_id)
+            effective_state = "cancelled" if token is not None and token.is_cancelled else state
+            updated = ReportInteractionTaskV1.model_validate(
+                {
+                    **task.model_dump(),
+                    "state": effective_state,
+                    "analysis_ready": task.analysis_ready or analysis_ready,
+                    "updated_at": self._clock(),
+                }
+            )
+            self._store.save_interaction_task(updated)
+            if updated.terminal:
+                self._interaction_tokens.pop(request_id, None)
+
+    def cancel_interaction_task(
+        self, request_id: str, *, actor_id: str
+    ) -> ReportInteractionTaskV1 | None:
+        with self._interaction_lock:
+            task = self.get_interaction_task(request_id, actor_id=actor_id)
+            if task is None or task.terminal:
+                return task
+            self._interaction_tokens[request_id].cancel("OWNER_REPORT_CANCELLED")
+            self.update_interaction_task(request_id, actor_id=actor_id, state="cancelled")
+            return self.get_interaction_task(request_id, actor_id=actor_id)
+
+    def list_interaction_tasks(
+        self, *, session_id: str, actor_id: str
+    ) -> tuple[ReportInteractionTaskV1, ...]:
+        return tuple(
+            self.get_interaction_task(task.request_id, actor_id=actor_id)
+            for task in self._store.list_interaction_tasks(session_id=session_id, actor_id=actor_id)
+        )
+
+    def retry_interaction_task(
+        self, request_id: str, *, actor_id: str, cancellation: ExecutionCancellation
+    ) -> None:
+        with self._interaction_lock:
+            task = self.get_interaction_task(request_id, actor_id=actor_id)
+            if (
+                task is None
+                or task.state != "failed"
+                or not task.analysis_ready
+                or task.attempt >= 3
+            ):
+                raise ValueError("report artifact retry unavailable")
+            retried = task.model_copy(
+                update={
+                    "state": "rendering",
+                    "attempt": task.attempt + 1,
+                    "updated_at": self._clock(),
+                }
+            )
+            self._store.save_interaction_task(retried)
+            self._interaction_tokens[request_id] = cancellation
 
     def create_goal_report_html(
         self,

@@ -9,6 +9,7 @@ from pydantic import BaseModel, ConfigDict
 
 from app.domain.agent_run.execution_result import (
     BusinessRecordsPayload,
+    OrderRangeRecordsPayloadV1,
     DocumentExcerpt,
 )
 from app.domain.retrieval.evidence import EvidenceItem
@@ -107,21 +108,27 @@ def canonical_citations_from_document_excerpts(
 
 
 def canonical_citations_from_business_records(
-    payload: BusinessRecordsPayload,
+    payload: BusinessRecordsPayload | OrderRangeRecordsPayloadV1,
     *,
     citation_namespace: str,
 ) -> list[CitationProjection]:
     """Project governed DB rows without consulting a database or raw query metadata."""
 
     namespace = citation_namespace.strip() or "db_result"
+    tables = (
+        (payload.headers, payload.items)
+        if isinstance(payload, OrderRangeRecordsPayloadV1)
+        else (payload,)
+    )
+    rows = ((table.columns, row) for table in tables for row in table.records)
     return [
         CitationProjection(
             citation_id=f"db:{namespace}:{index}",
             source_type="db_row",
             source_span=f"row:{index}",
-            preview_text=_db_preview(payload.columns, item.values),
+            preview_text=_db_preview(columns, item.values),
         )
-        for index, item in enumerate(payload.records, start=1)
+        for index, (columns, item) in enumerate(rows, start=1)
     ]
 
 

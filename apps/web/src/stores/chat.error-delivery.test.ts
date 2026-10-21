@@ -14,10 +14,11 @@ vi.mock("@/api/sessions", () => ({
   SessionsApiError: class extends Error {},
 }));
 
-function failureStream(code: string, message: string): string {
+function failureStream(code: string, message: string, content?: string): string {
   const events: ChatEvent[] = [
     { type: "start", request_id: "composite-1", session_id: "review", timestamp: "2026-09-11T00:00:00Z" },
     { type: "route", route: "hybrid", reason: "governed_composite", flags: {} },
+    ...(content ? [{ type: "answer_delta" as const, content }] : []),
     { type: "error", code, message },
     { type: "done", request_id: "composite-1", latency_ms: 12 },
   ];
@@ -34,6 +35,18 @@ function rejectedRouteStream(stage: "authorization" | "execution" = "authorizati
     { type: "answer_delta", content: "当前授权范围无法完成该请求。" },
     { type: "citations", items: [] },
     { type: "done", request_id: "composite-1", latency_ms: 12 },
+  ];
+  return events.map((event) => `event: ${event.type}\ndata: ${JSON.stringify(event)}\n\n`).join("");
+}
+
+function cancelledStream(): string {
+  const events: ChatEvent[] = [
+    { type: "start", request_id: "cancel-1", session_id: "review", timestamp: "2026-10-15T00:00:00Z" },
+    { type: "route", route: "clarify", reason: "CANCELLED_BY_USER", terminal_stage: "routing",
+      flags: { route_plan_disposition: "reject", reason_codes: ["CANCELLED_BY_USER"] } },
+    { type: "answer_delta", content: "本次任务已取消。" },
+    { type: "citations", items: [] },
+    { type: "done", request_id: "cancel-1", latency_ms: 12 },
   ];
   return events.map((event) => `event: ${event.type}\ndata: ${JSON.stringify(event)}\n\n`).join("");
 }
@@ -97,6 +110,18 @@ describe("safe failure delivery across chat consumers", () => {
     expect(result.diagnostics.error_code).toBe("governed_database_access_denied");
   });
 
+  it("keeps received answer text and its limitations when a later transport error arrives", async () => {
+    const text = "已核验的部分内容。【1】\n\n限制：资料尚未覆盖全部问题。";
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(
+      failureStream("stream_interrupted", "连接已中断。", text),
+      { headers: { "content-type": "text/event-stream" } },
+    )));
+    const result = await runBusinessTurn({ message: "问题", sessionId: "review", history: [] });
+    expect(result.status).toBe("failed");
+    expect(result.text).toBe(text);
+    expect(result.diagnostics.error_code).toBe("stream_interrupted");
+  });
+
   it.each(["查询订单 RD3601803140042 并解释相关规则", "查询销售记录并解释相关规则"])(
     "preserves the server's authorization rejection without ErrorEvent for %s", async (message) => {
       vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(rejectedRouteStream(),
@@ -124,6 +149,29 @@ describe("safe failure delivery across chat consumers", () => {
     for (const event of [...parser.feed(rejectedRouteStream()), ...parser.finish()]) store.applyEvent(event);
     expect(store.messages[1]).toMatchObject({ content: "当前授权范围无法完成该请求。", status: "error" });
     expect(store.trace.error).toBe("");
+  });
+
+  it("completes an explicit cancellation in both consumers without a failure or no-data status", async () => {
+    const store = useChatStore();
+    store.beginTurn("review", "取消订单 RD3601803140042 的查询", { persist: false });
+    const parser = new SseParser();
+    for (const event of [...parser.feed(cancelledStream()), ...parser.finish()]) store.applyEvent(event);
+    expect(store.messages[1]).toMatchObject({ content: "本次任务已取消。", status: "complete" });
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(cancelledStream(),
+      { headers: { "content-type": "text/event-stream" } })));
+    const result = await runBusinessTurn({ message: "取消订单 RD3601803140042 的查询", sessionId: "review", history: [] });
+    expect(result.status).toBe("success");
+    expect(result.diagnostics.error_code).toBeNull();
+    expect(result.citations).toEqual([]);
+  });
+
+  it("keeps a real error after a cancellation route as failure", () => {
+    const store = useChatStore();
+    store.beginTurn("review", "取消", { persist: false });
+    store.applyEvent({ type: "route", route: "clarify", reason: "CANCELLED_BY_USER", flags: { route_plan_disposition: "reject" } });
+    store.applyEvent({ type: "error", code: "server_memory_write_failed", message: "会话保存失败。" });
+    store.applyEvent({ type: "done", request_id: "cancel-1", latency_ms: 12 });
+    expect(store.messages[1].status).toBe("error");
   });
 
   it("restores the server-persisted refusal text without turning it into a successful answer", async () => {

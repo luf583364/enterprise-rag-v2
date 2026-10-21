@@ -252,14 +252,14 @@ function kbHealthTone(status: KbHealthStatus): "success" | "info" | "warning" | 
   gap: 12px;
   margin-bottom: 10px;
   color: var(--console-text-primary);
-  font-size: 13px;
-  font-weight: 720;
+  font-size: var(--text-label);
+  font-weight: var(--weight-semibold);
 }
 
 .overview-summary-head small {
   color: var(--console-text-muted);
-  font-size: 12px;
-  font-weight: 500;
+  font-size: var(--text-caption);
+  font-weight: var(--weight-medium);
 }
 
 .kpis {
@@ -306,7 +306,7 @@ function kbHealthTone(status: KbHealthStatus): "success" | "info" | "warning" | 
   color: var(--console-text-primary);
   font-family: var(--font-display);
   font-size: clamp(26px, 2.2vw, 34px);
-  font-weight: 650;
+  font-weight: var(--weight-semibold);
 }
 .overview-analytics :deep(.chart-head h3) {
   font-family: var(--font-display);
@@ -341,13 +341,13 @@ function kbHealthTone(status: KbHealthStatus): "success" | "info" | "warning" | 
   min-width: 560px;
   border-collapse: collapse;
   text-align: left;
-  font-size: 12px;
+  font-size: var(--text-caption);
 }
 .anomaly-table th {
   padding: 12px 14px;
   background: var(--c-surface-2);
   color: var(--console-text-secondary);
-  font-weight: 650;
+  font-weight: var(--weight-semibold);
 }
 .anomaly-table td {
   padding: 13px 14px;
@@ -386,13 +386,13 @@ function kbHealthTone(status: KbHealthStatus): "success" | "info" | "warning" | 
   margin: 0;
   font-family: var(--font-display);
   font-size: 20px;
-  font-weight: 600;
+  font-weight: var(--weight-semibold);
   color: var(--console-text-primary);
 }
 .panel-head a {
   color: var(--console-primary-ink);
-  font-size: 12px;
-  font-weight: 600;
+  font-size: var(--text-caption);
+  font-weight: var(--weight-semibold);
   text-decoration: none;
   white-space: nowrap;
 }
@@ -408,7 +408,7 @@ function kbHealthTone(status: KbHealthStatus): "success" | "info" | "warning" | 
   background: var(--console-card-bg);
   color: var(--console-text-secondary);
   padding: 32px;
-  font-size: 13px;
+  font-size: var(--text-label);
 }
 .state-panel.danger {
   border-color: var(--console-danger-soft);
@@ -421,7 +421,7 @@ function kbHealthTone(status: KbHealthStatus): "success" | "info" | "warning" | 
   background: var(--console-card-bg);
   color: var(--console-text-secondary);
   padding: 0 10px;
-  font-size: 12px;
+  font-size: var(--text-caption);
 }
 .ghost:hover {
   background: var(--console-primary-soft);
@@ -452,8 +452,8 @@ function kbHealthTone(status: KbHealthStatus): "success" | "info" | "warning" | 
   min-width: 0;
   overflow: hidden;
   color: var(--console-text-primary);
-  font-size: 12px;
-  font-weight: 600;
+  font-size: var(--text-caption);
+  font-weight: var(--weight-semibold);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -466,15 +466,15 @@ function kbHealthTone(status: KbHealthStatus): "success" | "info" | "warning" | 
   background: var(--console-primary-soft);
   color: var(--console-primary-ink);
   padding: 0 8px;
-  font-size: 11px;
-  font-weight: 600;
+  font-size: var(--text-caption);
+  font-weight: var(--weight-semibold);
 }
 .mini-list p {
   display: -webkit-box;
   margin: 6px 0 0;
   overflow: hidden;
   color: var(--console-text-secondary);
-  font-size: 12px;
+  font-size: var(--text-caption);
   line-height: 1.45;
   overflow-wrap: anywhere;
   -webkit-box-orient: vertical;
@@ -484,7 +484,7 @@ function kbHealthTone(status: KbHealthStatus): "success" | "info" | "warning" | 
   display: block;
   margin-top: 4px;
   color: var(--console-text-muted);
-  font-size: 11px;
+  font-size: var(--text-caption);
 }
 .kb-list .mini-row {
   gap: 10px;
@@ -492,7 +492,7 @@ function kbHealthTone(status: KbHealthStatus): "success" | "info" | "warning" | 
 .muted {
   margin: 0;
   color: var(--console-text-secondary);
-  font-size: 13px;
+  font-size: var(--text-label);
   line-height: 1.7;
 }
 @container (max-width: 1040px) {

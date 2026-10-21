@@ -101,6 +101,9 @@ def test_v2_prompt_preserves_existing_general_and_business_classification_bounda
     assert "只有 analytical_delivery 可以携带 intent_subtypes" in prompt
     assert "普通聊天也必须保留完整 Goal" in prompt
     assert "混合不同独立目的" in prompt
+    assert "output_intent、document_answer_purpose" in prompt
+    assert '"document_answer_purpose":null' in prompt
+    assert "document_answer_purpose" not in build_understanding_prompt("普通问题", [])
 
 
 def test_v2_invariant_failure_reports_fixed_code_without_raw_values(caplog):

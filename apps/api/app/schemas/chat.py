@@ -48,6 +48,7 @@ class ChatRequest(BaseModel):
     # for request_id/trace_id and binds this value to the owned session.
     client_correlation_id: str | None = Field(default=None, min_length=1, max_length=64)
     execution_progress_version: Literal["execution-task-progress.v2"] | None = None
+    report_delivery_progress_version: Literal["report-delivery-progress.v1"] | None = None
     expected_session_revision: int | None = Field(default=None, ge=0)
     clarification_resume: PendingRouteResume | None = None
 
@@ -71,6 +72,11 @@ class ChatRequest(BaseModel):
 
     @model_validator(mode="after")
     def _validate_resource_scope(self) -> "ChatRequest":
+        if (
+            self.report_delivery_progress_version is not None
+            and self.execution_progress_version is None
+        ):
+            raise ValueError("report delivery progress requires execution-task-progress.v2")
         normalized_ids = [item.strip() for item in self.resource_ids]
         normalized_attachments = [item.strip() for item in self.attachment_refs]
         if any(not item for item in normalized_ids) or len(normalized_ids) != len(

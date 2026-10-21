@@ -16,13 +16,10 @@ const DEFAULT_INTERVAL_MS = 20;
 
 /** Client-side reveal pacing for SSE answer_delta chunks.
  *
- * The backend computes the full answer before it ever starts sending, so
- * chunks land in a few network-speed bursts rather than a steady trickle
- * (see chat_service._stream_text). This smooths that bursty delivery into a
- * steady per-tick character reveal so the UI reads as real-time typing
- * regardless of how the chunks actually arrived. `finish()` must be called on
- * every stream exit (done/error/abort) or the tail of the answer stays
- * buffered and never renders. */
+ * SSE frames may arrive in network-speed bursts. This reveals their text at
+ * a steady pace; the queue keeps ticking after transport completion. Use
+ * drain() to await that tail, finish() to show it immediately, or cancel()
+ * when its owner is replaced or disposed. */
 export function createTypewriter(
   onReveal: (text: string) => void,
   options: TypewriterOptions = {},
@@ -52,8 +49,11 @@ export function createTypewriter(
       stopTimer();
       return;
     }
-    const next = queue.slice(0, charsPerTick);
-    queue = queue.slice(charsPerTick);
+    // Never reveal half of a UTF-16 surrogate pair (for example an emoji).
+    const last = queue.charCodeAt(charsPerTick - 1);
+    const end = last >= 0xd800 && last <= 0xdbff ? charsPerTick + 1 : charsPerTick;
+    const next = queue.slice(0, end);
+    queue = queue.slice(end);
     onReveal(next);
     if (!queue) {
       stopTimer();

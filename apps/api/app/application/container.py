@@ -192,6 +192,34 @@ def validate_query_routing_runtime_dependencies(
 ) -> None:
     """Fail before provider construction when a QR rollout combination is unsafe."""
 
+    if flags.pending_task_recovery_v1:
+        required = (
+            "query_envelope_v1",
+            "server_session_memory",
+            "pending_route_state",
+            "goal_routing_v1",
+            "multi_goal_route_entry_v1",
+            "route_plan_v1",
+        )
+        if persistence_backend != "sqlite" or not all(getattr(flags, name) for name in required):
+            raise RuntimeError(
+                "pending task recovery requires SQLite and owned query/route/pending services"
+            )
+    if flags.semantic_task_context_v1:
+        required = {
+            "goal_routing_v1": flags.goal_routing_v1,
+            "query_understanding_brain_v1": flags.query_understanding_brain_v1,
+            "multi_goal_route_entry_v1": flags.multi_goal_route_entry_v1,
+            "pending_route_state": flags.pending_route_state,
+            "authorized_scope_grant": flags.authorized_scope_grant,
+            "route_plan_v1": flags.route_plan_v1,
+        }
+        missing = sorted(name for name, enabled in required.items() if not enabled)
+        if persistence_backend != "sqlite":
+            missing.append("sqlite_persistence")
+        if missing:
+            raise RuntimeError("semantic task context missing dependencies: " + ",".join(missing))
+
     if flags.chat_attachments_v1:
         attachment_requirements = {
             "chat_api": flags.chat_api,
@@ -988,6 +1016,23 @@ class Container:
             agent_run_registry_path = Path(__file__).resolve().parents[2] / agent_run_registry_path
         self.agent_run_registry = AgentRunRegistry.from_yaml(agent_run_registry_path)
         self.query_catalog = build_query_catalog(app_config)
+        from app.application.runtime_snapshot_provider import runtime_data_profile_version
+        from app.domain.db.order_range_catalog import with_order_range_catalog
+        from app.domain.db.order_range_query import ORDER_RANGE_QUERY_ID
+
+        self.query_catalog = with_order_range_catalog(
+            self.query_catalog,
+            source_profile=str(app_config.analytics.get("source_profile") or ""),
+            enabled=(
+                settings.flags.governed_order_range_lookup_v1
+                and settings.flags.multi_goal_order_lookup_v1
+                and settings.flags.record_range_lookup_v1
+                and settings.flags.enterprise_resource_authorization_v1
+            ),
+        )
+        order_range_enabled = any(
+            item.id == ORDER_RANGE_QUERY_ID for item in self.query_catalog.all()
+        )
         self.database_authorization_sources = ()
         record_query_source_bindings = None
         if settings.flags.enterprise_resource_authorization_v1:
@@ -1070,8 +1115,10 @@ class Container:
         self.governed_standard_reports_v1_enabled = bool(
             settings.flags.governed_standard_reports_v1
         )
+        self.sales_report_interaction_v1_enabled = settings.flags.sales_report_interaction_v1
         self.historical_analysis_store = None
         self.historical_analysis_access_service = None
+        self.historical_analysis_scope_revalidator = None
         self.historical_analysis_routing_authorizer = None
         self.historical_analysis_recorder = None
         self.historical_analysis_report_artifact_scope_revalidator = None
@@ -1099,6 +1146,7 @@ class Container:
                 capabilities=EffectiveCapabilityService(historical_identities),
                 registry_provider=self.scope_registry_provider,
             )
+            self.historical_analysis_scope_revalidator = historical_revalidator
             self.historical_analysis_store = SqliteHistoricalAnalysisStore(report_sessions)
             self.historical_analysis_access_service = HistoricalAnalysisAccessService(
                 organization_id=settings.canonical_organization_id,
@@ -1270,6 +1318,7 @@ class Container:
             goal_routing_enabled=settings.flags.goal_routing_v1,
             authorized_scope_enabled=settings.flags.authorized_scope_grant,
             multi_goal_route_entry_enabled=settings.flags.multi_goal_route_entry_v1,
+            goal_execution_feedback_enabled=settings.flags.goal_execution_feedback_v1,
             document_catalog_goal_enabled=settings.flags.kb_document_catalog_goal_v1,
             document_full_text_goal_enabled=settings.flags.kb_document_full_text_goal_v1,
             legacy_hybrid_enabled=not settings.flags.enterprise_resource_authorization_v1,
@@ -1278,10 +1327,12 @@ class Container:
                 settings.flags.automatic_record_source_binding_v1
             ),
             record_range_lookup_enabled=settings.flags.record_range_lookup_v1,
+            semantic_task_context_enabled=settings.flags.semantic_task_context_v1,
             registered_record_query_types=frozenset(
                 item.query_type for item in self.query_catalog.all()
             ),
             record_query_source_bindings=record_query_source_bindings,
+            governed_order_range_lookup_enabled=order_range_enabled,
             compact_date_range_enabled=settings.flags.compact_date_range_v1,
             relative_time_enabled=settings.flags.relative_time_v1,
             clock=lambda: datetime.now(UTC),
@@ -1297,6 +1348,7 @@ class Container:
                 settings.flags.chat_attachment_targeted_retrieval_v1
             ),
             governed_standard_reports_v1_enabled=(settings.flags.governed_standard_reports_v1),
+            sales_report_interaction_v1_enabled=settings.flags.sales_report_interaction_v1,
             governed_logistics_reports_v1_enabled=(settings.flags.governed_logistics_reports_v1),
             temporary_attachment_scope_resolver=self.temporary_attachment_scope_resolver,
             historical_analysis_authorizer=self.historical_analysis_routing_authorizer,
@@ -1416,7 +1468,9 @@ class Container:
                     knowledge_record_enabled=settings.flags.governed_knowledge_record_composite_v1,
                     multi_goal_order_lookup_enabled=settings.flags.multi_goal_order_lookup_v1,
                     record_range_lookup_enabled=settings.flags.record_range_lookup_v1,
+                    governed_order_range_lookup_enabled=order_range_enabled,
                     document_full_text_goal_enabled=settings.flags.kb_document_full_text_goal_v1,
+                    document_synthesis_enabled=settings.flags.goal_document_synthesis_v1,
                 )
         self.question_decomposer = build_question_decomposer(settings, app_config)
         self.query_rewriter = build_query_rewriter(settings, app_config)
@@ -1454,9 +1508,14 @@ class Container:
             ),
         )
         self.sql_executor = build_sql_executor(
-            settings, app_config, secret_provider=self.secret_provider
+            settings,
+            app_config,
+            secret_provider=self.secret_provider,
+            query_catalog=self.query_catalog,
         )
         self.governed_analytics_chat_primary = None
+        self.governed_analytics_tool = None
+        self.governed_analytics_closure = None
         if settings.flags.sales_logistics_analytics_v1:
             from app.application.analytics_data_profile_registry import (
                 FileSystemAnalyticsDataProfileRegistry,
@@ -1532,7 +1591,9 @@ class Container:
                 executor=self.sql_executor,
                 runtime_closure_provider=closure_provider,
             )
+            self.governed_analytics_closure = closure_provider
             lf_orchestration = CurrentOrchestrationRuntime(PlanExecutor([], tools_v2=[lf_tool]))
+            self.governed_analytics_tool = lf_tool
             lf_artifacts = RequestScopedArtifactResolver(governed_analytics_artifact_codecs())
             analysis_coordinator = GovernedSalesAnalysisCoordinator(
                 strategy=StructuralAnalysisStrategy(),
@@ -1553,6 +1614,9 @@ class Container:
                     requested_at=state.updated_at,
                 )
 
+            from app.application.analytics_explanation import AnalyticsExplanationService
+            from app.infrastructure.llm.model_runtime_scope import PurposeModelProxy
+
             current_lf_runtime = CurrentFiveLayerRuntime(
                 nodes=(),
                 artifacts=lf_artifacts,
@@ -1563,10 +1627,23 @@ class Container:
                             max_claims=24,
                             max_comparison_cells=128,
                             max_output_tokens=2_048,
-                            max_duration_ms=5_000,
+                            max_duration_ms=40_000
+                            if settings.flags.analytics_explanation_v1
+                            else 5_000,
                         )
                     ),
-                    GovernedAnalyticsAnalysisNodeV4(coordinator=analysis_coordinator),
+                    GovernedAnalyticsAnalysisNodeV4(
+                        coordinator=analysis_coordinator,
+                        monthly_summary_enabled=settings.flags.sales_bi_summary_v1,
+                        explanation_service=(
+                            AnalyticsExplanationService(
+                                PurposeModelProxy("answer"),
+                                summary_egress_enabled=settings.flags.analytics_summary_egress_v1,
+                            )
+                            if settings.flags.analytics_explanation_v1
+                            else None
+                        ),
+                    ),
                     GovernedAnalyticsDeliveryNodeV4(
                         coordinator=GovernedSalesDeliveryCoordinator(),
                         delivery_request_factory=_chat_delivery_request,
@@ -1710,6 +1787,8 @@ class Container:
                     snapshots=self.authorized_knowledge_base_snapshot_service,
                     registry=self.scope_registry_provider,
                     record_range_lookup_enabled=settings.flags.record_range_lookup_v1,
+                    adaptive_recovery_enabled=settings.flags.goal_execution_adaptive_recovery_v1,
+                    result_binding_enabled=settings.flags.goal_result_binding_v1,
                 ),
             )
             if settings.flags.multi_goal_order_lookup_v1:
@@ -1722,6 +1801,11 @@ class Container:
                     database_access_factory,
                     registry=self.scope_registry_provider,
                     databases=app_config.databases,
+                    range_profile_version=(
+                        runtime_data_profile_version(dict(app_config.analytics))
+                        if order_range_enabled
+                        else None
+                    ),
                 )
                 goal_tools += (
                     GoalBusinessLookupTool(
@@ -1730,6 +1814,16 @@ class Container:
                         query_slots=database_query_slots,
                     ),
                 )
+                if order_range_enabled:
+                    from app.application.goal_business_lookup_tool import GoalOrderRangeLookupTool
+
+                    goal_tools += (
+                        GoalOrderRangeLookupTool(
+                            self.db_service,
+                            access_factory=self.goal_database_query_access_factory,
+                            query_slots=database_query_slots,
+                        ),
+                    )
             if settings.flags.kb_document_catalog_goal_v1:
                 goal_tools += (
                     GoalKnowledgeCatalogTool(
@@ -1752,11 +1846,23 @@ class Container:
                     or self.file_store is None
                 ):
                     raise RuntimeError("KB revision full-text prerequisites unavailable")
+                binary_parser = None
+                if settings.flags.kb_document_binary_full_text_v1:
+                    from app.domain.ingestion.parsers.advanced import AdvancedPdfParser
+                    from app.domain.ingestion.parsers.full_revision import (
+                        FullRevisionDocumentParser,
+                    )
+                    from app.infrastructure.ocr.pymupdf_extractor import PymupdfTableExtractor
+
+                    binary_parser = FullRevisionDocumentParser(
+                        pdf_parser=AdvancedPdfParser(table_extractor=PymupdfTableExtractor())
+                    ).parse
                 self.knowledge_revision_full_text_reader = KnowledgeRevisionFullTextReader(
                     versions=self.knowledge_base_version_store,
                     blobs=self.file_store,
                     snapshots=self.authorized_knowledge_base_snapshot_service,
                     access_tool=knowledge_execution_tool,
+                    binary_parser=binary_parser,
                 )
                 goal_tools += (
                     GoalKnowledgeFullTextTool(
@@ -1770,6 +1876,9 @@ class Container:
             execution_tools,
             goal_tools=goal_tools,
             goal_execution_enabled=settings.flags.multi_goal_execution_v1,
+            goal_feedback_enabled=settings.flags.goal_execution_feedback_v1,
+            goal_adaptive_recovery_enabled=settings.flags.goal_execution_adaptive_recovery_v1,
+            goal_result_binding_enabled=settings.flags.goal_result_binding_v1,
         )
         self.goal_orchestration_runtime = None
         if settings.flags.multi_goal_execution_v1:
@@ -2369,6 +2478,7 @@ class Container:
                 governed_logistics_reports_v1_enabled=(
                     settings.flags.governed_logistics_reports_v1
                 ),
+                sales_report_interaction_v1_enabled=settings.flags.sales_report_interaction_v1,
                 historical_analysis_recorder=self.historical_analysis_recorder,
             )
             self.governed_analytics_chat_primary.attach_standard_report_coordinator(
@@ -2777,6 +2887,10 @@ class Container:
                 document_topic_review_enabled=settings.flags.kb_document_topics_v1,
                 id_factory=lambda: uuid4().hex,
             )
+
+        from app.application.data_platform_runtime import configure_data_platform
+
+        configure_data_platform(self, settings, app_config)
 
     def document_available(self, kb_id: str, document_id: str) -> bool:
         """Apply one live document-state predicate to every retrieval backend."""

@@ -62,7 +62,7 @@ describe("Unified dialogue entry boundaries", () => {
     expect(source).toContain('auth.hasCapability("business.analytics.execute")');
     expect(source).toContain('auth.hasCapability("knowledge.query.execute")');
     expect(source).toContain("auth.user?.primary_department?.display_name");
-    expect(source).toContain(":placeholder=\"dialogueGuide.placeholder\"");
+    expect(source).toContain(":placeholder=\"hasMessages ? dialogueGuide.placeholder");
     expect(source).not.toContain("支持订单精确查询、销售描述性分析与普通对话");
   });
 

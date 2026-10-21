@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, reactive, ref, watch } from "vue";
+import { computed, nextTick, onMounted, reactive, ref, watch } from "vue";
 import { Check, Plus, ShieldCheck, UserPlus, X } from "@lucide/vue";
 import { useRoute } from "vue-router";
 
@@ -25,7 +25,8 @@ import type {
 import type { CapabilityKey, UserDirectoryItem } from "@/types/identity";
 
 type DetailTab = "overview" | "capabilities" | "members";
-type RoleActionId = "edit" | "activate" | "deactivate" | "set_capabilities";
+type LifecycleOperation = "archive" | "restore" | "delete";
+type RoleActionId = "edit" | "activate" | "deactivate" | "set_capabilities" | LifecycleOperation;
 
 const auth = useAuthStore();
 const route = useRoute();
@@ -43,6 +44,15 @@ const detailLoading = ref(false);
 const saving = ref(false);
 const error = ref("");
 const notice = ref("");
+const archivedView = ref(false);
+const archiveEnabled = ref(false);
+const lifecycleTarget = ref<RoleDetail | null>(null);
+const lifecycleReasonInput = ref<HTMLInputElement | null>(null);
+const archiveViewButton = ref<HTMLButtonElement | null>(null);
+let lifecycleReturnFocus: HTMLElement | null = null;
+const lifecycle = reactive({ operation: "archive" as LifecycleOperation, reason: "", confirmKey: "" });
+const lifecycleLabel = computed(() => ({ archive: "归档角色", restore: "恢复角色", delete: "删除角色" })[lifecycle.operation]);
+let workspaceRequest = 0;
 
 const editorOpen = ref(false);
 const editorMode = ref<"create" | "edit">("create");
@@ -96,6 +106,20 @@ const canSubmitAssignment = computed(() => {
 });
 
 onMounted(loadWorkspace);
+watch(lifecycleTarget, async (role) => {
+  if (role) lifecycleReturnFocus = document.activeElement as HTMLElement | null;
+  await nextTick();
+  if (role) lifecycleReasonInput.value?.focus();
+  else if (lifecycleReturnFocus?.isConnected) lifecycleReturnFocus.focus();
+  else archiveViewButton.value?.focus();
+});
+watch(archivedView, () => {
+  selectedRoleId.value = "";
+  clearRoleDetail();
+  roles.value = [];
+  activeTab.value = "overview";
+  void loadWorkspace();
+});
 watch(selectedRoleId, (roleId) => {
   if (roleId) void loadRole(roleId);
 });
@@ -106,12 +130,16 @@ async function loadWorkspace(): Promise<void> {
     return;
   }
   loading.value = true;
+  const request = ++workspaceRequest;
+  const archived = archivedView.value;
   error.value = "";
   try {
     const [roleResponse, capabilityItems] = await Promise.all([
-      authorizationApi.listRoles(),
+      authorizationApi.listRoles(archived),
       authorizationApi.listCapabilities(),
     ]);
+    if (request !== workspaceRequest) return;
+    archiveEnabled.value = roleResponse.archive_enabled === true;
     const roleItems = roleResponse.items;
     roles.value = roleItems;
     catalog.value = capabilityItems;
@@ -122,9 +150,9 @@ async function loadWorkspace(): Promise<void> {
     else selectedRoleId.value = nextId;
     if (!nextId) clearRoleDetail();
   } catch (caught) {
-    error.value = messageFor(caught);
+    if (request === workspaceRequest) error.value = messageFor(caught);
   } finally {
-    loading.value = false;
+    if (request === workspaceRequest) loading.value = false;
   }
 }
 
@@ -189,6 +217,7 @@ async function submitRoleEditor(): Promise<void> {
       });
       editorOpen.value = false;
       selectedRoleId.value = created.id;
+      if (archivedView.value) archivedView.value = false;
       notice.value = "自定义角色已创建。";
     });
     return;
@@ -225,6 +254,10 @@ async function saveCapabilities(): Promise<void> {
 }
 
 function roleMenuItems(role: RoleDetail): ActionMenuItem[] {
+  if (role.archived_at) return [
+    { id: "restore", label: "恢复角色", disabled: !isActionAllowed(role, "restore"), reason: actionReason(role, "restore") },
+    { id: "delete", label: "删除角色", danger: true, disabled: !isActionAllowed(role, "delete"), reason: actionReason(role, "delete") },
+  ];
   const statusAction: RoleActionId = role.status === "ACTIVE" ? "deactivate" : "activate";
   return [
     { id: "edit", label: "编辑角色", disabled: !isActionAllowed(role, "edit"), reason: actionReason(role, "edit") },
@@ -235,12 +268,47 @@ function roleMenuItems(role: RoleDetail): ActionMenuItem[] {
       reason: actionReason(role, statusAction),
       danger: statusAction === "deactivate",
     },
+    ...(archiveEnabled.value ? [{ id: "archive", label: "归档角色", disabled: !isActionAllowed(role, "archive"), reason: actionReason(role, "archive") }] : []),
   ];
 }
 
 function handleRoleMenu(id: string): void {
   if (id === "edit") openEditRole();
   else if (id === "activate" || id === "deactivate") void prepareStatusChange(id);
+  else if (id === "archive" || id === "restore" || id === "delete") {
+    const role = selectedRole.value;
+    if (!role || !isActionAllowed(role, id)) return;
+    error.value = "";
+    lifecycle.operation = id;
+    lifecycle.reason = "";
+    lifecycle.confirmKey = "";
+    lifecycleTarget.value = role;
+  }
+}
+
+async function submitLifecycle(): Promise<void> {
+  const role = lifecycleTarget.value;
+  if (!role || saving.value || lifecycle.reason.trim().length < 3) return;
+  if (lifecycle.operation === "delete" && lifecycle.confirmKey !== role.key) return;
+  const payload = { expected_version: role.version, reason: lifecycle.reason.trim() };
+  await runMutation(async () => {
+    if (lifecycle.operation === "archive") await authorizationApi.archiveRole(role.id, payload);
+    else if (lifecycle.operation === "restore") await authorizationApi.restoreRole(role.id, payload);
+    else await authorizationApi.deleteRole(role.id, { ...payload, confirm_key: lifecycle.confirmKey });
+    notice.value = lifecycle.operation === "restore" ? "角色已恢复为停用状态，请按需手动启用。" : lifecycle.operation === "archive" ? "角色已归档，可在归档列表中查看。" : "角色已删除，历史审计保留。";
+    lifecycleTarget.value = null;
+    selectedRoleId.value = "";
+    clearRoleDetail();
+  });
+}
+
+function keepLifecycleFocus(event: KeyboardEvent): void {
+  const controls = (event.currentTarget as HTMLElement).querySelectorAll<HTMLElement>("button:not(:disabled), input:not(:disabled)");
+  const edge = controls[event.shiftKey ? 0 : controls.length - 1];
+  if (edge && document.activeElement === edge) {
+    event.preventDefault();
+    controls[event.shiftKey ? controls.length - 1 : 0]?.focus();
+  }
 }
 
 async function prepareStatusChange(operation: "activate" | "deactivate"): Promise<void> {
@@ -389,10 +457,11 @@ async function runMutation(operation: () => Promise<void>): Promise<void> {
     }
     await loadWorkspace();
   } catch (caught) {
-    error.value = messageFor(caught);
+    const message = messageFor(caught);
     if (caught instanceof AuthorizationApiError && caught.status === 409) {
       await loadWorkspace();
     }
+    error.value = message;
   } finally {
     saving.value = false;
   }
@@ -401,6 +470,7 @@ async function runMutation(operation: () => Promise<void>): Promise<void> {
 function isActionAllowed(role: RoleDetail, action: RoleActionId): boolean {
   const serverDecision = role.actions?.[action];
   if (serverDecision) return serverDecision.allowed;
+  if (action === "archive" || action === "restore" || action === "delete" || role.archived_at) return false;
   if (action === "activate") return role.type === "CUSTOM" && role.status === "DISABLED";
   if (action === "deactivate") return role.type === "CUSTOM" && role.status === "ACTIVE";
   return role.type === "CUSTOM" && !role.protected;
@@ -445,9 +515,11 @@ function displayCapabilityList(keys: readonly CapabilityKey[]): string {
     >
       <template #actions>
         <ConsoleRefreshButton :loading="loading" @refresh="loadWorkspace" />
+        <button v-if="archiveEnabled" ref="archiveViewButton" class="ghost" type="button" :aria-pressed="archivedView" @click="archivedView = !archivedView">{{ archivedView ? "返回角色列表" : "归档角色" }}</button>
         <button v-if="canManageRoles" class="primary" type="button" @click="openCreateRole"><Plus :size="15" />创建自定义角色</button>
       </template>
     </ConsolePageHeader>
+    <p v-if="archivedView" class="archive-hint">归档角色不参与授权。恢复后保持停用；删除前须在成员页撤销全部角色分配。</p>
 
     <p v-if="notice" class="notice"><Check :size="14" />{{ notice }}<button type="button" @click="notice = ''"><X :size="13" /></button></p>
     <p v-if="error" class="error" role="alert">{{ error }}<button type="button" @click="error = ''"><X :size="13" /></button></p>
@@ -466,7 +538,7 @@ function displayCapabilityList(keys: readonly CapabilityKey[]): string {
           <span class="role-mark"><ShieldCheck :size="16" /></span>
           <span><b :title="role.name">{{ role.name }}</b><small :title="`${role.key} · ${role.member_count} 个成员`">{{ role.key }} · {{ role.member_count }} 个成员</small></span>
           <StatusBadge :tone="role.status === 'ACTIVE' ? 'success' : 'neutral'">
-            {{ role.type === "BUILTIN" ? "内置" : role.status === "ACTIVE" ? "自定义" : "已停用" }}
+            {{ role.archived_at ? "已归档" : role.type === "BUILTIN" ? "内置" : role.status === "ACTIVE" ? "自定义" : "已停用" }}
           </StatusBadge>
         </button>
         <p v-if="!visibleRoles.length" class="empty">没有匹配的角色。</p>
@@ -516,7 +588,7 @@ function displayCapabilityList(keys: readonly CapabilityKey[]): string {
             </div>
             <div class="overview-item">
               <dt>角色状态</dt>
-              <dd><span class="overview-tag status">{{ selectedRole.status === "ACTIVE" ? "已启用" : "已停用" }}</span></dd>
+              <dd><span class="overview-tag status">{{ selectedRole.archived_at ? "已归档" : selectedRole.status === "ACTIVE" ? "已启用" : "已停用" }}</span></dd>
             </div>
           </dl>
         </section>
@@ -527,7 +599,7 @@ function displayCapabilityList(keys: readonly CapabilityKey[]): string {
         </section>
 
         <section v-else class="members-panel">
-          <header><div><h3>角色成员 <StatusBadge>{{ members.length }}</StatusBadge></h3><p>有效期和账号状态由后端计算，不在浏览器推断授权。</p></div><button v-if="canAssignRoles" class="primary" type="button" @click="openAssignment"><UserPlus :size="15" />分配成员</button></header>
+          <header><div><h3>角色成员 <StatusBadge>{{ members.length }}</StatusBadge></h3><p>有效期和账号状态由后端计算，不在浏览器推断授权。</p></div><button v-if="canAssignRoles && !selectedRole.archived_at" class="primary" type="button" @click="openAssignment"><UserPlus :size="15" />分配成员</button></header>
           <p v-if="!members.length" class="member-empty" role="status">此角色暂无成员。</p>
           <div v-else class="member-table-scroll" tabindex="0" role="region" aria-label="角色成员列表">
             <table class="member-table">
@@ -548,6 +620,20 @@ function displayCapabilityList(keys: readonly CapabilityKey[]): string {
       </main>
       <main v-else class="role-detail panel empty">{{ loading ? "正在加载角色…" : "尚未创建角色。" }}</main>
     </div>
+
+    <Teleport to="body">
+      <div v-if="lifecycleTarget" class="ai-console modal-backdrop" @click.self="!saving && (lifecycleTarget = null)">
+        <form class="modal compact" role="dialog" aria-modal="true" :aria-label="lifecycleLabel" @keydown.tab="keepLifecycleFocus" @keydown.esc.prevent.stop="!saving && (lifecycleTarget = null)" @submit.prevent="submitLifecycle">
+          <header><h2>{{ lifecycleLabel }}</h2><button type="button" :disabled="saving" aria-label="关闭角色操作" @click="lifecycleTarget = null"><X :size="18" /></button></header>
+          <p>{{ lifecycleTarget.name }} · {{ lifecycleTarget.key }}</p>
+          <p v-if="error" class="error" role="alert">{{ error }}</p>
+          <p>{{ lifecycle.operation === 'delete' ? '删除后不可恢复，历史审计仍会保留。请先确认没有成员分配。' : lifecycle.operation === 'restore' ? '恢复到角色列表后仍为停用状态，不会自动恢复成员权限。' : '归档后从常用列表移除，角色保持停用；原成员分配和审计保留。' }}</p>
+          <label><span>操作原因</span><input ref="lifecycleReasonInput" v-model="lifecycle.reason" required minlength="3" maxlength="256"></label>
+          <label v-if="lifecycle.operation === 'delete'"><span>输入角色 key 确认删除</span><input v-model="lifecycle.confirmKey" required autocomplete="off" :placeholder="lifecycleTarget.key"></label>
+          <footer><button class="ghost" type="button" :disabled="saving" @click="lifecycleTarget = null">取消</button><button class="primary" type="submit" :disabled="saving || lifecycle.reason.trim().length < 3 || (lifecycle.operation === 'delete' && lifecycle.confirmKey !== lifecycleTarget.key)">{{ saving ? '提交中…' : lifecycleLabel }}</button></footer>
+        </form>
+      </div>
+    </Teleport>
 
     <div v-if="editorOpen" class="modal-backdrop" @click.self="editorOpen = false">
       <form class="modal" @submit.prevent="submitRoleEditor">
@@ -586,6 +672,7 @@ function displayCapabilityList(keys: readonly CapabilityKey[]): string {
 </template>
 
 <style scoped>
+.archive-hint { margin: 0; color: var(--console-text-muted); font-size: var(--text-label); }
 .role-page { display: grid; gap: 16px; }.role-workspace { display: grid; grid-template-columns: 300px minmax(0,1fr); gap: 14px; }.panel { min-width: 0; border: 1px solid var(--console-border); border-radius: 12px; background: white; box-shadow: var(--console-card-shadow-soft); }.role-list { display: grid; align-content: start; gap: 7px; padding: 12px; }.role-list > input { height: 36px; border: 1px solid var(--console-border); border-radius: 8px; padding: 0 10px; }.role-row { display: grid; grid-template-columns: auto minmax(0,1fr) auto; align-items: center; gap: 9px; padding: 10px; border: 1px solid transparent; border-radius: 9px; background: transparent; text-align: left; }.role-row:hover,.role-row.active { border-color: var(--console-border); background: var(--console-primary-soft); }.role-row > span:nth-child(2) { display: grid; gap: 3px; min-width: 0; }.role-row b { color: var(--console-text-primary); }.role-row small { overflow: hidden; color: var(--console-text-muted); font-size: 9px; text-overflow: ellipsis; white-space: nowrap; }.role-mark { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 8px; background: white; color: var(--console-primary-ink); }.role-detail { padding: 18px; }.detail-head,.capability-panel > header,.members-panel > header { display: flex; align-items: start; justify-content: space-between; gap: 14px; }.detail-head h2 { margin: 8px 0 4px; font-family: "Songti SC",serif; }.detail-head p,.capability-panel header p,.members-panel header p { margin: 0; color: var(--console-text-muted); font-size: 11px; }.tabs { display: flex; gap: 4px; margin: 16px 0; border-bottom: 1px solid var(--console-border); }.tabs button { padding: 9px 12px; border: 0; border-bottom: 2px solid transparent; background: transparent; color: var(--console-text-secondary); font-weight: 700; }.tabs button.active { border-color: var(--console-primary); color: var(--console-primary-ink); }.overview-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }.overview-grid dl,.preview-modal dl { display: grid; grid-template-columns: 130px minmax(0,1fr); gap: 10px; margin: 0; padding: 14px; border: 1px solid var(--console-border); border-radius: 10px; }.overview-grid dt,.preview-modal dt { color: var(--console-text-muted); }.overview-grid dd,.preview-modal dd { margin: 0; color: var(--console-text-primary); font-weight: 700; overflow-wrap: anywhere; }.capability-panel,.members-panel { display: grid; gap: 14px; }.primary,.ghost { display: inline-flex; min-height: 35px; align-items: center; justify-content: center; gap: 6px; padding: 0 12px; border-radius: 8px; font-weight: 700; }.primary { border: 0; background: var(--console-primary); color: var(--c-on-brand); }.ghost { border: 1px solid var(--console-border); background: white; color: var(--console-text-secondary); }.primary:disabled,.ghost:disabled { opacity: .45; }.notice,.error { display: flex; align-items: center; gap: 8px; margin: 0; padding: 10px 12px; border-radius: 8px; }.notice { background: var(--console-success-soft); color: var(--console-success); }.error { background: var(--console-danger-soft); color: var(--console-danger); }.notice button,.error button { margin-left: auto; border: 0; background: transparent; color: currentColor; }.danger-link { border: 0; background: transparent; color: var(--console-danger); font-weight: 700; }.empty { padding: 24px; color: var(--console-text-muted); text-align: center; }.modal-backdrop { position: fixed; z-index: 70; inset: 0; display: grid; place-items: center; padding: 22px; background: rgba(25,27,24,.4); }.modal { display: grid; gap: 14px; width: min(720px,100%); max-height: calc(100vh - 44px); overflow: auto; padding: 22px; border-radius: 14px; background: white; box-shadow: 0 28px 80px rgba(23,24,22,.24); }.modal.compact { width: min(520px,100%); }.modal header { display: flex; justify-content: space-between; gap: 12px; }.modal header h2 { margin: 3px 0 0; }.modal header > button { width: 30px; height: 30px; border: 0; border-radius: 7px; }.modal label { display: grid; gap: 6px; color: var(--console-text-secondary); font-size: 11px; font-weight: 700; }.modal input,.modal textarea { border: 1px solid var(--console-border); border-radius: 8px; padding: 9px 10px; }.modal footer { display: flex; justify-content: flex-end; gap: 8px; }.eyebrow { color: var(--console-primary-ink); font-size: 10px; font-weight: 800; letter-spacing: .1em; }.date-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }.preview-allow,.preview-deny { padding: 10px; border-radius: 8px; }.preview-allow { background: var(--console-success-soft); color: var(--console-success); }.preview-deny { background: var(--console-danger-soft); color: var(--console-danger); }.preview-modal ul { margin: 0; padding-left: 20px; color: var(--console-danger); }@media(max-width:980px){.role-workspace{grid-template-columns:1fr}.role-list{max-height:320px;overflow:auto}.overview-grid{grid-template-columns:1fr}}
 .member-empty {
   display: grid;

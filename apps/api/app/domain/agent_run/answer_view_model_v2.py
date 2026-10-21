@@ -14,7 +14,14 @@ from datetime import datetime
 from decimal import ROUND_HALF_UP, Decimal
 from typing import Annotated, Literal, TypeAlias
 
-from pydantic import Field, StrictBool, StrictInt, field_validator, model_validator
+from pydantic import (
+    Field,
+    StrictBool,
+    StrictInt,
+    field_validator,
+    model_serializer,
+    model_validator,
+)
 
 from app.domain.agent_run.analysis_output import AnalysisLimitationV1, DataValueType
 from app.domain.agent_run.analysis_output_v2 import (
@@ -232,6 +239,14 @@ class _AnswerViewModelPayloadV2(ContractModel):
     reason_codes: tuple[NonEmptyStr, ...] = Field(min_length=1, max_length=64)
     created_at: datetime
 
+    @model_serializer(mode="wrap")
+    def _serialize_pre_summary_shape(self, handler):
+        payload = handler(self)
+        # Preserve old frozen payloads while retaining current explicit-null hashes.
+        if self.report_summary is None and "report_summary" not in self.model_fields_set:
+            payload.pop("report_summary", None)
+        return payload
+
     @field_validator("data_as_of", "created_at")
     @classmethod
     def _timestamps_are_aware(cls, value: datetime | None) -> datetime | None:
@@ -430,6 +445,9 @@ def _validate_blocks_against_plan(
         | {item.message for item in analysis_output.limitations}
         | set(_CONTROLLED_NARRATIVE_TEMPLATES)
     )
+    from app.domain.agent_run.analytics_explanation import output_narrative
+
+    monthly_narrative = output_narrative(analysis_output)
     for block, section in zip(blocks, plan.sections, strict=True):
         if (
             block.block_id != section.section_id
@@ -443,7 +461,24 @@ def _validate_blocks_against_plan(
         if not set(block.citation_ids) <= set(plan.citation_ids):
             raise ValueError("Answer View block selects Citation outside Delivery plan")
         if isinstance(block, SummaryBlockV1):
-            _validate_narrative(block.body, approved_narrative)
+            if monthly_narrative is not None and block.body == monthly_narrative:
+                expected_calculations = tuple(item.calculation_id for item in snapshot.calculations)
+                expected_evidence = tuple(
+                    dict.fromkeys(
+                        key for item in snapshot.calculations for key in item.input_evidence_ids
+                    )
+                )
+                if (
+                    block.binding.calculation_ids != expected_calculations
+                    or block.binding.evidence_ids != expected_evidence
+                    or block.citation_ids
+                    != _citation_ids_for_evidence(expected_evidence, citation_by_evidence)
+                ):
+                    raise ValueError(
+                        "monthly narrative must preserve calculation and evidence bindings"
+                    )
+            else:
+                _validate_narrative(block.body, approved_narrative)
         elif isinstance(block, KeyFindingsBlockV1):
             for item in block.items:
                 _assert_subset((item.claim_id,), inventory.claim_ids, "Claim")
@@ -665,13 +700,14 @@ def _validate_chart_projection(
     )
     if block.categories not in category_candidates:
         raise ValueError("chart categories must exactly project its accessible table")
+    series_units: set[str | None] = set()
     for series in block.series:
         _assert_subset((series.data_view_id,), inventory.data_view_ids, "data view")
         _assert_subset(series.evidence_ids, inventory.evidence_ids, "Evidence")
         if series.data_view_id != table.data_view_id:
             raise ValueError("chart series must use its accessible table data view")
         view = data_views[series.data_view_id]
-        candidates: list[tuple[tuple[object, ...], tuple[str, ...]]] = []
+        candidates: list[tuple[tuple[object, ...], tuple[str, ...], str | None]] = []
         for column in view.columns:
             cells = tuple(
                 next(cell for cell in row.cells if cell.column_id == column.column_id)
@@ -690,9 +726,12 @@ def _validate_chart_projection(
                     or series.label == canonical_p0_sales_column_label_key(column.semantic_field_id)
                 )
             ):
-                candidates.append((values, evidence))
+                candidates.append((values, evidence, column.unit))
         if len(candidates) != 1:
             raise ValueError("chart series values must resolve uniquely to Verified Data View")
+        series_units.add(candidates[0][2])
+    if block.unit is not None and series_units != {block.unit}:
+        raise ValueError("chart unit must match every verified source series")
 
 
 def _citation_ids_for_evidence(

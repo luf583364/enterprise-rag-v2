@@ -12,9 +12,11 @@ from app.domain.evidence.goal_evidence_view import (
     GoalEvidenceDocumentItemV1,
 )
 from app.domain.evidence.goal_revision_full_text import (
+    GoalRevisionBlobProofV3,
     GoalRevisionEvidenceDocumentV1,
     GoalRevisionFullTextEvidenceBatchV1,
 )
+from app.domain.evidence.document_content_policy import allows_undated_full_revision
 from app.domain.query_routing.hashing import canonical_sha256
 
 
@@ -113,4 +115,16 @@ class GoalAnalysisRequestV4(GoalAnalysisRequestV3):
             or status.execution_batch_hash != full.batch_hash
         ):
             raise ValueError("Goal full-revision Analysis execution proof mismatch")
+        goals = {goal.goal_id: goal for goal in self.route_plan.goals}
+        for item in full.items:
+            if isinstance(item.revision_blob_proof, GoalRevisionBlobProofV3) and not (
+                item.goal_id in goals
+                and allows_undated_full_revision(goals[item.goal_id], enabled=True)
+                and all(
+                    entry.directive.time_scope is None
+                    for entry in self.entries
+                    if entry.goal.goal_id == item.goal_id
+                )
+            ):
+                raise ValueError("GOAL_FULLTEXT_CONTENT_PURPOSE_MISMATCH")
         return self

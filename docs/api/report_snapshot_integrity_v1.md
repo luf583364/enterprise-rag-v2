@@ -48,6 +48,15 @@ The first `report-snapshot.v3` writer embedded an authorization reference withou
 
 The historical model is read-only. New writes always use the current V3 model. Unknown or near-match shapes are not routed through the historical validator.
 
+Historical nested `answer-view-model.v2` payloads may predate the optional
+`report_summary` field. Their serializer preserves that omission only when the
+field was absent and its value is `None`; it does not insert a new null into the
+frozen hash input. Explicit null and non-null summaries remain hash-significant.
+The current writer explicitly supplies this field and retains its existing hash.
+Raw stored hash checks, all nested semantic checks, and reference closure remain
+mandatory. Unknown fields, injected nulls, removed explicit nulls, or modified
+child values cannot use this compatibility rule to bypass validation.
+
 ## 5. Canonical hash rules
 
 Canonical hashing uses the shared canonical JSON implementation:

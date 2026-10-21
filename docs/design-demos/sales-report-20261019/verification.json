@@ -1,0 +1,68 @@
+{
+  "checked_at_utc": "2026-10-19T07:11:34.151Z",
+  "synthetic": true,
+  "real_api_requests": 0,
+  "fixture_checks": "passed",
+  "results": [
+    {
+      "name": "a-brief",
+      "measurements": [
+        {
+          "width": 1440,
+          "scrollWidth": 1440,
+          "height": 1709,
+          "imagesComplete": true
+        },
+        {
+          "width": 1920,
+          "scrollWidth": 1920,
+          "height": 1709,
+          "imagesComplete": true
+        }
+      ],
+      "detailCount": 3,
+      "errors": [],
+      "externalRequests": 0
+    },
+    {
+      "name": "b-financial",
+      "measurements": [
+        {
+          "width": 1440,
+          "scrollWidth": 1440,
+          "height": 1830,
+          "imagesComplete": true
+        },
+        {
+          "width": 1920,
+          "scrollWidth": 1920,
+          "height": 1846,
+          "imagesComplete": true
+        }
+      ],
+      "detailCount": 1,
+      "errors": [],
+      "externalRequests": 0
+    },
+    {
+      "name": "c-editorial",
+      "measurements": [
+        {
+          "width": 1440,
+          "scrollWidth": 1440,
+          "height": 1728,
+          "imagesComplete": true
+        },
+        {
+          "width": 1920,
+          "scrollWidth": 1920,
+          "height": 1728,
+          "imagesComplete": true
+        }
+      ],
+      "detailCount": 2,
+      "errors": [],
+      "externalRequests": 0
+    }
+  ]
+}

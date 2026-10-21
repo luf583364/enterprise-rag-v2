@@ -49,6 +49,7 @@ from app.domain.agent_run.delivery_v2 import (
     DeliveryPlanV2,
 )
 from app.domain.agent_run.versioned_refs import VersionedArtifactRefV1
+from app.domain.query_routing.hashing import canonical_sha256
 from app.tests.test_answer_view_model_contract_v1 import _view as _view_v1
 from app.tests.test_analysis_output_contract_v2 import _output
 from app.tests.test_delivery_contract_v2 import _case
@@ -158,6 +159,99 @@ def test_v2_round_trips_and_has_revision_content_hash_and_explicit_ref() -> None
     tampered["content_hash"] = "0" * 64
     with pytest.raises(ValidationError, match="v2 content hash mismatch"):
         AnswerViewModelV2.model_validate(tampered)
+
+
+def _pre_summary_payload(answer):
+    payload = answer.model_dump(mode="json", round_trip=True)
+    payload.pop("report_summary")
+    payload["content_hash"] = canonical_sha256(
+        {
+            key: value
+            for key, value in payload.items()
+            if key not in {"schema_version", "content_hash"}
+        }
+    )
+    return payload
+
+
+def test_v2_pre_summary_payload_preserves_exact_shape_and_original_hash() -> None:
+    *_, answer = _answer()
+    payload = _pre_summary_payload(answer)
+
+    restored = AnswerViewModelV2.model_validate(payload)
+
+    assert restored.report_summary is None
+    assert restored.model_dump(mode="json", round_trip=True) == payload
+    assert AnswerViewModelV2.model_validate_json(restored.model_dump_json()) == restored
+    assert restored.to_ref().artifact_hash == payload["content_hash"]
+    assert "report_summary" in answer.model_dump(mode="json")
+    assert answer.model_dump(mode="json")["report_summary"] is None
+
+
+@pytest.mark.parametrize(
+    "fault",
+    ["insert_null", "delete_current_null", "unknown", "nested_unknown", "body", "reference"],
+)
+def test_v2_pre_summary_compatibility_does_not_accept_tampering(fault) -> None:
+    *_, answer = _answer()
+    payload = _pre_summary_payload(answer)
+    if fault == "insert_null":
+        payload["report_summary"] = None
+    elif fault == "delete_current_null":
+        payload = answer.model_dump(mode="json")
+        payload.pop("report_summary")
+    elif fault == "unknown":
+        payload["unrecognized"] = None
+        payload["content_hash"] = canonical_sha256(
+            {
+                key: value
+                for key, value in payload.items()
+                if key not in {"schema_version", "content_hash"}
+            }
+        )
+    elif fault == "nested_unknown":
+        payload["blocks"][0]["unrecognized"] = None
+    elif fault == "body":
+        payload["blocks"][0]["body"] = "被篡改的合成内容。"
+    else:
+        payload["delivery_plan_ref"]["artifact_hash"] = "0" * 64
+    with pytest.raises(ValidationError):
+        AnswerViewModelV2.model_validate(payload)
+
+
+@pytest.mark.parametrize(
+    "fault", [None, "delete", "replace_null", "period", "unknown", "legacy_hash"]
+)
+def test_v2_nonnull_report_summary_remains_hash_bound(fault) -> None:
+    from app.application.governed_analytics_chat_primary import _answer_with_report_artifact
+    from app.tests.test_governed_report_inline_summary import _v4_report
+
+    _, output, catalog, _, plan, _, answer = _answer()
+    (report,) = _v4_report(output)
+    view = _answer_with_report_artifact(
+        answer=answer,
+        delivery_plan=plan,
+        analysis_output=output,
+        citation_catalog=catalog,
+        report=report,
+    )
+    payload = view.model_dump(mode="json")
+    assert payload["report_summary"] is not None
+    if fault is None:
+        assert AnswerViewModelV2.model_validate(payload).model_dump(mode="json") == payload
+        return
+    if fault == "delete":
+        payload.pop("report_summary")
+    elif fault == "replace_null":
+        payload["report_summary"] = None
+    elif fault == "period":
+        payload["report_summary"]["period_label"] = "被篡改的合成期间"
+    elif fault == "legacy_hash":
+        payload["content_hash"] = _pre_summary_payload(answer)["content_hash"]
+    else:
+        payload["report_summary"]["unrecognized"] = None
+    with pytest.raises(ValidationError):
+        AnswerViewModelV2.model_validate(payload)
 
 
 def test_v2_constructor_rejects_inventory_or_plan_section_divergence() -> None:

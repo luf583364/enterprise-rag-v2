@@ -31,6 +31,9 @@ from app.application.goal_report_artifact_service import (
     GoalReportArtifactUnavailable,
 )
 from app.domain.reporting.goal_report_artifact import GoalReportHtmlArtifactRefV1
+from app.domain.reporting.interaction_task_v1 import (
+    ReportInteractionStateV1 as ReportInteractionStateResponse,
+)
 from app.application.report_access_policy import ReportAccessDenied, ReportAccessPolicy
 from app.application.report_artifact_scope_authorizer import (
     ReportArtifactScopeAuthorizer,
@@ -847,6 +850,139 @@ def recover_report_by_request(
             f"?revision={snapshot.revision}"
         ),
     )
+
+
+def _require_report_interaction(container):
+    if not getattr(container, "sales_report_interaction_v1_enabled", False):
+        raise HTTPException(status_code=404, detail="report interaction unavailable")
+
+
+@router.get("/tasks/by-request/{request_id}", response_model=ReportInteractionStateResponse)
+def get_report_interaction_state(
+    request_id: str,
+    container: Container = Depends(get_container),
+    actor: AuthorizationContext = Depends(require_report_read),
+):
+    _require_report_interaction(container)
+    task = container.report_service.get_interaction_task(request_id, actor_id=actor.actor_id)
+    if task is None:
+        raise HTTPException(status_code=404, detail="report task not found")
+    response = ReportInteractionStateResponse(
+        **task.model_dump(
+            exclude={"schema_version", "actor_id", "session_id", "created_at", "attempt"}
+        )
+    )
+    coordinator = getattr(container, "governed_standard_report_coordinator", None)
+    if coordinator is not None and task.analysis_ready and task.state in {"rendering", "failed"}:
+        try:
+            snapshot = coordinator.pending_artifact_snapshot(request_id, actor_id=actor.actor_id)
+            _ACCESS_POLICY.require_snapshot(actor, snapshot)
+            _report_scope_authorizer(container).require_current_scope(
+                actor=actor, snapshot=snapshot, action="report.summary_recover"
+            )
+            response = response.model_copy(
+                update={
+                    "summary_view": coordinator.pending_artifact_view(
+                        request_id, actor_id=actor.actor_id
+                    )
+                }
+            )
+        except KeyError:
+            pass
+        except (ReportAccessDenied, ReportArtifactScopeDenied) as exc:
+            raise HTTPException(status_code=403, detail="report summary access denied") from exc
+    return response
+
+
+@router.get("/tasks", response_model=list[ReportInteractionStateResponse])
+def list_report_interaction_states(
+    session_id: str = Query(min_length=1, max_length=128),
+    container: Container = Depends(get_container),
+    actor: AuthorizationContext = Depends(require_report_read),
+):
+    _require_report_interaction(container)
+    return [
+        ReportInteractionStateResponse(
+            **task.model_dump(
+                exclude={"schema_version", "actor_id", "session_id", "created_at", "attempt"}
+            )
+        )
+        for task in container.report_service.list_interaction_tasks(
+            session_id=session_id, actor_id=actor.actor_id
+        )
+    ]
+
+
+@router.post("/tasks/by-request/{request_id}/cancel", response_model=ReportInteractionStateResponse)
+def cancel_report_interaction(
+    request_id: str,
+    container: Container = Depends(get_container),
+    actor: AuthorizationContext = Depends(require_report_read),
+):
+    _require_report_interaction(container)
+    _require_outbox(container)
+    task = container.report_service.cancel_interaction_task(request_id, actor_id=actor.actor_id)
+    if task is None:
+        raise HTTPException(status_code=404, detail="report task not found")
+    _audit_report_event(
+        container,
+        actor,
+        report_id=request_id,
+        action="report.task_cancel",
+        outcome="ok",
+        reason=task.state,
+        row_count=0,
+        started=time.perf_counter(),
+        release_id=getattr(container, "release_id", None),
+    )
+    return ReportInteractionStateResponse(
+        **task.model_dump(
+            exclude={"schema_version", "actor_id", "session_id", "created_at", "attempt"}
+        )
+    )
+
+
+@router.post("/tasks/by-request/{request_id}/retry", response_model=ReportRequestRecoveryResponse)
+async def retry_report_interaction(
+    request_id: str,
+    container: Container = Depends(get_container),
+    actor: AuthorizationContext = Depends(require_report_export),
+):
+    _require_report_interaction(container)
+    _require_outbox(container)
+    existing = container.report_service.get_snapshot_v4_by_request_id(
+        request_id, actor_id=actor.actor_id
+    )
+    if existing is not None:
+        return recover_report_by_request(request_id, container, actor)
+    coordinator = getattr(container, "governed_standard_report_coordinator", None)
+    if coordinator is None:
+        raise HTTPException(status_code=409, detail="report artifact retry unavailable")
+    try:
+        snapshot = coordinator.pending_artifact_snapshot(request_id, actor_id=actor.actor_id)
+        _ACCESS_POLICY.require_snapshot(actor, snapshot)
+        _report_scope_authorizer(container).require_current_scope(
+            actor=actor, snapshot=snapshot, action="report.retry"
+        )
+        await coordinator.retry_artifact(request_id, actor_id=actor.actor_id)
+    except (ReportAccessDenied, ReportArtifactScopeDenied) as exc:
+        raise HTTPException(status_code=403, detail="report retry access denied") from exc
+    except (KeyError, ValueError) as exc:
+        raise HTTPException(
+            status_code=409, detail="原核验结果已无法复用，请重新发起分析。"
+        ) from exc
+    _audit_report_event(
+        container,
+        actor,
+        report_id=request_id,
+        action="report.task_retry",
+        outcome="ok",
+        reason="verified_snapshot_reused",
+        row_count=0,
+        started=time.perf_counter(),
+        release_id=getattr(container, "release_id", None),
+    )
+    return recover_report_by_request(request_id, container, actor)
 
 
 @router.post("/{report_id}/archive", response_model=ReportArchiveResponse)

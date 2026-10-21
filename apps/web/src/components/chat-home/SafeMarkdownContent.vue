@@ -1,19 +1,22 @@
 <script setup lang="ts">
-import { computed } from "vue";
+import { computed, defineAsyncComponent } from "vue";
 
 import DynamicResultTable from "@/components/DynamicResultTable.vue";
 import SafeInlineText from "@/components/chat-home/SafeInlineText.vue";
 import { businessDisplayLabel } from "@/components/delivery/businessDisplay";
 import { parseSafeMarkdown } from "@/utils/safeMarkdown";
 
-const props = withDefaults(defineProps<{ content: string; allowTables?: boolean }>(), { allowTables: true });
-const blocks = computed(() => parseSafeMarkdown(props.content));
+const props = withDefaults(defineProps<{ content: string; allowTables?: boolean; streaming?: boolean }>(), { allowTables: true, streaming: false });
+const blocks = computed(() => parseSafeMarkdown(props.content, props.streaming));
+const SafeMath = defineAsyncComponent(() => import("./SafeMath.vue"));
 </script>
 
 <template>
   <div class="safe-markdown">
     <template v-for="(block, index) in blocks" :key="`${block.type}-${index}`">
-      <h2 v-if="block.type === 'heading' && block.level === 2">
+      <SafeMath v-if="block.type === 'math'" :text="block.text" :source="block.source" display />
+      <pre v-else-if="block.type === 'code'" class="safe-markdown__code"><code>{{ block.text }}</code></pre>
+      <h2 v-else-if="block.type === 'heading' && block.level === 2">
         <SafeInlineText :text="block.text" />
       </h2>
       <h3 v-else-if="block.type === 'heading'">
@@ -48,13 +51,14 @@ const blocks = computed(() => parseSafeMarkdown(props.content));
 
 <style scoped>
 .safe-markdown {
+  /* The message container owns the reading width for prose, lists and formulas. */
   display: grid;
   width: 100%;
   min-width: 0;
   gap: 12px;
   color: var(--c-text);
-  font-size: 15px;
-  line-height: 1.78;
+  font-size: var(--text-chat);
+  line-height: var(--leading-reading);
 }
 
 .safe-markdown h2,
@@ -70,7 +74,7 @@ const blocks = computed(() => parseSafeMarkdown(props.content));
   margin-top: 14px;
   color: var(--c-text);
   font-size: 19px;
-  font-weight: 600;
+  font-weight: var(--weight-semibold);
   line-height: 1.45;
 }
 
@@ -81,19 +85,18 @@ const blocks = computed(() => parseSafeMarkdown(props.content));
 .safe-markdown h3 {
   margin-top: 5px;
   color: var(--c-text);
-  font-size: 16px;
+  font-size: var(--text-chat);
   line-height: 1.5;
 }
 
 .safe-markdown p {
-  max-width: 75ch;
   color: var(--c-text);
   overflow-wrap: anywhere;
 }
 
 .safe-markdown :deep(strong) {
   color: var(--c-text);
-  font-weight: 760;
+  font-weight: inherit;
 }
 
 .safe-markdown :deep(code) {
@@ -120,7 +123,7 @@ const blocks = computed(() => parseSafeMarkdown(props.content));
 
 .safe-markdown li::marker {
   color: var(--c-brand);
-  font-weight: 750;
+  font-weight: var(--weight-semibold);
 }
 
 .safe-markdown blockquote {
@@ -138,10 +141,13 @@ const blocks = computed(() => parseSafeMarkdown(props.content));
   border-top: 1px solid var(--c-border);
 }
 
+.safe-markdown__code { min-width: 0; max-width: 100%; margin: 0; padding: 12px; overflow: auto; background: var(--c-surface-2); border-radius: var(--r-md); }
+.safe-markdown__code > code { border: 0; padding: 0; background: transparent; }
+
 @media (max-width: 720px) {
   .safe-markdown {
-    font-size: 14px;
-    line-height: 1.72;
+    font-size: var(--text-chat);
+    line-height: var(--leading-reading);
   }
 
   .safe-markdown h2 {

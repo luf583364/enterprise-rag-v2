@@ -754,7 +754,7 @@ async def test_multi_document_candidate_proof_binds_each_excerpt_to_one_subject(
         KnowledgeQuestionAnswerStrategy(batch_completion),
         KnowledgeSemanticEntailmentVerifier(batch_completion),
     )
-    assert analysis_batch.outcome == "verified"
+    assert analysis_batch.outcome == ("partial" if undated_content else "verified")
     assert analysis_batch.entries[0].verified_claims[0].evidence_refs[0].evidence_id == (
         first.evidence_id
     )
@@ -768,7 +768,7 @@ async def test_multi_document_candidate_proof_binds_each_excerpt_to_one_subject(
         requested_at=NOW + timedelta(seconds=5),
     )
     delivery_projection = project_goal_delivery(delivery_request)
-    assert delivery_projection.outcome == "ready"
+    assert delivery_projection.outcome == ("partial" if undated_content else "ready")
     from app.application.goal_delivery_projection import render_goal_delivery_text
 
     assert ("业务日期未审核" in render_goal_delivery_text(delivery_projection)) == undated_content

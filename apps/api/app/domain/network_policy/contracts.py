@@ -26,7 +26,14 @@ from app.domain.network_policy.targets import DestinationPolicy
 
 AnswerMethod = Literal["intranet", "cloud", "web_search"]
 EgressPurpose = PurposeId | Literal["web_search"]
-SourceKind = Literal["document", "attachment", "conversation_turn", "public_web", "database_record"]
+SourceKind = Literal[
+    "document",
+    "attachment",
+    "conversation_turn",
+    "public_web",
+    "database_record",
+    "analytics_summary",
+]
 ContentHash = Annotated[str, StringConstraints(pattern=r"^[a-f0-9]{64}$")]
 MAX_EGRESS_WIRE_BYTES = 5_242_880
 MAX_OCR_SOURCE_BYTES = 50 * 1024 * 1024
@@ -185,6 +192,34 @@ class OcrPageMediaV1(ModelAccessDTO):
     wire_bytes: Annotated[int, Field(strict=True, ge=1, le=MAX_EGRESS_WIRE_BYTES)]
 
 
+class AnalyticsSummaryInputV1(ModelAccessDTO):
+    """Server-only projection identity; contains no rows, SQL or prompt text."""
+
+    schema_version: Literal["analytics-summary-input.v1"] = "analytics-summary-input.v1"
+    source: SourceVersionRefV1
+    snapshot_hash: ContentHash
+    scope_grant_hash: ContentHash
+    runtime_lineage_hash: ContentHash
+    query_envelope_hash: ContentHash
+    prompt_hash: ContentHash
+    metric_ids: tuple[ObjectId, ...] = Field(min_length=1, max_length=1)
+    source_ids: tuple[ObjectId, ...] = Field(min_length=1, max_length=1)
+    authorized_until: AwareDatetime
+
+    @model_validator(mode="after")
+    def summary_source_only(self) -> Self:
+        if self.source.kind != "analytics_summary" or self.source.version != self.snapshot_hash:
+            raise ValueError("summary source must identify its exact Analysis snapshot")
+        return self
+
+
+class AnalyticsSummaryPermitV1(ModelAccessDTO):
+    schema_version: Literal["analytics-summary-permit.v1"] = "analytics-summary-permit.v1"
+    summary: AnalyticsSummaryInputV1
+    context: ResolvedNetworkContextV1
+    binding: PurposeDestinationBindingV1
+
+
 class EgressCallV1(ModelAccessDTO):
     call_id: ObjectId
     context: ResolvedNetworkContextV1
@@ -196,6 +231,7 @@ class EgressCallV1(ModelAccessDTO):
     max_input_bytes: Annotated[int, Field(strict=True, ge=1, le=MAX_EGRESS_WIRE_BYTES)]
     deadline: AwareDatetime
     media: OcrPageMediaV1 | None = None
+    analytics_summary: AnalyticsSummaryPermitV1 | None = None
 
     @field_validator("input_text")
     @classmethod
@@ -251,6 +287,11 @@ class AnswerModelOptionV1(ModelAccessDTO):
     display_name: Annotated[str, StringConstraints(min_length=1, max_length=120)]
     model_id: ObjectId
     is_default: bool = False
+    provider_key: ObjectId | None = None
+    provider_display_name: (
+        Annotated[str, StringConstraints(min_length=1, max_length=120)] | None
+    ) = None
+    logo_asset_id: ObjectId | None = None
 
 
 class AnswerMethodAvailabilityV1(ModelAccessDTO):

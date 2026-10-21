@@ -1,4 +1,6 @@
 import type { CapabilityKey, UserStatus } from "@/types/identity";
+import type { RoleArchiveMetadataV1, RoleLifecycleInputV1 } from "@shared/authorization";
+export type { DeleteArchivedRoleInputV1 } from "@shared/authorization";
 
 export type RoleType = "BUILTIN" | "CUSTOM";
 export type RoleStatus = "ACTIVE" | "DISABLED";
@@ -29,7 +31,7 @@ export interface RoleActionAvailability {
   reason: string | null;
 }
 
-export interface RoleSummary {
+export interface RoleSummary extends RoleArchiveMetadataV1 {
   id: string;
   key: string;
   name: string;
@@ -44,7 +46,7 @@ export interface RoleSummary {
   created_at: string;
   updated_at: string;
   actions?: Partial<
-    Record<"edit" | "activate" | "deactivate" | "set_capabilities", RoleActionAvailability>
+    Record<"edit" | "activate" | "deactivate" | "set_capabilities" | "archive" | "restore" | "delete", RoleActionAvailability>
   >;
 }
 
@@ -52,6 +54,7 @@ export type RoleDetail = RoleSummary;
 
 export interface RoleListResponse {
   items: RoleSummary[];
+  archive_enabled?: boolean;
 }
 
 export interface RoleCapabilityResponse {
@@ -110,10 +113,7 @@ export interface UpdateRoleInput {
   reason: string;
 }
 
-export interface RoleStatusChangeInput {
-  expected_version: number;
-  reason: string;
-}
+export type RoleStatusChangeInput = RoleLifecycleInputV1;
 
 export interface ReplaceRoleCapabilitiesInput extends RoleStatusChangeInput {
   capability_keys: CapabilityKey[];

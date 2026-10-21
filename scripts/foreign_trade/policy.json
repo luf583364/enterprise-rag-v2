@@ -1,0 +1,19 @@
+{
+  "version": "pp-cleaning-pilot-20261015-v1",
+  "mode": "offline-derived-data-only",
+  "source": "IMP_AMERICA_BL_SEA",
+  "weight_unit": "T",
+  "weight_unit_basis": "owner_confirmed_2026-10-15",
+  "weight_value_scale": 1,
+  "weight_type": "source_reported_unspecified_net_or_gross",
+  "currency": "USD",
+  "currency_basis": "owner_temporary_settlement_default_2026-10-15",
+  "owner_confirmation": "重量单位都是T，币种暂时定为美元结算；贸易变化先作为需求信号；未接入或缺少对应数据时如实说明。",
+  "amount_missing_action": "keep_null_no_unit_price",
+  "trade_change_interpretation": "demand_signal_not_verified_consumption",
+  "coverage_notice": "当前数据仅为本地已采集的美国海运PP关键词相关记录，结果只能作局部观察；试洗子集不代表中国或全球完整出口。",
+  "no_data_message": "数据库没有对应数据；当前来源、期间或业务系统可能尚未覆盖，不代表实际业务或市场为零。",
+  "internal_systems_connected": false,
+  "default_human_verified": false,
+  "preserve_all_source_records": true
+}

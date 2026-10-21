@@ -45,9 +45,9 @@ function sourceLabel(citation: SourceCitation): string {
 
 <style scoped>
 .citation-block { min-width: 0; }
-.citation-block h2 { margin: 0; font-size: 14px; }
+.citation-block h2 { margin: 0; font-size: var(--text-body); }
 .citation-list { display: grid; gap: 10px; margin: 10px 0 0; padding-left: 22px; }
 .citation-list strong { overflow-wrap: anywhere; }
 .citation-list p { margin: 4px 0 0; color: var(--c-text-sub); line-height: 1.6; }
-.citation-list a { color: var(--c-brand-link); font-size: 12px; }
+.citation-list a { color: var(--c-brand-link); font-size: var(--text-caption); }
 </style>

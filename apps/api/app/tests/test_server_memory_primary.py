@@ -42,6 +42,44 @@ from app.tests.test_delivery_planner_v1 import _delivery_case
 client = TestClient(app)
 
 
+@pytest.mark.parametrize("mode", ["disabled", "shadow", "primary"])
+def test_closing_chat_memory_awaits_upstream_cleanup_before_releasing_the_turn(
+    tmp_path, monkeypatch, mode
+):
+    from app.application.server_memory_service import PreparedServerMemory
+
+    _enable_memory_flags(monkeypatch)
+    service = _service(tmp_path)
+    service.create_session(session_type="dialogue", title="停止回答", session_id="session-1")
+    memory = ServerMemoryService(service, Settings(server_session_memory_mode=mode, _env_file=None))
+    request = ChatRequest(
+        session_id="session-1",
+        message="查询资料",
+        client_correlation_id="stopped-turn",
+        expected_session_revision=0,
+    )
+    prepared = memory.prepare(request) if mode == "primary" else PreparedServerMemory(mode, request)
+    cleaned = []
+
+    async def source():
+        try:
+            yield AnswerDeltaEvent(content="已核验的段落")
+            raise AssertionError("closing must not advance the next step")
+        finally:
+            await asyncio.sleep(0)
+            cleaned.append("upstream-closed")
+
+    async def close():
+        stream = memory.wrap_stream(source(), prepared, retrieval_progress_text="检索中")
+        await anext(stream)
+        await stream.aclose()
+        assert cleaned == ["upstream-closed"]
+
+    asyncio.run(close())
+    if mode == "primary":
+        assert service.list_messages("session-1")[0].delivery_status == "failed"
+
+
 def _service(tmp_path: Path) -> SessionMessageService:
     engine = make_engine(f"sqlite:///{(tmp_path / 'primary-memory.db').as_posix()}")
     init_db(engine)
@@ -50,6 +88,64 @@ def _service(tmp_path: Path) -> SessionMessageService:
         owned_mode=True,
         actor_id="actor-a",
     )
+
+
+def test_primary_persists_attachment_refs_on_user_turn_and_checks_retry_identity(
+    tmp_path, monkeypatch
+):
+    from app.domain.context.session_store import IdempotencyConflict
+    from app.api.sessions import _to_message_dto
+
+    _enable_memory_flags(monkeypatch)
+    service = _service(tmp_path)
+    service.create_session(session_type="dialogue", title="screenshots", session_id="session-1")
+    memory = ServerMemoryService(
+        service, Settings(server_session_memory_mode="primary", _env_file=None)
+    )
+    request = ChatRequest(
+        session_id="session-1",
+        message="看看截图",
+        attachment_refs=["att-first"],
+        client_correlation_id="screenshot-turn",
+        expected_session_revision=0,
+    )
+    prepared = memory.prepare(request)
+    stored = service.list_messages("session-1")[0]
+    expected = {
+        "version": "message-structured-result.v1",
+        "blocks": [
+            {"kind": "attachments", "payload": {"attachment_refs": ["att-first"]}},
+        ],
+    }
+    assert stored.structured_result == expected
+    assert _to_message_dto(stored).model_dump()["structured_result"] == expected
+    memory._fail(prepared, error_code="test-retry")
+    with pytest.raises(IdempotencyConflict):
+        memory.prepare(
+            request.model_copy(
+                update={"expected_session_revision": 1, "attachment_refs": ["att-other"]}
+            )
+        )
+    retried = memory.prepare(request.model_copy(update={"expected_session_revision": 1}))
+    assert retried.user_message.message_id == stored.message_id
+    assert retried.user_message.structured_result == expected
+
+
+@pytest.mark.parametrize(
+    "payload",
+    [
+        {"attachment_refs": []},
+        {"attachment_refs": ["a"] * 33},
+        {"attachment_refs": ["a" * 129]},
+        {"attachment_refs": ["a"], "url": "file:///secret"},
+    ],
+)
+def test_message_attachment_block_rejects_unbounded_or_local_metadata(payload):
+    from pydantic import ValidationError
+    from app.schemas.sessions import StructuredResultBlockDTO
+
+    with pytest.raises(ValidationError):
+        StructuredResultBlockDTO(kind="attachments", payload=payload)
 
 
 def test_primary_preserves_owned_history_provenance_from_the_single_read(tmp_path, monkeypatch):
@@ -198,9 +294,14 @@ def test_primary_single_writer_is_per_session_and_completion_does_not_release_ot
     ]
 
 
-def test_route_rejection_is_visible_but_excluded_from_future_model_history(
+@pytest.mark.parametrize(
+    "reason, outcome", [("SOURCE_ACCESS_DENIED", "refused"), ("CANCELLED_BY_USER", "ready")]
+)
+def test_route_terminal_status_is_preserved_for_history(
     tmp_path: Path,
     monkeypatch,
+    reason: str,
+    outcome: str,
 ) -> None:
     _enable_memory_flags(monkeypatch)
     service = _service(tmp_path)
@@ -226,11 +327,11 @@ def test_route_rejection_is_visible_but_excluded_from_future_model_history(
         )
         yield RouteEvent(
             route="clarify",
-            reason="SOURCE_ACCESS_DENIED",
+            reason=reason,
             terminal_stage="authorization",
             flags={
                 "route_plan_disposition": "reject",
-                "reason_codes": ["SOURCE_ACCESS_DENIED"],
+                "reason_codes": [reason],
             },
         )
         yield AnswerDeltaEvent(content="This request cannot be completed.")
@@ -253,10 +354,14 @@ def test_route_rejection_is_visible_but_excluded_from_future_model_history(
     assert messages[-1].content == "This request cannot be completed."
     assert messages[-1].structured_result[CONVERSATION_OUTCOME_KEY] == {
         "schema_version": "stored-conversation-outcome.v1",
-        "status": "refused",
-        "reason_codes": ["SOURCE_ACCESS_DENIED"],
+        "status": outcome,
+        "reason_codes": [reason],
     }
-    assert service.context_history("session-1") == []
+    if outcome == "refused":
+        assert service.context_history("session-1") == []
+    else:
+        assert messages[-1].delivery_status == "complete"
+        assert len(service.context_history("session-1")) == 2
 
 
 def test_failed_turn_is_explicit_and_same_correlation_can_retry_without_duplicate_user(

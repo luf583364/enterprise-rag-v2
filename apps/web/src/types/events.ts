@@ -1,4 +1,5 @@
 // Frontend re-export of the canonical SSE contract.
+// report_summary carries one verified V2 view with a pending artifact before final delivery.
 // task_progress is opt-in execution-task-progress.v2; it never supplies answer facts.
 // Canonical source: packages/shared-types/src/events.ts (via @shared alias).
 // Do not redefine event shapes here — import them, so the contract stays single-source.
@@ -18,3 +19,4 @@ export type * from "@shared/chat";
 // RetrievalEvent.resource_selection is an authorized, payload-free Execution projection.
 // Temporary attachment Citations exist only in nested AnswerViewModelV1.citations.
 // Legacy CitationsEvent also supports public_web with a validated HTTPS source_span.
+// PDF/DOCX full-revision citations retain Evidence-owned page/table_id/source_span.

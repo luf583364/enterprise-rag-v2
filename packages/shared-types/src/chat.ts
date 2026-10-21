@@ -47,6 +47,7 @@ export interface ChatRequest {
   routing_trace_id?: string | null;
   client_correlation_id?: string | null;
   execution_progress_version?: "execution-task-progress.v2" | null;
+  report_delivery_progress_version?: "report-delivery-progress.v1" | null;
   expected_session_revision?: number | null;
   clarification_resume?: ClarificationResume | null;
 }

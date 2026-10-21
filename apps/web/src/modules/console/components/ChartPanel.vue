@@ -173,8 +173,8 @@ function onChartClick(payload: unknown): void {
 h3 {
   margin: 0;
   color: var(--console-text-primary);
-  font-size: 16px;
-  font-weight: 700;
+  font-size: var(--text-chat);
+  font-weight: var(--weight-semibold);
 }
 
 p {
@@ -183,7 +183,7 @@ p {
   gap: 8px;
   margin: 4px 0 0;
   color: var(--console-text-muted);
-  font-size: 12px;
+  font-size: var(--text-caption);
 }
 
 .chart-body {
@@ -204,7 +204,7 @@ p {
   border: 1px dashed var(--console-border-strong);
   border-radius: 8px;
   color: var(--console-text-muted);
-  font-size: 12px;
+  font-size: var(--text-caption);
 }
 
 .chart-state--error {

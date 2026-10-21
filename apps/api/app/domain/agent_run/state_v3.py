@@ -63,6 +63,7 @@ from app.domain.query_routing.hashing import canonical_sha256
 from app.domain.query_routing.pending_state import PENDING_ROUTE_STATE_SCHEMA_VERSION
 from app.domain.query_routing.query_envelope import (
     QUERY_ENVELOPE_SCHEMA_VERSION,
+    QUERY_ENVELOPE_V3_SCHEMA_VERSION,
     ContractId,
     ContractModel,
     NonEmptyStr,
@@ -139,11 +140,13 @@ class AgentRunStateV3(ContractModel):
     def _state_is_closed(self) -> "AgentRunStateV3":
         if self.agent_run_id != self.request_ref.agent_run_id:
             raise ValueError("state agent_run_id must match request_ref")
-        _require_schema(
-            self.query_envelope_ref,
-            QUERY_ENVELOPE_SCHEMA_VERSION,
-            "QueryEnvelope",
+        current_ingress = (
+            self.schema_version == "agent-run-state.v4"
+            and self.query_envelope_ref.artifact_schema_version
+            in {QUERY_ENVELOPE_V3_SCHEMA_VERSION, "structured-data-query-envelope.v1"}
         )
+        if not current_ingress:
+            _require_schema(self.query_envelope_ref, QUERY_ENVELOPE_SCHEMA_VERSION, "QueryEnvelope")
         if self.query_envelope_ref.artifact_hash != self.request_ref.query_envelope_hash:
             raise ValueError("query envelope ref hash must match request_ref")
         if self.context_packet_ref is not None:

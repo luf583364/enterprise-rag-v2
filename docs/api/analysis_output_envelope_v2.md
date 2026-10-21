@@ -63,3 +63,27 @@ P0 月度销售视图必须使用批准的列集合、`time_series` kind 和固�
 
 当前 SSE 仍发送兼容文本和 `answer-view-model.v1`。本合同未修改事件 schema、shared types 或前端 parser；
 任何真实 V2 传输都必须经过单独 owner gate 并同步更新五处 SSE 合同。
+## 2026-10-20 已批准的可选解读扩展
+
+`explanation?: AnalyticsExplanationV1`（`analytics-explanation.v1`）绑定本输出的
+`verified_snapshot_hash`。未设置时不序列化该字段，保持旧 V2 哈希及读取兼容。
+原精确事实、数据视图和限制不变。
+
+`verified` 状态必须包含 `candidate.paragraphs[]` 与 `verification`。
+每段含 `kind`（fact/interpretation/recommendation/limitation）、`text` 和 `fact_ids`。
+facts 是本快照的确定性月度摘要与精确 Claim 文本去重投影，按顺序编号 f0…；
+数字按该事实集编号为 n0…，正文用 `{{n0}}` 引用。展开时必须确认 token 属于该段引用事实。
+Delivery 的 Summary 继续绑定快照原计算及 Evidence/Citation IDs，不从模型文本提取引用。
+核验票据含候选规范哈希和与各段一一对应的严格布尔 supported，只有对应 true 的段落可交付。
+增量：全部通过时 outcome=verified；部分通过时 outcome=partially_verified、reason_code=EXPLANATION_PARTIAL，
+保留原候选及其完整核验票据，但只逐字交付 supported=true 的段落，并追加受控删减说明。
+全部未通过仍为 degraded，不交付任何模型候选。Delivery 不得从 rejected 段落抽取正文或数字。
+可选 reason_codes 与段数一一对应，仅包含受控核验原因；SUPPORTED 对应 true，其他原因对应 false。
+空数组不序列化，保留此前票据哈希形状；日志仅记录阶段、结构错误类型或该原因码，不记录正文。
+`degraded` 不保留候选正文，只保留受控原因：
+EXPLANATION_TIMEOUT / EXPLANATION_UNAVAILABLE / EXPLANATION_UNVERIFIED / EXPLANATION_EGRESS_DENIED。
+Analysis 输出总哈希覆盖该扩展。来源权限撤销、上下文变化和原证据完整性错误继续抛出，
+仅解读出网拒绝关闭可选解读而保留已授权的本地结果。
+
+详见 [月度解读 ADR](../decisions/2026-10-20-monthly-chat-explanation.md)；
+共享类型为 `packages/shared-types/src/analyticsExplanation.ts`。

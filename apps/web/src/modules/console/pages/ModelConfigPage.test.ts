@@ -4,10 +4,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import Page from "./ModelConfigPage.vue";
 import { modelAccessApi } from "@/api/modelAccess";
 import { IdentityApiError } from "@/api/identity";
+import { fetchNetworkAvailability } from "@/api/networkPolicy";
+import type { NetworkAvailabilityV1 } from "@shared/networkPolicy";
 import type { ConnectionWriteV1, ModelAccessDraftV1, ModelAccessReleaseV1, ModelAccessStateV1, ModelPurposeId, ModelNetworkMode, PurposeBindingWriteV1, SearchServiceWriteV1 } from "@shared/modelAccess";
 
-vi.mock("vue", async load => ({ ...await load<typeof import("vue")>(), useSSRContext: () => ({ modules: new Set<string>() }) }));
+vi.mock("vue", async load => ({ ...await load<typeof import("vue")>(), onBeforeUnmount: vi.fn(), useSSRContext: () => ({ modules: new Set<string>() }) }));
 vi.mock("@/stores/auth", () => ({ useAuthStore: () => auth }));
+vi.mock("@/api/networkPolicy", async load => ({ ...await load<typeof import("@/api/networkPolicy")>(), fetchNetworkAvailability: vi.fn() }));
 vi.mock("@/api/modelAccess", () => ({ modelAccessApi: Object.fromEntries(["environment", "providers", "destinations", "draft", "state", "save", "catalog", "refreshCatalog", "test", "validate", "publish", "releases", "release", "rollback", "connectionState", "uploadLogo", "logoUrl"].map(name => [name, vi.fn()])) }));
 const auth = reactive({ identityRevision: 0, capabilities: ["model_access.read", "model_access.manage", "model_access.publish"], hasCapability(key: string) { return this.capabilities.includes(key); } });
 const initial: ModelAccessDraftV1 = {
@@ -23,8 +26,13 @@ interface State {
   activeCapabilityNotice: Ref<string>;
   environment: Ref<import("@shared/modelAccess").EnvironmentModelConfigurationV1 | undefined>;
   environmentError: Ref<string>; environmentNotice: Ref<string>; configurationStatus: Ref<string>;
+  availability: Ref<NetworkAvailabilityV1 | null | undefined>; availabilityError: Ref<string>;
+  refreshAvailability(): Promise<void>;
   modelProviders: Ref<{ adapter_ids: string[] }[]>;
   modelConnections: Ref<ModelAccessDraftV1["connections"]>;
+  visibleConnections: Ref<ModelAccessDraftV1["connections"]>;
+  availableProviders: Ref<{ provider_key: string }[]>;
+  providerSearch: Ref<string>;
   load(): Promise<void>; saveConnection(value: ConnectionWriteV1): Promise<void>; saveBindings(): Promise<void>;
   assign(purpose: ModelPurposeId, mode: ModelNetworkMode, model: string): void;
   setDefaultModel(mode: ModelNetworkMode, model: string): void;
@@ -43,6 +51,7 @@ beforeEach(() => {
   vi.mocked(modelAccessApi.providers).mockResolvedValue([]);
   vi.mocked(modelAccessApi.destinations).mockResolvedValue([{ destination_id: "destination-1", destination_revision: 1, display_name: "测试接收方", network_mode: "connected", base_url: "https://model.test/v1" }]);
   vi.mocked(modelAccessApi.releases).mockResolvedValue({ items: [], next_cursor: null });
+  vi.mocked(fetchNetworkAvailability).mockResolvedValue(null);
 });
 afterEach(() => scopes.splice(0).forEach(scope => scope.stop()));
 
@@ -86,6 +95,61 @@ describe("model access configuration behavior", () => {
     expect(page.configurationStatus.value).toBe("发布配置管理中");
     expect(page.environmentNotice.value).toContain("以下环境模型仅供核对");
   });
+  it("filters the server directory and preserves every configured connection without granting access or writing", async () => {
+    vi.mocked(modelAccessApi.providers).mockResolvedValue([
+      { provider_key: "compatible", display_name: "兼容服务", adapter_ids: ["openai_compatible"], catalog_discovery: "unsupported" },
+      { provider_key: "deepseek", display_name: "DeepSeek", adapter_ids: ["openai_compatible"], catalog_discovery: "unsupported" },
+      { provider_key: "bing", display_name: "Bing", adapter_ids: ["bing_browser"], catalog_discovery: "unsupported" },
+    ]);
+    const state = setup(); await state.load();
+    state.draft.value!.connections.push({ ...state.draft.value!.connections[0], connection_id: "second-connection" });
+    expect(state.visibleConnections.value).toHaveLength(2);
+    expect(state.availableProviders.value.map(item => item.provider_key)).toEqual(["deepseek"]);
+    state.providerSearch.value = "  DEEPSEEK  ";
+    expect(state.visibleConnections.value).toHaveLength(0);
+    expect(state.availableProviders.value.map(item => item.provider_key)).toEqual(["deepseek"]);
+    state.providerSearch.value = "兼容服务";
+    expect(state.visibleConnections.value).toHaveLength(2);
+    state.providerSearch.value = "COMPATIBLE";
+    expect(state.visibleConnections.value).toHaveLength(2);
+    state.providerSearch.value = "unknown";
+    expect(state.availableProviders.value).toHaveLength(0);
+    expect(modelAccessApi.save).not.toHaveBeenCalled();
+    expect(modelAccessApi.test).not.toHaveBeenCalled();
+  });
+
+  it("refreshes authoritative eligibility without losing edits or testing/publishing models", async () => {
+    const eligible: NetworkAvailabilityV1 = { contract_version: "model-access.v1", availability_revision: "eligible",
+      methods: ["cloud", "intranet", "web_search"].map(answer_method => ({
+        answer_method: answer_method as "cloud" | "intranet" | "web_search", available: false,
+        reason_code: "purpose_model_unavailable", recipients: [], model_summary: [],
+      })) };
+    vi.mocked(fetchNetworkAvailability).mockResolvedValue(eligible);
+    const page = setup(); await settle();
+    await vi.waitFor(() => expect(page.availability.value).toEqual(eligible));
+    page.assign("answer", "connected", "model-1");
+    const edits = JSON.stringify(page.bindings.value);
+    vi.mocked(fetchNetworkAvailability).mockRejectedValue(new Error("private provider detail"));
+    await page.refreshAvailability();
+    expect(page.availability.value).toBeUndefined();
+    expect(page.availabilityError.value).toContain("配置与草稿已保留");
+    expect(page.availabilityError.value).not.toContain("private provider detail");
+    expect(page.pendingBindings.value).toBe(true);
+    expect(JSON.stringify(page.bindings.value)).toBe(edits);
+    expect(modelAccessApi.save).not.toHaveBeenCalled();
+    expect(modelAccessApi.test).not.toHaveBeenCalled();
+    expect(modelAccessApi.publish).not.toHaveBeenCalled();
+  });
+  it("discards availability responses from a previous identity", async () => {
+    let finish!: (value: NetworkAvailabilityV1 | null) => void;
+    vi.mocked(fetchNetworkAvailability).mockReturnValue(new Promise(resolve => { finish = resolve; }));
+    const page = setup(); await settle();
+    await vi.waitFor(() => expect(fetchNetworkAvailability).toHaveBeenCalledOnce());
+    auth.capabilities = []; auth.identityRevision += 1; await nextTick();
+    finish({ contract_version: "model-access.v1", availability_revision: "old-actor", methods: [] });
+    await settle();
+    expect(page.availability.value).toBeUndefined();
+  });
   it("loads authoritative configuration without claiming saved/tested connections are enabled", async () => {
     const page = setup(); await settle();
     expect(page.draft.value?.connections[0].display_name).toBe("测试云服务");
@@ -119,8 +183,8 @@ describe("model access configuration behavior", () => {
   });
   it("does not load configuration without read permission", async () => {
     auth.capabilities = []; const page = setup(); await settle();
-    expect(modelAccessApi.draft).not.toHaveBeenCalled(); expect(page.canManage.value).toBe(false);
-    expect(modelAccessApi.environment).not.toHaveBeenCalled();
+    expect(modelAccessApi.draft).not.toHaveBeenCalled();
+    expect(modelAccessApi.environment).not.toHaveBeenCalled(); expect(page.canManage.value).toBe(false);
   });
   it("keeps read/manage/publish permissions distinct", async () => {
     auth.capabilities = ["model_access.read"]; const page = setup(); await settle();
@@ -179,6 +243,9 @@ describe("model access configuration behavior", () => {
     vi.mocked(modelAccessApi.test).mockResolvedValue({ status: "passed" } as Awaited<ReturnType<typeof modelAccessApi.test>>);
     const release = { ...saved, release_id: "release-1", created_at: "2026-09-14T00:00:00Z", created_by: "admin", source_draft_revision: 3, change_reason: "更新模型配置" };
     vi.mocked(modelAccessApi.publish).mockResolvedValue({ release, state: { activation_revision: 1, active_release_id: "release-1", disabled_connection_ids: [] } });
+    vi.mocked(modelAccessApi.draft).mockResolvedValue(saved);
+    vi.mocked(modelAccessApi.state).mockResolvedValue({ activation_revision: 1, active_release_id: "release-1", disabled_connection_ids: [] });
+    vi.mocked(modelAccessApi.release).mockResolvedValue(release);
     await page.publish();
     expect(modelAccessApi.save).toHaveBeenCalledOnce(); expect(modelAccessApi.validate).toHaveBeenCalledWith(3);
     expect(modelAccessApi.publish).toHaveBeenCalledWith(3, 0, "更新模型配置");
@@ -186,6 +253,11 @@ describe("model access configuration behavior", () => {
     expect(modelAccessApi.test).toHaveBeenCalledWith(expect.objectContaining({ connection_id: "conn-1", connection_revision: 1, model_id: "test-model", purpose_id: "answer" }));
     expect(modelAccessApi.test).toHaveBeenCalledWith(expect.objectContaining({ connection_id: "conn-1", connection_revision: 1, model_id: "test-model", purpose_id: "query_understanding" }));
     expect(vi.mocked(modelAccessApi.test).mock.calls.every(([value]) => !("credential" in value))).toBe(true);
+    await page.publish();
+    expect(modelAccessApi.publish).toHaveBeenCalledOnce();
+    page.assign("answer", "connected", "model-1");
+    await page.publish();
+    expect(modelAccessApi.publish).toHaveBeenCalledTimes(2);
   });
   it("retains saved configuration and stops enabling on failed test or incomplete parameters", async () => {
     const page = setup(); await settle(); page.assign("answer", "connected", "model-1");

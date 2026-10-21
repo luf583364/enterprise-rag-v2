@@ -10,6 +10,7 @@ from app.application.authorized_scope_service import (
     GoalDocumentAuthorizationDecisionV1,
     GoalDocumentAuthorizationDecisionV2,
     GoalDocumentSubjectFinalAuthorizationV1,
+    require_document_scope_derivation,
 )
 from app.application.route_clarification_service import (
     MultiGoalClarificationTransition,
@@ -407,6 +408,17 @@ class MultiGoalRoutePlanValidator(RoutePlanValidator):
         final_authorization: GoalDocumentSubjectFinalAuthorizationV1 | None = None,
     ) -> RoutePlanV3:
         """Internal-only route proof; it does not permit v3 Execution binding."""
+
+        try:
+            grant = AuthorizedScopeGrantV3.model_validate(grant.model_dump())
+            if grant.document_scope_derivation is not None:
+                if document_decision is None or document_decision.grant != grant:
+                    raise ValueError("document derivation decision missing")
+                require_document_scope_derivation(document_decision)
+        except ValueError as exc:
+            raise RoutePlanValidationError(
+                "DOCUMENT_LINEAGE_MISMATCH", path="scope", detail="document derivation invalid"
+            ) from exc
 
         raw = (
             candidate.model_dump(mode="json")
@@ -894,6 +906,7 @@ class MultiGoalRoutePlanValidator(RoutePlanValidator):
                 or goal.standalone_query != source.standalone_query
                 or goal.confidence != source.confidence
                 or goal.output_intent != source.output_intent
+                or goal.document_answer_purpose != source.document_answer_purpose
                 or source.confidence < 0.6
                 or goal.requirement_span_ref.start != span.start
                 or goal.requirement_span_ref.end != span.end

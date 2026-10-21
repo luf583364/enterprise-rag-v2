@@ -3,7 +3,7 @@ import type { ModelKind, ModelNetworkMode, ModelPurposeId } from "./modelAccess"
 
 export type AnswerMethod = "intranet" | "cloud" | "web_search";
 export type EgressPurpose = ModelPurposeId | "web_search";
-export type NetworkSourceKind = "document" | "attachment" | "conversation_turn" | "public_web" | "database_record";
+export type NetworkSourceKind = "document" | "attachment" | "conversation_turn" | "public_web" | "database_record" | "analytics_summary";
 
 export interface NetworkPreferenceV1 {
   contract_version: "network-policy.v1";
@@ -117,6 +117,27 @@ export interface EgressDecisionV1 {
   call_id: string;
 }
 
+/** Server-only, request-bound summary projection identity; never client authority. */
+export interface AnalyticsSummaryInputV1 {
+  schema_version: "analytics-summary-input.v1";
+  source: SourceVersionRefV1;
+  snapshot_hash: string;
+  scope_grant_hash: string;
+  runtime_lineage_hash: string;
+  query_envelope_hash: string;
+  prompt_hash: string;
+  metric_ids: string[];
+  source_ids: string[];
+  authorized_until: string;
+}
+
+export interface AnalyticsSummaryPermitV1 {
+  schema_version: "analytics-summary-permit.v1";
+  summary: AnalyticsSummaryInputV1;
+  context: ResolvedNetworkContextV1;
+  binding: PurposeDestinationBindingV1;
+}
+
 export interface NetworkRecipientV1 {
   destination_id: string;
   destination_revision: number;
@@ -142,6 +163,9 @@ export interface AnswerMethodAvailabilityV1 {
 }
 
 export interface AnswerModelOptionV1 {
+  provider_key?: string | null;
+  provider_display_name?: string | null;
+  logo_asset_id?: string | null;
   model_entry_id: string;
   display_name: string;
   model_id: string;

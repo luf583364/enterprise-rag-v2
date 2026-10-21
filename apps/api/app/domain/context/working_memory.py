@@ -22,7 +22,7 @@ from app.domain.tokens.estimator import estimate_tokens
 from app.schemas.chat import ChatTurn
 
 _TOPIC_SWITCH_RE = re.compile(r"^(换个话题|换个问题|另外问|不聊这个|重新问)")
-_PRONOUNS = ("它", "它们", "他们", "这些", "那些", "上面", "上述", "前面")
+_PRONOUNS = ("他", "她", "它", "这些", "那些", "上面", "上述", "前面")
 _COMPANY_MARKERS = ("能源", "新材", "材料", "石化", "碳谷", "集团", "公司", "东丽")
 _ENTITY_TRAILING_MODIFIERS = ("主要", "目前", "现在", "已经", "现有", "相关", "具体")
 _IDENTIFIER_RE = re.compile(r"(?:RD|EP)\d{8,16}|[A-Z]{2,4}\d[A-Za-z0-9_-]*")
@@ -196,7 +196,8 @@ def _extract_entities(text: str) -> set[str]:
     normalized = str(text or "").strip()
     entities: set[str] = set()
     prefix = _ENTITY_PREFIX_RE.match(normalized)
-    if prefix:
+    if prefix and not normalized.startswith(_PRONOUNS):
+        # Repeated follow-up wording (e.g. "他还有") is not a named historical entity.
         entity = _clean_entity(prefix.group("entity"))
         if len(entity) >= 2:
             entities.add(entity)

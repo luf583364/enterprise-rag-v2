@@ -4,6 +4,61 @@ import type {
   ScopeGrantRef,
 } from "./analysis-output";
 import type { VersionedArtifactRefV1 } from "./answer-view-model";
+import type { AnswerViewModelV2 } from "./answer-view-model";
+
+export interface ReportingPeriodRequestV2 {
+  schema_version: "reporting-period-request.v2";
+  period_type: "day" | "week" | "month" | "quarter" | "half_year" | "year" | "custom";
+  period_mode: "completed" | "current_to_date" | "rolling" | "exact";
+  period_start: string;
+  period_end_exclusive: string;
+  granularity: "day" | "month";
+  comparison: "previous_equivalent" | "year_over_year" | "none";
+  cutoff_at: string | null;
+}
+
+export interface DeliverableSpec {
+  response_mode: "answer_only" | "inline_analysis" | "report_only" | "analysis_and_report";
+  inline_components: ("summary" | "kpi" | "chart" | "table_preview" | "citations" | "limitations")[];
+  report_mode: "none" | "offer" | "auto";
+  report_type: string | null;
+  report_detail: "summary" | "full";
+  export_formats: ("pdf" | "xlsx")[];
+}
+
+export interface StandardReportRequestV2 {
+  schema_version: "standard-report-request.v2";
+  kind: "standard";
+  report_family_id: "sales_standard_v1";
+  main_period: ReportingPeriodRequestV2;
+  period_mode: ReportingPeriodRequestV2["period_mode"];
+  timezone: string;
+  locale: string;
+  report_profile_ref: VersionedArtifactRefV1;
+  deliverable_spec: DeliverableSpec;
+}
+
+export interface ReportRequestPlanV2 {
+  schema_version: "report-request-plan.v2";
+  report_request_plan_id: string;
+  revision: number;
+  request_id: string;
+  trace_id: string;
+  /** Standard reports retain the exact V1/V2/V3 reference, including the network-bound hash. */
+  query_envelope_ref: VersionedArtifactRefV1;
+  route_plan_ref: VersionedArtifactRefV1;
+  report_goal_id: string;
+  request: StandardReportRequestV2;
+}
+
+export interface ReportInteractionStateV1 {
+  schema_version: "report-interaction-state.v1";
+  request_id: string;
+  state: "running" | "rendering" | "ready" | "failed" | "cancelled" | "interrupted";
+  analysis_ready: boolean;
+  updated_at: string;
+  summary_view: AnswerViewModelV2 | null;
+}
 
 export type ReportNarrativePlacementV1 =
   | "executive"

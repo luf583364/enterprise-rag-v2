@@ -57,18 +57,23 @@ describe("类型化导航注册表", () => {
     expect(allConsoleNavigationItems).toHaveLength(15);
   });
 
-  it("没有管理 Capability 时只看到工作区，具备 Capability 时显示管理入口", () => {
+  it("按四个任务分组展示导航，管理入口仍按 Capability 显示", () => {
+    expect(primaryNavigationForCapabilities([]).map((group) => group.title))
+      .toEqual(["工作区", "知识与数据"]);
+    expect(primaryNavigationForCapabilities(managementCapabilities).map((group) => group.title))
+      .toEqual(["工作区", "知识与数据", "报告中心", "管理控制台"]);
     const viewerLabels = primaryNavigationForCapabilities([]).flatMap((group) =>
       group.items.map((item) => item.label),
     );
     const adminLabels = primaryNavigationForCapabilities(managementCapabilities).flatMap((group) =>
       group.items.map((item) => item.label),
     );
-    expect(viewerLabels).toEqual(["工作台", "智能对话", "知识库"]);
+    expect(viewerLabels).toEqual(["工作台", "智能对话", "企业知识库"]);
     expect(adminLabels).toEqual([
       "工作台",
       "智能对话",
-      "知识库",
+      "企业知识库",
+      "外贸数据库",
       "报告导出",
       "定时报告",
       "报告通知",
@@ -93,6 +98,27 @@ describe("类型化导航注册表", () => {
         .flatMap((group) => group.items)
         .find((item) => item.id === "operations")?.to,
     ).toBe("/admin/traces");
+  });
+
+  it("知识库和销售数据库 归入知识与数据，销售入口保留权限和激活路径", () => {
+    const groups = primaryNavigationForCapabilities(["business.analytics.execute"]);
+    expect(groups.find((group) => group.id === "workspace")?.items.map((item) => item.id))
+      .toEqual(["home", "dialogue"]);
+    const data = groups.find((group) => group.id === "knowledge-data");
+    expect(data?.items.map((item) => item.id)).toEqual(["knowledge", "sales-bi", "logistics-bi"]);
+    const sales = data?.items.find((item) => item.id === "sales-bi");
+    expect(sales?.label).toBe("销售数据库");
+    expect(sales?.to).toBe("/sales-bi");
+    expect(sales && isPrimaryNavigationActive(sales, "/sales-bi")).toBe(true);
+    expect(sales && isPrimaryNavigationActive(sales, "/admin/exports")).toBe(false);
+    const logistics = data?.items.find(item => item.id === "logistics-bi");
+    expect(logistics?.to).toBe("/logistics-bi");
+    expect(logistics?.icon).toBe("logistics-bi");
+    expect(logistics && isPrimaryNavigationActive(logistics, "/logistics-bi")).toBe(true);
+    expect(primaryNavigationForCapabilities(["report.read"]).flatMap((group) => group.items)
+      .some((item) => item.id === "sales-bi")).toBe(false);
+    expect(primaryNavigationForCapabilities(["report.read"]).flatMap(group => group.items)
+      .some(item => item.id === "logistics-bi")).toBe(false);
   });
 
   it("只向具备运行态权限的账号展示知识库运行健康入口", () => {
@@ -154,7 +180,6 @@ describe("类型化导航注册表", () => {
   it.each([
     ["report.schedule.manage", "定时报告", "/admin/report-schedules"],
     ["report.export", "报告导出", "/admin/exports"],
-    ["authorization.grant.read", "组织与权限", "/admin/authorization-operations"],
     ["model_access.read", "平台配置", "/admin/model-config"],
   ] as const)("只有 %s 时不依赖旧父菜单权限且不展示其他页面", (capability, label, path) => {
     const groups = primaryNavigationForCapabilities([capability]);
@@ -165,5 +190,15 @@ describe("类型化导航注册表", () => {
     expect(entries[0].label).toBe(label);
     expect(entries[0].activePaths).toEqual([path]);
     expect(entries[0].children?.map((item) => item.to) ?? [entries[0].to]).toEqual([path]);
+  });
+
+  it("规则授权读取者可进入规则管理和授权操作，不获得其他平台页面", () => {
+    const entries = primaryNavigationForCapabilities(["authorization.grant.read"])
+      .flatMap(group => group.items)
+      .filter(item => item.to.startsWith("/admin/"));
+    expect(entries.map(item => item.label)).toEqual(["组织与权限", "平台配置"]);
+    expect(entries.flatMap(item => item.children?.map(child => child.to) ?? [item.to])).toEqual([
+      "/admin/authorization-operations", "/admin/query-catalog",
+    ]);
   });
 });

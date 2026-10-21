@@ -4,7 +4,7 @@ from collections import deque
 from datetime import UTC, date, datetime, time, timedelta
 from pathlib import Path
 from types import SimpleNamespace
-from threading import Event, Thread
+from threading import Condition, Event, Thread
 import time as wall_time
 
 import pytest
@@ -448,6 +448,7 @@ def test_running_run_keeps_lease_and_rejects_second_worker(tmp_path: Path) -> No
 
 def test_running_lease_heartbeat_blocks_second_worker_after_original_expiry(
     tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     fixture = _fixture(tmp_path=tmp_path)
     fixture.coordinator = ReportScheduleCoordinator(
@@ -473,11 +474,25 @@ def test_running_lease_heartbeat_blocks_second_worker_after_original_expiry(
         worker_id="worker-2",
     )
     observed = []
+    committed = Condition()
+    last_committed_now = NOW
+    renew_lease = fixture.store.renew_run_lease
+
+    def observe_renewal(**kwargs):
+        nonlocal last_committed_now
+        renew_lease(**kwargs)
+        with committed:
+            last_committed_now = max(last_committed_now, kwargs["now"])
+            committed.notify_all()
+
+    monkeypatch.setattr(fixture.store, "renew_run_lease", observe_renewal)
 
     def blocked_runtime(**_kwargs):
         for _ in range(3):
-            fixture.clock.value += timedelta(seconds=1.5)
-            wall_time.sleep(0.03)
+            with committed:
+                fixture.clock.value += timedelta(seconds=1.5)
+                target_now = fixture.clock.value
+                assert committed.wait_for(lambda: last_committed_now >= target_now, timeout=2)
             observed.append(
                 competing.coordinator.advance(
                     schedule_id="schedule-1",

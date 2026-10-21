@@ -655,7 +655,7 @@ def test_report_window_rejects_a_connector_without_precise_datetime_support() ->
             period_mode="current_to_date",
         )
         with pytest.raises(GovernedAnalyticsToolError, match="PRECISE_TIME_UNAVAILABLE"):
-            _require_precise_time_support(object(), compilation.inputs[0])
+            _require_precise_time_support(object(), compilation.inputs[0], db_slot="missing")
     finally:
         monkeypatch.undo()
 

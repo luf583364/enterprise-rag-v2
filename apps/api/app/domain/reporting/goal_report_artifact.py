@@ -8,7 +8,7 @@ from pydantic import Field, model_validator
 from app.application.goal_composite_delivery_projection import GoalCompositeDeliveryProjectionV1
 from app.domain.agent_run.delivery_v1 import CitationCatalogItemV1
 from app.domain.agent_run.execution_result import BusinessRecordsPayload, DocumentCatalogPayloadV1
-from app.domain.agent_run.goal_analysis_result import GoalAnalysisResultV2
+from app.domain.agent_run.goal_analysis_result import GoalAnalysisResultV2, has_limited_answer
 from app.domain.agent_run.goal_business_analysis import GoalBusinessAnalysisEntryV1
 from app.domain.agent_run.goal_catalog_analysis import GoalCatalogAnalysisEntryV2
 from app.domain.agent_run.goal_continuation import GoalExecutionBatchV2
@@ -297,7 +297,7 @@ def _parts(request: GoalReportArtifactRequestV1):
             {
                 entry.goal_id: GoalReportKnowledgeSectionV1(entry=entry)
                 for entry in composite.knowledge_request.analysis_batch.entries
-                if entry.outcome == "verified"
+                if entry.outcome == "verified" and not has_limited_answer((entry,))
             }
         )
     if composite.catalog:
@@ -313,7 +313,7 @@ def _parts(request: GoalReportArtifactRequestV1):
             {
                 entry.goal_id: GoalReportOrderSectionV1(entry=entry)
                 for entry in composite.business.analysis.entries
-                if entry.outcome in {"ready", "empty"}
+                if entry.outcome in {"ready", "empty"} and not entry.has_known_gaps
             }
         )
     if not set(report.depends_on_goal_ids) <= set(providers):

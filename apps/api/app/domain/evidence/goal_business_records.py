@@ -5,7 +5,7 @@ from typing import Literal
 
 from pydantic import Field, model_validator
 
-from app.domain.agent_run.execution_result import BusinessRecordsPayload
+from app.domain.agent_run.execution_result import BusinessRecordsPayload, OrderRangeRecordsPayloadV1
 from app.domain.evidence.citation_mapper import (
     CitationProjection,
     canonical_citations_from_business_records,
@@ -53,7 +53,10 @@ class GoalBusinessEvidenceEntryV1(ContractModel):
                 )
             )
             if (
-                not self.payload.records
+                (
+                    not self.payload.records
+                    and not isinstance(self.payload, OrderRangeRecordsPayloadV1)
+                )
                 or self.evidence_ids != expected_ids
                 or self.citations != expected_citations
             ):
@@ -96,3 +99,12 @@ class GoalBusinessEvidenceBatchV1(ContractModel):
         ):
             raise ValueError("business Evidence batch seal mismatch")
         return self
+
+
+class GoalBusinessEvidenceEntryV2(GoalBusinessEvidenceEntryV1):
+    payload: BusinessRecordsPayload | OrderRangeRecordsPayloadV1 | None = None
+
+
+class GoalBusinessEvidenceBatchV2(GoalBusinessEvidenceBatchV1):
+    schema_version: Literal["goal-business-evidence-batch.v2"] = "goal-business-evidence-batch.v2"
+    entries: tuple[GoalBusinessEvidenceEntryV2, ...] = Field(min_length=1, max_length=32)

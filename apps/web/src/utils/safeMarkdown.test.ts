@@ -3,6 +3,68 @@ import { describe, expect, it } from "vitest";
 import { parseInlineMarkdown, parseSafeMarkdown } from "./safeMarkdown";
 
 describe("safe markdown presentation", () => {
+  it("waits for ambiguous trailing block markers without changing completed paragraphs", () => {
+    for (const tail of ["*", "- ", "---", "1.", "##", "**标题", "**标题**", "**提示**："]) {
+      expect(parseSafeMarkdown(`正文\n\n${tail}`, true)).toEqual([{ type: "paragraph", text: "正文" }]);
+    }
+    expect(parseSafeMarkdown("正文\n*", true)).toEqual([{ type: "paragraph", text: "正文" }]);
+    expect(parseSafeMarkdown("**提示**：具体内容", true)).toEqual([{ type: "paragraph", text: "**提示**：具体内容" }]);
+    expect(parseSafeMarkdown("**标题**\n", true)).toEqual([{ type: "heading", level: 2, text: "标题" }]);
+    expect(parseSafeMarkdown("*", false)).toEqual([{ type: "paragraph", text: "*" }]);
+    expect(parseSafeMarkdown("---", false)).toEqual([{ type: "rule" }]);
+  });
+
+  it("buffers an unfinished display formula but preserves malformed final source", () => {
+    const source = "$$\\frac{a}{";
+    expect(parseSafeMarkdown(source, true)).toEqual([]);
+    expect(parseSafeMarkdown(source, false)).toEqual([{ type: "code", text: source }]);
+    expect(parseSafeMarkdown("$$x^2$$", true)).toEqual([{ type: "math", text: "x^2", source: "$$x^2$$" }]);
+  });
+
+  it("buffers an unfinished Markdown table row during SSE and retains the final row on completion", () => {
+    const header = "| 主体 | 结果 |\n| --- | --- |\n";
+    expect(parseSafeMarkdown("| 主体 | 结", true)).toEqual([]);
+    expect(parseSafeMarkdown(header + "| 甲 | 已核验 |\n| 乙 | 正在接收", true)).toEqual([
+      { type: "table", columns: ["主体", "结果"], rows: [["甲", "已核验"]] },
+    ]);
+    expect(parseSafeMarkdown(header + "| 甲 | 已核验 |", true)).toEqual([
+      { type: "table", columns: ["主体", "结果"], rows: [] },
+    ]);
+    expect(parseSafeMarkdown(header + "| 甲 | 已核验 |", false)).toEqual([
+      { type: "table", columns: ["主体", "结果"], rows: [["甲", "已核验"]] },
+    ]);
+  });
+  it("recognizes dollar and bracket math while preserving newlines and following text", () => {
+    const text = String.raw`结论
+$$
+\begin{aligned}a &= b \\
+c &= d\end{aligned}
+$$
+解释
+\[x^2\] 后续内容`;
+    const blocks = parseSafeMarkdown(text);
+    expect(blocks.map(block => block.type)).toEqual(["paragraph", "math", "paragraph", "math", "paragraph"]);
+    expect(blocks[1]).toMatchObject({ text: String.raw`\begin{aligned}a &= b \\
+c &= d\end{aligned}` });
+    expect(blocks[4]).toEqual({ type: "paragraph", text: "后续内容" });
+    const tokens = parseInlineMarkdown(String.raw`区域 $\Omega$，速度 \(v\)，公式 $$x^2$$。`);
+    expect(tokens.filter(token => token.type === "math")).toEqual([
+      { type: "math", content: String.raw`\Omega`, source: String.raw`$\Omega$`, display: false },
+      { type: "math", content: "v", source: String.raw`\(v\)`, display: false },
+      { type: "math", content: "x^2", source: "$$x^2$$", display: true },
+    ]);
+  });
+
+  it("keeps money, escaped dollars, inline/fenced code and incomplete streaming math literal", () => {
+    for (const text of [String.raw`预算 $100 到 $200，保留 \$x\$`, "尚未结束 $x^2", "`$x$`", "``$x$``"]) {
+      expect(parseInlineMarkdown(text).some(token => token.type === "math")).toBe(false);
+    }
+    expect(parseInlineMarkdown("$100 和 $200；公式 $x$，金额 USD 300").filter(token => token.type === "math"))
+      .toEqual([{ type: "math", content: "x", source: "$x$", display: false }]);
+    expect(parseSafeMarkdown("```latex\n$$x^2$$\n```\n\n$$\n\\frac{a}{"))
+      .toEqual([{ type: "code", text: "$$x^2$$" }, { type: "code", text: "$$\n\\frac{a}{" }]);
+  });
+
   it("turns report-style markdown into semantic reading blocks", () => {
     const blocks = parseSafeMarkdown(`**【文件概述】**
 这是一份协议修改建议汇总。

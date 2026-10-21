@@ -8,6 +8,7 @@ import math
 import re
 from decimal import Decimal, InvalidOperation
 from typing import Literal
+from threading import RLock
 from xml.etree import ElementTree
 
 import matplotlib
@@ -23,6 +24,7 @@ _MATPLOTLIB_SVG_DOCTYPE_RE = re.compile(
     rb'<!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1\.1//EN"\s+'
     rb'"http://www\.w3\.org/Graphics/SVG/1\.1/DTD/svg11\.dtd">\s*'
 )
+_PLOT_LOCK = RLock()  # Matplotlib rc_context and pyplot state are process-global.
 
 
 class ChartRenderError(ValueError):
@@ -58,12 +60,18 @@ class ChartRenderer:
         if spec.chart_type == "table" or not spec.labels or not spec.series:
             raise ChartRenderError("chart has no renderable frozen series")
 
-        with matplotlib.rc_context(
-            {
-                "font.family": _available_font_family(),
-                "axes.unicode_minus": False,
-                "svg.hashsalt": "enterprise-rag-report-v1",
-            }
+        with (
+            _PLOT_LOCK,
+            matplotlib.rc_context(
+                {
+                    "font.family": _available_font_family(),
+                    "axes.unicode_minus": False,
+                    "svg.hashsalt": "enterprise-rag-report-v1",
+                    "axes.prop_cycle": plt.cycler(
+                        color=["#5a6f8d", "#8f9ead", "#b3a392", "#74818e", "#c4cbd3"]
+                    ),
+                }
+            ),
         ):
             figure, axis = plt.subplots(figsize=(9.2, 4.6), dpi=120)
             figure.patch.set_facecolor("#ffffff")
@@ -103,7 +111,7 @@ class ChartRenderer:
                     markersize=5,
                     label=series.name,
                 )
-            axis.grid(axis="y", color="#dce4df", linewidth=0.8)
+            axis.grid(axis="y", color="#e0e1e3", linewidth=0.8)
             axis.legend(frameon=False, loc="best")
             axis.set_xticks(positions, spec.labels, rotation=25, ha="right")
             return

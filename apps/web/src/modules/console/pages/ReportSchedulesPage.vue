@@ -19,6 +19,7 @@ import {
   type ScheduleStatus,
 } from "@/api/reportSchedules";
 import ConsolePageHeader from "@/modules/console/components/ConsolePageHeader.vue";
+import ConsoleRefreshButton from "@/modules/console/components/ConsoleRefreshButton.vue";
 import { useAuthStore } from "@/stores/auth";
 
 const auth = useAuthStore();
@@ -217,7 +218,7 @@ async function perform(action: () => Promise<unknown>, reload = true): Promise<v
           aria-label="计划状态"
           @change="load()"
         />
-        <button type="button" :disabled="busy" @click="load">刷新运行状态</button>
+        <ConsoleRefreshButton :loading="busy" label="刷新运行状态" @refresh="load" />
       </div>
       <p v-if="error" class="error">{{ error }}</p>
       <p v-if="!busy && !items.length" class="notice">暂无定时报告。</p>
@@ -255,5 +256,7 @@ async function perform(action: () => Promise<unknown>, reload = true): Promise<v
 </template>
 
 <style scoped>
-.schedule-page{display:grid;gap:16px}.panel{padding:18px;border:1px solid var(--console-border);border-radius:12px;background:#fff}.create{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}.toolbar,.actions,.schedule-card header{display:flex;align-items:center;gap:9px}.toolbar{justify-content:flex-end}.schedule-card{display:grid;gap:14px}.schedule-card header{justify-content:space-between}.schedule-card h2{margin:3px 0}.schedule-card small,dt{color:var(--console-text-muted)}dl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:0}dl div{padding:10px;background:var(--console-page-bg);border-radius:8px}dd{margin:3px 0 0;font-weight:700;overflow-wrap:anywhere}.actions{flex-wrap:wrap}.actions input:first-of-type{min-width:240px}.actions input[type=number]{width:80px}.primary{border:0;background:var(--console-primary);color: var(--c-on-brand)}.primary,button,input{min-height:36px;padding:0 11px;border-radius:8px}.notice,.reason{padding:12px;border-radius:8px;background:var(--console-primary-soft);color: var(--console-primary-ink)}.error{padding:12px;border-radius:8px;background:var(--console-danger-soft);color:var(--console-danger)}.runs{display:grid;gap:7px;margin:0;padding-left:20px;color:var(--console-text-secondary)}@media(max-width:900px){.create,dl{grid-template-columns:1fr}}
+.schedule-page{display:grid;gap:16px}.panel{padding:18px;border:1px solid var(--console-border);border-radius:12px;background:#fff}.create{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}.toolbar,.actions,.schedule-card header{display:flex;align-items:center;gap:9px}.toolbar{justify-content:flex-end}.schedule-card{display:grid;gap:14px}.schedule-card header{justify-content:space-between}.schedule-card h2{margin:3px 0}.schedule-card small,dt{color:var(--console-text-muted)}dl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:0}dl div{padding:10px;background:var(--console-page-bg);border-radius:8px}dd{margin:3px 0 0;font-weight: var(--weight-semibold);overflow-wrap:anywhere}.actions{flex-wrap:wrap}.actions input:first-of-type{min-width:240px}.actions input[type=number]{width:80px}.primary{border:0;background:var(--console-primary);color: var(--c-on-brand)}.primary,button,input{min-height:36px;padding:0 11px;border-radius:8px}.notice,.reason{padding:12px;border-radius:8px;background:var(--console-primary-soft);color: var(--console-primary-ink)}.error{padding:12px;border-radius:8px;background:var(--console-danger-soft);color:var(--console-danger)}.runs{display:grid;gap:7px;margin:0;padding-left:20px;color:var(--console-text-secondary)}@media(max-width:900px){.create,dl{grid-template-columns:1fr}}
+.toolbar { justify-content: space-between; flex-wrap: wrap; }
+.toolbar :deep(.app-select) { width: min(100%, 240px); }
 </style>

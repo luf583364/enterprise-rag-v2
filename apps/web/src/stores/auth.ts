@@ -17,6 +17,7 @@ export const useAuthStore = defineStore("auth", () => {
   const error = ref("");
   const identityRevision = ref(0);
   let authRequestRevision = 0;
+  let accessRequestRevision = 0;
 
   // Temporary, in-memory-only compatibility seam for old deployment-key callers.
   // It is authentication state, never a model-provider credential; the browser UI
@@ -144,16 +145,17 @@ export const useAuthStore = defineStore("auth", () => {
     return hasApiKey.value ? { "X-API-Key": normalizedApiKey.value } : {};
   }
 
-  async function loadAccessContext(): Promise<void> {
+  async function loadAccessContext(options: { signal?: AbortSignal; silent?: boolean } = {}): Promise<void> {
     const revision = identityRevision.value;
-    accessContext.value = null;
+    const requestRevision = ++accessRequestRevision;
+    if (!options.silent) accessContext.value = null;
     accessContextError.value = "";
     try {
-      const context = await identityApi.accessContext();
-      if (revision !== identityRevision.value) return;
+      const context = await identityApi.accessContext(options.signal);
+      if (revision !== identityRevision.value || requestRevision !== accessRequestRevision || options.signal?.aborted) return;
       accessContext.value = context;
     } catch (caught) {
-      if (revision !== identityRevision.value) return;
+      if (revision !== identityRevision.value || requestRevision !== accessRequestRevision || options.signal?.aborted) return;
       accessContext.value = null;
       accessContextError.value = "权限上下文暂时不可用，管理功能已安全关闭。";
       if (caught instanceof IdentityApiError && caught.status === 401) clearSession();
@@ -161,6 +163,7 @@ export const useAuthStore = defineStore("auth", () => {
   }
 
   function clearAccessContext(): void {
+    accessRequestRevision += 1;
     accessContext.value = null;
     accessContextError.value = "";
   }

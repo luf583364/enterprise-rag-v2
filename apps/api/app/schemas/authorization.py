@@ -56,6 +56,11 @@ class RoleReferenceResponse(BaseModel):
         )
 
 
+class RoleActionAvailabilityResponse(BaseModel):
+    allowed: bool
+    reason: str | None = None
+
+
 class RoleResponse(RoleReferenceResponse):
     description: str
     version: int
@@ -64,6 +69,8 @@ class RoleResponse(RoleReferenceResponse):
     updated_at: datetime
     capability_count: int = 0
     member_count: int = 0
+    archived_at: datetime | None = None
+    actions: dict[str, RoleActionAvailabilityResponse] = Field(default_factory=dict)
 
     @classmethod
     def from_domain(
@@ -72,7 +79,22 @@ class RoleResponse(RoleReferenceResponse):
         *,
         capability_count: int = 0,
         member_count: int = 0,
+        archive_enabled: bool = False,
     ) -> "RoleResponse":
+        mutable = value.role_type is RoleType.CUSTOM and not value.protected
+        archived = value.archived_at is not None
+        decisions = {
+            "edit": mutable and not archived,
+            "set_capabilities": mutable and not archived,
+            "activate": mutable and not archived and value.status is RoleStatus.DISABLED,
+            "deactivate": mutable and not archived and value.status is RoleStatus.ACTIVE,
+            "archive": archive_enabled
+            and mutable
+            and not archived
+            and value.status is RoleStatus.DISABLED,
+            "restore": archive_enabled and mutable and archived,
+            "delete": archive_enabled and mutable and archived and member_count == 0,
+        }
         return cls(
             **RoleReferenceResponse.from_domain(value).model_dump(),
             description=value.description,
@@ -82,11 +104,33 @@ class RoleResponse(RoleReferenceResponse):
             updated_at=value.updated_at,
             capability_count=capability_count,
             member_count=member_count,
+            archived_at=value.archived_at,
+            actions={
+                key: RoleActionAvailabilityResponse(
+                    allowed=allowed,
+                    reason=None
+                    if allowed
+                    else (
+                        "内置或受保护角色不可执行此操作。"
+                        if not mutable
+                        else "仍有成员分配，请在成员页撤销全部分配后删除。"
+                        if key == "delete" and archived and member_count
+                        else "请先停用角色，再归档。"
+                        if key == "archive" and not archived and value.status is RoleStatus.ACTIVE
+                        else "角色已归档，请先恢复。"
+                        if archived
+                        and key in {"edit", "set_capabilities", "activate", "deactivate"}
+                        else "当前状态不支持此操作，或归档功能未开启。"
+                    ),
+                )
+                for key, allowed in decisions.items()
+            },
         )
 
 
 class RoleListResponse(BaseModel):
     items: list[RoleResponse]
+    archive_enabled: bool = False
 
 
 class RoleCapabilitiesResponse(BaseModel):
@@ -204,6 +248,18 @@ class RoleStatusChangeRequest(BaseModel):
 
     expected_version: int = Field(ge=1)
     reason: str = Field(min_length=3, max_length=256)
+
+    @field_validator("reason")
+    @classmethod
+    def meaningful_reason(cls, value: str) -> str:
+        value = value.strip()
+        if len(value) < 3:
+            raise ValueError("reason must contain at least three non-padding characters")
+        return value
+
+
+class DeleteArchivedRoleRequest(RoleStatusChangeRequest):
+    confirm_key: str = Field(min_length=1, max_length=64)
 
 
 class SetRoleCapabilitiesRequest(BaseModel):

@@ -50,6 +50,7 @@ from app.domain.query_routing.lf_metric_intent import (
     LfAnalyticsRequestRejected,
     select_lf_metric_intent,
     requests_lf_fixed_sales_monthly_report,
+    report_response_mode,
 )
 from app.domain.agent_run.models import ContextPacket
 from app.domain.agent_run.versioned_refs import VersionedArtifactRefV1
@@ -77,7 +78,13 @@ from app.domain.context.temporary_attachment_scope import (
 )
 from app.domain.context.attachment_query_strategy import select_attachment_query_strategy
 from app.domain.db.slots import DbQueryType, extract_slots
-from app.domain.analytics.time_model import incomplete_month_expression, complete_month_expression
+from app.domain.analytics.time_model import (
+    contains_unscoped_month,
+    incomplete_month_expression,
+    complete_month_expression,
+    complete_time_expression,
+    resolve_time_expression,
+)
 from app.domain.observability.lineage import LineageProjection, TraceLineageRecorder
 from app.domain.observability.sink import observe_stage
 from app.domain.query.classifier import classify_query
@@ -122,6 +129,7 @@ from app.domain.reporting.request_plan_v1 import (
     AdHocReportRequestV1,
     StandardReportRequestV1,
 )
+from app.domain.reporting.request_plan_v2 import StandardReportRequestV2
 from app.domain.query_routing.scope_registry_provider import ScopeRegistryProvider
 from app.domain.query_routing.scope_registry_provider import (
     EntityResolvingScopeRegistryProvider,
@@ -165,7 +173,9 @@ class GoalRoutingResult(BaseModel):
     goals: tuple[GoalSpec, ...] = Field(default_factory=tuple, max_length=32)
     scope_intent: ScopeIntent | None = None
     grant: AuthorizedScopeGrant | None = None
-    report_request: StandardReportRequestV1 | AdHocReportRequestV1 | None = None
+    report_request: (
+        StandardReportRequestV2 | StandardReportRequestV1 | AdHocReportRequestV1 | None
+    ) = None
     reason_codes: tuple[str, ...] = Field(default_factory=tuple, max_length=32)
     missing_requirements: tuple[str, ...] = Field(default_factory=tuple, max_length=32)
 
@@ -191,10 +201,22 @@ class GoalRoutingResult(BaseModel):
                 raise ValueError("proceed cannot contain blocking requirements")
         if self.status == "clarify" and not self.missing_requirements:
             raise ValueError("clarify requires a missing requirement")
-        if self.status == "reject" and self.handling_action not in {
-            "unsupported",
-            "unavailable",
-        }:
+        rule_denied = (
+            self.status == "reject"
+            and self.handling_action is None
+            and self.reason_codes == ("DATA_QUERY_RULE_FORBIDDEN",)
+            and self.grant is None
+            and not self.missing_requirements
+        )
+        if (
+            self.status == "reject"
+            and not rule_denied
+            and self.handling_action
+            not in {
+                "unsupported",
+                "unavailable",
+            }
+        ):
             if self.grant is None or self.grant.scope_outcome not in {"partial", "denied"}:
                 raise ValueError("policy reject requires a limited or denied scope grant")
         if self.handling_action == "unsupported":
@@ -209,6 +231,7 @@ class GoalRoutingResult(BaseModel):
                 not in {
                     (SEMANTIC_UNDERSTANDING_UNAVAILABLE,),
                     (REPORT_ANALYSIS_AUTHORIZATION_UNAVAILABLE,),
+                    ("DATA_QUERY_RULE_UNAVAILABLE",),
                 }
             ):
                 raise ValueError(
@@ -241,19 +264,23 @@ class GoalRoutingService:
         goal_routing_enabled: bool,
         authorized_scope_enabled: bool,
         multi_goal_route_entry_enabled: bool = False,
+        goal_execution_feedback_enabled: bool = False,
         document_catalog_goal_enabled: bool = False,
         document_full_text_goal_enabled: bool = False,
         legacy_hybrid_enabled: bool = True,
         knowledge_record_enabled: bool = False,
         automatic_record_source_binding_enabled: bool = False,
         record_range_lookup_enabled: bool = False,
+        semantic_task_context_enabled: bool = False,
         registered_record_query_types: frozenset[DbQueryType] = frozenset(),
         record_query_source_bindings: dict[DbQueryType, str] | None = None,
+        governed_order_range_lookup_enabled: bool = False,
         compact_date_range_enabled: bool = False,
         relative_time_enabled: bool = False,
         attachment_full_text_analysis_enabled: bool = False,
         attachment_targeted_retrieval_enabled: bool = False,
         governed_standard_reports_v1_enabled: bool = False,
+        sales_report_interaction_v1_enabled: bool = False,
         governed_logistics_reports_v1_enabled: bool = False,
         clock: Callable[[], datetime],
         grant_id_factory: Callable[[], str],
@@ -274,20 +301,25 @@ class GoalRoutingService:
         self._attachment_full_text_analysis_enabled = attachment_full_text_analysis_enabled
         self._attachment_targeted_retrieval_enabled = attachment_targeted_retrieval_enabled
         self._governed_standard_reports_v1_enabled = governed_standard_reports_v1_enabled
+        self._sales_report_interaction_enabled = sales_report_interaction_v1_enabled
         self._report_request_resolver = ReportRequestResolver(
-            logistics_reports_enabled=governed_logistics_reports_v1_enabled
+            logistics_reports_enabled=governed_logistics_reports_v1_enabled,
+            sales_interaction_enabled=sales_report_interaction_v1_enabled,
         )
         self._scope_registry_provider = scope_registry_provider
         self._goal_routing_enabled = goal_routing_enabled
         self._authorized_scope_enabled = authorized_scope_enabled
         self._multi_goal_route_entry_enabled = multi_goal_route_entry_enabled
+        self._goal_execution_feedback_enabled = goal_execution_feedback_enabled
         self._document_catalog_goal_enabled = document_catalog_goal_enabled
         self._document_full_text_goal_enabled = document_full_text_goal_enabled
         self._legacy_hybrid_enabled = legacy_hybrid_enabled
         self._knowledge_record_enabled = knowledge_record_enabled
         self._automatic_record_source_binding_enabled = automatic_record_source_binding_enabled
         self._record_range_lookup_enabled = record_range_lookup_enabled
+        self._semantic_task_context_enabled = semantic_task_context_enabled
         self._registered_record_query_types = frozenset(registered_record_query_types)
+        self._governed_order_range_lookup_enabled = governed_order_range_lookup_enabled
         self._record_query_source_bindings = (
             dict(record_query_source_bindings) if record_query_source_bindings is not None else None
         )
@@ -299,6 +331,20 @@ class GoalRoutingService:
         self._knowledge_snapshot_service = knowledge_snapshot_service
         self._temporary_attachment_scope_resolver = temporary_attachment_scope_resolver
         self._historical_analysis_authorizer = historical_analysis_authorizer
+        self._data_query_rule_guard = None
+        self._single_lf_projection_enabled = False
+        self._logistics_projection_enabled = False
+
+    def attach_data_query_rule_guard(
+        self,
+        guard: Callable[[QueryEnvelope, tuple[str, ...]], None],
+        *,
+        enable_single_lf_projection: bool = False,
+        enable_logistics_projection: bool = False,
+    ) -> None:
+        self._data_query_rule_guard = guard
+        self._single_lf_projection_enabled = enable_single_lf_projection
+        self._logistics_projection_enabled = enable_logistics_projection
 
     def _registry_for_envelope(self, envelope: QueryEnvelope) -> AgentRunRegistry:
         context = ScopeRegistryContext(
@@ -343,6 +389,7 @@ class GoalRoutingService:
             or (
                 isinstance(envelope, QueryEnvelopeV3)
                 and envelope.network_context.answer_method == "web_search"
+                and not self._goal_execution_feedback_enabled
             )
             or envelope.requested_resources.attachment_refs
             and (
@@ -385,13 +432,49 @@ class GoalRoutingService:
             fixed_report_scope,
             report_resolution,
         ) = prepared
+        if (
+            isinstance(candidate, UnderstandingCandidateV2)
+            and self._single_lf_projection_enabled
+            and self._multi_goal_route_entry_enabled
+            and packet.query_plan.action != "memory_read"
+            and preference.constraint not in {"knowledge", "business_identifier"}
+            and not has_historical_analysis_ref(envelope)
+            and not (
+                envelope.requested_resources.knowledge_base_ids
+                or envelope.requested_resources.document_ids
+                or envelope.requested_resources.attachment_refs
+            )
+            and envelope.delivery_preference.mode != "report"
+        ):
+            try:
+                projection_date, _ = _time_reference_date(
+                    envelope,
+                    candidate,
+                    source_reference_date=self._source_reference_date,
+                )
+                lf_candidate = _single_lf_sales_v2_candidate(
+                    candidate,
+                    packet.effective_query,
+                    reference_date=projection_date,
+                    compact_date_ranges=self._compact_date_range_enabled,
+                    relative_time=self._relative_time_enabled,
+                    include_logistics=self._logistics_projection_enabled,
+                )
+            except _RequestTimezoneUnavailable:
+                lf_candidate = None
+            if lf_candidate is not None:
+                _record_candidate(lineage, candidate)
+                candidate = lf_candidate
+                lf_subject_ref = select_lf_metric_intent(packet.effective_query).subject_ref
+                fallback_reason = ("LF_SINGLE_GOAL_V2_VERIFIED",)
         if isinstance(candidate, UnderstandingCandidateV2):
             if self._multi_goal_route_entry_enabled:
                 direct_candidate = _single_social_v2_candidate(candidate, packet.effective_query)
                 registered = {item.goal_type for item in self._goal_registry.goals}
                 logging.getLogger(__name__).info(
                     "v2 routing candidate request_id=%s families=%s goals=%s unmapped=%s "
-                    "direct_conversation=%s subjects=%s constraints=%s output=%s",
+                    "direct_conversation=%s subjects=%s constraints=%s output=%s query_rewritten=%s "
+                    "goal_outputs=%s document_purposes=%s",
                     envelope.request_context.request_id,
                     tuple(item.value for item in candidate.intent_families),
                     tuple(
@@ -403,6 +486,9 @@ class GoalRoutingService:
                     sum(len(item.subject_mentions) for item in candidate.goal_candidates),
                     sum(len(item.per_goal_constraints) for item in candidate.goal_candidates),
                     candidate.desired_output,
+                    packet.effective_query.strip() != envelope.query_input.raw_query.strip(),
+                    tuple(item.output_intent for item in candidate.goal_candidates),
+                    tuple(item.document_answer_purpose for item in candidate.goal_candidates),
                 )
                 if direct_candidate is None:
                     return self._prepare_multi_goal_v2(
@@ -501,6 +587,7 @@ class GoalRoutingService:
         if not {
             "ATTACHMENT_SINGLE_GOAL_V2_VERIFIED",
             "SOCIAL_SINGLE_GOAL_V2_VERIFIED",
+            "LF_SINGLE_GOAL_V2_VERIFIED",
         }.intersection(fallback_reason):
             _record_candidate(lineage, candidate)
         try:
@@ -689,6 +776,48 @@ class GoalRoutingService:
                 missing_requirements=("authorized_scope",),
             )
 
+        if (
+            self._data_query_rule_guard is not None
+            and lf_subject_ref in {"sales_order", "logistics_shipment"}
+            and "business.descriptive_analysis" in goal_types
+            and not has_historical_analysis_ref(envelope)
+        ):
+            from app.domain.db.catalog import P0_SALES_DEFAULT_METRIC_IDS
+
+            report_request = report_resolution.request if report_resolution else None
+            sales_report = (
+                (
+                    isinstance(report_request, StandardReportRequestV1)
+                    and report_request.report_family_id == "sales_standard_v1"
+                )
+                or fixed_report_scope
+                and report_request is None
+            )
+            metric = (
+                None
+                if report_resolution is not None or sales_report
+                else select_lf_metric_intent(packet.effective_query)
+            )
+            rule_ids = (
+                P0_SALES_DEFAULT_METRIC_IDS
+                if sales_report
+                else ((metric.metric_id,) if metric is not None else ())
+            )
+            if rule_ids:
+                try:
+                    self._data_query_rule_guard(envelope, tuple(rule_ids))
+                except PermissionError:
+                    return GoalRoutingResult(
+                        status="reject",
+                        reason_codes=("DATA_QUERY_RULE_FORBIDDEN",),
+                    )
+                except Exception:
+                    return GoalRoutingResult(
+                        status="reject",
+                        handling_action="unavailable",
+                        reason_codes=("DATA_QUERY_RULE_UNAVAILABLE",),
+                    )
+
         # Use the same request-pinned registry as entity resolution. Creating a
         # static adapter prevents a concurrent publish from widening/narrowing
         # this request's ScopeGrant after the envelope was frozen.
@@ -871,6 +1000,7 @@ class GoalRoutingService:
             automatic_record_source_binding_enabled=self._automatic_record_source_binding_enabled,
             registered_record_query_types=self._registered_record_query_types,
             record_query_source_bindings=self._record_query_source_bindings,
+            governed_order_range_lookup_enabled=self._governed_order_range_lookup_enabled,
             knowledge_record_enabled=self._knowledge_record_enabled,
             document_catalog_goal_enabled=self._document_catalog_goal_enabled,
             document_full_text_goal_enabled=self._document_full_text_goal_enabled,
@@ -902,12 +1032,23 @@ class GoalRoutingService:
             self._multi_goal_route_entry_enabled
             and self._eligible_knowledge_base_resolver is not None
             and grant.scope_outcome == "full"
-            and "knowledge.question_answer" in grant.authorized_goal_types
+            and (
+                "knowledge.question_answer" in grant.authorized_goal_types
+                or self._record_range_lookup_enabled
+                and has_structured_file_lookup_binding(grant)
+            )
             and not (
                 requested.knowledge_base_ids or requested.document_ids or requested.attachment_refs
             )
         ):
-            eligible = self._eligible_knowledge_base_resolver.resolve(grant=grant)
+            with observe_stage(
+                "routing.knowledge_base_eligibility", authorized_count=len(grant.knowledge_base_ids)
+            ) as attributes:
+                eligible = self._eligible_knowledge_base_resolver.resolve(grant=grant)
+                attributes.update(
+                    runnable_count=len(eligible.knowledge_base_ids),
+                    excluded_count=len(eligible.exclusions),
+                )
             if (
                 eligible.scope_grant_id != grant.grant_id
                 or eligible.scope_grant_hash != grant.grant_hash
@@ -928,6 +1069,11 @@ class GoalRoutingService:
                 grant=grant,
                 retrieval_target_ids=targets.knowledge_base_ids,
                 include_document_identities=True,
+                **(
+                    {"allow_structured_business_lookup": True}
+                    if has_structured_file_lookup_binding(grant)
+                    else {}
+                ),
             )
             active_docs = {item.document_id for item in capture.document_identities}
             document_ids = tuple(doc for doc in grant.document_ids if doc in active_docs)
@@ -970,9 +1116,27 @@ class GoalRoutingService:
         packet: ContextPacket,
         envelope: QueryEnvelope,
     ) -> GoalRoutingResult | MultiGoalRoutingCandidateV1:
-        """Resolve a sealed subject selection through the ordinary deterministic slots."""
+        """Resolve a continuation candidate through the ordinary deterministic slots."""
         return self._prepare_multi_goal_v2(
             candidate=candidate, packet=packet, envelope=envelope, lineage=None
+        )
+
+    @property
+    def semantic_task_context_enabled(self) -> bool:
+        return self._semantic_task_context_enabled
+
+    def interpret_pending_reply(
+        self,
+        query: str,
+        *,
+        goal_types: tuple[str, ...],
+        missing: tuple[str, ...],
+        target_ordinal: int,
+    ):
+        if not self._semantic_task_context_enabled:
+            raise MultiGoalUnderstandingError("SEMANTIC_REPLY_UNAVAILABLE")
+        return self._understanding.interpret_reply(
+            query, goal_types=goal_types, missing=missing, target_ordinal=target_ordinal
         )
 
     def resolve_slot_reply(
@@ -982,6 +1146,9 @@ class GoalRoutingService:
         candidate_id: str,
         requirement: str,
         envelope: QueryEnvelope,
+        reply_text: str | None = None,
+        correction: bool = False,
+        original_source: OriginalGoalRoutingContextV1 | None = None,
     ) -> tuple[MultiGoalRoutingCandidateV1, ContextPacket]:
         """Resolve one pinned reply using the existing deterministic resolver only."""
 
@@ -990,7 +1157,7 @@ class GoalRoutingService:
 
         if not isinstance(source, OriginalGoalRoutingContextV1):
             raise ValueError("SLOT_CONTINUATION_SOURCE_INVALID")
-        reply = envelope.query_input.raw_query.strip()
+        reply = (reply_text if reply_text is not None else envelope.query_input.raw_query).strip()
         if not reply:
             raise ValueError("SLOT_CONTINUATION_REPLY_EMPTY")
         saved = source.resolved_goals
@@ -1000,15 +1167,92 @@ class GoalRoutingService:
         original_local = next(
             item for item in saved.goal_resolutions if item.candidate_id == candidate_id
         )
-        if requirement not in original_local.missing_requirements:
+        if requirement not in original_local.missing_requirements and not (
+            self._semantic_task_context_enabled and correction
+        ):
             raise ValueError("SLOT_CONTINUATION_TARGET_CHANGED")
         supplemental_query = target.standalone_query
         supplement_prefix = "\n本目标补充："
         pending_month = None
         previous_month = None
+        prior_time_text = None
+        if self._semantic_task_context_enabled:
+            original_target = (
+                next(
+                    (
+                        g
+                        for g in original_source.resolved_goals.candidate.goal_candidates
+                        if g.candidate_id == candidate_id
+                    ),
+                    None,
+                )
+                if original_source
+                else None
+            )
+            saved_reply = (
+                original_target is not None
+                and target.standalone_query != original_target.standalone_query
+                and source.query_envelope.request_context.request_id
+                != original_source.query_envelope.request_context.request_id
+            )
+            if not correction and requirement in {"time_scope", "time_range"}:
+                original = (
+                    original_target.standalone_query if original_target else supplemental_query
+                )
+                prior = original
+                if saved_reply:
+                    supplements = supplemental_query.split(supplement_prefix)[
+                        original.count(supplement_prefix) + 1 :
+                    ]
+                    for supplement in supplements:
+                        if supplement.startswith("时间条件："):
+                            prior = supplement.removeprefix("时间条件：")
+                        elif complete_time_expression(supplement, reply) != reply:
+                            prior = supplement  # Resume a pending created by the previous implementation.
+                prior_time_text = prior
+                reply = complete_time_expression(prior, reply)
+            if requirement in {"business_identifier", "order_identifier"}:
+                old_slots, new_slots = extract_slots(supplemental_query), extract_slots(reply)
+                if old_slots.brand_number and not new_slots.has_valid_slot:
+                    new_slots = extract_slots("牌号 " + reply)
+                old_id = (
+                    old_slots.order_number
+                    or old_slots.express_no
+                    or old_slots.brand_number
+                    or old_slots.driver_name
+                )
+                new_id = (
+                    new_slots.order_number
+                    or new_slots.express_no
+                    or new_slots.brand_number
+                    or new_slots.driver_name
+                )
+                if old_id and new_id:
+                    import re
+
+                    supplemental_query = re.sub(
+                        re.escape(old_id), lambda _: new_id, supplemental_query, flags=re.IGNORECASE
+                    )
+                    reply = supplemental_query
+                elif new_id:
+                    reply = supplemental_query + "\n查询标识：" + reply
+        if (
+            requirement in {"time_scope", "time_range"}
+            and target.goal_type == "business.order.lookup"
+            and contains_unscoped_month(reply)
+        ):
+            request_date = self._order_range_request_date(target.standalone_query, envelope)
+            if request_date is not None:
+                period = resolve_time_expression(
+                    reply,
+                    reference_date=request_date,
+                    unscoped_month_year=request_date.year,
+                ).time_range
+                if period is not None and period.period_type == "month":
+                    reply = f"{period.start.year}年{period.start.month}月"
         if (
             self._record_range_lookup_enabled
-            and original_local.record_query_type == "order_by_brand"
+            and not self._semantic_task_context_enabled
             and requirement in {"time_scope", "time_range"}
         ):
             base, separator, prior = supplemental_query.rpartition(supplement_prefix)
@@ -1088,19 +1332,16 @@ class GoalRoutingService:
         if pending_month is not None:
             refs = ()
         if (
-            self._record_range_lookup_enabled
-            and original_local.record_query_type == "order_by_brand"
+            (self._record_range_lookup_enabled or self._semantic_task_context_enabled)
             and slot_kind == "time_scope"
+            and not (self._semantic_task_context_enabled and correction)
             and parsed.time_scope is not None
             and parsed.time_scope.period_type == "year"
         ):
-            from app.domain.analytics.time_model import (
-                resolve_time_expression,
-                contains_unscoped_month,
-            )
-
             span = target.requirement_span
             original_text = source.packet.effective_query[span.start : span.end]
+            if prior_time_text is not None:
+                original_text = prior_time_text
             original_time = resolve_time_expression(
                 original_text,
                 reference_date=self._source_reference_date,
@@ -1114,6 +1355,17 @@ class GoalRoutingService:
             ):
                 refs = ()  # A bare year cannot silently widen an existing month/quarter.
         changes = {}
+        slot_resolved = bool(refs) or slot_kind == "entity" and bool(parsed.entity_refs)
+        if self._semantic_task_context_enabled and correction and not slot_resolved:
+            changes["resolved_slot_refs"] = tuple(
+                ref
+                for ref in original_local.resolved_slot_refs
+                if not ref.startswith(f"slot:{slot_kind}:")
+            )
+            if slot_kind == "time_scope":
+                changes.update(time_scope=None, inherited_constraint_origins=())
+            elif slot_kind == "entity":
+                changes["entity_refs"] = ()
         if slot_kind == "entity" and parsed.entity_refs:
             changes["entity_refs"] = parsed.entity_refs
         elif refs and slot_kind in {"business_identifier", "time_scope", "comparison_basis"}:
@@ -1134,10 +1386,14 @@ class GoalRoutingService:
                 "time_scope": {"time_scope", "time_range"},
                 "business_identifier": {"business_identifier", "order_identifier"},
             }.get(slot_kind, {requirement, slot_kind})
-            changes["missing_requirements"] = tuple(
-                item
-                for item in original_local.missing_requirements
-                if item not in resolved_requirements
+            changes["missing_requirements"] = (
+                tuple(
+                    item
+                    for item in original_local.missing_requirements
+                    if item not in resolved_requirements
+                )
+                if slot_resolved
+                else tuple(dict.fromkeys((*original_local.missing_requirements, requirement)))
             )
             resolved_conflicts = {
                 "business_identifier": {"AMBIGUOUS_BUSINESS_IDENTIFIER"},
@@ -1149,13 +1405,17 @@ class GoalRoutingService:
         local = type(original_local).model_validate(
             original_local.model_copy(update=changes).model_dump(mode="json")
         )
-        supplement = reply
-        if changes and slot_kind == "time_scope":
+        supplement = (
+            "时间条件：" + reply
+            if self._semantic_task_context_enabled and slot_kind == "time_scope"
+            else reply
+        )
+        if changes and slot_resolved and slot_kind == "time_scope":
             supplement = f"时间范围：{parsed.time_scope.start.isoformat()} 至 {parsed.time_scope.end.isoformat()}"
-        elif changes and slot_kind == "business_identifier":
+        elif changes and slot_resolved and slot_kind == "business_identifier":
             slots = extract_slots(reply)
             supplement = f"查询标识：{slots.order_number or slots.express_no or slots.brand_number or slots.driver_name}"
-        elif changes and slot_kind == "entity":
+        elif changes and slot_resolved and slot_kind == "entity":
             supplement = "实体：" + "、".join(item.entity_id for item in parsed.entity_refs)
         merged_candidate = saved.candidate.model_copy(
             update={
@@ -1165,7 +1425,10 @@ class GoalRoutingService:
                             "standalone_query": f"{supplemental_query}{supplement_prefix}{pending_month or supplement}"
                         }
                     )
-                    if item.candidate_id == candidate_id and (changes or pending_month is not None)
+                    if item.candidate_id == candidate_id
+                    and (
+                        changes or pending_month is not None or self._semantic_task_context_enabled
+                    )
                     else item
                     for item in saved.candidate.goal_candidates
                 ),
@@ -1191,6 +1454,26 @@ class GoalRoutingService:
             goal_registry=prepared.goal_registry,
             authorization=prepared.authorization,
         ), packet
+
+    def _order_range_request_date(self, query: str, envelope: QueryEnvelope) -> date | None:
+        requested = envelope.requested_resources
+        if (
+            not self._record_range_lookup_enabled
+            or not self._governed_order_range_lookup_enabled
+            or "order_by_brand" not in self._registered_record_query_types
+            or (self._record_query_source_bindings or {}).get("order_by_brand") != "sales_db"
+            or requested.knowledge_base_ids
+            or requested.document_ids
+            or requested.attachment_refs
+            or not extract_slots(query).is_record_range
+        ):
+            return None
+        source = self._agent_registry.enabled_source("sales_db")
+        if source is None or "governed_database_lookup" not in source.capability_ids():
+            return None
+        # Only the registered operational range has an approved ORDERDATE basis.
+        request_timezone, _ = _request_timezone(envelope.query_input.timezone)
+        return envelope.request_context.received_at.astimezone(request_timezone).date()
 
     def _prepare_multi_goal_v2(
         self,
@@ -1233,6 +1516,18 @@ class GoalRoutingService:
             with observe_stage(
                 "routing.goal_resolution", goal_count=len(candidate.goal_candidates)
             ) as diagnosis:
+                order_range_reference_date = None
+                for goal in candidate.goal_candidates:
+                    span = goal.requirement_span
+                    original = packet.effective_query[span.start : span.end]
+                    if goal.goal_type == "business.order.lookup" and contains_unscoped_month(
+                        original
+                    ):
+                        order_range_reference_date = self._order_range_request_date(
+                            original, envelope
+                        )
+                        if order_range_reference_date is not None:
+                            break
                 resolved = DeterministicResolver(
                     entity_registry=entity_registry,
                     source_binding_registry=_SourceBindingAdapter(registry),
@@ -1240,6 +1535,7 @@ class GoalRoutingService:
                     compact_date_range_enabled=self._compact_date_range_enabled,
                     relative_time_enabled=self._relative_time_enabled,
                     record_range_lookup_enabled=self._record_range_lookup_enabled,
+                    order_range_reference_date=order_range_reference_date,
                 ).resolve_goals(candidate, packet, goal_registry=self._goal_registry)
                 diagnosis["goal_types"] = "|".join(
                     sorted({goal.goal_type for goal in resolved.candidate.goal_candidates})
@@ -1664,10 +1960,12 @@ class GoalRoutingService:
                 candidate = _ad_hoc_report_candidate(packet.effective_query)
                 fallback_reason = ("GOVERNED_AD_HOC_REPORT_STRUCTURALLY_RESOLVED",)
             elif (
-                not self._multi_goal_route_entry_enabled
+                (not self._multi_goal_route_entry_enabled or self._sales_report_interaction_enabled)
                 and self._governed_standard_reports_v1_enabled
             ) and (preference.constraint != "knowledge" or has_historical_analysis_ref(envelope)):
-                report_resolution = self._report_request_resolver.resolve(envelope=envelope)
+                report_resolution = self._report_request_resolver.resolve(
+                    envelope=envelope, context_query=packet.effective_query
+                )
                 if report_resolution.status == "clarify":
                     return GoalRoutingResult(
                         status="clarify",
@@ -1732,7 +2030,25 @@ class GoalRoutingService:
                     "EXPLICIT_KNOWLEDGE_GOAL_OVERRIDE",
                 )
             elif candidate is None:
-                candidate = self._understanding.understand(packet)
+                candidate = self._understanding.understand(
+                    packet,
+                    **(
+                        {
+                            # Attachment goals require the selected-resource path above.
+                            "semantic_goals": tuple(
+                                g.goal_type
+                                for g in self._goal_registry.goals
+                                if g.goal_type
+                                not in {
+                                    TEMPORARY_ATTACHMENT_FULL_TEXT_GOAL,
+                                    TEMPORARY_ATTACHMENT_TARGETED_GOAL,
+                                }
+                            ),
+                        }
+                        if self._semantic_task_context_enabled
+                        else {}
+                    ),
+                )
             if (
                 not isinstance(candidate, UnderstandingCandidateV2)
                 and preference.constraint != "knowledge"
@@ -1880,6 +2196,95 @@ class _SourceBindingAdapter:
                 return None
             return SourceBindingReference(binding_id=self._source_id, status="enabled")
         return self._registry.analytics_binding(workspace)
+
+
+def _single_lf_sales_v2_candidate(
+    candidate: UnderstandingCandidateV2,
+    query: str,
+    *,
+    reference_date: date,
+    compact_date_ranges: bool = False,
+    relative_time: bool = False,
+    include_logistics: bool = False,
+) -> UnderstandingCandidate | None:
+    """Project only a complete, approved LF metric into its existing native path."""
+    if (
+        candidate.workspace_candidate != "business"
+        or len(candidate.goal_candidates) != 1
+        or candidate.unmapped_requirements
+        or candidate.shared_constraints
+        or set(candidate.intent_families) != {"descriptive_analysis"}
+        or candidate.intent_subtypes
+        or candidate.entity_mentions
+        or candidate.desired_output not in {"answer", "analysis"}
+        or candidate.deliverable_spec.response_mode not in {"answer_only", "inline_analysis"}
+        or candidate.deliverable_spec.report_mode != "none"
+        or candidate.deliverable_spec.report_type is not None
+        or candidate.deliverable_spec.export_formats
+    ):
+        return None
+    goal = candidate.goal_candidates[0]
+    slots = extract_slots(query)
+    if (
+        goal.goal_type != "business.descriptive_analysis"
+        or goal.depends_on_candidate_ids
+        or goal.subject_mentions
+        or any(item.kind != "time" for item in goal.per_goal_constraints)
+        or goal.entity_mentions
+        or any(item.slot_type != "time_scope" for item in goal.slot_candidates)
+        or goal.document_answer_purpose is not None
+        or goal.output_intent not in {"answer", "summary"}
+        or query[: goal.requirement_span.start].strip()
+        or query[goal.requirement_span.end :].strip()
+        or any((slots.order_number, slots.express_no, slots.brand_number, slots.driver_name))
+    ):
+        return None
+    validate_requirement_spans(candidate, query)
+    try:
+        metric = select_lf_metric_intent(query)
+    except LfAnalyticsRequestRejected:
+        return None
+    if metric is None or (metric.subject_ref != "sales_order" and not include_logistics):
+        return None
+    time_values = tuple(
+        filter(
+            None,
+            (
+                candidate.time_expression,
+                goal.time_expression,
+                *(item.value for item in goal.slot_candidates),
+                *(item.value_candidate for item in goal.per_goal_constraints),
+            ),
+        )
+    )
+    query_time = resolve_time_expression(
+        query,
+        reference_date=reference_date,
+        compact_same_year_ranges=compact_date_ranges,
+        relative_periods=relative_time,
+    )
+    for value in time_values:
+        proposed = resolve_time_expression(
+            value,
+            reference_date=reference_date,
+            compact_same_year_ranges=compact_date_ranges,
+            relative_periods=relative_time,
+        )
+        if (
+            query_time.time_range is None
+            or proposed.time_range != query_time.time_range
+            or proposed.comparison_time_range != query_time.comparison_time_range
+        ):
+            return None
+    payload = candidate.model_dump(include=set(UnderstandingCandidate.model_fields))
+    payload["goal_candidates"] = [
+        {
+            **goal.model_dump(include=set(GoalUnderstandingCandidate.model_fields)),
+            "standalone_query": query,
+            "time_expression": goal.time_expression or (time_values[0] if time_values else None),
+        }
+    ]
+    return UnderstandingCandidate.model_validate(payload)
 
 
 def _single_social_v2_candidate(
@@ -2388,7 +2793,7 @@ def _fixed_sales_monthly_candidate(query: str) -> UnderstandingCandidate:
         ),
         desired_output="report",
         deliverable_spec=DeliverableSpec(
-            response_mode="analysis_and_report",
+            response_mode=report_response_mode(query),
             inline_components=["summary", "kpi", "chart", "limitations"],
             report_mode="auto",
             report_type="sales_monthly_v1",
@@ -2405,7 +2810,15 @@ def _governed_sales_report_candidate(
 ) -> UnderstandingCandidate:
     """Build the phase-one sales report DAG from a resolved request."""
 
-    labels = {"day": "日报", "week": "周报", "month": "月报"}
+    labels = {
+        "day": "日报",
+        "week": "周报",
+        "month": "月报",
+        "quarter": "季报",
+        "half_year": "半年报",
+        "year": "年报",
+        "custom": "期间报告",
+    }
     label = labels[request.main_period.period_type]
     period_expression = (
         f"{request.main_period.period_start.isoformat()}至"
@@ -2448,7 +2861,7 @@ def _governed_sales_report_candidate(
         ),
         desired_output="report",
         deliverable_spec=DeliverableSpec(
-            response_mode="analysis_and_report",
+            response_mode=report_response_mode(query),
             inline_components=["summary", "kpi", "chart", "limitations"],
             report_mode="auto",
             report_type=(f"{request.report_family_id}:{request.main_period.period_type}"),
@@ -2458,7 +2871,7 @@ def _governed_sales_report_candidate(
         report_kind="standard",
         report_family=request.report_family_id,
         report_period=period_expression,
-        period_mode=request.period_mode,
+        period_mode="exact" if request.period_mode == "rolling" else request.period_mode,
         confidence=1.0,
     )
 
@@ -2550,7 +2963,7 @@ def _ad_hoc_report_candidate(query: str) -> UnderstandingCandidate:
         ),
         desired_output="report",
         deliverable_spec=DeliverableSpec(
-            response_mode="analysis_and_report",
+            response_mode=report_response_mode(query),
             inline_components=["summary", "kpi", "chart", "limitations"],
             report_mode="auto",
             report_type="ad_hoc",
@@ -2602,7 +3015,7 @@ def _time_scope(resolved: ResolvedUnderstanding) -> str | None:
 
 def _time_reference_date(
     envelope: QueryEnvelope,
-    candidate: UnderstandingCandidate,
+    candidate: UnderstandingCandidate | UnderstandingCandidateV2,
     *,
     source_reference_date: date,
 ) -> tuple[date, str | None]:

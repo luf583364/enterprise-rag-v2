@@ -2,6 +2,7 @@ import type {
   AssignUserRoleInput,
   CapabilityDefinition,
   CreateRoleInput,
+  DeleteArchivedRoleInputV1,
   ReplaceRoleCapabilitiesInput,
   RevokeUserRoleInput,
   RoleCapabilityResponse,
@@ -80,7 +81,7 @@ const userRolePath = (userId: string, roleId?: string) =>
 
 export const authorizationApi = {
   listCapabilities: () => request<CapabilityDefinition[]>("/api/admin/capabilities"),
-  listRoles: () => request<RoleListResponse>("/api/admin/roles"),
+  listRoles: (archived = false) => request<RoleListResponse>(`/api/admin/roles${archived ? "?archived=true" : ""}`),
   createRole: (payload: CreateRoleInput) =>
     request<RoleDetail>("/api/admin/roles", {
       method: "POST",
@@ -102,6 +103,12 @@ export const authorizationApi = {
       method: "POST",
       body: JSON.stringify(payload),
     }),
+  archiveRole: (roleId: string, payload: RoleStatusChangeInput) =>
+    request<RoleDetail>(`${rolePath(roleId)}/archive`, { method: "POST", body: JSON.stringify(payload) }),
+  restoreRole: (roleId: string, payload: RoleStatusChangeInput) =>
+    request<RoleDetail>(`${rolePath(roleId)}/restore`, { method: "POST", body: JSON.stringify(payload) }),
+  deleteRole: (roleId: string, payload: DeleteArchivedRoleInputV1) =>
+    request<void>(rolePath(roleId), { method: "DELETE", body: JSON.stringify(payload) }),
   getRoleCapabilities: (roleId: string) =>
     request<RoleCapabilityResponse>(`${rolePath(roleId)}/capabilities`),
   replaceRoleCapabilities: (roleId: string, payload: ReplaceRoleCapabilitiesInput) =>

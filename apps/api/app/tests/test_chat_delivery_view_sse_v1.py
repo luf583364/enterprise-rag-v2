@@ -16,6 +16,7 @@ from app.schemas.events import (
     AnswerDeltaEvent,
     AnswerViewEvent,
     DoneEvent,
+    ErrorEvent,
     RouteEvent,
     StartEvent,
     WarningEvent,
@@ -111,6 +112,37 @@ def test_conflicting_view_models_keep_compatible_answer_and_emit_warning() -> No
 
     assert [event.type.value for event in events] == ["warning", "done"]
     assert events[0].code == "delivery_view_conflict"
+
+
+def test_buffered_view_is_not_published_after_terminal_error() -> None:
+    view = _view()
+    collector = DeliveryViewCollectorV1(view.request_id)
+    collector.accept(view)
+
+    async def failed_stream():
+        yield ErrorEvent(code="delivery_access_revoked", message="本次回答无法继续交付。")
+        yield DoneEvent(request_id=view.request_id, latency_ms=9)
+
+    async def consume():
+        return [event async for event in collector.wrap_stream(failed_stream())]
+
+    assert [event.type.value for event in asyncio.run(consume())] == ["error", "done"]
+
+
+def test_collector_rejects_an_event_after_done() -> None:
+    import pytest
+
+    collector = DeliveryViewCollectorV1("request-1")
+
+    async def invalid_stream():
+        yield DoneEvent(request_id="request-1", latency_ms=9)
+        yield AnswerDeltaEvent(content="late content")
+
+    async def consume():
+        return [event async for event in collector.wrap_stream(invalid_stream())]
+
+    with pytest.raises(RuntimeError, match="event emitted after done"):
+        asyncio.run(consume())
 
 
 def test_unavailable_attachment_view_keeps_typed_analysis_terminal_stage() -> None:

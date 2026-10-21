@@ -11,9 +11,27 @@ const progress: ExecutionTaskProgressV2 = {
 };
 
 describe("execution progress", () => {
+  it("keeps answer-time progress compact while retaining the current status and steps", async () => {
+    const html = await renderToString(createSSRApp(ExecutionTaskProgress, { progress, compact: true, activity: "solving" }));
+    expect(html).not.toContain("<details open");
+    expect(html).toContain("正在分析资料");
+    expect(html).toContain("步骤 1");
+    expect(html).toContain('class="thinking-orb"');
+  });
+  it.each([
+    [false, false, true], [true, false, false], [false, true, false],
+  ])("animates only a live request (interrupted=%s, awaitingInput=%s)", async (interrupted, awaitingInput, animated) => {
+    const html = await renderToString(createSSRApp(ExecutionTaskProgress, {
+      progress, activity: "solving", interrupted, awaitingInput,
+    }));
+    expect(html.includes('class="thinking-orb"')).toBe(animated);
+    expect(html.includes("<details open")).toBe(animated);
+  });
+
   it("separates tool completion from answer verification without exposing internal IDs", async () => {
     const html = await renderToString(createSSRApp(ExecutionTaskProgress, { progress }));
-    expect(html).toContain("正在分析并核验结论");
+    expect(html).toContain("正在分析资料");
+    expect(html).toContain("<details open");
     expect(html).toContain("步骤完成后，还需核验资料和答案");
     expect(html).not.toContain("回答已核验");
     expect(html).not.toContain(progress.nodes[0].node_id);
@@ -22,6 +40,7 @@ describe("execution progress", () => {
     const completed = { ...progress, status: "completed" as const };
     const html = await renderToString(createSSRApp(ExecutionTaskProgress, { progress: completed }));
     expect(html).toContain("回答已核验");
+    expect(html).not.toContain("<details open");
     const interrupted = await renderToString(createSSRApp(ExecutionTaskProgress, { progress: completed, interrupted: true }));
     expect(interrupted).toContain("进度已停止更新");
     expect(interrupted).not.toContain("回答已核验");

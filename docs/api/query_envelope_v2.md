@@ -4,7 +4,10 @@
 
 `query-envelope.v2` is an additive contract for one case: a report request that
 selects one historical AnalysisOutput artifact. Ordinary answer, analysis, and
-standard-report requests remain on `query-envelope.v1`.
+standard-report requests use the V1 contract unless admitted through the later
+network-bound V3 ingress. Standard reports preserve that V3 reference under the
+[approved compatibility decision](../decisions/2026-10-20-standard-report-network-v3-compatibility-proposal.md);
+this does not extend the V2 ad-hoc authorization chain to V3.
 
 This contract defines no runtime cutover. It adds no routing, authorization,
 execution, evidence, analysis, or delivery responsibility to QueryEnvelope.

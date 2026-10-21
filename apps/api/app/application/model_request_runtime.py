@@ -28,6 +28,8 @@ from app.domain.network_policy.contracts import (
     ResolvedNetworkContextV1,
     SourceAuthorizationV1,
     SourceVersionRefV1,
+    AnalyticsSummaryInputV1,
+    AnalyticsSummaryPermitV1,
 )
 from app.domain.network_policy.targets import DestinationDenied
 from app.domain.retrieval.evidence import EvidencePack
@@ -67,6 +69,7 @@ class ModelCallSources(ModelAccessDTO):
         default=(), max_length=32
     )
     conversation_sources: tuple[SourceAuthorizationV1, ...] = Field(default=(), max_length=1000)
+    analytics_summaries: tuple[AnalyticsSummaryInputV1, ...] = Field(default=(), max_length=2)
 
 
 TrustedModelSources = Callable[[str, EvidencePack | None], ModelCallSources]
@@ -132,6 +135,8 @@ class ModelRequestRuntime:
         except _MODEL_UNAVAILABLE:
             raise NetworkPolicyError("purpose_model_unavailable", 503) from None
         trusted = self.trusted_sources(purpose, evidence)
+        if len(trusted.analytics_summaries) > 1:
+            raise NetworkPolicyError("egress_source_denied")
         deadline = datetime.now(UTC) + timedelta(seconds=binding.timeout_seconds)
         if self.task_deadline is not None:
             deadline = min(deadline, self.task_deadline)
@@ -142,6 +147,7 @@ class ModelRequestRuntime:
                 current.input_sources != trusted.input_sources
                 or current.document_lineages != trusted.document_lineages
                 or current.attachment_bindings != trusted.attachment_bindings
+                or current.analytics_summaries != trusted.analytics_summaries
             ):
                 raise NetworkPolicyError("source_version_changed", 409)
             return self.sources.source_authorizations(
@@ -165,6 +171,15 @@ class ModelRequestRuntime:
                 max_input_tokens=model.capabilities.context_tokens,
                 max_input_bytes=5_242_880,
                 deadline=deadline,
+                analytics_summary=(
+                    AnalyticsSummaryPermitV1(
+                        summary=trusted.analytics_summaries[0],
+                        context=self.context,
+                        binding=policy_binding,
+                    )
+                    if trusted.analytics_summaries
+                    else None
+                ),
             )
             try:
                 self.network.authorize_call(call, source_authorizations=source_authorizations)

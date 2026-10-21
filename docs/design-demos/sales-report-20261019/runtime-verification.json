@@ -1,0 +1,48 @@
+{
+  "checked_at_utc": "2026-10-19T10:23:49.228Z",
+  "synthetic": true,
+  "real_api_requests": 0,
+  "fixture_checks": "passed",
+  "results": [
+    {
+      "name": "runtime-preview",
+      "measurements": [
+        {
+          "width": 1440,
+          "scrollWidth": 1440,
+          "height": 2469,
+          "imagesComplete": true
+        },
+        {
+          "width": 1920,
+          "scrollWidth": 1920,
+          "height": 2469,
+          "imagesComplete": true
+        }
+      ],
+      "detailCount": 0,
+      "errors": [],
+      "externalRequests": 0
+    },
+    {
+      "name": "runtime-export",
+      "measurements": [
+        {
+          "width": 1440,
+          "scrollWidth": 1440,
+          "height": 4579,
+          "imagesComplete": true
+        },
+        {
+          "width": 1920,
+          "scrollWidth": 1920,
+          "height": 4579,
+          "imagesComplete": true
+        }
+      ],
+      "detailCount": 0,
+      "errors": [],
+      "externalRequests": 0
+    }
+  ]
+}

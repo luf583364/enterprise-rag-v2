@@ -21,6 +21,9 @@ from app.domain.query_routing.query_envelope import (
     RequestContext,
     RequestedResources,
     RuntimeSnapshot,
+    SalesDataQueryV1,
+    LogisticsDataQueryV1,
+    StructuredDataQueryEnvelopeV1,
 )
 from app.schemas.chat_ingress import ChatIngressRequest, ChatIngressRequestV2, ChatIngressRequestV3
 
@@ -56,6 +59,51 @@ class QueryEnvelopeService:
         self._locale = locale
         self._timezone = timezone
         self._identity_version = identity_version
+
+    def build_data_query(
+        self,
+        ingress: SalesDataQueryV1 | LogisticsDataQueryV1,
+        *,
+        principal: IdentityPrincipal,
+        authorization_context: AuthorizationContext,
+        runtime_snapshot: RuntimeSnapshot,
+        request_id: str,
+        root_span_id: str,
+        received_at: datetime,
+    ) -> StructuredDataQueryEnvelopeV1:
+        if principal.user_id != authorization_context.actor_id:
+            raise QueryEnvelopeAuthenticationRequired("authorization actor mismatch")
+        return StructuredDataQueryEnvelopeV1(
+            request_context=RequestContext(
+                request_id=request_id,
+                trace_id=request_id,
+                root_span_id=root_span_id,
+                received_at=received_at,
+            ),
+            actor_context=ActorContext(
+                actor_id=principal.user_id,
+                role=principal.role.value,
+                authorization_revision=authorization_context.authorization_revision,
+                formal_role_keys=authorization_context.role_keys,
+                department=principal.department,
+                primary_department_id=principal.primary_department_id,
+                auth_session_id=principal.session_id,
+                identity_version=self._identity_version,
+            ),
+            query_input=QueryInput(
+                raw_query=ingress.model_dump_json(),
+                locale=self._locale,
+                timezone=self._timezone,
+            ),
+            workspace_preference="business",
+            requested_resources=RequestedResources(selection_mode="all_authorized"),
+            delivery_preference=DeliveryPreference(mode="analysis", stream=False),
+            runtime_snapshot=runtime_snapshot,
+            replay_policy=ReplayPolicy(
+                trace_detail_level="standard", restricted_snapshot_enabled=False
+            ),
+            data_query=ingress,
+        )
 
     def build(
         self,

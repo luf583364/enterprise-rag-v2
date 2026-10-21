@@ -1,5 +1,34 @@
 # Network policy v1 — 实施合同
 
+2026-10-20 负责人批准的增量：`analytics_summary` 为独立的受控月度汇总来源。
+`database_record` 外发规则保持拒绝。普通 Grant API 仍只允许 document / attachment；
+客户端不能提交汇总许可，也不能通过历史对话继承本次许可。
+
+`analytics-summary-input.v1`：source、snapshot_hash、scope_grant_hash、runtime_lineage_hash、
+query_envelope_hash、prompt_hash、单个 metric_ids/source_ids 和 authorized_until。
+source.version 必须等于 snapshot_hash，source.content_hash 为精确白名单汇总投影摘要。
+`analytics-summary-permit.v1` 将该输入绑定原 ResolvedNetworkContextV1 和精确
+PurposeDestinationBindingV1，只允许当前 cloud / answer。
+`EgressCallV1.analytics_summary` 可选；无许可、过期、正文哈希变化、跨请求或目的地漂移均拒绝。
+
+投影范围为已验证的单指标销售月度汇总、期间、单位、计算与限制，不含明细、客户信息或 SQL。
+服务端逐次复核完整快照、本次 QueryEnvelope 哈希、原查询权限及当前源绑定版本。
+两次解读调用共享原 Analysis 预算，无重试。使用新开关
+`FF_V2_ANALYTICS_SUMMARY_EGRESS_V1`（默认 false），关闭并重启恢复原禁止外发策略。
+原 SSE 不变。共享类型见 networkPolicy.ts，决策见
+[月度解读 ADR](../decisions/2026-10-20-monthly-chat-explanation.md)。
+
+审计复用原 NetworkPolicyAuditRow，无表结构变更。在原 egress_decision 事务内追加
+analytics_summary_scope / analytics_summary_content / analytics_summary_destination，
+object_id 以 SHA256(call_id) 关联快照、原授权、投影、提示词或目的地哈希，不存正文。
+审计失败回滚该事务并禁止发送。历史汇总回答保留在会话中供用户阅读，但不会作为后续模型输入重放；
+后续问题仍可用既有用户提问恢复意图，数据须重新查询并授权。
+
+2026-10-20 普通受控分析兼容补充：原始 `QueryEnvelopeV3` 通过精确 codec 进入现有
+`GovernedAnalyticsExecutionInputV2` / `AgentRunStateV4`，完整 network context 参与 canonical hash，
+不得伪装为 V1。旧 StateV3、QueryEnvelopeV2 的历史报告范围和外发策略不扩大；字段及 SSE 格式不变，
+shared-types 的通用版本引用无需改形状。见[兼容修复决策](../decisions/2026-10-20-inline-analytics-network-v3-compatibility.md)。
+
 状态：`ACCEPTED_FOR_IMPLEMENTATION`，2026-09-14。用户已确认按建议开始实施。产品边界沿用[已确认手册](../plans/2026-09-14-model-access-network-modes.md)，连接及发布结构见 [model_access_v1](model_access_v1.md)。批准不代表运行能力已实现、启用或验收。
 
 2026-09-14 补充：用户倾向通过本机网络使用百度等免费搜索网页，不再采用 Brave 作为首版默认。先验证本机浏览器读取可行性；具体适配方式尚未定稿，以下来源、许可、证据与引用边界仍适用。免费模型是否提供可调用的搜索接口须单独验证，不因选择搜索而自动更换模型或接收方。

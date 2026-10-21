@@ -4,6 +4,7 @@ from datetime import UTC, date, datetime, timedelta
 
 import pytest
 
+from app.application.governed_standard_report_coordinator import _metric_sources
 from app.application.standard_logistics_report_plan_compiler import (
     LOGISTICS_STANDARD_REPORT_QUERY_IDS,
     compile_standard_logistics_report_plan,
@@ -13,6 +14,7 @@ from app.application.standard_sales_report_plan_compiler import (
 )
 from app.domain.agent_run.planning import MAX_EXECUTION_ELAPSED_MS
 from app.domain.agent_run.versioned_refs import VersionedArtifactRefV1
+from app.domain.analytics.metric_registry import governed_metric_by_id
 from app.domain.query_routing.hashing import canonical_sha256
 from app.domain.query_routing.query_envelope import QUERY_ENVELOPE_SCHEMA_VERSION
 from app.domain.query_routing.route_plan import ROUTE_PLAN_SCHEMA_VERSION
@@ -149,6 +151,57 @@ def test_logistics_wrapper_compiles_two_metrics_on_the_shared_day_week_month_dag
     assert compilation.plan.max_calls == expected_nodes
     assert compilation.plan.max_elapsed_ms == MAX_EXECUTION_ELAPSED_MS
     assert all(item.query_spec.budget.timeout_ms == 15_000 for item in compilation.inputs)
+
+
+@pytest.mark.parametrize(
+    ("metric_id", "unit"),
+    (("shipment_count", "count"), ("delivery_quantity_total", "tonne")),
+)
+def test_report_metric_selector_preserves_logistics_definitions_in_all_windows(
+    monkeypatch: pytest.MonkeyPatch, metric_id: str, unit: str
+) -> None:
+    _, report_plan = _logistics_report_compilation(monkeypatch, "day", date(2025, 1, 2))
+    values = tuple(
+        _fixture(monkeypatch, query_id, report_authorized=True)
+        for query_id in LOGISTICS_STANDARD_REPORT_QUERY_IDS
+    )
+    _, _, grant, _, runtime, row_refs, field_refs, _ = values[0]
+    sources, catalog = _metric_sources(
+        request_plan=report_plan,
+        closures=tuple(value[1] for value in values),
+        grant=grant,
+        query_ids=LOGISTICS_STANDARD_REPORT_QUERY_IDS,
+    )
+    compiled = compile_standard_logistics_report_plan(
+        report_request_plan=report_plan,
+        period_policy=ReportPeriodPolicy().resolve(
+            granularity="day",
+            period_mode="exact",
+            as_of=grant.issued_at,
+            timezone=report_plan.request.timezone,
+            exact_date=report_plan.request.main_period.period_start,
+        ),
+        catalog=catalog,
+        metric_sources=sources,
+        grant=grant,
+        runtime_lineage=runtime,
+        row_policy_refs=row_refs,
+        field_policy_refs=field_refs,
+    )
+
+    original = governed_metric_by_id(metric_id)
+    assert (original.definition_version, original.unit_code) == ("v1", unit)
+    source = next(
+        source for source in sources if source.directive.metric_refs[0].metric_id == metric_id
+    )
+    assert source.directive.metric_refs[0].definition_version == "v1"
+    inputs = tuple(item for item in compiled.inputs if item.query_spec.metric_ids == (metric_id,))
+    assert len(inputs) == 9
+    for item in inputs:
+        assert item.semantic_closure.metric_definitions == (original,)
+        assert item.analysis_directive == source.directive
+        assert item.query_spec.metric_refs == item.analysis_directive.metric_refs
+        assert item.query_spec.analysis_directive_ref == source.directive.to_ref()
 
 
 def _ref(artifact_id: str, schema: str, seed: str) -> VersionedArtifactRefV1:

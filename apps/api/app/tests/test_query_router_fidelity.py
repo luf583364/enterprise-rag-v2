@@ -153,6 +153,75 @@ def test_pass_through_allows_outer_whitespace_but_no_semantic_change():
     assert parse_query_plan(json.dumps(invalid), original=original) is None
 
 
+@pytest.mark.parametrize("pronoun", ["他", "她", "他们", "她们", "它", "它们"])
+def test_person_and_object_pronouns_allow_subject_resolution_without_losing_the_request(pronoun):
+    original = f"{pronoun}还有什么代表作？"
+    effective = "样本作者还有什么代表作？"
+    assert parse_query_plan(json.dumps(_candidate(original, effective)), original=original)
+    assert (
+        parse_query_plan(
+            json.dumps(_candidate(original, "样本作者是什么职业？")), original=original
+        )
+        is None
+    )
+
+
+def test_query_plan_prompt_requires_insertion_only_continuation():
+    prompt = build_query_plan_prompt("把刚才的说明概括成3点。", _history("这是一段公开样例说明。"))
+    for requirement in ("continue_topic", "只插入", "不删除", "不改写", "数量", "单位", "否定"):
+        assert requirement in prompt
+
+
+@pytest.mark.parametrize("method", ["plan", "rewrite"])
+@pytest.mark.parametrize(
+    "change",
+    [None, ("3点", "5点"), ("万元", "元"), ("不比较", "比较"), ("概括", "翻译")],
+    ids=["insertion", "quantity", "unit", "negation", "operation"],
+)
+def test_embedded_reference_fidelity_matches_parsers_and_typed_or_legacy_planners(change, method):
+    original = "把刚才的说明概括成3点，金额单位万元，不比较母公司。"
+    effective = original.replace("刚才的说明", "刚才的说明（公开样例）")
+    if change is not None:
+        effective = effective.replace(*change)
+    parsed = parse_query_plan(json.dumps(_candidate(original, effective)), original=original)
+    legacy = parse_rewrite(
+        json.dumps(dict(rewritten=True, standalone_query=effective)), original=original
+    )
+    if change is None:
+        assert parsed is not None and parsed.effective_query == effective
+        assert legacy == effective
+    else:
+        assert parsed is None
+        assert legacy is None
+
+    history = _history("这是一段公开样例说明。")
+    calls = []
+
+    def planner(query, selected_history):
+        calls.append((query, selected_history))
+        return QueryPlan(**_candidate(original, effective)) if method == "plan" else effective
+
+    plan = ConversationQueryAgent(SimpleNamespace(**{method: planner})).plan(
+        original, history, history
+    )
+    assert calls == [(original, history)]
+    if change is None:
+        assert plan.action == "rewrite"
+        assert plan.conversation_action == "continue_topic"
+        assert plan.effective_query == effective
+    else:
+        assert plan.action == "clarify"
+        assert plan.rule_hit == "llm_fallback_context_dependent"
+
+
+@pytest.mark.parametrize("query", ["他还有什么代表作？", "她有哪些作品？"])
+def test_unresolved_person_reference_is_not_treated_as_a_complete_new_question(query):
+    plan = ConversationQueryAgent(SimpleNamespace(plan=lambda *args: None)).plan(
+        query, _history("介绍样本作者"), _history("介绍样本作者")
+    )
+    assert plan.action == "clarify"
+
+
 @pytest.mark.parametrize(
     "original,effective",
     [

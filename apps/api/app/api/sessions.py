@@ -10,17 +10,36 @@ from __future__ import annotations
 
 import logging
 from uuid import uuid4
+from datetime import UTC, datetime
 from collections.abc import Callable
 from typing import TypeVar
 from sqlalchemy.exc import SQLAlchemyError
 
-from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request, status
+from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request, Response, status
 
 from app.api.auth import (
     get_identity_service,
     optional_authenticated_or_api_key,
     require_authenticated_or_api_key,
+    require_authenticated,
+    require_session_capability,
+    require_trusted_origin,
 )
+from app.application.effective_capability_service import AuthorizationContext
+from app.application.runtime_snapshot_provider import RuntimeSnapshotUnavailable
+from app.domain.authorization.capabilities import KNOWLEDGE_QUERY_CAPABILITY
+from app.domain.query_routing.scope_registry_provider import (
+    ScopeRegistryContext,
+    ScopeRegistryVersionUnavailable,
+)
+from app.domain.query_routing.pending_state import (
+    PendingRouteStateUnavailable,
+    PendingRouteStateConflict,
+)
+from app.domain.query_routing.pending_task import PendingTaskViewV1, RecoverPendingTaskRequestV1
+from app.domain.query_routing.query_envelope import QueryEnvelope
+from app.schemas.chat_ingress import ChatIngressRequest
+from app.schemas.events import RouteClarificationEvent
 from app.application.container import Container, get_container
 from app.application.conversation_title_service import ConversationTitleService
 from app.application.session_message_service import SessionMessageService
@@ -71,6 +90,7 @@ router = APIRouter(
 
 T = TypeVar("T")
 logger = logging.getLogger(__name__)
+require_pending_task_actor = require_session_capability(KNOWLEDGE_QUERY_CAPABILITY)
 
 
 def resolve_session_principal(
@@ -470,6 +490,112 @@ def memory_capability(
         client_message_writes_allowed=mode != "primary",
         expected_revision_required=mode == "primary",
     )
+
+
+def _pending_task_envelope(
+    session_id: str,
+    service: SessionMessageService,
+    container: Container,
+    principal: IdentityPrincipal,
+    actor: AuthorizationContext,
+) -> QueryEnvelope:
+    _run(lambda: service.current_revision(session_id))
+    snapshot = container.runtime_snapshot_provider.freeze(
+        ScopeRegistryContext(
+            actor_id=principal.user_id,
+            role=principal.role.value,
+            workspace_preference="auto",
+            authorization_revision=actor.authorization_revision,
+            auth_session_id=principal.session_id,
+            identity_version="identity.v1",
+            primary_department_id=principal.primary_department_id,
+        )
+    )
+    request_id = str(uuid4())
+    envelope = container.query_envelope_service.build(
+        ChatIngressRequest(
+            contract_version="chat-ingress.v1",
+            message="恢复待补条件",
+            conversation_session_id=session_id,
+            workspace_preference="auto",
+            delivery_preference={"mode": "answer", "stream": False},
+        ),
+        principal=principal,
+        authorization_context=actor,
+        session_revisions=service,
+        runtime_snapshot=snapshot,
+        request_id=request_id,
+        root_span_id=request_id,
+        restricted_snapshot_enabled=False,
+    )
+    return envelope
+
+
+@router.get("/{session_id}/pending-task", response_model=PendingTaskViewV1)
+def pending_task(
+    session_id: str,
+    response: Response,
+    service: SessionMessageService = Depends(get_session_message_service),
+    container: Container = Depends(get_container),
+    settings: Settings = Depends(get_settings),
+    principal: IdentityPrincipal = Depends(require_authenticated),
+    actor: AuthorizationContext = Depends(require_pending_task_actor),
+) -> PendingTaskViewV1:
+    response.headers.update({"Cache-Control": "no-store", "Vary": "Cookie"})
+    _run(lambda: service.current_revision(session_id))
+    if not settings.flags.pending_task_recovery_v1:
+        return PendingTaskViewV1(enabled=False, status="none")
+    try:
+        envelope = _pending_task_envelope(session_id, service, container, principal, actor)
+        return container.route_clarification_service.pending_task(
+            envelope=envelope, goal_registry=container.goal_registry, now=datetime.now(UTC)
+        )
+    except (
+        RuntimeSnapshotUnavailable,
+        ScopeRegistryVersionUnavailable,
+        SQLAlchemyError,
+        PendingRouteStateConflict,
+    ):
+        raise HTTPException(503, detail={"code": "pending_task_unavailable"}) from None
+
+
+@router.post("/{session_id}/pending-task/resume", response_model=RouteClarificationEvent)
+def recover_pending_task(
+    session_id: str,
+    body: RecoverPendingTaskRequestV1,
+    request: Request,
+    response: Response,
+    service: SessionMessageService = Depends(get_session_message_service),
+    container: Container = Depends(get_container),
+    settings: Settings = Depends(get_settings),
+    principal: IdentityPrincipal = Depends(require_authenticated),
+    actor: AuthorizationContext = Depends(require_pending_task_actor),
+) -> RouteClarificationEvent:
+    response.headers.update({"Cache-Control": "no-store", "Vary": "Cookie"})
+    require_trusted_origin(request, settings)
+    if not settings.flags.pending_task_recovery_v1:
+        raise HTTPException(404, detail={"code": "pending_task_recovery_disabled"})
+    try:
+        envelope = _pending_task_envelope(session_id, service, container, principal, actor)
+        result = container.route_clarification_service.recover_pending_task(
+            envelope=envelope,
+            goal_registry=container.goal_registry,
+            now=datetime.now(UTC),
+            pending_state_id=body.pending_route_state_id,
+            expected_revision=body.expected_revision,
+        )
+        return RouteClarificationEvent(
+            pending_route_state_id=result.pending_route_state_ref,
+            resume_token=result.resume_token,
+            expires_at=result.expires_at,
+            attempt=result.attempt,
+            max_attempts=result.max_attempts,
+            subject_choice=result.subject_choice,
+        )
+    except (PendingRouteStateUnavailable, PendingRouteStateConflict):
+        raise HTTPException(409, detail={"code": "pending_task_changed"}) from None
+    except (RuntimeSnapshotUnavailable, ScopeRegistryVersionUnavailable, SQLAlchemyError):
+        raise HTTPException(503, detail={"code": "pending_task_unavailable"}) from None
 
 
 @router.post("/{session_id}/messages", response_model=MessageDTO, status_code=201)

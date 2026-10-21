@@ -59,7 +59,7 @@ describe("DialogueComposer focus treatment", () => {
     expect(html).toContain('aria-pressed="true"');
     expect(html).not.toContain("Enter</kbd>");
   });
-  it("uses the shared model selector only when the current method has a choice", async () => {
+  it("displays the selected authorized answer model", async () => {
     const html = await renderToString(createSSRApp(DialogueComposer, {
       networkVisible: true,
       answerMethod: "cloud",
@@ -70,10 +70,29 @@ describe("DialogueComposer focus treatment", () => {
       ],
     }));
     expect(html).toContain('aria-label="回答模型"');
-    expect(html).toContain('role="combobox"');
+    expect(html).toContain('aria-haspopup="menu"');
     expect(html).toContain("Model B");
     expect(html).toContain("已选择的回答模型从下一次发送开始生效。");
     expect(html).not.toContain("模型由管理员配置，按任务自动选择。");
+  });
+  it("keeps a single model visible and hides administration from ordinary users", async () => {
+    const html = await renderToString(createSSRApp(DialogueComposer, {
+      networkVisible: true, answerModels: [{ model_entry_id: "only", model_id: "only", display_name: "唯一模型", is_default: true, provider_key: "glm" }],
+    }));
+    expect(html).toContain("唯一模型");
+    expect(html).toContain('aria-label="回答模型"');
+    expect(html).not.toContain("管理模型");
+  });
+  it("locks model selection while busy and shows the server model when selection is disabled", async () => {
+    const html = await renderToString(createSSRApp(DialogueComposer, {
+      networkVisible: true, busy: true, answerModels: [{ model_entry_id: "only", model_id: "only", display_name: "唯一模型", is_default: true }],
+    }));
+    expect(html).toMatch(/<button[^>]*aria-label="回答模型"[^>]*disabled/);
+    const fallback = await renderToString(createSSRApp(DialogueComposer, {
+      networkVisible: true, answerMethod: "cloud", answerMethods: [{ answer_method: "cloud", available: true, recipients: [], model_summary: [{ purpose_id: "answer", display_name: "服务端默认模型", model_id: "default", model_kind: "chat" }] }],
+    }));
+    expect(fallback).toContain("服务端默认模型");
+    expect(fallback).toMatch(/<button[^>]*aria-label="回答模型"[^>]*disabled/);
   });
   it.each([
     { busy: true, label: "正在确认回答方式…" },
@@ -158,22 +177,37 @@ describe("DialogueComposer focus treatment", () => {
     expect(source).toContain("attachmentRefs: readyAttachments.value");
   });
 
-  it("keeps selected attachments at a compact content width", () => {
-    const source = readFileSync(
-      fileURLToPath(new URL("./DialogueComposer.vue", import.meta.url)),
-      "utf8",
-    );
+  it.each(["uploading", "processing", "ready", "error"] as const)("places image previews above the editor and preserves %s controls", async status => {
+    const html = await renderToString(createSSRApp(DialogueComposer, {
+      modelValue: "请结合图片分析",
+      attachments: [{ id: "preview", name: "长文件名-截图.png", size: 2621440, contentType: "image/png",
+        previewUrl: "blob:preview", status, progress: 45, jobStage: "parsing",
+        ...(status === "ready" ? { attachmentRef: "att-ready" } : {}),
+        ...(status === "error" ? { originalRef: "raw-preview", canReprocess: true, error: "等待资料解析授权" } : {}),
+      }],
+    }));
+    expect(html).toContain('aria-label="已选择的附件"');
+    expect(html.indexOf('aria-label="已选择的附件"')).toBeLessThan(html.indexOf('aria-label="输入对话问题"'));
+    const classes = html.match(/<article class="([^"]+)"/)![1].split(/\s+/);
+    expect(classes).toEqual(expect.arrayContaining(["attachment-card", `is-${status}`, "is-image"]));
+    expect(html).toContain('aria-label="移除附件 长文件名-截图.png"');
+    expect(html).toContain("2.5 MB");
+    expect(/<button[^>]*class="send-btn"[^>]*disabled/.test(html)).toBe(status !== "ready");
+    if (status === "uploading") expect(html).toContain("45%");
+    if (status === "processing") { expect(html).toContain("处理中"); expect(html).toContain("正在解析内容"); }
+    if (status === "ready") expect(html).toMatch(/class="sr-only"[^>]*>已就绪/);
+    if (status === "error") { expect(html).toContain("等待资料解析授权"); expect(html).toContain("重新处理"); }
+  });
 
-    expect(source).toContain("display: flex");
-    expect(source).toContain("flex-wrap: wrap");
-    expect(source).toContain("flex: 0 1 220px");
-    expect(source).toContain("width: min(220px, 100%)");
-    expect(source).toContain("removeAttachment");
-    expect(source).toContain("attachment.status === 'ready'");
-    expect(source).toContain("attachment.status === 'processing'");
-    expect(source).toContain("chatAttachmentStageLabel");
-    expect(source).toContain("刷新状态");
-    expect(source).toContain("图片、PDF、Word、Excel 或文本");
+  it("keeps ordinary documents identifiable without an image preview", async () => {
+    const html = await renderToString(createSSRApp(DialogueComposer, {
+      attachments: [{ id: "doc", name: "分析报告.pdf", size: 2048, contentType: "application/pdf",
+        status: "ready", progress: 100, attachmentRef: "att-document" }],
+    }));
+    expect(html).toContain("分析报告.pdf");
+    expect(html).toContain("PDF · 2.0 KB");
+    expect(html).not.toContain('class="attachment-thumbnail"');
+    expect(html).toContain('aria-label="移除附件 分析报告.pdf"');
   });
 
   it("uses the shared upload suffix list for the file picker", () => {

@@ -2,9 +2,7 @@ import { defineStore } from "pinia";
 import { computed, ref, watch } from "vue";
 import { streamChat } from "@/api/chat";
 import {
-  recoverReportByRequest,
-  ReportExportApiError,
-  type ReportRequestRecovery,
+  recoverCompletedReport,
 } from "@/api/reportExport";
 import { SessionsApiError, sessionsApi } from "@/api/sessions";
 import { useAuthStore } from "@/stores/auth";
@@ -24,11 +22,12 @@ import type {
 } from "@/types/sessions";
 import {
   answerViewFromStructuredResult,
+  attachmentRefsFromStructuredResult,
   structuredResultFromMessage,
   tableFromStructuredResult,
 } from "@/utils/messageStructuredResult";
-import { chatMessageStatus, completedChatHistory } from "@/utils/chatHistory";
-import { activeClarificationResume, type PendingClarification } from "@/utils/clarificationResume";
+import { chatMessageStatus, completedChatHistory, isRouteFailure } from "@/utils/chatHistory";
+import { activeClarificationResume, isRetryableClarificationFailure, type PendingClarification } from "@/utils/clarificationResume";
 import type { BusinessMessagePayload } from "@shared/business";
 import type { AnswerViewModel } from "@shared/answer-view-model";
 import type { ExecutionTaskProgressV2 } from "@shared/events";
@@ -38,6 +37,7 @@ export type MessageStatus = "streaming" | "complete" | "error";
 export type MessageActivity = "retrieving";
 
 export interface ChatMessage {
+  attachmentRefs?: string[];
   attachmentAnalysisRequest?: { message: string; attachment_refs: string[] } | null;
   id: string;
   role: MessageRole;
@@ -332,7 +332,7 @@ export const useChatStore = defineStore("chat", () => {
             resume_token: event.clarification.resume_token,
             expires_at: event.clarification.expires_at,
           };
-        } else {
+        } else if (!isRetryableClarificationFailure(event)) {
           const targetSessionId = activeStreamSessionId ?? sessionId.value;
           delete pendingClarificationsBySession.value[targetSessionId];
         }
@@ -391,7 +391,8 @@ export const useChatStore = defineStore("chat", () => {
         trace.value.latencyMs = event.latency_ms;
         syncAssistantTrace();
         if (isStreaming.value) {
-          sealAssistant(trace.value.route?.flags.route_plan_disposition === "reject" ? "error" : "complete");
+          const outcome = activeAssistant()?.answerView?.status;
+          sealAssistant(isRouteFailure(trace.value.route) ? "error" : chatMessageStatus("complete", outcome));
         }
         break;
     }
@@ -585,15 +586,17 @@ function newMessageId(prefix: MessageRole): string {
 }
 
 function toChatMessage(dto: MessageDTO): ChatMessage {
+  const answerView = answerViewFromStructuredResult(dto.structured_result);
   return {
     id: dto.message_id,
     role: dto.role,
     content: dto.content,
     createdAt: dto.created_at,
     requestId: dto.request_id ?? undefined,
-    status: chatMessageStatus(dto.delivery_status),
+    status: chatMessageStatus(dto.delivery_status, answerView?.status),
     citations: dto.citations ?? [],
-    answerView: answerViewFromStructuredResult(dto.structured_result),
+    answerView,
+    attachmentRefs: dto.role === "user" ? attachmentRefsFromStructuredResult(dto.structured_result) : [],
     table: tableFromStructuredResult(dto.structured_result),
   };
 }
@@ -609,24 +612,4 @@ function disabledMemoryCapability(sessionId: string): SessionMemoryCapabilityDTO
     client_message_writes_allowed: true,
     expected_revision_required: false,
   };
-}
-
-async function recoverCompletedReport(
-  requestId: string,
-  apiKey: string,
-  signal: AbortSignal,
-  maxAttempts = 12,
-): Promise<ReportRequestRecovery | null> {
-  for (let attempt = 0; attempt < maxAttempts && !signal.aborted; attempt += 1) {
-    try {
-      return await recoverReportByRequest(requestId, {
-        headers: apiKey ? { "X-API-Key": apiKey } : undefined,
-        signal,
-      });
-    } catch (error) {
-      if (!(error instanceof ReportExportApiError) || error.status !== 404) return null;
-      if (attempt < maxAttempts - 1) await new Promise((resolve) => setTimeout(resolve, 500));
-    }
-  }
-  return null;
 }

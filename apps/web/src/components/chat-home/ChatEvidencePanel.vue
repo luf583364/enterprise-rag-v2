@@ -4,6 +4,7 @@ import { computed, onBeforeUnmount, ref, watch } from "vue";
 import AppIcon from "@/components/AppIcon.vue";
 import type { ChatMessage, TraceState } from "@/stores/chat";
 import type { RouteTerminalStage } from "@/types/events";
+import { isRouteCancellation, isRouteFailure } from "@/utils/chatHistory";
 import {
   citationPreview,
   citationWebUrl,
@@ -43,6 +44,7 @@ const now = ref(Date.now());
 let timer: ReturnType<typeof setInterval> | null = null;
 const citations = computed<CitationItem[]>(() => props.latestAssistant?.answerView?.citations ?? props.latestAssistant?.citations ?? []);
 const routeLabel = computed(() => {
+  if (isRouteCancellation(props.trace.route)) return "任务已取消";
   const disposition = props.trace.route?.flags?.route_plan_disposition;
   if (disposition === "reject") return "请求已终止";
   const route = props.trace.route?.route;
@@ -134,15 +136,17 @@ const panelIsStreaming = computed(
 );
 const terminalClarification = computed(
   () =>
-    props.trace.route?.route === "clarify" ||
-    props.trace.route?.flags?.route_plan_disposition === "clarify",
+    !isRouteCancellation(props.trace.route) && (
+      props.trace.route?.route === "clarify" ||
+      props.trace.route?.flags?.route_plan_disposition === "clarify"
+    ),
 );
 const terminalFailure = computed(
   () =>
     Boolean(
       props.trace.error ||
       props.latestAssistant?.status === "error" ||
-      props.trace.route?.flags?.route_plan_disposition === "reject",
+      isRouteFailure(props.trace.route),
     ) ||
     [
       "capability_not_ready",
@@ -159,6 +163,7 @@ const terminalFailureStage = computed<RouteTerminalStage | null>(() => {
 const terminalSuccess = computed(
   () =>
     !terminalFailure.value &&
+    !isRouteCancellation(props.trace.route) &&
     !terminalClarification.value &&
     !panelIsStreaming.value &&
     (props.latestAssistant?.status === "complete" || props.trace.latencyMs !== null),
@@ -264,14 +269,17 @@ const runningSeconds = computed(() => {
   if (!panelIsStreaming.value || !props.trace.startedAt) {
     return "";
   }
-  return `${Math.max(0, (now.value - props.trace.startedAt) / 1000).toFixed(1)} 秒`;
+  return `${Math.floor(Math.max(0, (now.value - props.trace.startedAt) / 1000))} 秒`;
 });
 const finalLatency = computed(() =>
-  props.trace.latencyMs !== null ? `${(props.trace.latencyMs / 1000).toFixed(2)} 秒` : "",
+  props.trace.latencyMs !== null ? `${Math.round(props.trace.latencyMs / 1000)} 秒` : "",
 );
 const processStatus = computed(() => {
   if (terminalFailure.value) {
     return { label: "失败", tone: "error" };
+  }
+  if (isRouteCancellation(props.trace.route)) {
+    return { label: "已取消", tone: "idle" };
   }
   if (terminalClarification.value) {
     return { label: "等待补充", tone: "clarify" };
@@ -535,7 +543,7 @@ function sourceMeta(item: CitationItem): string {
 
 <style scoped>
 .technical-details { margin-top: 14px; border-top: 1px solid var(--c-border); padding-top: 12px; }
-.technical-details > summary { color: var(--c-text-sub); font-size: 13px; cursor: pointer; }
+.technical-details > summary { color: var(--c-text-sub); font-size: var(--text-label); cursor: pointer; }
 .evidence-panel {
   display: flex;
   flex-direction: column;
@@ -565,15 +573,15 @@ function sourceMeta(item: CitationItem): string {
 .panel-head h2 {
   margin: 0;
   color: var(--c-text);
-  font-size: 16px;
-  font-weight: 750;
+  font-size: var(--text-chat);
+  font-weight: var(--weight-semibold);
   line-height: 1.35;
 }
 
 .collapse-text,
 .latency {
   color: var(--c-text-sub);
-  font-size: 12px;
+  font-size: var(--text-caption);
 }
 
 .process-head-meta {
@@ -590,8 +598,8 @@ function sourceMeta(item: CitationItem): string {
   min-height: 22px;
   border-radius: 999px;
   padding: 0 9px;
-  font-size: 12px;
-  font-weight: 750;
+  font-size: var(--text-caption);
+  font-weight: var(--weight-semibold);
 }
 
 .status-pill--done {
@@ -627,7 +635,7 @@ function sourceMeta(item: CitationItem): string {
   background: var(--c-brand-soft);
   color: var(--c-brand-link);
   padding: 0 9px;
-  font-weight: 750;
+  font-weight: var(--weight-semibold);
 }
 
 .kb-context {
@@ -655,13 +663,13 @@ function sourceMeta(item: CitationItem): string {
 
 .kb-copy strong {
   color: var(--c-text);
-  font-size: 14px;
-  font-weight: 750;
+  font-size: var(--text-body);
+  font-weight: var(--weight-semibold);
 }
 
 .kb-copy span {
   color: var(--c-text-sub);
-  font-size: 12px;
+  font-size: var(--text-caption);
 }
 
 .connect-state {
@@ -669,8 +677,8 @@ function sourceMeta(item: CitationItem): string {
   align-items: center;
   gap: 6px;
   color: var(--c-text-muted);
-  font-size: 12px;
-  font-weight: 700;
+  font-size: var(--text-caption);
+  font-weight: var(--weight-semibold);
 }
 
 .connect-state.active {
@@ -698,14 +706,14 @@ function sourceMeta(item: CitationItem): string {
 
 .overview-list dt {
   color: var(--c-text-muted);
-  font-size: 12px;
+  font-size: var(--text-caption);
 }
 
 .overview-list dd {
   margin: 0;
   color: var(--c-text);
   font-size: 15px;
-  font-weight: 750;
+  font-weight: var(--weight-semibold);
 }
 
 .runtime-chip {
@@ -717,8 +725,8 @@ function sourceMeta(item: CitationItem): string {
   background: var(--c-brand-soft);
   color: var(--c-brand-link);
   padding: 0 8px;
-  font-size: 12px;
-  font-weight: 750;
+  font-size: var(--text-caption);
+  font-weight: var(--weight-semibold);
   line-height: 1;
 }
 
@@ -733,12 +741,12 @@ function sourceMeta(item: CitationItem): string {
   align-items: center;
   gap: 9px;
   color: var(--c-text-muted);
-  font-size: 13px;
+  font-size: var(--text-label);
 }
 
 .step-row small {
   color: var(--c-text-muted);
-  font-size: 12px;
+  font-size: var(--text-caption);
 }
 
 .step-icon {
@@ -813,7 +821,7 @@ function sourceMeta(item: CitationItem): string {
 .badcase-hint {
   margin: 4px 0 0;
   color: var(--c-text-sub);
-  font-size: 12px;
+  font-size: var(--text-caption);
   line-height: 1.6;
 }
 
@@ -841,14 +849,14 @@ function sourceMeta(item: CitationItem): string {
 
 .resource-trace strong {
   color: var(--c-brand-link);
-  font-size: 12px;
+  font-size: var(--text-caption);
 }
 
 .resource-trace span,
 .resource-trace small,
 .resource-trace p {
   color: var(--c-text-sub);
-  font-size: 11px;
+  font-size: var(--text-caption);
   line-height: 1.45;
 }
 
@@ -886,7 +894,7 @@ function sourceMeta(item: CitationItem): string {
 .resource-trace-list span {
   overflow: hidden;
   color: var(--c-text);
-  font-weight: 700;
+  font-weight: var(--weight-semibold);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -919,15 +927,15 @@ function sourceMeta(item: CitationItem): string {
 
 .trace-grid dt {
   color: var(--c-text-muted);
-  font-size: 12px;
+  font-size: var(--text-caption);
 }
 
 .trace-grid dd {
   min-width: 0;
   margin: 0;
   color: var(--c-text);
-  font-size: 12px;
-  font-weight: 650;
+  font-size: var(--text-caption);
+  font-weight: var(--weight-semibold);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -976,15 +984,15 @@ function sourceMeta(item: CitationItem): string {
   border-radius: 7px;
   background: var(--c-brand-soft);
   color: var(--c-brand-link);
-  font-size: 12px;
-  font-weight: 800;
+  font-size: var(--text-caption);
+  font-weight: var(--weight-semibold);
 }
 
 .source-row strong {
   display: block;
   color: var(--c-text);
-  font-size: 13px;
-  font-weight: 750;
+  font-size: var(--text-label);
+  font-weight: var(--weight-semibold);
   line-height: 1.45;
 }
 
@@ -993,7 +1001,7 @@ function sourceMeta(item: CitationItem): string {
   display: block;
   margin: 3px 0 0;
   color: var(--c-text-sub);
-  font-size: 12px;
+  font-size: var(--text-caption);
   line-height: 1.55;
 }
 
@@ -1001,8 +1009,8 @@ function sourceMeta(item: CitationItem): string {
   display: inline-block;
   margin-top: 6px;
   color: var(--c-brand-link);
-  font-size: 12px;
-  font-weight: 750;
+  font-size: var(--text-caption);
+  font-weight: var(--weight-semibold);
 }
 
 .source-detail-list {
@@ -1021,7 +1029,7 @@ function sourceMeta(item: CitationItem): string {
 .citation-detail summary { cursor: pointer; list-style-position: inside; }
 .citation-detail summary:focus-visible { outline: var(--focus-outline); outline-offset: 3px; }
 .citation-detail summary b { display: inline; }
-.source-detail-list .citation-excerpt { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; color: var(--c-text-sub); font-size: 12px; line-height: 1.65; }
+.source-detail-list .citation-excerpt { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; color: var(--c-text-sub); font-size: var(--text-caption); line-height: 1.65; }
 .citation-detail[open] .citation-excerpt, .citation-detail[open] .citation-expand-label { display: none; }
 .source-detail-list .citation-expand-label { color: var(--c-brand-link); margin-top: 6px; }
 .source-detail-list .citation-full-text { margin: 10px 0 0; padding-top: 10px; border-top: 1px solid var(--c-border); white-space: pre-wrap; overflow-wrap: anywhere; color: var(--c-text-sub); }
@@ -1034,12 +1042,12 @@ function sourceMeta(item: CitationItem): string {
 
 .source-detail-list b {
   color: var(--c-brand-link);
-  font-size: 12px;
+  font-size: var(--text-caption);
 }
 
 .source-detail-list span {
   margin: 2px 0 4px;
   color: var(--c-text-muted);
-  font-size: 11px;
+  font-size: var(--text-caption);
 }
 </style>

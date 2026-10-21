@@ -4,6 +4,8 @@ import pytest
 
 from app.application.authorized_scope_service import AuthorizedScopeService
 from app.application.goal_routing_service import GoalRoutingService
+from app.application.goal_execution_resolver import GoalExecutionResolver
+from app.application.route_plan_service import RoutePlanService
 from app.application.resource_authorization_runtime_service import (
     ResourceAuthorizationRuntimeService,
 )
@@ -14,6 +16,7 @@ from app.domain.agent_run.understanding import SemanticUnderstanding, Understand
 from app.domain.context.query_plan import QueryPlan
 from app.domain.network_policy.contracts import ResolvedNetworkContextV1
 from app.domain.query_routing.goal_registry import GoalDefinition, GoalRegistry
+from app.domain.query_routing.route_plan_validator import RoutePlanValidator
 from app.domain.query_routing.query_envelope import (
     QUERY_ENVELOPE_V3_SCHEMA_VERSION,
     ActorContext,
@@ -221,6 +224,72 @@ def test_web_search_method_routes_one_effective_query_to_one_public_source() -> 
     assert result.grant.knowledge_base_ids == ()
     assert result.grant.document_ids == ()
     assert result.grant.attachment_refs == ()
+
+
+@pytest.mark.parametrize("enabled,expected", [(True, "proceed"), (False, "reject")])
+def test_feedback_entry_preserves_the_existing_pure_web_capability(enabled, expected):
+    model = _FailingModel()
+    service = _service(_registry(_source("public-search")), model)
+    service._multi_goal_route_entry_enabled = True
+    service._goal_execution_feedback_enabled = enabled
+    result = service.route(
+        packet=_packet("搜索行业资料", "搜索行业资料"), envelope=_envelope("搜索行业资料")
+    )
+    assert result.status == expected
+    if enabled:
+        assert result.grant.authorized_source_ids == ("public-search",)
+        assert result.grant.knowledge_base_ids == ()
+    assert model.calls == 0
+
+
+def test_feedback_web_entry_forms_a_valid_plan_for_the_existing_executor():
+    model = _FailingModel()
+    service = _service(_registry(_source("public-search")), model)
+    service._multi_goal_route_entry_enabled = True
+    service._goal_execution_feedback_enabled = True
+    validator = RoutePlanValidator(service._goal_registry)
+    envelope = _envelope("搜索行业资料")
+    planned = RoutePlanService(
+        goal_routing=service,
+        validator=validator,
+        clarification=None,
+        pending_enabled=False,
+        clock=lambda: NOW,
+        multi_goal_route_entry_enabled=True,
+        multi_goal_execution_enabled=True,
+    ).plan(packet=_packet("搜索行业资料", "搜索行业资料"), envelope=envelope)
+
+    assert planned.status == "planned"
+    assert planned.plan is not None and planned.plan.disposition == "proceed"
+    assert planned.multi_goal_handoff is None
+    resolution = GoalExecutionResolver(validator, clock=lambda: NOW).resolve(
+        plan=planned.plan,
+        grant=planned.grant,
+        envelope=envelope,
+    )
+    assert resolution.target == "web_search"
+    assert model.calls == 0
+
+
+@pytest.mark.parametrize(
+    "resources",
+    [
+        RequestedResources(selection_mode="scoped", knowledge_base_ids=("kb-private",)),
+        RequestedResources(selection_mode="scoped", attachment_refs=("attachment-private",)),
+    ],
+)
+def test_feedback_does_not_mix_web_search_with_private_resources(resources):
+    model = _FailingModel()
+    service = _service(_registry(_source("public-search")), model)
+    service._multi_goal_route_entry_enabled = True
+    service._goal_execution_feedback_enabled = True
+    result = service.route(
+        packet=_packet("搜索", "搜索"), envelope=_envelope("搜索", requested_resources=resources)
+    )
+    assert result.status == "reject"
+    assert result.grant is not None and result.grant.scope_outcome == "denied"
+    assert result.grant.authorized_source_ids == ()
+    assert model.calls == 0
 
 
 @pytest.mark.parametrize(

@@ -15,6 +15,7 @@ from app.application.temporary_attachment_scope_resolver import (
     TemporaryAttachmentScopeResolver,
 )
 from app.application.authorized_knowledge_base_snapshot_service import (
+    AuthorizedKnowledgeBaseSnapshotCapture,
     AuthorizedKnowledgeBaseSnapshotService,
 )
 from app.domain.agent_run.execution_plan import ExecutionPlan
@@ -74,6 +75,8 @@ from app.domain.query_routing.scope_grant import (
     AuthorizationScopeSealV1,
     AuthorizedScopeGrant,
     AuthorizedScopeGrantV3,
+    GoalDocumentScopeDerivationV1,
+    GoalDocumentScopePairV1,
     GoalScopeGrantV1,
     KNOWLEDGE_RECORD_GOAL_TYPES,
     ScopeBroadeningError,
@@ -113,6 +116,7 @@ def needs_goal_document_binding(
     resolved: ResolvedGoalsV1,
     *,
     require_selected_document_proof: bool = False,
+    full_text_enabled: bool = False,
 ) -> bool:
     """One predicate for the request-wide resource ambiguity boundary."""
 
@@ -121,7 +125,13 @@ def needs_goal_document_binding(
         goal.goal_type in _EXPLICIT_FILE_SCOPE_GOALS for goal in resolved.candidate.goal_candidates
     )
     return bool(
-        require_selected_document_proof
+        full_text_enabled
+        and any(
+            goal.goal_type == "knowledge.question_answer"
+            and goal.output_intent in {"summary", "comparison"}
+            for goal in resolved.candidate.goal_candidates
+        )
+        or require_selected_document_proof
         and file_goal_count
         and requested.document_ids
         or file_goal_count > 1
@@ -130,6 +140,22 @@ def needs_goal_document_binding(
             or requested.attachment_refs
             or len(requested.knowledge_base_ids) > 1
         )
+    )
+
+
+def needs_goal_document_subject_binding(
+    resolved: ResolvedGoalsV1, *, full_text_enabled: bool
+) -> bool:
+    """Full-document synthesis binds documents as subjects, including a single file."""
+    return any(
+        goal.goal_type == "knowledge.question_answer"
+        and (
+            len(goal.subject_mentions) > 1
+            or full_text_enabled
+            and bool(goal.subject_mentions)
+            and goal.output_intent in {"summary", "comparison"}
+        )
+        for goal in resolved.candidate.goal_candidates
     )
 
 
@@ -216,7 +242,7 @@ class GoalDocumentSubjectClarificationProofV1(GoalDocumentClarificationProofV1):
     )
     authorization_scope_seal: AuthorizationScopeSealV1
     document_subject_states: tuple[PendingDocumentSubjectStateV1, ...] = Field(
-        min_length=2,
+        min_length=1,
         max_length=128,
     )
 
@@ -278,6 +304,7 @@ class GoalDocumentAuthorizationDecisionV1:
     reply_match: GoalDocumentMatchV1 | None = None
 
     def __post_init__(self) -> None:
+        require_document_scope_derivation(self)
         if not self.document_bindings:
             return
         if (
@@ -319,6 +346,7 @@ class GoalDocumentAuthorizationDecisionV2:
     subject_bindings: tuple[AuthorizedGoalDocumentSubjectBindingV1, ...] = ()
 
     def __post_init__(self) -> None:
+        require_document_scope_derivation(self)
         if self.grant.scope_outcome == "denied":
             if self.subject_bindings:
                 raise ValueError("denied request cannot bind document subjects")
@@ -372,6 +400,46 @@ class GoalDocumentAuthorizationDecisionV2:
                 ],
             }
         )
+
+
+def require_document_scope_derivation(
+    decision: GoalDocumentAuthorizationDecisionV1 | GoalDocumentAuthorizationDecisionV2,
+) -> None:
+    proof = decision.grant.document_scope_derivation
+    if proof is None:
+        return
+    proof.require_grant(decision.grant)
+    if (
+        decision.request_upper_grant_hash != proof.parent_grant.grant_hash
+        or decision.knowledge_snapshot_hash != proof.catalog_snapshot.snapshot_hash
+    ):
+        raise ValueError("document derivation decision lineage mismatch")
+    actual = (
+        tuple(
+            (item.goal_id, item.subject_binding.subject_id, item.subject_binding.binding)
+            for item in decision.subject_bindings
+        )
+        if isinstance(decision, GoalDocumentAuthorizationDecisionV2)
+        else tuple((item.goal_id, None, item.binding) for item in decision.document_bindings)
+    )
+    expected = tuple(
+        (
+            pair.goal_id,
+            pair.subject_id,
+            GoalDocumentBindingV1(
+                candidate_id=pair.candidate_id,
+                kb_id=pair.identity.kb_id,
+                release_id=pair.identity.release_id,
+                document_id=pair.identity.document_id,
+                revision_id=pair.identity.revision_id,
+                content_hash=pair.identity.content_hash,
+                matched_name_sha256=pair.matched_name_sha256,
+            ),
+        )
+        for pair in proof.pairs
+    )
+    if actual != expected:
+        raise ValueError("document derivation decision pairs mismatch")
 
 
 class MultiGoalDocumentSubjectsUnresolved(MultiGoalAuthorizationUnavailable):
@@ -537,6 +605,7 @@ class AuthorizedScopeService:
         automatic_record_source_binding_enabled: bool = False,
         registered_record_query_types: frozenset[DbQueryType] = frozenset(),
         record_query_source_bindings: Mapping[DbQueryType, str] | None = None,
+        governed_order_range_lookup_enabled: bool = False,
         knowledge_record_enabled: bool = False,
         document_catalog_goal_enabled: bool = False,
         document_full_text_goal_enabled: bool = False,
@@ -554,6 +623,7 @@ class AuthorizedScopeService:
         self._attachment_targeted_retrieval_enabled = attachment_targeted_retrieval_enabled
         self._automatic_record_source_binding_enabled = automatic_record_source_binding_enabled
         self._knowledge_record_enabled = knowledge_record_enabled
+        self._governed_order_range_lookup_enabled = governed_order_range_lookup_enabled
         self._document_catalog_goal_enabled = document_catalog_goal_enabled
         self._document_full_text_goal_enabled = document_full_text_goal_enabled
         self._registered_record_query_types = frozenset(registered_record_query_types)
@@ -562,6 +632,10 @@ class AuthorizedScopeService:
         )
         self._ttl_seconds = ttl_seconds
         self._upper_grant_decorator = upper_grant_decorator
+
+    @property
+    def document_full_text_goal_enabled(self) -> bool:
+        return self._document_full_text_goal_enabled
 
     def _registry_for_envelope(self, envelope: QueryEnvelope) -> AgentRunRegistry:
         context = ScopeRegistryContext(
@@ -730,6 +804,13 @@ class AuthorizedScopeService:
                 # The SQL catalog owns row/field filtering on this path. Do not
                 # attach unrelated analytical dataset policy references.
                 goal_sources.add(source.source_id)
+                if (
+                    self._governed_order_range_lookup_enabled
+                    and record_query_type == "order_by_brand"
+                ):
+                    from app.domain.db.order_range_query import ORDER_RANGE_CAPABILITY
+
+                    authorized_capabilities.add(ORDER_RANGE_CAPABILITY)
             elif goal_type in _BUSINESS_DATA_GOALS:
                 business_scope = self._business_scope(
                     resolved,
@@ -950,9 +1031,8 @@ class AuthorizedScopeService:
                 if item.goal_type == "knowledge.question_answer"
             )
             > 128
-            or not any(
-                item.goal_type == "knowledge.question_answer" and len(item.subject_mentions) > 1
-                for item in resolved.candidate.goal_candidates
+            or not needs_goal_document_subject_binding(
+                resolved, full_text_enabled=self._document_full_text_goal_enabled
             )
             or any(
                 item.goal_type == "knowledge.question_answer" and not item.subject_mentions
@@ -1519,6 +1599,7 @@ class AuthorizedScopeService:
             envelope,
             resolved,
             require_selected_document_proof=document_proof_requirement_ids is not None,
+            full_text_enabled=self._document_full_text_goal_enabled,
         )
         if document_subjects_mode and (
             confirmed_context is not None
@@ -1753,9 +1834,12 @@ class AuthorizedScopeService:
         document_bindings: dict[str, GoalDocumentBindingV1] = {}
         snapshot_hash: str | None = None
         reply_match_for_decision: GoalDocumentMatchV1 | None = None
+        derived_pairs: frozenset[tuple[str, str]] = frozenset()
+        derive_documents = self._document_full_text_goal_enabled and not upper.document_ids
         if needs_document_binding:
-            # Goal document IDs must remain inside the ACL-issued upper bound.
-            if not upper.knowledge_base_ids or not upper.document_ids:
+            if not upper.knowledge_base_ids or (not upper.document_ids and not derive_documents):
+                raise MultiGoalAuthorizationUnavailable("PER_GOAL_RESOURCE_BINDING_UNAVAILABLE")
+            if derive_documents and not upper.knowledge_query_capability_granted:
                 raise MultiGoalAuthorizationUnavailable("PER_GOAL_RESOURCE_BINDING_UNAVAILABLE")
             assert snapshot_service is not None and document_available is not None
             try:
@@ -1775,12 +1859,16 @@ class AuthorizedScopeService:
                     or set(refs) != set(upper.knowledge_base_ids)
                     or any(
                         item.kb_id not in upper.knowledge_base_ids
-                        or item.document_id not in upper.document_ids
+                        or (upper.document_ids and item.document_id not in upper.document_ids)
                         or refs.get(item.kb_id) != item.release_id
                         for item in capture.document_identities
                     )
                 ):
                     raise MultiGoalAuthorizationUnavailable("PER_GOAL_RESOURCE_BINDING_UNAVAILABLE")
+                if derive_documents:
+                    derived_pairs = frozenset(
+                        (item.kb_id, item.document_id) for item in capture.document_identities
+                    )
                 if document_subjects_mode:
                     final_subject_names: tuple[GoalDocumentSubjectVerifiedNameV1, ...] | None = None
                     final_subject_matches: tuple[GoalDocumentMatchV2, ...] | None = None
@@ -1806,6 +1894,7 @@ class AuthorizedScopeService:
                                     scoped_by_candidate,
                                     registry.enabled_sources("knowledge"),
                                     document_available,
+                                    derived_pairs,
                                 )
                             )
                         if reply_target_subject_id is not None:
@@ -1841,30 +1930,25 @@ class AuthorizedScopeService:
                             binding = match.binding
                             if binding is not None:
                                 scoped = scoped_by_candidate[target.candidate_id]
-                                if (
-                                    binding.kb_id not in scoped.knowledge_base_ids
-                                    or binding.document_id not in scoped.document_ids
-                                    or any(
-                                        item.goal_id == target.goal_id
-                                        and confirmed_digest.kb_id_sha256
-                                        == hash_authorized_document_id(
-                                            "kb_id",
-                                            binding.kb_id,
-                                        )
-                                        and confirmed_digest.document_id_sha256
-                                        == hash_authorized_document_id(
-                                            "document_id",
-                                            binding.document_id,
-                                        )
-                                        for item in confirmed
-                                        if (confirmed_digest := item.confirmed_identity) is not None
+                                if not _document_sources(
+                                    binding,
+                                    scoped,
+                                    registry.enabled_sources("knowledge"),
+                                    derived_pairs,
+                                ) or any(
+                                    item.goal_id == target.goal_id
+                                    and confirmed_digest.kb_id_sha256
+                                    == hash_authorized_document_id(
+                                        "kb_id",
+                                        binding.kb_id,
                                     )
-                                    or not any(
-                                        source.source_id in scoped.authorized_source_ids
-                                        and binding.kb_id in source.knowledge_base_ids
-                                        and binding.document_id in source.document_ids
-                                        for source in registry.enabled_sources("knowledge")
+                                    and confirmed_digest.document_id_sha256
+                                    == hash_authorized_document_id(
+                                        "document_id",
+                                        binding.document_id,
                                     )
+                                    for item in confirmed
+                                    if (confirmed_digest := item.confirmed_identity) is not None
                                 ):
                                     raise MultiGoalAuthorizationUnavailable(
                                         "PER_GOAL_RESOURCE_BINDING_UNAVAILABLE"
@@ -1991,15 +2075,10 @@ class AuthorizedScopeService:
                                     if matched is not None:
                                         binding = matched.binding
                                         if (
-                                            binding.kb_id not in scoped.knowledge_base_ids
-                                            or binding.document_id not in scoped.document_ids
-                                            or refs.get(binding.kb_id) != binding.release_id
-                                            or not any(
-                                                source.source_id in scoped.authorized_source_ids
-                                                and binding.kb_id in source.knowledge_base_ids
-                                                and binding.document_id in source.document_ids
-                                                for source in sources
+                                            not _document_sources(
+                                                binding, scoped, sources, derived_pairs
                                             )
+                                            or refs.get(binding.kb_id) != binding.release_id
                                         ):
                                             return GoalDocumentAuthorizationDecisionV1(
                                                 grant=denied()
@@ -2115,17 +2194,11 @@ class AuthorizedScopeService:
                             source_ids: set[str] = set()
                             for item in match.subject_bindings:
                                 binding = item.binding
-                                pair_sources = {
-                                    source.source_id
-                                    for source in sources
-                                    if source.source_id in scoped.authorized_source_ids
-                                    and binding.kb_id in source.knowledge_base_ids
-                                    and binding.document_id in source.document_ids
-                                }
+                                pair_sources = _document_sources(
+                                    binding, scoped, sources, derived_pairs
+                                )
                                 if (
-                                    binding.kb_id not in scoped.knowledge_base_ids
-                                    or binding.document_id not in scoped.document_ids
-                                    or refs.get(binding.kb_id) != binding.release_id
+                                    refs.get(binding.kb_id) != binding.release_id
                                     or not pair_sources
                                 ):
                                     return GoalDocumentAuthorizationDecisionV2(grant=denied())
@@ -2159,10 +2232,27 @@ class AuthorizedScopeService:
                                 **resource_fields,
                             )
                         )
+                    derivation_fields = _derived_document_fields(
+                        upper,
+                        capture,
+                        goal_grants_v2,
+                        registry.enabled_sources("knowledge"),
+                        tuple(
+                            (
+                                item.goal_id,
+                                item.subject_binding.subject_id,
+                                item.subject_binding.binding,
+                            )
+                            for item in authorized_subjects
+                        ),
+                        derived=derive_documents,
+                        clarified=document_subject_revalidation_state is not None,
+                    )
                     try:
                         grant_v2 = AuthorizedScopeGrantV3.model_validate(
                             upper.model_dump(mode="json")
                             | identity
+                            | derivation_fields
                             | {
                                 "goal_grants": [
                                     item.model_dump(mode="json") for item in goal_grants_v2
@@ -2197,6 +2287,7 @@ class AuthorizedScopeService:
                         scoped_by_candidate,
                         registry.enabled_sources("knowledge"),
                         document_available,
+                        derived_pairs,
                     )
                     matches = tuple(
                         GoalDocumentMatchV1(
@@ -2213,6 +2304,7 @@ class AuthorizedScopeService:
                         scoped_by_candidate,
                         registry.enabled_sources("knowledge"),
                         document_available,
+                        derived_pairs,
                     )
                     if continuation_grant_allowed:
                         document_bindings.update(confirmed_bindings)
@@ -2243,15 +2335,8 @@ class AuthorizedScopeService:
                     binding = reply_match.binding
                     if binding is not None:
                         scoped = scoped_by_candidate[reply_target_candidate_id]
-                        if (
-                            binding.kb_id not in scoped.knowledge_base_ids
-                            or binding.document_id not in scoped.document_ids
-                            or not any(
-                                source.source_id in scoped.authorized_source_ids
-                                and binding.kb_id in source.knowledge_base_ids
-                                and binding.document_id in source.document_ids
-                                for source in registry.enabled_sources("knowledge")
-                            )
+                        if not _document_sources(
+                            binding, scoped, registry.enabled_sources("knowledge"), derived_pairs
                         ):
                             raise MultiGoalAuthorizationUnavailable(
                                 "PER_GOAL_RESOURCE_BINDING_UNAVAILABLE"
@@ -2319,16 +2404,7 @@ class AuthorizedScopeService:
                 if binding is not None:
                     scoped = scoped_by_candidate[reply_target_candidate_id]
                     sources = registry.enabled_sources("knowledge")
-                    if (
-                        binding.kb_id not in scoped.knowledge_base_ids
-                        or binding.document_id not in scoped.document_ids
-                        or not any(
-                            source.source_id in scoped.authorized_source_ids
-                            and binding.kb_id in source.knowledge_base_ids
-                            and binding.document_id in source.document_ids
-                            for source in sources
-                        )
-                    ):
+                    if not _document_sources(binding, scoped, sources, derived_pairs):
                         raise MultiGoalAuthorizationUnavailable(
                             "PER_GOAL_RESOURCE_BINDING_UNAVAILABLE"
                         )
@@ -2358,15 +2434,8 @@ class AuthorizedScopeService:
                         if binding is None:
                             continue
                         scoped = scoped_by_candidate[item.candidate_id]
-                        if (
-                            binding.kb_id not in scoped.knowledge_base_ids
-                            or binding.document_id not in scoped.document_ids
-                            or not any(
-                                source.source_id in scoped.authorized_source_ids
-                                and binding.kb_id in source.knowledge_base_ids
-                                and binding.document_id in source.document_ids
-                                for source in registry.enabled_sources("knowledge")
-                            )
+                        if not _document_sources(
+                            binding, scoped, registry.enabled_sources("knowledge"), derived_pairs
                         ):
                             return GoalDocumentAuthorizationDecisionV1(grant=denied())
                         confirmed.append(
@@ -2404,8 +2473,9 @@ class AuthorizedScopeService:
             if set(document_bindings) != {
                 goal.candidate_id for goal in goals if goal.goal_type == "knowledge.question_answer"
             } or any(
-                binding.kb_id not in upper.knowledge_base_ids
-                or binding.document_id not in upper.document_ids
+                not _document_sources(
+                    binding, upper, registry.enabled_sources("knowledge"), derived_pairs
+                )
                 or refs.get(binding.kb_id) != binding.release_id
                 for binding in document_bindings.values()
             ):
@@ -2432,18 +2502,12 @@ class AuthorizedScopeService:
             if binding is not None:
                 matching_sources = tuple(
                     sorted(
-                        source.source_id
-                        for source in registry.enabled_sources("knowledge")
-                        if source.source_id in scoped.authorized_source_ids
-                        and binding.kb_id in source.knowledge_base_ids
-                        and binding.document_id in source.document_ids
+                        _document_sources(
+                            binding, scoped, registry.enabled_sources("knowledge"), derived_pairs
+                        )
                     )
                 )
-                if (
-                    binding.kb_id not in scoped.knowledge_base_ids
-                    or binding.document_id not in scoped.document_ids
-                    or not matching_sources
-                ):
+                if not matching_sources:
                     return GoalDocumentAuthorizationDecisionV1(grant=denied())
                 resource_fields.update(
                     authorized_source_ids=matching_sources,
@@ -2459,10 +2523,24 @@ class AuthorizedScopeService:
                     **resource_fields,
                 )
             )
+        derivation_fields = (
+            _derived_document_fields(
+                upper,
+                capture,
+                goal_grants,
+                registry.enabled_sources("knowledge"),
+                tuple((goal_ids[key], None, binding) for key, binding in document_bindings.items()),
+                derived=derive_documents,
+                clarified=confirmed_context is not None or document_revalidation_state is not None,
+            )
+            if needs_document_binding
+            else {}
+        )
         try:
             grant = AuthorizedScopeGrantV3.model_validate(
                 upper.model_dump(mode="json")
                 | identity
+                | derivation_fields
                 | {"goal_grants": [item.model_dump(mode="json") for item in goal_grants]}
             )
         except ValidationError as exc:
@@ -2655,6 +2733,7 @@ def _revalidate_confirmed_documents(
     scoped_by_candidate: Mapping[str, AuthorizedScopeGrant],
     sources: tuple[SourceRegistration, ...],
     document_available: Callable[[str, str], bool],
+    derived_pairs: frozenset[tuple[str, str]] = frozenset(),
 ) -> dict[str, GoalDocumentBindingV1]:
     """One ACL/Release identity check shared by document and later slot replies."""
     if len({(item.kb_id, item.document_id) for item in identities}) != len(identities):
@@ -2667,6 +2746,7 @@ def _revalidate_confirmed_documents(
             scoped_by_candidate,
             sources,
             document_available,
+            derived_pairs,
         )
     return bindings
 
@@ -2677,6 +2757,7 @@ def _confirmed_document_binding(
     scoped_by_candidate: Mapping[str, AuthorizedScopeGrant],
     sources: tuple[SourceRegistration, ...],
     document_available: Callable[[str, str], bool],
+    derived_pairs: frozenset[tuple[str, str]] = frozenset(),
 ) -> GoalDocumentBindingV1:
     matches = [
         item
@@ -2697,16 +2778,7 @@ def _confirmed_document_binding(
     if len(matches) != 1 or stored.candidate_id not in scoped_by_candidate:
         raise MultiGoalAuthorizationUnavailable("PENDING_DOCUMENT_IDENTITY_CHANGED")
     item, scoped = matches[0], scoped_by_candidate[stored.candidate_id]
-    if (
-        item.kb_id not in scoped.knowledge_base_ids
-        or item.document_id not in scoped.document_ids
-        or not any(
-            source.source_id in scoped.authorized_source_ids
-            and item.kb_id in source.knowledge_base_ids
-            and item.document_id in source.document_ids
-            for source in sources
-        )
-    ):
+    if not _document_sources(item, scoped, sources, derived_pairs):
         raise MultiGoalAuthorizationUnavailable("PENDING_DOCUMENT_IDENTITY_CHANGED")
     try:
         available = document_available(item.kb_id, item.document_id)
@@ -2723,6 +2795,80 @@ def _confirmed_document_binding(
         content_hash=item.content_hash,
         matched_name_sha256=stored.matched_name_sha256,
     )
+
+
+def _document_sources(
+    document: GoalDocumentBindingV1 | AuthorizedDocumentIdentityV1,
+    scope: AuthorizedScopeGrant | GoalScopeGrantV1,
+    sources: tuple[SourceRegistration, ...],
+    derived_pairs: frozenset[tuple[str, str]],
+) -> set[str]:
+    # Empty filters are usable only with this request's authorized catalog proof.
+    catalog_bound = (document.kb_id, document.document_id) in derived_pairs
+    if document.kb_id not in scope.knowledge_base_ids or not (
+        document.document_id in scope.document_ids or (not scope.document_ids and catalog_bound)
+    ):
+        return set()
+    return {
+        source.source_id
+        for source in sources
+        if source.source_id in scope.authorized_source_ids
+        and document.kb_id in source.knowledge_base_ids
+        and "knowledge_text_search" in source.capability_ids()
+        and (
+            document.document_id in source.document_ids
+            or (not source.document_ids and catalog_bound)
+        )
+    }
+
+
+def _derived_document_fields(
+    parent: AuthorizedScopeGrant,
+    capture: AuthorizedKnowledgeBaseSnapshotCapture,
+    goals: list[GoalScopeGrantV1],
+    sources: tuple[SourceRegistration, ...],
+    bindings: tuple[tuple[str, str | None, GoalDocumentBindingV1], ...],
+    *,
+    derived: bool,
+    clarified: bool,
+) -> dict:
+    if not derived:
+        return {}
+    by_pair = {(item.kb_id, item.document_id): item for item in capture.document_identities}
+    by_goal = {goal.goal_id: goal for goal in goals}
+    pairs = []
+    for goal_id, subject_id, binding in bindings:
+        matching = sorted(_document_sources(binding, by_goal[goal_id], sources, frozenset(by_pair)))
+        if len(matching) != 1:
+            raise MultiGoalAuthorizationUnavailable("PER_GOAL_RESOURCE_BINDING_UNAVAILABLE")
+        pairs.append(
+            GoalDocumentScopePairV1(
+                goal_id=goal_id,
+                candidate_id=binding.candidate_id,
+                subject_id=subject_id,
+                source_id=matching[0],
+                identity=by_pair[(binding.kb_id, binding.document_id)],
+                matched_name_sha256=binding.matched_name_sha256,
+                selection_origin="clarification" if clarified else "query",
+            )
+        )
+    try:
+        proof = GoalDocumentScopeDerivationV1(
+            parent_grant=parent, catalog_snapshot=capture.snapshot, pairs=tuple(pairs)
+        )
+    except ValueError as exc:
+        raise MultiGoalAuthorizationUnavailable("PER_GOAL_RESOURCE_BINDING_UNAVAILABLE") from exc
+    return {
+        "document_ids": tuple(sorted({item.identity.document_id for item in pairs})),
+        "knowledge_base_ids": tuple(
+            sorted({kb for goal in goals for kb in goal.knowledge_base_ids})
+        ),
+        "authorized_source_ids": tuple(
+            sorted({source for goal in goals for source in goal.authorized_source_ids})
+        ),
+        "parent_grant_hash": parent.grant_hash,
+        "document_scope_derivation": proof,
+    }
 
 
 def _workspace(goal_types: tuple[str, ...]) -> str:

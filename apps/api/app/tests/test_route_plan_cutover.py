@@ -474,6 +474,62 @@ def test_unsupported_projects_to_non_retryable_capability_rejection(monkeypatch,
     assert sink.queries[0].retrieval_invoked is False
 
 
+@pytest.mark.parametrize(
+    ("reason", "message"),
+    [
+        (
+            "DATA_QUERY_RULE_FORBIDDEN",
+            "当前账号没有这项数据查询规则的使用权限，请联系管理员核对来源和规则授权。",
+        ),
+        (
+            "DATA_QUERY_RULE_UNAVAILABLE",
+            "这项数据查询规则暂不可用，请联系管理员核对规则启用状态和数据来源。",
+        ),
+    ],
+)
+def test_rule_routing_rejection_explains_failure_without_execution(monkeypatch, reason, message):
+    _enable_shared_context(monkeypatch)
+    routed = _clarify().model_copy(
+        update={
+            "status": "reject",
+            "handling_action": None if reason == "DATA_QUERY_RULE_FORBIDDEN" else "unavailable",
+            "reason_codes": (reason,),
+            "missing_requirements": (),
+        }
+    )
+    planned = RoutePlanService(
+        goal_routing=_FakeGoalRouting(routed),
+        validator=_validator(),
+        clarification=None,
+        pending_enabled=False,
+        clock=lambda: NOW,
+    ).plan(packet=_packet("sales question", "request-1"), envelope=_env("request-1"))
+    sink = _CaptureSink()
+    events = _collect(
+        ChatRequest(message="sales question", kb_id="kb-1"),
+        query_envelope=_env("request-1"),
+        route_plan_service=_FixedRoutePlanService(planned),
+        legacy_execution_intent_adapter=LegacyExecutionIntentAdapter(
+            _validator(), clock=lambda: NOW
+        ),
+        answer_service=_ForbiddenTool(),
+        db_service=_ForbiddenTool(),
+        business_service=_ForbiddenTool(),
+        observability_sink=sink,
+    )
+    assert _answer_text(events) == message
+    assert sink.queries[0].execution_invoked is False
+    assert sink.queries[0].retrieval_invoked is False
+    assert sink.queries[0].authorization_outcome == (
+        "denied" if reason == "DATA_QUERY_RULE_FORBIDDEN" else "unavailable"
+    )
+    assert sink.queries[0].terminal_stage == (
+        "authorization" if reason == "DATA_QUERY_RULE_FORBIDDEN" else "routing"
+    )
+    assert reason in events[1].flags["reason_codes"]
+    assert isinstance(events[-1], DoneEvent)
+
+
 def test_semantic_unavailability_is_retryable_and_reports_routing_failure(monkeypatch) -> None:
     _enable_shared_context(monkeypatch)
     routed = _clarify().model_copy(

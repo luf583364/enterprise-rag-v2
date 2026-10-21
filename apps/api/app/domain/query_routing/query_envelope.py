@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import date, datetime
 from typing import Annotated, Literal
 
 from pydantic import (
@@ -202,6 +202,56 @@ class QueryEnvelopeV3(QueryEnvelope):
             or context.source_binding_version != self.runtime_snapshot.source_binding_version
         ):
             raise ValueError("network context does not match the trusted envelope")
+        return self
+
+
+class SalesDataQueryV1(ContractModel):
+    """Untrusted semantic selection; neither SQL nor an authorization grant."""
+
+    schema_version: Literal["sales-data-query.v1"] = "sales-data-query.v1"
+    rule_id: Literal["sales_order_count", "sales_amount_total", "sales_actual_payable_total"]
+    rule_version: Literal["1"] = "1"
+    definition_hash: str = Field(pattern=r"^[0-9a-f]{64}$")
+    period_start: date
+    period_end_exclusive: date
+    granularity: Literal["month"] = "month"
+
+    @model_validator(mode="after")
+    def _approved_period(self) -> "SalesDataQueryV1":
+        if (
+            self.period_start.day != 1
+            or self.period_end_exclusive.day != 1
+            or not date(2024, 1, 1)
+            <= self.period_start
+            < self.period_end_exclusive
+            <= date(2026, 1, 1)
+        ):
+            raise ValueError("LF queries require complete months within 2024–2025")
+        return self
+
+
+class LogisticsDataQueryV1(SalesDataQueryV1):
+    schema_version: Literal["logistics-data-query.v1"] = "logistics-data-query.v1"
+    rule_id: Literal["shipment_count", "delivery_quantity_total"]
+
+
+class StructuredDataQueryEnvelopeV1(QueryEnvelope):
+    """Authenticated, memory-free Routing ingress for a published data rule."""
+
+    schema_version: Literal["structured-data-query-envelope.v1"] = (
+        "structured-data-query-envelope.v1"
+    )
+    conversation_context: None = None
+    data_query: SalesDataQueryV1 | LogisticsDataQueryV1
+
+    @model_validator(mode="after")
+    def _structured_scope(self) -> "StructuredDataQueryEnvelopeV1":
+        if (
+            self.workspace_preference != "business"
+            or self.requested_resources != RequestedResources(selection_mode="all_authorized")
+            or self.delivery_preference != DeliveryPreference(mode="analysis", stream=False)
+        ):
+            raise ValueError("structured query requires business-only, nonstreaming analysis")
         return self
 
 

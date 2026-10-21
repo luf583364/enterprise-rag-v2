@@ -613,8 +613,9 @@ def _add_profile_index_fixture(
                     last_seen_at=_NOW,
                 )
             )
-            session.add(
-                RoleRow(
+            # Historical-schema recovery fixtures must not emit newer nullable role columns.
+            session.execute(
+                RoleRow.__table__.insert().values(
                     role_id="fixture-profile-manager",
                     role_key="fixture-profile-manager",
                     name="Fixture Profile Manager",

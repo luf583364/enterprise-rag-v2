@@ -1,0 +1,71 @@
+[
+  {
+    "name": "a-brief",
+    "pages": [
+      {
+        "page": 1,
+        "characters": 355,
+        "width": 594.9599609375,
+        "height": 841.9199829101562
+      },
+      {
+        "page": 2,
+        "characters": 342,
+        "width": 594.9599609375,
+        "height": 841.9199829101562
+      },
+      {
+        "page": 3,
+        "characters": 529,
+        "width": 594.9599609375,
+        "height": 841.9199829101562
+      },
+      {
+        "page": 4,
+        "characters": 234,
+        "width": 594.9599609375,
+        "height": 841.9199829101562
+      }
+    ]
+  },
+  {
+    "name": "b-financial",
+    "pages": [
+      {
+        "page": 1,
+        "characters": 362,
+        "width": 594.9599609375,
+        "height": 841.9199829101562
+      },
+      {
+        "page": 2,
+        "characters": 640,
+        "width": 594.9599609375,
+        "height": 841.9199829101562
+      }
+    ]
+  },
+  {
+    "name": "c-editorial",
+    "pages": [
+      {
+        "page": 1,
+        "characters": 491,
+        "width": 594.9599609375,
+        "height": 841.9199829101562
+      },
+      {
+        "page": 2,
+        "characters": 690,
+        "width": 594.9599609375,
+        "height": 841.9199829101562
+      },
+      {
+        "page": 3,
+        "characters": 308,
+        "width": 594.9599609375,
+        "height": 841.9199829101562
+      }
+    ]
+  }
+]

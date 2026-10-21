@@ -5,6 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from app.domain.authorization.capabilities import (
+    DEPLOYMENT_API_KEY_CAPABILITIES,
     capabilities_for_roles,
     is_registered_capability,
     platform_manager_role_values,
@@ -72,7 +73,7 @@ class EffectiveCapabilityService:
                 actor_username=principal.username,
                 user_status=UserStatus.ACTIVE,
                 role_keys=role_keys,
-                capability_keys=capabilities,
+                capability_keys=capabilities & DEPLOYMENT_API_KEY_CAPABILITIES,
                 authorization_revision=revision,
                 credential_kind=principal.credential_kind,
                 role_details=role_details,

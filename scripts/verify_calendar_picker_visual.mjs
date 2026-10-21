@@ -7,13 +7,14 @@ import { chromium } from "../apps/web/node_modules/@playwright/test/index.mjs";
 import { createServer } from "../apps/web/node_modules/vite/dist/node/index.js";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
-const output = path.join(root, "logs/calendar-picker-20260910");
+const output = path.join(root, "logs/calendar-picker-20261020");
 const moduleId = "\0calendar-preview";
 const entry = `
 import { createApp, reactive, watch } from 'vue';
 import AppDatePicker from '/src/components/ui/AppDatePicker.vue';
 import '/src/styles/tokens.css';
-const state = reactive({ value: '2026-09-10T15:47', date: '', disabled: false, changes: 0 });
+import '/src/styles/themes.css';
+const state = reactive({ value: '2026-09-10T15:47', date: '', startMonth: '2025-01', endMonth: '2025-12', disabled: false, changes: 0 });
 watch(() => state.value, () => state.changes++);
 window.calendarState = state;
 createApp({ components: { AppDatePicker }, setup: () => ({ state }), template: \`
@@ -23,6 +24,10 @@ createApp({ components: { AppDatePicker }, setup: () => ({ state }), template: \
     <div class="fields"><label>用户 ID<input value="演示用户 · 仅用于界面检查" readonly></label>
     <label>到期时间<AppDatePicker v-model="state.value" with-time aria-label="到期时间" :disabled="state.disabled" /></label></div>
   </section>
+  <section class="month-fixture"><h2>查询期间</h2><p>月份组件演示 · 不连接业务数据</p><div class="fields">
+    <label>开始月份<AppDatePicker v-model="state.startMonth" month-only min="2024-01" max="2025-12" aria-label="开始月份" /></label>
+    <label>结束月份（含当月）<AppDatePicker v-model="state.endMonth" month-only min="2024-01" max="2025-12" aria-label="结束月份（含当月）" /></label>
+  </div></section>
 </main>
 <aside class="fixture secondary"><label>开始日期<AppDatePicker v-model="state.date" aria-label="开始日期" /></label>
 <button id="outside" type="button">其他表单操作</button></aside>\` }).mount('#app');
@@ -149,9 +154,58 @@ try {
   await page.keyboard.press("Tab");
   assert.equal(await page.evaluate(() => document.activeElement.getAttribute("aria-label")), "关闭日历");
   await page.keyboard.press("Escape");
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  await page.goto(origin + "/__calendar");
+  await page.evaluate(() => { document.documentElement.dataset.colorTheme = "violet"; });
+  const monthTrigger = () => page.getByRole("button", { name: /^开始月份，/ });
+  const monthPanel = () => page.getByRole("dialog", { name: "开始月份 · 选择月份" });
+  await monthTrigger().click();
+  await monthPanel().waitFor();
+  await page.waitForFunction(() => {
+    const anchor = document.querySelector('.date-picker__trigger[aria-expanded="true"]')?.getBoundingClientRect();
+    const popover = document.querySelector('.date-picker__panel.is-month-only:popover-open')?.getBoundingClientRect();
+    return anchor && popover && Math.abs(anchor.left - popover.left) < 2 && popover.top > anchor.bottom;
+  });
+  assert(await monthPanel().getByRole("button", { name: "下一年", exact: true }).isDisabled());
+  const monthBounds = await monthPanel().boundingBox();
+  assert.equal(monthBounds.width, 288);
+  assert(monthBounds.height <= 300);
+  await monthPanel().screenshot({ path: path.join(output, "month-start-detail.png") });
+  await page.screenshot({ path: path.join(output, "month-start-1920.png") });
+  await page.keyboard.press("ArrowRight");
+  assert.equal(await page.evaluate(() => document.activeElement.dataset.month), "2025-02");
+  await page.keyboard.press(" ");
+  assert.equal(await page.evaluate(() => window.calendarState.startMonth), "2025-01");
+  await monthPanel().getByRole("button", { name: "取消", exact: true }).click();
+  assert.equal(await page.evaluate(() => window.calendarState.startMonth), "2025-01");
+  assert(await monthTrigger().evaluate(el => el === document.activeElement));
+  await monthTrigger().click();
+  await monthPanel().getByRole("button", { name: "上一年", exact: true }).click();
+  assert(await monthPanel().getByRole("button", { name: "上一年", exact: true }).isDisabled());
+  await monthPanel().getByRole("button", { name: "2024年12月", exact: true }).click();
+  await page.keyboard.press("ArrowRight");
+  assert.equal(await page.evaluate(() => document.activeElement.dataset.month), "2025-01");
+  await monthPanel().getByRole("button", { name: "确定", exact: true }).click();
+  assert.equal(await page.evaluate(() => window.calendarState.startMonth), "2024-12");
+  await monthTrigger().click();
+  await monthPanel().getByRole("button", { name: "清空", exact: true }).click();
+  assert.equal(await page.evaluate(() => window.calendarState.startMonth), "");
+  await monthTrigger().click();
+  assert(await monthPanel().getByRole("button", { name: "确定", exact: true }).isDisabled());
+  await monthPanel().getByRole("button", { name: "2025年1月", exact: true }).click();
+  await monthPanel().getByRole("button", { name: "确定", exact: true }).click();
+  assert.equal(await page.evaluate(() => window.calendarState.startMonth), "2025-01");
+  const endTrigger = page.getByRole("button", { name: /^结束月份（含当月），/ });
+  await endTrigger.click();
+  const endPanel = page.getByRole("dialog", { name: "结束月份（含当月） · 选择月份" });
+  assert.equal(await endPanel.getByRole("button", { name: "2025年12月", exact: true }).getAttribute("aria-pressed"), "true");
+  assert(await endPanel.getByRole("button", { name: "本月", exact: true }).isDisabled());
+  await endPanel.screenshot({ path: path.join(output, "month-end-detail.png") });
+  await page.keyboard.press("Escape");
+  assert(await endTrigger.evaluate(el => el === document.activeElement));
   assert.deepEqual(errors, []);
-  writeFileSync(path.join(output, "results.json"), JSON.stringify({ results, shortViewport: small, interactions: "passed", browserErrors: errors }, null, 2));
-  console.log(JSON.stringify({ scenes: results.length + 1, interactions: "passed", browserErrors: errors, output }, null, 2));
+  writeFileSync(path.join(output, "results.json"), JSON.stringify({ results, shortViewport: small, monthBounds, monthInteractions: "passed", interactions: "passed", browserErrors: errors }, null, 2));
+  console.log(JSON.stringify({ scenes: results.length + 3, monthBounds, monthInteractions: "passed", interactions: "passed", browserErrors: errors, output }, null, 2));
 } finally {
   await browser?.close();
   await server.close();

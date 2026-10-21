@@ -642,3 +642,81 @@
 - 验证：短路径存储相关失败全部通过；最终相关/evaluation 472 项为 441 passed、31 skipped、0 failed/errors。
 - 下次优先检查：先按失败簇、异常类型和路径长度分组 → 短路径同用例复核 → 逐项对齐 JUnit → 剩余失败再判代码回归；不能用一次短路径通过代替完整最终 Gate。
 - 关联：`docs/reports/2026-10-14-query-router-fidelity.md`、`logs/query-router-fidelity-20261014/verification-summary-20261015.json`。
+
+## 2026-10-16｜结构化 Prompt 混入请求身份导致重复提问漂移
+
+- 现象：同一账号连续提问相同内容，发布和预算相同，结构化回答或引用集合仍变化。
+- 根因：Prompt 包含每次变化的 request/evidence/subject/claim ID，且结构化模型调用未显式固定温度；另有 source set 本身不一致。
+- 修复：结构化调用使用 `temperature=0`，模型侧改用局部稳定别名；解析后回映真实 ID 并重新校验，不能因此放宽 Evidence 边界。
+- 验证：核心 153 项、调用方 94 项通过；历史三次请求确有来源集合差异，修复后的真实三次复测尚未完成。
+- 下次优先检查：发布/快照 → source set → Prompt 语义输入 → 模型参数 → ID 回映与 Evidence 校验；不要把温度 0 当绝对确定性保证。
+
+## 2026-10-16｜SSE 突发批次需要显式让出浏览器绘制机会
+
+- 现象：服务端多帧和网络分块都存在，短回答仍一次性出现在页面。
+- 根因：多个 SSE frame 落在同一次 `reader.read()`，前端在一个任务内同步消费并立即处理 `done`，浏览器没有绘制机会。
+- 修复：在既有读取循环按累计字符让出 animation frame；不增加 sleep、随机打字计时器、依赖或新事件。
+- 验证：合成 HTTP SSE 约 0.5 秒内记录 32 个绘制样本，最终文本逐字一致；真实慢模型体验仍待账号复核。
+- 下次优先检查：事件帧 → 网络 read 批次 → 状态更新 → paint 时间；不要只看服务端 chunk 数。
+
+## 2026-10-16｜表格边框对齐不代表表头与内容对齐
+
+- 现象：人员表网格线一致，但姓名内容偏约 41 px，操作列中心偏约 112 px。
+- 根因：此前只比较列宽和边框，没有测量非空表头、头像后文字与按钮组的实际坐标。
+- 修复：复用共享 padding/avatar-gap 变量并统一操作列居中；断言真实非空行的内容中心，而非空态或骨架屏。
+- 验证：1440/1680/1920/390 px、4 条记录、24 个位置均小于 1 px 且无横向溢出；真实账号写操作未验证。
+- 下次优先检查：列网格 → 表头内容坐标 → 非空单元格坐标 → 操作组中心 → 窄屏溢出；不要只凭截图边框判断。
+
+## 2026-10-19｜页面全屏背景层遮住 AppShell 主题
+
+- 现象：聊天页和销售 BI 的配色、渐变或装饰与系统其他页面不一致，切换主题后页面仍像独立画布。
+- 根因：页面根容器用 `--c-bg` 铺满可视区，覆盖了 AppShell 的 `--app-canvas` 和装饰层；卡片自身表面并没有问题。
+- 修复：只把页面级根背景改为透明，让 AppShell 继续拥有画布；消息、输入框、卡片、边框和布局保持原 token，不重建主题系统。
+- 验证：两页四套主题、390px、reduced-motion、相关 110 项 Vitest 和生产构建通过；使用模拟 API，真实登录取数未验证。
+- 下次优先检查：computed background → 页面根层叠 → AppShell canvas/装饰层 → 卡片表面；不要先复制颜色或新增页面专属主题变量。
+- 关联：`docs/reports/2026-10-19-controlled-data-platform-implementation.md`。
+
+## 2026-10-19｜pytest 系统临时根 ACL 造成 setup 假失败
+
+- 现象：角色归档聚焦套 38 项中出现 16 个 setup error，均在业务 fixture 前因 `C:\Users\19161\AppData\Local\Temp\pytest-of-19161` 拒绝访问；另有本地开关意图断言失败。
+- 根因：pytest 默认系统临时根被历史 ACL 阻断，测试尚未进入目标逻辑；本地 `.env` 又未显式打开新能力，属于配置意图与实现状态不一致。
+- 处理：不改 ACL、不取得所有权、不强删目录；改用仓库作用域的可读 basetemp，并同步明确的本地开关值后原样重跑同一身份和相邻回归。
+- 验证：聚焦 61/61、相邻授权/迁移/持久化 115/115；配置、迁移、生命周期和回退断言均进入实际测试。
+- 下次优先检查：setup/call 阶段 → basetemp 绝对路径与 ACL → 配置源/镜像 → JUnit test identity；只有同一用例在可读临时根进入 call 阶段后，才讨论产品回归。
+- 关联：`logs/role-archive/backend-final.xml`、`backend-verified.xml`、`backend-adjacent.xml`。
+
+## 2026-10-19｜完整分组回归后的失败必须按身份复验
+
+- 现象：单进程完整后端在约 39% 意外退出；三个不重叠分组得到 7561 passed、9 failed、10 skipped。修复九项后，容易误把 85 项复验累加到完整测试总数或写成一次全绿运行。
+- 根因：完整覆盖、失败身份消除和最终单快照 Gate 是三种不同证据；复验整文件与原分组存在重叠，工作树又可能继续变化。
+- 处理：冻结收集清单和分组顺序，保留每组 XML；按 `classname::testname` 将原九个失败逐一映射到修复后的通过记录，并单独声明复验重叠和当前快照边界。
+- 验证：7580 项均有原始结果，九个失败身份未解决数为 0；仍明确标注“不是一次从头到尾零失败的完整执行”。
+- 下次优先检查：收集总数 → 分组互斥性 → 原失败身份 → 修复复验身份 → 代码是否再变化；不要把通过次数相加，也不要用局部复验替代发布 Gate。
+- 关联：`docs/reports/2026-10-19-controlled-data-platform-implementation.md`、`logs/data-platform-fix/backend-verification-summary.json`。
+
+## 2026-10-20｜SSE done 已到达但页面仍等待 HTTP EOF
+
+- 现象：服务端已发 done，页面仍显示流式生成；静默连接可能持续等待，失败气泡也迟迟不收尾。
+- 根因：共享读取循环仅依赖 EOF 结束，缺少无数据时限；部分失败/拒绝状态未立即映射到 UI 非 streaming。
+- 修复：有效 done 后取消 reader；读取设置 90 秒静默计时、来数据重置；failed/refused/error 结束气泡状态，不自动重试。停止按钮阻止表单误提交。
+- 验证：前端 147 files / 1140 tests、构建及真实组件合成浏览器通过；真实模型和业务会话未验收。
+- 下次优先检查：原始终态事件 → reader 是否退出 → 静默计时 → store/气泡终态 → 按钮是否误触发表单。
+- 关联：`apps/web/src/api/chat.ts`、`stores/dialogue.ts`、`docs/plans/2026-10-19-conversation-experience.md`、`logs/chat-stream-frontend-tests-20261020.log`。
+
+## 2026-10-20｜标准报表 sidecar 拒绝网络 QueryEnvelope V3
+
+- 现象：真实标准报告请求在创建报告任务前报 ValidationError：sidecar requires a QueryEnvelope schema。
+- 根因：实际网络入口已用 V3，标准 sidecar 和 report-window 执行输入仍限旧版本；不是来源不可用或用户缺槽。
+- 修复：按 Owner 批准仅扩大标准 sidecar/report-window 的 V3 接受集合；原 schema、ID、revision、hash、network context 全保留，ad-hoc/inline V3 继续拒绝。
+- 验证：边界 55 项、完整合成链 98 项通过；真实探针首次发送前失败，第二次发送 1 次仍在 execution 拒绝、任务 failed，深层原因待确认，业务验收未通过。
+- 下次优先检查：入口 envelope 版本 → sidecar 白名单 → report-window 条件 → 全链引用一致性 → 实际请求是否发送；不得重标 V1 绕过。
+- 关联：`docs/decisions/2026-10-20-standard-report-network-v3-compatibility-proposal.md`、`logs/integrated-agent-20261020/`。
+
+## 2026-10-20｜标准报告金额选择器回落到旧版币种定义
+
+- 现象：LF 当前金额指标已经确认 CNY，标准报告仍取到 v1/UNCONFIRMED 定义。
+- 根因：报告使用通用 `governed_metric_by_id`，未复用 LF 当前版本的选择规则。
+- 修复：调用已有 `lf_governed_metric_by_id`，保留指标版本、币种及 definition hash 绑定，不复制一套选择谓词。
+- 验证：聚焦 38、兼容 46、物流探针 2 和编译 6 项通过；这些套件存在重叠，不累加，也不替代财务业务金样。
+- 下次优先检查：实际 selector 调用方 → 当前发布版本 → 币种确认状态 → definition hash → 报告消费的指标引用。
+- 关联：`governed_standard_report_coordinator.py`、`test_lf_sales_currency_confirmation.py`、`docs/plans/2026-10-19-enterprise-agent-integrated-execution-plan.md`。

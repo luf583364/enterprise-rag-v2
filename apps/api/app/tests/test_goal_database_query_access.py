@@ -85,6 +85,8 @@ def _case(
     actor_context=None,
     access_factory=None,
     now=None,
+    range_query=None,
+    range_enabled=True,
 ):
     at = now or NOW
     if access_factory is None:
@@ -98,7 +100,7 @@ def _case(
         for query in (
             ("订单 RD0792504250068 详情", "订单 RD87654321 详情")
             if two_orders
-            else ("订单 RD0792504250068 详情",)
+            else (range_query or "订单 RD0792504250068 详情",)
         )
     )
     candidate, envelope, packet = _query_context(
@@ -171,13 +173,14 @@ def _case(
             ),
         }
     )
-    resolved = DeterministicResolver(reference_date=at.date()).resolve_goals(
-        candidate, packet, goal_registry=_REGISTRY
-    )
+    resolved = DeterministicResolver(
+        reference_date=at.date(), record_range_lookup_enabled=bool(range_query)
+    ).resolve_goals(candidate, packet, goal_registry=_REGISTRY)
     ids = {item.candidate_id: f"goal:{item.ordinal}" for item in candidate.goal_candidates}
     grant = AuthorizedScopeService(
         registry,
-        record_query_source_bindings={"sales_order": "sales_db"},
+        record_query_source_bindings={"sales_order": "sales_db", "order_by_brand": "sales_db"},
+        governed_order_range_lookup_enabled=bool(range_query) and range_enabled,
         upper_grant_decorator=lambda _envelope, upper, _at: upper.model_copy(
             update={
                 "authorization_mode": "enforce",
@@ -195,7 +198,7 @@ def _case(
     )
     validator = RoutePlanValidator(_REGISTRY)
     route = RoutePlanService(
-        goal_routing=None,
+        goal_routing=SimpleNamespace(_record_range_lookup_enabled=True) if range_query else None,
         validator=validator,
         clarification=None,
         pending_enabled=False,
@@ -212,6 +215,12 @@ def _case(
     factory.catalog = build_query_catalog(
         _config_with_catalog(_order_catalog_item(roles=["viewer"]))
     )
+    if range_query:
+        from app.domain.db.order_range_catalog import with_order_range_catalog
+
+        factory.catalog = with_order_range_catalog(
+            factory.catalog, source_profile="or-ep-operational.v1", enabled=True
+        )
     provider = SimpleNamespace(snapshot=lambda _context: state.registry)
     state.registry = registry
     databases = {
@@ -222,7 +231,14 @@ def _case(
             dsn="synthetic-dsn",
         )
     }
-    goal_factory = GoalDatabaseQueryAccessFactory(factory, registry=provider, databases=databases)
+    goal_factory = GoalDatabaseQueryAccessFactory(
+        factory,
+        registry=provider,
+        databases=databases,
+        range_profile_version=envelope.runtime_snapshot.data_profile_version
+        if range_query and range_enabled
+        else None,
+    )
     sink = RecordingAuditSink()
     service = service or DbService(
         InMemorySqlExecutor(
@@ -234,14 +250,22 @@ def _case(
         catalog=factory.catalog,
         observability_sink=sink,
     )
-    tool = GoalBusinessLookupTool(
+    from app.application.goal_business_lookup_tool import GoalOrderRangeLookupTool
+
+    tool = (GoalOrderRangeLookupTool if range_query else GoalBusinessLookupTool)(
         service, access_factory=goal_factory, query_slots=BoundedSemaphore(2)
     )
     compiler = MultiGoalExecutionPlanCompiler(
         resolver=GoalExecutionResolver(
-            validator, clock=lambda: at, multi_goal_order_lookup_enabled=enabled
+            validator,
+            clock=lambda: at,
+            multi_goal_order_lookup_enabled=enabled,
+            record_range_lookup_enabled=bool(range_query),
+            governed_order_range_lookup_enabled=bool(range_query) and range_enabled,
         ),
-        validator=MultiGoalRoutePlanValidator(_REGISTRY),
+        validator=MultiGoalRoutePlanValidator(
+            _REGISTRY, record_range_lookup_enabled=bool(range_query)
+        ),
         goal_tools=(tool,),
     )
     compilation = compiler.compile(
@@ -527,6 +551,34 @@ async def test_empty_query_result_has_no_factual_rows_or_citations():
     )
     assert projection.analysis.entries[0].outcome == "empty" and projection.citations == ()
     assert "本次授权查询未返回订单记录" in projection.text
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize("missing", [("采购单价", "采购总额"), ("成交方式", "计量单位")])
+async def test_requested_missing_fields_survive_verified_business_delivery(monkeypatch, missing):
+    handoff, context, tool, _, _, _ = _case()
+    query = tool._service.query
+
+    def request_fields(*args, **kwargs):
+        return query(*args, **kwargs, requested_fields=list(missing))
+
+    monkeypatch.setattr(tool._service, "query", request_fields)
+    binding = await tool.bind_request(context, handoff)
+    batch = await PlanExecutor(
+        (), goal_tools=(binding.tool,), goal_execution_enabled=True, clock=lambda: NOW
+    ).execute_goals(context)
+    evidence = build_goal_business_evidence(
+        handoff, context.compilation, batch, tool._factory, assessed_at=NOW
+    )
+    projection = project_goal_business(
+        analyze_goal_business(evidence, handoff.route, handoff.grant, analyzed_at=NOW),
+        handoff.grant,
+        projected_at=NOW,
+    )
+    assert projection.analysis.entries[0].payload.missing_fields == missing
+    assert "缺少所需字段" in projection.text
+    assert all(field in projection.text for field in missing)
+    assert len(projection.citations) == 1 and "RD0792504250068" in projection.text
 
 
 @pytest.mark.anyio

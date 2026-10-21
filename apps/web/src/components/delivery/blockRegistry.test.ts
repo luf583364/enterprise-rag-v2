@@ -37,6 +37,7 @@ describe("delivery block registry", () => {
 
   it("keeps the analytics v2 renderer on its approved report-capable surface", () => {
     expect(ANALYTICS_V2_BLOCK_KINDS).toEqual([
+      "summary",
       "metric_grid",
       "data_table",
       "chart",
@@ -51,7 +52,7 @@ describe("delivery block registry", () => {
         UnknownDeliveryBlock,
       );
     }
-    expect(resolveDeliveryBlockComponent("summary", "answer-view-model.v2")).toBe(
+    expect(resolveDeliveryBlockComponent("summary", "answer-view-model.v2")).not.toBe(
       UnknownDeliveryBlock,
     );
     expect(resolveDeliveryBlockComponent("actions", "answer-view-model.v2")).not.toBe(

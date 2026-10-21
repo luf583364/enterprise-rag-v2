@@ -2,14 +2,14 @@
 import { computed, nextTick, ref, watch } from "vue";
 
 import AppIcon from "@/components/AppIcon.vue";
-import AppSelect from "@/components/ui/AppSelect.vue";
+import AnswerModelPicker from "./AnswerModelPicker.vue";
 import type {
   ChatAttachmentDraft,
   DialogueSubmitPayload,
 } from "@/types/chatAttachments";
 import { UPLOAD_FILE_ACCEPT } from "@/utils/uploadFileValidation";
 import { chatAttachmentStageLabel } from "@/utils/chatAttachmentJobPresentation";
-import { Cloud, CornerDownRight, Globe, LockKeyhole, Pencil, Trash2 } from "@lucide/vue";
+import { Cloud, CornerDownRight, Globe, LockKeyhole, Pencil, Plus, Square, Trash2 } from "@lucide/vue";
 import { networkReason } from "@/api/networkPolicy";
 import type { AnswerMethod, AnswerMethodAvailabilityV1, AnswerModelOptionV1 } from "@shared/networkPolicy";
 import type { ChatSkillShortcutV1 } from "@shared/chatSkillShortcuts";
@@ -21,8 +21,12 @@ const ACCEPTED_FILE_TYPES =
 const props = withDefaults(
   defineProps<{
     modelValue?: string;
+    sessionId?: string;
+    identityRevision?: number;
     disabled?: boolean;
     busy?: boolean;
+    canStop?: boolean;
+    continuingTask?: boolean;
     queueEnabled?: boolean;
     queuedMessages?: QueuedDialogueMessage[];
     placeholder?: string;
@@ -33,6 +37,7 @@ const props = withDefaults(
     answerMethods?: AnswerMethodAvailabilityV1[];
     answerModelId?: string | null;
     answerModels?: AnswerModelOptionV1[];
+    canConfigureModels?: boolean;
     networkBusy?: boolean;
     networkError?: string;
     skillsEnabled?: boolean;
@@ -42,18 +47,23 @@ const props = withDefaults(
   }>(),
   {
     modelValue: "",
+    sessionId: "",
+    identityRevision: 0,
     disabled: false,
     busy: false,
+    canStop: false,
+    continuingTask: false,
     queueEnabled: false,
     queuedMessages: () => [],
     placeholder: "输入订单号、销售指标或其他业务问题...",
-    hint: "问题会交给理解大脑统一分析。",
+    hint: "可以直接提问、补充条件或更正要求。",
     attachments: () => [],
     networkVisible: false,
     answerMethod: null,
     answerMethods: () => [],
     answerModelId: null,
     answerModels: () => [],
+    canConfigureModels: false,
     networkBusy: false,
     networkError: "",
     skillsEnabled: false,
@@ -66,6 +76,8 @@ const props = withDefaults(
 const emit = defineEmits<{
   "update:modelValue": [value: string];
   sendMessage: [payload: DialogueSubmitPayload];
+  stop: [];
+  cancelTask: [];
   filesSelected: [files: File[]];
   removeAttachment: [attachmentId: string];
   retryAttachment: [attachmentId: string];
@@ -81,6 +93,7 @@ const emit = defineEmits<{
   resumeQueuedMessages: [];
 }>();
 
+const fallbackModelLabel = computed(() => selectedMethod.value?.model_summary.find(item => item.purpose_id === "answer")?.display_name ?? "暂无可用模型");
 const methodMenu = ref<HTMLDetailsElement | null>(null);
 const methodLabels: Record<AnswerMethod, string> = { intranet: "内网问答", cloud: "云端问答", web_search: "联网搜索" };
 const methodHints: Record<AnswerMethod, string> = {
@@ -123,6 +136,13 @@ function closeMethodMenu(event: KeyboardEvent): void {
 
 const textareaRef = ref<HTMLTextAreaElement | null>(null);
 const fileInputRef = ref<HTMLInputElement | null>(null);
+function onPaste(event: ClipboardEvent): void {
+  if (props.disabled || props.busy || props.queuedMessages.length) return;
+  const images = Array.from(event.clipboardData?.files ?? []).filter(file => ["image/png", "image/jpeg"].includes(file.type));
+  if (!images.length) return;
+  event.preventDefault();
+  emit("filesSelected", images);
+}
 const dragDepth = ref(0);
 const isDragging = ref(false);
 const composerFocused = ref(false);
@@ -148,6 +168,7 @@ function focusComposer(): void {
   skillsDismissed.value = false;
   composerFocused.value = true;
 }
+defineExpose({ focus: () => textareaRef.value?.focus() });
 function chooseSkill(item: ChatSkillShortcutV1): void {
   if (!skillMenuOpen.value || props.skillsLoading || props.skillsError || !item.available) return;
   skillsDismissed.value = true;
@@ -215,7 +236,7 @@ function submit(): void {
   const message =
     props.modelValue.trim() ||
     "请分析我上传的文件。请先给出结论，再按文件概览、核心发现和行动建议清晰排版。";
-  if (props.queueEnabled && (props.busy || props.queuedMessages.length) && !props.attachments.length) {
+  if (props.queueEnabled && (props.busy || (props.queuedMessages.length && !props.continuingTask)) && !props.attachments.length) {
     emit("queueMessage", message);
   } else {
     emit("sendMessage", {
@@ -227,6 +248,13 @@ function submit(): void {
   }
   emit("update:modelValue", "");
   autoResize();
+}
+
+function stopIfRunning(event: MouseEvent): void {
+  if (!props.canStop) return;
+  // Vue may restore type="submit" before the browser performs the click's default action.
+  event.preventDefault();
+  emit("stop");
 }
 
 function onKeydown(event: KeyboardEvent): void {
@@ -318,20 +346,27 @@ function fileType(name: string): string {
 
 <template>
   <footer class="dialogue-composer">
+    <div v-if="continuingTask" class="composer-continuation" role="status">
+      <span>继续当前问题<span class="continuation-hint"> · 已确认条件保留</span></span>
+      <button type="button" aria-label="取消当前任务" :disabled="disabled || busy" @click="emit('cancelTask')">取消当前任务</button>
+    </div>
     <section v-if="queuedMessages.length" class="queued-messages" aria-label="待发送提问">
+      <p class="queue-caption">{{ queuedMessages.length }} 条待发送<span v-if="continuingTask"> · 补充或取消当前问题后可发送</span><span v-else-if="busy"> · 当前回答结束后发送</span></p>
       <article v-for="(item, index) in queuedMessages" :key="item.id" class="queued-message">
         <CornerDownRight class="queued-message-icon" :size="16" aria-hidden="true" />
         <div class="queued-message-content">
-          <textarea v-if="item.editing" :value="item.content" :aria-label="`编辑待发送提问 ${index + 1}`"
+          <textarea
+            v-if="item.editing" :value="item.content" :aria-label="`编辑待发送提问 ${index + 1}`"
             @input="emit('updateQueuedMessage', item.id, ($event.target as HTMLTextAreaElement).value)"
-            @keydown.ctrl.enter.prevent="emit('saveQueuedMessage', item.id)" />
+            @keydown.ctrl.enter.prevent="emit('saveQueuedMessage', item.id)"
+          />
           <p v-else :title="item.content">{{ item.content }}</p>
           <small v-if="item.error" class="queued-error" role="status">{{ item.error }}</small>
         </div>
         <div class="queued-message-actions">
           <button v-if="item.editing" type="button" :disabled="!item.content.trim()" @click="emit('saveQueuedMessage', item.id)">保存</button>
           <button v-else type="button" :aria-label="`编辑待发送提问 ${index + 1}`" title="编辑" @click="emit('editQueuedMessage', item.id)"><Pencil :size="15" /></button>
-          <button v-if="index === 0 && item.error && !item.editing" type="button" :disabled="busy || disabled" @click="emit('resumeQueuedMessages')">发送</button>
+          <button v-if="index === 0 && item.error && !item.editing" type="button" :disabled="busy || disabled || continuingTask" @click="emit('resumeQueuedMessages')">发送</button>
           <button type="button" :aria-label="`删除待发送提问 ${index + 1}`" title="删除" @click="emit('deleteQueuedMessage', item.id)"><Trash2 :size="15" /></button>
         </div>
       </article>
@@ -368,46 +403,28 @@ function fileType(name: string): string {
         </div>
         <footer>选择后填入提问示例，补充内容再发送；执行时重新校验权限。</footer>
       </section>
-      <textarea
-        ref="textareaRef"
-        :value="modelValue"
-        :disabled="disabled"
-        :placeholder="placeholder"
-        aria-label="输入对话问题"
-        aria-describedby="dialogue-composer-hint"
-        :role="skillsEnabled ? 'combobox' : undefined"
-        :aria-expanded="skillsEnabled ? skillMenuOpen : undefined"
-        :aria-controls="skillMenuOpen && !skillsLoading && !skillsError && matchingSkills.length ? 'dialogue-skill-menu' : undefined"
-        :aria-activedescendant="!skillsLoading && !skillsError ? activeSkillId : undefined"
-        :aria-autocomplete="skillsEnabled ? 'list' : undefined"
-        @focus="focusComposer"
-        @blur="composerFocused = false"
-        @input="updateDraft(($event.target as HTMLTextAreaElement).value)"
-        @keydown="onKeydown"
-      />
-
-      <div v-if="attachments.length" class="attachment-list" aria-label="已选择的附件">
+      <div v-if="attachments.length" class="attachment-list" role="group" aria-label="已选择的附件" tabindex="0">
         <article
           v-for="attachment in attachments"
           :key="attachment.id"
           class="attachment-card"
-          :class="`is-${attachment.status}`"
+          :class="[`is-${attachment.status}`, { 'is-image': attachment.previewUrl }]"
         >
-          <span class="attachment-icon" aria-hidden="true">
+          <img v-if="attachment.previewUrl" class="attachment-thumbnail" :src="attachment.previewUrl" :alt="attachment.name">
+          <span v-else class="attachment-icon" aria-hidden="true">
             <AppIcon name="file" :size="17" />
             <small>{{ fileType(attachment.name) }}</small>
           </span>
           <span class="attachment-details">
             <strong :title="attachment.name">{{ attachment.name }}</strong>
-            <small v-if="attachment.status === 'uploading'">
+            <small class="attachment-meta">{{ fileType(attachment.name) }} · {{ formatFileSize(attachment.size) }}</small>
+            <small v-if="attachment.status === 'uploading'" class="attachment-status">
               正在上传 · {{ attachment.progress }}%
             </small>
-            <small v-else-if="attachment.status === 'processing'">
-              {{ chatAttachmentStageLabel(attachment.jobStage) }}
+            <small v-else-if="attachment.status === 'processing'" class="attachment-status" :title="chatAttachmentStageLabel(attachment.jobStage)">
+              处理中<span class="sr-only">：{{ chatAttachmentStageLabel(attachment.jobStage) }}</span>
             </small>
-            <small v-else-if="attachment.status === 'ready'">
-              {{ formatFileSize(attachment.size) }} · 已就绪
-            </small>
+            <span v-else-if="attachment.status === 'ready'" class="sr-only">已就绪</span>
             <small v-else class="attachment-error" :title="attachment.error">
               {{ attachment.error || "上传失败" }}
             </small>
@@ -435,6 +452,25 @@ function fileType(name: string): string {
         </article>
       </div>
 
+      <textarea
+        ref="textareaRef"
+        :value="modelValue"
+        :disabled="disabled"
+        :placeholder="placeholder"
+        aria-label="输入对话问题"
+        aria-describedby="dialogue-composer-hint"
+        :role="skillsEnabled ? 'combobox' : undefined"
+        :aria-expanded="skillsEnabled ? skillMenuOpen : undefined"
+        :aria-controls="skillMenuOpen && !skillsLoading && !skillsError && matchingSkills.length ? 'dialogue-skill-menu' : undefined"
+        :aria-activedescendant="!skillsLoading && !skillsError ? activeSkillId : undefined"
+        :aria-autocomplete="skillsEnabled ? 'list' : undefined"
+        @focus="focusComposer"
+        @blur="composerFocused = false"
+        @input="updateDraft(($event.target as HTMLTextAreaElement).value)"
+        @keydown="onKeydown"
+        @paste="onPaste"
+      />
+
       <div v-if="readyAttachments.length" class="attachment-actions" aria-label="文件分析快捷操作">
         <span>基于文件提问</span>
         <button type="button" @click="applyAttachmentAction('summary')">总结文件</button>
@@ -461,8 +497,7 @@ function fileType(name: string): string {
             title="上传图片或文件"
             @click="openFilePicker"
           >
-            <AppIcon name="paperclip" :size="21" />
-            <span v-if="networkVisible">上传文件</span>
+            <Plus :size="21" />
           </button>
           <span v-if="isDragging" class="drop-prompt">松开即可上传</span>
           <span v-else-if="!networkVisible" class="file-support">图片、PDF、Word、Excel 或文本</span>
@@ -500,33 +535,33 @@ function fileType(name: string): string {
               <p>{{ answerModels.length > 1 ? "已选择的回答模型从下一次发送开始生效。" : "模型由管理员配置，按任务自动选择。" }}</p>
             </div>
           </details>
-          <label v-if="answerModels.length > 1" class="answer-model-picker">
-            <span>回答模型</span>
-            <AppSelect
-              :model-value="answerModelId ?? ''"
-              :options="answerModels.map((model) => ({ value: model.model_entry_id, label: model.display_name }))"
-              :disabled="networkBusy || disabled || busy"
-              aria-label="回答模型"
-              @update:model-value="emit('answerModel', String($event))"
-            />
-          </label>
-          <span v-if="selectedMethodScope" class="method-scope">{{ selectedMethodScope }}</span>
         </div>
         <div class="composer-bottom-actions">
-          <span v-if="busy" class="keyboard-hint" role="status">{{ queueEnabled ? '发送后暂存，当前回答结束后自动发送' : '可先写下一条，回答结束后发送' }}</span>
+          <span v-if="busy" class="keyboard-hint" role="status">{{ queueEnabled ? 'Enter 暂存提问，当前回答结束后自动发送' : '可先写下一条，回答结束后发送' }}</span>
           <span v-else-if="skillsEnabled" class="skill-shortcut-hint">输入 <kbd>/</kbd> 查看技能</span>
           <span v-if="!networkVisible && !busy" class="keyboard-hint"><kbd>Enter</kbd> 发送 / <kbd>Shift + Enter</kbd> 换行</span>
+          <AnswerModelPicker
+            v-if="networkVisible" :options="answerModels" :model-value="answerModelId"
+            :fallback-label="fallbackModelLabel" :disabled="networkBusy || disabled || busy"
+            :can-configure="canConfigureModels" @update:model-value="emit('answerModel', $event)"
+          />
           <button
             class="send-btn"
-            type="submit"
-            :class="{ busy }"
-            :disabled="!canSubmit"
-            :aria-label="busy && queueEnabled ? '暂存提问' : busy ? '正在处理' : '发送消息'"
+            :type="canStop ? 'button' : 'submit'"
+            :class="{ busy, 'is-stop': canStop }"
+            :disabled="!canStop && !canSubmit"
+            :aria-label="canStop ? '停止回答' : busy && queueEnabled ? '暂存提问' : busy ? '正在处理' : '发送消息'"
+            :title="canStop ? '停止本次回答，保留已显示内容和待发送提问' : '发送消息'"
+            @click="stopIfRunning"
           >
-            <AppIcon :name="busy && !queueEnabled ? 'activity' : 'send'" :size="17" />
+            <Transition name="composer-action" mode="out-in">
+              <Square v-if="canStop" key="stop" class="composer-action-icon" :size="15" fill="currentColor" aria-hidden="true" />
+              <AppIcon v-else key="send" class="composer-action-icon" :name="busy && !queueEnabled ? 'activity' : 'send'" :size="17" />
+            </Transition>
           </button>
         </div>
       </div>
+      <p v-if="selectedMethodScope" class="method-scope">{{ selectedMethodScope }}</p>
       <p v-if="networkError" class="network-error" role="alert">
         <span>{{ networkError }}</span>
         <button type="button" @click="emit('refreshNetwork')">重试</button>
@@ -542,6 +577,14 @@ function fileType(name: string): string {
   background: transparent;
   padding: 14px var(--workspace-pad-x) 30px;
 }
+.composer-continuation { display: flex; align-items: center; justify-content: space-between; gap: 16px; width: min(100%, var(--chat-content-width, 1080px)); box-sizing: border-box; margin: 0 auto 8px; color: var(--c-text); font-size: var(--text-label); }
+.continuation-hint,.queue-caption { color: var(--c-text-sub); }
+.queue-caption { margin: 0; font-size: var(--text-label); }
+.composer-continuation button { border: 0; padding: 4px 0; background: transparent; color: var(--c-text-sub); font: inherit; cursor: pointer; }
+.composer-continuation button:disabled { opacity: .5; cursor: not-allowed; }
+.send-btn:focus-visible,.composer-continuation button:focus-visible { outline: var(--focus-outline); outline-offset: 3px; }
+
+.attachment-thumbnail { display: block; width: 112px; height: 112px; box-sizing: border-box; object-fit: contain; border: 1px solid var(--c-border); border-radius: 12px; background: var(--c-surface-soft); }
 
 .composer-card,
 .queued-messages {
@@ -554,7 +597,7 @@ function fileType(name: string): string {
   overflow: visible;
   border: 1px solid var(--c-border-strong);
   border-radius: 14px;
-  background: var(--c-surface-soft);
+  background: var(--c-surface);
   box-shadow: none;
   padding: 14px 18px 12px;
 }
@@ -582,8 +625,8 @@ textarea {
   background: transparent;
   color: var(--c-text);
   font-family: inherit;
-  font-size: 15px;
-  line-height: 1.65;
+  font-size: var(--text-chat);
+  line-height: var(--leading-reading);
 }
 
 textarea:focus-visible {
@@ -599,12 +642,12 @@ textarea::placeholder {
 .queued-message { display: flex; align-items: flex-start; gap: 10px; min-width: 0; border: 1px solid var(--c-border); border-radius: 14px; padding: 6px 10px; background: var(--c-surface-soft); }
 .queued-message-icon { flex: none; margin-top: 8px; color: var(--c-text-muted); }
 .queued-message-content { flex: 1; min-width: 0; }
-.queued-message-content p { margin: 0; overflow: hidden; color: var(--c-text); font-size: 14px; line-height: 32px; text-overflow: ellipsis; white-space: nowrap; }
-.queued-message-content textarea { padding: 4px 6px; border: 1px solid var(--c-border-strong); border-radius: 6px; font-size: 14px; }
+.queued-message-content p { margin: 0; overflow: hidden; color: var(--c-text); font-size: var(--text-body); line-height: 32px; text-overflow: ellipsis; white-space: nowrap; }
+.queued-message-content textarea { padding: 4px 6px; border: 1px solid var(--c-border-strong); border-radius: 6px; font-size: var(--text-body); }
 .queued-message-content textarea:focus-visible { outline: 2px solid var(--c-brand); }
-.queued-message-content .queued-error { display: block; margin: 3px 0; color: var(--c-warning); font-size: 12px; overflow-wrap: anywhere; }
+.queued-message-content .queued-error { display: block; margin: 3px 0; color: var(--c-warning); font-size: var(--text-caption); overflow-wrap: anywhere; }
 .queued-message-actions { display: flex; gap: 4px; flex: none; }
-.queued-message-actions button { display: grid; place-items: center; min-width: 32px; min-height: 32px; border: 0; border-radius: 6px; background: transparent; color: var(--c-text-sub); font-size: 12px; }
+.queued-message-actions button { display: grid; place-items: center; min-width: 32px; min-height: 32px; border: 0; border-radius: 6px; background: transparent; color: var(--c-text-sub); font-size: var(--text-caption); }
 .queued-message-actions button:hover { background: var(--c-brand-soft); }
 .queued-message-actions button:focus-visible { outline: 2px solid var(--c-brand); }
 
@@ -620,16 +663,16 @@ textarea::placeholder {
   box-shadow: var(--panel-shadow);
 }
 .skill-menu header, .skill-menu-error { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-.skill-menu header strong { font-size: 13px; }
-.skill-menu header span, .skill-menu footer, .skill-shortcut-hint { color: var(--c-text-muted); font-size: 11px; }
-.skill-menu p, .skill-menu-error { padding: 12px 6px; color: var(--c-text-muted); font-size: 13px; }
+.skill-menu header strong { font-size: var(--text-label); }
+.skill-menu header span, .skill-menu footer, .skill-shortcut-hint { color: var(--c-text-muted); font-size: var(--text-caption); }
+.skill-menu p, .skill-menu-error { padding: 12px 6px; color: var(--c-text-muted); font-size: var(--text-label); }
 .skill-menu [role="listbox"] { max-height: 240px; overflow-y: auto; margin: 8px 0; }
 .skill-option { display: flex; align-items: center; gap: 12px; width: 100%; padding: 12px; border: 0; border-radius: 10px; background: transparent; text-align: left; color: var(--c-text); cursor: pointer; }
 .skill-option.active, .skill-option:hover:not(.unavailable) { background: var(--c-brand-soft); }
 .skill-option span { display: grid; flex: 1; gap: 4px; min-width: 0; }
-.skill-option b { font-size: 13px; }
-.skill-option small { font-size: 12px; color: var(--c-text-muted); overflow-wrap: anywhere; }
-.skill-option code { font-size: 10px; color: var(--c-text-muted); overflow-wrap: anywhere; }
+.skill-option b { font-size: var(--text-label); }
+.skill-option small { font-size: var(--text-caption); color: var(--c-text-muted); overflow-wrap: anywhere; }
+.skill-option code { font-size: var(--text-caption); color: var(--c-text-muted); overflow-wrap: anywhere; }
 .skill-option.unavailable { cursor: not-allowed; opacity: .65; }
 .skill-menu footer { padding: 8px 6px 0; border-top: 1px solid var(--c-border); line-height: 1.6; }
 .skill-menu-error button { border: 0; background: transparent; color: var(--c-brand-link); cursor: pointer; }
@@ -641,34 +684,40 @@ textarea::placeholder {
 
 .attachment-list {
   display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin: 2px 0 10px;
+  align-items: flex-start;
+  gap: 12px;
+  overflow-x: auto;
+  max-width: 100%;
+  margin: 0 0 14px;
+  padding: 4px 0;
+  scrollbar-width: thin;
 }
+.attachment-list:focus-visible { outline: var(--focus-outline); outline-offset: 3px; border-radius: 4px; }
 
 .attachment-card {
   display: grid;
+  position: relative;
+  box-sizing: border-box;
   grid-template-columns: 40px minmax(0, 1fr) 28px;
   align-items: center;
-  flex: 0 1 220px;
+  flex: 0 0 220px;
   width: min(220px, 100%);
   gap: 9px;
   min-width: 0;
   border: 1px solid var(--c-border);
-  border-radius: 11px;
-  background: var(--c-surface-2);
+  border-radius: 12px;
+  background: var(--c-surface);
   padding: 8px 8px 8px 9px;
 }
 
-.attachment-card.is-ready {
-  border-color: rgba(47, 143, 107, 0.2);
-  background: var(--c-success-bg);
-}
+.attachment-card.is-image { grid-template-columns: minmax(0, 1fr); flex-basis: 112px; width: 112px; gap: 7px; padding: 0; border: 0; background: transparent; }
+.attachment-card.is-image .remove-attachment { position: absolute; top: 4px; right: 4px; background: var(--c-surface); border: 1px solid var(--c-border); border-radius: 50%; }
+.attachment-card.is-image .attachment-details { padding-inline: 2px; }
 
 .attachment-card.is-error {
-  border-color: rgba(159, 63, 50, 0.2);
-  background: var(--c-danger-bg);
+  border-color: var(--c-danger);
 }
+.attachment-card.is-image.is-error .attachment-thumbnail { border-color: var(--c-danger); }
 
 .attachment-icon {
   display: grid;
@@ -695,8 +744,8 @@ textarea::placeholder {
 .attachment-details strong {
   overflow: hidden;
   color: var(--c-text);
-  font-size: 12px;
-  font-weight: 750;
+  font-size: var(--text-caption);
+  font-weight: var(--weight-semibold);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -704,14 +753,17 @@ textarea::placeholder {
 .attachment-details small {
   overflow: hidden;
   color: var(--c-text-muted);
-  font-size: 10px;
+  font-size: var(--text-caption);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .attachment-details .attachment-error {
   color: var(--c-danger);
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
+.attachment-details .attachment-status { justify-self: start; max-width: 100%; border-radius: 5px; background: var(--c-brand-soft); color: var(--c-brand-deep); padding: 2px 5px; white-space: normal; overflow-wrap: anywhere; }
 
 .retry-attachment {
   width: fit-content;
@@ -719,7 +771,7 @@ textarea::placeholder {
   background: transparent;
   padding: 0;
   color: var(--c-brand-link);
-  font-size: 10px;
+  font-size: var(--text-caption);
 }
 
 .upload-track {
@@ -746,26 +798,24 @@ textarea::placeholder {
   color: var(--c-text-sub);
 }
 
-.paperclip-btn:has(span) { display: flex; width: auto; gap: 7px; white-space: nowrap; font-size: 12px; }
+.paperclip-btn:has(span) { display: flex; width: auto; gap: 7px; white-space: nowrap; font-size: var(--text-caption); }
 .answer-method-picker { position: relative; }
-.answer-method-picker summary { display: flex; align-items: center; gap: 7px; list-style: none; cursor: pointer; border: 1px solid var(--c-border); border-radius: 999px; padding: 8px 11px; color: var(--c-text); font-size: 12px; white-space: nowrap; }
+.answer-method-picker summary { display: flex; align-items: center; gap: 7px; list-style: none; cursor: pointer; border: 1px solid var(--c-border); border-radius: 999px; padding: 8px 11px; color: var(--c-text); font-size: var(--text-caption); white-space: nowrap; }
 .answer-method-picker summary::-webkit-details-marker { display: none; }
 .answer-method-picker.disabled summary { cursor: default; color: var(--c-text-muted); }
-.answer-model-picker { display: flex; align-items: center; gap: 7px; color: var(--c-text-muted); font-size: 11px; }
-.answer-model-picker select { max-width: 180px; border: 1px solid var(--c-border); border-radius: 999px; background: var(--c-surface); color: var(--c-text); padding: 7px 10px; font: inherit; }
 .answer-method-menu { position: absolute; z-index: 25; bottom: calc(100% + 14px); left: 0; width: min(350px, 70vw); max-height: 65vh; overflow-y: auto; padding: 12px; border: 1px solid var(--c-border); border-radius: 16px; background: var(--c-surface); box-shadow: var(--panel-shadow); }
-.answer-method-menu > strong { display: block; margin: 0 7px 9px; font-size: 13px; }
+.answer-method-menu > strong { display: block; margin: 0 7px 9px; font-size: var(--text-label); }
 .answer-method-option { display: flex; align-items: start; text-align: left; width: 100%; gap: 10px; padding: 11px 8px; border: 0; border-radius: 10px; background: transparent; color: var(--c-text); }
 .answer-method-option.selected { background: var(--c-brand-soft); }
 .answer-method-option:not(:disabled):hover { background: var(--c-surface-soft); }
 .answer-method-option:disabled { color: var(--c-text-muted); cursor: not-allowed; }
 .answer-method-option > span { display: grid; flex: 1; gap: 4px; }
-.answer-method-option b { font-size: 13px; }
-.answer-method-option small { font-size: 11px; line-height: 1.5; color: var(--c-text-sub); }
-.answer-method-menu p { border-top: 1px solid var(--c-border); padding-top: 9px; margin: 8px 0; font-size: 11px; line-height: 1.6; color: var(--c-text-muted); }
-.method-scope { overflow: hidden; color: var(--c-text-muted); font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
-.network-error { display: flex; align-items: center; gap: 8px; margin: 8px 0 0; color: var(--c-danger); font-size: 12px; }
-.network-error button { min-height: 26px; border: 0; background: transparent; color: inherit; padding: 0 4px; font: inherit; font-weight: 700; }
+.answer-method-option b { font-size: var(--text-label); }
+.answer-method-option small { font-size: var(--text-caption); line-height: 1.5; color: var(--c-text-sub); }
+.answer-method-menu p { border-top: 1px solid var(--c-border); padding-top: 9px; margin: 8px 0; font-size: var(--text-caption); line-height: 1.6; color: var(--c-text-muted); }
+.method-scope { margin: 5px 0 0; overflow: hidden; color: var(--c-text-muted); font-size: var(--text-caption); text-overflow: ellipsis; white-space: nowrap; }
+.network-error { display: flex; align-items: center; gap: 8px; margin: 8px 0 0; color: var(--c-danger); font-size: var(--text-caption); }
+.network-error button { min-height: 26px; border: 0; background: transparent; color: inherit; padding: 0 4px; font: inherit; font-weight: var(--weight-semibold); }
 
 .remove-attachment {
   width: 28px;
@@ -790,7 +840,7 @@ textarea::placeholder {
 .attachment-actions > span {
   flex: none;
   color: var(--c-text-muted);
-  font-size: 11px;
+  font-size: var(--text-caption);
 }
 
 .attachment-actions button {
@@ -801,8 +851,8 @@ textarea::placeholder {
   background: var(--c-brand-soft);
   color: var(--c-brand-deep);
   padding: 0 10px;
-  font-size: 11px;
-  font-weight: 700;
+  font-size: var(--text-caption);
+  font-weight: var(--weight-semibold);
 }
 
 .attachment-actions button:hover {
@@ -849,24 +899,24 @@ textarea::placeholder {
 .drop-prompt {
   overflow: hidden;
   color: var(--c-text-muted);
-  font-size: 11px;
+  font-size: var(--text-caption);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .drop-prompt {
   color: var(--c-brand-link);
-  font-weight: 750;
+  font-weight: var(--weight-semibold);
 }
 
 .composer-bottom-actions {
   flex: none;
-  gap: 15px;
+  gap: 8px;
 }
 
 .keyboard-hint {
   color: var(--c-text-sub);
-  font-size: 12px;
+  font-size: var(--text-caption);
   white-space: nowrap;
 }
 
@@ -888,8 +938,8 @@ kbd {
   box-shadow: none;
   color: var(--c-on-brand);
   padding: 0;
-  font-size: 14px;
-  font-weight: 800;
+  font-size: var(--text-body);
+  font-weight: var(--weight-semibold);
 }
 
 .send-btn:hover:not(:disabled) {
@@ -904,14 +954,16 @@ kbd {
   color: var(--c-text-muted);
 }
 
-.send-btn.busy svg {
-  animation: send-pulse 1.1s ease-in-out infinite;
-}
-
-@keyframes send-pulse {
-  50% {
-    opacity: 0.42;
-  }
+.send-btn { transition: background-color 160ms ease, color 160ms ease; }
+.send-btn.is-stop { background: var(--c-brand-soft); color: var(--c-brand-link); }
+.send-btn.is-stop:hover { background: var(--c-interactive-hover); transform: none; }
+.composer-action-enter-active { transition: opacity 140ms ease, transform 140ms cubic-bezier(.16, 1, .3, 1); }
+.composer-action-leave-active { transition: opacity 80ms ease, transform 80ms ease; }
+.composer-action-enter-from { opacity: 0; transform: scale(.65) rotate(-20deg); }
+.composer-action-leave-to { opacity: 0; transform: scale(.65) rotate(20deg); }
+@media (prefers-reduced-motion: reduce) {
+  .composer-action-enter-active,.composer-action-leave-active { transition: opacity 80ms linear; }
+  .composer-action-enter-from,.composer-action-leave-to { transform: none; }
 }
 
 @media (max-width: 760px) {
@@ -923,7 +975,7 @@ kbd {
   .answer-method-menu { left: auto; right: 0; width: min(280px, calc(100vw - 100px)); }
 
   .dialogue-composer {
-    padding: 10px 10px 16px;
+    padding: 10px var(--workspace-pad-x) 16px;
   }
 
   .composer-card {
@@ -950,6 +1002,14 @@ kbd {
 }
 
 @media (max-width: 430px) {
+  .composer-card { padding-inline: 10px; }
+  .attachment-control { flex: none; }
+  .paperclip-btn { width: 30px; height: 36px; }
+  .answer-method-picker summary { padding: 6px 5px; gap: 4px; white-space: nowrap; }
+  .answer-method-picker summary > svg:first-child { display: none; }
+  .composer-bottom-actions { flex: 1; justify-content: flex-end; gap: 4px; }
+  .composer-bottom-actions :deep(.answer-model-trigger) { flex: 1; min-width: 0; }
+  .send-btn { flex: none; width: 36px; min-width: 36px; min-height: 36px; }
   .attachment-actions > span {
     display: none;
   }

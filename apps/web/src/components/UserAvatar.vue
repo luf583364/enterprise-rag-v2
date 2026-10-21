@@ -32,9 +32,9 @@ const initial = computed(() => {
   border-radius: 50%;
   background: #547ccf;
   color: #ffffff;
-  font-family: Inter, "PingFang SC", system-ui, sans-serif;
-  font-size: 13px;
-  font-weight: 600;
+  font-family: var(--font-sans);
+  font-size: var(--text-label);
+  font-weight: var(--weight-semibold);
   line-height: 1;
   user-select: none;
 }

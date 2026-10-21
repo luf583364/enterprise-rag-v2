@@ -50,6 +50,11 @@ from app.domain.query_routing.pending_state import (
     hash_authorized_document_id,
 )
 from app.domain.query_routing.query_envelope import QueryEnvelope
+from app.domain.query_routing.pending_task import (
+    PendingTaskGoalV1,
+    PendingTaskSummaryV1,
+    PendingTaskViewV1,
+)
 from app.domain.query_routing.route_plan import AuthorizedScopeGrantRef, RoutePlanV3, ScopeIntent
 from app.domain.query_routing.scope_grant import AuthorizedScopeGrantV3
 from app.domain.query_routing.pending_state import PendingRouteStateV6
@@ -192,7 +197,11 @@ def document_identity_question(state: PendingRouteStateV3 | PendingRouteStateV4)
     target = next(
         item for item in state.goal_states if item.goal_id == state.clarification_target_goal_id
     )
-    return f"请明确第 {target.ordinal} 项所指的文档完整名称。"
+    return (
+        "请告诉我要使用的文档完整名称。"
+        if len(state.goal_states) == 1
+        else f"请明确第 {target.ordinal} 项所指的文档完整名称。"
+    )
 
 
 def slot_clarification_target(state: PendingRouteStateV2) -> PendingGoalStateV1:
@@ -202,23 +211,24 @@ def slot_clarification_target(state: PendingRouteStateV2) -> PendingGoalStateV1:
 def goal_slot_question(state: PendingRouteStateV2, *, time_reply: str | None = None) -> str:
     target = slot_clarification_target(state)
     focus = clarification_focus(target.missing_requirements)
-    if target.goal_type == "business.order.lookup" and focus.requirement in {
-        "time_scope",
-        "time_range",
-    }:
+    prefix = f"第 {target.ordinal} 项：" if len(state.goal_states) > 1 else ""
+    if focus.requirement in {"time_scope", "time_range"}:
+        date_basis = (
+            "将按订单/销售日期筛选。" if target.goal_type == "business.order.lookup" else ""
+        )
         if time_reply is not None:
             from app.domain.analytics.time_model import incomplete_month_expression
 
             if incomplete_month_expression(time_reply) is not None:
-                return f"第 {target.ordinal} 项：已收到月份，还缺年份。请补充年份（如2025年），或提供完整年月。将按订单/销售日期筛选。"
-        return f"第 {target.ordinal} 项：请补充包含年份的订单/销售日期或时间范围（如2025年7月）。"
+                return f"{prefix}已收到月份，还需要确认年份。请补充年份或完整年月。{date_basis}"
+        if target.goal_type == "business.order.lookup":
+            return f"{prefix}想查询哪个时间范围？请提供完整年月或起止日期，将按订单/销售日期筛选。"
     if target.goal_type == "business.order.lookup" and focus.requirement == "business_identifier":
         return (
-            f"第 {target.ordinal} 项：当前逐目标订单查询仅支持完整 RD 订单号；"
+            f"{prefix}这类查询仅支持完整 RD 订单号，请补充后继续。"
             "牌号、运单号和司机姓名不能替代订单号。"
-            "如需查询具体订单，请补充完整 RD 订单号。"
         )
-    return f"第 {target.ordinal} 项：{focus.safe_question}"
+    return f"{prefix}{focus.safe_question}"
 
 
 def document_subject_question_v5(state: PendingRouteStateV5) -> str:
@@ -1139,6 +1149,109 @@ class RouteClarificationService:
         else:
             self._store.create(state)
         return IssuedPendingRouteState(state=state, resume_token=token)
+
+    def _pending_for_recovery(
+        self, *, envelope: QueryEnvelope, goal_registry: GoalRegistry, now: datetime
+    ) -> PendingRouteStateV2 | None:
+        state = self._store.find_open(
+            actor_id=envelope.actor_context.actor_id,
+            session_id=envelope.conversation_context.conversation_session_id,
+            now=now,
+        )
+        if state is None:
+            return None
+        if not isinstance(state, PendingRouteStateV2):
+            raise PendingRouteStateUnavailable("legacy pending state cannot be recovered")
+        # Recovery reads the server-owned scope; it grants no execution or new resources.
+        pinned = envelope.model_copy(
+            update={"requested_resources": state.scope_intent.requested_resource_refs}
+        )
+        _require_goal_resume_context(state, pinned, goal_registry)
+        return state
+
+    @staticmethod
+    def _recovery_question(state: PendingRouteStateV2) -> str:
+        if type(state) is PendingRouteStateV6:
+            return "请继续确认查询主体，或补充主体的完整名称。"
+        if type(state) is PendingRouteStateV5:
+            return document_subject_question_v5(state)
+        if isinstance(state, PendingRouteStateV3):
+            return document_identity_question(state)
+        return goal_slot_question(state)
+
+    def pending_task(
+        self, *, envelope: QueryEnvelope, goal_registry: GoalRegistry, now: datetime
+    ) -> PendingTaskViewV1:
+        try:
+            state = self._pending_for_recovery(
+                envelope=envelope, goal_registry=goal_registry, now=now
+            )
+        except PendingRouteStateUnavailable:
+            return PendingTaskViewV1(status="unavailable")
+        if state is None:
+            return PendingTaskViewV1(status="none")
+        return PendingTaskViewV1(
+            status="awaiting_input",
+            task=PendingTaskSummaryV1(
+                pending_route_state_id=state.pending_state_id,
+                revision=state.state_hash,
+                goals=tuple(
+                    PendingTaskGoalV1(
+                        ordinal=g.ordinal,
+                        goal_type=g.goal_type,
+                        missing_requirements=g.missing_requirements,
+                    )
+                    for g in state.goal_states
+                    if g.status == "needs_clarification"
+                ),
+                question=self._recovery_question(state),
+                expires_at=state.expires_at,
+                attempt=state.attempt,
+                max_attempts=state.max_attempts,
+            ),
+        )
+
+    def recover_pending_task(
+        self,
+        *,
+        envelope: QueryEnvelope,
+        goal_registry: GoalRegistry,
+        pending_state_id: str,
+        expected_revision: str,
+        now: datetime,
+    ) -> ClarificationRequest:
+        state = self._pending_for_recovery(envelope=envelope, goal_registry=goal_registry, now=now)
+        if (
+            state is None
+            or state.pending_state_id != pending_state_id
+            or state.state_hash != expected_revision
+        ):
+            raise PendingRouteStateUnavailable("pending state changed")
+        subject = None
+        if type(state) is PendingRouteStateV6:
+            # Interactive identity was checked before this audited operational read.
+            subject = self._store.read_original_context_for_resume(state, now=now)
+            if not isinstance(subject, SubjectRoutingContextV1):
+                raise PendingRouteStateUnavailable("subject context unavailable")
+        token = self._token_factory()
+        rotated = self._store.rotate_resume_token(
+            state,
+            expected_state_hash=expected_revision,
+            new_token_hash=hash_resume_token(token),
+            now=now,
+        )
+        if subject is not None:
+            return self._subject_question(rotated, subject, token)
+        return ClarificationRequest(
+            clarification_id=rotated.pending_state_id,
+            pending_route_state_ref=rotated.pending_state_id,
+            missing_requirements=rotated.missing_requirements,
+            safe_question=self._recovery_question(rotated),
+            attempt=rotated.attempt,
+            max_attempts=rotated.max_attempts,
+            expires_at=rotated.expires_at,
+            resume_token=token,
+        )
 
     def resume_goals_with_token(
         self,
@@ -2585,7 +2698,9 @@ def _fresh_goal_grant(
     confirmed_context: GoalSlotRoutingContextV2 | None = None,
 ) -> tuple[AuthorizedScopeGrantV3, GoalDocumentAuthorizationDecisionV1 | None]:
     document_decision = None
-    if needs_goal_document_binding(envelope, resolved):
+    if needs_goal_document_binding(
+        envelope, resolved, full_text_enabled=authorization.document_full_text_goal_enabled
+    ):
         if snapshot_service is None or document_available is None:
             raise PendingRouteStateUnavailable("document binding prerequisites unavailable")
         document_decision = authorization.authorize_goal_document_instances(

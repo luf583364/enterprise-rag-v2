@@ -37,6 +37,7 @@ from app.domain.agent_run.governed_analytics_policy import (
     P0_SALES_METRIC_IDS,
 )
 from app.domain.query_routing.hashing import canonical_sha256
+from app.domain.analytics.monthly_summary import monthly_statistics
 
 _SALES_MONTH = "sales_month"
 _MISSING_OBSERVATION = "ANALYSIS_OBSERVATION_VALUE_MISSING"
@@ -90,6 +91,7 @@ class GovernedSalesAnalysisCoordinator:
         analysis_input: AnalysisInputV2,
         *,
         produced_at: datetime,
+        monthly_summary: bool = False,
     ) -> AnalysisOutputEnvelopeV2:
         if produced_at.tzinfo is None or produced_at.utcoffset() is None:
             raise ValueError("Analysis output produced_at must be timezone-aware")
@@ -145,11 +147,29 @@ class GovernedSalesAnalysisCoordinator:
                 metric_id=metric_id,
                 window_role="primary",
             )
-            snapshot = with_period_sum_calculation(
-                snapshot,
-                metric_id=metric_id,
-                window_role="previous_period",
-            )
+            for role in ("previous_period", "year_over_year"):
+                if (
+                    role == "year_over_year"
+                    and getattr(report_windows[0], "schema_version", None)
+                    != "analytics-report-window.v2"
+                ):
+                    continue
+                if any(window.window_role == role for window in report_windows):
+                    snapshot = with_period_sum_calculation(
+                        snapshot, metric_id=metric_id, window_role=role
+                    )
+            if (
+                getattr(report_windows[0], "schema_version", None) == "analytics-report-window.v2"
+                and any(
+                    window.window_role in {"previous_period", "year_over_year"}
+                    for window in report_windows
+                )
+                and all(
+                    item.candidate.content.observation.unit_semantics_status != "unconfirmed"
+                    for item in analysis_input.evidence.items
+                )
+            ):
+                snapshot = with_two_month_comparison(snapshot, metric_id=metric_id)
             data_views = _build_standard_report_metric_views(snapshot, metric_id=metric_id)
             limitations = _build_limitations(snapshot, data_views)
             return _deliverable_output(
@@ -175,6 +195,8 @@ class GovernedSalesAnalysisCoordinator:
                 snapshot = with_two_month_comparison(snapshot, metric_id=metric_id)
             else:
                 snapshot = with_period_sum_calculation(snapshot, metric_id=metric_id)
+                if monthly_summary:
+                    snapshot = with_monthly_summary(snapshot)
             data_view = _build_monthly_metric_view(snapshot)
         limitations = _build_limitations(snapshot, (data_view,))
         limited = bool(limitations)
@@ -243,7 +265,7 @@ def with_period_sum_calculation(
     snapshot: VerifiedAnalysisSnapshotV3,
     *,
     metric_id: str,
-    window_role: Literal["primary", "previous_period"] | None = None,
+    window_role: Literal["primary", "previous_period", "year_over_year"] | None = None,
 ) -> VerifiedAnalysisSnapshotV3:
     """Add one exact sum over a legacy month range or one verified report role."""
 
@@ -318,7 +340,10 @@ def with_period_sum_calculation(
     }
     source_unit = observations[0].unit_code
     unit = (
-        None if metric_id in {"sales_amount_total", "sales_actual_payable_total"} else source_unit
+        None
+        if metric_id in {"sales_amount_total", "sales_actual_payable_total"}
+        and source_unit == "UNCONFIRMED"
+        else source_unit
     )
     calculation = CalculationLineageV3(
         calculation_id=_stable_id("period-sum", calculation_identity),
@@ -346,6 +371,43 @@ def with_period_sum_calculation(
             },
         ),
         calculations=(*resolved.calculations, calculation),
+    )
+
+
+def with_monthly_summary(snapshot: VerifiedAnalysisSnapshotV3) -> VerifiedAnalysisSnapshotV3:
+    """Extend the existing verified period sum without reading another source."""
+    (anchor,) = snapshot.calculations
+    evidence = {item.evidence_id: item for item in snapshot.analysis_input.evidence.items}
+    points = tuple(
+        (
+            evidence[key].candidate.content.observation.period_start,
+            evidence[key].candidate.content.observation.value_decimal,
+        )
+        for key in anchor.input_evidence_ids
+    )
+    calculations = tuple(
+        CalculationLineageV3(
+            calculation_id=_stable_id(
+                "monthly-summary", {"anchor": anchor.calculation_id, "formula": item.formula_id}
+            ),
+            formula_id=item.formula_id,
+            input_evidence_ids=anchor.input_evidence_ids,
+            result_decimal=item.value,
+            unit=item.unit,
+        )
+        for item in monthly_statistics(points, unit=anchor.unit)
+    )
+    payload = snapshot.model_dump(
+        mode="python",
+        round_trip=True,
+        exclude={"schema_version", "content_hash", "verified_snapshot_id", "calculations"},
+    )
+    return VerifiedAnalysisSnapshotV3.create(
+        **payload,
+        verified_snapshot_id=_stable_id(
+            "verified-monthly-summary", {"source": snapshot.content_hash}
+        ),
+        calculations=(*snapshot.calculations, *calculations),
     )
 
 
@@ -379,7 +441,12 @@ def with_two_month_comparison(
     resolved = VerifiedAnalysisSnapshotV3.model_validate(
         snapshot.model_dump(mode="python", round_trip=True)
     )
-    if resolved.calculations:
+    is_report_v2 = all(
+        getattr(item.candidate.content.observation.report_window, "schema_version", None)
+        == "analytics-report-window.v2"
+        for item in resolved.analysis_input.evidence.items
+    )
+    if resolved.calculations and not is_report_v2:
         raise ValueError("two-month comparison requires an uncalculated source snapshot")
     evidence = tuple(
         sorted(
@@ -387,6 +454,11 @@ def with_two_month_comparison(
                 item
                 for item in resolved.analysis_input.evidence.items
                 if item.candidate.content.observation.metric_id == metric_id
+                and (
+                    not is_report_v2
+                    or item.candidate.content.observation.report_window.window_role
+                    in {"primary", "previous_period", "year_over_year"}
+                )
             ),
             key=lambda item: (
                 item.candidate.content.observation.period_start,
@@ -406,7 +478,11 @@ def with_two_month_comparison(
     absolute, percent = calculate_two_period_change(baseline, current)
     evidence_ids = tuple(item.evidence_id for item in evidence)
     amount_metric = metric_id in {"sales_amount_total", "sales_actual_payable_total"}
-    absolute_unit = None if amount_metric else observations[0].unit_code
+    absolute_unit = (
+        None
+        if amount_metric and observations[0].unit_code == "UNCONFIRMED"
+        else observations[0].unit_code
+    )
     absolute_calculation = CalculationLineageV3(
         calculation_id=_stable_id(
             "period-absolute-change",
@@ -473,7 +549,7 @@ def with_two_month_comparison(
                 "calculations": tuple(item.model_dump(mode="json") for item in calculations),
             },
         ),
-        calculations=tuple(calculations),
+        calculations=(*resolved.calculations, *calculations),
         limitations=limitations,
     )
 
@@ -682,7 +758,8 @@ def _build_monthly_metric_view(snapshot: VerifiedAnalysisSnapshotV3) -> Verified
     units = {item[1].candidate.content.observation.unit_code for item in monthly}
     if len(units) != 1:
         raise ValueError("one governed LF metric cannot mix units across months")
-    metric_unit = None if amount_metric else next(iter(units))
+    source_unit = next(iter(units))
+    metric_unit = None if amount_metric and source_unit == "UNCONFIRMED" else source_unit
     columns = (
         VerifiedDataColumnV1(
             column_id=dimension_ref.dimension_id,
@@ -847,7 +924,7 @@ def _build_standard_report_metric_views(
         )
     )
     views: list[VerifiedDataViewV2] = []
-    for role in ("primary", "previous_period"):
+    for role in ("primary", "previous_period", "year_over_year"):
         matching = tuple(
             item
             for item in snapshot.calculations
@@ -858,6 +935,8 @@ def _build_standard_report_metric_views(
             ].candidate.content.observation.report_window.window_role
             == role
         )
+        if not matching and role != "primary":
+            continue
         if len(matching) != 1:
             raise ValueError("standard report requires one verified sum for each core period")
         calculation = matching[0]
@@ -911,6 +990,10 @@ def _build_standard_report_metric_views(
             )
         )
     for role in ("trend", "year_over_year"):
+        if role == "year_over_year" and any(
+            view.title_key == "analysis.report.year_over_year" for view in views
+        ):
+            continue
         evidence = tuple(
             sorted(
                 (

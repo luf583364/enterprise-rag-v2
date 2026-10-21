@@ -678,8 +678,8 @@ async def test_authorized_options_all_and_manual_use_fresh_evidence(
     def verify(call):
         payload = json.loads(call.prompt.split("\n", 1)[1])
         assert payload["REQUESTED_SUBJECTS"] == [
-            {"subject_id": s.subject_id, "label": s.display_label}
-            for s in resumed.route.goals[0].subjects
+            {"subject_id": f"model-subject-{i}", "label": s.display_label}
+            for i, s in enumerate(resumed.route.goals[0].subjects, 1)
         ]
         assert all(len(c["subject_refs"]) == 1 for c in payload["CLAIMS"])
         return json.dumps(
@@ -703,9 +703,15 @@ async def test_authorized_options_all_and_manual_use_fresh_evidence(
         KnowledgeSemanticEntailmentVerifier(completion, subject_clarification_v1=True),
         subject_clarification_v1=True,
     )
-    assert analyzed.outcome == "verified", [
+    from app.domain.evidence.freshness import DOCUMENT_CONTENT_DATE_UNREVIEWED
+
+    assert analyzed.outcome == "partial", [
         (e.reason_codes, e.rejected_claims) for e in analyzed.entries
     ]
+    assert all(entry.outcome == "verified" for entry in analyzed.entries)
+    assert all(
+        entry.limitation_codes == (DOCUMENT_CONTENT_DATE_UNREVIEWED,) for entry in analyzed.entries
+    )
     claims = analyzed.entries[0].verified_claims
     assert [c.scope.subject_refs for c in claims] == [
         (s.subject_id,) for s in resumed.route.goals[0].subjects
@@ -721,8 +727,9 @@ async def test_authorized_options_all_and_manual_use_fresh_evidence(
             request, analyzed, resumed.grant, requested_at=NOW + timedelta(seconds=7)
         )
     )
-    assert delivery.outcome == "ready"
+    assert delivery.outcome == "partial"
     text = render_goal_delivery_text(delivery)
+    assert "业务日期未审核" in text
     assert "样本科技有限公司的负责人为甲" in text
     assert ("样本材料有限公司的负责人为乙" in text) is all_subjects
     # Confirmation cannot create a fact: missing or foreign subject bindings fail closed.
@@ -801,12 +808,13 @@ async def test_authorized_options_all_and_manual_use_fresh_evidence(
             targets = payload["REQUESTED_SUBJECTS"]
             assert len(targets) == 1
             sid = targets[0]["subject_id"]
+            subject = next(s for s in original_subjects if s.display_label == targets[0]["label"])
             if mode == "malformed":
                 return "not json"
             if (
                 mode in {"missing_all", "conflict", "time"}
                 or mode == "missing_first"
-                and sid == original_subjects[0].subject_id
+                and subject == original_subjects[0]
             ):
                 return json.dumps(
                     {
@@ -820,7 +828,11 @@ async def test_authorized_options_all_and_manual_use_fresh_evidence(
                     }
                 )
             value = json.loads(answer(None))
-            value["claims"] = [c for c in value["claims"] if c["subject_id"] == sid]
+            value["claims"] = [
+                dict(c, subject_id=sid)
+                for c in value["claims"]
+                if c["subject_id"] == subject.subject_id
+            ]
             if mode == "foreign":
                 value["claims"][0]["subject_id"] = "foreign"
             return json.dumps(value, ensure_ascii=False)
@@ -863,17 +875,30 @@ async def test_authorized_options_all_and_manual_use_fresh_evidence(
             assert not result.citation_catalog and not any(e.claims for e in result.entries)
             continue
         expected = (
-            "ready"
-            if mode == "all"
-            else "partial"
-            if mode == "missing_first" and all_subjects
+            "partial"
+            if mode == "all" or mode == "missing_first" and all_subjects
             else "insufficient"
         )
         assert result.outcome == expected
+        if mode == "all":
+            assert batch.outcome == "partial"
+            assert all(
+                subject.outcome == "verified"
+                for entry in result.entries
+                for subject in entry.subject_results
+            )
+            assert all(
+                DOCUMENT_CONTENT_DATE_UNREVIEWED in entry.limitation_codes
+                for entry in result.entries
+            )
         rendered = render_goal_delivery_text(result)
         assert all(line in rendered for line in result.entries[0].standalone_query.splitlines())
-        assert "| 查询主体 | 核验结果 | 资料与时间限制 |" in rendered
-        assert rendered.count("| --- | --- | --- |") == len(result.entries)
+        if all_subjects:
+            assert "| 查询主体 | 核验结果 | 资料与时间限制 |" in rendered
+            assert rendered.count("| --- | --- | --- |") == len(result.entries)
+        else:
+            assert "| --- |" not in rendered
+            assert "> " in rendered
         if result.citation_catalog:
             assert "〔1〕" in rendered
         for subject in original_subjects:
@@ -881,7 +906,7 @@ async def test_authorized_options_all_and_manual_use_fresh_evidence(
         if mode != "all":
             assert "资料不足以证明" in rendered
             assert "负责人为甲" not in rendered
-        if expected == "partial":
+        if mode == "missing_first" and all_subjects:
             assert "部分完成" in rendered and "负责人为乙" in rendered
             assert len(result.citation_catalog) == 1
             # Tampering with the subject label or Claim correspondence is rejected.

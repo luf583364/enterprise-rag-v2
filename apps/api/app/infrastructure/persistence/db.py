@@ -17,7 +17,7 @@ from sqlalchemy.pool import StaticPool
 
 SessionFactory = sessionmaker[Session]
 
-_REQUIRED_ALEMBIC_REVISION = "20260930_0054"
+_REQUIRED_ALEMBIC_REVISION = "20261019_0056"
 
 
 class Base(DeclarativeBase):

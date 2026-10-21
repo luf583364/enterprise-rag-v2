@@ -9,6 +9,7 @@
   --console-card-radius: 14px;
   --console-card-shadow: none;
   --console-card-shadow-soft: none;
+  --console-control-height: 36px;
 
   --console-primary: var(--c-brand);
   --console-primary-ink: var(--c-brand-link);
@@ -51,7 +52,8 @@
   color: var(--console-text-primary);
   background: transparent;
   font-family: var(--font-sans);
-  font-size: 14px;
+  font-size: var(--text-body);
+  line-height: var(--leading-ui);
 }
 
 .ai-console .content > * {
@@ -69,11 +71,44 @@
   box-shadow: var(--console-card-shadow-soft);
 }
 
+.ai-console .content .state-panel {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  text-align: center;
+}
+
+.ai-console .content .state-panel > :is(p, span, strong, h2, h3) {
+  max-width: 72ch;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.ai-console .content .page-header .actions > :is(button, a) {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  height: var(--console-control-height);
+  min-height: var(--console-control-height);
+  white-space: nowrap;
+}
+
+.ai-console .content :is(.toolbar, .filters) > :is(input, select, button, .search),
+.ai-console .content .filters > label > input,
+.ai-console .content :is(.toolbar, .filters) :is(.app-select__trigger, .date-picker__trigger) {
+  height: var(--console-control-height);
+  min-height: var(--console-control-height);
+}
+
 .ai-console .ghost,
 .ai-console .primary {
   min-height: 34px;
   border-radius: 8px;
-  font-weight: 650;
+  font-weight: var(--weight-semibold);
 }
 
 .ai-console .content .primary,
@@ -90,8 +125,17 @@
 
 .ai-console .content .page-header h1 {
   font-family: var(--font-display);
-  font-size: clamp(26px, 2.2vw, 32px);
-  font-weight: 650;
+  font-size: var(--text-title);
+  font-weight: var(--weight-semibold);
+}
+
+/* These management pages share one header-to-card rhythm. */
+.ai-console .content > :is(.user-page, .role-page, .model-page) {
+  row-gap: var(--console-section-gap);
+}
+
+.ai-console .content > :is(.user-page, .role-page, .model-page) > .page-header {
+  margin-bottom: 0;
 }
 
 .ai-console .content :is(.metric-value, .metrics strong) {
@@ -99,20 +143,20 @@
 }
 
 .ai-console .content :is(.page-head h1, .page-header h1) {
-  font-size: clamp(26px, 2.2vw, 32px);
+  font-size: var(--text-title);
 }
 
 .ai-console .content th {
-  font-size: 12px;
+  font-size: var(--text-caption);
 }
 
 .ai-console .content td,
 .ai-console .content .actions .text-action {
-  font-size: 13px;
+  font-size: var(--text-label);
 }
 
 .ai-console .content :is(.person small, .secondary small) {
-  font-size: 12px;
+  font-size: var(--text-caption);
 }
 
 .ai-console .content .page-header .row {

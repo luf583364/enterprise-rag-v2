@@ -175,6 +175,20 @@ def test_full_prompt_and_minimum_published_and_call_budget_reach_provider(provid
     assert usage["model"] == "configured-model" and usage["streaming"] is False
 
 
+@pytest.mark.parametrize("provider", ["glm", "ollama", "openai_compatible"])
+@pytest.mark.parametrize(
+    "purpose", ["knowledge_analysis", "attachment_analysis", "query_understanding"]
+)
+def test_structured_calls_do_not_inherit_provider_sampling_defaults(provider, purpose):
+    client = FakeClient(full_reply(provider, text='{"claims":[]}'))
+    model = adapter(provider, client=client, purpose=purpose)
+    model.complete(AttachmentSemanticCompletionRequest("proposal_map", "Prompt", 64, 1000))
+    payload = client.calls[0][1]["payload"]
+    sampling = payload["options"] if provider == "ollama" else payload
+    assert sampling["temperature"] == 0
+    assert payload["messages"][0]["content"] == "Prompt"
+
+
 @pytest.mark.parametrize("limit,expected", [(None, 300), (5000, 300), (1, 1)])
 def test_output_budget_never_uses_the_legacy_256_token_floor(limit, expected):
     client = FakeClient(full_reply())

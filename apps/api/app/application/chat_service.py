@@ -22,7 +22,7 @@ from functools import partial
 from typing import Any, Literal
 
 import anyio
-from pydantic import BaseModel
+from pydantic import BaseModel, ValidationError
 from starlette.concurrency import iterate_in_threadpool
 
 from app.api.citations import (
@@ -47,7 +47,13 @@ from app.application.capability_result_capture import capture_capability_result
 from app.application.db_service import DbService
 from app.application.governed_record_lookup_primary import GovernedRecordLookupPrimaryError
 from app.application.attachment_delivery_access import AttachmentDeliveryAccessDenied
-from app.application.execution_progress import ObservedResult, stream_execution_progress
+from app.application.execution_progress import (
+    ExecutionProgress,
+    ObservedResult,
+    ReportSummaryReadyV1,
+    observe_phase,
+    stream_execution_progress,
+)
 from app.application.sse import answer_delta_chunks as _answer_delta_chunks
 from app.application.query_log_stream import RETRIEVAL_SKIPPED_PLANNERS
 from app.application.document_rag_primary_runtime import (
@@ -102,6 +108,7 @@ from app.application.goal_analysis_handoff import (
     build_goal_analysis_request_v2,
     build_goal_analysis_request_v3,
     build_goal_analysis_request_v4,
+    build_goal_analysis_request_v5,
 )
 from app.application.goal_document_analysis import analyze_goal_documents
 from app.application.goal_delivery_projection import (
@@ -109,6 +116,7 @@ from app.application.goal_delivery_projection import (
     build_goal_delivery_request_v2,
     build_goal_delivery_request_v3,
     build_goal_delivery_request_v4,
+    build_goal_delivery_request_v5,
     project_goal_delivery,
     render_goal_delivery_entry,
     render_goal_delivery_text,
@@ -117,6 +125,7 @@ from app.application.goal_delivery_projection import (
 from app.domain.agent_run.goal_delivery import GoalDeliveryRequestV3
 from app.application.goal_composite_delivery_projection import GoalCompositeDeliveryProjectionV2
 from app.application.goal_composite_delivery_projection import GoalCompositeDeliveryProjectionV1
+from app.application.goal_composite_delivery_projection import render_goal_composite_delivery_text
 from app.application.goal_database_query_access import GoalDatabaseQueryAccessFactory
 from app.application.goal_business_evidence import build_goal_business_evidence
 from app.application.goal_revision_full_text_evidence import (
@@ -206,6 +215,7 @@ from app.domain.routing.router import RouteDecision, decide_route
 from app.schemas.chat import ChatRequest, ChatResponse
 from app.schemas.events import (
     TaskProgressEvent,
+    ReportSummaryEvent,
     AnswerDeltaEvent,
     CitationItem,
     CitationsEvent,
@@ -275,16 +285,22 @@ async def _stream_text(text: str, *, chunk_size: int = 64) -> AsyncIterator[str]
         yield text[start : start + chunk_size]
 
 
-def _plain_chat_prompt(resolution: ContextResolution, history: list[Any]) -> str:
+def _plain_chat_prompt(resolution: ContextResolution, history: list[Any], *, raw_query: str) -> str:
     turns: list[str] = []
     for turn in history:
         role = _turn_value(turn, "role") or "user"
         content = _turn_value(turn, "content")
         if content:
             turns.append(f"{role}: {content}")
-    turns.append(f"user: {resolution.standalone_query}")
+    if raw_query != resolution.standalone_query:
+        turns.append(f"消歧参考（不能替代本轮要求）: {resolution.standalone_query}")
+    turns.append(f"user: {raw_query}")
     return (
         "你是企业智能知识助手的普通智能对话模式。"
+        "根据用户本轮目标和已选上下文自然回应：简单问题直接回答，不重复完整问题、"
+        "固定编号或泛泛的自我介绍。追问优先承接已有信息，只询问真正缺少的条件。"
+        "以用户本轮原文的要求为准，消歧参考只用于补全上下文，不能替代本轮操作、数量或格式要求。"
+        "不声称已执行本轮没有执行的查询或操作。"
         "本轮不要调用知识库、数据库、会话附件或引用来源，仅根据用户输入进行通用对话。"
         "这是本轮的执行策略，不代表整个系统缺少这些能力；不得声称自己无法调用知识库、"
         "数据库或读取文件。若用户询问你的身份或能力，应准确说明：系统可以在请求需要、"
@@ -325,16 +341,18 @@ def _selected_turn_indices(full_history: list[Any], selected: list[Any]) -> str:
 async def _generate_reply(
     resolution: ContextResolution,
     *,
+    raw_query: str | None = None,
     generator: Any | None = None,
     history: list[Any] | None = None,
 ) -> AsyncIterator[str]:
     """Plain LLM chat for the `chat` route: no retrieval, citations, or DB."""
 
-    prompt = _plain_chat_prompt(resolution, history or [])
-    evidence = EvidencePack(query=resolution.standalone_query, items=[])
+    query = resolution.standalone_query if raw_query is None else raw_query
+    prompt = _plain_chat_prompt(resolution, history or [], raw_query=query)
+    evidence = EvidencePack(query=query, items=[])
     if generator is None:
         text = (
-            f"当前普通智能对话模型未配置，已收到你的问题：{resolution.standalone_query}。"
+            f"当前普通智能对话模型未配置，已收到你的问题：{query}。"
             "本次未调用知识库或数据库；请配置模型后获取完整回答。"
         )
         async for chunk in _stream_text(text, chunk_size=64):
@@ -614,6 +632,8 @@ async def run_chat_stream(
                     packet=shared_packet,
                     envelope=query_envelope,
                 )
+                if _goal_request_cancelled(rejected):
+                    reason = "CANCELLED_BY_USER"
                 message = _goal_stage_terminal_message(rejected, reason)
             except ValueError:
                 reason = "UNMAPPED_REJECTION_SOURCE_MISMATCH"
@@ -645,14 +665,33 @@ async def run_chat_stream(
             stage = "execution"
             reason = "MULTI_GOAL_EXECUTION_UNAVAILABLE"
             message = "多目标执行当前不可用，请稍后重试。"
+            goal_progress = None
             try:
                 if goal_orchestration_runtime is not None:
                     invoked = True
-                    outcome = await goal_orchestration_runtime.execute_goal_handoff(
-                        handoff,
-                        max_calls=len(handoff.route.goals),
-                        max_elapsed_ms=MAX_EXECUTION_ELAPSED_MS,
-                    )
+
+                    async def execute_goals():
+                        observe_phase(request_id, "execution")
+                        return await goal_orchestration_runtime.execute_goal_handoff(
+                            handoff,
+                            max_calls=len(handoff.route.goals)
+                            + int(
+                                getattr(get_settings().flags, "goal_execution_feedback_v1", False)
+                            ),
+                            max_elapsed_ms=MAX_EXECUTION_ELAPSED_MS,
+                        )
+
+                    async with aclosing(
+                        _primary_progress_events(execute_goals, request, request_id)
+                    ) as updates:
+                        async for update in updates:
+                            if isinstance(update, ObservedResult):
+                                goal_progress = update.progress
+                                if update.error is not None:
+                                    raise update.error
+                                outcome = update.value
+                            else:
+                                yield update
                     invoked = outcome.batch is not None and outcome.batch.used_calls > 0
                     retrieved = outcome.batch is not None and any(
                         result.capability_id == "knowledge_search"
@@ -683,6 +722,7 @@ async def run_chat_stream(
 
                         def finish_business_delivery():
                             nonlocal stage
+                            observe_phase(request_id, "evidence")
                             if goal_database_query_access_factory is None:
                                 raise ValueError("GOAL_BUSINESS_EVIDENCE_SOURCE_UNAVAILABLE")
                             evidence = build_goal_business_evidence(
@@ -693,6 +733,7 @@ async def run_chat_stream(
                                 assessed_at=datetime.now(timezone.utc),
                             )
                             stage = "analysis"
+                            observe_phase(request_id, stage)
                             analysis = analyze_goal_business(
                                 evidence,
                                 handoff.route,
@@ -700,6 +741,7 @@ async def run_chat_stream(
                                 analyzed_at=datetime.now(timezone.utc),
                             )
                             stage = "delivery"
+                            observe_phase(request_id, stage)
                             return project_goal_business(
                                 analysis,
                                 handoff.grant,
@@ -720,7 +762,8 @@ async def run_chat_stream(
                                 finish_business_delivery()
                                 if goal_database_query_access_factory is not None
                                 and any(
-                                    result.capability_id == "business_lookup"
+                                    result.capability_id
+                                    in {"business_lookup", "business_order_range_lookup"}
                                     and result.status in {"ok", "empty"}
                                     for result in outcome.batch.results
                                 )
@@ -811,8 +854,8 @@ async def run_chat_stream(
                                 report_artifacts=tuple(results),
                             )
 
-                        def finish_catalog_delivery():
-                            nonlocal stage
+                        def read_catalog_evidence():
+                            observe_phase(request_id, "evidence")
                             if (
                                 goal_catalog_snapshot_service is None
                                 or goal_catalog_topic_reader is None
@@ -839,7 +882,7 @@ async def run_chat_stream(
                                 )
                                 for item in capture.document_identities
                             }
-                            evidence = govern_goal_catalog(
+                            return govern_goal_catalog(
                                 handoff.route,
                                 handoff.grant,
                                 outcome.batch,
@@ -849,7 +892,22 @@ async def run_chat_stream(
                                 reviewed,
                                 contract_version=2,
                             )
+
+                        catalog_dependency_evidence = None
+
+                        def finish_catalog_delivery():
+                            nonlocal stage
+                            evidence = read_catalog_evidence()
+                            if catalog_dependency_evidence is not None:
+                                # Fresh captures have new timestamps; revalidate selection, not time hashes.
+                                excluded = {"current_snapshot_hash", "content_hash"}
+                                if evidence.model_dump(exclude=excluded) != (
+                                    catalog_dependency_evidence.model_dump(exclude=excluded)
+                                ):
+                                    raise ValueError("GOAL_CATALOG_DEPENDENCY_PROOF_CHANGED")
+                                evidence = catalog_dependency_evidence
                             stage = "analysis"
+                            observe_phase(request_id, stage)
                             analysis = analyze_goal_catalog(
                                 evidence,
                                 handoff.route,
@@ -857,6 +915,7 @@ async def run_chat_stream(
                                 analyzed_at=datetime.now(timezone.utc),
                             )
                             stage = "delivery"
+                            observe_phase(request_id, stage)
                             return project_goal_catalog(
                                 analysis,
                                 handoff.grant,
@@ -864,7 +923,22 @@ async def run_chat_stream(
                             )
 
                         if catalog_only and type(outcome.batch) is GoalExecutionBatchV1:
-                            projection = await anyio.to_thread.run_sync(finish_catalog_delivery)
+                            async with aclosing(
+                                _primary_progress_events(
+                                    partial(anyio.to_thread.run_sync, finish_catalog_delivery),
+                                    request,
+                                    request_id,
+                                    progress=goal_progress,
+                                )
+                            ) as updates:
+                                async for update in updates:
+                                    if isinstance(update, ObservedResult):
+                                        goal_progress = update.progress
+                                        if update.error is not None:
+                                            raise update.error
+                                        projection = update.value
+                                    else:
+                                        yield update
                             reason = (
                                 f"GOAL_CATALOG_DELIVERY_{projection.outcome.upper()}"
                                 if projection.outcome in {"ready", "partial", "failed"}
@@ -905,20 +979,38 @@ async def run_chat_stream(
                                     and (
                                         result.capability_id == "knowledge_catalog"
                                         and goal_document_catalog_enabled
-                                        or result.capability_id == "business_lookup"
+                                        or result.capability_id
+                                        in {"business_lookup", "business_order_range_lookup"}
                                         and goal_database_query_access_factory is not None
                                     )
                                     for result in outcome.batch.results
                                 ):
-                                    projection = await anyio.to_thread.run_sync(
-                                        lambda: compose_delivery(status)
-                                    )
+                                    async with aclosing(
+                                        _primary_progress_events(
+                                            partial(
+                                                anyio.to_thread.run_sync,
+                                                lambda: compose_delivery(status),
+                                            ),
+                                            request,
+                                            request_id,
+                                            progress=goal_progress,
+                                        )
+                                    ) as updates:
+                                        async for update in updates:
+                                            if isinstance(update, ObservedResult):
+                                                goal_progress = update.progress
+                                                if update.error is not None:
+                                                    raise update.error
+                                                projection = update.value
+                                            else:
+                                                yield update
                                     if projection.outcome == "refused":
                                         projection = None
                         else:
 
                             def finish_goal_delivery():
-                                nonlocal stage, clarification
+                                nonlocal stage, clarification, catalog_dependency_evidence
+                                observe_phase(request_id, "evidence")
                                 assessed_at = datetime.now(timezone.utc)
                                 batch = outcome.batch
                                 context = outcome.admission_context
@@ -1140,6 +1232,7 @@ async def run_chat_stream(
                                         goal_revision_date_reader,
                                         datetime.now(timezone.utc),
                                         clock=lambda: datetime.now(timezone.utc),
+                                        undated_content_enabled=get_settings().flags.knowledge_undated_content_v1,
                                     )
                                     if any(
                                         entry.outcome == "refused"
@@ -1196,6 +1289,37 @@ async def run_chat_stream(
                                         admission_context=context,
                                         governance=governance,
                                         scopes=outcome.knowledge_scopes,
+                                    )
+                                elif (
+                                    partial_v3
+                                    and goal_document_catalog_enabled
+                                    and getattr(
+                                        get_settings().flags, "goal_result_binding_v1", False
+                                    )
+                                    and any(
+                                        goal.depends_on_goal_ids
+                                        for goal in handoff.route.goals
+                                        if goal.goal_id
+                                        in {
+                                            item.goal_id
+                                            for item in status.entries
+                                            if item.outcome == "covered_not_ready"
+                                        }
+                                    )
+                                ):
+                                    catalog_dependency_evidence = read_catalog_evidence()
+                                    view = assembler.build_goal_document_evidence_view_v5(
+                                        processing,
+                                        admission,
+                                        context,
+                                        handoff.route,
+                                        governance,
+                                        handoff.grant,
+                                        batch,
+                                        outcome.compilation,
+                                        outcome.knowledge_scopes,
+                                        catalog_dependency_evidence,
+                                        built_at=datetime.now(timezone.utc),
                                     )
                                 elif partial_v3:
                                     view = assembler.build_goal_document_partial_evidence_view_v3(
@@ -1267,6 +1391,7 @@ async def run_chat_stream(
                                     or goal_analysis_budget is None
                                 ):
                                     stage = "analysis"
+                                    observe_phase(request_id, stage)
                                     return (
                                         None,
                                         "GOAL_ANALYSIS_UNAVAILABLE",
@@ -1276,6 +1401,7 @@ async def run_chat_stream(
                                         ),
                                     )
                                 stage = "analysis"
+                                observe_phase(request_id, stage)
                                 record_ids = {
                                     goal.goal_id
                                     for goal in handoff.route.goals
@@ -1287,7 +1413,16 @@ async def run_chat_stream(
                                     if local.time_scope is not None
                                     and handoff.goal_ids[local.candidate_id] in record_ids
                                 }
-                                if full_text:
+                                if view.schema_version == "goal-document-evidence-view.v5":
+                                    analysis_request = build_goal_analysis_request_v5(
+                                        handoff.route,
+                                        handoff.grant,
+                                        status,
+                                        view,
+                                        goal_analysis_budget,
+                                        handoff_at=datetime.now(timezone.utc),
+                                    )
+                                elif full_text:
                                     analysis_request = build_goal_analysis_request_v4(
                                         handoff.route,
                                         handoff.grant,
@@ -1333,6 +1468,14 @@ async def run_chat_stream(
                                     and all(
                                         g.goal_type == "knowledge.question_answer"
                                         and g.output_intent != "document_catalog"
+                                        and not (
+                                            getattr(
+                                                get_settings().flags,
+                                                "goal_document_synthesis_v1",
+                                                False,
+                                            )
+                                            and g.output_intent in {"summary", "comparison"}
+                                        )
                                         and not g.depends_on_goal_ids
                                         for g in handoff.route.goals
                                     )
@@ -1346,6 +1489,12 @@ async def run_chat_stream(
                                     record_range_lookup_v1=getattr(
                                         route_plan_service, "record_range_lookup_enabled", False
                                     ),
+                                    quality_v1=getattr(
+                                        get_settings().flags, "goal_analysis_quality_v1", False
+                                    ),
+                                    document_synthesis_v1=getattr(
+                                        get_settings().flags, "goal_document_synthesis_v1", False
+                                    ),
                                 )
                                 for entry in analysis.entries:
                                     logger.info(
@@ -1356,8 +1505,11 @@ async def run_chat_stream(
                                         entry.reason_codes,
                                     )
                                 stage = "delivery"
+                                observe_phase(request_id, stage)
                                 delivery_builder = (
-                                    build_goal_delivery_request_v4
+                                    build_goal_delivery_request_v5
+                                    if view.schema_version == "goal-document-evidence-view.v5"
+                                    else build_goal_delivery_request_v4
                                     if full_text
                                     else build_goal_delivery_request_v3
                                     if partial_v3
@@ -1389,9 +1541,22 @@ async def run_chat_stream(
                                     )
                                 return delivery, "GOAL_DELIVERY_READY", ""
 
-                            projection, reason, message = await anyio.to_thread.run_sync(
-                                finish_goal_delivery,
-                            )
+                            async with aclosing(
+                                _primary_progress_events(
+                                    partial(anyio.to_thread.run_sync, finish_goal_delivery),
+                                    request,
+                                    request_id,
+                                    progress=goal_progress,
+                                )
+                            ) as updates:
+                                async for update in updates:
+                                    if isinstance(update, ObservedResult):
+                                        goal_progress = update.progress
+                                        if update.error is not None:
+                                            raise update.error
+                                        projection, reason, message = update.value
+                                    else:
+                                        yield update
             except Exception as exc:
                 reason = (
                     exc.code
@@ -1403,10 +1568,19 @@ async def run_chat_stream(
                     lambda: route_plan_service.terminate_multi_goal_handoff(handoff)
                 )
                 logger.error(
-                    "multi-goal request stopped request_id=%s stage=%s error_type=%s frames=%s",
+                    "multi-goal request stopped request_id=%s stage=%s error_type=%s error_code=%s frames=%s",
                     request_id,
                     stage,
                     type(exc).__name__,
+                    str(exc)
+                    if str(exc)
+                    in {
+                        "GOAL_FULLTEXT_SUBJECT_COVERAGE_INCOMPLETE",
+                        "GOAL_FULLTEXT_SUBJECT_DOCUMENT_MISMATCH",
+                        "GOAL_FULLTEXT_DOCUMENT_DERIVATION_INVALID",
+                        "GOAL_FULLTEXT_CURRENT_RELEASE_PROOF_INVALID",
+                    }
+                    else "UNCLASSIFIED",
                     [
                         (frame.f_code.co_name, line)
                         for frame, line in traceback.walk_tb(exc.__traceback__)
@@ -1423,22 +1597,24 @@ async def run_chat_stream(
                     goal_orchestration_runtime.release(request_id)
             if projection is not None:
                 catalog_projection = isinstance(projection, GoalCatalogDeliveryProjectionV1)
+                document_narrative = get_settings().flags.goal_document_synthesis_v1
                 answer_text = (
                     projection.text
-                    if isinstance(
-                        projection,
-                        (
-                            GoalCatalogDeliveryProjectionV1,
-                            GoalCompositeDeliveryProjectionV1,
-                        ),
+                    if catalog_projection
+                    else render_goal_composite_delivery_text(
+                        projection, document_narrative=document_narrative
                     )
-                    else render_goal_delivery_text(projection)
+                    if isinstance(projection, GoalCompositeDeliveryProjectionV1)
+                    else render_goal_delivery_text(
+                        projection, document_narrative=document_narrative
+                    )
                 )
-                yield StartEvent(
-                    request_id=request_id,
-                    session_id=request.session_id,
-                    timestamp=datetime.now(timezone.utc).isoformat(),
-                )
+                if goal_progress is None:
+                    yield StartEvent(
+                        request_id=request_id,
+                        session_id=request.session_id,
+                        timestamp=datetime.now(timezone.utc).isoformat(),
+                    )
                 yield ContextEvent(
                     dialogue_act="new_question",
                     standalone_query=handoff.packet.effective_query,
@@ -1466,6 +1642,14 @@ async def run_chat_stream(
                     if catalog_projection
                     else [_project_primary_citation(item) for item in projection.citation_catalog]
                 )
+                if goal_progress is not None:
+                    yield TaskProgressEvent(
+                        progress=goal_progress.finish_delivery(
+                            "refused"
+                            if projection.outcome == "insufficient"
+                            else projection.outcome,
+                        )
+                    )
                 done = DoneEvent(
                     request_id=request_id,
                     latency_ms=int((time.monotonic() - request_started) * 1000),
@@ -1494,6 +1678,8 @@ async def run_chat_stream(
                     ),
                 )
                 return
+            if goal_progress is not None and goal_progress.snapshot.status == "running":
+                yield TaskProgressEvent(progress=goal_progress.finish("failed"))
             async for event in _route_plan_terminal_events(
                 request=request,
                 request_id=request_id,
@@ -1514,7 +1700,8 @@ async def run_chat_stream(
                 retrieval_invoked=retrieved,
                 omit_content_from_log=True,
             ):
-                yield event
+                if not (goal_progress is not None and isinstance(event, StartEvent)):
+                    yield event
             return
         if route_planning is not None and route_planning.status == "clarify":
             clarification = route_planning.clarification
@@ -1558,13 +1745,29 @@ async def run_chat_stream(
                 or route_planning.status != "planned"
                 or (route_planning.plan is None)
             ):
+                resource_failure = next(
+                    (
+                        code
+                        for code in (route_planning.reason_codes if route_planning else ())
+                        if code.startswith(("KNOWLEDGE_BASE_", "RESOURCE_ROUTING_"))
+                    ),
+                    None,
+                )
                 async for event in _route_plan_terminal_events(
                     request=request,
                     request_id=request_id,
                     started=request_started,
                     disposition="reject",
                     message=(
-                        "已识别多个目标，但多目标执行尚未启用；请暂时分开提问。"
+                        _resource_routing_error_text(resource_failure)
+                        if resource_failure
+                        else "这条回复暂时未能处理，原任务和已确认条件仍然保留。请稍后重发这条回复；也可以提出完整的新问题。"
+                        if route_planning is not None
+                        and "SEMANTIC_REPLY_UNAVAILABLE" in route_planning.reason_codes
+                        else "本次请求的理解结果未通过结构校验，请重试或将独立任务分开表达。"
+                        if route_planning is not None
+                        and "SEMANTIC_TASK_CANDIDATE_INVALID" in route_planning.reason_codes
+                        else "已识别多个目标，但多目标执行尚未启用；请暂时分开提问。"
                         if route_planning is not None
                         and "MULTI_GOAL_EXECUTION_NOT_ENABLED" in route_planning.reason_codes
                         else "当前请求中的部分目标未获授权，无法继续处理。请联系管理员核查可用的功能和资料范围。"
@@ -1614,6 +1817,9 @@ async def run_chat_stream(
                     and getattr(rejection, "rejection_code", None)
                     == SEMANTIC_UNDERSTANDING_UNAVAILABLE
                 )
+                semantic_uncertain = (
+                    rejection is not None and rejection.rejection_code == "SEMANTIC_UNCERTAIN"
+                )
                 capability_unavailable = (
                     rejection is not None
                     and getattr(rejection, "safe_message_key", None)
@@ -1625,14 +1831,22 @@ async def run_chat_stream(
                 )
                 routing_unavailable = (
                     semantic_understanding_unavailable
+                    or semantic_uncertain
                     or capability_unavailable
                     or request_unsupported
+                    or "DATA_QUERY_RULE_UNAVAILABLE" in route_planning.reason_codes
                 )
                 message = (
                     plan_result.clarification.safe_question
                     if plan_result.clarification is not None
+                    else "我还不能确定你想完成的具体任务。请补充要查询的对象和希望得到的结果。"
+                    if semantic_uncertain
                     else "语义理解服务暂时不可用，请稍后重试。"
                     if semantic_understanding_unavailable
+                    else "当前账号没有这项数据查询规则的使用权限，请联系管理员核对来源和规则授权。"
+                    if "DATA_QUERY_RULE_FORBIDDEN" in route_planning.reason_codes
+                    else "这项数据查询规则暂不可用，请联系管理员核对规则启用状态和数据来源。"
+                    if "DATA_QUERY_RULE_UNAVAILABLE" in route_planning.reason_codes
                     else "当前请求所需的能力尚未就绪，本次未执行。"
                     if capability_unavailable
                     else "当前请求未通过路由校验，请调整问题后重试。"
@@ -2229,6 +2443,21 @@ async def run_chat_stream(
                         route_plan=route_planning.plan,
                         grant=route_planning.grant,
                     )
+                    if (
+                        getattr(get_settings().flags, "sales_report_interaction_v1", False)
+                        and route_planning.plan.delivery_intent.mode == "report"
+                    ):
+                        progress_started = True
+                        yield StartEvent(
+                            request_id=request_id,
+                            session_id=request.session_id,
+                            timestamp=datetime.now(timezone.utc).isoformat(),
+                        )
+                        yield RouteEvent(
+                            route="db",
+                            reason="governed_lf_analytics",
+                            flags={"governed_analytics": True, "report_task": True},
+                        )
                     async with aclosing(
                         _primary_progress_events(
                             run_primary,
@@ -2242,6 +2471,7 @@ async def run_chat_stream(
                                 )
                                 == "report"
                             ),
+                            start_emitted=progress_started,
                         )
                     ) as progress_events:
                         async for update in progress_events:
@@ -2272,6 +2502,13 @@ async def run_chat_stream(
                         flags={"governed_analytics": True},
                     )
                     delivery_view_consumer(answer_view)
+                    # Stream only the narrative accepted by the same Delivery view.
+                    narrative = "\n\n".join(
+                        block.body for block in answer_view.blocks if block.kind == "summary"
+                    )
+                    for chunk in _answer_delta_chunks(narrative) if narrative else ():
+                        yield AnswerDeltaEvent(content=chunk)
+                        await anyio.lowlevel.checkpoint()
                     yield CitationsEvent(items=[])
                     if observed_result is not None:
                         yield TaskProgressEvent(
@@ -2293,12 +2530,20 @@ async def run_chat_stream(
                         extra={"request_id": request_id},
                     )
                     reason = getattr(exc, "code", "GOVERNED_LF_ANALYTICS_PRIMARY_FAILED")
+                    if isinstance(exc, ValidationError):
+                        reason = "GOVERNED_ANALYTICS_CONTRACT_INVALID"
                     async for event in _route_plan_terminal_events(
                         request=request,
                         request_id=request_id,
                         started=request_started,
                         disposition="reject",
-                        message="受治理销售物流分析暂时无法完成，且不会回退到旧数据源。",
+                        message=(
+                            "当前销售数据不覆盖所选统计期间，本次未生成报表。请调整统计期间，或补齐该期间的数据后重试。"
+                            if reason == "STANDARD_REPORT_PRIMARY_WINDOW_OUTSIDE_SOURCE_COVERAGE"
+                            else "业务分析请求或数据未通过接口一致性校验，本次未生成结果。请联系管理员核对接口版本和授权绑定。"
+                            if reason == "GOVERNED_ANALYTICS_CONTRACT_INVALID"
+                            else "受治理销售物流分析暂时无法完成，且不会回退到旧数据源。"
+                        ),
                         reason=str(reason),
                         sink=sink,
                         badcase_store=badcase_store,
@@ -2310,7 +2555,8 @@ async def run_chat_stream(
                         ),
                         additional_reason_codes=("GOVERNED_SALES_LEGACY_FALLBACK_BLOCKED",),
                     ):
-                        yield event
+                        if not (progress_started and isinstance(event, StartEvent)):
+                            yield event
                     return
             async for event in _route_plan_terminal_events(
                 request=request,
@@ -3185,7 +3431,7 @@ async def run_chat_stream(
             query_log.observe(event)
             yield event
             current_time_reply = _current_time_direct_reply(
-                query=resolution.standalone_query,
+                query=request.message,
                 query_envelope=query_envelope,
             )
             if current_time_reply is not None:
@@ -3194,7 +3440,9 @@ async def run_chat_stream(
                 yield event
             else:
                 async with aclosing(
-                    _generate_reply(resolution, generator=generator, history=memory)
+                    _generate_reply(
+                        resolution, raw_query=request.message, generator=generator, history=memory
+                    )
                 ) as reply:
                     async for chunk in reply:
                         event = AnswerDeltaEvent(content=chunk)
@@ -4029,8 +4277,18 @@ def _resource_routing_error_text(code: str) -> str:
         "RESOURCE_ROUTING_SEMANTIC_UNAVAILABLE",
     }:
         return "知识库选库服务暂时不可用，本次未执行检索，请稍后重试。"
-    if code in {"RESOURCE_ROUTING_NO_CANDIDATE", "RESOURCE_SELECTION_NO_CANDIDATE"}:
+    if code in {
+        "RESOURCE_ROUTING_NO_CANDIDATE",
+        "RESOURCE_SELECTION_NO_CANDIDATE",
+        "KNOWLEDGE_BASE_ELIGIBILITY_EMPTY",
+    }:
         return "当前授权范围内没有可用的知识库，请确认知识库已发布且可查询。"
+    if code == "KNOWLEDGE_BASE_SNAPSHOT_KB_UNAVAILABLE":
+        return (
+            "本次选择的资料源暂不可用，查询未能完成。请重新选择可用资料，或联系管理员检查资料状态。"
+        )
+    if code == "KNOWLEDGE_BASE_LEGACY_RELEASE_MIX_FORBIDDEN":
+        return "本次选择的资料尚未完成版本发布，查询未能完成。请先完成发布，或明确选择已发布资料。"
     if code in {
         "REQUESTED_RESOURCE_OUTSIDE_AUTHORIZED_SCOPE",
         "KNOWLEDGE_BASE_ELIGIBILITY_SCOPE_DENIED",
@@ -4047,6 +4305,7 @@ def _resource_routing_error_text(code: str) -> str:
         "RESOURCE_ROUTING_INDEX_CATALOG_INCOMPLETE",
         "KNOWLEDGE_BASE_ELIGIBILITY_SOURCE_UNAVAILABLE",
         "KNOWLEDGE_BASE_ELIGIBILITY_ARTIFACT_UNAVAILABLE",
+        "KNOWLEDGE_BASE_SNAPSHOT_SOURCE_UNAVAILABLE",
         "KNOWLEDGE_BASE_SNAPSHOT_ARTIFACT_UNAVAILABLE",
         "KNOWLEDGE_BASE_SNAPSHOT_CONTENT_VERSION_UNAVAILABLE",
     }:
@@ -4062,6 +4321,8 @@ async def _primary_progress_events(
     request_id: str,
     *,
     continue_on_disconnect: bool = False,
+    progress: ExecutionProgress | None = None,
+    start_emitted: bool = False,
 ) -> AsyncIterator[BaseModel | ObservedResult[Any]]:
     """One opt-in transport adapter shared by existing governed primary profiles."""
     if request.execution_progress_version is None or not getattr(
@@ -4069,21 +4330,26 @@ async def _primary_progress_events(
     ):
         yield ObservedResult(await run(), None)
         return
-    yield StartEvent(
-        request_id=request_id,
-        session_id=request.session_id,
-        timestamp=datetime.now(timezone.utc).isoformat(),
-    )
+    if progress is None and not start_emitted:
+        yield StartEvent(
+            request_id=request_id,
+            session_id=request.session_id,
+            timestamp=datetime.now(timezone.utc).isoformat(),
+        )
     async with aclosing(
         stream_execution_progress(
             run,
             request_id=request_id,
             continue_on_disconnect=continue_on_disconnect,
+            progress=progress,
         )
     ) as stream:
         async for update in stream:
             if isinstance(update, ObservedResult):
                 yield update
+            elif isinstance(update, ReportSummaryReadyV1):
+                if request.report_delivery_progress_version == "report-delivery-progress.v1":
+                    yield ReportSummaryEvent(view_model=update.view_model)
             else:
                 yield TaskProgressEvent(progress=update)
 
@@ -4157,7 +4423,7 @@ async def _route_plan_terminal_events(
         kb_id=request.kb_id,
         release_id=release_id,
         latency_ms=done.latency_ms,
-        refused=disposition == "reject",
+        refused=disposition == "reject" and reason != "CANCELLED_BY_USER",
         reason_codes=reason_codes,
         disposition=disposition,
         terminal_stage=terminal_stage,
@@ -4171,21 +4437,36 @@ async def _route_plan_terminal_events(
     _capture_system_terminal_badcase(badcase_store, record)
 
 
+def _goal_request_cancelled(route) -> bool:
+    return (
+        not route.goals
+        and bool(route.unmapped_requirements)
+        and all(
+            item.safe_reason_code == "CANCELLED_BY_USER" for item in route.unmapped_requirements
+        )
+    )
+
+
 def _goal_stage_terminal_message(route, reason: str) -> str:
     """A stopped stage still accounts for every original requirement, without facts."""
     route = type(route).model_validate(route.model_dump(mode="json"))
+    if _goal_request_cancelled(route):
+        return "本次任务已取消。"
     explanations = {
         "DOCUMENT_BUSINESS_DATE_UNKNOWN": "缺少可信业务生效日期，本次不交付事实结论",
         "GOAL_EVIDENCE_INSUFFICIENT": "证据未通过准入，本次不交付事实结论",
         "GOAL_ANALYSIS_UNAVAILABLE": "分析能力当前不可用，未形成已核验结论",
         "GOAL_DELIVERY_NOT_READY": "已核验结果未形成可交付输出",
         "MULTI_GOAL_EXECUTION_FAILED": "执行阶段失败，未形成可交付结果",
-        "KNOWLEDGE_BASE_LEGACY_RELEASE_MIX_FORBIDDEN": "检索范围包含尚未完成版本发布的知识库，需完成发布或明确选择已发布知识库",
         "MULTI_GOAL_EVIDENCE_FAILED": "证据阶段未通过核验，本次不交付事实结论",
         "MULTI_GOAL_ANALYSIS_FAILED": "分析阶段未通过核验，未形成已核验结论",
         "MULTI_GOAL_DELIVERY_FAILED": "交付阶段失败，未形成可交付结果",
     }
     detail = explanations.get(reason, "本次未通过治理核验，未形成可交付结果")
+    if reason.startswith(("KNOWLEDGE_BASE_", "RESOURCE_ROUTING_")):
+        detail = _resource_routing_error_text(reason).rstrip("。")
+        if len(route.goals) == 1 and not route.unmapped_requirements:
+            return detail + "。"
     entries = [
         (goal.ordinal, "依赖结果未获交付，当前目标受阻" if goal.depends_on_goal_ids else detail)
         for goal in route.goals
@@ -4202,7 +4483,7 @@ def _goal_stage_terminal_message(route, reason: str) -> str:
 def _goal_terminal_status_message(status: GoalEvidenceStatusBatchV1) -> str:
     """Explain each sealed Goal status without exposing tool payloads or citations."""
     status = GoalEvidenceStatusBatchV1.model_validate(status.model_dump(mode="json"))
-    from app.application.goal_delivery_projection import RECORD_QUERY_MESSAGES
+    from app.application.goal_delivery_projection import GOAL_FAILURE_MESSAGES
 
     reasons = {
         "GOAL_EXECUTION_TIMEOUT": "执行超时",
@@ -4218,7 +4499,7 @@ def _goal_terminal_status_message(status: GoalEvidenceStatusBatchV1) -> str:
         "GOAL_EVIDENCE_GOVERNANCE_UNAVAILABLE": "缺少完整的证据治理证明",
         "GOAL_EVIDENCE_VIEW_UNAVAILABLE": "证据尚未获准交付",
     }
-    reasons.update(RECORD_QUERY_MESSAGES)
+    reasons.update(GOAL_FAILURE_MESSAGES)
     lines = ["本次请求未形成可交付的完整回答，逐项目标状态如下："]
     for entry in status.entries:
         detail = (

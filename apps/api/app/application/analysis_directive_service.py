@@ -27,10 +27,11 @@ from app.domain.query_routing.analysis_directive_v2 import (
     StatusPolicyRefV1,
     TimeRoleRefV2,
 )
-from app.domain.analytics.metric_registry import governed_metric_by_id
+from app.domain.analytics.metric_registry import lf_governed_metric_by_id
 from app.application.lf_analytics_request import (
     LfAnalyticsRequestRejected,
     select_lf_analytics_request,
+    LfAnalyticsRequestSelection,
 )
 
 _GOAL_ANALYSIS_KIND: dict[str, AnalysisKind] = {
@@ -81,7 +82,9 @@ class AnalysisDirectiveService:
             plan.disposition != "proceed"
             or len(goals) != 1
             or goals[0].goal_type not in {"knowledge.question_answer", "business.order.lookup"}
-            or goals[0].output_intent not in {"answer", "list", "summary"}
+            or goals[0].output_intent not in {"answer", "list", "summary", "comparison"}
+            or goals[0].output_intent == "comparison"
+            and goals[0].goal_type != "knowledge.question_answer"
         ):
             raise ValueError("GOAL_ANALYSIS_ROUTING_UNSUPPORTED")
         goal = goals[0]
@@ -283,7 +286,12 @@ class AnalysisDirectiveService:
         )
         return AnalysisDirectiveBuildResult(decision=decision, directive=directive)
 
-    def build_v2(self, plan: RoutePlan) -> AnalysisDirectiveBuildResultV2:
+    def build_v2(
+        self,
+        plan: RoutePlan,
+        *,
+        selection: LfAnalyticsRequestSelection | None = None,
+    ) -> AnalysisDirectiveBuildResultV2:
         """Build one directive for exactly one owner-approved LF metric."""
 
         RoutePlan.model_validate(plan.model_dump())
@@ -292,10 +300,11 @@ class AnalysisDirectiveService:
             "business.descriptive_analysis",
             "business.comparison",
         }
-        try:
-            selection = select_lf_analytics_request(plan.query_resolution.effective_query)
-        except LfAnalyticsRequestRejected:
-            selection = None
+        if selection is None:
+            try:
+                selection = select_lf_analytics_request(plan.query_resolution.effective_query)
+            except LfAnalyticsRequestRejected:
+                selection = None
         comparison_goal_mismatch = (
             goal_type == "business.comparison"
             and selection is not None
@@ -318,7 +327,7 @@ class AnalysisDirectiveService:
             metric_refs=(
                 MetricRefV2(
                     metric_id=selection.metric_id,
-                    definition_version=governed_metric_by_id(
+                    definition_version=lf_governed_metric_by_id(
                         selection.metric_id
                     ).definition_version,
                 ),

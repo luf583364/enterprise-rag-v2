@@ -227,7 +227,7 @@ onBeforeUnmount(() => catalogController?.abort());
   animation: drawer-panel-in 200ms ease both;
 }
 
-.catalog-link { flex: none; padding: 10px 20px; font-size: 13px; color: var(--c-brand); }
+.catalog-link { flex: none; padding: 10px 20px; font-size: var(--text-label); color: var(--c-brand); }
 
 .drawer-title {
   display: flex;
@@ -261,7 +261,7 @@ onBeforeUnmount(() => catalogController?.abort());
 .drawer-title p {
   margin-top: 3px;
   color: var(--c-text-sub);
-  font-size: 12px;
+  font-size: var(--text-caption);
 }
 
 .drawer-summary {
@@ -273,7 +273,7 @@ onBeforeUnmount(() => catalogController?.abort());
   background: rgba(255, 254, 250, 0.78);
   color: var(--c-text-muted);
   padding: 9px 18px;
-  font-size: 11px;
+  font-size: var(--text-caption);
 }
 
 .drawer-content {
@@ -299,12 +299,12 @@ onBeforeUnmount(() => catalogController?.abort());
 
 .drawer-state strong {
   color: var(--c-text);
-  font-size: 14px;
+  font-size: var(--text-body);
 }
 
 .drawer-state span {
   max-width: 280px;
-  font-size: 12px;
+  font-size: var(--text-caption);
   line-height: 1.65;
 }
 
@@ -356,7 +356,7 @@ onBeforeUnmount(() => catalogController?.abort());
 .file-copy strong {
   overflow: hidden;
   color: var(--c-text);
-  font-size: 13px;
+  font-size: var(--text-label);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -364,7 +364,7 @@ onBeforeUnmount(() => catalogController?.abort());
 .file-copy span,
 .file-copy small {
   color: var(--c-text-muted);
-  font-size: 11px;
+  font-size: var(--text-caption);
   font-style: normal;
 }
 
@@ -420,8 +420,8 @@ onBeforeUnmount(() => catalogController?.abort());
   margin-top: 7px;
   border-radius: var(--r-lg);
   padding: 7px 11px;
-  font-size: 12px;
-  font-weight: 700;
+  font-size: var(--text-caption);
+  font-weight: var(--weight-semibold);
 }
 
 .spinning {

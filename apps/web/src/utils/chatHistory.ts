@@ -1,4 +1,13 @@
-import type { ChatTurn } from "@/types/events";
+import type { ChatTurn, RouteEvent } from "@/types/events";
+import type { AnswerViewModel } from "@shared/answer-view-model";
+
+export function isRouteCancellation(route: RouteEvent | null | undefined): boolean {
+  return route?.flags.route_plan_disposition === "reject" && route.reason === "CANCELLED_BY_USER";
+}
+
+export function isRouteFailure(route: RouteEvent | null | undefined): boolean {
+  return route?.flags.route_plan_disposition === "reject" && !isRouteCancellation(route);
+}
 
 interface HistoryMessage {
   role: "user" | "assistant";
@@ -8,8 +17,9 @@ interface HistoryMessage {
 
 export function chatMessageStatus(
   deliveryStatus: "pending" | "complete" | "failed" | null | undefined,
+  answerStatus?: AnswerViewModel["status"],
 ): "streaming" | "complete" | "error" {
-  if (deliveryStatus === "failed") return "error";
+  if (deliveryStatus === "failed" || answerStatus === "failed" || answerStatus === "refused") return "error";
   if (deliveryStatus === "pending") return "streaming";
   return "complete";
 }

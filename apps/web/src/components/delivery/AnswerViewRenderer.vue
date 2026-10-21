@@ -9,11 +9,14 @@ import {
   getReportExportStatus,
   getReportPreview,
   getReportPreviewHtml,
+  retryReportInteraction,
   type ReportExportArtifact,
   type ReportExportFormat,
   type ReportPreviewModel,
 } from "@/api/reportExport";
 import { useAuthStore } from "@/stores/auth";
+import { renderedAnswerText } from "@/utils/copyPlainText";
+import { formatDateTime24 } from "@/utils/dateTime";
 import { resolveDeliveryBlockComponent } from "./blockRegistry";
 import { citationPresentation } from "./citationPresentation";
 import type { SourceCitation } from "@/utils/citationSources";
@@ -33,6 +36,7 @@ const props = withDefaults(
     errorMessage?: string;
     compactSources?: boolean;
     externalSources?: boolean;
+    artifactInterrupted?: boolean;
   }>(),
   {
     viewModel: null,
@@ -40,9 +44,12 @@ const props = withDefaults(
     errorMessage: "",
     compactSources: false,
     externalSources: false,
+    artifactInterrupted: false,
   },
 );
 const emit = defineEmits<{ action: [action: DeliveryActionV1]; openSource: [citation: SourceCitation] }>();
+const answerElement = ref<HTMLElement | null>(null);
+defineExpose({ copyText: () => renderedAnswerText(answerElement.value) });
 
 const orderedBlocks = computed(() => {
   const blocks = [...(props.viewModel?.blocks ?? [])].sort((left, right) => left.order - right.order);
@@ -56,8 +63,9 @@ const inlineReportSummary = computed(() =>
     ? (props.viewModel.report_summary ?? null)
     : null,
 );
-const bodyBlocks = computed(() => props.externalSources
-  ? orderedBlocks.value.filter(block => block.kind !== "citations") : orderedBlocks.value);
+const bodyBlocks = computed(() => orderedBlocks.value.filter(block =>
+  (!props.externalSources || block.kind !== "citations") &&
+  (!props.artifactInterrupted || !(block.kind === "artifact" && block.status === "pending" || block.kind === "actions" && block.actions.every(action => !action.enabled)))));
 const isAttachmentDocument = computed(
   () =>
     props.viewModel?.schema_version === "answer-view-model.v1" &&
@@ -73,8 +81,12 @@ const statusLabel = computed(() => {
   if (props.viewModel?.status === "failed") return "交付失败";
   return "已验证交付";
 });
-const dataAsOf = computed(() => props.viewModel?.data_as_of || null);
+const dataAsOf = computed(() => props.viewModel?.data_as_of
+  ? `${formatDateTime24(props.viewModel.data_as_of)}（北京时间）` : null);
 const actionStatus = ref("");
+const retryingReport = ref(false);
+const retriedReportId = ref("");
+const failedReportArtifact = computed(() => props.viewModel?.schema_version === "answer-view-model.v2" && props.viewModel.reason_codes.includes("GOVERNED_STANDARD_REPORT_V4_FAILED") ? props.viewModel.artifacts.find(item => item.kind === "report" && item.status === "failed") : undefined);
 const previewOpen = ref(false);
 const previewStatus = ref<"idle" | "loading" | "ready" | "failed">("idle");
 const previewHtml = ref("");
@@ -180,6 +192,22 @@ async function openPreview(reportId: string): Promise<void> {
   }
 }
 
+async function retryReport(): Promise<void> {
+  if (!props.viewModel || retryingReport.value) return;
+  const auth = useAuthStore();
+  const identity = auth.identityRevision;
+  retryingReport.value = true;
+  try {
+    const result = await retryReportInteraction(props.viewModel.request_id, { headers: auth.authHeaders() });
+    if (identity !== auth.identityRevision) return;
+    retriedReportId.value = result.report_id;
+    actionStatus.value = "报表已生成，沿用本次已核验结果。";
+    await openPreview(result.report_id);
+  } catch (error) {
+    if (identity === auth.identityRevision) actionStatus.value = error instanceof Error ? error.message : "报告生成失败，请稍后重试。";
+  } finally { retryingReport.value = false; }
+}
+
 async function waitForArtifact(
   initial: ReportExportArtifact,
   options: { headers: HeadersInit },
@@ -199,6 +227,7 @@ async function waitForArtifact(
 
 <template>
   <section
+    ref="answerElement"
     class="answer-view"
     :class="{ 'is-document': isAttachmentDocument }"
     :aria-label="isAttachmentDocument ? '附件分析报告' : '结构化交付结果'"
@@ -231,7 +260,7 @@ async function waitForArtifact(
 
       <aside v-if="viewModel.status === 'partial'" class="delivery-notice is-partial" role="status">
         <ShieldAlert :size="17" />
-        当前结果只覆盖已验证证据，未覆盖部分已在“限制说明”中列出。
+        结果已生成；使用时请留意下方的数据范围与限制。
       </aside>
       <aside
         v-else-if="viewModel.status === 'failed'"
@@ -273,6 +302,11 @@ async function waitForArtifact(
       </section>
 
       <div class="block-stack">
+        <div v-if="failedReportArtifact" class="report-retry" role="status">
+          <span>分析结果已保留，报告文件未生成。</span>
+          <button v-if="!retriedReportId" type="button" :disabled="retryingReport" @click="retryReport">{{ retryingReport ? "正在重新生成…" : "重新生成报告" }}</button>
+          <button v-else type="button" @click="openPreview(retriedReportId)">打开已生成的报表</button>
+        </div>
         <component :is="isDisclosure(block) ? 'details' : 'div'"
           v-for="block in bodyBlocks" :key="block.block_id" class="delivery-section"
           :class="{ 'document-disclosure': isDisclosure(block), 'delivery-section--sources': compactSources && block.kind === 'citations' }">
@@ -333,7 +367,7 @@ async function waitForArtifact(
 .view-meta p {
   margin: 0;
   color: var(--c-text-muted);
-  font-size: 11px;
+  font-size: var(--text-caption);
 }
 
 .view-meta > div > span:first-child {
@@ -341,8 +375,8 @@ async function waitForArtifact(
   background: var(--c-success-soft);
   padding: 4px 9px;
   color: var(--c-success);
-  font-size: 11px;
-  font-weight: 800;
+  font-size: var(--text-caption);
+  font-weight: var(--weight-semibold);
 }
 
 .view-meta .status-partial {
@@ -385,7 +419,7 @@ async function waitForArtifact(
   gap: 8px;
   margin-top: 14px;
   color: var(--c-text-muted);
-  font-size: 12px;
+  font-size: var(--text-caption);
   line-height: 1.6;
 }
 
@@ -416,8 +450,8 @@ async function waitForArtifact(
 
 .report-inline-summary > header > span {
   color: var(--c-success);
-  font-size: 12px;
-  font-weight: 700;
+  font-size: var(--text-caption);
+  font-weight: var(--weight-semibold);
 }
 
 .report-inline-summary > header > span.is-limited {
@@ -439,7 +473,7 @@ async function waitForArtifact(
 .report-kpi-grid article > span,
 .report-kpi-grid .comparison {
   color: var(--c-text-muted);
-  font-size: 12px;
+  font-size: var(--text-caption);
 }
 
 .report-kpi-grid p {
@@ -458,7 +492,7 @@ async function waitForArtifact(
   margin: 0;
   padding-left: 20px;
   color: var(--c-warning);
-  font-size: 12px;
+  font-size: var(--text-caption);
 }
 
 .block-stack {
@@ -469,24 +503,36 @@ async function waitForArtifact(
 
 .is-document .block-stack {
   gap: 24px;
-  font-size: 15px;
-  line-height: 1.78;
+  font-size: var(--text-chat);
+  line-height: var(--leading-reading);
 }
 
 .delivery-section { min-width: 0; }
 .is-document .delivery-section + .delivery-section--sources { margin-top: -24px; }
 .document-disclosure { border-block: 1px solid var(--c-border); padding: 12px 0; }
-.document-disclosure > summary { cursor: pointer; color: var(--c-text-sub); font-size: 13px; font-weight: 600; }
+.document-disclosure > summary { cursor: pointer; color: var(--c-text-sub); font-size: var(--text-label); font-weight: var(--weight-semibold); }
 .document-disclosure > summary:focus-visible { outline: 2px solid var(--c-brand); outline-offset: 4px; }
 .document-disclosure[open] > summary { margin-bottom: 16px; }
 .document-disclosure :deep(.narrative-block > h2) { display: none; }
-.is-document .delivery-notice { font-size: 12px; padding: 9px 12px; margin-bottom: 20px; }
+.is-document .delivery-notice { font-size: var(--text-caption); padding: 9px 12px; margin-bottom: 20px; }
 
 .report-action-status {
   margin: 10px 0 0;
   color: var(--c-text-sub);
-  font-size: 12px;
+  font-size: var(--text-caption);
 }
+
+.report-retry {
+  margin-top: 10px;
+  padding: 6px 12px;
+  border: 1px solid var(--c-border);
+  border-radius: var(--r-sm);
+  color: var(--c-text);
+  background: var(--panel-bg);
+  cursor: pointer;
+}
+.report-retry:focus-visible { outline: 2px solid var(--c-brand); outline-offset: 3px; }
+.report-retry:disabled { opacity: .6; cursor: wait; }
 
 .renderer-state {
   display: grid;
@@ -504,7 +550,7 @@ async function waitForArtifact(
 
 .renderer-state strong {
   color: var(--c-text);
-  font-size: 16px;
+  font-size: var(--text-chat);
 }
 
 .renderer-state p {

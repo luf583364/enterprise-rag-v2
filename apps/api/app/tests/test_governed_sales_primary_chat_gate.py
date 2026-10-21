@@ -3,6 +3,9 @@ from __future__ import annotations
 import asyncio
 from types import SimpleNamespace
 
+import pytest
+from pydantic import ValidationError
+
 from app.application.chat_service import run_chat_stream
 from app.application.execution_progress import observe_phase
 from app.schemas.chat import ChatRequest
@@ -70,6 +73,7 @@ class _AnalyticsPrimary:
         self.answer = SimpleNamespace(
             schema_version="answer-view-model.v2",
             status="ready",
+            blocks=(),
         )
 
     async def run(self, **kwargs):
@@ -174,6 +178,25 @@ def test_flag_on_runs_the_governed_primary_without_legacy_fallback(monkeypatch) 
     assert accepted == [primary.answer]
 
 
+def test_verified_summary_streams_losslessly_before_done(monkeypatch) -> None:
+    _configure(monkeypatch, enabled=True)
+    primary = _AnalyticsPrimary()
+    text = "先看整体：已验证范围内的销售额。\n\n" * 12
+    primary.answer.blocks = (SimpleNamespace(kind="summary", body=text),)
+    accepted = []
+    events = _collect(
+        goal_type="business.descriptive_analysis",
+        business_service=_CountingBusinessService(),
+        governed_analytics_chat_primary=primary,
+        delivery_view_consumer=accepted.append,
+    )
+    chunks = [event.content for event in events if isinstance(event, AnswerDeltaEvent)]
+    assert len(chunks) > 1
+    assert "".join(chunks) == text
+    assert accepted == [primary.answer]
+    assert isinstance(events[-1], DoneEvent)
+
+
 def test_flag_on_routes_period_comparison_through_the_same_primary(monkeypatch) -> None:
     _configure(monkeypatch, enabled=True)
     legacy = _CountingBusinessService()
@@ -239,6 +262,72 @@ def test_primary_failure_is_terminal_and_never_falls_back(monkeypatch) -> None:
     assert "provider secret" not in "".join(
         event.content for event in events if isinstance(event, AnswerDeltaEvent)
     )
+
+
+@pytest.mark.parametrize("goal_type", ["business.descriptive_analysis", "business.comparison"])
+@pytest.mark.parametrize("progress_enabled", [False, True])
+def test_primary_failure_delivers_its_reason_and_done_through_the_real_sse_boundary(
+    monkeypatch,
+    goal_type,
+    progress_enabled,
+) -> None:
+    from app.application.sse import _with_initial_start
+
+    _configure(monkeypatch, enabled=True, progress_enabled=progress_enabled)
+    legacy = _CountingBusinessService()
+    error = RuntimeError("provider secret")
+    error.code = "LF_RUNTIME_SCHEMA_FINGERPRINT_MISMATCH"
+    events = _collect(
+        goal_type=goal_type,
+        business_service=legacy,
+        governed_analytics_chat_primary=_AnalyticsPrimary(error=error),
+        delivery_view_consumer=lambda _answer: None,
+        execution_progress=True,
+    )
+
+    async def wire():
+        async def source():
+            for event in events:
+                yield event
+
+        return [event async for event in _with_initial_start(source(), events[0])]
+
+    delivered = asyncio.run(wire())
+    assert sum(isinstance(event, StartEvent) for event in delivered) == 1
+    assert isinstance(delivered[-1], DoneEvent)
+    assert next(event for event in delivered if isinstance(event, RouteEvent)).reason == error.code
+    assert any(isinstance(event, AnswerDeltaEvent) and event.content for event in delivered)
+    assert legacy.calls == 0
+
+
+def test_primary_validation_failure_explains_the_contract_error_without_leaking_input(monkeypatch):
+    _configure(monkeypatch, enabled=True, progress_enabled=True)
+    error = ValidationError.from_exception_data(
+        "ExecutionInput",
+        [
+            {
+                "type": "value_error",
+                "loc": ("query_envelope_ref",),
+                "input": "private-input",
+                "ctx": {"error": ValueError("private-provider-details")},
+            }
+        ],
+    )
+    events = _collect(
+        goal_type="business.descriptive_analysis",
+        business_service=_CountingBusinessService(),
+        governed_analytics_chat_primary=_AnalyticsPrimary(error=error),
+        delivery_view_consumer=lambda _answer: None,
+        execution_progress=True,
+    )
+    assert (
+        next(event for event in events if isinstance(event, RouteEvent)).reason
+        == "GOVERNED_ANALYTICS_CONTRACT_INVALID"
+    )
+    answer = "".join(event.content for event in events if isinstance(event, AnswerDeltaEvent))
+    assert "接口一致性校验" in answer and "授权绑定" in answer
+    assert "private-" not in answer
+    assert isinstance(events[-1], DoneEvent)
 
 
 def test_flag_on_does_not_intercept_a_non_target_business_goal(monkeypatch) -> None:

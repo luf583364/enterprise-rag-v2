@@ -61,14 +61,25 @@ def _case(
     enabled=True,
     include_answer_goal=False,
     other_output_intent="answer",
+    extra_documents=(),
+    output_intent="summary",
+    synthesis_enabled=False,
+    binary_enabled=False,
+    extra_media_types=None,
+    derive_scope=False,
+    document_answer_purpose=None,
+    real_resolution=False,
 ):
-    record = _record_with_documents("kb-a", (("doc-a", name, True),))
+    documents = (("doc-a", name, raw), *extra_documents)
+    raws = {doc_id: data for doc_id, _, data in documents}
+    record = _record_with_documents(
+        "kb-a", tuple((doc_id, title, True) for doc_id, title, _ in documents)
+    )
     content = record.content_version.model_copy(
         update={
-            "manifest": (
-                record.content_version.manifest[0].model_copy(
-                    update={"content_hash": sha256(raw).hexdigest()}
-                ),
+            "manifest": tuple(
+                item.model_copy(update={"content_hash": sha256(raws[item.document_id]).hexdigest()})
+                for item in record.content_version.manifest
             )
         }
     )
@@ -86,15 +97,28 @@ def _case(
     snapshots = AuthorizedKnowledgeBaseSnapshotService(
         source, clock=lambda: NOW + timedelta(seconds=1)
     )
-    queries = ((f"总结《{name}》", "knowledge.question_answer"),)
+    verb = "比较" if output_intent == "comparison" else "总结"
+    queries = (
+        (
+            verb + "和".join(f"《{title}》" for _, title, _ in documents),
+            "knowledge.question_answer",
+        ),
+    )
     if include_answer_goal:
         queries += ((f"解释《{name}》条款", "knowledge.question_answer"),)
     candidate, envelope, packet = _query_context(queries)
-    candidate = _with_document_subjects(candidate, packet.effective_query, (name,))
+    candidate = _with_document_subjects(
+        candidate, packet.effective_query, tuple(title for _, title, _ in documents)
+    )
     candidate = candidate.model_copy(
         update={
             "goal_candidates": (
-                candidate.goal_candidates[0].model_copy(update={"output_intent": "summary"}),
+                candidate.goal_candidates[0].model_copy(
+                    update={
+                        "output_intent": output_intent,
+                        "document_answer_purpose": document_answer_purpose,
+                    }
+                ),
                 *candidate.goal_candidates[1:],
             )
         }
@@ -124,7 +148,7 @@ def _case(
             "requested_resources": RequestedResources(
                 selection_mode="scoped",
                 knowledge_base_ids=("kb-a",),
-                document_ids=("doc-a",),
+                document_ids=tuple(sorted(raws)),
             )
         }
     )
@@ -133,10 +157,44 @@ def _case(
         for index, goal in enumerate(candidate.goal_candidates, 1)
     }
     resolved = _resolved(candidate, (None,) * len(candidate.goal_candidates))
+    if real_resolution:
+        from app.domain.agent_run.resolver import DeterministicResolver
+
+        resolved = DeterministicResolver(reference_date=NOW.date()).resolve_goals(
+            candidate,
+            packet,
+            goal_registry=GOALS,
+        )
+    registry = _registry_for_documents()
+    if extra_documents:
+        payload = registry.model_dump(mode="json")
+        payload["sources"][0]["document_ids"] = sorted(raws)
+        registry = type(registry).model_validate(payload)
+    if derive_scope:
+        envelope = envelope.model_copy(
+            update={"requested_resources": RequestedResources(selection_mode="all_authorized")}
+        )
+        registry = type(registry).model_validate(
+            registry.model_dump(mode="json")
+            | {
+                "sources": [
+                    source.model_dump(mode="json") | {"document_ids": []}
+                    for source in registry.sources
+                    if "kb-a" in source.knowledge_base_ids
+                ]
+            }
+        )
     decision = AuthorizedScopeService(
-        _registry_for_documents(),
+        registry,
         document_full_text_goal_enabled=enabled,
         document_catalog_goal_enabled=other_output_intent == "document_catalog",
+        upper_grant_decorator=(
+            lambda _envelope, grant, _now: grant.model_copy(
+                update={"knowledge_query_capability_granted": True}
+            )
+        )
+        if derive_scope
+        else None,
     ).authorize_goal_document_subjects_v2(
         envelope=envelope,
         packet=packet,
@@ -185,11 +243,25 @@ def _case(
         retain_until=NOW + timedelta(days=360),
     )
     document = KnowledgeBaseDocument(document_id="doc-a", kb_id="kb-a", created_at=NOW)
+    revisions = {revision.revision_id: revision}
+    document_records = {document.document_id: document}
+    for doc_id, _, data in extra_documents:
+        digest = sha256(data).hexdigest()
+        rev = revision.model_copy(
+            update={
+                "revision_id": f"revision-{doc_id}",
+                "document_id": doc_id,
+                "content_hash": digest,
+                "byte_size": len(data),
+                "storage_ref": f"sha256/{digest[:2]}/{digest}",
+                "media_type": (extra_media_types or {}).get(doc_id, media_type),
+            }
+        )
+        revisions[rev.revision_id] = rev
+        document_records[doc_id] = document.model_copy(update={"document_id": doc_id})
     versions = SimpleNamespace(
-        get_document=lambda kb, doc: document if (kb, doc) == ("kb-a", "doc-a") else None,
-        get_revision=lambda kb, rev: (
-            revision if (kb, rev) == ("kb-a", revision.revision_id) else None
-        ),
+        get_document=lambda kb, doc: document_records.get(doc) if kb == "kb-a" else None,
+        get_revision=lambda kb, rev: revisions.get(rev) if kb == "kb-a" else None,
         get_content_version=lambda kb, cv: (
             content if (kb, cv) == ("kb-a", content.content_version_id) else None
         ),
@@ -201,26 +273,38 @@ def _case(
         after_read = None
 
         def read_revision_blob(self, kb, storage_ref, *, expected_content_hash):
-            assert kb == "kb-a" and storage_ref == revision.storage_ref
-            assert expected_content_hash == revision.content_hash
+            selected = next(r for r in revisions.values() if r.storage_ref == storage_ref)
+            assert kb == "kb-a" and expected_content_hash == selected.content_hash
             self.calls += 1
             if self.after_read:
                 self.after_read()
-            return self.payload
+            return self.payload if selected.document_id == "doc-a" else raws[selected.document_id]
 
     blobs, access = Blobs(), _Retrieval()
     access_tool = KnowledgeSearchTool(access, clock=lambda: NOW + timedelta(seconds=2))
+    binary_parser = None
+    if binary_enabled:
+        from app.domain.ingestion.parsers.full_revision import FullRevisionDocumentParser
+        from app.domain.ingestion.parsers.advanced import AdvancedPdfParser
+        from app.infrastructure.ocr.pymupdf_extractor import PymupdfTableExtractor
+
+        binary_parser = FullRevisionDocumentParser(
+            pdf_parser=AdvancedPdfParser(table_extractor=PymupdfTableExtractor())
+        ).parse
     reader = KnowledgeRevisionFullTextReader(
         versions=versions,
         blobs=blobs,
         snapshots=snapshots,
         access_tool=access_tool,
         clock=lambda: NOW + timedelta(seconds=2),
+        binary_parser=binary_parser,
     )
+    pinned_registry = _PinnedRegistry(handoff.grant.source_binding_version)
+    pinned_registry.snapshot = lambda context=None: registry
     tool = GoalKnowledgeFullTextTool(
         access_tool,
         snapshots=snapshots,
-        registry=_PinnedRegistry(handoff.grant.source_binding_version),
+        registry=pinned_registry,
         revision_reader=reader,
         clock=lambda: NOW + timedelta(seconds=2),
     )
@@ -266,6 +350,7 @@ def _case(
             RoutePlanValidator(GOALS),
             clock=lambda: NOW + timedelta(seconds=2),
             document_full_text_goal_enabled=enabled,
+            document_synthesis_enabled=synthesis_enabled,
         ),
         goal_validator=MultiGoalRoutePlanValidator(GOALS),
     )

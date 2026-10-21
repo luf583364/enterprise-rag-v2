@@ -45,21 +45,23 @@ router = APIRouter(
 def get_effective_access_explain_service(
     settings: Settings = Depends(get_settings),
 ) -> EffectiveAccessExplainService:
+    container = get_container()
     return _effective_access_explain_service(
         settings.database_url,
         settings.canonical_organization_id,
         settings.flags.resource_authorization_runtime_mode,
         settings.flags.enterprise_resource_authorization_v1,
-        tuple(source.source_id for source in get_container().database_authorization_sources)
+        tuple(source.source_id for source in container.database_authorization_sources)
         if settings.flags.enterprise_resource_authorization_v1
         else (),
         tuple(
             source.source_id
-            for source in get_container().database_authorization_sources
+            for source in container.database_authorization_sources
             if source.status == "enabled"
         )
         if settings.flags.enterprise_resource_authorization_v1
         else (),
+        getattr(container, "data_query_rule_service", None),
     )
 
 
@@ -71,6 +73,7 @@ def _effective_access_explain_service(
     enterprise_resource_authorization_enabled: bool = False,
     database_source_ids: tuple[str, ...] = (),
     available_database_source_ids: tuple[str, ...] | None = None,
+    data_query_rules=None,
 ) -> EffectiveAccessExplainService:
     engine = make_engine(database_url)
     sessions = make_session_factory(engine)
@@ -85,11 +88,13 @@ def _effective_access_explain_service(
             database_source_ids=database_source_ids
             if available_database_source_ids is None
             else available_database_source_ids,
+            data_query_rule_ids=data_query_rules.registered_rule_ids if data_query_rules else (),
         ),
         governance=SqliteKnowledgeBaseGovernanceStore(
             sessions,
             canonical_organization_id=canonical_organization_id,
             database_source_ids=database_source_ids,
+            data_query_rule_ids=data_query_rules.registered_rule_ids if data_query_rules else (),
         ),
         availability=SqliteAuthorizedKnowledgeBaseSnapshotSource(sessions),
         clock=lambda: datetime.now(UTC),
@@ -97,6 +102,7 @@ def _effective_access_explain_service(
         if enterprise_resource_authorization_enabled
         else (),
         available_database_source_ids=available_database_source_ids,
+        data_query_rules=data_query_rules,
     )
 
 

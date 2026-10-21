@@ -34,6 +34,10 @@ class ReportArtifactScopeAuthorizer:
 
     def __init__(self, revalidator: ReportArtifactScopeRevalidator | None) -> None:
         self._revalidator = revalidator
+        self._query_access_guard = None
+
+    def attach_query_access_guard(self, guard) -> None:
+        self._query_access_guard = guard
 
     def require_current_scope(
         self,
@@ -55,6 +59,11 @@ class ReportArtifactScopeAuthorizer:
             raise ReportArtifactScopeDenied("report artifact scope revalidation failed") from exc
         if not allowed:
             raise ReportArtifactScopeDenied("report artifact scope denied")
+        if self._query_access_guard is not None:
+            try:
+                self._query_access_guard(actor, resolved, action)
+            except Exception as exc:
+                raise ReportArtifactScopeDenied("report artifact query rule denied") from exc
 
 
 __all__ = [

@@ -53,8 +53,10 @@ class GoalExecutionResolver:
         legacy_hybrid_enabled: bool = True,
         knowledge_record_enabled: bool = False,
         document_full_text_goal_enabled: bool = False,
+        document_synthesis_enabled: bool = False,
         multi_goal_order_lookup_enabled: bool = False,
         record_range_lookup_enabled: bool = False,
+        governed_order_range_lookup_enabled: bool = False,
     ) -> None:
         self._validator = validator
         self._clock = clock
@@ -62,8 +64,10 @@ class GoalExecutionResolver:
         self._legacy_hybrid_enabled = legacy_hybrid_enabled
         self._knowledge_record_enabled = knowledge_record_enabled
         self._document_full_text_goal_enabled = document_full_text_goal_enabled
+        self._document_synthesis_enabled = document_synthesis_enabled
         self._multi_goal_order_lookup_enabled = multi_goal_order_lookup_enabled
         self._record_range_lookup_enabled = record_range_lookup_enabled
+        self._governed_order_range_lookup_enabled = governed_order_range_lookup_enabled
 
     def resolve_v3_bindings(
         self,
@@ -76,6 +80,7 @@ class GoalExecutionResolver:
         goal_ids: Mapping[str, str],
         validator: MultiGoalRoutePlanValidator,
         available_capability_ids: frozenset[str],
+        dependency_capability_ids: frozenset[str] | None = None,
         document_decision: GoalDocumentAuthorizationDecisionV1
         | GoalDocumentAuthorizationDecisionV2
         | None = None,
@@ -155,21 +160,35 @@ class GoalExecutionResolver:
                 raise ExecutionResolutionError("GOAL_CATALOG_TYPE_UNSUPPORTED")
             full_text = (
                 goal.goal_type == "knowledge.question_answer"
-                and goal.output_intent == "summary"
+                and (
+                    goal.output_intent == "summary"
+                    or self._document_synthesis_enabled
+                    and goal.output_intent == "comparison"
+                    and len(instance.document_ids) >= 2
+                )
                 and self._document_full_text_goal_enabled
                 and bool(instance.document_ids)
                 and "knowledge_document_full_text" in instance.authorized_capability_ids
             )
             unsupported_knowledge_intent = goal.goal_type == "knowledge.question_answer" and (
-                goal.output_intent in {"comparison", "export", "report"}
-                or goal.output_intent == "summary"
+                goal.output_intent in {"export", "report"}
+                or goal.output_intent in {"summary", "comparison"}
                 and not full_text
             )
             from app.domain.query_routing.scope_grant import has_goal_file_record_binding
 
             file_record = has_goal_file_record_binding(goal.goal_type, instance)
+            database_range = (
+                self._governed_order_range_lookup_enabled
+                and self._record_range_lookup_enabled
+                and goal.goal_type == "business.order.lookup"
+                and not file_record
+                and extract_slots(goal.standalone_query).is_record_range
+            )
             required = (
-                frozenset({"knowledge_search"})
+                frozenset({"business_order_range_lookup"})
+                if database_range
+                else frozenset({"knowledge_search"})
                 if file_record and self._record_range_lookup_enabled
                 else frozenset({"knowledge_catalog"})
                 if goal.output_intent == "document_catalog"
@@ -185,11 +204,15 @@ class GoalExecutionResolver:
                 capability_ids: tuple[str, ...] = ()
             elif (
                 unsupported_knowledge_intent
+                or dependency_capability_ids is not None
+                and bool(goal.depends_on_goal_ids)
+                and not required.issubset(dependency_capability_ids)
                 or goal.output_intent == "export"
                 or self._record_range_lookup_enabled
                 and goal.goal_type == "business.order.lookup"
                 and not file_record
                 and extract_slots(goal.standalone_query).is_record_range
+                and not database_range
                 or goal.goal_type == "business.order.lookup"
                 and (
                     not (

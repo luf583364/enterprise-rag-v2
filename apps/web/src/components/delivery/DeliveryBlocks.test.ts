@@ -5,6 +5,7 @@ import { describe, expect, it } from "vitest";
 import DeliveryCitationBlock from "./DeliveryCitationBlock.vue";
 import DeliveryNarrativeBlock from "./DeliveryNarrativeBlock.vue";
 import DeliveryTableBlock from "./DeliveryTableBlock.vue";
+import DeliveryMetricGridBlock from "./DeliveryMetricGridBlock.vue";
 import type { AnswerBlockV1, CitationItemV2 } from "@shared/answer-view-model";
 import type { ContentBindingV1 } from "@shared/delivery";
 
@@ -18,6 +19,53 @@ const binding: ContentBindingV1 = {
 };
 
 describe("delivery blocks", () => {
+  it("keeps detailed monthly statistics expandable without losing values or showing unknown trends", async () => {
+    const block: AnswerBlockV1 = {
+      block_id: "monthly", kind: "metric_grid", order: 1, binding, citation_ids: [],
+      visibility: "primary", items: Array.from({ length: 6 }, (_, index) => ({
+        metric_id: `monthly_summary.${index}`, label: `统计 ${index}`,
+        value: index, formatted_value: `${index}.0100 CNY`, trend: "unknown" as const,
+        evidence_ids: ["source"], calculation_id: `calculation-${index}`,
+      })),
+    };
+    const html = await renderToString(h(DeliveryMetricGridBlock, { block, schemaVersion: "answer-view-model.v2" }));
+    expect(html).toContain("查看其余 2 项统计");
+    expect(html).toContain("5.0100 元");
+    expect(html).not.toContain("无趋势");
+    expect(html).not.toMatch(/<details[^>]*\bopen\b/);
+  });
+  it("localizes logistics table units while preserving protected states and evidence", async () => {
+    const block: AnswerBlockV1 = {
+      block_id: "logistics", kind: "data_table", label: "物流", order: 1,
+      binding, citation_ids: [], visibility: "primary", data_view_id: "view",
+      columns: [{ column_id: "delivery_quantity_total", label: "metric.delivery_quantity_total", value_type: "decimal", unit: "tonne", width_hint: "normal" }],
+      rows: (["supported", "masked", "missing", "conflicted"] as const).map(status => ({
+        row_id: status, cells: [{ column_id: "delivery_quantity_total", value: "9007199254740993.0100",
+          formatted_value: "9007199254740993.0100 tonne", status, citation_ids: ["source"] }],
+      })),
+      row_count: 4, preview_row_count: 4, overflow: "horizontal_scroll", wrap_cells: true, sticky_header: true,
+    };
+    const before = JSON.stringify(block);
+    const html = await renderToString(h(DeliveryTableBlock, { block }));
+    expect(html).not.toContain("tonne");
+    expect(html.match(/>9007199254740993\.0100 吨/g)).toHaveLength(2);
+    expect(html).toContain("已脱敏");
+    expect(html).toContain("—");
+    expect(html).toContain("吨（存在冲突）");
+    expect(JSON.stringify(block)).toBe(before);
+  });
+  it.each([false, true])("renders formulas in governed summaries in document mode=%s without changing bindings", async documentMode => {
+    const block: AnswerBlockV1 = {
+      block_id: "formula-summary", kind: "summary", label: "结论", order: 0,
+      binding, citation_ids: [], visibility: "primary", headline: "数学公式",
+      body: String.raw`区域 $\Omega$，公式 \[F=ma\]`,
+    };
+    const before = JSON.stringify(block);
+    const html = await renderToString(h(DeliveryNarrativeBlock, { block, documentMode }));
+    expect(html.match(/class="katex"/g)).toHaveLength(2);
+    expect(JSON.stringify(block)).toBe(before);
+  });
+
   it("uses one collapsed notice while keeping blocking limits directly visible", async () => {
     const block: AnswerBlockV1 = {
       block_id: "limits", kind: "limitations", order: 1, binding, citation_ids: [], visibility: "secondary",
@@ -28,7 +76,7 @@ describe("delivery blocks", () => {
     };
     const before = JSON.stringify(block);
     const html = await renderToString(h(DeliveryNarrativeBlock, { block }));
-    expect(html.match(/本次结果存在资料或分析限制/g)).toHaveLength(1);
+    expect(html.match(/本次结果存在以下资料或分析限制/g)).toHaveLength(1);
     expect(html).not.toContain("请注意");
     expect(html).not.toMatch(/<details[^>]*\bopen\b/);
     expect(html.slice(0, html.indexOf("<details"))).toContain("具体限制 0");
@@ -338,7 +386,7 @@ describe("delivery blocks", () => {
     const html = await renderToString(h(DeliveryNarrativeBlock, { block }));
 
     expect(html.match(/当前无法确认数据的更新时间/g)).toHaveLength(1);
-    expect(html).toContain("1 项");
+    expect(html).not.toContain("<details");
     expect(html).not.toContain("ANALYSIS_DATA_AS_OF_UNKNOWN");
   });
 

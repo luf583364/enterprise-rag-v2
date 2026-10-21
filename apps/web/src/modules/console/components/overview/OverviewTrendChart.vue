@@ -188,7 +188,7 @@ const tooltipLeft = computed(() => {
   gap: 10px 18px;
   margin: -25px 0 8px;
   color: var(--console-text-secondary);
-  font-size: 12px;
+  font-size: var(--text-caption);
 }
 .chart-key span {
   display: inline-flex;
@@ -229,7 +229,7 @@ const tooltipLeft = computed(() => {
 .axis-title,
 .date-label {
   fill: var(--console-text-muted);
-  font-size: 12px;
+  font-size: var(--text-caption);
   font-family: var(--font-sans);
 }
 .series {
@@ -292,7 +292,7 @@ const tooltipLeft = computed(() => {
   background: rgba(255, 254, 250, 0.98);
   box-shadow: 0 12px 28px rgba(31, 31, 26, 0.12);
   color: var(--console-text-secondary);
-  font-size: 12px;
+  font-size: var(--text-caption);
   pointer-events: none;
   z-index: 2;
 }
@@ -304,13 +304,13 @@ const tooltipLeft = computed(() => {
   border-top: 1px solid var(--console-border);
   padding-top: 10px;
   color: var(--console-text-secondary);
-  font-size: 12px;
+  font-size: var(--text-caption);
 }
 .data-details summary {
   width: fit-content;
   cursor: pointer;
   color: var(--console-primary-ink);
-  font-weight: 650;
+  font-weight: var(--weight-semibold);
 }
 .data-details p {
   margin: 10px 0;
@@ -331,7 +331,7 @@ td {
 }
 th {
   color: var(--console-text-primary);
-  font-weight: 650;
+  font-weight: var(--weight-semibold);
 }
 @media (max-width: 900px) {
   .chart-key {

@@ -1,5 +1,6 @@
 import { AnalyticsApiError, type AnalyticsRequestOptions } from "@/api/analytics";
 import { ChatApiError, streamChat } from "@/api/chat";
+import { isRouteCancellation, isRouteFailure } from "@/utils/chatHistory";
 import { SseContractError } from "@/utils/sseParser";
 import type {
   ChatEvent,
@@ -152,6 +153,7 @@ async function runChatTurn(
         stream: true,
         workspace_mode: "auto",
         execution_progress_version: "execution-task-progress.v2",
+        report_delivery_progress_version: "report-delivery-progress.v1",
         client_correlation_id: request.clientCorrelationId,
         expected_session_revision: request.expectedSessionRevision,
         attachment_refs: request.attachmentRefs ?? [],
@@ -192,23 +194,26 @@ async function runChatTurn(
     const table = tables.at(-1) ?? null;
     // Query Routing owns execution; the client only projects canonical SSE
     // facts and never infers an engine from a separate preflight decision.
-    const capability = chatCapability(request.message, table, warnings);
     const terminalError = errors.at(-1) ?? null;
+    const answerText = answerParts.join("");
     const answerView = [...events].reverse().find((event) => event.type === "answer_view");
     const terminalRoute = [...events].reverse().find((event) => event.type === "route");
-    const routeRejected = terminalRoute?.flags.route_plan_disposition === "reject";
-    const responseStatus = terminalError
+    const capability = terminalRoute?.route === "clarify" ? "clarify" : chatCapability(request.message, table, warnings);
+    const routeRejected = isRouteFailure(terminalRoute);
+    const responseStatus = routeRejected && terminalRoute?.terminal_stage === "authorization"
+      ? "permission_denied"
+      : terminalError
       ? "failed"
       : routeRejected
-        ? terminalRoute.terminal_stage === "authorization" ? "permission_denied" : "failed"
+        ? "failed"
         : answerView && ["refused", "failed"].includes(answerView.view_model.status)
           ? "failed"
-          : chatStatus(capability, table, warnings, answerView?.view_model);
+          : isRouteCancellation(terminalRoute) ? "success" : chatStatus(capability, table, warnings, answerView?.view_model);
     return {
       kind: table ? "lookup" : "text",
       capability,
       status: responseStatus,
-      text: terminalError?.message.trim() || answerParts.join(""),
+      text: answerText.trim() || !terminalError ? answerText : terminalError.message.trim(),
       decision: null,
       analytics: null,
       lookup: table
@@ -229,7 +234,7 @@ async function runChatTurn(
         endpoint: CHAT_ENDPOINT,
         http_status: status,
         latency_ms: serverLatency || elapsed(startedAt),
-        error_code: terminalError?.code ?? (routeRejected ? terminalRoute.reason : warnings[0]?.code) ?? null,
+        error_code: terminalError?.code ?? (routeRejected ? terminalRoute?.reason : warnings[0]?.code) ?? null,
       },
       raw_response: { events },
       citations,
@@ -237,7 +242,8 @@ async function runChatTurn(
   } catch (error) {
     const failed = failurePayload(error, CHAT_ENDPOINT, startedAt);
     if (events.length || (error instanceof SseContractError && error.code === "stream_incomplete")) {
-      failed.text = [answerParts.join(""), "回答传输已中断，当前内容不完整，请重试。"].filter(Boolean).join("\n\n");
+      failed.text = [answerParts.join(""), error instanceof SseContractError && error.code === "stream_timeout"
+        ? error.message : "回答传输已中断，当前内容不完整，请重试。"].filter(Boolean).join("\n\n");
       failed.diagnostics.request_id = requestId;
       failed.diagnostics.error_code = error instanceof SseContractError ? error.code : "stream_incomplete";
       failed.raw_response = { events };
@@ -305,6 +311,7 @@ function failurePayload(
     error instanceof AnalyticsApiError || error instanceof ChatApiError ? error.status : null;
   const executionStatus = status === 401 || status === 403 ? "permission_denied" : "failed";
   const ingressCode = chatIngressErrorCode(error);
+  const streamTimeout = error instanceof SseContractError && error.code === "stream_timeout";
   return {
     kind: "text",
     capability: "general_chat",
@@ -312,7 +319,7 @@ function failurePayload(
     text:
       executionStatus === "permission_denied"
         ? "当前账号无权执行该请求。"
-        : "请求失败，请稍后重试。",
+        : streamTimeout ? error.message : "请求失败，请稍后重试。",
     decision: null,
     analytics: null,
     lookup: null,
@@ -321,7 +328,7 @@ function failurePayload(
       endpoint,
       status,
       startedAt,
-      ingressCode ?? (executionStatus === "permission_denied" ? "permission_denied" : "request_failed"),
+      ingressCode ?? (streamTimeout ? "stream_timeout" : executionStatus === "permission_denied" ? "permission_denied" : "request_failed"),
     ),
     raw_response: {
       error: error instanceof Error ? error.message : String(error),

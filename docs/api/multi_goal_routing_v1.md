@@ -499,14 +499,70 @@ P2 先建独立案例与失败测试；P3 理解；P4 逐目标解析/授权/澄
 路由适配器遇到模型片段位置不完整/越界时，最多重新生成一次完整候选；不自动补片段、不降低覆盖检查。
 第二次仍无效时保留原 typed 终止原因，权限失败不进入该修正；普通日志仅记固定原因与次数。
 
+### 2026-10-17 分析完整性与有界调用
+
+负责人已批准请求内文档范围派生。内部 `AuthorizedScopeGrantV3` 增加可选版本化扩展
+`document_scope_derivation: GoalDocumentScopeDerivationV1`（schema `goal-document-scope-derivation.v1`）。
+父 KB QUERY Grant、其目录快照、逐 Goal/subject 的 source/KB/document/Release/revision/hash/名称证明
+随精确子 Grant 传递并参与哈希；无此扩展的旧 Grant 序列化/哈希保持不变。
+来源注册表和实时守卫不变；原文档过滤仍取交集。Execution 编译/工具绑定与 Evidence
+各自验证，任何丢弃/替换都会导致原 route/plan/receipt 的 Grant hash 不匹配。
+入口受原 `FF_V2_KB_DOCUMENT_FULL_TEXT_GOAL_V1` 控制，多轮仍用原 v4/v5 加密续答；
+不是客户端可签发或可提交的授权，公开 SSE 与 Citation 字段无变化。
+全文 summary/comparison 的主体必须是文档原名/原文片段，内容焦点保留 objective。
+原逐主体授权及 v5 文档澄清允许 1–128 个 subject-state（原下限 2），
+单文档新入口仍受上述全文开关限制；无精确对应先澄清，不将内容主题自动绑定为文档。
+旧 v4 续答合同和原非全文路径保留，未新增状态存储或记忆读取。
+共享候选规范化只为原 Goal 中唯一字面出现的完整标签计算主体位置，不推断别名/文档身份，
+模型哈希仍先校验；重复/缺失名称保留澄清。v4/v5 文档续答在原历史预检钩子验证令牌和
+请求上下文后返回 history_scope=none；不消耗状态、不授予权限，执行前原 ACL/版本复验不变。
+
+`FF_V2_GOAL_ANALYSIS_QUALITY_V1` 在现有 Goal Analysis 入口启用。复用原 Directive
+的 `dimension_ids / dimension_requirements / completeness_policy`，不增加公开 DTO 字段。
+显式必选维度不能由模型裁减；通用原问题的覆盖检查只能使用已核验的 Claim。
+
+- strict 缺项/必要澄清：Goal 为 `failed`、无事实，原因分别为 `KNOWLEDGE_ANSWER_INCOMPLETE` /
+  `KNOWLEDGE_ANSWER_REQUIRES_CLARIFICATION`，不冒充 missing_fact/insufficient 或权限拒绝。
+- allow_limited 缺项：Goal 的事实仍 verified，附 `KNOWLEDGE_ANSWER_INCOMPLETE` limitation；
+  Batch 和 Delivery 总体为 partial，正文必须标出未答全，依赖完整回答的报告不得视其为已完成前提。
+- 只有原因集合完全由上述缺项码及 `GOAL_ANALYSIS_FAILED` 组成的失败，才允许与独立成功
+  Goal 部分交付。主体事实 v3 同样适用；任何额外安全/核验/运行失败仍保持原 fail-closed 规则。
+- `KNOWLEDGE_ANSWER_CONFLICT` 是拒绝；`KNOWLEDGE_ANSWER_COVERAGE_INVALID` 和
+  `KNOWLEDGE_ANSWER_COVERAGE_SCOPE_MISMATCH` 是检查失败，不作证据不足或回答完成。
+- 完整性检查本身不触发重试；候选 JSON/schema 最多修正一次。每个 Goal/主体原预算片
+  共四次模型调用上限，输出额度和期限共享；不调用工具或重读历史。
+
+这些是内部既有状态/原因字段的新增明确定义，不修改 SSE 字段或 Citation 身份。
+开关关闭恢复旧分析行为；新原因仍能由 Delivery 安全呈现。详见
+[实施 ADR](../decisions/2026-10-17-analysis-quality-and-bounded-calls-v1.md)。
+
+`FF_V2_GOAL_DOCUMENT_SYNTHESIS_V1` 复用 `knowledge.question_answer` 的既有 summary/comparison 意图；
+comparison 只在精确授权至少两份文档且全文能力可用时选择 `knowledge_document_full_text`。
+Analysis 仅接受 GoalAnalysisRequestV4 完整版本证据，保持 grounded_answer 的逐 Claim 核验，
+使用原 BatchV2 交付联合结果，不改变要求单主体结论的 SubjectFactResultV1/BatchV3。
+逐文档覆盖与问题完整性都成立才完整交付，引用仍取 Evidence 原身份。关闭恢复旧 summary/比较 unavailable。
+初批限 UTF-8 文本；随后 A2.1 通过 `FF_V2_KB_DOCUMENT_BINARY_FULL_TEXT_V1` 扩展已发布 PDF/DOCX。
+原 kb_document_full_text.v1 集合显式接受嵌套 kb-revision-document.v2，记录解析器版本、完整单元数量及
+逐段 location（页码或正文/实际引用的页眉脚位置、table_id）。Evidence 使用嵌套 goal-revision-blob-proof.v2
+重建分段 manifest 并核对本次读取回执；不得省段、替换原文位置或把 Top-K 升级成全文。
+纯文本嵌套 V1 不变，公开 Citation/SSE 无字段变更，页/段落/表格位置沿单一 mapper 传递。
+已核验的全文来源失败只投影 KNOWLEDGE_FULLTEXT_SOURCE_FAILURES 封闭原因，不传递原始异常文本。
+关闭二进制开关恢复旧文本通道。仍不含历史版本、临时多附件、数值计算或目录→全文依赖；
+扫描图片、嵌入对象、嵌套/非矩形 Word 表格及未支持结构明确失败，范围见原分析 ADR 的 A2.1。
+
 ### 2026-10-15 记录范围查询的条件合同（负责人已批准）
 
 `FF_V2_RECORD_RANGE_LOOKUP_V1=true` 时，`business.order.lookup` 可保留由共享槽位解析得到的
 `order_by_brand` 实例；缺 `time_scope` 时使用原 pending V2 澄清，补时间只更新当前 Goal。
 原片段、牌号、输出字段、其它 Goal 的时间和授权范围不得改变。完整 RD 沿用单笔合同。
-仅月份的续答不满足执行条件：保存到同一 Goal 的既有加密补充区，并明确追问年份；后续明确年份
+时间部分值由共享 `time_scope/time_range` 续接处理，订单和分析 Goal 不分别维护规则。
+未绑定受管原始订单范围时，仅月份的续答不满足执行条件：保存到同一 Goal 的既有加密补充区，并明确追问年份；后续明确年份
 与已保存月份合并后重新确定性解析，不能扩大成全年。新月份替换旧月份，完整年月可直接指定。
+按2026-10-19已批准计划，原始订单范围工具已注册且绑定 `sales_db`/已确认 `ORDERDATE` 时，无年份单月按 QueryEnvelope 权威收到时间和时区确定当地年份，首问和续接一致；明确年份优先。关闭/未注册、分析和日期口径未知的文件保持原澄清规则，不能因该默认年份扩大来源或执行范围。
 原始 Goal/Scope、CAS/续接令牌、过期和次数上限均不变；不另读历史或新增公开字段。
+正式 API 的历史来源预检复用 QR 既有钩子：有效 V2 槽位续接先验证绑定，再产生 history_scope=none
+的 QueryPlan；不让通用历史依赖模型先于明确 pending 决定该回复是否可理解。随后仍重验原路由与
+授权。预检不消费令牌、不授予权限；无续接、关闭开关和既有主体预检遵守原合同。
 模型提示词说明多个输出列不是多个目标、已有“总额”列名不是统计指令；真正的分析请求仍独立路由。
 顶层 `desired_output` 仍只允许 `answer/analysis/report`；列表/表格不能填入该字段，逐目标列出记录
 使用原 `output_intent=list`。格式失败最多修正一次，反馈固定字段错误及合同 Literal 的允许值，
@@ -523,3 +579,31 @@ P2 先建独立案例与失败测试；P3 理解；P4 逐目标解析/授权/澄
 公开 SSE 字段、事件序列和 Citation 身份不变；false 恢复原逐 Goal RD 行为。
 
 扩展点、依赖、错误/回退和代码位置见[决策](../decisions/2026-10-15-record-range-query-clarification-v1.md)。
+
+### 2026-10-17 业务证据的已知缺项与截断修复
+
+既有业务 Evidence/Analysis payload 的 `missing_fields` 及工具 `RESULT_TRUNCATED` 不改变含义。
+合成 Delivery 不再将这些可用条目计为完整完成；保留原记录、数值、顺序与 Citation，整体使用原 partial。
+未知来源更新时间本身不触发此判断；null 保留为未提供，不改写为 0，也不猜缺失原因。
+报告依赖完整结果时，已知缺项/截断和知识条目的 `KNOWLEDGE_ANSWER_INCOMPLETE` 均不能满足前提，
+返回原 `GOAL_REPORT_DEPENDENCIES_NOT_READY`，不创建报告快照或工件。
+没有这些标记不证明全集完整；旧 v1 没有统一总数/分页证明的缺口继续明确保留。
+没有新字段、开关、工具或模型调用；下一批跨层字段及阅读投影见
+[待审差异](../decisions/2026-10-17-evidence-completeness-and-reading-view-v1.md)。
+
+### 2026-10-17 完整文档的内容用途与业务时效（已批准）
+
+语义 TaskRequirementV1、GoalUnderstandingCandidateV2 与 GoalSpecV2 增加可选
+`document_answer_purpose: document_content | business_validity | null`。
+它只表达原需求片段的用途，不授予文档权限；Route 验证候选一致，续答沿原加密上下文保存。
+旧候选/Route 缺失该字段仍合法；候选/Route 为 null 时序列化省略，保留旧哈希。
+正式时间/版本/比较基准等约束、依赖或 Evidence freshness 要求不能被内容用途覆盖。
+
+全文归纳/比较仅在原全文能力和 `FF_V2_KNOWLEDGE_UNDATED_CONTENT_V1` 同开、精确文档已绑定、
+用途为 document_content 且无上述条件时接受无日期全文；缺失/不明确或 business_validity 保持原日期门禁。
+新增内部 `goal-revision-blob-proof.v3`，date_basis=document_content_only，审核和审核哈希均 null，
+freshness=unknown/DOCUMENT_CONTENT_DATE_UNREVIEWED，TemporalScope 为空。V1/V2 仍必须提供审核。
+身份、来源范围、字节/字符/单元完整性、物理位置、读取回执与当前版本核验保持原规则。
+Analysis 独立复核内容用途，只陈述该版本内容；Delivery 拒绝丢失日期限制的知识结果。
+无日期内容回答总体为 partial，保留可核验 Claim/Citation，明确说明“业务日期未审核”，不伪装成现时事实。
+公开 SSE、CitationItem[] 和前端输入均不变。关闭内容开关并重启恢复严格日期审核。

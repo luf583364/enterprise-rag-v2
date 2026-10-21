@@ -18,6 +18,7 @@
   "dependencies": {
     "@lucide/vue": "^1.23.0",
     "echarts": "^6.1.0",
+    "katex": "0.18.4",
     "pinia": "^2.1.7",
     "thinking-orbs": "^0.3.2",
     "vue": "^3.4.0",

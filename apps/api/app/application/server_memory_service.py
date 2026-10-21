@@ -6,6 +6,7 @@ from collections.abc import AsyncIterator, Callable
 from dataclasses import dataclass
 from typing import Literal
 
+import anyio
 from pydantic import BaseModel
 
 from app.application.session_message_service import SessionMessageService
@@ -107,6 +108,19 @@ class ServerMemoryService:
             expected_revision=request.expected_session_revision,
             lease_seconds=self._settings.session_memory_turn_lease_seconds,
             history_limit=self._settings.session_memory_max_turns,
+            structured_result={
+                "version": "message-structured-result.v1",
+                "blocks": [
+                    {
+                        "kind": "attachments",
+                        "payload": {
+                            "attachment_refs": list(request.attachment_refs),
+                        },
+                    }
+                ],
+            }
+            if request.attachment_refs
+            else None,
         )
         return PreparedServerMemory(
             mode="primary",
@@ -127,8 +141,14 @@ class ServerMemoryService:
         model_sources: Callable[[str], dict] | None = None,
     ) -> AsyncIterator[BaseModel]:
         if prepared.mode != "primary":
-            async for event in events:
-                yield event
+            try:
+                async for event in events:
+                    yield event
+            finally:
+                close = getattr(events, "aclose", None)
+                if close is not None:
+                    with anyio.CancelScope(shield=True):
+                        await close()
             return
 
         answer_parts: list[str] = []
@@ -146,7 +166,9 @@ class ServerMemoryService:
                 elif isinstance(event, RouteEvent):
                     disposition = event.flags.get("route_plan_disposition")
                     if disposition == "reject":
-                        conversation_outcome = "refused"
+                        conversation_outcome = (
+                            "ready" if event.reason == "CANCELLED_BY_USER" else "refused"
+                        )
                     raw_reasons = event.flags.get("reason_codes")
                     if isinstance(raw_reasons, (list, tuple)):
                         conversation_reason_codes = tuple(
@@ -225,8 +247,14 @@ class ServerMemoryService:
                         closed = True
                 yield event
         finally:
-            if not closed:
-                self._fail(prepared, error_code="stream_interrupted")
+            try:
+                close = getattr(events, "aclose", None)
+                if close is not None:
+                    with anyio.CancelScope(shield=True):
+                        await close()
+            finally:
+                if not closed:
+                    self._fail(prepared, error_code="stream_interrupted")
 
     def _fail(self, prepared: PreparedServerMemory, *, error_code: str) -> None:
         try:

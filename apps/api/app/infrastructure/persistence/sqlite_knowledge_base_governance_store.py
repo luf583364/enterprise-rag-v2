@@ -46,6 +46,7 @@ class SqliteKnowledgeBaseGovernanceStore:
         *,
         canonical_organization_id: str,
         database_source_ids: tuple[str, ...] = (),
+        data_query_rule_ids: tuple[str, ...] = (),
     ) -> None:
         organization_id = str(canonical_organization_id or "").strip()
         if not organization_id:
@@ -54,6 +55,7 @@ class SqliteKnowledgeBaseGovernanceStore:
         self._canonical_organization_id = organization_id
         self._roles = RoleStore(session_factory)
         self._database_source_ids = frozenset(database_source_ids)
+        self._data_query_rule_ids = frozenset(data_query_rule_ids)
 
     def get_knowledge_base(self, kb_id: str) -> KnowledgeBase | None:
         with self._sessions() as session:
@@ -128,6 +130,7 @@ class SqliteKnowledgeBaseGovernanceStore:
         valid_until: datetime | None = None,
         grant_reason: str | None = None,
         resource_type: ResourceType = ResourceType.KNOWLEDGE_BASE,
+        expected_revision: int | None = None,
     ) -> KnowledgeBaseAccessGrant:
         subject_kind = GrantSubjectType(subject_type)
         grant_status = GrantStatus(status)
@@ -149,6 +152,8 @@ class SqliteKnowledgeBaseGovernanceStore:
                     KnowledgeBaseAccessGrantRow.capability == GrantCapability.QUERY.value,
                 )
             ).first()
+            if expected_revision is not None and expected_revision != (row.revision if row else -1):
+                raise KnowledgeBaseGrantRevisionConflictError()
             if row is None:
                 row = KnowledgeBaseAccessGrantRow(
                     grant_id=f"grant-{uuid4()}",
@@ -160,6 +165,7 @@ class SqliteKnowledgeBaseGovernanceStore:
                     database_source_id=kb_id
                     if resource_type is ResourceType.DATABASE_SOURCE
                     else None,
+                    query_rule_id=kb_id if resource_type is ResourceType.DATA_QUERY_RULE else None,
                     resource_type=resource_type.value,
                     capability=GrantCapability.QUERY.value,
                     status=grant_status.value,
@@ -188,6 +194,8 @@ class SqliteKnowledgeBaseGovernanceStore:
                     )
                 )
                 reason_changed = row.grant_reason != reason
+                if resource_type is ResourceType.DATA_QUERY_RULE and reason_changed:
+                    authorization_changed = True
                 row.status = grant_status.value
                 row.valid_from = start
                 row.valid_until = end
@@ -243,6 +251,8 @@ class SqliteKnowledgeBaseGovernanceStore:
                     row.knowledge_base_id
                     if resource_type is ResourceType.KNOWLEDGE_BASE
                     else row.database_source_id
+                    if resource_type is ResourceType.DATABASE_SOURCE
+                    else row.query_rule_id
                 )
                 != kb_id
             ):
@@ -294,6 +304,9 @@ class SqliteKnowledgeBaseGovernanceStore:
         elif resource_type is ResourceType.DATABASE_SOURCE:
             if resource_id not in self._database_source_ids:
                 raise KnowledgeBaseGovernanceValidationError("database_source_not_registered")
+        elif resource_type is ResourceType.DATA_QUERY_RULE:
+            if resource_id not in self._data_query_rule_ids:
+                raise KnowledgeBaseGovernanceValidationError("data_query_rule_not_registered")
         else:
             raise KnowledgeBaseGovernanceValidationError("resource_type_unsupported")
 
@@ -343,6 +356,7 @@ class SqliteKnowledgeBaseGovernanceStore:
                 resource_type=row.resource_type,
                 knowledge_base_id=row.knowledge_base_id,
                 database_source_id=row.database_source_id,
+                query_rule_id=row.query_rule_id,
                 capability=row.capability,
                 action=action,
                 valid_from=row.valid_from,
@@ -405,6 +419,7 @@ def _to_grant(row: KnowledgeBaseAccessGrantRow) -> KnowledgeBaseAccessGrant:
         subject_id=row.subject_id,
         knowledge_base_id=row.knowledge_base_id,
         database_source_id=row.database_source_id,
+        query_rule_id=row.query_rule_id,
         capability=GrantCapability(row.capability),
         status=GrantStatus(row.status),
         revision=row.revision,
@@ -427,6 +442,7 @@ def _grant_value(row: KnowledgeBaseAccessGrantRow) -> dict[str, object]:
         "subject_id": row.subject_id,
         "knowledge_base_id": row.knowledge_base_id,
         "database_source_id": row.database_source_id,
+        "query_rule_id": row.query_rule_id,
         "resource_type": row.resource_type,
         "action": row.capability,
         "status": row.status,
@@ -450,6 +466,8 @@ def _resource_filter(resource_id: str, resource_type: ResourceType):
         KnowledgeBaseAccessGrantRow.knowledge_base_id
         if resource_type is ResourceType.KNOWLEDGE_BASE
         else KnowledgeBaseAccessGrantRow.database_source_id
+        if resource_type is ResourceType.DATABASE_SOURCE
+        else KnowledgeBaseAccessGrantRow.query_rule_id
     )
     return (KnowledgeBaseAccessGrantRow.resource_type == resource_type.value) & (
         column == resource_id

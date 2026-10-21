@@ -17,6 +17,7 @@ export interface ChatAttachmentDraft {
   name: string;
   size: number;
   contentType: string;
+  previewUrl?: string;
   status: ChatAttachmentStatus;
   progress: number;
   sessionId?: string;

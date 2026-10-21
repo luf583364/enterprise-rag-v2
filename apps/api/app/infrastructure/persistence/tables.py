@@ -457,6 +457,8 @@ class RoleRow(Base):
     created_by: Mapped[str] = mapped_column(String(64))
     updated_at: Mapped[Any] = mapped_column(DateTime(timezone=True))
     updated_by: Mapped[str] = mapped_column(String(64))
+    archived_at: Mapped[Any | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    deleted_at: Mapped[Any | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
 
 class RoleCapabilityRow(Base):
@@ -717,6 +719,13 @@ class KnowledgeBaseAccessGrantRow(Base):
             "capability",
             name="uq_resource_access_grants_subject_db_capability",
         ),
+        UniqueConstraint(
+            "subject_type",
+            "subject_id",
+            "query_rule_id",
+            "capability",
+            name="uq_resource_access_grants_subject_rule_capability",
+        ),
         CheckConstraint(
             "subject_type IN ('DEPARTMENT', 'ORGANIZATION', 'USER')",
             name="ck_kb_access_grants_subject_type",
@@ -727,12 +736,13 @@ class KnowledgeBaseAccessGrantRow(Base):
             name="ck_kb_access_grants_status",
         ),
         CheckConstraint(
-            "resource_type IN ('KNOWLEDGE_BASE', 'DATABASE_SOURCE')",
+            "resource_type IN ('KNOWLEDGE_BASE', 'DATABASE_SOURCE', 'DATA_QUERY_RULE')",
             name="ck_kb_access_grants_resource_type",
         ),
         CheckConstraint(
-            "(resource_type = 'KNOWLEDGE_BASE' AND knowledge_base_id IS NOT NULL AND database_source_id IS NULL) OR "
-            "(resource_type = 'DATABASE_SOURCE' AND knowledge_base_id IS NULL AND database_source_id IS NOT NULL AND length(trim(database_source_id)) > 0)",
+            "(resource_type = 'KNOWLEDGE_BASE' AND knowledge_base_id IS NOT NULL AND database_source_id IS NULL AND query_rule_id IS NULL) OR "
+            "(resource_type = 'DATABASE_SOURCE' AND knowledge_base_id IS NULL AND database_source_id IS NOT NULL AND length(trim(database_source_id)) > 0 AND query_rule_id IS NULL) OR "
+            "(resource_type = 'DATA_QUERY_RULE' AND knowledge_base_id IS NULL AND database_source_id IS NULL AND query_rule_id IS NOT NULL AND length(trim(query_rule_id)) > 0)",
             name="ck_resource_access_grants_exact_resource",
         ),
         CheckConstraint(
@@ -769,6 +779,7 @@ class KnowledgeBaseAccessGrantRow(Base):
         index=True,
     )
     database_source_id: Mapped[str | None] = mapped_column(String(128), nullable=True, index=True)
+    query_rule_id: Mapped[str | None] = mapped_column(String(128), nullable=True, index=True)
     resource_type: Mapped[str] = mapped_column(
         String(32), default="KNOWLEDGE_BASE", server_default="KNOWLEDGE_BASE"
     )
@@ -802,12 +813,13 @@ class ResourceGrantAuditRow(Base):
             name="ck_resource_grant_audit_subject_type",
         ),
         CheckConstraint(
-            "resource_type IN ('KNOWLEDGE_BASE', 'DATABASE_SOURCE')",
+            "resource_type IN ('KNOWLEDGE_BASE', 'DATABASE_SOURCE', 'DATA_QUERY_RULE')",
             name="ck_resource_grant_audit_resource_type",
         ),
         CheckConstraint(
-            "(resource_type = 'KNOWLEDGE_BASE' AND knowledge_base_id IS NOT NULL AND database_source_id IS NULL) OR "
-            "(resource_type = 'DATABASE_SOURCE' AND knowledge_base_id IS NULL AND database_source_id IS NOT NULL AND length(trim(database_source_id)) > 0)",
+            "(resource_type = 'KNOWLEDGE_BASE' AND knowledge_base_id IS NOT NULL AND database_source_id IS NULL AND query_rule_id IS NULL) OR "
+            "(resource_type = 'DATABASE_SOURCE' AND knowledge_base_id IS NULL AND database_source_id IS NOT NULL AND length(trim(database_source_id)) > 0 AND query_rule_id IS NULL) OR "
+            "(resource_type = 'DATA_QUERY_RULE' AND knowledge_base_id IS NULL AND database_source_id IS NULL AND query_rule_id IS NOT NULL AND length(trim(query_rule_id)) > 0)",
             name="ck_resource_grant_audit_exact_resource",
         ),
         CheckConstraint(
@@ -855,6 +867,7 @@ class ResourceGrantAuditRow(Base):
         index=True,
     )
     database_source_id: Mapped[str | None] = mapped_column(String(128), nullable=True, index=True)
+    query_rule_id: Mapped[str | None] = mapped_column(String(128), nullable=True, index=True)
     capability: Mapped[str] = mapped_column(String(16), default="QUERY")
     action: Mapped[str] = mapped_column(String(64), index=True)
     valid_from: Mapped[Any | None] = mapped_column(DateTime(timezone=True), nullable=True)
@@ -2869,3 +2882,40 @@ _NETWORK_POLICY_DDL.extend(
 )
 for _table, _ddl in _NETWORK_POLICY_DDL:
     event.listen(_table, "after_create", DDL(_ddl).execute_if(dialect="sqlite"))
+
+
+class DataQueryRuleStateRow(Base):
+    __tablename__ = "data_query_rule_states"
+    __table_args__ = (CheckConstraint("revision >= 0", name="ck_data_query_rule_revision"),)
+
+    rule_id: Mapped[str] = mapped_column(String(128), primary_key=True)
+    definition_hash: Mapped[str] = mapped_column(String(64), nullable=False)
+    enabled: Mapped[bool] = mapped_column(Boolean, nullable=False)
+    revision: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    updated_at: Mapped[Any] = mapped_column(DateTime(timezone=True), nullable=False)
+    updated_by: Mapped[str] = mapped_column(String(64), nullable=False)
+
+
+class DataQueryRuleAuditRow(Base):
+    __tablename__ = "data_query_rule_audit"
+
+    audit_id: Mapped[str] = mapped_column(String(80), primary_key=True)
+    rule_id: Mapped[str] = mapped_column(String(128), nullable=False, index=True)
+    actor_id: Mapped[str] = mapped_column(String(64), nullable=False)
+    reason: Mapped[str] = mapped_column(String(256), nullable=False)
+    previous_value_json: Mapped[dict[str, Any]] = mapped_column(JSON, nullable=False)
+    new_value_json: Mapped[dict[str, Any]] = mapped_column(JSON, nullable=False)
+    authorization_revision: Mapped[int] = mapped_column(Integer, nullable=False)
+    created_at: Mapped[Any] = mapped_column(DateTime(timezone=True), nullable=False)
+
+
+for _operation in ("UPDATE", "DELETE"):
+    event.listen(
+        DataQueryRuleAuditRow.__table__,
+        "after_create",
+        DDL(
+            f"CREATE TRIGGER IF NOT EXISTS trg_data_query_rule_audit_{_operation.lower()} "
+            f"BEFORE {_operation} ON data_query_rule_audit "
+            "BEGIN SELECT RAISE(ABORT, 'query rule history is immutable'); END"
+        ).execute_if(dialect="sqlite"),
+    )

@@ -10,6 +10,7 @@ from typing import Annotated, Literal, TypeAlias
 from urllib.parse import urlsplit
 
 from pydantic import Field, field_validator, model_validator
+from app.domain.db.order_range_query import OrderRangeQueryV1
 
 from app.domain.query_routing.hashing import canonical_sha256
 from app.domain.query_routing.query_envelope import ContractId, ContractModel, NonEmptyStr
@@ -243,6 +244,71 @@ class BusinessRecordsPayload(ContractModel):
             if value_columns != columns:
                 raise ValueError("business record is missing a governed column")
             _assert_finite_scalars(record.values.values())
+        return self
+
+
+class OrderRangeRecordsPayloadV1(ContractModel):
+    """Two grains with a sealed parameter proof; no repeated order-header totals."""
+
+    payload_kind: Literal["order_range_records.v1"] = "order_range_records.v1"
+    query: "OrderRangeQueryV1"
+    query_id: Literal["sales_product_order_range_v1"] = "sales_product_order_range_v1"
+    catalog_hash: str = Field(pattern=r"^[0-9a-f]{64}$")
+    headers: BusinessRecordsPayload
+    items: BusinessRecordsPayload
+    missing_fields: tuple[NonEmptyStr, ...] = ()
+
+    @property
+    def records(self):
+        return self.headers.records + self.items.records
+
+    @model_validator(mode="after")
+    def _grains(self):
+        from datetime import date
+        from app.domain.db.order_range_query import (
+            HEADER_FIELDS,
+            ITEM_FIELDS,
+            CONFIRMED_FIELDS,
+            ORDER_RANGE_ROW_LIMIT,
+        )
+
+        requested = set(self.query.requested_fields)
+        expected_headers = tuple(
+            key for key in HEADER_FIELDS if key in requested or key in {"order_id", "order_date"}
+        )
+        expected_items = tuple(
+            key
+            for key in ITEM_FIELDS
+            if key in requested or key in {"item_id", "order_id", "product_name"}
+        )
+        if (
+            self.headers.columns != expected_headers
+            or self.items.columns != expected_items
+            or len(self.items.records) > ORDER_RANGE_ROW_LIMIT
+            or self.headers.missing_fields
+            or self.items.missing_fields
+            or self.missing_fields
+            != tuple(key for key in self.query.requested_fields if key not in CONFIRMED_FIELDS)
+        ):
+            raise ValueError("ORDER_RANGE_FIELD_PROJECTION_MISMATCH")
+        orders = [row.values["order_id"] for row in self.headers.records]
+        item_ids = [row.values["item_id"] for row in self.items.records]
+        if (
+            any(value is None or str(value).strip() == "" for value in orders + item_ids)
+            or len(set(orders)) != len(orders)
+            or len(set(item_ids)) != len(item_ids)
+            or set(orders) != {row.values["order_id"] for row in self.items.records}
+            or len({row.record_id for row in self.records}) != len(self.records)
+        ):
+            raise ValueError("ORDER_RANGE_GRAIN_KEYS_INVALID")
+        for row in self.headers.records:
+            value = date.fromisoformat(str(row.values["order_date"]))
+            if not self.query.period_start <= value < self.query.period_end_exclusive:
+                raise ValueError("ORDER_RANGE_DATE_OUTSIDE_PARAMETERS")
+        if any(
+            row.values["product_name"] != self.query.selector_value for row in self.items.records
+        ):
+            raise ValueError("ORDER_RANGE_PRODUCT_OUTSIDE_PARAMETERS")
         return self
 
 
@@ -559,6 +625,7 @@ class ConversationContextPayload(ContractModel):
 
 ToolPayload = Annotated[
     BusinessRecordsPayload
+    | OrderRangeRecordsPayloadV1
     | AggregateMetricsPayload
     | DocumentExcerptsPayload
     | DocumentCatalogPayloadV1
@@ -574,6 +641,7 @@ ToolPayload = Annotated[
 class PayloadDescriptor(ContractModel):
     payload_kind: Literal[
         "business_records.v1",
+        "order_range_records.v1",
         "aggregate_metrics.v1",
         "document_excerpts.v1",
         "kb_document_full_text.v1",
@@ -1002,7 +1070,7 @@ def _assert_finite_scalars(values: Iterable[ScalarValue]) -> None:
 def _payload_item_count(payload: ToolPayload) -> int:
     if isinstance(payload, KnowledgeRevisionFullTextPayloadV1):
         return sum(len(document.chunks) for document in payload.documents)
-    if isinstance(payload, BusinessRecordsPayload):
+    if isinstance(payload, (BusinessRecordsPayload, OrderRangeRecordsPayloadV1)):
         return len(payload.records)
     if isinstance(payload, AggregateMetricsPayload):
         return len(payload.metrics)

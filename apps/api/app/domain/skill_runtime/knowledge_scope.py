@@ -106,6 +106,19 @@ class GoalKnowledgeScopeV1(KnowledgeSkillScopeV1):
             )
         ):
             raise ValueError("Goal retrieval scope mismatch")
+        if (proof := grant.document_scope_derivation) is not None and goal.document_ids:
+            expected = {
+                (pair.source_id, pair.identity.kb_id, pair.identity.document_id)
+                for pair in proof.pairs
+                if pair.goal_id == goal.goal_id
+            }
+            actual = {
+                (source.source_id, source.kb_id, doc)
+                for source in self.sources
+                for doc in source.document_ids
+            }
+            if actual != expected:
+                raise ValueError("Goal document derivation source pair mismatch")
         return self
 
     def require_current(self, now: datetime) -> None:

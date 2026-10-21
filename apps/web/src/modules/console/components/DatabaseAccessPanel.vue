@@ -223,14 +223,14 @@ function message(caught: unknown) {
 
 <style scoped>
 .access-panel { margin-top: 24px; padding: 24px; background: var(--console-card-bg); border: 1px solid var(--console-border); border-radius: var(--console-card-radius); }
-h2 { margin: 0 0 12px; font-size: 18px; }
+h2 { margin: 0 0 12px; font-size: var(--text-section); }
 p { color: var(--console-text-secondary); line-height: 1.6; }
 fieldset { display: flex; flex-wrap: wrap; align-items: end; gap: 14px; margin: 20px 0; padding: 16px; border: 1px solid var(--console-border); border-radius: 10px; }
-label { display: grid; gap: 7px; font-size: 13px; }
+label { display: grid; gap: 7px; font-size: var(--text-label); }
 input, button { min-height: 36px; max-width: 100%; padding: 7px 10px; border: 1px solid var(--console-border); border-radius: 7px; background: var(--console-card-bg); color: inherit; }
 button { cursor: pointer; } button:disabled { opacity: .5; cursor: default; }
 .reason { flex: 1; min-width: 180px; }
-.table-wrap { overflow: auto; } table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.table-wrap { overflow: auto; } table { width: 100%; border-collapse: collapse; font-size: var(--text-label); }
 th, td { padding: 12px; text-align: left; border-bottom: 1px solid var(--console-border); }
 .error { color: var(--console-danger); }
 </style>

@@ -39,6 +39,9 @@ class FeatureFlags(BaseSettings):
     knowledge_content_topic_match_v1: bool = False
     subject_clarification_v1: bool = False
     goal_fact_partial_delivery_v1: bool = False
+    goal_analysis_quality_v1: bool = False
+    goal_document_synthesis_v1: bool = False
+    kb_document_binary_full_text_v1: bool = False
     # Local STDIO inspection through existing authenticated GET APIs only.
     # Disabling this adapter leaves API/UI/query behavior unchanged.
     mcp_readonly_v1: bool = False
@@ -158,10 +161,25 @@ class FeatureFlags(BaseSettings):
     # enforcement, Evidence verification and the five-layer runtime. Off
     # preserves the existing SQLite/legacy business compatibility paths.
     sales_logistics_analytics_v1: bool = False
+    # Shared typed LF query ingress; the existing five-layer execution stays authoritative.
+    controlled_data_api_v1: bool = False
+    # Existing LF logistics metrics through the shared query/rule boundaries.
+    controlled_logistics_data_v1: bool = False
+    foreign_trade_dashboard_v1: bool = False
+    # BI 与聊天月度解读；只消费本次已验证证据，关闭恢复原期间合计。
+    sales_bi_summary_v1: bool = False
+    analytics_explanation_v1: bool = False
+    analytics_summary_egress_v1: bool = False
+    # Canonical per-rule grants and lifecycle; never bypasses source or field controls.
+    data_query_rule_access_v1: bool = False
+    # 自定义角色归档/恢复/归档内删除；仅角色控制面，不放宽平台管理权限或审计。
+    role_archive_v1: bool = False
     # Phase 1 销售日报、周报、月报与临时报表 V4 写入入口；依赖可信路由、
     # ScopeGrant、RoutePlan、销售分析和 DeliveryView，只读取已授权业务证据；
     # 关闭后恢复固定销售月报 V3 写入与旧报表只读路径。
     governed_standard_reports_v1: bool = False
+    # Versioned sales periods and verified-summary/report interaction.
+    sales_report_interaction_v1: bool = False
     # Phase 3 独立物流日报、周报、月报入口；依赖已批准的精确物流 SourceBinding、
     # 1900 日期策略、只读执行和标准报表五层闭包；只读授权物流聚合字段；关闭后拒绝
     # logistics_standard_v1 报表且不影响销售报表。Owner 口径未批准前必须保持 false。
@@ -251,6 +269,12 @@ class FeatureFlags(BaseSettings):
     automatic_record_source_binding_v1: bool = False
     # Grade-based record queries require order/sales dates and governed source bindings.
     record_range_lookup_v1: bool = False
+    # Approved operational Oracle range query; requires its independent profile binding.
+    governed_order_range_lookup_v1: bool = False
+    # QR-only semantic catalog/compact proposals and stateful reply actions; no new data access.
+    semantic_task_context_v1: bool = False
+    # Recover only the current login's existing pending state; never execute a task.
+    pending_task_recovery_v1: bool = False
     # QR-09 actor/session-bound, expiring and bounded clarification state.
     # Off preserves the existing stateless clarification behavior.
     pending_route_state: bool = False
@@ -265,6 +289,12 @@ class FeatureFlags(BaseSettings):
     # P5 permits the same PlanExecutor to consume verified v3 Goal node scopes.
     # Off rejects that method without changing V1/V2 execution or chat routing.
     multi_goal_execution_v1: bool = False
+    # Existing Goal capability admission and one bounded read-only retrieval recovery.
+    goal_execution_feedback_v1: bool = False
+    # Keep original scope/budget while retrying transient retrieval serially.
+    goal_execution_adaptive_recovery_v1: bool = False
+    # Bind supported typed Goal outputs to governed knowledge inputs.
+    goal_result_binding_v1: bool = False
     # V3 instance-bound order lookup through the reviewed runtime QueryCatalog.
     multi_goal_order_lookup_v1: bool = False
     # Delivery reports reference verified dependency sections; no source access.
@@ -281,7 +311,8 @@ class FeatureFlags(BaseSettings):
     # Requires reviewed topics for subject filtering; off removes this tool.
     kb_document_catalog_goal_v1: bool = False
     # Exact active KB revision bytes for complete TXT/Markdown Goal summaries;
-    # off removes the tool. Evidence still requires reviewed business dates.
+    # Also derives exact request-only documents from verified KB QUERY authority;
+    # off removes derivation and the tool. Evidence still requires reviewed dates.
     kb_document_full_text_goal_v1: bool = False
     # AN-05 publishes a framework-neutral AnalysisDirective from governed
     # RoutePlan semantics. It never reads Evidence or changes Legacy delivery;
@@ -517,6 +548,7 @@ class FeatureFlags(BaseSettings):
             self.skill_fixed_e0_chat_primary_v1
             or self.chat_attachment_full_text_analysis_v1
             or self.chat_attachment_targeted_retrieval_v1
+            or self.sales_logistics_analytics_v1
         ):
             raise ValueError("FF_V2_EXECUTION_PROGRESS_SSE_V1 requires a governed chat primary")
         if self.multi_goal_route_entry_v1:
@@ -553,6 +585,32 @@ class FeatureFlags(BaseSettings):
             raise ValueError(
                 "FF_V2_MULTI_GOAL_EXECUTION_V1 requires multi_goal_route_entry_v1 "
                 "and goal_execution_resolution_v1"
+            )
+        if self.goal_execution_feedback_v1 and not self.multi_goal_execution_v1:
+            raise ValueError("FF_V2_GOAL_EXECUTION_FEEDBACK_V1 requires multi_goal_execution_v1")
+        if self.goal_execution_adaptive_recovery_v1 and not self.goal_execution_feedback_v1:
+            raise ValueError(
+                "FF_V2_GOAL_EXECUTION_ADAPTIVE_RECOVERY_V1 requires goal_execution_feedback_v1"
+            )
+        if self.goal_result_binding_v1 and not (
+            self.goal_execution_feedback_v1 and self.kb_document_catalog_goal_v1
+        ):
+            raise ValueError(
+                "FF_V2_GOAL_RESULT_BINDING_V1 requires goal_execution_feedback_v1 and kb_document_catalog_goal_v1"
+            )
+        if self.goal_analysis_quality_v1 and not self.knowledge_semantic_analysis_v1:
+            raise ValueError(
+                "FF_V2_GOAL_ANALYSIS_QUALITY_V1 requires knowledge_semantic_analysis_v1"
+            )
+        if self.goal_document_synthesis_v1 and not (
+            self.goal_analysis_quality_v1 and self.kb_document_full_text_goal_v1
+        ):
+            raise ValueError(
+                "FF_V2_GOAL_DOCUMENT_SYNTHESIS_V1 requires goal_analysis_quality_v1 and kb_document_full_text_goal_v1"
+            )
+        if self.kb_document_binary_full_text_v1 and not self.kb_document_full_text_goal_v1:
+            raise ValueError(
+                "FF_V2_KB_DOCUMENT_BINARY_FULL_TEXT_V1 requires kb_document_full_text_goal_v1"
             )
         if self.goal_fact_partial_delivery_v1 and not self.subject_clarification_v1:
             raise ValueError(
@@ -591,6 +649,14 @@ class FeatureFlags(BaseSettings):
                 "FF_V2_MULTI_GOAL_ORDER_LOOKUP_V1 requires multi_goal_execution_v1 "
                 "and governed_record_lookup_v1"
             )
+        if self.governed_order_range_lookup_v1 and not (
+            self.multi_goal_order_lookup_v1
+            and self.record_range_lookup_v1
+            and self.enterprise_resource_authorization_v1
+        ):
+            raise ValueError(
+                "FF_V2_GOVERNED_ORDER_RANGE_LOOKUP_V1 requires order lookup, range slots and enterprise authorization"
+            )
         if self.kb_document_topics_v1 and not self.knowledge_base_release_pipeline:
             raise ValueError("FF_V2_KB_DOCUMENT_TOPICS_V1 requires knowledge_base_release_pipeline")
         if self.kb_document_catalog_goal_v1 and not (
@@ -627,6 +693,14 @@ class FeatureFlags(BaseSettings):
                 raise ValueError(
                     "FF_V2_GOVERNED_STANDARD_REPORTS_V1=true requires " + ",".join(missing)
                 )
+        if self.sales_report_interaction_v1 and not (
+            self.governed_standard_reports_v1
+            and self.execution_progress_sse_v1
+            and self.delivery_view_sse_v1
+        ):
+            raise ValueError(
+                "FF_V2_SALES_REPORT_INTERACTION_V1 requires governed_standard_reports_v1, execution_progress_sse_v1 and delivery_view_sse_v1"
+            )
         if self.governed_report_schedules_v1 and not self.governed_standard_reports_v1:
             raise ValueError(
                 "FF_V2_GOVERNED_REPORT_SCHEDULES_V1=true requires "
@@ -639,6 +713,37 @@ class FeatureFlags(BaseSettings):
                 "FF_V2_GOVERNED_LOGISTICS_REPORTS_V1=true requires "
                 "FF_V2_GOVERNED_STANDARD_REPORTS_V1=true and "
                 "FF_V2_SALES_LOGISTICS_ANALYTICS_V1=true"
+            )
+        if self.data_query_rule_access_v1 and not self.enterprise_resource_authorization_v1:
+            raise ValueError(
+                "FF_V2_DATA_QUERY_RULE_ACCESS_V1 requires enterprise resource authorization"
+            )
+        if self.controlled_data_api_v1 and not (
+            self.data_query_rule_access_v1
+            and self.sales_logistics_analytics_v1
+            and self.query_envelope_v1
+            and self.route_plan_v1
+            and self.authorized_scope_grant
+            and self.analysis_directive_v1
+            and self.delivery_view_model_v1
+            and self.resource_authorization_runtime_mode == "enforce"
+        ):
+            raise ValueError(
+                "FF_V2_CONTROLLED_DATA_API_V1 requires rule access, LF analytics, QueryEnvelope, RoutePlan, ScopeGrant, Analysis, Delivery and enforce authorization"
+            )
+        if self.controlled_logistics_data_v1 and not self.controlled_data_api_v1:
+            raise ValueError("FF_V2_CONTROLLED_LOGISTICS_DATA_V1 requires controlled data API")
+        if self.sales_bi_summary_v1 and not self.controlled_data_api_v1:
+            raise ValueError("FF_V2_SALES_BI_SUMMARY_V1 requires controlled data API")
+        if self.analytics_explanation_v1 and not (
+            self.sales_bi_summary_v1 and self.network_modes_v1 and self.model_access_v1
+        ):
+            raise ValueError(
+                "FF_V2_ANALYTICS_EXPLANATION_V1 requires monthly summary and network modes with published model access"
+            )
+        if self.analytics_summary_egress_v1 and not self.analytics_explanation_v1:
+            raise ValueError(
+                "FF_V2_ANALYTICS_SUMMARY_EGRESS_V1 requires verified analytics explanation"
             )
         return self
 
@@ -654,6 +759,7 @@ class Settings(BaseSettings):
     api_key: str = "change_me"
     # Local MCP upload source boundary; relative paths resolve from the repository.
     mcp_upload_root: Path = _REPO_ROOT / "data" / "raw_documents"
+    foreign_trade_data_root: Path | None = None
     admin_role: str = "admin"
     auth_cookie_name: str = "v2_session"
     auth_cookie_secure: bool = False

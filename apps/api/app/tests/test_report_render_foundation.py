@@ -9,6 +9,19 @@ from app.domain.reporting.snapshot import report_governance_snapshot, snapshot_c
 from app.tests._report_export_fixtures import sample_snapshot
 
 
+def test_parallel_chart_requests_preserve_each_frozen_series():
+    from concurrent.futures import ThreadPoolExecutor
+    from app.infrastructure.reporting.chart_renderer import ChartRenderer
+
+    specs = ReportRenderService().build(sample_snapshot()).charts[:2]
+    assert specs
+    renderer = ChartRenderer()
+    expected = [renderer.render_svg(spec) for spec in specs]
+    with ThreadPoolExecutor(max_workers=2) as workers:
+        rendered = list(workers.map(renderer.render_svg, [*specs, *specs]))
+    assert rendered == [*expected, *expected]
+
+
 def test_same_snapshot_builds_identical_render_model_without_mutation(monkeypatch):
     snapshot = sample_snapshot()
     original = snapshot.model_dump(mode="json")
@@ -24,7 +37,7 @@ def test_same_snapshot_builds_identical_render_model_without_mutation(monkeypatc
     assert first.model_dump(mode="json") == second.model_dump(mode="json")
     assert snapshot.model_dump(mode="json") == original
     assert first.report.snapshot_content_hash == snapshot.content_hash
-    assert first.template_version == "2.6.1"
+    assert first.template_version == "2.7.0"
     assert first.kpis[0].raw_decimal_string == "33775.89"
     assert first.detail.available is False
     assert not hasattr(builder, "_sql_executor")

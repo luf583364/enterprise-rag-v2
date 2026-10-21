@@ -8,6 +8,7 @@ import ChatContainer from "@/components/ChatContainer.vue";
 import SessionRail from "@/components/SessionRail.vue";
 import ChatEvidencePanel from "@/components/chat-home/ChatEvidencePanel.vue";
 import DialogueComposer from "@/components/dialogue/DialogueComposer.vue";
+import PendingTaskNotice from "@/components/dialogue/PendingTaskNotice.vue";
 import SessionAttachmentDrawer from "@/components/dialogue/SessionAttachmentDrawer.vue";
 import brandSealUrl from "@/assets/dhe-brand-seal-sidebar.png";
 import { networkGrantsApi } from "@/api/networkGrants";
@@ -52,6 +53,8 @@ const draft = computed({
   get: () => dialogue.draft,
   set: (value: string) => { dialogue.draft = value; },
 });
+const composerRef = ref<InstanceType<typeof DialogueComposer> | null>(null);
+const composerRegion = ref<HTMLElement | null>(null);
 const skills = ref<ChatSkillShortcutV1[]>([]);
 const skillsLoading = ref(false);
 const skillsError = ref("");
@@ -127,6 +130,24 @@ const workspaceRail = useResizableRail({
 
 const dialogueSessions = computed(() => sessions.sessionsByType("dialogue"));
 const hasMessages = computed(() => dialogue.messages.length > 0);
+watch([hasMessages, () => sessions.activeDialogueSessionId], async ([has, session], [had, previousSession], onCleanup) => {
+  if (!has || had || session !== previousSession || !dialogue.inputLocked ||
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  const card = composerRegion.value?.querySelector<HTMLElement>(".composer-card");
+  if (!card) return;
+  const before = card.getBoundingClientRect();
+  let cancelled = false;
+  onCleanup(() => { cancelled = true; });
+  await nextTick();
+  if (cancelled || !card.isConnected) return;
+  const after = card.getBoundingClientRect();
+  // Keep the same input alive and animate only its displacement, never the text scale.
+  const motion = card.animate([
+    { transform: `translateY(${before.top - after.top}px)`, width: `${before.width}px` },
+    { transform: "translateY(0)", width: `${after.width}px` },
+  ], { duration: 320, easing: "cubic-bezier(0.22, 1, 0.36, 1)" });
+  onCleanup(() => motion.cancel());
+});
 const attachmentUploadBusy = computed(
   () =>
     attachmentPreparationBusy.value ||
@@ -384,7 +405,7 @@ async function submitWithAttachments(payload: DialogueSubmitPayload): Promise<vo
       : "附件分析授权未完成，请重试";
     return;
   }
-  clearComposerAttachments();
+  composerAttachments.value = [];
   const active = sessions.activeSessionFor("dialogue");
   const bound = Boolean(dialogue.networkBinding);
   const firstTurn = !hasMessages.value;
@@ -407,6 +428,7 @@ async function submitWithAttachments(payload: DialogueSubmitPayload): Promise<vo
     selectedHistoricalAnalysisRef.value = null;
     sessionStorage.removeItem("report-analysis-selection-v1");
   }
+  if (accepted || !isCurrent()) submittedAttachments.forEach(item => { if (item.previewUrl) URL.revokeObjectURL(item.previewUrl); });
 }
 
 function readHistoricalAnalysisSelection(): RequestedAnalysisOutputRefV2 | null {
@@ -447,7 +469,7 @@ function requestGeneratedTitle(
 ): void {
   if (
     !firstTurn ||
-    !(currentTitle === "普通对话" || currentTitle.startsWith("智能对话 "))
+    !(currentTitle === "" || currentTitle === "普通对话" || currentTitle.startsWith("智能对话 "))
   ) {
     return;
   }
@@ -615,6 +637,8 @@ async function removeSessionAttachment(item: ChatAttachmentItem): Promise<void> 
     sessionAttachments.value = sessionAttachments.value.filter(
       (attachment) => attachment.attachment_ref !== item.attachment_ref,
     );
+    composerAttachments.value.filter(attachment => attachment.attachmentRef === item.attachment_ref)
+      .forEach(attachment => { if (attachment.previewUrl) URL.revokeObjectURL(attachment.previewUrl); });
     composerAttachments.value = composerAttachments.value.filter(
       (attachment) => attachment.attachmentRef !== item.attachment_ref,
     );
@@ -716,6 +740,7 @@ async function uploadAttachment(
 
 function removeComposerAttachment(attachmentId: string): void {
   const attachment = composerAttachments.value.find((item) => item.id === attachmentId);
+  if (attachment?.previewUrl) URL.revokeObjectURL(attachment.previewUrl);
   attachmentControllers.get(attachmentId)?.abort();
   attachmentControllers.delete(attachmentId);
   if (attachment?.jobId && attachment.sessionId && !attachment.attachmentRef) {
@@ -932,6 +957,7 @@ function waitForAttachmentPoll(signal: AbortSignal): Promise<void> {
 function clearComposerAttachments(): void {
   attachmentControllers.forEach((controller) => controller.abort());
   attachmentControllers.clear();
+  composerAttachments.value.forEach(item => { if (item.previewUrl) URL.revokeObjectURL(item.previewUrl); });
   composerAttachments.value = [];
 }
 
@@ -945,6 +971,7 @@ function createAttachmentDraft(
     name: file.name,
     size: file.size,
     contentType: file.type || "application/octet-stream",
+    previewUrl: ["image/png", "image/jpeg"].includes(file.type) && status !== "error" ? URL.createObjectURL(file) : undefined,
     status,
     progress: status === "uploading" ? 0 : 100,
     error,
@@ -995,6 +1022,9 @@ onMounted(async () => {
   if (!viewActive) return;
   consumeHomeQuestion();
 });
+async function resumePendingTask(): Promise<void> {
+  if (await dialogue.recoverPendingTask()) composerRef.value?.focus();
+}
 </script>
 
 <template>
@@ -1066,12 +1096,19 @@ onMounted(async () => {
         </div>
         <button type="button" @click="dialogue.clearSubmissionError">知道了</button>
       </div>
-      <template v-if="hasMessages">
+      <PendingTaskNotice :task="dialogue.pendingTaskReady ? null : dialogue.pendingTask" :error="dialogue.pendingTaskError"
+        :busy="dialogue.pendingTaskBusy" :ready="dialogue.pendingTaskReady" :disabled="dialogue.inputLocked"
+        @resume="resumePendingTask" @refresh="dialogue.loadPendingTask()" @focus="composerRef?.focus()" />
         <Transition name="session-workspace" mode="out-in">
           <ChatContainer
+            v-if="hasMessages"
             :key="sessions.activeDialogueSessionId"
             :messages="dialogue.messages"
+            :session-id="sessions.activeDialogueSessionId"
+            :attachments="sessionAttachments"
             :subject-choice="dialogue.subjectChoice"
+            :pending-clarification="dialogue.pendingClarification"
+            :can-focus-composer="!historySyncBlocked && !dialogue.networkBlocked && !attachmentPreparationBusy"
             :submitting="dialogue.runningSessionIds.includes(dialogue.sessionId)"
             show-conversation-navigator
             @business-prompt="submit"
@@ -1080,53 +1117,22 @@ onMounted(async () => {
             @preview-citation-source="previewCitationSource"
             @open-processing="openProcessing"
             @subject-choice="dialogue.chooseSubject($event.pendingId, $event.optionId)"
+            @focus-composer="composerRef?.focus()"
           />
         </Transition>
-        <DialogueComposer
-          v-model="draft"
-          :disabled="attachmentPreparationBusy || dialogue.networkBlocked"
-          :network-visible="networkVisible"
-          :answer-method="dialogue.networkBinding?.answer_method"
-          :answer-methods="dialogue.networkAvailability?.methods ?? []"
-          :answer-model-id="dialogue.networkBinding?.answer_model_entry_id"
-          :answer-models="answerModelOptions"
-          :network-busy="dialogue.inputLocked || dialogue.networkChanging || dialogue.networkState === 'loading' || attachmentPreparationBusy"
-          :network-error="composerNetworkError"
-          :busy="dialogue.inputLocked"
-          queue-enabled
-          :queued-messages="dialogue.queuedMessages"
-          @queue-message="dialogue.queueMessage"
-          @edit-queued-message="dialogue.editQueuedMessage"
-          @update-queued-message="dialogue.updateQueuedMessage"
-          @save-queued-message="dialogue.saveQueuedMessage"
-          @delete-queued-message="dialogue.deleteQueuedMessage"
-          @resume-queued-messages="dialogue.resumeQueuedMessages"
-          :attachments="composerAttachments"
-          :placeholder="dialogueGuide.placeholder"
-          :hint="composerHint"
-          skills-enabled
-          :skills="skills"
-          :skills-loading="skillsLoading"
-          :skills-error="skillsError"
-          @load-skills="loadSkills"
-          @answer-method="changeAnswerMethod"
-          @answer-model="changeAnswerModel"
-          @refresh-network="dialogue.loadNetworkAvailability"
-          @files-selected="handleFilesSelected"
-          @remove-attachment="removeComposerAttachment"
-          @retry-attachment="retryComposerAttachment"
-          @send-message="submitWithAttachments"
-        />
-      </template>
-      <section v-else class="agentos-empty">
-        <div class="empty-card">
+      <section ref="composerRegion" class="composer-region" :class="{ 'agentos-empty': !hasMessages }">
+        <div v-if="!hasMessages" class="empty-card">
           <img class="welcome-logo" :src="brandSealUrl" alt="DHE 企业智能助手" width="56" height="56" />
           <h1>今天想解决什么问题？</h1>
           <p v-if="!canUseKnowledge && !canUseAnalytics" class="subtitle" role="status">{{ dialogueGuide.subtitle }}</p>
         </div>
         <DialogueComposer
+          :session-id="sessions.activeDialogueSessionId"
+          :identity-revision="auth.identityRevision"
+          ref="composerRef"
+          :class="{ 'empty-dialogue-composer': !hasMessages }"
+          :can-configure-models="auth.hasCapability('model_access.read')"
           v-model="draft"
-          class="empty-dialogue-composer"
           :disabled="attachmentPreparationBusy || dialogue.networkBlocked"
           :network-visible="networkVisible"
           :answer-method="dialogue.networkBinding?.answer_method"
@@ -1136,6 +1142,10 @@ onMounted(async () => {
           :network-busy="dialogue.inputLocked || dialogue.networkChanging || dialogue.networkState === 'loading' || attachmentPreparationBusy"
           :network-error="composerNetworkError"
           :busy="dialogue.inputLocked"
+          :can-stop="dialogue.runningSessionIds.includes(dialogue.sessionId)"
+          :continuing-task="dialogue.pendingTaskReady"
+          @stop="dialogue.abortStream()"
+          @cancel-task="dialogue.cancelPendingTask()"
           queue-enabled
           :queued-messages="dialogue.queuedMessages"
           @queue-message="dialogue.queueMessage"
@@ -1145,7 +1155,7 @@ onMounted(async () => {
           @delete-queued-message="dialogue.deleteQueuedMessage"
           @resume-queued-messages="dialogue.resumeQueuedMessages"
           :attachments="composerAttachments"
-          placeholder="输入问题，或上传文件…"
+          :placeholder="hasMessages ? dialogueGuide.placeholder : '输入问题，或上传文件…'"
           :hint="composerHint"
           skills-enabled
           :skills="skills"
@@ -1214,6 +1224,8 @@ onMounted(async () => {
 
 <style scoped>
 .dialogue-page {
+  --chat-content-width: 1080px;
+  --chat-start-width: var(--chat-content-width);
   position: relative;
   display: grid;
   grid-template-columns: var(--workspace-sidebar-w, 300px) minmax(0, 1fr);
@@ -1261,11 +1273,7 @@ onMounted(async () => {
   min-height: 0;
   display: flex;
   flex-direction: column;
-  background: var(--c-bg);
-}
-
-.dialogue-main.is-welcome {
-  background: var(--c-surface);
+  background: transparent;
 }
 
 .history-sync-notice {
@@ -1288,13 +1296,13 @@ onMounted(async () => {
 }
 
 .history-sync-notice strong {
-  font-size: 13px;
+  font-size: var(--text-label);
 }
 
 .history-sync-notice p {
   margin-top: 3px;
   color: #8a6a38;
-  font-size: 12px;
+  font-size: var(--text-caption);
 }
 
 .history-sync-notice button {
@@ -1305,8 +1313,8 @@ onMounted(async () => {
   color: #765021;
   padding: 7px 10px;
   font: inherit;
-  font-size: 12px;
-  font-weight: 700;
+  font-size: var(--text-caption);
+  font-weight: var(--weight-semibold);
 }
 
 .history-sync-notice button:hover {
@@ -1321,6 +1329,11 @@ onMounted(async () => {
 .session-workspace-enter-from,
 .session-workspace-leave-to {
   opacity: 0;
+}
+
+.composer-region {
+  flex: none;
+  min-width: 0;
 }
 
 .agentos-empty {
@@ -1405,7 +1418,7 @@ h1 {
 }
 
 .evidence-drawer-header h2 { margin: 0; font-size: 17px; color: var(--c-text); }
-.evidence-drawer-header p { margin: 4px 0 0; font-size: 12px; color: var(--c-text-muted); }
+.evidence-drawer-header p { margin: 4px 0 0; font-size: var(--text-caption); color: var(--c-text-muted); }
 .evidence-drawer-body { flex: 1; min-height: 0; padding: var(--drawer-content-padding); overflow: hidden; }
 .evidence-drawer-body :deep(.evidence-panel) { overscroll-behavior: contain; scrollbar-gutter: stable; }
 

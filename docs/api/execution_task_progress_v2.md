@@ -2,6 +2,8 @@
 
 状态：2026-09-08 已实现并通过定向检查。适用于现有知识问答 fixed-E0、附件全文分析和附件定向检索入口。此合同只传输进度事实，不增加动态规划、数据权限或证据。原 `TaskProgressViewV1` 保持不变。
 
+2026-10-16 接线修复：现有 Goal 执行／交付分支同样接入此观察器。Execution 与后续 Evidence／Analysis／Delivery 操作共用同一个请求局部观察器，保留 run、节点、revision 与递增 sequence；跨线程阶段通过事件循环安全唤醒。既有开关和客户端协商条件不变，没有新增字段、事件版本或规划链。路由完成前的等待不能伪装成工具执行进度。
+
 ## 协商与事件顺序
 
 聊天请求新增可选字段 `execution_progress_version`，唯一支持值为 `execution-task-progress.v2`，默认省略/null。只有客户端声明该版本且 `FF_V2_EXECUTION_PROGRESS_SSE_V1=true` 时，上述入口才发送 `task_progress`。未协商或开关关闭时保留原事件；新前端也能消费没有进度事件的旧服务端。
@@ -44,6 +46,8 @@
 ## 配置与验证
 
 `FF_V2_EXECUTION_PROGRESS_SSE_V1` 类型和示例默认 false；本地 `.env`/YAML=true。依赖知识 fixed-E0、附件全文、附件定向检索任一受控原生聊天入口及其原有依赖。关闭后重启 API，恢复原聊天事件；不改变执行、授权或引用。宏观 LangGraph 开关独立，进度也支持 Current Runtime。
+
+Goal 分支在已有 Goal 路由与执行功能可用时复用同一开关。完成、失败或拒绝时只封闭一次进度；整体 `insufficient` 对应 `refused` 进度。此开关只回退进度事件，不回退单主体正文的展示选择或 SSE 文本分段大小。消息正文仅在原核验边界之后发送；Markdown 分段仍使用 `answer_delta.content`，当前默认每帧至多 64 个字符，客户端按原顺序拼接，不改变原文或引用。表格在流式期间仅展示已收齐的行；完成时保留最后一行。界面耗时用整数秒展示，原始 `latency_ms` 不变。
 
 后端用例覆盖版本/协商、开关、真实执行器、请求隔离、合并、终态和异常；前端覆盖解析、消息生命周期、阶段显示及单页合成浏览器检查。仅做定向检查，具体结果和限制见 [执行记录](../reports/2026-09-08-task-6-execution-baseline.md)。
 

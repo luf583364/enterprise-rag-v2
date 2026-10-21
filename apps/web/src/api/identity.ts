@@ -82,7 +82,7 @@ export const identityApi = {
       body: JSON.stringify({ username, password }),
     }),
   me: () => request<IdentityUser>("/api/auth/me"),
-  accessContext: () => request<AccessContext>("/api/auth/me/access-context"),
+  accessContext: (signal?: AbortSignal) => request<AccessContext>("/api/auth/me/access-context", { signal }),
   updateOwnProfile: (payload: UpdateOwnProfileInput) =>
     request<IdentityUser>("/api/auth/me", {
       method: "PATCH",

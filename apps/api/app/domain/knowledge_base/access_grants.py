@@ -22,6 +22,7 @@ class GrantCapability(str, Enum):
 class ResourceType(str, Enum):
     KNOWLEDGE_BASE = "KNOWLEDGE_BASE"
     DATABASE_SOURCE = "DATABASE_SOURCE"
+    DATA_QUERY_RULE = "DATA_QUERY_RULE"
 
 
 class GrantStatus(str, Enum):
@@ -50,6 +51,7 @@ class KnowledgeBaseAccessGrant:
     revoked_at: datetime | None = None
     revoked_by: str | None = None
     database_source_id: str | None = None
+    query_rule_id: str | None = None
 
     @property
     def resource_id(self) -> str:
@@ -57,6 +59,8 @@ class KnowledgeBaseAccessGrant:
             self.knowledge_base_id
             if self.resource_type is ResourceType.KNOWLEDGE_BASE
             else self.database_source_id
+            if self.resource_type is ResourceType.DATABASE_SOURCE
+            else self.query_rule_id
         )
         if not value:
             raise ValueError("resource_id_required")

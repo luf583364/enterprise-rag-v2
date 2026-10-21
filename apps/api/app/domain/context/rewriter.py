@@ -27,6 +27,7 @@ completes the omitted subject/qualifiers from history.
 from __future__ import annotations
 
 import json
+import re
 import logging
 from typing import Literal, Protocol, runtime_checkable
 
@@ -44,9 +45,11 @@ from app.domain.generation.generator import Generator
 from app.domain.network_policy.errors import EgressPolicyDenied
 from app.domain.query_routing.intent_taxonomy import (
     DIRECT_GOAL_BY_INTENT_FAMILY,
+    DOCUMENT_ANSWER_PURPOSE_RULES,
     GOAL_BY_INTENT_SUBTYPE,
     IntentFamily,
     IntentSubtype,
+    QUERY_SOURCE_BOUNDARY_RULES,
 )
 from app.domain.retrieval.evidence import EvidencePack
 from app.schemas.chat import ChatTurn
@@ -105,6 +108,10 @@ _QUERY_PLAN_SYSTEM = (
     "conversation_action=correct_previous_answer。后两者 action=rewrite，effective_query 必须是"
     "历史中上一条完整用户问题，不能改写或补造事实。依赖历史但可消解时 action=rewrite，"
     "effective_query 补齐主体；无法消解时 action=clarify；只有明确询问会话历史时才 memory_read。\n"
+    "continue_topic 改写只插入历史中可确定的消歧内容，不删除、不改写本轮原句的其余文字，"
+    "保持操作、数量、单位、条件、否定及原文字序；句中指代也必须逐字保留，只在其后插入括注说明所指。"
+    "例如把‘把刚才的解释压缩成两句话，保留示例。’补全为"
+    "‘把刚才的解释（堆和栈的区别）压缩成两句话，保留示例。’，不能删除‘刚才的’或改写本轮操作。\n"
     "rewrite 必须有非空 effective_query；memory_read 必须 scope=full、router_required=false、"
     "execution_mode=conversation_history，并提供 memory_target；clarify 必须 router_required=false、"
     "execution_mode=clarification。confidence 取 0 到 1。\n"
@@ -242,7 +249,7 @@ _UNDERSTANDING_SYSTEM_V2 = (
     "goal_type 只能从注册语义 Goal 选择：{registered_semantic_goals}。"
     "每个 goal_candidates 元素必须含且只允许 candidate_id、ordinal、goal_type、objective、standalone_query、"
     "entity_mentions、time_expression、slot_candidates、depends_on_candidate_ids、confidence、"
-    "requirement_span、subject_mentions、per_goal_constraints、output_intent。"
+    "requirement_span、subject_mentions、per_goal_constraints、output_intent、document_answer_purpose。"
     "每个 unmapped_requirements 元素只允许 candidate_id、ordinal、requirement_span、safe_reason_code、"
     "depends_on_candidate_ids；理解明确但未注册/无能力、取消、语义不确定的需求仍要保留，"
     "不得伪装成 knowledge.question_answer，不得静默删除。"
@@ -305,7 +312,7 @@ _UNDERSTANDING_SYSTEM_V2 = (
     '"entity_mentions":[],"time_expression":null,"slot_candidates":[],"depends_on_candidate_ids":[], '
     '"confidence":0.95,"requirement_span":{"start":0,"end":3},'
     '"subject_mentions":[{"subject_id":"s1","label":"制度","needs_identity_confirmation":false}],'
-    '"per_goal_constraints":[],"output_intent":"answer"}],"unmapped_requirements":[], '
+    '"per_goal_constraints":[],"output_intent":"answer","document_answer_purpose":null}],"unmapped_requirements":[], '
     '"shared_constraints":[],"entity_mentions":[],"time_expression":null,"desired_output":"answer",'
     '"deliverable_spec":{"response_mode":"answer_only","inline_components":["citations"],'
     '"report_mode":"none","report_type":null,"report_detail":"summary","export_formats":[]},'
@@ -330,7 +337,11 @@ def build_understanding_prompt(
     attachment_context: bool = False,
     record_range_lookup_v1: bool = False,
 ) -> str:
-    system = _UNDERSTANDING_SYSTEM_V2 if contract_version == "v2" else _UNDERSTANDING_SYSTEM
+    system = QUERY_SOURCE_BOUNDARY_RULES + (
+        _UNDERSTANDING_SYSTEM_V2 if contract_version == "v2" else _UNDERSTANDING_SYSTEM
+    )
+    if contract_version == "v2":
+        system = DOCUMENT_ANSWER_PURPOSE_RULES + system
     if contract_version == "v2" and record_range_lookup_v1:
         system = _RECORD_RANGE_UNDERSTANDING_RULES + system
     goals = _REGISTERED_SEMANTIC_GOALS
@@ -401,7 +412,7 @@ def build_understanding_prompt(
     return prompt
 
 
-def _build_prompt(system: str, query: str, history: list[ChatTurn]) -> str:
+def _history_text(history: list[ChatTurn]) -> str:
     lines: list[str] = []
     total = 0
     for turn in history:
@@ -417,7 +428,12 @@ def _build_prompt(system: str, query: str, history: list[ChatTurn]) -> str:
             # dependency. The existing caller handles this bounded failure.
             raise ValueError("QUERY_HISTORY_BUDGET_EXCEEDED")
         lines.append(line)
-    return system.replace("{history}", "\n".join(lines)).replace("{query}", query)
+    return "\n".join(lines)
+
+
+def _build_prompt(system: str, query: str, history: list[ChatTurn]) -> str:
+    values = {"history": _history_text(history), "query": query}
+    return re.sub(r"\{(history|query)\}", lambda match: values[match.group(1)], system)
 
 
 def parse_rewrite(raw: str, *, original: str) -> str | None:
@@ -664,7 +680,68 @@ class LlmSemanticUnderstander:
         memory: list[ChatTurn],
         *,
         attachment_context: bool = False,
+        semantic_goals: tuple[str, ...] | None = None,
     ) -> str:
+        if semantic_goals is not None:
+            from app.domain.query_routing.semantic_task_context import (
+                adapt_task_candidate,
+                task_prompt,
+                SemanticTaskCandidateV1,
+            )
+            from app.domain.agent_run.understanding import MultiGoalUnderstandingError
+            from app.domain.observability.sink import observe_stage
+            from pydantic import ValidationError
+
+            history = _history_text(memory)
+            prompt = task_prompt(query, history, semantic_goals)
+            for attempt in range(2):
+                raw = str(self._generator.generate(prompt, EvidencePack(query=query, items=[])))
+                with observe_stage(
+                    "routing.semantic_candidate_validation",
+                    response_chars=len(raw),
+                    attempt=attempt + 1,
+                ) as diagnosis:
+                    try:
+                        return adapt_task_candidate(raw, query, semantic_goals).model_dump_json()
+                    except (ValueError, ValidationError) as exc:
+                        if (
+                            isinstance(exc, MultiGoalUnderstandingError)
+                            and exc.code == "SEMANTIC_UNCERTAIN"
+                        ):
+                            raise
+                        issues = []
+                        if isinstance(exc, ValidationError):
+                            for error in exc.errors(include_input=False, include_context=True)[:8]:
+                                issue = {"loc": list(error["loc"]), "type": error["type"]}
+                                if error["type"] == "literal_error":
+                                    issue["expected"] = error["ctx"]["expected"]
+                                issues.append(issue)
+                        else:
+                            issues = [{"type": type(exc).__name__}]
+                            if isinstance(exc, MultiGoalUnderstandingError):
+                                issues[0]["reason"] = exc.code
+                        diagnosis["reason_code"] = "SEMANTIC_TASK_CANDIDATE_INVALID"
+                        diagnosis["schema_issues"] = "|".join(
+                            str(
+                                (issue.get("loc") or ["candidate"])[0]
+                                if (issue.get("loc") or [None])[0]
+                                in SemanticTaskCandidateV1.model_fields
+                                else "candidate"
+                            )
+                            + ":"
+                            + issue["type"]
+                            for issue in issues
+                        )
+                        if attempt:
+                            raise MultiGoalUnderstandingError(
+                                "SEMANTIC_TASK_CANDIDATE_INVALID"
+                            ) from exc
+                        prompt += (
+                            "\n上次候选未通过校验："
+                            + json.dumps(issues, ensure_ascii=False)
+                            + "。对照原文与schema重新输出完整候选；不得改变需求或添加权限。"
+                        )
+            raise AssertionError("bounded semantic repair exhausted")
         evidence = EvidencePack(query=query, items=[])
         prompt = build_understanding_prompt(
             query,
@@ -732,3 +809,31 @@ class LlmSemanticUnderstander:
                         )
                     )
         return raw
+
+    def interpret_reply(
+        self,
+        query: str,
+        *,
+        goal_types: tuple[str, ...],
+        missing: tuple[str, ...],
+        target_ordinal: int,
+    ):
+        from app.domain.query_routing.semantic_task_context import (
+            PendingReplyDecisionV1,
+            reply_prompt,
+        )
+
+        raw = self._generator.generate(
+            reply_prompt(query, goal_types, missing, target_ordinal),
+            EvidencePack(query=query, items=[]),
+        )
+        decision = PendingReplyDecisionV1.model_validate_json(str(raw))
+        decision.verified_text(query, expected_ordinal=target_ordinal)
+        if decision.confidence < 0.6:
+            return PendingReplyDecisionV1(
+                schema_version="pending-reply-decision.v1",
+                action="uncertain",
+                target_ordinal=None,
+                confidence=decision.confidence,
+            )
+        return decision

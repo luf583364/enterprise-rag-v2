@@ -40,7 +40,7 @@ from app.domain.agent_run.versioned_refs import RuntimeLineageRefV1, VersionedAr
 from app.domain.analytics.dimension_registry import governed_dimension_by_id
 from app.domain.analytics.metric_registry import (
     P0_TIME_ROLE_DEFINITIONS_V1,
-    governed_metric_by_id,
+    lf_governed_metric_by_id,
     governed_status_policy_by_id,
 )
 from app.domain.analytics.sales_model import LogicalFieldRefV1
@@ -106,7 +106,11 @@ def compile_governed_lf_analytics_execution_v2(
     ):
         raise ValueError("LF resolved policies do not exactly match catalog and grant")
 
-    metric_definitions = tuple(governed_metric_by_id(value) for value in item.metric_ids)
+    requested_versions = {ref.metric_id: ref.definition_version for ref in directive.metric_refs}
+    metric_definitions = tuple(
+        lf_governed_metric_by_id(value, definition_version=requested_versions.get(value))
+        for value in item.metric_ids
+    )
     dimension_definitions = tuple(governed_dimension_by_id(value) for value in item.dimension_ids)
     time_role_definition = next(
         (value for value in P0_TIME_ROLE_DEFINITIONS_V1 if value.time_role_id == item.time_role_id),

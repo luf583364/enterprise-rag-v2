@@ -386,7 +386,7 @@ def test_alembic_empty_database_upgrade_head_adds_content_hash(tmp_path: Path):
     assert _has_knowledge_base_owner(db_path)
     assert _has_report_narrative_snapshots(db_path)
     assert _has_vector_kb_identity(db_path)
-    assert _alembic_version(db_path) == "20260930_0054"
+    assert _alembic_version(db_path) == "20261019_0056"
     init_db(make_engine(f"sqlite:///{db_path}"))
 
 
@@ -406,7 +406,7 @@ def test_alembic_existing_baseline_stamp_upgrade_adds_content_hash(tmp_path: Pat
     assert _has_knowledge_base_owner(db_path)
     assert _has_report_narrative_snapshots(db_path)
     assert _has_vector_kb_identity(db_path)
-    assert _alembic_version(db_path) == "20260930_0054"
+    assert _alembic_version(db_path) == "20261019_0056"
     with pytest.raises(RuntimeError, match="existing database schema is incomplete"):
         init_db(make_engine(f"sqlite:///{db_path}"))
 
