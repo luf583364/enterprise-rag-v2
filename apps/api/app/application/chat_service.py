@@ -285,8 +285,17 @@ async def _stream_text(text: str, *, chunk_size: int = 64) -> AsyncIterator[str]
         yield text[start : start + chunk_size]
 
 
-def _plain_chat_prompt(resolution: ContextResolution, history: list[Any], *, raw_query: str) -> str:
+def _plain_chat_prompt(
+    resolution: ContextResolution, history: list[Any], *, raw_query: str,
+    query_envelope: QueryEnvelope | None = None,
+) -> str:
     turns: list[str] = []
+    if query_envelope is not None:
+        turns.append(
+            f"服务器固定的本次请求时间：{query_envelope.request_context.received_at.isoformat()}；"
+            f"用户时区：{query_envelope.query_input.timezone}。"
+            "涉及当前日期或年份时以此为准，不以训练日期或历史回答为准；此时间不代表业务资料已更新。"
+        )
     for turn in history:
         role = _turn_value(turn, "role") or "user"
         content = _turn_value(turn, "content")
@@ -344,11 +353,14 @@ async def _generate_reply(
     raw_query: str | None = None,
     generator: Any | None = None,
     history: list[Any] | None = None,
+    query_envelope: QueryEnvelope | None = None,
 ) -> AsyncIterator[str]:
     """Plain LLM chat for the `chat` route: no retrieval, citations, or DB."""
 
     query = resolution.standalone_query if raw_query is None else raw_query
-    prompt = _plain_chat_prompt(resolution, history or [], raw_query=query)
+    prompt = _plain_chat_prompt(
+        resolution, history or [], raw_query=query, query_envelope=query_envelope,
+    )
     evidence = EvidencePack(query=query, items=[])
     if generator is None:
         text = (
@@ -421,6 +433,9 @@ async def run_chat_stream(
     document_rag_primary_runtime: DocumentRagPrimaryRuntime | None = None,
     web_search_primary: Any | None = None,
     fixed_e0_chat_primary: Any | None = None,
+    office_skill_chat: Any | None = None,
+    office_model_runtime: Any | None = None,
+    office_model_sources: Any | None = None,
     attachment_full_text_primary: Any | None = None,
     attachment_primary_dispatcher: Any | None = None,
     delivery_view_consumer: Callable[[AnswerViewModelV1 | AnswerViewModelV2], None] | None = None,
@@ -520,6 +535,9 @@ async def run_chat_stream(
     shared_memory_span = _start_span() if shared_started is not None else None
     shared_packet: ContextPacket | None = None
     memory_comparison: MemoryPacketComparison | None = None
+    if request.skill_selection is not None:
+        from app.application.office_skill_chat import office_query_plan
+        query_plan_override = office_query_plan(request.message)
     if shared_context_enabled:
         context_agent = query_agent or ConversationQueryAgent(
             query_rewriter, resolver=resolve_context
@@ -583,6 +601,20 @@ async def run_chat_stream(
                 )
             )
             memory_comparison = compare_memory_packets(shared_packet, shadow_packet)
+
+    if request.skill_selection is not None:
+        if office_skill_chat is None or query_envelope is None or shared_packet is None:
+            yield StartEvent(request_id=request_id, session_id=request.session_id,
+                             timestamp=datetime.now(timezone.utc).isoformat())
+            yield ErrorEvent(code="skill_execution_unavailable", message="办公技能执行条件尚未就绪。")
+            yield DoneEvent(request_id=request_id, latency_ms=0)
+        else:
+            async for event in office_skill_chat.stream(
+                request, query_envelope, shared_packet,
+                model_runtime=office_model_runtime, model_sources=office_model_sources,
+            ):
+                yield event
+        return
 
     route_planning: RoutePlanningResult | None = None
     route_plan_failure_code: str | None = None
@@ -3441,7 +3473,8 @@ async def run_chat_stream(
             else:
                 async with aclosing(
                     _generate_reply(
-                        resolution, raw_query=request.message, generator=generator, history=memory
+                        resolution, raw_query=request.message, generator=generator, history=memory,
+                        query_envelope=query_envelope,
                     )
                 ) as reply:
                     async for chunk in reply:
@@ -5819,7 +5852,9 @@ class ChatStreamError(Exception):
 
 
 async def chat_response_from_stream(events: AsyncIterator[BaseModel]) -> ChatResponse:
+    from app.schemas.events import OfficeSkillRunEventV1
     answer_parts: list[str] = []
+    office_skill_run = None
     citations = []
     table = None
     route = ""
@@ -5836,6 +5871,8 @@ async def chat_response_from_stream(events: AsyncIterator[BaseModel]) -> ChatRes
             table = event.model_dump(mode="json")
         elif isinstance(event, CitationsEvent):
             citations = event.items
+        elif isinstance(event, OfficeSkillRunEventV1):
+            office_skill_run = event
         elif isinstance(event, DoneEvent):
             request_id = event.request_id
         elif isinstance(event, ErrorEvent):
@@ -5844,6 +5881,7 @@ async def chat_response_from_stream(events: AsyncIterator[BaseModel]) -> ChatRes
         # Consume Done first so memory and diagnostic wrappers finish.
         raise ChatStreamError(error, request_id)
     return ChatResponse(
+        office_skill_run=office_skill_run,
         answer="".join(answer_parts),
         table=table,
         route=route,

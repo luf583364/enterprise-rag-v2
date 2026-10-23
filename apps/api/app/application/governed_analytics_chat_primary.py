@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from contextlib import ExitStack, nullcontext
 from datetime import UTC, date, datetime, timedelta
 from functools import partial
 from threading import BoundedSemaphore
@@ -25,6 +26,8 @@ from app.application.five_layer_runtime import FiveLayerRunControlV3, FiveLayerR
 from app.application.governed_analytics_execution_v2 import (
     combine_fixed_sales_monthly_report_execution_v2,
     compile_governed_lf_analytics_execution_v2,
+    dynamic_analytics_execution_budget,
+    dynamic_analytics_query_eligible,
 )
 from app.application.governed_sales_artifact_codecs import (
     ANALYTICS_EXECUTION_INPUT_ARTIFACT_KIND,
@@ -72,6 +75,7 @@ from app.domain.agent_run.delivery_v1 import (
 from app.domain.agent_run.delivery_v2 import DeliveryPlanV2
 from app.domain.agent_run.analysis_output_v2 import AnalysisOutputEnvelopeV2
 from app.domain.agent_run.evidence_v2 import EvidenceCitationCatalogV2
+from app.domain.agent_run.evidence_v3 import EvidenceCitationCatalogV3
 from app.domain.agent_run.execution_result import RequestRef
 from app.domain.agent_run.execution_result_v2 import ExecutionResultBatchV2
 from app.domain.agent_run.governed_analytics_policy import (
@@ -184,9 +188,13 @@ class GovernedAnalyticsChatPrimary:
         ad_hoc_report_coordinator: "GovernedAdHocReportCoordinator | None" = None,
         historical_analysis_recorder: "HistoricalAnalysisRecorder | None" = None,
         governed_standard_reports_v1_enabled: bool = False,
+        compose_chat: bool = False,
         analysis_budget: AnalysisBudget | None = None,
         clock: Callable[[], datetime] | None = None,
         query_access_guard: Callable[[QueryEnvelope, tuple[str, ...]], None] | None = None,
+        dynamic_execution_enabled: bool = False,
+        dynamic_request_admission: Callable[..., None] | None = None,
+        dynamic_request_scope_factory: Callable | None = None,
     ) -> None:
         self._runtime = runtime
         self._artifacts = artifacts
@@ -199,6 +207,7 @@ class GovernedAnalyticsChatPrimary:
         self._ad_hoc_reports = ad_hoc_report_coordinator
         self._historical_analysis_recorder = historical_analysis_recorder
         self._governed_standard_reports_v1_enabled = governed_standard_reports_v1_enabled
+        self._compose_chat = compose_chat
         self._analysis_budget = analysis_budget or AnalysisBudget(
             max_claims=24,
             max_comparison_cells=128,
@@ -208,6 +217,9 @@ class GovernedAnalyticsChatPrimary:
         self._clock = clock or (lambda: datetime.now(UTC))
         self._closure_workers = BoundedSemaphore(4)
         self._query_access_guard = query_access_guard
+        self._dynamic_execution_enabled = dynamic_execution_enabled
+        self._dynamic_request_admission = dynamic_request_admission
+        self._dynamic_request_scope_factory = dynamic_request_scope_factory
         if query_access_guard is not None:
             self.attach_query_access_guard(query_access_guard)
 
@@ -273,12 +285,36 @@ class GovernedAnalyticsChatPrimary:
                 )
             if rule_ids:
                 guard(query_envelope, rule_ids)
-        answer = await self._run(
-            query_envelope=query_envelope,
-            context_packet=context_packet,
-            route_plan=route_plan,
-            grant=grant,
-        )
+        request_scope = nullcontext()
+        if self._dynamic_execution_enabled and self._dynamic_request_scope_factory is not None:
+            from app.application.execution_planning_model_sources import current_execution_planning_request_binding
+
+            report = governed_report_ingress_decision(
+                enabled=self._governed_standard_reports_v1_enabled, route_plan=route_plan,
+            )
+            if report.target == "not_report" and not isinstance(query_envelope, StructuredDataQueryEnvelopeV1):
+                try:
+                    selected = select_lf_analytics_request(route_plan.query_resolution.effective_query)
+                except LfAnalyticsRequestRejected as exc:
+                    raise GovernedAnalyticsChatPrimaryError(exc.code) from exc
+                if selected is not None and dynamic_analytics_query_eligible(
+                    query_envelope.schema_version, selected.query_id, is_report=False,
+                ) and current_execution_planning_request_binding() is None:
+                    request_scope = self._dynamic_request_scope_factory(
+                        query_envelope=query_envelope, context_packet=context_packet,
+                        route_plan=route_plan, grant=grant, metric_ids=(selected.metric_id,),
+                        authorize=lambda: guard(query_envelope, (selected.metric_id,)) if guard else None,
+                        now=self._clock,
+                    )
+        with ExitStack() as stack:
+            try:
+                stack.enter_context(request_scope)
+            except PermissionError:
+                raise GovernedAnalyticsChatPrimaryError("DYNAMIC_PLANNING_INPUT_UNAVAILABLE") from None
+            answer = await self._run(
+                query_envelope=query_envelope, context_packet=context_packet,
+                route_plan=route_plan, grant=grant,
+            )
         if guard is not None and rule_ids:
             guard(query_envelope, rule_ids)
         return answer
@@ -420,7 +456,22 @@ class GovernedAnalyticsChatPrimary:
                 raise GovernedAnalyticsChatPrimaryError(exc.code) from exc
         if selection is None:
             raise GovernedAnalyticsChatPrimaryError("LF_ANALYTICS_METRIC_NOT_APPROVED")
-        directive_result = AnalysisDirectiveService().build_v2(route_plan, selection=selection)
+        dynamic_query = self._dynamic_execution_enabled and dynamic_analytics_query_eligible(
+            query_envelope.schema_version, selection.query_id,
+            is_report=report_ingress.target != "not_report",
+        )
+        if dynamic_query:
+            # Deny unavailable planning input before even the Oracle schema preflight.
+            if self._dynamic_request_admission is None:
+                raise GovernedAnalyticsChatPrimaryError("DYNAMIC_PLANNING_INPUT_UNAVAILABLE")
+            try:
+                self._dynamic_request_admission(query_envelope=query_envelope, grant=grant)
+            except PermissionError:
+                raise GovernedAnalyticsChatPrimaryError("DYNAMIC_PLANNING_INPUT_UNAVAILABLE") from None
+        directive_result = AnalysisDirectiveService().build_v2(
+            route_plan, selection=selection,
+            compose_chat=self._compose_chat and not isinstance(query_envelope, StructuredDataQueryEnvelopeV1),
+        )
         if directive_result.directive is None or directive_result.decision.outcome != "ready":
             raise GovernedAnalyticsChatPrimaryError("LF_ANALYTICS_DIRECTIVE_NOT_READY")
         directive = directive_result.directive
@@ -437,7 +488,10 @@ class GovernedAnalyticsChatPrimary:
             grant=grant,
         )
         start, end_exclusive = _whole_month_bounds(route_plan)
-        if selection.comparison_requested and _shift_month(start, 2) != end_exclusive:
+        calendar_halves = directive.period_comparison == "calendar_halves"
+        if calendar_halves and (start.month != 1 or end_exclusive != date(start.year + 1, 1, 1)):
+            raise GovernedAnalyticsChatPrimaryError("LF_ANALYTICS_CALENDAR_HALVES_WINDOW_REQUIRED")
+        if selection.comparison_requested and not calendar_halves and _shift_month(start, 2) != end_exclusive:
             raise GovernedAnalyticsChatPrimaryError("LF_ANALYTICS_COMPARISON_TWO_MONTHS_REQUIRED")
         runtime_lineage = RuntimeLineageRefV1.build(
             release_id=query_envelope.runtime_snapshot.release_id,
@@ -552,6 +606,10 @@ class GovernedAnalyticsChatPrimary:
             }
             if refs["query"] != query_ref or refs["route"] != route_ref:
                 raise GovernedAnalyticsChatPrimaryError("LF_ANALYTICS_ROUTING_CLOSURE_INVALID")
+            execution_budget = (
+                dynamic_analytics_execution_budget(plan)
+                if dynamic_query else AgentExecutionBudget(max_calls=1, max_elapsed_ms=plan.max_elapsed_ms)
+            )
             state = AgentRunStateV4(
                 state_id=f"state:lf-chat:{canonical_sha256(request_ref)[:24]}",
                 agent_run_id=request_ref.agent_run_id,
@@ -569,9 +627,9 @@ class GovernedAnalyticsChatPrimary:
                 scope_grant_ref=grant.to_execution_ref(),
                 runtime_lineage_ref=runtime_lineage,
                 budget_state=ExecutionBudgetState(
-                    max_calls=1,
+                    max_calls=execution_budget.max_calls,
                     used_calls=0,
-                    max_elapsed_ms=plan.max_elapsed_ms,
+                    max_elapsed_ms=execution_budget.max_elapsed_ms,
                     elapsed_ms=0,
                 ),
                 next_action=AgentRunNextActionV2(
@@ -661,11 +719,7 @@ class GovernedAnalyticsChatPrimary:
                     expected_kind=ANALYSIS_OUTPUT_ARTIFACT_KIND,
                     expected_type=AnalysisOutputEnvelopeV2,
                 )
-                catalog = delivery_artifacts.resolve(
-                    result.citation_catalog_ref,
-                    expected_kind=CITATION_CATALOG_ARTIFACT_KIND,
-                    expected_type=EvidenceCitationCatalogV2,
-                )
+                catalog = _resolve_historical_citation_catalog(result, delivery_artifacts)
                 plan = delivery_artifacts.resolve(
                     result.delivery_plan_ref,
                     expected_kind=DELIVERY_PLAN_ARTIFACT_KIND,
@@ -1014,6 +1068,20 @@ class GovernedAnalyticsChatPrimary:
             return self._closures.resolve(**kwargs)
         finally:
             self._closure_workers.release()
+
+
+def _resolve_historical_citation_catalog(state, artifacts):
+    if getattr(state, "execution_loop_evidence_input_ref", None) is not None:
+        return artifacts.resolve(
+            state.citation_catalog_ref,
+            expected_kind="evidence-citation-catalog.v3",
+            expected_type=EvidenceCitationCatalogV3,
+        )
+    return artifacts.resolve(
+        state.citation_catalog_ref,
+        expected_kind=CITATION_CATALOG_ARTIFACT_KIND,
+        expected_type=EvidenceCitationCatalogV2,
+    )
 
 
 def request_catalog_for_execution_input(execution_input) -> QueryCatalog:

@@ -137,7 +137,7 @@ function kbHealthTone(status: KbHealthStatus): "success" | "info" | "warning" | 
     </section>
     <section v-else-if="pageState === 'error'" class="state-panel danger">
       {{ errorMessage || "加载总览数据失败。" }}
-      <button type="button" class="ghost" @click="loadPage">重试</button>
+      <ConsoleRefreshButton label="重试" @refresh="loadPage" />
     </section>
 
     <template v-else-if="payload">

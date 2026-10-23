@@ -11,6 +11,7 @@ from sqlalchemy.exc import OperationalError
 
 from app.application.model_access_runtime import ModelAccessRuntime
 from app.application.network_policy_service import NetworkPolicyError, NetworkPolicyService
+from app.domain.authorization.capabilities import capabilities_for_roles
 from app.domain.identity.models import StoredSession
 from app.domain.network_policy.contracts import (
     EgressCallV1,
@@ -181,6 +182,25 @@ def _send(h, call):
     decision = h.network.authorize_call(call)
     h.sent.append(call.call_id)
     return decision
+
+
+@pytest.mark.parametrize("role", ["viewer", "analyst"])
+def test_reader_model_use_does_not_grant_document_egress(configured, role):
+    h = configured
+    h.actor = h.current = replace(
+        h.actor, role_keys=(role,), capability_keys=capabilities_for_roles((role,))
+    )
+    context = _create(h)
+    assert _send(h, _call(h, context)).outcome == "allow"
+    source = _source("document", "authorized-knowledge-document")
+    h.source_facts = (
+        SourceAuthorizationV1(
+            source=source, in_request_scope=True, currently_readable=True, lineage_resolved=True
+        ),
+    )
+    with pytest.raises(NetworkPolicyError, match="egress_source_denied"):
+        _send(h, _call(h, context, source))
+    assert h.sent == ["synthetic-call"]
 
 
 def test_availability_discloses_auxiliary_recipients_and_uses_physical_model_profile(configured):

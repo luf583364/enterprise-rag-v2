@@ -106,7 +106,7 @@ async function load(): Promise<void> {
     <section v-else-if="pageState === 'error'" class="state-panel error">
       <strong>权限策略接口不可用</strong>
       <span>{{ errorMessage }}</span>
-      <button class="ghost-btn" type="button" @click="load">重试</button>
+      <ConsoleRefreshButton label="重试" @refresh="load" />
     </section>
 
     <template v-else-if="payload">
@@ -317,13 +317,13 @@ async function load(): Promise<void> {
   font-weight: var(--weight-semibold);
 }
 .primary-btn { color: var(--c-on-brand); background: var(--console-primary); border-color: var(--console-primary); }
-.ghost-btn, .policy-cards button, .role-list header button { background: #fffefa; color: var(--console-text-primary); }
+.ghost-btn, .policy-cards button, .role-list header button { background: var(--c-surface-soft); color: var(--console-text-primary); }
 input, select {
   height: 34px;
   border: 1px solid var(--console-border);
   border-radius: 8px;
   padding: 0 10px;
-  background: #fffefa;
+  background: var(--c-surface-soft);
 }
 .matrix-layout { display: grid; grid-template-columns: 280px minmax(0, 1fr); gap: var(--console-section-gap); }
 .role-list { display: grid; align-content: start; gap: 10px; }
@@ -336,10 +336,10 @@ input, select {
   padding: 12px;
   border: 1px solid var(--console-border);
   border-radius: 8px;
-  background: #fffefa;
+  background: var(--c-surface-soft);
   text-align: left;
 }
-.role-item.active { border-color: rgba(47, 109, 85, 0.45); background: linear-gradient(90deg, var(--console-primary-soft), #fffefa); }
+.role-item.active { border-color: rgba(var(--c-brand-rgb), 0.45); background: linear-gradient(90deg, var(--console-primary-soft), var(--c-surface-soft)); }
 .avatar { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 8px; background: var(--console-primary-soft); color: var(--console-primary-ink); }
 .role-item small { display: block; margin-top: 4px; color: var(--console-text-secondary); }
 h3 { margin: 0; font-size: var(--text-chat); }
@@ -363,7 +363,7 @@ h3 { margin: 0; font-size: var(--text-chat); }
 table { width: 100%; border-collapse: collapse; font-size: var(--text-label); }
 th, td { padding: 12px; border-bottom: 1px solid var(--console-border); text-align: center; white-space: nowrap; }
 th:first-child, td:first-child { text-align: left; font-weight: var(--weight-semibold); }
-thead { background: #faf8f2; }
+thead { background: var(--c-surface-2); }
 .matrix-table { table-layout: fixed; min-width: 760px; }
 .matrix-table .query-column { width: 24%; }
 .matrix-table .datasource-column { width: 14%; }
@@ -447,7 +447,7 @@ thead { background: #faf8f2; }
   align-items: center;
   min-height: 24px;
   padding: 3px 6px;
-  border: 1px solid rgba(47, 109, 85, 0.14);
+  border: 1px solid rgba(var(--c-brand-rgb), 0.14);
   border-radius: 999px;
   background: var(--console-primary-soft);
   color: var(--console-primary-ink);
@@ -464,8 +464,8 @@ thead { background: #faf8f2; }
   line-height: 1.5;
   letter-spacing: -0.012em;
 }
-.tag-row { display: flex; align-items: center; gap: 8px; padding: 10px; border: 1px solid var(--console-border); border-radius: 8px; background: #fffefa; }
-pre { margin: 12px 0; padding: 12px; border-radius: 8px; background: #f8f5ed; color: var(--console-text-secondary); white-space: pre-wrap; }
+.tag-row { display: flex; align-items: center; gap: 8px; padding: 10px; border: 1px solid var(--console-border); border-radius: 8px; background: var(--c-surface-soft); }
+pre { margin: 12px 0; padding: 12px; border-radius: 8px; background: var(--c-surface-2); color: var(--console-text-secondary); white-space: pre-wrap; }
 .policy-cards p { color: var(--console-text-secondary); }
 .policy-cards p span, dd span { display: inline-flex; margin-left: 6px; padding: 3px 8px; border-radius: 999px; background: var(--console-neutral-soft); color: var(--console-text-secondary); }
 .access { display: flex; justify-content: space-between; border-bottom: 1px solid var(--console-border); padding: 8px 0; }

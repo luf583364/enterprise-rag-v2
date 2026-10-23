@@ -16,8 +16,10 @@ from pydantic import BaseModel
 from app.schemas.events import (
     AnswerDeltaEvent,
     AnswerViewEvent,
+    DeliveryChunkEvent,
     DoneEvent,
     ErrorEvent,
+    OfficeSkillRunEventV1,
     StartEvent,
     sse,
 )
@@ -57,7 +59,9 @@ async def _enforce_and_serialize(events: AsyncIterator[BaseModel]) -> AsyncItera
         async for event in events:
             if seen_done:
                 raise RuntimeError("SSE invariant violated: event emitted after done")
-            if seen_error and isinstance(event, (AnswerDeltaEvent, AnswerViewEvent)):
+            if seen_error and isinstance(
+                event, (AnswerDeltaEvent, AnswerViewEvent, DeliveryChunkEvent, OfficeSkillRunEventV1)
+            ):
                 raise RuntimeError(
                     f"SSE invariant violated: {event.type.value} emitted after error"
                 )
@@ -73,6 +77,8 @@ async def _enforce_and_serialize(events: AsyncIterator[BaseModel]) -> AsyncItera
                     await anyio.lowlevel.checkpoint()
             else:
                 yield sse(event)
+                if isinstance(event, DeliveryChunkEvent):
+                    await anyio.lowlevel.checkpoint()
     finally:
         close = getattr(events, "aclose", None)
         if close is not None:

@@ -316,6 +316,8 @@ class NetworkSourceService:
         document_lineages: tuple[KnowledgeBaseEvidenceLineageV1, ...] = (),
         attachment_bindings: tuple[TemporaryAttachmentManifestBindingV1, ...] = (),
         conversation_sources: tuple[SourceAuthorizationV1, ...] = (),
+        synthetic_sources: tuple[SourceAuthorizationV1, ...] = (),
+        business_sources: tuple[SourceAuthorizationV1, ...] = (),
     ) -> tuple[SourceAuthorizationV1, ...]:
         """Arguments come from pinned server evidence/turn context, never request JSON.
 
@@ -390,6 +392,22 @@ class NetworkSourceService:
                     and self.original_scope_contains(call, fact.source, None),
                 }
             )
+        for fact in synthetic_sources:
+            if fact.source.kind != "synthetic_tool_observation" or fact.parents:
+                raise NetworkPolicyError("source_lineage_unresolved")
+            facts[_key(fact.source)] = fact.model_copy(
+                update={
+                    "in_request_scope": fact.in_request_scope
+                    and self.original_scope_contains(call, fact.source, None),
+                }
+            )
+        for fact in business_sources:
+            if fact.source.kind != "business_tool_observation" or fact.parents:
+                raise NetworkPolicyError("source_lineage_unresolved")
+            facts[_key(fact.source)] = fact.model_copy(update={
+                "in_request_scope": fact.in_request_scope
+                and self.original_scope_contains(call, fact.source, None),
+            })
         # Missing parents remain absent: the domain policy recursively refuses
         # them instead of promoting a derived conversation turn to user text.
         return tuple(facts.values())

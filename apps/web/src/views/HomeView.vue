@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ConsoleRefreshButton from "@/modules/console/components/ConsoleRefreshButton.vue";
 import { computed, onMounted, ref } from "vue";
 import { useRouter } from "vue-router";
 import {
@@ -476,14 +477,7 @@ function openDialogue(question = quickQuestion.value): void {
               有 {{ accessibleKnowledgeUnavailableCount }} 个已授权知识库尚未发布或暂不可用。
             </p>
             <p v-else>如需访问企业知识，请联系管理员配置资源授权。</p>
-            <button
-              v-if="accessibleKnowledgeError"
-              class="text-link"
-              type="button"
-              @click="loadAccessibleKnowledgeBases"
-            >
-              重新加载
-            </button>
+            <ConsoleRefreshButton v-if="accessibleKnowledgeError" :loading="accessibleKnowledgeLoading" label="重新加载" @refresh="loadAccessibleKnowledgeBases" />
           </div>
           <div class="knowledge-footer">
             <span v-if="recentKbs.length">已展示 {{ recentKbs.length }} / {{ accessibleKnowledgeBases.length }} 个</span>
@@ -526,9 +520,7 @@ function openDialogue(question = quickQuestion.value): void {
           <span>{{
             overviewLoading ? "正在读取运行统计…" : overviewError || "运行统计暂不可用。"
           }}</span>
-          <button v-if="!overviewLoading" class="text-link" type="button" @click="loadOverview">
-            重新加载
-          </button>
+          <ConsoleRefreshButton v-if="!overviewLoading" :loading="overviewLoading" label="重新加载" @refresh="loadOverview" />
         </div>
       </section>
     </div>
@@ -1214,82 +1206,6 @@ time {
   .kpi-card:first-child {
     border-left: 0;
     padding-left: 0;
-  }
-}
-@media (max-width: 940px) {
-  .home-workspace {
-    grid-template-columns: 1fr;
-  }
-  .knowledge-card {
-    border-left: 0;
-    border-top: 1px solid var(--c-border-strong);
-    padding: 24px 0 0;
-  }
-  .knowledge-list {
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
-    gap: 20px;
-  }
-  .kpi-grid {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-  .feature-links {
-    grid-auto-flow: row;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-@media (max-width: 580px) {
-  .home-content {
-    padding: 22px 18px 30px;
-  }
-  .welcome-heading {
-    gap: 12px;
-  }
-  .welcome-name {
-    font-size: var(--text-caption);
-  }
-  .welcome-block {
-    margin-bottom: 26px;
-  }
-  .section-head h2 {
-    font-size: 22px;
-  }
-  .ask-panel {
-    padding: 17px 14px 12px;
-    border-radius: 17px;
-  }
-  .ask-field textarea {
-    font-size: 15px;
-    min-height: 130px;
-  }
-  .ask-footer {
-    flex-wrap: wrap;
-    gap: 8px;
-  }
-  .attachment-entry {
-    font-size: var(--text-caption);
-  }
-  .send-btn {
-    padding: 10px 13px;
-    font-size: var(--text-label);
-    gap: 6px;
-  }
-  .list-row {
-    align-items: flex-start;
-    gap: 12px;
-    padding-left: 13px;
-  }
-  .row-tail {
-    align-self: center;
-  }
-  .row-tail > span,
-  .row-tail time {
-    display: none;
-  }
-  .row-copy strong {
-    font-size: 17px;
-  }
-  .kpi-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 </style>

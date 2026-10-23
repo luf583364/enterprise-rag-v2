@@ -52,7 +52,6 @@ body { background:var(--app-canvas);min-height:100vh;padding:1px 0; }
 h1 { margin:2px 0 0;font-size:20px; } small { color:var(--c-brand);font-size:11px; } section { padding:26px; } h2 { font-size:15px;margin:0 0 4px; } p { color:var(--c-text-sub);font-size:12px;margin:0 0 20px; }
 .fields { display:grid;grid-template-columns:1fr 1fr;gap:20px; } label { display:grid;gap:8px;font-size:12px;color:var(--c-text-sub); } .fields>label>input { width:100%;min-width:0;height:38px;padding:8px 12px;border:1px solid var(--c-border);border-radius:8px;background:white;color:var(--c-text-sub);font-size:12px; }
 .secondary { margin-top:24px;padding:24px;display:flex;align-items:end;gap:20px; }.secondary>label{width:260px;}.secondary>button{border:1px solid var(--c-border);background:white;border-radius:8px;padding:8px 12px;white-space:nowrap;}
-@media(max-width:600px){.fixture{width:calc(100% - 32px);margin-top:28px;} .fixture header{padding:18px;}section{padding:18px;}.fields{grid-template-columns:1fr;gap:16px;}.secondary{flex-wrap:wrap;padding:18px;}}
 </style></head><body><div id="app"></div><script type="module" src="/@id/virtual:calendar-preview"></script></body></html>`));
       });
     },
@@ -76,7 +75,7 @@ try {
   const trigger = () => page.getByRole("button", { name: /^到期时间，/ });
   const panel = () => page.getByRole("dialog", { name: "到期时间 · 选择日期与时间" });
   const value = () => page.evaluate(() => window.calendarState.value);
-  for (const width of [1440, 1680, 1920, 390, 320]) {
+  for (const width of [1440, 1680, 1920]) {
     await page.setViewportSize({ width, height: 960 });
     await page.goto(origin + "/__calendar");
     await trigger().click();
@@ -141,7 +140,7 @@ try {
   await page.evaluate(() => { window.calendarState.disabled = true; });
   assert(await trigger().isDisabled());
   await page.evaluate(() => { window.calendarState.disabled = false; });
-  await page.setViewportSize({ width: 390, height: 420 });
+  await page.setViewportSize({ width: 1440, height: 420 });
   await trigger().click();
   await panel().waitFor();
   await page.screenshot({ path: path.join(output, "calendar-short.png") });

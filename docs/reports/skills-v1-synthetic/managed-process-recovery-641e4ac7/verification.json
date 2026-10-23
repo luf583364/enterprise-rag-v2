@@ -1,0 +1,20 @@
+{
+  "validation_kind": "actual_process_restart_recovery",
+  "synthetic_only": true,
+  "live_store_readonly": true,
+  "validation_workspace": "E:\\TraeWorkStation\\enterprise-rag-v2\\apps\\api\\.oa-recovery-w6gw64ql",
+  "image_id": "sha256:641e4ac7070712beb15617b8230dddc17fc56511ed94ea4c095f0f4b10d16939",
+  "provider_calls": 0,
+  "execution_succeeded": false,
+  "started_at": "2026-10-22T17:16:48.373636+00:00",
+  "parent_pid": 35156,
+  "status": "blocked",
+  "error_code": "probe_child_pid_mismatch",
+  "finally_cleanup": [
+    {
+      "run_id": "75b1ca31-e01d-48ae-b1a0-ecf684310bb7",
+      "container_absent": true
+    }
+  ],
+  "finished_at": "2026-10-22T17:17:14.486106+00:00"
+}

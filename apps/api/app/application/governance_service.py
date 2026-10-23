@@ -195,6 +195,8 @@ def build_export(
     req: ExportRequest, *, badcase_store: Any, observability_sink: Any
 ) -> tuple[str, str, str]:
     """Returns (content, media_type, filename)."""
+    if req.kind == "operation_snapshot":
+        raise ValueError("diagnostic export requires its authorized snapshot and durable audit")
     if req.kind == "badcases":
         records = [record.model_dump(mode="json") for record in badcase_store.list()[: req.limit]]
     elif req.kind == "queries":

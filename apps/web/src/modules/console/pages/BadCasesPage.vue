@@ -589,7 +589,7 @@ function inferRootCause(record: BadCaseRecord): string {
     <section v-else-if="pageState === 'error'" class="state-panel error">
       <strong>问题样本接口不可用</strong>
       <span>{{ errorMessage }}</span>
-      <button type="button" class="ghost" @click="loadPage">重试</button>
+      <ConsoleRefreshButton label="重试" @refresh="loadPage" />
     </section>
     <section v-else-if="pageState === 'empty'" class="state-panel">暂无待处理问题样本。</section>
 
@@ -778,6 +778,7 @@ function inferRootCause(record: BadCaseRecord): string {
                 </StatusBadge>
                 <h2>{{ selectedCase.query }}</h2>
                 <p>{{ selectedCase.case_id }}</p>
+                <p v-if="selectedCase.metadata.message_feedback">员工反馈状态与纠错说明见下方“根因与证据字段”；撤销反馈不撤销已完成的人工审核。</p>
               </div>
               <dl>
                 <div>
@@ -1023,7 +1024,7 @@ function inferRootCause(record: BadCaseRecord): string {
   content: "";
   position: absolute;
   inset: 0;
-  background: linear-gradient(135deg, rgba(47, 109, 85, 0.08), transparent 48%);
+  background: linear-gradient(135deg, rgba(var(--c-brand-rgb), 0.08), transparent 48%);
   opacity: 0;
   pointer-events: none;
   transition: opacity 0.2s ease;
@@ -1031,8 +1032,8 @@ function inferRootCause(record: BadCaseRecord): string {
 
 .case-hero article:hover {
   transform: translateY(-5px);
-  border-color: rgba(47, 109, 85, 0.42);
-  background: #fffefa;
+  border-color: rgba(var(--c-brand-rgb), 0.42);
+  background: var(--c-surface-soft);
   box-shadow: 0 16px 34px rgba(31, 31, 26, 0.12);
 }
 
@@ -1159,7 +1160,7 @@ input,
 textarea {
   width: 100%;
   color: var(--console-text-primary);
-  background: #fff;
+  background: var(--c-surface);
   border: 1px solid var(--console-border-strong);
   border-radius: 9px;
 }
@@ -1216,7 +1217,7 @@ label {
   width: 100%;
   padding: 13px;
   text-align: left;
-  background: #fff;
+  background: var(--c-surface);
   border: 1px solid var(--console-border);
   border-radius: 11px;
   transition:
@@ -1228,14 +1229,14 @@ label {
 
 .case-row:hover {
   transform: translateY(-4px);
-  border-color: rgba(47, 109, 85, 0.38);
-  background: #fffefa;
+  border-color: rgba(var(--c-brand-rgb), 0.38);
+  background: var(--c-surface-soft);
   box-shadow: 0 12px 26px rgba(31, 31, 26, 0.1);
 }
 
 .case-row.active {
   background: var(--console-primary-soft);
-  border-color: rgba(47, 109, 85, 0.48);
+  border-color: rgba(var(--c-brand-rgb), 0.48);
 }
 
 .case-status-dot {
@@ -1305,7 +1306,7 @@ label {
   display: grid;
   gap: 3px;
   padding: 8px 10px;
-  background: #fbfaf5;
+  background: var(--c-surface-2);
   border: 1px solid var(--console-border);
   border-radius: 10px;
 }
@@ -1342,8 +1343,8 @@ dd {
   gap: 18px;
   margin-top: 16px;
   padding: 14px;
-  background: #f3f7f4;
-  border: 1px solid #d8e8df;
+  background: var(--c-brand-soft);
+  border: 1px solid var(--c-border);
   border-radius: 12px;
 }
 
@@ -1387,7 +1388,7 @@ dd {
   height: 30px;
   padding: 0 12px;
   color: var(--console-text-secondary);
-  background: #fff;
+  background: var(--c-surface);
   border: 1px solid var(--console-border);
   border-radius: 8px;
   font-size: var(--text-caption);
@@ -1397,7 +1398,7 @@ dd {
 .tab-switch button.active {
   color: var(--console-primary-ink);
   background: var(--console-primary-soft);
-  border-color: rgba(47, 109, 85, 0.48);
+  border-color: rgba(var(--c-brand-rgb), 0.48);
 }
 
 .primary,
@@ -1422,7 +1423,7 @@ dd {
 
 .ghost {
   color: var(--console-text-secondary);
-  background: #fff;
+  background: var(--c-surface);
   border: 1px solid var(--console-border-strong);
 }
 
@@ -1497,8 +1498,8 @@ dd {
 
 .diagnosis-card {
   margin-bottom: 14px;
-  background: #f3f7f4;
-  border: 1px solid #d8e8df;
+  background: var(--c-brand-soft);
+  border: 1px solid var(--c-border);
 }
 
 .diagnosis-card span {
@@ -1530,8 +1531,8 @@ dd {
 
 .backend-gap {
   margin-top: 14px;
-  background: #fffaf1;
-  border: 1px dashed #e3c989;
+  background: var(--c-warning-soft);
+  border: 1px dashed var(--c-warning);
 }
 
 .backend-gap strong {

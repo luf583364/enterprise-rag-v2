@@ -63,6 +63,8 @@ def test_model_capabilities_do_not_implicitly_grant_existing_roles():
     assert all(is_registered_capability(key) for key in capabilities)
     for role in ("admin", "super_admin", "user"):
         assert capabilities.isdisjoint(capabilities_for_roles((role,)))
+    for role in ("viewer", "analyst"):
+        assert capabilities & capabilities_for_roles((role,)) == {"network.external_model.use"}
 
 
 def test_model_master_key_is_not_in_settings_serialization():

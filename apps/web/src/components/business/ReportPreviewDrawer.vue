@@ -1,6 +1,7 @@
 <script setup lang="ts">
+import ConsoleRefreshButton from "@/modules/console/components/ConsoleRefreshButton.vue";
 import { computed } from "vue";
-import { AlertCircle, CalendarDays, FileText, RefreshCw, ShieldCheck, X } from "@lucide/vue";
+import { AlertCircle, CalendarDays, FileText, ShieldCheck, X } from "@lucide/vue";
 
 type PreviewStatus = "idle" | "loading" | "ready" | "failed";
 
@@ -88,7 +89,7 @@ const formattedDataAsOf = computed(() => {
           <AlertCircle :size="30" />
           <strong>报告预览未能完成</strong>
           <p>{{ error || "请稍后重试。" }}</p>
-          <button type="button" @click="emit('retry')"><RefreshCw :size="15" /> 重新加载</button>
+          <ConsoleRefreshButton label="重新加载" @refresh="emit('retry')" />
         </div>
 
         <div v-else-if="status === 'ready' && html" class="report-preview-drawer__document">
@@ -250,18 +251,6 @@ const formattedDataAsOf = computed(() => {
   color: var(--c-danger);
 }
 
-.report-preview-drawer__state button {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  border: 1px solid var(--c-border-strong);
-  border-radius: 9px;
-  background: var(--c-surface);
-  padding: 8px 13px;
-  color: var(--c-text);
-  font-weight: var(--weight-semibold);
-}
-
 .report-preview-drawer__spinner {
   width: 28px;
   height: 28px;
@@ -305,21 +294,4 @@ const formattedDataAsOf = computed(() => {
   }
 }
 
-@media (max-width: 720px) {
-  .report-preview-drawer {
-    width: 100%;
-  }
-
-  .report-preview-drawer__header {
-    padding: 14px 16px;
-  }
-
-  .report-preview-drawer__context {
-    padding-inline: 16px;
-  }
-
-  .report-preview-drawer__document {
-    padding: 8px;
-  }
-}
 </style>

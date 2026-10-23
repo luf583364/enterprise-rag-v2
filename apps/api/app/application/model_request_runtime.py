@@ -30,6 +30,9 @@ from app.domain.network_policy.contracts import (
     SourceVersionRefV1,
     AnalyticsSummaryInputV1,
     AnalyticsSummaryPermitV1,
+    SyntheticPlanningInputV1,
+    SyntheticPlanningPermitV1,
+    BusinessPlanningPermitV1,
 )
 from app.domain.network_policy.targets import DestinationDenied
 from app.domain.retrieval.evidence import EvidencePack
@@ -70,6 +73,10 @@ class ModelCallSources(ModelAccessDTO):
     )
     conversation_sources: tuple[SourceAuthorizationV1, ...] = Field(default=(), max_length=1000)
     analytics_summaries: tuple[AnalyticsSummaryInputV1, ...] = Field(default=(), max_length=2)
+    synthetic_planning_inputs: tuple[SyntheticPlanningInputV1, ...] = Field(default=(), max_length=1)
+    synthetic_sources: tuple[SourceAuthorizationV1, ...] = Field(default=(), max_length=1)
+    business_planning_permits: tuple[BusinessPlanningPermitV1, ...] = Field(default=(), max_length=1)
+    business_sources: tuple[SourceAuthorizationV1, ...] = Field(default=(), max_length=1)
 
 
 TrustedModelSources = Callable[[str, EvidencePack | None], ModelCallSources]
@@ -148,6 +155,10 @@ class ModelRequestRuntime:
                 or current.document_lineages != trusted.document_lineages
                 or current.attachment_bindings != trusted.attachment_bindings
                 or current.analytics_summaries != trusted.analytics_summaries
+                or current.synthetic_planning_inputs != trusted.synthetic_planning_inputs
+                or current.synthetic_sources != trusted.synthetic_sources
+                or current.business_planning_permits != trusted.business_planning_permits
+                or current.business_sources != trusted.business_sources
             ):
                 raise NetworkPolicyError("source_version_changed", 409)
             return self.sources.source_authorizations(
@@ -155,6 +166,8 @@ class ModelRequestRuntime:
                 document_lineages=current.document_lineages,
                 attachment_bindings=current.attachment_bindings,
                 conversation_sources=current.conversation_sources,
+                synthetic_sources=current.synthetic_sources,
+                **({"business_sources": current.business_sources} if current.business_sources else {}),
             )
 
         def authorize(prompt: str) -> None:
@@ -177,6 +190,13 @@ class ModelRequestRuntime:
                         binding=policy_binding,
                     ) if trusted.analytics_summaries else None
                 ),
+                synthetic_planning=(
+                    SyntheticPlanningPermitV1(
+                        input=trusted.synthetic_planning_inputs[0], context=self.context,
+                        binding=policy_binding,
+                    ) if trusted.synthetic_planning_inputs else None
+                ),
+                business_planning=(trusted.business_planning_permits[0] if trusted.business_planning_permits else None),
             )
             try:
                 self.network.authorize_call(call, source_authorizations=source_authorizations)

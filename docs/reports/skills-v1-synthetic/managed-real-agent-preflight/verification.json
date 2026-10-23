@@ -1,0 +1,32 @@
+{
+  "synthetic_only": true,
+  "live_store_readonly": true,
+  "model_release_id": "b208a92474084ae497554a70959c4958",
+  "activation_revision": 6,
+  "model_id": "glm-5.1",
+  "tool_calls": true,
+  "office_image": "enterprise-rag-dsh:0.2.1rc2",
+  "flags": {
+    "managed_skills_v1": true,
+    "office_skill_execution_v1": true,
+    "network_modes_v1": true,
+    "model_access_v1": true,
+    "server_session_memory": true,
+    "shared_context_tool": true,
+    "conversation_memory_actions": true,
+    "conversation_model_selection": true
+  },
+  "started_at": "2026-10-22T14:44:43.625776+00:00",
+  "validation_workspace": "E:\\TraeWorkStation\\enterprise-rag-v2\\apps\\api\\.oa-_djxbptm",
+  "phase": "register_and_check",
+  "skill_pin": {
+    "skill_id": "office.meeting-minutes",
+    "revision": 1,
+    "skill_version": "1.0.0",
+    "content_hash": "75e73271cbbfc33b73dc68e93f081f22d64285bd75d92f5b9e983eef34b67129"
+  },
+  "image_id": "f3c3061319b3f98ed40635726f140eab5ee1a5a5f319c4261a4256bda7f2b72a",
+  "status": "runtime_prepared",
+  "egress_audits": [],
+  "finished_at": "2026-10-22T14:44:47.574171+00:00"
+}

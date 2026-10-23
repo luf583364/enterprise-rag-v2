@@ -90,6 +90,32 @@ def _service(tmp_path: Path) -> SessionMessageService:
     )
 
 
+@pytest.mark.parametrize("change", [
+    {"kb_id": "another-kb"}, {"resource_ids": ["another-resource"]},
+    {"workspace_mode": "auto"}, {"answer_method": "cloud"},
+    {"expected_network_binding_revision": 7}, {"delivery_preference": "report"},
+])
+def test_failed_retry_rejects_changed_request_binding_after_store_reopen(tmp_path, monkeypatch, change):
+    from app.domain.context.session_store import IdempotencyConflict
+
+    _enable_memory_flags(monkeypatch)
+    service = _service(tmp_path)
+    service.create_session(session_type="dialogue", title="QA", session_id="session-1")
+    settings = Settings(server_session_memory_mode="primary", _env_file=None)
+    memory = ServerMemoryService(service, settings)
+    request = ChatRequest(
+        session_id="session-1", message="question", client_correlation_id="retry",
+        expected_session_revision=0,
+    )
+    prepared = memory.prepare(request)
+    memory._fail(prepared, error_code="generation_failed")
+    reopened = ServerMemoryService(_service(tmp_path), settings)
+    with pytest.raises(IdempotencyConflict):
+        reopened.prepare(request.model_copy(update={"expected_session_revision": 1, **change}))
+    retried = reopened.prepare(request.model_copy(update={"expected_session_revision": 1}))
+    assert retried.user_message.message_id == prepared.user_message.message_id
+
+
 def test_primary_persists_attachment_refs_on_user_turn_and_checks_retry_identity(
     tmp_path, monkeypatch
 ):
@@ -117,7 +143,7 @@ def test_primary_persists_attachment_refs_on_user_turn_and_checks_retry_identity
             {"kind": "attachments", "payload": {"attachment_refs": ["att-first"]}},
         ],
     }
-    assert stored.structured_result == expected
+    assert len(stored.structured_result["_request_binding_digest"]) == 64
     assert _to_message_dto(stored).model_dump()["structured_result"] == expected
     memory._fail(prepared, error_code="test-retry")
     with pytest.raises(IdempotencyConflict):
@@ -128,7 +154,7 @@ def test_primary_persists_attachment_refs_on_user_turn_and_checks_retry_identity
         )
     retried = memory.prepare(request.model_copy(update={"expected_session_revision": 1}))
     assert retried.user_message.message_id == stored.message_id
-    assert retried.user_message.structured_result == expected
+    assert retried.user_message.structured_result == stored.structured_result
 
 
 @pytest.mark.parametrize(
@@ -409,6 +435,47 @@ def test_failed_turn_is_explicit_and_same_correlation_can_retry_without_duplicat
         expected_revision=1,
     )
     assert service.current_revision("session-1") == 2
+
+
+def test_expired_turn_reads_fail_without_writes_and_late_completion_is_rejected(
+    tmp_path, monkeypatch
+):
+    from app.domain.context.session_store import SessionTurnStateConflict
+    from app.infrastructure.persistence.tables import SessionRow
+
+    service = _service(tmp_path)
+    service.create_session(session_type="qa", title="QA", session_id="session-1")
+    service.begin_turn(
+        "session-1", correlation_id="old", role="user", content="question",
+        expected_revision=0, lease_seconds=300,
+    )
+    monkeypatch.setattr(
+        "app.infrastructure.persistence.sqlite_session_message_store._now_iso",
+        lambda: "2100-01-01T00:00:00+00:00",
+    )
+    assert not service.turn_state("session-1").active
+    message = service.list_messages("session-1")[0]
+    assert (message.delivery_status, message.error_code) == ("failed", "turn_lease_expired")
+    with service._store._sessions() as db:
+        assert db.get(SessionRow, "session-1").active_correlation_id == "old"
+    with pytest.raises(SessionTurnStateConflict):
+        service.complete_turn(
+            "session-1", correlation_id="old", content="late answer", citations=None,
+            request_id="late", expected_revision=1,
+        )
+    assert len(service.list_messages("session-1")) == 1
+    assert service.current_revision("session-1") == 1
+    with pytest.raises(SessionTurnStateConflict):
+        service.begin_turn(
+            "session-1", correlation_id="old", role="user", content="question",
+            expected_revision=1, lease_seconds=300,
+        )
+    service.begin_turn(
+        "session-1", correlation_id="new", role="user", content="question",
+        expected_revision=1, lease_seconds=300,
+    )
+    assert not service.fail_turn("session-1", correlation_id="old", error_code="late")
+    assert service.turn_state("session-1").active
 
 
 def test_expired_turn_lease_is_failed_before_a_new_writer_is_admitted(

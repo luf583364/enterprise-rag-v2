@@ -510,8 +510,90 @@ def validate_query_routing_runtime_dependencies(
         )
 
 
+def _require_dynamic_planning_request(*, query_envelope, grant):
+    from app.application.execution_planning_model_sources import require_execution_planning_request_binding
+    from app.application.governed_analytics_chat_primary import _query_envelope_ref
+    from app.domain.agent_run.execution_loop import ExecutionPlanningErrorV1
+
+    try:
+        return require_execution_planning_request_binding(
+            query_envelope_ref=_query_envelope_ref(query_envelope),
+            scope_grant_ref=grant.to_execution_ref(),
+            context=getattr(query_envelope, "network_context", None),
+        )
+    except ExecutionPlanningErrorV1:
+        raise PermissionError("dynamic planning request is not authorized") from None
+
+
+def _build_governed_dynamic_loop(*, anchor, root_input, artifacts, budget, runtime, cancellation,
+                                 business_inputs_enabled=False):
+    from app.application.dynamic_analysis_execution_loop import DynamicAnalysisExecutionLoopV1
+    from app.application.execution_planning_model_sources import current_execution_planning_request_binding
+    from app.application.governed_analytics_chat_primary import request_catalog_for_execution_input
+    from app.application.governed_analytics_execution_v2 import (
+        prepare_governed_analysis_step_v1, require_governed_analysis_step_v1,
+    )
+    from app.application.lf_runtime_closure import ResolvedLfRuntimeClosure
+    from app.infrastructure.llm.dynamic_analysis_step_planner import DynamicAnalysisStepPlannerV1
+    from app.application.business_planning_inputs import BusinessPlanningModelScope
+
+    binding = current_execution_planning_request_binding()
+    if binding is None:
+        raise PermissionError("dynamic planning request is not authorized")
+    scope, native_runtime = binding.prepare(
+        root_input=root_input, anchor=anchor, artifacts=artifacts, budget=budget,
+        cancellation=cancellation,
+        business_inputs_enabled=business_inputs_enabled, runtime=runtime,
+    )
+    # Synthetic inputs never select the ordinary runtime. Business inputs require
+    # their separate flag and a current request-specific local approval.
+    del runtime
+    catalog = request_catalog_for_execution_input(root_input)
+    closure = ResolvedLfRuntimeClosure(
+        query_id=root_input.query_spec.query_id, source_id=root_input.query_spec.source_id,
+        data_profile=root_input.data_profile, source_binding=root_input.source_binding,
+        data_quality_gate=root_input.data_quality_gate,
+        schema_fingerprint=root_input.data_profile.schema_fingerprint,
+        row_policy_refs=root_input.row_policy_refs, field_policy_refs=root_input.field_policy_refs,
+    )
+    def compile_step(proposal):
+        step = prepare_governed_analysis_step_v1(
+            proposal, root_input=root_input, anchor=anchor, catalog=catalog,
+            closure=closure, now=scope.now(),
+        )
+        return scope.bind_step(step) if type(scope) is BusinessPlanningModelScope else step
+
+    def authorize():
+        binding.require_current_authorization()
+        if type(scope) is BusinessPlanningModelScope:
+            from app.application.network_policy_service import NetworkPolicyError
+
+            try:
+                scope.require_current_approval()
+            except NetworkPolicyError:
+                raise PermissionError("business planning input approval unavailable") from None
+
+    return DynamicAnalysisExecutionLoopV1(
+        anchor=anchor, artifacts=artifacts, budget=budget, runtime=native_runtime,
+        planner=DynamicAnalysisStepPlannerV1(
+            budget=budget, prompt_builder=scope.build_prompt, source_scope=scope.model_sources,
+        ),
+        compile_step=compile_step,
+        validate_step=lambda step, proposal: require_governed_analysis_step_v1(
+            step, proposal, anchor=anchor,
+        ),
+        observe=(scope if type(scope) is BusinessPlanningModelScope else scope.producer).observe_scheduled_result,
+        authorize=authorize,
+        catalog_entry_refs=(root_input.query_spec.query_catalog_ref,),
+    )
+
+
 class Container:
     def __init__(self) -> None:
+        from app.application.business_planning_inputs import business_planning_request_scope
+        # No production input/recipient policy is issued by engineering rollout.
+        # An approved deployment may attach the server-owned authority explicitly.
+        self.business_planning_input_authority = None
         settings = get_settings()
         validate_query_routing_runtime_dependencies(
             settings.flags,
@@ -570,7 +652,9 @@ class Container:
                 SqliteSessionMessageStore,
             )
 
-            self.session_message_store = SqliteSessionMessageStore(session_factory)
+            self.session_message_store = SqliteSessionMessageStore(
+                session_factory, turn_lease_seconds=settings.session_memory_turn_lease_seconds,
+            )
             from app.infrastructure.observability.evidence_store import SqliteEvidenceStore
             from app.infrastructure.observability.outbox import SqliteOutboxStore
 
@@ -1015,6 +1099,17 @@ class Container:
         if not agent_run_registry_path.is_absolute():
             agent_run_registry_path = Path(__file__).resolve().parents[2] / agent_run_registry_path
         self.agent_run_registry = AgentRunRegistry.from_yaml(agent_run_registry_path)
+        from app.application.office_skill_routing import (
+            register_office_capability,
+            register_office_goal,
+        )
+
+        office_registration_enabled = (
+            settings.flags.managed_skills_v1 and settings.flags.office_skill_execution_v1
+        )
+        self.agent_run_registry = register_office_capability(
+            self.agent_run_registry, enabled=office_registration_enabled
+        )
         self.query_catalog = build_query_catalog(app_config)
         from app.application.runtime_snapshot_provider import runtime_data_profile_version
         from app.domain.db.order_range_catalog import with_order_range_catalog
@@ -1266,6 +1361,9 @@ class Container:
                     registry_version=self.goal_registry.registry_version + "+aihot.v1",
                     goals=(*self.goal_registry.goals, definition),
                 )
+        self.goal_registry = register_office_goal(
+            self.goal_registry, enabled=office_registration_enabled
+        )
         self.route_plan_validator = RoutePlanValidator(self.goal_registry)
         from app.application.legacy_chat_ingress_adapter import LegacyChatIngressAdapter
         from app.application.query_envelope_service import QueryEnvelopeService
@@ -1594,7 +1692,12 @@ class Container:
             self.governed_analytics_closure = closure_provider
             lf_orchestration = CurrentOrchestrationRuntime(PlanExecutor([], tools_v2=[lf_tool]))
             self.governed_analytics_tool = lf_tool
-            lf_artifacts = RequestScopedArtifactResolver(governed_analytics_artifact_codecs())
+            from app.application.synthetic_planning_producer import synthetic_planning_artifact_codecs
+
+            lf_artifacts = RequestScopedArtifactResolver((
+                *governed_analytics_artifact_codecs(),
+                *(synthetic_planning_artifact_codecs() if settings.flags.dynamic_analysis_execution_v1 else ()),
+            ))
             analysis_coordinator = GovernedSalesAnalysisCoordinator(
                 strategy=StructuralAnalysisStrategy(),
                 verifier=ClaimVerifierV2(),
@@ -1621,7 +1724,13 @@ class Container:
                 nodes=(),
                 artifacts=lf_artifacts,
                 nodes_v4=(
-                    GovernedAnalyticsExecutionNodeV4(runtime=lf_orchestration),
+                    GovernedAnalyticsExecutionNodeV4(
+                        runtime=lf_orchestration,
+                        dynamic_execution_enabled=settings.flags.dynamic_analysis_execution_v1,
+                        dynamic_loop_factory=lambda **kwargs: _build_governed_dynamic_loop(
+                            **kwargs, business_inputs_enabled=settings.flags.business_planning_inputs_v1,
+                        ),
+                    ),
                     GovernedAnalyticsEvidenceNodeV4(
                         analysis_budget=AnalysisBudget(
                             max_claims=24,
@@ -1633,6 +1742,7 @@ class Container:
                     GovernedAnalyticsAnalysisNodeV4(
                         coordinator=analysis_coordinator,
                         monthly_summary_enabled=settings.flags.sales_bi_summary_v1,
+                        adaptive_delivery_enabled=settings.flags.analysis_delivery_composition_v1,
                         explanation_service=(
                             AnalyticsExplanationService(
                                 PurposeModelProxy("answer"),
@@ -1642,7 +1752,9 @@ class Container:
                         ),
                     ),
                     GovernedAnalyticsDeliveryNodeV4(
-                        coordinator=GovernedSalesDeliveryCoordinator(),
+                        coordinator=GovernedSalesDeliveryCoordinator(
+                            compose_chat=settings.flags.analysis_delivery_composition_v1
+                        ),
                         delivery_request_factory=_chat_delivery_request,
                     ),
                 ),
@@ -1656,7 +1768,14 @@ class Container:
                 analysis_coordinator=analysis_coordinator,
                 delivery_coordinator=standard_report_delivery_coordinator,
                 governed_standard_reports_v1_enabled=(settings.flags.governed_standard_reports_v1),
+                compose_chat=settings.flags.analysis_delivery_composition_v1,
                 historical_analysis_recorder=self.historical_analysis_recorder,
+                dynamic_execution_enabled=settings.flags.dynamic_analysis_execution_v1,
+                dynamic_request_admission=_require_dynamic_planning_request,
+                dynamic_request_scope_factory=lambda **kwargs: business_planning_request_scope(
+                    **kwargs, enabled=settings.flags.business_planning_inputs_v1,
+                    authority=self.business_planning_input_authority,
+                ),
             )
         self.db_service = DbService(
             self.sql_executor,
@@ -2888,6 +3007,9 @@ class Container:
         from app.application.data_platform_runtime import configure_data_platform
 
         configure_data_platform(self, settings, app_config)
+        from app.application.managed_skill_setup import configure_managed_skills
+
+        configure_managed_skills(self, settings, app_config)
 
     def document_available(self, kb_id: str, document_id: str) -> bool:
         """Apply one live document-state predicate to every retrieval backend."""

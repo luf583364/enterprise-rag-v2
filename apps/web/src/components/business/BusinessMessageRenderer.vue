@@ -8,7 +8,7 @@ import AnalyticsClarification from "@/components/business/AnalyticsClarification
 import BusinessStatusCard from "@/components/business/BusinessStatusCard.vue";
 import type { BusinessMessagePayload } from "@shared/business";
 
-const props = defineProps<{ payload: BusinessMessagePayload }>();
+const props = defineProps<{ payload: BusinessMessagePayload; reportMode?: boolean }>();
 const emit = defineEmits<{ prompt: [message: string] }>();
 
 const showStatusCard = computed(() =>
@@ -66,7 +66,7 @@ const showStatusCard = computed(() =>
         :title="payload.lookup.table_name ?? '精确业务查询'"
         :columns="payload.lookup.columns"
         :rows="payload.lookup.rows"
-        :progressive="payload.lookup.presentation?.progressive_reveal ?? false"
+        :progressive="!reportMode && (payload.lookup.presentation?.progressive_reveal ?? false)"
         :row-batch-size="payload.lookup.presentation?.row_batch_size ?? 4"
       />
       <p class="business-message__meta">

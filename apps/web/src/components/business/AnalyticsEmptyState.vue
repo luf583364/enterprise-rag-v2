@@ -115,9 +115,4 @@ h2 {
   transform: translateY(-1px);
 }
 
-@media (max-width: 640px) {
-  .empty-state__questions {
-    grid-template-columns: 1fr;
-  }
-}
 </style>

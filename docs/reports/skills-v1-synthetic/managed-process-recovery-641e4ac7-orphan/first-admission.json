@@ -1,0 +1,13 @@
+{
+  "pid": 54900,
+  "run": {
+    "run_id": "ec01abde-53dd-49ea-ab78-4127b68bb870",
+    "status": "queued",
+    "mode": "trial",
+    "error_code": null,
+    "artifact_count": 0,
+    "event_statuses": [
+      "queued"
+    ]
+  }
+}

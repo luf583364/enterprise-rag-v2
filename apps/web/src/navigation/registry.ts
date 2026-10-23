@@ -7,6 +7,7 @@ export type PrimaryNavigationIcon =
   | "sales-bi"
   | "logistics-bi"
   | "foreign-trade"
+  | "data-services"
   | "operations"
   | "organization"
   | "platform"
@@ -70,7 +71,7 @@ export const consoleNavigationAreas: Record<ConsoleAreaId, ConsoleNavigationArea
             id: "overview",
             label: "运行总览",
             to: "/admin/overview",
-            icon: "home",
+            icon: "gauge",
             requiredAnyCapabilities: ["system.runtime.read"],
           },
           {
@@ -106,6 +107,13 @@ export const consoleNavigationAreas: Record<ConsoleAreaId, ConsoleNavigationArea
         title: "数据与知识",
         items: [
           {
+            id: "data-services",
+            label: "数据服务",
+            to: "/admin/data-services",
+            icon: "server",
+            requiredAnyCapabilities: ["system.platform.manage"],
+          },
+          {
             id: "datasources",
             label: "数据源",
             to: "/admin/datasources",
@@ -123,7 +131,7 @@ export const consoleNavigationAreas: Record<ConsoleAreaId, ConsoleNavigationArea
             id: "dictionaries",
             label: "数据字典",
             to: "/admin/dictionaries",
-            icon: "book-open-text",
+            icon: "dictionary",
             requiredAnyCapabilities: ["system.entity_registry.read"],
           },
           {
@@ -142,7 +150,7 @@ export const consoleNavigationAreas: Record<ConsoleAreaId, ConsoleNavigationArea
             id: "users",
             label: "人员管理",
             to: "/admin/users",
-            icon: "users",
+            icon: "user",
             requiredAnyCapabilities: ["identity.user.read"],
           },
           {
@@ -171,6 +179,13 @@ export const consoleNavigationAreas: Record<ConsoleAreaId, ConsoleNavigationArea
       {
         title: "模型与交付",
         items: [
+          {
+            id: "managed-skills",
+            label: "企业技能",
+            to: "/admin/managed-skills",
+            icon: "puzzle",
+            requiredAnyCapabilities: ["system.runtime.read"],
+          },
           {
             id: "model-config",
             label: "模型配置",
@@ -304,6 +319,11 @@ export const primaryNavigationGroups: PrimaryNavigationGroup[] = [
     id: "management",
     title: "管理控制台",
     items: [
+      {
+        ...consolePage("data-services"),
+        icon: "data-services",
+        activePaths: ["/admin/data-services"],
+      },
       managementMenu("operations", "运行与质量", [
         "overview",
         "traces",
@@ -317,6 +337,7 @@ export const primaryNavigationGroups: PrimaryNavigationGroup[] = [
         "authorization-operations",
       ]),
       managementMenu("platform", "平台配置", [
+        "managed-skills",
         "datasources",
         "dictionaries",
         "query-catalog",

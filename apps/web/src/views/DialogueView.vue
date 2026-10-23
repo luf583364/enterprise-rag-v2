@@ -1,8 +1,10 @@
 <script setup lang="ts">
+import ConsoleRefreshButton from "@/modules/console/components/ConsoleRefreshButton.vue";
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
-import { Paperclip } from "@lucide/vue";
+import { BookOpenText, ChartNoAxesCombined, FileSearch, Paperclip } from "@lucide/vue";
 import "@/styles/floatingDrawer.css";
+import "@/styles/agentConversation.css";
 
 import ChatContainer from "@/components/ChatContainer.vue";
 import SessionRail from "@/components/SessionRail.vue";
@@ -10,7 +12,6 @@ import ChatEvidencePanel from "@/components/chat-home/ChatEvidencePanel.vue";
 import DialogueComposer from "@/components/dialogue/DialogueComposer.vue";
 import PendingTaskNotice from "@/components/dialogue/PendingTaskNotice.vue";
 import SessionAttachmentDrawer from "@/components/dialogue/SessionAttachmentDrawer.vue";
-import brandSealUrl from "@/assets/dhe-brand-seal-sidebar.png";
 import { networkGrantsApi } from "@/api/networkGrants";
 import { fetchChatSkillShortcuts } from "@/api/chatSkillShortcuts";
 import type { ChatSkillShortcutV1 } from "@shared/chatSkillShortcuts";
@@ -39,8 +40,10 @@ import type {
 } from "@/types/chatAttachments";
 import type { SourceCitation as CitationItem } from "@/utils/citationSources";
 import type { RequestedAnalysisOutputRefV2 } from "@shared/chat";
+import { availableManagedSkills } from "@/api/managedSkills";
+import type { AvailableManagedSkill } from "@/types/managedSkills";
 import type { AnswerMethod } from "@shared/networkPolicy";
-import { buildDialoguePersonalization } from "@/utils/dialoguePersonalization";
+import { buildDialoguePersonalization, getDialogueStarters, type DialogueStarter } from "@/utils/dialoguePersonalization";
 import { chatAttachmentJobError } from "@/utils/chatAttachmentJobPresentation";
 import { validateUploadFile } from "@/utils/uploadFileValidation";
 
@@ -56,6 +59,9 @@ const draft = computed({
 const composerRef = ref<InstanceType<typeof DialogueComposer> | null>(null);
 const composerRegion = ref<HTMLElement | null>(null);
 const skills = ref<ChatSkillShortcutV1[]>([]);
+const managedSkills = ref<AvailableManagedSkill[]>([]);
+const selectedSkill = ref<AvailableManagedSkill | null>(null);
+watch([() => sessions.activeDialogueSessionId, () => auth.identityRevision], () => { selectedSkill.value = null; });
 const skillsLoading = ref(false);
 const skillsError = ref("");
 let skillsController: AbortController | null = null;
@@ -64,6 +70,7 @@ function clearSkills(): void {
   skillsController?.abort();
   skillsController = null;
   skills.value = [];
+  managedSkills.value = [];
   skillsLoading.value = false;
   skillsError.value = "";
 }
@@ -74,8 +81,14 @@ async function loadSkills(): Promise<void> {
   const isCurrent = captureWorkspaceRequest();
   skillsLoading.value = true;
   try {
-    const entries = await fetchChatSkillShortcuts(controller.signal);
-    if (isCurrent() && skillsController === controller) skills.value = entries;
+    const [shortcuts, managed] = await Promise.allSettled([
+      fetchChatSkillShortcuts(controller.signal), availableManagedSkills(controller.signal),
+    ]);
+    if (!isCurrent() || skillsController !== controller) return;
+    if (shortcuts.status === "fulfilled") skills.value = shortcuts.value;
+    if (managed.status === "fulfilled") managedSkills.value = managed.value;
+    const failures = [shortcuts, managed].filter(result => result.status === "rejected");
+    if (failures.length) skillsError.value = "部分技能目录暂不可用，请重试。";
   } catch (error) {
     if (isCurrent() && skillsController === controller && !controller.signal.aborted) {
       skillsError.value = error instanceof Error ? error.message : "技能列表暂不可用，请重试";
@@ -115,6 +128,12 @@ const attachmentGrantError = ref("");
 const deletingAttachmentRef = ref<string | null>(null);
 const attachmentPreparationBusy = ref(false);
 const selectedHistoricalAnalysisRef = ref<RequestedAnalysisOutputRefV2 | null>(null);
+function selectManagedSkill(skill: AvailableManagedSkill | null): void {
+  if (selectedSkill.value?.adapterKind === "verified_report" && skill?.adapterKind !== "verified_report") {
+    selectedHistoricalAnalysisRef.value = null;
+  }
+  selectedSkill.value = skill;
+}
 const attachmentControllers = new Map<string, AbortController>();
 let attachmentListRequest = 0;
 let viewActive = true;
@@ -122,7 +141,7 @@ let initialNetworkRecoveryPending = true;
 const workspaceRail = useResizableRail({
   storageKey: "app_workspace_sidebar_width",
   cssVar: "--workspace-sidebar-w",
-  defaultWidth: 196,
+  defaultWidth: 244,
   minWidth: 196,
   maxWidth: 260,
   collapsedWidth: 64,
@@ -181,6 +200,23 @@ const dialogueGuide = computed(() =>
     canUseAnalytics: canUseAnalytics.value,
   }),
 );
+const welcomeStarters = computed(() => getDialogueStarters({
+  canUseKnowledge: canUseKnowledge.value, canUseAnalytics: canUseAnalytics.value,
+}));
+const starterIcons = { knowledge: BookOpenText, attachment: FileSearch, analytics: ChartNoAxesCombined };
+const previewStarter = ref<DialogueStarter | null>(null);
+const welcomeStarterBlocked = computed(() => attachmentPreparationBusy.value || dialogue.networkBlocked || Boolean(draft.value.trim()));
+const welcomeNote = computed(() => {
+  if (draft.value.trim()) return "提问已就位，补充具体内容后发送。";
+  if (dialogue.networkState === "loading" || dialogue.networkChanging) return "正在确认可用的回答方式…";
+  if (dialogue.networkBlocked) return dialogue.networkError || "请先选择可用的回答方式与模型，再开始提问。";
+  return previewStarter.value?.hint || "选择一个起点，补充你的问题；也可以直接输入。";
+});
+function applyWelcomeStarter(starter: DialogueStarter): void {
+  if (welcomeStarterBlocked.value || !welcomeStarters.value.some(item => item.id === starter.id)) return;
+  draft.value = starter.prompt;
+  void nextTick(() => composerRef.value?.focus());
+}
 const latestAssistant = computed<ChatMessage | null>(
   () => [...dialogue.messages].reverse().find((message) => message.role === "assistant") ?? null,
 );
@@ -229,15 +265,16 @@ watch(
 );
 
 watch(
-  () => [dialogue.networkState, dialogue.networkBinding] as const,
-  ([state, binding]) => {
-    if (!initialNetworkRecoveryPending || !viewActive || ["unknown", "loading"].includes(state)) return;
+  () => [dialogue.networkState, dialogue.networkBinding, sessions.isHydrating] as const,
+  ([state, binding, hydrating]) => {
+    if (!initialNetworkRecoveryPending || !viewActive || hydrating || ["unknown", "loading"].includes(state)) return;
     initialNetworkRecoveryPending = false;
     if (state === "ready" && !binding) void ensureDefaultAnswerMethod();
   },
   { immediate: true },
 );
 watch(() => auth.identityRevision, () => {
+  previewStarter.value = null;
   clearSkills();
   draft.value = "";
   clearComposerAttachments();
@@ -352,33 +389,11 @@ async function reanalyzeAttachment(message: ChatMessage): Promise<void> {
   if (question && refs.length) await dialogue.sendMessage(question.content, refs, undefined, true);
 }
 
-async function submit(message: string): Promise<void> {
-  if (historySyncBlocked.value) return;
-  const isCurrent = captureWorkspaceRequest();
-  const active = sessions.activeSessionFor("dialogue");
-  const bound = Boolean(dialogue.networkBinding);
-  const firstTurn = !hasMessages.value;
-  if (!bound) requestGeneratedTitle(active.id, active.title, message);
-  evidenceDrawerOpen.value = false;
-  selectedCitationId.value = null;
-  previewCitationId.value = null;
-  selectedEvidenceMessageId.value = null;
-  const analysisRef = selectedHistoricalAnalysisRef.value ?? undefined;
-  const accepted = await dialogue.sendMessage(message, [], analysisRef);
-  if (bound && accepted && dialogue.messagesBySession[active.id]?.at(-1)?.status === "complete") {
-    requestGeneratedTitle(active.id, active.title, message, firstTurn);
-  }
-  if (!accepted && isCurrent() && !draft.value) {
-    draft.value = message;
-  } else if (isCurrent()) {
-    selectedHistoricalAnalysisRef.value = null;
-    sessionStorage.removeItem("report-analysis-selection-v1");
-  }
-}
-
 async function submitWithAttachments(payload: DialogueSubmitPayload): Promise<void> {
   if (historySyncBlocked.value || composerAttachments.value.some((item) => item.originalRef && item.status !== "ready")) return;
   const isCurrent = captureWorkspaceRequest();
+  const submittedSkill = selectedSkill.value;
+  selectedSkill.value = null;
   const attachmentRefs = [...payload.attachmentRefs];
   const submittedAttachments = [...composerAttachments.value];
   attachmentGrantError.value = "";
@@ -399,6 +414,7 @@ async function submitWithAttachments(payload: DialogueSubmitPayload): Promise<vo
     }
   } catch (error) {
     if (!isCurrent()) return;
+    if (!selectedSkill.value) selectedSkill.value = submittedSkill;
     if (!draft.value) draft.value = payload.message;
     attachmentGrantError.value = error instanceof Error
       ? `附件分析授权未完成：${error.message}`
@@ -414,12 +430,14 @@ async function submitWithAttachments(payload: DialogueSubmitPayload): Promise<vo
   selectedCitationId.value = null;
   previewCitationId.value = null;
   selectedEvidenceMessageId.value = null;
-  const analysisRef = selectedHistoricalAnalysisRef.value ?? undefined;
-  const accepted = await dialogue.sendMessage(payload.message, attachmentRefs, analysisRef);
+  const analysisRef = submittedSkill?.adapterKind === "verified_report" ? payload.requestedAnalysisOutputRef
+    : !submittedSkill ? selectedHistoricalAnalysisRef.value ?? undefined : undefined;
+  const accepted = await dialogue.sendMessage(payload.message, attachmentRefs, analysisRef, false, payload.skillSelection);
   if (bound && accepted && dialogue.messagesBySession[active.id]?.at(-1)?.status === "complete") {
     requestGeneratedTitle(active.id, active.title, payload.message, firstTurn);
   }
   if (!accepted && isCurrent()) {
+    if (!selectedSkill.value) selectedSkill.value = submittedSkill;
     if (!draft.value) draft.value = payload.message;
     // The server rejected the turn before it accepted any attachment reference.
     // Keep the already uploaded drafts available for a deliberate retry.
@@ -1028,8 +1046,9 @@ async function resumePendingTask(): Promise<void> {
 </script>
 
 <template>
-  <section class="dialogue-page" :style="workspaceRail.style.value">
+  <section class="dialogue-page agent-report" :style="workspaceRail.style.value">
     <SessionRail
+      group-by-date
       title="智能对话"
       :description="dialogueGuide.railDescription"
       :collapsed="workspaceRail.collapsed.value"
@@ -1082,7 +1101,7 @@ async function resumePendingTask(): Promise<void> {
           <strong>{{ sessions.isHydrating ? "正在恢复历史会话" : "历史会话未加载" }}</strong>
           <p>{{ sessions.isHydrating ? "正在从服务端恢复当前账号的历史记录。" : historySyncMessage }}</p>
         </div>
-        <button v-if="!sessions.isHydrating" type="button" @click="retryHistorySync">重试加载</button>
+        <ConsoleRefreshButton v-if="!sessions.isHydrating" :loading="sessions.isHydrating" label="重试加载" @refresh="retryHistorySync" />
       </div>
       <div
         v-else-if="submissionError"
@@ -1110,8 +1129,10 @@ async function resumePendingTask(): Promise<void> {
             :pending-clarification="dialogue.pendingClarification"
             :can-focus-composer="!historySyncBlocked && !dialogue.networkBlocked && !attachmentPreparationBusy"
             :submitting="dialogue.runningSessionIds.includes(dialogue.sessionId)"
+            report-mode
+            :reading-paused="evidenceDrawerOpen"
             show-conversation-navigator
-            @business-prompt="submit"
+            @business-prompt="draft = $event; composerRef?.focus()"
             @reanalyze-attachment="reanalyzeAttachment"
             @open-citation-source="openCitationSource"
             @preview-citation-source="previewCitationSource"
@@ -1122,9 +1143,9 @@ async function resumePendingTask(): Promise<void> {
         </Transition>
       <section ref="composerRegion" class="composer-region" :class="{ 'agentos-empty': !hasMessages }">
         <div v-if="!hasMessages" class="empty-card">
-          <img class="welcome-logo" :src="brandSealUrl" alt="DHE 企业智能助手" width="56" height="56" />
-          <h1>今天想解决什么问题？</h1>
-          <p v-if="!canUseKnowledge && !canUseAnalytics" class="subtitle" role="status">{{ dialogueGuide.subtitle }}</p>
+          <h1 class="welcome-title">开始新的对话</h1>
+          <p class="subtitle">从一个问题开始，让知识与数据为工作提供帮助。</p>
+          <p v-if="!canUseKnowledge && !canUseAnalytics" class="welcome-access-note" role="status">{{ dialogueGuide.subtitle }}</p>
         </div>
         <DialogueComposer
           :session-id="sessions.activeDialogueSessionId"
@@ -1159,6 +1180,11 @@ async function resumePendingTask(): Promise<void> {
           :hint="composerHint"
           skills-enabled
           :skills="skills"
+          :managed-skills="managedSkills"
+          :selected-skill="selectedSkill"
+          @select-skill="selectManagedSkill"
+          :selected-analysis="selectedHistoricalAnalysisRef"
+          @select-analysis="selectedHistoricalAnalysisRef = $event"
           :skills-loading="skillsLoading"
           :skills-error="skillsError"
           @load-skills="loadSkills"
@@ -1170,6 +1196,19 @@ async function resumePendingTask(): Promise<void> {
           @retry-attachment="retryComposerAttachment"
           @send-message="submitWithAttachments"
         />
+        <div v-if="!hasMessages" class="welcome-start" :class="{ 'is-drafting': draft.trim() }">
+          <div class="welcome-starters" role="group" aria-label="提问起点" aria-describedby="welcome-starter-note"
+            @mouseleave="previewStarter = null">
+            <button v-for="starter in welcomeStarters" :key="starter.id" type="button"
+              :disabled="welcomeStarterBlocked" :aria-label="starter.label" :aria-describedby="`starter-description-${starter.id}`" :title="starter.hint" @mouseenter="previewStarter = starter"
+              @focus="previewStarter = starter" @blur="previewStarter = null" @click="applyWelcomeStarter(starter)">
+              <component :is="starterIcons[starter.id]" :size="18" aria-hidden="true" />
+              <strong>{{ starter.label }}</strong>
+              <span :id="`starter-description-${starter.id}`" class="starter-description">{{ starter.description }}</span>
+            </button>
+          </div>
+          <p id="welcome-starter-note" class="welcome-note">{{ welcomeNote }}</p>
+        </div>
       </section>
     </main>
 
@@ -1259,7 +1298,7 @@ async function resumePendingTask(): Promise<void> {
   border: 1px solid rgba(31, 35, 32, 0.12);
   border-radius: 9px;
   background: var(--c-surface-soft);
-  color: var(--c-brand);
+  color: var(--c-brand-link);
 }
 
 .session-attachment-trigger:hover:not(:disabled),
@@ -1275,6 +1314,9 @@ async function resumePendingTask(): Promise<void> {
   flex-direction: column;
   background: transparent;
 }
+
+.dialogue-main.is-welcome { --chat-start-width: 800px; }
+.dialogue-page :deep(.rail-head strong) { white-space: nowrap; font-size: var(--text-body); }
 
 .history-sync-notice {
   display: flex;
@@ -1305,22 +1347,6 @@ async function resumePendingTask(): Promise<void> {
   font-size: var(--text-caption);
 }
 
-.history-sync-notice button {
-  flex: none;
-  border: 1px solid rgba(133, 90, 32, 0.25);
-  border-radius: 7px;
-  background: #fffefa;
-  color: #765021;
-  padding: 7px 10px;
-  font: inherit;
-  font-size: var(--text-caption);
-  font-weight: var(--weight-semibold);
-}
-
-.history-sync-notice button:hover {
-  background: #fff4d7;
-}
-
 .session-workspace-enter-active,
 .session-workspace-leave-active {
   transition: opacity 160ms ease;
@@ -1343,38 +1369,64 @@ async function resumePendingTask(): Promise<void> {
   justify-items: stretch;
   gap: 24px;
   overflow: auto;
-  padding: 40px var(--workspace-pad-x) clamp(48px, 12vh, 120px);
+  padding: 48px 40px 64px;
 }
 
 .empty-card {
   width: min(100%, var(--chat-start-width, 1180px));
   display: grid;
   justify-items: center;
-  gap: 12px;
-  margin: 0 auto;
+  gap: 16px;
+  margin: 0 auto 16px;
   text-align: center;
-}
-
-.welcome-logo {
-  display: block;
-  object-fit: contain;
-  margin-bottom: 8px;
 }
 
 h1 {
   margin: 0;
   color: var(--c-text);
   font-family: inherit;
-  font-size: clamp(24px, 2.2vw, 32px);
-  font-weight: 600;
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  font-size: 38px;
+  font-weight: 650;
+  letter-spacing: -.025em;
   line-height: 1.4;
 }
 
 .subtitle {
   margin: 0;
   color: var(--c-text-sub);
-  font-size: 14px;
+  font-size: 18px;
   line-height: 1.7;
+}
+
+.welcome-access-note { margin: 0; max-width: 48ch; font-size: var(--text-caption); line-height: 1.7; color: var(--c-text-sub); }
+.welcome-start { display: grid; gap: 14px; width: min(100%, var(--chat-start-width, 1180px)); margin: 0 auto; text-align: center; }
+.welcome-starters { display: flex; justify-content: center; flex-wrap: wrap; gap: 12px; }
+.welcome-starters button {
+  position: relative; display: inline-flex; align-items: center; gap: 10px; min-height: 44px; padding: 10px 18px;
+  border: 1px solid var(--c-border); border-radius: 999px; background: var(--c-surface);
+  color: var(--c-text-sub); font: inherit; text-align: left; cursor: pointer;
+  transition: background-color 160ms ease, border-color 160ms ease, color 160ms ease;
+}
+.welcome-starters strong { font-size: 14px; font-weight: 500; }
+.starter-description { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.welcome-starters button:hover:not(:disabled) { border-color: var(--c-interactive-border); background: var(--c-brand-soft); color: var(--c-brand-link); }
+.welcome-starters button:focus-visible { outline: var(--focus-outline); outline-offset: 3px; }
+.welcome-starters button:disabled { cursor: default; opacity: .6; }
+.welcome-note { min-height: 20px; margin: 0; color: var(--c-text-sub); font-size: 13px; line-height: 1.7; }
+.welcome-start.is-drafting .welcome-starters { opacity: .55; }
+.agentos-empty > .empty-card, .agentos-empty > .empty-dialogue-composer, .agentos-empty > .welcome-start {
+  animation: welcome-arrive 320ms cubic-bezier(.22, 1, .36, 1) both;
+}
+@keyframes welcome-arrive { from { opacity: .6; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+
+@media (max-width: 1300px) {
+  .agentos-empty { padding-inline: 28px; }
+  h1 { font-size: 32px; }
+  .subtitle { font-size: 16px; }
+  .welcome-starters { gap: 8px; }
 }
 
 .empty-dialogue-composer {
@@ -1385,14 +1437,12 @@ h1 {
 
 .empty-dialogue-composer :deep(.composer-card) {
   border-color: var(--c-border);
-  border-radius: 16px;
-  padding: 18px 18px 12px;
+  border-radius: 18px;
+  padding: 16px 18px 12px;
+  box-shadow: none;
 }
 .empty-dialogue-composer :deep(.composer-card:focus-within) {
   border-color: var(--c-brand-link);
-}
-.empty-dialogue-composer :deep(textarea) {
-  min-height: 64px;
 }
 .empty-dialogue-composer :deep(.answer-method-picker summary) {
   border-color: transparent;
@@ -1442,6 +1492,8 @@ h1 {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .agentos-empty > .empty-card, .agentos-empty > .empty-dialogue-composer, .agentos-empty > .welcome-start { animation: none; }
+  .welcome-starters button { transition: none; }
   .evidence-column,
   .evidence-backdrop,
   .session-workspace-enter-active,
@@ -1455,18 +1507,4 @@ h1 {
   width: 100%;
 }
 
-@media (max-width: 900px) {
-  .dialogue-page {
-    grid-template-columns: 1fr;
-  }
-
-  .workspace-rail-resizer {
-    display: none;
-  }
-
-  .dialogue-page :deep(.session-rail) {
-    display: none;
-  }
-
-}
 </style>

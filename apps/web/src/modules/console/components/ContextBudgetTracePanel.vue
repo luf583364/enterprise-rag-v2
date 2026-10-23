@@ -157,7 +157,7 @@ p {
   display: grid;
   gap: 3px;
   padding: 8px 10px;
-  background: #fbfaf5;
+  background: var(--c-surface-2);
   border: 1px solid var(--console-border);
   border-radius: 8px;
 }
@@ -213,9 +213,4 @@ th:first-child {
   border: 0;
 }
 
-@media (max-width: 560px) {
-  .rollout {
-    grid-template-columns: 1fr;
-  }
-}
 </style>

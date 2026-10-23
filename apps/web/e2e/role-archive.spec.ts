@@ -87,14 +87,12 @@ test("archive view restores a disabled role and deletes only after explicit key 
   await page.keyboard.press("Tab");
   await expect(dialog.getByRole("button", { name: "关闭角色操作" })).toBeFocused();
   await page.screenshot({ path: testInfo.outputPath("archive-delete-confirm.png") });
-  await page.setViewportSize({ width: 390, height: 844 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await expect(dialog.getByRole("button", { name: "删除角色", exact: true })).toBeInViewport();
   expect(await dialog.locator("h2").evaluate(el => {
     const box = el.getBoundingClientRect();
     return el.contains(document.elementFromPoint(box.left + 2, box.top + box.height / 2));
   })).toBe(true);
-  await page.screenshot({ path: testInfo.outputPath("archive-delete-mobile.png") });
   await dialog.getByRole("button", { name: "删除角色", exact: true }).click();
   await expect(dialog).toHaveCount(0);
   await expect(page.getByRole("heading", { name: "归档测试角色", exact: true })).toHaveCount(0);

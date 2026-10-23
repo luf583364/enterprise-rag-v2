@@ -1,6 +1,7 @@
 <script setup lang="ts">
+import ConsoleRefreshButton from "@/modules/console/components/ConsoleRefreshButton.vue";
 import { computed, onMounted, ref, watch } from "vue";
-import { Building2, Check, RefreshCw, ShieldCheck } from "@lucide/vue";
+import { Building2, Check, ShieldCheck } from "@lucide/vue";
 
 import AppDatePicker from "@/components/ui/AppDatePicker.vue";
 import SourceEgressGrants from "@/components/SourceEgressGrants.vue";
@@ -292,14 +293,7 @@ function messageFor(caught: unknown, fallback: string): string {
           <span>设置治理归属与查询部门；归属部门不会自动获得查询权限。</span>
         </div>
       </div>
-      <button
-        class="refresh-btn"
-        type="button"
-        :disabled="loading || saving"
-        @click="loadAccessControl"
-      >
-        <RefreshCw :size="15" :class="{ spin: loading }" />刷新
-      </button>
+      <ConsoleRefreshButton :disabled="loading || saving" :loading="loading" @refresh="loadAccessControl" />
     </header>
 
     <p v-if="loading" class="access-state">正在读取访问控制…</p>
@@ -522,7 +516,6 @@ function messageFor(caught: unknown, fallback: string): string {
   color: var(--kb-muted);
   font-size: var(--text-label);
 }
-.refresh-btn,
 .access-footer button,
 .grant-section li > button {
   display: inline-flex;
@@ -538,7 +531,6 @@ function messageFor(caught: unknown, fallback: string): string {
   font-size: var(--text-caption);
   font-weight: var(--weight-semibold);
 }
-.refresh-btn:disabled,
 .access-footer button:disabled,
 .grant-section li > button:disabled {
   cursor: not-allowed;
@@ -880,33 +872,5 @@ function messageFor(caught: unknown, fallback: string): string {
   background: var(--kb-green);
   color: var(--c-on-brand);
   box-shadow: 0 8px 18px rgba(var(--c-brand-rgb), 0.13);
-}
-.spin {
-  animation: access-spin 1s linear infinite;
-}
-@keyframes access-spin {
-  to {
-    transform: rotate(360deg);
-  }
-}
-@media (max-width: 900px) {
-  .governance-grid,
-  .scope-options {
-    grid-template-columns: 1fr;
-  }
-  .access-footer {
-    align-items: stretch;
-    flex-direction: column;
-  }
-  .access-footer button {
-    width: 100%;
-  }
-  .grant-section li {
-    grid-template-columns: auto minmax(0, 1fr) auto;
-  }
-  .grant-section li > button {
-    grid-column: 2/-1;
-    justify-self: end;
-  }
 }
 </style>

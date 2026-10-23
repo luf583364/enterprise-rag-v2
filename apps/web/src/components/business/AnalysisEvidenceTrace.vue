@@ -52,7 +52,7 @@ const iconFor = {
 }
 
 .evidence-trace summary b {
-  color: var(--c-brand);
+  color: var(--c-brand-link);
   font-size: var(--text-caption);
 }
 
@@ -68,7 +68,7 @@ const iconFor = {
   display: grid;
   grid-template-columns: 18px 1fr;
   gap: 8px;
-  color: var(--c-brand);
+  color: var(--c-brand-link);
 }
 
 .evidence-trace li[data-status="degraded"] {

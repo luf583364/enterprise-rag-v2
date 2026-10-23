@@ -81,6 +81,10 @@ from app.schemas.sessions import (
     SessionType,
     UpdateSessionNetworkBindingRequest,
 )
+from app.domain.observability.message_feedback import (
+    MessageFeedbackError, MessageFeedbackState, MessageFeedbackWrite,
+)
+from app.application.identity_service import IdentityService
 
 router = APIRouter(
     prefix="/api/sessions",
@@ -91,6 +95,71 @@ router = APIRouter(
 T = TypeVar("T")
 logger = logging.getLogger(__name__)
 require_pending_task_actor = require_session_capability(KNOWLEDGE_QUERY_CAPABILITY)
+
+
+def _feedback_target(container, actor, session_id, message_id):
+    store = getattr(container, "badcase_store", None)
+    if not callable(getattr(store, "feedback_request_id", None)):
+        raise HTTPException(503, detail={"code": "feedback_unavailable"})
+    request_id = store.feedback_request_id(actor_id=actor.actor_id, session_id=session_id, message_id=message_id)
+    # Client-created historical messages cannot confer ownership of a runtime request.
+    reader = getattr(container.observability_sink, "read_query", None)
+    if reader is None:
+        raise HTTPException(503, detail={"code": "feedback_unavailable"})
+    record = reader(request_id=request_id)
+    if record is None or record.record_source != "runtime" or record.actor_id != actor.actor_id or record.session_id != session_id:
+        raise MessageFeedbackError("feedback_message_unavailable", 404)
+    return store
+
+
+@router.get("/{session_id}/messages/{message_id}/feedback", response_model=MessageFeedbackState)
+def read_message_feedback(
+    session_id: str, message_id: str, response: Response,
+    actor: AuthorizationContext = Depends(require_pending_task_actor),
+    settings: Settings = Depends(get_settings), container: Container = Depends(get_container),
+) -> MessageFeedbackState:
+    response.headers.update({"Cache-Control": "no-store", "Vary": "Cookie"})
+    if not settings.flags.message_feedback_v1:
+        return MessageFeedbackState(enabled=False)
+    try:
+        store = _feedback_target(container, actor, session_id, message_id)
+        return MessageFeedbackState(enabled=True, feedback=store.read_feedback(
+            actor_id=actor.actor_id, session_id=session_id, message_id=message_id,
+        ))
+    except MessageFeedbackError as exc:
+        raise HTTPException(exc.status, detail={"code": exc.code}) from None
+    except (SQLAlchemyError, OSError):
+        raise HTTPException(503, detail={"code": "feedback_unavailable"}) from None
+
+
+@router.put("/{session_id}/messages/{message_id}/feedback", response_model=MessageFeedbackState,
+            dependencies=[Depends(require_flag("message_feedback_v1"))])
+def write_message_feedback(
+    session_id: str, message_id: str, payload: MessageFeedbackWrite, request: Request, response: Response,
+    actor: AuthorizationContext = Depends(require_pending_task_actor),
+    settings: Settings = Depends(get_settings), container: Container = Depends(get_container),
+    identity: IdentityService = Depends(get_identity_service),
+) -> MessageFeedbackState:
+    require_trusted_origin(request, settings)
+    response.headers.update({"Cache-Control": "no-store", "Vary": "Cookie"})
+    try:
+        store = _feedback_target(container, actor, session_id, message_id)
+        return MessageFeedbackState(enabled=True, feedback=store.save_feedback(
+            actor_id=actor.actor_id, session_id=session_id, message_id=message_id, payload=payload,
+        ))
+    except MessageFeedbackError as exc:
+        try:
+            identity.store.record_activity(
+                user_id=actor.actor_id, username=actor.actor_username, actor_user_id=actor.actor_id,
+                action="message_feedback_rejected", module="feedback", outcome="denied",
+                metadata={"code": exc.code, "ownership_verified": exc.status != 404},
+            )
+        except Exception:
+            raise HTTPException(503, detail={"code": "feedback_unavailable"}) from None
+        raise HTTPException(exc.status, detail={"code": exc.code},
+                            headers={"Retry-After": "60"} if exc.status == 429 else None) from None
+    except (SQLAlchemyError, OSError):
+        raise HTTPException(503, detail={"code": "feedback_unavailable"}) from None
 
 
 def resolve_session_principal(
@@ -128,7 +197,9 @@ def get_session_message_service(
     # that dependency-injection shape while routing every operation through the
     # new store/service boundary.
     if store is None and getattr(container, "state_sessions", None) is not None:
-        store = SqliteSessionMessageStore(container.state_sessions)
+        store = SqliteSessionMessageStore(
+            container.state_sessions, turn_lease_seconds=settings.session_memory_turn_lease_seconds,
+        )
     if store is None:
         raise HTTPException(
             status_code=status.HTTP_501_NOT_IMPLEMENTED,
@@ -189,6 +260,7 @@ def _to_message_dto(
                     "attachment_analysis_reuse_key",
                     "_network_model_sources",
                     "_conversation_outcome",
+                    "_request_binding_digest",
                 }
             }
             or None

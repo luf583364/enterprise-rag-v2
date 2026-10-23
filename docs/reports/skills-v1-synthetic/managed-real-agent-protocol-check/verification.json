@@ -1,0 +1,131 @@
+{
+  "synthetic_only": true,
+  "live_store_readonly": true,
+  "model_release_id": "b208a92474084ae497554a70959c4958",
+  "activation_revision": 6,
+  "model_id": "glm-5.1",
+  "tool_calls": true,
+  "office_image": "enterprise-rag-dsh:0.2.1rc2",
+  "flags": {
+    "managed_skills_v1": true,
+    "office_skill_execution_v1": true,
+    "network_modes_v1": true,
+    "model_access_v1": true,
+    "server_session_memory": true,
+    "shared_context_tool": true,
+    "conversation_memory_actions": true,
+    "conversation_model_selection": true
+  },
+  "started_at": "2026-10-22T14:55:32.210453+00:00",
+  "validation_workspace": "E:\\TraeWorkStation\\enterprise-rag-v2\\apps\\api\\.oa-wtfbr3l8",
+  "phase": "trial",
+  "model_turns": [
+    {
+      "phase": "trial",
+      "status": "failed",
+      "error_code": "MODEL_PROVIDER_REJECTED",
+      "validation_errors": [
+        {
+          "loc": [
+            "choices",
+            0,
+            "message",
+            "tool_calls",
+            0,
+            "index"
+          ],
+          "type": "extra_forbidden"
+        },
+        {
+          "loc": [
+            "choices",
+            0,
+            "message",
+            "tool_calls",
+            1,
+            "index"
+          ],
+          "type": "extra_forbidden"
+        },
+        {
+          "loc": [
+            "choices",
+            0,
+            "message",
+            "tool_calls",
+            2,
+            "index"
+          ],
+          "type": "extra_forbidden"
+        }
+      ],
+      "elapsed_seconds": 4.219
+    }
+  ],
+  "skill_pin": {
+    "skill_id": "office.meeting-minutes",
+    "revision": 1,
+    "skill_version": "1.0.0",
+    "content_hash": "2c2f5512bf37a1c9a3f50c33c59440e53ed098d7e8d4f5a58a785978f383f371"
+  },
+  "image_id": "f3c3061319b3f98ed40635726f140eab5ee1a5a5f319c4261a4256bda7f2b72a",
+  "trial": {
+    "schema_version": "managed-skill-run.v1",
+    "run_id": "e60f50c1-e999-4ef8-8cba-48230c52ada5",
+    "actor_id": "c73eac20-1b55-462e-8802-92da9a8ee045",
+    "workspace_id": "organization-default",
+    "session_id": "dceafccaad854430b4fa1d4290f13e13",
+    "skill_pin": {
+      "skill_id": "office.meeting-minutes",
+      "revision": 1,
+      "skill_version": "1.0.0",
+      "content_hash": "2c2f5512bf37a1c9a3f50c33c59440e53ed098d7e8d4f5a58a785978f383f371"
+    },
+    "idempotency_key": "synthetic-trial",
+    "payload_hash": "715ecd9ca0fc851c8739b099b42f99bfdac3f3d1d731d705a337c11d676a6ec6",
+    "mode": "trial",
+    "status": "failed",
+    "attempt": 1,
+    "trace_id": "ed08b96a-0c09-4920-ba5b-61a107450ad3",
+    "input_ref": "b530202162940e93d058463bf9fc925421cddb5ee54e3100d42078b6e4548dbf",
+    "artifacts": [],
+    "error_code": "skill_primary_refused",
+    "events": [
+      {
+        "status": "queued",
+        "occurred_at": "2026-10-22T14:55:38.787253Z",
+        "error_code": null
+      },
+      {
+        "status": "running",
+        "occurred_at": "2026-10-22T14:55:38.835756Z",
+        "error_code": null
+      },
+      {
+        "status": "failed",
+        "occurred_at": "2026-10-22T14:55:46.927245Z",
+        "error_code": "skill_primary_refused"
+      }
+    ],
+    "revision": 3,
+    "created_at": "2026-10-22T14:55:38.787253Z",
+    "updated_at": "2026-10-22T14:55:46.927245Z"
+  },
+  "status": "failed",
+  "error_code": "probe_trial_not_succeeded",
+  "egress_audits": [
+    {
+      "request_id": "ed08b96a-0c09-4920-ba5b-61a107450ad3",
+      "outcome": "egress_allowed"
+    },
+    {
+      "request_id": "ed08b96a-0c09-4920-ba5b-61a107450ad3",
+      "outcome": "egress_allowed"
+    },
+    {
+      "request_id": "ed08b96a-0c09-4920-ba5b-61a107450ad3",
+      "outcome": "egress_allowed"
+    }
+  ],
+  "finished_at": "2026-10-22T14:55:47.086364+00:00"
+}

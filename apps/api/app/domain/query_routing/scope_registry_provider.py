@@ -15,6 +15,13 @@ from app.domain.agent_run.resolver import ApprovedEntityRegistry
 from app.domain.query_routing.hashing import canonical_sha256
 
 
+def capability_registry_version(registry: AgentRunRegistry) -> str:
+    """Hash the exact capability inventory frozen into an ingress envelope."""
+    return "capability-registry.sha256:" + canonical_sha256(
+        {role: policy.model_dump(mode="json") for role, policy in sorted(registry.roles.items())}
+    )
+
+
 def source_binding_version(registry: AgentRunRegistry) -> str:
     """Hash source/entity content consistently at every request boundary.
 

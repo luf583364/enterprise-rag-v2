@@ -13,16 +13,20 @@ export interface ExplanationCandidateV1 {
 export interface ExplanationVerdictV1 {
   candidate_hash: string
   supported: boolean[]
+  reason_codes?: Array<
+    'SUPPORTED' | 'WRONG_NUMBER' | 'WRONG_PERIOD' | 'WRONG_UNIT' | 'UNSUPPORTED_FACT'
+    | 'UNGROUNDED_CAUSE' | 'IRRELEVANT_QUESTION' | 'MISCLASSIFIED' | 'OTHER'
+  >
 }
 
 export type AnalyticsExplanationV1 = {
   schema_version: 'analytics-explanation.v1'
   snapshot_hash: string
 } & ({
-  outcome: 'verified'
+  outcome: 'verified' | 'partially_verified'
   candidate: ExplanationCandidateV1
   verification: ExplanationVerdictV1
-  reason_code: 'EXPLANATION_VERIFIED'
+  reason_code: 'EXPLANATION_VERIFIED' | 'EXPLANATION_PARTIAL'
 } | {
   outcome: 'degraded'
   candidate: null

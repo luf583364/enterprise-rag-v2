@@ -92,5 +92,4 @@ blockquote { margin: 22px 0; padding: 17px 18px; color: var(--console-text-prima
 .empty-evidence { padding: 30px 14px; color: var(--console-text-muted); background: var(--console-surface-subtle); border-radius: 9px; text-align: center; }
 .badcase-link { display: grid; gap: 4px; margin-top: 14px; padding: 13px; background: var(--console-warning-soft); border-radius: 9px; }.badcase-link span { color: var(--console-text-muted); font-size: var(--text-caption); }
 @media (max-width: 1100px) { .quality-layout { grid-template-columns: 1fr; } }
-@media (max-width: 700px) { .check-grid { grid-template-columns: 1fr; } }
 </style>

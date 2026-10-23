@@ -1,0 +1,120 @@
+{
+  "synthetic_only": true,
+  "live_store_readonly": true,
+  "model_release_id": "b208a92474084ae497554a70959c4958",
+  "activation_revision": 6,
+  "model_id": "glm-5.1",
+  "tool_calls": true,
+  "office_image": "sha256:641e4ac7070712beb15617b8230dddc17fc56511ed94ea4c095f0f4b10d16939",
+  "flags": {
+    "managed_skills_v1": true,
+    "office_skill_execution_v1": true,
+    "network_modes_v1": true,
+    "model_access_v1": true,
+    "server_session_memory": true,
+    "shared_context_tool": true,
+    "conversation_memory_actions": true,
+    "conversation_model_selection": true
+  },
+  "started_at": "2026-10-22T16:53:39.273845+00:00",
+  "validation_workspace": "E:\\TraeWorkStation\\enterprise-rag-v2\\apps\\api\\.oa-uj6gq6_2",
+  "phase": "trial",
+  "kind": "policy_comparison",
+  "output_format": "docx",
+  "model_turns": [
+    {
+      "phase": "trial",
+      "status": "failed",
+      "invoked_provider": true,
+      "error_code": "egress_source_denied",
+      "elapsed_seconds": 0.25
+    }
+  ],
+  "primary_results": [
+    {
+      "run_id": "1ff766bc-4fe0-417c-8319-dff9706987f2",
+      "lifecycle": "refused",
+      "reason_codes": [
+        "OFFICE_ROUTE_READY",
+        "OFFICE_EXECUTION_STARTED",
+        "TOOL_EXECUTION_FAILED"
+      ]
+    }
+  ],
+  "executor_failures": [
+    {
+      "run_id": "1ff766bc-4fe0-417c-8319-dff9706987f2",
+      "code": "egress_source_denied"
+    }
+  ],
+  "executor_cleanup": [
+    {
+      "run_id": "1ff766bc-4fe0-417c-8319-dff9706987f2",
+      "confirmed": true
+    }
+  ],
+  "unverified_candidate_checks": [],
+  "skill_pin": {
+    "skill_id": "office.policy-comparison",
+    "revision": 1,
+    "skill_version": "1.0.0",
+    "content_hash": "726c5477881e914d159bdf4ae2d70f55b28d964cf611078e6a703a4e86003c9e"
+  },
+  "image_id": "641e4ac7070712beb15617b8230dddc17fc56511ed94ea4c095f0f4b10d16939",
+  "trial": {
+    "schema_version": "managed-skill-run.v1",
+    "run_id": "1ff766bc-4fe0-417c-8319-dff9706987f2",
+    "actor_id": "f070e018-f397-4903-9d9d-a39a38aa19c0",
+    "workspace_id": "organization-default",
+    "session_id": "66ae443885dd49219fde977f68736380",
+    "skill_pin": {
+      "skill_id": "office.policy-comparison",
+      "revision": 1,
+      "skill_version": "1.0.0",
+      "content_hash": "726c5477881e914d159bdf4ae2d70f55b28d964cf611078e6a703a4e86003c9e"
+    },
+    "idempotency_key": "synthetic-trial",
+    "payload_hash": "751b0e60a38b489937728413a40e3e04372d1195e1f413ef0c42d019ca85ee9c",
+    "mode": "trial",
+    "status": "failed",
+    "attempt": 1,
+    "trace_id": "6b8c0c68-5c5a-464b-8507-0f754d825a46",
+    "input_ref": "9093fed7f68c6fe88d6c6978ff66501f8d4ebd8f9f7ba917aa855902ec4adab0",
+    "artifacts": [],
+    "error_code": "skill_primary_refused",
+    "events": [
+      {
+        "status": "queued",
+        "occurred_at": "2026-10-22T16:53:50.145852Z",
+        "error_code": null
+      },
+      {
+        "status": "running",
+        "occurred_at": "2026-10-22T16:53:50.250444Z",
+        "error_code": null
+      },
+      {
+        "status": "failed",
+        "occurred_at": "2026-10-22T16:53:55.286663Z",
+        "error_code": "skill_primary_refused"
+      }
+    ],
+    "revision": 3,
+    "created_at": "2026-10-22T16:53:50.145852Z",
+    "updated_at": "2026-10-22T16:53:55.286663Z"
+  },
+  "status": "failed",
+  "error_code": "probe_trial_not_succeeded",
+  "egress_audits": [
+    {
+      "request_id": "6b8c0c68-5c5a-464b-8507-0f754d825a46",
+      "outcome": "egress_source_denied"
+    }
+  ],
+  "model_turn_summary": {
+    "attempted": 1,
+    "succeeded": 0,
+    "elapsed_seconds": 0.25
+  },
+  "finished_at": "2026-10-22T16:53:55.469463+00:00"
+}

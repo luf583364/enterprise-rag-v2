@@ -69,27 +69,23 @@ class ModelAccessProbe:
             except (KeyError, TypeError, ValueError):
                 raise ProviderRequestFailed() from None
             return
-        if adapter == "bing_browser":
+        if adapter in {"bing_browser", "so_browser"}:
             from app.domain.web_search.ports import WebSearchQueryV1
             from app.infrastructure.web_search.bing_browser import BingBrowserSearchProvider
-
-            result = BingBrowserSearchProvider().search(
-                WebSearchQueryV1(query="Python official documentation", limit=1),
-                authorize=authorize,
-            )
-            if not result.hits:
-                raise ProviderRequestFailed()
-            return
-        if adapter == "so_browser":
-            from app.domain.web_search.ports import WebSearchQueryV1
+            from app.infrastructure.web_search.browser_common import BrowserSearchBlocked
             from app.infrastructure.web_search.so_browser import SoBrowserSearchProvider
 
-            result = SoBrowserSearchProvider().search(
-                WebSearchQueryV1(query="Python official documentation", limit=1),
-                authorize=authorize,
-            )
+            provider = BingBrowserSearchProvider() if adapter == "bing_browser" else SoBrowserSearchProvider()
+            try:
+                result = provider.search(
+                    WebSearchQueryV1(query="Python official documentation", limit=1),
+                    authorize=authorize,
+                )
+            except BrowserSearchBlocked as exc:
+                # Preserve the search failure in the existing audited test result.
+                raise ProviderRequestFailed(exc.code) from None
             if not result.hits:
-                raise ProviderRequestFailed()
+                raise ProviderRequestFailed("SEARCH_RESULTS_EMPTY")
             return
         if not model_id:
             raise ProviderRequestFailed("MODEL_CONFIG_INVALID")
@@ -122,7 +118,8 @@ class ModelAccessProbe:
                 glm_ocr_payload(model_id, data_uri),
                 secret=lambda: secret,
                 authorize=authorize,
-                timeout=30,
+                # The fixed-image cloud probe has taken over 40s; keep a bounded minute.
+                timeout=60,
                 page_number=1,
             )
             recognized = "".join(
@@ -236,8 +233,8 @@ class ModelAccessProbe:
         if provider.catalog_discovery == "unsupported":
             return None
         ollama = connection["adapter_id"] == "ollama"
-        # Enumeration is declared for Ollama and OpenAI only, never assumed for
-        # arbitrary compatible servers. Official /api/tags and /v1/models APIs.
+        # Only declared providers use their official /api/tags or /models API;
+        # OpenAI compatibility alone does not establish enumeration support.
         response = self.client.request_json(
             policy,
             connection["base_url"].rstrip("/") + ("/api/tags" if ollama else "/models"),

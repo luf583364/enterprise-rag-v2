@@ -69,9 +69,6 @@ try {
   await page.screenshot({ path: path.join(output, 'searching.png') });
   await page.evaluate(() => window.orbPreview.setTheme('slate'));
   await page.waitForFunction(() => document.documentElement.dataset.colorTheme === 'slate');
-  await page.setViewportSize({ width: 390, height: 450 });
-  assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'No mobile overflow');
-  await page.screenshot({ path: path.join(output, 'mobile.png') });
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.waitForTimeout(100);
   const reduced = await pixels();

@@ -1141,41 +1141,4 @@ function closeReportPreview(): void {
   }
 }
 
-@media (max-width: 640px) {
-  .analysis-card {
-    border-radius: 14px;
-    padding: 15px;
-  }
-
-  .analysis-card__meta {
-    align-items: stretch;
-    flex-direction: column;
-  }
-
-  .analysis-card__meta button {
-    justify-content: center;
-    width: 100%;
-  }
-
-  .analysis-detail-modal-backdrop {
-    align-items: end;
-    padding: 10px;
-  }
-
-  .analysis-detail-modal {
-    width: 100%;
-    max-height: 92vh;
-    border-radius: 16px;
-    padding: 16px;
-  }
-
-  .analysis-card__pager {
-    align-items: stretch;
-    flex-direction: column;
-  }
-
-  .analysis-card__pager button {
-    width: 100%;
-  }
-}
 </style>

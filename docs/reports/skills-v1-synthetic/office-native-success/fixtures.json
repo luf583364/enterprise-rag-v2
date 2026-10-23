@@ -1,0 +1,18 @@
+{
+  "authoring_interpreter": "E:\\TraeWorkStation\\enterprise-rag-v2\\apps\\api\\.venv-dsh\\Scripts\\python.exe",
+  "libraries": {
+    "python-docx": "1.2.0",
+    "python-pptx": "1.0.2",
+    "openpyxl": "3.1.5"
+  },
+  "files": {
+    "synthetic.docx": "10848bc8b706cd50437dfa283ef2bef8f6c505cdb0e4de6508e28a826d303259",
+    "synthetic.xlsx": "49c9260354ebc60e73cb6119ab1df44cc4ee75669158a6b35eb900108d00a68b",
+    "synthetic.pptx": "7307629ebf35cac517dd24feebb62e8e2f4865ba4bd3fe954f4f590a11688cf8"
+  },
+  "expected": {
+    "total": 200,
+    "tax": 26,
+    "deadline": "待确认"
+  }
+}

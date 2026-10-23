@@ -1,0 +1,83 @@
+{
+  "ok": false,
+  "deterministic_office_ok": true,
+  "official_primary_ready": false,
+  "authoring_mode": "explicit_alternative",
+  "synthetic_only": true,
+  "model_requests": 0,
+  "run": "E:\\TraeWorkStation\\enterprise-rag-v2\\apps\\api\\.dsh-validation\\office-probe-20261022-201723-78693ca8",
+  "stages": [
+    {
+      "stage": "fixtures",
+      "ok": true,
+      "exit_code": 0,
+      "timed_out": false,
+      "elapsed_seconds": 0.578,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "stage": "docx_pdf",
+      "ok": true,
+      "exit_code": 0,
+      "timed_out": false,
+      "elapsed_seconds": 1.719,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "stage": "xlsx_recalculate",
+      "ok": true,
+      "exit_code": 0,
+      "timed_out": false,
+      "elapsed_seconds": 1.5,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "stage": "pptx_pdf",
+      "ok": true,
+      "exit_code": 0,
+      "timed_out": false,
+      "elapsed_seconds": 1.797,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "stage": "docx_images",
+      "ok": true,
+      "exit_code": 0,
+      "timed_out": false,
+      "elapsed_seconds": 1.703,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "stage": "xlsx_images",
+      "ok": true,
+      "exit_code": 0,
+      "timed_out": false,
+      "elapsed_seconds": 1.484,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "stage": "pptx_images",
+      "ok": true,
+      "exit_code": 0,
+      "timed_out": false,
+      "elapsed_seconds": 1.828,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "stage": "verify",
+      "ok": true,
+      "exit_code": 0,
+      "timed_out": false,
+      "elapsed_seconds": 0.516,
+      "stdout": "",
+      "stderr": ""
+    }
+  ]
+}

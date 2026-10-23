@@ -12,7 +12,7 @@ from app.domain.agent_run.analysis_candidates import (
     AnalysisCandidateSetV2,
     CandidateFactV2,
 )
-from app.domain.agent_run.analysis_input_v2 import AnalysisInputV2
+from app.domain.agent_run.analysis_input_v3 import AnalysisInput
 from app.domain.agent_run.analysis_output import AnalysisLimitationV1, VerifiedDataColumnV1
 from app.domain.agent_run.analysis_output_v2 import (
     AnalysisOutputEnvelopeV2,
@@ -37,7 +37,8 @@ from app.domain.agent_run.governed_analytics_policy import (
     P0_SALES_METRIC_IDS,
 )
 from app.domain.query_routing.hashing import canonical_sha256
-from app.domain.analytics.monthly_summary import monthly_statistics
+from app.domain.analytics.monthly_summary import monthly_statistics, calendar_half_statistics
+from app.domain.agent_run.monthly_delivery_narrative import calculation_finding_claims
 
 _SALES_MONTH = "sales_month"
 _MISSING_OBSERVATION = "ANALYSIS_OBSERVATION_VALUE_MISSING"
@@ -52,13 +53,13 @@ __all__ = [
 
 
 class _AnalysisStrategyV2(Protocol):
-    def propose_v2(self, analysis_input: AnalysisInputV2) -> AnalysisCandidateSetV2: ...
+    def propose_v2(self, analysis_input: AnalysisInput) -> AnalysisCandidateSetV2: ...
 
 
 class _ClaimVerifierV2(Protocol):
     def verify_v2(
         self,
-        analysis_input: AnalysisInputV2,
+        analysis_input: AnalysisInput,
         candidates: AnalysisCandidateSetV2,
     ) -> AnalysisVerificationResultV3: ...
 
@@ -66,7 +67,7 @@ class _ClaimVerifierV2(Protocol):
 class _SnapshotBuilderV3(Protocol):
     def build_v3(
         self,
-        analysis_input: AnalysisInputV2,
+        analysis_input: AnalysisInput,
         candidates: AnalysisCandidateSetV2,
         verification: AnalysisVerificationResultV3,
     ) -> AnalysisSnapshotBuildResultV3: ...
@@ -88,10 +89,11 @@ class GovernedSalesAnalysisCoordinator:
 
     def analyze(
         self,
-        analysis_input: AnalysisInputV2,
+        analysis_input: AnalysisInput,
         *,
         produced_at: datetime,
         monthly_summary: bool = False,
+        adaptive_delivery: bool = False,
     ) -> AnalysisOutputEnvelopeV2:
         if produced_at.tzinfo is None or produced_at.utcoffset() is None:
             raise ValueError("Analysis output produced_at must be timezone-aware")
@@ -191,14 +193,21 @@ class GovernedSalesAnalysisCoordinator:
             if len(metric_refs) != 1:
                 raise ValueError("governed LF Analysis requires exactly one approved metric")
             metric_id = metric_refs[0].metric_id
-            if is_lf_two_month_comparison_request(analysis_input.directive.resolved_query):
+            if analysis_input.directive.period_comparison == "calendar_halves":
+                if not adaptive_delivery:
+                    raise ValueError("calendar half comparison requires adaptive Delivery")
+                snapshot = with_monthly_summary(with_period_sum_calculation(snapshot, metric_id=metric_id))
+            elif is_lf_two_month_comparison_request(analysis_input.directive.resolved_query):
                 snapshot = with_two_month_comparison(snapshot, metric_id=metric_id)
             else:
                 snapshot = with_period_sum_calculation(snapshot, metric_id=metric_id)
                 if monthly_summary:
                     snapshot = with_monthly_summary(snapshot)
             data_view = _build_monthly_metric_view(snapshot)
-        limitations = _build_limitations(snapshot, (data_view,))
+        data_views = (data_view,)
+        if adaptive_delivery and not is_p0_sales:
+            data_views += _build_calculation_metric_views(snapshot)
+        limitations = _build_limitations(snapshot, data_views)
         limited = bool(limitations)
         identity = {
             "analysis_input_ref": analysis_input.to_ref().model_dump(mode="json"),
@@ -206,6 +215,8 @@ class GovernedSalesAnalysisCoordinator:
             "verification_ref": verification.to_ref().model_dump(mode="json"),
             "snapshot_ref": snapshot.to_ref().model_dump(mode="json"),
             "data_view_hash": data_view.content_hash,
+            **({"metric_view_hashes": tuple(view.content_hash for view in data_views[1:])}
+               if adaptive_delivery else {}),
             "produced_at": produced_at.isoformat(),
         }
         return AnalysisOutputEnvelopeV2.create_from_verified_snapshot(
@@ -213,7 +224,8 @@ class GovernedSalesAnalysisCoordinator:
             analysis_output_id=_stable_id("analysis-output", identity),
             revision=1,
             outcome="deliverable_with_limitations" if limited else "deliverable",
-            verified_data_views=(data_view,),
+            verified_data_views=data_views,
+            findings=calculation_finding_claims(snapshot) if adaptive_delivery else (),
             limitations=limitations,
             reason_codes=(
                 "ANALYSIS_V2_OUTPUT_VERIFIED_WITH_LIMITATIONS"
@@ -225,6 +237,50 @@ class GovernedSalesAnalysisCoordinator:
 
 
 GovernedAggregateAnalysisCoordinator = GovernedSalesAnalysisCoordinator
+
+
+def _build_calculation_metric_views(
+    snapshot: VerifiedAnalysisSnapshotV3,
+) -> tuple[VerifiedDataViewV2, ...]:
+    """Project verified calculations, preserving their metric and exact lineage."""
+    evidence = {item.evidence_id: item for item in snapshot.analysis_input.evidence.items}
+    (metric,) = snapshot.analysis_input.directive.metric_refs
+    views = []
+    for calculation in snapshot.calculations:
+        observations = tuple(evidence[key].candidate.content.observation
+                             for key in calculation.input_evidence_ids)
+        subjects = tuple(dict.fromkeys(
+            subject for key in calculation.input_evidence_ids
+            for subject in evidence[key].candidate.subject_refs
+        ))
+        views.append(VerifiedDataViewV2.create(
+            data_view_id=_stable_id("analysis-calculation-view", {
+                "snapshot": snapshot.content_hash, "calculation": calculation.calculation_id,
+            }),
+            kind="metric_set",
+            title_key="analysis.summary." + calculation.formula_id,
+            subject_refs=subjects,
+            columns=(VerifiedDataColumnV1(
+                column_id=calculation.formula_id, semantic_field_id=metric.metric_id,
+                label_key=f"metric.{metric.metric_id}", value_type="decimal",
+                unit=calculation.unit, sensitivity="internal",
+            ),),
+            rows=(VerifiedDataRowV2(
+                row_id=calculation.calculation_id,
+                subject_ref=subjects[0] if len(subjects) == 1 else None,
+                cells=(VerifiedDataCellV2(
+                    column_id=calculation.formula_id, value_type="decimal",
+                    value=calculation.result_decimal, status="supported",
+                    evidence_ids=calculation.input_evidence_ids,
+                    calculation_id=calculation.calculation_id,
+                    metric_id=metric.metric_id, metric_definition_version=metric.definition_version,
+                    period_start=min(item.period_start for item in observations),
+                    period_end=max(item.period_end for item in observations),
+                ),),
+            ),),
+            source_calculation_ids=(calculation.calculation_id,),
+        ))
+    return tuple(views)
 
 
 def _deliverable_output(
@@ -385,6 +441,9 @@ def with_monthly_summary(snapshot: VerifiedAnalysisSnapshotV3) -> VerifiedAnalys
         )
         for key in anchor.input_evidence_ids
     )
+    statistics = monthly_statistics(points, unit=anchor.unit)
+    if snapshot.analysis_input.directive.period_comparison == "calendar_halves":
+        statistics += calendar_half_statistics(points, unit=anchor.unit)
     calculations = tuple(
         CalculationLineageV3(
             calculation_id=_stable_id(
@@ -395,7 +454,7 @@ def with_monthly_summary(snapshot: VerifiedAnalysisSnapshotV3) -> VerifiedAnalys
             result_decimal=item.value,
             unit=item.unit,
         )
-        for item in monthly_statistics(points, unit=anchor.unit)
+        for item in statistics
     )
     payload = snapshot.model_dump(
         mode="python",
@@ -555,7 +614,7 @@ def with_two_month_comparison(
 
 
 def _terminal_output(
-    analysis_input: AnalysisInputV2,
+    analysis_input: AnalysisInput,
     candidates: AnalysisCandidateSetV2,
     verification: AnalysisVerificationResultV3,
     snapshot_result: AnalysisSnapshotBuildResultV3,

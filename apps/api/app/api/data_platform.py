@@ -18,6 +18,7 @@ from app.application.effective_capability_service import AuthorizationContext
 from app.application.identity_service import IdentityService
 from app.core.flags import require_flag
 from app.domain.identity.models import IdentityPrincipal
+from app.domain.observability.sink import observation_scope, observe_stage
 from app.domain.knowledge_base.access_grants import KnowledgeBaseGovernanceError
 from app.domain.query_routing.scope_registry_provider import ScopeRegistryContext
 from app.schemas.data_platform import (
@@ -134,14 +135,17 @@ async def _query(request, actor, principal, container, identities):
                 primary_department_id=principal.primary_department_id,
             )
         )
-        response = await service.query(
-            request,
-            principal=principal,
-            authorization_context=actor,
-            runtime_snapshot=snapshot,
-            request_id=request_id,
-            root_span_id=request_id,
-        )
+        # Structured envelopes and the existing span reader share this server-owned ID.
+        with observation_scope(container.observability_sink, request_id, snapshot.release_id):
+            with observe_stage("data.query"):
+                response = await service.query(
+                    request,
+                    principal=principal,
+                    authorization_context=actor,
+                    runtime_snapshot=snapshot,
+                    request_id=request_id,
+                    root_span_id=request_id,
+                )
         current = identities.authorization.resolve(principal)
         after = _rules(container).require_query(
             actor=current,
@@ -159,11 +163,16 @@ async def _query(request, actor, principal, container, identities):
         # Keep SQL, credentials and result rows out of diagnostic logs.
         logger.warning(
             "Controlled data query failed: rule=%s request_id=%s type=%s code=%s locations=%s outcomes=%s",
-            request.rule_id, request_id, type(exc).__name__, getattr(exc, "code", None),
+            request.rule_id,
+            request_id,
+            type(exc).__name__,
+            getattr(exc, "code", None),
             [(frame.name, frame.lineno) for frame in traceback.extract_tb(exc.__traceback__)],
-            [note for note in getattr(exc, "__notes__", ()) if re.fullmatch(
-                r"internal_(?:state|execution)=[A-Za-z0-9_.:/,;=-]{1,1024}", note
-            )],
+            [
+                note
+                for note in getattr(exc, "__notes__", ())
+                if re.fullmatch(r"internal_(?:state|execution)=[A-Za-z0-9_.:/,;=-]{1,1024}", note)
+            ],
         )
         raise _error(exc) from None
     finally:

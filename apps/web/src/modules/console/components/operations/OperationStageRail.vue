@@ -195,9 +195,4 @@ code {
   white-space: nowrap;
 }
 
-@media (max-width: 900px) {
-  .stage-rail {
-    grid-template-columns: repeat(5, minmax(150px, 1fr));
-  }
-}
 </style>

@@ -3447,3 +3447,57 @@
 - 首版开关 `FF_V2_FOREIGN_TRADE_DASHBOARD_V1` 本地 true、typed/example false；关闭并重启停止交付，历史产物保留。来源或权限错误明确拒绝，不降级到原始数据。
 - 依据为 10 月 20 日外贸 ADR 的明确授权及实施边界；代码仍在开发，当前快照 Gate 和业务抽查未确认。后续 Agent/部门/在线查询要走正式来源及主链合同。
 - 可复用结论：访问者具备管理员权限，不会自动提升产物的事实验证等级；展示用途、证据等级与数据授权必须分别声明。
+
+## 2026-10-21｜动态执行共享预算与独立规划许可
+
+- 真正的结果驱动规划需要在首个实际工具结果完成后再请求下一步；固定 DAG、宿主预设分支或替身输出不等于真实模型动态性。
+- 同一个 Run 注入原 ExecutionBudgetController、绝对 deadline 和 cancellation。child Batch 记录当次 dispatch，用量累计放在 LoopSnapshot；失败不退还调用数，安全复用不伪造新 ToolResult 或物理调用。
+- 查询指纹绑定真实参数、指标口径、来源/数据版本、Grant/行列策略和结果 schema，排除仅调度随机 ID。复用前仍重验当前授权与来源，不能跨用户/范围复用。
+- analysis_planning 与 answer 独立发布/绑定；可信 producer 的真实合成结果、精确输入/来源/context/destination hash 和强制事务审计共同建立许可。synthetic 自报标签、answer 绑定或旧汇总许可不能替代。
+- 原网络传输在密钥读取前和 HTTP 前重验；审计事务失败即拒绝。真实 Oracle 数值及元数据均不能借 synthetic 许可外发。
+- B3 277 项、B4 282 项和完整替身传输 2 场景通过，均为本地合成机制证据；13:36 已发布 planning 绑定为 0，里程碑 A/B 未通过，普通聊天动态入口尚未切换。
+- 入口：execution_loop_budget.py、dynamic_analysis_execution_loop.py、plan_executor.py、dynamic_analysis_step_planner.py；综合方案 §18.7–18.9。
+- FF_V2_DYNAMIC_ANALYSIS_EXECUTION_V1 本地 true、typed/example false，local YAML 同步；需明确模型用途绑定、来源许可及加载后才可用。关闭并重启回退，保留历史审计/产物。
+- 负责人尚未确认能独立解释 dispatch 与累计用量；下一次沿两次调用回执核对是否只取得同一份 Run 预算。
+- 2026-10-22 补充：普通入口已取得同请求替身串联；同步 planner 的 await 用原取消信号和剩余预算及时收口，迟到结果不调度，不声称强杀供应商线程。两开关后续获准 true 并重载，但生产 BusinessPlanningInputAuthority 仍 None、真实输入许可未具备；合成源水位仍拒绝正式 Evidence，真实 A/B 未验收，负责人暂停真实规划验收。
+
+## 2026-10-21｜多 Batch Evidence 保留实际子计划身份
+
+- LoopReceipt 只说明执行终态/lineage，不等于 Evidence sufficient。每个实际 child Plan/Input/Spec/Control/Batch 保留原身份，不重挂 root Plan 伪造一个 Batch。
+- 精确 source manifest 逐项解析原制品；联合覆盖按 root 需求核对。仅十月不能代表全年，未知水位、口径/控制冲突拒绝；合成 producer 的 not_applicable 水位不能改成虚构 known。
+- 同语义同值选首个实际成功事实、保留所有 alias 和限制、只计算一次；不同值或水位不一致首版拒绝，不能按“最新”裁决或丢失冲突来源。
+- 新 Evidence/AnalysisInput V3 与原 SnapshotV3/OutputV2/Delivery/AnswerView/Report 采用封闭版本分派；旧 hash、旧拒绝以及新旧交叉错配拒绝保持。宏 V4 handoff 受控，不扩展动态 Delta 恢复。
+- 本地 B5 Evidence 139、节点相邻 112、概览报告 56、历史 14 项通过；原 recorder 1 项通过。普通入口和整体门禁仍待收口，不能算真实业务可交付。
+- 独立红例：direct Plan 正确未选 calculation findings，但转报告要求至少一条选中叙述，当前失败。应由 Delivery 明确构造报告 Plan，不能静默从 Inventory 捞回未选 Claim 或放松 narratives 校验。
+- 入口：execution_loop_evidence.py、evidence_v3.py、analysis_input_v3.py、原 V4 reducer/Resolver、report_snapshot_v4_projection.py；复用既有动态主开关。
+- 可复用结论：执行成功、事实充分、分析已核验、某种呈现可交付是四个独立条件；每次转换保留可回溯的真实来源。
+
+## 2026-10-21｜问题意图到交付形状的确定性投影
+
+- Routing 的 requested_output_shapes 冻结形式意图；Analysis 只产出有证据的计算/Claim/DataView；Delivery 在既有投影点选择简答、概览、比较或报告，不重新理解原问题或查询数据。
+- 前端只消费 typed blocks/稳定指标 ID，同一组件服务实时草稿、完整回答和历史；折叠只改变阅读层级，不丢复制精度和依据。按负责人要求当前只承诺桌面端。
+- 当前活动回答的已接收正文可渐进展示，历史直接完整展示；动画不延迟核验/持久化，不制造未来值。增量分块仍在完整视图验证之后产生，不能冒称分析未完成时已提前交付。
+- 真实年度概览与简答分别收到 96/27 SSE 事件、各 10 网络块，合计一致、块组合不同；分析组合前端 1179 项通过。半年比较仍未接通，direct 转报告有独立红例，全站主题夹具未全通过。
+- FF_V2_ANALYSIS_DELIVERY_COMPOSITION_V1 本地 true、typed/example false，已重载的分析组合有真实页面证据；FF_V2_ANALYTICS_SUMMARY_EGRESS_V1 保持 false，使用本地核验摘要，不能声称云模型业务解读完成。
+- 入口：analysis_directive_service.py、governed_sales_delivery.py、AnswerViewRenderer.vue、DeliveryMetricGridBlock.vue；依据为 10 月 21 日分析组合和自适应交付 ADR。
+- 可复用结论：显示更丰富取决于已有可交付事实和明确意图；计算、文字、呈现计划的权限边界不能靠前端排版替代。
+
+## 2026-10-22｜混合工作树的清单哈希集成与任务级恢复
+
+- 按审核过的清单/补丁/来源哈希，将隔离成果逐文件落到日常目录；不按时间选“最新文件”，不把整分支历史盲目合并到用户混合工作树。
+- 每次写入前核对源/目标/配置哈希，保存原字节并验证备份；不触及的 272 个既有改动和原暂存区校验保留。本次 77 路径为 18 新增、55 修改、4 替换 SVG 删除。
+- 恢复先 dry check，按本批清单和当前字节精确恢复；HEAD、暂存、配置或无关文件漂移则拒绝。后续独立开关变更需要先撤销其本批差异，不能将旧 true/false 备份当作无条件恢复目标。
+- 日常目录后端 463、前端 282、KB 冻结 10 项通过，类型/构建/Ruff 通过；不是全库 Gate，也不代表真实界面/模型验收。
+- 依据：logs/local-integration-20261022T034845Z/handoff.json、integration-manifest.json、integration-only.patch；备份可能含私有配置，不提交/分享。
+- 可复用结论：任务增量和用户原修改必须能分别证明；集成与回退都要绑定实际当前状态，而非仅记录“已经备份”。
+
+## 2026-10-22｜模型接入按目录草稿测试发布与许可分阶段验收
+
+- 官方候选/目录获取只说明可选择型号；草稿绑定不代表当前发布，MODEL_TEST_REQUIRED 也可能是记录过期而非连接失败。发布、进程加载、输入/接收方许可和真实调用结果分别核对。
+- 两步配置及“保存并启用”复用原保存→校验→测试→发布流程；权限不足、已有未审草稿、校验/测试失败均阻断发布，保留输入和原活动版本；规划用途不自动继承默认 answer。
+- 403 先看后端 error_code/审计阶段。egress_destination_denied 不是角色无权；UI 修提示不能放宽地址安全或当作连接恢复。
+- OCR 固定图探针从 30 秒改为有证据的有界 60 秒；精确文本、原授权/目的地和无自动重试保持。77 项后端与真实固定图 passed 只证明探针，不替代业务文件质量或发布验收。
+- 模型页已有多轮局部通过；最新 refactor 单测 66 通过、浏览器 15 通过/1 失败。前端性能收益不能从“少了选择器”推断为供应商响应提速。
+- 实际两动态开关本地 true、typed/example false、API ready；生产输入 authority None、summary egress false，真实业务仍阻断。配置开关不签发数据许可。
+- 入口：ModelConfigPage.vue、ModelConnectionDrawer.vue、model_access_probe.py、原发布/网络控制；证据见今日两步配置计划、OCR/feature-enable 回执。
+- 待理解点：负责人尚未确认可独立区分目录、测试、发布、许可，后续沿一次正常操作的阶段结果核对。

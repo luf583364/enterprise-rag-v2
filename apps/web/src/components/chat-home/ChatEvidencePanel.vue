@@ -42,7 +42,7 @@ const ROUTE_LABELS: Record<NonNullable<TraceState["route"]>["route"], string> = 
 
 const now = ref(Date.now());
 let timer: ReturnType<typeof setInterval> | null = null;
-const citations = computed<CitationItem[]>(() => props.latestAssistant?.answerView?.citations ?? props.latestAssistant?.citations ?? []);
+const citations = computed<CitationItem[]>(() => props.latestAssistant?.answerView?.citations ?? props.latestAssistant?.deliveryDraft?.manifest.citations ?? props.latestAssistant?.citations ?? []);
 const routeLabel = computed(() => {
   if (isRouteCancellation(props.trace.route)) return "任务已取消";
   const disposition = props.trace.route?.flags?.route_plan_disposition;

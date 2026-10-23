@@ -89,6 +89,11 @@ from app.domain.query_routing.scope_registry_provider import (
 from app.application.knowledge_scope_registry_provider import StaticScopeRegistryProvider
 from app.domain.db.catalog import LF_LOGISTICS_SOURCE_ID, LF_SALES_SOURCE_ID
 from app.domain.db.slots import DbQueryType
+from app.domain.skill_runtime.office import (
+    OFFICE_CAPABILITY_ID,
+    OFFICE_GOAL_TYPE,
+    OfficeSkillInvocationV1,
+)
 
 
 def lf_authorization_source(subject_ref: str | None) -> str | None:
@@ -710,6 +715,10 @@ class AuthorizedScopeService:
         knowledge_goal_requested = "knowledge.question_answer" in requested_goals
 
         for goal_type in requested_goals:
+            # Office requires a pinned publication and owned input materialization.
+            # The ordinary semantic authorizer cannot issue that authority.
+            if goal_type == OFFICE_GOAL_TYPE:
+                continue
             required_capabilities = GOAL_CAPABILITY_REQUIREMENTS.get(goal_type)
             if required_capabilities is None or role_policy is None:
                 continue
@@ -913,6 +922,99 @@ class AuthorizedScopeService:
             scope_outcome=outcome,
             limitation_codes=limitation_codes,
             denied_reason_codes=denied_reason_codes,
+            issued_at=issued_at,
+            expires_at=issued_at + timedelta(seconds=self._ttl_seconds),
+        )
+
+    def authorize_office(
+        self,
+        *,
+        envelope: QueryEnvelope,
+        invocation: OfficeSkillInvocationV1,
+        require_authorized_inputs: Callable[[QueryEnvelope, OfficeSkillInvocationV1], None],
+        grant_id: str,
+        issued_at: datetime,
+        enabled: bool = False,
+    ) -> AuthorizedScopeGrant:
+        """Issue only the server-materialized sources of an explicit Office selection.
+
+        The required callback rechecks the current managed publication/grants and
+        materialized inputs (including verified AnalysisOutput identity). Merely
+        placing source ownership claims in a DTO never authorizes those sources.
+        The caller must apply the ordinary ResourceAuthorizationRuntimeService
+        enforce decoration before entering Execution.
+        """
+        from app.application.office_skill_primary import OfficeSkillError
+        from app.domain.query_routing.scope_registry_provider import (
+            capability_registry_version,
+            source_binding_version,
+        )
+        if not enabled:
+            raise OfficeSkillError("OFFICE_SKILL_DISABLED")
+        invocation = OfficeSkillInvocationV1.model_validate(invocation.model_dump())
+        requested = envelope.requested_resources
+        if requested.knowledge_base_ids or requested.document_ids:
+            raise OfficeSkillError("OFFICE_DIRECT_DATA_SCOPE_UNSUPPORTED")
+        registry = self._registry_for_envelope(envelope)
+        runtime = envelope.runtime_snapshot
+        version = (
+            self._registry_provider.source_binding_version(registry)
+            if isinstance(self._registry_provider, SourceBindingVersionedScopeRegistryProvider)
+            else source_binding_version(registry)
+        )
+        if (
+            capability_registry_version(registry) != runtime.capability_registry_version
+            or version != runtime.source_binding_version
+        ):
+            raise OfficeSkillError("OFFICE_REGISTRY_SNAPSHOT_MISMATCH")
+        policy = registry.role_policy(envelope.actor_context.role)
+        if policy is None or OFFICE_CAPABILITY_ID not in policy.capabilities:
+            raise OfficeSkillError("OFFICE_CAPABILITY_UNREGISTERED")
+        if any(
+            source.actor_id != envelope.actor_context.actor_id
+            or source.session_id != envelope.conversation_context.conversation_session_id
+            for source in invocation.sources
+        ):
+            raise OfficeSkillError("OFFICE_SOURCE_OWNER_MISMATCH")
+        attachments = tuple(sorted(
+            source.attachment_ref for source in invocation.sources if source.attachment_ref
+        ))
+        if attachments != tuple(sorted(set(requested.attachment_refs))):
+            raise OfficeSkillError("OFFICE_ATTACHMENT_SCOPE_MISMATCH")
+        if attachments:
+            if self._temporary_attachment_scope_resolver is None:
+                raise OfficeSkillError("OFFICE_ATTACHMENT_SCOPE_UNAVAILABLE")
+            scope = self._temporary_attachment_scope_resolver.resolve(
+                actor_id=envelope.actor_context.actor_id,
+                session_id=envelope.conversation_context.conversation_session_id,
+                attachment_refs=attachments,
+            )
+            by_ref = {item.attachment_ref: item for item in scope.manifest_bindings}
+            if set(by_ref) != set(attachments) or any(
+                by_ref[source.attachment_ref].content_hash != source.text_sha256
+                or by_ref[source.attachment_ref].source_truncated
+                for source in invocation.sources if source.attachment_ref
+            ):
+                raise OfficeSkillError("OFFICE_ATTACHMENT_VERSION_MISMATCH")
+        # Required even for text-only input: active session, exact publication,
+        # current assignment and source content are independent authorization gates.
+        require_authorized_inputs(envelope, invocation)
+        return AuthorizedScopeGrant(
+            grant_id=grant_id,
+            request_id=envelope.request_context.request_id,
+            trace_id=envelope.request_context.trace_id,
+            actor_id=envelope.actor_context.actor_id,
+            role=envelope.actor_context.role,
+            workspace="conversation",
+            capability_registry_version=runtime.capability_registry_version,
+            data_profile_version=runtime.data_profile_version,
+            source_binding_version=runtime.source_binding_version,
+            requested_goal_types=(OFFICE_GOAL_TYPE,),
+            authorized_goal_types=(OFFICE_GOAL_TYPE,),
+            authorized_capability_ids=(OFFICE_CAPABILITY_ID,),
+            authorized_source_ids=tuple(sorted(source.source_id for source in invocation.sources)),
+            attachment_refs=attachments,
+            scope_outcome="full",
             issued_at=issued_at,
             expires_at=issued_at + timedelta(seconds=self._ttl_seconds),
         )

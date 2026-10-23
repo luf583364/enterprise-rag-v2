@@ -5,6 +5,10 @@
 // Legacy CitationsEvent also supports governed public-web links.
 // AnswerViewModelV2 may carry one ReportSnapshotV4-bound inline KPI summary.
 import type { AnswerViewModel } from "./answer-view-model";
+import type { DeliveryChunkEvent } from "./delivery-stream";
+import type { OfficeSkillRunEventV1 } from "./chat";
+export type { OfficeSkillRunEventV1 } from "./chat";
+export type { DeliveryChunkEvent } from "./delivery-stream";
 
 export type EventType =
   | "start"
@@ -15,8 +19,10 @@ export type EventType =
   | "table"
   | "citations"
   | "answer_view"
+  | "delivery_chunk"
   | "report_summary"
   | "task_progress"
+  | "office_skill_run"
   | "warning"
   | "error"
   | "done";
@@ -198,8 +204,10 @@ export type ChatEvent =
   | TableEvent
   | CitationsEvent
   | AnswerViewEvent
+  | DeliveryChunkEvent
   | ReportSummaryEvent
   | TaskProgressEvent
+  | OfficeSkillRunEventV1
   | WarningEvent
   | ErrorEvent
   | DoneEvent;

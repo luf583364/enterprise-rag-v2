@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ConsoleRefreshButton from "@/modules/console/components/ConsoleRefreshButton.vue";
 import { computed, nextTick, onMounted, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import {
@@ -1354,15 +1355,7 @@ function sleep(ms: number): Promise<void> {
           </p>
         </div>
         <div class="hero-actions">
-          <button
-            class="ghost-btn"
-            type="button"
-            :disabled="readableKnowledgeLoading"
-            @click="loadReadableKnowledgeBases"
-          >
-            <RefreshCw :size="16" />
-            <span>{{ readableKnowledgeLoading ? "刷新中" : "刷新" }}</span>
-          </button>
+          <ConsoleRefreshButton :disabled="readableKnowledgeLoading" :loading="readableKnowledgeLoading" @refresh="loadReadableKnowledgeBases" />
           <button class="primary-btn" type="button" @click="openReadableDialogue">
             <MessageCircle :size="16" />
             <span>进入智能对话</span>
@@ -1450,10 +1443,7 @@ function sleep(ms: number): Promise<void> {
           <p>管理当前账号可管理的知识库，打开空间后查看文件与处理任务。</p>
         </div>
         <div class="hero-actions">
-          <button class="ghost-btn" type="button" :disabled="store.loading" @click="refreshAll">
-            <RefreshCw :size="16" />
-            <span>{{ store.loading ? "刷新中" : "刷新" }}</span>
-          </button>
+          <ConsoleRefreshButton :disabled="store.loading" :loading="store.loading" @refresh="refreshAll" />
           <button class="primary-btn create-top-btn" type="button" @click="openCreateDialog()">
             <Plus :size="16" />
             <span>新建知识库</span>
@@ -1555,10 +1545,7 @@ function sleep(ms: number): Promise<void> {
           <p>查看该知识库的文件、解析方式、切片状态和处理任务。</p>
         </div>
         <div class="detail-actions">
-          <button class="ghost-btn" type="button" :disabled="store.loading" @click="refreshAll">
-            <RefreshCw :size="15" />
-            刷新
-          </button>
+          <ConsoleRefreshButton :disabled="store.loading" :loading="store.loading" @refresh="refreshAll" />
           <button class="primary-btn" type="button" @click="bindSelectedKbToDialogue">
             <MessageCircle :size="15" />
             进入智能对话
@@ -1668,10 +1655,7 @@ function sleep(ms: number): Promise<void> {
               <h2>文件信息</h2>
               <p>每个文件的解析、切片与启用状态。</p>
             </div>
-            <button class="ghost-btn" type="button" @click="refreshKnowledgeFiles">
-              <RefreshCw :size="14" />
-              刷新
-            </button>
+            <ConsoleRefreshButton @refresh="refreshKnowledgeFiles" />
           </div>
           <div class="table-wrap">
             <table>
@@ -1881,14 +1865,8 @@ function sleep(ms: number): Promise<void> {
             <p>当前文件及其处理状态；仅显示可关联到具体文件的处理记录。</p>
           </div>
           <div class="section-head-actions">
-            <button class="ghost-btn" type="button" @click="loadPublishReadiness()">
-              <RefreshCw :size="14" />
-              发布状态
-            </button>
-            <button class="ghost-btn" type="button" @click="refreshKnowledgeFiles">
-              <RefreshCw :size="14" />
-              刷新
-            </button>
+            <ConsoleRefreshButton label="发布状态" @refresh="loadPublishReadiness()" />
+            <ConsoleRefreshButton @refresh="refreshKnowledgeFiles" />
           </div>
         </div>
         <div
@@ -2362,7 +2340,7 @@ function sleep(ms: number): Promise<void> {
 
 .kb-hero .hero-eyebrow,
 .detail-title span {
-  color: var(--kb-green);
+  color: var(--c-brand-link);
   font-size: var(--text-caption);
   font-weight: var(--weight-semibold);
   letter-spacing: 0.14em;
@@ -2526,7 +2504,7 @@ function sleep(ms: number): Promise<void> {
 .readable-grant {
   display: block;
   margin-bottom: 6px;
-  color: var(--kb-green);
+  color: var(--c-brand-link);
   font-size: var(--text-caption);
   font-weight: var(--weight-semibold);
 }
@@ -2541,7 +2519,7 @@ function sleep(ms: number): Promise<void> {
   border: 1px solid rgba(var(--c-brand-rgb, 47, 109, 85), 0.16);
   border-radius: 999px;
   background: var(--kb-green-soft);
-  color: var(--kb-green);
+  color: var(--c-brand-link);
   padding: 5px 9px;
   font-size: var(--text-caption);
 }
@@ -2552,7 +2530,7 @@ function sleep(ms: number): Promise<void> {
   gap: 4px;
   border: 0;
   background: transparent;
-  color: var(--kb-green);
+  color: var(--c-brand-link);
   padding: 5px 0;
   font-size: var(--text-label);
   font-weight: var(--weight-semibold);
@@ -2583,7 +2561,7 @@ function sleep(ms: number): Promise<void> {
   height: 42px;
   border-radius: 10px;
   background: var(--kb-green-soft);
-  color: var(--kb-green);
+  color: var(--c-brand-link);
   transition:
     transform 0.22s ease,
     box-shadow 0.22s ease;
@@ -2614,7 +2592,7 @@ function sleep(ms: number): Promise<void> {
 .space-badge.public {
   border-color: rgba(var(--c-brand-rgb, 47, 109, 85), 0.18);
   background: var(--kb-green-soft);
-  color: var(--kb-green);
+  color: var(--c-brand-link);
 }
 
 .more-btn,
@@ -2633,7 +2611,7 @@ function sleep(ms: number): Promise<void> {
 .more-btn:hover,
 .icon-action:hover {
   background: var(--kb-green-soft);
-  color: var(--kb-green);
+  color: var(--c-brand-link);
 }
 
 .space-card h2,
@@ -2730,7 +2708,7 @@ function sleep(ms: number): Promise<void> {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  color: var(--kb-green);
+  color: var(--c-brand-link);
   font-size: var(--text-label);
 }
 
@@ -2770,7 +2748,7 @@ function sleep(ms: number): Promise<void> {
   height: 64px;
   border-radius: 50%;
   background: var(--kb-green-soft);
-  color: var(--kb-green);
+  color: var(--c-brand-link);
 }
 
 .create-card-action {
@@ -2781,7 +2759,7 @@ function sleep(ms: number): Promise<void> {
   height: 36px;
   border-radius: 12px;
   background: transparent;
-  color: var(--kb-green);
+  color: var(--c-brand-link);
   padding: 0 14px;
   font-size: var(--text-label);
   font-weight: var(--weight-semibold);
@@ -2841,7 +2819,7 @@ function sleep(ms: number): Promise<void> {
 }
 
 .create-dialog header span {
-  color: var(--kb-green);
+  color: var(--c-brand-link);
   font-size: var(--text-caption);
   font-weight: var(--weight-semibold);
   letter-spacing: 0.12em;
@@ -2850,7 +2828,7 @@ function sleep(ms: number): Promise<void> {
 
 .chunk-dialog header span,
 .publish-dialog header > div > span {
-  color: var(--kb-green);
+  color: var(--c-brand-link);
   font-size: var(--text-caption);
   font-weight: var(--weight-semibold);
   letter-spacing: 0.12em;
@@ -3008,7 +2986,7 @@ function sleep(ms: number): Promise<void> {
 .dialog-close:hover {
   border-color: var(--kb-border-strong);
   background: var(--kb-green-soft);
-  color: var(--kb-green);
+  color: var(--c-brand-link);
 }
 
 .create-space-card input,
@@ -3063,7 +3041,7 @@ function sleep(ms: number): Promise<void> {
 .back-btn:hover {
   border-color: var(--kb-border-strong);
   background: var(--kb-green-soft);
-  color: var(--kb-green);
+  color: var(--c-brand-link);
 }
 
 .detail-hero {
@@ -3115,7 +3093,7 @@ function sleep(ms: number): Promise<void> {
   height: 42px;
   border-radius: 8px;
   background: var(--kb-green-soft);
-  color: var(--kb-green);
+  color: var(--c-brand-link);
 }
 
 .upload-area small {
@@ -3193,7 +3171,7 @@ function sleep(ms: number): Promise<void> {
 .queue-actions button:hover:not(:disabled) {
   border-color: var(--kb-border-strong);
   background: var(--kb-green-soft);
-  color: var(--kb-green);
+  color: var(--c-brand-link);
 }
 
 .queue-actions button:disabled {
@@ -3263,7 +3241,7 @@ function sleep(ms: number): Promise<void> {
 
 .queue-status.submitted {
   background: var(--kb-green-soft);
-  color: var(--kb-green);
+  color: var(--c-brand-link);
 }
 
 .queue-status.failed {
@@ -3368,7 +3346,7 @@ function sleep(ms: number): Promise<void> {
 .table-pagination button:hover:not(:disabled) {
   border-color: var(--kb-border-strong);
   background: var(--kb-green-soft);
-  color: var(--kb-green);
+  color: var(--c-brand-link);
 }
 
 .table-pagination button:disabled {
@@ -3436,7 +3414,7 @@ tbody tr.disabled {
   border-radius: 999px;
   padding: 0 10px;
   background: var(--kb-green-soft);
-  color: var(--kb-green);
+  color: var(--c-brand-link);
   font-size: var(--text-caption);
   font-weight: var(--weight-semibold);
   white-space: nowrap;
@@ -3498,7 +3476,7 @@ td small {
 
 .status.success {
   background: var(--kb-green-soft);
-  color: var(--kb-green);
+  color: var(--c-brand-link);
 }
 
 .status.warning {
@@ -3592,7 +3570,7 @@ td small {
 }
 
 .chunk-summary strong {
-  color: var(--kb-green);
+  color: var(--c-brand-link);
   font-size: 28px;
 }
 
@@ -3697,7 +3675,7 @@ td small {
   height: 42px;
   border-radius: 10px;
   background: var(--kb-surface);
-  color: var(--kb-green);
+  color: var(--c-brand-link);
 }
 
 .publish-banner strong {
@@ -3731,7 +3709,7 @@ td small {
   display: inline-flex;
   align-items: center;
   gap: 7px;
-  color: var(--kb-green);
+  color: var(--c-brand-link);
   font-size: var(--text-caption);
   font-weight: var(--weight-semibold);
 }
@@ -3774,7 +3752,7 @@ td small {
   border: 1px solid var(--kb-border);
   border-radius: 9px;
   background: var(--kb-surface-soft);
-  color: var(--kb-green);
+  color: var(--c-brand-link);
   padding: 12px 14px;
 }
 
@@ -3817,7 +3795,7 @@ td small {
 
 .confidence-high {
   background: rgba(var(--c-brand-rgb, 47, 109, 85), 0.12);
-  color: var(--kb-green);
+  color: var(--c-brand-link);
 }
 
 .confidence-medium {
@@ -4044,7 +4022,7 @@ td small {
   height: 48px;
   border-radius: 12px;
   background: var(--kb-green-soft);
-  color: var(--kb-green);
+  color: var(--c-brand-link);
 }
 
 @media (max-width: 1680px) {
@@ -4070,72 +4048,5 @@ td small {
   }
 }
 
-@media (max-width: 960px) {
-  .space-grid,
-  .readable-space-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
 
-@media (max-width: 720px) {
-  .knowledge-page {
-    padding: 18px;
-  }
-
-  .space-grid,
-  .readable-space-grid {
-    grid-template-columns: 1fr;
-  }
-
-  .table-pagination {
-    align-items: flex-start;
-    flex-direction: column;
-  }
-
-  .kb-hero,
-  .detail-hero {
-    align-items: flex-start;
-    flex-direction: column;
-    padding: 12px 0 22px;
-  }
-
-  .hero-actions {
-    width: 100%;
-    flex-wrap: wrap;
-  }
-
-  .kb-summary {
-    grid-template-columns: 1fr;
-  }
-
-  .upload-queue > header {
-    align-items: flex-start;
-    flex-direction: column;
-  }
-
-  .publish-banner {
-    grid-template-columns: 38px minmax(0, 1fr);
-  }
-
-  .publish-banner > button,
-  .publish-banner > .publish-working {
-    grid-column: 1 / -1;
-    justify-content: center;
-    width: 100%;
-  }
-
-  .publish-dialog {
-    width: min(100%, calc(100vw - 24px));
-    padding: 18px;
-  }
-
-  .profile-suggestion-state {
-    grid-template-columns: 20px minmax(0, 1fr);
-  }
-
-  .profile-regenerate-btn {
-    grid-column: 1 / -1;
-    width: 100%;
-  }
-}
 </style>

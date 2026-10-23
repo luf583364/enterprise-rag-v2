@@ -1,0 +1,65 @@
+{
+  "pid": 27620,
+  "mode": "recover",
+  "external_attempts_blocked": 0,
+  "before_recovery": {
+    "run_id": "88b8075a-955f-440c-8c8e-4b3f49805c4b",
+    "status": "running",
+    "mode": "trial",
+    "error_code": null,
+    "artifact_count": 0,
+    "event_statuses": [
+      "queued",
+      "running"
+    ]
+  },
+  "container_before_recovery": {
+    "name": "office-1af998eef5b91800a86e3aa67aed678b",
+    "exists": false
+  },
+  "recovered_count": 1,
+  "recovered_run": {
+    "run_id": "88b8075a-955f-440c-8c8e-4b3f49805c4b",
+    "status": "failed",
+    "mode": "trial",
+    "error_code": "skill_worker_interrupted",
+    "artifact_count": 0,
+    "event_statuses": [
+      "queued",
+      "running",
+      "failed"
+    ]
+  },
+  "recovered_container": {
+    "name": "office-1af998eef5b91800a86e3aa67aed678b",
+    "exists": false
+  },
+  "download_denial": {
+    "code": "skill_artifact_not_available",
+    "status_code": 404
+  },
+  "second_recovery_count": 0,
+  "admitted_run": {
+    "run_id": "4d416faf-f715-472b-8ab6-6e2084b71907",
+    "status": "queued",
+    "mode": "trial",
+    "error_code": null,
+    "artifact_count": 0,
+    "event_statuses": [
+      "queued"
+    ]
+  },
+  "new_run_terminal": {
+    "run_id": "4d416faf-f715-472b-8ab6-6e2084b71907",
+    "status": "failed",
+    "mode": "trial",
+    "error_code": "skill_primary_refused",
+    "artifact_count": 0,
+    "event_statuses": [
+      "queued",
+      "running",
+      "failed"
+    ]
+  },
+  "provider_calls": 0
+}

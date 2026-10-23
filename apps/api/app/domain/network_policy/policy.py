@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+import ipaddress
 from hashlib import sha256
 from datetime import datetime
 from typing import TYPE_CHECKING
@@ -14,7 +15,10 @@ from app.domain.network_policy.contracts import (
     NetworkPolicyFactsV1,
     MAX_OCR_IMAGE_PIXELS,
     AnalyticsSummaryPermitV1,
+    SyntheticPlanningPermitV1,
+    BusinessPlanningPermitV1,
 )
+from app.domain.network_policy.targets import parse_target, DestinationDenied
 
 if TYPE_CHECKING:
     from app.application.effective_capability_service import AuthorizationContext
@@ -101,6 +105,95 @@ def authorize_egress(
     source_map = {(item.source.kind, item.source.source_id): item for item in facts.sources}
     if len(source_map) != len(facts.sources):
         return decision("egress_source_denied")
+    planning = call.synthetic_planning
+    synthetic_sources = tuple(
+        item for item in call.input_sources if item.kind == "synthetic_tool_observation"
+    )
+    business = call.business_planning
+    business_sources = tuple(s for s in call.input_sources if s.kind == "business_tool_observation")
+    if business is not None or business_sources:
+        from app.domain.query_routing.hashing import canonical_sha256
+
+        try:
+            if business is None or destination is None:
+                return decision("egress_source_denied")
+            business = BusinessPlanningPermitV1.model_validate(business.model_dump())
+            approval, projection = business.approval, business.input
+            # Literal loopback plus exact host/port IP policy: an intranet label,
+            # private address, DNS name or proxy destination alone cannot qualify.
+            _, origin, _ = parse_target(destination.base_url)
+            address = ipaddress.ip_address(origin[1])
+            if not address.is_loopback:
+                return decision("egress_destination_denied")
+            destination.check_ip(str(address))
+        except (ValueError, DestinationDenied):
+            return decision("egress_source_denied")
+        if (
+            binding.purpose != "analysis_planning" or context.answer_method != "intranet"
+            or binding.network_mode != "intranet" or approval.binding != binding
+            or approval.context != context or call.analytics_summary is not None
+            or call.synthetic_planning is not None or call.media is not None
+            or call.input_sources != (projection.source,)
+            or business_sources != (projection.source,)
+            or projection.approval_hash != canonical_sha256(approval)
+            or projection.prompt_hash != sha256(call.input_text.get_secret_value().encode()).hexdigest()
+            or not approval.issued_at <= now < projection.authorized_until <= min(call.deadline, approval.expires_at)
+            or source_map.get((projection.source.kind, projection.source.source_id)) is None
+            or source_map[(projection.source.kind, projection.source.source_id)].parents
+        ):
+            return decision("egress_source_denied")
+    if planning is not None or synthetic_sources or (binding.purpose == "analysis_planning" and business is None):
+        if planning is None:
+            return decision("egress_source_denied")
+        try:
+            planning = SyntheticPlanningPermitV1.model_validate(planning.model_dump())
+        except ValueError:
+            return decision("egress_source_denied")
+        projection = planning.input
+        turn_sources = tuple(
+            item for item in call.input_sources if item.kind == "conversation_turn"
+        )
+        if (
+            binding.purpose != "analysis_planning"
+            or planning.context != context or planning.binding != binding
+            or call.analytics_summary is not None
+            or synthetic_sources != (projection.source,)
+            or len(turn_sources) > 1
+            or len(call.input_sources) != 1 + len(turn_sources)
+            or projection.request_id != context.request_id
+            or projection.trace_id != context.trace_id
+            or projection.actor_id != context.actor_id
+            or projection.workspace_id != context.workspace_id
+            or projection.data_profile_version != context.data_profile_version
+            or projection.release_id != context.release_id
+            or projection.source_binding_version != context.source_binding_version
+            or projection.authorization_revision != context.authorization_revision
+            or projection.grant_issued_at > now
+            or not now < projection.authorized_until <= min(call.deadline, projection.grant_expires_at)
+            or (
+                projection.grant_revalidate_at is not None
+                and projection.authorized_until > projection.grant_revalidate_at
+            )
+            or projection.prompt_hash != sha256(call.input_text.get_secret_value().encode()).hexdigest()
+            or any(
+                source_map.get((source.kind, source.source_id)) is None
+                or source_map[(source.kind, source.source_id)].parents
+                for source in call.input_sources
+            )
+            or any(
+                not any(
+                    entry.source == source
+                    and entry.request_id == context.request_id
+                    and entry.session_id == context.conversation_session_id
+                    and entry.network_binding_revision == context.network_binding_revision
+                    and entry.recipient_set_hash == context.recipient_set_hash
+                    and binding.purpose in entry.purposes
+                    for entry in facts.turn_admissions
+                )
+                for source in turn_sources
+            )
+        ):
+            return decision("egress_source_denied")
     permit = call.analytics_summary
     if permit is not None:
         try:
@@ -191,8 +284,13 @@ def authorize_egress(
         if len({grant.grant_id for grant in facts.grants}) != len(facts.grants):
             return decision("egress_source_denied")
         for source in ordered:
-            if source.kind == "database_record":
+            if source.kind in {"database_record", "business_tool_observation"}:
                 return decision("egress_source_denied")
+            if source.kind == "synthetic_tool_observation":
+                # Origin is proved by the trusted producer/resolver before facts are supplied.
+                if planning is None or source != planning.input.source:
+                    return decision("egress_source_denied")
+                continue
             if source.kind == "analytics_summary":
                 # This request-bound declassification never authorizes its raw database parents.
                 if permit is None or source != permit.summary.source:

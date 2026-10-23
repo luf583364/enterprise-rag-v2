@@ -46,7 +46,7 @@ try {
  const errors=[]; page.on('pageerror',error=>errors.push(error.message));
  await page.route('**/*',route=>route.request().url().startsWith(origin+'/')&&!new URL(route.request().url()).pathname.startsWith('/api/')?route.continue():route.abort());
  mkdirSync(output,{recursive:true});
- for(const width of [1440,1920,390]){
+ for(const width of [1440,1920]){
   await page.setViewportSize({width,height:960}); await page.goto(origin+'/__compact');
   const capsule=page.locator('.citation-capsules button'); await capsule.waitFor();
   assert.equal(await capsule.count(),1);

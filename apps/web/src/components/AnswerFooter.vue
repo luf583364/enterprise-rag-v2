@@ -1,19 +1,26 @@
 <script setup lang="ts">
+import ConsoleRefreshButton from "@/modules/console/components/ConsoleRefreshButton.vue";
 import { computed, onBeforeUnmount, ref, watch } from "vue";
-import { Check, Copy, ThumbsDown, ThumbsUp } from "@lucide/vue";
+import { BookOpen, Check, Copy, ThumbsDown, ThumbsUp } from "@lucide/vue";
 import CitationBadges from "./CitationBadges.vue";
 import RelatedConceptRow from "./RelatedConceptRow.vue";
 import AppActionMenu from "./ui/AppActionMenu.vue";
 import { citationPresentation, footerCitations } from "./delivery/citationPresentation";
 import type { ChatMessage } from "@/stores/chat";
 import type { SourceCitation } from "@/utils/citationSources";
+import { groupCitationSources } from "@/utils/citationSources";
 import { copyPlainText } from "@/utils/copyPlainText";
 import { formatMessageTimestamp } from "@/utils/dateTime";
+import { sessionsApi, SessionsApiError } from "@/api/sessions";
+import type { MessageFeedback, FeedbackReason, FeedbackValue } from "@shared/message-feedback";
+import AppSelect from "./ui/AppSelect.vue";
 
 const props = defineProps<{
   message: ChatMessage;
+  sessionId?: string;
   relatedConcepts?: { label: string; prompt: string }[];
   copyText?: () => string;
+  reportMode?: boolean;
 }>();
 const emit = defineEmits<{
   openSource: [citation: SourceCitation];
@@ -24,10 +31,12 @@ const emit = defineEmits<{
 }>();
 const ready = computed(() => props.message.status !== "streaming");
 const citations = computed(() => !ready.value ? [] : props.message.answerView
-  ? footerCitations(props.message.answerView) : props.message.citations);
+  ? footerCitations(props.message.answerView) : props.message.deliveryDraft?.manifest.citations ?? props.message.citations);
 const sourceProps = computed(() => props.message.answerView ? citationPresentation(props.message.answerView) : {});
+const sourceCount = computed(() => groupCitationSources(citations.value).length);
 const concepts = computed(() => ready.value ? props.relatedConcepts ?? [] : []);
-const canCopy = computed(() => ready.value && Boolean(props.message.content.trim() || props.message.answerView?.blocks.length));
+const canCopy = computed(() => ready.value && Boolean(props.message.content.trim() || props.message.answerView?.blocks.length
+  || props.message.deliveryDraft?.blocks.some(block => block.body.trim() || block.metrics.length || block.rows.length || block.periods.length || block.whole)));
 const canReanalyze = computed(() => {
   if (!ready.value) return false;
   if (props.message.attachmentAnalysisRequest) return true;
@@ -42,6 +51,55 @@ const menuItems = computed(() => [
   ...(timestamp.value ? [{ id: "timestamp", label: timestamp.value, disabled: true, reason: "消息时间" }] : []),
 ]);
 const feedback = ref<"like" | "dislike" | null>(null);
+const savedFeedback = ref<MessageFeedback | null>(null);
+const feedbackMode = ref<"local" | "loading" | "saved" | "unavailable">("local");
+const feedbackBusy = ref(false);
+const feedbackMessageId = ref("");
+const feedbackReason = ref<FeedbackReason | "">("");
+const feedbackCorrection = ref("");
+const feedbackError = ref("");
+const reasonOptions = [
+  { value: "", label: "选择原因（可选）" }, { value: "incorrect", label: "回答不准确" },
+  { value: "incomplete", label: "回答不完整" }, { value: "outdated", label: "信息过时" },
+  { value: "citation", label: "引用有问题" }, { value: "other", label: "其他" },
+];
+let feedbackLoad = 0;
+function applyFeedback(value: MessageFeedback | null): void {
+  savedFeedback.value = value;
+  feedback.value = value?.value === "like" || value?.value === "dislike" ? value.value : null;
+  feedbackReason.value = value?.reason ?? "";
+  feedbackCorrection.value = value?.correction ?? "";
+}
+watch(() => [props.sessionId, props.message.id, props.message.requestId, props.message.status], () => {
+  void loadFeedback();
+}, { immediate: true });
+async function loadFeedback(): Promise<void> {
+  const version = ++feedbackLoad;
+  feedbackError.value = "";
+  applyFeedback(null);
+  feedbackMode.value = "local";
+  if (!props.sessionId || !props.message.requestId || props.message.status !== "complete") return;
+  feedbackMode.value = "loading";
+  const sessionId = props.sessionId, requestId = props.message.requestId;
+  try {
+    let id = props.message.persistedMessageId;
+    if (!id) {
+      const messages = await sessionsApi.listMessages(sessionId);
+      id = messages.find(m => m.role === "assistant" && m.request_id === requestId && m.delivery_status === "complete")?.message_id;
+    }
+    if (version !== feedbackLoad) return;
+    if (!id) throw new Error("message unavailable");
+    const state = await sessionsApi.feedback(sessionId, id);
+    if (version !== feedbackLoad) return;
+    feedbackMessageId.value = id;
+    feedbackMode.value = state.enabled ? "saved" : "local";
+    applyFeedback(state.feedback);
+  } catch {
+    if (version !== feedbackLoad) return;
+    feedbackMode.value = "unavailable";
+    feedbackError.value = "反馈暂不可用，可重试加载。";
+  }
+}
 const notice = ref("");
 const copyState = ref<"idle" | "copied" | "error">("idle");
 let copyTimer: ReturnType<typeof setTimeout> | undefined;
@@ -55,7 +113,7 @@ watch(left, (element, _previous, onCleanup) => {
   observer.observe(element);
   onCleanup(() => observer.disconnect());
 });
-onBeforeUnmount(() => clearTimeout(copyTimer));
+onBeforeUnmount(() => { clearTimeout(copyTimer); feedbackLoad++; });
 
 async function copy(): Promise<void> {
   if (!canCopy.value) return;
@@ -64,9 +122,38 @@ async function copy(): Promise<void> {
   clearTimeout(copyTimer);
   copyTimer = setTimeout(() => { copyState.value = "idle"; }, 1800);
 }
-function mark(value: "like" | "dislike"): void {
+async function mark(value: "like" | "dislike"): Promise<void> {
+  if (feedbackBusy.value || feedbackMode.value === "loading" || feedbackMode.value === "unavailable") return;
+  if (feedbackMode.value === "saved") {
+    await submitFeedback(feedback.value === value ? "withdrawn" : value);
+    return;
+  }
   feedback.value = feedback.value === value ? null : value;
   notice.value = `${feedback.value === "like" ? "已标记赞同" : feedback.value === "dislike" ? "已标记反对" : "已撤销标记"}，仅本页有效，不会提交到后台。`;
+}
+async function submitFeedback(value: FeedbackValue): Promise<void> {
+  if (!props.sessionId || feedbackBusy.value) return;
+  const version = feedbackLoad;
+  feedbackBusy.value = true;
+  feedbackError.value = "";
+  try {
+    const state = await sessionsApi.saveFeedback(props.sessionId, feedbackMessageId.value, {
+      expected_revision: savedFeedback.value?.revision ?? 0, value,
+      reason: value === "dislike" ? feedbackReason.value || null : null,
+      correction: value === "dislike" ? feedbackCorrection.value : "",
+    });
+    if (version !== feedbackLoad) return;
+    applyFeedback(state.feedback);
+    notice.value = value === "withdrawn" ? "反馈已撤销" : "反馈已保存";
+  } catch (error) {
+    if (version !== feedbackLoad) return;
+    if (error instanceof SessionsApiError && error.status === 409) {
+      const refreshedVersion = feedbackLoad + 1;
+      await loadFeedback();
+      if (feedbackLoad === refreshedVersion) feedbackError.value = "反馈已在其他页面更新，请核对后重试。";
+    } else feedbackError.value = error instanceof SessionsApiError && error.status === 429
+      ? "反馈过于频繁，请稍后再试。" : "反馈保存失败，请重试。";
+  } finally { feedbackBusy.value = false; }
 }
 function selectAction(id: string): void {
   if (id === "processing") emit("processing");
@@ -77,9 +164,10 @@ function selectAction(id: string): void {
 <template>
   <footer v-if="ready" class="answer-footer" aria-label="回答来源与操作">
     <div v-if="citations.length || concepts.length" ref="left" class="answer-footer__left">
-      <span v-if="citations.length" class="answer-footer__source-label">来源</span>
+      <button v-if="reportMode && citations.length" class="report-source-trigger" type="button" @click="emit('processing')"><BookOpen :size="14" aria-hidden="true" />查看 {{ sourceCount }} 项依据</button>
+      <span v-else-if="citations.length" class="answer-footer__source-label">来源</span>
       <CitationBadges
-        v-if="citations.length" :citations="citations" v-bind="sourceProps" :limit="limit"
+        v-if="citations.length && !reportMode" :citations="citations" v-bind="sourceProps" :limit="limit"
         @open-source="emit('openSource', $event)" @preview-source="emit('previewSource', $event)"
       />
       <RelatedConceptRow
@@ -96,15 +184,17 @@ function selectAction(id: string): void {
         <Check v-if="copyState === 'copied'" :size="15" aria-hidden="true" /><Copy v-else :size="15" aria-hidden="true" />
       </button>
       <button
-        type="button" class="answer-footer__action" aria-label="赞同（仅本页，不提交后台）"
-        title="赞同：仅本页标记，再次点击撤销，不会提交到后台" :aria-pressed="feedback === 'like'"
+        type="button" class="answer-footer__action" :aria-label="feedbackMode === 'local' ? '赞同（仅本页，不提交后台）' : '赞同回答'"
+        :title="feedbackMode === 'local' ? '仅本页标记，再次点击撤销' : '赞同回答，再次点击撤销'" :aria-pressed="feedback === 'like'"
+        :disabled="feedbackBusy || feedbackMode === 'loading' || feedbackMode === 'unavailable'"
         :class="{ 'is-selected': feedback === 'like' }" @click="mark('like')"
       >
         <ThumbsUp :size="15" aria-hidden="true" />
       </button>
       <button
-        type="button" class="answer-footer__action" aria-label="反对（仅本页，不提交后台）"
-        title="反对：仅本页标记，再次点击撤销，不会提交到后台" :aria-pressed="feedback === 'dislike'"
+        type="button" class="answer-footer__action" :aria-label="feedbackMode === 'local' ? '反对（仅本页，不提交后台）' : '反馈回答问题'"
+        :title="feedbackMode === 'local' ? '仅本页标记，再次点击撤销' : '反馈问题，再次点击撤销'" :aria-pressed="feedback === 'dislike'"
+        :disabled="feedbackBusy || feedbackMode === 'loading' || feedbackMode === 'unavailable'"
         :class="{ 'is-selected': feedback === 'dislike' }" @click="mark('dislike')"
       >
         <ThumbsDown :size="15" aria-hidden="true" />
@@ -112,11 +202,25 @@ function selectAction(id: string): void {
       <AppActionMenu :items="menuItems" label="更多回答操作" icon-only align="start" @select="selectAction" />
       <time v-if="timestamp" class="answer-footer__timestamp" :datetime="message.createdAt">{{ timestamp }}</time>
     </div>
+    <details v-if="feedbackMode === 'saved' && feedback === 'dislike'" class="feedback-details">
+      <summary>补充反馈（可选）</summary>
+      <form @submit.prevent="submitFeedback('dislike')">
+        <AppSelect v-model="feedbackReason" :options="reasonOptions" aria-label="反馈原因" />
+        <textarea v-model="feedbackCorrection" maxlength="1000" rows="3" aria-label="纠错说明" placeholder="哪里需要改进？请勿填写密码或其他敏感信息。" />
+        <small>说明最多保留90天，供人工复核，不会自动进入训练。</small>
+        <button type="submit" class="btn" :disabled="feedbackBusy">保存说明</button>
+      </form>
+    </details>
+    <p v-if="feedbackError" role="alert">{{ feedbackError }} <ConsoleRefreshButton v-if="feedbackMode === 'unavailable'" label="重试加载" @refresh="loadFeedback" /></p>
     <p class="sr-only" role="status" aria-live="polite">{{ notice }}</p>
   </footer>
 </template>
 
 <style scoped>
+.feedback-details { max-width: 520px; color: var(--c-text-sub); font-size: var(--text-caption); }
+.feedback-details summary { cursor: pointer; }
+.feedback-details form { display: grid; gap: 8px; margin-top: 8px; }
+.feedback-details textarea { width: 100%; resize: vertical; padding: 10px; color: var(--c-text); background: var(--c-surface); border: 1px solid var(--c-border); border-radius: 8px; }
 .answer-footer { display: flex; flex-direction: column; align-items: stretch; gap: 10px; width: 100%; min-width: 0; margin-top: 15px; }
 .answer-footer__left { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-width: 0; }
 .answer-footer__source-label { color: var(--c-text-sub); font-size: var(--text-caption); }
@@ -134,7 +238,4 @@ function selectAction(id: string): void {
 .answer-footer__action:disabled { opacity: .45; cursor: default; }
 .answer-footer__left :deep(.source-capsule:focus-visible) { outline-offset: -2px; }
 .answer-footer__left :deep(.source-capsule) { border-radius: 6px; }
-@media (pointer: coarse) {
-  .answer-footer__action, .answer-footer__right :deep(.action-menu__trigger), .answer-footer__left :deep(.source-capsule) { min-width: 44px; min-height: 44px; }
-}
 </style>

@@ -1,0 +1,13 @@
+{
+  "pid": 50412,
+  "run": {
+    "run_id": "75b1ca31-e01d-48ae-b1a0-ecf684310bb7",
+    "status": "queued",
+    "mode": "trial",
+    "error_code": null,
+    "artifact_count": 0,
+    "event_statuses": [
+      "queued"
+    ]
+  }
+}

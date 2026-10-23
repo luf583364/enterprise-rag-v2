@@ -13,7 +13,7 @@ describe("frontend startup route", () => {
     expect(routerSource).toContain("await auth.initialize()");
     expect(routerSource).toContain('if (to.name === "login")');
     expect(routerSource).toContain("if (!auth.isAuthenticated) return true");
-    expect(routerSource).toContain('auth.user?.must_change_password ? "/change-password" : "/"');
+    expect(routerSource).toContain('auth.user?.must_change_password ? "/change-password" : loginRedirectTarget(to.query.redirect)');
     expect(routerSource).not.toContain("hasUsableApiKey");
   });
 

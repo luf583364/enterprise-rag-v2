@@ -63,3 +63,10 @@ export interface AnalysisDirectiveDecisionV1 {
   missing_requirements: string[];
   reason_codes: string[];
 }
+
+/** Optional V2 Routing sidecar field; omitted in legacy snapshots, never a grant. */
+export interface CalendarHalfComparisonV1 {
+  period_comparison?: "calendar_halves";
+  /** Inclusive ISO year boundaries; the server validates a complete natural year. */
+  time_scope: string;
+}

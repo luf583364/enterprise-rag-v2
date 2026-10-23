@@ -12,7 +12,7 @@ from time import monotonic_ns
 from collections.abc import Callable
 
 from app.domain.agent_run.analysis import AnalysisInputV1
-from app.domain.agent_run.analysis_input_v2 import AnalysisInputV2
+from app.domain.agent_run.analysis_input_v3 import AnalysisInput, revalidate_analysis_input
 from app.domain.agent_run.analysis_candidates import (
     AnalysisBudgetUsageV1,
     AnalysisBudgetUsageV2,
@@ -64,12 +64,10 @@ class StructuralAnalysisStrategy:
             return self._comparison(analysis_input)
         return self._facts(analysis_input)
 
-    def propose_v2(self, analysis_input: AnalysisInputV2) -> AnalysisCandidateSetV2:
+    def propose_v2(self, analysis_input: AnalysisInput) -> AnalysisCandidateSetV2:
         """Produce only exact observation facts for the governed monthly slice."""
 
-        resolved = AnalysisInputV2.model_validate(
-            analysis_input.model_dump(mode="python", round_trip=True)
-        )
+        resolved = revalidate_analysis_input(analysis_input)
         started_ns = self._monotonic_clock_ns()
         if resolved.directive.analysis_kind != "descriptive_analysis":
             return _terminal_v2(
@@ -566,7 +564,7 @@ def _elapsed_ms(started_ns: int, completed_ns: int) -> int:
 
 
 def _terminal_v2(
-    analysis_input: AnalysisInputV2,
+    analysis_input: AnalysisInput,
     *,
     elapsed_ms: int,
     outcome: str,

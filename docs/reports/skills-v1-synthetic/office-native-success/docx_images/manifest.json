@@ -1,0 +1,29 @@
+{
+  "schemaVersion": 1,
+  "backend": "native",
+  "rasterEngine": "libreoffice",
+  "source": "saved",
+  "inputPath": "E:\\TraeWorkStation\\enterprise-rag-v2\\apps\\api\\.dsh-validation\\office-probe-20261022-201723-78693ca8\\synthetic.docx",
+  "sourceSha256": "10848bc8b706cd50437dfa283ef2bef8f6c505cdb0e4de6508e28a826d303259",
+  "dpi": 96,
+  "pageCount": 1,
+  "images": [
+    {
+      "index": 1,
+      "page": 1,
+      "path": "E:\\TraeWorkStation\\enterprise-rag-v2\\apps\\api\\.dsh-validation\\office-probe-20261022-201723-78693ca8\\docx_images\\page-0001.png",
+      "width": 816,
+      "height": 1056,
+      "rectangle": {
+        "x": 0,
+        "y": 0,
+        "width": 816,
+        "height": 1056
+      },
+      "byteLength": 19862
+    }
+  ],
+  "missingFonts": [
+    "Courier"
+  ]
+}

@@ -331,7 +331,7 @@ function formatDate(value: string | null | undefined): string {
       <AlertTriangle :size="24" />
       <strong>实体字典接口不可用</strong>
       <span>{{ errorMessage }}</span>
-      <button type="button" class="ghost" @click="loadPage">重试</button>
+      <ConsoleRefreshButton label="重试" @refresh="loadPage" />
     </section>
 
     <template v-else-if="overview">
@@ -739,7 +739,7 @@ function formatDate(value: string | null | undefined): string {
 .ghost,
 .rollback {
   border: 1px solid var(--console-border);
-  background: #fff;
+  background: var(--c-surface);
   color: var(--console-text-secondary);
 }
 .primary:disabled,
@@ -794,7 +794,7 @@ function formatDate(value: string | null | undefined): string {
   gap: 11px;
   align-items: start;
   padding: 13px 15px;
-  border: 1px solid rgba(47, 109, 85, 0.15);
+  border: 1px solid rgba(var(--c-brand-rgb), 0.15);
   border-radius: 10px;
   color: var(--console-primary-ink);
   background: var(--console-primary-soft);
@@ -888,7 +888,7 @@ table {
 th {
   padding: 10px 13px;
   color: var(--console-text-muted);
-  background: #fbfaf6;
+  background: var(--c-surface-2);
   font-size: var(--text-caption);
   text-align: left;
   letter-spacing: 0.04em;
@@ -911,7 +911,7 @@ td small {
   color: var(--console-text-muted);
 }
 tbody tr:hover td {
-  background: #fdfcf8;
+  background: var(--c-surface-soft);
 }
 .actions {
   text-align: right;
@@ -1127,7 +1127,7 @@ tbody tr:hover td {
 }
 .confirm-dialog textarea:focus {
   border-color: var(--console-primary);
-  box-shadow: 0 0 0 3px rgba(47, 109, 85, 0.1);
+  box-shadow: 0 0 0 3px rgba(var(--c-brand-rgb), 0.1);
 }
 .confirm-dialog > footer {
   justify-content: flex-end;
@@ -1138,18 +1138,6 @@ tbody tr:hover td {
   }
   .workspace-grid {
     grid-template-columns: 1fr;
-  }
-}
-@media (max-width: 680px) {
-  .metrics {
-    grid-template-columns: 1fr;
-  }
-  .confirm-dialog dl {
-    grid-template-columns: 1fr;
-  }
-  .confirm-dialog dl div + div {
-    border-top: 1px solid var(--console-border);
-    border-left: 0;
   }
 }
 </style>

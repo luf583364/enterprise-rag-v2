@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ConsoleRefreshButton from "@/modules/console/components/ConsoleRefreshButton.vue";
 import {
   Activity,
   AlertTriangle,
@@ -8,7 +9,6 @@ import {
   Clock3,
   Database,
   Pause,
-  RefreshCw,
   ShieldCheck,
 } from "@lucide/vue";
 import { computed } from "vue";
@@ -77,16 +77,7 @@ function toneLabel(item: DashboardStatusItem): string {
             autoRefreshPaused ? "恢复自动刷新" : "暂停自动刷新"
           }}
         </button>
-        <button
-          type="button"
-          class="primary-button"
-          :disabled="refreshing"
-          @click="emit('refresh')"
-        >
-          <RefreshCw :size="15" :class="{ spinning: refreshing }" aria-hidden="true" />{{
-            refreshing ? "刷新中" : "立即刷新"
-          }}
-        </button>
+        <ConsoleRefreshButton :disabled="refreshing" :loading="refreshing" label="立即刷新" @refresh="emit('refresh')" />
       </div>
     </header>
 
@@ -291,8 +282,7 @@ h1 {
 button {
   font: inherit;
 }
-.quiet-button,
-.primary-button {
+.quiet-button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -307,29 +297,11 @@ button {
   background: var(--console-card-bg);
   color: var(--console-text-secondary);
 }
-.primary-button {
-  border: 1px solid var(--console-primary);
-  background: var(--console-primary);
-  color: var(--c-on-brand);
-}
 .quiet-button:hover,
 .quiet-button:focus-visible {
   border-color: var(--console-primary);
   color: var(--console-primary-ink);
   outline: none;
-}
-.primary-button:hover,
-.primary-button:focus-visible {
-  background: var(--console-primary-active);
-  outline: 2px solid rgba(47, 109, 85, 0.22);
-  outline-offset: 2px;
-}
-.primary-button:disabled {
-  opacity: 0.65;
-  cursor: wait;
-}
-.spinning {
-  animation: spin 0.8s linear infinite;
 }
 .status-grid {
   display: grid;
@@ -615,11 +587,6 @@ h2 {
   color: var(--console-text-muted);
   font-size: var(--text-caption);
 }
-@keyframes spin {
-  to {
-    transform: rotate(360deg);
-  }
-}
 @media (max-width: 1100px) {
   .metric-strip {
     grid-template-columns: repeat(6, 1fr);
@@ -640,74 +607,6 @@ h2 {
   .attention-grid,
   .detail-grid {
     grid-template-columns: 1fr;
-  }
-}
-@media (max-width: 900px) {
-  .overview-dashboard {
-    gap: 12px;
-  }
-  .dashboard-header {
-    align-items: flex-start;
-    flex-direction: column;
-  }
-  .refresh-area {
-    justify-content: flex-start;
-  }
-  .status-grid {
-    grid-template-columns: 1fr;
-  }
-  .metric-strip {
-    grid-template-columns: repeat(2, 1fr);
-  }
-  .metric-item,
-  .metric-item:nth-child(n + 4) {
-    grid-column: auto;
-  }
-  .metric-item,
-  .metric-item:nth-child(3),
-  .metric-item:nth-child(5) {
-    border-right: 1px solid var(--console-border);
-    border-top: 1px solid var(--console-border);
-  }
-  .metric-item:nth-child(-n + 2) {
-    border-top: 0;
-  }
-  .metric-item:nth-child(even),
-  .metric-item:last-child {
-    border-right: 0;
-  }
-  .row-reason {
-    display: none;
-  }
-  .dashboard-foot {
-    flex-direction: column;
-  }
-}
-@media (max-width: 520px) {
-  .metric-strip {
-    grid-template-columns: 1fr;
-  }
-  .metric-item,
-  .metric-item:nth-child(-n + 2) {
-    border-top: 1px solid var(--console-border);
-    border-right: 0;
-  }
-  .metric-item:first-child {
-    border-top: 0;
-  }
-  .status-card {
-    grid-template-columns: 40px 1fr;
-  }
-  .status-tag {
-    grid-column: 2;
-  }
-  .snapshot-time {
-    flex-basis: 100%;
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .spinning {
-    animation: none;
   }
 }
 </style>

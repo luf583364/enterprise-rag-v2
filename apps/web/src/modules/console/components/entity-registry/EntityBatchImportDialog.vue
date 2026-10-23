@@ -198,7 +198,7 @@ textarea {
   border: 1px solid var(--console-border);
   border-radius: 8px;
   outline: 0;
-  background: #fff;
+  background: var(--c-surface);
   color: var(--console-text-primary);
 }
 textarea {
@@ -209,7 +209,7 @@ textarea {
 input:focus,
 textarea:focus {
   border-color: var(--console-primary);
-  box-shadow: 0 0 0 3px rgba(47, 109, 85, 0.1);
+  box-shadow: 0 0 0 3px rgba(var(--c-brand-rgb), 0.1);
 }
 .helper {
   margin-top: -10px;
@@ -223,7 +223,7 @@ textarea:focus {
   padding: 13px 14px;
   border: 1px solid var(--console-border);
   border-radius: 10px;
-  background: #fbfaf6;
+  background: var(--c-surface-2);
 }
 .preview > div {
   display: flex;
@@ -310,13 +310,7 @@ footer {
 }
 .ghost {
   border: 1px solid var(--console-border);
-  background: #fff;
+  background: var(--c-surface);
   color: var(--console-text-secondary);
-}
-@media (max-width: 680px) {
-  .preview > div {
-    align-items: start;
-    flex-direction: column;
-  }
 }
 </style>

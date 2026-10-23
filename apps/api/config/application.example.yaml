@@ -148,10 +148,16 @@ feature_flags:
   foreign_trade_dashboard_v1: false
   # 销售 BI 与聊天月度解读；依赖受控查询，只消费本次授权证据；关闭恢复原合计，需重启。 仅审计镜像。
   sales_bi_summary_v1: false
+  # 自适应分析交付；依赖受控数据、月度摘要及DeliveryView，仅核验结果与同年半年比较；不扩大权限或出网，关闭并重启恢复原投影。
+  analysis_delivery_composition_v1: false
   # 月度解读依赖汇总、网络模式及发布模型，不扩大数据出网；关闭并重启恢复确定性摘要。
   analytics_explanation_v1: false
   # 受控月度汇总外发依赖解读、当前查询授权及审计；不含明细；关闭并重启恢复原拒绝策略。
   analytics_summary_egress_v1: false
+  # 动态分析开发接线已提供但暂不启用；启用依赖独立规划模型、模型接入与网络控制，缺少规划模型不得借用 answer；Oracle 业务数据不外发，关闭保持原路径。
+  dynamic_analysis_execution_v1: false
+  # 本机业务规划输入适配；依赖动态循环及逐请求字段/接收方许可，仅月度聚合，默认关闭，关闭恢复原合成限定路径。
+  business_planning_inputs_v1: false
   # 规则授权、启停和明确单指标 V2 适配；依赖企业授权、迁移与 LF 链；关闭管理及新适配，既有收紧保留。
   data_query_rule_access_v1: false
   # 角色归档/恢复/归档内删除；依赖0056与平台管理权限，不扩大数据权限；关闭不恢复旧授权，需同步.env并重启。
@@ -171,6 +177,10 @@ feature_flags:
   # 当前日期/时间只使用受信请求时间与时区；不访问客户数据、知识库或模型，安全模板默认关闭。
   current_time_direct_answer_v1: false
   observability: false
+  # 本人完整消息反馈；依赖0058迁移、会话主记忆和审计；关闭保留数据并继续清理到期文本。
+  message_feedback_v1: false
+  # 管理员单请求诊断JSON；依赖运行快照和账户审计；不包含正文/密钥，关闭后停止该导出。
+  operation_snapshot_export_v1: false
   trace_lineage: false
   restricted_replay: false
   # AN-05 Routing 正式 AnalysisDirective；依赖 QueryEnvelope/GoalRouting/RoutePlan，只发布语义意图和安全引用，不读取 Evidence；安全模板默认关闭。
@@ -181,6 +191,8 @@ feature_flags:
   governed_report_narratives_v1: false
   # D5 最终交付视图 SSE/持久化；依赖 D3 Delivery View Model，不新增数据访问，安全模板默认关闭。
   delivery_view_sse_v1: false
+  # 已验证交付逐项 SSE；依赖最终视图 SSE，不扩大数据访问；关闭恢复完整交付，安全默认关闭。
+  delivery_incremental_sse_v1: false
   # 文档 RAG 五层主链接管；依赖可信路由、AnalysisDirective 与 Delivery ViewModel，不依赖 Shadow/比较存储/结构化 SSE；只复用一次已授权检索结果，安全模板默认关闭。
   document_rag_primary_v1: false
   # QR-06 可信请求信封；依赖认证会话和运行版本，只冻结安全引用且不访问客户库；关闭后使用旧入口。
@@ -252,6 +264,10 @@ feature_flags:
   kb_runtime_console: false
   # 安全模板默认关闭；仅管理员运行态目录读取内置、固定的 E0 Skill 安全摘要，不执行或解析 Skill。
   skill_catalog_v1: false
+  # 企业技能版本/发布/授权控制面；依赖会话身份和迁移，不扩大资料权限；关闭隐藏入口。
+  managed_skills_v1: false
+  # 显式办公任务经五层主链调用受控DSH Agent；依赖当前资料/模型出网授权和预装隔离镜像；Worker无提供方密钥；关闭拒绝新任务及后续交付。
+  office_skill_execution_v1: false
   # 聊天 / 技能提问快捷入口：依赖原知识 Skill 聊天路径与当前授权活跃 Release；只读元数据、选择只填提问示例，关闭后保留原聊天路径。
   chat_skill_shortcuts_v1: false
   # 标准 Skill 包检查与已审核工件读取；仅显式目录和封印字节，不执行脚本或自动安装；关闭恢复内置目录。

@@ -1,0 +1,25 @@
+{
+  "pid": 50412,
+  "run": {
+    "run_id": "75b1ca31-e01d-48ae-b1a0-ecf684310bb7",
+    "status": "running",
+    "mode": "trial",
+    "error_code": null,
+    "artifact_count": 0,
+    "event_statuses": [
+      "queued",
+      "running"
+    ]
+  },
+  "container": {
+    "name": "office-94f22964b033eb061e12e1a535fc75c1",
+    "exists": true,
+    "running": true,
+    "network_mode": "none",
+    "image_id": "sha256:641e4ac7070712beb15617b8230dddc17fc56511ed94ea4c095f0f4b10d16939"
+  },
+  "actual_sdk_model_request_received": true,
+  "provider_calls": 0,
+  "forwarding_method_replaced_before_helper_setup": true,
+  "external_attempts_blocked": 0
+}

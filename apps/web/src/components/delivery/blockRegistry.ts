@@ -28,6 +28,7 @@ export const DELIVERY_BLOCK_KINDS = [
  */
 export const ANALYTICS_V2_BLOCK_KINDS = [
   "summary",
+  "key_findings",
   "metric_grid",
   "data_table",
   "chart",

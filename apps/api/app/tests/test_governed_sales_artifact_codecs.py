@@ -19,6 +19,7 @@ from app.application.governed_sales_artifact_codecs import (
     ANALYSIS_INPUT_ARTIFACT_KIND,
     ANALYSIS_OUTPUT_ARTIFACT_KIND,
     ANALYSIS_VERIFICATION_ARTIFACT_KIND,
+    ANALYTICS_EXECUTION_INPUT_ARTIFACT_KIND,
     ANSWER_VIEW_ARTIFACT_KIND,
     CITATION_CATALOG_ARTIFACT_KIND,
     CONTEXT_PACKET_ARTIFACT_KIND,
@@ -48,6 +49,12 @@ from app.application.governed_monthly_sales_execution import (
     compile_governed_monthly_sales_execution,
 )
 from app.domain.agent_run.execution_result import RequestRef
+from app.domain.agent_run.analysis_input_v3 import AnalysisInputV3
+from app.domain.agent_run.evidence_v3 import (
+    EvidenceCitationCatalogV3,
+    GovernedEvidenceBundleV3,
+)
+from app.domain.agent_run.execution_loop_evidence import ExecutionLoopEvidenceInputV1
 from app.domain.agent_run.delivery_effects_v3 import (
     DeliveryEmissionV1,
     PersistedDeliveryReceiptV1,
@@ -190,13 +197,87 @@ def _seed_artifacts():
     }, request_ref
 
 
-def test_registry_has_twenty_four_exact_unique_checkpoint_codecs() -> None:
+def test_registry_has_twenty_eight_exact_unique_checkpoint_codecs() -> None:
     codecs = governed_sales_artifact_codecs()
+    legacy_kinds = {
+        QUERY_ENVELOPE_ARTIFACT_KIND,
+        "query-envelope.v3",
+        "structured-data-query-envelope.v1",
+        CONTEXT_PACKET_ARTIFACT_KIND,
+        ROUTE_PLAN_ARTIFACT_KIND,
+        ANALYSIS_DIRECTIVE_DECISION_ARTIFACT_KIND,
+        ANALYSIS_DIRECTIVE_ARTIFACT_KIND,
+        EXECUTION_PLAN_ARTIFACT_KIND,
+        EXECUTION_INPUT_ARTIFACT_KIND,
+        ANALYTICS_EXECUTION_INPUT_ARTIFACT_KIND,
+        EXECUTION_CONTROL_CONTEXT_ARTIFACT_KIND,
+        EXECUTION_BATCH_ARTIFACT_KIND,
+        EVIDENCE_BUNDLE_ARTIFACT_KIND,
+        CITATION_CATALOG_ARTIFACT_KIND,
+        ANALYSIS_INPUT_ARTIFACT_KIND,
+        ANALYSIS_CANDIDATE_SET_ARTIFACT_KIND,
+        ANALYSIS_VERIFICATION_ARTIFACT_KIND,
+        VERIFIED_SNAPSHOT_ARTIFACT_KIND,
+        ANALYSIS_OUTPUT_ARTIFACT_KIND,
+        DELIVERY_PLAN_ARTIFACT_KIND,
+        ANSWER_VIEW_ARTIFACT_KIND,
+        REPORT_SNAPSHOT_ARTIFACT_KIND,
+        PERSISTED_DELIVERY_RECEIPT_ARTIFACT_KIND,
+        DELIVERY_EMISSION_ARTIFACT_KIND,
+    }
+    loop_kinds = {
+        "execution-loop-evidence-input.v1",
+        "governed-evidence-bundle.v3",
+        "evidence-citation-catalog.v3",
+        "analysis-input.v3",
+    }
 
-    assert len(codecs) == 24
-    assert len({item.artifact_kind for item in codecs}) == 24
-    assert len({item.artifact_schema_version for item in codecs}) == 24
+    assert len(legacy_kinds) == 24
+    assert legacy_kinds.isdisjoint(loop_kinds)
+    assert len(codecs) == 28
+    assert {item.artifact_kind for item in codecs} == legacy_kinds | loop_kinds
+    assert {item.artifact_schema_version for item in codecs} == legacy_kinds | loop_kinds
     assert all(item.ref_type is VersionedArtifactRefV1 for item in codecs)
+    control = next(
+        item for item in codecs if item.artifact_kind == EXECUTION_CONTROL_CONTEXT_ARTIFACT_KIND
+    )
+    assert control.producer_stages == control.consumer_stages == frozenset({"execution"})
+
+
+@pytest.mark.parametrize(
+    "schema,model_type,producers,consumers",
+    (
+        (
+            "execution-loop-evidence-input.v1",
+            ExecutionLoopEvidenceInputV1,
+            {"execution"},
+            {"evidence"},
+        ),
+        (
+            "governed-evidence-bundle.v3",
+            GovernedEvidenceBundleV3,
+            {"evidence"},
+            {"analysis", "delivery"},
+        ),
+        (
+            "evidence-citation-catalog.v3",
+            EvidenceCitationCatalogV3,
+            {"evidence"},
+            {"delivery"},
+        ),
+        ("analysis-input.v3", AnalysisInputV3, {"evidence"}, {"analysis"}),
+    ),
+)
+def test_loop_checkpoint_codecs_preserve_exact_layer_boundaries(
+    schema, model_type, producers, consumers
+) -> None:
+    codec = next(item for item in governed_sales_artifact_codecs() if item.artifact_kind == schema)
+
+    assert codec.artifact_schema_version == schema
+    assert codec.model_type is model_type
+    assert codec.ref_type is VersionedArtifactRefV1
+    assert codec.producer_stages == frozenset(producers)
+    assert codec.consumer_stages == frozenset(consumers)
 
 
 def test_seed_artifacts_survive_state_v3_json_roundtrip_and_resolve() -> None:

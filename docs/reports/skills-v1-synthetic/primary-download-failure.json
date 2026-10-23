@@ -1,0 +1,9 @@
+{
+  "stage": "primary",
+  "ok": false,
+  "exit_code": 1,
+  "timed_out": false,
+  "elapsed_seconds": 26.375,
+  "stdout": "",
+  "stderr": "Traceback (most recent call last):\r\n  File \"E:\\TraeWorkStation\\enterprise-rag-v2\\scripts\\skills_v1_dsh_probe.py\", line 296, in <module>\r\n    raise SystemExit(main())\r\n                     ^^^^^^\r\n  File \"E:\\TraeWorkStation\\enterprise-rag-v2\\scripts\\skills_v1_dsh_probe.py\", line 261, in main\r\n    worker(args.worker, args.run)\r\n  File \"E:\\TraeWorkStation\\enterprise-rag-v2\\scripts\\skills_v1_dsh_probe.py\", line 236, in worker\r\n    path = (runtime.download_primary_runtime() if stage == \"primary\"\r\n            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\r\n  File \"E:\\TraeWorkStation\\enterprise-rag-v2\\apps\\api\\.venv-dsh\\Lib\\site-packages\\deepseek_harness_runtime\\__init__.py\", line 185, in download_primary_runtime\r\n    path = _download(\"primary\")\r\n           ^^^^^^^^^^^^^^^^^^^^\r\n  File \"E:\\TraeWorkStation\\enterprise-rag-v2\\apps\\api\\.venv-dsh\\Lib\\site-packages\\deepseek_harness_runtime\\__init__.py\", line 160, in _download\r\n    raise RuntimeError(result.stderr.strip() or f\"resource download failed with exit code {result.returncode}\")\r\nRuntimeError: [TypeError: fetch failed] {\r\n  [cause]: Error: read ECONNRESET\r\n      at TLSWrap.onStreamRead (node:internal/stream_base_commons:221:20) {\r\n    errno: -4077,\r\n    code: 'ECONNRESET',\r\n    syscall: 'read'\r\n  }\r\n}\r\n"
+}

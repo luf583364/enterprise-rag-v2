@@ -24,6 +24,7 @@ from app.domain.network_policy.contracts import (
     SourceVersionRefV1,
 )
 from app.domain.retrieval.evidence import EvidencePack
+from app.domain.skill_runtime.office import OfficeSkillInvocationV1
 from app.schemas.chat import ChatTurn
 from app.schemas.events import TableEvent
 
@@ -92,11 +93,19 @@ class ChatModelSources:
         self._attachment_bindings = attachments
         self._query_envelope_hash = query_envelope_hash
         self._summary_egress_enabled = summary_egress_enabled
+        self.office = prepared.request.skill_selection is not None
+        self._office_selection = prepared.request.skill_selection
+        if self.office and prepared.request.requested_analysis_output_ref is not None:
+            # A verified report is not automatically an approved cloud summary.
+            # Until its full historical lineage has a supported egress permit,
+            # never relabel its database/document inputs as a user message.
+            raise NetworkPolicyError("skill_analysis_egress_unavailable", 409)
         self._lock = Lock()
         saved_by_message = {}
         excluded_summaries = set()
         history_start = 0
-        for index, message in enumerate(prepared.history_messages):
+        history_messages = () if self.office else prepared.history_messages
+        for index, message in enumerate(history_messages):
             if message.role != "assistant":
                 continue
             source = message_source(message)
@@ -127,8 +136,8 @@ class ChatModelSources:
                 excluded_summaries.add(message.message_id)
         # An explicit file analysis is self-contained. Reusing prior chat turns
         # here can add unrelated old-file provenance to the new model call.
-        history = () if attachments else tuple(
-            message for message in prepared.history_messages[history_start:]
+        history = () if attachments or self.office else tuple(
+            message for message in history_messages[history_start:]
             if message.message_id not in excluded_summaries
         )
         self.safe_history = [ChatTurn(role=item.role, content=item.content) for item in history]
@@ -165,6 +174,68 @@ class ChatModelSources:
         )
         self.observed = self.base
         self.user_source = message_source(prepared.user_message)
+        if self.office:
+            if (
+                tuple(sorted(prepared.request.attachment_refs))
+                != tuple(sorted(item.attachment_ref for item in attachments))
+                or any(item.source_truncated for item in attachments)
+            ):
+                raise NetworkPolicyError("source_lineage_unresolved")
+            roots = [self.user_source]
+            for binding in attachments:
+                roots.extend((
+                    self.sources.attachment_source(binding),
+                    self.sources.original_attachment_source(
+                        actor_id=context.actor_id,
+                        session_id=context.conversation_session_id,
+                        attachment_ref=binding.attachment_ref,
+                    ),
+                ))
+            self.base = self.observed = ModelCallSources(
+                input_sources=tuple(roots),
+                attachment_bindings=attachments,
+                conversation_sources=self.base.conversation_sources,
+            )
+
+    def require_office_inputs(self, invocation: OfficeSkillInvocationV1) -> None:
+        """Bind every Agent input to this request's immutable source closure."""
+        self.require_owned()
+        if not self.office:
+            raise NetworkPolicyError("network_context_required", 409)
+        selection = self._office_selection
+        if (invocation.pin != selection.pin or invocation.title != selection.title
+                or invocation.output_format != selection.output_format):
+            raise NetworkPolicyError("source_version_changed", 409)
+        bindings = {item.attachment_ref: item for item in self._attachment_bindings}
+        seen = set()
+        for source in invocation.sources:
+            if (source.actor_id != self.context.actor_id
+                    or source.session_id != self.context.conversation_session_id):
+                raise NetworkPolicyError("source_not_readable")
+            if source.source_kind == "verified_analysis":
+                raise NetworkPolicyError("skill_analysis_egress_unavailable", 409)
+            if source.source_kind == "owned_text":
+                if (bindings or source.text != self._current_query
+                        or source.text_sha256 != self.user_source.content_hash
+                        or source.content_sha256 != self.user_source.content_hash):
+                    raise NetworkPolicyError("source_version_changed", 409)
+            elif source.source_kind == "owned_attachment":
+                binding = bindings.get(source.attachment_ref)
+                original = self.sources.original_attachment_source(
+                    actor_id=self.context.actor_id,
+                    session_id=self.context.conversation_session_id,
+                    attachment_ref=source.attachment_ref,
+                )
+                if (binding is None or source.attachment_ref in seen
+                        or binding.content_hash != source.text_sha256
+                        or original.content_hash != source.content_sha256
+                        or original not in self.base.input_sources):
+                    raise NetworkPolicyError("source_version_changed", 409)
+                seen.add(source.attachment_ref)
+            else:
+                raise NetworkPolicyError("source_lineage_unresolved")
+        if seen != set(bindings) or not invocation.sources:
+            raise NetworkPolicyError("source_lineage_unresolved")
 
     def select_history(
         self,
@@ -172,6 +243,8 @@ class ChatModelSources:
         prepare_subject_reply: Callable[[], QueryPlan | None] | None = None,
     ) -> list[ChatTurn]:
         """Select prompt text and its source closure together, before routing."""
+        if self.office:
+            return []
         planner = getattr(rewriter, "requires_history", None)
         if prepare_subject_reply is None and (not self.safe_history or not callable(planner)):
             return self.safe_history
@@ -307,12 +380,20 @@ class ChatModelSources:
         )
 
     def observe_bundle(self, bundle: ModelEvidence) -> None:
+        if self.office:
+            return
         selected = self._evidence(None, bundle)
         with self._lock:
             self.observed = _merge(self.observed, selected)
 
     def for_model(self, purpose: str, evidence: EvidencePack | None) -> ModelCallSources:
         self.require_owned()
+        if self.office:
+            if purpose != "answer" or evidence is not None:
+                raise NetworkPolicyError("egress_source_denied")
+            # Agent outputs and tool transcripts inherit this complete closure;
+            # unrelated ambient Evidence cannot add or replace its parents.
+            return self.base
         scoped = current_analytics_summary()
         if scoped is not None and self.context.answer_method == "cloud":
             snapshot, summary = scoped.snapshot, scoped.summary

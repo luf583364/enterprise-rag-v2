@@ -1,4 +1,6 @@
 from datetime import date
+from hashlib import sha256
+from pathlib import Path
 
 import pytest
 
@@ -11,12 +13,79 @@ from app.domain.agent_run.resolver import (
 from app.domain.agent_run.understanding import (
     DeliverableSpec,
     GoalUnderstandingCandidate,
+    GoalUnderstandingCandidateV2,
+    RequirementSpanV1,
     SemanticUnderstanding,
     SlotCandidate,
     UnderstandingCandidate,
+    UnderstandingCandidateV2,
 )
 from app.domain.context.query_plan import QueryPlan
 from app.domain.network_policy.errors import EgressPolicyDenied
+from app.domain.query_routing.goal_registry import GoalRegistry
+
+
+@pytest.mark.parametrize("version", ["v1", "v2"])
+@pytest.mark.parametrize(
+    ("query", "expected_basis"),
+    [
+        ("对比2025年上半年和下半年的销售额。", True),
+        ("比较2025年下半年与上半年的订单数量", True),
+        ("对比上半年和下半年的销售额", False),
+        ("2024年上半年和2025年下半年销售额", False),
+        ("对比2025年上半年的销售额", False),
+        ("对比2024年和2025年的销售额", True),
+        ("2025年销售额同比", True),
+        ("2025年10月销售额环比", True),
+    ],
+)
+def test_calendar_half_comparison_basis_uses_deterministic_query(
+    version: str, query: str, expected_basis: bool
+) -> None:
+    resolver = DeterministicResolver(
+        source_binding_registry=_Bindings(), reference_date=date(2025, 12, 31)
+    )
+    fields = dict(
+        candidate_id="comparison", ordinal=1, goal_type="business.comparison",
+        objective="Compare sales", standalone_query=query,
+        slot_candidates=(SlotCandidate(slot_type="comparison_basis", value="model proposal"),),
+        confidence=0.95,
+    )
+    delivery = DeliverableSpec(response_mode="inline_analysis")
+    if version == "v1":
+        candidate = UnderstandingCandidate(
+            workspace_candidate="business", task_candidate="comparison",
+            goal_candidates=(GoalUnderstandingCandidate(**fields),),
+            desired_output="analysis", deliverable_spec=delivery, confidence=0.95,
+        )
+        result = resolver.resolve(candidate, _packet(query))
+        scope = result.time_range
+        refs = result.resolved_slot_refs
+        comparison_range = result.comparison_time_range
+    else:
+        candidate = UnderstandingCandidateV2(
+            workspace_candidate="business", task_candidate="comparison",
+            goal_candidates=(GoalUnderstandingCandidateV2(
+                **fields, requirement_span=RequirementSpanV1(
+                    start=0, end=len(query), text_sha256=sha256(query.encode()).hexdigest()
+                ),
+                output_intent="comparison",
+            ),), desired_output="analysis", deliverable_spec=delivery, confidence=0.95,
+        )
+        registry = GoalRegistry.from_yaml(
+            Path(__file__).resolve().parents[2] / "config/goal_registry.example.yaml"
+        )
+        result = resolver.resolve_goals(candidate, _packet(query), goal_registry=registry)
+        local = result.goal_resolutions[0]
+        scope = local.time_scope
+        refs = local.resolved_slot_refs
+        comparison_range = None
+        assert ("comparison_basis" not in local.missing_requirements) is expected_basis
+    assert any(ref.startswith("slot:comparison_basis:") for ref in refs) is expected_basis
+    if query.startswith(("对比2025年上半年", "比较2025年下半年")) and "上半年" in query and "下半年" in query:
+        assert scope is not None
+        assert (scope.start, scope.end) == (date(2025, 1, 1), date(2025, 12, 31))
+        assert comparison_range is None
 
 
 class _Understander:

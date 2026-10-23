@@ -50,11 +50,13 @@ export interface StructuredResultBlockDTO {
 export interface MessageStructuredResultV1DTO {
   version: "message-structured-result.v1";
   blocks: StructuredResultBlockDTO[];
+  office_skill_run?: import("@shared/chat").OfficeSkillRunEventV1;
 }
 
 export interface MessageStructuredResultV2DTO {
   version: "message-structured-result.v2";
   answer_view_model: AnswerViewModel;
+  office_skill_run?: import("@shared/chat").OfficeSkillRunEventV1;
   attachment_analysis_request?: { message: string; attachment_refs: string[] } | null;
 }
 

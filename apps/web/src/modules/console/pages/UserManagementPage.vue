@@ -195,6 +195,12 @@ const activeCount = computed(() => directory.value.status_counts.active);
 const allCount = computed(() => Object.values(directory.value.status_counts).reduce((sum, value) => sum + value, 0));
 const adminCount = computed(() => directory.value.active_admin_count);
 const lockedCount = computed(() => directory.value.locked_count);
+const statusOptions = computed(() => [
+  { value: "ALL", label: "全部（不含归档）", count: activeCount.value + directory.value.status_counts.disabled },
+  { value: "ACTIVE", label: "使用中", count: activeCount.value },
+  { value: "DISABLED", label: "已停用", count: directory.value.status_counts.disabled },
+  { value: "ARCHIVED", label: "已归档", count: directory.value.status_counts.archived },
+] as const);
 const totalPages = computed(() => Math.max(1, Math.ceil(directory.value.total / pageSize)));
 const canSave = computed(() => form.display_name.trim().length > 0 && (editing.value !== null || (form.username.trim().length >= 3 && form.password.length >= 10)) && !saving.value);
 const canSubmitLifecycle = computed(() => lifecycleReason.value.trim().length >= 3 && !saving.value);
@@ -648,30 +654,25 @@ function messageFor(caught: unknown): string { return caught instanceof Identity
       <header class="directory-head">
         <div class="directory-summary">
           <h2 id="personnel-directory-title">人员目录</h2>
-          <span class="total-count" title="全部人员（含归档）">共 {{ allCount }} 人</span>
+          <span class="total-count" title="全部人员（含归档）">{{ searchText.trim() ? '搜索匹配' : '全部人员' }} {{ allCount }} 人<span>（含归档）</span></span>
           <dl class="directory-stats" aria-label="人员统计">
-            <div><dt><i class="active-dot" aria-hidden="true" />使用中</dt><dd>{{ activeCount }}</dd></div>
-            <div><dt><ShieldCheck :size="15" aria-hidden="true" />管理员</dt><dd>{{ adminCount }}</dd></div>
-            <div :class="{ warning: lockedCount > 0 }"><dt><KeyRound :size="15" aria-hidden="true" />临时锁定</dt><dd>{{ lockedCount }}</dd></div>
+            <div><dt><ShieldCheck :size="15" aria-hidden="true" />全局在用管理员</dt><dd>{{ adminCount }}</dd></div>
+            <div :class="{ warning: lockedCount > 0 }" title="匹配搜索条件的未归档账号"><dt><KeyRound :size="15" aria-hidden="true" />临时锁定</dt><dd>{{ lockedCount }}</dd></div>
           </dl>
         </div>
         <ConsoleRefreshButton :loading="loading" @refresh="loadUsers" />
       </header>
       <div class="toolbar" role="search" aria-label="筛选人员">
         <label class="search"><Search :size="16" aria-hidden="true" /><input v-model="searchText" type="search" aria-label="搜索人员" placeholder="搜索姓名、账号、部门或邮箱"></label>
-        <AppSelect
-          v-model="statusFilter"
-          :options="[
-            { value: 'ALL', label: '全部（不含归档）' },
-            { value: 'ACTIVE', label: '使用中' },
-            { value: 'DISABLED', label: '已停用' },
-            { value: 'ARCHIVED', label: '已归档' },
-          ]"
-          size="small"
-          aria-label="用户状态"
-        />
+        <span class="filter-result" role="status">{{ loading ? '正在加载人员…' : `当前结果 ${directory.total} 人` }}</span>
+      </div>
+      <div class="status-filters" role="group" aria-label="用户状态">
+        <button v-for="option in statusOptions" :key="option.value" type="button" :aria-pressed="statusFilter === option.value" @click="statusFilter = option.value">
+          {{ option.label }}<span>{{ option.count }}</span>
+        </button>
       </div>
 
+      <p class="table-hint">左右滑动查看完整人员信息与操作</p>
       <div class="table-wrap" tabindex="0" role="region" aria-label="人员列表">
         <table aria-label="人员目录" :aria-busy="loading">
           <colgroup><col class="person-col"><col class="roles-col"><col class="department-col"><col class="email-col"><col class="status-col"><col class="login-col"><col class="actions-col"></colgroup>
@@ -679,7 +680,7 @@ function messageFor(caught: unknown): string { return caught instanceof Identity
           <tbody>
             <tr v-for="user in users" :key="user.user_id">
               <td><div class="person"><span class="avatar">{{ (user.display_name || user.username).slice(0, 1).toUpperCase() }}</span><span><strong>{{ user.display_name }}</strong><small>@{{ user.username }}</small></span></div></td>
-              <td><RoleBadgeList :roles="effectiveRoles(user)" :assignments="user.role_assignments ?? []" :legacy-label="roleLabels[user.role]" /><button v-if="canOpenRoleManagement" :id="`manage-roles-${user.user_id}`" class="role-manage-link" type="button" :aria-label="`管理${user.display_name}的角色`" @click="openRoleManagement(user)">管理角色</button></td>
+              <td><div class="role-cell"><RoleBadgeList :roles="effectiveRoles(user)" :assignments="user.role_assignments ?? []" :legacy-label="roleLabels[user.role]" /><button v-if="canOpenRoleManagement" :id="`manage-roles-${user.user_id}`" class="role-manage-link" type="button" :aria-label="`管理${user.display_name}的角色`" title="管理角色" @click="openRoleManagement(user)"><Pencil :size="14" aria-hidden="true" /></button></div></td>
               <td>
                 <div v-if="user.primary_department" class="secondary department-cell">
                   <span>{{ user.primary_department.display_name }}</span>
@@ -687,7 +688,6 @@ function messageFor(caught: unknown): string { return caught instanceof Identity
                 </div>
                 <div v-else class="secondary department-cell unassigned">
                   <span>未分配</span>
-                  <small>—</small>
                 </div>
               </td>
               <td class="email-cell" :class="{ muted: !user.email }">{{ user.email || "未设置" }}</td>
@@ -700,12 +700,12 @@ function messageFor(caught: unknown): string { return caught instanceof Identity
                 </div>
               </td>
             </tr>
-            <tr v-if="!loading && users.length === 0"><td colspan="7" class="empty">没有符合当前条件的人员。</td></tr>
+            <tr v-if="users.length === 0"><td colspan="7" class="empty">{{ loading ? '正在加载人员…' : error ? '暂无人员数据，请查看上方提示。' : '没有符合当前条件的人员。' }}</td></tr>
           </tbody>
         </table>
       </div>
       <footer class="pagination">
-        <span>共 {{ directory.total }} 人 · 第 {{ page }} / {{ totalPages }} 页</span>
+        <span>当前筛选 {{ directory.total }} 人 · 每页 {{ pageSize }} 人 · 第 {{ page }} / {{ totalPages }} 页</span>
         <div><button type="button" :disabled="page <= 1 || loading" @click="changePage(page - 1)">上一页</button><button type="button" :disabled="page >= totalPages || loading" @click="changePage(page + 1)">下一页</button></div>
       </footer>
     </section>
@@ -976,42 +976,50 @@ function messageFor(caught: unknown): string { return caught instanceof Identity
 .notice { background: var(--console-success-soft); color: var(--console-success); }
 .error { background: var(--console-danger-soft); color: var(--console-danger); }
 .notice button,.error button { display: grid; place-items: center; margin-left: auto; border: 0; background: transparent; color: currentColor; }
-.directory { display: flex; flex-direction: column; gap: 14px; height: clamp(560px, calc(100dvh - 230px), 720px); min-width: 0; min-height: 0; overflow: hidden; padding: 24px 28px; border: 1px solid var(--console-border); border-radius: 12px; background: var(--console-card-bg); }
+.directory { display: flex; flex-direction: column; gap: 16px; min-width: 0; overflow: hidden; padding: 22px 24px 16px; border: 1px solid var(--console-border); border-radius: 12px; background: var(--console-card-bg); }
 .directory-head { display: flex; flex: none; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 16px; min-height: 36px; }
-.directory-summary { display: flex; min-width: 0; align-items: center; flex-wrap: wrap; gap: 16px; }
+.directory-summary { display: flex; min-width: 0; align-items: center; flex-wrap: wrap; gap: 12px 18px; }
 .directory-summary h2 { margin: 0; color: var(--console-text-primary); font-size: var(--text-section); line-height: 1.4; white-space: nowrap; }
-.total-count { padding-inline: 16px; border-inline: 1px solid var(--console-border); color: var(--console-text-secondary); font-size: 12px; white-space: nowrap; }
+.total-count { color: var(--console-text-secondary); font-size: 12px; white-space: nowrap; }
+.total-count > span { color: var(--console-text-muted); }
 .directory-stats { display: flex; align-items: center; flex-wrap: wrap; gap: 14px 24px; margin: 0; }
 .directory-stats > div,.directory-stats dt { display: flex; align-items: center; gap: 8px; }
 .directory-stats dt { color: var(--console-text-secondary); font-size: 12px; white-space: nowrap; }
-.directory-stats dd { margin: 0; color: var(--console-text-primary); font-size: 16px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.directory-stats dd { margin: 0; color: var(--console-text-primary); font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums; }
 .directory-stats .warning dt,.directory-stats .warning dd { color: var(--console-warning); }
-.active-dot,.status i { flex: none; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
-.active-dot { color: var(--console-success); }
+.status i { flex: none; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
 .toolbar { display: flex; flex: none; align-items: center; flex-wrap: wrap; gap: 12px; }
-.search { display: flex; align-items: center; gap: 8px; flex: 0 1 420px; min-width: 0; height: 38px; padding: 0 11px; border: 1px solid var(--console-border); border-radius: 8px; color: var(--console-text-muted); }
+.search { display: flex; align-items: center; gap: 8px; flex: 0 1 480px; min-width: 0; height: 38px; padding: 0 11px; border: 1px solid var(--console-border); border-radius: 8px; color: var(--console-text-muted); }
 .search svg { flex: none; }
 .search input { flex: 1; width: 100%; min-width: 0; border: 0; outline: 0; background: transparent; color: var(--console-text-primary); font: inherit; font-size: 12px; }
 .search input::placeholder { color: var(--console-text-muted); }
 .search:focus-within { border-color: var(--console-primary); box-shadow: 0 0 0 3px rgba(var(--c-brand-rgb), .1); }
-.toolbar > .app-select { flex: 0 1 208px; }
+.filter-result { margin-left: auto; color: var(--console-text-muted); font-size: 12px; }
+.status-filters { display: flex; flex-wrap: wrap; gap: 6px; border-bottom: 1px solid var(--console-border); padding-bottom: 12px; }
+.status-filters button { display: flex; align-items: center; gap: 8px; min-height: 36px; padding: 0 12px; border: 1px solid transparent; border-radius: 7px; background: transparent; color: var(--console-text-secondary); font: inherit; font-size: 12px; cursor: pointer; }
+.status-filters button:hover { background: var(--console-neutral-soft); }
+.status-filters button[aria-pressed="true"] { background: var(--console-primary-soft); color: var(--console-primary-ink); font-weight: 700; }
+.status-filters button > span { padding: 1px 6px; border-radius: 4px; background: var(--console-neutral-soft); font-size: 11px; font-variant-numeric: tabular-nums; }
 .form-grid select { height: 36px; padding: 0 10px; border: 1px solid var(--console-border); border-radius: 8px; background: var(--console-card-bg); color: var(--console-text-secondary); }
-.table-wrap { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; scrollbar-gutter: stable; border: 1px solid var(--console-border); border-radius: 10px; }
-.directory table { width: 100%; min-width: 1000px; table-layout: fixed; border-collapse: collapse; text-align: left; }
-.person-col { width: 21%; }.roles-col { width: 13%; }.department-col { width: 13%; }.email-col { width: 15%; }.status-col { width: 10%; }.actions-col { width: 168px; }
-.directory th { position: sticky; top: 0; z-index: 1; padding: 16px 14px; background: var(--console-neutral-soft); color: var(--console-text-primary); font-size: 12px; font-weight: 700; text-align: left; white-space: nowrap; }
-.directory td { padding: 16px 14px; border-top: 1px solid var(--console-border); background: var(--console-card-bg); color: var(--console-text-secondary); font-size: 12px; vertical-align: middle; overflow-wrap: anywhere; }
+.table-wrap { overflow: auto; overscroll-behavior: contain; border: 1px solid var(--console-border); border-radius: 10px; }
+.table-hint { display: none; margin: 0; color: var(--console-text-muted); font-size: 11px; }
+.table-wrap:focus-visible { outline: 2px solid var(--console-primary); outline-offset: 3px; }
+.directory table { width: 100%; min-width: 1080px; table-layout: fixed; border-collapse: collapse; text-align: left; }
+.person-col { width: 16%; }.roles-col { width: 20%; }.department-col { width: 12%; }.email-col { width: 15%; }.status-col { width: 10%; }.actions-col { width: 164px; }
+.directory th { padding: 12px; background: var(--console-neutral-soft); color: var(--console-text-primary); font-size: 12px; font-weight: 700; text-align: left; white-space: nowrap; }
+.directory td { padding: 14px 12px; border-top: 1px solid var(--console-border); background: var(--console-card-bg); color: var(--console-text-secondary); font-size: 12px; vertical-align: middle; overflow-wrap: anywhere; }
 .directory tbody tr:hover td { background: color-mix(in srgb, var(--console-primary) 4%, var(--console-card-bg)); }
 .person { display: flex; min-width: 0; align-items: center; gap: 12px; }
 .person .avatar { display: grid; flex: none; place-items: center; width: 36px; height: 36px; border-radius: 50%; background: var(--console-primary-soft); color: var(--console-primary-ink); font-size: 16px; font-weight: 700; }
 .person > span:last-child,.secondary,.last-login { display: grid; min-width: 0; gap: 5px; }
 .person strong { color: var(--console-text-primary); font-size: 13px; }
 .person small,.secondary small,.last-login small,.muted { color: var(--console-text-muted); font-size: 12px; }
-.directory :deep(.role-badges) { min-width: 0; flex-direction: column; align-items: flex-start; gap: 5px; }
+.role-cell { display: flex; align-items: center; gap: 6px; }
+.directory :deep(.role-badges) { min-width: 0; gap: 5px; }
 .directory :deep(.role-badge) { max-width: 100%; border-radius: 6px; font-size: 11px; overflow-wrap: anywhere; }
 .directory :deep(.role-badge.active) { background: var(--c-surface-2); color: var(--console-text-secondary); }
-.role-manage-link { margin-top: 6px; padding: 4px 0; border: 0; background: transparent; color: var(--console-primary-ink); font: inherit; cursor: pointer; }
-.role-manage-link:hover { text-decoration: underline; }
+.role-manage-link { display: grid; place-items: center; flex: none; width: 28px; height: 28px; padding: 0; border: 1px solid transparent; border-radius: 6px; background: transparent; color: var(--console-primary-ink); cursor: pointer; }
+.role-manage-link:hover { border-color: var(--console-border); background: var(--console-primary-soft); }
 .status { display: inline-flex; align-items: center; gap: 6px; min-height: 24px; padding: 0 8px; border-radius: 6px; font-size: 11px; white-space: nowrap; }
 .status.active { background: var(--console-success-soft); color: var(--console-success); }
 .password-flag { display: block; margin-top: 5px; color: var(--console-warning); font-size: 10px; }
@@ -1072,8 +1080,6 @@ function messageFor(caught: unknown): string { return caught instanceof Identity
 .wide-help { margin-top: -7px; }
 .danger-action { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; margin-right: auto; padding: 0 12px; border: 1px solid rgba(183,77,69,.25); border-radius: 8px; background: var(--console-card-bg); color: var(--console-danger); font-size: 11px; font-weight: 700; }
 .danger-action:disabled { opacity: .45; }
-@media (max-width: 800px) { .department-workspace,.membership-workspace { grid-template-columns: 1fr; }.department-list,.membership-list { max-height: 260px; }.membership-editor { grid-template-columns: 1fr; }.membership-editor > div,.membership-editor footer,.membership-editor .wide,.membership-editor .wide-help { grid-column: auto; }}
-@media (max-width: 800px) { .department-workspace { height: auto; min-height: 0; }.department-list { height: auto; max-height: 260px; } }
 .status.disabled { color: var(--console-text-muted); }
 .status.archived { background: var(--console-neutral-soft); color: var(--console-neutral); }
 .status[data-locked="true"] { color: var(--console-warning); }
@@ -1096,14 +1102,18 @@ function messageFor(caught: unknown): string { return caught instanceof Identity
   .form-grid { grid-template-columns: 1fr; }
   .form-grid .wide { grid-column: auto; }
 }
-@media (max-width: 620px) {
-  .user-page { gap: 16px; }
-  .directory-head { align-items: flex-start; padding: 16px; }
-  .directory-summary { flex: 1 1 180px; gap: 12px; }
-  .directory-stats { gap: 12px 16px; }
-  .total-count { border-right: 0; padding-right: 0; }
-  .toolbar { padding: 12px 16px; }
-  .search { flex-basis: 100%; }
-  .toolbar > .app-select { flex-basis: 100%; }
+@media (max-width: 1200px) {
+  .table-hint { display: block; }
+}
+@media (max-width: 600px) {
+  .directory { padding: 16px 12px 12px; }
+  .directory-head { align-items: flex-start; flex-wrap: nowrap; gap: 8px; }
+  .directory-summary { gap: 10px; }
+  .directory-stats { gap: 8px 12px; }
+  .directory-stats dt { font-size: 11px; }
+  .search { flex: 1 1 100%; }
+  .filter-result { margin-left: 0; }
+  .status-filters { gap: 4px; }
+  .status-filters button { padding: 0 8px; }
 }
 </style>

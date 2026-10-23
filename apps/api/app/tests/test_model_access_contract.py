@@ -37,8 +37,19 @@ def test_compatible_provider_directory_adds_no_models_or_account_entitlements(pr
     provider = provider_for(provider_key)
     assert provider in PROVIDERS
     assert provider.adapter_ids == ("openai_compatible",)
-    assert provider.catalog_discovery == "unsupported"
+    assert provider.catalog_discovery == ("authenticated" if provider_key == "deepseek" else "unsupported")
     assert builtin_catalog(provider_key)["entries"] == []
+
+
+def test_glm_candidates_are_not_account_permissions_or_verified_capabilities():
+    entries = builtin_catalog("glm")["entries"]
+    assert {"glm-5.1", "glm-4.7", "glm-4.5-flash"} <= {entry["model_id"] for entry in entries}
+    assert provider_for("glm").catalog_discovery == "unsupported"
+    assert all(entry["source"] == "builtin" and entry["needs_review"] for entry in entries)
+    assert all(not entry["account_listed"] for entry in entries)
+    glm51 = next(entry for entry in entries if entry["model_id"] == "glm-5.1")
+    assert glm51["metadata"] == {"context_tokens": 200_000, "max_output_tokens": 128_000}
+    assert all("streaming" not in (entry["metadata"] or {}) for entry in entries)
 
 
 def test_public_provider_catalog_hides_the_retired_search_prototype():

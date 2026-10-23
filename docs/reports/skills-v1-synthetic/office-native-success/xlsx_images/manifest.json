@@ -1,0 +1,29 @@
+{
+  "schemaVersion": 1,
+  "backend": "native",
+  "rasterEngine": "libreoffice",
+  "source": "saved",
+  "inputPath": "E:\\TraeWorkStation\\enterprise-rag-v2\\apps\\api\\.dsh-validation\\office-probe-20261022-201723-78693ca8\\recalculated.xlsx",
+  "sourceSha256": "d153a636336785bac42abf81345304c3002fa1f81c58affa30e207f286f7391a",
+  "dpi": 96,
+  "pageCount": 1,
+  "images": [
+    {
+      "index": 1,
+      "sheet": "Synthetic",
+      "range": "A1:B6",
+      "rtl": false,
+      "path": "E:\\TraeWorkStation\\enterprise-rag-v2\\apps\\api\\.dsh-validation\\office-probe-20261022-201723-78693ca8\\xlsx_images\\page-0001.png",
+      "width": 295,
+      "height": 120,
+      "rectangle": {
+        "x": 0,
+        "y": 0,
+        "width": 295,
+        "height": 120
+      },
+      "byteLength": 3899
+    }
+  ],
+  "missingFonts": []
+}

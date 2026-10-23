@@ -1,11 +1,16 @@
 <script setup lang="ts">
+import ConsoleRefreshButton from "@/modules/console/components/ConsoleRefreshButton.vue";
 import { computed, onMounted, reactive, ref } from "vue";
+import { RouterLink } from "vue-router";
 
 import { adminApi } from "@/api/admin";
 import { identityApi, IdentityApiError } from "@/api/identity";
+import NavigationIcon from "@/components/ui/NavigationIcon.vue";
+import ConsoleIcon from "@/modules/console/components/ConsoleIcon.vue";
 import ConsolePageHeader from "@/modules/console/components/ConsolePageHeader.vue";
-import MetricCard from "@/modules/console/components/MetricCard.vue";
+import RoleBadgeList from "@/modules/console/components/authorization/RoleBadgeList.vue";
 import StatusBadge from "@/modules/console/components/StatusBadge.vue";
+import { primaryNavigationForCapabilities } from "@/navigation/registry";
 import { useAuthStore } from "@/stores/auth";
 import type { AdminKb } from "@/types/admin";
 import type {
@@ -15,14 +20,62 @@ import type {
   UserPreferences,
 } from "@/types/identity";
 
-const ROLE_LABELS: Record<string, string> = {
-  admin: "超级管理员",
-  analyst: "分析人员",
-  viewer: "只读用户",
-};
-
 const auth = useAuthStore();
 const user = ref<IdentityUser | null>(null);
+const canQueryKnowledge = computed(() => auth.hasCapability("knowledge.kb.read") && auth.hasCapability("knowledge.query.execute"));
+const sections = [
+  { id: "capabilities", label: "我的能力", icon: "layers" },
+  { id: "profile", label: "资料与偏好", icon: "users" },
+  { id: "security", label: "账号安全", icon: "shield" },
+  { id: "activity", label: "操作记录", icon: "scroll" },
+] as const;
+const activeSection = ref<(typeof sections)[number]["id"]>("capabilities");
+const capabilityDescriptions = computed<Record<string, string>>(() => ({
+  dialogue: canQueryKnowledge.value
+    ? auth.hasCapability("business.analytics.execute") ? "围绕企业知识与业务数据提问，查看回答和来源。" : "围绕已授权的企业知识提问，查看回答和来源。"
+    : "查询已授权的业务数据，查看分析与结果。",
+  knowledge: "浏览知识资源，查看文档与已发布内容。",
+  "sales-bi": "查看销售指标、趋势与月度明细。",
+  "logistics-bi": "查看物流指标与运输业务分析。",
+  "foreign-trade": "查看外贸业务数据与分析结果。",
+  exports: auth.hasCapability("report.export") ? "查看报告任务，下载已生成的报告。" : "预览已生成的报告，回看历史版本。",
+  "report-schedules": "管理报告计划与执行时间。",
+  "report-notifications": "查看报告生成结果与通知。",
+  "data-services": "查看数据服务、资源状态与映射关系。",
+  operations: "查看运行情况，跟踪请求与问题。",
+  organization: "查看人员、角色与资源授权。",
+  platform: "查看数据源、查询规则与模型配置。",
+}));
+const accessReady = computed(() =>
+  Boolean(user.value && auth.user?.user_id === user.value.user_id &&
+    auth.user.status === "ACTIVE" && auth.accessContext?.status === "ACTIVE" &&
+    auth.accessContext.user_id === user.value.user_id),
+);
+const capabilityGroups = computed(() => {
+  if (!accessReady.value) return [];
+  return primaryNavigationForCapabilities(auth.capabilities).map((group) => ({
+    ...group,
+    items: group.items.filter((item) => {
+      if (item.id === "home") return false;
+      if (item.id === "dialogue") return canQueryKnowledge.value || auth.hasCapability("business.analytics.execute");
+      if (item.id === "knowledge") return auth.hasCapability("knowledge.kb.read");
+      return true;
+    }),
+  })).filter((group) => group.items.length > 0);
+});
+
+function navigateSection(event: KeyboardEvent, index: number): void {
+  let next = index;
+  if (event.key === "ArrowRight") next = (index + 1) % sections.length;
+  else if (event.key === "ArrowLeft") next = (index + sections.length - 1) % sections.length;
+  else if (event.key === "Home") next = 0;
+  else if (event.key === "End") next = sections.length - 1;
+  else return;
+  event.preventDefault();
+  activeSection.value = sections[next].id;
+  document.getElementById(`profile-tab-${sections[next].id}`)?.focus();
+}
+
 const loading = ref(true);
 const loadError = ref("");
 
@@ -59,7 +112,6 @@ const passwordMessage = ref("");
 const passwordError = ref("");
 const passwordOpen = ref(false);
 
-const roleLabel = computed(() => (user.value ? ROLE_LABELS[user.value.role] ?? user.value.role : "-"));
 const accountStatus = computed(() => {
   if (!user.value) return { text: "-", ok: false };
   if (!user.value.is_active) return { text: "已停用", ok: false };
@@ -320,14 +372,14 @@ function formatDateParts(date: Date, timeZone: string): string {
   <div class="profile-page">
     <ConsolePageHeader
       title="个人中心"
-      subtitle="管理您的个人信息、账号安全、偏好设置与通知设置。"
+      subtitle="了解你的工作能力，管理个人资料与账号安全。"
     />
 
     <section v-if="loading" class="state-panel">加载账号信息...</section>
     <section v-else-if="loadError" class="state-panel error">
       <strong>账号信息加载失败</strong>
       <span>{{ loadError }}</span>
-      <button class="ghost-btn" type="button" @click="load">重试</button>
+      <ConsoleRefreshButton :loading="loading" label="重试" @refresh="load" />
     </section>
 
     <template v-else-if="user">
@@ -337,19 +389,21 @@ function formatDateParts(date: Date, timeZone: string): string {
       >
         <strong>请尽快修改初始密码</strong>
         <span>该账号仍在使用管理员设置的初始密码，修改后方可保障账号安全。</span>
+        <button class="ghost-btn" type="button" @click="activeSection = 'security'; passwordOpen = true">前往修改密码</button>
       </section>
 
       <section class="profile-hero">
         <div class="avatar-block">
-          <div class="avatar">{{ user.display_name.slice(0, 1) }}</div>
-          <StatusBadge tone="success">在线</StatusBadge>
+          <div class="avatar" aria-hidden="true">{{ (user.display_name || user.username).slice(0, 1).toUpperCase() }}</div>
         </div>
         <div class="profile-copy">
-          <div>
-            <h2>{{ user.username }} <StatusBadge tone="info">{{ roleLabel }}</StatusBadge></h2>
+          <div class="identity-heading">
+            <h2>{{ user.display_name || user.username }}</h2>
+            <RoleBadgeList v-if="accessReady" :roles="auth.accessContext?.roles ?? []" />
+            <StatusBadge :tone="accountStatus.ok ? 'success' : 'warning'">{{ accountStatus.text }}</StatusBadge>
           </div>
+          <p class="identity-caption">@{{ user.username }}<span v-if="user.position"> · {{ user.position }}</span></p>
           <dl>
-            <div><dt>姓名</dt><dd>{{ user.display_name }}</dd></div>
             <div>
               <dt>部门</dt>
               <dd v-if="user.primary_department" class="department-summary">
@@ -360,66 +414,99 @@ function formatDateParts(date: Date, timeZone: string): string {
             </div>
             <div><dt>邮箱</dt><dd>{{ user.email || "未设置邮箱" }}</dd></div>
             <div><dt>最后登录时间</dt><dd>{{ formatTime(user.last_login_at) }}</dd></div>
-            <div>
-              <dt>账号状态</dt>
-              <dd :class="{ ok: accountStatus.ok }">{{ accountStatus.text }}</dd>
-            </div>
           </dl>
         </div>
+        <button class="ghost-btn" type="button" @click="activeSection = 'profile'">编辑资料</button>
       </section>
 
-      <section class="metric-grid">
-        <MetricCard icon="shield" label="账号角色" :value="roleLabel" :delta="`账号 ID ${user.user_id.slice(0, 8)}`" tone="purple" />
-        <MetricCard icon="gauge" label="账号状态" :value="accountStatus.text" :delta="user.is_active ? '启用中' : '已停用'" :tone="accountStatus.ok ? 'success' : 'warning'" />
-        <MetricCard icon="bell" label="登录失败次数" :value="String(user.failed_login_count)" delta="连续失败将临时锁定" :tone="user.failed_login_count > 0 ? 'warning' : 'blue'" />
-        <MetricCard icon="database" label="账号创建时间" :value="formatTime(user.created_at).slice(0, 10)" delta="由管理员创建" tone="blue" />
+      <div class="profile-tabs" role="tablist" aria-label="个人中心分区">
+        <button
+          v-for="(section, index) in sections" :id="`profile-tab-${section.id}`" :key="section.id"
+          type="button" role="tab" :aria-selected="activeSection === section.id"
+          :aria-controls="`profile-panel-${section.id}`" :tabindex="activeSection === section.id ? 0 : -1"
+          @click="activeSection = section.id" @keydown="navigateSection($event, index)"
+        >
+          <ConsoleIcon :name="section.icon" :size="17" />{{ section.label }}
+        </button>
+      </div>
+
+      <section v-show="activeSection === 'capabilities'" id="profile-panel-capabilities" class="capabilities-panel" role="tabpanel" aria-labelledby="profile-tab-capabilities" tabindex="0">
+        <header class="section-heading">
+          <div><h3>你的工作能力</h3><p>从已授权的功能开始，进入对应工作空间。</p></div>
+          <span class="scope-note"><ConsoleIcon name="shield-check" :size="15" />具体数据范围以资源授权为准</span>
+        </header>
+        <div v-if="!accessReady" class="state-panel" role="status">
+          <strong>暂时无法确认可用能力</strong>
+          <span>权限信息尚未就绪，请重试。</span>
+          <ConsoleRefreshButton :disabled="auth.loading" :loading="auth.loading" label="重新加载权限" @refresh="auth.initialize(true)" />
+        </div>
+        <template v-else>
+          <section v-for="group in capabilityGroups" :key="group.id" class="capability-group" :aria-label="group.title">
+            <div class="capability-group-heading"><h4>{{ group.title }}</h4><span>{{ group.items.length }} 个入口</span></div>
+            <div class="capability-list">
+              <article v-for="item in group.items" :key="item.id" class="capability-item">
+                <RouterLink :to="item.to" class="capability-link">
+                  <span class="capability-icon"><NavigationIcon :icon="item.icon" :active="true" :playing="false" /></span>
+                  <span class="capability-copy"><strong>{{ item.label }}</strong><span>{{ capabilityDescriptions[item.id] }}</span></span>
+                  <ConsoleIcon class="capability-arrow" name="chevron-right" :size="16" />
+                </RouterLink>
+                <div v-if="item.children" class="capability-children">
+                  <RouterLink v-for="child in item.children" :key="child.id" :to="child.to">{{ child.label }}</RouterLink>
+                </div>
+              </article>
+            </div>
+          </section>
+          <div v-if="!capabilityGroups.length" class="state-panel"><strong>暂未开通工作能力</strong><span>请联系管理员确认角色与资源授权；个人资料和安全设置仍可使用。</span></div>
+        </template>
       </section>
 
-      <section class="settings-grid">
+      <section v-show="activeSection === 'profile'" id="profile-panel-profile" class="settings-grid" role="tabpanel" aria-labelledby="profile-tab-profile" tabindex="0">
         <article class="settings-card profile-form">
-          <h3>基本资料</h3>
-          <label><span>用户名</span><input :value="user.username" disabled></label>
-          <label><span>角色</span><input :value="roleLabel" disabled></label>
-          <label><span>姓名</span><input v-model="profileForm.display_name" maxlength="128"></label>
-          <label><span>手机号</span><input v-model="profileForm.phone" maxlength="32" placeholder="13800000000"></label>
-          <label><span>邮箱</span><input v-model="profileForm.email" type="email" maxlength="254" placeholder="name@company.com"></label>
-          <label><span>职位</span><input v-model="profileForm.position" maxlength="128" placeholder="平台负责人"></label>
-          <label>
-            <span>部门</span>
-            <input
-              :value="user.primary_department ? `${user.primary_department.department_code} · ${user.primary_department.display_name}` : '未分配'"
-              disabled
-            >
-          </label>
-          <label>
-            <span>时区</span>
-            <AppSelect
-              v-model="profileForm.timezone"
-              :options="[
-                { value: 'Asia/Shanghai', label: '(UTC+08:00) 北京、重庆、香港特别行政区、乌鲁木齐' },
-                { value: 'Asia/Tokyo', label: '(UTC+09:00) 东京、首尔' },
-                { value: 'Asia/Singapore', label: '(UTC+08:00) 新加坡' },
-                { value: 'Europe/London', label: '(UTC+00:00) 伦敦' },
-                { value: 'America/New_York', label: '(UTC-05:00) 纽约' },
-                { value: 'UTC', label: '(UTC+00:00) 协调世界时' },
-              ]"
-              aria-label="时区"
-            />
-          </label>
-          <label>
-            <span>语言</span>
-            <AppSelect
-              v-model="profileForm.language"
-              :options="[
-                { value: 'zh-CN', label: '简体中文' },
-                { value: 'en-US', label: 'English' },
-              ]"
-              aria-label="语言"
-            />
-          </label>
-          <p class="form-hint">用户名、角色与部门由管理员维护，如需变更请在人员管理中处理。</p>
-          <p v-if="profileMessage" class="form-ok">{{ profileMessage }}</p>
-          <p v-if="profileError" class="form-error">{{ profileError }}</p>
+          <header class="section-heading"><div><h3>基本资料</h3><p>更新联系信息，方便团队认识你。</p></div></header>
+          <div class="profile-fields">
+            <label><span>用户名</span><input :value="user.username" disabled></label>
+            <label><span>角色</span><input :value="accessReady ? auth.accessContext?.roles.map(role => role.name).join('、') || '无有效角色' : '权限信息未就绪'" disabled></label>
+            <label><span>姓名</span><input v-model="profileForm.display_name" maxlength="128"></label>
+            <label><span>手机号</span><input v-model="profileForm.phone" maxlength="32" placeholder="13800000000"></label>
+            <label><span>邮箱</span><input v-model="profileForm.email" type="email" maxlength="254" placeholder="name@company.com"></label>
+            <label><span>职位</span><input v-model="profileForm.position" maxlength="128" placeholder="平台负责人"></label>
+            <label>
+              <span>部门</span>
+              <input
+                :value="user.primary_department ? `${user.primary_department.department_code} · ${user.primary_department.display_name}` : '未分配'"
+                disabled
+              >
+            </label>
+            <label>
+              <span>时区</span>
+              <AppSelect
+                v-model="profileForm.timezone"
+                :options="[
+                  { value: 'Asia/Shanghai', label: '(UTC+08:00) 北京 / 上海' },
+                  { value: 'Asia/Tokyo', label: '(UTC+09:00) 东京、首尔' },
+                  { value: 'Asia/Singapore', label: '(UTC+08:00) 新加坡' },
+                  { value: 'Europe/London', label: '(UTC+00:00) 伦敦' },
+                  { value: 'America/New_York', label: '(UTC-05:00) 纽约' },
+                  { value: 'UTC', label: '(UTC+00:00) 协调世界时' },
+                ]"
+                aria-label="时区"
+              />
+            </label>
+            <label>
+              <span>语言</span>
+              <AppSelect
+                v-model="profileForm.language"
+                :options="[
+                  { value: 'zh-CN', label: '简体中文' },
+                  { value: 'en-US', label: 'English' },
+                ]"
+                aria-label="语言"
+              />
+            </label>
+          </div>
+          <p class="form-hint">用户名、角色与部门由管理员维护，如需变更请联系管理员。</p>
+          <p v-if="profileMessage" class="form-ok" role="status">{{ profileMessage }}</p>
+          <p v-if="profileError" class="form-error" role="alert">{{ profileError }}</p>
           <div class="form-actions">
             <button
               v-if="profileDirty"
@@ -441,8 +528,30 @@ function formatDateParts(date: Date, timeZone: string): string {
           </div>
         </article>
 
-        <article class="settings-card">
-          <h3>安全设置</h3>
+        <article class="settings-card preferences-card">
+          <header class="section-heading"><div><h3>偏好设置</h3><p>每项修改单独保存到当前账号。</p></div></header>
+          <template v-if="preferences">
+            <label><span>默认知识库</span><AppSelect :model-value="preferences.default_kb_id ?? ''" :options="[{ value: '', label: '不设置' }, ...knowledgeBases.map((kb) => ({ value: kb.kb_id, label: kb.name }))]" :disabled="savingPreference !== ''" aria-label="默认知识库" @update:model-value="savePreference('default_kb_id', String($event) || null)" /></label>
+            <label><span>每页显示数量</span><AppSelect :model-value="preferences.page_size" :options="[10, 20, 50, 100].map((size) => ({ value: size, label: `${size} 条` }))" :disabled="savingPreference !== ''" aria-label="每页显示数量" @update:model-value="savePreference('page_size', Number($event))" /></label>
+            <div class="setting-row">
+              <div><strong>逐步显示回答</strong><p>保存对话流式输出偏好。</p></div>
+              <button class="switch-btn" type="button" role="switch" aria-label="SSE 流式输出" :aria-checked="preferences.streaming_output" :disabled="savingPreference !== ''" @click="savePreference('streaming_output', !preferences.streaming_output)"><span class="switch" :class="{ on: preferences.streaming_output }" aria-hidden="true" /></button>
+            </div>
+            <p v-if="preferences.updated_at" class="form-hint">上次保存 {{ formatTime(preferences.updated_at) }}</p>
+            <p v-else class="form-hint">当前为系统默认偏好。</p>
+          </template>
+          <div v-if="preferencesError" class="preference-error" role="alert"><p class="form-error">{{ preferencesError }}</p><ConsoleRefreshButton v-if="!preferences" label="重试" @refresh="loadPreferences" /></div>
+        </article>
+      </section>
+
+      <section v-show="activeSection === 'security'" id="profile-panel-security" role="tabpanel" aria-labelledby="profile-tab-security" tabindex="0">
+        <article class="settings-card security-card">
+          <header class="section-heading"><div><h3>账号安全</h3><p>管理密码与登录设备，及时注销不再使用的会话。</p></div></header>
+          <dl class="security-summary">
+            <div><dt>账号创建时间</dt><dd>{{ user.created_at ? formatTime(user.created_at).slice(0, 10) : '未记录' }}</dd></div>
+            <div><dt>登录失败次数</dt><dd>{{ user.failed_login_count }} <small>连续失败将临时锁定</small></dd></div>
+            <div><dt>账号 ID</dt><dd class="account-id">{{ user.user_id }}</dd></div>
+          </dl>
           <div class="setting-row">
             <div>
               <strong>修改密码</strong>
@@ -514,99 +623,52 @@ function formatDateParts(date: Date, timeZone: string): string {
             <li v-if="!sessions.length && !sessionsError" class="session-empty">暂无有效会话记录。</li>
           </ul>
         </article>
-
-        <article v-if="preferences" class="settings-card">
-          <h3>偏好设置</h3>
-          <label>
-            <span>默认知识库</span>
-            <AppSelect
-              :model-value="preferences.default_kb_id ?? ''"
-              :options="[
-                { value: '', label: '不设置' },
-                ...knowledgeBases.map((kb) => ({ value: kb.kb_id, label: kb.name })),
-              ]"
-              :disabled="savingPreference !== ''"
-              aria-label="默认知识库"
-              @update:model-value="savePreference('default_kb_id', String($event) || null)"
-            />
-          </label>
-          <label>
-            <span>每页显示数量</span>
-            <AppSelect
-              :model-value="preferences.page_size"
-              :options="[10, 20, 50, 100].map((size) => ({ value: size, label: `${size} 条` }))"
-              :disabled="savingPreference !== ''"
-              aria-label="每页显示数量"
-              @update:model-value="savePreference('page_size', Number($event))"
-            />
-          </label>
-          <div class="setting-row">
-            <div>
-              <strong>SSE 流式输出</strong>
-              <p>启用 SSE 流式输出，获得更快响应</p>
-            </div>
-            <button
-              class="switch-btn"
-              type="button"
-              role="switch"
-              aria-label="SSE 流式输出"
-              :aria-checked="preferences.streaming_output"
-              :disabled="savingPreference !== ''"
-              @click="savePreference('streaming_output', !preferences.streaming_output)"
-            >
-              <span class="switch" :class="{ on: preferences.streaming_output }" aria-hidden="true" />
-            </button>
-          </div>
-          <p v-if="preferencesError" class="form-error">{{ preferencesError }}</p>
-          <p v-else-if="preferences.updated_at" class="form-hint">
-            偏好已保存于 {{ formatTime(preferences.updated_at) }}，随账号生效。
-          </p>
-          <p v-else class="form-hint">偏好尚未保存过，当前为系统默认值。</p>
-        </article>
       </section>
 
-      <section class="lower-grid">
+      <section v-show="activeSection === 'activity'" id="profile-panel-activity" class="lower-grid" role="tabpanel" aria-labelledby="profile-tab-activity" tabindex="0">
         <article class="settings-card operation-card">
           <header>
             <div>
               <h3>最近操作记录</h3>
               <p v-if="activity.length" class="operation-summary">
-                每页 10 条，当前显示第 {{ activityPage }} / {{ activityTotalPages }} 页，共 {{ activity.length }} 条
+                最近 {{ activity.length }} 条记录，每页 10 条。第 {{ activityPage }} / {{ activityTotalPages }} 页
               </p>
             </div>
-            <button class="ghost-btn compact-btn" type="button" @click="loadActivity">刷新</button>
+            <ConsoleRefreshButton @refresh="loadActivity" />
           </header>
           <p v-if="activityError" class="form-error">{{ activityError }}</p>
           <template v-else-if="activity.length">
-            <table>
-              <colgroup>
-                <col class="activity-detail-col">
-                <col class="activity-module-col">
-                <col class="activity-time-col">
-                <col class="activity-outcome-col">
-                <col class="activity-ip-col">
-              </colgroup>
-              <thead>
-                <tr>
-                  <th>操作内容</th>
-                  <th>模块</th>
-                  <th>时间</th>
-                  <th>结果</th>
-                  <th>IP 地址</th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr v-for="row in pagedActivity" :key="row.activity_id">
-                  <td>{{ row.detail || row.action }}</td>
-                  <td>{{ row.module }}</td>
-                  <td class="nowrap-cell">{{ formatTime(row.created_at) }}</td>
-                  <td :class="row.outcome === 'ok' ? 'ok' : 'denied'">
-                    {{ row.outcome === "ok" ? "成功" : "拒绝" }}
-                  </td>
-                  <td class="nowrap-cell">{{ row.ip_address || "-" }}</td>
-                </tr>
-              </tbody>
-            </table>
+            <div class="activity-table-scroll" role="region" aria-label="最近操作记录表格" tabindex="0">
+              <table>
+                <colgroup>
+                  <col class="activity-detail-col">
+                  <col class="activity-module-col">
+                  <col class="activity-time-col">
+                  <col class="activity-outcome-col">
+                  <col class="activity-ip-col">
+                </colgroup>
+                <thead>
+                  <tr>
+                    <th>操作内容</th>
+                    <th>模块</th>
+                    <th>时间</th>
+                    <th>结果</th>
+                    <th>IP 地址</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr v-for="row in pagedActivity" :key="row.activity_id">
+                    <td>{{ row.detail || row.action }}</td>
+                    <td>{{ row.module }}</td>
+                    <td class="nowrap-cell">{{ formatTime(row.created_at) }}</td>
+                    <td :class="row.outcome === 'ok' ? 'ok' : 'denied'">
+                      {{ row.outcome === "ok" ? "成功" : "拒绝" }}
+                    </td>
+                    <td class="nowrap-cell">{{ row.ip_address || "-" }}</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
             <div v-if="activity.length > ACTIVITY_PAGE_SIZE" class="operation-pagination">
               <button
                 class="ghost-btn compact-btn"
@@ -638,6 +700,10 @@ function formatDateParts(date: Date, timeZone: string): string {
 .profile-page {
   display: grid;
   gap: var(--console-section-gap);
+  width: 100%;
+  max-width: 1440px;
+  margin: 0 auto;
+  min-width: 0;
 }
 
 .profile-hero,
@@ -668,7 +734,7 @@ function formatDateParts(date: Date, timeZone: string): string {
   width: 72px;
   height: 72px;
   border-radius: 999px;
-  background: linear-gradient(145deg, #dceee6, #f4f8f4);
+  background: var(--c-brand-soft);
   color: var(--console-primary-ink);
   font-size: 29px;
   font-weight: var(--weight-semibold);
@@ -694,7 +760,7 @@ h3 {
 
 .profile-copy dl {
   display: grid;
-  grid-template-columns: 1fr 1.2fr 1.1fr 1.8fr 0.8fr;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr) minmax(0, 1fr);
   gap: 18px;
   margin: 18px 0 0;
 }
@@ -737,7 +803,7 @@ dd {
   height: 34px;
   border: 1px solid var(--console-border-strong);
   border-radius: 8px;
-  background: #fff;
+  background: var(--c-surface);
   color: var(--console-text-primary);
   padding: 0 14px;
   font-weight: var(--weight-semibold);
@@ -750,7 +816,8 @@ dd {
 }
 
 .save-btn {
-  width: 260px;
+  width: fit-content;
+  max-width: 100%;
   border: 0;
   background: var(--console-primary);
   color: var(--c-on-brand);
@@ -780,15 +847,16 @@ dd {
 }
 
 .state-panel.warn {
-  color: #8a5a00;
-  background: #fffaf1;
-  border-color: #e3c989;
+  color: var(--c-warning);
+  background: var(--c-warning-soft);
+  border-color: var(--c-warning);
 }
 
 .form-actions {
   display: flex;
   gap: 10px;
-  justify-content: center;
+  justify-content: flex-end;
+  margin-top: 20px;
 }
 
 .form-actions .save-btn {
@@ -841,7 +909,7 @@ dd {
   justify-content: space-between;
   gap: 12px;
   padding: 10px 12px;
-  background: #fbfaf5;
+  background: var(--c-surface-2);
   border: 1px solid var(--console-border);
   border-radius: 10px;
 }
@@ -880,20 +948,15 @@ dd {
   gap: 10px;
   margin-top: 12px;
   padding: 14px;
-  background: #fbfaf5;
+  background: var(--c-surface-2);
   border: 1px solid var(--console-border);
   border-radius: 10px;
 }
 
-.metric-grid {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: var(--console-section-gap);
-}
-
 .settings-grid {
   display: grid;
-  grid-template-columns: 1.05fr 1fr 1.05fr;
+  grid-template-columns: minmax(0, 1.6fr) minmax(280px, 1fr);
+  align-items: start;
   gap: var(--console-section-gap);
 }
 
@@ -904,7 +967,8 @@ dd {
 }
 
 .settings-card {
-  padding: 20px;
+  min-width: 0;
+  padding: 24px;
 }
 
 label {
@@ -923,10 +987,12 @@ label span {
 input,
 select {
   width: 100%;
-  height: 34px;
+  box-sizing: border-box;
+  min-width: 0;
+  height: 38px;
   border: 1px solid var(--console-border);
   border-radius: 7px;
-  background: #fbfaf7;
+  background: var(--c-surface-2);
   color: var(--console-text-primary);
   padding: 0 10px;
 }
@@ -969,7 +1035,7 @@ select {
   width: 34px;
   height: 18px;
   border-radius: 999px;
-  background: #d9d2c1;
+  background: var(--c-border-strong);
 }
 
 .switch::after {
@@ -980,7 +1046,7 @@ select {
   width: 14px;
   height: 14px;
   border-radius: 999px;
-  background: #fff;
+  background: var(--c-surface);
 }
 
 .switch.on {
@@ -1033,7 +1099,7 @@ td {
 
 th {
   color: var(--console-text-secondary);
-  background: #fbfaf5;
+  background: var(--c-surface-2);
 }
 
 td {
@@ -1074,15 +1140,65 @@ td {
   font-size: var(--text-caption);
 }
 
-@media (max-width: 1360px) {
-  .settings-grid,
-  .lower-grid {
-    grid-template-columns: 1fr;
-  }
-
-  .profile-copy dl,
-  .metric-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
+.profile-page :deep(.page-header) { margin-bottom: 4px; }
+.profile-copy { min-width: 0; }
+.identity-heading { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; }
+.identity-caption { margin: 6px 0 0; color: var(--console-text-secondary); font-size: var(--text-label); }
+dd { overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.profile-hero > .ghost-btn { align-self: start; }
+.profile-tabs { display: flex; gap: 24px; border-bottom: 1px solid var(--console-border); overflow-x: auto; }
+.profile-tabs button { display: inline-flex; flex: 0 0 auto; align-items: center; gap: 8px; padding: 14px 4px; border: 0; border-bottom: 2px solid transparent; background: transparent; color: var(--console-text-secondary); font: inherit; font-weight: var(--weight-medium); cursor: pointer; }
+.profile-tabs button[aria-selected="true"] { border-bottom-color: var(--console-primary); color: var(--console-primary-ink); font-weight: var(--weight-semibold); }
+.profile-page :is(button, a, input, [tabindex="0"]):focus-visible { outline: 2px solid var(--console-primary); outline-offset: 3px; }
+.section-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 20px; }
+.section-heading h3 { margin: 0; }
+.section-heading p { margin: 6px 0 0; color: var(--console-text-secondary); font-size: var(--text-label); line-height: 1.6; }
+.scope-note { display: inline-flex; align-items: center; gap: 6px; color: var(--console-text-muted); font-size: var(--text-caption); }
+.capabilities-panel { padding: 12px 0; min-width: 0; }
+.capability-group + .capability-group { margin-top: 24px; }
+.capability-group-heading { display: flex; align-items: center; gap: 12px; margin-bottom: 10px; }
+.capability-group-heading h4 { margin: 0; font-size: var(--text-label); font-weight: var(--weight-semibold); color: var(--console-text-secondary); }
+.capability-group-heading > span { font-size: var(--text-caption); color: var(--console-text-muted); }
+.capability-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.capability-item { min-width: 0; border: 1px solid var(--console-border); border-radius: 12px; background: var(--console-card-bg); }
+.capability-link { display: flex; gap: 14px; align-items: center; padding: 18px; color: var(--console-text-primary); text-decoration: none; border-radius: 12px; }
+.capability-icon { display: grid; place-items: center; flex: 0 0 38px; height: 38px; border-radius: 10px; color: var(--console-primary-ink); background: var(--console-primary-soft); }
+.capability-copy { display: grid; gap: 6px; min-width: 0; flex: 1; }
+.capability-copy strong { font-size: var(--text-body); font-weight: var(--weight-semibold); }
+.capability-copy > span { font-size: var(--text-label); color: var(--console-text-secondary); line-height: 1.6; }
+.capability-arrow { flex: none; color: var(--console-text-muted); }
+.capability-children { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 0 18px 16px 70px; }
+.capability-children a { color: var(--console-primary-ink); font-size: var(--text-caption); text-underline-offset: 4px; }
+.capability-link:hover, .ghost-btn:hover:not(:disabled) { background: var(--c-surface-2); }
+.profile-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin-bottom: 20px; }
+.profile-fields label { grid-template-columns: minmax(0, 1fr); gap: 8px; margin: 0; }
+.profile-fields label:last-child { align-self: start; }
+.preferences-card label { grid-template-columns: 100px minmax(0, 1fr); }
+.preferences-card .form-hint { margin-top: 16px; }
+.preference-error { display: grid; justify-items: start; gap: 12px; margin-top: 12px; }
+.security-summary { display: grid; grid-template-columns: 1fr 1fr 1.5fr; gap: 20px; padding: 16px 0 24px; margin: 0 0 8px; border-bottom: 1px solid var(--console-border); }
+.security-summary small { display: block; margin-top: 4px; color: var(--console-text-muted); font-size: var(--text-caption); font-weight: var(--weight-regular); }
+.account-id { font-size: var(--text-label); }
+.security-card .password-form { max-width: 600px; margin-bottom: 20px; }
+.activity-table-scroll { overflow-x: auto; }
+.activity-table-scroll table { min-width: 700px; }
+.profile-tabs button:hover { color: var(--console-primary-ink); }
+@media (max-width: 1100px) {
+  .settings-grid { grid-template-columns: minmax(0, 1fr); }
+  .profile-hero { gap: 18px; padding: 22px; }
+  .profile-copy dl { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 700px) {
+  .profile-hero { grid-template-columns: auto minmax(0, 1fr); padding: 18px; align-items: start; }
+  .profile-hero > .ghost-btn { grid-column: 2; justify-self: start; }
+  .avatar { width: 48px; height: 48px; font-size: 22px; }
+  h2 { font-size: 22px; }
+  .profile-copy dl, .profile-fields, .capability-list, .security-summary { grid-template-columns: minmax(0, 1fr); }
+  .profile-tabs { gap: 16px; }
+  .profile-tabs button { font-size: var(--text-label); }
+  .settings-card { padding: 18px; }
+  .session-list li, .setting-row { align-items: flex-start; flex-wrap: wrap; padding-block: 12px; }
+  .security-card .password-form label { grid-template-columns: minmax(0, 1fr); }
+  .operation-pagination { justify-content: center; }
 }
 </style>

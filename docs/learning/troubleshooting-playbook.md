@@ -642,6 +642,7 @@
 - 验证：短路径存储相关失败全部通过；最终相关/evaluation 472 项为 441 passed、31 skipped、0 failed/errors。
 - 下次优先检查：先按失败簇、异常类型和路径长度分组 → 短路径同用例复核 → 逐项对齐 JUnit → 剩余失败再判代码回归；不能用一次短路径通过代替完整最终 Gate。
 - 关联：`docs/reports/2026-10-14-query-router-fidelity.md`、`logs/query-router-fidelity-20261014/verification-summary-20261015.json`。
+- 2026-10-21 补证：原全量尝试 2032 项中该存储用例失败，硬链接隔离对照 259 字符成功、260 失败；短 TEMP/TMP 与 basetemp 下原模块 52 项通过。WinError 3 长路径与沙箱 WinError 5 权限分别处理，不改存储实现/断言；见 `logs/dynamic-b0-revision-storage-short.xml`、综合方案 §18.2。
 
 ## 2026-10-16｜结构化 Prompt 混入请求身份导致重复提问漂移
 
@@ -720,3 +721,39 @@
 - 验证：聚焦 38、兼容 46、物流探针 2 和编译 6 项通过；这些套件存在重叠，不累加，也不替代财务业务金样。
 - 下次优先检查：实际 selector 调用方 → 当前发布版本 → 币种确认状态 → definition hash → 报告消费的指标引用。
 - 关联：`governed_standard_report_coordinator.py`、`test_lf_sales_currency_confirmation.py`、`docs/plans/2026-10-19-enterprise-agent-integrated-execution-plan.md`。
+
+## 2026-10-21｜连续执行重新取得完整预算
+
+- 现象：多步 Loop 若每次 dispatch 都进入原调度器新建预算，单个 Step 合法也可能跨 Step 超过 Run 上限。
+- 根因：调度器原来按单次执行创建 ExecutionBudgetController，跨次调用没有统一注入原预算权威。
+- 修复：在原 PlanExecutor/runtime 接缝注入同一个 Controller/deadline/cancellation，child Batch 保留本次用量、Loop 记录累计，规划调用单独计 Step；终态禁止恢复执行。
+- 验证：B4 本地 282 项、相邻 203 项及完整替身传输循环 2 场景通过；真实规划模型未绑定，不计业务动态性验收。
+- 下次优先检查：Controller 对象身份 → Anchor/deadline/取消 → 两次 dispatch 用量 → Loop 累计值 → 失败/复用/迟到结果。
+- 关联：`execution_loop_budget.py`、`plan_executor.py`、`logs/dynamic-analysis-b4/local-final.xml`、`logs/dynamic-b4-model-loop.xml`。
+
+## 2026-10-21｜半年比较已解析期间但仍缺比较基准
+
+- 现象：明确年份的上下半年已得到全年窗口，却被 comparison_basis 缺失澄清。
+- 根因：V1/V2 共用判定只识别独立比较窗口、同比/环比，漏掉原确定性 calendar_half_comparison_year。
+- 修复：共享 `_has_resolved_comparison_basis` 复用原时间谓词，不捏造比较窗口、不让模型覆盖时间槽。
+- 验证：17 项修前 5 失败、修后全通过；相邻 392、冻结 99 passed/31 skipped。真实入口另缺工具装配，当前未闭环，不能称半年业务已修完。
+- 下次优先检查：确定性时间解析 → 基准谓词 → route handoff 优先级 → Goal capability 注册 → 实际工具调用。
+- 关联：`resolver.py`、`logs/dynamic-analysis-b0-b1/comparison-basis-after.xml`、综合方案 §18.2。
+
+## 2026-10-22｜OCR 固定图连接探针过早超时
+
+- 现象：回答/结构化探针成功，OCR 固定图在 30 秒 MODEL_PROVIDER_TIMEOUT。
+- 根因：ModelAccessProbe 的 OCR 上限写死 30 秒；保留原身份/传输的 60 秒诊断实际 41.469 秒返回精确测试文字，证实时限不匹配。
+- 修复：仅 OCR 固定图探针改为有界 60 秒，原精确文字/权限/目的地校验和不自动重试保持；前端按超时错误码提示，不改实际文档预算。
+- 验证：修前红例、后端相邻 77 通过；重载后原 connection-tests 固定合成图 passed、765ms、release 未变。不是业务文件/完整发布验收；超过 60 秒仍应按超时拒绝，不保证以后每次都能通过。
+- 下次优先检查：具体 purpose/error_code → 探针实际时限 → 同身份单变量有界诊断 → 原 API 正式复验 → 发布记录/有效期。
+- 关联：`model_access_probe.py`、`logs/ocr-probe-repair/{red,green}.xml`、`live-after.json`。
+
+## 2026-10-22｜目的地安全拒绝被误报为账号无权限
+
+- 现象：超级管理员模型连接测试显示无权限，失败后还残留“正在检查连接”。
+- 根因：审计已通过角色复核后记录 connection_test/started，再 egress_destination_denied；前端把所有 403 映成账号权限。DNS 当时解析到 198.18.0.18，被原非公网策略拒绝，具体代理产品未确认。
+- 修复：原页面优先按错误码显示地址/DNS/代理安全拒绝并清除过期进度；真正权限拒绝提示不变，不放宽地址策略或改 DNS/代理。
+- 验证：两项发布失败回归先红后绿，原文件 26 项通过、草稿保留且不发布。只确认误报修复，不确认实际网络已恢复。
+- 下次优先检查：error_code → 审计 operation/outcome → 当前角色 → DNS/IP 类别 → 目的地策略；不要因 403 直接加权限或重试发布。
+- 关联：`ModelConfigPage.vue::displayError/perform`、综合执行方案 §18.15。

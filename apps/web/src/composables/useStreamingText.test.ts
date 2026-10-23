@@ -50,6 +50,20 @@ describe("streaming text presentation", () => {
     view.scope.stop();
   });
 
+  it.each([true, false])("handles a completed burst before mounting; active=%s", active => {
+    const message = { id: 'burst', content: '完整正文在首帧前已经接收', status: 'complete' as const };
+    const scope = effectScope();
+    const view = scope.run(() => useStreamingText(() => message, () => active, true))!;
+    expect(view.text.value).toBe(active ? '' : message.content);
+    expect(view.isRevealing.value).toBe(active);
+    vi.advanceTimersByTime(20);
+    if (active) expect(view.text.value).toBe('完整正');
+    expect(message.content).toBe('完整正文在首帧前已经接收');
+    vi.runAllTimers();
+    expect(view.text.value).toBe(message.content);
+    scope.stop();
+  });
+
   it.each(["error", "replacement", "identity", "inactive"])("cancels stale text on %s", reason => {
     const view = setup();
     view.message.content = "原始回答内容正在逐字显示";

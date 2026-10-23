@@ -54,10 +54,12 @@ QUERY_SOURCE_BOUNDARY_RULES = (
 )
 
 DOCUMENT_ANSWER_PURPOSE_RULES = (
-    "文档归纳/比较还需填写document_answer_purpose：仅复述指定文档写了什么用document_content；"
+    "企业资料问答、条款解释、文档归纳/比较均需填写document_answer_purpose："
+    "仅解释所引资料写了什么用document_content，包括制度、政策、标准的内容问答；"
     "要判断现行制度/标准适用性、最新/当前结论、期间统计或实际业务有效性用business_validity，保留时间等constraints；"
     "用途不明确填null，不能默认内容用途。整体理解否定和用途：明确不判断当前有效性属于内容用途；"
-    "文件标题中的数字、政策或标准字样本身不构成业务时效要求。其它Goal填null。"
+    "制度、政策、标准这些文档类别本身不等于当前有效性判断，文件标题中的数字也不构成业务时间条件。"
+    "内容回答不证明制度现行有效；其它Goal填null。"
 )
 
 

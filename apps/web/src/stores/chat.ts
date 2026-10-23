@@ -31,12 +31,15 @@ import { activeClarificationResume, isRetryableClarificationFailure, type Pendin
 import type { BusinessMessagePayload } from "@shared/business";
 import type { AnswerViewModel } from "@shared/answer-view-model";
 import type { ExecutionTaskProgressV2 } from "@shared/events";
+import type { DeliveryDraft } from "@/utils/deliveryStream";
+import type { OfficeSkillRunEventV1 } from "@shared/chat";
 
 export type MessageRole = "user" | "assistant";
 export type MessageStatus = "streaming" | "complete" | "error";
 export type MessageActivity = "retrieving";
 
 export interface ChatMessage {
+  persistedMessageId?: string;
   attachmentRefs?: string[];
   attachmentAnalysisRequest?: { message: string; attachment_refs: string[] } | null;
   id: string;
@@ -51,7 +54,9 @@ export interface ChatMessage {
   table?: TableEvent | null;
   business?: BusinessMessagePayload | null;
   answerView?: AnswerViewModel | null;
+  deliveryDraft?: DeliveryDraft | null;
   executionProgress?: ExecutionTaskProgressV2;
+  officeSkillRun?: OfficeSkillRunEventV1;
 }
 
 export interface TraceState {
@@ -589,6 +594,7 @@ function toChatMessage(dto: MessageDTO): ChatMessage {
   const answerView = answerViewFromStructuredResult(dto.structured_result);
   return {
     id: dto.message_id,
+    persistedMessageId: dto.message_id,
     role: dto.role,
     content: dto.content,
     createdAt: dto.created_at,

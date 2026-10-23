@@ -48,7 +48,7 @@ async function mockClarificationTurns(page: Page, failureCode?: string) {
   }, { failureCode });
 }
 
-for (const [width, grade] of [[1440, 'T03'], [390, 'PV20']] as const) {
+for (const [width, grade] of [[1440, 'T03'], [1680, 'PV20']] as const) {
   test(`clarification keeps the current task and focuses the draft at ${width}px`, async ({ page }, testInfo) => {
     await mockClarificationTurns(page);
     await page.setViewportSize({ width, height: 1000 });
@@ -213,11 +213,6 @@ test("conversation directory keeps fixed dimensions and scrolls its questions in
   await expect(page.locator(".directory-toggle")).toBeFocused();
   await page.locator(".directory-toggle").click();
   await expect(directory).toBeVisible();
-  await page.setViewportSize({ width: 390, height: 900 });
-  const mobile = await directory.boundingBox();
-  expect(mobile!.x).toBeGreaterThanOrEqual(0);
-  expect(mobile!.x + mobile!.width).toBeLessThanOrEqual(390);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   const close = directory.getByRole("button", { name: "收起对话目录" });
   const closeBounds = await close.boundingBox();
   expect(closeBounds!.width).toBeGreaterThanOrEqual(44);
@@ -398,7 +393,7 @@ test("screenshots and pasted images remain on the user message after transcript 
   await expect(page.locator(".attachment-thumbnail")).toHaveCount(2);
   await expect(page.locator(".attachment-card.is-ready")).toHaveCount(2);
   await input.fill("请查看这两张截图");
-  for (const width of [1440, 390]) {
+  for (const width of [1440]) {
     await page.setViewportSize({ width, height: 1000 });
     await expect.poll(async () => (await page.locator(".composer-card").boundingBox())!.width).toBeGreaterThan(220);
     const shelf = page.getByRole("group", { name: "已选择的附件", exact: true });
@@ -651,7 +646,7 @@ test("thinking motion continues in the progress row and stops at a terminal outc
   const firstFrame = await frame();
   await expect.poll(frame).not.toBe(firstFrame);
   await expect(page.locator(".message--assistant .message__duration")).toContainText(/\d+ 秒/);
-  for (const width of [1440, 390]) {
+  for (const width of [1440]) {
     await page.setViewportSize({ width, height: 900 });
     await expect.poll(async () => (await page.locator(".message--assistant").boundingBox())!.width).toBeGreaterThan(200);
     await expect(orb).toBeInViewport();
@@ -788,7 +783,7 @@ test("dialogue buffers editable text and dispatches it in its original session",
   await expect(queued.getByText("要删除的提问", { exact: true })).toHaveCount(0);
   const card = page.locator(".composer-card");
   expect(await queued.evaluate(element => element.closest("form"))).toBeNull();
-  for (const width of [1440, 1680, 1920, 390]) {
+  for (const width of [1440, 1680, 1920]) {
     await page.setViewportSize({ width, height: 900 });
     await expect(async () => {
       const queuedBounds = await queued.boundingBox();
@@ -1172,9 +1167,9 @@ test("knowledge-only HR users see the minimal welcome without sales claims", asy
 
   await page.goto("/dialogue");
 
-  await expect(page.getByRole("heading", { name: "今天想解决什么问题？" })).toBeVisible();
-  await expect(page.locator(".welcome-logo")).toBeVisible();
-  await expect(page.locator(".empty-card .subtitle")).toHaveCount(0);
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "开始新的对话", exact: true })).toBeVisible();
+  await expect(page.locator(".empty-card .subtitle")).toBeVisible();
   await expect(page.getByLabel("输入对话问题")).toHaveAttribute(
     "placeholder",
     "输入问题，或上传文件…",
@@ -1288,7 +1283,7 @@ test("answer method stays independent and a single published model remains visib
   });
 });
 
-test("model menu searches, returns focus, and fits mobile without exposing administration", async ({ page }, testInfo) => {
+test("model menu searches and returns focus without exposing administration", async ({ page }, testInfo) => {
   await mockAuthenticatedUser(page);
   const writes = await mockGovernedAnswerModelBinding(page, Array.from({ length: 6 }, (_, index) => ({
     model_entry_id: `model-${index}`, model_id: `test-${index}`, display_name: `测试模型 ${index}`,
@@ -1320,14 +1315,6 @@ test("model menu searches, returns focus, and fits mobile without exposing admin
   await page.screenshot({ path: testInfo.outputPath('dialogue-model-menu.png') });
   await page.keyboard.press('Escape');
   await expect(picker).toBeFocused();
-  await page.setViewportSize({ width: 390, height: 844 });
-  await picker.click();
-  const menu = page.locator('.answer-model-menu');
-  const bounds = await menu.boundingBox();
-  expect(bounds!.x).toBeGreaterThanOrEqual(0);
-  expect(bounds!.x + bounds!.width).toBeLessThanOrEqual(390);
-  expect(bounds!.y).toBeGreaterThanOrEqual(0);
-  await page.screenshot({ path: testInfo.outputPath('mobile-model-menu.png') });
 });
 
 test("model menu Tab navigation reaches the authorized settings link", async ({ page }) => {

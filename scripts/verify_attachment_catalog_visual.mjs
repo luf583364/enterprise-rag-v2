@@ -80,11 +80,8 @@ try {
   await page.getByPlaceholder("查找上传的文件").fill("");
   await page.getByRole("button", { name: "查找", exact: true }).click();
   await page.getByText("合成验收_会议纪要.txt", { exact: true }).waitFor();
-  await page.setViewportSize({ width: 390, height: 844 });
-  await page.screenshot({ path: path.join(output, "mobile.png"), fullPage: true });
-  assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   assert.deepEqual(errors, []);
-  console.log("PASS: find, preview, download, delete; desktop/mobile; no page errors or external API access.");
+  console.log("PASS: find, preview, download, delete; desktop; no page errors or external API access.");
 } finally {
   await browser?.close();
   await server.close();

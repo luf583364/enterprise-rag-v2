@@ -19,7 +19,7 @@ describe("overview content presentation", () => {
     expect(source).toContain('v-if="pageState === \'loading\'"');
     expect(source).toContain('v-else-if="pageState === \'permission-denied\'"');
     expect(source).toContain('v-else-if="pageState === \'error\'"');
-    expect(source).toContain('@click="loadPage">重试');
+    expect(source).toContain('<ConsoleRefreshButton label="重试" @refresh="loadPage" />');
     expect(source).toContain("近期没有异常请求。");
     expect(source).toContain("暂无待复核 Bad Case。");
     expect(source).toContain("payload.value = await getOverview()");

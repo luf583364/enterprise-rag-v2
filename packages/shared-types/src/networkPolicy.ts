@@ -3,7 +3,7 @@ import type { ModelKind, ModelNetworkMode, ModelPurposeId } from "./modelAccess"
 
 export type AnswerMethod = "intranet" | "cloud" | "web_search";
 export type EgressPurpose = ModelPurposeId | "web_search";
-export type NetworkSourceKind = "document" | "attachment" | "conversation_turn" | "public_web" | "database_record" | "analytics_summary";
+export type NetworkSourceKind = "document" | "attachment" | "conversation_turn" | "public_web" | "database_record" | "analytics_summary" | "synthetic_tool_observation" | "business_tool_observation";
 
 export interface NetworkPreferenceV1 {
   contract_version: "network-policy.v1";
@@ -138,6 +138,41 @@ export interface AnalyticsSummaryPermitV1 {
   binding: PurposeDestinationBindingV1;
 }
 
+/** Server-only synthetic projection identity; refs never prove origin on their own. */
+export interface SyntheticPlanningInputV1 {
+  schema_version: "synthetic-planning-input.v1";
+  source: SourceVersionRefV1;
+  producer_ref_hash: string;
+  scenario_ref_hash: string;
+  request_ref_hash: string;
+  scope_grant_hash: string;
+  runtime_lineage_hash: string;
+  request_id: string;
+  trace_id: string;
+  actor_id: string;
+  workspace_id: string;
+  data_profile_version: string;
+  release_id: string;
+  source_binding_version: string;
+  authorization_revision: number;
+  grant_issued_at: string;
+  grant_expires_at: string;
+  grant_revalidate_at: string | null;
+  planner_request_hash: string;
+  step_index: number;
+  result_ref_hashes: string[];
+  observation_ref_hashes: string[];
+  prompt_hash: string;
+  authorized_until: string;
+}
+
+export interface SyntheticPlanningPermitV1 {
+  schema_version: "synthetic-planning-permit.v1";
+  input: SyntheticPlanningInputV1;
+  context: ResolvedNetworkContextV1;
+  binding: PurposeDestinationBindingV1;
+}
+
 export interface NetworkRecipientV1 {
   destination_id: string;
   destination_revision: number;
@@ -178,4 +213,33 @@ export interface NetworkAvailabilityV1 {
   default_answer_method?: AnswerMethod | null;
   methods: AnswerMethodAvailabilityV1[];
   network_binding_revision?: number | null;
+}
+
+/** Server-only request approval. No production issuer is configured by default. */
+export interface BusinessPlanningApprovalV1 {
+  schema_version: "business-planning-approval.v1";
+  approval_id: string;
+  revision: number;
+  input_contract: "business-planning-observation.v1";
+  context: ResolvedNetworkContextV1;
+  binding: PurposeDestinationBindingV1;
+  request_ref_hash: string;
+  scope_grant_hash: string;
+  runtime_lineage_hash: string;
+  max_call_seconds: number;
+  issued_at: string;
+  expires_at: string;
+}
+export interface BusinessPlanningInputV1 {
+  schema_version: "business-planning-input.v1";
+  source: SourceVersionRefV1;
+  approval_hash: string;
+  planner_request_hash: string;
+  prompt_hash: string;
+  authorized_until: string;
+}
+export interface BusinessPlanningPermitV1 {
+  schema_version: "business-planning-permit.v1";
+  input: BusinessPlanningInputV1;
+  approval: BusinessPlanningApprovalV1;
 }

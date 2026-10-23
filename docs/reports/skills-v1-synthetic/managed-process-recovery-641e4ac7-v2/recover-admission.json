@@ -1,0 +1,13 @@
+{
+  "pid": 27620,
+  "run": {
+    "run_id": "4d416faf-f715-472b-8ab6-6e2084b71907",
+    "status": "queued",
+    "mode": "trial",
+    "error_code": null,
+    "artifact_count": 0,
+    "event_statuses": [
+      "queued"
+    ]
+  }
+}

@@ -30,7 +30,8 @@ PROVIDERS: Final = (
             provider_key=key,
             display_name=name,
             adapter_ids=("openai_compatible",),
-            catalog_discovery="unsupported",
+            # https://api-docs.deepseek.com/api/list-models/
+            catalog_discovery="authenticated" if key == "deepseek" else "unsupported",
         )
         for key, name in (
             ("deepseek", "DeepSeek"),
@@ -83,13 +84,31 @@ _PROTOTYPE_PROVIDERS: Final = (
 
 # Sources checked 2026-09-14. No context/output/capability numbers are inferred.
 BUILTIN_MODELS: Final = {
-    "glm": ("glm-4.5",),  # https://docs.bigmodel.cn/cn/guide/models/text/glm-4.5
+    # Official text-model candidates checked 2026-10-22; not account entitlements.
+    # https://docs.bigmodel.cn/cn/guide/start/model-overview
+    "glm": (
+        "glm-5.3", "glm-5.2", "glm-5.1", "glm-5", "glm-5-turbo",
+        "glm-4.7", "glm-4.7-flashx", "glm-4.7-flash", "glm-4.6",
+        "glm-4.5", "glm-4.5-air", "glm-4.5-airx", "glm-4.5-flash",
+        "glm-4-long", "glm-4-flashx-250414", "glm-4-flash-250414",
+    ),
     "ollama": ("qwen3:8b",),  # https://ollama.com/library/qwen3:8b
     "openai": ("gpt-4.1",),  # https://developers.openai.com/api/docs/models/gpt-4.1
 }
-CATALOG_VERSION = "model-catalog.2026-10-16.v1"
+CATALOG_VERSION = "model-catalog.2026-10-22.v1"
+# Conservative decimal K/M budgets from the official overview above. Other
+# capabilities stay unknown; a catalogue entry never proves a successful call.
+GLM_TEXT_BUDGETS: Final = {
+    **dict.fromkeys(("glm-5.3", "glm-5.2"), (1_000_000, 128_000)),
+    **dict.fromkeys(("glm-5.1", "glm-5", "glm-5-turbo", "glm-4.7", "glm-4.7-flashx", "glm-4.7-flash", "glm-4.6"), (200_000, 128_000)),
+    **dict.fromkeys(("glm-4.5-air", "glm-4.5-airx", "glm-4.5-flash"), (128_000, 96_000)),
+    "glm-4-long": (1_000_000, 4_000),
+    "glm-4-flashx-250414": (128_000, 16_000),
+    "glm-4-flash-250414": (128_000, 16_000),
+}
 STRUCTURED_PURPOSES: Final = frozenset(
     {
+        "analysis_planning",
         "query_understanding",
         "conversation_title",
         "workspace_intent",
@@ -119,7 +138,10 @@ def builtin_catalog(provider_key: str) -> dict:
                 "model_id": model_id,
                 "display_name": model_id,
                 "source": "builtin",
-                "metadata": None,
+                "metadata": (
+                    {"context_tokens": GLM_TEXT_BUDGETS[model_id][0], "max_output_tokens": GLM_TEXT_BUDGETS[model_id][1]}
+                    if provider_key == "glm" and model_id in GLM_TEXT_BUDGETS else None
+                ),
                 "account_listed": False,
                 "last_seen_at": None,
                 "needs_review": True,

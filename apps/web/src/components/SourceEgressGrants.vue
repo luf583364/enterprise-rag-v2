@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ConsoleRefreshButton from "@/modules/console/components/ConsoleRefreshButton.vue";
 import { computed, onBeforeUnmount, ref, watch } from "vue";
 import AppSelect from "@/components/ui/AppSelect.vue";
 import { useAuthStore } from "@/stores/auth";
@@ -143,7 +144,7 @@ onBeforeUnmount(() => controller.abort());
       <p v-if="error" role="alert">{{ error }}</p><p v-if="notice" role="status">{{ notice }}</p>
       <label v-if="!kbId">我的文件状态<AppSelect v-model="attachmentStatus" :disabled="loading || saving" :options="[{ value: 'uploaded', label: '原件已保存，待处理' }, { value: 'ready', label: '已处理就绪' }]" aria-label="我的文件状态" /></label>
       <label>文件<AppSelect v-model="sourceId" :disabled="loading || saving" :options="sources.map(item => ({ value: item.source_id, label: `${item.display_name} · ${item.scope_display_name}` }))" aria-label="授权文件" /></label>
-      <div class="actions"><button type="button" :disabled="loading || saving" @click="sourceId ? loadSelection() : loadSources()">{{ loading ? '正在读取…' : '刷新' }}</button><button v-if="sourceCursor" type="button" :disabled="loading || saving" @click="loadSources(true)">更多文件</button></div>
+      <div class="actions"><ConsoleRefreshButton :disabled="loading || saving" :loading="loading" @refresh="sourceId ? loadSelection() : loadSources()" /><button v-if="sourceCursor" type="button" :disabled="loading || saving" @click="loadSources(true)">更多文件</button></div>
       <p v-if="!loading && !sources.length">暂无可管理的文件。</p>
       <template v-if="source">
         <p class="version">当前文件版本：{{ source.version }}<br>内容指纹：{{ source.content_hash }}</p>

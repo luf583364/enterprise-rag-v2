@@ -303,8 +303,7 @@ def test_on_demand_standard_v4_reads_frozen_closure_after_release_change_and_den
     )
 
 
-def test_ad_hoc_coordinator_uses_historical_closure_without_execution(tmp_path) -> None:
-    artifact = _artifact()
+def _generate_ad_hoc_report(artifact, tmp_path):
     store, sessions = _store(tmp_path)
     store.put(artifact)
     base = _envelope("把这个分析生成报表")
@@ -377,7 +376,12 @@ def test_ad_hoc_coordinator_uses_historical_closure_without_execution(tmp_path) 
         route_plan=plan,
         grant=grant,
     )
+    return generated
 
+
+def test_ad_hoc_coordinator_uses_historical_closure_without_execution(tmp_path) -> None:
+    artifact = _artifact()
+    generated = _generate_ad_hoc_report(artifact, tmp_path)
     assert generated.report_request_plan.request.authorized_analysis_output_ref
     assert generated.report_snapshot.report_family == "ad_hoc"
     assert generated.report_snapshot.analysis_output_refs[0].model_dump(

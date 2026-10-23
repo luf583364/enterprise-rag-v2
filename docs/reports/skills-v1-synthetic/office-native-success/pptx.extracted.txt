@@ -1,0 +1,10 @@
+SYNTHETIC / 合成演示
+• Amount A: 120
+• Amount B: 80
+• Total: 200
+
+Validation / 验证范围
+• Editable slides
+• Formula result: 200
+• Tax: 26
+• 截止日期：待确认

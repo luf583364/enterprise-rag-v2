@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ConsoleRefreshButton from "@/modules/console/components/ConsoleRefreshButton.vue";
 import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { dataPlatformApi, type DataQueryRule } from "@/api/dataPlatform";
 import { IdentityApiError } from "@/api/identity";
@@ -7,7 +8,6 @@ import SalesBiDashboard from "@/components/delivery/SalesBiDashboard.vue";
 import SalesBiMonthlyDetail from "@/components/delivery/SalesBiMonthlyDetail.vue";
 import LogisticsBiDashboard from "@/components/delivery/LogisticsBiDashboard.vue";
 import SalesMonthRangePicker from "@/components/delivery/SalesMonthRangePicker.vue";
-import { RefreshCw } from "@lucide/vue";
 import AppSelect from "@/components/ui/AppSelect.vue";
 import AppDatePicker from "@/components/ui/AppDatePicker.vue";
 import { monthInRange, monthValue, parseDateValue, shiftMonth } from "@/components/ui/calendar";
@@ -249,7 +249,7 @@ onBeforeUnmount(() => {
         <p class="eyebrow">知识与数据 / {{ domainLabel }}数据库</p><h1 id="sales-bi-title">{{ logistics ? '物流运营总览' : '销售分析' }}</h1>
         <p>{{ logistics ? '按实际出库月份查看发货票数与配送量（吨）。' : '查看销售规模、阶段变化与值得关注的月份。' }}</p>
       </div>
-      <button type="button" :disabled="!canRead || loading" @click="loadRules"><RefreshCw :size="15" />刷新规则列表</button>
+      <ConsoleRefreshButton :disabled="!canRead || loading" :loading="loading" label="刷新规则列表" @refresh="loadRules" />
     </header>
     <form v-if="canRead" class="sales-bi__controls" :aria-label="`${domainLabel}数据筛选`" @submit.prevent="queryData">
       <label v-if="!logistics" class="sales-bi__rule">查询规则<AppSelect v-model="selectedId" :options="options" aria-label="查询规则" placeholder="暂无可查询规则" :disabled="loading || !rules.length" /></label>
@@ -299,25 +299,18 @@ onBeforeUnmount(() => {
 .sales-bi { display: flex; flex-direction: column; gap: var(--sp-5); min-height: 100%; padding: var(--workspace-pad-y) var(--workspace-pad-x); background: transparent; }
 .sales-bi__header, .sales-bi__controls { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-4); }
 .sales-bi__header h1 { margin: var(--sp-1) 0 var(--sp-2); font-size: var(--text-title); }
-p { margin: 0; }.eyebrow { color: var(--c-brand); font-weight: var(--weight-semibold); }
+p { margin: 0; }.eyebrow { color: var(--c-brand-link); font-weight: var(--weight-semibold); }
 .sales-bi__header > div > p:last-child, .sales-bi__context > span, .sales-bi__context > p { color: var(--c-text-sub); font-size: var(--text-label); }
 button, input { min-height: 40px; padding: var(--sp-2) var(--sp-4); border: 1px solid var(--c-border-strong); border-radius: var(--r-md); background: var(--c-surface); color: var(--c-text); font: inherit; }
 button { display: inline-flex; align-items: center; justify-content: center; gap: var(--sp-2); cursor: pointer; white-space: nowrap; } button:disabled { opacity: .55; cursor: default; }
 button:focus-visible, input:focus-visible { outline: var(--focus-outline); outline-offset: 3px; }
 .sales-bi__controls { flex-wrap: wrap; align-items: end; justify-content: flex-start; border: var(--panel-border); border-radius: var(--r-lg); background: var(--panel-bg); padding: var(--sp-4) var(--sp-5); }.sales-bi__controls label { display: grid; gap: var(--sp-2); font-size: var(--text-label); color: var(--c-text-sub); }.sales-bi__rule { flex: 1 1 240px; max-width: 420px; }
 .sales-bi__query { background: var(--c-brand); color: var(--c-on-brand); border-color: var(--c-brand); }
-.sales-bi__shortcuts { display: flex; gap: var(--sp-1); margin-left: auto; }.sales-bi__shortcuts button { border-color: transparent; background: transparent; padding-inline: var(--sp-3); font-size: var(--text-label); }.sales-bi__shortcuts button:hover:not(:disabled) { color: var(--c-brand); background: var(--c-brand-soft); }
+.sales-bi__shortcuts { display: flex; gap: var(--sp-1); margin-left: auto; }.sales-bi__shortcuts button { border-color: transparent; background: transparent; padding-inline: var(--sp-3); font-size: var(--text-label); }.sales-bi__shortcuts button:hover:not(:disabled) { color: var(--c-brand-link); background: var(--c-brand-soft); }
 .sales-bi__range { flex: 0 1 360px; }
 .sales-bi__month { flex: 0 0 164px; }
 .sales-bi__month :deep(.date-picker__trigger) { min-height: 40px; }
-.sales-bi__context { color: var(--c-text-sub); font-size: var(--text-caption); }.sales-bi__context > summary { cursor: pointer; }.sales-bi__context > summary span { margin-left: var(--sp-4); color: var(--c-brand); }.sales-bi__context > span, .sales-bi__context > strong { display: block; margin-top: var(--sp-2); }.sales-bi__context > summary:focus-visible { outline: var(--focus-outline); outline-offset: 4px; }
+.sales-bi__context { color: var(--c-text-sub); font-size: var(--text-caption); }.sales-bi__context > summary { cursor: pointer; }.sales-bi__context > summary span { margin-left: var(--sp-4); color: var(--c-brand-link); }.sales-bi__context > span, .sales-bi__context > strong { display: block; margin-top: var(--sp-2); }.sales-bi__context > summary:focus-visible { outline: var(--focus-outline); outline-offset: 4px; }
 .sales-bi__state { padding: var(--sp-5); border: 1px solid var(--c-border); border-radius: var(--r-md); background: var(--c-surface); }.is-error { color: var(--c-danger); }
 .sales-bi__data { min-width: 0; }
-@media (max-width: 720px) {
-  .sales-bi--logistics { padding: var(--sp-4); }
-  .sales-bi--logistics .sales-bi__header { flex-direction: column; align-items: flex-start; }
-  .sales-bi--logistics .sales-bi__controls { padding: var(--sp-4); }
-  .sales-bi--logistics .sales-bi__month { flex: 1 1 160px; min-width: 0; }
-  .sales-bi--logistics .sales-bi__shortcuts { flex-wrap: wrap; margin-left: 0; }
-}
 </style>

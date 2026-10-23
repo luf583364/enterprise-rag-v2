@@ -1,0 +1,27 @@
+{
+  "docx": {
+    "page_count": 1,
+    "text_values_verified": true
+  },
+  "pptx": {
+    "page_count": 2,
+    "text_values_verified": true
+  },
+  "xlsx": {
+    "total": 200,
+    "tax": 26,
+    "formulas_preserved": true
+  },
+  "docx_images": {
+    "openable_images": 1,
+    "source_hash_verified": true
+  },
+  "xlsx_images": {
+    "openable_images": 1,
+    "source_hash_verified": true
+  },
+  "pptx_images": {
+    "openable_images": 2,
+    "source_hash_verified": true
+  }
+}

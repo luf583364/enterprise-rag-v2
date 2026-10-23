@@ -106,7 +106,7 @@ describe("DialogueComposer focus treatment", () => {
     }));
     expect(html).toContain(label);
     expect(html).toContain('aria-disabled="true"');
-    if (!busy) expect(html).toContain(">重试</button>");
+    if (!busy) expect(html).toMatch(/<button[^>]*aria-label="重试"/);
   });
   it("labels a populated menu as unavailable when every method is disabled", async () => {
     const html = await renderToString(createSSRApp(DialogueComposer, {
@@ -197,6 +197,15 @@ describe("DialogueComposer focus treatment", () => {
     if (status === "processing") { expect(html).toContain("处理中"); expect(html).toContain("正在解析内容"); }
     if (status === "ready") expect(html).toMatch(/class="sr-only"[^>]*>已就绪/);
     if (status === "error") { expect(html).toContain("等待资料解析授权"); expect(html).toContain("重新处理"); }
+  });
+
+  it("refreshes a failed attachment job without offering reprocessing when it is not allowed", async () => {
+    const html = await renderToString(createSSRApp(DialogueComposer, {
+      attachments: [{ id: "job", name: "资料.pdf", size: 2048, status: "error", progress: 0,
+        canRefreshJob: true, canReprocess: false, error: "状态暂不可用" }],
+    }));
+    expect(html).toMatch(/<button[^>]*class="console-refresh-button"[^>]*aria-label="刷新状态"/);
+    expect(html).not.toContain("重新处理");
   });
 
   it("keeps ordinary documents identifiable without an image preview", async () => {

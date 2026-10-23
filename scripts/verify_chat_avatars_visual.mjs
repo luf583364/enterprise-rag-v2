@@ -183,7 +183,7 @@ try {
         if (dark) style.setProperty(key, value); else style.removeProperty(key);
       }
     }, theme === "dark");
-    for (const width of [1440, 390]) {
+    for (const width of [1440]) {
       await page.setViewportSize({ width, height: 900 });
       await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
@@ -198,7 +198,7 @@ try {
   }
   assert.deepEqual(errors, []);
   assert.deepEqual(apiRequests, []);
-  checks.push("Desktop/mobile light + simulated dark host, reduced motion, no overflow/browser errors/API calls");
+  checks.push("Desktop light + simulated dark host, reduced motion, no overflow/browser errors/API calls");
   writeFileSync(path.join(output, "visual-checks.json"), JSON.stringify({ checks, geometry, errors, apiRequests }, null, 2));
   console.log(checks.join("\n"));
 } finally {

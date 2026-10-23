@@ -1,6 +1,8 @@
 import { defineStore } from "pinia";
+import { applyDeliveryChunk } from "@/utils/deliveryStream";
 import { computed, ref, shallowRef, watch } from "vue";
 import { runBusinessTurn } from "@/api/business";
+import type { OfficeSkillSelectionV1 } from "@shared/chat";
 import { SessionsApiError, sessionsApi } from "@/api/sessions";
 import { fetchNetworkAvailability, networkReason } from "@/api/networkPolicy";
 import type { AnswerMethod, NetworkAvailabilityV1 } from "@shared/networkPolicy";
@@ -407,10 +409,11 @@ export const useDialogueStore = defineStore("dialogue", () => {
     attachmentRefs: string[] = [],
     requestedAnalysisOutputRef?: RequestedAnalysisOutputRefV2,
     attachmentAnalysisRefresh = false,
+    skillSelection?: OfficeSkillSelectionV1,
   ): Promise<boolean> {
     if (queuedMessages.value.length && !activeClarificationResume(pendingClarificationsBySession.value, sessionId.value)) return false;
     return sendMessageForSession(sessionId.value, content, attachmentRefs,
-      requestedAnalysisOutputRef, attachmentAnalysisRefresh);
+      requestedAnalysisOutputRef, attachmentAnalysisRefresh, undefined, undefined, skillSelection);
   }
 
   async function sendMessageForSession(
@@ -421,6 +424,7 @@ export const useDialogueStore = defineStore("dialogue", () => {
     attachmentAnalysisRefresh = false,
     queued?: QueuedDialogueMessage,
     selectedOptionId?: string,
+    skillSelection?: OfficeSkillSelectionV1,
   ): Promise<boolean> {
     const message = content.trim();
     if (!message || activeRuns.value[targetSessionId] || recoveringPendingTasks.value[targetSessionId] ||
@@ -534,6 +538,7 @@ export const useDialogueStore = defineStore("dialogue", () => {
         clarificationResume: submittedClarification && selectedOptionId
           ? { ...submittedClarification, selected_option_id: selectedOptionId } : submittedClarification,
         requestedAnalysisOutputRef,
+        skillSelection,
         networkBinding: boundNetwork,
       },
       {
@@ -961,7 +966,7 @@ export const useDialogueStore = defineStore("dialogue", () => {
       assistant.status = status;
       assistant.activity = undefined;
       assistant.traceSnapshot = cloneTrace(runTrace);
-      if (!assistant.content && status === "complete") {
+      if (!assistant.content && status === "complete" && !assistant.officeSkillRun) {
         assistant.content = emptyCompletionText(runTrace);
       }
       if (status === "complete" && run.clientMessageWritesAllowed) {
@@ -1046,6 +1051,11 @@ export const useDialogueStore = defineStore("dialogue", () => {
   function applyChatEvent(event: ChatEvent, run: DialogueRun): void {
     const runTrace = activeTrace(run);
     switch (event.type) {
+      case "office_skill_run":
+        if (event.session_id === run.sessionId && event.request_id === activeAssistant(run)?.requestId) {
+          patchAssistant({ officeSkillRun: event, activity: undefined }, run);
+        }
+        break;
       case "start":
         runTrace.requestId = event.request_id;
         runTrace.sessionId = event.session_id;
@@ -1090,6 +1100,13 @@ export const useDialogueStore = defineStore("dialogue", () => {
           sealAssistant("error", run);
         }
         break;
+      case "delivery_chunk": {
+        const assistant = activeAssistant(run);
+        if (run.phase !== "streaming" || assistant?.status !== "streaming" || event.request_id !== assistant.requestId) break;
+        const deliveryDraft = applyDeliveryChunk(assistant.deliveryDraft ?? null, event, assistant.requestId);
+        patchAssistant({ deliveryDraft, answerView: null, activity: undefined }, run);
+        break;
+      }
       case "task_progress": {
         const assistant = activeAssistant(run);
         const next = event.progress;
@@ -1255,8 +1272,10 @@ function emptyCompletionText(trace: TraceState): string {
 
 function toChatMessage(dto: MessageDTO): ChatMessage {
   const answerView = answerViewFromStructuredResult(dto.structured_result);
+  const officeRun = dto.structured_result?.office_skill_run;
   return {
     id: dto.message_id,
+    persistedMessageId: dto.message_id,
     role: dto.role,
     content: dto.content,
     createdAt: dto.created_at,
@@ -1264,6 +1283,9 @@ function toChatMessage(dto: MessageDTO): ChatMessage {
     status: chatMessageStatus(dto.delivery_status, answerView?.status),
     citations: dto.citations ?? [],
     answerView,
+    officeSkillRun: dto.role === "assistant" && officeRun?.type === "office_skill_run" &&
+      officeRun.contract_version === "office-skill-run.v1" && officeRun.session_id === dto.session_id &&
+      officeRun.request_id === dto.request_id && typeof officeRun.run_id === "string" ? officeRun : undefined,
     attachmentRefs: dto.role === "user" ? attachmentRefsFromStructuredResult(dto.structured_result) : [],
     attachmentAnalysisRequest: dto.structured_result?.version === "message-structured-result.v2"
       ? dto.structured_result.attachment_analysis_request : null,

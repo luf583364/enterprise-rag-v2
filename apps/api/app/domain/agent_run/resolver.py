@@ -22,7 +22,7 @@ from app.domain.agent_run.understanding import (
     retain_unregistered_requirements,
     validate_shared_constraint_scope,
 )
-from app.domain.analytics.time_model import TimeRange, resolve_time_expression
+from app.domain.analytics.time_model import TimeRange, TimeResolution, resolve_time_expression
 from app.domain.db.slots import (
     DbQueryType,
     extract_order_identifiers,
@@ -31,6 +31,7 @@ from app.domain.db.slots import (
 )
 from app.domain.knowledge_base.snapshots import AuthorizedDocumentIdentityV1
 from app.domain.query_routing.goal_registry import GoalRegistry
+from app.domain.query_routing.lf_metric_intent import calendar_half_comparison_year
 
 
 class EntityReference(BaseModel):
@@ -548,6 +549,15 @@ def _document_condition_text(goal: GoalUnderstandingCandidateV2, query: str) -> 
     return "".join(characters)
 
 
+def _has_resolved_comparison_basis(query: str, resolution: TimeResolution) -> bool:
+    return (
+        resolution.comparison_time_range is not None
+        or calendar_half_comparison_year(query) is not None
+        or "同比" in query
+        or "环比" in query
+    )
+
+
 class DeterministicResolver:
     """Binds only approved registry values; it never trusts LLM identifiers."""
 
@@ -684,11 +694,7 @@ class DeterministicResolver:
             if candidate_identifiers and candidate_identifiers != {business_identifier}:
                 conflicts.append("BUSINESS_IDENTIFIER_CANDIDATE_OVERRIDDEN")
 
-        if (
-            time_resolution.comparison_time_range is not None
-            or "同比" in packet.effective_query
-            or "环比" in packet.effective_query
-        ):
+        if _has_resolved_comparison_basis(packet.effective_query, time_resolution):
             rule_hits.append("COMPARISON_BASIS_DETERMINISTIC")
             resolved_slot_refs.append(_slot_ref("comparison_basis", packet.effective_query))
 
@@ -864,11 +870,7 @@ class DeterministicResolver:
                         f"{effective_time.start.isoformat()}:{effective_time.end.isoformat()}",
                     )
                 )
-            if (
-                time.comparison_time_range is not None
-                or "同比" in condition_text
-                or "环比" in condition_text
-            ):
+            if _has_resolved_comparison_basis(condition_text, time):
                 slot_refs.append(_slot_ref("comparison_basis", original))
 
             version_intent = None

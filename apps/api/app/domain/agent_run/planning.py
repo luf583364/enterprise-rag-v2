@@ -22,6 +22,7 @@ ToolName = Literal[
     "attachment_targeted_retrieval",
     "report_generate",
     "web_search",
+    "office_skill_execute",
 ]
 
 MAX_EXECUTION_ELAPSED_MS = 120_000

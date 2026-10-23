@@ -53,7 +53,7 @@ const contextRange = computed(() => `${props.comparisonStart} 至 ${props.month}
 const chartOption = computed<EChartsCoreOption>(() => {
   void colorTheme.value;
   const css = getComputedStyle(document.documentElement);
-  const brand = css.getPropertyValue("--c-brand").trim(), text = css.getPropertyValue("--c-text-sub").trim();
+  const brand = css.getPropertyValue("--c-brand-link").trim(), text = css.getPropertyValue("--c-text-sub").trim();
   return {
     color: [brand], animation: false, legend: { show: false },
     grid: { top: 24, left: 12, right: 28, bottom: 12, containLabel: true },
@@ -186,9 +186,4 @@ h2, h3, h4, p { margin: 0; } h2 { font-size: var(--text-section); } h3 { font-si
 summary:focus-visible { outline: var(--focus-outline); outline-offset: -3px; }
 .is-down { color: var(--c-warning) !important; }.is-up { color: var(--c-success) !important; }
 @media (max-width: 1100px) { .month-detail__analysis { grid-template-columns: 1fr; } }
-@media (max-width: 720px) {
-  .month-detail__heading { display: grid; }.month-detail__heading > p { text-align: left; }
-  .month-detail__cards, .month-detail__suggestions ol { grid-template-columns: 1fr; }
-  .month-detail__trend > footer { grid-template-columns: 1fr; }.month-detail__details > summary { flex-wrap: wrap; }
-}
 </style>

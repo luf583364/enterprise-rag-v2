@@ -23,6 +23,8 @@ const props = withDefaults(
     pendingClarification?: { messageId: string; expiresAt: string } | null;
     canFocusComposer?: boolean;
     relatedConcepts?: Record<string, { label: string; prompt: string }[]>;
+    reportMode?: boolean;
+    readingPaused?: boolean;
   }>(),
   {
     sessionId: "",
@@ -58,11 +60,13 @@ watch(
 );
 const bottomAnchorRef = ref<HTMLElement | null>(null);
 const shouldStickToBottom = ref(true);
+const readerPaused = ref(false);
 const showScrollBottomButton = ref(false);
 const navigatorOpen = ref(false);
 const navigatorToggleRef = ref<HTMLButtonElement | null>(null);
 const activeMessageId = ref("");
 const BOTTOM_THRESHOLD = 120;
+let lastScrollTop = 0;
 let previousMessageCount = props.messages.length;
 const messageElements = new Map<string, HTMLElement>();
 const navigatorEntries = computed(() => {
@@ -91,14 +95,40 @@ const activeNavigatorIndex = computed(() => navigatorEntries.value.findIndex(
 
 onMounted(() => {
   void scrollToBottomIfNeeded(true);
+  document.addEventListener("selectionchange", onSelectionChange);
 });
-onBeforeUnmount(() => messageElements.clear());
+onBeforeUnmount(() => {
+  messageElements.clear();
+  document.removeEventListener("selectionchange", onSelectionChange);
+});
+
+function pauseFollowing(): void {
+  readerPaused.value = true;
+  shouldStickToBottom.value = false;
+  const el = scrollRef.value;
+  if (el) lastScrollTop = el.scrollTop;
+  showScrollBottomButton.value = Boolean(el && el.scrollHeight - el.clientHeight - el.scrollTop >= BOTTOM_THRESHOLD);
+}
+function onSelectionChange(): void {
+  const selection = window.getSelection();
+  if (selection?.toString() && selection.anchorNode && scrollRef.value?.contains(selection.anchorNode)) pauseFollowing();
+}
+function onReadingKey(event: KeyboardEvent): void {
+  if (["PageUp", "Home", "ArrowUp"].includes(event.key)) pauseFollowing();
+}
+watch(() => props.readingPaused, paused => { if (paused) pauseFollowing(); });
 
 function updateScrollState(): void {
   const el = scrollRef.value;
   if (!el) return;
-  shouldStickToBottom.value = el.scrollHeight - el.clientHeight - el.scrollTop < BOTTOM_THRESHOLD;
-  showScrollBottomButton.value = !shouldStickToBottom.value;
+  const distance = el.scrollHeight - el.clientHeight - el.scrollTop;
+  const movedDown = el.scrollTop > lastScrollTop;
+  lastScrollTop = el.scrollTop;
+  const selection = window.getSelection();
+  const selecting = Boolean(selection?.toString() && selection.anchorNode && el.contains(selection.anchorNode));
+  if (movedDown && distance < 4 && !selecting && !props.readingPaused) readerPaused.value = false;
+  shouldStickToBottom.value = !readerPaused.value && distance < BOTTOM_THRESHOLD;
+  showScrollBottomButton.value = distance >= BOTTOM_THRESHOLD;
   const readingLine = el.getBoundingClientRect().top + el.clientHeight * 0.28;
   let current = navigatorEntries.value[0]?.id ?? "";
   for (const entry of navigatorMessages.value) {
@@ -130,8 +160,7 @@ function navigateToMessage(messageId: string): void {
     + scrollContainer.scrollTop;
   activeMessageId.value = messageId;
   // Stop following the stream immediately; the scroll event may arrive later.
-  shouldStickToBottom.value = false;
-  showScrollBottomButton.value = true;
+  pauseFollowing();
   scrollContainer.scrollTo({
     top: Math.max(0, offset - scrollContainer.clientHeight * 0.28),
     behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
@@ -146,7 +175,7 @@ function previewText(message: ChatMessage): string {
 watch(
   () => props.messages.length,
   async (nextCount) => {
-    const forceScroll = nextCount > previousMessageCount;
+    const forceScroll = nextCount > previousMessageCount && !readerPaused.value;
     previousMessageCount = nextCount;
     await scrollToBottomIfNeeded(forceScroll);
   },
@@ -156,8 +185,9 @@ watch(
 // smaller than the previously viewed session, so the length watcher above
 // must not decide whether the new conversation opens at its latest message.
 watch(
-  () => props.messages,
+  () => props.sessionId,
   async () => {
+    readerPaused.value = false;
     previousMessageCount = props.messages.length;
     await scrollToBottomIfNeeded(true);
   },
@@ -168,7 +198,7 @@ watch(
     props.messages
       .map((message) => {
         const citationLength = Array.isArray(message.citations) ? message.citations.length : 0;
-        return `${message.id}:${message.status}:${message.content.length}:${citationLength}:${message.table ? 1 : 0}:${message.executionProgress?.sequence ?? 0}`;
+        return `${message.id}:${message.status}:${message.content.length}:${citationLength}:${message.table?.rows.length ?? 0}:${message.answerView?.content_hash ?? ''}:${message.deliveryDraft?.sequence ?? 0}:${message.executionProgress?.sequence ?? 0}`;
       })
       .join("|"),
   async () => {
@@ -187,6 +217,7 @@ async function scrollToBottomIfNeeded(force = false): Promise<void> {
 }
 
 function scrollToBottom(behavior: ScrollBehavior = "smooth"): void {
+  readerPaused.value = false;
   const scrollContainer = scrollRef.value;
   if (scrollContainer) {
     scrollContainer.scrollTo({ top: scrollContainer.scrollHeight, behavior });
@@ -209,7 +240,10 @@ function scrollToBottom(behavior: ScrollBehavior = "smooth"): void {
       </button>
     </div>
     <div class="conversation-body">
-    <div ref="scrollRef" class="chat-scroll" @scroll="updateScrollState">
+    <div ref="scrollRef" class="chat-scroll" tabindex="0" aria-label="对话内容"
+      @scroll="updateScrollState" @wheel.passive="$event.deltaY < 0 && pauseFollowing()"
+      @keydown="onReadingKey"
+      @pointerdown="$event.target === $event.currentTarget && pauseFollowing()">
     <div class="message-list">
       <div
         v-for="message in messages"
@@ -224,6 +258,7 @@ function scrollToBottom(behavior: ScrollBehavior = "smooth"): void {
           :user="auth.user"
           :related-concepts="relatedConcepts?.[message.id]"
           :active="message.id === activeAssistantId"
+          :report-mode="reportMode"
           @text-revealed="scrollToBottomIfNeeded()"
           :subject-choice="subjectChoice?.messageId === message.id ? subjectChoice : null"
           :submitting="submitting"
@@ -247,7 +282,7 @@ function scrollToBottom(behavior: ScrollBehavior = "smooth"): void {
       class="scroll-bottom-btn"
       @click="scrollToBottom('smooth')"
     >
-      到底部
+      回到最新输出
     </button>
     <aside v-if="showConversationNavigator && navigatorOpen" :id="navigatorId" class="conversation-navigator" aria-label="对话目录">
       <header class="conversation-navigator__header">
@@ -392,13 +427,4 @@ button:focus-visible { outline: 2px solid var(--c-brand); outline-offset: 2px; }
   background: var(--c-brand-soft);
 }
 
-@media (max-width: 900px) {
-  .message-list {
-    padding: 12px 0 24px;
-  }
-
-  .scroll-bottom-btn {
-    right: 14px;
-  }
-}
 </style>

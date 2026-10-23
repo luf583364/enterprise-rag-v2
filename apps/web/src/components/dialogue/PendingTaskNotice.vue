@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ConsoleRefreshButton from "@/modules/console/components/ConsoleRefreshButton.vue";
 import type { PendingTaskSummaryV1 } from "@shared/pending-task";
 import { formatDateTime24 } from "@/utils/dateTime";
 
@@ -32,7 +33,7 @@ const slotLabels: Record<string, string> = {
       <button v-if="task && !error" type="button" :disabled="busy || disabled" @click="ready ? emit('focus') : emit('resume')">
         {{ busy ? '正在恢复…' : ready ? '填写补充条件' : '继续补充' }}
       </button>
-      <button v-if="error" type="button" :disabled="busy || disabled" @click="emit('refresh')">刷新状态</button>
+      <ConsoleRefreshButton v-if="error" :disabled="busy || disabled" :loading="busy" label="刷新状态" @refresh="emit('refresh')" />
     </div>
   </section>
 </template>

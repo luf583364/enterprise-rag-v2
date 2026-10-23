@@ -1,3 +1,5 @@
+import { citationSourceTitle, citationWebUrl, type SourceCitation } from "./citationSources";
+
 export interface ClipboardWriter {
   writeText(value: string): Promise<void>;
 }
@@ -11,16 +13,18 @@ export interface ClipboardFallbackDocument {
 }
 
 /** Read the existing render, including collapsed limitations, without changing its layout. */
-export function renderedAnswerText(element: HTMLElement | null): string {
+export function renderedAnswerText(element: HTMLElement | null, citations: SourceCitation[] = []): string {
   if (!element) return "";
   const clone = element.cloneNode(true) as HTMLElement;
   clone.setAttribute("aria-hidden", "true");
   clone.style.cssText = `position:fixed;left:-10000px;top:0;opacity:0;pointer-events:none;width:${element.getBoundingClientRect().width}px`;
   clone.querySelectorAll("details").forEach(details => { details.open = true; });
-  clone.querySelectorAll("button, [role='dialog']").forEach(control => control.remove());
+  clone.querySelectorAll("button, [role='dialog'], [role='status'], [data-copy-omit]").forEach(control => control.remove());
+  clone.querySelectorAll<HTMLElement>("[data-copy-value]").forEach(node => { node.textContent = node.dataset.copyValue ?? node.textContent; });
   element.ownerDocument.body.appendChild(clone);
   try {
-    return clone.innerText;
+    const sources = citations.map(citation => `[${citation.citation_id}] ${citationSourceTitle(citation)}${citationWebUrl(citation) ? ` ${citationWebUrl(citation)}` : ""}`);
+    return [clone.innerText, ...(sources.length ? ["依据", ...sources] : [])].join("\n");
   } finally {
     clone.remove();
   }

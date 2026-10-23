@@ -89,6 +89,22 @@ export async function getOperationSnapshot(requestId: string): Promise<Operation
   }
 }
 
+export async function downloadOperationDiagnostic(requestId: string): Promise<void> {
+  const payload: import("@shared/operation-snapshot").OperationDiagnosticExportRequest = {
+    kind: "operation_snapshot", fmt: "json", requestId,
+  };
+  const result = await consoleFetchJson<import("@shared/operation-snapshot").OperationDiagnosticExportV1>(
+    "/api/admin/exports", { method: "POST", body: JSON.stringify(payload) },
+    { credentialMode: "session-only" },
+  );
+  const url = URL.createObjectURL(new Blob([JSON.stringify(result, null, 2)], { type: "application/json" }));
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = "operation-diagnostic.json";
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
 export async function getOperationReview(requestId: string): Promise<OperationReviewV1> {
   try {
     return await consoleFetchJson<OperationReviewV1>(

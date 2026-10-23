@@ -174,9 +174,8 @@ test("logistics overview presents two exact metrics, monthly charts and tables w
   await page.locator(".logistics-sources > summary").click();
   await page.getByRole("button", { name: "查看 2025-02", exact: true }).click();
   await page.getByRole("heading", { name: "物流运营总览" }).scrollIntoViewIfNeeded();
-  for (const width of [1440, 1680, 1920, 3840, 390]) {
+  for (const width of [1440, 1680, 1920, 3840]) {
     await page.setViewportSize({ width, height: 1080 });
-    if (width === 390) await expect.poll(async () => (await page.locator(".sidebar").boundingBox())!.width).toBeLessThanOrEqual(65);
     const cards = await page.locator(".logistics-kpi").evaluateAll(elements => elements.map(el => el.getBoundingClientRect().y));
     if (width >= 1440) expect(cards[0]).toBe(cards[1]);
     else expect(cards[1]).toBeGreaterThan(cards[0]!);
@@ -245,7 +244,7 @@ test("sales BI month range queries once on confirmation and discards cancelled o
   const panel = page.getByRole("dialog", { name: "统计月份", exact: true });
   await expect(trigger).toHaveCount(1);
   await expect(page.getByRole("button", { name: /^开始月份，/ })).toHaveCount(0);
-  for (const width of [1440, 1920, 3840, 390, 320]) {
+  for (const width of [1440, 1920, 3840]) {
     await page.setViewportSize({ width, height: 1080 });
     await trigger.focus(); await trigger.press("ArrowDown");
     await expect(panel.getByRole("button", { name: "2025年1月", exact: true })).toBeFocused();

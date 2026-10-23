@@ -6,6 +6,7 @@ from dataclasses import dataclass
 import hashlib
 
 from app.domain.analytics.time_model import TimeRange
+from app.domain.query_routing.lf_metric_intent import lf_chat_output_shapes, calendar_half_comparison_year
 from app.domain.db.slots import extract_slots
 from app.domain.query_routing.analysis_directive import (
     AnalysisComparisonSpec,
@@ -291,6 +292,7 @@ class AnalysisDirectiveService:
         plan: RoutePlan,
         *,
         selection: LfAnalyticsRequestSelection | None = None,
+        compose_chat: bool = False,
     ) -> AnalysisDirectiveBuildResultV2:
         """Build one directive for exactly one owner-approved LF metric."""
 
@@ -350,7 +352,13 @@ class AnalysisDirectiveService:
                 ),
             ),
             semantic_registry_version="sales-logistics-semantics.v1",
-            requested_output_shapes=selection.requested_output_shapes,
+            period_comparison=("calendar_halves" if compose_chat and
+                               calendar_half_comparison_year(plan.query_resolution.effective_query)
+                               is not None else None),
+            requested_output_shapes=(
+                lf_chat_output_shapes(plan.query_resolution.effective_query)
+                if compose_chat else selection.requested_output_shapes
+            ),
             reason_codes=("ANALYSIS_DIRECTIVE_V2_LF_METRIC_READY",),
         )
         decision = AnalysisDirectiveDecisionV2(

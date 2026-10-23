@@ -17,19 +17,19 @@
   --c-border: #e8e3d8;
   --c-border-strong: #d9d2c1;
   --c-text: #242621;
-  --c-text-sub: #6f6f66;
+  --c-text-sub: #66665e;
   --c-text-muted: #65685f;
   --c-text-subtle: #65685f;
-  --c-success: #2f8f6b;
+  --c-success: #237452;
   --c-success-bg: #eaf5f0;
   --c-success-soft: #eaf5f0;
-  --c-warning: #9b6b24;
+  --c-warning: #84591c;
   --c-warning-bg: #faf1de;
   --c-warning-soft: #faf1de;
   --c-danger: #9f3f32;
   --c-danger-bg: #f5e9e6;
   --c-danger-soft: #f5e9e6;
-  --c-info: #5f7e9a;
+  --c-info: #476782;
   --c-info-soft: #eaeff3;
   --c-info-bg: #eaeff3;
   --c-copper: #b8793f;
@@ -116,7 +116,6 @@
 
 body {
   margin: 0;
-  min-width: 320px;
   font: var(--weight-regular) var(--text-body)/var(--leading-ui) var(--font-sans);
   background: var(--c-bg);
 }
@@ -135,6 +134,21 @@ input,
 select,
 textarea {
   font: inherit;
+}
+
+/* Native fields inherit the palette too; component-specific styles still win. */
+:where(input, select, textarea) {
+  color: var(--c-text);
+  background-color: var(--c-surface);
+}
+
+:where(input, textarea)::placeholder {
+  color: var(--c-text-muted);
+  opacity: 1;
+}
+
+:where(input[type="checkbox"], input[type="radio"]) {
+  accent-color: var(--c-brand-link);
 }
 
 h1,

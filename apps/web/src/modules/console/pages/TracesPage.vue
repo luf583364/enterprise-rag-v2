@@ -4,6 +4,7 @@ import type { AuditRecord, QueryActor, QueryLogRecord } from "@/types/observabil
 
 import {
   getOperationReview,
+  downloadOperationDiagnostic,
   getOperationSnapshot,
   getQueryDetail,
   getQueryActors,
@@ -20,6 +21,20 @@ import ContextBudgetTracePanel from "@/modules/console/components/ContextBudgetT
 import OperationSnapshotPanel from "@/modules/console/components/operations/OperationSnapshotPanel.vue";
 import ExecutionComparisonPanel from "@/modules/console/components/operations/ExecutionComparisonPanel.vue";
 import AnswerQualityReviewPanel from "@/modules/console/components/operations/AnswerQualityReviewPanel.vue";
+
+const exportingDiagnostic = ref(false);
+const diagnosticExportMessage = ref("");
+async function exportDiagnostic(): Promise<void> {
+  if (!selectedRecord.value || exportingDiagnostic.value) return;
+  exportingDiagnostic.value = true;
+  diagnosticExportMessage.value = "";
+  try {
+    await downloadOperationDiagnostic(selectedRecord.value.request_id);
+    diagnosticExportMessage.value = "已导出诊断元数据，不包含问题、答案或资料正文。";
+  } catch {
+    diagnosticExportMessage.value = "诊断导出未完成，请确认功能已启用、权限与审计服务可用。";
+  } finally { exportingDiagnostic.value = false; }
+}
 
 interface SpanStep {
   name: string;
@@ -402,7 +417,7 @@ function formatTime(value: string): string {
       <section v-else-if="pageState === 'error'" class="state-panel error">
         <strong>Trace 接口不可用</strong>
         <span>{{ errorMessage }}</span>
-        <button type="button" class="ghost" @click="loadPage">重试</button>
+        <ConsoleRefreshButton label="重试" @refresh="loadPage" />
       </section>
       <section v-else-if="pageState === 'empty'" class="state-panel">暂无 Query Log。</section>
 
@@ -510,6 +525,8 @@ function formatTime(value: string): string {
               正在加载五层运行快照...
             </div>
 
+            <button v-if="snapshotState === 'ready' && operationSnapshot" type="button" class="btn" :disabled="exportingDiagnostic" @click="exportDiagnostic">{{ exportingDiagnostic ? '正在导出…' : '导出诊断元数据' }}</button>
+            <p v-if="diagnosticExportMessage" role="status">{{ diagnosticExportMessage }}</p>
             <OperationSnapshotPanel
               v-if="snapshotState === 'ready' && operationSnapshot"
               :snapshot="operationSnapshot"
@@ -635,7 +652,7 @@ function formatTime(value: string): string {
       <section v-else-if="pageState === 'empty'" class="state-panel">暂无可复核的 Query Log。</section>
       <section v-else-if="reviewState === 'error' || !operationReview" class="state-panel error">
         <strong>复核视图不可用</strong><span>{{ reviewMessage }}</span>
-        <button v-if="selectedRequestId" type="button" class="ghost" @click="loadOperationReview(selectedRequestId)">重试</button>
+        <ConsoleRefreshButton v-if="selectedRequestId" label="重试" @refresh="loadOperationReview(selectedRequestId)" />
       </section>
       <ExecutionComparisonPanel
         v-else-if="activeView === 'comparison'"
@@ -711,14 +728,14 @@ function formatTime(value: string): string {
 }
 
 .trace-view-tabs button.active {
-  color: var(--console-primary);
+  color: var(--console-primary-ink);
   background: var(--console-primary-soft);
   border-color: var(--console-primary);
   font-weight: var(--weight-semibold);
 }
 
 .trace-view-tabs button.active .tab-index {
-  color: #fff;
+  color: var(--c-on-brand);
   background: var(--console-primary);
 }
 
@@ -782,7 +799,7 @@ function formatTime(value: string): string {
 
 .hero-facts div {
   padding: 12px;
-  background: #fbfaf5;
+  background: var(--c-surface-2);
   border: 1px solid var(--console-border);
   border-radius: 11px;
 }
@@ -823,7 +840,7 @@ select {
   height: 36px;
   padding: 0 10px;
   color: var(--console-text-primary);
-  background: #fff;
+  background: var(--c-surface);
   border: 1px solid var(--console-border-strong);
   border-radius: 9px;
 }
@@ -901,7 +918,7 @@ select {
 
 .request-scope { display: flex; flex: none; gap: 4px; padding: 4px; margin-bottom: 12px; border-radius: 9px; background: var(--console-surface-subtle); }
 .request-scope button { flex: 1; min-width: 0; border: 1px solid transparent; border-radius: 7px; padding: 7px 4px; background: transparent; color: var(--console-text-secondary); font-size: var(--text-caption); cursor: pointer; white-space: nowrap; }
-.request-scope button[aria-pressed="true"] { background: var(--console-primary-soft); border-color: var(--console-primary); color: var(--console-primary); font-weight: var(--weight-semibold); }
+.request-scope button[aria-pressed="true"] { background: var(--console-primary-soft); border-color: var(--console-primary); color: var(--console-primary-ink); font-weight: var(--weight-semibold); }
 .request-scope button:focus-visible { outline: 2px solid var(--console-primary); outline-offset: 2px; }
 .request-scope span { margin-left: 3px; font-variant-numeric: tabular-nums; }
 .request-empty { margin: 0; padding: 14px 6px; font-size: var(--text-label); line-height: 1.6; color: var(--console-text-muted); }
@@ -918,7 +935,7 @@ select {
   width: 100%;
   padding: 8px 10px;
   text-align: left;
-  background: #fff;
+  background: var(--c-surface);
   border: 1px solid var(--console-border);
   border-radius: 11px;
   transition: border-color 0.15s ease, background 0.15s ease;
@@ -927,13 +944,13 @@ select {
 .request-row:focus-visible { outline: 2px solid var(--console-primary); outline-offset: -2px; }
 
 .request-row:hover {
-  background: #fbfaf5;
+  background: var(--c-surface-2);
   border-color: var(--console-border-strong);
 }
 
 .request-row.active {
   background: var(--console-primary-soft);
-  border-color: rgba(47, 109, 85, 0.48);
+  border-color: rgba(var(--c-brand-rgb), 0.48);
 }
 
 .request-row strong {
@@ -959,7 +976,7 @@ select {
 }
 
 .request-row b {
-  color: var(--console-primary);
+  color: var(--console-primary-ink);
   font-size: var(--text-label);
   max-width: 80px;
   overflow: hidden;
@@ -1039,7 +1056,7 @@ select {
 
 .timeline li.warn {
   border-top-color: var(--console-warning);
-  background: #fffaf1;
+  background: var(--c-warning-soft);
 }
 
 .timeline b,
@@ -1061,7 +1078,7 @@ select {
 
 .timeline strong {
   margin-top: 8px;
-  color: var(--console-primary);
+  color: var(--console-primary-ink);
   font-size: 15px;
 }
 
@@ -1088,7 +1105,7 @@ select {
 .conversation-panel.is-expanded { height: auto; }
 .conversation-panel.is-expanded .conversation-content { flex: none; max-height: min(60vh, 640px); overflow-y: auto; overscroll-behavior: contain; scrollbar-gutter: stable; }
 .conversation-actions { display: flex; flex: none; justify-content: flex-end; padding-top: 10px; margin-top: 8px; border-top: 1px solid var(--console-border); }
-.conversation-actions button { cursor: pointer; padding: 6px 12px; border: 1px solid var(--console-border-strong); border-radius: 8px; background: var(--console-primary-soft); color: var(--console-primary); font-size: var(--text-caption); }
+.conversation-actions button { cursor: pointer; padding: 6px 12px; border: 1px solid var(--console-border-strong); border-radius: 8px; background: var(--console-primary-soft); color: var(--console-primary-ink); font-size: var(--text-caption); }
 .conversation-actions button:focus-visible, .conversation-content:focus-visible { outline: 2px solid var(--console-primary); outline-offset: 2px; }
 
 .conversation-panel p {
@@ -1113,7 +1130,7 @@ select {
   gap: 8px;
   margin: 0 0 14px;
   padding: 12px;
-  background: #fbfaf5;
+  background: var(--c-surface-2);
   border: 1px solid var(--console-border);
   border-radius: 11px;
 }
@@ -1162,7 +1179,7 @@ dd {
 
 .reason-code-more summary {
   padding: 2px 6px;
-  color: var(--console-primary);
+  color: var(--console-primary-ink);
   background: var(--console-primary-soft);
   border: 1px solid transparent;
   border-radius: 999px;
@@ -1183,7 +1200,7 @@ dd {
 }
 
 .reason-code-more[open] summary {
-  color: #fff;
+  color: var(--c-on-brand);
   background: var(--console-primary);
 }
 
@@ -1262,7 +1279,7 @@ dd {
 }
 
 .evidence-list span {
-  color: var(--console-primary);
+  color: var(--console-primary-ink);
   font-size: var(--text-label);
   font-weight: var(--weight-semibold);
 }
@@ -1278,7 +1295,7 @@ dd {
   height: 36px;
   padding: 0 15px;
   color: var(--console-text-secondary);
-  background: #fff;
+  background: var(--c-surface);
   border: 1px solid var(--console-border-strong);
   border-radius: 9px;
   font-size: var(--text-label);
@@ -1355,9 +1372,5 @@ dd {
   }
 }
 
-@media (max-width: 760px) {
-  .filters { grid-template-columns: minmax(0, 1fr); }
-  .filters > label { min-width: 0; }
-}
 
 </style>

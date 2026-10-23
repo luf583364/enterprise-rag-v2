@@ -201,7 +201,7 @@ function formatTime(value: string): string {
   min-width: 0;
   padding: 14px;
   margin-bottom: 14px;
-  background: #fbfaf5;
+  background: var(--c-surface-2);
   border: 1px solid var(--console-border);
   border-radius: 11px;
 }
@@ -384,25 +384,5 @@ dd {
   font-size: var(--text-caption);
 }
 
-@media (max-width: 900px) {
-  .runtime-meta,
-  .snapshot-details {
-    grid-template-columns: 1fr 1fr;
-  }
 
-  .snapshot-details {
-    grid-template-columns: 1fr;
-  }
-}
-
-@media (max-width: 600px) {
-  .runtime-meta,
-  .metric-grid {
-    grid-template-columns: 1fr;
-  }
-
-  .audit-summary {
-    flex-wrap: wrap;
-  }
-}
 </style>

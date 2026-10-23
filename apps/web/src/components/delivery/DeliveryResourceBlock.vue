@@ -9,7 +9,7 @@ import type {
   DeliveryActionV1,
 } from "@shared/answer-view-model";
 
-const props = defineProps<{ block: AnswerBlockV1 }>();
+const props = defineProps<{ block: AnswerBlockV1; interrupted?: boolean }>();
 const emit = defineEmits<{ action: [action: DeliveryActionV1] }>();
 const artifact = computed(() =>
   props.block.kind === "artifact" ? (props.block as ArtifactBlockV1) : null,
@@ -43,8 +43,8 @@ function actionIcon(action: DeliveryActionV1) {
       v-for="action in actions.actions"
       :key="action.action_id"
       type="button"
-      :disabled="!action.enabled"
-      :title="!action.enabled ? action.disabled_reason || '当前操作不可用' : action.label"
+      :disabled="interrupted || !action.enabled"
+      :title="interrupted ? '回答尚未完整接收，暂不可导出' : !action.enabled ? action.disabled_reason || '当前操作不可用' : action.label"
       @click="emit('action', action)"
     >
       <component :is="actionIcon(action)" :size="15" />
@@ -73,7 +73,7 @@ function actionIcon(action: DeliveryActionV1) {
   place-items: center;
   border-radius: 10px;
   background: var(--c-surface);
-  color: var(--c-brand);
+  color: var(--c-brand-link);
 }
 
 .artifact-block p,
@@ -94,7 +94,7 @@ function actionIcon(action: DeliveryActionV1) {
 }
 
 .shield {
-  color: var(--c-brand);
+  color: var(--c-brand-link);
 }
 
 .actions-block {

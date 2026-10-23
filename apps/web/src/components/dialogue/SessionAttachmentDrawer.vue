@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ConsoleRefreshButton from "@/modules/console/components/ConsoleRefreshButton.vue";
 import { nextTick, onBeforeUnmount, ref, watch } from "vue";
 import { RouterLink } from "vue-router";
 import "@/styles/floatingDrawer.css";
@@ -145,10 +146,7 @@ onBeforeUnmount(() => catalogController?.abort());
           <div v-else-if="error" class="drawer-state error-state" role="alert">
             <strong>附件暂时无法加载</strong>
             <span>{{ error }}</span>
-            <button type="button" class="secondary-button" @click="emit('retry')">
-              <RefreshCw :size="15" />
-              重新加载
-            </button>
+            <ConsoleRefreshButton :loading="loading" label="重新加载" @refresh="emit('retry')" />
           </div>
 
           <div v-else-if="!items.length" class="drawer-state">
@@ -227,7 +225,7 @@ onBeforeUnmount(() => catalogController?.abort());
   animation: drawer-panel-in 200ms ease both;
 }
 
-.catalog-link { flex: none; padding: 10px 20px; font-size: var(--text-label); color: var(--c-brand); }
+.catalog-link { flex: none; padding: 10px 20px; font-size: var(--text-label); color: var(--c-brand-link); }
 
 .drawer-title {
   display: flex;
@@ -244,7 +242,7 @@ onBeforeUnmount(() => catalogController?.abort());
   height: 34px;
   border-radius: var(--r-lg);
   background: var(--c-brand-soft);
-  color: var(--c-brand);
+  color: var(--c-brand-link);
 }
 
 .drawer-title h2,
@@ -332,7 +330,7 @@ onBeforeUnmount(() => catalogController?.abort());
 }
 
 .attachment-item:hover {
-  border-color: rgba(47, 109, 85, 0.22);
+  border-color: rgba(var(--c-brand-rgb), 0.22);
   background: var(--c-surface);
   box-shadow: var(--panel-shadow-soft);
 }
@@ -344,7 +342,7 @@ onBeforeUnmount(() => catalogController?.abort());
   height: 38px;
   border-radius: var(--r-lg);
   background: var(--c-brand-soft);
-  color: var(--c-brand);
+  color: var(--c-brand-link);
 }
 
 .file-copy {
@@ -383,11 +381,10 @@ onBeforeUnmount(() => catalogController?.abort());
   gap: 4px;
 }
 
-.icon-button,
-.secondary-button {
+.icon-button {
   border: 1px solid var(--c-border);
   background: var(--c-surface-soft);
-  color: var(--c-brand);
+  color: var(--c-brand-link);
 }
 
 .icon-button {
@@ -398,9 +395,8 @@ onBeforeUnmount(() => catalogController?.abort());
   border-radius: 8px;
 }
 
-.icon-button:hover:not(:disabled),
-.secondary-button:hover:not(:disabled) {
-  border-color: rgba(47, 109, 85, 0.24);
+.icon-button:hover:not(:disabled) {
+  border-color: rgba(var(--c-brand-rgb), 0.24);
   background: var(--c-brand-soft);
 }
 
@@ -411,17 +407,6 @@ onBeforeUnmount(() => catalogController?.abort());
 .icon-button.danger:hover:not(:disabled) {
   border-color: rgba(159, 63, 50, 0.22);
   background: var(--c-danger-soft);
-}
-
-.secondary-button {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  margin-top: 7px;
-  border-radius: var(--r-lg);
-  padding: 7px 11px;
-  font-size: var(--text-caption);
-  font-weight: var(--weight-semibold);
 }
 
 .spinning {
@@ -447,16 +432,6 @@ onBeforeUnmount(() => catalogController?.abort());
   }
 }
 
-@media (max-width: 560px) {
-  .attachment-item {
-    grid-template-columns: 36px minmax(0, 1fr);
-  }
-
-  .file-actions {
-    grid-column: 2;
-    justify-content: flex-end;
-  }
-}
 
 @media (prefers-reduced-motion: reduce) {
   .attachment-drawer-layer,

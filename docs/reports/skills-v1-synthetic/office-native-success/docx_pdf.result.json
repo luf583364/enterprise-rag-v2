@@ -1,0 +1,7 @@
+{
+  "backend": "native",
+  "output_path": "E:\\TraeWorkStation\\enterprise-rag-v2\\apps\\api\\.dsh-validation\\office-probe-20261022-201723-78693ca8\\synthetic.docx.pdf",
+  "missing_fonts": [
+    "Courier"
+  ]
+}

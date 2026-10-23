@@ -11,6 +11,7 @@ from app.api.auth import require_authenticated
 from app.application.container import get_container
 from app.application.session_message_service import SessionMessageService
 from app.core.config import FeatureFlags, get_settings
+from app.domain.authorization.capabilities import capabilities_for_roles
 from app.infrastructure.persistence.sqlite_session_message_store import SqliteSessionMessageStore
 from app.infrastructure.persistence.tables import (
     SessionNetworkBindingRevisionRow,
@@ -98,6 +99,35 @@ def test_availability_is_user_read_without_administration_or_provider_call(route
     assert len(h.probe.calls) == before
     h.logged_in = False
     assert h.client.get("/api/model-access/v1/availability").status_code == 401
+
+
+@pytest.mark.parametrize("role", ["viewer", "analyst"])
+def test_knowledge_reader_can_start_cloud_dialogue_without_administration(routed, role):
+    h = routed
+    capabilities = capabilities_for_roles((role,))
+    h.actor = h.current = replace(h.actor, role_keys=(role,), capability_keys=capabilities)
+    availability = h.client.get("/api/model-access/v1/availability")
+    assert availability.status_code == 200
+    methods = {item["answer_method"]: item for item in availability.json()["methods"]}
+    assert methods["cloud"]["available"] is True
+    assert methods["web_search"]["available"] is False
+    assert not capabilities & {
+        "model_access.read",
+        "model_access.manage",
+        "model_access.publish",
+        "network.web_search.use",
+        "network.egress_grant.manage",
+        "authorization.grant.manage",
+    }
+    created = h.client.post(
+        "/api/sessions",
+        json={
+            "session_type": "dialogue",
+            "network_preference": _preference(h),
+        },
+    )
+    assert created.status_code == 201, created.text
+    assert created.json()["network_binding"]["answer_method"] == "cloud"
 
 
 def test_answer_model_selection_is_stored_on_the_same_controlled_session(routed):

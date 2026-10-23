@@ -9,12 +9,13 @@ import type { ChatMessageAttachmentsBlockV1 } from "@shared/chat-attachments";
  * projection independent from whichever Pinia store renders a chat surface.
  */
 export function structuredResultFromMessage(
-  message: Pick<ChatMessage, "answerView" | "table" | "attachmentRefs">,
+  message: Pick<ChatMessage, "answerView" | "table" | "attachmentRefs" | "officeSkillRun">,
 ): MessageStructuredResultDTO | null {
   if (message.answerView) {
     return {
       version: "message-structured-result.v2",
       answer_view_model: message.answerView,
+      ...(message.officeSkillRun ? { office_skill_run: message.officeSkillRun } : {}),
     };
   }
   const blocks: MessageStructuredResultV1DTO["blocks"] = [];
@@ -25,10 +26,11 @@ export function structuredResultFromMessage(
   if (message.table) {
     blocks.push({ kind: "table", payload: message.table });
   }
-  return blocks.length
+  return blocks.length || message.officeSkillRun
     ? {
         version: "message-structured-result.v1",
         blocks,
+        ...(message.officeSkillRun ? { office_skill_run: message.officeSkillRun } : {}),
       }
     : null;
 }

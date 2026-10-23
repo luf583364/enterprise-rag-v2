@@ -1,0 +1,41 @@
+{
+  "schemaVersion": 1,
+  "backend": "native",
+  "rasterEngine": "libreoffice",
+  "source": "saved",
+  "inputPath": "E:\\TraeWorkStation\\enterprise-rag-v2\\apps\\api\\.dsh-validation\\office-probe-20261022-201723-78693ca8\\synthetic.pptx",
+  "sourceSha256": "7307629ebf35cac517dd24feebb62e8e2f4865ba4bd3fe954f4f590a11688cf8",
+  "dpi": 96,
+  "pageCount": 2,
+  "images": [
+    {
+      "index": 1,
+      "page": 1,
+      "path": "E:\\TraeWorkStation\\enterprise-rag-v2\\apps\\api\\.dsh-validation\\office-probe-20261022-201723-78693ca8\\pptx_images\\page-0001.png",
+      "width": 1280,
+      "height": 721,
+      "rectangle": {
+        "x": 0,
+        "y": 0,
+        "width": 1280,
+        "height": 720.0666666666667
+      },
+      "byteLength": 23097
+    },
+    {
+      "index": 2,
+      "page": 2,
+      "path": "E:\\TraeWorkStation\\enterprise-rag-v2\\apps\\api\\.dsh-validation\\office-probe-20261022-201723-78693ca8\\pptx_images\\page-0002.png",
+      "width": 1280,
+      "height": 721,
+      "rectangle": {
+        "x": 0,
+        "y": 0,
+        "width": 1280,
+        "height": 720.0666666666667
+      },
+      "byteLength": 28275
+    }
+  ],
+  "missingFonts": []
+}

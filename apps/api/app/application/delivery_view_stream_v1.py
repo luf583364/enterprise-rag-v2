@@ -11,6 +11,7 @@ from collections.abc import AsyncIterator
 from pydantic import BaseModel
 
 from app.schemas.events import AnswerViewEvent, AnswerViewModel, DoneEvent, ErrorEvent, WarningEvent
+from app.application.delivery_incremental_stream_v1 import delivery_chunks
 
 
 class DeliveryViewConflict(RuntimeError):
@@ -18,11 +19,12 @@ class DeliveryViewConflict(RuntimeError):
 
 
 class DeliveryViewCollectorV1:
-    def __init__(self, expected_request_id: str) -> None:
+    def __init__(self, expected_request_id: str, *, incremental: bool = False) -> None:
         self._expected_request_id = expected_request_id
         self._view_model: AnswerViewModel | None = None
         self._attempted = False
         self._conflict_reason: str | None = None
+        self._incremental = incremental
 
     def mark_attempted(self) -> None:
         self._attempted = True
@@ -66,6 +68,21 @@ class DeliveryViewCollectorV1:
         if done is None:
             return
         if self._view_model is not None and self._conflict_reason is None:
+            if self._incremental:
+                try:
+                    chunks = tuple(delivery_chunks(self._view_model))
+                except ValueError as exc:
+                    code = (
+                        "delivery_incremental_budget_exceeded"
+                        if str(exc) == "delivery_incremental_budget_exceeded"
+                        else "delivery_incremental_unavailable"
+                    )
+                    yield WarningEvent(
+                        code=code, message="本次分项交付不可用，改为已验证的完整交付。"
+                    )
+                else:
+                    for chunk in chunks:
+                        yield chunk
             yield AnswerViewEvent(view_model=self._view_model)
         elif self._attempted and self._conflict_reason is None:
             yield WarningEvent(

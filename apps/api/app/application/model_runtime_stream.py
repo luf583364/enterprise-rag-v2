@@ -40,7 +40,12 @@ async def chat_history_stream(
 ) -> AsyncIterator[BaseModel]:
     """Defer history selection until inside the governed model/error scope."""
     query_plan = None
-    if sources is not None:
+    if request.skill_selection is not None:
+        from app.application.office_skill_chat import office_query_plan
+
+        request = request.model_copy(update={"history": []})
+        query_plan = office_query_plan(request.message)
+    elif sources is not None:
         history = await to_thread.run_sync(
             sources.select_history, query_rewriter, prepare_subject_reply
         )

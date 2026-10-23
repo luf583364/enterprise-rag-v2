@@ -57,7 +57,7 @@ const deltaClass = computed(() => (props.deltaUp ? "up" : "down"));
   content: "";
   position: absolute;
   inset: 0;
-  background: linear-gradient(135deg, rgba(47, 109, 85, 0.08), transparent 46%);
+  background: linear-gradient(135deg, rgba(var(--c-brand-rgb), 0.08), transparent 46%);
   opacity: 0;
   pointer-events: none;
   transition: opacity 0.2s ease;
@@ -65,8 +65,8 @@ const deltaClass = computed(() => (props.deltaUp ? "up" : "down"));
 
 .metric:hover {
   transform: translateY(-2px);
-  border-color: rgba(47, 109, 85, 0.3);
-  background: #fffefa;
+  border-color: rgba(var(--c-brand-rgb), 0.3);
+  background: var(--c-surface-soft);
   box-shadow: 0 9px 20px rgba(31, 31, 26, 0.07);
 }
 

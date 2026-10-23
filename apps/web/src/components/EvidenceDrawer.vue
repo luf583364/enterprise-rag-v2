@@ -44,8 +44,8 @@ const FIELD_ORDER: Array<keyof CitationItem> = [
 <style scoped>
 .evidence-drawer {
   min-height: 0;
-  border-left: 1px solid #d8dde6;
-  background: #fbfcfd;
+  border-left: 1px solid var(--c-border);
+  background: var(--c-surface-soft);
   padding: 1rem;
   overflow: auto;
 }
@@ -71,16 +71,16 @@ h2 {
 }
 
 .evidence {
-  border: 1px solid #d8dde6;
+  border: 1px solid var(--c-border);
   border-radius: 8px;
-  background: #ffffff;
+  background: var(--c-surface);
   padding: 0.75rem;
 }
 
 .evidence strong {
   display: block;
   margin-bottom: 0.45rem;
-  color: #172033;
+  color: var(--c-text);
   font-size: 0.82rem;
   overflow-wrap: anywhere;
 }
@@ -108,17 +108,17 @@ dd,
 }
 
 dt {
-  color: #596579;
+  color: var(--c-text-sub);
 }
 
 dd,
 .evidence p {
-  color: #172033;
+  color: var(--c-text);
 }
 
 .evidence p,
 .empty {
   margin-top: 0.55rem;
-  color: #596579;
+  color: var(--c-text-sub);
 }
 </style>

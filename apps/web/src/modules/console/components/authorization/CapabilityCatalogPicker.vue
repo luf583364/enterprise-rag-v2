@@ -158,7 +158,7 @@ function toggle(key: CapabilityKey, checked: boolean): void {
   padding: 10px 12px;
   border: 1px solid var(--console-border);
   border-radius: 10px;
-  background: #faf8f2;
+  background: var(--c-surface-2);
 }
 .catalog-toolbar p { display: flex; align-items: baseline; gap: 4px; margin: 0; white-space: nowrap; }
 .catalog-toolbar p strong { color: var(--console-text-primary); font-size: var(--text-caption); }
@@ -170,7 +170,7 @@ function toggle(key: CapabilityKey, checked: boolean): void {
   border: 1px solid var(--console-border);
   border-radius: 8px;
   padding: 0 10px;
-  background: white;
+  background: var(--c-surface);
   color: var(--console-text-primary);
 }
 .catalog-tools button {
@@ -178,7 +178,7 @@ function toggle(key: CapabilityKey, checked: boolean): void {
   height: 34px;
   border: 1px solid var(--console-border);
   border-radius: 8px;
-  background: white;
+  background: var(--c-surface);
   color: var(--console-text-secondary);
   font-weight: var(--weight-semibold);
   white-space: nowrap;
@@ -188,7 +188,7 @@ function toggle(key: CapabilityKey, checked: boolean): void {
   outline: 2px solid var(--console-primary);
   outline-offset: 2px;
 }
-.catalog-group { overflow: hidden; border: 1px solid var(--console-border); border-radius: 10px; background: white; }
+.catalog-group { overflow: hidden; border: 1px solid var(--console-border); border-radius: 10px; background: var(--c-surface); }
 .group-toggle {
   display: flex;
   width: 100%;
@@ -197,12 +197,12 @@ function toggle(key: CapabilityKey, checked: boolean): void {
   gap: 12px;
   padding: 11px 12px;
   border: 0;
-  background: #faf8f2;
+  background: var(--c-surface-2);
   color: var(--console-text-primary);
   text-align: left;
 }
 .group-toggle:hover { background: var(--console-primary-soft); }
-.group-toggle:disabled { background: #faf8f2; cursor: default; }
+.group-toggle:disabled { background: var(--c-surface-2); cursor: default; }
 .group-toggle > span:first-child { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
 .group-toggle strong { font-size: var(--text-caption); }
 .group-toggle small,.group-action { color: var(--console-text-muted); font-size: var(--text-caption); }
@@ -211,10 +211,10 @@ function toggle(key: CapabilityKey, checked: boolean): void {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(360px, 1fr));
   border-top: 1px solid var(--console-border);
-  background: white;
+  background: var(--c-surface);
 }
-.catalog-item { display: grid; grid-template-columns: auto minmax(0,1fr); align-items: start; gap: 10px; min-width: 0; padding: 10px 12px; border-right: 1px solid var(--console-border); border-bottom: 1px solid var(--console-border); background: white; }
-.catalog-item:hover { background: #fffefa; }
+.catalog-item { display: grid; grid-template-columns: auto minmax(0,1fr); align-items: start; gap: 10px; min-width: 0; padding: 10px 12px; border-right: 1px solid var(--console-border); border-bottom: 1px solid var(--console-border); background: var(--c-surface); }
+.catalog-item:hover { background: var(--c-surface-soft); }
 .catalog-item input { margin-top: 3px; accent-color: var(--console-primary); }
 .capability-copy { display: grid; gap: 3px; min-width: 0; }
 .capability-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; }
@@ -225,11 +225,4 @@ function toggle(key: CapabilityKey, checked: boolean): void {
 .catalog-item em.risk-high,.catalog-item em.risk-critical { background: var(--console-danger-soft); color: var(--console-danger); }
 .catalog-item em.risk-medium { background: var(--console-warning-soft); color: var(--console-warning); }
 .empty { margin: 0; padding: 18px; color: var(--console-text-muted); text-align: center; }
-@media (max-width: 720px) {
-  .catalog-toolbar { align-items: stretch; flex-direction: column; }
-  .catalog-tools input { width: 100%; }
-  .catalog-tools { justify-content: stretch; }
-  .catalog-tools input { flex: 1 1 auto; min-width: 0; }
-  .catalog-items { grid-template-columns: 1fr; }
-}
 </style>

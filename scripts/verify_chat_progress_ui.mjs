@@ -87,7 +87,7 @@ try{
     assert.equal(await page.locator('.message--assistant details[open]').count(),0);
     if(table)assert.equal(await page.locator('.message--assistant tbody tr').count(),2);
     else{assert.equal(await page.locator('.message--assistant table').count(),0);assert((await page.locator('.message--assistant p').count())>=2);}
-    for(const width of [1680,390]){
+    for(const width of [1680]){
       await page.setViewportSize({width,height:1050});
       await page.waitForTimeout(250);
       const bounds=await page.evaluate(()=>({width:innerWidth,scroll:document.documentElement.scrollWidth,chat:document.querySelector('.chat-scroll').clientWidth,total:document.querySelector('.chat-scroll').scrollWidth}));

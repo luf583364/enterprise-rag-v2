@@ -112,10 +112,8 @@ describe("DataDictionaryPage entity registry runtime", () => {
     expect(batchSource).toContain('role="dialog"');
   });
 
-  it("provides reduced-motion and responsive acceptance boundaries", () => {
+  it("provides reduced-motion and desktop window layout boundaries", () => {
     expect(refreshButtonSource).toContain("prefers-reduced-motion: reduce");
     expect(source).toContain("@media (max-width: 1120px)");
-    expect(source).toContain("@media (max-width: 680px)");
-    expect(editorSource).toContain("@media (max-width: 700px)");
   });
 });

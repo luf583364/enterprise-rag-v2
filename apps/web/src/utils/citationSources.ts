@@ -3,6 +3,17 @@ import type { CitationItemV2, EvidenceSafeCitationV2 } from "@shared/answer-view
 
 export type SourceCitation = CitationItem | CitationItemV2 | EvidenceSafeCitationV2;
 
+export function isDeliveryCitation(value: unknown, version: "answer-view-model.v1" | "answer-view-model.v2"): boolean {
+  if (!value || typeof value !== "object") return false;
+  const c = value as Record<string, unknown>;
+  const hasId = (id: unknown) => typeof id === "string" && id.length > 0 && id.length <= 256;
+  if (!hasId(c.citation_id) || !hasId(c.evidence_id)) return false;
+  if (version === "answer-view-model.v2") return c.schema_version === "evidence-safe-citation.v2" && c.source_type === "analytics";
+  return c.schema_version === "citation-item.v2" && ["table_fact", "chunk", "db_row", "analytics_snapshot", "temporary_attachment", "public_web"].includes(String(c.source_type)) &&
+    (c.source_type !== "temporary_attachment" || hasId(c.file_id)) &&
+    (c.source_type !== "public_web" || typeof c.file_name === "string" && Boolean(c.file_name.trim()) && typeof c.source_span === "string" && Boolean(safeCitationHttpsUrl(c.source_span)));
+}
+
 export function safeCitationHttpsUrl(value?: string | null): string | null {
   if (!value || value !== value.trim() || /\s/.test(value)) return null;
   try {

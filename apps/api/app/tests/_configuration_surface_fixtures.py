@@ -79,8 +79,10 @@ _ENABLED_FLAGS = (
     "controlled_logistics_data_v1",
     "foreign_trade_dashboard_v1",
     "sales_bi_summary_v1",
+    "analysis_delivery_composition_v1",
     "analytics_explanation_v1",
     "analytics_summary_egress_v1",
+    "dynamic_analysis_execution_v1",
     "data_query_rule_access_v1",
     "role_archive_v1",
     "governed_standard_reports_v1",
@@ -121,6 +123,7 @@ _ENABLED_FLAGS = (
     "skill_multi_kb_retrieval_v1",
     "skill_knowledge_selected_scope_v1",
     "delivery_view_sse_v1",
+    "delivery_incremental_sse_v1",
     "execution_progress_sse_v1",
 )
 _SURFACE_DIRECTORIES: list[TemporaryDirectory] = []

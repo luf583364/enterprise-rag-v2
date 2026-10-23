@@ -146,8 +146,14 @@ async def chat(
         if not settings.flags.network_modes_v1 or not _query_envelope_enabled(settings):
             raise HTTPException(status_code=503, detail={"code": "network_modes_unavailable"})
     query_envelope_enabled = _query_envelope_enabled(settings)
+    office_requested = request.skill_selection is not None
+    if office_requested and not (settings.flags.managed_skills_v1
+                                and settings.flags.office_skill_execution_v1
+                                and query_envelope_enabled):
+        raise HTTPException(503, detail={"code": "skill_execution_unavailable"})
     attachment_full_text_requested = bool(
         request.attachment_refs and settings.flags.chat_attachment_full_text_analysis_v1
+        and not office_requested
     )
     if request.attachment_refs and not query_envelope_enabled:
         raise HTTPException(
@@ -286,7 +292,7 @@ async def chat(
             # QueryEnvelope.  It must not read the capped preview or turn that
             # preview into legacy prompt bytes before RoutePlan selects its
             # native Goal.  Flag-off retains the historical call order.
-            if not attachment_full_text_requested:
+            if not attachment_full_text_requested and not office_requested:
                 attachment_context = _chat_attachment_context(
                     request,
                     container=container,
@@ -449,6 +455,10 @@ async def chat(
         ) from exc
 
     effective_request = prepared.request if prepared is not None else request
+    if office_requested and not isinstance(query_envelope, QueryEnvelopeV3):
+        if memory is not None and prepared is not None:
+            memory._fail(prepared, error_code="network_context_required")
+        raise HTTPException(409, detail={"code": "network_context_required"})
     if isinstance(query_envelope, QueryEnvelopeV3):
         from app.api.chat_model_runtime import prepare_chat_models
 
@@ -482,7 +492,7 @@ async def chat(
                     network=network,
                     network_context=query_envelope.network_context,
                 )
-    if query_envelope is not None and not attachment_full_text_requested:
+    if query_envelope is not None and not attachment_full_text_requested and not office_requested:
         try:
             effective_request = container.legacy_chat_ingress_adapter.to_legacy(
                 query_envelope,
@@ -505,7 +515,14 @@ async def chat(
             }
         )
     delivery_view = (
-        DeliveryViewCollectorV1(request_id_override)
+        DeliveryViewCollectorV1(
+            request_id_override,
+            incremental=(
+                settings.flags.delivery_incremental_sse_v1
+                and request.stream
+                and request.delivery_stream_version == "delivery-stream.v1"
+            ),
+        )
         if (
             (
                 settings.flags.delivery_view_sse_v1
@@ -543,6 +560,9 @@ async def chat(
 
     create_events = partial(
         run_chat_stream,
+        office_skill_chat=getattr(container, "office_skill_chat", None),
+        office_model_runtime=model_runtime,
+        office_model_sources=model_sources,
         answer_service=container.answer_service,
         db_service=container.db_service,
         governed_record_lookup_primary=getattr(container, "governed_record_lookup_primary", None),

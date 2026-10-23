@@ -17,7 +17,7 @@ from sqlalchemy.pool import StaticPool
 
 SessionFactory = sessionmaker[Session]
 
-_REQUIRED_ALEMBIC_REVISION = "20261019_0056"
+_REQUIRED_ALEMBIC_REVISION = "20261022_0059"
 
 
 class Base(DeclarativeBase):
@@ -53,6 +53,7 @@ def init_db(engine: Engine) -> None:
     # is a bootstrap convenience for a truly empty/test database, never a
     # migration mechanism for an existing schema.
     from app.infrastructure.persistence import tables  # noqa: F401
+    from app.infrastructure.persistence import managed_skill_tables  # noqa: F401
 
     inspector = inspect(engine)
     existing_tables = set(inspector.get_table_names())

@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
-import { LoaderCircle, MoreHorizontal, PanelLeftClose, PanelLeftOpen, Pencil, Plus, SlidersHorizontal, Trash2 } from "@lucide/vue";
+import { LoaderCircle, MessageCircleMore, MoreHorizontal, PanelLeftClose, PanelLeftOpen, Pencil, Plus, SlidersHorizontal, Trash2 } from "@lucide/vue";
 import type { ChatSession } from "@/stores/sessions";
+import { formatHistoryTime, groupSessionHistory } from "@/utils/sessionHistory";
 
 const props = withDefaults(
   defineProps<{
@@ -15,11 +16,13 @@ const props = withDefaults(
     description: string;
     createLabel?: string;
     collapsed?: boolean;
+    groupByDate?: boolean;
   }>(),
   {
     createLabel: "新建对话",
     runningSessionIds: () => [],
     collapsed: false,
+    groupByDate: false,
   },
 );
 
@@ -47,6 +50,8 @@ const sessionPreview = computed(
 );
 const unreadSessionIdSet = computed(() => new Set(props.unreadSessionIds));
 const runningSessionIdSet = computed(() => new Set(props.runningSessionIds));
+const sessionGroups = computed(() => props.groupByDate ? groupSessionHistory(props.sessions) :
+  [{ id: "all", label: "", sessions: props.sessions }]);
 watch(() => props.collapsed, () => {
   closeMenu();
   closeControls();
@@ -245,7 +250,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <section ref="railRef" class="session-rail" :class="{ 'is-collapsed': collapsed }" aria-label="会话列表">
+  <section ref="railRef" class="session-rail" :class="{ 'is-collapsed': collapsed, 'is-grouped': groupByDate }" aria-label="会话列表">
     <div class="rail-head">
       <div v-show="!collapsed" class="rail-head-copy">
         <strong>{{ title }}</strong>
@@ -302,14 +307,16 @@ onBeforeUnmount(() => {
       </div>
     </div>
 
-    <div v-show="!collapsed" class="session-list-heading">
+    <div v-show="!collapsed && !groupByDate" class="session-list-heading">
       <span>对话历史</span>
       <small>{{ props.sessions.length }}</small>
     </div>
 
     <div v-show="!collapsed" id="session-history-list" class="session-list">
+      <template v-for="group in sessionGroups" :key="group.id">
+      <h3 v-if="group.label" class="session-group-title">{{ group.label }}</h3>
       <article
-        v-for="session in props.sessions"
+        v-for="session in group.sessions"
         :key="session.id"
         class="session-item"
         :class="{
@@ -323,12 +330,14 @@ onBeforeUnmount(() => {
           type="button"
           class="session-main"
           :disabled="navigationLocked && session.id !== activeSessionId"
+          :aria-current="session.id === activeSessionId ? 'true' : undefined"
           :aria-describedby="sessionPreview?.id === session.id ? 'session-detail-preview' : undefined"
           @focus="showSessionPreview(session, $event)"
           @blur="closeSessionPreview(session.id)"
           @keydown.esc="closeSessionPreview(session.id)"
           @click="emit('select', session.id)"
         >
+          <MessageCircleMore v-if="groupByDate" :size="14" class="session-leading-icon" aria-hidden="true" />
           <span class="session-title-row">
             <span class="session-title">{{ session.title }}</span>
             <span
@@ -338,7 +347,7 @@ onBeforeUnmount(() => {
               aria-label="有未读回答"
             />
           </span>
-          <small>{{ formatSessionTime(session) }}</small>
+          <small>{{ groupByDate ? formatHistoryTime(session) : formatSessionTime(session) }}</small>
         </button>
 
         <span v-if="runningSessionIdSet.has(session.id)" class="session-running" role="status" aria-label="正在处理" title="正在处理">
@@ -358,6 +367,7 @@ onBeforeUnmount(() => {
           </button>
         </div>
       </article>
+      </template>
     </div>
   </section>
 
@@ -524,6 +534,17 @@ onBeforeUnmount(() => {
   align-content: start;
   gap: 8px;
 }
+
+.session-group-title { margin: 14px 8px 2px; color: var(--c-text-muted); font-size: var(--text-caption); font-weight: 500; }
+.session-group-title:first-child { margin-top: 2px; }
+.is-grouped .session-list { gap: 4px; }
+.is-grouped .session-item { min-height: 42px; border-radius: 8px; }
+.is-grouped .session-main { display: flex; align-items: center; gap: 8px; min-height: 40px; padding: 9px 30px 9px 8px; }
+.is-grouped .session-title-row { flex: 1; min-width: 0; }
+.is-grouped .session-title { font-size: var(--text-label); }
+.is-grouped .session-main small { flex: none; font-size: 11px; color: var(--c-text-muted); }
+.session-leading-icon { flex: none; color: var(--c-text-sub); }
+.is-grouped .session-item.active, .is-grouped .session-item:hover { border-color: transparent; background: color-mix(in srgb, var(--c-brand-soft) 60%, var(--c-surface)); }
 
 .session-item {
   position: relative;

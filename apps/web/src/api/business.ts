@@ -2,6 +2,7 @@ import { AnalyticsApiError, type AnalyticsRequestOptions } from "@/api/analytics
 import { ChatApiError, streamChat } from "@/api/chat";
 import { isRouteCancellation, isRouteFailure } from "@/utils/chatHistory";
 import { SseContractError } from "@/utils/sseParser";
+import type { OfficeSkillSelectionV1 } from "@shared/chat";
 import type {
   ChatEvent,
   ChatTurn,
@@ -105,6 +106,7 @@ export interface BusinessTurnRequest {
   attachmentAnalysisRefresh?: boolean;
   clarificationResume?: ClarificationResume;
   requestedAnalysisOutputRef?: RequestedAnalysisOutputRefV2;
+  skillSelection?: OfficeSkillSelectionV1;
   networkBinding?: SessionNetworkBindingV1;
 }
 
@@ -154,6 +156,7 @@ async function runChatTurn(
         workspace_mode: "auto",
         execution_progress_version: "execution-task-progress.v2",
         report_delivery_progress_version: "report-delivery-progress.v1",
+        delivery_stream_version: "delivery-stream.v1",
         client_correlation_id: request.clientCorrelationId,
         expected_session_revision: request.expectedSessionRevision,
         attachment_refs: request.attachmentRefs ?? [],
@@ -161,6 +164,7 @@ async function runChatTurn(
         clarification_resume: request.clarificationResume,
         delivery_preference: request.requestedAnalysisOutputRef ? "report" : "answer",
         requested_analysis_output_ref: request.requestedAnalysisOutputRef,
+        ...(request.skillSelection ? { skill_selection: request.skillSelection } : {}),
         ...(request.networkBinding ? {
           network_contract_version: "network-policy.v1" as const,
           answer_method: request.networkBinding.answer_method,

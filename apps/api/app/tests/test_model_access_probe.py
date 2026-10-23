@@ -219,6 +219,18 @@ def test_unsupported_discovery_does_not_guess_endpoint():
     assert transport.calls == []
 
 
+def test_deepseek_discovery_reuses_the_governed_authenticated_models_endpoint():
+    probe, connection, policy, transport = setup_probe("openai_compatible", {"data": [{"id": "deepseek-chat"}]})
+    connection["provider_key"] = "deepseek"
+    authorized = []
+    assert probe.discover(connection, policy, "synthetic-key", lambda: authorized.append(True)) == ["deepseek-chat"]
+    assert authorized == [True]
+    url, request = transport.calls[0]
+    assert url == connection["base_url"] + "/models"
+    assert request["method"] == "GET"
+    assert request["headers"] == {"Authorization": "Bearer synthetic-key"}
+
+
 def test_transport_failure_remains_sanitized_and_is_not_success():
     probe, connection, policy, _ = setup_probe(
         "glm", ProviderRequestFailed("MODEL_PROVIDER_TIMEOUT")
@@ -236,6 +248,7 @@ def test_glm_ocr_probe_sends_only_fixed_public_png_and_checks_recognized_text():
     url, request = transport.calls[0]
     assert url.endswith("/layout_parsing")
     assert request["payload"]["model"] == "configured-ocr"
+    assert 30 < request["timeout"] <= 60
     assert request["payload"]["file"].startswith("data:image/png;base64,")
     with Image.open(BytesIO(base64.b64decode(request["payload"]["file"].split(",")[1]))) as image:
         assert image.size == (512, 128) and image.info == {}
@@ -258,6 +271,13 @@ def test_ocr_probe_requires_fixed_image_text_not_merely_http_success(reply):
     probe, connection, policy, _ = setup_probe("glm", reply)
     with pytest.raises(ProviderRequestFailed):
         probe.test(connection, policy, "synthetic-secret", "ocr", "ocr", lambda: None)
+
+
+def test_ocr_probe_timeout_still_fails_without_retry():
+    probe, connection, policy, transport = setup_probe("glm", ProviderRequestFailed("MODEL_PROVIDER_TIMEOUT"))
+    with pytest.raises(ProviderRequestFailed, match="MODEL_PROVIDER_TIMEOUT"):
+        probe.test(connection, policy, "synthetic-secret", "ocr", "ocr", lambda: None)
+    assert len(transport.calls) == 1
 
 
 def test_ocr_probe_authority_denial_never_calls_provider():

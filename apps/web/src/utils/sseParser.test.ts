@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { AnswerViewModelV2 } from "@shared/answer-view-model";
 import type { RouteTerminalStage } from "@/types/events";
+import type { OfficeSkillArtifactV1, OfficeSkillRunEventV1 } from "@shared/chat";
 import { SseContractError, SseParser } from "./sseParser";
 
 const ROUTE_TERMINAL_STAGES = [
@@ -13,6 +14,60 @@ const ROUTE_TERMINAL_STAGES = [
 ] as const satisfies readonly RouteTerminalStage[];
 
 describe("SseParser", () => {
+  it("accepts queued then succeeded office tasks with exact pins and verified artifact identity", () => {
+    const parser = new SseParser();
+    const queued = officeSkillEvent();
+    const succeeded = { ...queued, status: "succeeded", artifacts: [officeArtifact()] };
+    const events = parser.feed(officeStart() + officeFrame(queued) + officeFrame(succeeded) +
+      'event: done\ndata: {"type":"done","request_id":"office-request","latency_ms":1}\n\n');
+    expect(events.slice(1, 3)).toEqual([queued, succeeded]);
+    expect(parser.finish()).toEqual([]);
+  });
+
+  it.each(["running", "verifying", "failed", "cancelling", "cancelled", "timed_out"])("accepts the %s office state without artifacts", status => {
+    const event = { ...officeSkillEvent(), status };
+    expect(new SseParser().feed(officeStart() + officeFrame(event))[1]).toEqual(event);
+  });
+
+  it.each([
+    { status: "ready" }, { contract_version: "office-skill-run.v2" },
+    { run_id: 42 }, { session_id: {} }, { error_code: { private: true } },
+    { skill_pin: null },
+    { skill_pin: { ...officeSkillEvent().skill_pin, revision: 0 } },
+    { skill_pin: { ...officeSkillEvent().skill_pin, revision: 1.1 } },
+    { skill_pin: { ...officeSkillEvent().skill_pin, skill_id: "unnamespaced" } },
+    { skill_pin: { ...officeSkillEvent().skill_pin, skill_version: "latest" } },
+    { skill_pin: { ...officeSkillEvent().skill_pin, content_hash: "unverified" } },
+    { skill_pin: { ...officeSkillEvent().skill_pin, content_hash: "A".repeat(64) } },
+    { status: "succeeded", artifacts: [] },
+    { status: "succeeded", artifacts: [officeArtifact()], error_code: "verification_failed" },
+    { status: "succeeded", artifacts: [null] },
+    { status: "succeeded", artifacts: [{ ...officeArtifact(), verified_content_hash: "candidate" }] },
+    { status: "succeeded", artifacts: [{ ...officeArtifact(), sha256: "wrong" }] },
+    { status: "succeeded", artifacts: [{ ...officeArtifact(), filename: "../candidate.docx" }] },
+    { status: "succeeded", artifacts: [{ ...officeArtifact(), filename: ".." }] },
+  ])("rejects malformed office data without emitting it: %j", patch => {
+    const parser = new SseParser();
+    parser.feed(officeStart());
+    expect(() => parser.feed(officeFrame({ ...officeSkillEvent(), ...patch }))).toThrow(SseContractError);
+  });
+
+  it.each(["queued", "running", "verifying", "failed", "cancelling", "cancelled", "timed_out"])("never exposes candidate artifacts in %s", status => {
+    expect(() => new SseParser().feed(officeStart() + officeFrame({ ...officeSkillEvent(), status, artifacts: [officeArtifact()] }))).toThrow(SseContractError);
+  });
+
+  it("rejects office events belonging to a different request", () => {
+    expect(() => new SseParser().feed(officeStart() + officeFrame({ ...officeSkillEvent(), request_id: "another-request" }))).toThrow("Office task request identity changed");
+  });
+
+  it("keeps office events inside start/error/done sequencing", () => {
+    expect(() => new SseParser().feed(officeFrame(officeSkillEvent()))).toThrow(SseContractError);
+    for (const tail of [
+      'event: error\ndata: {"type":"error","code":"failed","message":"未完成"}\n\n',
+      'event: done\ndata: {"type":"done","request_id":"office-request","latency_ms":1}\n\n',
+    ]) expect(() => new SseParser().feed(officeStart() + tail + officeFrame(officeSkillEvent()))).toThrow(SseContractError);
+  });
+
   it("accepts one pending report summary before the final answer and rejects premature ready or foreign views", () => {
     const view = answerViewV2("10.00");
     view.artifacts = [{ artifact_id: "report-1", kind: "report", version: "report-snapshot.v4", status: "pending", title: "销售报告", snapshot_ref: { artifact_id: "report-1", revision: 1, artifact_hash: "c".repeat(64) }, available_formats: [], created_at: view.created_at }];
@@ -631,6 +686,17 @@ describe("SseParser", () => {
     ).toThrow("event emitted after done");
   });
 });
+
+function officeArtifact(): OfficeSkillArtifactV1 {
+  return { artifact_id: "office-artifact", filename: "合成会议.docx", media_type: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    size_bytes: 1024, sha256: "b".repeat(64), verified_content_hash: "c".repeat(64) };
+}
+function officeSkillEvent(): OfficeSkillRunEventV1 {
+  return { type: "office_skill_run", contract_version: "office-skill-run.v1", request_id: "office-request", run_id: "office-run", session_id: "office-session",
+    status: "queued", skill_pin: { skill_id: "office.meeting-minutes", revision: 1, skill_version: "1.0.0", content_hash: "a".repeat(64) }, artifacts: [], error_code: null };
+}
+function officeFrame(event: unknown): string { return `event: office_skill_run\ndata: ${JSON.stringify(event)}\n\n`; }
+function officeStart(): string { return 'event: start\ndata: {"type":"start","request_id":"office-request","session_id":"office-session","timestamp":"2026-10-22T12:00:00Z"}\n\n'; }
 
 function answerViewV2(value: string | number): AnswerViewModelV2 {
   return {

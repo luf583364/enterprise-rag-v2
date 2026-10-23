@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ConsoleRefreshButton from "@/modules/console/components/ConsoleRefreshButton.vue";
 import { computed, nextTick, onBeforeUnmount, onMounted, ref } from "vue";
 import { X } from "@lucide/vue";
 import { authorizationApi, AuthorizationApiError } from "@/api/authorization";
@@ -124,7 +125,7 @@ function keepFocus(event: KeyboardEvent): void {
     <div class="ai-console role-assignment-backdrop" @click.self="close">
       <section class="role-assignment-dialog" role="dialog" aria-modal="true" :aria-label="`${user.display_name}的角色分配`" @keydown.tab="keepFocus" @keydown.esc.stop.prevent="close">
         <header><div><h2>管理角色</h2><p>{{ user.display_name }} · @{{ user.username }}</p></div><button ref="closeButton" class="ghost" type="button" aria-label="关闭角色分配" :disabled="busy" @click="close"><X :size="18" /></button></header>
-        <div v-if="error" class="error" role="alert">{{ error }} <button v-if="!busy && !loading && canManage" class="ghost" type="button" @click="load">重新读取</button></div>
+        <div v-if="error" class="error" role="alert">{{ error }} <ConsoleRefreshButton v-if="!busy && !loading && canManage" :loading="loading" label="重新读取" @refresh="load" /></div>
         <p v-if="notice" class="notice" role="status">{{ notice }}</p>
         <p v-if="loading" role="status">正在读取角色分配…</p>
         <template v-else-if="overview">
@@ -175,5 +176,4 @@ small { display: block; overflow-wrap: anywhere; } label, .assign-form, .revoke-
 button, input { min-height: 36px; border-radius: var(--r-md); padding: var(--sp-2) var(--sp-3); font: inherit; } input { width: 100%; border: 1px solid var(--c-border-strong); background: var(--c-surface); color: var(--c-text); } button:disabled { opacity: .5; cursor: default; } .primary { border: 0; background: var(--c-brand); color: var(--c-on-brand); } .ghost { border: 1px solid var(--c-border); background: var(--c-surface); color: var(--c-text-sub); } .remove { border: 0; background: transparent; color: var(--c-danger); white-space: nowrap; }
 button:not(:disabled) { cursor: pointer; } button:focus-visible, input:focus-visible, [tabindex]:focus-visible { outline: 2px solid var(--c-brand); outline-offset: 2px; }
 .error, .notice { padding: var(--sp-3); border-radius: var(--r-md); } .error { color: var(--c-danger); background: var(--c-danger-soft); } .notice { color: var(--c-success); background: var(--c-success-soft); }
-@media (max-width: 620px) { .dates { grid-template-columns: 1fr; } .role-assignment-dialog { padding: var(--sp-4); } th, td { padding: var(--sp-2); } }
 </style>

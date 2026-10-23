@@ -1,0 +1,184 @@
+{
+  "synthetic_only": true,
+  "live_store_readonly": true,
+  "model_release_id": "b208a92474084ae497554a70959c4958",
+  "activation_revision": 6,
+  "model_id": "glm-5.1",
+  "tool_calls": true,
+  "office_image": "sha256:641e4ac7070712beb15617b8230dddc17fc56511ed94ea4c095f0f4b10d16939",
+  "flags": {
+    "managed_skills_v1": true,
+    "office_skill_execution_v1": true,
+    "network_modes_v1": true,
+    "model_access_v1": true,
+    "server_session_memory": true,
+    "shared_context_tool": true,
+    "conversation_memory_actions": true,
+    "conversation_model_selection": true
+  },
+  "started_at": "2026-10-22T17:24:06.829604+00:00",
+  "validation_workspace": "E:\\TraeWorkStation\\enterprise-rag-v2\\apps\\api\\.oa-152ywu1j",
+  "phase": "employee",
+  "kind": "meeting_minutes",
+  "output_format": "docx",
+  "model_turns": [],
+  "primary_results": [
+    {
+      "run_id": "d169fa0d-aa60-416d-8e70-98c0874488bb",
+      "lifecycle": "cancelled",
+      "reason_codes": [
+        "OFFICE_ROUTE_READY",
+        "OFFICE_EXECUTION_STARTED",
+        "OFFICE_CANCELLED"
+      ]
+    }
+  ],
+  "executor_failures": [
+    {
+      "run_id": "d169fa0d-aa60-416d-8e70-98c0874488bb",
+      "code": "OFFICE_EXECUTION_CANCELLED"
+    }
+  ],
+  "executor_cleanup": [
+    {
+      "run_id": "d169fa0d-aa60-416d-8e70-98c0874488bb",
+      "confirmed": true
+    }
+  ],
+  "unverified_candidate_checks": [],
+  "resumed_trial_evidence": "E:\\TraeWorkStation\\enterprise-rag-v2\\docs\\reports\\skills-v1-synthetic\\managed-real-agent-docx-exact-source\\verification.json",
+  "trial": {
+    "schema_version": "managed-skill-run.v1",
+    "run_id": "1d0aa4c5-1d3d-438a-9027-8b6324b9822b",
+    "actor_id": "f44aebb4-5c00-471f-a567-9fbf08371b18",
+    "workspace_id": "organization-default",
+    "session_id": "254b9cafce49402ba93998108336826a",
+    "skill_pin": {
+      "skill_id": "office.meeting-minutes",
+      "revision": 1,
+      "skill_version": "1.0.0",
+      "content_hash": "e5027491bebb02f74ccc7358a6cefe48e97966c9b62b6931836c9f8250a16986"
+    },
+    "idempotency_key": "synthetic-trial",
+    "payload_hash": "3059a7bd89b159a8d88d03af9bc1f804a281a7273908f25ec4b21cc106467d2c",
+    "mode": "trial",
+    "status": "succeeded",
+    "attempt": 1,
+    "trace_id": "e869eaa4-4bbc-4215-a30c-d1d9256a3df8",
+    "input_ref": "d1d4ce8bc7dbaf81d85a90fc30beef16b05ebb0ae48a4136fa964eb94c859f44",
+    "artifacts": [
+      {
+        "artifact_id": "office-0c0ef8e858e49bcc642ff50b0818ae002dd0b519f5cc972ad6ec268572c77338",
+        "filename": "result.docx",
+        "media_type": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+        "size_bytes": 36837,
+        "sha256": "0c0ef8e858e49bcc642ff50b0818ae002dd0b519f5cc972ad6ec268572c77338",
+        "verified_content_hash": "57dde5825a0062a41a6ff99a378701951b70cf193265a370186c9058b9770d65"
+      }
+    ],
+    "error_code": null,
+    "events": [
+      {
+        "status": "queued",
+        "occurred_at": "2026-10-22T16:10:44.290760Z",
+        "error_code": null
+      },
+      {
+        "status": "running",
+        "occurred_at": "2026-10-22T16:10:44.365170Z",
+        "error_code": null
+      },
+      {
+        "status": "verifying",
+        "occurred_at": "2026-10-22T16:13:55.084100Z",
+        "error_code": null
+      },
+      {
+        "status": "succeeded",
+        "occurred_at": "2026-10-22T16:13:57.306626Z",
+        "error_code": null
+      }
+    ],
+    "revision": 4,
+    "created_at": "2026-10-22T16:10:44.290760Z",
+    "updated_at": "2026-10-22T16:13:57.306626Z"
+  },
+  "health_reasons": [],
+  "skill_pin": {
+    "skill_id": "office.meeting-minutes",
+    "revision": 1,
+    "skill_version": "1.0.0",
+    "content_hash": "e5027491bebb02f74ccc7358a6cefe48e97966c9b62b6931836c9f8250a16986"
+  },
+  "image_id": "641e4ac7070712beb15617b8230dddc17fc56511ed94ea4c095f0f4b10d16939",
+  "running_api_cancellation": {
+    "worker_started": true,
+    "run_id": "d169fa0d-aa60-416d-8e70-98c0874488bb",
+    "initial_status": "running",
+    "requested_at": "2026-10-22T17:24:18.197224+00:00",
+    "signalled_at": "2026-10-22T17:24:18.447246+00:00",
+    "http_status": 200,
+    "response_status": "cancelled",
+    "completed_at": "2026-10-22T17:24:19.206170+00:00",
+    "forwards_before_signal": 0,
+    "forwards_after_signal": 0
+  },
+  "employee": {
+    "schema_version": "managed-skill-run.v1",
+    "run_id": "d169fa0d-aa60-416d-8e70-98c0874488bb",
+    "actor_id": "9b8e07d1-d937-4ebb-b3ac-9bd0c8649a4c",
+    "workspace_id": "organization-default",
+    "session_id": "4ee9f63a0bac4afea85985a1bee070a4",
+    "skill_pin": {
+      "skill_id": "office.meeting-minutes",
+      "revision": 1,
+      "skill_version": "1.0.0",
+      "content_hash": "e5027491bebb02f74ccc7358a6cefe48e97966c9b62b6931836c9f8250a16986"
+    },
+    "idempotency_key": "65289f23abacd729b50d65e73747059f83eda59259fca645cb22a9c7c0f7a82b",
+    "payload_hash": "76f2d8842b17a8c50a6e01faeaecbfb6034c442424a5277ac26be6f71b54f137",
+    "mode": "employee",
+    "status": "cancelled",
+    "attempt": 1,
+    "trace_id": "d43569a4-3bca-47ef-93de-5281927d9c1b",
+    "input_ref": "0e4c0f55f05100d892085a05340bf9f5caf9009001b0daaa373224bd5f3377e1",
+    "artifacts": [],
+    "error_code": "skill_run_cancelled",
+    "events": [
+      {
+        "status": "queued",
+        "occurred_at": "2026-10-22T17:24:15.516543Z",
+        "error_code": null
+      },
+      {
+        "status": "running",
+        "occurred_at": "2026-10-22T17:24:15.573564Z",
+        "error_code": null
+      },
+      {
+        "status": "cancelling",
+        "occurred_at": "2026-10-22T17:24:18.429784Z",
+        "error_code": "skill_cleanup_required"
+      },
+      {
+        "status": "cancelled",
+        "occurred_at": "2026-10-22T17:24:19.181629Z",
+        "error_code": "skill_run_cancelled"
+      }
+    ],
+    "revision": 4,
+    "created_at": "2026-10-22T17:24:15.516543Z",
+    "updated_at": "2026-10-22T17:24:19.181629Z"
+  },
+  "history_reopened": true,
+  "status": "control_verified",
+  "validation_kind": "running_api_cancellation",
+  "execution_succeeded": false,
+  "egress_audits": [],
+  "model_turn_summary": {
+    "attempted": 0,
+    "succeeded": 0,
+    "elapsed_seconds": 0
+  },
+  "finished_at": "2026-10-22T17:24:19.400241+00:00"
+}

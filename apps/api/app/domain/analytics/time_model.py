@@ -10,6 +10,8 @@ from typing import Literal
 
 from pydantic import BaseModel, Field, model_validator
 
+from app.domain.query_routing.lf_metric_intent import calendar_half_comparison_year
+
 ANALYTICS_TIMEZONE = "Asia/Shanghai"
 
 
@@ -253,6 +255,9 @@ def resolve_time_expression(
         )
 
     years = [int(value) for value in _YEAR_RE.findall(normalized)]
+    half_comparison_year = calendar_half_comparison_year(normalized)
+    if half_comparison_year is not None:
+        return TimeResolution(time_range=_year_range(half_comparison_year), granularity=TimeGranularity.month)
     if _is_explicit_comparison(normalized) and len(years) >= 2:
         previous_year, current_year = years[0], years[1]
         return TimeResolution(

@@ -1,0 +1,22 @@
+{
+  "sdk_version": "0.2.1rc2",
+  "runtime_version": "0.2.1rc2",
+  "runtime_package_metadata": {
+    "name": "deepseek-harness-runtime-bin",
+    "version": "0.0.0-dev"
+  },
+  "download_manifest_version": "0.2.1-rc.2",
+  "download_manifest_sha256": "9bceba2e15ec4cb97a4d8fb714123950087b18c3dd73d0e570bbfde5aae2886e",
+  "resource_identity": "8fed311b73c74f66d6df6b47b5e7fc6cb9e9feac68e3b0cd289eb720251659d3",
+  "runtime_executable_sha256": "f9ed01f241df37c50c702d81b6c226d576210b8f3947699735ca90285ea13365",
+  "official_skill_sha256": {
+    "office\\SKILL.md": "d5b9c95af707c95ca5d2d92cd7af21d04811dd8e88b99518947bdde11f2d9885",
+    "office-docx\\SKILL.md": "5c18a4368834b83494e45eef813143de6d723a2f348b54b013e4779ee3832b24",
+    "office-export-pdf\\SKILL.md": "f474f6e2daa61875f4a1e346a83bf566e934ef9469de7b04ca2d137b66630723",
+    "office-pptx\\SKILL.md": "3d2f09443f4ac82b4989ff100fc095c7b3e518dbb606df1c260ea1175eca056f",
+    "office-recalculate\\SKILL.md": "acc3729600af3660348944f0145f36359d60dabd349660947d6740d73feaceaf",
+    "office-render\\SKILL.md": "7ad77f63958bc5e69b1d5b2ebd2dac36eeaa4737563f72c7a941c2e22bfd551c",
+    "office-xlsx\\SKILL.md": "5b16d47b06d0b545c99c72f25ba6bd7063843adf2d487b1b0aee5b1f0d6db80e"
+  },
+  "cache": "E:\\TraeWorkStation\\enterprise-rag-v2\\apps\\api\\.dsh-resources"
+}

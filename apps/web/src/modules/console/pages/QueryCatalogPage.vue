@@ -51,7 +51,7 @@ async function loadPage(): Promise<void> {
     <section v-else-if="pageState === 'error'" class="state-panel error">
       <strong>Query Catalog 接口不可用</strong>
       <span>{{ errorMessage }}</span>
-      <button type="button" class="ghost" @click="loadPage">重试</button>
+      <ConsoleRefreshButton label="重试" @refresh="loadPage" />
     </section>
     <section v-else-if="pageState === 'empty'" class="state-panel">当前配置未声明任何受管查询。</section>
 
@@ -135,7 +135,7 @@ td {
 
 th {
   color: var(--console-text-secondary);
-  background: #fbfaf5;
+  background: var(--c-surface-2);
 }
 
 tbody tr:hover {
@@ -162,7 +162,7 @@ tbody tr:hover {
   margin: 0 4px 4px 0;
   padding: 2px 7px;
   color: var(--console-text-secondary);
-  background: #fbfaf5;
+  background: var(--c-surface-2);
   border: 1px solid var(--console-border);
   border-radius: 6px;
   font-size: var(--text-caption);
@@ -172,7 +172,7 @@ tbody tr:hover {
   height: 36px;
   padding: 0 15px;
   color: var(--console-text-secondary);
-  background: #fff;
+  background: var(--c-surface);
   border: 1px solid var(--console-border-strong);
   border-radius: 9px;
   font-size: var(--text-label);

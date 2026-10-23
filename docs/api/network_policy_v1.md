@@ -1,5 +1,29 @@
 # Network policy v1 — 实施合同
 
+2026-10-20 负责人批准的增量：`analytics_summary` 为独立的受控月度汇总来源。
+`database_record` 外发规则保持拒绝。普通 Grant API 仍只允许 document / attachment；
+客户端不能提交汇总许可，也不能通过历史对话继承本次许可。
+
+`analytics-summary-input.v1`：source、snapshot_hash、scope_grant_hash、runtime_lineage_hash、
+query_envelope_hash、prompt_hash、单个 metric_ids/source_ids 和 authorized_until。
+source.version 必须等于 snapshot_hash，source.content_hash 为精确白名单汇总投影摘要。
+`analytics-summary-permit.v1` 将该输入绑定原 ResolvedNetworkContextV1 和精确
+PurposeDestinationBindingV1，只允许当前 cloud / answer。
+`EgressCallV1.analytics_summary` 可选；无许可、过期、正文哈希变化、跨请求或目的地漂移均拒绝。
+
+投影范围为已验证的单指标销售月度汇总、期间、单位、计算与限制，不含明细、客户信息或 SQL。
+服务端逐次复核完整快照、本次 QueryEnvelope 哈希、原查询权限及当前源绑定版本。
+两次解读调用共享原 Analysis 预算，无重试。使用新开关
+`FF_V2_ANALYTICS_SUMMARY_EGRESS_V1`（默认 false），关闭并重启恢复原禁止外发策略。
+原 SSE 不变。共享类型见 networkPolicy.ts，决策见
+[月度解读 ADR](../decisions/2026-10-20-monthly-chat-explanation.md)。
+
+审计复用原 NetworkPolicyAuditRow，无表结构变更。在原 egress_decision 事务内追加
+analytics_summary_scope / analytics_summary_content / analytics_summary_destination，
+object_id 以 SHA256(call_id) 关联快照、原授权、投影、提示词或目的地哈希，不存正文。
+审计失败回滚该事务并禁止发送。历史汇总回答保留在会话中供用户阅读，但不会作为后续模型输入重放；
+后续问题仍可用既有用户提问恢复意图，数据须重新查询并授权。
+
 2026-10-20 普通受控分析兼容补充：原始 `QueryEnvelopeV3` 通过精确 codec 进入现有
 `GovernedAnalyticsExecutionInputV2` / `AgentRunStateV4`，完整 network context 参与 canonical hash，
 不得伪装为 V1。旧 StateV3、QueryEnvelopeV2 的历史报告范围和外发策略不扩大；字段及 SSE 格式不变，
@@ -222,3 +246,34 @@ answer 阶段遇到政策拒绝同样记 authorization/reject，不保留误导�
 隔离用合成数据、fake adapters 与 HTTP transport 计数；真实供应商验证仅使用管理员选定目的地与获准公开/合成资料。未部署内网模型时，只能验收内网拒绝与隔离，不能宣称真实内网回答效果通过。
 
 启用第三批还须覆盖上传入口：`chat_attachments.py` 创建后台任务后会在发送聊天前解析文件并可能执行 OCR。应在接收上传/创建任务前绑定受控会话及发布版本，在解析/OCR/Embedding/分析的实际调用前重新检查，不能等待 `/api/chat` 才处理外发许可。没有许可时可保留明确等待授权的本地上传状态，不启动云端处理。
+## Dynamic Analysis：可信合成规划输入（2026-10-21 已批准）
+
+新增内部来源 `synthetic_tool_observation`、`SyntheticPlanningInputV1` 和 `SyntheticPlanningPermitV1`。
+只用于独立 `analysis_planning`，不加入公共 document/attachment Grant 来源选择，也不改变真实数据库根禁止外发的规则。
+网络合同仅承载身份、完整引用的 canonical hash、授权版本、步数、有效期及完整 prompt 的 SHA-256；
+完整执行制品由应用层原 RequestScopedArtifactResolver 精确解析，网络层不依赖执行层 DTO。
+
+可信桥先证明固定内置 producer/dataset、原 Anchor/Directive/目录及实际签发 ToolResult/Observation；
+不能以 synthetic 标签、客户端 hash 或自报 profile 取得许可。完整 prompt 只含白名单语义、期间、预算和安全观察；
+不带原始问题、历史、业务来源信息、原始行、Grant 或凭据。来源必须是本次精确合成投影；真实/混合根和隐藏父链一律拒绝。
+许可绑定实际上下文/用途/目的地/输入 hash，且不超过原 deadline、Grant、revalidate 和已发布绑定 timeout；fresh 检查不会延寿。
+
+原 API composition 复核主开关、owned session、当前 registry/source version 和查询规则权限；
+原 ModelRequestRuntime 在 secret 与 HTTP 前重取可信来源，并继续执行目的地、token/byte/deadline 和强制审计。
+关闭 `FF_V2_DYNAMIC_ANALYSIS_EXECUTION_V1` 并重启后不再允许新规划调用，普通聊天及原网络许可保留。
+合成机制验证不等于真实规划模型或真实业务验收；Oracle 数据仍不外发。
+
+
+## D1 业务规划本机输入合同（默认禁用）
+
+新增内部 SourceKind `business_tool_observation`，不新增通用外发授权API，不允许通过既有文档/附件
+授权表单签发本用途许可。BusinessPlanningApprovalV1 固定 input_contract、context、binding、
+request_ref_hash、scope_grant_hash、runtime_lineage_hash、issued_at/expires_at、max_call_seconds；
+后者来自获准发布绑定，不能扩大父请求时限。Approval 只能由服务端权限提供方当前读取，默认无提供方。
+BusinessPlanningInputV1 保存 source、approval_hash、planner_request_hash、prompt_hash、authorized_until；
+source.content_hash 为完整投影身份哈希。BusinessPlanningPermitV1 将两者绑定到实际 EgressCall。
+
+仅 analysis_planning + intranet + 已批准字面量loopback、显式端口及精确host IP范围可以通过；私网地址、
+localhost名称、宽CIDR和cloud均不足。模型/目的地/凭据/发布版本及接收方集合继续经原网络控制检查。
+调用前后重查当前许可、原数据权限和source，撤销/漂移/过期拒绝；日志/遥测不保留数值或prompt。
+既有SQLite审计事务增加四种哈希记录，审计失败禁止发送。真实许可与接收方D2尚未批准，本批无真实发送。

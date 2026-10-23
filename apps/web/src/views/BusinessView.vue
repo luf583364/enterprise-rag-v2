@@ -339,56 +339,11 @@ onBeforeUnmount(() => {
   z-index: 20;
   border-radius: 10px;
   background: var(--c-text);
-  color: #fff;
+  color: var(--c-on-brand);
   box-shadow: var(--sh-3);
   padding: 10px 15px;
   font-weight: var(--weight-semibold);
 }
 
-@media (max-width: 820px) {
-  .business-page {
-    padding-bottom: 14px;
-  }
 
-  .business-hero {
-    align-items: flex-start;
-    flex-direction: column;
-    gap: 18px;
-  }
-
-  .business-hero nav {
-    justify-content: flex-start;
-  }
-}
-
-@media (max-width: 560px) {
-  .business-page {
-    --workspace-pad-x: 14px;
-  }
-
-  .business-hero {
-    padding-top: 24px;
-  }
-
-  .business-hero h1 {
-    font-size: 31px;
-  }
-
-  .business-hero nav a {
-    padding: 6px 8px;
-    font-size: var(--text-caption);
-  }
-
-  .business-composer {
-    margin-top: 14px;
-    border-radius: 13px;
-  }
-
-  .business-toast {
-    right: 14px;
-    bottom: 132px;
-    left: 14px;
-    text-align: center;
-  }
-}
 </style>

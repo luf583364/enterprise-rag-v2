@@ -56,11 +56,9 @@ _COMPARISON_TERMS = (
     "比较",
     "相比",
     "环比",
-    "变化",
     "增幅",
     "增长率",
     "compare",
-    "change",
 )
 _ANALYTICS_ACTION_TERMS = (
     "统计",
@@ -205,7 +203,8 @@ def select_lf_metric_intent(query: str) -> LfMetricIntent | None:
     metric_id = matches[0]
     is_sales = metric_id.startswith("sales_")
     trend = any(term in normalized for term in ("趋势", "按月", "月度"))
-    comparison_requested = is_lf_two_month_comparison_request(normalized)
+    comparison_requested = (is_lf_two_month_comparison_request(normalized)
+                            or calendar_half_comparison_year(normalized) is not None)
     return LfMetricIntent(
         metric_id=metric_id,
         subject_ref="sales_order" if is_sales else "logistics_shipment",
@@ -217,6 +216,29 @@ def select_lf_metric_intent(query: str) -> LfMetricIntent | None:
 def is_lf_two_month_comparison_request(query: str) -> bool:
     normalized = "".join(query.split()).lower()
     return any(term in normalized for term in _COMPARISON_TERMS)
+
+
+def calendar_half_comparison_year(query: str) -> int | None:
+    """Only an explicit same-year H1/H2 pair; never infer a missing year."""
+    text = "".join(query.split()).lower()
+    years = set(re.findall(r"(?<!\d)((?:19|20)\d{2})(?!\d)年?", text))
+    if len(years) == 1 and "上半年" in text and "下半年" in text:
+        return int(next(iter(years)))
+    return None
+
+
+def lf_chat_output_shapes(query: str) -> tuple[str, ...]:
+    """Presentation intent only; never changes the metric, time or data scope."""
+    text = "".join(query.split()).lower()
+    if any(term in text for term in ("一句话", "简短回答", "只要总额", "只看总额", "只要总数")):
+        return ("answer",)
+    analysis = any(term in text for term in (
+        "分析", "情况", "表现", "怎么样", "趋势", "按月", "月度", "为什么", "原因",
+        "对比", "比较", "环比", "变化", "同比", "分布", "占比",
+    ))
+    table = analysis or any(term in text for term in ("表格", "明细", "列表"))
+    chart = analysis and not any(term in text for term in ("不要图", "不用图", "不需要图"))
+    return ("answer",) + (("table",) if table else ()) + (("chart",) if chart else ())
 
 
 def requests_lf_fixed_sales_monthly_report(query: str) -> bool:

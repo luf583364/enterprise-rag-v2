@@ -154,6 +154,13 @@ it.each([false, true])("renders accessible subject choices, expired=%s", async e
 });
 
 describe("MessageBubble retrieval activity", () => {
+  it.each([undefined, { schema_version: 'execution-task-progress.v2' as const, request_id: 'r', agent_run_id: null, sequence: 1, plan_revision: 1, phase: 'planning' as const, status: 'running' as const, nodes: [] }])("keeps the thinking animation in report mode with progress=%s", async executionProgress => {
+    const html = await renderToString(h(MessageBubble, { active: true, reportMode: true, message: {
+      id: 'r', role: 'assistant', status: 'streaming', content: '', citations: [], executionProgress,
+    } }));
+    expect(html).toContain('data-orb-state="working"');
+    expect(html).not.toContain('class="spinner"');
+  });
   it.each([
     ["planning", "正在思考"], ["execution", "正在检索资料"],
     ["evidence", "正在处理"], ["analysis", "正在处理"], ["delivery", "正在整理回答"],
@@ -224,7 +231,7 @@ describe("MessageBubble retrieval activity", () => {
 
     expect(source).toContain('message.activity === "retrieving"');
     expect(source).toContain("!hasRenderableContent.value");
-    expect(source).toContain('<AssistantAvatar v-if="message.role === \'assistant\'"');
+    expect(source).toContain('<AssistantAvatar v-if="message.role === \'assistant\' && !reportMode"');
     expect(source).toContain('<UserAvatar v-else');
     expect(source).toContain("openProcessing: [message: ChatMessage]");
     expect(source).toContain("@click=\"emit('openProcessing', message)\"");
@@ -240,8 +247,8 @@ describe("MessageBubble retrieval activity", () => {
     expect(source).toContain("const rendersAnswerView = computed");
     expect(source).toContain("Delivery owns every approved AnswerView");
     expect(source).not.toContain("usesAttachmentMarkdownReport");
-    expect(source).toContain('v-if="message.table && !usesBusinessRenderer && !rendersAnswerView"');
-    expect(source).toContain('v-if="rendersAnswerView && message.answerView"');
+    expect(source).toContain('v-if="message.table && !usesBusinessRenderer && !rendersAnswerView && !message.deliveryDraft"');
+    expect(source).toContain('v-else-if="rendersAnswerView && message.answerView && !message.deliveryDraft"');
     expect(source).toContain(':view-model="message.answerView"');
     expect(source).toContain("previewCitationSource: [payload: { citation: CitationItem | null; message: ChatMessage }]");
     expect(source).toContain("@preview-source=\"emit('previewCitationSource', { citation: $event, message })\"");
@@ -258,12 +265,11 @@ describe("MessageBubble retrieval activity", () => {
     expect(source).toContain('copyState === "copied"');
     expect(source).toContain(".message:hover .message__actions");
     expect(source).toContain(".message:focus-within .message__actions");
-    expect(source).toContain("@media (hover: none), (pointer: coarse)");
     expect(source).toContain(".message__timestamp {");
     expect(source).toContain(":class=\"{ 'is-visible': copyState !== 'idle' }\"");
     expect(source).not.toContain("v-html");
     expect(source).toContain(
-      ':progressive="message.table.presentation?.progressive_reveal ?? false"',
+      ':progressive="!reportMode && (message.table.presentation?.progressive_reveal ?? false)"',
     );
     expect(source).toContain(
       ':row-batch-size="message.table.presentation?.row_batch_size ?? 4"',

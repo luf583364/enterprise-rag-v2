@@ -118,6 +118,7 @@ def test_role_control_plane_supports_custom_role_multi_role_union_and_revision()
         assert set(body["capabilities"]) == {
             "knowledge.query.execute",
             "knowledge.kb.read",
+            "network.external_model.use",
             "report.read",
             "report.export",
             "report.generate",

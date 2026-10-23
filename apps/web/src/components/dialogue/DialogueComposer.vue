@@ -1,7 +1,13 @@
 <script setup lang="ts">
+import ConsoleRefreshButton from "@/modules/console/components/ConsoleRefreshButton.vue";
 import { computed, nextTick, ref, watch } from "vue";
 
 import AppIcon from "@/components/AppIcon.vue";
+import AppSelect from "@/components/ui/AppSelect.vue";
+import HistoricalAnalysisPicker from "./HistoricalAnalysisPicker.vue";
+import type { RequestedAnalysisOutputRefV2 } from "@shared/chat";
+import { skillReason } from "@/api/managedSkills";
+import type { AvailableManagedSkill, OfficeFormat } from "@/types/managedSkills";
 import AnswerModelPicker from "./AnswerModelPicker.vue";
 import type {
   ChatAttachmentDraft,
@@ -42,6 +48,9 @@ const props = withDefaults(
     networkError?: string;
     skillsEnabled?: boolean;
     skills?: ChatSkillShortcutV1[];
+    managedSkills?: AvailableManagedSkill[];
+    selectedSkill?: AvailableManagedSkill | null;
+    selectedAnalysis?: RequestedAnalysisOutputRefV2 | null;
     skillsLoading?: boolean;
     skillsError?: string;
   }>(),
@@ -68,6 +77,9 @@ const props = withDefaults(
     networkError: "",
     skillsEnabled: false,
     skills: () => [],
+    managedSkills: () => [],
+    selectedSkill: null,
+    selectedAnalysis: null,
     skillsLoading: false,
     skillsError: "",
   },
@@ -85,6 +97,8 @@ const emit = defineEmits<{
   answerModel: [modelEntryId: string];
   refreshNetwork: [];
   loadSkills: [];
+  selectSkill: [skill: AvailableManagedSkill | null];
+  selectAnalysis: [value: RequestedAnalysisOutputRefV2 | null];
   queueMessage: [content: string];
   editQueuedMessage: [id: string];
   updateQueuedMessage: [id: string, content: string];
@@ -148,12 +162,21 @@ const isDragging = ref(false);
 const composerFocused = ref(false);
 const skillsDismissed = ref(false);
 const activeSkill = ref(-1);
+const outputFormat = ref<OfficeFormat>("docx");
+const skillTitle = ref("");
+const analysisReady = ref(false);
+watch(() => props.selectedSkill, skill => { outputFormat.value = "docx"; skillTitle.value = skill?.displayName ?? ""; }, { immediate: true });
+type MenuSkill = ChatSkillShortcutV1 & { managed?: AvailableManagedSkill };
+const allSkills = computed<MenuSkill[]>(() => [...props.managedSkills.map(managed => ({
+  skillId: managed.skillPin.skill_id, displayName: managed.displayName,
+  safeDescription: managed.safeDescription, available: managed.available, prompt: "", reasonCode: null, managed,
+})), ...props.skills]);
 const slashQuery = computed(() => props.skillsEnabled ? /^\/([^\s/]*)$/.exec(props.modelValue)?.[1] : undefined);
 const skillMenuOpen = computed(() => composerFocused.value && slashQuery.value !== undefined &&
   !skillsDismissed.value && !props.disabled && !props.busy);
 const matchingSkills = computed(() => {
   const query = slashQuery.value?.toLocaleLowerCase() ?? "";
-  return props.skills.filter(item => `${item.displayName} ${item.skillId} ${item.safeDescription}`.toLocaleLowerCase().includes(query));
+  return allSkills.value.filter(item => `${item.displayName} ${item.skillId} ${item.safeDescription}`.toLocaleLowerCase().includes(query));
 });
 const activeSkillId = computed(() => skillMenuOpen.value && matchingSkills.value[activeSkill.value]?.available
   ? `dialogue-skill-option-${activeSkill.value}` : undefined);
@@ -169,9 +192,10 @@ function focusComposer(): void {
   composerFocused.value = true;
 }
 defineExpose({ focus: () => textareaRef.value?.focus() });
-function chooseSkill(item: ChatSkillShortcutV1): void {
-  if (!skillMenuOpen.value || props.skillsLoading || props.skillsError || !item.available) return;
+function chooseSkill(item: MenuSkill): void {
+  if (!skillMenuOpen.value || props.skillsLoading || !item.available) return;
   skillsDismissed.value = true;
+  emit("selectSkill", item.managed ?? null);
   emit("update:modelValue", item.prompt);
   void nextTick(() => {
     textareaRef.value?.focus();
@@ -193,6 +217,8 @@ const hasPendingAttachments = computed(() =>
 const canSubmit = computed(
   () =>
     !props.disabled &&
+    (!props.selectedSkill || (!props.busy && !props.queuedMessages.length && props.selectedSkill.available && Boolean(skillTitle.value.trim()))) &&
+    (props.selectedSkill?.adapterKind !== "verified_report" || (analysisReady.value && Boolean(props.selectedAnalysis))) &&
     (!props.busy || (props.queueEnabled && !props.attachments.length)) &&
     slashQuery.value === undefined &&
     (!props.queuedMessages.length || !props.attachments.length) &&
@@ -226,10 +252,25 @@ function autoResize(): void {
   void nextTick(() => {
     const el = textareaRef.value;
     if (!el) return;
-    el.style.height = "auto";
-    el.style.height = `${Math.min(el.scrollHeight, 144)}px`;
+    el.style.height = "0px";
+    el.style.height = `${el.scrollHeight}px`;
   });
 }
+
+watch(textareaRef, (element, _previous, onCleanup) => {
+  if (!element) return;
+  autoResize();
+  if (typeof ResizeObserver === "undefined") return;
+  let width = 0;
+  const observer = new ResizeObserver(([entry]) => {
+    // Reflow wrapped drafts after a sidebar or window resize, without a height feedback loop.
+    if (entry.contentRect.width === width) return;
+    width = entry.contentRect.width;
+    autoResize();
+  });
+  observer.observe(element);
+  onCleanup(() => observer.disconnect());
+});
 
 function submit(): void {
   if (!canSubmit.value) return;
@@ -244,6 +285,10 @@ function submit(): void {
       attachmentRefs: readyAttachments.value
         .map((attachment) => attachment.attachmentRef)
         .filter((value): value is string => Boolean(value)),
+      ...(props.selectedSkill ? { skillSelection: {
+        pin: props.selectedSkill.skillPin, output_format: outputFormat.value, title: skillTitle.value.trim(),
+      } } : {}),
+      ...(props.selectedSkill?.adapterKind === "verified_report" && props.selectedAnalysis ? { requestedAnalysisOutputRef: props.selectedAnalysis } : {}),
     });
   }
   emit("update:modelValue", "");
@@ -383,25 +428,30 @@ function fileType(name: string): string {
     >
       <span id="dialogue-composer-hint" class="sr-only">{{ hint }}</span>
       <section v-if="skillMenuOpen" class="skill-menu" aria-label="技能提问快捷入口">
-        <header><strong>Skill 快捷入口</strong><span>↑ ↓ 选择 · Enter 填入 · Esc 关闭</span></header>
+        <header><strong>技能与提问快捷入口</strong><span>↑ ↓ 选择 · Enter 确认 · Esc 关闭</span></header>
         <p v-if="skillsLoading" role="status">正在确认可用技能…</p>
-        <div v-else-if="skillsError" class="skill-menu-error" role="status">
-          <span>{{ skillsError }}</span><button type="button" @mousedown.prevent @click="emit('loadSkills')">重试</button>
+        <div v-if="!skillsLoading && skillsError" class="skill-menu-error" role="status">
+          <span>{{ skillsError }}</span><ConsoleRefreshButton label="重试" @mousedown.prevent @refresh="emit('loadSkills')" />
         </div>
-        <p v-else-if="!matchingSkills.length" role="status">{{ skills.length ? '没有匹配的技能' : '暂无可用 Skill' }}</p>
-        <div v-else id="dialogue-skill-menu" role="listbox" aria-label="技能列表">
+        <p v-if="!skillsLoading && !matchingSkills.length && !skillsError" role="status">{{ allSkills.length ? '没有匹配的技能' : '暂无已授权的可用技能' }}</p>
+        <div v-if="!skillsLoading && matchingSkills.length" id="dialogue-skill-menu" role="listbox" aria-label="技能列表">
           <button
-            v-for="(item, index) in matchingSkills" :id="`dialogue-skill-option-${index}`" :key="item.skillId"
+            v-for="(item, index) in matchingSkills" :id="`dialogue-skill-option-${index}`" :key="`${item.managed ? 'managed' : 'shortcut'}-${item.skillId}`"
             class="skill-option" :class="{ active: index === activeSkill, unavailable: !item.available }"
             type="button" role="option" tabindex="-1" :aria-selected="index === activeSkill"
             :aria-disabled="!item.available" @mousedown.prevent @click="chooseSkill(item)"
           >
             <AppIcon name="book" :size="18" /><span><b>{{ item.displayName }}</b>
-              <small>{{ item.available ? item.safeDescription : skillReasons[item.reasonCode ?? 'skill_chat_path_unavailable'] }}</small>
-            </span><code>{{ item.skillId }}</code>
+              <small>{{ item.available ? item.safeDescription : item.managed ? item.managed.reasonCodes.map(skillReason).join('；') : skillReasons[item.reasonCode ?? 'skill_chat_path_unavailable'] }}</small>
+            </span><code>{{ item.managed ? item.managed.skillPin.skill_version : '提问示例' }}</code>
           </button>
         </div>
-        <footer>选择后填入提问示例，补充内容再发送；执行时重新校验权限。</footer>
+        <footer>企业技能仅绑定本次任务；提问示例填入后可继续修改。</footer>
+      </section>
+      <section v-if="selectedSkill" class="selected-skill" aria-label="本次任务技能">
+        <div class="selected-skill-tag"><AppIcon name="book" :size="16" /><strong>{{ selectedSkill.displayName }}</strong><small>{{ selectedSkill.skillPin.skill_version }} · 仅本次任务</small><button type="button" aria-label="移除所选技能" @click="emit('selectSkill', null)"><AppIcon name="x" :size="14" /></button></div>
+        <div class="selected-skill-parameters"><label>文件标题<input v-model="skillTitle" maxlength="200" placeholder="输入文件标题"></label><label>输出格式<AppSelect v-model="outputFormat" :options="selectedSkill.adapterKind === 'verified_report' ? [{label:'Word · DOCX',value:'docx'},{label:'演示文稿 · PPTX',value:'pptx'},{label:'表格 · XLSX',value:'xlsx'}] : [{label:'Word · DOCX',value:'docx'}]" /></label></div>
+        <HistoricalAnalysisPicker v-if="selectedSkill.adapterKind === 'verified_report'" :key="selectedSkill.skillPin.content_hash" :model-value="selectedAnalysis" :disabled="disabled || busy" @update:model-value="emit('selectAnalysis', $event)" @ready="analysisReady = $event" />
       </section>
       <div v-if="attachments.length" class="attachment-list" role="group" aria-label="已选择的附件" tabindex="0">
         <article
@@ -429,13 +479,18 @@ function fileType(name: string): string {
               {{ attachment.error || "上传失败" }}
             </small>
             <button
-              v-if="attachment.status === 'error' && (attachment.canRefreshJob || attachment.canReprocess)"
+              v-if="attachment.status === 'error' && attachment.canReprocess"
               class="retry-attachment"
               type="button"
               @click="emit('retryAttachment', attachment.id)"
             >
-              {{ attachment.canReprocess ? "重新处理" : "刷新状态" }}
+              重新处理
             </button>
+            <ConsoleRefreshButton
+              v-else-if="attachment.status === 'error' && attachment.canRefreshJob"
+              label="刷新状态"
+              @refresh="emit('retryAttachment', attachment.id)"
+            />
             <span v-if="attachment.status === 'uploading'" class="upload-track">
               <span :style="{ width: `${attachment.progress}%` }" />
             </span>
@@ -454,6 +509,8 @@ function fileType(name: string): string {
 
       <textarea
         ref="textareaRef"
+        class="composer-input"
+        rows="1"
         :value="modelValue"
         :disabled="disabled"
         :placeholder="placeholder"
@@ -564,7 +621,7 @@ function fileType(name: string): string {
       <p v-if="selectedMethodScope" class="method-scope">{{ selectedMethodScope }}</p>
       <p v-if="networkError" class="network-error" role="alert">
         <span>{{ networkError }}</span>
-        <button type="button" @click="emit('refreshNetwork')">重试</button>
+        <ConsoleRefreshButton label="重试" @refresh="emit('refreshNetwork')" />
       </p>
       <p class="sr-only" role="status" aria-live="polite">{{ attachmentStatusAnnouncement }}</p>
     </form>
@@ -638,6 +695,16 @@ textarea::placeholder {
   color: var(--c-text-muted);
 }
 
+.composer-input {
+  display: block;
+  height: 40px;
+  min-height: 40px;
+  max-height: min(240px, 30dvh);
+  overflow-y: auto;
+  scrollbar-width: thin;
+  padding: 2px 0;
+}
+
 .queued-messages { display: grid; gap: 6px; max-height: min(210px, 25dvh); overflow-y: auto; margin-bottom: 8px; padding: 2px; }
 .queued-message { display: flex; align-items: flex-start; gap: 10px; min-width: 0; border: 1px solid var(--c-border); border-radius: 14px; padding: 6px 10px; background: var(--c-surface-soft); }
 .queued-message-icon { flex: none; margin-top: 8px; color: var(--c-text-muted); }
@@ -675,12 +742,7 @@ textarea::placeholder {
 .skill-option code { font-size: var(--text-caption); color: var(--c-text-muted); overflow-wrap: anywhere; }
 .skill-option.unavailable { cursor: not-allowed; opacity: .65; }
 .skill-menu footer { padding: 8px 6px 0; border-top: 1px solid var(--c-border); line-height: 1.6; }
-.skill-menu-error button { border: 0; background: transparent; color: var(--c-brand-link); cursor: pointer; }
 .skill-shortcut-hint kbd { font-family: inherit; }
-@media (max-width: 600px) {
-  .skill-menu { inset-inline-start: auto; width: min(320px, calc(100vw - 32px)); }
-  .skill-menu header span, .skill-option code, .skill-shortcut-hint { display: none; }
-}
 
 .attachment-list {
   display: flex;
@@ -815,7 +877,6 @@ textarea::placeholder {
 .answer-method-menu p { border-top: 1px solid var(--c-border); padding-top: 9px; margin: 8px 0; font-size: var(--text-caption); line-height: 1.6; color: var(--c-text-muted); }
 .method-scope { margin: 5px 0 0; overflow: hidden; color: var(--c-text-muted); font-size: var(--text-caption); text-overflow: ellipsis; white-space: nowrap; }
 .network-error { display: flex; align-items: center; gap: 8px; margin: 8px 0 0; color: var(--c-danger); font-size: var(--text-caption); }
-.network-error button { min-height: 26px; border: 0; background: transparent; color: inherit; padding: 0 4px; font: inherit; font-weight: var(--weight-semibold); }
 
 .remove-attachment {
   width: 28px;
@@ -966,56 +1027,9 @@ kbd {
   .composer-action-enter-from,.composer-action-leave-to { transform: none; }
 }
 
-@media (max-width: 760px) {
-  .composer-bottom { align-items: flex-end; }
-  .attachment-control { flex: 1; flex-wrap: wrap; gap: 4px; }
-  .paperclip-btn:has(span) span { display: none; }
-  .answer-method-picker { max-width: 100%; }
-  .answer-method-picker summary { white-space: normal; overflow-wrap: anywhere; }
-  .answer-method-menu { left: auto; right: 0; width: min(280px, calc(100vw - 100px)); }
 
-  .dialogue-composer {
-    padding: 10px var(--workspace-pad-x) 16px;
-  }
-
-  .composer-card {
-    border-radius: 14px;
-    padding: 14px 14px 11px;
-  }
-
-  textarea {
-    min-height: 62px;
-  }
-
-  .file-support,
-  .keyboard-hint {
-    display: none;
-  }
-
-  .composer-bottom-actions {
-    gap: 8px;
-  }
-
-  .send-btn {
-    min-width: 46px;
-  }
-}
-
-@media (max-width: 430px) {
-  .composer-card { padding-inline: 10px; }
-  .attachment-control { flex: none; }
-  .paperclip-btn { width: 30px; height: 36px; }
-  .answer-method-picker summary { padding: 6px 5px; gap: 4px; white-space: nowrap; }
-  .answer-method-picker summary > svg:first-child { display: none; }
-  .composer-bottom-actions { flex: 1; justify-content: flex-end; gap: 4px; }
-  .composer-bottom-actions :deep(.answer-model-trigger) { flex: 1; min-width: 0; }
-  .send-btn { flex: none; width: 36px; min-width: 36px; min-height: 36px; }
-  .attachment-actions > span {
-    display: none;
-  }
-
-  .composer-bottom {
-    gap: 8px;
-  }
-}
+.selected-skill { margin:0 0 12px; padding:12px; border:1px solid var(--c-border); border-radius:12px; background:var(--c-surface-2); }
+.selected-skill-tag { display:flex; align-items:center; flex-wrap:wrap; gap:8px; font-size:var(--text-caption); }.selected-skill-tag small { color:var(--c-text-muted); }.selected-skill-tag button { margin-left:auto; display:flex; padding:5px; border:0; background:transparent; color:var(--c-text-sub); cursor:pointer; }
+.selected-skill-parameters { display:grid; grid-template-columns:minmax(0,1fr) 170px; gap:12px; margin-top:10px; }.selected-skill-parameters label { display:grid; gap:5px; color:var(--c-text-sub); font-size:var(--text-caption); }.selected-skill-parameters input { min-width:0; padding:8px 10px; border:1px solid var(--c-border); border-radius:8px; background:var(--c-surface); color:var(--c-text); font:inherit; }.selected-skill p { margin:8px 0 0; font-size:var(--text-caption); color:var(--c-text-muted); }.selected-skill :is(input,button):focus-visible { outline:2px solid var(--c-brand); outline-offset:2px; }
+@media (max-width:560px) { .selected-skill-parameters { grid-template-columns:1fr; } }
 </style>

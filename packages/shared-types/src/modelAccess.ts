@@ -1,5 +1,6 @@
 /** Model Access v1. Read DTOs never contain credential values or references. */
 export type ModelPurposeId =
+  | "analysis_planning"
   | "answer" | "question_decompose" | "query_rewrite" | "conversation_title"
   | "query_understanding" | "workspace_intent" | "attachment_analysis"
   | "knowledge_analysis" | "knowledge_base_rerank" | "knowledge_base_profile"

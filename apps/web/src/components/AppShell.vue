@@ -1,32 +1,21 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, watch } from "vue";
-import type { Component as VueComponent } from "vue";
 import { RouterLink, RouterView, useRoute, useRouter } from "vue-router";
 import {
-  Activity,
   Bell,
-  BookOpen,
-  CalendarClock,
-  ChartColumn,
-  Truck,
-  Globe2,
   PanelLeftClose,
   PanelLeftOpen,
   ChevronRight,
-  House,
-  FileDown,
-  MessageSquare,
   LogOut,
-  Settings,
-  UsersRound,
 } from "@lucide/vue";
 
 import { useAuthStore } from "@/stores/auth";
 import { useResizableRail } from "@/composables/useResizableRail";
 import { isPrimaryNavigationActive, primaryNavigationForCapabilities } from "@/navigation/registry";
-import type { PrimaryNavigationIcon, PrimaryNavigationItem } from "@/navigation/registry";
+import type { PrimaryNavigationItem } from "@/navigation/registry";
 import ConsoleIcon from "@/modules/console/components/ConsoleIcon.vue";
 import ThemePicker from "@/components/ui/ThemePicker.vue";
+import NavigationIcon from "@/components/ui/NavigationIcon.vue";
 import { useDialogueStore } from "@/stores/dialogue";
 import { useSessionsStore } from "@/stores/sessions";
 import brandSealUrl from "@/assets/dhe-brand-seal-sidebar.png";
@@ -82,20 +71,12 @@ const appShellStyle = computed(() => ({
   "--primary-sidebar-w": `${primarySidebarWidth.value}px`,
   ...workspaceRail.style.value,
 }));
-const primaryIcons: Record<PrimaryNavigationIcon, VueComponent> = {
-  home: House,
-  dialogue: MessageSquare,
-  knowledge: BookOpen,
-  "sales-bi": ChartColumn,
-  "logistics-bi": Truck,
-  "foreign-trade": Globe2,
-  operations: Activity,
-  organization: UsersRound,
-  platform: Settings,
-  exports: FileDown,
-  schedules: CalendarClock,
-  notifications: Bell,
-};
+const clickedNavigationIcon = ref("");
+const navigationIconVersion = ref(0);
+function replayNavigationIcon(id: string): void {
+  clickedNavigationIcon.value = id;
+  navigationIconVersion.value += 1;
+}
 
 // P1-2: pull server-persisted sessions in once per app load, then point the
 // unified dialogue pool at whichever session ends up active. Auth-only pages skip
@@ -180,6 +161,7 @@ function resizePrimaryRail(event: KeyboardEvent): void {
 }
 
 function toggleNavigationMenu(area: string): void {
+  replayNavigationIcon(area);
   if (collapsed.value) {
     collapsed.value = false;
     openNavigationMenu.value = area;
@@ -202,7 +184,8 @@ function activeConsoleAreaForRoute(): string | null {
   );
 }
 
-function onNavigationClick(): void {
+function onNavigationClick(id: string): void {
+  replayNavigationIcon(id);
   if (compactViewport.value) collapsed.value = true;
 }
 
@@ -341,7 +324,7 @@ async function signOut(): Promise<void> {
               @keydown.esc.stop="closeNavigationMenu"
             >
               <span class="item-icon" aria-hidden="true">
-                <component :is="primaryIcons[item.icon]" :size="18" />
+                <NavigationIcon :key="`${item.id}-${clickedNavigationIcon === item.id ? navigationIconVersion : 0}`" :icon="item.icon" :active="isNavigationActive(item) || openNavigationMenu === item.id" :playing="clickedNavigationIcon === item.id" />
               </span>
               <span class="item-text">{{ item.label }}</span>
               <ChevronRight class="menu-chevron" :size="15" aria-hidden="true" />
@@ -355,10 +338,10 @@ async function signOut(): Promise<void> {
               :title="collapsed ? item.label : undefined"
               :aria-label="collapsed ? item.label : undefined"
               :aria-current="isNavigationActive(item) ? 'page' : undefined"
-              @click="onNavigationClick"
+              @click="onNavigationClick(item.id)"
             >
               <span class="item-icon" aria-hidden="true">
-                <component :is="primaryIcons[item.icon]" :size="18" />
+                <NavigationIcon :key="`${item.id}-${clickedNavigationIcon === item.id ? navigationIconVersion : 0}`" :icon="item.icon" :active="isNavigationActive(item)" :playing="clickedNavigationIcon === item.id" />
               </span>
               <span class="item-text">{{ item.label }}</span>
             </RouterLink>
@@ -384,10 +367,10 @@ async function signOut(): Promise<void> {
                       ? 'page'
                       : undefined
                   "
-                  @click="onNavigationClick"
+                  @click="onNavigationClick(child.id)"
                 >
                   <span class="submenu-icon" aria-hidden="true">
-                    <ConsoleIcon :name="child.icon" :size="17" />
+                    <ConsoleIcon :key="`${child.id}-${clickedNavigationIcon === child.id ? navigationIconVersion : 0}`" :name="child.icon" :size="17" :playing="clickedNavigationIcon === child.id" />
                   </span>
                   <span>{{ child.label }}</span>
                 </RouterLink>
@@ -586,8 +569,8 @@ async function signOut(): Promise<void> {
   opacity: 0.36;
   transform: rotate(-8deg);
   background-image:
-    linear-gradient(rgba(47, 109, 85, 0.045) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(47, 109, 85, 0.045) 1px, transparent 1px);
+    linear-gradient(rgba(var(--c-brand-rgb), 0.045) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(var(--c-brand-rgb), 0.045) 1px, transparent 1px);
   background-size: 76px 76px;
   mask-image: linear-gradient(90deg, rgba(0, 0, 0, 0.7), transparent 84%);
 }
@@ -620,8 +603,8 @@ async function signOut(): Promise<void> {
   width: 5px;
   height: 5px;
   border-radius: 50%;
-  background: rgba(47, 109, 85, 0.3);
-  box-shadow: 0 0 0 5px rgba(47, 109, 85, 0.06);
+  background: rgba(var(--c-brand-rgb), 0.3);
+  box-shadow: 0 0 0 5px rgba(var(--c-brand-rgb), 0.06);
 }
 
 .workspace-node-a {
@@ -1090,7 +1073,7 @@ async function signOut(): Promise<void> {
   display: grid;
   gap: 6px;
   padding: 0 8px;
-  color: #9a968c;
+  color: var(--c-text-sub);
   font-size: var(--text-caption);
   font-weight: var(--weight-semibold);
 }
@@ -1100,16 +1083,16 @@ async function signOut(): Promise<void> {
   height: 28px;
   border: 1px solid var(--side-line);
   border-radius: 7px;
-  background: #f7f5ef;
-  color: #555951;
+  background: var(--c-bg);
+  color: var(--c-text);
   padding: 0 8px;
   font-size: var(--text-caption);
   opacity: 0.72;
 }
 
 .api-key-row input:focus {
-  border-color: rgba(47, 123, 93, 0.36);
-  outline: 3px solid rgba(47, 123, 93, 0.1);
+  border-color: var(--c-interactive-border);
+  outline: var(--focus-outline);
   opacity: 1;
 }
 
@@ -1241,15 +1224,6 @@ async function signOut(): Promise<void> {
   background: var(--c-surface-soft);
 }
 
-@media (max-width: 720px) {
-  .app-topbar {
-    padding: 0 14px;
-  }
-
-  .topbar-profile strong {
-    display: none;
-  }
-}
 
 @media (prefers-reduced-motion: reduce) {
   .route-page-enter-active,

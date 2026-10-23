@@ -1,0 +1,7 @@
+# Local Office runtimes, container bundles and isolated synthetic databases.
+/.venv-dsh/
+/.dsh-image-build/
+/.dsh-resources/
+/.dsh-validation/
+/.oa-*/
+/.mst-*/

@@ -11,7 +11,7 @@ from app.application.report_delivery_export_v1 import (
 from app.application.report_snapshot_v4_projection import ReportSnapshotV4RenderModelBuilder
 from app.domain.agent_run.analysis_output_v2 import AnalysisOutputEnvelopeV2
 from app.domain.agent_run.delivery_v2 import DeliveryPlanV2
-from app.domain.agent_run.evidence_v2 import EvidenceCitationCatalogV2
+from app.domain.agent_run.evidence_v3 import CitationCatalog
 from app.domain.reporting.render_model import ReportRenderModel
 from app.domain.reporting.snapshot_v4 import ReportSnapshotV4
 from app.infrastructure.reporting.business_csv_renderer import render_business_csv
@@ -51,7 +51,7 @@ class ReportSnapshotV4ExportService:
         snapshot: ReportSnapshotV4,
         *,
         analysis_outputs: tuple[AnalysisOutputEnvelopeV2, ...],
-        citation_catalogs: tuple[EvidenceCitationCatalogV2, ...],
+        citation_catalogs: tuple[CitationCatalog, ...],
         delivery_plans: tuple[DeliveryPlanV2, ...],
     ) -> ReportSnapshotV4ExportSet:
         model = self._projector.build(

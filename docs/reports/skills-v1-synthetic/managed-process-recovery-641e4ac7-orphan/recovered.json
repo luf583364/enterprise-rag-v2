@@ -1,0 +1,46 @@
+{
+  "pid": 17908,
+  "mode": "recover",
+  "external_attempts_blocked": 0,
+  "before_recovery": {
+    "run_id": "ec01abde-53dd-49ea-ab78-4127b68bb870",
+    "status": "running",
+    "mode": "trial",
+    "error_code": null,
+    "artifact_count": 0,
+    "event_statuses": [
+      "queued",
+      "running"
+    ]
+  },
+  "container_before_recovery": {
+    "name": "office-441d93c1517b746705d0461b0c5f29b6",
+    "exists": true,
+    "running": true,
+    "paused": true,
+    "network_mode": "none",
+    "image_id": "sha256:641e4ac7070712beb15617b8230dddc17fc56511ed94ea4c095f0f4b10d16939"
+  },
+  "recovered_count": 1,
+  "recovered_run": {
+    "run_id": "ec01abde-53dd-49ea-ab78-4127b68bb870",
+    "status": "failed",
+    "mode": "trial",
+    "error_code": "skill_worker_interrupted",
+    "artifact_count": 0,
+    "event_statuses": [
+      "queued",
+      "running",
+      "failed"
+    ]
+  },
+  "recovered_container": {
+    "name": "office-441d93c1517b746705d0461b0c5f29b6",
+    "exists": false
+  },
+  "download_denial": {
+    "code": "skill_artifact_not_available",
+    "status_code": 404
+  },
+  "second_recovery_count": 0
+}
