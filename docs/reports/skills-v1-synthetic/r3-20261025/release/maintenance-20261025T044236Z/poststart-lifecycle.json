@@ -1,0 +1,21 @@
+{
+  "checked_at": "2026-10-25T04:56:34.155818+00:00",
+  "records": [
+    {
+      "file": "api.stdout.log",
+      "sha256": "af1e3abe078f8176e083e726ab329ed15b636281b35f60cc5946a2ffbf4e3b0f",
+      "lifecycle_lines": []
+    },
+    {
+      "file": "api.stderr.log",
+      "sha256": "904b66bb186f38e836fbb7f3b1eead601b19cb0358b2fa54553fba30401efcb9",
+      "lifecycle_lines": [
+        "INFO:     Started server process [18740]",
+        "INFO:     Waiting for application startup.",
+        "INFO:     Application startup complete.",
+        "INFO:     Uvicorn running on http://127.0.0.1:5100 (Press CTRL+C to quit)"
+      ]
+    }
+  ],
+  "cache_prefix_empty": true
+}

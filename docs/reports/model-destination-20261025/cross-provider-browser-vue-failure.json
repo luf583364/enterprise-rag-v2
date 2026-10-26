@@ -1,0 +1,13 @@
+{
+  "synthetic_identity": true,
+  "real_model_calls": 0,
+  "shared_writes": 0,
+  "browser_flows": 1,
+  "responses": [],
+  "errors": [
+    "Cannot destructure property 'size' of 'useLucideProps(...)' as it is undefined.",
+    "Cannot destructure property 'size' of 'useLucideProps(...)' as it is undefined."
+  ],
+  "gate": "failed",
+  "failure": "Error: expect(locator).toHaveText(expected) failed\n\nLocator: getByTestId('ready')\nExpected: \"true\"\nTimeout: 5000ms\nError: element(s) not found\n\nCall log:\n  - Expect \"to.have.text\" with timeout 5000ms\n  - waiting for getByTestId('ready')\n"
+}

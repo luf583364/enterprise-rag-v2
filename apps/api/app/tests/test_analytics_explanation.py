@@ -271,6 +271,8 @@ def test_data_evidence_scope_preserves_v2_source_identity(monthly):
     output, _ = monthly
     bundle = output.verified_snapshot.analysis_input.evidence
     collector = object.__new__(ChatModelSources)
+    collector.instruction_sources = None
+    collector.office = False
     collector.context = SimpleNamespace(
         request_id=bundle.request_ref.request_id,
         actor_id=bundle.request_ref.actor_id,
@@ -305,6 +307,8 @@ def test_data_evidence_scope_preserves_v2_source_identity(monthly):
         (["1", "2", "2", "1"], "CNY", ["并列最高", "最早月份"], []),
         (["-2", "-1"], "CNY", ["合计"], ["分阶段", "增加", "减少"]),
         (["1", "2"], None, ["币种未确认"], ["元"]),
+        (["0", "0", "0", "1", "2", "3"], "count", ["合计"], []),
+        (["-3", "-2", "-1", "1", "2", "3"], "CNY", ["合计"], ["分阶段"]),
     ],
 )
 def test_fallback_does_not_overstate_single_month_ties_negative_or_unknown_unit(
@@ -356,6 +360,14 @@ def test_fallback_does_not_overstate_single_month_ties_negative_or_unknown_unit(
     assert all(word in text for word in required)
     assert all(word not in text for word in absent)
     assert "同比增长" not in text or "不代表同比增长" in text
+    sections = dict(output_narrative_sections(SimpleNamespace(
+        verified_snapshot=snapshot, explanation=None, findings=(),
+    )))
+    if len(values) == 6:
+        assert "基数为零或负数，不作增长率解读" in sections["季度对照说明"]
+        assert "增加" not in sections["季度对照说明"]
+    else:
+        assert "季度对照说明" not in sections or "较 2025-Q" not in sections["季度对照说明"]
 
 
 def test_no_chart_promise_when_delivery_row_budget_omits_chart(monthly):

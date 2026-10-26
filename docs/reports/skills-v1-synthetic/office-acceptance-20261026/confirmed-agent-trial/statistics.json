@@ -1,0 +1,19 @@
+{
+  "baseline_original_rows": 4,
+  "baseline_selected_rows": 4,
+  "source_rows": [
+    3
+  ],
+  "result_rows": 4,
+  "matched_relationships": 3,
+  "unmatched_records": 1,
+  "conflicts": 0,
+  "invalid_keys": 0,
+  "modified_rows": 3,
+  "modified_cells": 6,
+  "issue_count": 1,
+  "source_sha256": [
+    "dec61ea70079165852975f41e41278b5eb3d3e24d0e6e3175bfe7c0a5e9c656f",
+    "73d893ae9ad7e0f1cf68445ad524852d16cbb217d8b9d8bd5359db28cd151eb2"
+  ]
+}

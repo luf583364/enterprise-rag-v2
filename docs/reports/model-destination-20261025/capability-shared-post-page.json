@@ -1,0 +1,11 @@
+{
+  "at": "2026-10-25T13:21:57.345026+00:00",
+  "source_exact_at_post_page_check": true,
+  "source_sha256": "7ae554d43aca7514c1cfdc94056164baa2603346ed16eabe49033175fd1c4388",
+  "api_pid": 35892,
+  "active_release_unchanged": true,
+  "activation_revision": 6,
+  "active_release_id": "b208a92474084ae497554a70959c4958",
+  "rollback_used": false,
+  "manual_before_sha256": "37c294dcbff636ecc9fe7cd52bde39b0fde1653e9166b50225a2fd1a28d70c9c"
+}

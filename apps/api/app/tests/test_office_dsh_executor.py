@@ -19,14 +19,32 @@ from app.tests.test_office_model_broker import request as model_request
 from app.tests.test_office_skill_runtime import request
 
 
-def pinned_package():
-    _, description, instructions = OFFICIAL_SKILLS["meeting_minutes"]
-    wrapper = f"---\nname: meeting-minutes\ndescription: {description}\n---\n\n{instructions}\n".encode()
+def pinned_package(kind="meeting_minutes"):
+    _, description, instructions = OFFICIAL_SKILLS[kind]
+    wrapper = f"---\nname: {kind.replace('_', '-')}\ndescription: {description}\n---\n\n{instructions}\n".encode()
     original = b"Original official reference bytes"
     hashes = {"office-docx/SKILL.md": sha256(original).hexdigest(), "dsh-image-sha256": "a" * 64}
-    version = SimpleNamespace(origin="dsh_official", adapter_kind="meeting_minutes", resource_hashes=hashes)
+    version = SimpleNamespace(origin="dsh_official", adapter_kind=kind, resource_hashes=hashes)
     manifest = {"skill_files": [{"path": "office-docx/SKILL.md", "data": base64.b64encode(original).decode()}]}
     return version, (("SKILL.md", wrapper), ("references/dsh/office-docx/SKILL.md", original)), manifest
+
+
+@pytest.mark.parametrize("kind", tuple(OFFICIAL_SKILLS))
+def test_registered_public_wrapper_requires_its_exact_content(kind):
+    version, package, manifest = pinned_package(kind)
+    host.require_public_office_package(version, package, manifest)
+    with pytest.raises(OfficeSkillError, match="OFFICE_PACKAGE_EGRESS_UNAVAILABLE"):
+        host.require_public_office_package(version, (("SKILL.md", package[0][1] + b"changed"), *package[1:]), manifest)
+
+
+@pytest.mark.parametrize("kind", ["meeting_minutes", "source_report"])
+def test_task_label_cannot_become_an_unverified_document_heading(kind):
+    invocation = request(kind=kind).invocation.model_copy(update={"title": "任意任务名：收入增长100%"})
+    material = host.authoring_material(invocation)
+    assert material["task_label"] == invocation.title
+    assert material["document_heading"] in material["allowed_headings"]
+    assert material["document_heading"] != invocation.title
+    assert "title" not in material
 
 
 def test_container_enforces_resource_network_and_filesystem_boundaries():
@@ -77,6 +95,19 @@ def test_authoring_files_preserve_unicode_source_bytes_and_old_image_capacity():
     assert text not in host.authoring_prompt(invocation, materialized=True)
 
 
+def test_authoring_material_keeps_current_instruction_alongside_file_sources():
+    from app.tests.test_office_skill_runtime import source
+
+    inputs = (source("原文件事实", source_id="file", kind="owned_attachment"),
+              source("只保留行动项，保留负责人。", source_id="instruction"))
+    invocation = request(sources=inputs).invocation
+    files = host.authoring_input_files(invocation, (), {"max_task_file_bytes": 8 * 1024 * 1024})
+    material = json.loads(b"".join(data for _, data in files))
+    assert material["task_instruction_source_id"] == inputs[1].source_id
+    assert material["sources"][1]["text"] == inputs[1].text
+    assert material["sources"][0]["text"] == inputs[0].text
+
+
 @pytest.mark.parametrize("budget", [True, 1, 8 * 1024 * 1024 + 1])
 def test_untrusted_runtime_cannot_raise_materialization_budget(budget):
     invocation = compile_office_request(request(), now=datetime.now(UTC)).invocation
@@ -88,15 +119,19 @@ def test_untrusted_runtime_cannot_raise_materialization_budget(budget):
 @pytest.mark.parametrize("revoke_during_start", [False, True])
 @pytest.mark.parametrize("runtime_seconds", [None, 240])
 @pytest.mark.parametrize("worker_timeout,cancel_at", [
-    (False, None), (True, None), (False, "read"), (False, "dispatch"), (False, "response"),
+    (False, None), (True, None), (False, "read"), (False, "dispatch"), (False, "response"), (False, "provider_timeout"), (False, "recording"),
 ])
 async def test_each_model_turn_re_resolves_authority_and_only_actual_bytes_are_staged(
-    tmp_path, monkeypatch, revoke_during_start, runtime_seconds, worker_timeout, cancel_at,
+    tmp_path, monkeypatch, revoke_during_start, runtime_seconds, worker_timeout, cancel_at, preparation_budget=False, preparation_calls=14,
 ):
     version, package, manifest = pinned_package()
     if runtime_seconds is not None:
         manifest["max_task_seconds"] = runtime_seconds
-    packet = compile_office_request(request(), now=datetime.now(UTC))
+    req = request()
+    if preparation_budget:
+        req = req.model_copy(update={"invocation": req.invocation.model_copy(update={"parameters": {
+            **req.invocation.parameters, "preparation_model_calls": str(preparation_calls), "preparation_elapsed_ms": "200000"}})})
+    packet = compile_office_request(req, now=datetime.now(UTC))
     document = Document()
     document.add_paragraph(packet.invocation.sources[0].text)
     buffer = BytesIO()
@@ -111,6 +146,12 @@ async def test_each_model_turn_re_resolves_authority_and_only_actual_bytes_are_s
     messages, accesses, resolutions, verifying, removals = [], [], [], [], []
     revoked = []
     cancellation, model_calls = ExecutionCancellation(), []
+    if cancel_at == "recording":
+        from app.domain.observability.sink import DiagnosticPersistenceError, observation_scope
+        from app.infrastructure.observability.jsonl_sink import JsonlSink
+        from app.tests.test_required_conversation_recording import observer
+
+        log = observer(JsonlSink(tmp_path / "diagnostics", durable=True))
 
     def require_access():
         accesses.append("current")
@@ -155,6 +196,11 @@ async def test_each_model_turn_re_resolves_authority_and_only_actual_bytes_are_s
 
     def complete_turn(*args, **kwargs):
         model_calls.append(True)
+        if cancel_at == "recording":
+            # Another request task detected persistence loss while this call was in flight.
+            log._persistence_failed = True
+        if cancel_at == "provider_timeout":
+            raise host.LLMGenerationError("MODEL_PROVIDER_TIMEOUT")
         if cancel_at == "response":
             cancellation.cancel("OWNER_CANCELLED")
         return {"choices": []}
@@ -190,6 +236,21 @@ async def test_each_model_turn_re_resolves_authority_and_only_actual_bytes_are_s
         assert cancellation.reason_code == "TOOL_TIMEOUT" and verifying == []
         assert removals == [packet.binding.run_id]
         return
+    if cancel_at == "provider_timeout":
+        with pytest.raises(OfficeSkillError, match="OFFICE_MODEL_PROVIDER_TIMEOUT"):
+            await executor.execute(packet.invocation, binding=packet.binding, cancellation=cancellation)
+        executor.require_stopped()
+        assert len(model_calls) == 1 and verifying == []
+        assert removals == [packet.binding.run_id]
+        return
+    if cancel_at == "recording":
+        with observation_scope(log, "request-1", "test"):
+            with pytest.raises(DiagnosticPersistenceError):
+                await executor.execute(packet.invocation, binding=packet.binding, cancellation=cancellation)
+        executor.require_stopped()
+        assert len(model_calls) == 1 and len(messages) == 1 and verifying == []
+        assert removals == [packet.binding.run_id]
+        return
     if cancel_at:
         with pytest.raises(OfficeSkillError, match="OFFICE_EXECUTION_CANCELLED"):
             await executor.execute(packet.invocation, binding=packet.binding, cancellation=cancellation)
@@ -198,11 +259,17 @@ async def test_each_model_turn_re_resolves_authority_and_only_actual_bytes_are_s
         assert len(messages) == 1 and verifying == []
         assert removals == [packet.binding.run_id]
         return
+    if preparation_budget and preparation_calls == 15:
+        with pytest.raises(OfficeSkillError, match="OFFICE_MODEL_CALL_BUDGET_EXCEEDED"):
+            await executor.execute(packet.invocation, binding=packet.binding, cancellation=cancellation)
+        executor.require_stopped()
+        assert len(model_calls) == 1 and verifying == [] and removals == [packet.binding.run_id]
+        return
     candidate = await executor.execute(packet.invocation, binding=packet.binding,
                                        cancellation=ExecutionCancellation())
     executor.require_stopped()
     assert len(resolutions) == 3 and len(accesses) >= 6
-    assert messages[0]["timeout_seconds"] == (runtime_seconds or 120) - 5
+    assert messages[0]["timeout_seconds"] == (40 if preparation_budget else runtime_seconds or 120) - 5
     material = b"".join(base64.b64decode(item["data"]) for item in messages[0]["skill_files"]
                         if item["path"].startswith("inputs/task-"))
     assert json.loads(material) == host.authoring_material(packet.invocation)
@@ -211,6 +278,75 @@ async def test_each_model_turn_re_resolves_authority_and_only_actual_bytes_are_s
     assert [item.get("id") for item in messages[1:]] == ["first", "second"]
     assert candidate.artifacts[0].extracted_text == packet.invocation.sources[0].text
     assert verifying == [True] and removals == [packet.binding.run_id]
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize("write_phase", ["task", "model_response"])
+@pytest.mark.parametrize("pipe_error", [ConnectionResetError, BrokenPipeError])
+@pytest.mark.parametrize("exit_code,cancelled", [(124, False), (1, False), (None, False), (124, True)])
+async def test_pipe_failure_requires_confirmed_timeout_exit(
+    monkeypatch, write_phase, pipe_error, exit_code, cancelled,
+):
+    version, package, manifest = pinned_package()
+    packet = compile_office_request(request(), now=datetime.now(UTC))
+    cancellation = ExecutionCancellation()
+    writes, removals = [], []
+    error = pipe_error("worker pipe closed")
+
+    class Input:
+        def write(self, value):
+            writes.append(value)
+
+        async def drain(self):
+            if len(writes) == (1 if write_phase == "task" else 2):
+                if cancelled:
+                    cancellation.cancel("OWNER_CANCELLED")
+                raise error
+
+    class Output:
+        async def readline(self):
+            return json.dumps({"type": "model_request", "id": "one", "request": model_request()}).encode()
+
+    class Process:
+        stdin, stdout, returncode = Input(), Output(), None
+
+        def kill(self):
+            self.returncode = -1
+
+        async def wait(self):
+            if self.returncode is None:
+                if exit_code is None:
+                    await host.asyncio.sleep(10)
+                else:
+                    self.returncode = exit_code
+            return self.returncode
+
+    process = Process()
+
+    async def start_process(*args, **kwargs):
+        return process
+
+    monkeypatch.setattr(host, "start_office_process", start_process)
+    monkeypatch.setattr(host, "remove_office_container", lambda run_id: removals.append(run_id))
+    model = SimpleNamespace(office_binding_metadata=lambda: {"model": "configured-model",
+        "context_tokens": 16000, "max_output_tokens": 4096}, complete_tool_turn=lambda *a, **k: {})
+    executor = host.DshOfficeExecutor(
+        runtime=SimpleNamespace(resolved_resources=lambda _: version.resource_hashes, manifest=lambda _: manifest),
+        version=version, package_files=package, artifacts=None, model_factory=lambda _: model,
+        require_access=lambda: None,
+    )
+    if cancelled or exit_code == 124:
+        expected = "OFFICE_EXECUTION_CANCELLED" if cancelled else "OFFICE_EXECUTION_TIMED_OUT"
+        with pytest.raises(OfficeSkillError, match=expected):
+            await executor.execute(packet.invocation, binding=packet.binding, cancellation=cancellation)
+        assert cancellation.reason_code == ("OWNER_CANCELLED" if cancelled else "TOOL_TIMEOUT")
+    else:
+        with pytest.raises(pipe_error) as caught:
+            await executor.execute(packet.invocation, binding=packet.binding, cancellation=cancellation)
+        assert caught.value is error
+        assert not cancellation.is_cancelled
+    executor.require_stopped()
+    assert removals == [packet.binding.run_id]
 
 
 def test_unconfirmed_cleanup_never_passes_the_primary_stop_gate():
@@ -338,3 +474,10 @@ async def test_office_cleanup_failure_does_not_skip_other_app_shutdown(monkeypat
         await asyncio.sleep(0)
         assert container.office_skill_recovery_error and not bridge.enabled()
     assert events == ["derivatives", "shutdown", "derivatives", "report-stop", "report-joined"]
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize("preparation_calls", [14, 15])
+async def test_preparation_time_and_calls_reduce_the_same_worker_budget(tmp_path, monkeypatch, preparation_calls):
+    await test_each_model_turn_re_resolves_authority_and_only_actual_bytes_are_staged(
+        tmp_path, monkeypatch, False, 240, False, None, preparation_budget=True, preparation_calls=preparation_calls)

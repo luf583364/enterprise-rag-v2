@@ -15,6 +15,10 @@ from app.infrastructure.storage.file_store import FileStore
 
 MEDIA_TYPES = OFFICE_MEDIA_TYPES
 MAX_OFFICE_BYTES = 50 * 1024 * 1024
+_FORMULA_FUNCTIONS = frozenset({
+    "SUM", "AVERAGE", "MIN", "MAX", "COUNT", "COUNTA", "ABS", "ROUND",
+    "ROUNDUP", "ROUNDDOWN", "IF", "AND", "OR", "NOT",
+})
 _TEXT_TAGS = {"{http://schemas.openxmlformats.org/wordprocessingml/2006/main}t",
               "{http://schemas.openxmlformats.org/drawingml/2006/main}t"}
 
@@ -25,13 +29,48 @@ class OfficeArtifactRejected(ValueError):
         super().__init__(code)
 
 
-def _xml(data: bytes) -> ET.Element:
-    if b"<!DOCTYPE" in data.upper() or b"<!ENTITY" in data.upper():
+class _OfficeXMLBuilder(ET.TreeBuilder):
+    def doctype(self, name, pubid, system):
+        # Parser callbacks enforce the boundary for every supported XML encoding.
         raise OfficeArtifactRejected("office_xml_entities_rejected")
+
+
+def _xml(data: bytes) -> ET.Element:
     try:
-        return ET.fromstring(data)
+        return ET.fromstring(data, parser=ET.XMLParser(target=_OfficeXMLBuilder()))
     except ET.ParseError:
         raise OfficeArtifactRejected("office_xml_invalid") from None
+
+
+def _check_slide_text_bounds(parts, slides):
+    ns = {"p": "http://schemas.openxmlformats.org/presentationml/2006/main",
+          "a": "http://schemas.openxmlformats.org/drawingml/2006/main"}
+    size = parts["ppt/presentation.xml"].find("p:sldSz", ns)
+    if size is None:
+        raise OfficeArtifactRejected("office_pptx_geometry_unverifiable")
+    try:
+        width, height = int(size.attrib["cx"]), int(size.attrib["cy"])
+        if min(width, height) <= 0:
+            raise ValueError()
+        for name in slides:
+            # shortcut: explicit direct text boxes only; grouped/inherited layouts still need visual acceptance.
+            for shape in parts[name].findall("p:cSld/p:spTree/p:sp", ns):
+                if not any((node.text or "").strip() for node in shape.findall(".//a:t", ns)):
+                    continue
+                transform = shape.find("p:spPr/a:xfrm", ns)
+                if transform is None:
+                    continue
+                offset, extent = transform.find("a:off", ns), transform.find("a:ext", ns)
+                if offset is None or extent is None:
+                    raise ValueError()
+                x, y, w, h = (int(node.attrib[key]) for node, key in
+                    ((offset, "x"), (offset, "y"), (extent, "cx"), (extent, "cy")))
+                if min(x, y) < 0 or min(w, h) <= 0 or x + w > width + 12700 or y + h > height + 12700:
+                    raise OfficeArtifactRejected("office_pptx_text_outside_slide")
+    except (KeyError, TypeError, ValueError) as exc:
+        if isinstance(exc, OfficeArtifactRejected):
+            raise
+        raise OfficeArtifactRejected("office_pptx_geometry_unverifiable") from None
 
 
 def inspect_office_bytes(data: bytes, output_format: OfficeFormat) -> str:
@@ -64,6 +103,16 @@ def inspect_office_bytes(data: bytes, output_format: OfficeFormat) -> str:
                         raise OfficeArtifactRejected("office_external_reference_rejected")
                     if any(node.tag.endswith("}instrText") for node in root.iter()):
                         raise OfficeArtifactRejected("office_field_code_rejected")
+                    for node in root.iter():
+                        if node.tag == "{http://schemas.openxmlformats.org/spreadsheetml/2006/main}f":
+                            formula = node.text or ""
+                            functions = set(re.findall(r"([A-Za-z_.]+)\s*\(", formula.upper()))
+                            if (
+                                not functions <= _FORMULA_FUNCTIONS
+                                or not re.fullmatch(r"[A-Za-z0-9$():,+*/^%<>=. \-]+", formula)
+                                or any(token in formula for token in ("[", "]", "!", "|", "\\", '"'))
+                            ):
+                                raise OfficeArtifactRejected("office_formula_not_allowed")
                     parts[item.filename] = root
             if "[Content_Types].xml" not in parts:
                 raise OfficeArtifactRejected("office_package_invalid")
@@ -83,6 +132,7 @@ def inspect_office_bytes(data: bytes, output_format: OfficeFormat) -> str:
                                 key=lambda name: int(re.search(r"slide(\d+)", name).group(1)))
                 if not slides or len(slides) > 100:
                     raise OfficeArtifactRejected("office_slide_budget_exceeded")
+                _check_slide_text_bounds(parts, slides)
                 # All text parts, including notes/charts, participate in content verification.
                 extra = [name for name in sorted(parts) if name.startswith(("ppt/notesSlides/", "ppt/charts/"))]
                 text = "\n".join(node.text or "" for name in [*slides, *extra] for node in parts[name].iter()

@@ -1,0 +1,1203 @@
+{
+  "status": "table_complete",
+  "requests": [
+    {
+      "path": "/api/auth/login",
+      "status": 200
+    },
+    {
+      "path": "/api/auth/me/access-context",
+      "status": 200
+    },
+    {
+      "path": "/api/report-notifications",
+      "status": 200
+    },
+    {
+      "path": "/api/sessions",
+      "status": 200
+    },
+    {
+      "path": "/api/sessions",
+      "status": 201
+    },
+    {
+      "path": "/api/auth/me",
+      "status": 200
+    },
+    {
+      "path": "/api/sessions",
+      "status": 200
+    },
+    {
+      "path": "/api/auth/me/access-context",
+      "status": 200
+    },
+    {
+      "path": "/api/sessions/session-79471658-2a4d-4fef-a519-fc27a6a345cb/messages",
+      "status": 200
+    },
+    {
+      "path": "/api/chat/attachments/capability",
+      "status": 409
+    },
+    {
+      "path": "/api/report-notifications",
+      "status": 200
+    },
+    {
+      "path": "/api/chat/attachments",
+      "status": 200
+    },
+    {
+      "path": "/api/sessions/session-79471658-2a4d-4fef-a519-fc27a6a345cb/pending-task",
+      "status": 200
+    },
+    {
+      "path": "/api/reports/tasks",
+      "status": 200
+    },
+    {
+      "path": "/api/model-access/v1/availability",
+      "status": 200
+    },
+    {
+      "path": "/api/sessions/session-79471658-2a4d-4fef-a519-fc27a6a345cb/pending-task",
+      "status": 200
+    },
+    {
+      "path": "/api/reports/tasks",
+      "status": 200
+    },
+    {
+      "path": "/api/sessions/session-79471658-2a4d-4fef-a519-fc27a6a345cb/network-binding",
+      "status": 200
+    },
+    {
+      "path": "/api/chat/attachments/capability",
+      "status": 200
+    },
+    {
+      "path": "/api/model-access/v1/availability",
+      "status": 200
+    },
+    {
+      "path": "/api/model-access/v1/chat-logo-assets/dece08699c594a07a5a9fcf9cc0465ee",
+      "status": 200
+    },
+    {
+      "path": "/api/chat/attachments/capability",
+      "status": 200
+    },
+    {
+      "path": "/api/chat/attachments/capability",
+      "status": 200
+    },
+    {
+      "path": "/api/chat/attachments/originals",
+      "status": 201
+    },
+    {
+      "path": "/api/chat/attachments/originals",
+      "status": 201
+    },
+    {
+      "path": "/api/chat/attachments/originals/att_0609d35ecc234469b918dcb7c1d0de65/jobs",
+      "status": 202
+    },
+    {
+      "path": "/api/chat/attachments/jobs/attjob_daa5d4407a45473fb1b3113fc2be1d48",
+      "status": 200
+    },
+    {
+      "path": "/api/chat/attachments/originals/att_04deb7b8a57d4cc09d44d8df27224e9c/jobs",
+      "status": 202
+    },
+    {
+      "path": "/api/chat/attachments/jobs/attjob_daa5d4407a45473fb1b3113fc2be1d48",
+      "status": 200
+    },
+    {
+      "path": "/api/chat/attachments/jobs/attjob_9fc7d29f4313461a8338da5f49d58193",
+      "status": 200
+    },
+    {
+      "path": "/api/chat/attachments",
+      "status": 200
+    },
+    {
+      "path": "/api/sessions",
+      "status": 200
+    },
+    {
+      "path": "/api/chat/attachments",
+      "status": 200
+    },
+    {
+      "path": "/api/model-access/v1/availability",
+      "status": 200
+    },
+    {
+      "path": "/api/chat/skills",
+      "status": 200
+    },
+    {
+      "path": "/api/chat/managed-skills",
+      "status": 200
+    },
+    {
+      "path": "/api/sessions/session-79471658-2a4d-4fef-a519-fc27a6a345cb/memory-capability",
+      "status": 200
+    },
+    {
+      "path": "/api/chat",
+      "status": 200
+    },
+    {
+      "path": "/api/chat/managed-skills/runs/6f062cf4-42bb-4682-9af2-5c229f89e76c",
+      "status": 200
+    },
+    {
+      "path": "/api/sessions/session-79471658-2a4d-4fef-a519-fc27a6a345cb/pending-task",
+      "status": 200
+    },
+    {
+      "path": "/api/chat/managed-skills/runs/6f062cf4-42bb-4682-9af2-5c229f89e76c",
+      "status": 200
+    },
+    {
+      "path": "/api/chat/managed-skills/runs/6f062cf4-42bb-4682-9af2-5c229f89e76c",
+      "status": 200
+    },
+    {
+      "path": "/api/chat/managed-skills/runs/6f062cf4-42bb-4682-9af2-5c229f89e76c",
+      "status": 200
+    },
+    {
+      "path": "/api/sessions/session-79471658-2a4d-4fef-a519-fc27a6a345cb/title-suggestion",
+      "status": 200
+    },
+    {
+      "path": "/api/sessions/session-79471658-2a4d-4fef-a519-fc27a6a345cb",
+      "status": 200
+    },
+    {
+      "path": "/api/chat/managed-skills/runs/6f062cf4-42bb-4682-9af2-5c229f89e76c",
+      "status": 200
+    },
+    {
+      "path": "/api/chat/managed-skills/runs/6f062cf4-42bb-4682-9af2-5c229f89e76c",
+      "status": 200
+    },
+    {
+      "path": "/api/chat/managed-skills/runs/6f062cf4-42bb-4682-9af2-5c229f89e76c",
+      "status": 200
+    },
+    {
+      "path": "/api/chat/managed-skills/runs/6f062cf4-42bb-4682-9af2-5c229f89e76c",
+      "status": 200
+    },
+    {
+      "path": "/api/chat/managed-skills/runs/6f062cf4-42bb-4682-9af2-5c229f89e76c",
+      "status": 200
+    },
+    {
+      "path": "/api/chat/managed-skills/runs/6f062cf4-42bb-4682-9af2-5c229f89e76c",
+      "status": 200
+    },
+    {
+      "path": "/api/chat/managed-skills/runs/6f062cf4-42bb-4682-9af2-5c229f89e76c",
+      "status": 200
+    },
+    {
+      "path": "/api/chat/managed-skills/runs/6f062cf4-42bb-4682-9af2-5c229f89e76c",
+      "status": 200
+    },
+    {
+      "path": "/api/chat/managed-skills/runs/6f062cf4-42bb-4682-9af2-5c229f89e76c",
+      "status": 200
+    },
+    {
+      "path": "/api/chat/managed-skills/runs/6f062cf4-42bb-4682-9af2-5c229f89e76c",
+      "status": 200
+    },
+    {
+      "path": "/api/chat/managed-skills/runs/6f062cf4-42bb-4682-9af2-5c229f89e76c",
+      "status": 200
+    },
+    {
+      "path": "/api/chat/managed-skills/runs/6f062cf4-42bb-4682-9af2-5c229f89e76c",
+      "status": 200
+    },
+    {
+      "path": "/api/chat/managed-skills/runs/6f062cf4-42bb-4682-9af2-5c229f89e76c",
+      "status": 200
+    },
+    {
+      "path": "/api/chat/managed-skills/runs/6f062cf4-42bb-4682-9af2-5c229f89e76c",
+      "status": 200
+    },
+    {
+      "path": "/api/chat/managed-skills/runs/6f062cf4-42bb-4682-9af2-5c229f89e76c",
+      "status": 200
+    },
+    {
+      "path": "/api/chat/managed-skills/runs/6f062cf4-42bb-4682-9af2-5c229f89e76c",
+      "status": 200
+    },
+    {
+      "path": "/api/chat/managed-skills/runs/6f062cf4-42bb-4682-9af2-5c229f89e76c",
+      "status": 200
+    },
+    {
+      "path": "/api/chat/managed-skills/runs/6f062cf4-42bb-4682-9af2-5c229f89e76c",
+      "status": 200
+    },
+    {
+      "path": "/api/chat/managed-skills/runs/6f062cf4-42bb-4682-9af2-5c229f89e76c",
+      "status": 200
+    },
+    {
+      "path": "/api/chat/managed-skills/runs/6f062cf4-42bb-4682-9af2-5c229f89e76c",
+      "status": 200
+    },
+    {
+      "path": "/api/chat/managed-skills/runs/6f062cf4-42bb-4682-9af2-5c229f89e76c",
+      "status": 200
+    },
+    {
+      "path": "/api/chat/managed-skills/runs/6f062cf4-42bb-4682-9af2-5c229f89e76c",
+      "status": 200
+    },
+    {
+      "path": "/api/chat/managed-skills/runs/6f062cf4-42bb-4682-9af2-5c229f89e76c",
+      "status": 200
+    },
+    {
+      "path": "/api/chat/managed-skills/runs/6f062cf4-42bb-4682-9af2-5c229f89e76c",
+      "status": 200
+    },
+    {
+      "path": "/api/chat/managed-skills/runs/6f062cf4-42bb-4682-9af2-5c229f89e76c",
+      "status": 200
+    },
+    {
+      "path": "/api/chat/managed-skills/runs/6f062cf4-42bb-4682-9af2-5c229f89e76c",
+      "status": 200
+    },
+    {
+      "path": "/api/chat/managed-skills/runs/6f062cf4-42bb-4682-9af2-5c229f89e76c",
+      "status": 200
+    },
+    {
+      "path": "/api/chat/managed-skills/runs/6f062cf4-42bb-4682-9af2-5c229f89e76c",
+      "status": 200
+    },
+    {
+      "path": "/api/chat/managed-skills/runs/6f062cf4-42bb-4682-9af2-5c229f89e76c",
+      "status": 200
+    },
+    {
+      "path": "/api/chat/managed-skills/runs/6f062cf4-42bb-4682-9af2-5c229f89e76c",
+      "status": 200
+    },
+    {
+      "path": "/api/chat/managed-skills/runs/6f062cf4-42bb-4682-9af2-5c229f89e76c",
+      "status": 200
+    },
+    {
+      "path": "/api/chat/managed-skills/runs/6f062cf4-42bb-4682-9af2-5c229f89e76c",
+      "status": 200
+    },
+    {
+      "path": "/api/chat/managed-skills/runs/6f062cf4-42bb-4682-9af2-5c229f89e76c",
+      "status": 200
+    },
+    {
+      "path": "/api/chat/managed-skills/runs/6f062cf4-42bb-4682-9af2-5c229f89e76c",
+      "status": 200
+    },
+    {
+      "path": "/api/chat/managed-skills/runs/6f062cf4-42bb-4682-9af2-5c229f89e76c",
+      "status": 200
+    },
+    {
+      "path": "/api/chat/managed-skills/runs/6f062cf4-42bb-4682-9af2-5c229f89e76c",
+      "status": 200
+    },
+    {
+      "path": "/api/chat/managed-skills/runs/6f062cf4-42bb-4682-9af2-5c229f89e76c",
+      "status": 200
+    },
+    {
+      "path": "/api/chat/managed-skills/runs/6f062cf4-42bb-4682-9af2-5c229f89e76c",
+      "status": 200
+    },
+    {
+      "path": "/api/chat/managed-skills/runs/6f062cf4-42bb-4682-9af2-5c229f89e76c",
+      "status": 200
+    },
+    {
+      "path": "/api/chat/managed-skills/runs/6f062cf4-42bb-4682-9af2-5c229f89e76c",
+      "status": 200
+    },
+    {
+      "path": "/api/chat/managed-skills/runs/6f062cf4-42bb-4682-9af2-5c229f89e76c",
+      "status": 200
+    },
+    {
+      "path": "/api/chat/managed-skills/runs/6f062cf4-42bb-4682-9af2-5c229f89e76c",
+      "status": 200
+    },
+    {
+      "path": "/api/chat/managed-skills/runs/6f062cf4-42bb-4682-9af2-5c229f89e76c",
+      "status": 200
+    },
+    {
+      "path": "/api/chat/managed-skills/runs/6f062cf4-42bb-4682-9af2-5c229f89e76c",
+      "status": 200
+    },
+    {
+      "path": "/api/chat/managed-skills/runs/6f062cf4-42bb-4682-9af2-5c229f89e76c",
+      "status": 200
+    },
+    {
+      "path": "/api/chat/managed-skills/runs/6f062cf4-42bb-4682-9af2-5c229f89e76c",
+      "status": 200
+    },
+    {
+      "path": "/api/chat/managed-skills/runs/6f062cf4-42bb-4682-9af2-5c229f89e76c",
+      "status": 200
+    },
+    {
+      "path": "/api/chat/managed-skills/runs/6f062cf4-42bb-4682-9af2-5c229f89e76c",
+      "status": 200
+    },
+    {
+      "path": "/api/chat/managed-skills/runs/6f062cf4-42bb-4682-9af2-5c229f89e76c",
+      "status": 200
+    },
+    {
+      "path": "/api/chat/managed-skills/runs/6f062cf4-42bb-4682-9af2-5c229f89e76c",
+      "status": 200
+    },
+    {
+      "path": "/api/chat/managed-skills/runs/6f062cf4-42bb-4682-9af2-5c229f89e76c",
+      "status": 200
+    },
+    {
+      "path": "/api/chat/managed-skills/runs/6f062cf4-42bb-4682-9af2-5c229f89e76c",
+      "status": 200
+    },
+    {
+      "path": "/api/chat/managed-skills/runs/6f062cf4-42bb-4682-9af2-5c229f89e76c",
+      "status": 200
+    },
+    {
+      "path": "/api/chat/managed-skills/runs/6f062cf4-42bb-4682-9af2-5c229f89e76c",
+      "status": 200
+    },
+    {
+      "path": "/api/chat/managed-skills/runs/6f062cf4-42bb-4682-9af2-5c229f89e76c",
+      "status": 200
+    },
+    {
+      "path": "/api/chat/managed-skills/runs/6f062cf4-42bb-4682-9af2-5c229f89e76c",
+      "status": 200
+    },
+    {
+      "path": "/api/chat/managed-skills/runs/6f062cf4-42bb-4682-9af2-5c229f89e76c",
+      "status": 200
+    },
+    {
+      "path": "/api/chat/managed-skills/runs/6f062cf4-42bb-4682-9af2-5c229f89e76c",
+      "status": 200
+    },
+    {
+      "path": "/api/chat/managed-skills/runs/6f062cf4-42bb-4682-9af2-5c229f89e76c",
+      "status": 200
+    },
+    {
+      "path": "/api/chat/managed-skills/runs/6f062cf4-42bb-4682-9af2-5c229f89e76c",
+      "status": 200
+    },
+    {
+      "path": "/api/chat/managed-skills/runs/6f062cf4-42bb-4682-9af2-5c229f89e76c",
+      "status": 200
+    },
+    {
+      "path": "/api/chat/managed-skills/runs/6f062cf4-42bb-4682-9af2-5c229f89e76c",
+      "status": 200
+    },
+    {
+      "path": "/api/chat/managed-skills/runs/6f062cf4-42bb-4682-9af2-5c229f89e76c",
+      "status": 200
+    },
+    {
+      "path": "/api/chat/managed-skills/runs/6f062cf4-42bb-4682-9af2-5c229f89e76c",
+      "status": 200
+    },
+    {
+      "path": "/api/chat/managed-skills/runs/6f062cf4-42bb-4682-9af2-5c229f89e76c",
+      "status": 200
+    },
+    {
+      "path": "/api/chat/managed-skills/runs/6f062cf4-42bb-4682-9af2-5c229f89e76c",
+      "status": 200
+    },
+    {
+      "path": "/api/chat/managed-skills/runs/6f062cf4-42bb-4682-9af2-5c229f89e76c",
+      "status": 200
+    },
+    {
+      "path": "/api/chat/managed-skills/runs/6f062cf4-42bb-4682-9af2-5c229f89e76c",
+      "status": 200
+    },
+    {
+      "path": "/api/chat/managed-skills/runs/6f062cf4-42bb-4682-9af2-5c229f89e76c",
+      "status": 200
+    },
+    {
+      "path": "/api/chat/managed-skills/runs/6f062cf4-42bb-4682-9af2-5c229f89e76c",
+      "status": 200
+    },
+    {
+      "path": "/api/chat/managed-skills/runs/6f062cf4-42bb-4682-9af2-5c229f89e76c",
+      "status": 200
+    },
+    {
+      "path": "/api/chat/managed-skills/runs/6f062cf4-42bb-4682-9af2-5c229f89e76c",
+      "status": 200
+    },
+    {
+      "path": "/api/chat/managed-skills/runs/6f062cf4-42bb-4682-9af2-5c229f89e76c",
+      "status": 200
+    },
+    {
+      "path": "/api/chat/managed-skills/runs/6f062cf4-42bb-4682-9af2-5c229f89e76c",
+      "status": 200
+    },
+    {
+      "path": "/api/chat/managed-skills/runs/6f062cf4-42bb-4682-9af2-5c229f89e76c",
+      "status": 200
+    },
+    {
+      "path": "/api/chat/managed-skills/runs/6f062cf4-42bb-4682-9af2-5c229f89e76c",
+      "status": 200
+    },
+    {
+      "path": "/api/sessions/session-79471658-2a4d-4fef-a519-fc27a6a345cb/messages",
+      "status": 200
+    },
+    {
+      "path": "/api/chat/managed-skills/runs/6f062cf4-42bb-4682-9af2-5c229f89e76c",
+      "status": 200
+    },
+    {
+      "path": "/api/chat/managed-skills/runs/6f062cf4-42bb-4682-9af2-5c229f89e76c/artifacts/office-8a2dde786ad0ca248f0a2943d4f6e5b3560e30bc70e9f4a373ccaad2de235c6c",
+      "status": 200
+    },
+    {
+      "path": "/api/chat/managed-skills/runs/6f062cf4-42bb-4682-9af2-5c229f89e76c/artifacts/office-8a2dde786ad0ca248f0a2943d4f6e5b3560e30bc70e9f4a373ccaad2de235c6c",
+      "status": 200
+    },
+    {
+      "path": "/api/sessions",
+      "status": 200
+    },
+    {
+      "path": "/api/auth/me",
+      "status": 200
+    },
+    {
+      "path": "/api/auth/me/access-context",
+      "status": 200
+    },
+    {
+      "path": "/api/sessions",
+      "status": 200
+    },
+    {
+      "path": "/api/report-notifications",
+      "status": 200
+    },
+    {
+      "path": "/api/sessions/session-79471658-2a4d-4fef-a519-fc27a6a345cb/messages",
+      "status": 200
+    },
+    {
+      "path": "/api/chat/attachments",
+      "status": 200
+    },
+    {
+      "path": "/api/chat/attachments/capability",
+      "status": 200
+    },
+    {
+      "path": "/api/sessions/session-79471658-2a4d-4fef-a519-fc27a6a345cb/pending-task",
+      "status": 200
+    },
+    {
+      "path": "/api/chat/managed-skills/runs/6f062cf4-42bb-4682-9af2-5c229f89e76c",
+      "status": 200
+    },
+    {
+      "path": "/api/reports/tasks",
+      "status": 200
+    },
+    {
+      "path": "/api/sessions/session-79471658-2a4d-4fef-a519-fc27a6a345cb/pending-task",
+      "status": 200
+    },
+    {
+      "path": "/api/model-access/v1/availability",
+      "status": 200
+    },
+    {
+      "path": "/api/reports/tasks",
+      "status": 200
+    },
+    {
+      "path": "/api/model-access/v1/chat-logo-assets/dece08699c594a07a5a9fcf9cc0465ee",
+      "status": 200
+    }
+  ],
+  "errors": [],
+  "checks": [
+    "Real employee password login and application navigation",
+    "Browser selected exact skill/version and workbook parameters, submitted production chat",
+    "Fresh employee upload and explicit composite keys/mappings; one genuine Agent task; selected XLSX/PNG downloaded; same run restored after refresh"
+  ],
+  "startedRequests": [
+    "/api/auth/login",
+    "/api/auth/me/access-context",
+    "/api/report-notifications",
+    "/api/sessions",
+    "/api/sessions",
+    "/api/chat/attachments/capability",
+    "/api/chat/attachments",
+    "/api/model-access/v1/availability",
+    "/api/sessions/session-79471658-2a4d-4fef-a519-fc27a6a345cb/messages",
+    "/api/sessions/session-79471658-2a4d-4fef-a519-fc27a6a345cb/pending-task",
+    "/api/reports/tasks",
+    "/api/sessions/session-79471658-2a4d-4fef-a519-fc27a6a345cb/pending-task",
+    "/api/auth/me",
+    "/api/auth/me/access-context",
+    "/api/sessions",
+    "/api/sessions/session-79471658-2a4d-4fef-a519-fc27a6a345cb/messages",
+    "/api/report-notifications",
+    "/api/chat/attachments/capability",
+    "/api/chat/attachments",
+    "/api/model-access/v1/availability",
+    "/api/sessions/session-79471658-2a4d-4fef-a519-fc27a6a345cb/pending-task",
+    "/api/sessions/session-79471658-2a4d-4fef-a519-fc27a6a345cb/pending-task",
+    "/api/reports/tasks",
+    "/api/sessions/session-79471658-2a4d-4fef-a519-fc27a6a345cb/network-binding",
+    "/api/reports/tasks",
+    "/api/chat/attachments/capability",
+    "/api/model-access/v1/chat-logo-assets/dece08699c594a07a5a9fcf9cc0465ee",
+    "/api/model-access/v1/availability",
+    "/api/chat/attachments/capability",
+    "/api/chat/attachments/capability",
+    "/api/chat/attachments/originals",
+    "/api/chat/attachments/originals",
+    "/api/chat/attachments/originals/att_0609d35ecc234469b918dcb7c1d0de65/jobs",
+    "/api/chat/attachments/originals/att_04deb7b8a57d4cc09d44d8df27224e9c/jobs",
+    "/api/chat/attachments/jobs/attjob_daa5d4407a45473fb1b3113fc2be1d48",
+    "/api/chat/attachments/jobs/attjob_daa5d4407a45473fb1b3113fc2be1d48",
+    "/api/chat/attachments/jobs/attjob_9fc7d29f4313461a8338da5f49d58193",
+    "/api/chat/attachments",
+    "/api/sessions",
+    "/api/chat/attachments",
+    "/api/model-access/v1/availability",
+    "/api/chat/skills",
+    "/api/chat/managed-skills",
+    "/api/sessions/session-79471658-2a4d-4fef-a519-fc27a6a345cb/memory-capability",
+    "/api/chat",
+    "/api/chat/managed-skills/runs/6f062cf4-42bb-4682-9af2-5c229f89e76c",
+    "/api/sessions/session-79471658-2a4d-4fef-a519-fc27a6a345cb/pending-task",
+    "/api/sessions/session-79471658-2a4d-4fef-a519-fc27a6a345cb/title-suggestion",
+    "/api/chat/managed-skills/runs/6f062cf4-42bb-4682-9af2-5c229f89e76c",
+    "/api/chat/managed-skills/runs/6f062cf4-42bb-4682-9af2-5c229f89e76c",
+    "/api/chat/managed-skills/runs/6f062cf4-42bb-4682-9af2-5c229f89e76c",
+    "/api/sessions/session-79471658-2a4d-4fef-a519-fc27a6a345cb",
+    "/api/chat/managed-skills/runs/6f062cf4-42bb-4682-9af2-5c229f89e76c",
+    "/api/chat/managed-skills/runs/6f062cf4-42bb-4682-9af2-5c229f89e76c",
+    "/api/chat/managed-skills/runs/6f062cf4-42bb-4682-9af2-5c229f89e76c",
+    "/api/chat/managed-skills/runs/6f062cf4-42bb-4682-9af2-5c229f89e76c",
+    "/api/chat/managed-skills/runs/6f062cf4-42bb-4682-9af2-5c229f89e76c",
+    "/api/chat/managed-skills/runs/6f062cf4-42bb-4682-9af2-5c229f89e76c",
+    "/api/chat/managed-skills/runs/6f062cf4-42bb-4682-9af2-5c229f89e76c",
+    "/api/chat/managed-skills/runs/6f062cf4-42bb-4682-9af2-5c229f89e76c",
+    "/api/chat/managed-skills/runs/6f062cf4-42bb-4682-9af2-5c229f89e76c",
+    "/api/chat/managed-skills/runs/6f062cf4-42bb-4682-9af2-5c229f89e76c",
+    "/api/chat/managed-skills/runs/6f062cf4-42bb-4682-9af2-5c229f89e76c",
+    "/api/chat/managed-skills/runs/6f062cf4-42bb-4682-9af2-5c229f89e76c",
+    "/api/chat/managed-skills/runs/6f062cf4-42bb-4682-9af2-5c229f89e76c",
+    "/api/chat/managed-skills/runs/6f062cf4-42bb-4682-9af2-5c229f89e76c",
+    "/api/chat/managed-skills/runs/6f062cf4-42bb-4682-9af2-5c229f89e76c",
+    "/api/chat/managed-skills/runs/6f062cf4-42bb-4682-9af2-5c229f89e76c",
+    "/api/chat/managed-skills/runs/6f062cf4-42bb-4682-9af2-5c229f89e76c",
+    "/api/chat/managed-skills/runs/6f062cf4-42bb-4682-9af2-5c229f89e76c",
+    "/api/chat/managed-skills/runs/6f062cf4-42bb-4682-9af2-5c229f89e76c",
+    "/api/chat/managed-skills/runs/6f062cf4-42bb-4682-9af2-5c229f89e76c",
+    "/api/chat/managed-skills/runs/6f062cf4-42bb-4682-9af2-5c229f89e76c",
+    "/api/chat/managed-skills/runs/6f062cf4-42bb-4682-9af2-5c229f89e76c",
+    "/api/chat/managed-skills/runs/6f062cf4-42bb-4682-9af2-5c229f89e76c",
+    "/api/chat/managed-skills/runs/6f062cf4-42bb-4682-9af2-5c229f89e76c",
+    "/api/chat/managed-skills/runs/6f062cf4-42bb-4682-9af2-5c229f89e76c",
+    "/api/chat/managed-skills/runs/6f062cf4-42bb-4682-9af2-5c229f89e76c",
+    "/api/chat/managed-skills/runs/6f062cf4-42bb-4682-9af2-5c229f89e76c",
+    "/api/chat/managed-skills/runs/6f062cf4-42bb-4682-9af2-5c229f89e76c",
+    "/api/chat/managed-skills/runs/6f062cf4-42bb-4682-9af2-5c229f89e76c",
+    "/api/chat/managed-skills/runs/6f062cf4-42bb-4682-9af2-5c229f89e76c",
+    "/api/chat/managed-skills/runs/6f062cf4-42bb-4682-9af2-5c229f89e76c",
+    "/api/chat/managed-skills/runs/6f062cf4-42bb-4682-9af2-5c229f89e76c",
+    "/api/chat/managed-skills/runs/6f062cf4-42bb-4682-9af2-5c229f89e76c",
+    "/api/chat/managed-skills/runs/6f062cf4-42bb-4682-9af2-5c229f89e76c",
+    "/api/chat/managed-skills/runs/6f062cf4-42bb-4682-9af2-5c229f89e76c",
+    "/api/chat/managed-skills/runs/6f062cf4-42bb-4682-9af2-5c229f89e76c",
+    "/api/chat/managed-skills/runs/6f062cf4-42bb-4682-9af2-5c229f89e76c",
+    "/api/chat/managed-skills/runs/6f062cf4-42bb-4682-9af2-5c229f89e76c",
+    "/api/chat/managed-skills/runs/6f062cf4-42bb-4682-9af2-5c229f89e76c",
+    "/api/chat/managed-skills/runs/6f062cf4-42bb-4682-9af2-5c229f89e76c",
+    "/api/chat/managed-skills/runs/6f062cf4-42bb-4682-9af2-5c229f89e76c",
+    "/api/chat/managed-skills/runs/6f062cf4-42bb-4682-9af2-5c229f89e76c",
+    "/api/chat/managed-skills/runs/6f062cf4-42bb-4682-9af2-5c229f89e76c",
+    "/api/chat/managed-skills/runs/6f062cf4-42bb-4682-9af2-5c229f89e76c",
+    "/api/chat/managed-skills/runs/6f062cf4-42bb-4682-9af2-5c229f89e76c",
+    "/api/chat/managed-skills/runs/6f062cf4-42bb-4682-9af2-5c229f89e76c",
+    "/api/chat/managed-skills/runs/6f062cf4-42bb-4682-9af2-5c229f89e76c",
+    "/api/chat/managed-skills/runs/6f062cf4-42bb-4682-9af2-5c229f89e76c",
+    "/api/chat/managed-skills/runs/6f062cf4-42bb-4682-9af2-5c229f89e76c",
+    "/api/chat/managed-skills/runs/6f062cf4-42bb-4682-9af2-5c229f89e76c",
+    "/api/chat/managed-skills/runs/6f062cf4-42bb-4682-9af2-5c229f89e76c",
+    "/api/chat/managed-skills/runs/6f062cf4-42bb-4682-9af2-5c229f89e76c",
+    "/api/chat/managed-skills/runs/6f062cf4-42bb-4682-9af2-5c229f89e76c",
+    "/api/chat/managed-skills/runs/6f062cf4-42bb-4682-9af2-5c229f89e76c",
+    "/api/chat/managed-skills/runs/6f062cf4-42bb-4682-9af2-5c229f89e76c",
+    "/api/chat/managed-skills/runs/6f062cf4-42bb-4682-9af2-5c229f89e76c",
+    "/api/chat/managed-skills/runs/6f062cf4-42bb-4682-9af2-5c229f89e76c",
+    "/api/chat/managed-skills/runs/6f062cf4-42bb-4682-9af2-5c229f89e76c",
+    "/api/chat/managed-skills/runs/6f062cf4-42bb-4682-9af2-5c229f89e76c",
+    "/api/chat/managed-skills/runs/6f062cf4-42bb-4682-9af2-5c229f89e76c",
+    "/api/chat/managed-skills/runs/6f062cf4-42bb-4682-9af2-5c229f89e76c",
+    "/api/chat/managed-skills/runs/6f062cf4-42bb-4682-9af2-5c229f89e76c",
+    "/api/chat/managed-skills/runs/6f062cf4-42bb-4682-9af2-5c229f89e76c",
+    "/api/chat/managed-skills/runs/6f062cf4-42bb-4682-9af2-5c229f89e76c",
+    "/api/chat/managed-skills/runs/6f062cf4-42bb-4682-9af2-5c229f89e76c",
+    "/api/chat/managed-skills/runs/6f062cf4-42bb-4682-9af2-5c229f89e76c",
+    "/api/chat/managed-skills/runs/6f062cf4-42bb-4682-9af2-5c229f89e76c",
+    "/api/chat/managed-skills/runs/6f062cf4-42bb-4682-9af2-5c229f89e76c",
+    "/api/chat/managed-skills/runs/6f062cf4-42bb-4682-9af2-5c229f89e76c",
+    "/api/chat/managed-skills/runs/6f062cf4-42bb-4682-9af2-5c229f89e76c",
+    "/api/chat/managed-skills/runs/6f062cf4-42bb-4682-9af2-5c229f89e76c",
+    "/api/chat/managed-skills/runs/6f062cf4-42bb-4682-9af2-5c229f89e76c",
+    "/api/chat/managed-skills/runs/6f062cf4-42bb-4682-9af2-5c229f89e76c",
+    "/api/chat/managed-skills/runs/6f062cf4-42bb-4682-9af2-5c229f89e76c",
+    "/api/chat/managed-skills/runs/6f062cf4-42bb-4682-9af2-5c229f89e76c",
+    "/api/chat/managed-skills/runs/6f062cf4-42bb-4682-9af2-5c229f89e76c",
+    "/api/sessions/session-79471658-2a4d-4fef-a519-fc27a6a345cb/messages",
+    "/api/chat/managed-skills/runs/6f062cf4-42bb-4682-9af2-5c229f89e76c",
+    "/api/chat/managed-skills/runs/6f062cf4-42bb-4682-9af2-5c229f89e76c/artifacts/office-8a2dde786ad0ca248f0a2943d4f6e5b3560e30bc70e9f4a373ccaad2de235c6c",
+    "/api/chat/managed-skills/runs/6f062cf4-42bb-4682-9af2-5c229f89e76c/artifacts/office-8a2dde786ad0ca248f0a2943d4f6e5b3560e30bc70e9f4a373ccaad2de235c6c",
+    "/api/sessions",
+    "/api/auth/me",
+    "/api/auth/me/access-context",
+    "/api/sessions",
+    "/api/report-notifications",
+    "/api/sessions/session-79471658-2a4d-4fef-a519-fc27a6a345cb/messages",
+    "/api/chat/attachments/capability",
+    "/api/chat/attachments",
+    "/api/model-access/v1/availability",
+    "/api/sessions/session-79471658-2a4d-4fef-a519-fc27a6a345cb/pending-task",
+    "/api/chat/managed-skills/runs/6f062cf4-42bb-4682-9af2-5c229f89e76c",
+    "/api/sessions/session-79471658-2a4d-4fef-a519-fc27a6a345cb/pending-task",
+    "/api/reports/tasks",
+    "/api/reports/tasks",
+    "/api/model-access/v1/chat-logo-assets/dece08699c594a07a5a9fcf9cc0465ee",
+    "/api/sessions/session-79471658-2a4d-4fef-a519-fc27a6a345cb/pending-task"
+  ],
+  "pageText": "S\n配色\n今天有什么需要一起完成？\n\n从一个问题开始，让知识与数据为工作提供帮助。\n\n按 Enter 发送，Shift + Enter 换行；输入 / 查看可用技能。\nXLSX\ntable-1.xlsx\nXLSX · 4.9 KB\n已就绪\nXLSX\ntable-2.xlsx\nXLSX · 4.9 KB\n已就绪\n基于文件提问\n总结文件\n提取关键要点\n识别风险/异常\n上传\n云端问答\nGLM-5.1\n\n将发送至 智谱 AI（当前服务）\n\n2 个附件上传完成\n\n本次附件 · 2\n查企业知识\n制度、流程与企业资料\n阅读文件\n内容梳理与重点提取\n分析业务\n业务提问与变化分析\n\n选择一个起点，补充你的问题；也可以直接输入。",
+  "availability": {
+    "status": 200,
+    "body": {
+      "contract_version": "model-access.v1",
+      "availability_revision": "a92b9d549196d78b69a3ea5bbafbecbb302814b96ae127951dcf0b0399ce2432",
+      "default_answer_method": "cloud",
+      "methods": [
+        {
+          "answer_method": "intranet",
+          "available": false,
+          "reason_code": "purpose_model_unavailable",
+          "recipients": [],
+          "model_summary": [],
+          "answer_model_options": []
+        },
+        {
+          "answer_method": "cloud",
+          "available": true,
+          "reason_code": null,
+          "recipients": [
+            {
+              "destination_id": "glm-current",
+              "destination_revision": 1,
+              "display_name": "智谱 AI（当前服务）",
+              "service_host": "open.bigmodel.cn",
+              "purposes": [
+                "answer",
+                "question_decompose",
+                "query_rewrite",
+                "conversation_title",
+                "query_understanding",
+                "workspace_intent",
+                "attachment_analysis",
+                "knowledge_analysis",
+                "knowledge_base_rerank",
+                "knowledge_base_profile",
+                "ocr",
+                "embedding",
+                "analysis_planning"
+              ]
+            }
+          ],
+          "model_summary": [
+            {
+              "purpose_id": "answer",
+              "display_name": "glm-5.1",
+              "model_id": "glm-5.1",
+              "model_kind": "chat"
+            },
+            {
+              "purpose_id": "question_decompose",
+              "display_name": "glm-5.1",
+              "model_id": "glm-5.1",
+              "model_kind": "chat"
+            },
+            {
+              "purpose_id": "query_rewrite",
+              "display_name": "glm-5.1",
+              "model_id": "glm-5.1",
+              "model_kind": "chat"
+            },
+            {
+              "purpose_id": "conversation_title",
+              "display_name": "glm-5.1",
+              "model_id": "glm-5.1",
+              "model_kind": "chat"
+            },
+            {
+              "purpose_id": "query_understanding",
+              "display_name": "glm-5.1",
+              "model_id": "glm-5.1",
+              "model_kind": "chat"
+            },
+            {
+              "purpose_id": "workspace_intent",
+              "display_name": "glm-5.1",
+              "model_id": "glm-5.1",
+              "model_kind": "chat"
+            },
+            {
+              "purpose_id": "attachment_analysis",
+              "display_name": "glm-5.1",
+              "model_id": "glm-5.1",
+              "model_kind": "chat"
+            },
+            {
+              "purpose_id": "knowledge_analysis",
+              "display_name": "glm-5.1",
+              "model_id": "glm-5.1",
+              "model_kind": "chat"
+            },
+            {
+              "purpose_id": "knowledge_base_rerank",
+              "display_name": "glm-5.1",
+              "model_id": "glm-5.1",
+              "model_kind": "chat"
+            },
+            {
+              "purpose_id": "knowledge_base_profile",
+              "display_name": "glm-5.1",
+              "model_id": "glm-5.1",
+              "model_kind": "chat"
+            },
+            {
+              "purpose_id": "ocr",
+              "display_name": "GLM OCR",
+              "model_id": "glm-ocr",
+              "model_kind": "ocr"
+            },
+            {
+              "purpose_id": "embedding",
+              "display_name": "Embedding-3",
+              "model_id": "embedding-3",
+              "model_kind": "embedding"
+            },
+            {
+              "purpose_id": "analysis_planning",
+              "display_name": "glm-5.1",
+              "model_id": "glm-5.1",
+              "model_kind": "chat"
+            }
+          ],
+          "answer_model_options": [
+            {
+              "model_entry_id": "9a4d2ddaab834be9843d6d4f0d95a5a8",
+              "display_name": "glm-5.1",
+              "model_id": "glm-5.1",
+              "is_default": true,
+              "provider_key": "glm",
+              "provider_display_name": "智谱 AI",
+              "logo_asset_id": "dece08699c594a07a5a9fcf9cc0465ee"
+            }
+          ]
+        },
+        {
+          "answer_method": "web_search",
+          "available": false,
+          "reason_code": "network_permission_denied",
+          "recipients": [],
+          "model_summary": [],
+          "answer_model_options": []
+        }
+      ],
+      "network_binding_revision": null
+    }
+  },
+  "uploaded": [
+    {
+      "session_id": "session-79471658-2a4d-4fef-a519-fc27a6a345cb",
+      "session_type": "dialogue",
+      "title": "智能对话 1",
+      "message_revision": 0,
+      "created_at": "2026-10-24T14:50:45.809910+00:00",
+      "updated_at": "2026-10-24T14:50:45.809910+00:00",
+      "network_binding": {
+        "session_id": "session-79471658-2a4d-4fef-a519-fc27a6a345cb",
+        "actor_id": "20e3fe34-fb16-450a-90bc-0cab4e9bcdf7",
+        "workspace_id": "organization-default",
+        "data_profile_version": "data-profile.sha256:3bad2e745340d7f6abb6829abfab17e2cd1b0263ccda901f9afbab6a3de6bebc",
+        "answer_method": "cloud",
+        "answer_model_entry_id": "9a4d2ddaab834be9843d6d4f0d95a5a8",
+        "recipient_set_hash": "17b2d5a99cb70d20f058f9e70f11fd03a430bf900b40a7e77962aac7f472d50d",
+        "revision": 1,
+        "created_at": "2026-10-24T14:50:50.651945Z"
+      }
+    }
+  ],
+  "attachments": [
+    {
+      "attachment_ref": "att_04deb7b8a57d4cc09d44d8df27224e9c",
+      "file_name": "table-2.xlsx",
+      "content_type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+      "size_bytes": 5064,
+      "source_type": "document",
+      "status": "ready",
+      "content_truncated": false,
+      "created_at": "2026-10-24T14:50:54.162450+00:00"
+    },
+    {
+      "attachment_ref": "att_0609d35ecc234469b918dcb7c1d0de65",
+      "file_name": "table-1.xlsx",
+      "content_type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+      "size_bytes": 5057,
+      "source_type": "document",
+      "status": "ready",
+      "content_truncated": false,
+      "created_at": "2026-10-24T14:50:53.634762+00:00"
+    }
+  ],
+  "sessionAvailability": {
+    "status": 200,
+    "body": {
+      "contract_version": "model-access.v1",
+      "availability_revision": "a92b9d549196d78b69a3ea5bbafbecbb302814b96ae127951dcf0b0399ce2432",
+      "default_answer_method": "cloud",
+      "methods": [
+        {
+          "answer_method": "intranet",
+          "available": false,
+          "reason_code": "purpose_model_unavailable",
+          "recipients": [],
+          "model_summary": [],
+          "answer_model_options": []
+        },
+        {
+          "answer_method": "cloud",
+          "available": true,
+          "reason_code": null,
+          "recipients": [
+            {
+              "destination_id": "glm-current",
+              "destination_revision": 1,
+              "display_name": "智谱 AI（当前服务）",
+              "service_host": "open.bigmodel.cn",
+              "purposes": [
+                "answer",
+                "question_decompose",
+                "query_rewrite",
+                "conversation_title",
+                "query_understanding",
+                "workspace_intent",
+                "attachment_analysis",
+                "knowledge_analysis",
+                "knowledge_base_rerank",
+                "knowledge_base_profile",
+                "ocr",
+                "embedding",
+                "analysis_planning"
+              ]
+            }
+          ],
+          "model_summary": [
+            {
+              "purpose_id": "answer",
+              "display_name": "glm-5.1",
+              "model_id": "glm-5.1",
+              "model_kind": "chat"
+            },
+            {
+              "purpose_id": "question_decompose",
+              "display_name": "glm-5.1",
+              "model_id": "glm-5.1",
+              "model_kind": "chat"
+            },
+            {
+              "purpose_id": "query_rewrite",
+              "display_name": "glm-5.1",
+              "model_id": "glm-5.1",
+              "model_kind": "chat"
+            },
+            {
+              "purpose_id": "conversation_title",
+              "display_name": "glm-5.1",
+              "model_id": "glm-5.1",
+              "model_kind": "chat"
+            },
+            {
+              "purpose_id": "query_understanding",
+              "display_name": "glm-5.1",
+              "model_id": "glm-5.1",
+              "model_kind": "chat"
+            },
+            {
+              "purpose_id": "workspace_intent",
+              "display_name": "glm-5.1",
+              "model_id": "glm-5.1",
+              "model_kind": "chat"
+            },
+            {
+              "purpose_id": "attachment_analysis",
+              "display_name": "glm-5.1",
+              "model_id": "glm-5.1",
+              "model_kind": "chat"
+            },
+            {
+              "purpose_id": "knowledge_analysis",
+              "display_name": "glm-5.1",
+              "model_id": "glm-5.1",
+              "model_kind": "chat"
+            },
+            {
+              "purpose_id": "knowledge_base_rerank",
+              "display_name": "glm-5.1",
+              "model_id": "glm-5.1",
+              "model_kind": "chat"
+            },
+            {
+              "purpose_id": "knowledge_base_profile",
+              "display_name": "glm-5.1",
+              "model_id": "glm-5.1",
+              "model_kind": "chat"
+            },
+            {
+              "purpose_id": "ocr",
+              "display_name": "GLM OCR",
+              "model_id": "glm-ocr",
+              "model_kind": "ocr"
+            },
+            {
+              "purpose_id": "embedding",
+              "display_name": "Embedding-3",
+              "model_id": "embedding-3",
+              "model_kind": "embedding"
+            },
+            {
+              "purpose_id": "analysis_planning",
+              "display_name": "glm-5.1",
+              "model_id": "glm-5.1",
+              "model_kind": "chat"
+            }
+          ],
+          "answer_model_options": [
+            {
+              "model_entry_id": "9a4d2ddaab834be9843d6d4f0d95a5a8",
+              "display_name": "glm-5.1",
+              "model_id": "glm-5.1",
+              "is_default": true,
+              "provider_key": "glm",
+              "provider_display_name": "智谱 AI",
+              "logo_asset_id": "dece08699c594a07a5a9fcf9cc0465ee"
+            }
+          ]
+        },
+        {
+          "answer_method": "web_search",
+          "available": false,
+          "reason_code": "network_permission_denied",
+          "recipients": [],
+          "model_summary": [],
+          "answer_model_options": []
+        }
+      ],
+      "network_binding_revision": 1
+    }
+  },
+  "submittedRequest": {
+    "message": "按已明确的 Order 和 Line 组合键与 Code 和 Item 精确对账，比较 Amount 和 Value。列出相等、差异和两侧未匹配记录，保留重复键、空键及类型冲突的来源明细，不修改原件。",
+    "session_id": "session-79471658-2a4d-4fef-a519-fc27a6a345cb",
+    "history": [],
+    "stream": true,
+    "workspace_mode": "auto",
+    "execution_progress_version": "execution-task-progress.v2",
+    "report_delivery_progress_version": "report-delivery-progress.v1",
+    "delivery_stream_version": "delivery-stream.v1",
+    "client_correlation_id": "turn-fdab4c7d-ad90-4258-9948-1da08800d7e5",
+    "expected_session_revision": 0,
+    "attachment_refs": [
+      "att_0609d35ecc234469b918dcb7c1d0de65",
+      "att_04deb7b8a57d4cc09d44d8df27224e9c"
+    ],
+    "attachment_analysis_refresh": false,
+    "delivery_preference": "answer",
+    "skill_selection": {
+      "pin": {
+        "skill_id": "office.table-processing",
+        "revision": 1,
+        "skill_version": "1.0.0",
+        "content_hash": "298423a770744764583fad19fb0c676d0811f3157fae45c566f4c83e4ed61246"
+      },
+      "output_format": "xlsx",
+      "title": "处理表格",
+      "workbook_plan": {
+        "schema_version": "office-workbook-plan.v1",
+        "operation": "reconcile",
+        "output_mode": "new_values",
+        "write_mode": "append",
+        "normalization": "none",
+        "inputs": [
+          {
+            "source_id": "att_0609d35ecc234469b918dcb7c1d0de65",
+            "role": "baseline",
+            "sheet": "Data",
+            "header_row": 1,
+            "first_row": 2,
+            "last_row": 9,
+            "first_column": 1,
+            "last_column": 3
+          },
+          {
+            "source_id": "att_04deb7b8a57d4cc09d44d8df27224e9c",
+            "role": "source",
+            "sheet": "Data",
+            "header_row": 1,
+            "first_row": 2,
+            "last_row": 9,
+            "first_column": 1,
+            "last_column": 3
+          }
+        ],
+        "keys": [
+          {
+            "baseline_column": "Order",
+            "source_id": "att_04deb7b8a57d4cc09d44d8df27224e9c",
+            "source_column": "Code"
+          },
+          {
+            "baseline_column": "Line",
+            "source_id": "att_04deb7b8a57d4cc09d44d8df27224e9c",
+            "source_column": "Item"
+          }
+        ],
+        "columns": [
+          {
+            "source_id": "att_04deb7b8a57d4cc09d44d8df27224e9c",
+            "source_column": "Value",
+            "output_column": "SourceAmount",
+            "baseline_column": "Amount"
+          }
+        ]
+      }
+    },
+    "network_contract_version": "network-policy.v1",
+    "answer_method": "cloud",
+    "expected_network_binding_revision": 1
+  },
+  "finalPageText": "S\n配色\nOrder与Line组合键对账比较\n本次附件\n对话目录\n1\n个问题\ntable-1.xlsx\ntable-2.xlsx\n\n按已明确的 Order 和 Line 组合键与 Code 和 Item 精确对账，比较 Amount 和 Value。列出相等、差异和两侧未匹配记录，保留重复键、空键及类型冲突的来源明细，不修改原件。\n\n22:53\n复制\nDHE 助手\n22:53\n部分完成\n1.0.0 · 第 1 次执行\n刷新技能任务\n\n选区输入合计 16 行 · 选区结果 8 行 · 匹配关系 2 条 · 修改 0 个单元格。未解决问题 10 条（不代表行数）。输入合计包含基准与各来源的选区，不能直接与选区结果行数比较。\n\n无歧义记录已处理；存在未匹配、冲突或无效键等待处理问题，未自动填零、选取重复来源或覆盖冲突值。请下载结果，查看“异常”工作表中的具体原因、影响及处理建议，修正资料或处理规则后重新提交。\n\n内容验证已通过，可下载以下文件。\n\nresult.xlsx\n7.1 KB · 已验证\n下载\n下载首页预览（PNG）\n\n22:53\n复制\n按 Enter 发送，Shift + Enter 换行；输入 / 查看可用技能。\n上传\n云端问答\nGLM-5.1\n\n将发送至 智谱 AI（当前服务）",
+  "finalSessionId": "session-79471658-2a4d-4fef-a519-fc27a6a345cb",
+  "run": {
+    "schema_version": "managed-skill-run.v1",
+    "run_id": "6f062cf4-42bb-4682-9af2-5c229f89e76c",
+    "actor_id": "20e3fe34-fb16-450a-90bc-0cab4e9bcdf7",
+    "workspace_id": "organization-default",
+    "session_id": "session-79471658-2a4d-4fef-a519-fc27a6a345cb",
+    "skill_pin": {
+      "skill_id": "office.table-processing",
+      "revision": 1,
+      "skill_version": "1.0.0",
+      "content_hash": "298423a770744764583fad19fb0c676d0811f3157fae45c566f4c83e4ed61246"
+    },
+    "idempotency_key": "turn-fdab4c7d-ad90-4258-9948-1da08800d7e5",
+    "payload_hash": "94b19a60d23e33b071aac67633001f89b5eab47a3e994b63de24a4736162f39a",
+    "mode": "employee",
+    "status": "succeeded",
+    "attempt": 1,
+    "trace_id": "d91e6342-ba33-4122-8385-cd3a72b0169a",
+    "input_ref": "dd597921f56bc6e611062e536eff5fc067bcae77f17b9dee12b03e107d0d91d5",
+    "artifacts": [
+      {
+        "artifact_id": "office-8a2dde786ad0ca248f0a2943d4f6e5b3560e30bc70e9f4a373ccaad2de235c6c",
+        "filename": "result.xlsx",
+        "media_type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        "size_bytes": 7222,
+        "sha256": "8a2dde786ad0ca248f0a2943d4f6e5b3560e30bc70e9f4a373ccaad2de235c6c",
+        "verified_content_hash": "7a201789f99a6ce412a6ba28115ddd0b56b110c611afb19f02e54fd5a706e4da"
+      }
+    ],
+    "workbook_summary": {
+      "input_rows": 16,
+      "output_rows": 8,
+      "matched_count": 2,
+      "changed_count": 0,
+      "unresolved_count": 10
+    },
+    "error_code": null,
+    "events": [
+      {
+        "status": "queued",
+        "occurred_at": "2026-10-24T14:53:30.902941Z",
+        "error_code": null
+      },
+      {
+        "status": "running",
+        "occurred_at": "2026-10-24T14:53:30.925477Z",
+        "error_code": null
+      },
+      {
+        "status": "verifying",
+        "occurred_at": "2026-10-24T14:56:22.870730Z",
+        "error_code": null
+      },
+      {
+        "status": "succeeded",
+        "occurred_at": "2026-10-24T14:56:24.333881Z",
+        "error_code": null
+      }
+    ],
+    "revision": 4,
+    "created_at": "2026-10-24T14:53:30.902941Z",
+    "updated_at": "2026-10-24T14:56:24.333881Z"
+  },
+  "refreshedPageText": "S\n配色\n对话记录\n新建对话\n全部\n进行中\n未读\n今天\nOrder与Line组合键对账比较\n22:53\n\n1 个对话 · 按时间分组\n\nOrder与Line组合键对账比较\n本次附件\n对话目录\n1\n个问题\ntable-1.xlsx\ntable-2.xlsx\n\n按已明确的 Order 和 Line 组合键与 Code 和 Item 精确对账，比较 Amount 和 Value。列出相等、差异和两侧未匹配记录，保留重复键、空键及类型冲突的来源明细，不修改原件。\n\n22:53\n复制\nDHE 助手\n22:53\n部分完成\n1.0.0 · 第 1 次执行\n刷新技能任务\n\n选区输入合计 16 行 · 选区结果 8 行 · 匹配关系 2 条 · 修改 0 个单元格。未解决问题 10 条（不代表行数）。输入合计包含基准与各来源的选区，不能直接与选区结果行数比较。\n\n无歧义记录已处理；存在未匹配、冲突或无效键等待处理问题，未自动填零、选取重复来源或覆盖冲突值。请下载结果，查看“异常”工作表中的具体原因、影响及处理建议，修正资料或处理规则后重新提交。\n\n内容验证已通过，可下载以下文件。\n\nresult.xlsx\n7.1 KB · 已验证\n下载\n下载首页预览（PNG）\n\n22:53\n复制\n按 Enter 发送，Shift + Enter 换行；输入 / 查看可用技能。\n上传\n云端问答\nGLM-5.1\n\n将发送至 智谱 AI（当前服务）\n\n会话详情\nOrder与Line组合键对账比较\n2026/10/24 22:50\n当前会话"
+}

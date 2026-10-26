@@ -1,0 +1,53 @@
+{
+  "synthetic_only": true,
+  "shared_operations": 0,
+  "model_calls": 0,
+  "new_agent_runs": 0,
+  "browser_flows": 0,
+  "bundle": "E:\\TraeWorkStation\\enterprise-rag-v2\\artifacts\\r2-release\\rollback-source-20261025-r3",
+  "package_manifest_sha256": "6e0fc485ecdced1646bafe1ff650cf5a9770f402daf354ddda46c9c4c8a51ec5",
+  "source_sha256": "a479edac8936b1af863fb64c99276c5f770440bff0a8899d99ccefbb59ee9f0e",
+  "profile_sha256": "2c064b651d50c366c869ccc75ec905eadfda3b64ad4ae2b44264194ea75c040b",
+  "port": 5251,
+  "launcher_pid": 39268,
+  "http": [
+    {
+      "path": "/readyz",
+      "phase": "startup_poll",
+      "status": 200
+    },
+    {
+      "path": "/healthz",
+      "status": 200
+    },
+    {
+      "path": "/readyz",
+      "status": 200
+    },
+    {
+      "path": "/openapi.json",
+      "status": 200
+    },
+    {
+      "path": "/api/auth/login",
+      "status": 200
+    },
+    {
+      "path": "owned_synthetic_history",
+      "status": 200
+    }
+  ],
+  "readiness_connect_failures": 6,
+  "history_dto": {
+    "MessageStructuredResultV1DTO": true,
+    "MessageStructuredResultV2DTO-Input": true,
+    "MessageStructuredResultV2DTO-Output": true
+  },
+  "office_history_present": true,
+  "exit_code": 0,
+  "port_released": true,
+  "agent_run_count_unchanged": true,
+  "status": "failed",
+  "error_type": "OperationalError",
+  "error": "no such table: alembic_version"
+}

@@ -1,0 +1,199 @@
+{
+  "captured_at": "2026-10-24T15:19:44.176418+00:00",
+  "synthetic_only": true,
+  "model_calls": 0,
+  "source_sha256": "57fcc30c74e527de215935638ae66684cc9b0a9841d455349aca7dc73eab568f",
+  "target": {
+    "healthz": {
+      "status": "ok",
+      "version": "0.0.0"
+    },
+    "readyz": {
+      "status": "ready",
+      "version": "0.0.0",
+      "checks": {
+        "config": true,
+        "runtime": true
+      }
+    },
+    "history_dto": {
+      "MessageStructuredResultV1DTO": true,
+      "MessageStructuredResultV2DTO-Input": true,
+      "MessageStructuredResultV2DTO-Output": true
+    },
+    "login": 200,
+    "history_status": 200,
+    "office_history_present": true,
+    "downloads": [
+      {
+        "artifact_id": "office-ccda4279a7771d52861231f9b17cc5fbd493d015534fe4f12fd80280d07f342c",
+        "http_status": 200,
+        "sha256": "ccda4279a7771d52861231f9b17cc5fbd493d015534fe4f12fd80280d07f342c",
+        "matches_verified_hash": true
+      },
+      {
+        "artifact_id": "office-e11773ddb7ee88bd4792282a47b34a0e557d8b764c008d29cc9e0590833fc266",
+        "http_status": 200,
+        "sha256": "e11773ddb7ee88bd4792282a47b34a0e557d8b764c008d29cc9e0590833fc266",
+        "matches_verified_hash": true
+      }
+    ],
+    "recovery_after": {
+      "schema_version": "managed-skill-run.v1",
+      "run_id": "release-recovery-target-v2",
+      "actor_id": "9edb83ec-abfb-42aa-bb68-ff3a798e6670",
+      "workspace_id": "organization-default",
+      "session_id": "session-9af12be9-b555-4b8e-848a-efc08a1daad1",
+      "skill_pin": {
+        "skill_id": "office.table-processing",
+        "revision": 1,
+        "skill_version": "1.0.0",
+        "content_hash": "298423a770744764583fad19fb0c676d0811f3157fae45c566f4c83e4ed61246"
+      },
+      "idempotency_key": "release-recovery-target-v2",
+      "payload_hash": "b6edff1a34a1a29ada237f473b490607b6469f3a777bfd194954fe900d8df0ac",
+      "mode": "employee",
+      "status": "failed",
+      "attempt": 1,
+      "trace_id": "release-recovery-target-v2",
+      "input_ref": "a1825ce1d4c62e4ce6326776c232fceef56862a463ae0d3a51a11a8abb751695",
+      "artifacts": [],
+      "workbook_summary": null,
+      "error_code": "skill_worker_interrupted",
+      "events": [
+        {
+          "status": "queued",
+          "occurred_at": "2026-10-24T15:15:10.799435Z",
+          "error_code": null
+        },
+        {
+          "status": "failed",
+          "occurred_at": "2026-10-24T15:18:14.045736Z",
+          "error_code": "skill_worker_interrupted"
+        }
+      ],
+      "revision": 2,
+      "created_at": "2026-10-24T15:15:10.799435Z",
+      "updated_at": "2026-10-24T15:18:14.045736Z"
+    },
+    "task_count": 6,
+    "task_count_after_shutdown": 6
+  },
+  "rollback": {
+    "healthz": {
+      "status": "ok",
+      "version": "0.0.0"
+    },
+    "readyz": {
+      "status": "ready",
+      "version": "0.0.0",
+      "checks": {
+        "config": true,
+        "runtime": true
+      }
+    },
+    "history_dto": {
+      "MessageStructuredResultV1DTO": true,
+      "MessageStructuredResultV2DTO-Input": true,
+      "MessageStructuredResultV2DTO-Output": true
+    },
+    "login": 200,
+    "history_status": 200,
+    "office_history_present": true,
+    "downloads": [
+      {
+        "artifact_id": "office-ccda4279a7771d52861231f9b17cc5fbd493d015534fe4f12fd80280d07f342c",
+        "http_status": 200,
+        "sha256": "ccda4279a7771d52861231f9b17cc5fbd493d015534fe4f12fd80280d07f342c",
+        "matches_verified_hash": true
+      },
+      {
+        "artifact_id": "office-e11773ddb7ee88bd4792282a47b34a0e557d8b764c008d29cc9e0590833fc266",
+        "http_status": 200,
+        "sha256": "e11773ddb7ee88bd4792282a47b34a0e557d8b764c008d29cc9e0590833fc266",
+        "matches_verified_hash": true
+      }
+    ],
+    "recovery_after": {
+      "schema_version": "managed-skill-run.v1",
+      "run_id": "release-recovery-rollback-v2",
+      "actor_id": "9edb83ec-abfb-42aa-bb68-ff3a798e6670",
+      "workspace_id": "organization-default",
+      "session_id": "session-9af12be9-b555-4b8e-848a-efc08a1daad1",
+      "skill_pin": {
+        "skill_id": "office.table-processing",
+        "revision": 1,
+        "skill_version": "1.0.0",
+        "content_hash": "298423a770744764583fad19fb0c676d0811f3157fae45c566f4c83e4ed61246"
+      },
+      "idempotency_key": "release-recovery-rollback-v2",
+      "payload_hash": "b6edff1a34a1a29ada237f473b490607b6469f3a777bfd194954fe900d8df0ac",
+      "mode": "employee",
+      "status": "failed",
+      "attempt": 1,
+      "trace_id": "release-recovery-rollback-v2",
+      "input_ref": "a1825ce1d4c62e4ce6326776c232fceef56862a463ae0d3a51a11a8abb751695",
+      "artifacts": [],
+      "workbook_summary": null,
+      "error_code": "skill_worker_interrupted",
+      "events": [
+        {
+          "status": "queued",
+          "occurred_at": "2026-10-24T15:15:10.886626Z",
+          "error_code": null
+        },
+        {
+          "status": "failed",
+          "occurred_at": "2026-10-24T15:18:14.056050Z",
+          "error_code": "skill_worker_interrupted"
+        }
+      ],
+      "revision": 2,
+      "created_at": "2026-10-24T15:15:10.886626Z",
+      "updated_at": "2026-10-24T15:18:14.056050Z"
+    },
+    "task_count": 6,
+    "task_count_after_shutdown": 6
+  },
+  "http_requests": 14,
+  "external_model_calls": 0,
+  "local_reranker_warmups": 2,
+  "new_business_execution_tasks": 0,
+  "synthetic_recovery_records": 2,
+  "browser_flows": 0,
+  "independent_boot_variants": 2,
+  "normal_shutdown": {
+    "target": {
+      "pid": 43348,
+      "exit_code": 0,
+      "lifespan_shutdown_complete": true
+    },
+    "rollback": {
+      "pid": 15868,
+      "exit_code": 0,
+      "lifespan_shutdown_complete": true
+    }
+  },
+  "audit_count_comparison": {
+    "target": {
+      "1": {
+        "model_access_audit": 26,
+        "network_policy_audit": 105
+      },
+      "2": {
+        "model_access_audit": 26,
+        "network_policy_audit": 105
+      }
+    },
+    "rollback": {
+      "1": {
+        "model_access_audit": 26,
+        "network_policy_audit": 105
+      },
+      "2": {
+        "model_access_audit": 26,
+        "network_policy_audit": 105
+      }
+    }
+  }
+}

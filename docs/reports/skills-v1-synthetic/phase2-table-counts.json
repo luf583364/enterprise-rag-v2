@@ -1,0 +1,33 @@
+{
+  "evidence": "E:\\TraeWorkStation\\enterprise-rag-v2\\docs\\reports\\skills-v1-synthetic\\phase1-20261023-table-agent-v2\\verification.json",
+  "model_calls": 0,
+  "inputs": [
+    {
+      "source_id": "att_2a98293a8199453c9d1a06da04843851",
+      "role": "baseline",
+      "sheet": "Data",
+      "original_data_rows": 3,
+      "selected_data_rows": 3,
+      "sha256": "0dcce71235b8c7115e2da7fc05dd048e0e8e99f3a2056b9728147a6ea00770c4"
+    },
+    {
+      "source_id": "att_db1bd8d28ac84ba5b3ecc10499eea484",
+      "role": "source",
+      "sheet": "Data",
+      "original_data_rows": 2,
+      "selected_data_rows": 2,
+      "sha256": "d49bea14bb46ca119b069f28089d2dce33528e77f3407cb5f16fe8b076c64ad8"
+    }
+  ],
+  "input_rows_semantics": "sum of all selected input records, excluding headers",
+  "input_rows": 5,
+  "output_rows": 3,
+  "matched_baseline_rows": 2,
+  "unmatched_baseline_rows": 1,
+  "conflicting_baseline_rows": 0,
+  "invalid_baseline_key_rows": 0,
+  "changed_rows": 2,
+  "changed_cells": 2,
+  "originals_match_frozen_input_hashes": true,
+  "baseline_rows_and_order_preserved": true
+}

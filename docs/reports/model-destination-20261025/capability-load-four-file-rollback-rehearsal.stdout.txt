@@ -1,0 +1,13 @@
+{"event": "maintenance_rehearsal_boot", "source_sha256": "7c5391a9a44f8a9501e8713379dc76ad2ce0d8eca5f1c66a7fd3da5ecba4a750", "runtime_sha256": "4325f6202023ab0afc7475ad90d91571abc17693ea6cc1fc2e83051c183d0a8a", "resources_sha256": "aefe001c9321fa67fc1d35733c28a84756984eb94fe2cb65a9f4f2cb9664f807", "profile_sha256": "f4bd33f71853fb815064460804b98216880f2590e73101174abb7a3952d654f7", "office_agent_image": "sha256:4a174128ca57b186f0e5d08a22c4d4776fdcfaeb0370e1a162262fdc985fde38", "rollback_candidate": false, "port": 5273, "synthetic_database": "E:\\TraeWorkStation\\enterprise-rag-v2\\artifacts\\r2-release\\model-capabilities-20261025\\rollback-state-v3\\application.db", "copy_flag": true, "meeting_flag": true}
+{"event": "maintenance_module_loaded", "main_module": "E:\\TraeWorkStation\\enterprise-rag-v2\\artifacts\\r2-release\\model-capabilities-20261025\\rollback-v2\\source\\apps\\api\\app\\main.py", "source_sha256": "7c5391a9a44f8a9501e8713379dc76ad2ce0d8eca5f1c66a7fd3da5ecba4a750"}
+{"timestamp": "2026-10-25T13:04:28.880775+00:00", "level": "INFO", "logger": "sentence_transformers.base.model", "message": "No device provided, using cpu", "request_id": null}
+{"timestamp": "2026-10-25T13:04:28.880775+00:00", "level": "INFO", "logger": "sentence_transformers.base.model", "message": "No modules.json found for E:\\TraeWorkStation\\enterprise-rag-v2\\artifacts\\r2-release\\resources-v1\\reranker, initializing a new CrossEncoder model.", "request_id": null}
+INFO:     127.0.0.1:62293 - "GET /readyz HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62293 - "GET /healthz HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62293 - "GET /readyz HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62293 - "GET /openapi.json HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62293 - "POST /api/auth/login HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62293 - "GET /api/model-access/v1/catalog?provider_key=deepseek HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62293 - "POST /api/auth/logout HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62293 - "POST /api/auth/login HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62293 - "GET /api/sessions/session-9af12be9-b555-4b8e-848a-efc08a1daad1/messages HTTP/1.1" 200 OK

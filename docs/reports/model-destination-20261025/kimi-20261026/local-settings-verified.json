@@ -1,0 +1,26 @@
+{
+  "gate": "local_settings_verified_shared_load_pending",
+  "destination": {
+    "destination_id": "moonshot-cn-official",
+    "destination_revision": 1,
+    "display_name": "Kimi 中国站官方 API",
+    "network_mode": "connected",
+    "base_url": "https://api.moonshot.cn/v1"
+  },
+  "provider": {
+    "provider_key": "moonshot",
+    "display_name": "Kimi · Moonshot",
+    "logo_asset_id": null,
+    "adapter_ids": [
+      "openai_compatible"
+    ],
+    "catalog_discovery": "authenticated"
+  },
+  "destination_configuration_sha256": "3874663177de29fc9c9bb74a69e760750b37b6ccd1f2ac99c75ae2cce0cf97e2",
+  "backend_file_sha256": "c0e6c83db2f048306b4a504d25f55d36980af9de2109740ee1576b50055fa6b9",
+  "shared_restart_performed": false,
+  "real_provider_calls": 0,
+  "shared_configuration_writes": 0,
+  "rollout_flags_added": [],
+  "public_dto_changes": false
+}

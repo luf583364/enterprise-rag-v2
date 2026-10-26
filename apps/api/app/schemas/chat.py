@@ -15,6 +15,7 @@ from app.schemas.events import CitationItem, RouteClarificationEvent, OfficeSkil
 from app.domain.query_routing.query_envelope import ContractModel
 from app.domain.skill_runtime.manifest import SkillPinV1
 from app.domain.skill_runtime.office import OfficeFormat
+from app.domain.skill_runtime.workbook import OfficeWorkbookPlanV1
 
 
 class OfficeSkillSelectionV1(ContractModel):
@@ -22,6 +23,14 @@ class OfficeSkillSelectionV1(ContractModel):
     pin: SkillPinV1
     output_format: OfficeFormat = "docx"
     title: str = Field(default="会议纪要", min_length=1, max_length=200)
+    workbook_plan: OfficeWorkbookPlanV1 | None = None
+    workbook_proposal_ref: str | None = Field(default=None, pattern=r"^[0-9a-f]{64}$")
+    workbook_proposal_revision: int | None = Field(default=None, ge=1)
+
+
+class InstructionSkillSelectionV1(ContractModel):
+    schema_version: Literal["instruction-skill-selection.v1"] = "instruction-skill-selection.v1"
+    pin: SkillPinV1
 
 
 class ChatTurn(BaseModel):
@@ -36,6 +45,7 @@ class ChatRequest(BaseModel):
     attachment_analysis_refresh: bool = False
     message: str
     skill_selection: OfficeSkillSelectionV1 | None = None
+    instruction_skill_selection: InstructionSkillSelectionV1 | None = None
     session_id: str = "default"
     kb_id: str | None = None
     resource_scope_mode: Literal["auto", "scoped", "all_authorized"] | None = None
@@ -84,6 +94,14 @@ class ChatRequest(BaseModel):
 
     @model_validator(mode="after")
     def _validate_resource_scope(self) -> "ChatRequest":
+        if self.instruction_skill_selection is not None and (
+            self.skill_selection is not None or self.attachment_refs or self.resource_ids
+            or self.kb_id or self.collection_name or self.resource_scope_mode == "scoped"
+            or self.requested_analysis_output_ref is not None
+            or self.delivery_preference != "answer" or self.workspace_mode == "business"
+            or self.answer_method == "web_search" or self.clarification_resume is not None
+        ):
+            raise ValueError("instruction skills accept current chat text only")
         if (
             self.report_delivery_progress_version is not None
             and self.execution_progress_version is None

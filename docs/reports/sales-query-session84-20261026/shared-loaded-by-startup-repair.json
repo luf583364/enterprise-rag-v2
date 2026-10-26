@@ -1,0 +1,33 @@
+{
+  "checked_at_utc": "2026-10-26T09:00:55.306147+00:00",
+  "pid": 4204,
+  "created_at": 1793004099.3025577,
+  "command": [
+    "E:\\python3.12.8\\python.exe",
+    "-m",
+    "app.main",
+    "--no-reload"
+  ],
+  "effective_process_flag_overrides": {
+    "FF_V2_DYNAMIC_ANALYSIS_EXECUTION_V1": "false",
+    "FF_V2_BUSINESS_PLANNING_INPUTS_V1": "false"
+  },
+  "restart_by_this_task": false,
+  "loaded_by": "parallel startup repair window",
+  "business_query_performed": false,
+  "external_llm_calls": 0,
+  "checks": {
+    "health": {
+      "status": "ok",
+      "version": "0.0.0"
+    },
+    "readyz": {
+      "status": "ready",
+      "version": "0.0.0",
+      "checks": {
+        "config": true,
+        "runtime": true
+      }
+    }
+  }
+}

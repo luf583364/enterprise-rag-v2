@@ -21,7 +21,8 @@ from app.application.agent_tools import (
     ToolResultEnvelope,
 )
 from app.application.execution_control_context import ExecutionScopeViolation
-from app.domain.skill_runtime.office import OfficeCandidatePayloadV1
+from app.domain.skill_runtime.office import OfficeCandidatePayloadV1, OfficeWorkbookCandidatePayloadV1
+from app.domain.skill_runtime.workbook_preparation import OfficeWorkbookStructurePayloadV1
 from app.application.goal_continuation_service import restore_completed_goals
 from app.application.multi_goal_execution_context import (
     BoundGoalDependency,
@@ -90,7 +91,8 @@ from app.domain.skill_runtime.knowledge_retrieval_contract import KNOWLEDGE_MULT
 from app.domain.query_routing.hashing import canonical_sha256
 from app.domain.query_routing.query_envelope import ContractModel
 from app.domain.skill_runtime.external_news import NEWS_FAILURE_CODES
-from app.domain.observability.sink import observe_stage
+from app.domain.observability.sink import observe_stage, observe_result
+from app.domain.observability.operation_result_projection import goal_execution
 from app.domain.retrieval.errors import RetrievalOperationalError
 
 
@@ -424,6 +426,7 @@ class PlanExecutor:
             completed_at=max(started_at, completed_at),
         )
 
+    @observe_result("execution.goal_batch", goal_execution)
     async def execute_goals(
         self,
         context: GoalToolExecutionContext,
@@ -719,6 +722,38 @@ class PlanExecutor:
         return [results[node.node_id] for node in nodes]
 
     async def _invoke(
+        self,
+        node: ExecutionNode,
+        context: "_SchedulerToolExecutionContext",
+        mode: "_ExecutionMode",
+        budget: ExecutionBudgetController,
+        *,
+        cancellation: ExecutionCancellation,
+        max_elapsed_ms: int,
+        loop_budget: ExecutionLoopBudgetPortV1 | None = None,
+        dispatch_usage: "_DispatchUsage | None" = None,
+    ) -> "_ScheduledEnvelope":
+        with observe_stage("execution.tool", node_id=node.node_id, tool_name=node.tool_name) as observed:
+            result = await self._invoke_result(
+                node, context, mode, budget, cancellation=cancellation,
+                max_elapsed_ms=max_elapsed_ms, loop_budget=loop_budget, dispatch_usage=dispatch_usage,
+            )
+            observed["outcome"] = mode.status(result)
+            if isinstance(result, GoalToolResultV1):
+                observed["result_hash"] = result.content_hash
+                observed["goal_id"] = result.goal_id
+            else:
+                observed["tool_call_id"] = result.tool_call_id
+                if isinstance(result, ToolResultEnvelopeV2):
+                    observed["result_hash"] = result.envelope_hash
+            error = result.error_code if isinstance(result, (GoalToolResultV1, ToolResultEnvelope)) else (
+                result.error.code if result.error else None
+            )
+            if error:
+                observed["reason_code"] = error
+            return result
+
+    async def _invoke_result(
         self,
         node: ExecutionNode,
         context: "_SchedulerToolExecutionContext",
@@ -1894,7 +1929,16 @@ def _to_canonical_result(
         if status in {"ok", "empty"} and source_id is not None
         else ()
     )
-    if status == "ok" and isinstance(payload, OfficeCandidatePayloadV1):
+    if status == "ok" and isinstance(payload, OfficeWorkbookStructurePayloadV1):
+        provenance = tuple(SourceProvenance(
+            source_kind="temporary_attachment", source_id=item.source_id, source_version=item.source_version,
+            release_id=context.control.binding.runtime_ref.release_id, snapshot_id=item.content_sha256,
+            connector_id="office-workbook-structure", connector_version="v1",
+            data_profile_id=context.control.binding.runtime_ref.runtime_data_profile_id,
+            data_profile_version=context.control.binding.runtime_ref.runtime_data_profile_version,
+            retrieved_at=legacy.completed_at or batch_completed_at,
+        ) for item in payload.structures)
+    if status == "ok" and isinstance(payload, (OfficeCandidatePayloadV1, OfficeWorkbookCandidatePayloadV1)):
         provenance = tuple(
             SourceProvenance(
                 source_kind={
@@ -2179,6 +2223,7 @@ def _source_id(
 def _source_kind(tool_name: str) -> str:
     return {
         "office_skill_execute": "context_packet",
+        "office.workbook.inspect_structure.v1": "temporary_attachment",
         "business_lookup": "governed_database",
         "descriptive_analytics": "analytics_snapshot",
         "knowledge_search": "vector_index",
@@ -2192,6 +2237,7 @@ def _source_kind(tool_name: str) -> str:
 def _payload_kind(tool_name: str) -> str:
     return {
         "office_skill_execute": "office_candidate.v1",
+        "office.workbook.inspect_structure.v1": "office_workbook_structure.v1",
         "business_lookup": "business_records.v1",
         "descriptive_analytics": "aggregate_metrics.v1",
         "knowledge_search": "document_excerpts.v1",
@@ -2214,7 +2260,9 @@ def _payload_kind_v2(tool_name: str) -> str:
 
 
 def _payload_count(payload) -> int:
-    if getattr(payload, "payload_kind", None) == "office_candidate.v1":
+    if isinstance(payload, OfficeWorkbookStructurePayloadV1):
+        return len(payload.structures)
+    if isinstance(payload, (OfficeCandidatePayloadV1, OfficeWorkbookCandidatePayloadV1)):
         return len(payload.artifacts)
     if hasattr(payload, "records"):
         return len(payload.records)

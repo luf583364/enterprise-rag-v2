@@ -1,0 +1,29 @@
+{
+  "observed_at": "2026-10-25T04:42:36.578788+00:00",
+  "owner_authorized": {
+    "A": true,
+    "B_only_if_needed": true,
+    "target_manifest_sha256": "aa2f2c2c80d9bf0f81d95f554a0969374ff71e86401e93aff70c799804dccb0f",
+    "excludes": [
+      "database_migrations",
+      "model_switch",
+      "skill_registration_or_publication",
+      "real_business_acceptance"
+    ]
+  },
+  "expected_source_sha256": "847f27ce3a6bbe6b533b0604f41633d643037f3f7ccdf6c1f4912afeb6e442ca",
+  "actual_source_sha256": "847f27ce3a6bbe6b533b0604f41633d643037f3f7ccdf6c1f4912afeb6e442ca",
+  "source_diff": {
+    "added": [],
+    "removed": [],
+    "changed": []
+  },
+  "source_diff_hashes": {},
+  "flag_diff": {},
+  "configuration_projection_matches": true,
+  "configuration_projection_sha256": "51b9b0a9dc13c49c02db19f2c5c998111e1b887a2e8163278d52e835510207f5",
+  "stop_or_start_signals_sent": 0,
+  "shared_database_writes": 0,
+  "candidate_package_full_verification_performed": false,
+  "gate": "proceed_to_runtime_checks"
+}

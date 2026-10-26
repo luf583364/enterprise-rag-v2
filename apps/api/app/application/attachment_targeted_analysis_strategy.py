@@ -20,7 +20,6 @@ from app.domain.agent_run.attachment_semantic_analysis_ports import (
     AttachmentSemanticCompletionRequest,
 )
 from app.domain.agent_run.claims import ClaimScopeV2
-from app.domain.context.temporary_attachment_scope import TEMPORARY_ATTACHMENT_TARGETED_GOAL
 from app.domain.evidence.candidates import AttachmentRetrievedChunkSupportContentV1
 from app.domain.agent_run.execution_result import ArtifactRef
 from app.domain.query_routing.hashing import canonical_sha256
@@ -181,9 +180,8 @@ class AttachmentTargetedAnalysisStrategy:
 
 def _validate_targeted_input(analysis_input: AnalysisInputV1) -> tuple[_TargetedEvidence, ...]:
     directive = analysis_input.directive
-    if directive.analysis_kind != "grounded_answer" or directive.goal_refs != (
-        TEMPORARY_ATTACHMENT_TARGETED_GOAL,
-    ):
+    # Goal refs are instance IDs; ingress validates their RoutePlan goal type.
+    if directive.analysis_kind != "grounded_answer" or len(directive.goal_refs) != 1:
         raise ValueError(
             "targeted attachment Analysis strategy requires the targeted grounded-answer Goal"
         )

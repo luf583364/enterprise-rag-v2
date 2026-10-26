@@ -1,11 +1,12 @@
 """Model input provenance from the single owned history read and Evidence handoff."""
 
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from hashlib import sha256
 import logging
 from threading import Lock
+from typing import TypeVar
 
-from pydantic import Field, ValidationError
+from pydantic import BaseModel, Field, ValidationError
 
 from app.application.model_evidence_scope import current_model_evidence, ModelEvidence
 from app.application.analytics_summary_scope import current_analytics_summary
@@ -15,7 +16,10 @@ from app.application.network_policy_service import NetworkPolicyError
 from app.application.network_source_service import NetworkSourceService
 from app.application.server_memory_service import PreparedServerMemory
 from app.domain.context.session_store import StoredConversationMessage
+from app.domain.context.chat_attachment import ChatAttachmentNotFound
 from app.domain.context.query_plan import HistorySelectionUnavailable, QueryPlan
+from app.domain.context.resolver import _condition_edit, _replacement_query, resolve_context
+from app.domain.query_routing.intent_taxonomy import requests_requirement_explanation
 from app.domain.context.temporary_attachment_scope import TemporaryAttachmentManifestBindingV1
 from app.domain.model_access.contracts import ModelAccessDTO
 from app.domain.network_policy.contracts import (
@@ -51,14 +55,19 @@ def message_source(message: StoredConversationMessage) -> SourceVersionRefV1:
     )
 
 
+_Source = TypeVar("_Source", bound=BaseModel)
+
+
+def _unique_sources(items: Iterable[_Source]) -> tuple[_Source, ...]:
+    return tuple({item.model_dump_json(): item for item in items}.values())
+
+
 def _merge(*groups: ModelCallSources) -> ModelCallSources:
     values = {}
     for name in ModelCallSources.model_fields:
-        unique = {}
-        for group in groups:
-            for item in getattr(group, name):
-                unique[item.model_dump_json()] = item
-        values[name] = tuple(unique.values())
+        values[name] = _unique_sources(
+            item for group in groups for item in getattr(group, name)
+        )
     return ModelCallSources(**values)
 
 
@@ -89,6 +98,7 @@ class ChatModelSources:
             raise NetworkPolicyError("network_context_required", 409)
         self.context, self.sources, self.require_owned = context, sources, require_owned
         self._current_query = prepared.request.message
+        self.instruction_sources: Callable | None = None
         self.query_plan_override: QueryPlan | None = None
         self._attachment_bindings = attachments
         self._query_envelope_hash = query_envelope_hash
@@ -104,7 +114,7 @@ class ChatModelSources:
         saved_by_message = {}
         excluded_summaries = set()
         history_start = 0
-        history_messages = () if self.office else prepared.history_messages
+        history_messages = () if self.office or prepared.request.instruction_skill_selection else prepared.history_messages
         for index, message in enumerate(history_messages):
             if message.role != "assistant":
                 continue
@@ -117,6 +127,10 @@ class ChatModelSources:
                 history_start = index + 1
                 continue
             old = saved.context
+            if any(item.kind == "skill_package" for item in saved.sources.input_sources):
+                # A previous package permit is never a current-turn authorization.
+                history_start = index + 1
+                continue
             if (
                 saved.content_hash != source.content_hash
                 or old.conversation_session_id != context.conversation_session_id
@@ -172,6 +186,11 @@ class ChatModelSources:
             ),
             *inherited,
         )
+        user_roots = tuple(message_source(message) for message in messages if message.role == "user")
+        self._user_history_sources = ModelCallSources(
+            input_sources=user_roots,
+            conversation_sources=tuple(fact for fact in facts if fact.source in user_roots),
+        )
         self.observed = self.base
         self.user_source = message_source(prepared.user_message)
         if self.office:
@@ -203,11 +222,17 @@ class ChatModelSources:
         if not self.office:
             raise NetworkPolicyError("network_context_required", 409)
         selection = self._office_selection
+        workbook_plan = invocation.workbook_plan
         if (invocation.pin != selection.pin or invocation.title != selection.title
-                or invocation.output_format != selection.output_format):
+                or invocation.output_format != selection.output_format
+                or workbook_plan != selection.workbook_plan):
             raise NetworkPolicyError("source_version_changed", 409)
         bindings = {item.attachment_ref: item for item in self._attachment_bindings}
+        workbook_inputs = {item.source_id: item for item in workbook_plan.inputs} if workbook_plan else {}
+        if workbook_plan and set(workbook_inputs) != set(bindings):
+            raise NetworkPolicyError("source_lineage_unresolved")
         seen = set()
+        seen_current_text = False
         for source in invocation.sources:
             if (source.actor_id != self.context.actor_id
                     or source.session_id != self.context.conversation_session_id):
@@ -215,10 +240,11 @@ class ChatModelSources:
             if source.source_kind == "verified_analysis":
                 raise NetworkPolicyError("skill_analysis_egress_unavailable", 409)
             if source.source_kind == "owned_text":
-                if (bindings or source.text != self._current_query
+                if (seen_current_text or source.text != self._current_query
                         or source.text_sha256 != self.user_source.content_hash
                         or source.content_sha256 != self.user_source.content_hash):
                     raise NetworkPolicyError("source_version_changed", 409)
+                seen_current_text = True
             elif source.source_kind == "owned_attachment":
                 binding = bindings.get(source.attachment_ref)
                 original = self.sources.original_attachment_source(
@@ -227,9 +253,39 @@ class ChatModelSources:
                     attachment_ref=source.attachment_ref,
                 )
                 if (binding is None or source.attachment_ref in seen
-                        or binding.content_hash != source.text_sha256
                         or original.content_hash != source.content_sha256
                         or original not in self.base.input_sources):
+                    raise NetworkPolicyError("source_version_changed", 409)
+                if workbook_plan:
+                    from app.infrastructure.office_workbook_execution import project_workbook_source
+
+                    read_original = self.sources.read_attachment_original
+                    if read_original is None:
+                        raise NetworkPolicyError("source_not_readable")
+                    try:
+                        record, data = read_original(
+                            source.attachment_ref, self.context.actor_id,
+                            self.context.conversation_session_id,
+                        )
+                        if (record.attachment_ref != source.attachment_ref
+                                or record.actor_id != self.context.actor_id
+                                or record.session_id != self.context.conversation_session_id
+                                or record.size_bytes != len(data)
+                                or sha256(data).hexdigest() != original.content_hash
+                                or source.source_id != source.attachment_ref
+                                or source.source_version != record.created_at
+                                or source.locator != f"attachment:{source.attachment_ref}"):
+                            raise NetworkPolicyError("source_version_changed", 409)
+                        projected = project_workbook_source(
+                            data, source_ref=source.source_id,
+                            selection=workbook_inputs[source.source_id],
+                        )
+                    except (ChatAttachmentNotFound, OSError, ValueError):
+                        raise NetworkPolicyError("source_version_changed", 409) from None
+                    if (source.text != projected
+                            or source.text_sha256 != sha256(projected.encode()).hexdigest()):
+                        raise NetworkPolicyError("source_version_changed", 409)
+                elif binding.content_hash != source.text_sha256:
                     raise NetworkPolicyError("source_version_changed", 409)
                 seen.add(source.attachment_ref)
             else:
@@ -278,6 +334,13 @@ class ChatModelSources:
         if standalone:
             self.safe_history = []
             self.base = self.observed = current
+        elif requests_requirement_explanation(self._current_query) or (
+            (_condition_edit(self._current_query, None)[0] or _replacement_query(self._current_query, None)[0])
+            and resolve_context(self._current_query, self.safe_history).inherited_context is not None
+        ):
+            # Task edits need user conditions, not prior answer facts and their restricted sources.
+            self.safe_history = [turn for turn in self.safe_history if turn.role == "user"]
+            self.base = self.observed = self._user_history_sources
         logger.info(
             "chat history selection request_id=%s outcome=%s history_turns=%s",
             self.context.request_id,
@@ -372,10 +435,11 @@ class ChatModelSources:
         return _merge(
             self.base,
             ModelCallSources(
-                input_sources=tuple(roots),
-                document_lineages=tuple(lineages),
-                attachment_bindings=tuple(bindings),
-                conversation_sources=tuple(facts),
+                # Limits count distinct sources, not the chunks supported by each source.
+                input_sources=_unique_sources(roots),
+                document_lineages=_unique_sources(lineages),
+                attachment_bindings=_unique_sources(bindings),
+                conversation_sources=_unique_sources(facts),
             ),
         )
 
@@ -388,6 +452,19 @@ class ChatModelSources:
 
     def for_model(self, purpose: str, evidence: EvidencePack | None) -> ModelCallSources:
         self.require_owned()
+        if self.instruction_sources is not None and purpose == "answer":
+            if evidence is not None and evidence.items:
+                raise NetworkPolicyError("egress_source_denied")
+            facts = self.instruction_sources()
+            selected = ModelCallSources(
+                input_sources=(self.user_source, *(item.source for item in facts)),
+                skill_sources=facts,
+                conversation_sources=tuple(item for item in self.base.conversation_sources
+                                           if item.source == self.user_source),
+            )
+            with self._lock:
+                self.observed = _merge(self.observed, selected)
+            return selected
         if self.office:
             if purpose != "answer" or evidence is not None:
                 raise NetworkPolicyError("egress_source_denied")

@@ -1,0 +1,117 @@
+{
+  "observed_at": "2026-10-24T14:04:52.359973+00:00",
+  "status": "existing_multi_source_employee_history_and_download_verified",
+  "original_execution_report": "../multi-downloads-v2/verification.json",
+  "run_id": "1cab79a2-5444-4e09-b90e-5a348250d1c2",
+  "actor_id": "10bd8be5-6d89-418b-8a34-af0ae52bb80f",
+  "session_id": "b6c4b72d47b843a292b28eac42a7b93d",
+  "existing_run_payload_unchanged": true,
+  "managed_run_count_unchanged": true,
+  "source_password_fixture_unchanged": true,
+  "input_originals": [
+    {
+      "path": "attachments/att_1480af2af2f043e9b5c1969fb95a482b/original.xlsx",
+      "sha256": "96a7610d1453d6c075d83b6ba13db1390d86ca617a68958a0250aed4f33761b8"
+    },
+    {
+      "path": "attachments/att_25ac8565eb4c426495afab500f00622c/original.xlsx",
+      "sha256": "4acdf367be9172663cccece22bf84ed335c5eceaeed1d5e8882ce2cb013cd327"
+    },
+    {
+      "path": "attachments/att_27a86b0ce77d40d3b720247c71a8d8bf/original.xlsx",
+      "sha256": "e2f1b2a1fe4c9d60eae25d68440ae97209620b0729aeea20ed92777bcd63a761"
+    },
+    {
+      "path": "attachments/att_30b952c12b6f455ba071a870e0e3ba66/original.xlsx",
+      "sha256": "bfac241fea25a898925eaf3750029b8cd9599791f78f8ddd6d355e03d49f8969"
+    },
+    {
+      "path": "attachments/att_49d03c8ac25a43dbab6f2454db5f0bb8/original.xlsx",
+      "sha256": "e2f1b2a1fe4c9d60eae25d68440ae97209620b0729aeea20ed92777bcd63a761"
+    },
+    {
+      "path": "attachments/att_54d110b2c3d546a29bbeb919e2adf7e3/original.xlsx",
+      "sha256": "f3a8eee9484c2c66ae124420ada5db5e8729b7b4296b5a97f932b167ce050786"
+    },
+    {
+      "path": "attachments/att_60f521f6418548c2abd591a9f5df1de3/original.xlsx",
+      "sha256": "8c834e7726d58b9fb7fbd4dd4c79d065f8d0e6ac77bdbc30b2125ba62098f44d"
+    },
+    {
+      "path": "attachments/att_735c728d4a40417ab6ce17ba6a3d11e7/original.xlsx",
+      "sha256": "8c834e7726d58b9fb7fbd4dd4c79d065f8d0e6ac77bdbc30b2125ba62098f44d"
+    },
+    {
+      "path": "attachments/att_795761bbf7994d6ba485f51a59fef4d4/original.xlsx",
+      "sha256": "7eacf13e3abf27d22577705527e193fe58aaa7e60efb7563d3bfaae9b740b583"
+    },
+    {
+      "path": "attachments/att_799f4bc5f7f44661920dcba658dab0bd/original.xlsx",
+      "sha256": "96a7610d1453d6c075d83b6ba13db1390d86ca617a68958a0250aed4f33761b8"
+    },
+    {
+      "path": "attachments/att_7bf0f655f631442d83bb7aee3ed14fa8/original.xlsx",
+      "sha256": "7eacf13e3abf27d22577705527e193fe58aaa7e60efb7563d3bfaae9b740b583"
+    },
+    {
+      "path": "attachments/att_8f0651df243e45908c494c640daf3b33/original.xlsx",
+      "sha256": "a8399d1d3d1483bf8db3372a34d6dd4695b78443c7cf040a31ad203d33604388"
+    },
+    {
+      "path": "attachments/att_9279958343c74c45bedc2a3d0f8a8b5d/original.xlsx",
+      "sha256": "7e160e07cb6a8ee74dcf1d4c69b31fd5dedf8fb018689a717f45510bf550c39a"
+    },
+    {
+      "path": "attachments/att_9acdacf1a9d447e3a479644482a13d23/original.xlsx",
+      "sha256": "81b31fae55c2cbe647535c845669f59d4ffa84678eebf936fb90657f188b3ccc"
+    },
+    {
+      "path": "attachments/att_a06fdff66d794bc0ba744c4a72751969/original.xlsx",
+      "sha256": "a8399d1d3d1483bf8db3372a34d6dd4695b78443c7cf040a31ad203d33604388"
+    },
+    {
+      "path": "attachments/att_c178434322464c9b80e35638ff284489/original.xlsx",
+      "sha256": "bfac241fea25a898925eaf3750029b8cd9599791f78f8ddd6d355e03d49f8969"
+    },
+    {
+      "path": "attachments/att_c5da224b9df04e2299178384580b2fbc/original.xlsx",
+      "sha256": "df3e6bd5a81320d5124348911d19258b272542fa2a53a308197eef5eb2c6e082"
+    },
+    {
+      "path": "attachments/att_eecca14229c84d1e9d3757342e6cc219/original.xlsx",
+      "sha256": "df3e6bd5a81320d5124348911d19258b272542fa2a53a308197eef5eb2c6e082"
+    }
+  ],
+  "download_sha256": "8432cc35c57f3bcd0b723c5ccf7eac2465b8329d30283b5fb218bd3926902934",
+  "download_matches_verified_artifact": true,
+  "workbook_shapes": {
+    "结果": {
+      "rows": 7,
+      "columns": 5
+    },
+    "异常": {
+      "rows": 15,
+      "columns": 10
+    }
+  },
+  "before_restoration_access": {
+    "status": 404,
+    "error": "{\"detail\":{\"code\":\"skill_not_available\"}}"
+  },
+  "after_restoration_access": {
+    "status": 200,
+    "error": null
+  },
+  "current_history_checks": [
+    "Real employee password login and application navigation",
+    "Existing verified artifact and selected preview downloaded through actual owner UI",
+    "Same persisted task rendered after actual page refresh; no chat execution submitted"
+  ],
+  "new_agent_tasks": 0,
+  "new_external_model_calls": 0,
+  "limitations": [
+    "Historical task model-execution evidence reused; this is not a new browser submission.",
+    "Old fixture session model availability returns409; history and file delivery succeeded independently.",
+    "Only synthetic clone employee password and same-owner skill grant changed; no input/version/owner/egress expansion."
+  ]
+}

@@ -1,0 +1,11 @@
+{
+  "checks": [],
+  "errors": [],
+  "requests": [],
+  "external_requests": [],
+  "synthetic": true,
+  "real_model_calls": 0,
+  "shared_writes": 0,
+  "gate": "failed",
+  "failure": "Error: Port 5173 is already in use"
+}

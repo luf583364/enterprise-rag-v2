@@ -123,7 +123,11 @@ def rig(tmp_path, monkeypatch, reuse_synthetic=False):
     )
     app_config = AppConfig(analytics={"source_profile": "office-fixture"})
     settings = SimpleNamespace(
-        flags=SimpleNamespace(managed_skills_v1=True, office_skill_execution_v1=True),
+        flags=SimpleNamespace(
+            managed_skills_v1=True,
+            office_skill_execution_v1=True,
+            office_trial_acceptance_v1=False,
+        ),
         office_python_executable="unused",
         office_resource_cache=tmp_path / "resources",
         office_artifact_root=tmp_path / "office",
@@ -255,10 +259,10 @@ def actor(rig, name):
     return rig.identity.authorization.resolve(rig.principals[name])
 
 
-async def publish(rig, *, grant=True):
+async def publish(rig, *, grant=True, kind="meeting_minutes"):
     catalog = rig.catalog
     admin = actor(rig, "admin")
-    version = catalog.register_official(admin, "meeting_minutes")
+    version = catalog.register_official(admin, kind)
     catalog.check(admin, version.skill_pin, expected_revision=1)
     trial = await catalog.trial(
         admin,
@@ -383,8 +387,26 @@ async def start_context(rig, context):
 
 
 @pytest.mark.anyio
-async def test_full_trial_publish_user_grant_employee_delivery_and_api_isolation(rig):
-    version = await publish(rig)
+@pytest.mark.parametrize("enabled,code", [(False, "skill_table_processing_disabled"),
+                                         (True, "skill_workbook_plan_required")])
+async def test_workbook_trial_gate_runs_before_task_or_model(rig, enabled, code):
+    admin = actor(rig, "admin")
+    version = rig.catalog.register_official(admin, "table_processing")
+    rig.catalog.check(admin, version.skill_pin, expected_revision=1)
+    rig.settings.flags.office_table_processing_v1 = enabled
+    with pytest.raises(ManagedSkillError, match=code):
+        await rig.catalog.trial(admin, version.skill_pin, {
+            "_request_context": lambda request: model_context(rig, request, "admin"),
+            "output_formats": ["xlsx"], "message": "按明确字段补列", "session_id": "chat-admin",
+            "attachment_refs": [], "idempotency_key": "table-preflight",
+        })
+    assert rig.operations.calls == 0
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize("kind", ["meeting_minutes", "source_report"])
+async def test_full_trial_publish_user_grant_employee_delivery_and_api_isolation(rig, kind):
+    version = await publish(rig, kind=kind)
     # Platform administration alone does not grant employee execution.
     with pytest.raises(ManagedSkillError, match="skill_not_available"):
         await start(rig, version, name="admin")
@@ -463,6 +485,17 @@ async def test_owned_attachment_hash_change_blocks_download_and_disabling_blocks
         extracted_text=raw.decode(),
         analysis_manifest_json=manifest,
     )
+    request = ChatRequest(message="只保留设备采购行动项。", session_id="chat-employee",
+                          attachment_refs=[ATTACHMENT_REF])
+    sources = rig.bridge.materialize(actor(rig, "employee"), request)
+    assert [source.source_kind for source in sources] == ["owned_attachment", "owned_text"]
+    assert sources[-1].text == request.message
+    # Legacy persisted tasks retain their original source set for authorized downloads.
+    from app.domain.skill_runtime.office import OfficeSkillInvocationV1
+    legacy = OfficeSkillInvocationV1(pin=version.skill_pin, publication_revision=1,
+        kind="meeting_minutes", title="会议纪要", sources=(sources[0],))
+    rig.bridge.require_inputs(actor(rig, "employee"), {
+        "request": request.model_dump(), "invocation": legacy.model_dump()})
     pending = await start(rig, version, attachment=True)
     result = await rig.runs.wait(pending.run_id)
     assert result.status == "succeeded", result.model_dump()
@@ -478,6 +511,24 @@ async def test_owned_attachment_hash_change_blocks_download_and_disabling_blocks
         rig.runs.download(
             actor(rig, "employee"), result.run_id, "chat-employee", result.artifacts[0].artifact_id
         )
+
+
+@pytest.mark.parametrize("method", ["read_owned_analysis_manifest", "read_owned_original"])
+def test_missing_or_changed_owned_input_is_non_disclosing_refusal(rig, monkeypatch, method):
+    from app.domain.context.chat_attachment import ChatAttachmentNotFound
+
+    record, manifest = _entry(ATTACHMENT_REF, actor_id=rig.principals["employee"].user_id,
+                              session_id="chat-employee")
+    monkeypatch.setattr(rig.attachments, "read_owned_analysis_manifest", lambda *a, **k: (record, manifest))
+
+    def unavailable(*args, **kwargs):
+        raise ChatAttachmentNotFound(ATTACHMENT_REF)
+
+    monkeypatch.setattr(rig.attachments, method, unavailable)
+    request = ChatRequest(message="synthetic", session_id="chat-employee", attachment_refs=[ATTACHMENT_REF])
+    with pytest.raises(ManagedSkillError, match="skill_input_unavailable") as error:
+        rig.bridge.materialize(actor(rig, "employee"), request)
+    assert error.value.status_code == 404
 
 
 @pytest.mark.anyio
@@ -545,7 +596,8 @@ def test_real_historical_analysis_materialization_preserves_values_units_and_cit
         ),
     )
     sources = rig.bridge.materialize(current, request)
-    assert len(sources) == 1 and sources[0].source_kind == "verified_analysis"
+    assert len(sources) == 2 and sources[0].source_kind == "verified_analysis"
+    assert sources[1].text == request.message
     text = sources[0].text
     for claim in artifact.analysis_output.verified_snapshot.verified_claims:
         assert claim.text in text
@@ -562,6 +614,18 @@ def test_real_historical_analysis_materialization_preserves_values_units_and_cit
     capabilities.current = _actor(artifact)
     with pytest.raises(HistoricalAnalysisAccessDenied):
         rig.bridge.materialize(current, request)
+
+
+@pytest.mark.parametrize("message,refs", [
+    ("Process files", [f"att_{index:032x}" for index in range(16)]),
+    ("x" * 500_001, []),
+], ids=["too-many-sources", "text-too-long"])
+def test_office_input_limit_fails_before_file_access_or_task_creation(rig, message, refs):
+    request = ChatRequest(message=message, session_id="chat-employee", attachment_refs=refs)
+    before = rig.catalog.store.list_runs()
+    with pytest.raises(ManagedSkillError, match="skill_input_limit_exceeded"):
+        rig.bridge.materialize(actor(rig, "employee"), request)
+    assert rig.catalog.store.list_runs() == before
 
 
 def test_setup_does_not_require_host_office_python_and_missing_image_blocks_execution(rig, monkeypatch):

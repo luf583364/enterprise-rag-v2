@@ -5,14 +5,17 @@ import { useRoute, useRouter } from "vue-router";
 import { BookOpenText, ChartNoAxesCombined, FileSearch, Paperclip } from "@lucide/vue";
 import "@/styles/floatingDrawer.css";
 import "@/styles/agentConversation.css";
+import { inspectWorkbook } from "@/utils/workbookStructure";
 
 import ChatContainer from "@/components/ChatContainer.vue";
 import SessionRail from "@/components/SessionRail.vue";
+import brandSeal from "@/assets/dhe-brand-seal-sidebar.png";
 import ChatEvidencePanel from "@/components/chat-home/ChatEvidencePanel.vue";
 import DialogueComposer from "@/components/dialogue/DialogueComposer.vue";
 import PendingTaskNotice from "@/components/dialogue/PendingTaskNotice.vue";
 import SessionAttachmentDrawer from "@/components/dialogue/SessionAttachmentDrawer.vue";
 import { networkGrantsApi } from "@/api/networkGrants";
+import { isAttachmentPurposePreauthorized } from "@/api/networkPolicy";
 import { fetchChatSkillShortcuts } from "@/api/chatSkillShortcuts";
 import type { ChatSkillShortcutV1 } from "@shared/chatSkillShortcuts";
 import {
@@ -40,13 +43,14 @@ import type {
 } from "@/types/chatAttachments";
 import type { SourceCitation as CitationItem } from "@/utils/citationSources";
 import type { RequestedAnalysisOutputRefV2 } from "@shared/chat";
-import { availableManagedSkills } from "@/api/managedSkills";
+import { availableManagedSkills, skillError } from "@/api/managedSkills";
 import type { AvailableManagedSkill } from "@/types/managedSkills";
 import type { AnswerMethod } from "@shared/networkPolicy";
 import { buildDialoguePersonalization, getDialogueStarters, type DialogueStarter } from "@/utils/dialoguePersonalization";
 import { chatAttachmentJobError } from "@/utils/chatAttachmentJobPresentation";
 import { validateUploadFile } from "@/utils/uploadFileValidation";
 
+const emit = defineEmits<{ welcome: [] }>();
 const dialogue = useDialogueStore();
 const auth = useAuthStore();
 const sessions = useSessionsStore();
@@ -87,8 +91,10 @@ async function loadSkills(): Promise<void> {
     if (!isCurrent() || skillsController !== controller) return;
     if (shortcuts.status === "fulfilled") skills.value = shortcuts.value;
     if (managed.status === "fulfilled") managedSkills.value = managed.value;
-    const failures = [shortcuts, managed].filter(result => result.status === "rejected");
-    if (failures.length) skillsError.value = "部分技能目录暂不可用，请重试。";
+    skillsError.value = [
+      managed.status === "rejected" ? `企业技能：${skillError(managed.reason)}` : "",
+      shortcuts.status === "rejected" ? "提问示例暂不可用，请重试。" : "",
+    ].filter(Boolean).join("；");
   } catch (error) {
     if (isCurrent() && skillsController === controller && !controller.signal.aborted) {
       skillsError.value = error instanceof Error ? error.message : "技能列表暂不可用，请重试";
@@ -129,7 +135,7 @@ const deletingAttachmentRef = ref<string | null>(null);
 const attachmentPreparationBusy = ref(false);
 const selectedHistoricalAnalysisRef = ref<RequestedAnalysisOutputRefV2 | null>(null);
 function selectManagedSkill(skill: AvailableManagedSkill | null): void {
-  if (selectedSkill.value?.adapterKind === "verified_report" && skill?.adapterKind !== "verified_report") {
+  if ((selectedSkill.value?.adapterKind === "verified_report" && skill?.adapterKind !== "verified_report") || skill?.adapterKind === "instruction") {
     selectedHistoricalAnalysisRef.value = null;
   }
   selectedSkill.value = skill;
@@ -141,14 +147,17 @@ let initialNetworkRecoveryPending = true;
 const workspaceRail = useResizableRail({
   storageKey: "app_workspace_sidebar_width",
   cssVar: "--workspace-sidebar-w",
-  defaultWidth: 244,
-  minWidth: 196,
-  maxWidth: 260,
+  defaultWidth: 272,
+  minWidth: 244,
+  maxWidth: 320,
   collapsedWidth: 64,
 });
 
 const dialogueSessions = computed(() => sessions.sessionsByType("dialogue"));
 const hasMessages = computed(() => dialogue.messages.length > 0);
+const conversationTitle = computed(() => hasMessages.value
+  ? dialogueSessions.value.find(session => session.id === sessions.activeDialogueSessionId)?.title || "当前对话"
+  : "新对话");
 watch([hasMessages, () => sessions.activeDialogueSessionId], async ([has, session], [had, previousSession], onCleanup) => {
   if (!has || had || session !== previousSession || !dialogue.inputLocked ||
       window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
@@ -177,6 +186,16 @@ const attachmentUploadBusy = computed(
 const historySyncBlocked = computed(
   () => sessions.isHydrating || Boolean(sessions.hydrationError || dialogue.historyLoadError),
 );
+let initialSidebarPending = true;
+watch(() => sessions.isHydrating, (hydrating) => {
+  if (hydrating || !initialSidebarPending) return;
+  initialSidebarPending = false;
+  if (!hasMessages.value && !historySyncBlocked.value) enterWelcome();
+}, { immediate: true });
+function enterWelcome(): void {
+  workspaceRail.collapsed.value = true;
+  emit("welcome");
+}
 const historySyncMessage = computed(
   () => sessions.hydrationError || dialogue.historyLoadError,
 );
@@ -191,6 +210,11 @@ const answerModelOptions = computed(() =>
     item => item.answer_method === dialogue.networkBinding?.answer_method,
   )?.answer_model_options ?? [],
 );
+const attachmentPreauthorized = (purpose: ManagedAttachmentPurpose) =>
+  dialogue.networkState === "ready" && dialogue.networkBinding?.session_id === sessions.activeDialogueSessionId &&
+  isAttachmentPurposePreauthorized(dialogue.networkAvailability, dialogue.networkBinding, purpose);
+const attachmentPolicyNotice = computed(() => attachmentPreauthorized("attachment_analysis")
+  ? "企业已允许附件用于当前云端分析服务；实际处理仍会核对文件权限。" : "");
 const canUseAnalytics = computed(() => auth.hasCapability("business.analytics.execute"));
 const canUseKnowledge = computed(() => auth.hasCapability("knowledge.query.execute"));
 const dialogueGuide = computed(() =>
@@ -240,6 +264,18 @@ const evidenceIsStreaming = computed(
 );
 const composerHint = "按 Enter 发送，Shift + Enter 换行；输入 / 查看可用技能。";
 const composerNetworkError = computed(() => attachmentGrantError.value || dialogue.networkError);
+const allowCsv = ref(false);
+watch([() => sessions.activeDialogueSessionId, () => auth.identityRevision, () => dialogue.networkBinding?.revision],
+  async ([sessionId], _previous, onCleanup) => {
+    allowCsv.value = false;
+    if (!sessionId) return;
+    const controller = new AbortController();
+    onCleanup(() => controller.abort());
+    try {
+      const capability = await getChatAttachmentCapability(String(sessionId), { signal: controller.signal, apiKey: auth.normalizedApiKey });
+      if (!controller.signal.aborted) allowCsv.value = capability.allow_csv === true;
+    } catch { /* Capability failures keep optional file formats closed. */ }
+  }, { immediate: true });
 
 watch(
   () => sessions.activeDialogueSessionId,
@@ -273,6 +309,9 @@ watch(
   },
   { immediate: true },
 );
+watch(() => dialogue.networkBinding?.revision, () => {
+  if (viewActive && dialogue.networkBinding) void dialogue.prepareNetworkAvailability();
+});
 watch(() => auth.identityRevision, () => {
   previewStarter.value = null;
   clearSkills();
@@ -306,13 +345,14 @@ async function createNewSession(): Promise<void> {
   if (sessions.isHydrating || dialogue.networkChanging || attachmentUploadBusy.value) return;
   if (dialogue.networkState === "ready") {
     const method = dialogue.networkBinding?.answer_method ?? dialogue.networkAvailability?.default_answer_method;
-    if (method) await dialogue.createConversation(method);
+    if (method && await dialogue.createConversation(method)) enterWelcome();
     return;
   }
   if (dialogue.networkState === "error" || dialogue.networkBinding) return;
   const session = sessions.createSession("dialogue");
   dialogue.selectSession(session.id);
   selectedHistoricalAnalysisRef.value = null;
+  enterWelcome();
 }
 
 async function ensureDefaultAnswerMethod(): Promise<void> {
@@ -432,7 +472,7 @@ async function submitWithAttachments(payload: DialogueSubmitPayload): Promise<vo
   selectedEvidenceMessageId.value = null;
   const analysisRef = submittedSkill?.adapterKind === "verified_report" ? payload.requestedAnalysisOutputRef
     : !submittedSkill ? selectedHistoricalAnalysisRef.value ?? undefined : undefined;
-  const accepted = await dialogue.sendMessage(payload.message, attachmentRefs, analysisRef, false, payload.skillSelection);
+  const accepted = await dialogue.sendMessage(payload.message, attachmentRefs, analysisRef, false, payload.skillSelection, payload.instructionSkillSelection);
   if (bound && accepted && dialogue.messagesBySession[active.id]?.at(-1)?.status === "complete") {
     requestGeneratedTitle(active.id, active.title, payload.message, firstTurn);
   }
@@ -501,7 +541,7 @@ async function handleFilesSelected(files: File[]): Promise<void> {
   const validFiles: File[] = [];
   // 先逐个校验：不合规的文件立即显示错误，合规文件留待后续上传。
   for (const file of files) {
-    const error = validateUploadFile(file);
+    const error = validateUploadFile(file, { allowCsv: allowCsv.value });
     if (error) {
       composerAttachments.value.push(createAttachmentDraft(file, "error", error));
     } else {
@@ -536,9 +576,14 @@ async function handleFilesSelected(files: File[]): Promise<void> {
   }
 
   // 每个文件独立生成“上传中”草稿，并立即开始上传，多个文件可并发进行。
-  const uploads = validFiles.map((file) => {
+  const uploadWorkspaceCurrent = captureWorkspaceRequest(targetSessionId);
+  const uploads = validFiles.map(async (file) => {
     const draft = createAttachmentDraft(file, "uploading");
     composerAttachments.value.push(draft);
+    if (/\.(xlsx|csv)$/i.test(file.name)) {
+      try { draft.workbookSuggestions = await inspectWorkbook(file); } catch { draft.workbookSuggestions = []; }
+      if (!uploadWorkspaceCurrent()) return;
+    }
     return uploadAttachment(targetSessionId, file, draft);
   });
   // 上传结束后再次确认目标会话仍是当前会话，防止过期结果覆盖新会话界面。
@@ -708,6 +753,7 @@ async function uploadAttachment(
     };
     const capability = await getChatAttachmentCapability(targetSessionId, options);
     if (!isCurrent() || controller.signal.aborted) return;
+    if (/\.csv$/i.test(file.name) && capability.allow_csv !== true) throw new Error("当前环境尚未开放 CSV 附件");
     if (capability.mode === "original_job_v1") {
       if (draft.networkBindingRevision === undefined) throw new Error("请重新打开当前回答方式后上传文件");
       const original = await uploadChatAttachmentOriginal(targetSessionId, file, options);
@@ -919,6 +965,8 @@ async function ensureOriginalAttachmentGrants(
   signal: AbortSignal,
 ): Promise<void> {
   if (!auth.hasCapability("network.egress_grant.manage")) return;
+  const pendingPurposes = purposes.filter(purpose => !attachmentPreauthorized(purpose));
+  if (!pendingPurposes.length) return;
   const sourceId = `original:${originalRef}`;
   const [resolved, recipients, grants] = await Promise.all([
     networkGrantsApi.source("attachment", sourceId, signal),
@@ -926,7 +974,7 @@ async function ensureOriginalAttachmentGrants(
     networkGrantsApi.list("attachment", sourceId, undefined, signal),
   ]);
   const now = Date.now();
-  for (const purpose of purposes) {
+  for (const purpose of pendingPurposes) {
     const matches = recipients.items.filter((item) => item.purposes.includes(purpose));
     if (matches.length !== 1) {
       throw new Error(`当前${purpose === "ocr" ? " OCR" : "附件分析"}接收服务不唯一，请检查模型配置`);
@@ -1036,7 +1084,7 @@ function frozenMessageTrace(message: ChatMessage | null): TraceState {
 }
 
 onMounted(async () => {
-  await dialogue.loadNetworkAvailability();
+  await dialogue.prepareNetworkAvailability();
   if (!viewActive) return;
   consumeHomeQuestion();
 });
@@ -1049,10 +1097,10 @@ async function resumePendingTask(): Promise<void> {
   <section class="dialogue-page agent-report" :style="workspaceRail.style.value">
     <SessionRail
       group-by-date
-      title="智能对话"
-      :description="dialogueGuide.railDescription"
+      title="对话记录"
+      description=""
       :collapsed="workspaceRail.collapsed.value"
-      create-label="新建业务对话"
+      create-label="新建对话"
       :sessions="dialogueSessions"
       :active-session-id="sessions.activeDialogueSessionId"
       :actions-locked="attachmentUploadBusy || sessions.isHydrating || dialogue.networkChanging"
@@ -1064,22 +1112,7 @@ async function resumePendingTask(): Promise<void> {
       @rename="renameSession"
       @remove="deleteSession"
       @toggle-collapse="workspaceRail.toggleCollapsed"
-    >
-      <template #actions>
-        <button
-          type="button"
-          class="session-attachment-trigger"
-          :class="{ active: attachmentDrawerOpen }"
-          :disabled="historySyncBlocked"
-          title="查看本会话附件"
-          aria-label="查看本会话附件"
-          :aria-expanded="attachmentDrawerOpen"
-          @click="openAttachmentDrawer"
-        >
-          <Paperclip :size="16" :stroke-width="1.8" />
-        </button>
-      </template>
-    </SessionRail>
+    />
     <div
       class="workspace-rail-resizer"
       role="separator"
@@ -1087,7 +1120,7 @@ async function resumePendingTask(): Promise<void> {
       aria-label="调整对话历史栏宽度"
       :aria-valuenow="workspaceRail.visibleWidth.value"
       :aria-valuemin="64"
-      :aria-valuemax="260"
+      :aria-valuemax="320"
       tabindex="0"
       title="拖拽调整宽度，向左拖到底可收起；也可使用左右方向键"
       @pointerdown="workspaceRail.startResize"
@@ -1139,11 +1172,20 @@ async function resumePendingTask(): Promise<void> {
             @open-processing="openProcessing"
             @subject-choice="dialogue.chooseSubject($event.pendingId, $event.optionId)"
             @focus-composer="composerRef?.focus()"
-          />
+          >
+            <template #toolbar>
+              <strong class="conversation-title" :title="conversationTitle">{{ conversationTitle }}</strong>
+              <button type="button" class="session-attachment-trigger" :class="{ active: attachmentDrawerOpen }"
+                :disabled="historySyncBlocked" aria-label="查看本会话附件" :aria-expanded="attachmentDrawerOpen" @click="openAttachmentDrawer">
+                <Paperclip :size="16" aria-hidden="true" />本次附件
+              </button>
+            </template>
+          </ChatContainer>
         </Transition>
       <section ref="composerRegion" class="composer-region" :class="{ 'agentos-empty': !hasMessages }">
         <div v-if="!hasMessages" class="empty-card">
-          <h1 class="welcome-title">开始新的对话</h1>
+          <img :src="brandSeal" class="welcome-emblem" alt="" />
+          <h1 class="welcome-title">今天有什么需要一起完成？</h1>
           <p class="subtitle">从一个问题开始，让知识与数据为工作提供帮助。</p>
           <p v-if="!canUseKnowledge && !canUseAnalytics" class="welcome-access-note" role="status">{{ dialogueGuide.subtitle }}</p>
         </div>
@@ -1181,7 +1223,10 @@ async function resumePendingTask(): Promise<void> {
           skills-enabled
           :skills="skills"
           :managed-skills="managedSkills"
+          :can-manage-skills="auth.hasCapability('system.runtime.read')"
+          @manage-skills="router.push('/admin/managed-skills')"
           :selected-skill="selectedSkill"
+          :allow-csv="allowCsv"
           @select-skill="selectManagedSkill"
           :selected-analysis="selectedHistoricalAnalysisRef"
           @select-analysis="selectedHistoricalAnalysisRef = $event"
@@ -1191,12 +1236,18 @@ async function resumePendingTask(): Promise<void> {
           @answer-method="changeAnswerMethod"
           @answer-model="changeAnswerModel"
           @refresh-network="dialogue.loadNetworkAvailability"
+          @refresh-models="dialogue.loadNetworkAvailability(true)"
           @files-selected="handleFilesSelected"
           @remove-attachment="removeComposerAttachment"
           @retry-attachment="retryComposerAttachment"
           @send-message="submitWithAttachments"
         />
+        <p v-if="attachmentPolicyNotice" class="welcome-note attachment-policy-notice" role="status">{{ attachmentPolicyNotice }}</p>
         <div v-if="!hasMessages" class="welcome-start" :class="{ 'is-drafting': draft.trim() }">
+          <button v-if="sessionAttachments.length" type="button" class="session-attachment-trigger welcome-attachments"
+            :disabled="historySyncBlocked" aria-label="查看本会话附件" :aria-expanded="attachmentDrawerOpen" @click="openAttachmentDrawer">
+            <Paperclip :size="16" aria-hidden="true" />本次附件 · {{ sessionAttachments.length }}
+          </button>
           <div class="welcome-starters" role="group" aria-label="提问起点" aria-describedby="welcome-starter-note"
             @mouseleave="previewStarter = null">
             <button v-for="starter in welcomeStarters" :key="starter.id" type="button"
@@ -1272,6 +1323,7 @@ async function resumePendingTask(): Promise<void> {
   min-height: 0;
   background: transparent;
   overflow: hidden;
+  transition: grid-template-columns 0.18s ease;
 }
 
 .workspace-rail-resizer {
@@ -1281,7 +1333,10 @@ async function resumePendingTask(): Promise<void> {
   z-index: 3;
   width: 8px;
   cursor: col-resize;
+  transition: left 0.18s ease;
 }
+:global(body.is-resizing-rail) .dialogue-page,
+:global(body.is-resizing-rail) .workspace-rail-resizer { transition: none; }
 
 .workspace-rail-resizer:focus-visible {
   outline: var(--focus-outline);
@@ -1290,16 +1345,24 @@ async function resumePendingTask(): Promise<void> {
 
 .session-attachment-trigger {
   position: relative;
-  display: grid;
-  place-items: center;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
   flex: none;
-  width: 30px;
-  height: 30px;
-  border: 1px solid rgba(31, 35, 32, 0.12);
-  border-radius: 9px;
+  height: 36px;
+  padding: 5px 12px;
+  border: 1px solid var(--c-border);
+  border-radius: 8px;
   background: var(--c-surface-soft);
   color: var(--c-brand-link);
+  font: inherit;
+  font-size: var(--text-caption);
 }
+.session-attachment-trigger:focus-visible { outline: var(--focus-outline); outline-offset: 2px; }
+.welcome-attachments { justify-self: center; }
+.conversation-title { flex: 1; min-width: 0; margin-right: auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--c-text); font-size: var(--text-label); font-weight: var(--weight-semibold); }
+.welcome-emblem { width: 48px; height: 48px; object-fit: contain; }
 
 .session-attachment-trigger:hover:not(:disabled),
 .session-attachment-trigger.active {
@@ -1367,7 +1430,7 @@ async function resumePendingTask(): Promise<void> {
   display: grid;
   align-content: safe center;
   justify-items: stretch;
-  gap: 24px;
+  gap: 22px;
   overflow: auto;
   padding: 48px 40px 64px;
 }
@@ -1376,8 +1439,8 @@ async function resumePendingTask(): Promise<void> {
   width: min(100%, var(--chat-start-width, 1180px));
   display: grid;
   justify-items: center;
-  gap: 16px;
-  margin: 0 auto 16px;
+  gap: 12px;
+  margin: 0 auto 4px;
   text-align: center;
 }
 
@@ -1388,7 +1451,7 @@ h1 {
   display: flex;
   align-items: center;
   min-width: 0;
-  font-size: 38px;
+  font-size: 28px;
   font-weight: 650;
   letter-spacing: -.025em;
   line-height: 1.4;
@@ -1397,7 +1460,7 @@ h1 {
 .subtitle {
   margin: 0;
   color: var(--c-text-sub);
-  font-size: 18px;
+  font-size: var(--text-body);
   line-height: 1.7;
 }
 
@@ -1406,7 +1469,7 @@ h1 {
 .welcome-starters { display: flex; justify-content: center; flex-wrap: wrap; gap: 12px; }
 .welcome-starters button {
   position: relative; display: inline-flex; align-items: center; gap: 10px; min-height: 44px; padding: 10px 18px;
-  border: 1px solid var(--c-border); border-radius: 999px; background: var(--c-surface);
+  border: 1px solid var(--c-border); border-radius: 8px; background: var(--c-surface);
   color: var(--c-text-sub); font: inherit; text-align: left; cursor: pointer;
   transition: background-color 160ms ease, border-color 160ms ease, color 160ms ease;
 }
@@ -1416,6 +1479,7 @@ h1 {
 .welcome-starters button:focus-visible { outline: var(--focus-outline); outline-offset: 3px; }
 .welcome-starters button:disabled { cursor: default; opacity: .6; }
 .welcome-note { min-height: 20px; margin: 0; color: var(--c-text-sub); font-size: 13px; line-height: 1.7; }
+.attachment-policy-notice { width: min(100%, var(--chat-start-width, var(--chat-content-width))); margin: 0 auto; padding-inline: 18px; box-sizing: border-box; }
 .welcome-start.is-drafting .welcome-starters { opacity: .55; }
 .agentos-empty > .empty-card, .agentos-empty > .empty-dialogue-composer, .agentos-empty > .welcome-start {
   animation: welcome-arrive 320ms cubic-bezier(.22, 1, .36, 1) both;
@@ -1424,8 +1488,7 @@ h1 {
 
 @media (max-width: 1300px) {
   .agentos-empty { padding-inline: 28px; }
-  h1 { font-size: 32px; }
-  .subtitle { font-size: 16px; }
+  h1 { font-size: 26px; }
   .welcome-starters { gap: 8px; }
 }
 
@@ -1437,7 +1500,7 @@ h1 {
 
 .empty-dialogue-composer :deep(.composer-card) {
   border-color: var(--c-border);
-  border-radius: 18px;
+  border-radius: 14px;
   padding: 16px 18px 12px;
   box-shadow: none;
 }
@@ -1448,12 +1511,6 @@ h1 {
   border-color: transparent;
   color: var(--c-text-sub);
   padding-inline: 6px;
-}
-.empty-dialogue-composer :deep(.send-btn) {
-  width: 44px;
-  min-width: 44px;
-  min-height: 44px;
-  border-radius: 50%;
 }
 
 .evidence-column {
@@ -1492,6 +1549,7 @@ h1 {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .dialogue-page, .workspace-rail-resizer { transition: none; }
   .agentos-empty > .empty-card, .agentos-empty > .empty-dialogue-composer, .agentos-empty > .welcome-start { animation: none; }
   .welcome-starters button { transition: none; }
   .evidence-column,

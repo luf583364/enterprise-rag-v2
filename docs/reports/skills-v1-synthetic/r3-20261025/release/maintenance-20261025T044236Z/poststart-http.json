@@ -1,0 +1,87 @@
+{
+  "checked_at": "2026-10-25T05:01:37.600614+00:00",
+  "checks": [
+    {
+      "at": "2026-10-25T05:01:35.441175+00:00",
+      "port": 5100,
+      "path": "/health",
+      "credential": "none",
+      "status": 200,
+      "expected_status": 200,
+      "passed": true
+    },
+    {
+      "at": "2026-10-25T05:01:35.441175+00:00",
+      "port": 5100,
+      "path": "/readyz",
+      "credential": "none",
+      "status": 200,
+      "expected_status": 200,
+      "passed": true
+    },
+    {
+      "at": "2026-10-25T05:01:37.043025+00:00",
+      "port": 5100,
+      "path": "/openapi.json",
+      "credential": "none",
+      "status": 200,
+      "expected_status": 200,
+      "passed": true,
+      "historical_dtos": {
+        "MessageStructuredResultV1DTO": true,
+        "MessageStructuredResultV2DTO-Input": true,
+        "MessageStructuredResultV2DTO-Output": true
+      },
+      "sha256": "cea227f19680af308852cee2e6e6b8b4a3431081abb713f961b4e22771259336"
+    },
+    {
+      "at": "2026-10-25T05:01:37.234763+00:00",
+      "port": 5100,
+      "path": "/api/sessions",
+      "credential": "none",
+      "status": 401,
+      "expected_status": 401,
+      "passed": true
+    },
+    {
+      "at": "2026-10-25T05:01:37.416124+00:00",
+      "port": 5100,
+      "path": "/api/sessions",
+      "credential": "existing_deployment_api_key_in_memory",
+      "status": 200,
+      "expected_status": 200,
+      "passed": true,
+      "owned_session_count": 11,
+      "business_bodies_saved": false
+    },
+    {
+      "at": "2026-10-25T05:01:37.598614+00:00",
+      "port": 5173,
+      "path": "/api/sessions",
+      "credential": "existing_deployment_api_key_in_memory",
+      "status": 200,
+      "expected_status": 200,
+      "passed": true,
+      "owned_session_count": 11,
+      "business_bodies_saved": false
+    },
+    {
+      "at": "2026-10-25T05:01:37.600614+00:00",
+      "port": 5100,
+      "path": "/api/admin/managed-skills",
+      "credential": "none",
+      "status": 401,
+      "expected_status": 401,
+      "passed": true
+    }
+  ],
+  "http_requests": 7,
+  "model_calls": 0,
+  "new_office_tasks": 0,
+  "browser_flows": 0,
+  "sse_check": {
+    "status": "not_executed",
+    "reason": "Current production API has chat SSE only; no read-only status subscription endpoint exists. A new chat/model workflow was not initiated. Independent stop/SSE evidence is retained separately."
+  },
+  "gate": "passed"
+}

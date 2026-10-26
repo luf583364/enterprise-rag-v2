@@ -1,0 +1,47 @@
+{
+  "observed_at": "2026-10-24T15:26:31.061982+00:00",
+  "status": "refused_at_routing_not_reading_passed",
+  "request_id": "b9baa942-0c39-4b1b-b49f-3ce825f02c8c",
+  "session_id": "session-3cd91c33-07e0-4983-b815-e729580e21dd",
+  "question": "请阅读本次上传资料，说明任务名称、负责人、截止日期和预算金额；区分明确事实、尚未确定与未提供的信息。讨论中的周五完成是否已经成为正式决定？请给出资料依据，不补写未知信息。",
+  "actual_source": {
+    "ref": "att_c7afaa55936b4701b75ede0584e4c359",
+    "filename": "reading-synthetic.txt",
+    "sha256": "9226716b165fbf979ae560aecd997500de9eb75e8f9b6fc5a9b06751bf1a368c",
+    "version": "2026-10-24T15:08:06.191914+00:00",
+    "state": "ready",
+    "text": "合成验收资料。任务名称：检查演练台账。负责人：张三。截止日期：尚未确定。预算金额：未提供。讨论中有人建议周五完成，但尚未形成决定。"
+  },
+  "actual_answer": "当前请求所需的能力尚未就绪，本次未执行。",
+  "outcome": {
+    "schema_version": "stored-conversation-outcome.v1",
+    "status": "refused",
+    "reason_codes": [
+      "ROUTE_PLAN_REJECT",
+      "MULTI_GOAL_RESOURCE_BINDING_UNAVAILABLE"
+    ]
+  },
+  "business_claims": [],
+  "citations": [],
+  "source_used_for_business_analysis": false,
+  "unknown_fields_verified": false,
+  "execution_invoked": false,
+  "retrieval_invoked": false,
+  "history_refusal_retained": true,
+  "downloads": "Not applicable: no business artifact generated.",
+  "captured_submission_api_requests": 45,
+  "captured_submission_api_responses": 38,
+  "new_chat_requests": 1,
+  "new_agent_tasks": 0,
+  "application_model_completion_spans": [
+    {
+      "purpose": "query_understanding",
+      "duration_ms": 16625,
+      "status": "ok"
+    }
+  ],
+  "provider_http_call_count": null,
+  "provider_count_note": "Not separately instrumented; no count inferred from audit events.",
+  "sampling_failure": "Playwright response.text could not access consumed SSE body; original browser failure preserved. Actual route refusal independently verified in persisted outcome, observability trace, UI and zero-model refreshed history.",
+  "shared_dependency": "MULTI_GOAL_RESOURCE_BINDING_UNAVAILABLE: attachment projection singleton gate rejected two goals. No route/source contract changed and no retry."
+}

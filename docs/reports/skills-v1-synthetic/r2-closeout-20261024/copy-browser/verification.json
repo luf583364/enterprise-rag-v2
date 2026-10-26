@@ -1,0 +1,333 @@
+{
+  "observed_at": "2026-10-24T13:49:39.136044+00:00",
+  "status": "representative_copy_employee_browser_passed",
+  "synthetic_only": true,
+  "seed": {
+    "source_evidence": "E:\\TraeWorkStation\\enterprise-rag-v2\\docs\\reports\\skills-v1-synthetic\\r2-closeout-20261024\\copy-employee-transport\\verification.json",
+    "source_workspace": "E:\\TraeWorkStation\\enterprise-rag-v2\\apps\\api\\.oa-nx1u687i",
+    "snapshot": "sqlite_backup",
+    "synthetic_only": true,
+    "office_image": "sha256:3868f96edb2645ebc98d62c54e069654f3006114d1fa58f090bf6efa74d57241",
+    "retained_skill_pin": {
+      "skill_id": "office.table-processing",
+      "revision": 1,
+      "skill_version": "1.0.0",
+      "content_hash": "298423a770744764583fad19fb0c676d0811f3157fae45c566f4c83e4ed61246"
+    }
+  },
+  "bootstrap": {
+    "synthetic_only": true,
+    "live_store_readonly": true,
+    "model_release_id": "b208a92474084ae497554a70959c4958",
+    "activation_revision": 6,
+    "model_id": "glm-5.1",
+    "tool_calls": true,
+    "office_image": "sha256:3868f96edb2645ebc98d62c54e069654f3006114d1fa58f090bf6efa74d57241",
+    "flags": {
+      "managed_skills_v1": true,
+      "office_skill_execution_v1": true,
+      "network_modes_v1": true,
+      "model_access_v1": true,
+      "server_session_memory": true,
+      "shared_context_tool": true,
+      "conversation_memory_actions": true,
+      "conversation_model_selection": true
+    },
+    "api_port": 5191,
+    "workspace": "E:\\TraeWorkStation\\enterprise-rag-v2\\artifacts\\copy-browser-20261024",
+    "full_container": true,
+    "production_chat_route": true,
+    "identity_overrides": false,
+    "model_calls": 0,
+    "status": "prepared"
+  },
+  "new_source_grants": {
+    "session_id": "session-9af12be9-b555-4b8e-848a-efc08a1daad1",
+    "attachment_refs": [
+      "att_5335dfd9801044338e0e613d23b99ffb",
+      "att_27c7b8a019c24f798641c1e6a9380165"
+    ],
+    "grant_ids": [
+      "35349483ee794cb38a1c0db75acd04a0",
+      "def649d3b92d4368a6aec622c2b85c3d"
+    ],
+    "old_grants_reused": false
+  },
+  "run": {
+    "schema_version": "managed-skill-run.v1",
+    "run_id": "a71bef1e-c594-4231-bbbb-8b8747d2690a",
+    "actor_id": "9edb83ec-abfb-42aa-bb68-ff3a798e6670",
+    "workspace_id": "organization-default",
+    "session_id": "session-9af12be9-b555-4b8e-848a-efc08a1daad1",
+    "skill_pin": {
+      "skill_id": "office.table-processing",
+      "revision": 1,
+      "skill_version": "1.0.0",
+      "content_hash": "298423a770744764583fad19fb0c676d0811f3157fae45c566f4c83e4ed61246"
+    },
+    "idempotency_key": "turn-e9ed39a4-52ce-46a3-a517-13f47f7f9625",
+    "payload_hash": "b6edff1a34a1a29ada237f473b490607b6469f3a777bfd194954fe900d8df0ac",
+    "mode": "employee",
+    "status": "succeeded",
+    "attempt": 1,
+    "trace_id": "6f9451c1-5d63-4ed1-a0b4-3e0eb3bafe8e",
+    "input_ref": "a1825ce1d4c62e4ce6326776c232fceef56862a463ae0d3a51a11a8abb751695",
+    "artifacts": [
+      {
+        "artifact_id": "office-ccda4279a7771d52861231f9b17cc5fbd493d015534fe4f12fd80280d07f342c",
+        "filename": "result-copy-unrecalculated.xlsx",
+        "media_type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        "size_bytes": 5023,
+        "sha256": "ccda4279a7771d52861231f9b17cc5fbd493d015534fe4f12fd80280d07f342c",
+        "verified_content_hash": "cebb0ed997747c317d6723fa16150d8ff4670f2aa8c069431e08a60ab3edda14"
+      },
+      {
+        "artifact_id": "office-e11773ddb7ee88bd4792282a47b34a0e557d8b764c008d29cc9e0590833fc266",
+        "filename": "result-selection.xlsx",
+        "media_type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        "size_bytes": 6074,
+        "sha256": "e11773ddb7ee88bd4792282a47b34a0e557d8b764c008d29cc9e0590833fc266",
+        "verified_content_hash": "8824b4ebacd5255262b114227086462b61a5f817d7ecd8af26e575c0ad39599b"
+      }
+    ],
+    "workbook_summary": {
+      "input_rows": 3,
+      "output_rows": 2,
+      "matched_count": 1,
+      "changed_count": 1,
+      "unresolved_count": 1
+    },
+    "error_code": null,
+    "events": [
+      {
+        "status": "queued",
+        "occurred_at": "2026-10-24T13:39:02.233768Z",
+        "error_code": null
+      },
+      {
+        "status": "running",
+        "occurred_at": "2026-10-24T13:39:02.271961Z",
+        "error_code": null
+      },
+      {
+        "status": "verifying",
+        "occurred_at": "2026-10-24T13:42:01.772907Z",
+        "error_code": null
+      },
+      {
+        "status": "succeeded",
+        "occurred_at": "2026-10-24T13:42:13.825524Z",
+        "error_code": null
+      }
+    ],
+    "revision": 4,
+    "created_at": "2026-10-24T13:39:02.233768Z",
+    "updated_at": "2026-10-24T13:42:13.825524Z"
+  },
+  "one_new_agent_task": true,
+  "zero_model_history_preview_recheck": true,
+  "input_checks": [
+    {
+      "attachment_ref": "att_27c7b8a019c24f798641c1e6a9380165",
+      "filename": "base.xlsx",
+      "original_sha256": "b2cd974b60b95c62c78ccd6264cd935485dd4f434e8e0d81b11f9ab5777b9a85",
+      "selected_data_rows": 2,
+      "unchanged_after_run": true,
+      "model_projection_columns": [
+        "ID",
+        "Amount"
+      ]
+    },
+    {
+      "attachment_ref": "att_5335dfd9801044338e0e613d23b99ffb",
+      "filename": "source.xlsx",
+      "original_sha256": "c4dcba03106925acc293ea5b198843891d19a9620a62cbd812957612103807b3",
+      "selected_data_rows": 1,
+      "unchanged_after_run": true,
+      "model_projection_columns": [
+        "ID",
+        "Amount"
+      ]
+    }
+  ],
+  "statistics": {
+    "baseline_original_data_rows": 2,
+    "baseline_selected_data_rows": 2,
+    "source_data_rows": [
+      1
+    ],
+    "input_selected_total": 3,
+    "output_result_rows": 2,
+    "matched_baseline_rows": 1,
+    "unmatched_baseline_rows": 1,
+    "conflicts": 0,
+    "invalid_keys": 0,
+    "changed_rows": 1,
+    "changed_cells": 1
+  },
+  "frozen_plan_sha256": "2189962e2428b7ac74ed7ceb3edf262bf66bc3106b4f31fd48bd29140ed41503",
+  "copy_check": {
+    "candidate_sha256": "ccda4279a7771d52861231f9b17cc5fbd493d015534fe4f12fd80280d07f342c",
+    "changed_cells": 1,
+    "formula_count": 1,
+    "cache_state": "invalidated",
+    "cache_changes": [],
+    "status": "checked",
+    "regions": [
+      {
+        "sheet": "Data",
+        "first_row": 1,
+        "first_column": 1,
+        "last_row": 3,
+        "last_column": 3,
+        "excluded_writes": [
+          {
+            "sheet": "Data",
+            "row": 2,
+            "column": 2
+          }
+        ],
+        "materialized_cell_count": 9,
+        "unchanged_values_sha256": "a095641030afe4a523eb793f1ff6d510ce1866a7ef1f4443a51f3b77a74dba5a",
+        "unchanged_types_sha256": "dd514ace3c1843dbc1710ffa2b5e369ebc4ea84882204328ca8a11b3c01bad3e",
+        "unchanged_formulas_sha256": "86d1f3b857a57708213f3cd4455aa8b7ba7020cc52d00e6625956e4dd3ee6461",
+        "unchanged_styles_sha256": "1e2559113923f725e2b08c98167925b2e32f5e4327e609b83f373b28c8b9ca94"
+      }
+    ],
+    "package_parts": [
+      {
+        "name": "docProps/app.xml",
+        "before_sha256": "209fca6b00afe72a5029754b94be5953d8f16d96f67130325566b9366ad4ccc5",
+        "after_sha256": "209fca6b00afe72a5029754b94be5953d8f16d96f67130325566b9366ad4ccc5",
+        "business_writes": [],
+        "cache_clears": [],
+        "unchanged_structure_sha256": "209fca6b00afe72a5029754b94be5953d8f16d96f67130325566b9366ad4ccc5"
+      },
+      {
+        "name": "docProps/core.xml",
+        "before_sha256": "b9466786d18010ea0e5928d8d03e9ba71001d919e7f9bde7706d9790284ece3a",
+        "after_sha256": "b9466786d18010ea0e5928d8d03e9ba71001d919e7f9bde7706d9790284ece3a",
+        "business_writes": [],
+        "cache_clears": [],
+        "unchanged_structure_sha256": "b9466786d18010ea0e5928d8d03e9ba71001d919e7f9bde7706d9790284ece3a"
+      },
+      {
+        "name": "xl/theme/theme1.xml",
+        "before_sha256": "d15e8ebf78ef7b9720839d7ae8fdc81a7df5bc24706d8e137df61a5683c358d9",
+        "after_sha256": "d15e8ebf78ef7b9720839d7ae8fdc81a7df5bc24706d8e137df61a5683c358d9",
+        "business_writes": [],
+        "cache_clears": [],
+        "unchanged_structure_sha256": "d15e8ebf78ef7b9720839d7ae8fdc81a7df5bc24706d8e137df61a5683c358d9"
+      },
+      {
+        "name": "xl/worksheets/sheet1.xml",
+        "before_sha256": "a4600cdf844906ecdd729f705f95f85c0cb2849ef119fd00282e487247903497",
+        "after_sha256": "2d7bce63b4681f2586f598d4e0a53e2dd6f59821e9822e347baa05c3c78aaf26",
+        "business_writes": [
+          {
+            "sheet": "Data",
+            "row": 2,
+            "column": 2
+          }
+        ],
+        "cache_clears": [],
+        "unchanged_structure_sha256": "41a8b53338303f948361425f5fa50c982646e92e330dc22abed0bb0ce08d4ff6"
+      },
+      {
+        "name": "xl/styles.xml",
+        "before_sha256": "1703187eb9fa93534f31d8833a179b449234d20dc662521e97e1529a2f155721",
+        "after_sha256": "1703187eb9fa93534f31d8833a179b449234d20dc662521e97e1529a2f155721",
+        "business_writes": [],
+        "cache_clears": [],
+        "unchanged_structure_sha256": "1703187eb9fa93534f31d8833a179b449234d20dc662521e97e1529a2f155721"
+      },
+      {
+        "name": "_rels/.rels",
+        "before_sha256": "c545941ba36c15fcdce4ae4568c663f3ced1a2226ad5082d3fd66b178bfac11a",
+        "after_sha256": "c545941ba36c15fcdce4ae4568c663f3ced1a2226ad5082d3fd66b178bfac11a",
+        "business_writes": [],
+        "cache_clears": [],
+        "unchanged_structure_sha256": "c545941ba36c15fcdce4ae4568c663f3ced1a2226ad5082d3fd66b178bfac11a"
+      },
+      {
+        "name": "xl/workbook.xml",
+        "before_sha256": "86273697d31d5990dc7f5a58b88f399df268115fd691bc1548841dd2f7c65d16",
+        "after_sha256": "86273697d31d5990dc7f5a58b88f399df268115fd691bc1548841dd2f7c65d16",
+        "business_writes": [],
+        "cache_clears": [],
+        "unchanged_structure_sha256": "86273697d31d5990dc7f5a58b88f399df268115fd691bc1548841dd2f7c65d16"
+      },
+      {
+        "name": "xl/_rels/workbook.xml.rels",
+        "before_sha256": "26ad8fcc38d41229833e624496df364492772697ad2e5d6696e1738f05ba225f",
+        "after_sha256": "26ad8fcc38d41229833e624496df364492772697ad2e5d6696e1738f05ba225f",
+        "business_writes": [],
+        "cache_clears": [],
+        "unchanged_structure_sha256": "26ad8fcc38d41229833e624496df364492772697ad2e5d6696e1738f05ba225f"
+      },
+      {
+        "name": "[Content_Types].xml",
+        "before_sha256": "ba5af858089dd3357b4e4408a86694ff0a62ec37f21ef57a3a09544dc0ab18c4",
+        "after_sha256": "ba5af858089dd3357b4e4408a86694ff0a62ec37f21ef57a3a09544dc0ab18c4",
+        "business_writes": [],
+        "cache_clears": [],
+        "unchanged_structure_sha256": "ba5af858089dd3357b4e4408a86694ff0a62ec37f21ef57a3a09544dc0ab18c4"
+      }
+    ],
+    "recalculated": false,
+    "verification": "candidate_copy_structure_checked"
+  },
+  "file_assertions": {
+    "full_workbook_cells_match_expected": true,
+    "formula_C2_preserved": "=B2*2",
+    "unselected_C3_preserved": true,
+    "B2_number_format": "000",
+    "B2_bold": true,
+    "C_width": 28,
+    "selection_rows_match_expected": true,
+    "issue_rows": 1,
+    "formula_recalculated": false,
+    "old_cache_not_claimed_as_verified_result": true
+  },
+  "artifacts": [
+    {
+      "artifact_id": "office-ccda4279a7771d52861231f9b17cc5fbd493d015534fe4f12fd80280d07f342c",
+      "filename": "result-copy-unrecalculated.xlsx",
+      "media_type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+      "size_bytes": 5023,
+      "sha256": "ccda4279a7771d52861231f9b17cc5fbd493d015534fe4f12fd80280d07f342c",
+      "verified_content_hash": "cebb0ed997747c317d6723fa16150d8ff4670f2aa8c069431e08a60ab3edda14",
+      "download_hash_matches_verified_artifact": true
+    },
+    {
+      "artifact_id": "office-e11773ddb7ee88bd4792282a47b34a0e557d8b764c008d29cc9e0590833fc266",
+      "filename": "result-selection.xlsx",
+      "media_type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+      "size_bytes": 6074,
+      "sha256": "e11773ddb7ee88bd4792282a47b34a0e557d8b764c008d29cc9e0590833fc266",
+      "verified_content_hash": "8824b4ebacd5255262b114227086462b61a5f817d7ecd8af26e575c0ad39599b",
+      "download_hash_matches_verified_artifact": true
+    }
+  ],
+  "browser_submission_checks": [
+    "Real employee password login and application navigation",
+    "Browser selected exact skill/version and workbook parameters, submitted production chat",
+    "Actual employee authorized result-copy-unrecalculated.xlsx download",
+    "Actual employee authorized result-selection.xlsx download",
+    "Full copy and selected result retained after browser refresh and history selection; unrecalculated warning retained"
+  ],
+  "browser_restored_checks": [
+    "Real employee password login and application navigation",
+    "Actual employee authorized result-copy-unrecalculated.xlsx download",
+    "Actual employee authorized result-selection.xlsx download",
+    "Only selected values preview downloaded; full-copy preview withheld",
+    "Full copy and selected result retained after browser refresh and history selection; unrecalculated warning retained"
+  ],
+  "scope_limitations": [
+    "Representative simple XLSX complete-copy enrich only; not all complex workbook features.",
+    "Full-copy preview withheld; only selected-value preview verified.",
+    "Task succeeded with one unmatched baseline record; UI correctly states partial completion.",
+    "No new model request for history/download/preview recheck.",
+    "Bootstrap model_calls=0 records preparation only and is not a runtime call count."
+  ]
+}

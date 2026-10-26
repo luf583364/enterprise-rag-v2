@@ -1,0 +1,16 @@
+﻿[
+    {
+        "variant":  "target",
+        "launcher_pid":  6048,
+        "port":  5241,
+        "bundle":  "E:\\TraeWorkStation\\enterprise-rag-v2\\artifacts\\r2-release\\final-20261025",
+        "state":  "E:\\TraeWorkStation\\enterprise-rag-v2\\artifacts\\r2-release\\target-final-state"
+    },
+    {
+        "variant":  "rollback",
+        "launcher_pid":  3684,
+        "port":  5243,
+        "bundle":  "E:\\TraeWorkStation\\enterprise-rag-v2\\artifacts\\r2-release\\final-20261025",
+        "state":  "E:\\TraeWorkStation\\enterprise-rag-v2\\artifacts\\r2-release\\rollback-final-state"
+    }
+]

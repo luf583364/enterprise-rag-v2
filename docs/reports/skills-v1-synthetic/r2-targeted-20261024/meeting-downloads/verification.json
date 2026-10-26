@@ -1,0 +1,210 @@
+{
+  "synthetic_only": true,
+  "live_store_readonly": true,
+  "model_release_id": "b208a92474084ae497554a70959c4958",
+  "activation_revision": 6,
+  "model_id": "glm-5.1",
+  "tool_calls": true,
+  "office_image": "sha256:c36dac09488f1a6855afb5ddf17b5b011e34127a6cf2c09853d012fae7ac3675",
+  "flags": {
+    "managed_skills_v1": true,
+    "office_skill_execution_v1": true,
+    "network_modes_v1": true,
+    "model_access_v1": true,
+    "server_session_memory": true,
+    "shared_context_tool": true,
+    "conversation_memory_actions": true,
+    "conversation_model_selection": true
+  },
+  "started_at": "2026-10-24T15:41:08.181214+00:00",
+  "validation_workspace": "E:\\TraeWorkStation\\enterprise-rag-v2\\apps\\api\\.oa-twapu92x",
+  "phase": "download",
+  "kind": "meeting_minutes",
+  "output_format": "docx",
+  "host_source_sha256_at_start": {
+    "apps/api/app/infrastructure/office_dsh_executor.py": "9344d0a77d0d6480bc6056e44354d8156340162875b7749a19567644e6427355",
+    "apps/api/app/infrastructure/office_meeting_execution.py": "4ab317ec08b643b0a5a8e1a6b3a88c382f8a210f49f531bc157fb348586f4453",
+    "apps/api/app/application/office_meeting_verification.py": "273d7eaaa3f20ed2108d8e77422699436538514527e494ff1e5061a821e117b0",
+    "apps/api/app/application/managed_skill_run_service.py": "299a9f8d30e6ad8152a10d72bb8ddd6d99a00ff995c6e99651b2afdc4deb7c8f",
+    "apps/api/app/application/office_skill_delivery.py": "12044d70e773ba04fe3e381dfbc2cb813bff28813a9cfd22741199ba16f95f29",
+    "scripts/skills_v1_real_agent_probe.py": "a3e63fca3dcb0573a8db7bae93f0026ff87ec968fca543afd26c59b00be69ac7"
+  },
+  "structured_meeting": true,
+  "model_turns": [],
+  "primary_results": [],
+  "executor_failures": [],
+  "executor_cleanup": [],
+  "unverified_candidate_checks": [],
+  "resumed_trial_evidence": "E:\\TraeWorkStation\\enterprise-rag-v2\\docs\\reports\\skills-v1-synthetic\\r2-targeted-20261024\\meeting-literal-generation\\verification.json",
+  "trial": {
+    "schema_version": "managed-skill-run.v1",
+    "run_id": "2524a718-d231-4996-976d-804ab76b9664",
+    "actor_id": "0fd603a0-cc5f-4338-83c0-45efd18150b4",
+    "workspace_id": "organization-default",
+    "session_id": "949192163f7d4422b7447fb4f7b363a3",
+    "skill_pin": {
+      "skill_id": "office.meeting-minutes",
+      "revision": 1,
+      "skill_version": "1.0.0",
+      "content_hash": "a63a4ac3ee97c0403cd67d858894393c6b4b07e76b63bdd861f0d8bccf794961"
+    },
+    "idempotency_key": "synthetic-trial",
+    "payload_hash": "499d468e5aca581b54fb2d015c844b323d94c76f8838359507c4799294a9b5ca",
+    "mode": "trial",
+    "status": "succeeded",
+    "attempt": 1,
+    "trace_id": "25ba5b35-1751-499d-af3a-01c254862f58",
+    "input_ref": "f15670b259b149c4feea1028525894ea9428007273a5678b206d51e254675355",
+    "artifacts": [
+      {
+        "artifact_id": "office-2974fb9bd3d65383260bdd32c97e62611791ad97d7510c1654f75c00ea03f744",
+        "filename": "result.docx",
+        "media_type": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+        "size_bytes": 36957,
+        "sha256": "2974fb9bd3d65383260bdd32c97e62611791ad97d7510c1654f75c00ea03f744",
+        "verified_content_hash": "a5f445353b8b0194cebe8378432c27e6f51785e500a99ae832779b0cc3c3085d"
+      }
+    ],
+    "workbook_summary": null,
+    "error_code": null,
+    "events": [
+      {
+        "status": "queued",
+        "occurred_at": "2026-10-24T15:29:04.303848Z",
+        "error_code": null
+      },
+      {
+        "status": "running",
+        "occurred_at": "2026-10-24T15:29:04.363331Z",
+        "error_code": null
+      },
+      {
+        "status": "verifying",
+        "occurred_at": "2026-10-24T15:31:33.546001Z",
+        "error_code": null
+      },
+      {
+        "status": "succeeded",
+        "occurred_at": "2026-10-24T15:31:35.144809Z",
+        "error_code": null
+      }
+    ],
+    "revision": 4,
+    "created_at": "2026-10-24T15:29:04.303848Z",
+    "updated_at": "2026-10-24T15:31:35.144809Z"
+  },
+  "health_reasons": [],
+  "skill_pin": {
+    "skill_id": "office.meeting-minutes",
+    "revision": 1,
+    "skill_version": "1.0.0",
+    "content_hash": "a63a4ac3ee97c0403cd67d858894393c6b4b07e76b63bdd861f0d8bccf794961"
+  },
+  "image_id": "c36dac09488f1a6855afb5ddf17b5b011e34127a6cf2c09853d012fae7ac3675",
+  "synthetic_attachment_egress_grants": [],
+  "reused_employee_evidence": "E:\\TraeWorkStation\\enterprise-rag-v2\\docs\\reports\\skills-v1-synthetic\\r2-targeted-20261024\\meeting-literal-generation\\verification.json",
+  "employee": {
+    "schema_version": "managed-skill-run.v1",
+    "run_id": "e1e68067-e58a-4ef4-a994-eac9cf451d3e",
+    "actor_id": "e278c815-9c11-4820-bef2-3ee1bd7825eb",
+    "workspace_id": "organization-default",
+    "session_id": "754ed9da074b4364abceeff84ee94425",
+    "skill_pin": {
+      "skill_id": "office.meeting-minutes",
+      "revision": 1,
+      "skill_version": "1.0.0",
+      "content_hash": "a63a4ac3ee97c0403cd67d858894393c6b4b07e76b63bdd861f0d8bccf794961"
+    },
+    "idempotency_key": "c3afdafa2bdf414efb90d1439315f347f404277745930d261be8c390022a3ed2",
+    "payload_hash": "082d19cb3e195d753281bbe78c1a6d5e3021c6540667d73f0ad703d2480975c0",
+    "mode": "employee",
+    "status": "succeeded",
+    "attempt": 1,
+    "trace_id": "93f76c5c-1cae-44e9-a752-c557c7d6a0d6",
+    "input_ref": "2e4de993dba496f5d9d4c197dec4f9a2833f98b83df33995765e3ec5cbe2dc38",
+    "artifacts": [
+      {
+        "artifact_id": "office-47be829ad1fab424ffe1578a6a7cccb5201ea4e89617a507ccd29d525624aa06",
+        "filename": "result.docx",
+        "media_type": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+        "size_bytes": 36824,
+        "sha256": "47be829ad1fab424ffe1578a6a7cccb5201ea4e89617a507ccd29d525624aa06",
+        "verified_content_hash": "a5f445353b8b0194cebe8378432c27e6f51785e500a99ae832779b0cc3c3085d"
+      }
+    ],
+    "workbook_summary": null,
+    "error_code": null,
+    "events": [
+      {
+        "status": "queued",
+        "occurred_at": "2026-10-24T15:31:37.796071Z",
+        "error_code": null
+      },
+      {
+        "status": "running",
+        "occurred_at": "2026-10-24T15:31:37.833811Z",
+        "error_code": null
+      },
+      {
+        "status": "verifying",
+        "occurred_at": "2026-10-24T15:33:31.272371Z",
+        "error_code": null
+      },
+      {
+        "status": "succeeded",
+        "occurred_at": "2026-10-24T15:33:32.504632Z",
+        "error_code": null
+      }
+    ],
+    "revision": 4,
+    "created_at": "2026-10-24T15:31:37.796071Z",
+    "updated_at": "2026-10-24T15:33:32.504632Z"
+  },
+  "history_reopened": true,
+  "meeting_delivery_check": {
+    "analysis": {
+      "verified": [
+        "1",
+        "3",
+        "4"
+      ],
+      "pending": [],
+      "rejected": [
+        "2"
+      ],
+      "no_items": false,
+      "status": "partial"
+    },
+    "generated_items": 4,
+    "verified_items": 3,
+    "pending_items": 0,
+    "rejected_items": 1,
+    "all_items_verified": false,
+    "expected_final_text_sha256": "a5f445353b8b0194cebe8378432c27e6f51785e500a99ae832779b0cc3c3085d",
+    "candidate_sha256": "220e78e680a161dd6785b81573d0c76ff32b022f9db40a16c30776320e8771a6",
+    "source_bundle_sha256": "46cfd65f3058d74d32275d4263c7780e7f9e60a8dbd8f98108bf62fb777976bd",
+    "original_actual_content_matches": true
+  },
+  "outputs": {
+    "docx": {
+      "sha256": "47be829ad1fab424ffe1578a6a7cccb5201ea4e89617a507ccd29d525624aa06",
+      "bytes": 36824
+    }
+  },
+  "status": "failed",
+  "error_code": "probe_pdf_chinese_text_missing",
+  "error_locations": [
+    {
+      "file": "scripts\\skills_v1_real_agent_probe.py",
+      "line": 1233,
+      "function": "execute"
+    }
+  ],
+  "egress_audits": [],
+  "model_turn_summary": {
+    "attempted": 0,
+    "succeeded": 0,
+    "elapsed_seconds": 0
+  },
+  "finished_at": "2026-10-24T15:41:16.708399+00:00"
+}

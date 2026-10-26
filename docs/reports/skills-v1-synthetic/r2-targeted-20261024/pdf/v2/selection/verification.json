@@ -1,0 +1,9 @@
+{
+  "pages": 2,
+  "match": true,
+  "source_sha256": "490787ffa120edbef5b8cc0026d012b8ae8643a1cb373e8d7448c9832ab60cee",
+  "pdf_sha256": "377895d64c2103d2488baae3adbd92d7a0aec6071cc9f9e2511cade56569e381",
+  "source_unchanged": true,
+  "source_identity_bound": true,
+  "model_calls": 0
+}

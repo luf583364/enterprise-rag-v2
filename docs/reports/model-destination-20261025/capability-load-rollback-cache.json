@@ -1,0 +1,11 @@
+{
+  "gate": "passed",
+  "rollback_source_sha256": "ab5093ac67e0c88b476dde8cf75d51c3c7a1b2f25eb745dfe7d0fccc474af59d",
+  "new_cached_fields_preserved": [
+    "model_kind",
+    "metadata_source_ref"
+  ],
+  "sqlite_roundtrip": true,
+  "provider_calls": 0,
+  "shared_writes": 0
+}

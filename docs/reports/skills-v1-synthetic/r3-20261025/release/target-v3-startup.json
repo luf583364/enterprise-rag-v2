@@ -1,0 +1,56 @@
+{
+  "synthetic_only": true,
+  "shared_operations": 0,
+  "model_calls": 0,
+  "new_agent_runs": 0,
+  "browser_flows": 0,
+  "bundle": "E:\\TraeWorkStation\\enterprise-rag-v2\\artifacts\\r2-release\\target-20261025-r3-v3",
+  "package_manifest_sha256": "aa2f2c2c80d9bf0f81d95f554a0969374ff71e86401e93aff70c799804dccb0f",
+  "source_sha256": "847f27ce3a6bbe6b533b0604f41633d643037f3f7ccdf6c1f4912afeb6e442ca",
+  "profile_sha256": "7d93d61f43e2ad56b30ef0c85986203036faad7ead034bc2a9bc52d384383583",
+  "port": 5255,
+  "launcher_pid": 43324,
+  "http": [
+    {
+      "path": "/readyz",
+      "phase": "startup_poll",
+      "status": 200
+    },
+    {
+      "path": "/healthz",
+      "status": 200
+    },
+    {
+      "path": "/readyz",
+      "status": 200
+    },
+    {
+      "path": "/openapi.json",
+      "status": 200
+    },
+    {
+      "path": "/api/auth/login",
+      "status": 200
+    },
+    {
+      "path": "owned_synthetic_history",
+      "status": 200
+    }
+  ],
+  "readiness_connect_failures": 88,
+  "new_empty_cache_read_prefix": "E:\\TraeWorkStation\\enterprise-rag-v2\\artifacts\\r2-release\\target-state-20261025-r3-v3\\empty-pycache",
+  "cache_prefix_preflight_empty": true,
+  "history_dto": {
+    "MessageStructuredResultV1DTO": true,
+    "MessageStructuredResultV2DTO-Input": true,
+    "MessageStructuredResultV2DTO-Output": true
+  },
+  "office_history_present": true,
+  "exit_code": 0,
+  "port_released": true,
+  "agent_run_count_unchanged": true,
+  "revision": null,
+  "synthetic_schema_version_proof": "unversioned_fixture_not_shared_schema_attestation",
+  "cache_prefix_post_exit_empty": true,
+  "status": "startup_history_shutdown_passed"
+}

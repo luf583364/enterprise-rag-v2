@@ -1,0 +1,33 @@
+{
+  "captured_at": "2026-10-24T15:45:36.163634+00:00",
+  "read_only": true,
+  "images": [
+    {
+      "Id": "sha256:c36dac09488f1a6855afb5ddf17b5b011e34127a6cf2c09853d012fae7ac3675",
+      "Created": "2026-10-23T02:49:51.414817758Z",
+      "Architecture": "amd64",
+      "Os": "linux",
+      "RepoDigests": [
+        "enterprise-rag-dsh@sha256:c36dac09488f1a6855afb5ddf17b5b011e34127a6cf2c09853d012fae7ac3675"
+      ]
+    },
+    {
+      "Id": "sha256:3868f96edb2645ebc98d62c54e069654f3006114d1fa58f090bf6efa74d57241",
+      "Created": "2026-10-23T06:50:53.64600522Z",
+      "Architecture": "amd64",
+      "Os": "linux",
+      "RepoDigests": [
+        "enterprise-rag-dsh@sha256:3868f96edb2645ebc98d62c54e069654f3006114d1fa58f090bf6efa74d57241"
+      ]
+    },
+    {
+      "Id": "sha256:4a174128ca57b186f0e5d08a22c4d4776fdcfaeb0370e1a162262fdc985fde38",
+      "Created": "2026-10-24T15:26:39.631225811Z",
+      "Architecture": "amd64",
+      "Os": "linux",
+      "RepoDigests": [
+        "enterprise-rag-dsh@sha256:4a174128ca57b186f0e5d08a22c4d4776fdcfaeb0370e1a162262fdc985fde38"
+      ]
+    }
+  ]
+}

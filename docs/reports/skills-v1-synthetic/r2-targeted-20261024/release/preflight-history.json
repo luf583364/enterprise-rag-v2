@@ -1,0 +1,32 @@
+{
+  "target": {
+    "login_status": 200,
+    "history_status": 200,
+    "office_history_present": true,
+    "task_status": 200,
+    "task_run_id": "a71bef1e-c594-4231-bbbb-8b8747d2690a",
+    "artifact_count": 2,
+    "workbook_summary": {
+      "input_rows": 3,
+      "output_rows": 2,
+      "matched_count": 1,
+      "changed_count": 1,
+      "unresolved_count": 1
+    }
+  },
+  "rollback": {
+    "login_status": 200,
+    "history_status": 200,
+    "office_history_present": true,
+    "task_status": 200,
+    "task_run_id": "a71bef1e-c594-4231-bbbb-8b8747d2690a",
+    "artifact_count": 2,
+    "workbook_summary": {
+      "input_rows": 3,
+      "output_rows": 2,
+      "matched_count": 1,
+      "changed_count": 1,
+      "unresolved_count": 1
+    }
+  }
+}

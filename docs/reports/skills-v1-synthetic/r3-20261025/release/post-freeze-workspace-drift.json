@@ -1,0 +1,25 @@
+{
+  "schema": "office-post-freeze-source-drift.v1",
+  "observed_at_utc": "2026-10-25T03:31:41.420303+00:00",
+  "frozen_target": "artifacts/r2-release/target-20261025-r3-v2",
+  "frozen_source_sha256": "a96f2e228276ef08ec2678f663d05c07268ef03b9c27fdfaaa9164e829d48df9",
+  "frozen_manifest_sha256": "16f656f584cb59f26ee50737b70a58bcad2a9eddf4e689ae0f2dd21b4d9f7ad3",
+  "declared_files_checked": 2765,
+  "drift": [
+    {
+      "path": "apps/web/src/components/dialogue/DialogueComposer.vue",
+      "expected_sha256": "c354b3ba8b8c5e12edc809a25c489993215c8666fabeecd09f82cb9ed9136dd9",
+      "actual_sha256": "dba4e1e2096476277036b10d30c98a18b0b0dfd03451d20d911a43e495bd5c90",
+      "modified_utc": "2026-10-25T03:21:05.484338+00:00"
+    }
+  ],
+  "observed_scope": "only this declared file differed in the full declared-file read; no frozen bundle or workspace source was changed by this check",
+  "affected_retest": "../parallel-composer-after-freeze-tests.json",
+  "affected_retest_result": {
+    "passed": 41,
+    "failed": 0,
+    "skipped": 0,
+    "overlaps_prior_75": true
+  },
+  "disposition": "preserve immutable v2; prepare one new v3 identity if the source remains stable; stop if it drifts again"
+}

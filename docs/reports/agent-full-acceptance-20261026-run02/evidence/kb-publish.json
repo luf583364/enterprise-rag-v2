@@ -1,0 +1,51 @@
+{
+  "request": {
+    "expected_active_release_id": null,
+    "expected_row_version": 0,
+    "expected_content_version_id": "a35ef0e4462f4ace81394615c3db625e",
+    "expected_content_manifest_hash": "72186e411389f96e0e2bde07174f077284b970dbafffb7f878c78e89e4143768",
+    "model_access_snapshot_id": "72d2582b168441fda9ad0193aa96741a",
+    "network_mode": "connected",
+    "reason": "负责人授权的独立验收合成资料发布",
+    "first_release_profile": {
+      "name": "验收设备与差旅制度",
+      "description": "仅用于合成验收的设备检修与2026年差旅住宿规则，不能作为真实公司制度。",
+      "routing_terms": [
+        "验收差旅制度",
+        "验收设备制度"
+      ],
+      "business_domains": [
+        "合成验收"
+      ],
+      "entity_types": [
+        "制度"
+      ],
+      "human_confirmed": true
+    },
+    "business_dates": [
+      {
+        "document_id": "f01528a9acf3455995e69e9154ea0411",
+        "revision_id": "dde071abfd6e4e5ebcc1adcb7cacd915",
+        "content_hash": "73cc8507f47575b2d4384f578716c5eac814139cd43e45c18b864c8f618ddf33",
+        "effective_date": "2026-01-01"
+      }
+    ],
+    "document_topics": [
+      {
+        "document_id": "f01528a9acf3455995e69e9154ea0411",
+        "revision_id": "dde071abfd6e4e5ebcc1adcb7cacd915",
+        "content_hash": "73cc8507f47575b2d4384f578716c5eac814139cd43e45c18b864c8f618ddf33",
+        "topics": [
+          "合成验收制度"
+        ]
+      }
+    ]
+  },
+  "status": 503,
+  "response": {
+    "detail": {
+      "code": "KNOWLEDGE_BASE_OPERATION_UNAVAILABLE",
+      "message": "knowledge base operation rejected"
+    }
+  }
+}

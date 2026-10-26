@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import re
 from collections.abc import Iterable
+from functools import partial
 from types import MappingProxyType
 from typing import Protocol
 
@@ -65,10 +66,9 @@ class BusinessRecordsNormalizer:
         payload = envelope.payload
         if not isinstance(payload, BusinessRecordsPayload):
             raise EvidenceNormalizationError("PAYLOAD_TYPE_MISMATCH")
+        candidate = _candidate_factory(envelope, batch)
         return tuple(
-            _candidate(
-                envelope,
-                batch,
+            candidate(
                 binding,
                 content=BusinessRecordContent(
                     record_id=record.record_id,
@@ -95,10 +95,9 @@ class AggregateMetricsNormalizer:
         payload = envelope.payload
         if not isinstance(payload, AggregateMetricsPayload):
             raise EvidenceNormalizationError("PAYLOAD_TYPE_MISMATCH")
+        candidate = _candidate_factory(envelope, batch)
         return tuple(
-            _candidate(
-                envelope,
-                batch,
+            candidate(
                 binding,
                 content=MetricObservationContent(
                     metric_id=metric.metric_id,
@@ -131,10 +130,9 @@ class DocumentExcerptsNormalizer:
         payload = envelope.payload
         if not isinstance(payload, DocumentExcerptsPayload):
             raise EvidenceNormalizationError("PAYLOAD_TYPE_MISMATCH")
+        candidate = _candidate_factory(envelope, batch)
         return tuple(
-            _candidate(
-                envelope,
-                batch,
+            candidate(
                 binding,
                 content=content,
                 item_identity=content.excerpt_id,
@@ -169,6 +167,7 @@ class PublicWebResultsNormalizer:
         payload = envelope.payload
         if not isinstance(payload, PublicWebResultsPayloadV1):
             raise EvidenceNormalizationError("PAYLOAD_TYPE_MISMATCH")
+        candidate = _candidate_factory(envelope, batch)
         candidates: list[EvidenceCandidate] = []
         for binding in envelope.requirement_bindings:
             for result in payload.results:
@@ -180,9 +179,7 @@ class PublicWebResultsNormalizer:
                 elif result.fetch_status == "failed":
                     limitations.extend(("PUBLIC_WEB_FETCH_FAILED", "PUBLIC_WEB_SNIPPET_ONLY"))
                 candidates.append(
-                    _candidate(
-                        envelope,
-                        batch,
+                    candidate(
                         binding,
                         content=PublicWebSupportContentV1(
                             rank=result.rank,
@@ -214,6 +211,7 @@ class AttachmentChunkFactsNormalizer:
         payload = envelope.payload
         if not isinstance(payload, AttachmentChunkFactsPayloadV1):
             raise EvidenceNormalizationError("PAYLOAD_TYPE_MISMATCH")
+        candidate = _candidate_factory(envelope, batch)
         candidates: list[EvidenceCandidate] = []
         for binding in envelope.requirement_bindings:
             subjects = set(binding.subject_refs)
@@ -245,9 +243,7 @@ class AttachmentChunkFactsNormalizer:
                 if excerpt.chunk_manifest_hash not in payload.chunk_manifest_hashes:
                     raise EvidenceNormalizationError("ATTACHMENT_CHUNK_MANIFEST_MISMATCH")
                 candidates.append(
-                    _candidate(
-                        envelope,
-                        batch,
+                    candidate(
                         binding,
                         content=AttachmentChunkSupportContentV1(
                             chunk_id=excerpt.chunk_id,
@@ -305,6 +301,7 @@ class AttachmentTargetedRetrievalNormalizer:
         payload = envelope.payload
         if not isinstance(payload, AttachmentTargetedRetrievalPayloadV1):
             raise EvidenceNormalizationError("PAYLOAD_TYPE_MISMATCH")
+        candidate = _candidate_factory(envelope, batch)
         candidates: list[EvidenceCandidate] = []
         for binding in envelope.requirement_bindings:
             authorized_refs = tuple(sorted(set(binding.subject_refs)))
@@ -337,9 +334,7 @@ class AttachmentTargetedRetrievalNormalizer:
                 if excerpt.attachment_ref not in authorized_refs:
                     raise EvidenceNormalizationError("ATTACHMENT_TARGETED_HIT_SCOPE_MISMATCH")
                 candidates.append(
-                    _candidate(
-                        envelope,
-                        batch,
+                    candidate(
                         binding,
                         content=AttachmentRetrievedChunkSupportContentV1(
                             chunk_id=excerpt.chunk_id,
@@ -397,15 +392,14 @@ class ConversationContextNormalizer:
         payload = envelope.payload
         if not isinstance(payload, ConversationContextPayload):
             raise EvidenceNormalizationError("PAYLOAD_TYPE_MISMATCH")
+        candidate = _candidate_factory(envelope, batch)
         content = ContextReferenceContent(
             context_packet_id=payload.context_packet_id,
             context_packet_revision=payload.context_packet_revision,
             selected_turn_refs=payload.selected_turn_refs,
         )
         return tuple(
-            _candidate(
-                envelope,
-                batch,
+            candidate(
                 binding,
                 content=content,
                 item_identity=payload.context_packet_id,
@@ -478,11 +472,21 @@ def payload_contract_key(payload_kind: str) -> NormalizerKey:
     return match.group("family"), match.group("version")
 
 
+def _candidate_factory(envelope: ToolResultEnvelope, batch: ExecutionResultBatch):
+    # Reuse hashes only within this invocation; never cache across changed closures.
+    return partial(
+        _candidate, envelope, batch,
+        batch_hash=batch.batch_hash, envelope_hash=envelope.envelope_hash,
+    )
+
+
 def _candidate(
     envelope: ToolResultEnvelope,
     batch: ExecutionResultBatch,
     binding: RequirementBinding,
     *,
+    batch_hash: str,
+    envelope_hash: str,
     content: CandidateContent,
     item_identity: str,
     normalizer_key: NormalizerKey,
@@ -526,9 +530,9 @@ def _candidate(
         normalizer_key=_key_text(normalizer_key),
         batch_id=batch.batch_id,
         batch_revision=batch.revision,
-        batch_hash=batch.batch_hash,
+        batch_hash=batch_hash,
         tool_call_id=envelope.tool_call_id,
-        envelope_hash=envelope.envelope_hash,
+        envelope_hash=envelope_hash,
         node_id=envelope.node_ref.node_id,
         request_ref=envelope.request_ref,
         plan_ref=envelope.plan_ref,

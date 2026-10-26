@@ -1,0 +1,39 @@
+{
+  "captured_at": "2026-10-24T14:55:56.000566+00:00",
+  "model_calls": 0,
+  "publication": "b208a92474084ae497554a70959c4958",
+  "activation": 6,
+  "purpose": "answer",
+  "model": "glm-5.1",
+  "timeout_seconds": 60,
+  "binding_max_output_tokens": null,
+  "office_effective_max_output_tokens": 32768,
+  "connection_ref": {
+    "id": "7f0d6449a0a341789d331c479e5d3f91",
+    "revision": 1,
+    "destination_id": "glm-current",
+    "destination_revision": 1
+  },
+  "capabilities": {
+    "context_tokens": 204800,
+    "max_output_tokens": 131072,
+    "streaming": true,
+    "vision": false,
+    "structured_output": true,
+    "tool_calls": true,
+    "embedding_dimensions": null,
+    "embedding_space_id": null
+  },
+  "positive_candidate_size": {
+    "basis": "saved_labelled_candidate_not_actual_generation",
+    "items": 5,
+    "chars": 12237,
+    "estimated_tokens": 3426
+  },
+  "observations_not_available": [
+    "provider_queue_time",
+    "provider_first_token_time",
+    "gateway_upstream_time",
+    "exact_remaining_task_budget_at_old_calls"
+  ]
+}

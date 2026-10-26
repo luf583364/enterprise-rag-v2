@@ -1,0 +1,150 @@
+{
+  "run_id": "agent-full-acceptance-20261026-run02",
+  "frozen_at": "2026-10-26T13:37:54.426763+00:00",
+  "source_root": "E:\\TraeWorkStation\\enterprise-rag-v2",
+  "snapshot_root": "E:\\TraeWorkStation\\enterprise-rag-v2\\tests\\a26\\ws",
+  "head": "c9bc4377146f417715803001cfd493688850e9cf",
+  "branch": "codex/enterprise-office-skills-v1",
+  "source_files": 2744,
+  "source_manifest_sha256": "036e8a1a31af0f903a8b1fa43843f0d2dd67e51f337f86f859556cd991e0f414",
+  "source_bytes": 33717465,
+  "env_sha256": "a2510d0ff599aadb55cc0ff15a196c4afc2871752d65e9340a8c4831645dbd93",
+  "sqlite_backup_sha256": "bb92a991edec5b9337fdfcf7faa448b2d2a033e3b5317d24eaa317f9c9f346df",
+  "database_revision": [
+    "20261022_0059"
+  ],
+  "copied_source_unchanged_during_freeze": true,
+  "seed": 20261026,
+  "permissions": {
+    "real_models": true,
+    "file_egress": true,
+    "test_account_and_isolated_state_changes": true,
+    "budget": "existing per-call/task limits; three cases per capability"
+  },
+  "source_data_directories": [
+    {
+      "name": ".raw_documents_file_state.json",
+      "is_dir": false,
+      "size": 4899
+    },
+    {
+      "name": ".raw_documents_r",
+      "is_dir": true,
+      "size": null
+    },
+    {
+      "name": "app.db",
+      "is_dir": false,
+      "size": 718200832
+    },
+    {
+      "name": "app.db.pre-20260821-0029.bak",
+      "is_dir": false,
+      "size": 283291648
+    },
+    {
+      "name": "app.db.startup.lock",
+      "is_dir": false,
+      "size": 1
+    },
+    {
+      "name": "backups",
+      "is_dir": true,
+      "size": null
+    },
+    {
+      "name": "chat_attachments",
+      "is_dir": true,
+      "size": null
+    },
+    {
+      "name": "evaluation",
+      "is_dir": true,
+      "size": null
+    },
+    {
+      "name": "generated_indexes",
+      "is_dir": true,
+      "size": null
+    },
+    {
+      "name": "knowledge_base_candidate_indexes",
+      "is_dir": true,
+      "size": null
+    },
+    {
+      "name": "legacy_backup",
+      "is_dir": true,
+      "size": null
+    },
+    {
+      "name": "migrated",
+      "is_dir": true,
+      "size": null
+    },
+    {
+      "name": "model-access-logos",
+      "is_dir": true,
+      "size": null
+    },
+    {
+      "name": "office_artifacts",
+      "is_dir": true,
+      "size": null
+    },
+    {
+      "name": "quarantine",
+      "is_dir": true,
+      "size": null
+    },
+    {
+      "name": "raw_documents",
+      "is_dir": true,
+      "size": null
+    },
+    {
+      "name": "releases",
+      "is_dir": true,
+      "size": null
+    },
+    {
+      "name": "smoke_db.db",
+      "is_dir": false,
+      "size": 64811008
+    },
+    {
+      "name": "smoke_releases",
+      "is_dir": true,
+      "size": null
+    },
+    {
+      "name": "verification",
+      "is_dir": true,
+      "size": null
+    }
+  ],
+  "configuration_overrides": {
+    "API_PORT": "5108",
+    "DATABASE_URL": "sqlite:///E:/TraeWorkStation/enterprise-rag-v2/tests/a26/ws/data/app.db",
+    "OBSERVABILITY_LOG_DIR": "E:/TraeWorkStation/enterprise-rag-v2/tests/a26/ws/logs/query_log",
+    "OFFICE_ARTIFACT_ROOT": "E:/TraeWorkStation/enterprise-rag-v2/tests/a26/ws/data/office_artifacts",
+    "RELEASE_MANIFEST_DIR": "E:/TraeWorkStation/enterprise-rag-v2/tests/a26/ws/data/releases",
+    "CORS_ORIGINS": "http://127.0.0.1:5178,http://localhost:5178"
+  },
+  "actual_loaded_identity": "pending independent process",
+  "isolated_env_sha256": "4b3d7844c01defa8895c14085e8d4765fb04675a8e3d6d348a372d22235a6e18",
+  "runtime_launch": {
+    "api": "app.main:create_app --factory, port5108, no automatic schedule worker",
+    "web": "frozen Vite source on5178, proxy5108; separate cache; dependencies reused read-only"
+  },
+  "runtime_configuration_frozen_at": "2026-10-26T13:55:55.376009+00:00",
+  "local_yaml_sha256": "a547f5da3dd6c22474338d0f786a8d3914c31747e4c8befd90f9ea92427acb1a",
+  "runtime_data_profile": "validation_snapshot",
+  "analytical_snapshot_assets": [
+    {
+      "path": "apps/api/data/lf_ceshi_analytics.db",
+      "sha256": "d815a4a1bd7e716c5cb625f9151ddd080005d2a19a34d5405a5248bc50eae63d",
+      "size": 3727360
+    }
+  ]
+}

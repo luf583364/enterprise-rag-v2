@@ -1,0 +1,42 @@
+[
+  {
+    "file": "v5\\multi\\pdf-page-1.png",
+    "identical_to_viewed_v2": true
+  },
+  {
+    "file": "v5\\multi\\pdf-page-2.png",
+    "identical_to_viewed_v2": true
+  },
+  {
+    "file": "v5\\multi\\native-page-1.png",
+    "identical_to_viewed_v2": true
+  },
+  {
+    "file": "v5\\multi\\native-page-2.png",
+    "identical_to_viewed_v2": true
+  },
+  {
+    "file": "v5\\reconcile\\pdf-page-1.png",
+    "identical_to_viewed_v2": true
+  },
+  {
+    "file": "v5\\reconcile\\pdf-page-2.png",
+    "identical_to_viewed_v2": true
+  },
+  {
+    "file": "v5\\reconcile\\native-page-1.png",
+    "identical_to_viewed_v2": true
+  },
+  {
+    "file": "v5\\reconcile\\native-page-2.png",
+    "identical_to_viewed_v2": true
+  },
+  {
+    "file": "v5\\selection\\pdf-page-1.png",
+    "identical_to_viewed_v2": true
+  },
+  {
+    "file": "v5\\selection\\pdf-page-2.png",
+    "identical_to_viewed_v2": true
+  }
+]

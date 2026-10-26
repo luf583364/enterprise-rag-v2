@@ -1,5 +1,7 @@
 """Network Policy v1: client preference is separate from server-owned authority."""
 
+from __future__ import annotations
+
 from typing import Annotated, Literal, Self
 
 from pydantic import (
@@ -26,13 +28,57 @@ from app.domain.network_policy.targets import DestinationPolicy
 
 AnswerMethod = Literal["intranet", "cloud", "web_search"]
 EgressPurpose = PurposeId | Literal["web_search"]
-SourceKind = Literal["document", "attachment", "conversation_turn", "public_web", "database_record", "analytics_summary", "synthetic_tool_observation", "business_tool_observation"]
+SourceKind = Literal["document", "attachment", "conversation_turn", "public_web", "database_record", "analytics_summary", "synthetic_tool_observation", "business_tool_observation", "skill_package"]
 ContentHash = Annotated[str, StringConstraints(pattern=r"^[a-f0-9]{64}$")]
 MAX_EGRESS_WIRE_BYTES = 5_242_880
 MAX_OCR_SOURCE_BYTES = 50 * 1024 * 1024
 # Preserve the existing Pillow decompression-bomb warning boundary.
 MAX_OCR_IMAGE_PIXELS = 89_478_485
 ORIGINAL_ATTACHMENT_SOURCE_PREFIX = "original:"
+AttachmentModelPurpose = Literal[
+    "answer", "attachment_analysis", "ocr", "query_understanding", "query_rewrite", "question_decompose", "embedding"
+]
+
+
+class AttachmentModelPreauthorizationRuleV1(ModelAccessDTO):
+    """Deployment approval, supplied only by typed server configuration."""
+
+    policy_id: ObjectId
+    revision: Revision
+    approval_ref: ObjectId
+    workspace_id: ObjectId
+    data_profile_version: ObjectId
+    destination_id: ObjectId
+    destination_revision: Revision
+    purposes: tuple[AttachmentModelPurpose, ...] = Field(min_length=1, max_length=7)
+
+    @field_validator("purposes")
+    @classmethod
+    def unique_purposes(cls, values):
+        if len(set(values)) != len(values):
+            raise ValueError("attachment policy purposes must be unique")
+        return tuple(sorted(values))
+
+    @field_validator("workspace_id", "data_profile_version", "destination_id")
+    @classmethod
+    def exact_scope(cls, value):
+        if "*" in value or value.strip() != value:
+            raise ValueError("attachment policy scope must be exact")
+        return value
+
+
+class AttachmentPreauthorizationRecipientV1(ModelAccessDTO):
+    destination_id: ObjectId
+    destination_revision: Revision
+    purposes: tuple[AttachmentModelPurpose, ...] = Field(min_length=1, max_length=7)
+
+
+class AttachmentModelPreauthorizationV1(ModelAccessDTO):
+    """Read-only preparation hint; never an authorization token."""
+
+    schema_version: Literal["attachment-model-preauthorization.v1"] = "attachment-model-preauthorization.v1"
+    policy_hash: ContentHash
+    recipients: tuple[AttachmentPreauthorizationRecipientV1, ...] = Field(min_length=1, max_length=100)
 
 
 def original_attachment_source_id(attachment_ref: str) -> str:
@@ -127,6 +173,26 @@ class SourceAuthorizationV1(ModelAccessDTO):
     currently_readable: bool
     lineage_resolved: bool
     parents: tuple[SourceVersionRefV1, ...] = Field(default=(), max_length=1000)
+
+
+class SkillPackageSourceV1(SourceAuthorizationV1):
+    """Fresh catalog authorization, never accepted from a chat request or package."""
+
+    model_use_scope: Literal["intranet_only", "configured_models"]
+    state_revision: Revision
+
+    @model_validator(mode="after")
+    def _package_source(self) -> "SkillPackageSourceV1":
+        if self.source.kind != "skill_package" or self.parents:
+            raise ValueError("skill package source must be a catalog-authorized root")
+        return self
+
+
+class SkillPackagePermitV1(ModelAccessDTO):
+    schema_version: Literal["skill-package-permit.v1"] = "skill-package-permit.v1"
+    sources: tuple[SkillPackageSourceV1, ...] = Field(min_length=1, max_length=32)
+    context: ResolvedNetworkContextV1
+    binding: PurposeDestinationBindingV1
 
 
 class TurnAdmissionV1(ModelAccessDTO):
@@ -388,6 +454,7 @@ class EgressCallV1(ModelAccessDTO):
     analytics_summary: AnalyticsSummaryPermitV1 | None = None
     synthetic_planning: SyntheticPlanningPermitV1 | None = None
     business_planning: BusinessPlanningPermitV1 | None = None
+    skill_packages: SkillPackagePermitV1 | None = None
 
     @field_validator("input_text")
     @classmethod
@@ -409,6 +476,7 @@ class NetworkPolicyFactsV1(ModelAccessDTO):
     disabled_connection_ids: tuple[ObjectId, ...] = Field(default=(), max_length=1000)
     sources: tuple[SourceAuthorizationV1, ...] = Field(max_length=1000)
     grants: tuple[ScopedEgressGrantV1, ...] = Field(default=(), max_length=1000)
+    attachment_preauthorizations: tuple[AttachmentModelPreauthorizationRuleV1, ...] = Field(default=(), max_length=100)
     turn_admissions: tuple[TurnAdmissionV1, ...] = Field(default=(), max_length=1000)
     original_purpose_authorized: bool
     audit_available: bool
@@ -465,3 +533,4 @@ class NetworkAvailabilityV1(ModelAccessDTO):
     default_answer_method: AnswerMethod | None = None
     methods: tuple[AnswerMethodAvailabilityV1, ...] = Field(max_length=3)
     network_binding_revision: Revision | None = None
+    attachment_preauthorization: AttachmentModelPreauthorizationV1 | None = None

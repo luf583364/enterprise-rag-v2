@@ -8,6 +8,7 @@ from sqlalchemy import delete, select, text
 from sqlalchemy.exc import IntegrityError
 
 from app.domain.skill_runtime.ingress import InspectedSkillPackage
+from app.domain.skill_runtime.workbook import OfficeWorkbookSummaryV1
 from app.domain.skill_runtime.managed import (
     SKILL_RUN_TRANSITIONS,
     ManagedSkillArtifactV1,
@@ -19,6 +20,10 @@ from app.domain.skill_runtime.managed import (
     ManagedSkillVersionStateV1,
     ManagedSkillVersionV1,
     SkillRunStatus,
+    SkillModelUseScope,
+    latest_trial_reviews,
+    required_trial_cases,
+    trial_artifacts_sha256,
 )
 from app.infrastructure.persistence.db import SessionFactory
 from app.infrastructure.persistence.managed_skill_tables import (
@@ -156,11 +161,12 @@ class SqliteManagedSkillStore:
             row = _version(session, state.skill_id, state.version_revision)
             if row.state_revision != expected_revision or state.revision != expected_revision + 1:
                 raise ManagedSkillError("skill_revision_conflict", status_code=409)
+            previous_state = _version_values(row)[1]
             row.state_revision, row.state_payload = state.revision, _json(state)
             _audit(
                 session,
                 actor_id,
-                "version.check",
+                "trial.review" if len(state.trial_reviews) > len(previous_state.trial_reviews) else "version.check",
                 state.skill_id,
                 state.updated_at,
                 {
@@ -168,6 +174,7 @@ class SqliteManagedSkillStore:
                     "compatibility": state.compatibility,
                     "trial_run_id": state.trial_run_id,
                     "revision": state.revision,
+                    "trial_review": state.trial_reviews[-1].model_dump(mode="json", exclude={"expected_result"}) if state.trial_reviews else None,
                 },
             )
             session.commit()
@@ -182,6 +189,8 @@ class SqliteManagedSkillStore:
         expected_state_revision: int,
         now: datetime,
         actor_id: str,
+        model_use_scope: SkillModelUseScope | None = None,
+        require_acceptance: bool = False,
     ) -> ManagedSkillV1:
         with self._sessions() as session:
             session.execute(text("BEGIN IMMEDIATE"))
@@ -198,14 +207,25 @@ class SqliteManagedSkillStore:
                 session.get(ManagedSkillRunRow, state.trial_run_id) if state.trial_run_id else None
             )
             trial = ManagedSkillRunV1.model_validate(trial_row.payload) if trial_row else None
-            if (
-                state.compatibility != "ready"
-                or trial is None
-                or trial.mode != "trial"
-                or trial.status != "succeeded"
-                or trial.skill_pin != version.skill_pin
-            ):
+            instruction = version.adapter_kind == "instruction"
+            if state.compatibility != "ready" or (
+                instruction and model_use_scope not in {"intranet_only", "configured_models"}
+            ) or (not instruction and (
+                trial is None or trial.mode != "trial" or trial.status != "succeeded"
+                or trial.skill_pin != version.skill_pin or model_use_scope is not None
+            )):
                 raise ManagedSkillError("skill_publication_gate_failed", status_code=409)
+            if require_acceptance and not instruction:
+                reviews = latest_trial_reviews(state)
+                for case in required_trial_cases(version.adapter_kind):
+                    review = reviews.get(case)
+                    reviewed_row = session.get(ManagedSkillRunRow, review.run_id) if review else None
+                    reviewed_run = ManagedSkillRunV1.model_validate(reviewed_row.payload) if reviewed_row else None
+                    if (review is None or review.decision != "accepted" or review.skill_pin != version.skill_pin
+                            or reviewed_run is None or reviewed_run.mode != "trial" or reviewed_run.status != "succeeded"
+                            or reviewed_run.skill_pin != version.skill_pin or reviewed_run.payload_hash != review.run_payload_hash
+                            or trial_artifacts_sha256(reviewed_run) != review.artifacts_sha256):
+                        raise ManagedSkillError("skill_acceptance_required", status_code=409)
             skill = ManagedSkillV1(
                 skill_id=skill_id,
                 active_revision=version_revision,
@@ -213,9 +233,11 @@ class SqliteManagedSkillStore:
                 revision=expected_revision + 1,
                 updated_at=now,
             )
-            state = state.model_copy(
-                update={"status": "published", "revision": state.revision + 1, "updated_at": now}
-            )
+            previous_scope = state.model_use_scope
+            state = state.model_copy(update={
+                "status": "published", "revision": state.revision + 1, "updated_at": now,
+                "model_use_scope": model_use_scope if instruction else None,
+            })
             row.revision, row.payload = skill.revision, _json(skill)
             version_row.state_revision, version_row.state_payload = state.revision, _json(state)
             _audit(
@@ -228,6 +250,8 @@ class SqliteManagedSkillStore:
                     "pin": version.skill_pin.model_dump(),
                     "revision": skill.revision,
                     "trial_run_id": state.trial_run_id,
+                    "model_use_scope": state.model_use_scope,
+                    "previous_model_use_scope": previous_scope,
                 },
             )
             session.commit()
@@ -418,6 +442,7 @@ class SqliteManagedSkillStore:
         status: SkillRunStatus,
         now: datetime,
         artifacts: tuple[ManagedSkillArtifactV1, ...] = (),
+        workbook_summary: OfficeWorkbookSummaryV1 | None = None,
         error_code: str | None = None,
     ) -> ManagedSkillRunV1:
         with self._sessions() as session:
@@ -438,6 +463,7 @@ class SqliteManagedSkillStore:
                     "updated_at": now,
                     "error_code": error_code,
                     "artifacts": artifacts,
+                    "workbook_summary": workbook_summary,
                     "events": (
                         *old.events,
                         ManagedSkillRunEventV1(

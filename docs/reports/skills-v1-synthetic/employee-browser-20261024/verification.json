@@ -1,0 +1,186 @@
+{
+  "synthetic_only": true,
+  "status": "passed_representative_employee_flow",
+  "run": {
+    "schema_version": "managed-skill-run.v1",
+    "run_id": "0fb81311-ebae-483e-add4-82fbd33b8372",
+    "actor_id": "2ba0ca24-8bba-43fe-bdda-9689c0874fc5",
+    "workspace_id": "organization-default",
+    "session_id": "session-cd8352d0-9631-411d-9737-3efcb5ff821b",
+    "skill_pin": {
+      "skill_id": "office.table-processing",
+      "revision": 1,
+      "skill_version": "1.0.0",
+      "content_hash": "596cdddddddb50371b01be11a2cf8f7446ef3390b8da2dbb1aaea3ca5261d64b"
+    },
+    "idempotency_key": "turn-8a6c6040-11dd-41d7-aa19-38914de6984c",
+    "payload_hash": "c954497096bd8e29ffe61d195db1956ef3dbe824733fbe81a615dd08369c1aa2",
+    "mode": "employee",
+    "status": "succeeded",
+    "attempt": 1,
+    "trace_id": "35e97763-97e1-4c57-965a-efba9ae4c471",
+    "input_ref": "ff2708c5086e41f2bbd4182466305260d14432d1de9d4e8f93bd6d805896e288",
+    "artifacts": [
+      {
+        "artifact_id": "office-70c9e3f7ac6d9d292a33958d9002cbcebd2c05f42a43b3e55fe19a33425c8454",
+        "filename": "result.xlsx",
+        "media_type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        "size_bytes": 6097,
+        "sha256": "70c9e3f7ac6d9d292a33958d9002cbcebd2c05f42a43b3e55fe19a33425c8454",
+        "verified_content_hash": "d892175dfb66d35253f7d8bb81ceb8e0327762f782dde064dad6e012bdbc7e86"
+      }
+    ],
+    "workbook_summary": {
+      "input_rows": 5,
+      "output_rows": 3,
+      "matched_count": 2,
+      "changed_count": 2,
+      "unresolved_count": 1
+    },
+    "error_code": null,
+    "events": [
+      {
+        "status": "queued",
+        "occurred_at": "2026-10-24T12:33:02.781809Z",
+        "error_code": null
+      },
+      {
+        "status": "running",
+        "occurred_at": "2026-10-24T12:33:02.816498Z",
+        "error_code": null
+      },
+      {
+        "status": "verifying",
+        "occurred_at": "2026-10-24T12:34:24.844743Z",
+        "error_code": null
+      },
+      {
+        "status": "succeeded",
+        "occurred_at": "2026-10-24T12:34:26.159462Z",
+        "error_code": null
+      }
+    ],
+    "revision": 4,
+    "created_at": "2026-10-24T12:33:02.781809Z",
+    "updated_at": "2026-10-24T12:34:26.159462Z"
+  },
+  "runtime_snapshot": {
+    "synthetic_only": true,
+    "live_store_readonly": true,
+    "model_release_id": "b208a92474084ae497554a70959c4958",
+    "activation_revision": 6,
+    "model_id": "glm-5.1",
+    "tool_calls": true,
+    "office_image": "sha256:c36dac09488f1a6855afb5ddf17b5b011e34127a6cf2c09853d012fae7ac3675",
+    "flags": {
+      "managed_skills_v1": true,
+      "office_skill_execution_v1": true,
+      "network_modes_v1": true,
+      "model_access_v1": true,
+      "server_session_memory": true,
+      "shared_context_tool": true,
+      "conversation_memory_actions": true,
+      "conversation_model_selection": true
+    },
+    "api_port": 5191,
+    "workspace": "E:\\TraeWorkStation\\enterprise-rag-v2\\artifacts\\employee-full-flow-20261024",
+    "full_container": true,
+    "production_chat_route": true,
+    "identity_overrides": false,
+    "model_calls": 0,
+    "status": "prepared"
+  },
+  "new_grants": {
+    "session_id": "session-cd8352d0-9631-411d-9737-3efcb5ff821b",
+    "attachment_refs": [
+      "att_e4d1ece4d4fc430087bb21587d416460",
+      "att_f7f4592bdb544af69775b063fa1195da"
+    ],
+    "grant_ids": [
+      "989e03d80cf54db88c21299bf84a8137",
+      "23b92f7e5ed347988a9a90b722bd2894"
+    ],
+    "old_grants_reused": false
+  },
+  "original_checks": [
+    {
+      "ref": "att_f7f4592bdb544af69775b063fa1195da",
+      "sha256": "3f9dee5d3189a7d4fe64c7575d88eb76df64bd89d391cb2b5ecbceed94d18c92",
+      "unchanged": true
+    },
+    {
+      "ref": "att_e4d1ece4d4fc430087bb21587d416460",
+      "sha256": "0b620c32a7fc1e47ec98436d6c6d8946ea02fa7f28978ca8f1b038f55f8bb22d",
+      "unchanged": true
+    }
+  ],
+  "output_sha256": "70c9e3f7ac6d9d292a33958d9002cbcebd2c05f42a43b3e55fe19a33425c8454",
+  "output_rows": [
+    [
+      "id",
+      "qty",
+      "name"
+    ],
+    [
+      "001",
+      "0",
+      "Alpha"
+    ],
+    [
+      "002",
+      "7",
+      "Beta"
+    ],
+    [
+      "003",
+      "9",
+      null
+    ]
+  ],
+  "issues": [
+    [
+      "问题编号",
+      "类型",
+      "位置",
+      "来源",
+      "工作表",
+      "原行",
+      "关联问题",
+      "原因",
+      "影响",
+      "处理建议"
+    ],
+    [
+      "issue-0",
+      "unmatched_key",
+      "base",
+      "att_f7f4592bdb544af69775b063fa1195da",
+      "CSV",
+      4,
+      null,
+      "未找到对应的来源记录",
+      "保留基准记录，未填入该来源的补充数据",
+      "检查编号和选区，补充来源或确认无需匹配"
+    ]
+  ],
+  "case_id": "EMP-CSV-XLSX-ENRICH-001",
+  "counts": {
+    "base_raw_rows": 3,
+    "base_selected_rows": 3,
+    "source_rows": 2,
+    "output_rows": 3,
+    "matched_rows": 2,
+    "unmatched_rows": 1,
+    "conflicts": 0,
+    "invalid_keys": 0,
+    "modified_rows": 2,
+    "modified_cells": 2
+  },
+  "preview_visual_check": "First-sheet image inspected: id/qty/name; 001/002/003; Alpha/Beta/blank; no clipped cell values",
+  "limitations": [
+    "Single-source enrichment only; not multi-source, concat, reconciliation or complete-copy acceptance",
+    "Refresh selects the retained history explicitly; automatic current-session restoration is not asserted",
+    "No real business material or production release"
+  ],
+  "model_task_reexecutions_for_restore": 0
+}

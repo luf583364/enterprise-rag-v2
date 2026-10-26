@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 import time
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -31,6 +32,8 @@ from app.domain.agent_run.attachment_full_text_analysis import (
 from app.domain.agent_run.execution_result import ArtifactRef
 from app.domain.evidence.candidates import AttachmentChunkSupportContentV1
 from app.domain.query_routing.hashing import canonical_sha256
+
+logger = logging.getLogger(__name__)
 
 
 @dataclass(frozen=True)
@@ -101,6 +104,14 @@ class AttachmentFullTextAnalysisCoordinator:
             candidates,
             deadline_ns=(started_ns + analysis_input.budget.max_duration_ms * 1_000_000),
         )
+        if verification.rejected_claims:
+            logger.warning(
+                "attachment analysis candidates rejected request_id=%s rejected_count=%s reasons=%s",
+                analysis_input.request_ref.request_id,
+                len(verification.rejected_claims),
+                tuple((item.claim_id, item.reason_code) for item in verification.rejected_claims),
+                extra={"request_id": analysis_input.request_ref.request_id},
+            )
         snapshot_result = self._snapshot_builder.build(analysis_input, verification)
         analysis_output = self._output_adapter.adapt(
             handoff,

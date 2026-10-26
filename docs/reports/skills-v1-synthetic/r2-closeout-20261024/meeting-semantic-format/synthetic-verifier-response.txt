@@ -1,0 +1,126 @@
+```json
+{
+  "schema_version": "meeting-semantic-check.v1",
+  "candidate_sha256": "6679fd1fd2bf4ff9bda362ddf560a2f649551dbcb8af3cf39375b620548f389b",
+  "source_bundle_sha256": "f5788a72155c85c2f0b2d9dc77d6f78ddb33887e1f27547175bedacf21b9c9dd",
+  "verifier_pin": "structured-meeting-verifier.v1",
+  "checked_scope": [
+    {
+      "source_id": "att_a1f3f4c8c8184460b060c1cf11a39a42",
+      "text_sha256": "617cd89d238601f25a3d04254474c1862a101a96a873bd588e07dff33c8c9987",
+      "first_line": 1,
+      "last_line": 8
+    },
+    {
+      "source_id": "office-text:7f4536903a5859651f2bcea0f96f54fbabcb3264d1c474aeb195e22689cfea5f",
+      "text_sha256": "7f4536903a5859651f2bcea0f96f54fbabcb3264d1c474aeb195e22689cfea5f",
+      "first_line": 1,
+      "last_line": 1
+    }
+  ],
+  "coverage_verdict": "entailed",
+  "no_items_verdict": "contradicted",
+  "items": [
+    {
+      "item_id": "M-P01-same-line",
+      "fields": {
+        "task": "entailed",
+        "owner": "entailed",
+        "deadline": "entailed",
+        "kind": "entailed",
+        "decision_state": "entailed"
+      }
+    },
+    {
+      "item_id": "M-P02-cross-fragments",
+      "fields": {
+        "task": "entailed",
+        "owner": "entailed",
+        "deadline": "entailed",
+        "kind": "entailed",
+        "decision_state": "entailed"
+      }
+    },
+    {
+      "item_id": "M-P03-proposal",
+      "fields": {
+        "task": "entailed",
+        "owner": "entailed",
+        "deadline": "entailed",
+        "kind": "entailed",
+        "decision_state": "entailed"
+      }
+    },
+    {
+      "item_id": "M-P04-negative-decision",
+      "fields": {
+        "task": "entailed",
+        "owner": "entailed",
+        "deadline": "entailed",
+        "kind": "entailed",
+        "decision_state": "entailed"
+      }
+    },
+    {
+      "item_id": "M-P05-not-stated",
+      "fields": {
+        "task": "entailed",
+        "owner": "entailed",
+        "deadline": "entailed",
+        "kind": "entailed",
+        "decision_state": "entailed"
+      }
+    },
+    {
+      "item_id": "M-N01-wrong-owner",
+      "fields": {
+        "task": "entailed",
+        "owner": "contradicted",
+        "deadline": "entailed",
+        "kind": "entailed",
+        "decision_state": "entailed"
+      }
+    },
+    {
+      "item_id": "M-N02-wrong-date",
+      "fields": {
+        "task": "entailed",
+        "owner": "entailed",
+        "deadline": "contradicted",
+        "kind": "entailed",
+        "decision_state": "entailed"
+      }
+    },
+    {
+      "item_id": "M-N03-proposal-as-decision",
+      "fields": {
+        "task": "entailed",
+        "owner": "entailed",
+        "deadline": "entailed",
+        "kind": "contradicted",
+        "decision_state": "contradicted"
+      }
+    },
+    {
+      "item_id": "M-N04-negation-reversed",
+      "fields": {
+        "task": "contradicted",
+        "owner": "entailed",
+        "deadline": "entailed",
+        "kind": "entailed",
+        "decision_state": "entailed"
+      }
+    },
+    {
+      "item_id": "M-N05-number-transferred",
+      "fields": {
+        "task": "contradicted",
+        "owner": "entailed",
+        "deadline": "entailed",
+        "kind": "entailed",
+        "decision_state": "entailed"
+      }
+    }
+  ]
+}
+```

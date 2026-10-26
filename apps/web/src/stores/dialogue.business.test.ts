@@ -92,6 +92,17 @@ describe("dialogue business result isolation", () => {
     );
   });
 
+  it("forwards an instruction pin only on the selected turn", async () => {
+    const store = useDialogueStore();
+    const selection = { schema_version: "instruction-skill-selection.v1" as const,
+      pin: { skill_id: "imported.writing", revision: 2, skill_version: "1.0.1", content_hash: "a".repeat(64) } };
+    await store.sendMessage("Rewrite the supplied sentence", [], undefined, false, undefined, selection);
+    expect(runBusinessTurn.mock.calls[0][0].instructionSkillSelection).toEqual(selection);
+    expect(runBusinessTurn.mock.calls[0][0].skillSelection).toBeUndefined();
+    await store.sendMessage("An ordinary follow-up");
+    expect(runBusinessTurn.mock.calls[1][0].instructionSkillSelection).toBeUndefined();
+  });
+
   it("binds skill events to the submitting session and does not carry the selection to the next turn", async () => {
     const store = useDialogueStore();
     const event = officeRun(store.sessionId, `${store.sessionId}-request`);
@@ -115,6 +126,11 @@ describe("dialogue business result isolation", () => {
     authenticate();
     listSessions.mockResolvedValueOnce([{ session_id: "skill-session", session_type: "dialogue", title: "技能验证", created_at: "2026-10-22T00:00:00Z" }]);
     const event = officeRun(mismatch ? "another-session" : "skill-session", "request-y40");
+    event.status = "succeeded";
+    event.artifacts = [{ artifact_id: "copy", filename: "result-copy-unrecalculated.xlsx",
+      media_type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", size_bytes: 100,
+      sha256: "a".repeat(64), verified_content_hash: "b".repeat(64) }];
+    event.workbook_summary = { input_rows: 3, output_rows: 2, matched_count: 1, changed_count: 1, unresolved_count: 1 };
     listMessages.mockResolvedValueOnce([messageDto("skill-session", { version: "message-structured-result.v1", blocks: [], office_skill_run: event })]);
     await useSessionsStore().ensureHydrated();
     const store = useDialogueStore();

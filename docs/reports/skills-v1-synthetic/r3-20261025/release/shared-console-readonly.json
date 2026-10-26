@@ -1,0 +1,22 @@
+{
+  "read_only": true,
+  "target_pid": 24460,
+  "attached": true,
+  "error": null,
+  "console_processes": [
+    26200,
+    24460,
+    15752,
+    38428
+  ],
+  "inspection_processes": [
+    26200,
+    35604
+  ],
+  "console_without_inspector": [
+    15752,
+    24460,
+    38428
+  ],
+  "signal_sent": false
+}

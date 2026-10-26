@@ -1,0 +1,114 @@
+{
+  "at": "2026-10-25T14:11:57.899333+00:00",
+  "requests": [
+    {
+      "method": "GET",
+      "path": "/health",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/readyz",
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "path": "/api/auth/login",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/model-access/v1/availability",
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "path": "/api/auth/logout",
+      "status": 200
+    }
+  ],
+  "model_calls": 0,
+  "model_config_writes": 0,
+  "api_pid": 53272,
+  "api_created": 1792937411.4650242,
+  "command": [
+    "E:\\TraeWorkStation\\enterprise-rag-v2\\artifacts\\r2-release\\runtime-v1\\python\\python.exe",
+    "-B",
+    "-X",
+    "pycache_prefix=E:\\TraeWorkStation\\enterprise-rag-v2\\artifacts\\r2-release\\cross-provider-20261025\\empty-pycache",
+    "-m",
+    "app.main",
+    "--no-reload"
+  ],
+  "source_sha256": "590fe53664c0c2bd397f3488052794d52978284cbfbd1c5e72348ee5aa79766b",
+  "runtime_sha256": "4325f6202023ab0afc7475ad90d91571abc17693ea6cc1fc2e83051c183d0a8a",
+  "frontend_unchanged": true,
+  "held_disabled_flags": {
+    "FF_V2_MANAGED_INSTRUCTION_SKILLS_V1": "false",
+    "FF_V2_ATTACHMENT_MODEL_PREAUTH_V1": "false"
+  },
+  "methods": [
+    {
+      "answer_method": "intranet",
+      "available": false,
+      "reason_code": "purpose_model_unavailable",
+      "models": []
+    },
+    {
+      "answer_method": "cloud",
+      "available": true,
+      "reason_code": null,
+      "models": [
+        {
+          "model_id": "glm-5.1",
+          "provider_key": "glm",
+          "is_default": true,
+          "display_name": "glm-5.1"
+        },
+        {
+          "model_id": "deepseek-flash",
+          "provider_key": "deepseek",
+          "is_default": false,
+          "display_name": "DeepSeek V4.1 Flash \u00b7 1017"
+        },
+        {
+          "model_id": "deepseek-v4-pro",
+          "provider_key": "deepseek",
+          "is_default": false,
+          "display_name": "DeepSeek V4 Pro \u00b7 0813"
+        }
+      ]
+    },
+    {
+      "answer_method": "web_search",
+      "available": true,
+      "reason_code": null,
+      "models": [
+        {
+          "model_id": "glm-5.1",
+          "provider_key": "glm",
+          "is_default": true,
+          "display_name": "glm-5.1"
+        },
+        {
+          "model_id": "deepseek-flash",
+          "provider_key": "deepseek",
+          "is_default": false,
+          "display_name": "DeepSeek V4.1 Flash \u00b7 1017"
+        },
+        {
+          "model_id": "deepseek-v4-pro",
+          "provider_key": "deepseek",
+          "is_default": false,
+          "display_name": "DeepSeek V4 Pro \u00b7 0813"
+        }
+      ]
+    }
+  ],
+  "database_revision": "20261022_0059",
+  "activation_revision": 7,
+  "active_release_id": "888decec367c46ef820a71912c8ce94d",
+  "publication_unchanged": true,
+  "gate": "passed",
+  "http_requests": 5
+}

@@ -1,0 +1,65 @@
+{
+  "case_id": "READ_SINGLE_OWNER_PATCH_REVERIFY",
+  "observed_at": "2026-10-24T16:05:54.954384+00:00",
+  "status": "directive_fix_retrieval_verified_business_reading_refused",
+  "request_id": "77d1b882-fc98-4a95-9123-afb142d3a426",
+  "session_id": "session-a165fac3-0a62-4b75-b53b-b445a9586b9e",
+  "same_input_as_previous_case": true,
+  "source_sha256": "9226716b165fbf979ae560aecd997500de9eb75e8f9b6fc5a9b06751bf1a368c",
+  "source_unchanged": true,
+  "source_grant": "new exact attachment_analysis grant; expired original not reused",
+  "question": "这份资料的负责人是谁？",
+  "actual_answer": "附件分析未能完成，本次未生成可交付的分析结果，请查看处理详情。",
+  "expected_business_answer": "张三",
+  "actual_business_answer": null,
+  "citations": [],
+  "artifacts_delivered": [],
+  "history_refreshed_same_answer": true,
+  "old_failed_request_preserved": true,
+  "terminal_codes": [
+    "ATTACHMENT_TARGETED_PRIMARY_ANALYSIS_NOT_DELIVERABLE",
+    "ANALYSIS_VERIFICATION_REFUSED",
+    "ATTACHMENT_TARGETED_LEGACY_FALLBACK_BLOCKED"
+  ],
+  "internal_rejected_claim_reason": "unknown: not persisted/exposed by current production diagnostic path; do not infer",
+  "formal_model_completion_spans": [
+    {
+      "purpose": "query_understanding",
+      "duration_ms": 9859
+    },
+    {
+      "purpose": "attachment_analysis",
+      "duration_ms": 5953
+    }
+  ],
+  "model_provider_completion_http_call_count": null,
+  "embedding_trace": [
+    {
+      "schema_version": "published-embedding-trace.v1",
+      "provider_calls": 1,
+      "cache_hits": 0,
+      "unique_keys": 1,
+      "failed_calls": 0,
+      "provider_latency_ms": 733
+    }
+  ],
+  "request_count": 57,
+  "response_count": 50,
+  "request_filter": "API path prefix /api/ only; includes auth, sessions and history, not model calls",
+  "genuine_office_agent_task_count": 0,
+  "new_normal_chat_model_request_count": 1,
+  "preflight_model_calls": 0,
+  "targeted_tests_passed": 29,
+  "source_hashes": {
+    "apps/api/app/application/attachment_targeted_primary_runtime.py": "13782bc2af91f0bb73f414177850037cc2ff09c786d6dc6688b3dcd906a0f7b9",
+    "apps/api/app/application/attachment_targeted_analysis.py": "b09d4f070138995fcded0a870fcb61d9e266e145fb62de16138052edf42c52b0",
+    "apps/api/app/application/attachment_targeted_analysis_strategy.py": "5d6d97b5caa33d0b0972c72f82033d0e56c9b1316ac5f2611ddcd206fdb7fe1b",
+    "apps/api/app/tests/test_attachment_targeted_primary_runtime.py": "2fcfdcc2bd095b51e771dad798e6b6dc295c6d454be3c5aab0869c2bbad779ee",
+    "apps/api/app/tests/test_attachment_targeted_analysis.py": "8c6485d536aa03268d875c576e55d7159494896038d28a935ef7ac51d88259a1",
+    "scripts/verify_office_employee_flow.mjs": "cb9360cc12ab7a903e56a951c798d71a46ff3019ebece06ecccccb944e5f6f61",
+    "scripts/skills_v1_employee_server.py": "f993625b80b2e2a100d8d6770e39b07d12c62dca3d3eda56297b36e3c6ba6166"
+  },
+  "shared_restart_by_this_agent": false,
+  "shared_api_pid_changed_externally_since_prior_snapshot": true,
+  "production_source_frozen": true
+}

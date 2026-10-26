@@ -1,0 +1,69 @@
+{
+  "plan": {
+    "columns": [
+      {
+        "baseline_column": null,
+        "output_column": "Amount",
+        "source_column": "Amount",
+        "source_id": "att_5335dfd9801044338e0e613d23b99ffb"
+      }
+    ],
+    "inputs": [
+      {
+        "csv_options": null,
+        "first_column": 1,
+        "first_row": 2,
+        "header_row": 1,
+        "last_column": 2,
+        "last_row": 3,
+        "role": "baseline",
+        "sheet": "Data",
+        "source_id": "att_27c7b8a019c24f798641c1e6a9380165"
+      },
+      {
+        "csv_options": null,
+        "first_column": 1,
+        "first_row": 2,
+        "header_row": 1,
+        "last_column": 2,
+        "last_row": 2,
+        "role": "source",
+        "sheet": "Data",
+        "source_id": "att_5335dfd9801044338e0e613d23b99ffb"
+      }
+    ],
+    "keys": [
+      {
+        "baseline_column": "ID",
+        "source_column": "ID",
+        "source_id": "att_5335dfd9801044338e0e613d23b99ffb"
+      }
+    ],
+    "normalization": "none",
+    "operation": "enrich",
+    "output_mode": "baseline_copy",
+    "schema_version": "office-workbook-plan.v1",
+    "write_mode": "overwrite"
+  },
+  "binding": {
+    "inputs": [
+      {
+        "content_sha256": "b2cd974b60b95c62c78ccd6264cd935485dd4f434e8e0d81b11f9ab5777b9a85",
+        "projection_sha256": "ee3adf49e49e2767b75222f77400cede7d19c012815f8622d65d43cac86ac763",
+        "selection_sha256": "b5bfc36ea87f0ffec5178d223f467165213fa75e57b6e2262a5a22cda762d66d",
+        "source_id": "att_27c7b8a019c24f798641c1e6a9380165",
+        "source_ref": "att_27c7b8a019c24f798641c1e6a9380165",
+        "source_version": "2026-10-24T13:31:28.078887+00:00"
+      },
+      {
+        "content_sha256": "c4dcba03106925acc293ea5b198843891d19a9620a62cbd812957612103807b3",
+        "projection_sha256": "29e6112fa04e0e5f8a02a38f8f55380cf038d4473642098c45e1d4b36a8636f4",
+        "selection_sha256": "68a685fa9f85156caef431291229c606e87ea3ca18170d3fae1e25e33cf80ac8",
+        "source_id": "att_5335dfd9801044338e0e613d23b99ffb",
+        "source_ref": "att_5335dfd9801044338e0e613d23b99ffb",
+        "source_version": "2026-10-24T13:31:29.826193+00:00"
+      }
+    ],
+    "plan_sha256": "2189962e2428b7ac74ed7ceb3edf262bf66bc3106b4f31fd48bd29140ed41503"
+  }
+}

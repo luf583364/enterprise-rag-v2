@@ -14,6 +14,7 @@ from pydantic import AliasChoices, Field, SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from app.domain.network_policy.targets import DestinationPolicy
+from app.domain.network_policy.contracts import AttachmentModelPreauthorizationRuleV1
 
 # repo root = enterprise-rag-v2/ (this file is apps/api/app/core/config.py)
 _REPO_ROOT = Path(__file__).resolve().parents[4]
@@ -53,6 +54,8 @@ class FeatureFlags(BaseSettings):
     # Read-only projection of environment answer models; never imports credentials.
     model_environment_sync_v1: bool = False
     network_modes_v1: bool = False
+    # Deployment-scoped attachment use; all source and per-call network checks remain mandatory.
+    attachment_model_preauth_v1: bool = False
     # Per-conversation answer-model selection over the existing controlled
     # session binding; disabling it returns new requests to the published default.
     conversation_model_selection: bool = False
@@ -212,6 +215,7 @@ class FeatureFlags(BaseSettings):
     # data, knowledge bases, or model output; off restores ordinary chat.
     current_time_direct_answer_v1: bool = False
     observability: bool = False
+    operation_recording_required_v1: bool = False
     message_feedback_v1: bool = False
     operation_snapshot_export_v1: bool = False
     # Private, short-lived Fixed E0 evaluation scope proof. Requires ordinary
@@ -368,8 +372,15 @@ class FeatureFlags(BaseSettings):
     skill_catalog_v1: bool = False
     # Managed versions/publication/grants; disabled hides all managed catalog mutations.
     managed_skills_v1: bool = False
+    office_trial_acceptance_v1: bool = False
+    office_natural_language_plan_v1: bool = False
+    managed_instruction_skills_v1: bool = False
     # Explicit Office tasks only; requires a pinned networkless worker and current source/model grants.
     office_skill_execution_v1: bool = False
+    # Approved table plans only; source/model grants and byte verification remain mandatory.
+    office_table_processing_v1: bool = False
+    office_workbook_copy_v1: bool = False
+    office_structured_meeting_v1: bool = False
     # Read-only, session-authorized chat prompt shortcuts. Off removes the menu
     # endpoint; neither state changes routing priority or execution authority.
     chat_skill_shortcuts_v1: bool = False
@@ -834,6 +845,9 @@ class Settings(BaseSettings):
     model_access_encryption_key: SecretStr = Field(default=SecretStr(""), exclude=True)
     model_access_encryption_key_id: str = "model-access-key-v1"
     model_access_destinations: tuple[DestinationPolicy, ...] = Field(default=(), max_length=64)
+    attachment_model_preauth_rules: tuple[AttachmentModelPreauthorizationRuleV1, ...] = Field(
+        default=(), max_length=100
+    )
     # QR-03 is inert unless the feature flag is also enabled. Shadow compares
     # safe projections while keeping client history authoritative; primary
     # makes the owned server session the only context source and writer.

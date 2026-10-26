@@ -1,0 +1,97 @@
+{
+  "checked_at": "2026-10-25T11:03:10.968922+00:00",
+  "gate": "prepared",
+  "old_pid": 16828,
+  "old_created": 1792924818.3916287,
+  "old_command": [
+    "E:\\TraeWorkStation\\enterprise-rag-v2\\artifacts\\r2-release\\runtime-v1\\python\\python.exe",
+    "-B",
+    "-X",
+    "pycache_prefix=E:\\TraeWorkStation\\enterprise-rag-v2\\artifacts\\r2-release\\attachment-reload-20261025-03\\empty-pycache",
+    "-m",
+    "app.main",
+    "--no-reload"
+  ],
+  "source_sha256": "74ddd35e4b605bd94ef763791cfcd91f54b7710bab557356d33940eef914047f",
+  "runtime_sha256": "4325f6202023ab0afc7475ad90d91571abc17693ea6cc1fc2e83051c183d0a8a",
+  "command": [
+    "E:\\TraeWorkStation\\enterprise-rag-v2\\artifacts\\r2-release\\runtime-v1\\venv\\Scripts\\python.exe",
+    "-B",
+    "-X",
+    "pycache_prefix=E:\\TraeWorkStation\\enterprise-rag-v2\\artifacts\\r2-release\\model-destination-20261025\\empty-pycache",
+    "-m",
+    "app.main",
+    "--no-reload"
+  ],
+  "cwd": "E:\\TraeWorkStation\\enterprise-rag-v2\\apps\\api",
+  "web": [
+    {
+      "pid": 10820,
+      "created": 1792845706.979258
+    }
+  ],
+  "active_tasks": 0,
+  "active_api_connections": 0,
+  "office_containers": 0,
+  "flags_match": true,
+  "configuration_matches": true,
+  "patch_import_check": {
+    "port": 5100,
+    "host": "127.0.0.1",
+    "database": "sqlite:///E:/TraeWorkStation/enterprise-rag-v2/data/app.db",
+    "module": "E:\\TraeWorkStation\\enterprise-rag-v2\\apps\\api\\app\\application\\chat_model_sources.py",
+    "dedup_in_loaded_bytecode": true
+  },
+  "environment_values_serialized": false,
+  "source_files_overwritten": 0,
+  "web_and_doc_changes_outside_api_reload": [],
+  "destination_configuration_sha256": "bca32946c48e44fc82d8013d9c2e946dfa8231c0cf06a4faf4407f0cbb5b7570",
+  "previous_destination_ids": [
+    "glm-current",
+    "bing-public-web",
+    "so-public-web"
+  ],
+  "prepared_destination_ids": [
+    "glm-current",
+    "bing-public-web",
+    "so-public-web",
+    "deepseek-official"
+  ],
+  "only_environment_override": "MODEL_ACCESS_DESTINATIONS",
+  "isolated_settings_check": {
+    "destinations": [
+      {
+        "destination_id": "glm-current",
+        "destination_revision": 1,
+        "display_name": "\u667a\u8c31 AI\uff08\u5f53\u524d\u670d\u52a1\uff09",
+        "network_mode": "connected",
+        "base_url": "https://open.bigmodel.cn/api/paas/v4"
+      },
+      {
+        "destination_id": "bing-public-web",
+        "destination_revision": 1,
+        "display_name": "Bing \u516c\u5f00\u7f51\u9875\u641c\u7d22",
+        "network_mode": "connected",
+        "base_url": "https://www.bing.com"
+      },
+      {
+        "destination_id": "so-public-web",
+        "destination_revision": 1,
+        "display_name": "360 \u516c\u5f00\u7f51\u9875\u641c\u7d22",
+        "network_mode": "connected",
+        "base_url": "https://www.so.com"
+      },
+      {
+        "destination_id": "deepseek-official",
+        "destination_revision": 1,
+        "display_name": "DeepSeek \u5b98\u65b9 API",
+        "network_mode": "connected",
+        "base_url": "https://api.deepseek.com"
+      }
+    ],
+    "database": "sqlite:///E:/TraeWorkStation/enterprise-rag-v2/data/app.db",
+    "port": 5100
+  },
+  "maintenance_helper_sha256": "84f8a5a8b1135fc27704338c3b76931eff1541f3a7908bfc42d3b4aa3cc072a2",
+  "shared_restart_performed": false
+}

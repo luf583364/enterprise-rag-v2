@@ -1,0 +1,270 @@
+{
+  "image": "sha256:3868f96edb2645ebc98d62c54e069654f3006114d1fa58f090bf6efa74d57241",
+  "model_calls": 0,
+  "agent_generation": "deterministic_test_fixture_not_agent_acceptance",
+  "copy_execution": "real_isolated_fixed_worker",
+  "mode": "normal",
+  "calls": [
+    "agent",
+    "copy"
+  ],
+  "state": {
+    "schema_version": "agent-run-state.v2",
+    "state_id": "office-state-run-1",
+    "agent_run_id": "run-1",
+    "revision": 15,
+    "parent_revision_ref": {
+      "artifact_id": "office-state-run-1",
+      "revision": 14,
+      "artifact_hash": "ec354f8a6b3552a1c8c0d96f047e7acd49b6f3b6970a51f397ba5b4b8b20e3ab"
+    },
+    "lifecycle": "delivery_ready",
+    "request_ref": {
+      "request_id": "request-1",
+      "trace_id": "request-1",
+      "agent_run_id": "run-1",
+      "actor_id": "user-1",
+      "workspace": "conversation",
+      "query_envelope_hash": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+      "context_packet_id": "context-1",
+      "context_packet_revision": 1
+    },
+    "query_envelope_ref": {
+      "artifact_id": "request-1",
+      "revision": 1,
+      "artifact_hash": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+    },
+    "context_packet_ref": {
+      "artifact_id": "context-1",
+      "revision": 1,
+      "artifact_hash": "ee84ed814841bc164d5bc41ebac507b873e42492c17b04e0df27f8ef34f299e4"
+    },
+    "route_plan_ref": {
+      "artifact_id": "office-route-1583c8fba544d1ae3558a72a27dccdba",
+      "revision": 1,
+      "artifact_hash": "1583c8fba544d1ae3558a72a27dccdba74dff846950a6166c6c1b50f3d521f22"
+    },
+    "pending_route_state_ref": null,
+    "execution_plan_ref": {
+      "artifact_id": "office-plan-run-1",
+      "revision": 2,
+      "artifact_hash": "629dac9f548908939c3c845bf3838c0ae19cab40425fc1548278d13115fd5b13"
+    },
+    "scope_grant_ref": {
+      "grant_id": "grant-1",
+      "grant_version": "authorized-scope-grant.v1",
+      "grant_hash": "0dcbb34201b4d30a75de1c3e62842e7bee0ba2e9a5134799610f9f507d7047de",
+      "scope_outcome": "full",
+      "issued_at": "2026-10-24T12:31:44.322341Z",
+      "expires_at": "2026-10-24T12:36:45.322341Z",
+      "authorization_revision": 0,
+      "authorization_revalidate_at": null
+    },
+    "runtime_ref": {
+      "release_id": "release-1",
+      "runtime_data_profile_id": "data-1",
+      "runtime_data_profile_version": "data-v1",
+      "capability_registry_version": "cap-v1",
+      "source_binding_version": "source-v1",
+      "policy_snapshot_version": "policy-v1",
+      "contract_version": "tool-result.v1"
+    },
+    "knowledge_base_snapshot_ref": null,
+    "execution_batch_refs": [
+      {
+        "artifact_id": "office-execution-1bc6dc142b8df492acb30a0588783126",
+        "revision": 1,
+        "artifact_hash": "1bc6dc142b8df492acb30a058878312602dabc2905dddf8c3f84c49ed2f620a5"
+      },
+      {
+        "artifact_id": "office-execution-6316c3c6825633a70ee91276b9c8b64d",
+        "revision": 1,
+        "artifact_hash": "6316c3c6825633a70ee91276b9c8b64df8b8a6e0cf30fbd20918599185a8e315"
+      }
+    ],
+    "evidence_bundle_ref": {
+      "artifact_id": "office-evidence-d5f9c38241ddaafb95073072ca09ed40cac433ff42d07a426850a18b87d1d533",
+      "revision": 2,
+      "artifact_hash": "fdb53856fb320b6d2c24d218f38ebc6b5254ee6be3de454f9acc178bc6bb9ce2"
+    },
+    "delta_requirement_ref": {
+      "artifact_id": "office-copy-requirement-22eccb322fedbb3db7320ad4b3df72ff",
+      "revision": 1,
+      "artifact_hash": "22eccb322fedbb3db7320ad4b3df72ffedbb7b83bbb3decb0c0a29f7b0c0425b"
+    },
+    "analysis_input_ref": {
+      "artifact_id": "context-1",
+      "revision": 1,
+      "artifact_hash": "ee84ed814841bc164d5bc41ebac507b873e42492c17b04e0df27f8ef34f299e4"
+    },
+    "analysis_output_ref": {
+      "artifact_id": "office-analysis-d7d0576832c92f8a58cdbd8cb6d97314",
+      "revision": 1,
+      "artifact_hash": "d7d0576832c92f8a58cdbd8cb6d97314e8bd064ba97134593371d72cc598f232"
+    },
+    "delivery_plan_ref": {
+      "artifact_id": "office-delivery-d376f6259ec1986682cac88d5723bb64",
+      "revision": 1,
+      "artifact_hash": "d376f6259ec1986682cac88d5723bb64261eedbc437b9b071aed525a9e119be0"
+    },
+    "answer_view_ref": {
+      "artifact_id": "office-delivery-d376f6259ec1986682cac88d5723bb64",
+      "revision": 1,
+      "artifact_hash": "d376f6259ec1986682cac88d5723bb64261eedbc437b9b071aed525a9e119be0"
+    },
+    "persisted_delivery_ref": null,
+    "emission_ref": null,
+    "budget_state": {
+      "max_calls": 2,
+      "used_calls": 2,
+      "max_elapsed_ms": 120000,
+      "elapsed_ms": 1443
+    },
+    "control_state": {
+      "execution_round": 2,
+      "superstep": 0,
+      "bounded_replans_used": 1,
+      "cancellation_requested": false,
+      "cancellation_reason_code": null,
+      "applied_patch_refs": [
+        {
+          "idempotency_key": "office:run-1:execution:1",
+          "patch_hash": "b5f38edf54a68f995d459973dc6450febddf3ca0477cb3b9cf4ed90ecc11f418",
+          "applied_revision": 2
+        },
+        {
+          "idempotency_key": "office:run-1:execution:2",
+          "patch_hash": "4dc4dc25c7b1d4326107fc3c6970ee7685a7c253cda89ec2da369e6d21cdbddc",
+          "applied_revision": 3
+        },
+        {
+          "idempotency_key": "office:run-1:evidence:3",
+          "patch_hash": "001509b6caa648cfad16426dd70f329d977a4b1036076596c28f53408dd1654e",
+          "applied_revision": 4
+        },
+        {
+          "idempotency_key": "office:run-1:evidence:4",
+          "patch_hash": "c998ad45c842cbe4050345d0951d815a8e5fcbe877079ccb982a7077449d3235",
+          "applied_revision": 5
+        },
+        {
+          "idempotency_key": "office:run-1:analysis:5",
+          "patch_hash": "5e143b2f51d1f71f1f1a0593cecbb8b6e35022076282e37aded27576088b54f9",
+          "applied_revision": 6
+        },
+        {
+          "idempotency_key": "office:run-1:analysis:6",
+          "patch_hash": "0582b971aef52c918f0cdb1917af4952843f7b117709b966d8d03c8d1a39266a",
+          "applied_revision": 7
+        },
+        {
+          "idempotency_key": "office:run-1:execution:7",
+          "patch_hash": "0f60ce10a9cc1d5c31078b908588f1e55095fbb4da19ddb92a50dad82fb17d94",
+          "applied_revision": 8
+        },
+        {
+          "idempotency_key": "office:run-1:execution:8",
+          "patch_hash": "77dcfb8f8dba6b1c61eafbd445084ea1e69e929eb49078b5e9a8d0173fd03790",
+          "applied_revision": 9
+        },
+        {
+          "idempotency_key": "office:run-1:evidence:9",
+          "patch_hash": "11e84438dd42b8bb18a2d57e4a13c4598469af9b4b8e9743aa8ac7b62763273a",
+          "applied_revision": 10
+        },
+        {
+          "idempotency_key": "office:run-1:evidence:10",
+          "patch_hash": "a59ec35e3a0bda83361311596a67f9c1c0e63db91719587f403bc09bcc215991",
+          "applied_revision": 11
+        },
+        {
+          "idempotency_key": "office:run-1:analysis:11",
+          "patch_hash": "c2f294ebd5cff5a940e84848e06aec6c5b6da71081fa79d8808a23dbe3d948a0",
+          "applied_revision": 12
+        },
+        {
+          "idempotency_key": "office:run-1:analysis:12",
+          "patch_hash": "416c74f681114721ff3b5d3b0f27a70934c572e9d682505352297d46381e9033",
+          "applied_revision": 13
+        },
+        {
+          "idempotency_key": "office:run-1:delivery:13",
+          "patch_hash": "2539cac25216420b238c439a7eed1937e2bd98af4cfa722eb0fb50e8ce56b8a3",
+          "applied_revision": 14
+        },
+        {
+          "idempotency_key": "office:run-1:delivery:14",
+          "patch_hash": "42b2acd07f5c61b32283a5048c66f8d2860f5de16dfa8a2a7b9ce0ab08e17110",
+          "applied_revision": 15
+        }
+      ]
+    },
+    "next_action": {
+      "action": "persist_delivery",
+      "reason_code": "OFFICE_DELIVERY_READY",
+      "target_ref": null
+    },
+    "reason_codes": [
+      "OFFICE_ROUTE_READY",
+      "OFFICE_EXECUTION_STARTED",
+      "OFFICE_EXECUTION_READY",
+      "OFFICE_EVIDENCE_STARTED",
+      "OFFICE_EVIDENCE_READY",
+      "OFFICE_ANALYSIS_STARTED",
+      "OFFICE_COPY_APPLY_REQUIRED",
+      "OFFICE_COPY_APPLY_READY",
+      "OFFICE_ANALYSIS_VERIFIED",
+      "OFFICE_DELIVERY_STARTED",
+      "OFFICE_DELIVERY_READY"
+    ],
+    "safe_errors": [],
+    "created_at": "2026-10-24T12:31:46.393624Z",
+    "updated_at": "2026-10-24T12:31:47.841595Z"
+  },
+  "delivery": {
+    "schema_version": "office-delivery.v1",
+    "request_id": "request-1",
+    "run_id": "run-1",
+    "title": "copy",
+    "pin": {
+      "skill_id": "office.meeting-minutes",
+      "revision": 1,
+      "skill_version": "1.0.0",
+      "content_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    },
+    "publication_revision": 1,
+    "artifacts": [
+      {
+        "artifact_id": "office-4b2d5e814d89e5eee72d4f0cba31f7dbdb64057ddf549ff7da47d8706a8df611",
+        "format": "xlsx",
+        "media_type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        "byte_size": 4866,
+        "sha256": "4b2d5e814d89e5eee72d4f0cba31f7dbdb64057ddf549ff7da47d8706a8df611",
+        "extracted_text_sha256": "de005db31fce84ab8217db3f0bca34a24e49461f9e93237a48e2b620d694e6e8"
+      },
+      {
+        "artifact_id": "office-f3238218bf2e28dd3a6006897ba0dbccf7b8e1ffa0f1e919e38343595c5da4b1",
+        "format": "xlsx",
+        "media_type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        "byte_size": 5502,
+        "sha256": "f3238218bf2e28dd3a6006897ba0dbccf7b8e1ffa0f1e919e38343595c5da4b1",
+        "extracted_text_sha256": "1f10dde9a8bf62b20511a0583b39f41625e38db3b7d2d2ed64c1e0aff460dbbf"
+      }
+    ],
+    "source_ids": [
+      "base",
+      "source"
+    ],
+    "verification": "verified_workbook_operations",
+    "workbook_summary": {
+      "input_rows": 2,
+      "output_rows": 1,
+      "matched_count": 1,
+      "changed_count": 1,
+      "unresolved_count": 0
+    },
+    "limitation_codes": [
+      "OFFICE_WORKBOOK_COPY_UNRECALCULATED"
+    ]
+  }
+}

@@ -1,0 +1,389 @@
+{
+  "status": "failed",
+  "requests": [
+    {
+      "path": "/api/auth/login",
+      "status": 200
+    },
+    {
+      "path": "/api/auth/me/access-context",
+      "status": 200
+    },
+    {
+      "path": "/api/report-notifications",
+      "status": 200
+    },
+    {
+      "path": "/api/sessions",
+      "status": 200
+    },
+    {
+      "path": "/api/sessions",
+      "status": 201
+    },
+    {
+      "path": "/api/auth/me",
+      "status": 200
+    },
+    {
+      "path": "/api/auth/me/access-context",
+      "status": 200
+    },
+    {
+      "path": "/api/sessions",
+      "status": 200
+    },
+    {
+      "path": "/api/chat/attachments/capability",
+      "status": 409
+    },
+    {
+      "path": "/api/report-notifications",
+      "status": 200
+    },
+    {
+      "path": "/api/chat/attachments",
+      "status": 200
+    },
+    {
+      "path": "/api/sessions/session-3cd91c33-07e0-4983-b815-e729580e21dd/messages",
+      "status": 200
+    },
+    {
+      "path": "/api/sessions/session-3cd91c33-07e0-4983-b815-e729580e21dd/pending-task",
+      "status": 200
+    },
+    {
+      "path": "/api/reports/tasks",
+      "status": 200
+    },
+    {
+      "path": "/api/sessions/session-3cd91c33-07e0-4983-b815-e729580e21dd/pending-task",
+      "status": 200
+    },
+    {
+      "path": "/api/reports/tasks",
+      "status": 200
+    },
+    {
+      "path": "/api/model-access/v1/availability",
+      "status": 200
+    },
+    {
+      "path": "/api/sessions/session-3cd91c33-07e0-4983-b815-e729580e21dd/network-binding",
+      "status": 200
+    },
+    {
+      "path": "/api/chat/attachments/capability",
+      "status": 200
+    },
+    {
+      "path": "/api/model-access/v1/chat-logo-assets/dece08699c594a07a5a9fcf9cc0465ee",
+      "status": 200
+    },
+    {
+      "path": "/api/chat/attachments/capability",
+      "status": 200
+    },
+    {
+      "path": "/api/sessions",
+      "status": 200
+    },
+    {
+      "path": "/api/chat/attachments",
+      "status": 200
+    },
+    {
+      "path": "/api/chat/attachments/originals",
+      "status": 201
+    },
+    {
+      "path": "/api/sessions",
+      "status": 200
+    },
+    {
+      "path": "/api/chat/attachments",
+      "status": 200
+    },
+    {
+      "path": "/api/chat/attachments/originals/att_c7afaa55936b4701b75ede0584e4c359/jobs",
+      "status": 202
+    },
+    {
+      "path": "/api/sessions",
+      "status": 200
+    },
+    {
+      "path": "/api/chat/attachments",
+      "status": 200
+    },
+    {
+      "path": "/api/chat/attachments/jobs/attjob_fc45efe038ce406b98b692dd96e9085c",
+      "status": 200
+    },
+    {
+      "path": "/api/sessions",
+      "status": 200
+    },
+    {
+      "path": "/api/chat/attachments",
+      "status": 200
+    },
+    {
+      "path": "/api/chat/attachments/jobs/attjob_fc45efe038ce406b98b692dd96e9085c",
+      "status": 200
+    },
+    {
+      "path": "/api/chat/attachments",
+      "status": 200
+    },
+    {
+      "path": "/api/model-access/v1/availability",
+      "status": 200
+    },
+    {
+      "path": "/api/sessions/session-3cd91c33-07e0-4983-b815-e729580e21dd/memory-capability",
+      "status": 200
+    },
+    {
+      "path": "/api/chat",
+      "status": 200
+    },
+    {
+      "path": "/api/sessions/session-3cd91c33-07e0-4983-b815-e729580e21dd/pending-task",
+      "status": 200
+    }
+  ],
+  "errors": [],
+  "checks": [
+    "Real employee password login and application navigation"
+  ],
+  "startedRequests": [
+    "/api/auth/login",
+    "/api/auth/me/access-context",
+    "/api/report-notifications",
+    "/api/sessions",
+    "/api/sessions",
+    "/api/chat/attachments/capability",
+    "/api/chat/attachments",
+    "/api/model-access/v1/availability",
+    "/api/sessions/session-3cd91c33-07e0-4983-b815-e729580e21dd/messages",
+    "/api/sessions/session-3cd91c33-07e0-4983-b815-e729580e21dd/pending-task",
+    "/api/reports/tasks",
+    "/api/sessions/session-3cd91c33-07e0-4983-b815-e729580e21dd/pending-task",
+    "/api/auth/me",
+    "/api/auth/me/access-context",
+    "/api/sessions",
+    "/api/report-notifications",
+    "/api/sessions/session-3cd91c33-07e0-4983-b815-e729580e21dd/messages",
+    "/api/chat/attachments/capability",
+    "/api/chat/attachments",
+    "/api/model-access/v1/availability",
+    "/api/sessions/session-3cd91c33-07e0-4983-b815-e729580e21dd/pending-task",
+    "/api/sessions/session-3cd91c33-07e0-4983-b815-e729580e21dd/pending-task",
+    "/api/reports/tasks",
+    "/api/reports/tasks",
+    "/api/sessions/session-3cd91c33-07e0-4983-b815-e729580e21dd/network-binding",
+    "/api/chat/attachments/capability",
+    "/api/model-access/v1/chat-logo-assets/dece08699c594a07a5a9fcf9cc0465ee",
+    "/api/chat/attachments/capability",
+    "/api/sessions",
+    "/api/chat/attachments/originals",
+    "/api/chat/attachments",
+    "/api/sessions",
+    "/api/chat/attachments/originals/att_c7afaa55936b4701b75ede0584e4c359/jobs",
+    "/api/chat/attachments",
+    "/api/sessions",
+    "/api/chat/attachments",
+    "/api/chat/attachments/jobs/attjob_fc45efe038ce406b98b692dd96e9085c",
+    "/api/sessions",
+    "/api/chat/attachments",
+    "/api/model-access/v1/availability",
+    "/api/chat/attachments/jobs/attjob_fc45efe038ce406b98b692dd96e9085c",
+    "/api/chat/attachments",
+    "/api/sessions/session-3cd91c33-07e0-4983-b815-e729580e21dd/memory-capability",
+    "/api/chat",
+    "/api/sessions/session-3cd91c33-07e0-4983-b815-e729580e21dd/pending-task"
+  ],
+  "attachments": [
+    {
+      "attachment_ref": "att_c7afaa55936b4701b75ede0584e4c359",
+      "file_name": "reading-synthetic.txt",
+      "content_type": "text/plain",
+      "size_bytes": 195,
+      "source_type": "document",
+      "status": "ready",
+      "content_truncated": false,
+      "created_at": "2026-10-24T15:08:04.156816+00:00"
+    }
+  ],
+  "sessionAvailability": {
+    "status": 200,
+    "body": {
+      "contract_version": "model-access.v1",
+      "availability_revision": "322a753d3cbcf2203026ed356cb82a55a5de49af37ac05be2e4c8f81a9093a49",
+      "default_answer_method": "cloud",
+      "methods": [
+        {
+          "answer_method": "intranet",
+          "available": false,
+          "reason_code": "purpose_model_unavailable",
+          "recipients": [],
+          "model_summary": [],
+          "answer_model_options": []
+        },
+        {
+          "answer_method": "cloud",
+          "available": true,
+          "reason_code": null,
+          "recipients": [
+            {
+              "destination_id": "glm-current",
+              "destination_revision": 1,
+              "display_name": "智谱 AI（当前服务）",
+              "service_host": "open.bigmodel.cn",
+              "purposes": [
+                "answer",
+                "question_decompose",
+                "query_rewrite",
+                "conversation_title",
+                "query_understanding",
+                "workspace_intent",
+                "attachment_analysis",
+                "knowledge_analysis",
+                "knowledge_base_rerank",
+                "knowledge_base_profile",
+                "ocr",
+                "embedding",
+                "analysis_planning"
+              ]
+            }
+          ],
+          "model_summary": [
+            {
+              "purpose_id": "answer",
+              "display_name": "glm-5.1",
+              "model_id": "glm-5.1",
+              "model_kind": "chat"
+            },
+            {
+              "purpose_id": "question_decompose",
+              "display_name": "glm-5.1",
+              "model_id": "glm-5.1",
+              "model_kind": "chat"
+            },
+            {
+              "purpose_id": "query_rewrite",
+              "display_name": "glm-5.1",
+              "model_id": "glm-5.1",
+              "model_kind": "chat"
+            },
+            {
+              "purpose_id": "conversation_title",
+              "display_name": "glm-5.1",
+              "model_id": "glm-5.1",
+              "model_kind": "chat"
+            },
+            {
+              "purpose_id": "query_understanding",
+              "display_name": "glm-5.1",
+              "model_id": "glm-5.1",
+              "model_kind": "chat"
+            },
+            {
+              "purpose_id": "workspace_intent",
+              "display_name": "glm-5.1",
+              "model_id": "glm-5.1",
+              "model_kind": "chat"
+            },
+            {
+              "purpose_id": "attachment_analysis",
+              "display_name": "glm-5.1",
+              "model_id": "glm-5.1",
+              "model_kind": "chat"
+            },
+            {
+              "purpose_id": "knowledge_analysis",
+              "display_name": "glm-5.1",
+              "model_id": "glm-5.1",
+              "model_kind": "chat"
+            },
+            {
+              "purpose_id": "knowledge_base_rerank",
+              "display_name": "glm-5.1",
+              "model_id": "glm-5.1",
+              "model_kind": "chat"
+            },
+            {
+              "purpose_id": "knowledge_base_profile",
+              "display_name": "glm-5.1",
+              "model_id": "glm-5.1",
+              "model_kind": "chat"
+            },
+            {
+              "purpose_id": "ocr",
+              "display_name": "GLM OCR",
+              "model_id": "glm-ocr",
+              "model_kind": "ocr"
+            },
+            {
+              "purpose_id": "embedding",
+              "display_name": "Embedding-3",
+              "model_id": "embedding-3",
+              "model_kind": "embedding"
+            },
+            {
+              "purpose_id": "analysis_planning",
+              "display_name": "glm-5.1",
+              "model_id": "glm-5.1",
+              "model_kind": "chat"
+            }
+          ],
+          "answer_model_options": [
+            {
+              "model_entry_id": "9a4d2ddaab834be9843d6d4f0d95a5a8",
+              "display_name": "glm-5.1",
+              "model_id": "glm-5.1",
+              "is_default": true,
+              "provider_key": "glm",
+              "provider_display_name": "智谱 AI",
+              "logo_asset_id": "dece08699c594a07a5a9fcf9cc0465ee"
+            }
+          ]
+        },
+        {
+          "answer_method": "web_search",
+          "available": false,
+          "reason_code": "network_permission_denied",
+          "recipients": [],
+          "model_summary": [],
+          "answer_model_options": []
+        }
+      ],
+      "network_binding_revision": 1
+    }
+  },
+  "submittedRequest": {
+    "message": "请阅读本次上传资料，说明任务名称、负责人、截止日期和预算金额；区分明确事实、尚未确定与未提供的信息。讨论中的周五完成是否已经成为正式决定？请给出资料依据，不补写未知信息。",
+    "session_id": "session-3cd91c33-07e0-4983-b815-e729580e21dd",
+    "history": [],
+    "stream": true,
+    "workspace_mode": "auto",
+    "execution_progress_version": "execution-task-progress.v2",
+    "report_delivery_progress_version": "report-delivery-progress.v1",
+    "delivery_stream_version": "delivery-stream.v1",
+    "client_correlation_id": "turn-62b1a9b6-1b32-4b58-b383-8ee6b2d33c87",
+    "expected_session_revision": 0,
+    "attachment_refs": [
+      "att_c7afaa55936b4701b75ede0584e4c359"
+    ],
+    "attachment_analysis_refresh": false,
+    "delivery_preference": "answer",
+    "network_contract_version": "network-policy.v1",
+    "answer_method": "cloud",
+    "expected_network_binding_revision": 1
+  },
+  "chatStatus": 200,
+  "failure": "response.text: Protocol error (Network.getResponseBody): No data found for resource with given identifier",
+  "failurePageText": "S\n配色\n智能对话 1\n本次附件\n对话目录\n1\n个问题\nreading-synthetic.txt\n\n请阅读本次上传资料，说明任务名称、负责人、截止日期和预算金额；区分明确事实、尚未确定与未提供的信息。讨论中的周五完成是否已经成为正式决定？请给出资料依据，不补写未知信息。\n\n23:19\n复制\nDHE 助手\n23:19\n处理失败\n回答未完成\n用时 17 秒\n\n当前请求所需的能力尚未就绪，本次未执行。\n\n这次回答没有完成\n\n你可以检查条件后重新发送。若仍无法完成，请打开处理详情，将请求编号提供给管理员。\n\n查看处理详情\n\n按 Enter 发送，Shift + Enter 换行；输入 / 查看可用技能。\n上传\n云端问答\nGLM-5.1\n\n将发送至 智谱 AI（当前服务）"
+}

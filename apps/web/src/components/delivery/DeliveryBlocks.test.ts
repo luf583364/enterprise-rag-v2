@@ -348,7 +348,9 @@ describe("delivery blocks", () => {
     };
     const html = await renderToString(h(DeliveryNarrativeBlock, { block, documentMode: true }));
     expect(html).toContain(">办理步骤：</strong>");
-    expect(html).toContain("\n先核对编号和配件。\n发现异常时记录部位，不得遗漏。");
+    expect(html).toContain("先核对编号和配件。\n发现异常时记录部位，不得遗漏。");
+    expect(html.replace(/<!--.*?-->/g, '')).toMatch(/class="finding-prose"[^>]*>先核对编号/);
+    expect(block.items[0].text).toBe(text);
     expect(html).toContain("&lt;script&gt;");
     expect(html).not.toContain("<script>");
   });

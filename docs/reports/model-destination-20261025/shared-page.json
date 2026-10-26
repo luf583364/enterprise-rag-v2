@@ -1,0 +1,100 @@
+{
+  "at": "2026-10-25T11:07:20.192Z",
+  "synthetic": false,
+  "model_calls": 0,
+  "model_config_writes": 0,
+  "checks": [
+    "Real shared UI and formal maintenance login",
+    "DeepSeek approved address auto-selected",
+    "Only DeepSeek destination offered",
+    "Empty Key remains empty; next step not submitted",
+    "No config writes or provider calls"
+  ],
+  "blocked_requests": [],
+  "api_responses": [
+    {
+      "method": "GET",
+      "path": "/api/auth/me",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/auth/me/access-context",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/report-notifications",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/sessions",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/model-access/v1/providers",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/model-access/v1/destinations",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/model-access/v1/state",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/model-access/v1/releases",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/model-access/v1/environment",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/sessions/session-f432aca3-cab2-475e-a4f9-c004fe57c603/messages",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/model-access/v1/draft",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/model-access/v1/releases/b208a92474084ae497554a70959c4958",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/sessions/session-f432aca3-cab2-475e-a4f9-c004fe57c603/pending-task",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/reports/tasks",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/model-access/v1/logo-assets/dece08699c594a07a5a9fcf9cc0465ee",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/model-access/v1/catalog",
+      "status": 200
+    }
+  ],
+  "page_errors": [],
+  "active_release_unchanged": true,
+  "gate": "passed",
+  "logout_status": 200
+}

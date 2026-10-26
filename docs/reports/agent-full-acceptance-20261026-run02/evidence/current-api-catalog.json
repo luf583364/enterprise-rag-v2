@@ -1,0 +1,1335 @@
+{
+  "captured_at": "2026-10-26T14:14:06.309542+00:00",
+  "reads": {
+    "/healthz": {
+      "status": 200,
+      "body": {
+        "status": "ok",
+        "version": "0.0.0"
+      }
+    },
+    "/readyz": {
+      "status": 200,
+      "body": {
+        "status": "ready",
+        "version": "0.0.0",
+        "checks": {
+          "config": true,
+          "runtime": true
+        }
+      }
+    },
+    "/api/model-access/v1/state": {
+      "status": 200,
+      "body": {
+        "active_release_id": "72d2582b168441fda9ad0193aa96741a",
+        "activation_revision": 8,
+        "disabled_connection_ids": [],
+        "last_activation_at": "2026-10-26T10:01:44.292906Z"
+      }
+    },
+    "/api/model-access/v1/availability": {
+      "status": 200,
+      "body": {
+        "contract_version": "model-access.v1",
+        "availability_revision": "88a31b060521609480a27f6658abb601c59113c21348f7a5176ad66171115ef9",
+        "default_answer_method": "cloud",
+        "methods": [
+          {
+            "answer_method": "intranet",
+            "available": false,
+            "reason_code": "purpose_model_unavailable",
+            "recipients": [],
+            "model_summary": [],
+            "answer_model_options": []
+          },
+          {
+            "answer_method": "cloud",
+            "available": true,
+            "reason_code": null,
+            "recipients": [
+              {
+                "destination_id": "glm-current",
+                "destination_revision": 1,
+                "display_name": "智谱 AI（当前服务）",
+                "service_host": "open.bigmodel.cn",
+                "purposes": [
+                  "answer",
+                  "question_decompose",
+                  "query_rewrite",
+                  "conversation_title",
+                  "query_understanding",
+                  "workspace_intent",
+                  "attachment_analysis",
+                  "knowledge_analysis",
+                  "knowledge_base_rerank",
+                  "knowledge_base_profile",
+                  "ocr",
+                  "embedding",
+                  "analysis_planning"
+                ]
+              }
+            ],
+            "model_summary": [
+              {
+                "purpose_id": "answer",
+                "display_name": "glm-5.1",
+                "model_id": "glm-5.1",
+                "model_kind": "chat"
+              },
+              {
+                "purpose_id": "question_decompose",
+                "display_name": "glm-5.1",
+                "model_id": "glm-5.1",
+                "model_kind": "chat"
+              },
+              {
+                "purpose_id": "query_rewrite",
+                "display_name": "glm-5.1",
+                "model_id": "glm-5.1",
+                "model_kind": "chat"
+              },
+              {
+                "purpose_id": "conversation_title",
+                "display_name": "glm-5.1",
+                "model_id": "glm-5.1",
+                "model_kind": "chat"
+              },
+              {
+                "purpose_id": "query_understanding",
+                "display_name": "glm-5.1",
+                "model_id": "glm-5.1",
+                "model_kind": "chat"
+              },
+              {
+                "purpose_id": "workspace_intent",
+                "display_name": "glm-5.1",
+                "model_id": "glm-5.1",
+                "model_kind": "chat"
+              },
+              {
+                "purpose_id": "attachment_analysis",
+                "display_name": "glm-5.1",
+                "model_id": "glm-5.1",
+                "model_kind": "chat"
+              },
+              {
+                "purpose_id": "knowledge_analysis",
+                "display_name": "glm-5.1",
+                "model_id": "glm-5.1",
+                "model_kind": "chat"
+              },
+              {
+                "purpose_id": "knowledge_base_rerank",
+                "display_name": "glm-5.1",
+                "model_id": "glm-5.1",
+                "model_kind": "chat"
+              },
+              {
+                "purpose_id": "knowledge_base_profile",
+                "display_name": "glm-5.1",
+                "model_id": "glm-5.1",
+                "model_kind": "chat"
+              },
+              {
+                "purpose_id": "ocr",
+                "display_name": "GLM OCR",
+                "model_id": "glm-ocr",
+                "model_kind": "ocr"
+              },
+              {
+                "purpose_id": "embedding",
+                "display_name": "Embedding-3",
+                "model_id": "embedding-3",
+                "model_kind": "embedding"
+              },
+              {
+                "purpose_id": "analysis_planning",
+                "display_name": "glm-5.1",
+                "model_id": "glm-5.1",
+                "model_kind": "chat"
+              }
+            ],
+            "answer_model_options": [
+              {
+                "model_entry_id": "9a4d2ddaab834be9843d6d4f0d95a5a8",
+                "display_name": "glm-5.1",
+                "model_id": "glm-5.1",
+                "is_default": true,
+                "provider_key": "glm",
+                "provider_display_name": "智谱 AI",
+                "logo_asset_id": "dece08699c594a07a5a9fcf9cc0465ee"
+              },
+              {
+                "model_entry_id": "39ba3bcf535c4f5bad143ab2dec99966",
+                "display_name": "GLM-5.3",
+                "model_id": "glm-5.3",
+                "is_default": false,
+                "provider_key": "glm",
+                "provider_display_name": "智谱 AI",
+                "logo_asset_id": "dece08699c594a07a5a9fcf9cc0465ee"
+              },
+              {
+                "model_entry_id": "1dff1220f7a6460686e76e858badcf0d",
+                "display_name": "GLM-5.2",
+                "model_id": "glm-5.2",
+                "is_default": false,
+                "provider_key": "glm",
+                "provider_display_name": "智谱 AI",
+                "logo_asset_id": "dece08699c594a07a5a9fcf9cc0465ee"
+              },
+              {
+                "model_entry_id": "1d0dc86f81a945d68b192061378e651e",
+                "display_name": "DeepSeek V4.1 Flash · 1017",
+                "model_id": "deepseek-flash",
+                "is_default": false,
+                "provider_key": "deepseek",
+                "provider_display_name": "DeepSeek",
+                "logo_asset_id": null
+              },
+              {
+                "model_entry_id": "7e30b3fba8364b5e8eee9f87d3858af4",
+                "display_name": "DeepSeek V4 Pro · 0813",
+                "model_id": "deepseek-v4-pro",
+                "is_default": false,
+                "provider_key": "deepseek",
+                "provider_display_name": "DeepSeek",
+                "logo_asset_id": null
+              },
+              {
+                "model_entry_id": "ad8b8cf09139469682098285a3f823bc",
+                "display_name": "kimi-k2.6",
+                "model_id": "kimi-k2.6",
+                "is_default": false,
+                "provider_key": "moonshot",
+                "provider_display_name": "Kimi · Moonshot",
+                "logo_asset_id": null
+              }
+            ]
+          },
+          {
+            "answer_method": "web_search",
+            "available": true,
+            "reason_code": null,
+            "recipients": [
+              {
+                "destination_id": "glm-current",
+                "destination_revision": 1,
+                "display_name": "智谱 AI（当前服务）",
+                "service_host": "open.bigmodel.cn",
+                "purposes": [
+                  "answer",
+                  "question_decompose",
+                  "query_rewrite",
+                  "conversation_title",
+                  "query_understanding",
+                  "workspace_intent",
+                  "attachment_analysis",
+                  "knowledge_analysis",
+                  "knowledge_base_rerank",
+                  "knowledge_base_profile",
+                  "ocr",
+                  "embedding",
+                  "analysis_planning"
+                ]
+              },
+              {
+                "destination_id": "so-public-web",
+                "destination_revision": 1,
+                "display_name": "360 公开网页搜索",
+                "service_host": "www.so.com",
+                "purposes": [
+                  "web_search"
+                ]
+              }
+            ],
+            "model_summary": [
+              {
+                "purpose_id": "answer",
+                "display_name": "glm-5.1",
+                "model_id": "glm-5.1",
+                "model_kind": "chat"
+              },
+              {
+                "purpose_id": "question_decompose",
+                "display_name": "glm-5.1",
+                "model_id": "glm-5.1",
+                "model_kind": "chat"
+              },
+              {
+                "purpose_id": "query_rewrite",
+                "display_name": "glm-5.1",
+                "model_id": "glm-5.1",
+                "model_kind": "chat"
+              },
+              {
+                "purpose_id": "conversation_title",
+                "display_name": "glm-5.1",
+                "model_id": "glm-5.1",
+                "model_kind": "chat"
+              },
+              {
+                "purpose_id": "query_understanding",
+                "display_name": "glm-5.1",
+                "model_id": "glm-5.1",
+                "model_kind": "chat"
+              },
+              {
+                "purpose_id": "workspace_intent",
+                "display_name": "glm-5.1",
+                "model_id": "glm-5.1",
+                "model_kind": "chat"
+              },
+              {
+                "purpose_id": "attachment_analysis",
+                "display_name": "glm-5.1",
+                "model_id": "glm-5.1",
+                "model_kind": "chat"
+              },
+              {
+                "purpose_id": "knowledge_analysis",
+                "display_name": "glm-5.1",
+                "model_id": "glm-5.1",
+                "model_kind": "chat"
+              },
+              {
+                "purpose_id": "knowledge_base_rerank",
+                "display_name": "glm-5.1",
+                "model_id": "glm-5.1",
+                "model_kind": "chat"
+              },
+              {
+                "purpose_id": "knowledge_base_profile",
+                "display_name": "glm-5.1",
+                "model_id": "glm-5.1",
+                "model_kind": "chat"
+              },
+              {
+                "purpose_id": "ocr",
+                "display_name": "GLM OCR",
+                "model_id": "glm-ocr",
+                "model_kind": "ocr"
+              },
+              {
+                "purpose_id": "embedding",
+                "display_name": "Embedding-3",
+                "model_id": "embedding-3",
+                "model_kind": "embedding"
+              },
+              {
+                "purpose_id": "analysis_planning",
+                "display_name": "glm-5.1",
+                "model_id": "glm-5.1",
+                "model_kind": "chat"
+              }
+            ],
+            "answer_model_options": [
+              {
+                "model_entry_id": "9a4d2ddaab834be9843d6d4f0d95a5a8",
+                "display_name": "glm-5.1",
+                "model_id": "glm-5.1",
+                "is_default": true,
+                "provider_key": "glm",
+                "provider_display_name": "智谱 AI",
+                "logo_asset_id": "dece08699c594a07a5a9fcf9cc0465ee"
+              },
+              {
+                "model_entry_id": "39ba3bcf535c4f5bad143ab2dec99966",
+                "display_name": "GLM-5.3",
+                "model_id": "glm-5.3",
+                "is_default": false,
+                "provider_key": "glm",
+                "provider_display_name": "智谱 AI",
+                "logo_asset_id": "dece08699c594a07a5a9fcf9cc0465ee"
+              },
+              {
+                "model_entry_id": "1dff1220f7a6460686e76e858badcf0d",
+                "display_name": "GLM-5.2",
+                "model_id": "glm-5.2",
+                "is_default": false,
+                "provider_key": "glm",
+                "provider_display_name": "智谱 AI",
+                "logo_asset_id": "dece08699c594a07a5a9fcf9cc0465ee"
+              },
+              {
+                "model_entry_id": "1d0dc86f81a945d68b192061378e651e",
+                "display_name": "DeepSeek V4.1 Flash · 1017",
+                "model_id": "deepseek-flash",
+                "is_default": false,
+                "provider_key": "deepseek",
+                "provider_display_name": "DeepSeek",
+                "logo_asset_id": null
+              },
+              {
+                "model_entry_id": "7e30b3fba8364b5e8eee9f87d3858af4",
+                "display_name": "DeepSeek V4 Pro · 0813",
+                "model_id": "deepseek-v4-pro",
+                "is_default": false,
+                "provider_key": "deepseek",
+                "provider_display_name": "DeepSeek",
+                "logo_asset_id": null
+              },
+              {
+                "model_entry_id": "ad8b8cf09139469682098285a3f823bc",
+                "display_name": "kimi-k2.6",
+                "model_id": "kimi-k2.6",
+                "is_default": false,
+                "provider_key": "moonshot",
+                "provider_display_name": "Kimi · Moonshot",
+                "logo_asset_id": null
+              }
+            ]
+          }
+        ],
+        "network_binding_revision": null,
+        "attachment_preauthorization": {
+          "schema_version": "attachment-model-preauthorization.v1",
+          "policy_hash": "6af57900773f9a879126abb4db2db85169a725859473eba2ccd7dad12058cd8d",
+          "recipients": [
+            {
+              "destination_id": "glm-current",
+              "destination_revision": 1,
+              "purposes": [
+                "answer",
+                "attachment_analysis",
+                "embedding",
+                "ocr",
+                "query_rewrite",
+                "query_understanding",
+                "question_decompose"
+              ]
+            }
+          ]
+        }
+      }
+    },
+    "/api/admin/managed-skills": {
+      "status": 200,
+      "body": {
+        "contractVersion": "managed-skills.v1",
+        "entries": [
+          {
+            "skill": {
+              "skill_id": "office.source-report",
+              "active_revision": null,
+              "enabled": false,
+              "revision": 1,
+              "updated_at": "2026-10-26T02:38:44.710470Z"
+            },
+            "versions": [
+              {
+                "version": {
+                  "schema_version": "managed-skill-version.v1",
+                  "skill_pin": {
+                    "skill_id": "office.source-report",
+                    "revision": 1,
+                    "skill_version": "1.0.0",
+                    "content_hash": "085c342cc37eda13bbddad110754489c5468def85224d2aff0036eaeec21640f"
+                  },
+                  "display_name": "资料报告",
+                  "description": "从本次已授权资料整理报告摘录，保留数字、单位和原文出处。",
+                  "adapter_kind": "source_report",
+                  "origin": "dsh_official",
+                  "inspection": {
+                    "schema_version": "enterprise-skill-package-inspection.v1",
+                    "package_ref": {
+                      "schema_version": "versioned-artifact-ref.v1",
+                      "artifact_id": "skill-package:source-report",
+                      "artifact_schema_version": "enterprise-skill-package.v1",
+                      "revision": 1,
+                      "artifact_hash": "67350def187b2c7a1a0264e3f716c9ce4154675ad06fe2bc9bb338defa8e927c"
+                    },
+                    "source_repository": null,
+                    "source_commit": null,
+                    "name": "source-report",
+                    "description": "从本次已授权资料整理报告摘录，保留数字、单位和原文出处。",
+                    "license": null,
+                    "compatibility": null,
+                    "metadata": {},
+                    "files": [
+                      {
+                        "path": "SKILL.md",
+                        "size": 269,
+                        "sha256": "7b994a0519dfbad75c69b730a01ba06a34e169cca4092512eb7b0f9ddc1abdfa"
+                      },
+                      {
+                        "path": "references/dsh/office-docx/SKILL.md",
+                        "size": 3725,
+                        "sha256": "5c18a4368834b83494e45eef813143de6d723a2f348b54b013e4779ee3832b24"
+                      },
+                      {
+                        "path": "references/dsh/office-export-pdf/SKILL.md",
+                        "size": 1761,
+                        "sha256": "f474f6e2daa61875f4a1e346a83bf566e934ef9469de7b04ca2d137b66630723"
+                      },
+                      {
+                        "path": "references/dsh/office-pptx/SKILL.md",
+                        "size": 4415,
+                        "sha256": "3d2f09443f4ac82b4989ff100fc095c7b3e518dbb606df1c260ea1175eca056f"
+                      },
+                      {
+                        "path": "references/dsh/office-recalculate/SKILL.md",
+                        "size": 1723,
+                        "sha256": "acc3729600af3660348944f0145f36359d60dabd349660947d6740d73feaceaf"
+                      },
+                      {
+                        "path": "references/dsh/office-render/SKILL.md",
+                        "size": 4841,
+                        "sha256": "7ad77f63958bc5e69b1d5b2ebd2dac36eeaa4737563f72c7a941c2e22bfd551c"
+                      },
+                      {
+                        "path": "references/dsh/office-xlsx/SKILL.md",
+                        "size": 4579,
+                        "sha256": "5b16d47b06d0b545c99c72f25ba6bd7063843adf2d487b1b0aee5b1f0d6db80e"
+                      },
+                      {
+                        "path": "references/dsh/office/SKILL.md",
+                        "size": 957,
+                        "sha256": "d5b9c95af707c95ca5d2d92cd7af21d04811dd8e88b99518947bdde11f2d9885"
+                      },
+                      {
+                        "path": "references/dsh/office/references/sidecar.md",
+                        "size": 2510,
+                        "sha256": "4ce0f056c6b483e124cd51dc6c9a104bece03392fac46125388007ab72d95f76"
+                      }
+                    ],
+                    "format_status": "compatible",
+                    "runtime_status": "needs_review",
+                    "reason_codes": []
+                  },
+                  "source_directory": null,
+                  "sdk_version": "0.2.1rc2",
+                  "runtime_version": "0.2.1rc2",
+                  "resource_hashes": {
+                    "agent-worker.py": "dc03717bf4545fddbb3cdf46d319844621eb6de86b708ea7ead98be1995ff370",
+                    "dsh-runtime.exe": "b6f70327db1392b4ff879b8be26c87349b14933c1b4f7a90b391446bb005aae8",
+                    "dsh-downloads.json": "a42c1a716dfa6f9c8ab3dc489c762b669394f3b9c4bb3dcbe3a15a5c1159f62b",
+                    "primary-runtime.tree": "df54396586c22e4faa1988549e284b0ba8a218cca0a96d66cf3db7150d700f67",
+                    "office-sidecar.tree": "6e1152e9e08f62769ab7f3dabcc2f49828a2b562a19cdc8bd4df1a51bd351a02",
+                    "sdk-default-profile": "6e19a614ad803f1d8f362c96e79ec6f549d4b3a2334554397fbbd671cdb49234",
+                    "office-worker.py": "d7501bac26bbcd456df34beac900aaa23535df2f1967bc9f850229732e8e2946",
+                    "office-copy-core.py": "2d2931212afe26352d049bc66423f16edc0b2687ed20ae31905e81376c2a192a",
+                    "office-openpyxl.tree": "4ebfea75cf1ea23689699747bd3886499905f0fc904bc5792de731da2c5d34ab",
+                    "office-et-xmlfile.tree": "5dcf8632efd874ea722c6fefb919ae1c1ea47fc28f923db677bdaf7343458b30",
+                    "office-pillow.tree": "e191a876a03e1cb6fc51753b4cc2a4cd66476350250a374e528025ddc5c26614",
+                    "profile-policy": "4e5bad0e9e735f9794b6d7611539ef454d55143450cedde391fe6d8bba11e72a",
+                    "office/SKILL.md": "d5b9c95af707c95ca5d2d92cd7af21d04811dd8e88b99518947bdde11f2d9885",
+                    "office/references/sidecar.md": "4ce0f056c6b483e124cd51dc6c9a104bece03392fac46125388007ab72d95f76",
+                    "office-docx/SKILL.md": "5c18a4368834b83494e45eef813143de6d723a2f348b54b013e4779ee3832b24",
+                    "office-export-pdf/SKILL.md": "f474f6e2daa61875f4a1e346a83bf566e934ef9469de7b04ca2d137b66630723",
+                    "office-pptx/SKILL.md": "3d2f09443f4ac82b4989ff100fc095c7b3e518dbb606df1c260ea1175eca056f",
+                    "office-recalculate/SKILL.md": "acc3729600af3660348944f0145f36359d60dabd349660947d6740d73feaceaf",
+                    "office-render/SKILL.md": "7ad77f63958bc5e69b1d5b2ebd2dac36eeaa4737563f72c7a941c2e22bfd551c",
+                    "office-xlsx/SKILL.md": "5b16d47b06d0b545c99c72f25ba6bd7063843adf2d487b1b0aee5b1f0d6db80e",
+                    "dsh-image-sha256": "4a174128ca57b186f0e5d08a22c4d4776fdcfaeb0370e1a162262fdc985fde38",
+                    "office-execution-contract.v1": "c0b2b7a06ed6a159761b00c74ddc4333d282d34c8a192815cbbff08c56ed603c"
+                  },
+                  "created_by": "a4f9c3e4-20e7-4566-9387-b8da765db119",
+                  "created_at": "2026-10-26T02:38:44.710470Z"
+                },
+                "state": {
+                  "skill_id": "office.source-report",
+                  "version_revision": 1,
+                  "status": "draft",
+                  "compatibility": "ready",
+                  "reason_codes": [],
+                  "trial_run_id": null,
+                  "trial_reviews": [],
+                  "model_use_scope": null,
+                  "revision": 2,
+                  "updated_at": "2026-10-26T02:38:45.339171Z"
+                },
+                "acceptanceRequired": true,
+                "requiredAcceptanceCases": [
+                  "document"
+                ],
+                "publicationPolicy": "office_trial"
+              }
+            ],
+            "grants": []
+          },
+          {
+            "skill": {
+              "skill_id": "office.table-processing",
+              "active_revision": null,
+              "enabled": false,
+              "revision": 3,
+              "updated_at": "2026-10-25T05:57:51.238553Z"
+            },
+            "versions": [
+              {
+                "version": {
+                  "schema_version": "managed-skill-version.v1",
+                  "skill_pin": {
+                    "skill_id": "office.table-processing",
+                    "revision": 1,
+                    "skill_version": "1.0.0",
+                    "content_hash": "35bd7082ee8920977d42572bc9802f4f702ca566c07d6a5a70db8f57035ecd05"
+                  },
+                  "display_name": "处理表格",
+                  "description": "按明确选区和字段映射合并台账、补列或对账，保留冲突与来源。",
+                  "adapter_kind": "table_processing",
+                  "origin": "dsh_official",
+                  "inspection": {
+                    "schema_version": "enterprise-skill-package-inspection.v1",
+                    "package_ref": {
+                      "schema_version": "versioned-artifact-ref.v1",
+                      "artifact_id": "skill-package:table-processing",
+                      "artifact_schema_version": "enterprise-skill-package.v1",
+                      "revision": 1,
+                      "artifact_hash": "9173814abb99d07794e7a9703a8cb258119565d0a8d3224457f85dae125cb1de"
+                    },
+                    "source_repository": null,
+                    "source_commit": null,
+                    "name": "table-processing",
+                    "description": "按明确选区和字段映射合并台账、补列或对账，保留冲突与来源。",
+                    "license": null,
+                    "compatibility": null,
+                    "metadata": {},
+                    "files": [
+                      {
+                        "path": "SKILL.md",
+                        "size": 284,
+                        "sha256": "45f1b7bb2ed4ab32236c04503591e0c95aafca2440226166bab4b70160d86697"
+                      },
+                      {
+                        "path": "references/dsh/office-docx/SKILL.md",
+                        "size": 3725,
+                        "sha256": "5c18a4368834b83494e45eef813143de6d723a2f348b54b013e4779ee3832b24"
+                      },
+                      {
+                        "path": "references/dsh/office-export-pdf/SKILL.md",
+                        "size": 1761,
+                        "sha256": "f474f6e2daa61875f4a1e346a83bf566e934ef9469de7b04ca2d137b66630723"
+                      },
+                      {
+                        "path": "references/dsh/office-pptx/SKILL.md",
+                        "size": 4415,
+                        "sha256": "3d2f09443f4ac82b4989ff100fc095c7b3e518dbb606df1c260ea1175eca056f"
+                      },
+                      {
+                        "path": "references/dsh/office-recalculate/SKILL.md",
+                        "size": 1723,
+                        "sha256": "acc3729600af3660348944f0145f36359d60dabd349660947d6740d73feaceaf"
+                      },
+                      {
+                        "path": "references/dsh/office-render/SKILL.md",
+                        "size": 4841,
+                        "sha256": "7ad77f63958bc5e69b1d5b2ebd2dac36eeaa4737563f72c7a941c2e22bfd551c"
+                      },
+                      {
+                        "path": "references/dsh/office-xlsx/SKILL.md",
+                        "size": 4579,
+                        "sha256": "5b16d47b06d0b545c99c72f25ba6bd7063843adf2d487b1b0aee5b1f0d6db80e"
+                      },
+                      {
+                        "path": "references/dsh/office/SKILL.md",
+                        "size": 957,
+                        "sha256": "d5b9c95af707c95ca5d2d92cd7af21d04811dd8e88b99518947bdde11f2d9885"
+                      },
+                      {
+                        "path": "references/dsh/office/references/sidecar.md",
+                        "size": 2510,
+                        "sha256": "4ce0f056c6b483e124cd51dc6c9a104bece03392fac46125388007ab72d95f76"
+                      }
+                    ],
+                    "format_status": "compatible",
+                    "runtime_status": "needs_review",
+                    "reason_codes": []
+                  },
+                  "source_directory": null,
+                  "sdk_version": "0.2.1rc2",
+                  "runtime_version": "0.2.1rc2",
+                  "resource_hashes": {
+                    "agent-worker.py": "dc03717bf4545fddbb3cdf46d319844621eb6de86b708ea7ead98be1995ff370",
+                    "dsh-runtime.exe": "b6f70327db1392b4ff879b8be26c87349b14933c1b4f7a90b391446bb005aae8",
+                    "dsh-downloads.json": "a42c1a716dfa6f9c8ab3dc489c762b669394f3b9c4bb3dcbe3a15a5c1159f62b",
+                    "primary-runtime.tree": "df54396586c22e4faa1988549e284b0ba8a218cca0a96d66cf3db7150d700f67",
+                    "office-sidecar.tree": "6e1152e9e08f62769ab7f3dabcc2f49828a2b562a19cdc8bd4df1a51bd351a02",
+                    "sdk-default-profile": "6e19a614ad803f1d8f362c96e79ec6f549d4b3a2334554397fbbd671cdb49234",
+                    "office-worker.py": "d7501bac26bbcd456df34beac900aaa23535df2f1967bc9f850229732e8e2946",
+                    "office-copy-core.py": "2d2931212afe26352d049bc66423f16edc0b2687ed20ae31905e81376c2a192a",
+                    "office-openpyxl.tree": "4ebfea75cf1ea23689699747bd3886499905f0fc904bc5792de731da2c5d34ab",
+                    "office-et-xmlfile.tree": "5dcf8632efd874ea722c6fefb919ae1c1ea47fc28f923db677bdaf7343458b30",
+                    "office-pillow.tree": "e191a876a03e1cb6fc51753b4cc2a4cd66476350250a374e528025ddc5c26614",
+                    "profile-policy": "4e5bad0e9e735f9794b6d7611539ef454d55143450cedde391fe6d8bba11e72a",
+                    "office/SKILL.md": "d5b9c95af707c95ca5d2d92cd7af21d04811dd8e88b99518947bdde11f2d9885",
+                    "office/references/sidecar.md": "4ce0f056c6b483e124cd51dc6c9a104bece03392fac46125388007ab72d95f76",
+                    "office-docx/SKILL.md": "5c18a4368834b83494e45eef813143de6d723a2f348b54b013e4779ee3832b24",
+                    "office-export-pdf/SKILL.md": "f474f6e2daa61875f4a1e346a83bf566e934ef9469de7b04ca2d137b66630723",
+                    "office-pptx/SKILL.md": "3d2f09443f4ac82b4989ff100fc095c7b3e518dbb606df1c260ea1175eca056f",
+                    "office-recalculate/SKILL.md": "acc3729600af3660348944f0145f36359d60dabd349660947d6740d73feaceaf",
+                    "office-render/SKILL.md": "7ad77f63958bc5e69b1d5b2ebd2dac36eeaa4737563f72c7a941c2e22bfd551c",
+                    "office-xlsx/SKILL.md": "5b16d47b06d0b545c99c72f25ba6bd7063843adf2d487b1b0aee5b1f0d6db80e",
+                    "dsh-image-sha256": "4a174128ca57b186f0e5d08a22c4d4776fdcfaeb0370e1a162262fdc985fde38",
+                    "office-execution-contract.v1": "c0b2b7a06ed6a159761b00c74ddc4333d282d34c8a192815cbbff08c56ed603c"
+                  },
+                  "created_by": "a4f9c3e4-20e7-4566-9387-b8da765db119",
+                  "created_at": "2026-10-25T05:20:34.836624Z"
+                },
+                "state": {
+                  "skill_id": "office.table-processing",
+                  "version_revision": 1,
+                  "status": "draft",
+                  "compatibility": "ready",
+                  "reason_codes": [],
+                  "trial_run_id": "e0b6a399-652e-4b29-80aa-bbc580501dfa",
+                  "trial_reviews": [],
+                  "model_use_scope": null,
+                  "revision": 7,
+                  "updated_at": "2026-10-26T02:46:12.482293Z"
+                },
+                "acceptanceRequired": true,
+                "requiredAcceptanceCases": [
+                  "concat:new_values",
+                  "enrich:new_values",
+                  "reconcile:new_values",
+                  "enrich:baseline_copy"
+                ],
+                "publicationPolicy": "office_trial"
+              }
+            ],
+            "grants": [
+              {
+                "grant_id": "2a153060c7794f72b5d3d168e0ef0c74",
+                "subject_type": "ROLE",
+                "subject_id": "admin",
+                "active": true,
+                "valid_from": null,
+                "valid_until": null,
+                "created_by": "a4f9c3e4-20e7-4566-9387-b8da765db119",
+                "created_at": "2026-10-25T05:57:51.238553Z"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "/api/knowledge-bases": {
+      "status": 200,
+      "body": [
+        {
+          "kb_id": "pdf",
+          "name": "测试",
+          "owner_actor_id": null,
+          "owner_display_name": null,
+          "collection_name": "kb_pdf",
+          "created_at": "2026-07-06T07:39:52.745191Z",
+          "updated_at": "2026-09-21T08:29:22.416135Z",
+          "active_release_id": "release-17784424f9d447e4b5a584732ce29954",
+          "row_version": 5,
+          "emergency_disabled": false,
+          "migration_state": "release_v1",
+          "owner_department_id": "7586e742-737a-4c97-858e-d7ad289f4ab1",
+          "classification_status": "CONFIRMED",
+          "governance_revision": 4
+        },
+        {
+          "kb_id": "知识库",
+          "name": "知识库",
+          "owner_actor_id": null,
+          "owner_display_name": null,
+          "collection_name": "kb_知识库",
+          "created_at": "2026-07-22T11:26:13.910924Z",
+          "updated_at": "2026-09-21T08:29:22.637084Z",
+          "active_release_id": "release-5ee5bc561e564373baa327c8224f2cb4",
+          "row_version": 5,
+          "emergency_disabled": false,
+          "migration_state": "release_v1",
+          "owner_department_id": null,
+          "classification_status": "PENDING",
+          "governance_revision": 0
+        },
+        {
+          "kb_id": "PP",
+          "name": "数据相关",
+          "owner_actor_id": "a4f9c3e4-20e7-4566-9387-b8da765db119",
+          "owner_display_name": "admin",
+          "collection_name": "kb_PP",
+          "created_at": "2026-07-28T03:39:39.481632Z",
+          "updated_at": "2026-09-21T08:29:21.673467Z",
+          "active_release_id": "release-eef8846a1b2c412aa9b64057d4b0f2de",
+          "row_version": 5,
+          "emergency_disabled": false,
+          "migration_state": "release_v1",
+          "owner_department_id": "7586e742-737a-4c97-858e-d7ad289f4ab1",
+          "classification_status": "CONFIRMED",
+          "governance_revision": 1
+        },
+        {
+          "kb_id": "xls和xlsx",
+          "name": "PP发货",
+          "owner_actor_id": "a4f9c3e4-20e7-4566-9387-b8da765db119",
+          "owner_display_name": "admin",
+          "collection_name": "kb_xls和xlsx",
+          "created_at": "2026-07-28T07:45:39.479047Z",
+          "updated_at": "2026-07-28T07:45:39.479047Z",
+          "active_release_id": null,
+          "row_version": 0,
+          "emergency_disabled": false,
+          "migration_state": "legacy",
+          "owner_department_id": null,
+          "classification_status": "PENDING",
+          "governance_revision": 0
+        },
+        {
+          "kb_id": "xlsx",
+          "name": "采购款",
+          "owner_actor_id": "a4f9c3e4-20e7-4566-9387-b8da765db119",
+          "owner_display_name": "admin",
+          "collection_name": "kb_xlsx",
+          "created_at": "2026-07-28T08:00:25.316226Z",
+          "updated_at": "2026-09-21T08:29:22.539171Z",
+          "active_release_id": "release-db4183d042da46bcbaa015950fb1168e",
+          "row_version": 5,
+          "emergency_disabled": false,
+          "migration_state": "release_v1",
+          "owner_department_id": "7586e742-737a-4c97-858e-d7ad289f4ab1",
+          "classification_status": "CONFIRMED",
+          "governance_revision": 1
+        },
+        {
+          "kb_id": "procurement-v2",
+          "name": "采购款知识库 V2",
+          "owner_actor_id": "a4f9c3e4-20e7-4566-9387-b8da765db119",
+          "owner_display_name": "admin",
+          "collection_name": "kb_procurement-v2",
+          "created_at": "2026-08-18T02:29:02.828057Z",
+          "updated_at": "2026-08-18T02:29:02.828057Z",
+          "active_release_id": null,
+          "row_version": 0,
+          "emergency_disabled": false,
+          "migration_state": "legacy",
+          "owner_department_id": null,
+          "classification_status": "PENDING",
+          "governance_revision": 0
+        },
+        {
+          "kb_id": "policy-v2",
+          "name": "企业制度知识库 V2",
+          "owner_actor_id": "a4f9c3e4-20e7-4566-9387-b8da765db119",
+          "owner_display_name": "admin",
+          "collection_name": "kb_policy-v2",
+          "created_at": "2026-08-18T02:29:20.421039Z",
+          "updated_at": "2026-09-21T08:29:22.485792Z",
+          "active_release_id": "release-7266cd1415e84d339281f71ad0a2acde",
+          "row_version": 8,
+          "emergency_disabled": false,
+          "migration_state": "release_v1",
+          "owner_department_id": "ab2aa264-0e55-4691-9401-652dc5afc139",
+          "classification_status": "CONFIRMED",
+          "governance_revision": 1
+        }
+      ]
+    },
+    "/api/auth/me/access-context": {
+      "status": 200,
+      "body": {
+        "user_id": "a4f9c3e4-20e7-4566-9387-b8da765db119",
+        "status": "ACTIVE",
+        "roles": [
+          {
+            "key": "admin",
+            "name": "管理员",
+            "type": "BUILTIN"
+          },
+          {
+            "key": "model_access_admin",
+            "name": "模型配置管理员",
+            "type": "CUSTOM"
+          },
+          {
+            "key": "super_admin",
+            "name": "超级管理员",
+            "type": "BUILTIN"
+          }
+        ],
+        "capabilities": [
+          "authorization.grant.manage",
+          "authorization.grant.read",
+          "authorization.resource.query_all",
+          "business.analytics.execute",
+          "identity.department.assign",
+          "identity.department.manage",
+          "identity.department.read",
+          "identity.role.assign",
+          "identity.user.archive",
+          "identity.user.create",
+          "identity.user.deactivate",
+          "identity.user.edit",
+          "identity.user.purge",
+          "identity.user.reactivate",
+          "identity.user.read",
+          "identity.user.reset_password",
+          "identity.user.restore",
+          "knowledge.kb.manage",
+          "knowledge.kb.read",
+          "knowledge.query.execute",
+          "knowledge.release.activate",
+          "knowledge.release.manage",
+          "knowledge.release.publish",
+          "knowledge.release.read",
+          "model_access.manage",
+          "model_access.publish",
+          "model_access.read",
+          "network.external_model.use",
+          "network.web_search.use",
+          "report.export",
+          "report.generate",
+          "report.read",
+          "report.schedule.manage",
+          "report.template.manage",
+          "system.audit.read",
+          "system.badcase.manage",
+          "system.badcase.read",
+          "system.data_policy.read",
+          "system.entity_registry.manage",
+          "system.entity_registry.publish",
+          "system.entity_registry.read",
+          "system.mapping.manage",
+          "system.mapping.read",
+          "system.platform.manage",
+          "system.runtime.read"
+        ],
+        "authorization_revision": 52
+      }
+    }
+  },
+  "release": {
+    "release_id": "72d2582b168441fda9ad0193aa96741a",
+    "created_at": "2026-10-26T10:01:44.292906Z",
+    "created_by": "a4f9c3e4-20e7-4566-9387-b8da765db119",
+    "source_draft_revision": 29,
+    "previous_release_id": "888decec367c46ef820a71912c8ce94d",
+    "connections": [
+      {
+        "display_name": "智谱 AI",
+        "provider_key": "glm",
+        "adapter_id": "glm",
+        "service_kind": "model",
+        "base_url": "https://open.bigmodel.cn/api/paas/v4",
+        "destination_id": "glm-current",
+        "destination_revision": 1,
+        "logo_asset_id": "dece08699c594a07a5a9fcf9cc0465ee",
+        "connection_id": "7f0d6449a0a341789d331c479e5d3f91",
+        "revision": 1,
+        "credential_configured": true,
+        "credential_source": "encrypted",
+        "state": "draft",
+        "updated_at": "2026-10-26T10:01:24.485537Z"
+      },
+      {
+        "display_name": "360 ??????",
+        "provider_key": "so",
+        "adapter_id": "so_browser",
+        "service_kind": "search",
+        "base_url": "https://www.so.com",
+        "destination_id": "so-public-web",
+        "destination_revision": 1,
+        "logo_asset_id": null,
+        "connection_id": "c7ff95fffa9840d5b9c652a1c6b5848d",
+        "revision": 3,
+        "credential_configured": false,
+        "credential_source": "none",
+        "state": "draft",
+        "updated_at": "2026-10-26T10:01:24.485537Z"
+      },
+      {
+        "display_name": "DeepSeek",
+        "provider_key": "deepseek",
+        "adapter_id": "openai_compatible",
+        "service_kind": "model",
+        "base_url": "https://api.deepseek.com",
+        "destination_id": "deepseek-official",
+        "destination_revision": 1,
+        "logo_asset_id": null,
+        "connection_id": "80ff548323e547bcab67fd52cff60da0",
+        "revision": 1,
+        "credential_configured": true,
+        "credential_source": "encrypted",
+        "state": "draft",
+        "updated_at": "2026-10-26T10:01:24.485537Z"
+      },
+      {
+        "display_name": "Kimi · Moonshot",
+        "provider_key": "moonshot",
+        "adapter_id": "openai_compatible",
+        "service_kind": "model",
+        "base_url": "https://api.moonshot.cn/v1",
+        "destination_id": "moonshot-cn-official",
+        "destination_revision": 1,
+        "logo_asset_id": null,
+        "connection_id": "1387aef5436c4cd39e1ab49b4ea77af1",
+        "revision": 1,
+        "credential_configured": true,
+        "credential_source": "encrypted",
+        "state": "draft",
+        "updated_at": "2026-10-26T10:01:24.485537Z"
+      }
+    ],
+    "models": [
+      {
+        "model_entry_id": "9a4d2ddaab834be9843d6d4f0d95a5a8",
+        "revision": 2,
+        "connection_id": "7f0d6449a0a341789d331c479e5d3f91",
+        "model_id": "glm-5.1",
+        "display_name": "glm-5.1",
+        "model_kind": "chat",
+        "capabilities": {
+          "context_tokens": 204800,
+          "max_output_tokens": 131072,
+          "streaming": true,
+          "vision": false,
+          "structured_output": true,
+          "tool_calls": true,
+          "embedding_dimensions": null,
+          "embedding_space_id": null
+        },
+        "metadata_provenance": {
+          "source": "official",
+          "source_ref": "https://docs.bigmodel.cn/cn/guide/models/text/glm-5.1",
+          "confirmed_by": "a4f9c3e4-20e7-4566-9387-b8da765db119",
+          "confirmed_at": "2026-09-16T07:05:42.437170Z",
+          "catalog_version": "zhipu-docs-2026-09-16"
+        },
+        "catalog_presence": "manual",
+        "validation_state": "draft"
+      },
+      {
+        "model_entry_id": "33ad8c638b384b8cb14336286180d913",
+        "revision": 1,
+        "connection_id": "7f0d6449a0a341789d331c479e5d3f91",
+        "model_id": "glm-ocr",
+        "display_name": "GLM OCR",
+        "model_kind": "ocr",
+        "capabilities": {
+          "context_tokens": null,
+          "max_output_tokens": null,
+          "streaming": null,
+          "vision": null,
+          "structured_output": null,
+          "tool_calls": null,
+          "embedding_dimensions": null,
+          "embedding_space_id": null
+        },
+        "metadata_provenance": {
+          "source": "admin_confirmed",
+          "source_ref": "GLM layout_parsing",
+          "confirmed_by": "a4f9c3e4-20e7-4566-9387-b8da765db119",
+          "confirmed_at": "2026-09-17T08:39:02.532999Z",
+          "catalog_version": null
+        },
+        "catalog_presence": "manual",
+        "validation_state": "draft"
+      },
+      {
+        "model_entry_id": "b19eea966caf4a059e6122414f1ef3d4",
+        "revision": 2,
+        "connection_id": "7f0d6449a0a341789d331c479e5d3f91",
+        "model_id": "embedding-3",
+        "display_name": "Embedding-3",
+        "model_kind": "embedding",
+        "capabilities": {
+          "context_tokens": 8192,
+          "max_output_tokens": null,
+          "streaming": null,
+          "vision": null,
+          "structured_output": null,
+          "tool_calls": null,
+          "embedding_dimensions": 2048,
+          "embedding_space_id": "zhipu-embedding-3-2048-v1"
+        },
+        "metadata_provenance": {
+          "source": "admin_confirmed",
+          "source_ref": "https://docs.bigmodel.cn/cn/guide/models/embedding/embedding-3",
+          "confirmed_by": "a4f9c3e4-20e7-4566-9387-b8da765db119",
+          "confirmed_at": "2026-09-17T08:46:42.729789Z",
+          "catalog_version": null
+        },
+        "catalog_presence": "manual",
+        "validation_state": "draft"
+      },
+      {
+        "model_entry_id": "39ba3bcf535c4f5bad143ab2dec99966",
+        "revision": 2,
+        "connection_id": "7f0d6449a0a341789d331c479e5d3f91",
+        "model_id": "glm-5.3",
+        "display_name": "GLM-5.3",
+        "model_kind": "chat",
+        "capabilities": {
+          "context_tokens": 1000000,
+          "max_output_tokens": 128000,
+          "streaming": true,
+          "vision": true,
+          "structured_output": true,
+          "tool_calls": true,
+          "embedding_dimensions": null,
+          "embedding_space_id": null
+        },
+        "metadata_provenance": {
+          "source": "admin_confirmed",
+          "source_ref": "https://docs.bigmodel.cn/cn/guide/start/model-overview (checked 2026-10-22)",
+          "confirmed_by": "a4f9c3e4-20e7-4566-9387-b8da765db119",
+          "confirmed_at": "2026-10-26T08:47:13.772539Z",
+          "catalog_version": null
+        },
+        "catalog_presence": "manual",
+        "validation_state": "draft"
+      },
+      {
+        "model_entry_id": "1dff1220f7a6460686e76e858badcf0d",
+        "revision": 1,
+        "connection_id": "7f0d6449a0a341789d331c479e5d3f91",
+        "model_id": "glm-5.2",
+        "display_name": "GLM-5.2",
+        "model_kind": "chat",
+        "capabilities": {
+          "context_tokens": 1000000,
+          "max_output_tokens": 128000,
+          "streaming": null,
+          "vision": null,
+          "structured_output": null,
+          "tool_calls": null,
+          "embedding_dimensions": null,
+          "embedding_space_id": null
+        },
+        "metadata_provenance": {
+          "source": "admin_confirmed",
+          "source_ref": "https://docs.bigmodel.cn/cn/guide/start/model-overview (checked 2026-10-22)",
+          "confirmed_by": "a4f9c3e4-20e7-4566-9387-b8da765db119",
+          "confirmed_at": "2026-10-26T05:48:02.611952Z",
+          "catalog_version": null
+        },
+        "catalog_presence": "manual",
+        "validation_state": "draft"
+      },
+      {
+        "model_entry_id": "1d0dc86f81a945d68b192061378e651e",
+        "revision": 2,
+        "connection_id": "80ff548323e547bcab67fd52cff60da0",
+        "model_id": "deepseek-flash",
+        "display_name": "DeepSeek V4.1 Flash · 1017",
+        "model_kind": "chat",
+        "capabilities": {
+          "context_tokens": 1048576,
+          "max_output_tokens": 393216,
+          "streaming": true,
+          "vision": true,
+          "structured_output": true,
+          "tool_calls": true,
+          "embedding_dimensions": null,
+          "embedding_space_id": null
+        },
+        "metadata_provenance": {
+          "source": "admin_confirmed",
+          "source_ref": "https://api-docs.deepseek.com/quick_start/pricing/ (checked 2026-10-25)",
+          "confirmed_by": "a4f9c3e4-20e7-4566-9387-b8da765db119",
+          "confirmed_at": "2026-10-25T13:30:14.159893Z",
+          "catalog_version": null
+        },
+        "catalog_presence": "manual",
+        "validation_state": "draft"
+      },
+      {
+        "model_entry_id": "7e30b3fba8364b5e8eee9f87d3858af4",
+        "revision": 3,
+        "connection_id": "80ff548323e547bcab67fd52cff60da0",
+        "model_id": "deepseek-v4-pro",
+        "display_name": "DeepSeek V4 Pro · 0813",
+        "model_kind": "chat",
+        "capabilities": {
+          "context_tokens": 1048576,
+          "max_output_tokens": 393216,
+          "streaming": true,
+          "vision": false,
+          "structured_output": true,
+          "tool_calls": true,
+          "embedding_dimensions": null,
+          "embedding_space_id": null
+        },
+        "metadata_provenance": {
+          "source": "admin_confirmed",
+          "source_ref": "https://api.deepseek.com/models; https://api-docs.deepseek.com/quick_start/pricing/ (checked 2026-10-25)",
+          "confirmed_by": "a4f9c3e4-20e7-4566-9387-b8da765db119",
+          "confirmed_at": "2026-10-25T13:30:31.281337Z",
+          "catalog_version": null
+        },
+        "catalog_presence": "manual",
+        "validation_state": "draft"
+      },
+      {
+        "model_entry_id": "ad8b8cf09139469682098285a3f823bc",
+        "revision": 3,
+        "connection_id": "1387aef5436c4cd39e1ab49b4ea77af1",
+        "model_id": "kimi-k2.6",
+        "display_name": "kimi-k2.6",
+        "model_kind": "chat",
+        "capabilities": {
+          "context_tokens": 204800,
+          "max_output_tokens": 131072,
+          "streaming": true,
+          "vision": true,
+          "structured_output": true,
+          "tool_calls": true,
+          "embedding_dimensions": null,
+          "embedding_space_id": null
+        },
+        "metadata_provenance": {
+          "source": "admin_confirmed",
+          "source_ref": null,
+          "confirmed_by": "a4f9c3e4-20e7-4566-9387-b8da765db119",
+          "confirmed_at": "2026-10-26T08:48:05.848548Z",
+          "catalog_version": null
+        },
+        "catalog_presence": "manual",
+        "validation_state": "draft"
+      }
+    ],
+    "purpose_bindings": [
+      {
+        "purpose_id": "answer",
+        "network_mode": "connected",
+        "model_entry_id": "9a4d2ddaab834be9843d6d4f0d95a5a8",
+        "timeout_seconds": 60,
+        "max_output_tokens": null,
+        "model_revision": 2,
+        "required_capabilities": []
+      },
+      {
+        "purpose_id": "question_decompose",
+        "network_mode": "connected",
+        "model_entry_id": "9a4d2ddaab834be9843d6d4f0d95a5a8",
+        "timeout_seconds": 60,
+        "max_output_tokens": null,
+        "model_revision": 2,
+        "required_capabilities": []
+      },
+      {
+        "purpose_id": "query_rewrite",
+        "network_mode": "connected",
+        "model_entry_id": "9a4d2ddaab834be9843d6d4f0d95a5a8",
+        "timeout_seconds": 60,
+        "max_output_tokens": null,
+        "model_revision": 2,
+        "required_capabilities": []
+      },
+      {
+        "purpose_id": "conversation_title",
+        "network_mode": "connected",
+        "model_entry_id": "9a4d2ddaab834be9843d6d4f0d95a5a8",
+        "timeout_seconds": 60,
+        "max_output_tokens": null,
+        "model_revision": 2,
+        "required_capabilities": [
+          "structured_output"
+        ]
+      },
+      {
+        "purpose_id": "query_understanding",
+        "network_mode": "connected",
+        "model_entry_id": "9a4d2ddaab834be9843d6d4f0d95a5a8",
+        "timeout_seconds": 60,
+        "max_output_tokens": null,
+        "model_revision": 2,
+        "required_capabilities": [
+          "structured_output"
+        ]
+      },
+      {
+        "purpose_id": "workspace_intent",
+        "network_mode": "connected",
+        "model_entry_id": "9a4d2ddaab834be9843d6d4f0d95a5a8",
+        "timeout_seconds": 60,
+        "max_output_tokens": null,
+        "model_revision": 2,
+        "required_capabilities": [
+          "structured_output"
+        ]
+      },
+      {
+        "purpose_id": "attachment_analysis",
+        "network_mode": "connected",
+        "model_entry_id": "9a4d2ddaab834be9843d6d4f0d95a5a8",
+        "timeout_seconds": 60,
+        "max_output_tokens": null,
+        "model_revision": 2,
+        "required_capabilities": [
+          "structured_output"
+        ]
+      },
+      {
+        "purpose_id": "knowledge_analysis",
+        "network_mode": "connected",
+        "model_entry_id": "9a4d2ddaab834be9843d6d4f0d95a5a8",
+        "timeout_seconds": 60,
+        "max_output_tokens": null,
+        "model_revision": 2,
+        "required_capabilities": [
+          "structured_output"
+        ]
+      },
+      {
+        "purpose_id": "knowledge_base_rerank",
+        "network_mode": "connected",
+        "model_entry_id": "9a4d2ddaab834be9843d6d4f0d95a5a8",
+        "timeout_seconds": 60,
+        "max_output_tokens": null,
+        "model_revision": 2,
+        "required_capabilities": [
+          "structured_output"
+        ]
+      },
+      {
+        "purpose_id": "knowledge_base_profile",
+        "network_mode": "connected",
+        "model_entry_id": "9a4d2ddaab834be9843d6d4f0d95a5a8",
+        "timeout_seconds": 60,
+        "max_output_tokens": null,
+        "model_revision": 2,
+        "required_capabilities": [
+          "structured_output"
+        ]
+      },
+      {
+        "purpose_id": "ocr",
+        "network_mode": "connected",
+        "model_entry_id": "33ad8c638b384b8cb14336286180d913",
+        "timeout_seconds": 60,
+        "max_output_tokens": null,
+        "model_revision": 1,
+        "required_capabilities": []
+      },
+      {
+        "purpose_id": "embedding",
+        "network_mode": "connected",
+        "model_entry_id": "b19eea966caf4a059e6122414f1ef3d4",
+        "timeout_seconds": 60,
+        "max_output_tokens": null,
+        "model_revision": 2,
+        "required_capabilities": []
+      },
+      {
+        "purpose_id": "analysis_planning",
+        "network_mode": "connected",
+        "model_entry_id": "9a4d2ddaab834be9843d6d4f0d95a5a8",
+        "timeout_seconds": 60,
+        "max_output_tokens": null,
+        "model_revision": 2,
+        "required_capabilities": [
+          "structured_output"
+        ]
+      }
+    ],
+    "search_service": {
+      "connection_id": "c7ff95fffa9840d5b9c652a1c6b5848d",
+      "adapter_id": "so_browser",
+      "timeout_seconds": 10,
+      "max_results": 5,
+      "max_page_bytes": 1048576,
+      "max_total_bytes": 5242880,
+      "max_pages": 0,
+      "connection_revision": 3
+    },
+    "change_reason": "更新模型配置"
+  }
+}

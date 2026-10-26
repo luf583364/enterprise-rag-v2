@@ -8,10 +8,17 @@ import type { CatalogSnapshotV1, ConnectionDraftV1, ConnectionWriteV1, ModelEntr
 vi.mock("vue", async load => ({ ...await load<typeof import("vue")>(), useSSRContext: () => ({ modules: new Set<string>() }) }));
 vi.mock("@/api/modelAccess", () => ({ modelAccessApi: { catalog: vi.fn(), refreshCatalog: vi.fn(), test: vi.fn(), uploadLogo: vi.fn() } }));
 
-const destination: ModelDestination = { destination_id: "approved", destination_revision: 3, display_name: "Approved service", network_mode: "connected", base_url: "https://model.example/v1" };
+const destination: ModelDestination = { destination_id: "approved", destination_revision: 3, display_name: "Approved service", network_mode: "connected", base_url: "https://open.bigmodel.cn/api/paas/v4" };
+const openaiDestination = { ...destination, base_url: "https://api.openai.com/v1" };
+const deepseekDestination = { ...destination, destination_id: "deepseek-official", base_url: "https://api.deepseek.com", display_name: "DeepSeek 官方 API" };
+const kimiDestination = { ...destination, destination_id: "moonshot-cn-official", base_url: "https://api.moonshot.cn/v1", display_name: "Kimi 中国站官方 API" };
+const bingDestination = { ...destination, destination_id: "bing-public", base_url: "https://www.bing.com", display_name: "Bing 公共网页搜索" };
 const providers: ProviderDescriptorV1[] = [
   { provider_key: "glm", display_name: "GLM", adapter_ids: ["glm"], catalog_discovery: "unsupported" },
   { provider_key: "openai", display_name: "OpenAI", adapter_ids: ["openai_compatible"], catalog_discovery: "authenticated" },
+  { provider_key: "deepseek", display_name: "DeepSeek", adapter_ids: ["openai_compatible"], catalog_discovery: "authenticated" },
+  { provider_key: "moonshot", display_name: "Kimi · Moonshot", adapter_ids: ["openai_compatible"], catalog_discovery: "authenticated" },
+  { provider_key: "bing", display_name: "Bing", adapter_ids: ["bing_browser"], catalog_discovery: "unsupported" },
   { provider_key: "ollama", display_name: "Ollama", adapter_ids: ["ollama"], catalog_discovery: "public" },
   { provider_key: "custom", display_name: "Custom", adapter_ids: ["openai_compatible", "jina_rerank"], catalog_discovery: "unsupported" },
   { provider_key: "brave", display_name: "Search", adapter_ids: ["brave_search"], catalog_discovery: "unsupported" },
@@ -20,6 +27,7 @@ const connection: ConnectionDraftV1 = { ...destination, connection_id: "connecti
 const snapshot = (id: string): CatalogSnapshotV1 => ({ catalog_version: id, entries: [], refresh_state: "fresh" });
 interface Props { connection?: ConnectionDraftV1; existingConnections?: ConnectionDraftV1[]; defaultModes?: string[]; initialProviderKey?: string; models: ModelEntryV1[]; providers: ProviderDescriptorV1[]; destinations: ModelDestination[]; saving: boolean; error: string; canActivate?: boolean; hasDefaultModel?: boolean }
 interface State {
+  availableDestinations: Ref<ModelDestination[]>; destinationHint: Ref<string>;
   step: Ref<"connection" | "models">; changeStep(target: "connection" | "models"): Promise<void>;
   value: Ref<ConnectionWriteV1>; key: Ref<string>; credentialAction: Ref<"retain" | "replace" | "remove">;
   catalog: Ref<CatalogSnapshotV1 | undefined>; localError: Ref<string>; drawer: Ref<HTMLElement | undefined>;
@@ -27,6 +35,7 @@ interface State {
   defaultModel: Ref<string>; toggleModel(id: string, name: string): void;
   defaultOptions: Ref<{ value: string; label: string }[]>;
   changeModelId(model: ConnectionWriteV1["models"][number], event: Event): void;
+  applyCatalogDefaults(model: ConnectionWriteV1["models"][number], replace?: boolean): void;
   addModel(id?: string, name?: string): void; save(activate?: boolean, test?: boolean): void; close(): void; refreshCatalog(): Promise<void>; autoDiscover(): Promise<void>; containTab(event: KeyboardEvent): void;
 }
 const scopes: ReturnType<typeof effectScope>[] = [];
@@ -41,6 +50,87 @@ beforeEach(() => { vi.resetAllMocks(); vi.mocked(modelAccessApi.catalog).mockRes
 afterEach(() => { scopes.splice(0).forEach(scope => scope.stop()); vi.unstubAllGlobals(); });
 
 describe("simplified model connection drawer", () => {
+  it("selects an approved Kimi address only for Kimi and refreshes without losing the unsaved key", async () => {
+    const { state, props, emit } = setup({ initialProviderKey: "moonshot", destinations: [destination, deepseekDestination, bingDestination] });
+    state.key.value = "synthetic-kimi-key";
+    expect(state.availableDestinations.value).toEqual([]);
+    await state.changeStep("models");
+    expect(modelAccessApi.refreshCatalog).not.toHaveBeenCalled();
+    props.destinations = [...props.destinations, kimiDestination];
+    await nextTick();
+    expect(state.availableDestinations.value).toEqual([kimiDestination]);
+    expect(state.value.value.input).toMatchObject({ destination_id: "moonshot-cn-official", base_url: "https://api.moonshot.cn/v1" });
+    expect(state.key.value).toBe("synthetic-kimi-key");
+    vi.mocked(modelAccessApi.refreshCatalog).mockResolvedValue(snapshot("kimi-account"));
+    await state.changeStep("models");
+    expect(modelAccessApi.refreshCatalog).toHaveBeenCalledWith(expect.objectContaining({ connection_input: expect.objectContaining({ provider_key: "moonshot", destination_id: "moonshot-cn-official", destination_revision: 3, base_url: "https://api.moonshot.cn/v1" }) }));
+    expect(emit).not.toHaveBeenCalled();
+    await state.chooseProvider("deepseek");
+    expect(state.availableDestinations.value).toEqual([deepseekDestination]);
+    expect(state.key.value).toBe("");
+  });
+
+  it("blocks DeepSeek when only unrelated approved services exist, without sending its key", async () => {
+    const { state, emit } = setup({ initialProviderKey: "deepseek", destinations: [destination, bingDestination] });
+    state.key.value = "synthetic-deepseek-key";
+    expect(state.availableDestinations.value).toEqual([]);
+    expect(state.destinationHint.value).toContain("尚未登记 DeepSeek");
+    expect(state.value.value.input.destination_id).toBe("");
+    state.chooseDestination(destination.destination_id);
+    await state.changeStep("models"); await state.autoDiscover();
+    expect(state.step.value).toBe("connection");
+    expect(modelAccessApi.refreshCatalog).not.toHaveBeenCalled();
+    expect(emit).not.toHaveBeenCalled();
+  });
+
+  it("selects only the approved DeepSeek origin and keeps an entered key when addresses are refreshed", async () => {
+    const { state, props } = setup({ initialProviderKey: "deepseek", destinations: [destination, bingDestination] });
+    state.key.value = "synthetic-deepseek-key";
+    props.destinations = [destination, bingDestination, deepseekDestination];
+    await nextTick();
+    expect(state.availableDestinations.value).toEqual([deepseekDestination]);
+    expect(state.value.value.input).toMatchObject({ destination_id: "deepseek-official", destination_revision: 3, base_url: "https://api.deepseek.com" });
+    expect(state.key.value).toBe("synthetic-deepseek-key");
+    vi.mocked(modelAccessApi.refreshCatalog).mockResolvedValue(snapshot("deepseek-account"));
+    await state.changeStep("models");
+    expect(modelAccessApi.refreshCatalog).toHaveBeenCalledWith(expect.objectContaining({ connection_input: expect.objectContaining({ provider_key: "deepseek", destination_id: "deepseek-official", base_url: "https://api.deepseek.com" }) }));
+    await state.chooseProvider("glm");
+    expect(state.availableDestinations.value).toEqual([destination]);
+    expect(state.value.value.input.destination_id).toBe(destination.destination_id);
+    expect(state.key.value).toBe("");
+  });
+
+  it("requires an explicit choice for an unrecognized approved proxy and ignores provider-like labels", async () => {
+    const proxy = { ...deepseekDestination, display_name: "DeepSeek", base_url: "https://api.deepseek.com.example.test/v1" };
+    const { state } = setup({ initialProviderKey: "deepseek", destinations: [proxy] });
+    expect(state.availableDestinations.value).toEqual([proxy]);
+    expect(state.value.value.input.destination_id).toBe("");
+    state.chooseDestination(proxy.destination_id);
+    expect(state.value.value.input.base_url).toBe(proxy.base_url);
+    await state.chooseProvider("glm");
+    expect(state.value.value.input.destination_id).toBe("");
+  });
+
+  it("removes a stale selection after destination revision changes without granting a new endpoint", async () => {
+    const { state, props } = setup({ initialProviderKey: "deepseek", destinations: [deepseekDestination] });
+    props.destinations = [{ ...deepseekDestination, destination_revision: 4 }];
+    await nextTick();
+    expect(state.value.value.input.destination_revision).toBe(4);
+    props.destinations = [destination];
+    await nextTick();
+    expect(state.value.value.input.destination_id).toBe("");
+    expect(state.value.value.input.base_url).toBe("");
+  });
+
+  it("keeps search destinations out of models and selects the matching search service", async () => {
+    const { state } = setup({ initialProviderKey: "bing", destinations: [deepseekDestination, bingDestination] });
+    expect(state.availableDestinations.value).toEqual([bingDestination]);
+    expect(state.value.value.input.destination_id).toBe(bingDestination.destination_id);
+    await state.chooseProvider("custom");
+    expect(state.availableDestinations.value).toEqual([deepseekDestination]);
+    expect(state.value.value.input.destination_id).toBe("");
+  });
+
   it("uses catalogue names for manual IDs, default choices and saves without changing the actual ID", async () => {
     const { state, emit } = setup({ connection });
     state.catalog.value = { ...snapshot("names"), entries: [{ provider_key: "glm", model_id: "vendor-chat-v2", display_name: "Vendor Chat V2", source: "builtin", account_listed: false, needs_review: true }] };
@@ -60,6 +150,32 @@ describe("simplified model connection drawer", () => {
     expect(model.display_name).toBe("My alias");
     await nextTick();
     expect(model.display_name).toBe("My alias");
+  });
+
+  it("refreshes a selected unsaved model name for the same ID without duplicating or publishing it", async () => {
+    const { state, emit } = setup({ initialProviderKey: "deepseek", destinations: [deepseekDestination] });
+    state.key.value = "synthetic-key";
+    const catalog = (suffix: string): CatalogSnapshotV1 => ({ ...snapshot(suffix), entries: [{ provider_key: "deepseek", model_id: "deepseek-flash", display_name: `DeepSeek-V4.1-Flash-${suffix}`, source: "discovered", account_listed: true, needs_review: false }] });
+    vi.mocked(modelAccessApi.refreshCatalog).mockResolvedValue(catalog("1017"));
+    await state.refreshCatalog();
+    state.addModel("deepseek-flash");
+    await nextTick();
+    expect(state.defaultOptions.value).toContainEqual({ value: "deepseek-flash", label: "DeepSeek-V4.1-Flash-1017" });
+    vi.mocked(modelAccessApi.refreshCatalog).mockResolvedValue(catalog("1103"));
+    await state.refreshCatalog(); await nextTick();
+    expect(state.defaultOptions.value).toContainEqual({ value: "deepseek-flash", label: "DeepSeek-V4.1-Flash-1103" });
+    expect(state.value.value.models).toHaveLength(1);
+    expect(emit).not.toHaveBeenCalled();
+    state.save();
+    expect(emit.mock.calls[0][1].models[0]).toMatchObject({ model_id: "deepseek-flash", display_name: "DeepSeek-V4.1-Flash-1103" });
+    state.value.value.models[0].display_name = "团队模型";
+    vi.mocked(modelAccessApi.refreshCatalog).mockResolvedValue(catalog("1201"));
+    await state.refreshCatalog(); await nextTick();
+    expect(state.value.value.models[0].display_name).toBe("团队模型");
+    vi.mocked(modelAccessApi.refreshCatalog).mockRejectedValue(new Error("catalog unavailable"));
+    await state.refreshCatalog(); await nextTick();
+    expect(state.catalog.value?.catalog_version).toBe("1201");
+    expect(state.localError.value).toContain("catalog unavailable");
   });
 
   it("fills existing ID-only names when the directory arrives, preserving aliases and model identity", async () => {
@@ -119,6 +235,7 @@ describe("simplified model connection drawer", () => {
     expect(state.step.value).toBe("connection");
     expect(state.localError.value).toContain("供应商");
     await state.chooseProvider("custom");
+    state.chooseDestination(destination.destination_id);
     await state.changeStep("models");
     expect(state.localError.value).toContain("接入协议");
     state.value.value.input.adapter_id = "openai_compatible";
@@ -131,7 +248,7 @@ describe("simplified model connection drawer", () => {
   });
 
   it("keeps selections and unsaved credentials across steps without saving or probing", async () => {
-    const { state, emit } = setup({ initialProviderKey: "openai" });
+    const { state, emit } = setup({ initialProviderKey: "openai", destinations: [openaiDestination] });
     state.key.value = "synthetic-key";
     vi.mocked(modelAccessApi.refreshCatalog).mockResolvedValue(snapshot("account"));
     await state.changeStep("models");
@@ -147,7 +264,7 @@ describe("simplified model connection drawer", () => {
   });
 
   it("allows manual model input after discovery fails without marking the connection verified", async () => {
-    const { state, emit } = setup({ initialProviderKey: "openai" });
+    const { state, emit } = setup({ initialProviderKey: "openai", destinations: [openaiDestination] });
     state.key.value = "synthetic-key";
     vi.mocked(modelAccessApi.refreshCatalog).mockRejectedValue(new Error("目录暂不可用"));
     await state.changeStep("models");
@@ -174,7 +291,7 @@ describe("simplified model connection drawer", () => {
   });
 
   it("automatically reads the account catalogue once per credential edit without saving or probing", async () => {
-    const { state, emit } = setup({ initialProviderKey: "openai" });
+    const { state, emit } = setup({ initialProviderKey: "openai", destinations: [openaiDestination] });
     await state.autoDiscover();
     expect(modelAccessApi.refreshCatalog).not.toHaveBeenCalled();
     vi.mocked(modelAccessApi.refreshCatalog).mockResolvedValue(snapshot("account"));
@@ -213,7 +330,7 @@ describe("simplified model connection drawer", () => {
   });
 
   it("keeps refresh errors visible without retrying on every focus change", async () => {
-    const { state } = setup({ initialProviderKey: "openai" });
+    const { state } = setup({ initialProviderKey: "openai", destinations: [openaiDestination] });
     state.key.value = "synthetic-key";
     vi.mocked(modelAccessApi.refreshCatalog).mockRejectedValue(new Error("MODEL_PROVIDER_REJECTED"));
     await state.autoDiscover(); await state.autoDiscover();
@@ -231,11 +348,12 @@ describe("simplified model connection drawer", () => {
     expect(setup({ connection, initialProviderKey: "ollama" }).state.value.value.input).toMatchObject({ provider_key: "glm", adapter_id: "glm" });
   });
 
-  it("starts with one manual model and the sole approved destination, then saves and requests all model tests", async () => {
+  it("selects the approved matching destination only after a provider is chosen, then saves and requests all model tests", async () => {
     const { state, emit } = setup();
     expect(state.value.value.models).toHaveLength(1);
-    expect(state.value.value.input).toMatchObject({ destination_id: "approved", destination_revision: 3, base_url: destination.base_url });
+    expect(state.value.value.input.destination_id).toBe("");
     await state.chooseProvider("glm");
+    expect(state.value.value.input).toMatchObject({ destination_id: "approved", destination_revision: 3, base_url: destination.base_url });
     expect(state.value.value.input.adapter_id).toBe("glm");
     state.value.value.models[0].model_id = "glm-5.1";
     state.key.value = "synthetic-secret";
@@ -278,6 +396,41 @@ describe("simplified model connection drawer", () => {
     expect(metadata.context_tokens).toBe(200000);
   });
 
+  it("prefills known types and capabilities, preserves manual changes and supports explicit reset", async () => {
+    const { state, emit } = setup({ initialProviderKey: "deepseek", destinations: [deepseekDestination] });
+    const metadata = { context_tokens: 1048576, max_output_tokens: 393216, streaming: true, structured_output: true, vision: false, tool_calls: true };
+    state.catalog.value = { ...snapshot("defaults"), entries: [{ provider_key: "deepseek", model_id: "deepseek-v4-pro", display_name: "Pro", model_kind: "chat", source: "discovered", metadata, metadata_source_ref: "official-doc", account_listed: true, needs_review: false }] };
+    state.addModel("deepseek-v4-pro"); await nextTick();
+    const model = state.value.value.models[0];
+    expect(model).toMatchObject({ model_kind: "chat", capabilities: metadata, metadata_provenance: { source: "admin_confirmed", source_ref: "official-doc" } });
+    model.capabilities.context_tokens = 128000;
+    model.capabilities.tool_calls = false;
+    state.catalog.value = { ...state.catalog.value!, catalog_version: "updated" }; await nextTick();
+    expect(model.capabilities.context_tokens).toBe(128000);
+    expect(model.capabilities.tool_calls).toBe(false);
+    state.applyCatalogDefaults(model, true);
+    expect(model.capabilities).toEqual(metadata);
+    expect(emit).not.toHaveBeenCalled();
+    state.changeModelId(model, { target: { value: "unknown-model" } } as unknown as Event);
+    expect(model.capabilities).toEqual({});
+    expect(model.metadata_provenance.source_ref).toBeUndefined();
+    state.changeModelId(model, { target: { value: "deepseek-v4-pro" } } as unknown as Event);
+    expect(model.capabilities).toEqual(metadata);
+    state.catalog.value = { ...state.catalog.value!, refresh_state: "stale" };
+    model.capabilities = {};
+    state.applyCatalogDefaults(model, true);
+    expect(model.capabilities).toEqual({});
+  });
+
+  it("fills a blank selected model when its directory arrives without inferring unsupported capabilities", async () => {
+    const { state } = setup({ initialProviderKey: "glm" });
+    state.addModel("glm-5.1");
+    state.catalog.value = { ...snapshot("partial"), entries: [{ provider_key: "glm", model_id: "glm-5.1", display_name: "GLM-5.1", model_kind: "chat", source: "builtin", metadata: { context_tokens: 200000, max_output_tokens: 128000 }, account_listed: false, needs_review: true }] };
+    await nextTick();
+    expect(state.value.value.models[0].capabilities).toEqual({ context_tokens: 200000, max_output_tokens: 128000 });
+    expect(state.value.value.models[0].capabilities.vision).toBeUndefined();
+  });
+
   it("retains an existing key without submitting a mask or asking for it again", () => {
     const { state, emit } = setup({ connection });
     expect(state.credentialAction.value).toBe("retain"); expect(state.key.value).toBe("");
@@ -308,7 +461,7 @@ describe("simplified model connection drawer", () => {
   });
 
   it("saves search without model rows and requests the connection-only test", async () => {
-    const { state, emit } = setup(); await state.chooseProvider("brave"); state.key.value = "synthetic-secret";
+    const { state, emit } = setup({ destinations: [{ ...destination, base_url: "https://api.search.brave.com" }] }); await state.chooseProvider("brave"); state.key.value = "synthetic-secret";
     state.save(); expect(emit.mock.calls[0][1].models).toEqual([]); expect(emit.mock.calls[0][2]).toEqual([null]);
   });
 
@@ -410,7 +563,7 @@ describe("simplified model connection drawer", () => {
 
   it("keeps existing defaults when adding a service, scoped to the selected destination mode", async () => {
     const intranet = { ...destination, destination_id: "local", network_mode: "intranet" as const };
-    const { state } = setup({ destinations: [destination, intranet], defaultModes: ["connected"] });
+    const { state } = setup({ initialProviderKey: "glm", destinations: [destination, intranet], defaultModes: ["connected"] });
     state.chooseDestination("approved");
     expect(state.defaultOptions.value[0].label).toBe("保持当前默认模型");
     state.chooseDestination("local");

@@ -2,12 +2,18 @@ import { effectScope, nextTick, onBeforeUnmount, reactive, type Ref } from "vue"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ChatAttachmentDraft, ChatAttachmentJobV1 } from "@/types/chatAttachments";
 import { getDialogueStarters, type DialogueStarter } from "@/utils/dialoguePersonalization";
+import { availableManagedSkills } from "@/api/managedSkills";
+import { fetchChatSkillShortcuts } from "@/api/chatSkillShortcuts";
+import { IdentityApiError } from "@/api/identity";
+import type { AvailableManagedSkill } from "@/types/managedSkills";
+import type { ChatSkillShortcutV1 } from "@shared/chatSkillShortcuts";
 
 const dependencies = vi.hoisted(() => ({
   auth: null as unknown,
   sessions: null as unknown,
   dialogue: null as unknown,
   sendMessage: vi.fn(),
+  emit: vi.fn(),
 }));
 vi.mock("vue", async (importOriginal) => ({
   ...(await importOriginal<typeof import("vue")>()),
@@ -22,6 +28,11 @@ vi.mock("vue-router", () => ({
 vi.mock("@/stores/auth", () => ({ useAuthStore: () => dependencies.auth }));
 vi.mock("@/stores/sessions", () => ({ useSessionsStore: () => dependencies.sessions }));
 vi.mock("@/stores/dialogue", () => ({ useDialogueStore: () => dependencies.dialogue }));
+vi.mock("@/api/managedSkills", async original => ({
+  ...(await original<typeof import("@/api/managedSkills")>()),
+  availableManagedSkills: vi.fn(),
+}));
+vi.mock("@/api/chatSkillShortcuts", () => ({ fetchChatSkillShortcuts: vi.fn() }));
 vi.mock("@/api/chatAttachments", () => ({
   cancelChatAttachmentJob: vi.fn(),
   createChatAttachmentJob: vi.fn(),
@@ -43,7 +54,7 @@ vi.mock("@/api/networkGrants", () => ({
   },
 }));
 vi.mock("@/composables/useResizableRail", () => ({
-  useResizableRail: () => ({ railWidth: 196 }),
+  useResizableRail: () => ({ railWidth: 196, collapsed: { value: false } }),
 }));
 
 import DialogueView from "./DialogueView.vue";
@@ -59,6 +70,11 @@ import {
 import { networkGrantsApi } from "@/api/networkGrants";
 
 interface SetupBindings {
+  loadSkills(): Promise<void>;
+  skills: Ref<ChatSkillShortcutV1[]>;
+  managedSkills: Ref<AvailableManagedSkill[]>;
+  skillsError: Ref<string>;
+  workspaceRail: { collapsed: Ref<boolean> };
   draft: Ref<string>;
   composerAttachments: Ref<ChatAttachmentDraft[]>;
   sessionAttachments: Ref<unknown[]>;
@@ -94,9 +110,9 @@ function workspace() {
   return scope.run(() =>
     (
       DialogueView as unknown as {
-        setup(props: object, context: { expose: () => void }): SetupBindings;
+        setup(props: object, context: { expose: () => void; emit: typeof dependencies.emit }): SetupBindings;
       }
-    ).setup({}, { expose: () => {} }),
+    ).setup({}, { expose: () => {}, emit: dependencies.emit }),
   )!;
 }
 
@@ -148,7 +164,58 @@ describe("DialogueView delayed submission lifecycle", () => {
       changeAnswerMethod: vi.fn(),
       createConversation: vi.fn(),
       loadNetworkAvailability: vi.fn(),
+      prepareNetworkAvailability: vi.fn(),
     });
+  });
+
+  it.each([false, true])("preserves sidebar state while switching and restoring history (collapsed=%s)", async collapsed => {
+    const view = workspace();
+    view.workspaceRail.collapsed.value = collapsed;
+    dependencies.emit.mockClear();
+    const sessions = dependencies.sessions as { activeDialogueSessionId: string };
+    const dialogue = dependencies.dialogue as { messages: unknown[]; historyLoadError: string | null };
+    for (const id of ["B", "C", "A"]) {
+      sessions.activeDialogueSessionId = id;
+      dialogue.messages = [];
+      await nextTick();
+      expect(view.workspaceRail.collapsed.value).toBe(collapsed);
+      dialogue.historyLoadError = "history unavailable";
+      await nextTick();
+      dialogue.historyLoadError = null;
+      dialogue.messages = [{ id, role: "user", content: "Restored history" }];
+      await nextTick();
+      expect(view.workspaceRail.collapsed.value).toBe(collapsed);
+    }
+    expect(dependencies.emit).not.toHaveBeenCalled();
+  });
+
+  it("keeps prompt shortcuts working while surfacing a disabled office catalog, and clears the error on retry", async () => {
+    const shortcut = { skillId: "knowledge.answer", displayName: "授权知识问答", safeDescription: "问答", prompt: "请问：", available: true, reasonCode: null };
+    vi.mocked(fetchChatSkillShortcuts).mockResolvedValue([shortcut]);
+    vi.mocked(availableManagedSkills)
+      .mockRejectedValueOnce(new IdentityApiError("disabled", 404, "managed_skills_disabled"))
+      .mockResolvedValueOnce([]);
+    const view = workspace();
+    await view.loadSkills();
+    expect(view.skills.value).toEqual([shortcut]);
+    expect(view.managedSkills.value).toEqual([]);
+    expect(view.skillsError.value).toContain("企业技能尚未开放");
+    await view.loadSkills();
+    expect(view.skillsError.value).toBe("");
+    expect(view.skills.value).toEqual([shortcut]);
+    expect(dependencies.sendMessage).not.toHaveBeenCalled();
+  });
+
+  it.each([false, true])("collapses for a successful new conversation only (accepted=%s)", async accepted => {
+    Object.assign(dependencies.dialogue as object, { networkState: "ready", networkBinding: { answer_method: "cloud" } });
+    const view = workspace();
+    view.workspaceRail.collapsed.value = false;
+    dependencies.emit.mockClear();
+    const dialogue = dependencies.dialogue as { createConversation: ReturnType<typeof vi.fn> };
+    dialogue.createConversation.mockResolvedValueOnce(accepted);
+    await view.createNewSession();
+    expect(view.workspaceRail.collapsed.value).toBe(accepted);
+    expect(dependencies.emit).toHaveBeenCalledTimes(accepted ? 1 : 0);
   });
 
   it("fills a welcome prompt without submitting or replacing an existing draft", () => {
@@ -611,6 +678,35 @@ describe("DialogueView delayed submission lifecycle", () => {
     });
   });
 
+  it.each([false, true])("uses enterprise attachment preparation without grant requests (grant manager=%s)", async manager => {
+    (dependencies.auth as { hasCapability: (key: string) => boolean }).hasCapability =
+      key => manager && key === "network.egress_grant.manage";
+    const recipient = { destination_id: "glm-current", destination_revision: 1,
+      display_name: "智谱 AI", service_host: "cloud.example", purposes: ["ocr", "attachment_analysis"] };
+    Object.assign(dependencies.dialogue as object, {
+      networkState: "ready",
+      networkBinding: { session_id: "A", revision: 7, answer_method: "cloud" },
+      networkAvailability: {
+        network_binding_revision: 7,
+        methods: [{ answer_method: "cloud", available: true, recipients: [recipient] }],
+        attachment_preauthorization: { schema_version: "attachment-model-preauthorization.v1",
+          policy_hash: "a".repeat(64), recipients: [recipient] },
+      },
+    });
+    vi.mocked(processChatAttachmentOriginal).mockResolvedValueOnce({ job_id: "job-1", session_id: "A",
+      status: "ready", stage: "ready", progress: 100, attachment_ref: "raw-a", error_code: null } as ChatAttachmentJobV1);
+    const view = workspace();
+    view.composerAttachments.value = [{ id: "original", originalRef: "raw-a", sessionId: "A",
+      networkBindingRevision: 7, status: "error", canReprocess: true } as ChatAttachmentDraft];
+    await view.retryComposerAttachment("original");
+    expect(processChatAttachmentOriginal).toHaveBeenCalledTimes(1);
+    expect(view.composerAttachments.value[0]).toMatchObject({ status: "ready", attachmentRef: "raw-a" });
+    expect(networkGrantsApi.source).not.toHaveBeenCalled();
+    expect(networkGrantsApi.recipients).not.toHaveBeenCalled();
+    expect(networkGrantsApi.list).not.toHaveBeenCalled();
+    expect(networkGrantsApi.create).not.toHaveBeenCalled();
+  });
+
   it("renews an expired attachment-analysis grant before sending", async () => {
     (dependencies.auth as { hasCapability: (key: string) => boolean }).hasCapability =
       (key) => key === "network.egress_grant.manage";
@@ -679,7 +775,12 @@ describe("DialogueView delayed submission lifecycle", () => {
       "总结文件",
       ["raw-a"],
       undefined,
+      false,
+      undefined,
+      undefined,
     );
+    expect(vi.mocked(networkGrantsApi.create).mock.invocationCallOrder[0])
+      .toBeLessThan(dependencies.sendMessage.mock.invocationCallOrder[0]);
   });
 
   it.each(["identity", "session"])("does not start processing after the %s changes during original upload", async (change) => {

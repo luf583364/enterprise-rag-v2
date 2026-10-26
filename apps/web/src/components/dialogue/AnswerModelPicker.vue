@@ -10,7 +10,7 @@ const props = withDefaults(defineProps<{
   options: AnswerModelOptionV1[]; modelValue?: string | null; disabled?: boolean;
   fallbackLabel?: string; canConfigure?: boolean;
 }>(), { modelValue: null, fallbackLabel: "暂无可用模型", disabled: false, canConfigure: false });
-const emit = defineEmits<{ 'update:modelValue': [id: string] }>();
+const emit = defineEmits<{ 'update:modelValue': [id: string]; refresh: [] }>();
 const trigger = ref<HTMLButtonElement>();
 const menu = ref<HTMLElement>();
 const open = ref(false);
@@ -20,7 +20,7 @@ const position = ref<Record<string, string>>({});
 const id = `answer-model-menu-${getCurrentInstance()?.uid ?? 0}`;
 const selected = computed(() => props.options.find(item => item.model_entry_id === props.modelValue)
   ?? props.options.find(item => item.is_default));
-const filtered = computed(() => props.options.filter(item => `${item.display_name} ${item.model_id} ${item.provider_display_name ?? ''}`.toLocaleLowerCase().includes(query.value.toLocaleLowerCase().trim())));
+const filtered = computed(() => props.options.filter(item => `${modelDisplayName(item, item.provider_key)} ${item.model_id} ${item.provider_display_name ?? ''}`.toLocaleLowerCase().includes(query.value.toLocaleLowerCase().trim())));
 const groups = computed(() => {
   const result = new Map<string, { name: string; models: AnswerModelOptionV1[] }>();
   for (const item of filtered.value) {
@@ -46,6 +46,7 @@ async function toggle() {
   if (props.disabled || !props.options.length) return;
   if (open.value) { close(); return; }
   query.value = ""; open.value = true;
+  emit('refresh');
   await nextTick(); place();
   (menu.value?.querySelector('input') ?? menu.value?.querySelector<HTMLElement>('[aria-checked="true"]') ?? menu.value?.querySelector<HTMLElement>('[role="menuitemradio"]'))?.focus();
 }
@@ -66,7 +67,7 @@ function keydown(event: KeyboardEvent) {
 function outside(event: PointerEvent) {
   if (!menu.value?.contains(event.target as Node) && !trigger.value?.contains(event.target as Node)) close();
 }
-watch(() => [props.disabled, props.modelValue, props.options], () => close());
+watch(() => [props.disabled, props.modelValue], () => close());
 watch(() => props.disabled, disabled => {
   if (!disabled && restorePending.value) void nextTick(() => {
     if (document.activeElement === document.body) restoreFocus();

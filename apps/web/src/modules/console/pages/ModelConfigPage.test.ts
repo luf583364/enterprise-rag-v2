@@ -35,6 +35,8 @@ interface State {
   visibleConnections: Ref<ModelAccessDraftV1["connections"]>;
   providerSearch: Ref<string>;
   load(): Promise<void>; saveConnection(value: ConnectionWriteV1, testedModels?: (string | null)[], activation?: { defaultModelId: string }): Promise<void>; saveBindings(): Promise<void>;
+  reloadDestinations(): Promise<void>;
+  destinations: Ref<import("@/api/modelAccess").ModelDestination[]>;
   assign(purpose: ModelPurposeId, mode: ModelNetworkMode, model: string): void;
   setDefaultModel(mode: ModelNetworkMode, model: string): void;
   statusOf(connection: ModelAccessDraftV1["connections"][number]): string;
@@ -59,6 +61,19 @@ beforeEach(() => {
 afterEach(() => scopes.splice(0).forEach(scope => scope.stop()));
 
 describe("model access configuration behavior", () => {
+  it("refreshes addresses without replacing the draft or closing the unsaved connection", async () => {
+    const page = setup(); await page.load();
+    page.drawerOpen.value = true;
+    const original = page.draft.value;
+    const updated = [{ destination_id: "deepseek-official", destination_revision: 1, display_name: "DeepSeek", network_mode: "connected" as const, base_url: "https://api.deepseek.com" }];
+    vi.mocked(modelAccessApi.destinations).mockResolvedValue(updated);
+    await page.reloadDestinations();
+    expect(page.destinations.value).toEqual(updated);
+    expect(page.draft.value).toBe(original);
+    expect(page.drawerOpen.value).toBe(true);
+    expect(modelAccessApi.save).not.toHaveBeenCalled();
+    expect(modelAccessApi.publish).not.toHaveBeenCalled();
+  });
   it("tests only the saved search connection and separates failure from publication", async () => {
     const page = setup(); await settle();
     const connection = { ...initial.connections[0], service_kind: "search" as const, adapter_id: "so_browser", provider_key: "so" };
@@ -134,6 +149,22 @@ describe("model access configuration behavior", () => {
     expect(page.error.value).toContain("发布权限");
     expect(modelAccessApi.save).not.toHaveBeenCalled();
     expect(modelAccessApi.test).not.toHaveBeenCalled();
+    expect(modelAccessApi.publish).not.toHaveBeenCalled();
+  });
+
+  it("names the failed saved model and retains the published release", async () => {
+    const page = setup(); await settle();
+    const saved = structuredClone(initial);
+    saved.revision = 3;
+    saved.models[0].model_id = "glm-5.3";
+    vi.mocked(modelAccessApi.save).mockResolvedValue(saved);
+    vi.mocked(modelAccessApi.test).mockResolvedValue({ status: "failed", error_code: "MODEL_PROVIDER_REJECTED" } as Awaited<ReturnType<typeof modelAccessApi.test>>);
+    await page.saveConnection({ connection_id: "conn-1", input: initial.connections[0], credential: { action: "retain" }, models: saved.models }, ["glm-5.3", "glm-5.2"]);
+    expect(page.error.value).toContain("模型 glm-5.3");
+    expect(page.error.value).toContain("MODEL_PROVIDER_REJECTED");
+    expect(page.error.value).toContain("未发布本次修改");
+    expect(page.draft.value?.revision).toBe(3);
+    expect(modelAccessApi.test).toHaveBeenCalledTimes(1);
     expect(modelAccessApi.publish).not.toHaveBeenCalled();
   });
 

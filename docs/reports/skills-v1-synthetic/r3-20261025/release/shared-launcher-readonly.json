@@ -1,0 +1,7 @@
+﻿{
+    "ProcessId":  38428,
+    "ParentProcessId":  30872,
+    "Name":  "powershell.exe",
+    "CreationDate":  "\/Date(1792856066529)\/",
+    "CommandLine":  "\"C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe\" -NoExit -NoProfile -ExecutionPolicy Bypass -Command \u0026 \u0027E:\\TraeWorkStation\\enterprise-rag-v2\\apps\\api\\.venv\\Scripts\\python.exe\u0027 -m app.main --no-reload "
+}

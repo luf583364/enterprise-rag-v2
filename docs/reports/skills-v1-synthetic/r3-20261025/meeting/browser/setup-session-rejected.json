@@ -1,0 +1,8 @@
+{
+  "phase": "clone_grant_setup",
+  "error": "skill_session_required",
+  "model_calls": 0,
+  "new_tasks": 0,
+  "source_database_modified": false,
+  "fix": "restore grant with a formally logged in admin session, not a sessionless AuthorizationContext"
+}

@@ -1,0 +1,510 @@
+{
+  "synthetic_only": true,
+  "live_store_readonly": true,
+  "model_release_id": "b208a92474084ae497554a70959c4958",
+  "activation_revision": 6,
+  "model_id": "glm-5.1",
+  "tool_calls": true,
+  "office_image": "sha256:c36dac09488f1a6855afb5ddf17b5b011e34127a6cf2c09853d012fae7ac3675",
+  "flags": {
+    "managed_skills_v1": true,
+    "office_skill_execution_v1": true,
+    "network_modes_v1": true,
+    "model_access_v1": true,
+    "server_session_memory": true,
+    "shared_context_tool": true,
+    "conversation_memory_actions": true,
+    "conversation_model_selection": true
+  },
+  "started_at": "2026-10-23T05:44:41.921271+00:00",
+  "validation_workspace": "E:\\TraeWorkStation\\enterprise-rag-v2\\apps\\api\\.oa-j7z84h4q",
+  "phase": "download",
+  "kind": "table_processing",
+  "output_format": "xlsx",
+  "model_turns": [],
+  "primary_results": [],
+  "executor_failures": [],
+  "executor_cleanup": [],
+  "unverified_candidate_checks": [],
+  "resumed_trial_evidence": "E:\\TraeWorkStation\\enterprise-rag-v2\\docs\\reports\\skills-v1-synthetic\\phase1-20261023-table-agent-v2\\verification.json",
+  "trial": {
+    "schema_version": "managed-skill-run.v1",
+    "run_id": "eb4e5fc9-5657-4413-97aa-dbaa5cbe4f68",
+    "actor_id": "7330a425-6b6d-441f-a1b0-ef01f298dbb1",
+    "workspace_id": "organization-default",
+    "session_id": "da8643454d674972961f8e32bc66412c",
+    "skill_pin": {
+      "skill_id": "office.table-processing",
+      "revision": 1,
+      "skill_version": "1.0.0",
+      "content_hash": "10fe83a8cafd8fbbdf4c52271e78cf0037cf66ab095fd454cc3440fe2f5b25c7"
+    },
+    "idempotency_key": "synthetic-trial",
+    "payload_hash": "035af4900fbd060063bd9076005ed4b8d6bf49afd862f29ce9576642b02f6cda",
+    "mode": "trial",
+    "status": "succeeded",
+    "attempt": 1,
+    "trace_id": "0149e1a6-f315-4cbb-99e5-9d658662b487",
+    "input_ref": "a098d1d210f6b593df9c06b56215e56bb9ad552d119747a749bbc86f17a52cbb",
+    "artifacts": [
+      {
+        "artifact_id": "office-fcd52432673b9569449ddf61736219a0e4fba519b23e01f92ceba670294463cc",
+        "filename": "result.xlsx",
+        "media_type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        "size_bytes": 5923,
+        "sha256": "fcd52432673b9569449ddf61736219a0e4fba519b23e01f92ceba670294463cc",
+        "verified_content_hash": "86225ff157180f866e52f737f87e4522bc079bfb6fdfeaec0cd85097f8ef8b3d"
+      }
+    ],
+    "workbook_summary": {
+      "input_rows": 5,
+      "output_rows": 3,
+      "matched_count": 2,
+      "changed_count": 2,
+      "unresolved_count": 1
+    },
+    "error_code": null,
+    "events": [
+      {
+        "status": "queued",
+        "occurred_at": "2026-10-23T04:45:12.042625Z",
+        "error_code": null
+      },
+      {
+        "status": "running",
+        "occurred_at": "2026-10-23T04:45:12.108342Z",
+        "error_code": null
+      },
+      {
+        "status": "verifying",
+        "occurred_at": "2026-10-23T04:47:36.275269Z",
+        "error_code": null
+      },
+      {
+        "status": "succeeded",
+        "occurred_at": "2026-10-23T04:47:39.199050Z",
+        "error_code": null
+      }
+    ],
+    "revision": 4,
+    "created_at": "2026-10-23T04:45:12.042625Z",
+    "updated_at": "2026-10-23T04:47:39.199050Z"
+  },
+  "synthetic_grant_restored": true,
+  "health_reasons": [],
+  "skill_pin": {
+    "skill_id": "office.table-processing",
+    "revision": 1,
+    "skill_version": "1.0.0",
+    "content_hash": "10fe83a8cafd8fbbdf4c52271e78cf0037cf66ab095fd454cc3440fe2f5b25c7"
+  },
+  "image_id": "c36dac09488f1a6855afb5ddf17b5b011e34127a6cf2c09853d012fae7ac3675",
+  "synthetic_attachment_egress_grants": [],
+  "table_case": "single",
+  "workbook_plans": {
+    "admin": {
+      "schema_version": "office-workbook-plan.v1",
+      "operation": "enrich",
+      "output_mode": "new_values",
+      "inputs": [
+        {
+          "source_id": "att_fdc53476072944938ed0e8afae7d662b",
+          "role": "baseline",
+          "sheet": "Data",
+          "header_row": 1,
+          "first_row": 2,
+          "last_row": 4,
+          "first_column": 1,
+          "last_column": 2,
+          "csv_options": null
+        },
+        {
+          "source_id": "att_33e1041f9c984896b360cbd9d02d6b21",
+          "role": "source",
+          "sheet": "Data",
+          "header_row": 1,
+          "first_row": 2,
+          "last_row": 3,
+          "first_column": 1,
+          "last_column": 2,
+          "csv_options": null
+        }
+      ],
+      "keys": [
+        {
+          "baseline_column": "编号",
+          "source_id": "att_33e1041f9c984896b360cbd9d02d6b21",
+          "source_column": "编号"
+        }
+      ],
+      "columns": [
+        {
+          "source_id": "att_33e1041f9c984896b360cbd9d02d6b21",
+          "source_column": "名称",
+          "output_column": "名称",
+          "baseline_column": null
+        }
+      ],
+      "write_mode": "append",
+      "normalization": "none"
+    },
+    "employee": {
+      "schema_version": "office-workbook-plan.v1",
+      "operation": "enrich",
+      "output_mode": "new_values",
+      "inputs": [
+        {
+          "source_id": "att_2a98293a8199453c9d1a06da04843851",
+          "role": "baseline",
+          "sheet": "Data",
+          "header_row": 1,
+          "first_row": 2,
+          "last_row": 4,
+          "first_column": 1,
+          "last_column": 2,
+          "csv_options": null
+        },
+        {
+          "source_id": "att_db1bd8d28ac84ba5b3ecc10499eea484",
+          "role": "source",
+          "sheet": "Data",
+          "header_row": 1,
+          "first_row": 2,
+          "last_row": 3,
+          "first_column": 1,
+          "last_column": 2,
+          "csv_options": null
+        }
+      ],
+      "keys": [
+        {
+          "baseline_column": "编号",
+          "source_id": "att_db1bd8d28ac84ba5b3ecc10499eea484",
+          "source_column": "编号"
+        }
+      ],
+      "columns": [
+        {
+          "source_id": "att_db1bd8d28ac84ba5b3ecc10499eea484",
+          "source_column": "名称",
+          "output_column": "名称",
+          "baseline_column": null
+        }
+      ],
+      "write_mode": "append",
+      "normalization": "none"
+    }
+  },
+  "reused_employee_evidence": "E:\\TraeWorkStation\\enterprise-rag-v2\\docs\\reports\\skills-v1-synthetic\\phase1-20261023-table-agent-v2\\verification.json",
+  "employee": {
+    "schema_version": "managed-skill-run.v1",
+    "run_id": "79dab685-5e4a-4094-a914-06183c23f49f",
+    "actor_id": "7e1517a3-8065-4312-a661-254818202e57",
+    "workspace_id": "organization-default",
+    "session_id": "1822be6193484fbe8ea36c68b1b57247",
+    "skill_pin": {
+      "skill_id": "office.table-processing",
+      "revision": 1,
+      "skill_version": "1.0.0",
+      "content_hash": "10fe83a8cafd8fbbdf4c52271e78cf0037cf66ab095fd454cc3440fe2f5b25c7"
+    },
+    "idempotency_key": "a56f9c3f8d53df6240152e2d95251b0b55a97251080aee9598f8517dbb114342",
+    "payload_hash": "7e9335ffb5a09ac80ecb3b145f00558f9120dfe496a34fe2fdfa717d0e7c1e92",
+    "mode": "employee",
+    "status": "succeeded",
+    "attempt": 1,
+    "trace_id": "82e66e69-7946-4703-883b-54d32dbba40b",
+    "input_ref": "a119fef16193cb7d52a539b2b3de3b3045ddd61642f0bbbb42b6f5d40c9f4fb2",
+    "artifacts": [
+      {
+        "artifact_id": "office-2e88622b5de8c2767cf9c7daea2ac859b7a3501f48dbbd7f282c73ac5e4c4ce7",
+        "filename": "result.xlsx",
+        "media_type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        "size_bytes": 5923,
+        "sha256": "2e88622b5de8c2767cf9c7daea2ac859b7a3501f48dbbd7f282c73ac5e4c4ce7",
+        "verified_content_hash": "40b6b57c06a15d695230a2cd87eb28aef148220fd94a982bada9d6ee2816a7cf"
+      }
+    ],
+    "workbook_summary": {
+      "input_rows": 5,
+      "output_rows": 3,
+      "matched_count": 2,
+      "changed_count": 2,
+      "unresolved_count": 1
+    },
+    "error_code": null,
+    "events": [
+      {
+        "status": "queued",
+        "occurred_at": "2026-10-23T04:47:44.071703Z",
+        "error_code": null
+      },
+      {
+        "status": "running",
+        "occurred_at": "2026-10-23T04:47:44.115529Z",
+        "error_code": null
+      },
+      {
+        "status": "verifying",
+        "occurred_at": "2026-10-23T04:49:26.431021Z",
+        "error_code": null
+      },
+      {
+        "status": "succeeded",
+        "occurred_at": "2026-10-23T04:49:28.916343Z",
+        "error_code": null
+      }
+    ],
+    "revision": 4,
+    "created_at": "2026-10-23T04:47:44.071703Z",
+    "updated_at": "2026-10-23T04:49:28.916343Z"
+  },
+  "history_reopened": true,
+  "employee_workbook_summary_checked": {
+    "input_rows": 5,
+    "output_rows": 3,
+    "matched_count": 2,
+    "changed_count": 2,
+    "unresolved_count": 1
+  },
+  "outputs": {
+    "xlsx": {
+      "sha256": "2e88622b5de8c2767cf9c7daea2ac859b7a3501f48dbbd7f282c73ac5e4c4ce7",
+      "bytes": 5923
+    },
+    "pdf": {
+      "sha256": "4682c7694ee498e8396069b7ceed53c3d354421db0ed88204d4c9889e22cd37d",
+      "bytes": 23920
+    },
+    "png": {
+      "sha256": "cf4cb638ebe2b1d8206aa3cf1cc1d1f4848d93ad65173ac7733449895c5745a9",
+      "bytes": 5634
+    }
+  },
+  "workbook_download_checked": {
+    "exact_cells_and_types": true,
+    "leading_zero_ids_preserved": true,
+    "zero_preserved": true,
+    "unmatched_row_retained": true,
+    "unselected_column_excluded": true,
+    "issues_checked": true
+  },
+  "download_denials": {},
+  "download_denials_by_shape": {},
+  "status": "failed",
+  "error_code": "ChatAttachmentNotFound",
+  "error_locations": [
+    {
+      "file": "scripts\\skills_v1_real_agent_probe.py",
+      "line": 925,
+      "function": "execute"
+    },
+    {
+      "file": "scripts\\skills_v1_real_agent_probe.py",
+      "line": 911,
+      "function": "require_denied"
+    },
+    {
+      "file": "apps\\api\\.venv\\Lib\\site-packages\\starlette\\testclient.py",
+      "line": 482,
+      "function": "get"
+    },
+    {
+      "file": "apps\\api\\.venv\\Lib\\site-packages\\httpx\\_client.py",
+      "line": 1053,
+      "function": "get"
+    },
+    {
+      "file": "apps\\api\\.venv\\Lib\\site-packages\\starlette\\testclient.py",
+      "line": 454,
+      "function": "request"
+    },
+    {
+      "file": "apps\\api\\.venv\\Lib\\site-packages\\httpx\\_client.py",
+      "line": 825,
+      "function": "request"
+    },
+    {
+      "file": "apps\\api\\.venv\\Lib\\site-packages\\httpx\\_client.py",
+      "line": 914,
+      "function": "send"
+    },
+    {
+      "file": "apps\\api\\.venv\\Lib\\site-packages\\httpx\\_client.py",
+      "line": 942,
+      "function": "_send_handling_auth"
+    },
+    {
+      "file": "apps\\api\\.venv\\Lib\\site-packages\\httpx\\_client.py",
+      "line": 979,
+      "function": "_send_handling_redirects"
+    },
+    {
+      "file": "apps\\api\\.venv\\Lib\\site-packages\\httpx\\_client.py",
+      "line": 1014,
+      "function": "_send_single_request"
+    },
+    {
+      "file": "apps\\api\\.venv\\Lib\\site-packages\\starlette\\testclient.py",
+      "line": 356,
+      "function": "handle_request"
+    },
+    {
+      "file": "apps\\api\\.venv\\Lib\\site-packages\\starlette\\testclient.py",
+      "line": 353,
+      "function": "handle_request"
+    },
+    {
+      "file": "apps\\api\\.venv\\Lib\\site-packages\\anyio\\from_thread.py",
+      "line": 338,
+      "function": "call"
+    },
+    {
+      "file": "apps\\api\\.venv\\Lib\\site-packages\\anyio\\from_thread.py",
+      "line": 263,
+      "function": "_call_func"
+    },
+    {
+      "file": "apps\\api\\.venv\\Lib\\site-packages\\fastapi\\applications.py",
+      "line": 1163,
+      "function": "__call__"
+    },
+    {
+      "file": "apps\\api\\.venv\\Lib\\site-packages\\starlette\\applications.py",
+      "line": 90,
+      "function": "__call__"
+    },
+    {
+      "file": "apps\\api\\.venv\\Lib\\site-packages\\starlette\\middleware\\errors.py",
+      "line": 186,
+      "function": "__call__"
+    },
+    {
+      "file": "apps\\api\\.venv\\Lib\\site-packages\\starlette\\middleware\\errors.py",
+      "line": 164,
+      "function": "__call__"
+    },
+    {
+      "file": "apps\\api\\.venv\\Lib\\site-packages\\starlette\\middleware\\exceptions.py",
+      "line": 63,
+      "function": "__call__"
+    },
+    {
+      "file": "apps\\api\\.venv\\Lib\\site-packages\\starlette\\_exception_handler.py",
+      "line": 53,
+      "function": "wrapped_app"
+    },
+    {
+      "file": "apps\\api\\.venv\\Lib\\site-packages\\starlette\\_exception_handler.py",
+      "line": 42,
+      "function": "wrapped_app"
+    },
+    {
+      "file": "apps\\api\\.venv\\Lib\\site-packages\\fastapi\\middleware\\asyncexitstack.py",
+      "line": 18,
+      "function": "__call__"
+    },
+    {
+      "file": "apps\\api\\.venv\\Lib\\site-packages\\starlette\\routing.py",
+      "line": 660,
+      "function": "__call__"
+    },
+    {
+      "file": "apps\\api\\.venv\\Lib\\site-packages\\fastapi\\routing.py",
+      "line": 2531,
+      "function": "app"
+    },
+    {
+      "file": "apps\\api\\.venv\\Lib\\site-packages\\fastapi\\routing.py",
+      "line": 1700,
+      "function": "handle"
+    },
+    {
+      "file": "apps\\api\\.venv\\Lib\\site-packages\\fastapi\\routing.py",
+      "line": 2586,
+      "function": "handle"
+    },
+    {
+      "file": "apps\\api\\.venv\\Lib\\site-packages\\fastapi\\routing.py",
+      "line": 1720,
+      "function": "_handle_selected"
+    },
+    {
+      "file": "apps\\api\\.venv\\Lib\\site-packages\\fastapi\\routing.py",
+      "line": 1239,
+      "function": "handle"
+    },
+    {
+      "file": "apps\\api\\.venv\\Lib\\site-packages\\fastapi\\routing.py",
+      "line": 150,
+      "function": "app"
+    },
+    {
+      "file": "apps\\api\\.venv\\Lib\\site-packages\\starlette\\_exception_handler.py",
+      "line": 53,
+      "function": "wrapped_app"
+    },
+    {
+      "file": "apps\\api\\.venv\\Lib\\site-packages\\starlette\\_exception_handler.py",
+      "line": 42,
+      "function": "wrapped_app"
+    },
+    {
+      "file": "apps\\api\\.venv\\Lib\\site-packages\\fastapi\\routing.py",
+      "line": 136,
+      "function": "app"
+    },
+    {
+      "file": "apps\\api\\.venv\\Lib\\site-packages\\fastapi\\routing.py",
+      "line": 690,
+      "function": "app"
+    },
+    {
+      "file": "apps\\api\\.venv\\Lib\\site-packages\\fastapi\\routing.py",
+      "line": 344,
+      "function": "run_endpoint_function"
+    },
+    {
+      "file": "apps\\api\\app\\api\\managed_skills.py",
+      "line": 310,
+      "function": "download_skill_artifact"
+    },
+    {
+      "file": "apps\\api\\app\\api\\managed_skills.py",
+      "line": 72,
+      "function": "_call"
+    },
+    {
+      "file": "apps\\api\\app\\api\\managed_skills.py",
+      "line": 310,
+      "function": "<lambda>"
+    },
+    {
+      "file": "apps\\api\\app\\application\\managed_skill_run_service.py",
+      "line": 365,
+      "function": "download"
+    },
+    {
+      "file": "apps\\api\\app\\application\\office_skill_chat.py",
+      "line": 231,
+      "function": "require_inputs"
+    },
+    {
+      "file": "apps\\api\\app\\application\\office_skill_chat.py",
+      "line": 173,
+      "function": "materialize"
+    },
+    {
+      "file": "apps\\api\\app\\infrastructure\\storage\\catalog_chat_attachment_store.py",
+      "line": 199,
+      "function": "read_owned_original"
+    }
+  ],
+  "egress_audits": [],
+  "model_turn_summary": {
+    "attempted": 0,
+    "succeeded": 0,
+    "elapsed_seconds": 0
+  },
+  "finished_at": "2026-10-23T05:44:55.040948+00:00"
+}

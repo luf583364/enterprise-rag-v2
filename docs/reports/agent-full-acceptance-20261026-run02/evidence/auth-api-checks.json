@@ -1,0 +1,133 @@
+[
+  {
+    "check": "viewer identity",
+    "status": 200,
+    "body": {
+      "user_id": "7f3ba825-9be9-43af-98c2-e67b0472a737",
+      "username": "acceptance26_viewer",
+      "display_name": "验收专用-viewer",
+      "email": null,
+      "department": null,
+      "primary_department_id": null,
+      "primary_department": null,
+      "phone": null,
+      "position": null,
+      "timezone": "Asia/Shanghai",
+      "language": "zh-CN",
+      "role": "viewer",
+      "status": "ACTIVE",
+      "is_active": true,
+      "status_changed_at": "2026-10-26T13:53:03.971811Z",
+      "status_changed_by": "a4f9c3e4-20e7-4566-9387-b8da765db119",
+      "must_change_password": false,
+      "failed_login_count": 0,
+      "locked_until": null,
+      "last_login_at": "2026-10-26T14:50:17.665611Z",
+      "created_at": "2026-10-26T13:53:03.971811Z",
+      "updated_at": "2026-10-26T14:50:17.665611Z"
+    }
+  },
+  {
+    "check": "viewer denied /api/model-access/v1/draft",
+    "status": 403,
+    "body": {
+      "detail": {
+        "code": "CAPABILITY_DENIED",
+        "message": "the requested operation is not permitted",
+        "required_capability": "model_access.read"
+      }
+    }
+  },
+  {
+    "check": "viewer denied /api/admin/users",
+    "status": 403,
+    "body": {
+      "detail": {
+        "code": "CAPABILITY_DENIED",
+        "message": "the requested operation is not permitted",
+        "required_capability": "identity.user.read"
+      }
+    }
+  },
+  {
+    "check": "viewer denied /api/admin/managed-skills",
+    "status": 403,
+    "body": {
+      "detail": {
+        "code": "CAPABILITY_DENIED",
+        "message": "the requested operation is not permitted",
+        "required_capability": "system.runtime.read"
+      }
+    }
+  },
+  {
+    "check": "disabled identity",
+    "status": 200,
+    "body": {
+      "user_id": "5f971193-5526-4053-91a8-70cce9de09b6",
+      "username": "acceptance26_disabled",
+      "display_name": "验收专用-disabled",
+      "email": null,
+      "department": null,
+      "primary_department_id": null,
+      "primary_department": null,
+      "phone": null,
+      "position": null,
+      "timezone": "Asia/Shanghai",
+      "language": "zh-CN",
+      "role": "viewer",
+      "status": "ACTIVE",
+      "is_active": true,
+      "status_changed_at": "2026-10-26T13:53:04.144105Z",
+      "status_changed_by": "a4f9c3e4-20e7-4566-9387-b8da765db119",
+      "must_change_password": false,
+      "failed_login_count": 0,
+      "locked_until": null,
+      "last_login_at": "2026-10-26T14:50:18.670832Z",
+      "created_at": "2026-10-26T13:53:04.144105Z",
+      "updated_at": "2026-10-26T14:50:18.670832Z"
+    }
+  },
+  {
+    "check": "deactivate test employee",
+    "status": 200,
+    "body": {
+      "user_id": "5f971193-5526-4053-91a8-70cce9de09b6",
+      "username": "acceptance26_disabled",
+      "display_name": "验收专用-disabled",
+      "email": null,
+      "department": null,
+      "primary_department_id": null,
+      "primary_department": null,
+      "phone": null,
+      "position": null,
+      "timezone": "Asia/Shanghai",
+      "language": "zh-CN",
+      "role": "viewer",
+      "status": "DISABLED",
+      "is_active": false,
+      "status_changed_at": "2026-10-26T14:50:18.848122Z",
+      "status_changed_by": "a4f9c3e4-20e7-4566-9387-b8da765db119",
+      "must_change_password": false,
+      "failed_login_count": 0,
+      "locked_until": null,
+      "last_login_at": "2026-10-26T14:50:18.670832Z",
+      "created_at": "2026-10-26T13:53:04.144105Z",
+      "updated_at": "2026-10-26T14:50:18.848122Z"
+    }
+  },
+  {
+    "check": "disabled old session chat",
+    "status": 401,
+    "body": {
+      "detail": "authentication required"
+    }
+  },
+  {
+    "check": "disabled new login",
+    "status": 401,
+    "body": {
+      "detail": "invalid username or password"
+    }
+  }
+]

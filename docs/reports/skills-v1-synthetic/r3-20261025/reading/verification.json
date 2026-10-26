@@ -1,0 +1,135 @@
+{
+  "case_id": "READ_SINGLE_OWNER_TARGETED_VERIFIER_FIX",
+  "status": "correct_answer_and_citation_verified",
+  "captured_at": "2026-10-25T02:57:24.143960+00:00",
+  "synthetic_only": true,
+  "request_id": "53419f9e-d829-4c65-ab96-7a4cc94735f6",
+  "session_id": "session-a165fac3-0a62-4b75-b53b-b445a9586b9e",
+  "question": "这份资料的负责人是谁？",
+  "actual_answer": "这份资料的负责人是张三",
+  "source_sha256": "9226716b165fbf979ae560aecd997500de9eb75e8f9b6fc5a9b06751bf1a368c",
+  "source_unchanged": true,
+  "directive_goal_instance_id": "goal:6d1a0dd0126e0779476b0db4",
+  "goal_type": "knowledge.attachment_targeted_question",
+  "route_plan_ref": {
+    "route_plan_id": "route-plan:2b7fbc55a5581c3383ddd81f",
+    "route_plan_revision": 1,
+    "route_plan_hash": "0453f3e5f2bb3b2f232b2a3b3ca4ae39face202e0ddb85ddd015f6c0e6b4ee37",
+    "execution_plan_id": "execution:attachment-targeted:6321a1b4a3db3b211b65fcd3",
+    "execution_plan_revision": 1,
+    "execution_plan_hash": "6854b3bdd441383780d0d72bf92fa6cc7afc9a15d0ffd8c1d895b40512b53fd2"
+  },
+  "evidence_id": "evidence-01df82eb63abaa972d1e1faf",
+  "citation": {
+    "schema_version": "citation-item.v2",
+    "citation_id": "citation-16de421a0f0c6d53a14d9313",
+    "evidence_id": "evidence-01df82eb63abaa972d1e1faf",
+    "source_type": "temporary_attachment",
+    "file_id": "att_e11b4f7cbf6e4e7ca1e22a6256bbf7ed",
+    "file_name": "reading-synthetic.txt",
+    "page": null,
+    "table_id": null,
+    "source_span": "file | chars:0-65",
+    "preview_text": "合成验收资料。任务名称：检查演练台账。负责人：张三。截止日期：尚未确定。预算金额：未提供。讨论中有人建议周五完成，但尚未形成决定。",
+    "score": 0.03278688524590164
+  },
+  "content_version_binding": {
+    "content_kind": "attachment_retrieved_chunk_support",
+    "chunk_id": "att_e11b4f7cbf6e4e7ca1e22a6256bbf7ed:chunk:1:e7da093488aec42c",
+    "segment_id": "block:b0",
+    "attachment_ref": "att_e11b4f7cbf6e4e7ca1e22a6256bbf7ed",
+    "file_name": "reading-synthetic.txt",
+    "text": "合成验收资料。任务名称：检查演练台账。负责人：张三。截止日期：尚未确定。预算金额：未提供。讨论中有人建议周五完成，但尚未形成决定。",
+    "content_hash": "9226716b165fbf979ae560aecd997500de9eb75e8f9b6fc5a9b06751bf1a368c",
+    "source_content_hash": "9226716b165fbf979ae560aecd997500de9eb75e8f9b6fc5a9b06751bf1a368c",
+    "manifest_set_hash": "d983eedcb70a34bd3737720bc5a4d80479bafda9c6ba72765d8c882d935c234c",
+    "manifest_hash": "2a907615889460a775b0e193533a4b4b0fe3b6b80841e2c532d471f633a33760",
+    "manifest_schema_version": "attachment-analysis-manifest.v1",
+    "chunk_manifest_hash": "b5de3c365108db1b3f8f4f60a1d8d182a159fa9a67d9fa09cb5c494090cb401f",
+    "parser_name": "app.domain.ingestion.parsers.text_parser.TextParser",
+    "parser_version": "0.0.0",
+    "chunker_version": "attachment-structural-chunker.v1",
+    "chunk_target_tokens": 2000,
+    "processing_status": "processed",
+    "token_estimate": 49,
+    "page": null,
+    "heading_path": [],
+    "sheet_name": null,
+    "table_id": null,
+    "row_start": null,
+    "row_end": null,
+    "source_span": "file",
+    "char_start": 0,
+    "char_end": 65,
+    "retrieval_rank": 1,
+    "match_kind": "lexical",
+    "fused_score": 0.03278688524590164,
+    "protected_locator_match": false,
+    "retrieval_universe_hash": "9f0f4f7daa02b59a978c5006ea97791e9b762b087864b5d88f8d36c4a2973e20",
+    "retrieval_scope_attachment_refs": [
+      "att_e11b4f7cbf6e4e7ca1e22a6256bbf7ed"
+    ],
+    "retrieval_policy_version": "attachment-targeted-retrieval-policy.v1",
+    "index_content_hash": "079ac5a12cc98c1fcb59ebc32d8631dff6c320a2fb5e7e6064d6735c2e8cdfb0",
+    "source_truncated": false
+  },
+  "semantic_result": "ATTACHMENT_SEMANTIC_ENTAILMENT_VERIFIED",
+  "refreshed_history_same_answer": true,
+  "legacy_message_citations_empty": true,
+  "authoritative_citation_surface": "structured_result.answer_view_model.citations",
+  "formal_chat_requests": 1,
+  "office_agent_tasks": 0,
+  "new_upload_flow": false,
+  "api_request_count": 61,
+  "api_response_count": 53,
+  "source_hashes": {
+    "apps/api/app/application/attachment_semantic_entailment_verifier.py": "5efd6da747ab474d7362ee60b314ef25943c279b947479ca75d4edec082c46a2",
+    "apps/api/app/application/attachment_targeted_analysis.py": "f90e238fec991c490042bb1d1c5f72db7c7ead8820a796e8401a6c6b4ca5ec66",
+    "apps/api/app/tests/test_attachment_targeted_analysis.py": "c984d6f5d6fb6500433f0eed51048e75dbc8096c05aa8f29b49943dced8e6e3a"
+  },
+  "frozen_final_20261025_modified": false,
+  "shared_operations": false,
+  "production_body_log_or_admin_export_whitelist_changed": false,
+  "published_model": {
+    "model_release_id": "b208a92474084ae497554a70959c4958",
+    "activation_revision": 6,
+    "model_id": "glm-5.1"
+  },
+  "purpose": "attachment_analysis",
+  "model_completion_spans": [
+    {
+      "span_id": "70ee25ccc1804fb0",
+      "duration_ms": 11155,
+      "status": "ok",
+      "attributes": {
+        "purpose": "query_understanding",
+        "operation": "generate"
+      }
+    },
+    {
+      "span_id": "61fac46d189e4117",
+      "duration_ms": 5016,
+      "status": "ok",
+      "attributes": {
+        "purpose": "attachment_analysis",
+        "operation": "complete"
+      }
+    },
+    {
+      "span_id": "d96f63adf8904b38",
+      "duration_ms": 4641,
+      "status": "ok",
+      "attributes": {
+        "purpose": "attachment_analysis",
+        "operation": "complete"
+      }
+    }
+  ],
+  "provider_completion_http_count": null,
+  "targeted_tests": {
+    "passed": 54,
+    "failed": 0,
+    "skipped": 0
+  },
+  "closed": "single question reading acceptance; multi-goal and shared deployment separate"
+}

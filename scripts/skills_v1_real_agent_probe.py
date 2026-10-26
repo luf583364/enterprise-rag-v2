@@ -23,6 +23,7 @@ import time
 import traceback
 from tempfile import mkdtemp
 from threading import local
+from types import SimpleNamespace
 from uuid import uuid4
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -76,6 +77,51 @@ def retained_models(settings):
     return models, snapshot, choices[0], engine
 
 
+def observe_transport(patch, active_turn):
+    """Opt-in probe timings only: never log bodies, headers, URLs or exceptions' text."""
+    from app.infrastructure import governed_http
+
+    def measured(original, stage):
+        def call(*args, **kwargs):
+            observation = getattr(active_turn, "observation", None)
+            if observation is None:
+                return original(*args, **kwargs)
+            started = time.perf_counter()
+            item = {"stage": stage, "started_at": datetime.now(UTC).isoformat()}
+            observation.setdefault("transport", []).append(item)
+            try:
+                value = original(*args, **kwargs)
+                item["status"] = "returned"
+                return value
+            except BaseException as error:
+                item.update(status="failed", error_type=type(error).__name__)
+                raise
+            finally:
+                item.update(finished_at=datetime.now(UTC).isoformat(),
+                            elapsed_seconds=round(time.perf_counter() - started, 6))
+        return call
+
+    for owner, method, stage in (
+        (governed_http, "_resolve", "dns"),
+        (governed_http._PinnedHTTPConnection, "connect", "tcp_connect"),
+        (governed_http._PinnedHTTPSConnection, "connect", "tcp_and_tls_connect"),
+        (governed_http._PinnedHTTPConnection, "getresponse", "response_headers"),
+    ):
+        patch.setattr(owner, method, measured(getattr(owner, method), stage))
+    original_read = governed_http.http.client.HTTPResponse.read1
+
+    def read(response, *args, **kwargs):
+        data = original_read(response, *args, **kwargs)
+        observation = getattr(active_turn, "observation", None)
+        if observation is not None and data:
+            if observation.get("first_body_chunk_observed_at") is None:
+                observation["first_body_chunk_observed_at"] = datetime.now(UTC).isoformat()
+            observation["response_bytes_observed"] = observation.get("response_bytes_observed", 0) + len(data)
+        return data
+
+    patch.setattr(governed_http.http.client.HTTPResponse, "read1", read)
+
+
 def safe_preflight(settings, snapshot, model):
     return {
         "synthetic_only": True,
@@ -102,6 +148,175 @@ def safe_error(exc):
     return code or type(exc).__name__
 
 
+def generation_diagnostic_request(request):
+    """One opt-in synthetic experiment: reduce output only, never expand scope/budget."""
+    if request.tools or request.tool_choice != "none" or request.max_tokens is not None:
+        raise RuntimeError("probe_generation_diagnostic_requires_first_plain_turn")
+    return request.model_copy(update={"max_tokens": 1024})
+
+
+def multipage_report_material():
+    return (
+        "资料甲：试点范围为华东仓库。\n责任部门为仓储部，负责人明确未定。",
+        "资料乙：当前阶段为流程演练。\n不得将演练结果用于真实业务承诺。",
+        "资料丙：下一步安排为核对原始台账。\n截止日期尚未确定；不得自行补充日期。",
+    )
+
+
+def pptx_geometry(data):
+    import zipfile
+    from xml.etree import ElementTree as ET
+    ns = {"p": "http://schemas.openxmlformats.org/presentationml/2006/main",
+          "a": "http://schemas.openxmlformats.org/drawingml/2006/main"}
+    with zipfile.ZipFile(BytesIO(data)) as archive:
+        size = ET.fromstring(archive.read("ppt/presentation.xml")).find("p:sldSz", ns)
+        width, height = int(size.attrib["cx"]), int(size.attrib["cy"])
+        slides = [name for name in archive.namelist() if re.fullmatch(r"ppt/slides/slide\d+\.xml", name)]
+        inside = True
+        for name in slides:
+            for transform in ET.fromstring(archive.read(name)).findall(".//a:xfrm", ns):
+                offset, extent = transform.find("a:off", ns), transform.find("a:ext", ns)
+                if offset is not None and extent is not None:
+                    x, y = int(offset.attrib["x"]), int(offset.attrib["y"])
+                    w, h = int(extent.attrib["cx"]), int(extent.attrib["cy"])
+                    inside &= x >= 0 and y >= 0 and x + w <= width + 12700 and y + h <= height + 12700
+        return {"slides": len(slides), "shape_bounds_inside": bool(inside)}
+
+
+def synthetic_workbook(index, case="single"):
+    if case == "baseline_copy":
+        from openpyxl import Workbook
+        from openpyxl.styles import Font
+        book = Workbook()
+        sheet = book.active
+        sheet.title = "Data"
+        for row in ((("ID", "Amount", "Unselected"), ("001", 0, "=B2*2"), ("002", 7, "SYNTHETIC_OUTSIDE_SELECTION"))
+                    if index == 0 else (("ID", "Amount"), ("001", 12))):
+            sheet.append(row)
+        sheet["B2"].number_format = "000" if index == 0 else "0.00"
+        sheet["B2"].font = Font(bold=True)
+        sheet.column_dimensions["C"].width = 28
+        stream = BytesIO()
+        book.save(stream)
+        book.close()
+        return stream.getvalue()
+    if case != "single":
+        from skills_v1_table_fixtures import workbook
+        return workbook(case, index)
+    """Original inputs only; the candidate is still produced by the real Agent."""
+    from openpyxl import Workbook
+
+    rows = (("编号", "数量"), ("001", 0), ("002", 7), ("003", 9)) if index == 0 else (
+        ("编号", "名称"), ("002", "Beta"), ("001", "Alpha"))
+    book = Workbook()
+    sheet = book.active
+    sheet.title = "Data"
+    for row in rows:
+        sheet.append((*row, "SYNTHETIC_OUTSIDE_SELECTION"))
+    buffer = BytesIO()
+    book.save(buffer)
+    book.close()
+    return buffer.getvalue()
+
+
+def synthetic_workbook_plan(refs, case="single"):
+    if case == "baseline_copy":
+        from app.domain.skill_runtime.workbook import OfficeWorkbookPlanV1
+        return OfficeWorkbookPlanV1.model_validate({
+            "operation": "enrich", "output_mode": "baseline_copy", "write_mode": "overwrite",
+            "inputs": [{"source_id": ref, "role": "baseline" if i == 0 else "source", "sheet": "Data",
+                        "header_row": 1, "first_row": 2, "last_row": 3 if i == 0 else 2,
+                        "first_column": 1, "last_column": 2} for i, ref in enumerate(refs)],
+            "keys": [{"baseline_column": "ID", "source_id": refs[1], "source_column": "ID"}],
+            "columns": [{"source_id": refs[1], "source_column": "Amount", "output_column": "Amount"}],
+        })
+    if case != "single":
+        from skills_v1_table_fixtures import plan
+        return plan(case, refs)
+    from app.domain.skill_runtime.workbook import OfficeWorkbookPlanV1
+
+    baseline, source = refs
+    return OfficeWorkbookPlanV1.model_validate({
+        "operation": "enrich", "output_mode": "new_values", "write_mode": "append",
+        "normalization": "none", "inputs": [
+            {"source_id": baseline, "role": "baseline", "sheet": "Data", "header_row": 1,
+             "first_row": 2, "last_row": 4, "first_column": 1, "last_column": 2},
+            {"source_id": source, "role": "source", "sheet": "Data", "header_row": 1,
+             "first_row": 2, "last_row": 3, "first_column": 1, "last_column": 2}],
+        "keys": [{"baseline_column": "编号", "source_id": source, "source_column": "编号"}],
+        "columns": [{"source_id": source, "source_column": "名称", "output_column": "名称"}],
+    })
+
+
+def check_workbook_summary(run, case="single"):
+    if case == "baseline_copy":
+        expected = {"input_rows": 3, "output_rows": 2, "matched_count": 1, "changed_count": 1, "unresolved_count": 1}
+        if run.workbook_summary is None or run.workbook_summary.model_dump() != expected:
+            raise RuntimeError("probe_workbook_summary_mismatch")
+        return expected
+    if case != "single":
+        from skills_v1_table_fixtures import deterministic_check
+        expected = deterministic_check(case)["summary"]
+        if run.workbook_summary.model_dump() != expected:
+            raise RuntimeError("probe_workbook_summary_mismatch")
+        return expected
+    expected = {"input_rows": 5, "output_rows": 3, "matched_count": 2,
+                "changed_count": 2, "unresolved_count": 1}
+    if run.workbook_summary is None or run.workbook_summary.model_dump() != expected:
+        raise RuntimeError("probe_workbook_summary_mismatch")
+    return expected
+
+
+def check_workbook_download(book, plan, case="single"):
+    if case == "baseline_copy":
+        if (book.sheetnames != ["Data"] or tuple(book.active.values) != (
+                ("ID", "Amount", "Unselected"), ("001", 12, "=B2*2"), ("002", 7, "SYNTHETIC_OUTSIDE_SELECTION"))
+                or book.active["B2"].number_format != "000" or not book.active["B2"].font.bold
+                or book.active["C2"].data_type != "f" or book.active.column_dimensions["C"].width != 28):
+            raise RuntimeError("probe_copy_content_or_preservation_mismatch")
+        return {"approved_write_B2": 12, "unmatched_row_retained": True, "target_number_format": "000",
+                "formula_expression_preserved": True, "recalculated": False, "layout_preserved": True,
+                "unselected_column_preserved_not_sent_to_agent": True}
+    if case != "single":
+        from skills_v1_table_fixtures import deterministic_check
+        expected = deterministic_check(case, [i.source_id for i in plan.inputs])["tables"]
+        if book.sheetnames != [t.sheet for t in expected]:
+            raise RuntimeError("probe_workbook_sheet_mismatch")
+        for table in expected:
+            wanted = (table.columns,) + tuple(tuple(c.python_value() for c in r.cells) for r in table.rows)
+            actual = tuple(book[table.sheet].values)
+            if actual != wanted or not all(type(a) is type(b) for x,y in zip(actual,wanted,strict=True) for a,b in zip(x,y,strict=True)):
+                raise RuntimeError("probe_workbook_cells_mismatch")
+        return {"independent_business_oracle": True, "all_cells_types_issues_checked": True}
+    from app.domain.skill_runtime.workbook import WORKBOOK_ISSUE_COLUMNS, WORKBOOK_ISSUE_SHEET
+
+    expected = (("编号", "数量", "名称"), ("001", 0, "Alpha"),
+                ("002", 7, "Beta"), ("003", 9, None))
+    baseline = next(item.source_id for item in plan.inputs if item.role == "baseline")
+    from app.domain.skill_runtime.workbook import workbook_issue_explanation
+    old_columns = WORKBOOK_ISSUE_COLUMNS[:7]
+    columns = tuple(cell.value for cell in book[WORKBOOK_ISSUE_SHEET][1])
+    expected_issues = (columns,
+        ("issue-0", "unmatched_key", "base", baseline, "Data", 4, None) +
+        (workbook_issue_explanation("unmatched_key") if columns == WORKBOOK_ISSUE_COLUMNS else ()))
+    if columns not in (old_columns, WORKBOOK_ISSUE_COLUMNS):
+        raise RuntimeError("probe_workbook_issue_columns_invalid")
+    if book.sheetnames != ["结果", "异常"]:
+        raise RuntimeError("probe_workbook_sheet_mismatch")
+    for name, expected_rows in (("结果", expected), ("异常", expected_issues)):
+        sheet = book[name]
+        actual = tuple(sheet.values)
+        # Python equality alone treats 0 == False and 1 == 1.0 as equal.
+        if (actual != expected_rows or any(type(a) is not type(e)
+                for row, wanted in zip(actual, expected_rows, strict=True)
+                for a, e in zip(row, wanted, strict=True))
+                or any(cell.data_type == "f" for row in sheet for cell in row)):
+            raise RuntimeError("probe_workbook_cells_mismatch")
+    return {"exact_cells_and_types": True, "leading_zero_ids_preserved": True,
+            "zero_preserved": True, "unmatched_row_retained": True,
+            "unselected_column_excluded": True, "issues_checked": True}
+
+
 def resume_evidence(path, settings, snapshot, kind):
     evidence = path.resolve(strict=True)
     if not evidence.is_relative_to((ROOT / "docs/reports/skills-v1-synthetic").resolve()):
@@ -122,9 +337,102 @@ def resume_evidence(path, settings, snapshot, kind):
     return report
 
 
+def check_persisted_copy_trial_downloads(rig, trial, plan, output, report, actor):
+    """Reuse a successful real trial after an employee provider timeout; zero generation."""
+    from fastapi import FastAPI
+    from fastapi.testclient import TestClient
+    from app.api import managed_skills as api
+    from app.infrastructure.office_workbook_copy_check import check_workbook_copy, CopyCellChange
+    from app.infrastructure.office_workbook_execution import inspect_workbook_candidate
+    from app.tests.test_office_workbook_execution import sources_for, run as deterministic_run
+    from app.infrastructure.persistence.tables import ChatAttachmentCatalogRow
+    from openpyxl import load_workbook
+
+    app = FastAPI()
+    app.include_router(api.chat_router)
+    app.dependency_overrides[api.get_container] = lambda: rig.container
+    app.dependency_overrides[api.get_authorization_context] = lambda: actor(rig, "admin")
+    if len(trial.artifacts) != 2 or trial.artifacts[0].filename != "result-copy-unrecalculated.xlsx":
+        raise RuntimeError("probe_copy_trial_artifacts_invalid")
+    inputs = [rig.attachments.read_owned_original(i.source_id, actor_id=trial.actor_id, session_id=trial.session_id)[1]
+              for i in plan.inputs]
+    report.update(validation_kind="persisted_admin_copy_trial_downloads", model_calls=0, table_case="baseline_copy")
+    report["outputs"], report["copy_preview_refusals"], report["download_denials"] = {}, {}, {}
+    with TestClient(app) as client:
+        path = f"/api/chat/managed-skills/runs/{trial.run_id}/artifacts/{trial.artifacts[0].artifact_id}"
+        for artifact in trial.artifacts:
+            current_path = f"/api/chat/managed-skills/runs/{trial.run_id}/artifacts/{artifact.artifact_id}"
+            response = client.get(current_path, params={"sessionId": trial.session_id, "output": "original"})
+            if response.status_code != 200 or sha256(response.content).hexdigest() != artifact.sha256:
+                raise RuntimeError("probe_copy_trial_download_mismatch")
+            (output / artifact.filename).write_bytes(response.content)
+            report["outputs"][artifact.filename] = {"sha256": artifact.sha256, "bytes": len(response.content)}
+        full = (output / trial.artifacts[0].filename).read_bytes()
+        book = load_workbook(BytesIO(full))
+        try:
+            report["copy_business_check"] = check_workbook_download(book, plan, "baseline_copy")
+        finally:
+            book.close()
+        report["copy_actual_diff"] = check_workbook_copy(inputs[0], full, original_sha256=sha256(inputs[0]).hexdigest(),
+            changes=(CopyCellChange("Data", "B2", 0, 12),))
+        _, expected, _, invocation = deterministic_run(plan, sources_for(plan.inputs, inputs))
+        selected = (output / trial.artifacts[1].filename).read_bytes()
+        if inspect_workbook_candidate(selected, invocation).tables != expected.tables:
+            raise RuntimeError("probe_copy_selection_content_mismatch")
+        report["copy_selection_download_verified"] = True
+        for shape in ("pdf", "png"):
+            response = client.get(path, params={"sessionId": trial.session_id, "output": shape})
+            if response.status_code != 409 or response.json().get("detail", {}).get("code") != "skill_copy_preview_unavailable":
+                raise RuntimeError("probe_copy_preview_not_refused")
+            report["copy_preview_refusals"][shape] = 409
+
+        def deny(reason, session):
+            codes = [client.get(path, params={"sessionId": session, "output": shape}).status_code
+                     for shape in ("original", "pdf", "png")]
+            report["download_denials"][reason] = codes
+            if codes != [404, 404, 404]:
+                raise RuntimeError("probe_copy_trial_authorization_not_enforced")
+
+        ref = plan.inputs[0].source_id
+        record, _ = rig.attachments.read_owned_original(ref, actor_id=trial.actor_id, session_id=trial.session_id)
+        name = "original" + Path(record.file_name).suffix.lower()
+        with rig.container.state_sessions() as db:
+            row = db.get(ChatAttachmentCatalogRow, ref)
+            before = (row.state, row.revision, row.updated_at)
+        try:
+            rig.attachments.blobs.write(ref, name, inputs[0] + b"SYNTHETIC_VERSION_DRIFT")
+            deny("original_version_drift", trial.session_id)
+        finally:
+            rig.attachments.blobs.write(ref, name, inputs[0])
+            with rig.container.state_sessions() as db:
+                row = db.get(ChatAttachmentCatalogRow, ref)
+                row.state, row.revision, row.updated_at = before
+                db.commit()
+        restored = client.get(path, params={"sessionId": trial.session_id, "output": "original"})
+        if restored.status_code != 200 or restored.content != full:
+            raise RuntimeError("probe_original_restore_failed")
+        report["original_version_drift_restored"] = True
+        deny("cross_session", "chat-other")
+        app.dependency_overrides[api.get_authorization_context] = lambda: actor(rig, "other")
+        deny("cross_actor", trial.session_id)
+    report.update(status="succeeded", employee_flow_verified=False,
+        limitation="Admin trial download evidence only; employee Agent attempt timed out and was not retried.")
+    return report
+
+
 async def execute(settings, models, snapshot, model, output, *, prepare_only=False,
                   output_format="docx", kind="meeting_minutes", resume=None, restore_synthetic_grant=False,
-                  downloads_only=False, revoke_before_first_model=False, cancel_after_start=False):
+                  downloads_only=False, revoke_before_first_model=False, cancel_after_start=False, table_case="single",
+                  structured_meeting=False, trial_downloads_only=False, meeting_semantic_only=False,
+                  meeting_size_diagnostic=False, report_multipage=False, candidate_trial_only=False,
+                  previous_image=None, workbook_prepare_only=False, workbook_prepare_trial=False):
+    if candidate_trial_only and (resume is not None or kind != "table_processing"
+            or not re.fullmatch(r"sha256:[0-9a-f]{64}", previous_image or "")
+            or not re.fullmatch(r"sha256:[0-9a-f]{64}", settings.office_agent_image)
+            or previous_image == settings.office_agent_image):
+        raise RuntimeError("probe_candidate_requires_fresh_table_and_previous_image")
+    if kind == "table_processing" and (output_format != "xlsx" or not settings.flags.office_table_processing_v1):
+        raise RuntimeError("probe_table_requires_xlsx_and_enabled_flag")
     # Reuse the existing real identity/store/formal-issuer fixture, then replace
     # ONLY its explicitly fake Agent/model leaves with production components.
     from pytest import MonkeyPatch
@@ -161,16 +469,73 @@ async def execute(settings, models, snapshot, model, output, *, prepare_only=Fal
     patch = MonkeyPatch()
     fixture_generator = fixture.__wrapped__(workspace, patch, reuse_synthetic=resume is not None)
     rig = next(fixture_generator)
+    from app.infrastructure.observability.jsonl_sink import JsonlSink
+    rig.container.observability_sink = JsonlSink(workspace / "diagnostics", durable=True)
     with rig.container.state_sessions() as db:
         previous_audit_ids = set(db.scalars(select(NetworkPolicyAuditRow.event_id)).all())
     report = safe_preflight(settings, snapshot, model)
     report.update(started_at=datetime.now(UTC).isoformat(), validation_workspace=str(workspace),
                   phase="setup", kind=kind, output_format=output_format)
+    report["host_source_sha256_at_start"] = {
+        path: sha256((ROOT / path).read_bytes()).hexdigest()
+        for path in (
+            "apps/api/app/infrastructure/office_dsh_executor.py",
+            "apps/api/app/infrastructure/office_meeting_execution.py",
+            "apps/api/app/application/office_meeting_verification.py",
+            "apps/api/app/application/managed_skill_run_service.py",
+            "apps/api/app/application/office_skill_delivery.py",
+            "scripts/skills_v1_real_agent_probe.py",
+        )
+    }
+    report["structured_meeting"] = structured_meeting
+    if meeting_semantic_only:
+        from app.infrastructure import office_meeting_execution
+        from app.application.office_meeting_verification import verify_meeting
+        from app.application.office_skill_primary import OfficeSkillError
+        from skills_v1_meeting_cases import build_cases
+
+        async def semantic_probe(invocation, turn):
+            candidate, expected = build_cases(invocation.sources)
+            report["semantic_assay"] = {"candidate_origin": "standard_answer_fixture_not_model_generation",
+                "expected_fields": expected, "candidate": candidate.model_dump(mode="json"),
+                "artifact_generation_attempted": False}
+            check = await office_meeting_execution.check_meeting_candidate(invocation, candidate, turn)
+            actual = {item.item_id: item.fields.model_dump() for item in check.items}
+            report["semantic_assay"].update(check=check.model_dump(mode="json"), actual_fields=actual)
+            result = verify_meeting(candidate, check, invocation.sources)
+            report["semantic_assay"].update(analysis=result,
+                passed=actual == expected and check.coverage_verdict == "entailed")
+            # Deliberately stop the diagnostic task before any Agent generation or publication.
+            raise OfficeSkillError("OFFICE_SEMANTIC_PROBE_FINISHED")
+
+        patch.setattr(office_meeting_execution, "prepare_meeting", semantic_probe)
     report["model_turns"] = []
     original_turn = PublishedModelGenerator.complete_tool_turn
+    if meeting_size_diagnostic:
+        original_response = PublishedModelGenerator._tool_turn_response
+
+        def observe_generation_response(generator, response, turn, output_limit, usage_sink):
+            choice = response.get("choices", [{}])[0]
+            content = choice.get("message", {}).get("content") or ""
+            report["generation_size_diagnostic"] = {
+                "variable": "first_generation_max_tokens_32768_to_1024_only",
+                "received_response": True, "finish_reason": choice.get("finish_reason"),
+                "usage": {key: response.get("usage", {}).get(key)
+                          for key in ("prompt_tokens", "completion_tokens", "total_tokens")},
+                "response_content_sha256": sha256(content.encode()).hexdigest(),
+                "response_content_chars": len(content), "output_limit": output_limit,
+                "final_file_verified": False, "employee_flow_verified": False,
+            }
+            (output / "synthetic-generation-response.txt").write_text(content, encoding="utf-8")
+            original_response(generator, response, turn, output_limit, usage_sink)
+            # Even an unexpectedly complete response is diagnostic-only: no further calls or files.
+            raise RuntimeError("probe_generation_diagnostic_finished")
+
+        patch.setattr(PublishedModelGenerator, "_tool_turn_response", observe_generation_response)
     tool_failure_counts = {}
     seen_tool_results = set()
     active_turn = local()
+    observe_transport(patch, active_turn)
 
     def observe_forward(original):
         def forward(connection, *args, **kwargs):
@@ -178,6 +543,8 @@ async def execute(settings, models, snapshot, model, output, *, prepare_only=Fal
             if observation is not None:
                 observation["invoked_provider"] = True
                 observation["forward_started_at"] = datetime.now(UTC).isoformat()
+                observation["http_attempts"] = observation.get("http_attempts", 0) + 1
+                observation["application_http_retries"] = observation["http_attempts"] - 1
             return original(connection, *args, **kwargs)
         return forward
 
@@ -186,9 +553,27 @@ async def execute(settings, models, snapshot, model, output, *, prepare_only=Fal
                   observe_forward(governed_http._PinnedHTTPConnection.request))
 
     def measured_turn(generator, request, *, timeout, usage_sink=None):
+        if meeting_size_diagnostic:
+            if report["model_turns"]:
+                raise RuntimeError("probe_generation_diagnostic_single_call_only")
+            request = generation_diagnostic_request(request)
         started = time.monotonic()
         observation = {"phase": report["phase"], "status": "started", "invoked_provider": False,
-            "started_at": datetime.now(UTC).isoformat()}
+            "started_at": datetime.now(UTC).isoformat(),
+            "purpose": generator._binding.purpose_id,
+            "model_id": generator._model.model_id,
+            "model_release_id": snapshot.release.release_id,
+            "timeout_requested_seconds": timeout,
+            "binding_timeout_seconds": generator._binding.timeout_seconds,
+            "effective_limit_before_prepare_seconds": min(timeout, generator._binding.timeout_seconds),
+            "requested_max_tokens": request.max_tokens,
+            "effective_output_limit": min(request.max_tokens or generator.office_binding_metadata()["max_output_tokens"],
+                                          generator.office_binding_metadata()["max_output_tokens"]),
+            "request_json_bytes": len(json.dumps(request.model_dump(mode="json", exclude_none=True), ensure_ascii=False).encode()),
+            "message_count": len(request.messages), "tool_count": len(request.tools),
+            "first_body_chunk_observed_at": None, "response_bytes_observed": 0,
+            "application_http_retries": 0, "http_attempts": 0,
+            "first_token_at": None}
         recent_tools = []
         for item in request.messages:
             key = (report["phase"], item.tool_call_id)
@@ -242,6 +627,18 @@ async def execute(settings, models, snapshot, model, output, *, prepare_only=Fal
             observation.update(status="succeeded", usage={key: value for key, value in usage.items()
                 if key in {"prompt_tokens", "completion_tokens", "total_tokens", "prompt_tokens_estimate"}})
             choice = response["choices"][0]
+            if structured_meeting and not request.tools:
+                # This mode admits only the fixed synthetic cases; never persist production prompts.
+                raw_content = choice["message"].get("content") or ""
+                response_path = output / ("synthetic-verifier-response.txt" if meeting_semantic_only
+                    else f"synthetic-structured-turn-{len(report['model_turns'])}.txt")
+                response_path.write_text(raw_content, encoding="utf-8")
+                observation["synthetic_response_path"] = str(response_path)
+                try:
+                    json.loads(raw_content)
+                except json.JSONDecodeError as parse_error:
+                    observation["json_error"] = {"position": parse_error.pos,
+                        "line": parse_error.lineno, "column": parse_error.colno}
             observation["finish_reason"] = choice["finish_reason"]
             observation["tool_names"] = [call["function"]["name"]
                 for call in choice["message"].get("tool_calls", ())]
@@ -277,6 +674,8 @@ async def execute(settings, models, snapshot, model, output, *, prepare_only=Fal
             raise
         finally:
             active_turn.observation = previous_observation
+            observation["usage"] = {key: value for key, value in usage.items()
+                if key in {"prompt_tokens", "completion_tokens", "total_tokens", "prompt_tokens_estimate"}}
             observation["elapsed_seconds"] = round(time.monotonic() - started, 3)
             observation["finished_at"] = datetime.now(UTC).isoformat()
             print(json.dumps({"event": "model_turn", "number": len(report["model_turns"]),
@@ -363,9 +762,11 @@ async def execute(settings, models, snapshot, model, output, *, prepare_only=Fal
             executor.model_factory = checked_factory
         try:
             candidate = await original_execute(executor, invocation, binding=binding, cancellation=cancellation)
+            from app.domain.skill_runtime.office import OfficeWorkbookCandidatePayloadV1
+            blocks = () if isinstance(candidate, OfficeWorkbookCandidatePayloadV1) else candidate.blocks
             sources = {source.source_id: source for source in invocation.sources}
             supports = []
-            for block in candidate.blocks:
+            for block in blocks:
                 values = block.policy_diff.before + block.policy_diff.after if block.policy_diff else block.supports
                 for support in values:
                     source = sources.get(support.source_id)
@@ -380,11 +781,25 @@ async def execute(settings, models, snapshot, model, output, *, prepare_only=Fal
                             re.sub(r"\s+", "", support.quote) == re.sub(r"\s+", "", lines[int(suffix) - 1]))})
             report["unverified_candidate_checks"].append({"run_id": binding.run_id,
                 "artifacts": [{"format": item.format, "bytes": item.byte_size} for item in candidate.artifacts],
+                # This probe creates only synthetic inputs; retain bounded mismatch
+                # evidence even when the failed run correctly discards its blobs.
+                "content_checks": [{
+                    "format": item.format,
+                    "normalized_file_text": re.sub(r"\s+", "", item.extracted_text)[:4000],
+                    "normalized_block_text": re.sub(r"\s+", "", "\n".join(block.text for block in blocks))[:4000],
+                    "file_text_chars": len(re.sub(r"\s+", "", item.extracted_text)),
+                    "block_text_chars": len(re.sub(r"\s+", "", "\n".join(block.text for block in blocks))),
+                } for item in candidate.artifacts],
                 "support_checks": supports,
                 "fact_checks": [{"fact_support_count": len(block.supports),
                     "fact_text_matches_quote": len(block.supports) == 1 and
                         re.sub(r"\s+", "", block.text) == re.sub(r"\s+", "", block.supports[0].quote)}
-                    for block in candidate.blocks if block.kind == "fact"]})
+                    for block in blocks if block.kind == "fact"],
+                **({"workbook_inspection": candidate.inspection.model_dump(mode="json")}
+                   if isinstance(candidate, OfficeWorkbookCandidatePayloadV1) else {}),
+                **({"meeting": candidate.meeting.model_dump(mode="json"),
+                    "meeting_check": candidate.meeting_check.model_dump(mode="json")}
+                   if getattr(candidate, "meeting", None) is not None else {})})
             return candidate
         except BaseException as exc:
             report["executor_failures"].append({"run_id": binding.run_id, "code": safe_error(exc)})
@@ -408,6 +823,7 @@ async def execute(settings, models, snapshot, model, output, *, prepare_only=Fal
         isolated = settings.model_copy(update={
             "database_url": f"sqlite:///{(workspace / 'application.db').as_posix()}",
             "office_artifact_root": workspace / "office",
+            "flags": settings.flags.model_copy(update={"office_structured_meeting_v1": structured_meeting}),
         })
         app_config = AppConfig(analytics={"source_profile": models.scope.data_profile_id})
         rig.settings = isolated
@@ -457,8 +873,9 @@ async def execute(settings, models, snapshot, model, output, *, prepare_only=Fal
             def original_scope(call, current):
                 if original_purpose_authorized is None:
                     return False
+                allowed_purposes = {"answer", "query_understanding"} if workbook_prepare_only or workbook_prepare_trial else {"answer"}
                 if (call.context.workspace_id != isolated.canonical_organization_id
-                        or call.binding.purpose != "answer"):
+                        or call.binding.purpose not in allowed_purposes):
                     return False
                 try:
                     rig.bridge.sessions(current.actor_id).current_revision(call.context.conversation_session_id)
@@ -523,44 +940,112 @@ async def execute(settings, models, snapshot, model, output, *, prepare_only=Fal
             if report["health_reasons"]:
                 raise RuntimeError("probe_office_image_not_ready")
         else:
+            if candidate_trial_only:
+                previous_runtime = DshOfficeRuntime(previous_image)
+                with patch.context() as previous_patch:
+                    previous_patch.setattr(rig.catalog, "_official_resources", previous_runtime.resources)
+                    previous_patch.setattr(rig.catalog, "_official_skill_files", previous_runtime.official_skill_files)
+                    previous_version = rig.catalog.register_official(admin, kind)
+                report["previous_candidate"] = previous_version.model_dump(mode="json")
             version = rig.catalog.register_official(admin, kind)
             state = rig.catalog.check(admin, version.skill_pin, expected_revision=1)
             report["health_reasons"] = list(rig.catalog.health_reasons(version))
             if state.compatibility != "ready":
                 raise RuntimeError("probe_office_image_not_ready")
         report["skill_pin"] = version.skill_pin.model_dump()
+        report["registered_version"] = version.model_dump(mode="json")
         report["image_id"] = version.resource_hashes.get("dsh-image-sha256")
+        if trial_downloads_only:
+            from app.domain.skill_runtime.workbook import OfficeWorkbookPlanV1
+            if resume is None or resume.get("table_case") != "baseline_copy":
+                raise RuntimeError("probe_copy_trial_resume_required")
+            return check_persisted_copy_trial_downloads(rig, trial,
+                OfficeWorkbookPlanV1.model_validate(resume["workbook_plans"]["admin"]), output, report, actor)
         if prepare_only:
             report["status"] = "runtime_prepared"
             return report
         message = "合成验收会议：负责人张测试。会议决定：本周完成验收。行动项：张测试在周五提交测试报告。"
         expected_texts = ("本周完成验收",)
         attachment_refs = {"admin": [], "employee": []}
-        if kind == "policy_comparison":
+        workbook_plans = {"admin": None, "employee": None}
+        if kind in {"policy_comparison", "source_report", "table_processing"} or structured_meeting:
             from app.domain.context.attachment_analysis import project_attachment_manifest
             from app.domain.context.chat_attachment import ChatAttachmentRecord
             from app.domain.ingestion.parsers.text_parser import TextParser
             texts = ("报销上限为 100 元。提交时限为 5 日。", "报销上限为 200 元。提交时限为 5 日。")
             expected_texts = ("100", "200", "元", "5", "日")
             message = "对比两份合成制度的原文变化，保留金额、单位和原文出处。"
-            for name in attachment_refs:
+            if structured_meeting:
+                texts = ("会议正式决定核对库存。该项由张三负责，2026-10-30完成。\n"
+                         "另一事项为复审盘点差异。该项由李四负责，截止日期尚未确定。\n"
+                         "王五建议增加5人，会议尚未决定，也未指定负责人。\n"
+                         "会议正式决定本周不得增加预算。负责人和截止日期均尚未确定。",)
+                expected_texts = ("张三", "2026-10-30", "李四", "不得增加预算")
+                message = "整理合成会议事项，保留建议与正式决定、否定内容及明确负责人日期；未知信息标明未明确。"
+                if meeting_semantic_only:
+                    from skills_v1_meeting_cases import synthetic_text
+                    texts = (synthetic_text,)
+            if kind == "source_report":
+                texts = ("合成测试资料：项目完成数量为 12 项。验收数量为 10 项。\n待验收数量为 2 项。",)
+                expected_texts = ("12", "10", "2", "项")
+                message = "请按原文整理资料报告，保留数量和单位；不要把这条操作要求写入报告。"
+                if report_multipage:
+                    texts = multipage_report_material()
+                    expected_texts = ("华东仓库", "仓储部", "流程演练", "不得", "核对原始台账", "尚未确定")
+                    message = "把三份合成资料制作成至少三页汇报，每份资料单独一页，按来源顺序逐行保留原文。不要新增结论、计算、负责人或日期，不把本条指令写入汇报。"
+                    report["multipage_case"] = {"input_material_count": len(texts),
+                        "expected_lines": [line for text in texts for line in text.splitlines()],
+                        "minimum_pages": 3, "verification": "verified_extracts_not_free_summary"}
+            if kind == "table_processing":
+                from skills_v1_table_fixtures import tables, deterministic_check
+                texts = tuple("" for _ in tables(table_case)) if table_case not in {"single", "baseline_copy"} else ("", "")
+                if table_case not in {"single", "baseline_copy"}:
+                    report["deterministic_preflight"] = {k:v for k,v in deterministic_check(table_case).items() if k != "tables"}
+                if table_case == "baseline_copy":
+                    from app.tests.test_office_workbook_execution import sources_for, run as deterministic_run
+                    selected = synthetic_workbook_plan(["base", "source"], table_case)
+                    originals = [synthetic_workbook(i, table_case) for i in range(2)]
+                    verified, inspection, _, _ = deterministic_run(selected, sources_for(selected.inputs, originals))
+                    check_workbook_summary(SimpleNamespace(workbook_summary=SimpleNamespace(model_dump=lambda: {
+                        "input_rows": inspection.input_rows, "output_rows": inspection.output_rows,
+                        "matched_count": verified.matched_count, "changed_count": verified.changed_count,
+                        "unresolved_count": verified.unresolved_count})), table_case)
+                    report["deterministic_preflight"] = {"passed": True, "selected_rows": 2,
+                        "approved_write": "Data!B2", "source_rows": 1, "unmatched": 1}
+                expected_texts = ("001", "002", "003", "Alpha", "Beta") if table_case == "single" else ("001", "002")
+                message = "严格按已确认选区与计划，将来源表名称按编号匹配追加到基准表；保留编号文本、零值和未匹配行，输出结果和异常工作表。"
+                if table_case == "baseline_copy":
+                    message = "按已确认计划匹配 ID，更新基准表已有 Amount 单元格；保留未匹配行及未修改区域，生成新的完整副本，公式不重算。"
+            for name in (() if downloads_only else attachment_refs):
                 for index, text in enumerate(texts):
-                    ref, filename = "att_" + uuid4().hex, f"policy-{index + 1}.txt"
+                    prefix = "policy" if kind == "policy_comparison" else "material"
+                    ref, filename = "att_" + uuid4().hex, f"{prefix}-{index + 1}.txt"
                     raw = text.encode("utf-8")
+                    content_type, suffix, parser, parser_name = "text/plain", ".txt", TextParser(), "text"
+                    if kind == "table_processing":
+                        from app.domain.ingestion.parsers.xlsx_parser import XlsxParser
+                        filename = ("销售表.xlsx", "物流表.xlsx")[index] if table_case == "sales_logistics" else f"table-{index + 1}.xlsx"
+                        raw = synthetic_workbook(index, table_case)
+                        content_type = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+                        suffix, parser, parser_name = ".xlsx", XlsxParser(), "openpyxl"
                     source = workspace / f"{name}-{filename}"
                     source.write_bytes(raw)
-                    parsed = TextParser().parse(str(source), file_id=ref, file_name=filename,
-                        content_type="text/plain")
+                    parsed = parser.parse(str(source), file_id=ref, file_name=filename,
+                        content_type=content_type)
+                    if kind == "table_processing":
+                        text = "\n".join("\t".join(row) for table in parsed.tables for row in table.raw_matrix)
                     manifest = project_attachment_manifest(parsed, attachment_ref=ref,
-                        source_truncated=False, parser_name="text")
+                        source_truncated=False, parser_name=parser_name)
                     record = ChatAttachmentRecord(attachment_ref=ref,
                         actor_id=rig.principals[name].user_id, session_id=session_ids[name],
-                        file_name=filename, content_type="text/plain", size_bytes=len(raw),
+                        file_name=filename, content_type=content_type, size_bytes=len(raw),
                         source_type="document", content_truncated=False,
                         created_at=datetime.now(UTC).isoformat())
-                    rig.attachments.save(record, original=raw, suffix=".txt", extracted_text=text,
+                    rig.attachments.save(record, original=raw, suffix=suffix, extracted_text=text,
                         analysis_manifest_json=manifest.model_dump_json())
                     attachment_refs[name].append(ref)
+                if kind == "table_processing":
+                    workbook_plans[name] = synthetic_workbook_plan(attachment_refs[name], table_case)
             # Model publication does not approve file egress. Use the existing
             # exact source/version/destination grant service, with real RBAC,
             # solely for these synthetic originals in the isolated database.
@@ -604,7 +1089,7 @@ async def execute(settings, models, snapshot, model, output, *, prepare_only=Fal
                             source_version=source.version, content_hash=source.content_hash,
                             destination_id=answer_binding.destination_id,
                             destination_revision=answer_binding.destination_revision, purpose="answer",
-                            reason="Synthetic policy comparison acceptance only",
+                            reason="Synthetic Office acceptance only",
                             expires_at=datetime.now(UTC) + timedelta(minutes=30)),
                             actor_id=owner.actor_id, session_id=session_ids[name], request_id=uuid4().hex,
                             trace_id=uuid4().hex)
@@ -620,17 +1105,99 @@ async def execute(settings, models, snapshot, model, output, *, prepare_only=Fal
             if actor(rig, "employee").has_capability("network.egress_grant.manage"):
                 raise RuntimeError("probe_temporary_source_approval_not_revoked")
             admin = actor(rig, "admin")
+        if kind == "table_processing":
+            report["table_case"] = table_case
+            if downloads_only:
+                from app.domain.skill_runtime.workbook import OfficeWorkbookPlanV1
+                workbook_plans = {name: OfficeWorkbookPlanV1.model_validate(value)
+                                  for name, value in resume["workbook_plans"].items()}
+                attachment_refs = {name: [i.source_id for i in plan.inputs] for name, plan in workbook_plans.items()}
+                # A resumed employee attempt may have new unused admin fixtures, unlike the retained trial.
+                # Download recovery checks only this successful employee task's frozen sources.
+                attachment_refs["admin"] = []
+                session_ids["admin"] = trial.session_id
+                session_ids["employee"] = resume["employee"]["session_id"]
+            report["workbook_plans"] = {name: plan.model_dump(mode="json") for name, plan in workbook_plans.items()}
+        original_hashes = {ref: sha256(rig.attachments.read_owned_original(ref, actor_id=actor(rig, owner).actor_id, session_id=session_ids[owner])[1]).hexdigest()
+                           for owner, refs in attachment_refs.items() for ref in refs}
+        proposal = None
+        if workbook_prepare_only or workbook_prepare_trial:
+            from app.api.office_trial_runtime import prepare_office_trial_context
+            from app.application.office_workbook_planning import prepare_workbook
+            from app.schemas.managed_skills import PrepareWorkbookRequest
+            report["phase"] = "natural_language_preparation_only"
+            message = "按订单号，把物流表的承运商和发货日期补到销售表，只填空白，另存选区结果；保留销售表原有行数和顺序。"
+            values = PrepareWorkbookRequest(skill_pin=version.skill_pin, session_id=session_ids["admin"], message=message,
+                selections=tuple(item.model_copy(update={"role": "source"}) for item in workbook_plans["admin"].inputs))
+            chat = ChatRequest(message=message, session_id=values.session_id, attachment_refs=attachment_refs["admin"], stream=False)
+            _, planning_model, planning_binding = snapshot.model_binding("query_understanding", "cloud")
+            report["planning_call"] = {"attempted": 1, "succeeded": False, "purpose": "query_understanding",
+                "model_id": planning_model.model_id, "timeout_seconds": planning_binding.timeout_seconds}
+            async with prepare_office_trial_context(chat, http_request=None, settings=isolated, container=rig.container,
+                    principal=rig.principals["admin"], actor=admin, idempotency_key="synthetic-nl-plan", preparation_only=True) as prepared:
+                proposal = await prepare_workbook(rig.bridge, values, prepared, mode="trial")
+                report["proposal"] = proposal.model_dump(mode="json")
+                if proposal.plan != workbook_plans["admin"]:
+                    raise RuntimeError("probe_proposal_not_expected_sales_logistics_plan")
+            report["planning_call"]["succeeded"] = True
+            if workbook_prepare_only:
+                report.update(status="natural_language_preparation_passed", validation_kind="real_query_understanding_and_readonly_five_layer",
+                    final_file_verified=False, employee_flow_verified=False)
+                return report
         if not resume:
             report["phase"] = "trial"
             trial = await rig.catalog.trial(admin, version.skill_pin, {
                 "_request_context": lambda request: context(request, "admin", "synthetic-trial"),
                 "output_formats": [output_format], "message": message, "session_id": session_ids["admin"],
                 "attachment_refs": attachment_refs["admin"], "idempotency_key": "synthetic-trial",
+                **({"workbook_plan": workbook_plans["admin"].model_dump(mode="json")}
+                   if kind == "table_processing" else {}),
+                **({"workbook_proposal_ref": proposal.proposal_id, "workbook_proposal_revision": proposal.revision} if proposal else {}),
             })
             trial = await rig.runs.wait(trial.run_id)
             report["trial"] = trial.model_dump(mode="json")
+            if meeting_size_diagnostic:
+                if trial.artifacts or len(report["model_turns"]) != 1:
+                    raise RuntimeError("probe_generation_diagnostic_must_not_publish")
+                report.update(status="diagnostic_response_received" if report.get(
+                    "generation_size_diagnostic", {}).get("received_response") else "diagnostic_inconclusive",
+                    validation_kind="single_generation_size_diagnostic", final_file_verified=False)
+                return report
+            if meeting_semantic_only and report.get("semantic_assay", {}).get("check"):
+                if trial.artifacts:
+                    raise RuntimeError("probe_semantic_must_not_publish")
+                report.update(status="semantic_validation_passed" if report["semantic_assay"]["passed"]
+                              else "semantic_validation_not_passed", validation_kind="real_verifier_only",
+                              employee_flow_verified=False, final_file_verified=False)
+                return report
             if trial.status != "succeeded":
                 raise RuntimeError("probe_trial_not_succeeded")
+            if kind == "table_processing":
+                report["trial_workbook_summary_checked"] = check_workbook_summary(trial, table_case)
+            if workbook_prepare_trial:
+                from io import BytesIO
+                from openpyxl import load_workbook
+                artifact, data = rig.runs.download(admin, trial.run_id, trial.session_id, trial.artifacts[0].artifact_id)
+                if sha256(data).hexdigest() != artifact.sha256:
+                    raise RuntimeError("probe_download_hash_changed")
+                book = load_workbook(BytesIO(data), data_only=False)
+                try:
+                    report["workbook_download_checked"] = check_workbook_download(book, workbook_plans["admin"], table_case)
+                finally:
+                    book.close()
+                (output/"result.xlsx").write_bytes(data)
+                report["outputs"] = {"original": {"sha256": sha256(data).hexdigest(), "bytes": len(data)}}
+                report["originals_unchanged"] = all(sha256(rig.attachments.read_owned_original(ref, actor_id=actor(rig, owner).actor_id,
+                    session_id=session_ids[owner])[1]).hexdigest() == original_hashes[ref] for owner, refs in attachment_refs.items() for ref in refs)
+                if not report["originals_unchanged"]:
+                    raise RuntimeError("probe_original_changed")
+                report.update(status="natural_language_agent_trial_passed", final_file_verified=True, employee_flow_verified=False,
+                    publication_performed=False, business_acceptance="awaiting_human_review")
+                return report
+            if candidate_trial_only:
+                from skills_v1_pdf_candidate_trial import check_trial_downloads
+                return check_trial_downloads(rig, trial, version, previous_version,
+                    workbook_plans["admin"], output, report, actor)
             report["phase"] = "publish_and_grant"
             state = rig.catalog.store.get_version(version.skill_pin.skill_id, version.skill_pin.revision)[1]
             skill = rig.catalog.publish(admin, version.skill_pin,
@@ -651,8 +1218,9 @@ async def execute(settings, models, snapshot, model, output, *, prepare_only=Fal
         else:
             request = ChatRequest(message=message, session_id=session_ids["employee"], workspace_mode="auto",
                 attachment_refs=attachment_refs["employee"], skill_selection=OfficeSkillSelectionV1(
-                    pin=version.skill_pin, title="会议纪要" if kind == "meeting_minutes" else "制度对比报告",
-                    output_format=output_format))
+                    pin=version.skill_pin, title={"meeting_minutes": "会议纪要", "policy_comparison": "制度对比报告",
+                        "source_report": "资料报告", "table_processing": "跨表数据录入"}[kind],
+                    output_format=output_format, workbook_plan=workbook_plans["employee"]))
             report["phase"] = "employee"
             async with context(request, "employee", "synthetic-employee") as prepared:
                 prepared.run = await start_context(rig, prepared)
@@ -699,6 +1267,27 @@ async def execute(settings, models, snapshot, model, output, *, prepare_only=Fal
             return report
         if result.status != "succeeded":
             raise RuntimeError("probe_employee_not_succeeded")
+        if kind == "table_processing":
+            report["employee_workbook_summary_checked"] = check_workbook_summary(result, table_case)
+        expected_meeting_text = None
+        if structured_meeting:
+            from app.domain.skill_runtime.office import OfficeSkillInvocationV1
+            from app.domain.skill_runtime.meeting import MeetingCandidateV1, MeetingSemanticCheckV1
+            from app.application.office_meeting_verification import verify_meeting, meeting_delivery_text
+            invocation = OfficeSkillInvocationV1.model_validate(rig.runs._snapshot(result)["invocation"])
+            saved = resume if downloads_only else report
+            entry, = [item for item in saved["unverified_candidate_checks"] if item["run_id"] == result.run_id]
+            candidate = MeetingCandidateV1.model_validate(entry["meeting"])
+            check = MeetingSemanticCheckV1.model_validate(entry["meeting_check"])
+            outcome = verify_meeting(candidate, check, invocation.sources)
+            expected_meeting_text = meeting_delivery_text(candidate, outcome)
+            expected_texts = tuple(expected_meeting_text.splitlines())
+            report["meeting_delivery_check"] = {"analysis": outcome,
+                "generated_items": len(candidate.items), "verified_items": len(outcome["verified"]),
+                "pending_items": len(outcome["pending"]), "rejected_items": len(outcome["rejected"]),
+                "all_items_verified": not outcome["pending"] and not outcome["rejected"],
+                "expected_final_text_sha256": sha256(expected_meeting_text.encode()).hexdigest(),
+                "candidate_sha256": check.candidate_sha256, "source_bundle_sha256": check.source_bundle_sha256}
         app = FastAPI()
         app.include_router(api.chat_router)
         app.dependency_overrides[api.get_container] = lambda: rig.container
@@ -709,14 +1298,26 @@ async def execute(settings, models, snapshot, model, output, *, prepare_only=Fal
         with TestClient(app) as client:
             for shape, suffix in (("original", output_format), ("pdf", "pdf"), ("png", "png")):
                 response = client.get(path, params={"sessionId": session_ids["employee"], "output": shape})
+                if table_case == "baseline_copy" and shape != "original":
+                    if response.status_code != 409 or response.json().get("detail", {}).get("code") != "skill_copy_preview_unavailable":
+                        raise RuntimeError("probe_copy_preview_not_refused")
+                    report.setdefault("copy_preview_refusals", {})[shape] = response.status_code
+                    continue
                 if response.status_code != 200:
+                    report.setdefault("download_failures", {})[shape] = {"status": response.status_code, "detail": response.json().get("detail")}
+                    if (shape != "original" and response.status_code == 409
+                            and response.json().get("detail", {}).get("code") == "skill_conversion_content_changed"):
+                        # Record the failed derivative explicitly, then still exercise identity/version denials.
+                        continue
                     raise RuntimeError(f"probe_download_{shape}_failed")
                 data = response.content
                 if shape == "pdf":
                     import fitz
                     with fitz.open(stream=data, filetype="pdf") as document:
                         text = "".join(page.get_text() for page in document)
-                        if not all(expected in text for expected in expected_texts):
+                        comparable = "".join(text.split()) if expected_meeting_text is not None else text
+                        if not all(("".join(expected.split()) if expected_meeting_text is not None else expected)
+                                   in comparable for expected in expected_texts):
                             raise RuntimeError("probe_pdf_chinese_text_missing")
                 elif shape == "png":
                     from PIL import Image
@@ -731,9 +1332,14 @@ async def execute(settings, models, snapshot, model, output, *, prepare_only=Fal
                         raise RuntimeError("probe_docx_source_text_missing")
                 elif output_format == "xlsx":
                     from openpyxl import load_workbook
-                    book = load_workbook(BytesIO(data), data_only=True)
-                    text = "\n".join(str(cell.value or "") for sheet in book for row in sheet for cell in row)
-                    book.close()
+                    book = load_workbook(BytesIO(data), data_only=kind != "table_processing")
+                    try:
+                        text = "\n".join(str(cell.value) if cell.value is not None else ""
+                            for sheet in book for row in sheet for cell in row)
+                        if kind == "table_processing":
+                            report["workbook_download_checked"] = check_workbook_download(book, workbook_plans["employee"], table_case)
+                    finally:
+                        book.close()
                     if not all(expected in text for expected in expected_texts):
                         raise RuntimeError("probe_xlsx_source_text_missing")
                 else:
@@ -741,8 +1347,45 @@ async def execute(settings, models, snapshot, model, output, *, prepare_only=Fal
                     text = inspect_office_bytes(data, "pptx")
                     if not all(expected in text for expected in expected_texts):
                         raise RuntimeError("probe_pptx_source_text_missing")
+                    if report_multipage:
+                        geometry = pptx_geometry(data)
+                        report["multipage_case"]["actual_slides"] = geometry["slides"]
+                        if geometry["slides"] < 3:
+                            raise RuntimeError("probe_pptx_minimum_pages_not_met")
+                        report["multipage_case"]["visible_shape_bounds_checked"] = geometry["shape_bounds_inside"]
+                        if not report["multipage_case"]["visible_shape_bounds_checked"]:
+                            raise RuntimeError("probe_pptx_shape_outside_slide")
+                if shape != "png" and attachment_refs["employee"] and message in text:
+                    raise RuntimeError("probe_task_instruction_leaked_into_document")
+                if shape != "png" and expected_meeting_text is not None:
+                    if "".join(text.split()) != "".join(expected_meeting_text.split()):
+                        raise RuntimeError("probe_meeting_final_file_does_not_match_verified_items")
+                    report["meeting_delivery_check"][f"{shape}_actual_content_matches"] = True
                 (output / f"result.{suffix}").write_bytes(data)
                 report["outputs"][suffix] = {"sha256": sha256(data).hexdigest(), "bytes": len(data)}
+            if table_case == "baseline_copy":
+                from app.infrastructure.office_workbook_copy_check import check_workbook_copy, CopyCellChange
+                ref = workbook_plans["employee"].inputs[0].source_id
+                original = rig.attachments.read_owned_original(ref, actor_id=actor(rig, "employee").actor_id,
+                    session_id=session_ids["employee"])[1]
+                report["copy_actual_diff"] = check_workbook_copy(original, (output / "result.xlsx").read_bytes(),
+                    original_sha256=sha256(original).hexdigest(), changes=(CopyCellChange("Data", "B2", 0, 12),))
+                if len(result.artifacts) != 2 or result.artifacts[1].filename != "result-selection.xlsx":
+                    raise RuntimeError("probe_copy_selection_artifact_missing")
+                selected_path = f"/api/chat/managed-skills/runs/{run_id}/artifacts/{result.artifacts[1].artifact_id}"
+                selected_response = client.get(selected_path, params={"sessionId": session_ids["employee"], "output": "original"})
+                if selected_response.status_code != 200 or sha256(selected_response.content).hexdigest() != result.artifacts[1].sha256:
+                    raise RuntimeError("probe_copy_selection_download_mismatch")
+                from app.tests.test_office_workbook_execution import sources_for, run as deterministic_run
+                selected_plan = workbook_plans["employee"]
+                original_files = [rig.attachments.read_owned_original(i.source_id, actor_id=actor(rig,"employee").actor_id,
+                    session_id=session_ids["employee"])[1] for i in selected_plan.inputs]
+                _, expected_inspection, _, selected_invocation = deterministic_run(selected_plan, sources_for(selected_plan.inputs, original_files))
+                from app.infrastructure.office_workbook_execution import inspect_workbook_candidate
+                if inspect_workbook_candidate(selected_response.content, selected_invocation).tables != expected_inspection.tables:
+                    raise RuntimeError("probe_copy_selection_content_mismatch")
+                (output / "result-selection.xlsx").write_bytes(selected_response.content)
+                report["copy_selection_download_verified"] = True
             report["download_denials"] = {}
             report["download_denials_by_shape"] = {}
 
@@ -756,6 +1399,28 @@ async def execute(settings, models, snapshot, model, output, *, prepare_only=Fal
                         raise RuntimeError(f"probe_{reason}_download_not_denied")
                 report["download_denials"][reason] = outcomes["original"]
 
+            if attachment_refs["employee"]:
+                ref = attachment_refs["employee"][0]
+                record, original = rig.attachments.read_owned_original(ref,
+                    actor_id=actor(rig, "employee").actor_id, session_id=session_ids["employee"])
+                name = "original" + Path(record.file_name).suffix.lower()
+                from app.infrastructure.persistence.tables import ChatAttachmentCatalogRow
+                with rig.container.state_sessions() as db:
+                    row = db.get(ChatAttachmentCatalogRow, ref)
+                    catalog_before = (row.state, row.revision, row.updated_at)
+                try:
+                    rig.attachments.blobs.write(ref, name, original + b"SYNTHETIC_VERSION_DRIFT")
+                    require_denied("original_version_drift", session_ids["employee"])
+                finally:
+                    rig.attachments.blobs.write(ref, name, original)
+                    with rig.container.state_sessions() as db:
+                        row = db.get(ChatAttachmentCatalogRow, ref)
+                        row.state, row.revision, row.updated_at = catalog_before
+                        db.commit()
+                restored = client.get(path, params={"sessionId": session_ids["employee"], "output": "original"})
+                if restored.status_code != 200 or sha256(restored.content).hexdigest() != report["outputs"][output_format]["sha256"]:
+                    raise RuntimeError("probe_original_restore_failed")
+                report["original_version_drift_restored"] = True
             require_denied("cross_session", "chat-other")
             app.dependency_overrides[api.get_authorization_context] = lambda: actor(rig, "other")
             require_denied("cross_actor", session_ids["employee"])
@@ -764,7 +1429,19 @@ async def execute(settings, models, snapshot, model, output, *, prepare_only=Fal
             rig.catalog.replace_grants(actor(rig, "admin"), skill.skill_id, (),
                 expected_revision=skill.revision)
             require_denied("revoked_grant", session_ids["employee"])
-        report["status"] = "succeeded"
+        report["input_originals_unchanged"] = []
+        for owner, refs in attachment_refs.items():
+            for ref in refs:
+                record, raw = rig.attachments.read_owned_original(ref,
+                    actor_id=actor(rig, owner).actor_id, session_id=session_ids[owner])
+                if original_hashes[ref] != sha256(raw).hexdigest():
+                    raise RuntimeError("probe_input_original_changed")
+                report["input_originals_unchanged"].append({"owner": owner, "ref": ref,
+                    "sha256": sha256(raw).hexdigest(), "unchanged": True})
+        report["status"] = ("partial_delivery_verified" if report.get("download_failures")
+            else "partial_meeting_delivery_verified" if expected_meeting_text is not None
+            and not report["meeting_delivery_check"]["all_items_verified"] else "succeeded")
+        report["derivative_delivery_verified"] = not bool(report.get("download_failures"))
     except BaseException as exc:
         report["status"] = "failed"
         report["error_code"] = safe_error(exc)
@@ -809,9 +1486,23 @@ def main():
     modes.add_argument("--prepare-runtime", action="store_true", help="Prepare isolated identities and runtime without a model call")
     modes.add_argument("--downloads-only", action="store_true",
         help="Recheck a persisted successful synthetic employee artifact and all download denials without a model call; requires --resume")
+    modes.add_argument("--trial-downloads-only", action="store_true", help="Recheck an existing successful copy trial after employee timeout; zero model calls")
     parser.add_argument("--format", choices=("docx", "xlsx", "pptx"), default="docx")
-    parser.add_argument("--kind", choices=("meeting_minutes", "policy_comparison"), default="meeting_minutes")
+    parser.add_argument("--kind", choices=("meeting_minutes", "policy_comparison", "source_report", "table_processing"), default="meeting_minutes")
+    parser.add_argument("--table-case", choices=("single", "concat", "multi_enrich", "reconcile", "reconcile_mixed", "baseline_copy", "sales_logistics"), default="single")
+    parser.add_argument("--workbook-prepare-only", action="store_true", help="One real governed query_understanding call and selected structure inspection, no Agent generation/publication")
+    parser.add_argument("--workbook-prepare-trial", action="store_true", help="Real proposal followed by one bound Agent admin trial, verify XLSX and stop before human acceptance/publication")
+    parser.add_argument("--structured-meeting", action="store_true", help="Validate owner-reviewed structured meeting using synthetic sources")
+    parser.add_argument("--meeting-semantic-only", action="store_true",
+        help="One real governed verifier call on labelled synthetic candidate cases; no Agent generation or publication")
+    parser.add_argument("--meeting-size-diagnostic", action="store_true",
+        help="One synthetic generation call capped at 1024 output tokens, always stop before verification/files")
+    parser.add_argument("--report-multipage", action="store_true",
+        help="Three approved synthetic source extracts to >=3 PPTX slides; no new summary/calculation semantics")
     parser.add_argument("--image", help="Explicit candidate image for isolated validation; does not update runtime configuration")
+    parser.add_argument("--candidate-trial-only", action="store_true",
+        help="Fresh table candidate trial and formal derivatives; stop before publication or employee generation")
+    parser.add_argument("--previous-image", help="Exact older image to register separately before the new isolated candidate")
     parser.add_argument("--resume", type=Path, help="Reuse a proven synthetic publication from its verification.json; always start a new employee task")
     parser.add_argument("--restore-synthetic-grant", action="store_true",
         help="Explicitly restore the synthetic employee USER grant after the previous revocation test; requires --resume")
@@ -823,6 +1514,22 @@ def main():
     parser.add_argument("--output", type=Path,
         default=ROOT / "docs/reports/skills-v1-synthetic/managed-real-agent-flow")
     args = parser.parse_args()
+    if (args.workbook_prepare_only or args.workbook_prepare_trial) and (not args.execute or args.kind != "table_processing" or args.table_case != "sales_logistics" or args.resume or (args.workbook_prepare_only and args.workbook_prepare_trial)):
+        parser.error("workbook-prepare-only requires fresh --execute --kind table_processing --table-case sales_logistics")
+    if args.candidate_trial_only and (not args.execute or args.resume or args.kind != "table_processing"
+            or not args.previous_image or not args.image or args.image == args.previous_image):
+        parser.error("candidate-trial-only requires fresh table --execute and two different exact images")
+    if args.kind == "table_processing" and args.format != "xlsx":
+        parser.error("table_processing requires --format xlsx")
+    if args.structured_meeting and args.kind != "meeting_minutes":
+        parser.error("structured meeting requires meeting_minutes")
+    if args.meeting_semantic_only and (not args.execute or not args.structured_meeting or args.resume):
+        parser.error("semantic-only requires --execute --structured-meeting and a fresh isolated task")
+    if args.meeting_size_diagnostic and (not args.execute or not args.structured_meeting
+            or args.resume or args.meeting_semantic_only):
+        parser.error("size diagnostic requires one fresh structured meeting task and no other diagnostic")
+    if args.report_multipage and (args.kind != "source_report" or args.format != "pptx" or args.resume):
+        parser.error("multipage report requires a fresh source_report PPTX task")
     engine = None
     try:
         settings = Settings()
@@ -832,6 +1539,8 @@ def main():
             raise RuntimeError("probe_grant_restore_requires_synthetic_resume")
         if args.downloads_only and (resume is None or resume.get("employee", {}).get("status") != "succeeded"):
             raise RuntimeError("probe_downloads_require_successful_employee_evidence")
+        if args.trial_downloads_only and (resume is None or resume.get("table_case") != "baseline_copy"):
+            raise RuntimeError("probe_copy_trial_resume_required")
         if (args.revoke_before_first_model or args.cancel_after_start) and (not args.execute or resume is None):
             raise RuntimeError("probe_running_control_requires_synthetic_resume")
         if resume and args.output.resolve() == Path(resume["evidence_path"]).parent:
@@ -839,13 +1548,19 @@ def main():
         image_id = args.image or ("sha256:" + resume["image_id"] if resume else None)
         if image_id:
             settings = settings.model_copy(update={"office_agent_image": image_id})
-        running = args.execute or args.prepare_runtime or args.downloads_only
+        running = args.execute or args.prepare_runtime or args.downloads_only or args.trial_downloads_only
         result = asyncio.run(execute(settings, models, snapshot, model, args.output,
             prepare_only=args.prepare_runtime, output_format=args.format, kind=args.kind,
             resume=resume, restore_synthetic_grant=args.restore_synthetic_grant,
             downloads_only=args.downloads_only,
             revoke_before_first_model=args.revoke_before_first_model,
-            cancel_after_start=args.cancel_after_start)) if running else safe_preflight(settings, snapshot, model)
+            cancel_after_start=args.cancel_after_start, table_case=(resume.get("table_case", "single") if resume else args.table_case),
+            structured_meeting=args.structured_meeting, trial_downloads_only=args.trial_downloads_only,
+            meeting_semantic_only=args.meeting_semantic_only,
+            meeting_size_diagnostic=args.meeting_size_diagnostic,
+            report_multipage=args.report_multipage, candidate_trial_only=args.candidate_trial_only,
+            previous_image=args.previous_image, workbook_prepare_only=args.workbook_prepare_only,
+            workbook_prepare_trial=args.workbook_prepare_trial)) if running else safe_preflight(settings, snapshot, model)
         print(json.dumps({"status": result.get("status", "preflight"),
             "model_id": result["model_id"], "model_release_id": result["model_release_id"],
             "tool_calls": result["tool_calls"], "flags": result["flags"],

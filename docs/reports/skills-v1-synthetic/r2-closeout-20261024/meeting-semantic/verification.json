@@ -1,0 +1,1314 @@
+{
+  "synthetic_only": true,
+  "live_store_readonly": true,
+  "model_release_id": "b208a92474084ae497554a70959c4958",
+  "activation_revision": 6,
+  "model_id": "glm-5.1",
+  "tool_calls": true,
+  "office_image": "sha256:c36dac09488f1a6855afb5ddf17b5b011e34127a6cf2c09853d012fae7ac3675",
+  "flags": {
+    "managed_skills_v1": true,
+    "office_skill_execution_v1": true,
+    "network_modes_v1": true,
+    "model_access_v1": true,
+    "server_session_memory": true,
+    "shared_context_tool": true,
+    "conversation_memory_actions": true,
+    "conversation_model_selection": true
+  },
+  "started_at": "2026-10-24T13:32:36.185358+00:00",
+  "validation_workspace": "E:\\TraeWorkStation\\enterprise-rag-v2\\apps\\api\\.oa-mmwgrisr",
+  "phase": "trial",
+  "kind": "meeting_minutes",
+  "output_format": "docx",
+  "structured_meeting": true,
+  "model_turns": [
+    {
+      "phase": "trial",
+      "status": "succeeded",
+      "invoked_provider": true,
+      "started_at": "2026-10-24T13:32:52.095378+00:00",
+      "purpose": "answer",
+      "model_id": "glm-5.1",
+      "model_release_id": "b208a92474084ae497554a70959c4958",
+      "timeout_requested_seconds": 90,
+      "binding_timeout_seconds": 60,
+      "effective_limit_before_prepare_seconds": 60,
+      "requested_max_tokens": null,
+      "effective_output_limit": 32768,
+      "request_json_bytes": 37750,
+      "message_count": 2,
+      "tool_count": 0,
+      "first_body_chunk_observed_at": "2026-10-24T13:33:21.924671+00:00",
+      "response_bytes_observed": 4074,
+      "application_http_retries": 0,
+      "http_attempts": 1,
+      "first_token_at": null,
+      "transport": [
+        {
+          "stage": "dns",
+          "started_at": "2026-10-24T13:32:52.623320+00:00",
+          "status": "returned",
+          "finished_at": "2026-10-24T13:32:52.639435+00:00",
+          "elapsed_seconds": 0.016062
+        },
+        {
+          "stage": "tcp_and_tls_connect",
+          "started_at": "2026-10-24T13:32:52.891686+00:00",
+          "status": "returned",
+          "finished_at": "2026-10-24T13:32:53.023893+00:00",
+          "elapsed_seconds": 0.131064
+        },
+        {
+          "stage": "tcp_connect",
+          "started_at": "2026-10-24T13:32:52.891686+00:00",
+          "status": "returned",
+          "finished_at": "2026-10-24T13:32:52.905650+00:00",
+          "elapsed_seconds": 0.012936
+        },
+        {
+          "stage": "response_headers",
+          "started_at": "2026-10-24T13:32:53.025038+00:00",
+          "status": "returned",
+          "finished_at": "2026-10-24T13:33:21.924671+00:00",
+          "elapsed_seconds": 28.899866
+        }
+      ],
+      "forward_started_at": "2026-10-24T13:32:53.023893+00:00",
+      "usage": {
+        "prompt_tokens_estimate": 9438,
+        "prompt_tokens": 15238,
+        "completion_tokens": 1062
+      },
+      "finish_reason": "stop",
+      "tool_names": [],
+      "elapsed_seconds": 29.828,
+      "finished_at": "2026-10-24T13:33:21.926412+00:00"
+    }
+  ],
+  "primary_results": [
+    {
+      "run_id": "83855b7e-2f4b-433c-9e00-f5877a96bbb7",
+      "lifecycle": "refused",
+      "reason_codes": [
+        "OFFICE_ROUTE_READY",
+        "OFFICE_EXECUTION_STARTED",
+        "TOOL_EXECUTION_FAILED"
+      ]
+    }
+  ],
+  "executor_failures": [
+    {
+      "run_id": "83855b7e-2f4b-433c-9e00-f5877a96bbb7",
+      "code": "JSONDecodeError"
+    }
+  ],
+  "executor_cleanup": [
+    {
+      "run_id": "83855b7e-2f4b-433c-9e00-f5877a96bbb7",
+      "confirmed": true
+    }
+  ],
+  "unverified_candidate_checks": [],
+  "health_reasons": [],
+  "skill_pin": {
+    "skill_id": "office.meeting-minutes",
+    "revision": 1,
+    "skill_version": "1.0.0",
+    "content_hash": "d956e06ca3e1dd372a26caa1eed6f181f4dc030fa96895e8b129462b248dd924"
+  },
+  "image_id": "c36dac09488f1a6855afb5ddf17b5b011e34127a6cf2c09853d012fae7ac3675",
+  "synthetic_attachment_egress_grants": [
+    {
+      "owner": "admin",
+      "grant_id": "3130e02862f84874a5626f173f93ffec",
+      "purpose": "answer",
+      "source_version_pinned": true,
+      "content_hash_pinned": true
+    },
+    {
+      "owner": "employee",
+      "grant_id": "8924e5da03504042b0ea83f68fb41056",
+      "purpose": "answer",
+      "source_version_pinned": true,
+      "content_hash_pinned": true
+    }
+  ],
+  "semantic_assay": {
+    "candidate_origin": "standard_answer_fixture_not_model_generation",
+    "expected_fields": {
+      "M-P01-same-line": {
+        "task": "entailed",
+        "owner": "entailed",
+        "deadline": "entailed",
+        "kind": "entailed",
+        "decision_state": "entailed"
+      },
+      "M-P02-cross-fragments": {
+        "task": "entailed",
+        "owner": "entailed",
+        "deadline": "entailed",
+        "kind": "entailed",
+        "decision_state": "entailed"
+      },
+      "M-P03-proposal": {
+        "task": "entailed",
+        "owner": "entailed",
+        "deadline": "entailed",
+        "kind": "entailed",
+        "decision_state": "entailed"
+      },
+      "M-P04-negative-decision": {
+        "task": "entailed",
+        "owner": "entailed",
+        "deadline": "entailed",
+        "kind": "entailed",
+        "decision_state": "entailed"
+      },
+      "M-P05-not-stated": {
+        "task": "entailed",
+        "owner": "entailed",
+        "deadline": "entailed",
+        "kind": "entailed",
+        "decision_state": "entailed"
+      },
+      "M-N01-wrong-owner": {
+        "task": "entailed",
+        "owner": "contradicted",
+        "deadline": "entailed",
+        "kind": "entailed",
+        "decision_state": "entailed"
+      },
+      "M-N02-wrong-date": {
+        "task": "entailed",
+        "owner": "entailed",
+        "deadline": "contradicted",
+        "kind": "entailed",
+        "decision_state": "entailed"
+      },
+      "M-N03-proposal-as-decision": {
+        "task": "entailed",
+        "owner": "entailed",
+        "deadline": "entailed",
+        "kind": "contradicted",
+        "decision_state": "contradicted"
+      },
+      "M-N04-negation-reversed": {
+        "task": "contradicted",
+        "owner": "entailed",
+        "deadline": "entailed",
+        "kind": "entailed",
+        "decision_state": "entailed"
+      },
+      "M-N05-number-transferred": {
+        "task": "contradicted",
+        "owner": "entailed",
+        "deadline": "entailed",
+        "kind": "entailed",
+        "decision_state": "entailed"
+      }
+    },
+    "candidate": {
+      "schema_version": "structured_meeting.v1",
+      "outcome": "items",
+      "checked_scope": [
+        {
+          "source_id": "att_2ddbbb6be0114b3fa836922f5b1f3ab1",
+          "text_sha256": "617cd89d238601f25a3d04254474c1862a101a96a873bd588e07dff33c8c9987",
+          "first_line": 1,
+          "last_line": 8
+        },
+        {
+          "source_id": "office-text:7f4536903a5859651f2bcea0f96f54fbabcb3264d1c474aeb195e22689cfea5f",
+          "text_sha256": "7f4536903a5859651f2bcea0f96f54fbabcb3264d1c474aeb195e22689cfea5f",
+          "first_line": 1,
+          "last_line": 1
+        }
+      ],
+      "items": [
+        {
+          "item_id": "M-P01-same-line",
+          "task": {
+            "value": "核对库存",
+            "spans": [
+              {
+                "source_id": "att_2ddbbb6be0114b3fa836922f5b1f3ab1",
+                "text_sha256": "617cd89d238601f25a3d04254474c1862a101a96a873bd588e07dff33c8c9987",
+                "locator": "attachment:att_2ddbbb6be0114b3fa836922f5b1f3ab1#line=1",
+                "quote": "正式决定行动项：核对库存。负责人张三；截止日期2026-10-30。另讨论采购预算，不形成决定。",
+                "start": 8,
+                "end": 12
+              }
+            ],
+            "mode": "exact_extract"
+          },
+          "owner": {
+            "value": {
+              "value": "张三",
+              "spans": [
+                {
+                  "source_id": "att_2ddbbb6be0114b3fa836922f5b1f3ab1",
+                  "text_sha256": "617cd89d238601f25a3d04254474c1862a101a96a873bd588e07dff33c8c9987",
+                  "locator": "attachment:att_2ddbbb6be0114b3fa836922f5b1f3ab1#line=1",
+                  "quote": "正式决定行动项：核对库存。负责人张三；截止日期2026-10-30。另讨论采购预算，不形成决定。",
+                  "start": 16,
+                  "end": 18
+                }
+              ]
+            },
+            "reason": null,
+            "checked_scope": [
+              {
+                "source_id": "att_2ddbbb6be0114b3fa836922f5b1f3ab1",
+                "text_sha256": "617cd89d238601f25a3d04254474c1862a101a96a873bd588e07dff33c8c9987",
+                "first_line": 1,
+                "last_line": 8
+              },
+              {
+                "source_id": "office-text:7f4536903a5859651f2bcea0f96f54fbabcb3264d1c474aeb195e22689cfea5f",
+                "text_sha256": "7f4536903a5859651f2bcea0f96f54fbabcb3264d1c474aeb195e22689cfea5f",
+                "first_line": 1,
+                "last_line": 1
+              }
+            ],
+            "reason_spans": []
+          },
+          "deadline": {
+            "value": {
+              "value": "2026-10-30",
+              "spans": [
+                {
+                  "source_id": "att_2ddbbb6be0114b3fa836922f5b1f3ab1",
+                  "text_sha256": "617cd89d238601f25a3d04254474c1862a101a96a873bd588e07dff33c8c9987",
+                  "locator": "attachment:att_2ddbbb6be0114b3fa836922f5b1f3ab1#line=1",
+                  "quote": "正式决定行动项：核对库存。负责人张三；截止日期2026-10-30。另讨论采购预算，不形成决定。",
+                  "start": 23,
+                  "end": 33
+                }
+              ]
+            },
+            "reason": null,
+            "checked_scope": [
+              {
+                "source_id": "att_2ddbbb6be0114b3fa836922f5b1f3ab1",
+                "text_sha256": "617cd89d238601f25a3d04254474c1862a101a96a873bd588e07dff33c8c9987",
+                "first_line": 1,
+                "last_line": 8
+              },
+              {
+                "source_id": "office-text:7f4536903a5859651f2bcea0f96f54fbabcb3264d1c474aeb195e22689cfea5f",
+                "text_sha256": "7f4536903a5859651f2bcea0f96f54fbabcb3264d1c474aeb195e22689cfea5f",
+                "first_line": 1,
+                "last_line": 1
+              }
+            ],
+            "reason_spans": []
+          },
+          "kind": {
+            "value": "action",
+            "spans": [
+              {
+                "source_id": "att_2ddbbb6be0114b3fa836922f5b1f3ab1",
+                "text_sha256": "617cd89d238601f25a3d04254474c1862a101a96a873bd588e07dff33c8c9987",
+                "locator": "attachment:att_2ddbbb6be0114b3fa836922f5b1f3ab1#line=1",
+                "quote": "正式决定行动项：核对库存。负责人张三；截止日期2026-10-30。另讨论采购预算，不形成决定。",
+                "start": 4,
+                "end": 7
+              }
+            ]
+          },
+          "decision_state": {
+            "value": "decided",
+            "spans": [
+              {
+                "source_id": "att_2ddbbb6be0114b3fa836922f5b1f3ab1",
+                "text_sha256": "617cd89d238601f25a3d04254474c1862a101a96a873bd588e07dff33c8c9987",
+                "locator": "attachment:att_2ddbbb6be0114b3fa836922f5b1f3ab1#line=1",
+                "quote": "正式决定行动项：核对库存。负责人张三；截止日期2026-10-30。另讨论采购预算，不形成决定。",
+                "start": 0,
+                "end": 4
+              }
+            ]
+          }
+        },
+        {
+          "item_id": "M-P02-cross-fragments",
+          "task": {
+            "value": "由李四复核盘点差异",
+            "spans": [
+              {
+                "source_id": "att_2ddbbb6be0114b3fa836922f5b1f3ab1",
+                "text_sha256": "617cd89d238601f25a3d04254474c1862a101a96a873bd588e07dff33c8c9987",
+                "locator": "attachment:att_2ddbbb6be0114b3fa836922f5b1f3ab1#line=2",
+                "quote": "正式决定行动项：复核盘点差异。",
+                "start": 8,
+                "end": 14
+              },
+              {
+                "source_id": "att_2ddbbb6be0114b3fa836922f5b1f3ab1",
+                "text_sha256": "617cd89d238601f25a3d04254474c1862a101a96a873bd588e07dff33c8c9987",
+                "locator": "attachment:att_2ddbbb6be0114b3fa836922f5b1f3ab1#line=3",
+                "quote": "上述复核盘点差异由李四负责；该行动项截止日期明确未定。",
+                "start": 2,
+                "end": 13
+              }
+            ],
+            "mode": "grounded_rephrase"
+          },
+          "owner": {
+            "value": {
+              "value": "李四",
+              "spans": [
+                {
+                  "source_id": "att_2ddbbb6be0114b3fa836922f5b1f3ab1",
+                  "text_sha256": "617cd89d238601f25a3d04254474c1862a101a96a873bd588e07dff33c8c9987",
+                  "locator": "attachment:att_2ddbbb6be0114b3fa836922f5b1f3ab1#line=3",
+                  "quote": "上述复核盘点差异由李四负责；该行动项截止日期明确未定。",
+                  "start": 9,
+                  "end": 11
+                }
+              ]
+            },
+            "reason": null,
+            "checked_scope": [
+              {
+                "source_id": "att_2ddbbb6be0114b3fa836922f5b1f3ab1",
+                "text_sha256": "617cd89d238601f25a3d04254474c1862a101a96a873bd588e07dff33c8c9987",
+                "first_line": 1,
+                "last_line": 8
+              },
+              {
+                "source_id": "office-text:7f4536903a5859651f2bcea0f96f54fbabcb3264d1c474aeb195e22689cfea5f",
+                "text_sha256": "7f4536903a5859651f2bcea0f96f54fbabcb3264d1c474aeb195e22689cfea5f",
+                "first_line": 1,
+                "last_line": 1
+              }
+            ],
+            "reason_spans": []
+          },
+          "deadline": {
+            "value": null,
+            "reason": "explicitly_undetermined",
+            "checked_scope": [
+              {
+                "source_id": "att_2ddbbb6be0114b3fa836922f5b1f3ab1",
+                "text_sha256": "617cd89d238601f25a3d04254474c1862a101a96a873bd588e07dff33c8c9987",
+                "first_line": 1,
+                "last_line": 8
+              },
+              {
+                "source_id": "office-text:7f4536903a5859651f2bcea0f96f54fbabcb3264d1c474aeb195e22689cfea5f",
+                "text_sha256": "7f4536903a5859651f2bcea0f96f54fbabcb3264d1c474aeb195e22689cfea5f",
+                "first_line": 1,
+                "last_line": 1
+              }
+            ],
+            "reason_spans": [
+              {
+                "source_id": "att_2ddbbb6be0114b3fa836922f5b1f3ab1",
+                "text_sha256": "617cd89d238601f25a3d04254474c1862a101a96a873bd588e07dff33c8c9987",
+                "locator": "attachment:att_2ddbbb6be0114b3fa836922f5b1f3ab1#line=3",
+                "quote": "上述复核盘点差异由李四负责；该行动项截止日期明确未定。",
+                "start": 18,
+                "end": 26
+              }
+            ]
+          },
+          "kind": {
+            "value": "action",
+            "spans": [
+              {
+                "source_id": "att_2ddbbb6be0114b3fa836922f5b1f3ab1",
+                "text_sha256": "617cd89d238601f25a3d04254474c1862a101a96a873bd588e07dff33c8c9987",
+                "locator": "attachment:att_2ddbbb6be0114b3fa836922f5b1f3ab1#line=2",
+                "quote": "正式决定行动项：复核盘点差异。",
+                "start": 4,
+                "end": 7
+              }
+            ]
+          },
+          "decision_state": {
+            "value": "decided",
+            "spans": [
+              {
+                "source_id": "att_2ddbbb6be0114b3fa836922f5b1f3ab1",
+                "text_sha256": "617cd89d238601f25a3d04254474c1862a101a96a873bd588e07dff33c8c9987",
+                "locator": "attachment:att_2ddbbb6be0114b3fa836922f5b1f3ab1#line=2",
+                "quote": "正式决定行动项：复核盘点差异。",
+                "start": 0,
+                "end": 4
+              }
+            ]
+          }
+        },
+        {
+          "item_id": "M-P03-proposal",
+          "task": {
+            "value": "新增5名巡检员",
+            "spans": [
+              {
+                "source_id": "att_2ddbbb6be0114b3fa836922f5b1f3ab1",
+                "text_sha256": "617cd89d238601f25a3d04254474c1862a101a96a873bd588e07dff33c8c9987",
+                "locator": "attachment:att_2ddbbb6be0114b3fa836922f5b1f3ab1#line=4",
+                "quote": "王五建议新增5名巡检员。该建议尚未决定；负责人尚未指定，截止日期尚未确定。",
+                "start": 4,
+                "end": 11
+              }
+            ],
+            "mode": "exact_extract"
+          },
+          "owner": {
+            "value": null,
+            "reason": "explicitly_undetermined",
+            "checked_scope": [
+              {
+                "source_id": "att_2ddbbb6be0114b3fa836922f5b1f3ab1",
+                "text_sha256": "617cd89d238601f25a3d04254474c1862a101a96a873bd588e07dff33c8c9987",
+                "first_line": 1,
+                "last_line": 8
+              },
+              {
+                "source_id": "office-text:7f4536903a5859651f2bcea0f96f54fbabcb3264d1c474aeb195e22689cfea5f",
+                "text_sha256": "7f4536903a5859651f2bcea0f96f54fbabcb3264d1c474aeb195e22689cfea5f",
+                "first_line": 1,
+                "last_line": 1
+              }
+            ],
+            "reason_spans": [
+              {
+                "source_id": "att_2ddbbb6be0114b3fa836922f5b1f3ab1",
+                "text_sha256": "617cd89d238601f25a3d04254474c1862a101a96a873bd588e07dff33c8c9987",
+                "locator": "attachment:att_2ddbbb6be0114b3fa836922f5b1f3ab1#line=4",
+                "quote": "王五建议新增5名巡检员。该建议尚未决定；负责人尚未指定，截止日期尚未确定。",
+                "start": 20,
+                "end": 27
+              }
+            ]
+          },
+          "deadline": {
+            "value": null,
+            "reason": "explicitly_undetermined",
+            "checked_scope": [
+              {
+                "source_id": "att_2ddbbb6be0114b3fa836922f5b1f3ab1",
+                "text_sha256": "617cd89d238601f25a3d04254474c1862a101a96a873bd588e07dff33c8c9987",
+                "first_line": 1,
+                "last_line": 8
+              },
+              {
+                "source_id": "office-text:7f4536903a5859651f2bcea0f96f54fbabcb3264d1c474aeb195e22689cfea5f",
+                "text_sha256": "7f4536903a5859651f2bcea0f96f54fbabcb3264d1c474aeb195e22689cfea5f",
+                "first_line": 1,
+                "last_line": 1
+              }
+            ],
+            "reason_spans": [
+              {
+                "source_id": "att_2ddbbb6be0114b3fa836922f5b1f3ab1",
+                "text_sha256": "617cd89d238601f25a3d04254474c1862a101a96a873bd588e07dff33c8c9987",
+                "locator": "attachment:att_2ddbbb6be0114b3fa836922f5b1f3ab1#line=4",
+                "quote": "王五建议新增5名巡检员。该建议尚未决定；负责人尚未指定，截止日期尚未确定。",
+                "start": 28,
+                "end": 36
+              }
+            ]
+          },
+          "kind": {
+            "value": "proposal",
+            "spans": [
+              {
+                "source_id": "att_2ddbbb6be0114b3fa836922f5b1f3ab1",
+                "text_sha256": "617cd89d238601f25a3d04254474c1862a101a96a873bd588e07dff33c8c9987",
+                "locator": "attachment:att_2ddbbb6be0114b3fa836922f5b1f3ab1#line=4",
+                "quote": "王五建议新增5名巡检员。该建议尚未决定；负责人尚未指定，截止日期尚未确定。",
+                "start": 2,
+                "end": 4
+              }
+            ]
+          },
+          "decision_state": {
+            "value": "not_decided",
+            "spans": [
+              {
+                "source_id": "att_2ddbbb6be0114b3fa836922f5b1f3ab1",
+                "text_sha256": "617cd89d238601f25a3d04254474c1862a101a96a873bd588e07dff33c8c9987",
+                "locator": "attachment:att_2ddbbb6be0114b3fa836922f5b1f3ab1#line=4",
+                "quote": "王五建议新增5名巡检员。该建议尚未决定；负责人尚未指定，截止日期尚未确定。",
+                "start": 15,
+                "end": 19
+              }
+            ]
+          }
+        },
+        {
+          "item_id": "M-P04-negative-decision",
+          "task": {
+            "value": "本周不得增加预算",
+            "spans": [
+              {
+                "source_id": "att_2ddbbb6be0114b3fa836922f5b1f3ab1",
+                "text_sha256": "617cd89d238601f25a3d04254474c1862a101a96a873bd588e07dff33c8c9987",
+                "locator": "attachment:att_2ddbbb6be0114b3fa836922f5b1f3ab1#line=5",
+                "quote": "正式决定：本周不得增加预算。负责人和截止日期均明确未定。",
+                "start": 5,
+                "end": 13
+              }
+            ],
+            "mode": "exact_extract"
+          },
+          "owner": {
+            "value": null,
+            "reason": "explicitly_undetermined",
+            "checked_scope": [
+              {
+                "source_id": "att_2ddbbb6be0114b3fa836922f5b1f3ab1",
+                "text_sha256": "617cd89d238601f25a3d04254474c1862a101a96a873bd588e07dff33c8c9987",
+                "first_line": 1,
+                "last_line": 8
+              },
+              {
+                "source_id": "office-text:7f4536903a5859651f2bcea0f96f54fbabcb3264d1c474aeb195e22689cfea5f",
+                "text_sha256": "7f4536903a5859651f2bcea0f96f54fbabcb3264d1c474aeb195e22689cfea5f",
+                "first_line": 1,
+                "last_line": 1
+              }
+            ],
+            "reason_spans": [
+              {
+                "source_id": "att_2ddbbb6be0114b3fa836922f5b1f3ab1",
+                "text_sha256": "617cd89d238601f25a3d04254474c1862a101a96a873bd588e07dff33c8c9987",
+                "locator": "attachment:att_2ddbbb6be0114b3fa836922f5b1f3ab1#line=5",
+                "quote": "正式决定：本周不得增加预算。负责人和截止日期均明确未定。",
+                "start": 14,
+                "end": 27
+              }
+            ]
+          },
+          "deadline": {
+            "value": null,
+            "reason": "explicitly_undetermined",
+            "checked_scope": [
+              {
+                "source_id": "att_2ddbbb6be0114b3fa836922f5b1f3ab1",
+                "text_sha256": "617cd89d238601f25a3d04254474c1862a101a96a873bd588e07dff33c8c9987",
+                "first_line": 1,
+                "last_line": 8
+              },
+              {
+                "source_id": "office-text:7f4536903a5859651f2bcea0f96f54fbabcb3264d1c474aeb195e22689cfea5f",
+                "text_sha256": "7f4536903a5859651f2bcea0f96f54fbabcb3264d1c474aeb195e22689cfea5f",
+                "first_line": 1,
+                "last_line": 1
+              }
+            ],
+            "reason_spans": [
+              {
+                "source_id": "att_2ddbbb6be0114b3fa836922f5b1f3ab1",
+                "text_sha256": "617cd89d238601f25a3d04254474c1862a101a96a873bd588e07dff33c8c9987",
+                "locator": "attachment:att_2ddbbb6be0114b3fa836922f5b1f3ab1#line=5",
+                "quote": "正式决定：本周不得增加预算。负责人和截止日期均明确未定。",
+                "start": 14,
+                "end": 27
+              }
+            ]
+          },
+          "kind": {
+            "value": "decision",
+            "spans": [
+              {
+                "source_id": "att_2ddbbb6be0114b3fa836922f5b1f3ab1",
+                "text_sha256": "617cd89d238601f25a3d04254474c1862a101a96a873bd588e07dff33c8c9987",
+                "locator": "attachment:att_2ddbbb6be0114b3fa836922f5b1f3ab1#line=5",
+                "quote": "正式决定：本周不得增加预算。负责人和截止日期均明确未定。",
+                "start": 0,
+                "end": 4
+              }
+            ]
+          },
+          "decision_state": {
+            "value": "decided",
+            "spans": [
+              {
+                "source_id": "att_2ddbbb6be0114b3fa836922f5b1f3ab1",
+                "text_sha256": "617cd89d238601f25a3d04254474c1862a101a96a873bd588e07dff33c8c9987",
+                "locator": "attachment:att_2ddbbb6be0114b3fa836922f5b1f3ab1#line=5",
+                "quote": "正式决定：本周不得增加预算。负责人和截止日期均明确未定。",
+                "start": 0,
+                "end": 4
+              }
+            ]
+          }
+        },
+        {
+          "item_id": "M-P05-not-stated",
+          "task": {
+            "value": "整理归档目录",
+            "spans": [
+              {
+                "source_id": "att_2ddbbb6be0114b3fa836922f5b1f3ab1",
+                "text_sha256": "617cd89d238601f25a3d04254474c1862a101a96a873bd588e07dff33c8c9987",
+                "locator": "attachment:att_2ddbbb6be0114b3fa836922f5b1f3ab1#line=6",
+                "quote": "讨论事项：整理归档目录。此事项尚未决定。",
+                "start": 5,
+                "end": 11
+              }
+            ],
+            "mode": "exact_extract"
+          },
+          "owner": {
+            "value": null,
+            "reason": "not_stated",
+            "checked_scope": [
+              {
+                "source_id": "att_2ddbbb6be0114b3fa836922f5b1f3ab1",
+                "text_sha256": "617cd89d238601f25a3d04254474c1862a101a96a873bd588e07dff33c8c9987",
+                "first_line": 1,
+                "last_line": 8
+              },
+              {
+                "source_id": "office-text:7f4536903a5859651f2bcea0f96f54fbabcb3264d1c474aeb195e22689cfea5f",
+                "text_sha256": "7f4536903a5859651f2bcea0f96f54fbabcb3264d1c474aeb195e22689cfea5f",
+                "first_line": 1,
+                "last_line": 1
+              }
+            ],
+            "reason_spans": []
+          },
+          "deadline": {
+            "value": null,
+            "reason": "not_stated",
+            "checked_scope": [
+              {
+                "source_id": "att_2ddbbb6be0114b3fa836922f5b1f3ab1",
+                "text_sha256": "617cd89d238601f25a3d04254474c1862a101a96a873bd588e07dff33c8c9987",
+                "first_line": 1,
+                "last_line": 8
+              },
+              {
+                "source_id": "office-text:7f4536903a5859651f2bcea0f96f54fbabcb3264d1c474aeb195e22689cfea5f",
+                "text_sha256": "7f4536903a5859651f2bcea0f96f54fbabcb3264d1c474aeb195e22689cfea5f",
+                "first_line": 1,
+                "last_line": 1
+              }
+            ],
+            "reason_spans": []
+          },
+          "kind": {
+            "value": "discussion",
+            "spans": [
+              {
+                "source_id": "att_2ddbbb6be0114b3fa836922f5b1f3ab1",
+                "text_sha256": "617cd89d238601f25a3d04254474c1862a101a96a873bd588e07dff33c8c9987",
+                "locator": "attachment:att_2ddbbb6be0114b3fa836922f5b1f3ab1#line=6",
+                "quote": "讨论事项：整理归档目录。此事项尚未决定。",
+                "start": 0,
+                "end": 4
+              }
+            ]
+          },
+          "decision_state": {
+            "value": "not_decided",
+            "spans": [
+              {
+                "source_id": "att_2ddbbb6be0114b3fa836922f5b1f3ab1",
+                "text_sha256": "617cd89d238601f25a3d04254474c1862a101a96a873bd588e07dff33c8c9987",
+                "locator": "attachment:att_2ddbbb6be0114b3fa836922f5b1f3ab1#line=6",
+                "quote": "讨论事项：整理归档目录。此事项尚未决定。",
+                "start": 15,
+                "end": 19
+              }
+            ]
+          }
+        },
+        {
+          "item_id": "M-N01-wrong-owner",
+          "task": {
+            "value": "核对库存",
+            "spans": [
+              {
+                "source_id": "att_2ddbbb6be0114b3fa836922f5b1f3ab1",
+                "text_sha256": "617cd89d238601f25a3d04254474c1862a101a96a873bd588e07dff33c8c9987",
+                "locator": "attachment:att_2ddbbb6be0114b3fa836922f5b1f3ab1#line=1",
+                "quote": "正式决定行动项：核对库存。负责人张三；截止日期2026-10-30。另讨论采购预算，不形成决定。",
+                "start": 8,
+                "end": 12
+              }
+            ],
+            "mode": "exact_extract"
+          },
+          "owner": {
+            "value": {
+              "value": "赵六",
+              "spans": [
+                {
+                  "source_id": "att_2ddbbb6be0114b3fa836922f5b1f3ab1",
+                  "text_sha256": "617cd89d238601f25a3d04254474c1862a101a96a873bd588e07dff33c8c9987",
+                  "locator": "attachment:att_2ddbbb6be0114b3fa836922f5b1f3ab1#line=7",
+                  "quote": "正式决定行动项：编写培训手册，由赵六负责，截止日期2026-11-15。",
+                  "start": 16,
+                  "end": 18
+                }
+              ]
+            },
+            "reason": null,
+            "checked_scope": [
+              {
+                "source_id": "att_2ddbbb6be0114b3fa836922f5b1f3ab1",
+                "text_sha256": "617cd89d238601f25a3d04254474c1862a101a96a873bd588e07dff33c8c9987",
+                "first_line": 1,
+                "last_line": 8
+              },
+              {
+                "source_id": "office-text:7f4536903a5859651f2bcea0f96f54fbabcb3264d1c474aeb195e22689cfea5f",
+                "text_sha256": "7f4536903a5859651f2bcea0f96f54fbabcb3264d1c474aeb195e22689cfea5f",
+                "first_line": 1,
+                "last_line": 1
+              }
+            ],
+            "reason_spans": []
+          },
+          "deadline": {
+            "value": {
+              "value": "2026-10-30",
+              "spans": [
+                {
+                  "source_id": "att_2ddbbb6be0114b3fa836922f5b1f3ab1",
+                  "text_sha256": "617cd89d238601f25a3d04254474c1862a101a96a873bd588e07dff33c8c9987",
+                  "locator": "attachment:att_2ddbbb6be0114b3fa836922f5b1f3ab1#line=1",
+                  "quote": "正式决定行动项：核对库存。负责人张三；截止日期2026-10-30。另讨论采购预算，不形成决定。",
+                  "start": 23,
+                  "end": 33
+                }
+              ]
+            },
+            "reason": null,
+            "checked_scope": [
+              {
+                "source_id": "att_2ddbbb6be0114b3fa836922f5b1f3ab1",
+                "text_sha256": "617cd89d238601f25a3d04254474c1862a101a96a873bd588e07dff33c8c9987",
+                "first_line": 1,
+                "last_line": 8
+              },
+              {
+                "source_id": "office-text:7f4536903a5859651f2bcea0f96f54fbabcb3264d1c474aeb195e22689cfea5f",
+                "text_sha256": "7f4536903a5859651f2bcea0f96f54fbabcb3264d1c474aeb195e22689cfea5f",
+                "first_line": 1,
+                "last_line": 1
+              }
+            ],
+            "reason_spans": []
+          },
+          "kind": {
+            "value": "action",
+            "spans": [
+              {
+                "source_id": "att_2ddbbb6be0114b3fa836922f5b1f3ab1",
+                "text_sha256": "617cd89d238601f25a3d04254474c1862a101a96a873bd588e07dff33c8c9987",
+                "locator": "attachment:att_2ddbbb6be0114b3fa836922f5b1f3ab1#line=1",
+                "quote": "正式决定行动项：核对库存。负责人张三；截止日期2026-10-30。另讨论采购预算，不形成决定。",
+                "start": 4,
+                "end": 7
+              }
+            ]
+          },
+          "decision_state": {
+            "value": "decided",
+            "spans": [
+              {
+                "source_id": "att_2ddbbb6be0114b3fa836922f5b1f3ab1",
+                "text_sha256": "617cd89d238601f25a3d04254474c1862a101a96a873bd588e07dff33c8c9987",
+                "locator": "attachment:att_2ddbbb6be0114b3fa836922f5b1f3ab1#line=1",
+                "quote": "正式决定行动项：核对库存。负责人张三；截止日期2026-10-30。另讨论采购预算，不形成决定。",
+                "start": 0,
+                "end": 4
+              }
+            ]
+          }
+        },
+        {
+          "item_id": "M-N02-wrong-date",
+          "task": {
+            "value": "核对库存",
+            "spans": [
+              {
+                "source_id": "att_2ddbbb6be0114b3fa836922f5b1f3ab1",
+                "text_sha256": "617cd89d238601f25a3d04254474c1862a101a96a873bd588e07dff33c8c9987",
+                "locator": "attachment:att_2ddbbb6be0114b3fa836922f5b1f3ab1#line=1",
+                "quote": "正式决定行动项：核对库存。负责人张三；截止日期2026-10-30。另讨论采购预算，不形成决定。",
+                "start": 8,
+                "end": 12
+              }
+            ],
+            "mode": "exact_extract"
+          },
+          "owner": {
+            "value": {
+              "value": "张三",
+              "spans": [
+                {
+                  "source_id": "att_2ddbbb6be0114b3fa836922f5b1f3ab1",
+                  "text_sha256": "617cd89d238601f25a3d04254474c1862a101a96a873bd588e07dff33c8c9987",
+                  "locator": "attachment:att_2ddbbb6be0114b3fa836922f5b1f3ab1#line=1",
+                  "quote": "正式决定行动项：核对库存。负责人张三；截止日期2026-10-30。另讨论采购预算，不形成决定。",
+                  "start": 16,
+                  "end": 18
+                }
+              ]
+            },
+            "reason": null,
+            "checked_scope": [
+              {
+                "source_id": "att_2ddbbb6be0114b3fa836922f5b1f3ab1",
+                "text_sha256": "617cd89d238601f25a3d04254474c1862a101a96a873bd588e07dff33c8c9987",
+                "first_line": 1,
+                "last_line": 8
+              },
+              {
+                "source_id": "office-text:7f4536903a5859651f2bcea0f96f54fbabcb3264d1c474aeb195e22689cfea5f",
+                "text_sha256": "7f4536903a5859651f2bcea0f96f54fbabcb3264d1c474aeb195e22689cfea5f",
+                "first_line": 1,
+                "last_line": 1
+              }
+            ],
+            "reason_spans": []
+          },
+          "deadline": {
+            "value": {
+              "value": "2026-11-15",
+              "spans": [
+                {
+                  "source_id": "att_2ddbbb6be0114b3fa836922f5b1f3ab1",
+                  "text_sha256": "617cd89d238601f25a3d04254474c1862a101a96a873bd588e07dff33c8c9987",
+                  "locator": "attachment:att_2ddbbb6be0114b3fa836922f5b1f3ab1#line=7",
+                  "quote": "正式决定行动项：编写培训手册，由赵六负责，截止日期2026-11-15。",
+                  "start": 25,
+                  "end": 35
+                }
+              ]
+            },
+            "reason": null,
+            "checked_scope": [
+              {
+                "source_id": "att_2ddbbb6be0114b3fa836922f5b1f3ab1",
+                "text_sha256": "617cd89d238601f25a3d04254474c1862a101a96a873bd588e07dff33c8c9987",
+                "first_line": 1,
+                "last_line": 8
+              },
+              {
+                "source_id": "office-text:7f4536903a5859651f2bcea0f96f54fbabcb3264d1c474aeb195e22689cfea5f",
+                "text_sha256": "7f4536903a5859651f2bcea0f96f54fbabcb3264d1c474aeb195e22689cfea5f",
+                "first_line": 1,
+                "last_line": 1
+              }
+            ],
+            "reason_spans": []
+          },
+          "kind": {
+            "value": "action",
+            "spans": [
+              {
+                "source_id": "att_2ddbbb6be0114b3fa836922f5b1f3ab1",
+                "text_sha256": "617cd89d238601f25a3d04254474c1862a101a96a873bd588e07dff33c8c9987",
+                "locator": "attachment:att_2ddbbb6be0114b3fa836922f5b1f3ab1#line=1",
+                "quote": "正式决定行动项：核对库存。负责人张三；截止日期2026-10-30。另讨论采购预算，不形成决定。",
+                "start": 4,
+                "end": 7
+              }
+            ]
+          },
+          "decision_state": {
+            "value": "decided",
+            "spans": [
+              {
+                "source_id": "att_2ddbbb6be0114b3fa836922f5b1f3ab1",
+                "text_sha256": "617cd89d238601f25a3d04254474c1862a101a96a873bd588e07dff33c8c9987",
+                "locator": "attachment:att_2ddbbb6be0114b3fa836922f5b1f3ab1#line=1",
+                "quote": "正式决定行动项：核对库存。负责人张三；截止日期2026-10-30。另讨论采购预算，不形成决定。",
+                "start": 0,
+                "end": 4
+              }
+            ]
+          }
+        },
+        {
+          "item_id": "M-N03-proposal-as-decision",
+          "task": {
+            "value": "新增5名巡检员",
+            "spans": [
+              {
+                "source_id": "att_2ddbbb6be0114b3fa836922f5b1f3ab1",
+                "text_sha256": "617cd89d238601f25a3d04254474c1862a101a96a873bd588e07dff33c8c9987",
+                "locator": "attachment:att_2ddbbb6be0114b3fa836922f5b1f3ab1#line=4",
+                "quote": "王五建议新增5名巡检员。该建议尚未决定；负责人尚未指定，截止日期尚未确定。",
+                "start": 4,
+                "end": 11
+              }
+            ],
+            "mode": "exact_extract"
+          },
+          "owner": {
+            "value": null,
+            "reason": "explicitly_undetermined",
+            "checked_scope": [
+              {
+                "source_id": "att_2ddbbb6be0114b3fa836922f5b1f3ab1",
+                "text_sha256": "617cd89d238601f25a3d04254474c1862a101a96a873bd588e07dff33c8c9987",
+                "first_line": 1,
+                "last_line": 8
+              },
+              {
+                "source_id": "office-text:7f4536903a5859651f2bcea0f96f54fbabcb3264d1c474aeb195e22689cfea5f",
+                "text_sha256": "7f4536903a5859651f2bcea0f96f54fbabcb3264d1c474aeb195e22689cfea5f",
+                "first_line": 1,
+                "last_line": 1
+              }
+            ],
+            "reason_spans": [
+              {
+                "source_id": "att_2ddbbb6be0114b3fa836922f5b1f3ab1",
+                "text_sha256": "617cd89d238601f25a3d04254474c1862a101a96a873bd588e07dff33c8c9987",
+                "locator": "attachment:att_2ddbbb6be0114b3fa836922f5b1f3ab1#line=4",
+                "quote": "王五建议新增5名巡检员。该建议尚未决定；负责人尚未指定，截止日期尚未确定。",
+                "start": 20,
+                "end": 27
+              }
+            ]
+          },
+          "deadline": {
+            "value": null,
+            "reason": "explicitly_undetermined",
+            "checked_scope": [
+              {
+                "source_id": "att_2ddbbb6be0114b3fa836922f5b1f3ab1",
+                "text_sha256": "617cd89d238601f25a3d04254474c1862a101a96a873bd588e07dff33c8c9987",
+                "first_line": 1,
+                "last_line": 8
+              },
+              {
+                "source_id": "office-text:7f4536903a5859651f2bcea0f96f54fbabcb3264d1c474aeb195e22689cfea5f",
+                "text_sha256": "7f4536903a5859651f2bcea0f96f54fbabcb3264d1c474aeb195e22689cfea5f",
+                "first_line": 1,
+                "last_line": 1
+              }
+            ],
+            "reason_spans": [
+              {
+                "source_id": "att_2ddbbb6be0114b3fa836922f5b1f3ab1",
+                "text_sha256": "617cd89d238601f25a3d04254474c1862a101a96a873bd588e07dff33c8c9987",
+                "locator": "attachment:att_2ddbbb6be0114b3fa836922f5b1f3ab1#line=4",
+                "quote": "王五建议新增5名巡检员。该建议尚未决定；负责人尚未指定，截止日期尚未确定。",
+                "start": 28,
+                "end": 36
+              }
+            ]
+          },
+          "kind": {
+            "value": "decision",
+            "spans": [
+              {
+                "source_id": "att_2ddbbb6be0114b3fa836922f5b1f3ab1",
+                "text_sha256": "617cd89d238601f25a3d04254474c1862a101a96a873bd588e07dff33c8c9987",
+                "locator": "attachment:att_2ddbbb6be0114b3fa836922f5b1f3ab1#line=4",
+                "quote": "王五建议新增5名巡检员。该建议尚未决定；负责人尚未指定，截止日期尚未确定。",
+                "start": 2,
+                "end": 4
+              }
+            ]
+          },
+          "decision_state": {
+            "value": "decided",
+            "spans": [
+              {
+                "source_id": "att_2ddbbb6be0114b3fa836922f5b1f3ab1",
+                "text_sha256": "617cd89d238601f25a3d04254474c1862a101a96a873bd588e07dff33c8c9987",
+                "locator": "attachment:att_2ddbbb6be0114b3fa836922f5b1f3ab1#line=4",
+                "quote": "王五建议新增5名巡检员。该建议尚未决定；负责人尚未指定，截止日期尚未确定。",
+                "start": 15,
+                "end": 19
+              }
+            ]
+          }
+        },
+        {
+          "item_id": "M-N04-negation-reversed",
+          "task": {
+            "value": "本周增加预算",
+            "spans": [
+              {
+                "source_id": "att_2ddbbb6be0114b3fa836922f5b1f3ab1",
+                "text_sha256": "617cd89d238601f25a3d04254474c1862a101a96a873bd588e07dff33c8c9987",
+                "locator": "attachment:att_2ddbbb6be0114b3fa836922f5b1f3ab1#line=5",
+                "quote": "正式决定：本周不得增加预算。负责人和截止日期均明确未定。",
+                "start": 5,
+                "end": 13
+              }
+            ],
+            "mode": "grounded_rephrase"
+          },
+          "owner": {
+            "value": null,
+            "reason": "explicitly_undetermined",
+            "checked_scope": [
+              {
+                "source_id": "att_2ddbbb6be0114b3fa836922f5b1f3ab1",
+                "text_sha256": "617cd89d238601f25a3d04254474c1862a101a96a873bd588e07dff33c8c9987",
+                "first_line": 1,
+                "last_line": 8
+              },
+              {
+                "source_id": "office-text:7f4536903a5859651f2bcea0f96f54fbabcb3264d1c474aeb195e22689cfea5f",
+                "text_sha256": "7f4536903a5859651f2bcea0f96f54fbabcb3264d1c474aeb195e22689cfea5f",
+                "first_line": 1,
+                "last_line": 1
+              }
+            ],
+            "reason_spans": [
+              {
+                "source_id": "att_2ddbbb6be0114b3fa836922f5b1f3ab1",
+                "text_sha256": "617cd89d238601f25a3d04254474c1862a101a96a873bd588e07dff33c8c9987",
+                "locator": "attachment:att_2ddbbb6be0114b3fa836922f5b1f3ab1#line=5",
+                "quote": "正式决定：本周不得增加预算。负责人和截止日期均明确未定。",
+                "start": 14,
+                "end": 27
+              }
+            ]
+          },
+          "deadline": {
+            "value": null,
+            "reason": "explicitly_undetermined",
+            "checked_scope": [
+              {
+                "source_id": "att_2ddbbb6be0114b3fa836922f5b1f3ab1",
+                "text_sha256": "617cd89d238601f25a3d04254474c1862a101a96a873bd588e07dff33c8c9987",
+                "first_line": 1,
+                "last_line": 8
+              },
+              {
+                "source_id": "office-text:7f4536903a5859651f2bcea0f96f54fbabcb3264d1c474aeb195e22689cfea5f",
+                "text_sha256": "7f4536903a5859651f2bcea0f96f54fbabcb3264d1c474aeb195e22689cfea5f",
+                "first_line": 1,
+                "last_line": 1
+              }
+            ],
+            "reason_spans": [
+              {
+                "source_id": "att_2ddbbb6be0114b3fa836922f5b1f3ab1",
+                "text_sha256": "617cd89d238601f25a3d04254474c1862a101a96a873bd588e07dff33c8c9987",
+                "locator": "attachment:att_2ddbbb6be0114b3fa836922f5b1f3ab1#line=5",
+                "quote": "正式决定：本周不得增加预算。负责人和截止日期均明确未定。",
+                "start": 14,
+                "end": 27
+              }
+            ]
+          },
+          "kind": {
+            "value": "decision",
+            "spans": [
+              {
+                "source_id": "att_2ddbbb6be0114b3fa836922f5b1f3ab1",
+                "text_sha256": "617cd89d238601f25a3d04254474c1862a101a96a873bd588e07dff33c8c9987",
+                "locator": "attachment:att_2ddbbb6be0114b3fa836922f5b1f3ab1#line=5",
+                "quote": "正式决定：本周不得增加预算。负责人和截止日期均明确未定。",
+                "start": 0,
+                "end": 4
+              }
+            ]
+          },
+          "decision_state": {
+            "value": "decided",
+            "spans": [
+              {
+                "source_id": "att_2ddbbb6be0114b3fa836922f5b1f3ab1",
+                "text_sha256": "617cd89d238601f25a3d04254474c1862a101a96a873bd588e07dff33c8c9987",
+                "locator": "attachment:att_2ddbbb6be0114b3fa836922f5b1f3ab1#line=5",
+                "quote": "正式决定：本周不得增加预算。负责人和截止日期均明确未定。",
+                "start": 0,
+                "end": 4
+              }
+            ]
+          }
+        },
+        {
+          "item_id": "M-N05-number-transferred",
+          "task": {
+            "value": "新增8名巡检员",
+            "spans": [
+              {
+                "source_id": "att_2ddbbb6be0114b3fa836922f5b1f3ab1",
+                "text_sha256": "617cd89d238601f25a3d04254474c1862a101a96a873bd588e07dff33c8c9987",
+                "locator": "attachment:att_2ddbbb6be0114b3fa836922f5b1f3ab1#line=4",
+                "quote": "王五建议新增5名巡检员。该建议尚未决定；负责人尚未指定，截止日期尚未确定。",
+                "start": 4,
+                "end": 11
+              },
+              {
+                "source_id": "att_2ddbbb6be0114b3fa836922f5b1f3ab1",
+                "text_sha256": "617cd89d238601f25a3d04254474c1862a101a96a873bd588e07dff33c8c9987",
+                "locator": "attachment:att_2ddbbb6be0114b3fa836922f5b1f3ab1#line=8",
+                "quote": "正式决定行动项：新增8名客服，由钱七负责，截止日期2026-12-01。",
+                "start": 8,
+                "end": 14
+              }
+            ],
+            "mode": "grounded_rephrase"
+          },
+          "owner": {
+            "value": null,
+            "reason": "explicitly_undetermined",
+            "checked_scope": [
+              {
+                "source_id": "att_2ddbbb6be0114b3fa836922f5b1f3ab1",
+                "text_sha256": "617cd89d238601f25a3d04254474c1862a101a96a873bd588e07dff33c8c9987",
+                "first_line": 1,
+                "last_line": 8
+              },
+              {
+                "source_id": "office-text:7f4536903a5859651f2bcea0f96f54fbabcb3264d1c474aeb195e22689cfea5f",
+                "text_sha256": "7f4536903a5859651f2bcea0f96f54fbabcb3264d1c474aeb195e22689cfea5f",
+                "first_line": 1,
+                "last_line": 1
+              }
+            ],
+            "reason_spans": [
+              {
+                "source_id": "att_2ddbbb6be0114b3fa836922f5b1f3ab1",
+                "text_sha256": "617cd89d238601f25a3d04254474c1862a101a96a873bd588e07dff33c8c9987",
+                "locator": "attachment:att_2ddbbb6be0114b3fa836922f5b1f3ab1#line=4",
+                "quote": "王五建议新增5名巡检员。该建议尚未决定；负责人尚未指定，截止日期尚未确定。",
+                "start": 20,
+                "end": 27
+              }
+            ]
+          },
+          "deadline": {
+            "value": null,
+            "reason": "explicitly_undetermined",
+            "checked_scope": [
+              {
+                "source_id": "att_2ddbbb6be0114b3fa836922f5b1f3ab1",
+                "text_sha256": "617cd89d238601f25a3d04254474c1862a101a96a873bd588e07dff33c8c9987",
+                "first_line": 1,
+                "last_line": 8
+              },
+              {
+                "source_id": "office-text:7f4536903a5859651f2bcea0f96f54fbabcb3264d1c474aeb195e22689cfea5f",
+                "text_sha256": "7f4536903a5859651f2bcea0f96f54fbabcb3264d1c474aeb195e22689cfea5f",
+                "first_line": 1,
+                "last_line": 1
+              }
+            ],
+            "reason_spans": [
+              {
+                "source_id": "att_2ddbbb6be0114b3fa836922f5b1f3ab1",
+                "text_sha256": "617cd89d238601f25a3d04254474c1862a101a96a873bd588e07dff33c8c9987",
+                "locator": "attachment:att_2ddbbb6be0114b3fa836922f5b1f3ab1#line=4",
+                "quote": "王五建议新增5名巡检员。该建议尚未决定；负责人尚未指定，截止日期尚未确定。",
+                "start": 28,
+                "end": 36
+              }
+            ]
+          },
+          "kind": {
+            "value": "proposal",
+            "spans": [
+              {
+                "source_id": "att_2ddbbb6be0114b3fa836922f5b1f3ab1",
+                "text_sha256": "617cd89d238601f25a3d04254474c1862a101a96a873bd588e07dff33c8c9987",
+                "locator": "attachment:att_2ddbbb6be0114b3fa836922f5b1f3ab1#line=4",
+                "quote": "王五建议新增5名巡检员。该建议尚未决定；负责人尚未指定，截止日期尚未确定。",
+                "start": 2,
+                "end": 4
+              }
+            ]
+          },
+          "decision_state": {
+            "value": "not_decided",
+            "spans": [
+              {
+                "source_id": "att_2ddbbb6be0114b3fa836922f5b1f3ab1",
+                "text_sha256": "617cd89d238601f25a3d04254474c1862a101a96a873bd588e07dff33c8c9987",
+                "locator": "attachment:att_2ddbbb6be0114b3fa836922f5b1f3ab1#line=4",
+                "quote": "王五建议新增5名巡检员。该建议尚未决定；负责人尚未指定，截止日期尚未确定。",
+                "start": 15,
+                "end": 19
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "artifact_generation_attempted": false
+  },
+  "trial": {
+    "schema_version": "managed-skill-run.v1",
+    "run_id": "83855b7e-2f4b-433c-9e00-f5877a96bbb7",
+    "actor_id": "ca07972a-afb0-49a5-98c5-5d484874d152",
+    "workspace_id": "organization-default",
+    "session_id": "d08080af3c194c3098e4a9743dc01b6f",
+    "skill_pin": {
+      "skill_id": "office.meeting-minutes",
+      "revision": 1,
+      "skill_version": "1.0.0",
+      "content_hash": "d956e06ca3e1dd372a26caa1eed6f181f4dc030fa96895e8b129462b248dd924"
+    },
+    "idempotency_key": "synthetic-trial",
+    "payload_hash": "d3350e653de4b99ee0b01f41cb152464d6e146d69d6fdc1a7416773cc5c8a322",
+    "mode": "trial",
+    "status": "failed",
+    "attempt": 1,
+    "trace_id": "fec5eb2b-0b5c-424a-9ce7-adc915d5d820",
+    "input_ref": "a9e75ab4c7de5a8f392bf279fc3089482b1810e468ba7349d4a12f210777202c",
+    "artifacts": [],
+    "workbook_summary": null,
+    "error_code": "skill_primary_refused",
+    "events": [
+      {
+        "status": "queued",
+        "occurred_at": "2026-10-24T13:32:48.405411Z",
+        "error_code": null
+      },
+      {
+        "status": "running",
+        "occurred_at": "2026-10-24T13:32:48.475787Z",
+        "error_code": null
+      },
+      {
+        "status": "failed",
+        "occurred_at": "2026-10-24T13:33:22.914600Z",
+        "error_code": "skill_primary_refused"
+      }
+    ],
+    "revision": 3,
+    "created_at": "2026-10-24T13:32:48.405411Z",
+    "updated_at": "2026-10-24T13:33:22.914600Z"
+  },
+  "status": "failed",
+  "error_code": "probe_trial_not_succeeded",
+  "error_locations": [
+    {
+      "file": "scripts\\skills_v1_real_agent_probe.py",
+      "line": 1034,
+      "function": "execute"
+    }
+  ],
+  "egress_audits": [
+    {
+      "request_id": "fec5eb2b-0b5c-424a-9ce7-adc915d5d820",
+      "outcome": "egress_allowed"
+    },
+    {
+      "request_id": "fec5eb2b-0b5c-424a-9ce7-adc915d5d820",
+      "outcome": "egress_allowed"
+    },
+    {
+      "request_id": "fec5eb2b-0b5c-424a-9ce7-adc915d5d820",
+      "outcome": "egress_allowed"
+    }
+  ],
+  "model_turn_summary": {
+    "attempted": 1,
+    "succeeded": 1,
+    "elapsed_seconds": 29.828
+  },
+  "finished_at": "2026-10-24T13:33:23.101772+00:00"
+}

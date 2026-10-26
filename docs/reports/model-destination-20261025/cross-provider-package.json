@@ -1,0 +1,33 @@
+{
+  "held_disabled_flags": {
+    "FF_V2_MANAGED_INSTRUCTION_SKILLS_V1": "false",
+    "FF_V2_ATTACHMENT_MODEL_PREAUTH_V1": "false"
+  },
+  "rollback_files": [
+    "apps/api/app/application/model_access_runtime.py",
+    "apps/api/app/application/network_policy_service.py"
+  ],
+  "shared_operations": 0,
+  "baseline_source_sha256": "7ae554d43aca7514c1cfdc94056164baa2603346ed16eabe49033175fd1c4388",
+  "target_directory": "E:\\TraeWorkStation\\enterprise-rag-v2\\artifacts\\r2-release\\cross-provider-20261025\\target",
+  "target_source_sha256": "590fe53664c0c2bd397f3488052794d52978284cbfbd1c5e72348ee5aa79766b",
+  "target_manifest_sha256": "5e33f2e109073400ac04a317c4c359fe7e56de30417ed0a698cbaf45b82cb0e7",
+  "changed_since_shared_load": [
+    "apps/api/app/application/model_access_runtime.py",
+    "apps/api/app/application/network_policy_service.py",
+    "apps/api/app/tests/test_model_access_runtime.py",
+    "apps/api/app/tests/test_network_session_api.py",
+    "apps/web/src/components/dialogue/AnswerModelPicker.vue",
+    "apps/web/src/components/dialogue/DialogueComposer.vue",
+    "apps/web/src/stores/dialogue.network.test.ts",
+    "apps/web/src/stores/dialogue.ts",
+    "apps/web/src/views/DialogueView.vue",
+    "docs/api/network_policy_v1.md",
+    "docs/architecture/system_operating_guide.md",
+    "docs/decisions/2026-09-14-model-access-network-policy-v1.md"
+  ],
+  "ddl_changes": [],
+  "rollback_directory": "E:\\TraeWorkStation\\enterprise-rag-v2\\artifacts\\r2-release\\cross-provider-20261025\\rollback",
+  "rollback_source_sha256": "1eaf7a3172ee3ca289fa04034155b181bf37fac4f47c68de29f428de7c93ddca",
+  "rollback_manifest_sha256": "36a6161dc905fd4d773b9c9d6a40d614158a374049f5963bd01291fb9aff79a3"
+}

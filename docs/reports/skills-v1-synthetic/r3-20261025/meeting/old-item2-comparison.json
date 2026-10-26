@@ -1,0 +1,479 @@
+{
+  "synthetic_only": true,
+  "model_calls": 0,
+  "cases": [
+    {
+      "run_id": "2524a718-d231-4996-976d-804ab76b9664",
+      "wire_sha256": "d3e84eefaecc15ff83760bbbb4ff49298e15dc4c70d188d2fd8dbd669ddd0e25",
+      "input_snapshot_sha256": "f15670b259b149c4feea1028525894ea9428007273a5678b206d51e254675355",
+      "sources": [
+        {
+          "source_id": "att_497c74f364c24ef88e352692060e3480",
+          "source_kind": "owned_attachment",
+          "source_version": "2026-10-24T15:29:00.822150+00:00",
+          "content_sha256": "758f9176e0d5d996a9b61a0696f3345e0a89a6159dcea74ae77b074970866ef2",
+          "text": "会议正式决定核对库存。该项由张三负责，2026-10-30完成。\n另一事项为复审盘点差异。该项由李四负责，截止日期尚未确定。\n王五建议增加5人，会议尚未决定，也未指定负责人。\n会议正式决定本周不得增加预算。负责人和截止日期均尚未确定。",
+          "text_sha256": "758f9176e0d5d996a9b61a0696f3345e0a89a6159dcea74ae77b074970866ef2",
+          "actor_id": "0fd603a0-cc5f-4338-83c0-45efd18150b4",
+          "session_id": "949192163f7d4422b7447fb4f7b363a3",
+          "locator": "attachment:att_497c74f364c24ef88e352692060e3480",
+          "attachment_ref": "att_497c74f364c24ef88e352692060e3480",
+          "verified_analysis_id": null
+        },
+        {
+          "source_id": "office-text:7f4536903a5859651f2bcea0f96f54fbabcb3264d1c474aeb195e22689cfea5f",
+          "source_kind": "owned_text",
+          "source_version": "owned-office-input.v1",
+          "content_sha256": "7f4536903a5859651f2bcea0f96f54fbabcb3264d1c474aeb195e22689cfea5f",
+          "text": "整理合成会议事项，保留建议与正式决定、否定内容及明确负责人日期；未知信息标明未明确。",
+          "text_sha256": "7f4536903a5859651f2bcea0f96f54fbabcb3264d1c474aeb195e22689cfea5f",
+          "actor_id": "0fd603a0-cc5f-4338-83c0-45efd18150b4",
+          "session_id": "949192163f7d4422b7447fb4f7b363a3",
+          "locator": "user-input",
+          "attachment_ref": null,
+          "verified_analysis_id": null
+        }
+      ],
+      "wire_item": {
+        "item_id": "2",
+        "task": {
+          "value": "复审盘点差异",
+          "spans": [
+            {
+              "source_index": 0,
+              "line": 2,
+              "text": "复审盘点差异"
+            }
+          ],
+          "mode": "exact_extract"
+        },
+        "owner": {
+          "value": {
+            "value": "李四",
+            "spans": [
+              {
+                "source_index": 0,
+                "line": 2,
+                "text": "李四"
+              }
+            ]
+          },
+          "reason": null,
+          "checked_scope": "all_sources",
+          "reason_spans": []
+        },
+        "deadline": {
+          "value": null,
+          "reason": "not_stated",
+          "checked_scope": "all_sources",
+          "reason_spans": [
+            {
+              "source_index": 0,
+              "line": 2,
+              "text": "截止日期尚未确定"
+            }
+          ]
+        },
+        "kind": {
+          "value": "action",
+          "spans": [
+            {
+              "source_index": 0,
+              "line": 2,
+              "text": "该项由李四负责"
+            }
+          ]
+        },
+        "decision_state": {
+          "value": "decided",
+          "spans": [
+            {
+              "source_index": 0,
+              "line": 2,
+              "text": "该项由李四负责"
+            }
+          ]
+        }
+      },
+      "restored_item": {
+        "item_id": "2",
+        "task": {
+          "value": "复审盘点差异",
+          "spans": [
+            {
+              "source_id": "att_497c74f364c24ef88e352692060e3480",
+              "text_sha256": "758f9176e0d5d996a9b61a0696f3345e0a89a6159dcea74ae77b074970866ef2",
+              "locator": "attachment:att_497c74f364c24ef88e352692060e3480#line=2",
+              "quote": "另一事项为复审盘点差异。该项由李四负责，截止日期尚未确定。",
+              "start": 5,
+              "end": 11
+            }
+          ],
+          "mode": "exact_extract"
+        },
+        "owner": {
+          "value": {
+            "value": "李四",
+            "spans": [
+              {
+                "source_id": "att_497c74f364c24ef88e352692060e3480",
+                "text_sha256": "758f9176e0d5d996a9b61a0696f3345e0a89a6159dcea74ae77b074970866ef2",
+                "locator": "attachment:att_497c74f364c24ef88e352692060e3480#line=2",
+                "quote": "另一事项为复审盘点差异。该项由李四负责，截止日期尚未确定。",
+                "start": 15,
+                "end": 17
+              }
+            ]
+          },
+          "reason": null,
+          "checked_scope": [
+            {
+              "source_id": "att_497c74f364c24ef88e352692060e3480",
+              "text_sha256": "758f9176e0d5d996a9b61a0696f3345e0a89a6159dcea74ae77b074970866ef2",
+              "first_line": 1,
+              "last_line": 4
+            },
+            {
+              "source_id": "office-text:7f4536903a5859651f2bcea0f96f54fbabcb3264d1c474aeb195e22689cfea5f",
+              "text_sha256": "7f4536903a5859651f2bcea0f96f54fbabcb3264d1c474aeb195e22689cfea5f",
+              "first_line": 1,
+              "last_line": 1
+            }
+          ],
+          "reason_spans": []
+        },
+        "deadline": {
+          "value": null,
+          "reason": "not_stated",
+          "checked_scope": [
+            {
+              "source_id": "att_497c74f364c24ef88e352692060e3480",
+              "text_sha256": "758f9176e0d5d996a9b61a0696f3345e0a89a6159dcea74ae77b074970866ef2",
+              "first_line": 1,
+              "last_line": 4
+            },
+            {
+              "source_id": "office-text:7f4536903a5859651f2bcea0f96f54fbabcb3264d1c474aeb195e22689cfea5f",
+              "text_sha256": "7f4536903a5859651f2bcea0f96f54fbabcb3264d1c474aeb195e22689cfea5f",
+              "first_line": 1,
+              "last_line": 1
+            }
+          ],
+          "reason_spans": [
+            {
+              "source_id": "att_497c74f364c24ef88e352692060e3480",
+              "text_sha256": "758f9176e0d5d996a9b61a0696f3345e0a89a6159dcea74ae77b074970866ef2",
+              "locator": "attachment:att_497c74f364c24ef88e352692060e3480#line=2",
+              "quote": "另一事项为复审盘点差异。该项由李四负责，截止日期尚未确定。",
+              "start": 20,
+              "end": 28
+            }
+          ]
+        },
+        "kind": {
+          "value": "action",
+          "spans": [
+            {
+              "source_id": "att_497c74f364c24ef88e352692060e3480",
+              "text_sha256": "758f9176e0d5d996a9b61a0696f3345e0a89a6159dcea74ae77b074970866ef2",
+              "locator": "attachment:att_497c74f364c24ef88e352692060e3480#line=2",
+              "quote": "另一事项为复审盘点差异。该项由李四负责，截止日期尚未确定。",
+              "start": 12,
+              "end": 19
+            }
+          ]
+        },
+        "decision_state": {
+          "value": "decided",
+          "spans": [
+            {
+              "source_id": "att_497c74f364c24ef88e352692060e3480",
+              "text_sha256": "758f9176e0d5d996a9b61a0696f3345e0a89a6159dcea74ae77b074970866ef2",
+              "locator": "attachment:att_497c74f364c24ef88e352692060e3480#line=2",
+              "quote": "另一事项为复审盘点差异。该项由李四负责，截止日期尚未确定。",
+              "start": 12,
+              "end": 19
+            }
+          ]
+        }
+      },
+      "restore_identical_to_original": true,
+      "stored_check": {
+        "item_id": "2",
+        "fields": {
+          "task": "entailed",
+          "owner": "entailed",
+          "deadline": "entailed",
+          "kind": "entailed",
+          "decision_state": "contradicted"
+        }
+      },
+      "model_reason": null,
+      "reason_note": "Original schema records field verdicts, not narrative reasons.",
+      "actual_disposition": {
+        "verified": [
+          "1",
+          "3",
+          "4"
+        ],
+        "pending": [],
+        "rejected": [
+          "2"
+        ],
+        "no_items": false,
+        "status": "partial"
+      },
+      "actual_expected_file_text": "会议纪要\n决定：核对库存\n负责人：张三\n截止日期：2026-10-30\n状态：已决定\n建议：增加5人\n负责人：未明确\n截止日期：未明确\n状态：尚未决定\n决定：本周不得增加预算\n负责人：未明确\n截止日期：未明确\n状态：已决定\n待核对事项 0 条；未通过核验事项 1 条。",
+      "independent_expected": {
+        "task": "复审盘点差异",
+        "owner": "李四",
+        "deadline": null,
+        "deadline_reason": "explicitly_undetermined",
+        "kind": "action",
+        "decision_state": "unknown"
+      },
+      "standard_basis": "Existing M01 action/unknown and M09 explicitly_undetermined; complete source line 2.",
+      "errors": [
+        "generated_decided_without_resolution",
+        "generated_null_reason_not_stated_despite_explicit_undetermined"
+      ]
+    },
+    {
+      "run_id": "e1e68067-e58a-4ef4-a994-eac9cf451d3e",
+      "wire_sha256": "b4fd86e1cdeb20807c710b27b2052ee30b95b9df38d8fb95f434590e46651641",
+      "input_snapshot_sha256": "2e4de993dba496f5d9d4c197dec4f9a2833f98b83df33995765e3ec5cbe2dc38",
+      "sources": [
+        {
+          "source_id": "att_9e35c2e74a0941838354114eaf00c43e",
+          "source_kind": "owned_attachment",
+          "source_version": "2026-10-24T15:29:00.877479+00:00",
+          "content_sha256": "758f9176e0d5d996a9b61a0696f3345e0a89a6159dcea74ae77b074970866ef2",
+          "text": "会议正式决定核对库存。该项由张三负责，2026-10-30完成。\n另一事项为复审盘点差异。该项由李四负责，截止日期尚未确定。\n王五建议增加5人，会议尚未决定，也未指定负责人。\n会议正式决定本周不得增加预算。负责人和截止日期均尚未确定。",
+          "text_sha256": "758f9176e0d5d996a9b61a0696f3345e0a89a6159dcea74ae77b074970866ef2",
+          "actor_id": "e278c815-9c11-4820-bef2-3ee1bd7825eb",
+          "session_id": "754ed9da074b4364abceeff84ee94425",
+          "locator": "attachment:att_9e35c2e74a0941838354114eaf00c43e",
+          "attachment_ref": "att_9e35c2e74a0941838354114eaf00c43e",
+          "verified_analysis_id": null
+        },
+        {
+          "source_id": "office-text:7f4536903a5859651f2bcea0f96f54fbabcb3264d1c474aeb195e22689cfea5f",
+          "source_kind": "owned_text",
+          "source_version": "owned-office-input.v1",
+          "content_sha256": "7f4536903a5859651f2bcea0f96f54fbabcb3264d1c474aeb195e22689cfea5f",
+          "text": "整理合成会议事项，保留建议与正式决定、否定内容及明确负责人日期；未知信息标明未明确。",
+          "text_sha256": "7f4536903a5859651f2bcea0f96f54fbabcb3264d1c474aeb195e22689cfea5f",
+          "actor_id": "e278c815-9c11-4820-bef2-3ee1bd7825eb",
+          "session_id": "754ed9da074b4364abceeff84ee94425",
+          "locator": "user-input",
+          "attachment_ref": null,
+          "verified_analysis_id": null
+        }
+      ],
+      "wire_item": {
+        "item_id": "2",
+        "task": {
+          "value": "复审盘点差异",
+          "spans": [
+            {
+              "source_index": 0,
+              "line": 2,
+              "text": "复审盘点差异"
+            }
+          ],
+          "mode": "exact_extract"
+        },
+        "owner": {
+          "value": {
+            "value": "李四",
+            "spans": [
+              {
+                "source_index": 0,
+                "line": 2,
+                "text": "李四"
+              }
+            ]
+          },
+          "reason": null,
+          "checked_scope": "all_sources",
+          "reason_spans": []
+        },
+        "deadline": {
+          "value": null,
+          "reason": "not_stated",
+          "checked_scope": "all_sources",
+          "reason_spans": [
+            {
+              "source_index": 0,
+              "line": 2,
+              "text": "截止日期尚未确定"
+            }
+          ]
+        },
+        "kind": {
+          "value": "action",
+          "spans": [
+            {
+              "source_index": 0,
+              "line": 2,
+              "text": "复审盘点差异"
+            }
+          ]
+        },
+        "decision_state": {
+          "value": "decided",
+          "spans": [
+            {
+              "source_index": 0,
+              "line": 2,
+              "text": "另一事项为复审盘点差异"
+            }
+          ]
+        }
+      },
+      "restored_item": {
+        "item_id": "2",
+        "task": {
+          "value": "复审盘点差异",
+          "spans": [
+            {
+              "source_id": "att_9e35c2e74a0941838354114eaf00c43e",
+              "text_sha256": "758f9176e0d5d996a9b61a0696f3345e0a89a6159dcea74ae77b074970866ef2",
+              "locator": "attachment:att_9e35c2e74a0941838354114eaf00c43e#line=2",
+              "quote": "另一事项为复审盘点差异。该项由李四负责，截止日期尚未确定。",
+              "start": 5,
+              "end": 11
+            }
+          ],
+          "mode": "exact_extract"
+        },
+        "owner": {
+          "value": {
+            "value": "李四",
+            "spans": [
+              {
+                "source_id": "att_9e35c2e74a0941838354114eaf00c43e",
+                "text_sha256": "758f9176e0d5d996a9b61a0696f3345e0a89a6159dcea74ae77b074970866ef2",
+                "locator": "attachment:att_9e35c2e74a0941838354114eaf00c43e#line=2",
+                "quote": "另一事项为复审盘点差异。该项由李四负责，截止日期尚未确定。",
+                "start": 15,
+                "end": 17
+              }
+            ]
+          },
+          "reason": null,
+          "checked_scope": [
+            {
+              "source_id": "att_9e35c2e74a0941838354114eaf00c43e",
+              "text_sha256": "758f9176e0d5d996a9b61a0696f3345e0a89a6159dcea74ae77b074970866ef2",
+              "first_line": 1,
+              "last_line": 4
+            },
+            {
+              "source_id": "office-text:7f4536903a5859651f2bcea0f96f54fbabcb3264d1c474aeb195e22689cfea5f",
+              "text_sha256": "7f4536903a5859651f2bcea0f96f54fbabcb3264d1c474aeb195e22689cfea5f",
+              "first_line": 1,
+              "last_line": 1
+            }
+          ],
+          "reason_spans": []
+        },
+        "deadline": {
+          "value": null,
+          "reason": "not_stated",
+          "checked_scope": [
+            {
+              "source_id": "att_9e35c2e74a0941838354114eaf00c43e",
+              "text_sha256": "758f9176e0d5d996a9b61a0696f3345e0a89a6159dcea74ae77b074970866ef2",
+              "first_line": 1,
+              "last_line": 4
+            },
+            {
+              "source_id": "office-text:7f4536903a5859651f2bcea0f96f54fbabcb3264d1c474aeb195e22689cfea5f",
+              "text_sha256": "7f4536903a5859651f2bcea0f96f54fbabcb3264d1c474aeb195e22689cfea5f",
+              "first_line": 1,
+              "last_line": 1
+            }
+          ],
+          "reason_spans": [
+            {
+              "source_id": "att_9e35c2e74a0941838354114eaf00c43e",
+              "text_sha256": "758f9176e0d5d996a9b61a0696f3345e0a89a6159dcea74ae77b074970866ef2",
+              "locator": "attachment:att_9e35c2e74a0941838354114eaf00c43e#line=2",
+              "quote": "另一事项为复审盘点差异。该项由李四负责，截止日期尚未确定。",
+              "start": 20,
+              "end": 28
+            }
+          ]
+        },
+        "kind": {
+          "value": "action",
+          "spans": [
+            {
+              "source_id": "att_9e35c2e74a0941838354114eaf00c43e",
+              "text_sha256": "758f9176e0d5d996a9b61a0696f3345e0a89a6159dcea74ae77b074970866ef2",
+              "locator": "attachment:att_9e35c2e74a0941838354114eaf00c43e#line=2",
+              "quote": "另一事项为复审盘点差异。该项由李四负责，截止日期尚未确定。",
+              "start": 5,
+              "end": 11
+            }
+          ]
+        },
+        "decision_state": {
+          "value": "decided",
+          "spans": [
+            {
+              "source_id": "att_9e35c2e74a0941838354114eaf00c43e",
+              "text_sha256": "758f9176e0d5d996a9b61a0696f3345e0a89a6159dcea74ae77b074970866ef2",
+              "locator": "attachment:att_9e35c2e74a0941838354114eaf00c43e#line=2",
+              "quote": "另一事项为复审盘点差异。该项由李四负责，截止日期尚未确定。",
+              "start": 0,
+              "end": 11
+            }
+          ]
+        }
+      },
+      "restore_identical_to_original": true,
+      "stored_check": {
+        "item_id": "2",
+        "fields": {
+          "task": "entailed",
+          "owner": "entailed",
+          "deadline": "entailed",
+          "kind": "contradicted",
+          "decision_state": "entailed"
+        }
+      },
+      "model_reason": null,
+      "reason_note": "Original schema records field verdicts, not narrative reasons.",
+      "actual_disposition": {
+        "verified": [
+          "1",
+          "3",
+          "4"
+        ],
+        "pending": [],
+        "rejected": [
+          "2"
+        ],
+        "no_items": false,
+        "status": "partial"
+      },
+      "actual_expected_file_text": "会议纪要\n决定：核对库存\n负责人：张三\n截止日期：2026-10-30\n状态：已决定\n建议：增加5人\n负责人：未明确\n截止日期：未明确\n状态：尚未决定\n决定：本周不得增加预算\n负责人：未明确\n截止日期：未明确\n状态：已决定\n待核对事项 0 条；未通过核验事项 1 条。",
+      "independent_expected": {
+        "task": "复审盘点差异",
+        "owner": "李四",
+        "deadline": null,
+        "deadline_reason": "explicitly_undetermined",
+        "kind": "action",
+        "decision_state": "unknown"
+      },
+      "standard_basis": "Existing M01 action/unknown and M09 explicitly_undetermined; complete source line 2.",
+      "errors": [
+        "generated_decided_without_resolution",
+        "generated_null_reason_not_stated_despite_explicit_undetermined",
+        "verifier_rejected_supported_action_and_accepted_unsupported_decided"
+      ]
+    }
+  ]
+}

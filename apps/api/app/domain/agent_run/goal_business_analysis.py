@@ -1,5 +1,9 @@
 """Exact scalar Analysis over policy-protected per-order Evidence."""
 
+from app.domain.observability.sink import observe_result
+from app.domain.observability.operation_result_projection import goal_entry_analysis
+
+
 from datetime import datetime
 from typing import Literal
 
@@ -94,6 +98,7 @@ class GoalBusinessAnalysisBatchV2(GoalBusinessAnalysisBatchV1):
     entries: tuple[GoalBusinessAnalysisEntryV2, ...] = Field(min_length=1, max_length=32)
 
 
+@observe_result("analysis.goal_business", goal_entry_analysis)
 def analyze_goal_business(
     evidence: GoalBusinessEvidenceBatchV1,
     route: RoutePlanV3,

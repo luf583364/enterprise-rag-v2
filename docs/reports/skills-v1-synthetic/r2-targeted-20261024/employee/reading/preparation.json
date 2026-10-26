@@ -1,0 +1,47 @@
+{
+  "observed_at": "2026-10-24T15:09:39.823309+00:00",
+  "status": "prepared_waiting_model_window",
+  "input_sha256": "9226716b165fbf979ae560aecd997500de9eb75e8f9b6fc5a9b06751bf1a368c",
+  "session_id": "session-3cd91c33-07e0-4983-b815-e729580e21dd",
+  "binding": {
+    "session_id": "session-3cd91c33-07e0-4983-b815-e729580e21dd",
+    "actor_id": "26dd0a53-b435-405b-91a4-62bd70ee2ecd",
+    "workspace_id": "organization-default",
+    "data_profile_version": "data-profile.sha256:3bad2e745340d7f6abb6829abfab17e2cd1b0263ccda901f9afbab6a3de6bebc",
+    "answer_method": "cloud",
+    "answer_model_entry_id": "9a4d2ddaab834be9843d6d4f0d95a5a8",
+    "recipient_set_hash": "17b2d5a99cb70d20f058f9e70f11fd03a430bf900b40a7e77962aac7f472d50d",
+    "revision": 1,
+    "created_at": "2026-10-24T15:08:01.288791Z"
+  },
+  "grant": {
+    "source_kind": "attachment",
+    "source_id": "original:att_c7afaa55936b4701b75ede0584e4c359",
+    "source_version": "sha256:9226716b165fbf979ae560aecd997500de9eb75e8f9b6fc5a9b06751bf1a368c",
+    "content_hash": "9226716b165fbf979ae560aecd997500de9eb75e8f9b6fc5a9b06751bf1a368c",
+    "destination_id": "glm-current",
+    "destination_revision": 1,
+    "purpose": "attachment_analysis",
+    "reason": "Fixed synthetic attachment reading",
+    "expires_at": "2026-10-24T15:38:50.166237Z",
+    "approved_by": "26dd0a53-b435-405b-91a4-62bd70ee2ecd",
+    "approved_at": "2026-10-24T15:08:50.228529+00:00"
+  },
+  "attachment_runtime": {
+    "full_text_primary_constructed": true,
+    "targeted_primary_constructed": true,
+    "semantic_purpose": "attachment_analysis"
+  },
+  "chat_messages_before_execution": 0,
+  "model_calls": 0,
+  "purpose_scope": "Exact new synthetic original and its governed derived evidence, attachment_analysis only; no Office answer grant reused.",
+  "route_purpose_note": "Routing calls use owned current-query source; no additional attachment-content purpose granted. If an unexpected content purpose is required, fail closed rather than add automatic grant.",
+  "expected_fields": {
+    "task": "??????",
+    "owner": "??",
+    "deadline": "????",
+    "budget": "???",
+    "friday": "????????????"
+  },
+  "not_a_new_extraction_contract": true
+}

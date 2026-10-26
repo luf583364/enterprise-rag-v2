@@ -1,0 +1,166 @@
+[
+  {
+    "evidence": "docs\\reports\\skills-v1-synthetic\\phase2-table-multi-enrich-v2\\verification.json",
+    "evidence_sha256": "aba3fab92beb14f861edab678ac730a180f77d951dfa781de82638efe955181f",
+    "phase": "employee",
+    "run_id": "4157c6bb-42c4-42f2-a19e-b25887e82ddc",
+    "request_trace_id": "ff0562f7-ea22-4d44-bc45-676c8defcf7f",
+    "recorded_turn_number": 3,
+    "model_release_id": "b208a92474084ae497554a70959c4958",
+    "model_id": "glm-5.1",
+    "started_at": "2026-10-23T06:51:35.778101+00:00",
+    "forward_started_at": "2026-10-23T06:51:36.321800+00:00",
+    "finished_at": "2026-10-23T06:52:35.813949+00:00",
+    "elapsed_seconds": 60.031,
+    "error_code": "MODEL_PROVIDER_TIMEOUT",
+    "task_status": "failed",
+    "task_error": "skill_primary_refused",
+    "task_created_at": "2026-10-23T06:51:09.941316Z",
+    "task_updated_at": "2026-10-23T06:52:36.504598Z",
+    "first_response_at": null,
+    "input_bytes": null,
+    "output_budget": null,
+    "task_remaining_seconds": null,
+    "transport_retries_observed": null,
+    "cancellation_signal": null,
+    "missing_values_mean": "not recorded, not zero",
+    "cleanup": [
+      {
+        "run_id": "4157c6bb-42c4-42f2-a19e-b25887e82ddc",
+        "confirmed": true
+      }
+    ]
+  },
+  {
+    "evidence": "docs\\reports\\skills-v1-synthetic\\phase2-table-reconcile\\verification.json",
+    "evidence_sha256": "57e7a609f70f28f6f7596bc2c341d9765344770abe4771b7f1131562162dd20a",
+    "phase": "trial",
+    "run_id": "1a958ff4-6722-49a8-af1e-3c3a771488a8",
+    "request_trace_id": "00204b12-c3fa-49fc-a762-ece0c893a40f",
+    "recorded_turn_number": 2,
+    "model_release_id": "b208a92474084ae497554a70959c4958",
+    "model_id": "glm-5.1",
+    "started_at": "2026-10-23T05:46:08.949271+00:00",
+    "forward_started_at": "2026-10-23T05:46:09.452044+00:00",
+    "finished_at": "2026-10-23T05:47:08.965441+00:00",
+    "elapsed_seconds": 60.016,
+    "error_code": "MODEL_PROVIDER_TIMEOUT",
+    "task_status": "failed",
+    "task_error": "skill_primary_refused",
+    "task_created_at": "2026-10-23T05:45:57.469987Z",
+    "task_updated_at": "2026-10-23T05:47:09.670560Z",
+    "first_response_at": null,
+    "input_bytes": null,
+    "output_budget": null,
+    "task_remaining_seconds": null,
+    "transport_retries_observed": null,
+    "cancellation_signal": null,
+    "missing_values_mean": "not recorded, not zero",
+    "cleanup": [
+      {
+        "run_id": "1a958ff4-6722-49a8-af1e-3c3a771488a8",
+        "confirmed": true
+      }
+    ]
+  },
+  {
+    "evidence": "docs\\reports\\skills-v1-synthetic\\phase3-copy-agent-20261024\\verification.json",
+    "evidence_sha256": "d52bcec48ae3d7f98cb63c1c76c06b042f93469f91df48456396e38f1fb1942f",
+    "phase": "employee",
+    "run_id": "468cca09-b649-49a3-91d1-306f5b0f86d7",
+    "request_trace_id": "41fff01a-a607-4f8d-a54d-a6a0735c821c",
+    "recorded_turn_number": 9,
+    "model_release_id": "b208a92474084ae497554a70959c4958",
+    "model_id": "glm-5.1",
+    "started_at": "2026-10-24T12:52:50.437696+00:00",
+    "forward_started_at": "2026-10-24T12:52:50.945880+00:00",
+    "finished_at": "2026-10-24T12:53:50.441439+00:00",
+    "elapsed_seconds": 60.0,
+    "error_code": "MODEL_PROVIDER_TIMEOUT",
+    "task_status": "timed_out",
+    "task_error": "skill_run_timeout",
+    "task_created_at": "2026-10-24T12:52:40.024689Z",
+    "task_updated_at": "2026-10-24T12:53:51.136244Z",
+    "first_response_at": null,
+    "input_bytes": null,
+    "output_budget": null,
+    "task_remaining_seconds": null,
+    "transport_retries_observed": null,
+    "cancellation_signal": null,
+    "missing_values_mean": "not recorded, not zero",
+    "cleanup": [
+      {
+        "run_id": "5747c6e4-b992-49cc-9b12-c3257e8c0453",
+        "confirmed": true
+      },
+      {
+        "run_id": "468cca09-b649-49a3-91d1-306f5b0f86d7",
+        "confirmed": true
+      }
+    ]
+  },
+  {
+    "evidence": "docs\\reports\\skills-v1-synthetic\\phase3-meeting-structured-20261024-v2\\verification.json",
+    "evidence_sha256": "13951c9fe5769b87b25e7a1b9035750d334a3d56013f8c0b9dd859a49876ebf0",
+    "phase": "trial",
+    "run_id": "74a9e78b-e290-4cda-b044-c355f9a4b863",
+    "request_trace_id": "b1985d9f-9669-4254-819e-3308cacb9622",
+    "recorded_turn_number": 1,
+    "model_release_id": "b208a92474084ae497554a70959c4958",
+    "model_id": "glm-5.1",
+    "started_at": "2026-10-24T12:15:02.428242+00:00",
+    "forward_started_at": "2026-10-24T12:15:03.118071+00:00",
+    "finished_at": "2026-10-24T12:16:02.431531+00:00",
+    "elapsed_seconds": 60.016,
+    "error_code": "MODEL_PROVIDER_TIMEOUT",
+    "task_status": "failed",
+    "task_error": "skill_primary_refused",
+    "task_created_at": "2026-10-24T12:14:59.891582Z",
+    "task_updated_at": "2026-10-24T12:16:03.074996Z",
+    "first_response_at": null,
+    "input_bytes": null,
+    "output_budget": null,
+    "task_remaining_seconds": null,
+    "transport_retries_observed": null,
+    "cancellation_signal": null,
+    "missing_values_mean": "not recorded, not zero",
+    "cleanup": [
+      {
+        "run_id": "74a9e78b-e290-4cda-b044-c355f9a4b863",
+        "confirmed": true
+      }
+    ]
+  },
+  {
+    "evidence": "docs\\reports\\skills-v1-synthetic\\phase3-meeting-structured-20261024-v3\\verification.json",
+    "evidence_sha256": "ee0f31d8ddf15cf8a22244207ad063e154f21796de1065ae1cd99427977d8943",
+    "phase": "trial",
+    "run_id": "0a14f339-99fa-4e52-85d9-0b5bcbf6c337",
+    "request_trace_id": "c3dda9e4-c3b2-4125-a87d-c3cd292cb007",
+    "recorded_turn_number": 1,
+    "model_release_id": "b208a92474084ae497554a70959c4958",
+    "model_id": "glm-5.1",
+    "started_at": "2026-10-24T12:41:10.471406+00:00",
+    "forward_started_at": "2026-10-24T12:41:10.958391+00:00",
+    "finished_at": "2026-10-24T12:42:10.486028+00:00",
+    "elapsed_seconds": 60.016,
+    "error_code": "MODEL_PROVIDER_TIMEOUT",
+    "task_status": "timed_out",
+    "task_error": "skill_run_timeout",
+    "task_created_at": "2026-10-24T12:41:08.086138Z",
+    "task_updated_at": "2026-10-24T12:42:11.169652Z",
+    "first_response_at": null,
+    "input_bytes": null,
+    "output_budget": null,
+    "task_remaining_seconds": null,
+    "transport_retries_observed": null,
+    "cancellation_signal": null,
+    "missing_values_mean": "not recorded, not zero",
+    "cleanup": [
+      {
+        "run_id": "0a14f339-99fa-4e52-85d9-0b5bcbf6c337",
+        "confirmed": true
+      }
+    ]
+  }
+]

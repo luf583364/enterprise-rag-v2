@@ -1,0 +1,69 @@
+{
+  "synthetic_only": true,
+  "shared_operations": 0,
+  "model_calls": 0,
+  "new_agent_runs": 0,
+  "browser_flows": 0,
+  "bundle": "E:\\TraeWorkStation\\enterprise-rag-v2\\artifacts\\r2-release\\model-capabilities-20261025\\rollback-v2",
+  "package_manifest_sha256": "57497954238409412ef1517c47c8ca4dc6039ba611bc84fa5126298fdce0766d",
+  "source_sha256": "7c5391a9a44f8a9501e8713379dc76ad2ce0d8eca5f1c66a7fd3da5ecba4a750",
+  "profile_sha256": "f4bd33f71853fb815064460804b98216880f2590e73101174abb7a3952d654f7",
+  "port": 5273,
+  "launcher_pid": 52576,
+  "http": [
+    {
+      "path": "/readyz",
+      "phase": "startup_poll",
+      "status": 200
+    },
+    {
+      "path": "/healthz",
+      "status": 200
+    },
+    {
+      "path": "/readyz",
+      "status": 200
+    },
+    {
+      "path": "/openapi.json",
+      "status": 200
+    },
+    {
+      "path": "/api/model-access/v1/catalog?provider_key=deepseek",
+      "status": 200
+    },
+    {
+      "path": "/api/auth/login",
+      "status": 200
+    },
+    {
+      "path": "owned_synthetic_history",
+      "status": 200
+    }
+  ],
+  "readiness_connect_failures": 12,
+  "new_empty_cache_read_prefix": "E:\\TraeWorkStation\\enterprise-rag-v2\\artifacts\\r2-release\\model-capabilities-20261025\\rollback-state-v3\\empty-pycache",
+  "cache_prefix_preflight_empty": true,
+  "history_dto": {
+    "MessageStructuredResultV1DTO": true,
+    "MessageStructuredResultV2DTO-Input": true,
+    "MessageStructuredResultV2DTO-Output": true
+  },
+  "catalog": {
+    "catalog_version": "model-catalog.2026-10-22.v1",
+    "entries": [],
+    "updated_at": null,
+    "refresh_state": "never",
+    "last_success_at": null,
+    "error_code": null
+  },
+  "office_history_present": true,
+  "exit_code": 0,
+  "port_released": true,
+  "agent_run_count_unchanged": true,
+  "revision": null,
+  "synthetic_schema_version_proof": "unversioned_fixture_not_shared_schema_attestation",
+  "frozen_source_loaded": true,
+  "cache_prefix_post_exit_empty": true,
+  "status": "startup_history_shutdown_passed"
+}

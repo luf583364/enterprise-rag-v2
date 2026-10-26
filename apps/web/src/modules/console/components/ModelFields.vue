@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import AppSelect from "@/components/ui/AppSelect.vue";
-import type { ModelEntryWriteV1 } from "@shared/modelAccess";
+import type { CatalogEntryV1, ModelEntryWriteV1 } from "@shared/modelAccess";
+defineProps<{ defaults?: CatalogEntryV1; loadingDefaults?: boolean }>();
 const model = defineModel<ModelEntryWriteV1>("model", { required: true });
-const emit = defineEmits<{ changeId: [event: Event] }>();
+const emit = defineEmits<{ changeId: [event: Event]; applyDefaults: [] }>();
 const kinds = [{ value: "chat", label: "对话" }, { value: "embedding", label: "向量化" }, { value: "rerank", label: "重排" }, { value: "ocr", label: "文字识别" }];
 const triOptions = [{ value: "unknown", label: "未知" }, { value: "yes", label: "支持" }, { value: "no", label: "不支持" }];
 const capabilities = [{ key: "streaming", label: "流式输出" }, { key: "structured_output", label: "结构化输出" }, { key: "vision", label: "图片理解" }, { key: "tool_calls", label: "工具调用" }] as const;
@@ -14,8 +15,14 @@ function positive(event: Event) { const value = Number((event.target as HTMLInpu
     <label>模型名称<input v-model="model.display_name" aria-label="模型名称" maxlength="120" placeholder="默认使用目录名称或模型 ID"></label>
     <label>模型 ID<input :value="model.model_id" aria-label="模型 ID" maxlength="256" required @input="emit('changeId', $event)"></label>
     <label>模型类型<AppSelect v-model="model.model_kind" :options="kinds" aria-label="模型类型" /></label>
-    <h3>调用参数</h3>
-    <p>按可追溯资料填写，未知值留空。连接测试不证明模型容量。</p>
+    <h3>能力与上限</h3>
+    <div v-if="defaults" class="defaults">
+      <p>已提供目录建议，可一键填入模型类型、已知能力和依据；这会替换下方当前设置。</p>
+      <p v-if="defaults.metadata?.max_output_tokens == null && model.model_kind === 'chat'">目录未提供最大输出上限，请按官方资料确认后填写；默认输出长度不等于模型上限。</p>
+      <button type="button" :disabled="loadingDefaults" @click="emit('applyDefaults')">应用目录建议值</button>
+    </div>
+    <p v-else>{{ loadingDefaults ? '正在读取模型能力…' : '暂无可用的目录建议，未知项保留未知，可按官方资料补充。' }}</p>
+    <p>这里是模型能力上限，每次调用额度由用途分配控制。连接测试不证明模型容量。</p>
     <label>能力依据<input v-model="model.metadata_provenance.source_ref" aria-label="能力依据" placeholder="官方文档引用或确认依据"></label>
     <div class="parameter-grid">
       <label>上下文容量<input :value="model.capabilities.context_tokens" aria-label="上下文容量" type="number" min="1" step="1" @input="model.capabilities.context_tokens = positive($event)"></label>
@@ -39,5 +46,9 @@ label { display: grid; gap: 8px; min-width: 0; }
 input { width: 100%; min-width: 0; box-sizing: border-box; border: 1px solid var(--c-border); border-radius: 7px; padding: 10px 12px; color: var(--c-text); background: var(--c-surface); font: inherit; }
 input:focus-visible { outline: 2px solid var(--c-brand); outline-offset: 2px; }
 .parameter-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 16px; }
+.defaults { display: grid; gap: 8px; padding: 12px; border-radius: 8px; background: var(--c-surface-soft); }
+.defaults button { justify-self: start; padding: 8px 12px; color: var(--c-text); background: var(--c-surface); border: 1px solid var(--c-border); border-radius: 7px; font: inherit; cursor: pointer; }
+.defaults button:disabled { opacity: .5; cursor: not-allowed; }
+.defaults button:focus-visible { outline: 2px solid var(--c-brand); outline-offset: 2px; }
 @media (max-width: 450px) { .parameter-grid { grid-template-columns: minmax(0,1fr); } }
 </style>

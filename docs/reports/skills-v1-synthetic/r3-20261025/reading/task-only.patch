@@ -1,0 +1,128 @@
+--- a/apps/api/app/application/attachment_semantic_entailment_verifier.py
++++ b/apps/api/app/application/attachment_semantic_entailment_verifier.py
+@@ -17,7 +17,10 @@
+     AttachmentSemanticCompletionRequest,
+ )
+ from app.domain.agent_run.evidence import GovernedEvidenceBundle
+-from app.domain.evidence.candidates import AttachmentChunkSupportContentV1
++from app.domain.evidence.candidates import (
++    AttachmentChunkSupportContentV1,
++    AttachmentRetrievedChunkSupportContentV1,
++)
+ from app.domain.query_routing.query_envelope import ContractId, ContractModel
+ from app.domain.tokens.estimator import estimate_tokens
+ 
+@@ -92,7 +95,10 @@
+             return self._unsupported("ATTACHMENT_SEMANTIC_VERIFICATION_SCOPE_MISMATCH")
+         selected = tuple(by_id[evidence_id] for evidence_id in claim.evidence_ids)
+         if any(
+-            not isinstance(item.candidate.content, AttachmentChunkSupportContentV1)
++            not isinstance(
++                item.candidate.content,
++                (AttachmentChunkSupportContentV1, AttachmentRetrievedChunkSupportContentV1),
++            )
+             for item in selected
+         ):
+             return self._unsupported("ATTACHMENT_SEMANTIC_VERIFICATION_EVIDENCE_UNSUPPORTED")
+@@ -259,8 +265,21 @@
+         candidate.content.attachment_ref not in candidate.subject_refs for candidate in candidates
+     ):
+         return False
++    if any(
++        isinstance(candidate.content, AttachmentRetrievedChunkSupportContentV1)
++        and candidate.subject_refs != candidate.content.retrieval_scope_attachment_refs
++        for candidate in candidates
++    ):
++        return False
++    # A retrieval hit supports its actual source, not every file searched.
+     expected_subjects = {
+-        subject_ref for candidate in candidates for subject_ref in candidate.subject_refs
++        subject_ref
++        for candidate in candidates
++        for subject_ref in (
++            (candidate.content.attachment_ref,)
++            if isinstance(candidate.content, AttachmentRetrievedChunkSupportContentV1)
++            else candidate.subject_refs
++        )
+     }
+     expected_entities = {
+         entity_ref for candidate in candidates for entity_ref in candidate.entity_refs
+--- a/apps/api/app/application/attachment_targeted_analysis.py
++++ b/apps/api/app/application/attachment_targeted_analysis.py
+@@ -105,7 +105,8 @@
+                 analysis_output=analysis_output,
+                 reason_codes=_non_deliverable_reason_codes(
+                     snapshot_result.reason_codes,
+-                    verification.reason_codes,
++                    (*verification.reason_codes,
++                     *(claim.reason_code for claim in verification.rejected_claims)),
+                 ),
+             )
+ 
+--- a/apps/api/app/tests/test_attachment_targeted_analysis.py
++++ b/apps/api/app/tests/test_attachment_targeted_analysis.py
+@@ -6,7 +6,9 @@
+ import pytest
+ 
+ from app.application.attachment_targeted_analysis import AttachmentTargetedAnalysisCoordinator
++from app.application.analysis_handoff_service import AnalysisHandoffServiceV2
+ from app.application.attachment_targeted_analysis_strategy import AttachmentTargetedAnalysisStrategy
++from app.application.attachment_semantic_entailment_verifier import AttachmentSemanticEntailmentVerifier
+ from app.application.claim_verifier_v2 import ClaimVerifierV2
+ from app.application.evidence_assembler import EvidenceAssembler
+ from app.domain.agent_run.analysis import AnalysisBudget
+@@ -274,6 +276,54 @@
+     )
+ 
+ 
++@pytest.mark.parametrize("supported", (True, False))
++def test_targeted_answer_uses_real_attachment_verifier_and_preserves_refusal_reason(supported) -> None:
++    request = _request()
++    evidence_id = request.evidence.items[0].evidence_id
++    answer = _Completion({"claims": [{"text": "双方另行书面约定违约责任。", "evidence_ids": [evidence_id]}]})
++    check = _Completion({"outcome": "supported" if supported else "unsupported",
++                         "evidence_ids": [evidence_id] if supported else []})
++    outcome = AttachmentTargetedAnalysisCoordinator(
++        strategy=AttachmentTargetedAnalysisStrategy(answer),
++        verifier=ClaimVerifierV2(semantic_verifier=AttachmentSemanticEntailmentVerifier(check)),
++    ).analyze(request, produced_at=NOW + timedelta(seconds=3))
++
++    assert len(check.requests) == 1
++    assert check.requests[0].operation == "verification_reduce"
++    if supported:
++        assert outcome.outcome == "verified"
++        snapshot = outcome.artifact.snapshot_result.snapshot
++        assert snapshot.verified_claims[0].scope.subject_refs == (ATTACHMENT_A,)
++        assert snapshot.verified_claims[0].evidence_refs[0].evidence_id == evidence_id
++    else:
++        assert outcome.outcome == "refused"
++        assert outcome.artifact is None
++        assert "ATTACHMENT_SEMANTIC_NOT_ENTAILED" in outcome.reason_codes
++
++
++@pytest.mark.parametrize("tamper", ("claim_source", "retrieval_universe", "foreign_evidence"))
++def test_targeted_semantic_verifier_rejects_scope_drift_before_completion(tamper) -> None:
++    analysis_input = AnalysisHandoffServiceV2().prepare(_request()).analysis_input
++    assert analysis_input is not None
++    evidence_id = analysis_input.evidence.items[0].evidence_id
++    candidate = AttachmentTargetedAnalysisStrategy(_Completion({"claims": [{
++        "text": "双方另行书面约定违约责任。", "evidence_ids": [evidence_id]}]})).propose(analysis_input).claims[0]
++    evidence = analysis_input.evidence
++    if tamper == "claim_source":
++        candidate = candidate.model_copy(update={"scope": candidate.scope.model_copy(update={"subject_refs": (ATTACHMENT_B,)})})
++    elif tamper == "retrieval_universe":
++        item = evidence.items[0]
++        evidence = evidence.model_copy(update={"items": (item.model_copy(update={"candidate":
++            item.candidate.model_copy(update={"subject_refs": (ATTACHMENT_A,)})}),)})
++    else:
++        candidate = candidate.model_copy(update={"evidence_ids": ("evidence-outside-bundle",)})
++    completion = _Completion({"outcome": "supported", "evidence_ids": [evidence_id]})
++    verdict = AttachmentSemanticEntailmentVerifier(completion).verify(candidate, evidence)
++    assert verdict.outcome == "unsupported"
++    assert verdict.reason_code == "ATTACHMENT_SEMANTIC_VERIFICATION_SCOPE_MISMATCH"
++    assert not completion.requests
++
++
+ def test_targeted_analysis_uses_one_request_wide_deadline_for_semantic_verification() -> None:
+     request = _request()
+     evidence_id = request.evidence.items[0].evidence_id

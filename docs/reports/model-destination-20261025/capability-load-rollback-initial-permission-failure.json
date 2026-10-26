@@ -1,0 +1,48 @@
+{
+  "synthetic_only": true,
+  "shared_operations": 0,
+  "model_calls": 0,
+  "new_agent_runs": 0,
+  "browser_flows": 0,
+  "bundle": "E:\\TraeWorkStation\\enterprise-rag-v2\\artifacts\\r2-release\\model-capabilities-20261025\\rollback",
+  "package_manifest_sha256": "4ec07c45200bcc898c3ac9cce1c53936582da3d2aeedea688a200011daa05516",
+  "source_sha256": "7c5391a9a44f8a9501e8713379dc76ad2ce0d8eca5f1c66a7fd3da5ecba4a750",
+  "profile_sha256": "f4bd33f71853fb815064460804b98216880f2590e73101174abb7a3952d654f7",
+  "port": 5273,
+  "launcher_pid": 49112,
+  "http": [
+    {
+      "path": "/readyz",
+      "phase": "startup_poll",
+      "status": 200
+    },
+    {
+      "path": "/healthz",
+      "status": 200
+    },
+    {
+      "path": "/readyz",
+      "status": 200
+    },
+    {
+      "path": "/openapi.json",
+      "status": 200
+    },
+    {
+      "path": "/api/model-access/v1/catalog?provider_key=deepseek",
+      "status": 403
+    }
+  ],
+  "readiness_connect_failures": 43,
+  "new_empty_cache_read_prefix": "E:\\TraeWorkStation\\enterprise-rag-v2\\artifacts\\r2-release\\model-capabilities-20261025\\rollback-state\\empty-pycache",
+  "cache_prefix_preflight_empty": true,
+  "history_dto": {
+    "MessageStructuredResultV1DTO": true,
+    "MessageStructuredResultV2DTO-Input": true,
+    "MessageStructuredResultV2DTO-Output": true
+  },
+  "status": "failed",
+  "error_type": "HTTPStatusError",
+  "error": "Client error '403 Forbidden' for url 'http://127.0.0.1:5273/api/model-access/v1/catalog?provider_key=deepseek'\nFor more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/403",
+  "cleanup_exit_code": 0
+}

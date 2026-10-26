@@ -231,8 +231,9 @@ function scrollToBottom(behavior: ScrollBehavior = "smooth"): void {
 
 <template>
   <section class="chat-container" @keydown.esc="navigatorOpen && closeNavigator()">
-    <div v-if="showConversationNavigator" class="conversation-toolbar">
-      <button ref="navigatorToggleRef" type="button" class="directory-toggle"
+    <div v-if="showConversationNavigator || $slots.toolbar" class="conversation-toolbar">
+      <slot name="toolbar" />
+      <button v-if="showConversationNavigator" ref="navigatorToggleRef" type="button" class="directory-toggle"
         :aria-expanded="navigatorOpen" :aria-controls="navigatorId" @click="navigatorOpen = !navigatorOpen">
         <List :size="16" aria-hidden="true" /> 对话目录
         <span class="directory-count">{{ navigatorEntries.length }}<span class="sr-only"> 个问题</span></span>
@@ -342,8 +343,8 @@ function scrollToBottom(behavior: ScrollBehavior = "smooth"): void {
 }
 
 .chat-container { position: relative; display: flex; flex: 1; flex-direction: column; min-width: 0; min-height: 0; container-type: inline-size; }
-.conversation-toolbar { display: flex; justify-content: flex-end; padding: 10px 24px 8px; }
-.directory-toggle { display: inline-flex; align-items: center; gap: 8px; min-height: 36px; border: 1px solid var(--c-border); border-radius: var(--r-pill); background: var(--c-surface-soft); color: var(--c-text-sub); padding: 5px 12px; font-size: var(--text-caption); cursor: pointer; }
+.conversation-toolbar { display: flex; flex: none; align-items: center; justify-content: flex-end; gap: 8px; min-height: 64px; padding: 12px var(--workspace-pad-x); border-bottom: 1px solid var(--c-border); }
+.directory-toggle { display: inline-flex; flex: none; align-items: center; gap: 8px; height: 36px; border: 1px solid var(--c-border); border-radius: 8px; background: var(--c-surface-soft); color: var(--c-text-sub); padding: 5px 12px; font-size: var(--text-caption); cursor: pointer; }
 .directory-toggle:hover, .directory-toggle[aria-expanded="true"] { color: var(--c-brand-link); background: var(--c-brand-soft); border-color: transparent; }
 .directory-count { display: inline-grid; place-items: center; min-width: 20px; height: 20px; border-radius: 50%; background: color-mix(in srgb, var(--c-brand) 9%, var(--c-surface-soft)); color: var(--c-brand-deep); font-size: var(--text-caption); font-variant-numeric: tabular-nums; }
 .directory-toggle[aria-expanded="true"] .directory-chevron { transform: rotate(180deg); }
@@ -391,7 +392,7 @@ function scrollToBottom(behavior: ScrollBehavior = "smooth"): void {
 .directory-keyboard-hint kbd { border: 1px solid var(--c-border); border-radius: 4px; padding: 0 4px; font: inherit; line-height: 17px; }
 button:focus-visible { outline: 2px solid var(--c-brand); outline-offset: 2px; }
 @container (max-width: 600px) {
-  .conversation-toolbar { padding-right: 16px; }
+  .conversation-toolbar { flex-wrap: wrap; }
   .directory-toggle { min-height: 44px; }
   .conversation-navigator { top: 65px; right: 12px; width: min(304px, calc(100% - 24px)); max-height: calc(100% - 77px); }
   .conversation-navigator__header, .conversation-navigator__footer { margin-inline: 16px; }

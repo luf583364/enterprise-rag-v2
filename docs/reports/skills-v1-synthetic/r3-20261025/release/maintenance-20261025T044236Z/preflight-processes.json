@@ -1,0 +1,87 @@
+{
+  "observed_at": "2026-10-25T04:45:31.296606+00:00",
+  "processes": [
+    {
+      "pid": 12068,
+      "ppid": 24568,
+      "name": "python.exe",
+      "create_time": 1792897507.2708778,
+      "cwd": "E:\\TraeWorkStation\\enterprise-rag-v2\\apps\\api",
+      "exe": "E:\\python3.12.8\\python.exe",
+      "cmdline": [
+        "E:\\python3.12.8\\python.exe",
+        "-m",
+        "app.main",
+        "--no-reload"
+      ]
+    },
+    {
+      "pid": 24568,
+      "ppid": 39168,
+      "name": "python.exe",
+      "create_time": 1792897507.2626033,
+      "cwd": "E:\\TraeWorkStation\\enterprise-rag-v2\\apps\\api",
+      "exe": "E:\\TraeWorkStation\\enterprise-rag-v2\\apps\\api\\.venv\\Scripts\\python.exe",
+      "cmdline": [
+        "E:\\TraeWorkStation\\enterprise-rag-v2\\apps\\api\\.venv\\Scripts\\python.exe",
+        "-m",
+        "app.main",
+        "--no-reload"
+      ]
+    },
+    {
+      "pid": 39168,
+      "ppid": 19908,
+      "name": "powershell.exe",
+      "create_time": 1792897506.9797163,
+      "cwd": "E:\\TraeWorkStation\\enterprise-rag-v2\\apps\\api",
+      "exe": "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+      "cmdline": [
+        "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+        "-NoExit",
+        "-NoProfile",
+        "-ExecutionPolicy",
+        "Bypass",
+        "-Command",
+        "&",
+        "'E:\\TraeWorkStation\\enterprise-rag-v2\\apps\\api\\.venv\\Scripts\\python.exe'",
+        "-m",
+        "app.main",
+        "--no-reload"
+      ]
+    },
+    {
+      "pid": 10820,
+      "ppid": 16560,
+      "name": "node.exe",
+      "create_time": 1792845706.979258,
+      "cwd": "E:\\TraeWorkStation\\enterprise-rag-v2\\apps\\web",
+      "exe": "E:\\node\\node.exe",
+      "cmdline": [
+        "node",
+        "E:\\TraeWorkStation\\enterprise-rag-v2\\apps\\web\\node_modules\\.bin\\\\..\\vite\\bin\\vite.js"
+      ]
+    }
+  ],
+  "connections": [
+    {
+      "pid": 12068,
+      "local": [
+        "127.0.0.1",
+        5100
+      ],
+      "remote": [],
+      "status": "LISTEN"
+    },
+    {
+      "pid": 10820,
+      "local": [
+        "127.0.0.1",
+        5173
+      ],
+      "remote": [],
+      "status": "LISTEN"
+    }
+  ],
+  "shared_operations": 0
+}

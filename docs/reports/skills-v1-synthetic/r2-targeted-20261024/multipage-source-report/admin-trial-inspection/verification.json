@@ -1,0 +1,18 @@
+{
+  "model_calls": 0,
+  "run_id": "f2ecaf11-0b86-42de-8ed7-0d205923c2f3",
+  "mode": "trial_not_employee",
+  "pptx_sha256": "d9d31a7880825ead30516e9e796b6fc058890d94312c0dd40c445aebf0cb77d7",
+  "pdf_sha256": "666f7321d267e6e3596b10190ed334e714bacc0a17c2b552d076203226168118",
+  "image": "sha256:c36dac09488f1a6855afb5ddf17b5b011e34127a6cf2c09853d012fae7ac3675",
+  "slides": 4,
+  "pdf_pages": 4,
+  "all_page_content_exact": true,
+  "all_shape_bounds_inside": false,
+  "quality_status": "rejected",
+  "input_material_count": 3,
+  "employee_status": "failed",
+  "employee_error": "skill_run_budget_exceeded",
+  "employee_flow_verified": false,
+  "artifact_inspection_not_authorized_http_download": true
+}

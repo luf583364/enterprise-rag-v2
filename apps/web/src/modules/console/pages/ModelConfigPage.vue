@@ -347,6 +347,12 @@ async function perform(action: (isCurrent: () => boolean) => Promise<void>) {
     if (current === lifetime) busy.value = false;
   }
 }
+async function reloadDestinations() {
+  await perform(async isCurrent => {
+    const items = await modelAccessApi.destinations();
+    if (isCurrent()) destinations.value = items;
+  });
+}
 function connectionWrite(connection: ConnectionDraftV1): ConnectionWriteV1 {
   const {
     display_name,
@@ -494,7 +500,7 @@ async function saveConnection(connection: ConnectionWriteV1, testedModels: (stri
         });
         if (current !== lifetime) return;
         if (result.status !== "passed")
-          throw new Error(`连接已保存，保存版本核验失败：${model ? result.error_code ?? "请重新测试" : searchFailure(result.error_code)}`);
+          throw new Error(`连接已保存，${model ? `模型 ${model} ` : ""}保存版本核验失败：${model ? result.error_code ?? "请重新测试" : searchFailure(result.error_code)}。未发布本次修改，原已发布配置继续生效。`);
         if (entry) tested.add(`${entry.model_entry_id}:${purpose}`);
       }
       message.value = "保存版本连接测试通过，尚未发布。";
@@ -962,7 +968,7 @@ async function moreHistory() {
     :has-default-model="Boolean(editing && bindingFor('answer', editingMode))"
     :default-modes="bindings.filter(binding => binding.purpose_id === 'answer').map(binding => binding.network_mode)"
     :default-model-id="modelsForEdit.find(model => model.model_entry_id === bindingFor('answer', editingMode)?.model_entry_id)?.model_id"
-    :saving="busy" :error="error" @close="drawerOpen = false" @save="saveConnection"
+    :saving="busy" :error="error" @close="drawerOpen = false" @save="saveConnection" @refresh-destinations="reloadDestinations"
   />
 
   <ModelSettingsPanel v-if="detailPanel && canRead && draft && state" :title="detailPanel === 'availability' ? '当前账号问答准入' : detailPanel === 'history' ? '变更记录' : `${currentPurpose.label} · 调用参数`" :busy="busy" :dirty="detailPanel === 'budget' && JSON.stringify(budgetDraft) !== budgetOriginal" @close="detailPanel = null">

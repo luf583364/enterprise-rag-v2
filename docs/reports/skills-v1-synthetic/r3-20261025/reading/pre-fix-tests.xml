@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?><testsuites name="pytest tests"><testsuite name="pytest" errors="0" failures="2" skipped="0" tests="2" time="4.437" timestamp="2026-10-25T10:48:58.519095+08:00" hostname="Shuker"><testcase classname="app.tests.test_attachment_targeted_analysis" name="test_targeted_answer_uses_real_attachment_verifier_and_preserves_refusal_reason[True]" time="2.620"><failure message="assert 0 == 1&#10; +  where 0 = len([])&#10; +    where [] = &lt;app.tests.test_attachment_targeted_analysis._Completion object at 0x00000195B170A060&gt;.requests">apps\api\app\tests\test_attachment_targeted_analysis.py:290: in test_targeted_answer_uses_real_attachment_verifier_and_preserves_refusal_reason
+    assert len(check.requests) == 1
+E   assert 0 == 1
+E    +  where 0 = len([])
+E    +    where [] = &lt;app.tests.test_attachment_targeted_analysis._Completion object at 0x00000195B170A060&gt;.requests</failure></testcase><testcase classname="app.tests.test_attachment_targeted_analysis" name="test_targeted_answer_uses_real_attachment_verifier_and_preserves_refusal_reason[False]" time="0.012"><failure message="assert 0 == 1&#10; +  where 0 = len([])&#10; +    where [] = &lt;app.tests.test_attachment_targeted_analysis._Completion object at 0x00000195B17C34A0&gt;.requests">apps\api\app\tests\test_attachment_targeted_analysis.py:290: in test_targeted_answer_uses_real_attachment_verifier_and_preserves_refusal_reason
+    assert len(check.requests) == 1
+E   assert 0 == 1
+E    +  where 0 = len([])
+E    +    where [] = &lt;app.tests.test_attachment_targeted_analysis._Completion object at 0x00000195B17C34A0&gt;.requests</failure></testcase></testsuite></testsuites>

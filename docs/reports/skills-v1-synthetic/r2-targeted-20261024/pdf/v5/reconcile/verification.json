@@ -1,0 +1,19 @@
+{
+  "image": "sha256:4a174128ca57b186f0e5d08a22c4d4776fdcfaeb0370e1a162262fdc985fde38",
+  "model_calls": 0,
+  "source_sha256": "7aa27ba1a9e2778eb88c3a81e35f6958f90fda33749712d5ba105d9e5f97cb30",
+  "source_unchanged": true,
+  "pdf_sha256": "e7dcfe4e61f32a612aefedd7d1face2503f0536b6e0f5803fa5fc51973423ef0",
+  "pdf_all_page_cells_and_glyphs_match": true,
+  "pdf_pages": 2,
+  "page_nonwhitespace_glyphs": [
+    55,
+    1449
+  ],
+  "native_png_pages": 2,
+  "native_png_sha256": [
+    "a14e867dce7a8334d3caab22eb37ae1fa40931cabe8c84d0eb3ec8ce0ffe2682",
+    "2632f72c28bdcb3ef9b36c7093272e83e55812aeb7d5683ae059db09ae9b4806"
+  ],
+  "source_identity_bound": true
+}

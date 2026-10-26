@@ -1,0 +1,13 @@
+{
+  "checks": [
+    "Unrelated model/search destinations hidden; missing address explained; next step disabled"
+  ],
+  "errors": [],
+  "discovery": [],
+  "external_requests": [],
+  "synthetic": true,
+  "real_model_calls": 0,
+  "shared_writes": 0,
+  "gate": "failed",
+  "failure": "Error: expect(locator).toHaveValue(expected) failed\n\nLocator: getByRole('textbox', { name: '服务地址', exact: true })\nExpected: \"https://api.deepseek.com\"\nTimeout: 5000ms\nError: element(s) not found\n\nCall log:\n  - Expect \"to.have.value\" with timeout 5000ms\n  - waiting for getByRole('textbox', { name: '服务地址', exact: true })\n"
+}

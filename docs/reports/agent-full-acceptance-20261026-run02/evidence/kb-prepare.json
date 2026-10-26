@@ -1,0 +1,66 @@
+[
+  {
+    "method": "POST",
+    "url": "/api/knowledge-bases",
+    "status": 200,
+    "body": {
+      "kb_id": "acceptance26-synthetic",
+      "name": "验收设备与差旅制度",
+      "owner_actor_id": "a4f9c3e4-20e7-4566-9387-b8da765db119",
+      "owner_display_name": "admin",
+      "collection_name": "kb_acceptance26-synthetic",
+      "created_at": "2026-10-26T14:44:43.661962Z",
+      "updated_at": "2026-10-26T14:44:43.661962Z",
+      "active_release_id": null,
+      "row_version": 0,
+      "emergency_disabled": false,
+      "migration_state": "legacy",
+      "owner_department_id": null,
+      "classification_status": "PENDING",
+      "governance_revision": 0
+    }
+  },
+  {
+    "method": "POST",
+    "url": "/api/knowledge-bases/acceptance26-synthetic/documents",
+    "status": 200,
+    "body": {
+      "job_id": "5656854b80ac4efbaacddf6822e641d9",
+      "kb_id": "acceptance26-synthetic",
+      "file_id": "f01528a9acf3455995e69e9154ea0411",
+      "file_name": "验收制度V1.docx",
+      "content_type": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+      "content_hash": "73cc8507f47575b2d4384f578716c5eac814139cd43e45c18b864c8f618ddf33",
+      "knowledge_metadata": {},
+      "status": "pending_activation",
+      "enabled": true,
+      "error": null,
+      "stage": "pending_activation",
+      "progress": 100,
+      "created_at": "2026-10-26T14:44:43.753581Z",
+      "updated_at": "2026-10-26T14:44:43.766671Z",
+      "change_job_id": "5656854b80ac4efbaacddf6822e641d9",
+      "content_version_id": "a35ef0e4462f4ace81394615c3db625e",
+      "idempotency_key": "a26-kb-policy-v1"
+    }
+  },
+  {
+    "method": "GET",
+    "url": "/api/admin/knowledge-base-operations/kb/acceptance26-synthetic/publish-readiness",
+    "status": 200,
+    "body": {
+      "schema_version": "knowledge-base-publish-readiness.v1",
+      "kb_id": "acceptance26-synthetic",
+      "status": "profile_required",
+      "expected_active_release_id": null,
+      "expected_row_version": 0,
+      "candidate_content_version_id": "a35ef0e4462f4ace81394615c3db625e",
+      "candidate_content_manifest_hash": "72186e411389f96e0e2bde07174f077284b970dbafffb7f878c78e89e4143768",
+      "candidate_document_count": 1,
+      "active_document_count": 0,
+      "profile_required": true,
+      "business_date_review_enabled": true,
+      "document_topic_review_enabled": true
+    }
+  }
+]

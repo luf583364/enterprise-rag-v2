@@ -1,0 +1,15 @@
+{
+  "pdf_sha256": "a9cc1cd2d9dfc34c548d2569a96999cff25c60f7ce14e234925599d6ebdb2694",
+  "all_pages_reviewed": [
+    1,
+    2
+  ],
+  "content_check": "Formal derivative endpoint strict all-cell and every-glyph coverage passed. No predicate changed.",
+  "visual_findings": {
+    "page1": "All six result records and five headers readable; leading zeros, numeric zero and blank values retained.",
+    "page2": "All fourteen source-detail records, long IDs, causes, impacts and suggestions visible and wrapped; no truncation or overlap."
+  },
+  "png_scope": "first page only",
+  "model_calls": 0,
+  "source_artifact_sha256": "e215091b37dfbc3aaf0135213d44996179ba38724160d455cf58bcd2c0de9688"
+}

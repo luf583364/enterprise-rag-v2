@@ -1,0 +1,461 @@
+{
+  "captured_at": "2026-10-24T16:17:15.629277+00:00",
+  "synthetic_only": true,
+  "source_sha256": "a479edac8936b1af863fb64c99276c5f770440bff0a8899d99ccefbb59ee9f0e",
+  "runtime_sha256": "4325f6202023ab0afc7475ad90d91571abc17693ea6cc1fc2e83051c183d0a8a",
+  "resources_sha256": "aefe001c9321fa67fc1d35733c28a84756984eb94fe2cb65a9f4f2cb9664f807",
+  "source_files": 2759,
+  "variants": {
+    "target": {
+      "port": 5241,
+      "profile": {
+        "overrides": {},
+        "office_agent_image": "sha256:4a174128ca57b186f0e5d08a22c4d4776fdcfaeb0370e1a162262fdc985fde38",
+        "profile_sha256": "2c064b651d50c366c869ccc75ec905eadfda3b64ad4ae2b44264194ea75c040b"
+      },
+      "healthz": {
+        "http_status": 200,
+        "body": {
+          "status": "ok",
+          "version": "0.0.0"
+        }
+      },
+      "readyz": {
+        "http_status": 200,
+        "body": {
+          "status": "ready",
+          "version": "0.0.0",
+          "checks": {
+            "config": true,
+            "runtime": true
+          }
+        }
+      },
+      "openapi": {
+        "sha256": "cea227f19680af308852cee2e6e6b8b4a3431081abb713f961b4e22771259336",
+        "history_dto": {
+          "MessageStructuredResultV1DTO": true,
+          "MessageStructuredResultV2DTO-Input": true,
+          "MessageStructuredResultV2DTO-Output": true
+        }
+      },
+      "employee_login_status": 200,
+      "history_status": 200,
+      "office_history_present": true,
+      "task": {
+        "schema_version": "managed-skill-run.v1",
+        "run_id": "a71bef1e-c594-4231-bbbb-8b8747d2690a",
+        "actor_id": "9edb83ec-abfb-42aa-bb68-ff3a798e6670",
+        "workspace_id": "organization-default",
+        "session_id": "session-9af12be9-b555-4b8e-848a-efc08a1daad1",
+        "skill_pin": {
+          "skill_id": "office.table-processing",
+          "revision": 1,
+          "skill_version": "1.0.0",
+          "content_hash": "298423a770744764583fad19fb0c676d0811f3157fae45c566f4c83e4ed61246"
+        },
+        "idempotency_key": "turn-e9ed39a4-52ce-46a3-a517-13f47f7f9625",
+        "payload_hash": "b6edff1a34a1a29ada237f473b490607b6469f3a777bfd194954fe900d8df0ac",
+        "mode": "employee",
+        "status": "succeeded",
+        "attempt": 1,
+        "trace_id": "6f9451c1-5d63-4ed1-a0b4-3e0eb3bafe8e",
+        "input_ref": "a1825ce1d4c62e4ce6326776c232fceef56862a463ae0d3a51a11a8abb751695",
+        "artifacts": [
+          {
+            "artifact_id": "office-ccda4279a7771d52861231f9b17cc5fbd493d015534fe4f12fd80280d07f342c",
+            "filename": "result-copy-unrecalculated.xlsx",
+            "media_type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            "size_bytes": 5023,
+            "sha256": "ccda4279a7771d52861231f9b17cc5fbd493d015534fe4f12fd80280d07f342c",
+            "verified_content_hash": "cebb0ed997747c317d6723fa16150d8ff4670f2aa8c069431e08a60ab3edda14"
+          },
+          {
+            "artifact_id": "office-e11773ddb7ee88bd4792282a47b34a0e557d8b764c008d29cc9e0590833fc266",
+            "filename": "result-selection.xlsx",
+            "media_type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            "size_bytes": 6074,
+            "sha256": "e11773ddb7ee88bd4792282a47b34a0e557d8b764c008d29cc9e0590833fc266",
+            "verified_content_hash": "8824b4ebacd5255262b114227086462b61a5f817d7ecd8af26e575c0ad39599b"
+          }
+        ],
+        "workbook_summary": {
+          "input_rows": 3,
+          "output_rows": 2,
+          "matched_count": 1,
+          "changed_count": 1,
+          "unresolved_count": 1
+        },
+        "error_code": null,
+        "events": [
+          {
+            "status": "queued",
+            "occurred_at": "2026-10-24T13:39:02.233768Z",
+            "error_code": null
+          },
+          {
+            "status": "running",
+            "occurred_at": "2026-10-24T13:39:02.271961Z",
+            "error_code": null
+          },
+          {
+            "status": "verifying",
+            "occurred_at": "2026-10-24T13:42:01.772907Z",
+            "error_code": null
+          },
+          {
+            "status": "succeeded",
+            "occurred_at": "2026-10-24T13:42:13.825524Z",
+            "error_code": null
+          }
+        ],
+        "revision": 4,
+        "created_at": "2026-10-24T13:39:02.233768Z",
+        "updated_at": "2026-10-24T13:42:13.825524Z"
+      },
+      "task_http_status": 200,
+      "downloads": [
+        {
+          "artifact_id": "office-ccda4279a7771d52861231f9b17cc5fbd493d015534fe4f12fd80280d07f342c",
+          "http_status": 200,
+          "sha256": "ccda4279a7771d52861231f9b17cc5fbd493d015534fe4f12fd80280d07f342c",
+          "matches_verified_hash": true
+        },
+        {
+          "artifact_id": "office-e11773ddb7ee88bd4792282a47b34a0e557d8b764c008d29cc9e0590833fc266",
+          "http_status": 200,
+          "sha256": "e11773ddb7ee88bd4792282a47b34a0e557d8b764c008d29cc9e0590833fc266",
+          "matches_verified_hash": true
+        }
+      ],
+      "full_copy_preview_denials": {
+        "pdf": {
+          "status": 409,
+          "detail": {
+            "detail": {
+              "code": "skill_copy_preview_unavailable"
+            }
+          }
+        },
+        "png": {
+          "status": 409,
+          "detail": {
+            "detail": {
+              "code": "skill_copy_preview_unavailable"
+            }
+          }
+        }
+      },
+      "selected_png": {
+        "status": 200,
+        "sha256": "b033692f4fb92f48cf08a60ae3577594eb45d2381eb710338baf4e955b11e99a",
+        "bytes": 2835
+      },
+      "recovery_after": {
+        "schema_version": "managed-skill-run.v1",
+        "run_id": "release-recovery-target-final",
+        "actor_id": "9edb83ec-abfb-42aa-bb68-ff3a798e6670",
+        "workspace_id": "organization-default",
+        "session_id": "session-9af12be9-b555-4b8e-848a-efc08a1daad1",
+        "skill_pin": {
+          "skill_id": "office.table-processing",
+          "revision": 1,
+          "skill_version": "1.0.0",
+          "content_hash": "298423a770744764583fad19fb0c676d0811f3157fae45c566f4c83e4ed61246"
+        },
+        "idempotency_key": "release-recovery-target-final",
+        "payload_hash": "b6edff1a34a1a29ada237f473b490607b6469f3a777bfd194954fe900d8df0ac",
+        "mode": "employee",
+        "status": "failed",
+        "attempt": 1,
+        "trace_id": "release-recovery-target-final",
+        "input_ref": "a1825ce1d4c62e4ce6326776c232fceef56862a463ae0d3a51a11a8abb751695",
+        "artifacts": [],
+        "workbook_summary": null,
+        "error_code": "skill_worker_interrupted",
+        "events": [
+          {
+            "status": "queued",
+            "occurred_at": "2026-10-24T15:54:15.955873Z",
+            "error_code": null
+          },
+          {
+            "status": "failed",
+            "occurred_at": "2026-10-24T16:15:11.902555Z",
+            "error_code": "skill_worker_interrupted"
+          }
+        ],
+        "revision": 2,
+        "created_at": "2026-10-24T15:54:15.955873Z",
+        "updated_at": "2026-10-24T16:15:11.902555Z"
+      },
+      "task_count": 5,
+      "model_audit_count": 26,
+      "network_audit_count": 105,
+      "historical_version_source": "existing version resource pin; not changed by profile default",
+      "startup_events": [
+        {
+          "event": "maintenance_rehearsal_boot",
+          "source_sha256": "a479edac8936b1af863fb64c99276c5f770440bff0a8899d99ccefbb59ee9f0e",
+          "runtime_sha256": "4325f6202023ab0afc7475ad90d91571abc17693ea6cc1fc2e83051c183d0a8a",
+          "resources_sha256": "aefe001c9321fa67fc1d35733c28a84756984eb94fe2cb65a9f4f2cb9664f807",
+          "profile_sha256": "2c064b651d50c366c869ccc75ec905eadfda3b64ad4ae2b44264194ea75c040b",
+          "office_agent_image": "sha256:4a174128ca57b186f0e5d08a22c4d4776fdcfaeb0370e1a162262fdc985fde38",
+          "rollback_candidate": false,
+          "port": 5241,
+          "synthetic_database": "E:\\TraeWorkStation\\enterprise-rag-v2\\artifacts\\r2-release\\target-final-state\\application.db",
+          "copy_flag": true,
+          "meeting_flag": true
+        },
+        {
+          "event": "maintenance_module_loaded",
+          "main_module": "E:\\TraeWorkStation\\enterprise-rag-v2\\artifacts\\r2-release\\final-20261025\\source\\apps\\api\\app\\main.py",
+          "source_sha256": "a479edac8936b1af863fb64c99276c5f770440bff0a8899d99ccefbb59ee9f0e"
+        }
+      ],
+      "normal_shutdown": {
+        "application_shutdown_complete": true,
+        "server_finished": true,
+        "exit_code": null,
+        "exit_code_observation": "detached launcher did not retain exit status; do not infer zero",
+        "stderr_decode": "UTF8 with replacement for terminal progress characters; exact ASCII lifecycle markers retained"
+      },
+      "task_count_after_shutdown": 5,
+      "historical_version_image": "3868f96edb2645ebc98d62c54e069654f3006114d1fa58f090bf6efa74d57241"
+    },
+    "rollback": {
+      "port": 5243,
+      "profile": {
+        "overrides": {
+          "FF_V2_OFFICE_WORKBOOK_COPY_V1": "false",
+          "FF_V2_OFFICE_STRUCTURED_MEETING_V1": "false"
+        },
+        "office_agent_image": "sha256:3868f96edb2645ebc98d62c54e069654f3006114d1fa58f090bf6efa74d57241",
+        "profile_sha256": "3dd515aadf797d31ade79a4f7f1703696480a6111d2d0b3f1e0fa8904e1f3030"
+      },
+      "healthz": {
+        "http_status": 200,
+        "body": {
+          "status": "ok",
+          "version": "0.0.0"
+        }
+      },
+      "readyz": {
+        "http_status": 200,
+        "body": {
+          "status": "ready",
+          "version": "0.0.0",
+          "checks": {
+            "config": true,
+            "runtime": true
+          }
+        }
+      },
+      "openapi": {
+        "sha256": "cea227f19680af308852cee2e6e6b8b4a3431081abb713f961b4e22771259336",
+        "history_dto": {
+          "MessageStructuredResultV1DTO": true,
+          "MessageStructuredResultV2DTO-Input": true,
+          "MessageStructuredResultV2DTO-Output": true
+        }
+      },
+      "employee_login_status": 200,
+      "history_status": 200,
+      "office_history_present": true,
+      "task": {
+        "schema_version": "managed-skill-run.v1",
+        "run_id": "a71bef1e-c594-4231-bbbb-8b8747d2690a",
+        "actor_id": "9edb83ec-abfb-42aa-bb68-ff3a798e6670",
+        "workspace_id": "organization-default",
+        "session_id": "session-9af12be9-b555-4b8e-848a-efc08a1daad1",
+        "skill_pin": {
+          "skill_id": "office.table-processing",
+          "revision": 1,
+          "skill_version": "1.0.0",
+          "content_hash": "298423a770744764583fad19fb0c676d0811f3157fae45c566f4c83e4ed61246"
+        },
+        "idempotency_key": "turn-e9ed39a4-52ce-46a3-a517-13f47f7f9625",
+        "payload_hash": "b6edff1a34a1a29ada237f473b490607b6469f3a777bfd194954fe900d8df0ac",
+        "mode": "employee",
+        "status": "succeeded",
+        "attempt": 1,
+        "trace_id": "6f9451c1-5d63-4ed1-a0b4-3e0eb3bafe8e",
+        "input_ref": "a1825ce1d4c62e4ce6326776c232fceef56862a463ae0d3a51a11a8abb751695",
+        "artifacts": [
+          {
+            "artifact_id": "office-ccda4279a7771d52861231f9b17cc5fbd493d015534fe4f12fd80280d07f342c",
+            "filename": "result-copy-unrecalculated.xlsx",
+            "media_type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            "size_bytes": 5023,
+            "sha256": "ccda4279a7771d52861231f9b17cc5fbd493d015534fe4f12fd80280d07f342c",
+            "verified_content_hash": "cebb0ed997747c317d6723fa16150d8ff4670f2aa8c069431e08a60ab3edda14"
+          },
+          {
+            "artifact_id": "office-e11773ddb7ee88bd4792282a47b34a0e557d8b764c008d29cc9e0590833fc266",
+            "filename": "result-selection.xlsx",
+            "media_type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            "size_bytes": 6074,
+            "sha256": "e11773ddb7ee88bd4792282a47b34a0e557d8b764c008d29cc9e0590833fc266",
+            "verified_content_hash": "8824b4ebacd5255262b114227086462b61a5f817d7ecd8af26e575c0ad39599b"
+          }
+        ],
+        "workbook_summary": {
+          "input_rows": 3,
+          "output_rows": 2,
+          "matched_count": 1,
+          "changed_count": 1,
+          "unresolved_count": 1
+        },
+        "error_code": null,
+        "events": [
+          {
+            "status": "queued",
+            "occurred_at": "2026-10-24T13:39:02.233768Z",
+            "error_code": null
+          },
+          {
+            "status": "running",
+            "occurred_at": "2026-10-24T13:39:02.271961Z",
+            "error_code": null
+          },
+          {
+            "status": "verifying",
+            "occurred_at": "2026-10-24T13:42:01.772907Z",
+            "error_code": null
+          },
+          {
+            "status": "succeeded",
+            "occurred_at": "2026-10-24T13:42:13.825524Z",
+            "error_code": null
+          }
+        ],
+        "revision": 4,
+        "created_at": "2026-10-24T13:39:02.233768Z",
+        "updated_at": "2026-10-24T13:42:13.825524Z"
+      },
+      "task_http_status": 200,
+      "downloads": [
+        {
+          "artifact_id": "office-ccda4279a7771d52861231f9b17cc5fbd493d015534fe4f12fd80280d07f342c",
+          "http_status": 200,
+          "sha256": "ccda4279a7771d52861231f9b17cc5fbd493d015534fe4f12fd80280d07f342c",
+          "matches_verified_hash": true
+        },
+        {
+          "artifact_id": "office-e11773ddb7ee88bd4792282a47b34a0e557d8b764c008d29cc9e0590833fc266",
+          "http_status": 200,
+          "sha256": "e11773ddb7ee88bd4792282a47b34a0e557d8b764c008d29cc9e0590833fc266",
+          "matches_verified_hash": true
+        }
+      ],
+      "full_copy_preview_denials": {
+        "pdf": {
+          "status": 409,
+          "detail": {
+            "detail": {
+              "code": "skill_copy_preview_unavailable"
+            }
+          }
+        },
+        "png": {
+          "status": 409,
+          "detail": {
+            "detail": {
+              "code": "skill_copy_preview_unavailable"
+            }
+          }
+        }
+      },
+      "selected_png": {
+        "status": 200,
+        "sha256": "b033692f4fb92f48cf08a60ae3577594eb45d2381eb710338baf4e955b11e99a",
+        "bytes": 2835
+      },
+      "recovery_after": {
+        "schema_version": "managed-skill-run.v1",
+        "run_id": "release-recovery-rollback-final",
+        "actor_id": "9edb83ec-abfb-42aa-bb68-ff3a798e6670",
+        "workspace_id": "organization-default",
+        "session_id": "session-9af12be9-b555-4b8e-848a-efc08a1daad1",
+        "skill_pin": {
+          "skill_id": "office.table-processing",
+          "revision": 1,
+          "skill_version": "1.0.0",
+          "content_hash": "298423a770744764583fad19fb0c676d0811f3157fae45c566f4c83e4ed61246"
+        },
+        "idempotency_key": "release-recovery-rollback-final",
+        "payload_hash": "b6edff1a34a1a29ada237f473b490607b6469f3a777bfd194954fe900d8df0ac",
+        "mode": "employee",
+        "status": "failed",
+        "attempt": 1,
+        "trace_id": "release-recovery-rollback-final",
+        "input_ref": "a1825ce1d4c62e4ce6326776c232fceef56862a463ae0d3a51a11a8abb751695",
+        "artifacts": [],
+        "workbook_summary": null,
+        "error_code": "skill_worker_interrupted",
+        "events": [
+          {
+            "status": "queued",
+            "occurred_at": "2026-10-24T15:54:16.045517Z",
+            "error_code": null
+          },
+          {
+            "status": "failed",
+            "occurred_at": "2026-10-24T16:15:11.684711Z",
+            "error_code": "skill_worker_interrupted"
+          }
+        ],
+        "revision": 2,
+        "created_at": "2026-10-24T15:54:16.045517Z",
+        "updated_at": "2026-10-24T16:15:11.684711Z"
+      },
+      "task_count": 5,
+      "model_audit_count": 26,
+      "network_audit_count": 105,
+      "historical_version_source": "existing version resource pin; not changed by profile default",
+      "startup_events": [
+        {
+          "event": "maintenance_rehearsal_boot",
+          "source_sha256": "a479edac8936b1af863fb64c99276c5f770440bff0a8899d99ccefbb59ee9f0e",
+          "runtime_sha256": "4325f6202023ab0afc7475ad90d91571abc17693ea6cc1fc2e83051c183d0a8a",
+          "resources_sha256": "aefe001c9321fa67fc1d35733c28a84756984eb94fe2cb65a9f4f2cb9664f807",
+          "profile_sha256": "3dd515aadf797d31ade79a4f7f1703696480a6111d2d0b3f1e0fa8904e1f3030",
+          "office_agent_image": "sha256:3868f96edb2645ebc98d62c54e069654f3006114d1fa58f090bf6efa74d57241",
+          "rollback_candidate": true,
+          "port": 5243,
+          "synthetic_database": "E:\\TraeWorkStation\\enterprise-rag-v2\\artifacts\\r2-release\\rollback-final-state\\application.db",
+          "copy_flag": false,
+          "meeting_flag": false
+        },
+        {
+          "event": "maintenance_module_loaded",
+          "main_module": "E:\\TraeWorkStation\\enterprise-rag-v2\\artifacts\\r2-release\\final-20261025\\source\\apps\\api\\app\\main.py",
+          "source_sha256": "a479edac8936b1af863fb64c99276c5f770440bff0a8899d99ccefbb59ee9f0e"
+        }
+      ],
+      "normal_shutdown": {
+        "application_shutdown_complete": true,
+        "server_finished": true,
+        "exit_code": null,
+        "exit_code_observation": "detached launcher did not retain exit status; do not infer zero",
+        "stderr_decode": "UTF8 with replacement for terminal progress characters; exact ASCII lifecycle markers retained"
+      },
+      "task_count_after_shutdown": 5,
+      "historical_version_image": "3868f96edb2645ebc98d62c54e069654f3006114d1fa58f090bf6efa74d57241"
+    }
+  },
+  "external_model_calls": 0,
+  "new_business_execution_tasks": 0,
+  "synthetic_recovery_records": 2,
+  "browser_flows": 0,
+  "http_requests": 22,
+  "post_rehearsal_full_integrity_verify": "passed",
+  "status": "passed",
+  "completed_at": "2026-10-24T16:24:49.813192+00:00",
+  "proof_limits": "Entry module loaded from frozen source with verified profile; six module hashes and two pure checks are a separate frozen-process proof, not full original API module attestation.",
+  "process_exit_observations": {
+    "5241": false,
+    "5243": false
+  },
+  "selected_png_visual_check": "Both variants have identical PNG hash; inspected ID/Amount, 001/002, 12.00/7 only, no unselected formula column."
+}

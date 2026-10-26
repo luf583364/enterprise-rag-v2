@@ -178,6 +178,68 @@ describe("controlled dialogue context", () => {
     expect(store.networkState).toBe("ready");
   });
 
+  it("reuses preparation for the same identity and session, but explicit refresh fetches again", async () => {
+    const { store } = await fixture();
+    await store.prepareNetworkAvailability();
+    await store.prepareNetworkAvailability();
+    expect(fetchNetworkAvailability).toHaveBeenCalledTimes(1);
+    await store.loadNetworkAvailability();
+    expect(fetchNetworkAvailability).toHaveBeenCalledTimes(2);
+  });
+
+  it("coalesces concurrent availability preparation without duplicate requests", async () => {
+    const { store } = await fixture();
+    let finish!: (value: NetworkAvailabilityV1) => void;
+    vi.mocked(fetchNetworkAvailability).mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
+    const refresh = store.loadNetworkAvailability();
+    const preparation = store.prepareNetworkAvailability();
+    const repeatedRefresh = store.loadNetworkAvailability();
+    expect(fetchNetworkAvailability).toHaveBeenCalledTimes(2);
+    finish(availability);
+    await Promise.all([refresh, preparation, repeatedRefresh]);
+    expect(store.networkState).toBe("ready");
+  });
+
+  it("does not reuse preparation after the bound session revision changes or identity ends", async () => {
+    vi.mocked(sessionsApi.list).mockResolvedValue([remote("A")]);
+    const { store, sessions, auth } = await fixture();
+    sessions.sessions.find(item => item.id === "A")!.networkBinding!.revision = 2;
+    await store.prepareNetworkAvailability();
+    expect(fetchNetworkAvailability).toHaveBeenCalledTimes(2);
+    auth.clearSession();
+    await store.prepareNetworkAvailability();
+    expect(store.networkAvailability).toBeNull();
+    expect(fetchNetworkAvailability).toHaveBeenCalledTimes(2);
+  });
+
+  it("refreshes published model choices in the background without locking the open picker", async () => {
+    const { store } = await fixture();
+    let finish!: (value: NetworkAvailabilityV1) => void;
+    vi.mocked(fetchNetworkAvailability).mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
+    const pending = store.loadNetworkAvailability(true);
+    expect(store.networkState).toBe("ready");
+    const newer = { ...availability, availability_revision: "new-publication", methods: availability.methods.map(method => ({
+      ...method, answer_model_options: method.answer_method === "cloud" ? [{ model_entry_id: "new-provider-model", model_id: "deepseek-flash", display_name: "Flash", is_default: false, provider_key: "deepseek" }] : [],
+    })) };
+    finish(newer); await pending;
+    expect(store.networkAvailability?.availability_revision).toBe("new-publication");
+    expect(store.networkAvailability?.methods[1].answer_model_options?.[0].model_id).toBe("deepseek-flash");
+    vi.mocked(fetchNetworkAvailability).mockRejectedValueOnce(new Error("offline"));
+    await store.loadNetworkAvailability(true);
+    expect(store.networkState).toBe("error");
+    expect(store.networkAvailability).toBeNull();
+  });
+
+  it("retries a failed preparation and never treats it as a successful cached policy", async () => {
+    const { store } = await fixture();
+    vi.mocked(fetchNetworkAvailability).mockRejectedValueOnce(new Error("unavailable"));
+    await store.loadNetworkAvailability();
+    expect(store.networkState).toBe("error");
+    await store.prepareNetworkAvailability();
+    expect(fetchNetworkAvailability).toHaveBeenCalledTimes(3);
+    expect(store.networkState).toBe("ready");
+  });
+
   it.each([false, true])("keeps disabled menu visible without changing retained binding protection (%s)", async bound => {
     if (bound) vi.mocked(sessionsApi.list).mockResolvedValue([remote()]);
     vi.mocked(fetchNetworkAvailability).mockResolvedValue({ ...availability,

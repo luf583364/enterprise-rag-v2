@@ -140,6 +140,26 @@ def output_file(path, root, *, kind, backend="python", missing_fonts=(), image_i
     }
 
 
+def copy_command(task, root):
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("office_workbook_copy_core", Path(__file__).with_name("office_workbook_copy_core.py"))
+    core = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = core
+    spec.loader.exec_module(core)
+    if task["format"] != "xlsx" or set(task["copy_plan"]) != {"original_sha256", "changes", "cache_clears"}:
+        raise ValueError("office_copy_plan_invalid")
+    plan = task["copy_plan"]
+    if len(plan["changes"]) > 100000 or len(plan["cache_clears"]) > 100000:
+        raise ValueError("office_copy_plan_budget_exceeded")
+    data = base64.b64decode(task["data"], validate=True)
+    candidate, check = core.apply_workbook_copy(data, original_sha256=plan["original_sha256"],
+        changes=tuple(core.CopyCellChange(**c) for c in plan["changes"]),
+        cache_clears=tuple(core.CopyCacheClear(**c) for c in plan["cache_clears"]))
+    output = root / "result.xlsx"
+    output.write_bytes(candidate)
+    return [output_file(output, root, kind="xlsx")], check
+
+
 def _chunks(text, maximum):
     for line in text.splitlines():
         if not line.strip():
@@ -265,6 +285,84 @@ def generate(task, root):
     return [output_file(output, root, kind=kind)]
 
 
+def prepare_xlsx_print_copy(source, root):
+    """Layout-only derivative of a simple, fully inspected values workbook.
+
+    The verified input remains byte-identical. Full baseline copies never reach
+    this operation; formulas and hidden/complex workbook features fail closed.
+    """
+    import math
+    import unicodedata
+    from copy import copy
+    from openpyxl import load_workbook
+    from openpyxl.styles import Border, Side
+    from openpyxl.worksheet.page import PageMargins
+
+    original_hash = digest(source)
+    book = load_workbook(source, data_only=False, keep_links=True)
+    grid = Border(left=Side(style="thin", color="CCD5DA"), right=Side(style="thin", color="CCD5DA"),
+                  top=Side(style="thin", color="CCD5DA"), bottom=Side(style="thin", color="CCD5DA"))
+
+    def identity(workbook):
+        return tuple((sheet.title, tuple((cell.coordinate, cell.value, cell.data_type, cell.number_format)
+            for row in sheet for cell in row if cell.value is not None)) for sheet in workbook)
+
+    def units(value):
+        return sum(2 if unicodedata.east_asian_width(char) in {"W", "F"} else 1 for char in str(value))
+
+    try:
+        if book._external_links or len(book.worksheets) > 32:
+            raise ValueError("office_print_layout_unsupported")
+        if any(s.max_row > 10000 or s.max_column > 128 for s in book) or sum(s.max_row * s.max_column for s in book) > 100000:
+            raise ValueError("office_print_layout_budget_exceeded")
+        before = identity(book)
+        for sheet in book:
+            if (sheet.sheet_state != "visible" or sheet.merged_cells.ranges or sheet._charts or sheet._images
+                or any(d.hidden for d in sheet.row_dimensions.values())
+                or any(d.hidden for d in sheet.column_dimensions.values())
+                or any(c.data_type == "f" for row in sheet for c in row)):
+                raise ValueError("office_print_layout_unsupported")
+            widths = {}
+            for column in sheet.columns:
+                letter = column[0].column_letter
+                width = min(24, max(12, max((units(c.value) for c in column if c.value is not None), default=0) + 2))
+                sheet.column_dimensions[letter].width = width
+                widths[letter] = width
+            for row in sheet:
+                height = 18.0
+                for cell in row:
+                    cell.border = grid
+                    alignment = copy(cell.alignment)
+                    alignment.wrap_text, alignment.shrink_to_fit, alignment.vertical = True, False, "top"
+                    cell.alignment = alignment
+                    if cell.value is not None:
+                        line_count = sum(max(1, math.ceil(units(line) / (widths[cell.column_letter] - 3)))
+                                         for line in str(cell.value).split("\n"))
+                        height = max(height, line_count * float(cell.font.sz or 11) * 1.55 + 8)
+                if height > 400:
+                    raise ValueError("office_print_row_too_tall")
+                sheet.row_dimensions[row[0].row].height = height
+            sheet.page_setup.orientation = "landscape"
+            sheet.page_setup.paperSize = sheet.PAPERSIZE_A3
+            sheet.page_setup.fitToWidth, sheet.page_setup.fitToHeight = 1, 0
+            sheet.sheet_properties.pageSetUpPr.fitToPage = True
+            sheet.page_margins = PageMargins(left=0.25, right=0.25, top=0.25, bottom=0.25, header=0, footer=0)
+            sheet.print_area = sheet.calculate_dimension()
+            sheet.print_title_rows = None
+            sheet.print_title_cols = None
+        result = root / "print-input.xlsx"
+        book.save(result)
+    finally:
+        book.close()
+    checked = load_workbook(result, data_only=False, keep_links=True)
+    try:
+        if identity(checked) != before or digest(source) != original_hash:
+            raise ValueError("office_print_content_changed")
+    finally:
+        checked.close()
+    return result
+
+
 def office_command(task, root):
     import deepseek_harness_runtime as runtime
 
@@ -281,6 +379,8 @@ def office_command(task, root):
     # Parent has inspected OOXML and source verification before any Delivery call.
     source = root / f"input.{kind}"
     source.write_bytes(data)
+    if kind == "xlsx" and operation in {"convert", "render_images"}:
+        source = prepare_xlsx_print_copy(source, root)
     timeout = task["timeout_ms"]
     if type(timeout) is not int or not 100 <= timeout <= 120000:
         raise ValueError("office_timeout_invalid")
@@ -355,7 +455,7 @@ def office_command(task, root):
                 output, root, kind="xlsx" if operation == "recalculate" else "pdf", **common
             )
         ]
-    if metadata.get("sourceSha256") != hashlib.sha256(data).hexdigest():
+    if metadata.get("sourceSha256") != digest(source):
         raise ValueError("office_render_source_mismatch")
     entries = metadata["images"]
     if not 1 <= len(entries) <= 4:

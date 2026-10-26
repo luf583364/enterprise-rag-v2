@@ -1,0 +1,17 @@
+{
+  "synthetic_only": true,
+  "old_source": "E:\\TraeWorkStation\\enterprise-rag-v2\\artifacts\\r2-release\\final-20261025\\source\\apps\\api\\app\\application\\attachment_semantic_entailment_verifier.py",
+  "old_source_sha256": "3ca07bcd9a37ef56776131d668b51d64dbf17129ac4c3b410a10fbd94d001d36",
+  "candidate_hash": "3f5d6faf0b684bfeeeeddc4be1b08ed0aa824cb11ccb1a997f7e2655bad74da8",
+  "input_hash": "b92bab581951883f87b23d58aa7ab34224e71f9e4334333ce72b1495ce37bb98",
+  "decision": {
+    "schema_version": "semantic-verification-decision.v1",
+    "outcome": "unsupported",
+    "evidence_ids": [],
+    "reason_code": "ATTACHMENT_SEMANTIC_VERIFICATION_EVIDENCE_UNSUPPORTED",
+    "verifier_id": "attachment-semantic-entailment",
+    "verifier_version": "v1"
+  },
+  "model_calls": 0,
+  "scope": "current actual same-source candidate replay, not recovered old missing candidate"
+}

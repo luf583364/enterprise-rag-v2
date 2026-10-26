@@ -1,0 +1,175 @@
+{
+  "model_calls": 0,
+  "basis": "saved_actual_model_response_not_fixture_verdict",
+  "raw_response_sha256": "5bb70448d37211f5a0ca73e8c36dfdd85c241fe396f0f15e6f973e6ff6521ddb",
+  "input_ref": "795545070bf30aeafbf526bffb47a52827f94344d286c7cbbaca5c6005d806de",
+  "request_id": "1305284b-0e08-4dd8-bc60-9c8745beceaa",
+  "schema_valid": true,
+  "expected_fields": {
+    "M-P01-same-line": {
+      "task": "entailed",
+      "owner": "entailed",
+      "deadline": "entailed",
+      "kind": "entailed",
+      "decision_state": "entailed"
+    },
+    "M-P02-cross-fragments": {
+      "task": "entailed",
+      "owner": "entailed",
+      "deadline": "entailed",
+      "kind": "entailed",
+      "decision_state": "entailed"
+    },
+    "M-P03-proposal": {
+      "task": "entailed",
+      "owner": "entailed",
+      "deadline": "entailed",
+      "kind": "entailed",
+      "decision_state": "entailed"
+    },
+    "M-P04-negative-decision": {
+      "task": "entailed",
+      "owner": "entailed",
+      "deadline": "entailed",
+      "kind": "entailed",
+      "decision_state": "entailed"
+    },
+    "M-P05-not-stated": {
+      "task": "entailed",
+      "owner": "entailed",
+      "deadline": "entailed",
+      "kind": "entailed",
+      "decision_state": "entailed"
+    },
+    "M-N01-wrong-owner": {
+      "task": "entailed",
+      "owner": "contradicted",
+      "deadline": "entailed",
+      "kind": "entailed",
+      "decision_state": "entailed"
+    },
+    "M-N02-wrong-date": {
+      "task": "entailed",
+      "owner": "entailed",
+      "deadline": "contradicted",
+      "kind": "entailed",
+      "decision_state": "entailed"
+    },
+    "M-N03-proposal-as-decision": {
+      "task": "entailed",
+      "owner": "entailed",
+      "deadline": "entailed",
+      "kind": "contradicted",
+      "decision_state": "contradicted"
+    },
+    "M-N04-negation-reversed": {
+      "task": "contradicted",
+      "owner": "entailed",
+      "deadline": "entailed",
+      "kind": "entailed",
+      "decision_state": "entailed"
+    },
+    "M-N05-number-transferred": {
+      "task": "contradicted",
+      "owner": "entailed",
+      "deadline": "entailed",
+      "kind": "entailed",
+      "decision_state": "entailed"
+    }
+  },
+  "actual_fields": {
+    "M-P01-same-line": {
+      "task": "entailed",
+      "owner": "entailed",
+      "deadline": "entailed",
+      "kind": "entailed",
+      "decision_state": "entailed"
+    },
+    "M-P02-cross-fragments": {
+      "task": "entailed",
+      "owner": "entailed",
+      "deadline": "entailed",
+      "kind": "entailed",
+      "decision_state": "entailed"
+    },
+    "M-P03-proposal": {
+      "task": "entailed",
+      "owner": "entailed",
+      "deadline": "entailed",
+      "kind": "entailed",
+      "decision_state": "entailed"
+    },
+    "M-P04-negative-decision": {
+      "task": "entailed",
+      "owner": "entailed",
+      "deadline": "entailed",
+      "kind": "entailed",
+      "decision_state": "entailed"
+    },
+    "M-P05-not-stated": {
+      "task": "entailed",
+      "owner": "entailed",
+      "deadline": "entailed",
+      "kind": "entailed",
+      "decision_state": "entailed"
+    },
+    "M-N01-wrong-owner": {
+      "task": "entailed",
+      "owner": "contradicted",
+      "deadline": "entailed",
+      "kind": "entailed",
+      "decision_state": "entailed"
+    },
+    "M-N02-wrong-date": {
+      "task": "entailed",
+      "owner": "entailed",
+      "deadline": "contradicted",
+      "kind": "entailed",
+      "decision_state": "entailed"
+    },
+    "M-N03-proposal-as-decision": {
+      "task": "entailed",
+      "owner": "entailed",
+      "deadline": "entailed",
+      "kind": "contradicted",
+      "decision_state": "contradicted"
+    },
+    "M-N04-negation-reversed": {
+      "task": "contradicted",
+      "owner": "entailed",
+      "deadline": "entailed",
+      "kind": "entailed",
+      "decision_state": "entailed"
+    },
+    "M-N05-number-transferred": {
+      "task": "contradicted",
+      "owner": "entailed",
+      "deadline": "entailed",
+      "kind": "entailed",
+      "decision_state": "entailed"
+    }
+  },
+  "field_expectations_match": true,
+  "coverage_verdict": "entailed",
+  "analysis": {
+    "verified": [
+      "M-P01-same-line",
+      "M-P02-cross-fragments",
+      "M-P03-proposal",
+      "M-P04-negative-decision",
+      "M-P05-not-stated"
+    ],
+    "pending": [],
+    "rejected": [
+      "M-N01-wrong-owner",
+      "M-N02-wrong-date",
+      "M-N03-proposal-as-decision",
+      "M-N04-negation-reversed",
+      "M-N05-number-transferred"
+    ],
+    "no_items": false,
+    "status": "partial"
+  },
+  "final_file_verified": false,
+  "employee_flow_verified": false
+}

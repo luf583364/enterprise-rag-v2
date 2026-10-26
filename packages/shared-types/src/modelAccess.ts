@@ -117,6 +117,8 @@ export interface CatalogEntryV1 {
   display_name: string;
   source: "builtin" | "discovered" | "manual";
   metadata?: ModelCapabilitiesV1 | null;
+  model_kind?: ModelKind | null;
+  metadata_source_ref?: string | null;
   account_listed: boolean;
   last_seen_at?: string | null;
   needs_review: boolean;

@@ -1,0 +1,23 @@
+{
+  "fixture_route_goal_ids": [
+    "goal-targeted"
+  ],
+  "fixture_route_goal_types": [
+    "knowledge.attachment_targeted_question"
+  ],
+  "test_manually_created_goal_refs": [
+    "knowledge.attachment_targeted_question"
+  ],
+  "real_service_goal_refs": [
+    "goal-targeted"
+  ],
+  "real_service_subject_refs": [
+    "att_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "att_bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+  ],
+  "real_service_decision": "ready",
+  "calls": {
+    "manual_fixture": "accepted",
+    "real_directive_service": "ATTACHMENT_TARGETED_PRIMARY_DIRECTIVE_INVALID"
+  }
+}

@@ -2,7 +2,7 @@ import { defineStore } from "pinia";
 import { applyDeliveryChunk } from "@/utils/deliveryStream";
 import { computed, ref, shallowRef, watch } from "vue";
 import { runBusinessTurn } from "@/api/business";
-import type { OfficeSkillSelectionV1 } from "@shared/chat";
+import type { OfficeSkillSelectionV1, InstructionSkillSelectionV1 } from "@shared/chat";
 import { SessionsApiError, sessionsApi } from "@/api/sessions";
 import { fetchNetworkAvailability, networkReason } from "@/api/networkPolicy";
 import type { AnswerMethod, NetworkAvailabilityV1 } from "@shared/networkPolicy";
@@ -70,6 +70,8 @@ export const useDialogueStore = defineStore("dialogue", () => {
         item.answer_method === networkBinding.value?.answer_method && item.available))) ||
     (Boolean(networkBinding.value) && networkState.value === "off"));
   let availabilityRequest = 0;
+  let preparedAvailabilityKey: string | null = null;
+  let availabilityLoading: { key: string; promise: Promise<void> } | null = null;
   const messagesBySession = ref<Record<string, ChatMessage[]>>({
     [DEFAULT_DIALOGUE_SESSION_ID]: [],
   });
@@ -144,6 +146,8 @@ export const useDialogueStore = defineStore("dialogue", () => {
     networkError.value = "";
     networkChanging.value = false;
     availabilityRequest += 1;
+    preparedAvailabilityKey = null;
+    availabilityLoading = null;
     messagesBySession.value = { [DEFAULT_DIALOGUE_SESSION_ID]: [] };
     tracesBySession.value = { [DEFAULT_DIALOGUE_SESSION_ID]: emptyTrace(DEFAULT_DIALOGUE_SESSION_ID) };
     historyLoadErrorsBySession.value = {};
@@ -170,25 +174,49 @@ export const useDialogueStore = defineStore("dialogue", () => {
     return true;
   }
 
-  async function loadNetworkAvailability(): Promise<void> {
-    if (!auth.isAuthenticated) { networkState.value = "off"; return; }
+  function availabilityKey(): string {
+    return JSON.stringify([auth.identityRevision, sessionId.value, networkBinding.value?.revision ?? null]);
+  }
+
+  function prepareNetworkAvailability(): Promise<void> {
+    if (preparedAvailabilityKey === availabilityKey() && ["ready", "off"].includes(networkState.value)) {
+      return Promise.resolve();
+    }
+    return loadNetworkAvailability();
+  }
+
+  function loadNetworkAvailability(background = false): Promise<void> {
+    if (!auth.isAuthenticated) { networkState.value = "off"; return Promise.resolve(); }
+    const key = availabilityKey();
+    if (availabilityLoading?.key === key) return availabilityLoading.promise;
+    const promise = fetchAvailability(key, background).finally(() => {
+      if (availabilityLoading?.promise === promise) availabilityLoading = null;
+    });
+    availabilityLoading = { key, promise };
+    return promise;
+  }
+
+  async function fetchAvailability(key: string, background: boolean): Promise<void> {
     const request = ++availabilityRequest;
     const identity = auth.identityRevision;
     const targetSessionId = sessionId.value;
-    networkState.value = "loading";
+    if (!background || networkState.value !== "ready") networkState.value = "loading";
     networkError.value = "";
     try {
       const activeSessionId = sessions.isPersistedSession(targetSessionId)
         ? targetSessionId
         : undefined;
       const result = await fetchNetworkAvailability(activeSessionId);
-      if (request !== availabilityRequest || identity !== auth.identityRevision || targetSessionId !== sessionId.value) return;
+      if (request !== availabilityRequest || identity !== auth.identityRevision || key !== availabilityKey()) return;
       networkAvailability.value = result;
+      preparedAvailabilityKey = key;
       networkState.value = !result || result.methods.every(item =>
         !item.available && item.reason_code === "network_modes_unavailable") ? "off" : "ready";
       if (networkState.value === "off" && networkBinding.value) networkError.value = "此会话的回答方式已停用，请联系管理员。";
     } catch {
-      if (request !== availabilityRequest || identity !== auth.identityRevision || targetSessionId !== sessionId.value) return;
+      if (request !== availabilityRequest || identity !== auth.identityRevision || key !== availabilityKey()) return;
+      preparedAvailabilityKey = null;
+      networkAvailability.value = null;
       networkState.value = "error";
       networkError.value = "回答方式暂时无法确认，请刷新后重试。";
     }
@@ -410,10 +438,11 @@ export const useDialogueStore = defineStore("dialogue", () => {
     requestedAnalysisOutputRef?: RequestedAnalysisOutputRefV2,
     attachmentAnalysisRefresh = false,
     skillSelection?: OfficeSkillSelectionV1,
+    instructionSkillSelection?: InstructionSkillSelectionV1,
   ): Promise<boolean> {
     if (queuedMessages.value.length && !activeClarificationResume(pendingClarificationsBySession.value, sessionId.value)) return false;
     return sendMessageForSession(sessionId.value, content, attachmentRefs,
-      requestedAnalysisOutputRef, attachmentAnalysisRefresh, undefined, undefined, skillSelection);
+      requestedAnalysisOutputRef, attachmentAnalysisRefresh, undefined, undefined, skillSelection, instructionSkillSelection);
   }
 
   async function sendMessageForSession(
@@ -425,6 +454,7 @@ export const useDialogueStore = defineStore("dialogue", () => {
     queued?: QueuedDialogueMessage,
     selectedOptionId?: string,
     skillSelection?: OfficeSkillSelectionV1,
+    instructionSkillSelection?: InstructionSkillSelectionV1,
   ): Promise<boolean> {
     const message = content.trim();
     if (!message || activeRuns.value[targetSessionId] || recoveringPendingTasks.value[targetSessionId] ||
@@ -539,6 +569,7 @@ export const useDialogueStore = defineStore("dialogue", () => {
           ? { ...submittedClarification, selected_option_id: selectedOptionId } : submittedClarification,
         requestedAnalysisOutputRef,
         skillSelection,
+        instructionSkillSelection,
         networkBinding: boundNetwork,
       },
       {
@@ -1199,6 +1230,7 @@ export const useDialogueStore = defineStore("dialogue", () => {
     networkChanging,
     networkBlocked,
     loadNetworkAvailability,
+    prepareNetworkAvailability,
     changeAnswerMethod,
     changeAnswerModel,
     createConversation,

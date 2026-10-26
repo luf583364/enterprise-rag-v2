@@ -1,0 +1,20 @@
+{
+  "started_at": "2026-10-25T04:43:14.621164+00:00",
+  "shared_operations": 0,
+  "target": {
+    "sealed_set_verified": true,
+    "source_sha256": "847f27ce3a6bbe6b533b0604f41633d643037f3f7ccdf6c1f4912afeb6e442ca",
+    "runtime_sha256": "4325f6202023ab0afc7475ad90d91571abc17693ea6cc1fc2e83051c183d0a8a",
+    "resources_sha256": "aefe001c9321fa67fc1d35733c28a84756984eb94fe2cb65a9f4f2cb9664f807",
+    "manifest_sha256": "aa2f2c2c80d9bf0f81d95f554a0969374ff71e86401e93aff70c799804dccb0f"
+  },
+  "source_rollback": {
+    "sealed_set_verified": true,
+    "source_sha256": "a479edac8936b1af863fb64c99276c5f770440bff0a8899d99ccefbb59ee9f0e",
+    "runtime_sha256": "4325f6202023ab0afc7475ad90d91571abc17693ea6cc1fc2e83051c183d0a8a",
+    "resources_sha256": "aefe001c9321fa67fc1d35733c28a84756984eb94fe2cb65a9f4f2cb9664f807",
+    "manifest_sha256": "6e0fc485ecdced1646bafe1ff650cf5a9770f402daf354ddda46c9c4c8a51ec5"
+  },
+  "finished_at": "2026-10-25T04:44:02.615098+00:00",
+  "gate": "passed"
+}

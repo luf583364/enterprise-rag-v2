@@ -1,0 +1,33 @@
+{
+  "synthetic_only": true,
+  "actor_id": "e278c815-9c11-4820-bef2-3ee1bd7825eb",
+  "skill_id": "office.meeting-minutes",
+  "before": [
+    {
+      "grant_id": "6cc80c2e8a974d1ab44b6aafb7d944a8",
+      "subject_type": "USER",
+      "subject_id": "e278c815-9c11-4820-bef2-3ee1bd7825eb",
+      "active": true,
+      "valid_from": null,
+      "valid_until": null,
+      "created_by": "d7e7ede3-3b18-4df3-9c09-971b51158ba9",
+      "created_at": "2026-10-25T03:12:07.408880Z"
+    }
+  ],
+  "after": [
+    {
+      "grant_id": "6cc80c2e8a974d1ab44b6aafb7d944a8",
+      "subject_type": "USER",
+      "subject_id": "e278c815-9c11-4820-bef2-3ee1bd7825eb",
+      "active": true,
+      "valid_from": null,
+      "valid_until": null,
+      "created_by": "d7e7ede3-3b18-4df3-9c09-971b51158ba9",
+      "created_at": "2026-10-25T03:12:07.408880Z"
+    }
+  ],
+  "source_database_modified": false,
+  "owner_source_task_changed": false,
+  "model_calls": 0,
+  "credentials": "random passwords set via existing IdentityService in clone; memory/env only"
+}

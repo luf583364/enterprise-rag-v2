@@ -1,0 +1,50 @@
+{
+  "started_at": "2026-10-25T04:56:05.399845+00:00",
+  "events": [
+    {
+      "at": "2026-10-25T04:56:05.458636+00:00",
+      "path": "/health",
+      "status": 200,
+      "body": {
+        "status": "ok",
+        "version": "0.0.0"
+      }
+    },
+    {
+      "at": "2026-10-25T04:56:05.486187+00:00",
+      "path": "/readyz",
+      "status": 200,
+      "body": {
+        "status": "ready",
+        "version": "0.0.0",
+        "checks": {
+          "config": true,
+          "runtime": true
+        }
+      }
+    }
+  ],
+  "ready": true,
+  "finished_at": "2026-10-25T04:56:05.486187+00:00",
+  "listeners": [
+    {
+      "pid": 18740,
+      "address": [
+        "127.0.0.1",
+        5100
+      ],
+      "create_time": 1792904119.9168084,
+      "cmdline": [
+        "E:\\TraeWorkStation\\enterprise-rag-v2\\artifacts\\r2-release\\runtime-v1\\python\\python.exe",
+        "-B",
+        "-X",
+        "pycache_prefix=E:\\TraeWorkStation\\enterprise-rag-v2\\artifacts\\r2-release\\maintenance-20261025T044236Z\\empty-pycache",
+        "-m",
+        "app.main",
+        "--no-reload"
+      ],
+      "cwd": "E:\\TraeWorkStation\\enterprise-rag-v2\\apps\\api",
+      "exe": "E:\\TraeWorkStation\\enterprise-rag-v2\\artifacts\\r2-release\\runtime-v1\\python\\python.exe"
+    }
+  ]
+}

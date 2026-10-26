@@ -1,0 +1,67 @@
+{
+  "synthetic_only": true,
+  "model_calls": 0,
+  "agent_acceptance": false,
+  "verification_state": "unverified",
+  "status": "failed",
+  "input_hashes": {
+    "base.xlsx": "ea47d1d3d6b2bf3ea8d4e7c204478ba4b4b8f2515c8583ab100f55b2d492be1b",
+    "source.csv": "5be194d6916de70296dac86d587734e91fcbf1abc1956ef9507e13ad836cccc4"
+  },
+  "result_sha256": "4b54979364b101b759feb8b60e26e85935b69d317d0a099226111e1688ede13c",
+  "rows": {
+    "base": 5,
+    "source": 4,
+    "merged": 9,
+    "enriched": 5
+  },
+  "matched_base_rows": 2,
+  "unmatched_base_rows": 1,
+  "conflict_base_rows": 1,
+  "invalid_base_keys": 1,
+  "issue_counts": {
+    "enrich": {
+      "duplicate_key": 2,
+      "empty_key": 1,
+      "source_conflict": 1,
+      "unmatched_key": 1
+    },
+    "reconcile": {
+      "empty_key": 1,
+      "duplicate_key": 2,
+      "left_only": 1,
+      "right_only": 1
+    }
+  },
+  "plan": {
+    "baseline": "base.xlsx/Orders",
+    "source": "source.csv/CSV",
+    "key": {
+      "Order": "ID"
+    },
+    "merge_mapping": {
+      "ID": "Order"
+    },
+    "enrich_mapping": {
+      "Customer": "Customer"
+    },
+    "compare_mapping": {
+      "Amount": "Amount"
+    },
+    "normalization": "none",
+    "csv_encoding": "utf-8-sig",
+    "csv_delimiter": ",",
+    "overwrite": false,
+    "formula_conversion": false,
+    "output_mode": "new values-only workbook"
+  },
+  "limitations": [
+    "CSV Amount remains text; no implicit numeric conversion",
+    "Mode-B formula/style copy editing not implemented",
+    "No Office DTO/Evidence/Analysis/download integration",
+    "Partial conflicts remain unresolved"
+  ],
+  "error_type": "OfficeSkillError",
+  "error": "OFFICE_OPERATION_FAILED",
+  "remaining_probe_containers": []
+}

@@ -1,0 +1,73 @@
+{
+  "provider_calls": 0,
+  "configuration_writes": 0,
+  "restarted": false,
+  "api_pid": 24140,
+  "created": 1792996071.0681736,
+  "parent_pid": 21652,
+  "parent_created": 1792996071.0598898,
+  "command": [
+    "E:\\python3.12.8\\python.exe",
+    "-m",
+    "app.main",
+    "--no-reload"
+  ],
+  "cwd": "E:\\TraeWorkStation\\enterprise-rag-v2\\apps\\api",
+  "process_destination_ids": [
+    "glm-current",
+    "bing-public-web",
+    "so-public-web",
+    "deepseek-official"
+  ],
+  "pending_flags": {
+    "FF_V2_MANAGED_INSTRUCTION_SKILLS_V1": "true",
+    "FF_V2_OFFICE_TRIAL_ACCEPTANCE_V1": "true",
+    "FF_V2_OFFICE_NATURAL_LANGUAGE_PLAN_V1": "true"
+  },
+  "shared_destinations": [
+    {
+      "destination_id": "glm-current",
+      "destination_revision": 1,
+      "display_name": "智谱 AI（当前服务）",
+      "network_mode": "connected",
+      "base_url": "https://open.bigmodel.cn/api/paas/v4"
+    },
+    {
+      "destination_id": "bing-public-web",
+      "destination_revision": 1,
+      "display_name": "Bing 公开网页搜索",
+      "network_mode": "connected",
+      "base_url": "https://www.bing.com"
+    },
+    {
+      "destination_id": "so-public-web",
+      "destination_revision": 1,
+      "display_name": "360 公开网页搜索",
+      "network_mode": "connected",
+      "base_url": "https://www.so.com"
+    },
+    {
+      "destination_id": "deepseek-official",
+      "destination_revision": 1,
+      "display_name": "DeepSeek 官方 API",
+      "network_mode": "connected",
+      "base_url": "https://api.deepseek.com"
+    }
+  ],
+  "shared_model_state": {
+    "active_release_id": "888decec367c46ef820a71912c8ce94d",
+    "activation_revision": 7,
+    "disabled_connection_ids": [],
+    "last_activation_at": "2026-10-25T13:31:02.923109Z"
+  },
+  "provider": {
+    "provider_key": "moonshot",
+    "display_name": "Kimi · Moonshot",
+    "logo_asset_id": null,
+    "adapter_ids": [
+      "openai_compatible"
+    ],
+    "catalog_discovery": "unsupported"
+  },
+  "logout_status": 200
+}

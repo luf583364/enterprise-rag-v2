@@ -1,0 +1,29 @@
+{
+  "at": "2026-10-26T09:47:23.457010+00:00",
+  "mode": "source-service",
+  "results": [
+    {
+      "repeat": 1,
+      "request_id": "cc041b37356d40bb865ff241815ee673",
+      "model_id": "kimi-k2.6",
+      "result": {
+        "test_id": "9f11bd4b16214843affb448c0654d238",
+        "status": "passed",
+        "checked_at": "2026-10-26T09:47:29.837361+00:00",
+        "expires_at": "2026-10-26T10:02:29.837361+00:00",
+        "connection_fingerprint": "7cf76cfdc79f404e9c557057260a29f7",
+        "model_id": "kimi-k2.6",
+        "purpose_id": "answer",
+        "latency_ms": 672,
+        "error_code": null
+      }
+    }
+  ],
+  "source_hashes": {
+    "generator.py": "6acaf93f961fa57aaf93e8bc618033504405b615befabfc37ece443e4f378293",
+    "model_access_generator.py": "c5cf82fc2367c96b4aaa1afd7703d724bf8d122fe97fde1bdf8b826740e2cf53",
+    "model_access_probe.py": "549275363f93f1bda48967fd3d25b0d43557150f45f6b9048a79f31e85c96260"
+  },
+  "publication_unchanged": true,
+  "draft_unchanged": true
+}

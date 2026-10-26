@@ -1,0 +1,14 @@
+{
+  "status": "verified_clean_rollback_candidate",
+  "directory": "E:\\TraeWorkStation\\enterprise-rag-v2\\artifacts\\r2-release\\rollback-source-20261025-r3",
+  "package_manifest_sha256": "6e0fc485ecdced1646bafe1ff650cf5a9770f402daf354ddda46c9c4c8a51ec5",
+  "source_sha256": "a479edac8936b1af863fb64c99276c5f770440bff0a8899d99ccefbb59ee9f0e",
+  "source_files": 2759,
+  "target_profile_sha256": "2c064b651d50c366c869ccc75ec905eadfda3b64ad4ae2b44264194ea75c040b",
+  "functional_degrade_profile_sha256": "3dd515aadf797d31ade79a4f7f1703696480a6111d2d0b3f1e0fa8904e1f3030",
+  "original_directory_kept": true,
+  "original_sealed_set_intact": false,
+  "declared_baseline_bytes_intact": true,
+  "startup_status": "startup_history_shutdown_passed",
+  "startup_evidence": "rollback-source-startup-reverified.json"
+}

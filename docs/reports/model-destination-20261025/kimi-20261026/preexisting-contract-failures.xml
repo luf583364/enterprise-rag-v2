@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?><testsuites name="pytest tests"><testsuite name="pytest" errors="0" failures="2" skipped="0" tests="2" time="4.642" timestamp="2026-10-26T16:09:59.479979+08:00" hostname="Shuker"><testcase classname="app.tests.test_model_access_contract" name="test_compatible_provider_directory_adds_no_models_or_account_entitlements[deepseek]" time="3.860"><failure message="AssertionError: assert [{'provider_k...uiltin', ...}] == []&#10;  &#10;  Left contains 2 more items, first extra item: {'provider_key': 'deepseek', 'model_id': 'deepseek-flash', 'display_name': 'deepseek-flash', 'source': 'builtin', ...}&#10;  Use -v to get more diff">provider_key = 'deepseek'
+
+    @pytest.mark.parametrize(
+        "provider_key",
+        ["deepseek", "qwen", "doubao", "moonshot", "minimax", "siliconflow", "gemini", "openrouter"],
+    )
+    def test_compatible_provider_directory_adds_no_models_or_account_entitlements(provider_key):
+        provider = provider_for(provider_key)
+        assert provider in PROVIDERS
+        assert provider.adapter_ids == ("openai_compatible",)
+        assert provider.catalog_discovery == ("authenticated" if provider_key in {"deepseek", "moonshot"} else "unsupported")
+&gt;       assert builtin_catalog(provider_key)["entries"] == []
+E       AssertionError: assert [{'provider_k...uiltin', ...}] == []
+E         
+E         Left contains 2 more items, first extra item: {'provider_key': 'deepseek', 'model_id': 'deepseek-flash', 'display_name': 'deepseek-flash', 'source': 'builtin', ...}
+E         Use -v to get more diff
+
+app\tests\test_model_access_contract.py:41: AssertionError</failure></testcase><testcase classname="app.tests.test_model_access_contract" name="test_glm_candidates_are_not_account_permissions_or_verified_capabilities" time="0.003"><failure message="KeyError: 'metadata'">def test_glm_candidates_are_not_account_permissions_or_verified_capabilities():
+        entries = builtin_catalog("glm")["entries"]
+        assert {"glm-5.1", "glm-4.7", "glm-4.5-flash"} &lt;= {entry["model_id"] for entry in entries}
+        assert provider_for("glm").catalog_discovery == "unsupported"
+        assert all(entry["source"] == "builtin" and entry["needs_review"] for entry in entries)
+        assert all(not entry["account_listed"] for entry in entries)
+        glm51 = next(entry for entry in entries if entry["model_id"] == "glm-5.1")
+        assert glm51["metadata"] == {"context_tokens": 200_000, "max_output_tokens": 128_000}
+&gt;       assert all("streaming" not in (entry["metadata"] or {}) for entry in entries)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+app\tests\test_model_access_contract.py:52: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+.0 = &lt;list_iterator object at 0x000001ADBB11CC10&gt;
+
+&gt;   assert all("streaming" not in (entry["metadata"] or {}) for entry in entries)
+                                   ^^^^^^^^^^^^^^^^^
+E   KeyError: 'metadata'
+
+app\tests\test_model_access_contract.py:52: KeyError</failure></testcase></testsuite></testsuites>

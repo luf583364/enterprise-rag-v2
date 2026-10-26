@@ -1,0 +1,464 @@
+{
+  "synthetic_only": true,
+  "live_store_readonly": true,
+  "model_release_id": "888decec367c46ef820a71912c8ce94d",
+  "activation_revision": 7,
+  "model_id": "glm-5.1",
+  "tool_calls": true,
+  "office_image": "enterprise-rag-dsh:0.2.1rc2",
+  "flags": {
+    "managed_skills_v1": true,
+    "office_skill_execution_v1": true,
+    "network_modes_v1": true,
+    "model_access_v1": true,
+    "server_session_memory": true,
+    "shared_context_tool": true,
+    "conversation_memory_actions": true,
+    "conversation_model_selection": true
+  },
+  "started_at": "2026-10-26T04:58:13.470228+00:00",
+  "validation_workspace": "E:\\TraeWorkStation\\enterprise-rag-v2\\apps\\api\\.oa-0xgj1o4n",
+  "phase": "natural_language_preparation_only",
+  "kind": "table_processing",
+  "output_format": "xlsx",
+  "host_source_sha256_at_start": {
+    "apps/api/app/infrastructure/office_dsh_executor.py": "0804eb70814b519c41ddd337e2654128fcbfbd3f5c8288426040410ca31b2537",
+    "apps/api/app/infrastructure/office_meeting_execution.py": "9d028ff37aa6881286e57072339e433e16016e1e255b526f7d0d206e4089afea",
+    "apps/api/app/application/office_meeting_verification.py": "273d7eaaa3f20ed2108d8e77422699436538514527e494ff1e5061a821e117b0",
+    "apps/api/app/application/managed_skill_run_service.py": "fc0d4b180bef4ab95f69d150dcc8ac5e92137a8450314419a9aef319fbe9b851",
+    "apps/api/app/application/office_skill_delivery.py": "12044d70e773ba04fe3e381dfbc2cb813bff28813a9cfd22741199ba16f95f29",
+    "scripts/skills_v1_real_agent_probe.py": "e9091a8e9f5c2b9eea7f0da14d0b1816b2735b309c120ac06ec3e9efd0d75067"
+  },
+  "structured_meeting": false,
+  "model_turns": [],
+  "primary_results": [
+    {
+      "run_id": "82ac54c9-6550-4ac3-ae30-d77d31fb715f",
+      "lifecycle": "delivery_ready",
+      "reason_codes": [
+        "OFFICE_ROUTE_READY",
+        "OFFICE_EXECUTION_STARTED",
+        "OFFICE_STRUCTURE_READY",
+        "OFFICE_EVIDENCE_STARTED",
+        "OFFICE_STRUCTURE_EVIDENCE_BOUND",
+        "OFFICE_ANALYSIS_STARTED",
+        "OFFICE_PLAN_SCOPE_VERIFIED",
+        "OFFICE_DELIVERY_STARTED",
+        "OFFICE_PLAN_PROPOSAL_READY"
+      ]
+    }
+  ],
+  "executor_failures": [],
+  "executor_cleanup": [],
+  "unverified_candidate_checks": [],
+  "health_reasons": [],
+  "skill_pin": {
+    "skill_id": "office.table-processing",
+    "revision": 1,
+    "skill_version": "1.0.0",
+    "content_hash": "89582d0ccd2d98c20147c50b49a585f3cd015ae536ac0845460aaca742e5151d"
+  },
+  "registered_version": {
+    "schema_version": "managed-skill-version.v1",
+    "skill_pin": {
+      "skill_id": "office.table-processing",
+      "revision": 1,
+      "skill_version": "1.0.0",
+      "content_hash": "89582d0ccd2d98c20147c50b49a585f3cd015ae536ac0845460aaca742e5151d"
+    },
+    "display_name": "处理表格",
+    "description": "按明确选区和字段映射合并台账、补列或对账，保留冲突与来源。",
+    "adapter_kind": "table_processing",
+    "origin": "dsh_official",
+    "inspection": {
+      "schema_version": "enterprise-skill-package-inspection.v1",
+      "package_ref": {
+        "schema_version": "versioned-artifact-ref.v1",
+        "artifact_id": "skill-package:table-processing",
+        "artifact_schema_version": "enterprise-skill-package.v1",
+        "revision": 1,
+        "artifact_hash": "9173814abb99d07794e7a9703a8cb258119565d0a8d3224457f85dae125cb1de"
+      },
+      "source_repository": null,
+      "source_commit": null,
+      "name": "table-processing",
+      "description": "按明确选区和字段映射合并台账、补列或对账，保留冲突与来源。",
+      "license": null,
+      "compatibility": null,
+      "metadata": {},
+      "files": [
+        {
+          "path": "SKILL.md",
+          "size": 284,
+          "sha256": "45f1b7bb2ed4ab32236c04503591e0c95aafca2440226166bab4b70160d86697"
+        },
+        {
+          "path": "references/dsh/office-docx/SKILL.md",
+          "size": 3725,
+          "sha256": "5c18a4368834b83494e45eef813143de6d723a2f348b54b013e4779ee3832b24"
+        },
+        {
+          "path": "references/dsh/office-export-pdf/SKILL.md",
+          "size": 1761,
+          "sha256": "f474f6e2daa61875f4a1e346a83bf566e934ef9469de7b04ca2d137b66630723"
+        },
+        {
+          "path": "references/dsh/office-pptx/SKILL.md",
+          "size": 4415,
+          "sha256": "3d2f09443f4ac82b4989ff100fc095c7b3e518dbb606df1c260ea1175eca056f"
+        },
+        {
+          "path": "references/dsh/office-recalculate/SKILL.md",
+          "size": 1723,
+          "sha256": "acc3729600af3660348944f0145f36359d60dabd349660947d6740d73feaceaf"
+        },
+        {
+          "path": "references/dsh/office-render/SKILL.md",
+          "size": 4841,
+          "sha256": "7ad77f63958bc5e69b1d5b2ebd2dac36eeaa4737563f72c7a941c2e22bfd551c"
+        },
+        {
+          "path": "references/dsh/office-xlsx/SKILL.md",
+          "size": 4579,
+          "sha256": "5b16d47b06d0b545c99c72f25ba6bd7063843adf2d487b1b0aee5b1f0d6db80e"
+        },
+        {
+          "path": "references/dsh/office/SKILL.md",
+          "size": 957,
+          "sha256": "d5b9c95af707c95ca5d2d92cd7af21d04811dd8e88b99518947bdde11f2d9885"
+        },
+        {
+          "path": "references/dsh/office/references/sidecar.md",
+          "size": 2510,
+          "sha256": "4ce0f056c6b483e124cd51dc6c9a104bece03392fac46125388007ab72d95f76"
+        }
+      ],
+      "format_status": "compatible",
+      "runtime_status": "needs_review",
+      "reason_codes": []
+    },
+    "source_directory": null,
+    "sdk_version": "0.2.1rc2",
+    "runtime_version": "0.2.1rc2",
+    "resource_hashes": {
+      "agent-worker.py": "31fcd799a87730ec620c831df206ae484ef470b4bc3e25491eae7cdecc93d30f",
+      "dsh-runtime.exe": "b6f70327db1392b4ff879b8be26c87349b14933c1b4f7a90b391446bb005aae8",
+      "dsh-downloads.json": "a42c1a716dfa6f9c8ab3dc489c762b669394f3b9c4bb3dcbe3a15a5c1159f62b",
+      "primary-runtime.tree": "df54396586c22e4faa1988549e284b0ba8a218cca0a96d66cf3db7150d700f67",
+      "office-sidecar.tree": "6e1152e9e08f62769ab7f3dabcc2f49828a2b562a19cdc8bd4df1a51bd351a02",
+      "sdk-default-profile": "6e19a614ad803f1d8f362c96e79ec6f549d4b3a2334554397fbbd671cdb49234",
+      "office-worker.py": "82fd5a3e7a79744022036b23955c8e5dddaa8065988e36a9baa3699dd89d9c8d",
+      "office-pillow.tree": "e191a876a03e1cb6fc51753b4cc2a4cd66476350250a374e528025ddc5c26614",
+      "profile-policy": "3e33025d4dc1f383d64d8be1387ed0b04f11376b1424c4a250c94489608abdcb",
+      "office/SKILL.md": "d5b9c95af707c95ca5d2d92cd7af21d04811dd8e88b99518947bdde11f2d9885",
+      "office/references/sidecar.md": "4ce0f056c6b483e124cd51dc6c9a104bece03392fac46125388007ab72d95f76",
+      "office-docx/SKILL.md": "5c18a4368834b83494e45eef813143de6d723a2f348b54b013e4779ee3832b24",
+      "office-export-pdf/SKILL.md": "f474f6e2daa61875f4a1e346a83bf566e934ef9469de7b04ca2d137b66630723",
+      "office-pptx/SKILL.md": "3d2f09443f4ac82b4989ff100fc095c7b3e518dbb606df1c260ea1175eca056f",
+      "office-recalculate/SKILL.md": "acc3729600af3660348944f0145f36359d60dabd349660947d6740d73feaceaf",
+      "office-render/SKILL.md": "7ad77f63958bc5e69b1d5b2ebd2dac36eeaa4737563f72c7a941c2e22bfd551c",
+      "office-xlsx/SKILL.md": "5b16d47b06d0b545c99c72f25ba6bd7063843adf2d487b1b0aee5b1f0d6db80e",
+      "dsh-image-sha256": "f3c3061319b3f98ed40635726f140eab5ee1a5a5f319c4261a4256bda7f2b72a",
+      "office-execution-contract.v1": "c0b2b7a06ed6a159761b00c74ddc4333d282d34c8a192815cbbff08c56ed603c"
+    },
+    "created_by": "7f7c254d-3177-49ba-ae6d-da28a85ff66d",
+    "created_at": "2026-10-26T04:58:19.505959Z"
+  },
+  "image_id": "f3c3061319b3f98ed40635726f140eab5ee1a5a5f319c4261a4256bda7f2b72a",
+  "deterministic_preflight": {
+    "summary": {
+      "input_rows": 7,
+      "output_rows": 4,
+      "matched_count": 3,
+      "changed_count": 6,
+      "unresolved_count": 1
+    },
+    "issue_codes": [
+      "unmatched_key"
+    ],
+    "independent_primary_oracle": true
+  },
+  "synthetic_attachment_egress_grants": [
+    {
+      "owner": "admin",
+      "grant_id": "109fa124adba40e1a632fa47be336d35",
+      "purpose": "answer",
+      "source_version_pinned": true,
+      "content_hash_pinned": true
+    },
+    {
+      "owner": "admin",
+      "grant_id": "b27fdaeb2b0349b2bdaead4e998a9f6c",
+      "purpose": "answer",
+      "source_version_pinned": true,
+      "content_hash_pinned": true
+    },
+    {
+      "owner": "employee",
+      "grant_id": "fc59235999414860a6acee52ab4e2a3a",
+      "purpose": "answer",
+      "source_version_pinned": true,
+      "content_hash_pinned": true
+    },
+    {
+      "owner": "employee",
+      "grant_id": "4df91f9432474d0d8fb351bd01c4415c",
+      "purpose": "answer",
+      "source_version_pinned": true,
+      "content_hash_pinned": true
+    }
+  ],
+  "table_case": "sales_logistics",
+  "workbook_plans": {
+    "admin": {
+      "schema_version": "office-workbook-plan.v1",
+      "operation": "enrich",
+      "output_mode": "new_values",
+      "inputs": [
+        {
+          "source_id": "att_40011ad0c86a424aba033f46794fbeee",
+          "role": "baseline",
+          "sheet": "Data",
+          "header_row": 1,
+          "first_row": 2,
+          "last_row": 5,
+          "first_column": 1,
+          "last_column": 5,
+          "csv_options": null
+        },
+        {
+          "source_id": "att_728d8b7e4e5b462699e259d73179fd89",
+          "role": "source",
+          "sheet": "Data",
+          "header_row": 1,
+          "first_row": 2,
+          "last_row": 4,
+          "first_column": 1,
+          "last_column": 3,
+          "csv_options": null
+        }
+      ],
+      "keys": [
+        {
+          "baseline_column": "订单号",
+          "source_id": "att_728d8b7e4e5b462699e259d73179fd89",
+          "source_column": "订单号"
+        }
+      ],
+      "columns": [
+        {
+          "source_id": "att_728d8b7e4e5b462699e259d73179fd89",
+          "source_column": "承运商",
+          "output_column": "承运商",
+          "baseline_column": null
+        },
+        {
+          "source_id": "att_728d8b7e4e5b462699e259d73179fd89",
+          "source_column": "发货日期",
+          "output_column": "发货日期",
+          "baseline_column": null
+        }
+      ],
+      "write_mode": "fill_empty",
+      "normalization": "none"
+    },
+    "employee": {
+      "schema_version": "office-workbook-plan.v1",
+      "operation": "enrich",
+      "output_mode": "new_values",
+      "inputs": [
+        {
+          "source_id": "att_b0c588f0b2be4a929fb6b4a15a972ae8",
+          "role": "baseline",
+          "sheet": "Data",
+          "header_row": 1,
+          "first_row": 2,
+          "last_row": 5,
+          "first_column": 1,
+          "last_column": 5,
+          "csv_options": null
+        },
+        {
+          "source_id": "att_483b3b1ecdf94fb4a2d3fd1a54980718",
+          "role": "source",
+          "sheet": "Data",
+          "header_row": 1,
+          "first_row": 2,
+          "last_row": 4,
+          "first_column": 1,
+          "last_column": 3,
+          "csv_options": null
+        }
+      ],
+      "keys": [
+        {
+          "baseline_column": "订单号",
+          "source_id": "att_483b3b1ecdf94fb4a2d3fd1a54980718",
+          "source_column": "订单号"
+        }
+      ],
+      "columns": [
+        {
+          "source_id": "att_483b3b1ecdf94fb4a2d3fd1a54980718",
+          "source_column": "承运商",
+          "output_column": "承运商",
+          "baseline_column": null
+        },
+        {
+          "source_id": "att_483b3b1ecdf94fb4a2d3fd1a54980718",
+          "source_column": "发货日期",
+          "output_column": "发货日期",
+          "baseline_column": null
+        }
+      ],
+      "write_mode": "fill_empty",
+      "normalization": "none"
+    }
+  },
+  "proposal": {
+    "schema_version": "office-workbook-plan-proposal.v1",
+    "proposal_id": "4679c53f7cdf6982c16e79761b22c4092fb32272dc530b182ca636bf25b7d2f0",
+    "revision": 1,
+    "request_id": "8d7c52bb-d61e-4183-9eb1-6e6f3d681281",
+    "trace_id": "8d7c52bb-d61e-4183-9eb1-6e6f3d681281",
+    "actor_id": "7f7c254d-3177-49ba-ae6d-da28a85ff66d",
+    "workspace_id": "organization-default",
+    "session_id": "376e9e41937f47b590224c30f20d23ce",
+    "release_id": "office-synthetic-validation-v1",
+    "runtime_data_profile_id": "validation_snapshot",
+    "skill_pin": {
+      "skill_id": "office.table-processing",
+      "revision": 1,
+      "skill_version": "1.0.0",
+      "content_hash": "89582d0ccd2d98c20147c50b49a585f3cd015ae536ac0845460aaca742e5151d"
+    },
+    "instruction_sha256": "6c99ffc52f13f9b8f319a4b649a30845d08f7d0612e5efba881e177b2347fdce",
+    "structures": [
+      {
+        "source_id": "att_40011ad0c86a424aba033f46794fbeee",
+        "source_version": "2026-10-26T04:58:20.696943+00:00",
+        "content_sha256": "b55743cd961a25267f3db7bdc4afeb38cb39dc56142db76f80ac453e0b8d3c71",
+        "selection": {
+          "source_id": "att_40011ad0c86a424aba033f46794fbeee",
+          "role": "source",
+          "sheet": "Data",
+          "header_row": 1,
+          "first_row": 2,
+          "last_row": 5,
+          "first_column": 1,
+          "last_column": 5,
+          "csv_options": null
+        },
+        "columns": [
+          "订单号",
+          "客户",
+          "产品",
+          "承运商",
+          "发货日期"
+        ]
+      },
+      {
+        "source_id": "att_728d8b7e4e5b462699e259d73179fd89",
+        "source_version": "2026-10-26T04:58:20.772441+00:00",
+        "content_sha256": "3f4c200c23ca3c1fe2d2431a4c61bd315a16636e4b1791b688e1beea52cc04d2",
+        "selection": {
+          "source_id": "att_728d8b7e4e5b462699e259d73179fd89",
+          "role": "source",
+          "sheet": "Data",
+          "header_row": 1,
+          "first_row": 2,
+          "last_row": 4,
+          "first_column": 1,
+          "last_column": 3,
+          "csv_options": null
+        },
+        "columns": [
+          "订单号",
+          "承运商",
+          "发货日期"
+        ]
+      }
+    ],
+    "plan": {
+      "schema_version": "office-workbook-plan.v1",
+      "operation": "enrich",
+      "output_mode": "new_values",
+      "inputs": [
+        {
+          "source_id": "att_40011ad0c86a424aba033f46794fbeee",
+          "role": "baseline",
+          "sheet": "Data",
+          "header_row": 1,
+          "first_row": 2,
+          "last_row": 5,
+          "first_column": 1,
+          "last_column": 5,
+          "csv_options": null
+        },
+        {
+          "source_id": "att_728d8b7e4e5b462699e259d73179fd89",
+          "role": "source",
+          "sheet": "Data",
+          "header_row": 1,
+          "first_row": 2,
+          "last_row": 4,
+          "first_column": 1,
+          "last_column": 3,
+          "csv_options": null
+        }
+      ],
+      "keys": [
+        {
+          "baseline_column": "订单号",
+          "source_id": "att_728d8b7e4e5b462699e259d73179fd89",
+          "source_column": "订单号"
+        }
+      ],
+      "columns": [
+        {
+          "source_id": "att_728d8b7e4e5b462699e259d73179fd89",
+          "source_column": "承运商",
+          "output_column": "承运商",
+          "baseline_column": null
+        },
+        {
+          "source_id": "att_728d8b7e4e5b462699e259d73179fd89",
+          "source_column": "发货日期",
+          "output_column": "发货日期",
+          "baseline_column": null
+        }
+      ],
+      "write_mode": "fill_empty",
+      "normalization": "none"
+    },
+    "missing_slots": [],
+    "clarifications": [],
+    "elapsed_ms": 11911,
+    "model_calls_used": 1,
+    "expires_at": "2026-10-26T05:13:37.291910Z"
+  },
+  "status": "natural_language_preparation_passed",
+  "validation_kind": "real_query_understanding_and_readonly_five_layer",
+  "final_file_verified": false,
+  "employee_flow_verified": false,
+  "egress_audits": [
+    {
+      "request_id": "8d7c52bb-d61e-4183-9eb1-6e6f3d681281",
+      "outcome": "egress_allowed"
+    },
+    {
+      "request_id": "8d7c52bb-d61e-4183-9eb1-6e6f3d681281",
+      "outcome": "egress_allowed"
+    },
+    {
+      "request_id": "8d7c52bb-d61e-4183-9eb1-6e6f3d681281",
+      "outcome": "egress_allowed"
+    }
+  ],
+  "model_turn_summary": {
+    "attempted": 0,
+    "succeeded": 0,
+    "elapsed_seconds": 0
+  },
+  "finished_at": "2026-10-26T04:58:38.028700+00:00"
+}

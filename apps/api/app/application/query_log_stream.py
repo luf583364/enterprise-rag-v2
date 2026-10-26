@@ -18,8 +18,10 @@ from app.domain.observability.models import (
     RETRIEVAL_RESULT_COUNTS,
     utc_now_iso,
 )
-from app.domain.observability.sink import ObservabilitySink, observation_scope
+from app.domain.observability.sink import DiagnosticPersistenceError, ObservabilitySink, observation_scope
 from app.domain.observability.span import SpanRecord
+from app.domain.observability.operation_result_projection import stage_result
+from app.domain.observability.operation_snapshot import SafeArtifactRefV1
 from app.schemas.chat import ChatRequest
 from app.schemas.events import (
     AnswerDeltaEvent,
@@ -27,6 +29,7 @@ from app.schemas.events import (
     ContextEvent,
     DoneEvent,
     ErrorEvent,
+    OfficeSkillRunEventV1,
     RetrievalEvent,
     RouteEvent,
     StartEvent,
@@ -80,7 +83,8 @@ class QueryLogStream:
 
     Done is published only after upstream finalizers and this write complete. This
     avoids losing after-Done logs when an SSE consumer stops at its terminal event.
-    Audit/span writes still pass straight through; a NullSink remains inert.
+    Required mode persists acceptance first and fails closed on diagnostic loss.
+    Optional mode preserves the legacy best-effort behavior.
     """
 
     def __init__(
@@ -91,8 +95,14 @@ class QueryLogStream:
         principal: IdentityPrincipal | None,
         release_id: str | None,
         request_id: str | None = None,
+        required: bool = False,
+        reused_request_id: str | None = None,
     ) -> None:
         self._sink = sink
+        self.required = required
+        self._reused_request_id = reused_request_id
+        self._persistence_failed = False
+        self._begun = False
         self._request = request
         self._principal = principal
         self._release_id = release_id
@@ -108,6 +118,7 @@ class QueryLogStream:
         self._preview = ""
         self._view: dict[str, Any] | None = None
         self._error: str | None = None
+        self._office_run_id: str | None = None
         self._retrieval_results: list[SpanRecord] = []
         self._metrics_lock = Lock()
 
@@ -115,18 +126,93 @@ class QueryLogStream:
         self._record = record
 
     def record_audit(self, record: AuditRecord) -> None:
-        self._sink.record_audit(record)
+        self.check_persistence()
+        try:
+            self._sink.record_audit(record)
+        except Exception as exc:
+            if self.required:
+                self._persistence_failed = True
+                raise DiagnosticPersistenceError() from exc
+            raise
 
     def record_span(self, record: SpanRecord) -> None:
+        self.check_persistence()
         if record.name == "retrieval.result" and record.trace_id == self._request_id:
             with self._metrics_lock:
                 self._retrieval_results.append(record)
-        self._sink.record_span(record)
+        try:
+            self._sink.record_span(record)
+            if self.required and record.attributes.get("projection_rejected") is True:
+                self._persistence_failed = True
+                raise DiagnosticPersistenceError()
+        except Exception as exc:
+            if self.required:
+                self._persistence_failed = True
+                raise DiagnosticPersistenceError() from exc
+            raise
+
+    def check_persistence(self) -> None:
+        if self.required and self._persistence_failed:
+            raise DiagnosticPersistenceError()
+
+    def begin(self) -> None:
+        self.check_persistence()
+        if self._begun:
+            return
+        if not self._request_id or not getattr(self._sink, "durable", False):
+            raise DiagnosticPersistenceError()
+        actor = self._principal
+        try:
+            self._sink.record_query(QueryLogRecord(
+                request_id=self._request_id, ts=self._ts,
+                session_id=self._request.session_id, release_id=self._release_id,
+                actor_id=actor.user_id if actor else None,
+                actor_username=actor.username if actor else None,
+                actor_display_name=actor.display_name if actor else None,
+                route="unknown", query_type="pending", latency_ms=0,
+                reason_codes=["REQUEST_OUTCOME_PENDING"],
+            ))
+            if self._reused_request_id:
+                self._values.update(route="attachment_reuse", query_type="authorized_result_reuse", terminal_stage="delivery")
+                for layer in ("execution", "evidence", "analysis"):
+                    stage = stage_result(layer, "partial", authority="legacy").model_copy(update={
+                        "status": "not_applicable", "reason_codes": ("AUTHORIZED_RESULT_REUSED",),
+                    })
+                    self.record_span(SpanRecord(
+                        trace_id=self._request_id, name=f"operation.{layer}",
+                        start_ts=self._ts, end_ts=self._ts, release_id=self._release_id,
+                        attributes={"operation_stage": stage.model_dump_json(),
+                                    "reused_request_id": self._reused_request_id},
+                    ))
+            self._begun = True
+        except Exception as exc:
+            self._persistence_failed = True
+            raise DiagnosticPersistenceError() from exc
 
     def accept_view(self, view: BaseModel) -> None:
         self._view = view.model_dump(mode="json")
 
     async def wrap_stream(
+        self, events: AsyncIterator[BaseModel], *, progress_text: str
+    ) -> AsyncIterator[BaseModel]:
+        started = False
+        stream = self._run_stream(events, progress_text=progress_text)
+        try:
+            if self.required:
+                self.begin()
+            async for event in stream:
+                started = started or isinstance(event, StartEvent)
+                yield event
+        except DiagnosticPersistenceError:
+            if not started and self._request_id:
+                yield StartEvent(request_id=self._request_id,
+                                 session_id=self._request.session_id, timestamp=self._ts)
+            yield ErrorEvent(code=DiagnosticPersistenceError.code,
+                             message="诊断记录不可用，本次请求已停止。请联系管理员检查日志存储。")
+        finally:
+            await stream.aclose()
+
+    async def _run_stream(
         self, events: AsyncIterator[BaseModel], *, progress_text: str
     ) -> AsyncIterator[BaseModel]:
         done: DoneEvent | None = None
@@ -135,9 +221,14 @@ class QueryLogStream:
                 try:
                     with observation_scope(self, self._request_id, self._release_id):
                         event = await anext(events)
+                    self.check_persistence()
                 except StopAsyncIteration:
                     break
                 if isinstance(event, StartEvent):
+                    if self._reused_request_id == event.request_id:
+                        event = event.model_copy(update={"request_id": self._request_id, "timestamp": self._ts})
+                    if self.required and event.request_id != self._request_id:
+                        raise DiagnosticPersistenceError()
                     self._request_id = event.request_id
                     self._ts = event.timestamp
                 elif isinstance(event, ContextEvent):
@@ -158,6 +249,8 @@ class QueryLogStream:
                     self._preview = (self._preview + event.content)[:ANSWER_PREVIEW_CHARS]
                 elif isinstance(event, AnswerViewEvent):
                     self.accept_view(event.view_model)
+                elif isinstance(event, OfficeSkillRunEventV1):
+                    self._office_run_id = event.run_id
                 elif isinstance(event, ErrorEvent):
                     self._error = event.code
                     if self._values["route"] == "unknown":
@@ -167,6 +260,10 @@ class QueryLogStream:
                             else "routing"
                         )
                 elif isinstance(event, DoneEvent):
+                    if self._reused_request_id == event.request_id:
+                        event = event.model_copy(update={"request_id": self._request_id})
+                    if self.required and event.request_id != self._request_id:
+                        raise DiagnosticPersistenceError()
                     done = event
                     self._request_id = event.request_id
                     continue
@@ -252,7 +349,37 @@ class QueryLogStream:
             if error:
                 payload.update(refused=True, disposition="reject")
                 payload["reason_codes"] = list(dict.fromkeys(payload["reason_codes"] + [error]))
+            if self._office_run_id:
+                payload["reason_codes"] = list(dict.fromkeys(payload["reason_codes"] + ["OFFICE_TASK_ACCEPTED"]))
             # Revalidate after enrichment so preview sanitization always applies.
-            self._sink.record_query(QueryLogRecord.model_validate(payload))
+            final_record = QueryLogRecord.model_validate(payload)
+            # This proves server transport completion, not evidence verification or browser receipt.
+            terminal = stage_result("delivery", "failed" if error else "ready", authority="legacy")
+            terminal = terminal.model_copy(update={"reason_codes": (
+                "TRANSPORT_INTERRUPTED" if done is None else
+                "TRANSPORT_ERROR" if error else "SERVER_OUTPUT_COMPLETED",
+            )})
+            if self._office_run_id and not error:
+                terminal = terminal.model_copy(update={
+                    "status": "limited", "reason_codes": ("OFFICE_TASK_ACCEPTED",),
+                })
+            if self._view and self._view.get("view_model_id") and self._view.get("content_hash"):
+                terminal = terminal.model_copy(update={"artifact_refs": (SafeArtifactRefV1(
+                    artifact_type="answer_view", artifact_id=self._view["view_model_id"],
+                    artifact_hash=self._view["content_hash"],
+                ),)})
+            now = utc_now_iso()
+            self.record_span(SpanRecord(
+                trace_id=self._request_id, name="chat.delivery_transport",
+                start_ts=now, end_ts=now, status="error" if error else "ok",
+                release_id=self._release_id,
+                attributes={"operation_stage": terminal.model_dump_json(),
+                            **({"office_run_id": self._office_run_id} if self._office_run_id else {})},
+            ))
+            self.check_persistence()
+            self._sink.record_query(final_record)
         except Exception:
             logger.warning("query diagnostic write failed", extra={"request_id": self._request_id})
+            if self.required:
+                self._persistence_failed = True
+                raise DiagnosticPersistenceError() from None

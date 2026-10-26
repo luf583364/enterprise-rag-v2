@@ -1,0 +1,592 @@
+{
+  "captured_at": "2026-10-26T14:59:15.822Z",
+  "url": "http://127.0.0.1:5178/dialogue",
+  "visible_text": "验\n配色\n今天有什么需要一起完成？\n\n从一个问题开始，让知识与数据为工作提供帮助。\n\n按 Enter 发送，Shift + Enter 换行；输入 / 查看可用技能。\n验收表格图片.png\nPNG · 9.9 KB\n原件已保存，附件处理失败，请重试\n重新处理\n上传\n云端问答\nGLM-5.1\n\n将发送至 智谱 AI（当前服务）\n\n1 个附件上传失败\n\n企业已允许附件用于当前云端分析服务；实际处理仍会核对文件权限。\n\n查企业知识\n制度、流程与企业资料\n阅读文件\n内容梳理与重点提取\n分析业务\n业务提问与变化分析\n\n提问已就位，补充具体内容后发送。",
+  "observer": {
+    "started": "2026-10-26T14:52:28.271Z",
+    "requests": [
+      {
+        "url": "/api/chat/attachments/jobs/attjob_e3e801e436e54076974936e959274942?session_id=46c9882a56484b428fae56aeeaf4935b",
+        "method": "GET",
+        "started": "2026-10-26T14:52:29.589Z",
+        "request_body": null,
+        "status": 200,
+        "response_body": "{\"schema_version\":\"chat-attachment-job.v1\",\"job_id\":\"attjob_e3e801e436e54076974936e959274942\",\"session_id\":\"46c9882a56484b428fae56aeeaf4935b\",\"status\":\"processing\",\"stage\":\"parsing\",\"progress\":60,\"attachment_ref\":null,\"error_code\":null,\"created_at\":\"2026-10-26T14:52:24.938743Z\",\"updated_at\":\"2026-10-26T14:52:25.597636Z\",\"expires_at\":\"2026-10-27T14:52:24.938743Z\"}",
+        "completed": "2026-10-26T14:52:29.784Z"
+      },
+      {
+        "url": "/api/chat/attachments/jobs/attjob_e3e801e436e54076974936e959274942?session_id=46c9882a56484b428fae56aeeaf4935b",
+        "method": "GET",
+        "started": "2026-10-26T14:52:30.543Z",
+        "request_body": null,
+        "status": 200,
+        "response_body": "{\"schema_version\":\"chat-attachment-job.v1\",\"job_id\":\"attjob_e3e801e436e54076974936e959274942\",\"session_id\":\"46c9882a56484b428fae56aeeaf4935b\",\"status\":\"processing\",\"stage\":\"parsing\",\"progress\":60,\"attachment_ref\":null,\"error_code\":null,\"created_at\":\"2026-10-26T14:52:24.938743Z\",\"updated_at\":\"2026-10-26T14:52:25.597636Z\",\"expires_at\":\"2026-10-27T14:52:24.938743Z\"}",
+        "completed": "2026-10-26T14:52:30.735Z"
+      },
+      {
+        "url": "/api/chat/attachments/jobs/attjob_e3e801e436e54076974936e959274942?session_id=46c9882a56484b428fae56aeeaf4935b",
+        "method": "GET",
+        "started": "2026-10-26T14:52:31.499Z",
+        "request_body": null,
+        "status": 200,
+        "response_body": "{\"schema_version\":\"chat-attachment-job.v1\",\"job_id\":\"attjob_e3e801e436e54076974936e959274942\",\"session_id\":\"46c9882a56484b428fae56aeeaf4935b\",\"status\":\"processing\",\"stage\":\"parsing\",\"progress\":60,\"attachment_ref\":null,\"error_code\":null,\"created_at\":\"2026-10-26T14:52:24.938743Z\",\"updated_at\":\"2026-10-26T14:52:25.597636Z\",\"expires_at\":\"2026-10-27T14:52:24.938743Z\"}",
+        "completed": "2026-10-26T14:52:31.692Z"
+      },
+      {
+        "url": "/api/chat/attachments/jobs/attjob_e3e801e436e54076974936e959274942?session_id=46c9882a56484b428fae56aeeaf4935b",
+        "method": "GET",
+        "started": "2026-10-26T14:52:32.453Z",
+        "request_body": null,
+        "status": 200,
+        "response_body": "{\"schema_version\":\"chat-attachment-job.v1\",\"job_id\":\"attjob_e3e801e436e54076974936e959274942\",\"session_id\":\"46c9882a56484b428fae56aeeaf4935b\",\"status\":\"processing\",\"stage\":\"parsing\",\"progress\":60,\"attachment_ref\":null,\"error_code\":null,\"created_at\":\"2026-10-26T14:52:24.938743Z\",\"updated_at\":\"2026-10-26T14:52:25.597636Z\",\"expires_at\":\"2026-10-27T14:52:24.938743Z\"}",
+        "completed": "2026-10-26T14:52:32.657Z"
+      },
+      {
+        "url": "/api/chat/attachments/jobs/attjob_e3e801e436e54076974936e959274942?session_id=46c9882a56484b428fae56aeeaf4935b",
+        "method": "GET",
+        "started": "2026-10-26T14:52:33.421Z",
+        "request_body": null,
+        "status": 200,
+        "response_body": "{\"schema_version\":\"chat-attachment-job.v1\",\"job_id\":\"attjob_e3e801e436e54076974936e959274942\",\"session_id\":\"46c9882a56484b428fae56aeeaf4935b\",\"status\":\"processing\",\"stage\":\"parsing\",\"progress\":60,\"attachment_ref\":null,\"error_code\":null,\"created_at\":\"2026-10-26T14:52:24.938743Z\",\"updated_at\":\"2026-10-26T14:52:25.597636Z\",\"expires_at\":\"2026-10-27T14:52:24.938743Z\"}",
+        "completed": "2026-10-26T14:52:33.621Z"
+      },
+      {
+        "url": "/api/chat/attachments/jobs/attjob_e3e801e436e54076974936e959274942?session_id=46c9882a56484b428fae56aeeaf4935b",
+        "method": "GET",
+        "started": "2026-10-26T14:52:34.379Z",
+        "request_body": null,
+        "status": 200,
+        "response_body": "{\"schema_version\":\"chat-attachment-job.v1\",\"job_id\":\"attjob_e3e801e436e54076974936e959274942\",\"session_id\":\"46c9882a56484b428fae56aeeaf4935b\",\"status\":\"processing\",\"stage\":\"parsing\",\"progress\":60,\"attachment_ref\":null,\"error_code\":null,\"created_at\":\"2026-10-26T14:52:24.938743Z\",\"updated_at\":\"2026-10-26T14:52:25.597636Z\",\"expires_at\":\"2026-10-27T14:52:24.938743Z\"}",
+        "completed": "2026-10-26T14:52:34.577Z"
+      },
+      {
+        "url": "/api/chat/attachments/jobs/attjob_e3e801e436e54076974936e959274942?session_id=46c9882a56484b428fae56aeeaf4935b",
+        "method": "GET",
+        "started": "2026-10-26T14:52:35.336Z",
+        "request_body": null,
+        "status": 200,
+        "response_body": "{\"schema_version\":\"chat-attachment-job.v1\",\"job_id\":\"attjob_e3e801e436e54076974936e959274942\",\"session_id\":\"46c9882a56484b428fae56aeeaf4935b\",\"status\":\"processing\",\"stage\":\"parsing\",\"progress\":60,\"attachment_ref\":null,\"error_code\":null,\"created_at\":\"2026-10-26T14:52:24.938743Z\",\"updated_at\":\"2026-10-26T14:52:25.597636Z\",\"expires_at\":\"2026-10-27T14:52:24.938743Z\"}",
+        "completed": "2026-10-26T14:52:35.542Z"
+      },
+      {
+        "url": "/api/chat/attachments/jobs/attjob_e3e801e436e54076974936e959274942?session_id=46c9882a56484b428fae56aeeaf4935b",
+        "method": "GET",
+        "started": "2026-10-26T14:52:36.303Z",
+        "request_body": null,
+        "status": 200,
+        "response_body": "{\"schema_version\":\"chat-attachment-job.v1\",\"job_id\":\"attjob_e3e801e436e54076974936e959274942\",\"session_id\":\"46c9882a56484b428fae56aeeaf4935b\",\"status\":\"processing\",\"stage\":\"parsing\",\"progress\":60,\"attachment_ref\":null,\"error_code\":null,\"created_at\":\"2026-10-26T14:52:24.938743Z\",\"updated_at\":\"2026-10-26T14:52:25.597636Z\",\"expires_at\":\"2026-10-27T14:52:24.938743Z\"}",
+        "completed": "2026-10-26T14:52:36.504Z"
+      },
+      {
+        "url": "/api/chat/attachments/jobs/attjob_e3e801e436e54076974936e959274942?session_id=46c9882a56484b428fae56aeeaf4935b",
+        "method": "GET",
+        "started": "2026-10-26T14:52:37.255Z",
+        "request_body": null,
+        "status": 200,
+        "response_body": "{\"schema_version\":\"chat-attachment-job.v1\",\"job_id\":\"attjob_e3e801e436e54076974936e959274942\",\"session_id\":\"46c9882a56484b428fae56aeeaf4935b\",\"status\":\"processing\",\"stage\":\"parsing\",\"progress\":60,\"attachment_ref\":null,\"error_code\":null,\"created_at\":\"2026-10-26T14:52:24.938743Z\",\"updated_at\":\"2026-10-26T14:52:25.597636Z\",\"expires_at\":\"2026-10-27T14:52:24.938743Z\"}",
+        "completed": "2026-10-26T14:52:37.451Z"
+      },
+      {
+        "url": "/api/chat/attachments/jobs/attjob_e3e801e436e54076974936e959274942?session_id=46c9882a56484b428fae56aeeaf4935b",
+        "method": "GET",
+        "started": "2026-10-26T14:52:38.208Z",
+        "request_body": null,
+        "status": 200,
+        "response_body": "{\"schema_version\":\"chat-attachment-job.v1\",\"job_id\":\"attjob_e3e801e436e54076974936e959274942\",\"session_id\":\"46c9882a56484b428fae56aeeaf4935b\",\"status\":\"processing\",\"stage\":\"parsing\",\"progress\":60,\"attachment_ref\":null,\"error_code\":null,\"created_at\":\"2026-10-26T14:52:24.938743Z\",\"updated_at\":\"2026-10-26T14:52:25.597636Z\",\"expires_at\":\"2026-10-27T14:52:24.938743Z\"}",
+        "completed": "2026-10-26T14:52:38.405Z"
+      },
+      {
+        "url": "/api/chat/attachments/jobs/attjob_e3e801e436e54076974936e959274942?session_id=46c9882a56484b428fae56aeeaf4935b",
+        "method": "GET",
+        "started": "2026-10-26T14:52:39.159Z",
+        "request_body": null,
+        "status": 200,
+        "response_body": "{\"schema_version\":\"chat-attachment-job.v1\",\"job_id\":\"attjob_e3e801e436e54076974936e959274942\",\"session_id\":\"46c9882a56484b428fae56aeeaf4935b\",\"status\":\"processing\",\"stage\":\"parsing\",\"progress\":60,\"attachment_ref\":null,\"error_code\":null,\"created_at\":\"2026-10-26T14:52:24.938743Z\",\"updated_at\":\"2026-10-26T14:52:25.597636Z\",\"expires_at\":\"2026-10-27T14:52:24.938743Z\"}",
+        "completed": "2026-10-26T14:52:39.358Z"
+      },
+      {
+        "url": "/api/chat/attachments/jobs/attjob_e3e801e436e54076974936e959274942?session_id=46c9882a56484b428fae56aeeaf4935b",
+        "method": "GET",
+        "started": "2026-10-26T14:52:40.111Z",
+        "request_body": null,
+        "status": 200,
+        "response_body": "{\"schema_version\":\"chat-attachment-job.v1\",\"job_id\":\"attjob_e3e801e436e54076974936e959274942\",\"session_id\":\"46c9882a56484b428fae56aeeaf4935b\",\"status\":\"processing\",\"stage\":\"parsing\",\"progress\":60,\"attachment_ref\":null,\"error_code\":null,\"created_at\":\"2026-10-26T14:52:24.938743Z\",\"updated_at\":\"2026-10-26T14:52:25.597636Z\",\"expires_at\":\"2026-10-27T14:52:24.938743Z\"}",
+        "completed": "2026-10-26T14:52:40.305Z"
+      },
+      {
+        "url": "/api/chat/attachments/jobs/attjob_e3e801e436e54076974936e959274942?session_id=46c9882a56484b428fae56aeeaf4935b",
+        "method": "GET",
+        "started": "2026-10-26T14:52:41.063Z",
+        "request_body": null,
+        "status": 200,
+        "response_body": "{\"schema_version\":\"chat-attachment-job.v1\",\"job_id\":\"attjob_e3e801e436e54076974936e959274942\",\"session_id\":\"46c9882a56484b428fae56aeeaf4935b\",\"status\":\"processing\",\"stage\":\"parsing\",\"progress\":60,\"attachment_ref\":null,\"error_code\":null,\"created_at\":\"2026-10-26T14:52:24.938743Z\",\"updated_at\":\"2026-10-26T14:52:25.597636Z\",\"expires_at\":\"2026-10-27T14:52:24.938743Z\"}",
+        "completed": "2026-10-26T14:52:41.257Z"
+      },
+      {
+        "url": "/api/chat/attachments/jobs/attjob_e3e801e436e54076974936e959274942?session_id=46c9882a56484b428fae56aeeaf4935b",
+        "method": "GET",
+        "started": "2026-10-26T14:52:42.018Z",
+        "request_body": null,
+        "status": 200,
+        "response_body": "{\"schema_version\":\"chat-attachment-job.v1\",\"job_id\":\"attjob_e3e801e436e54076974936e959274942\",\"session_id\":\"46c9882a56484b428fae56aeeaf4935b\",\"status\":\"processing\",\"stage\":\"parsing\",\"progress\":60,\"attachment_ref\":null,\"error_code\":null,\"created_at\":\"2026-10-26T14:52:24.938743Z\",\"updated_at\":\"2026-10-26T14:52:25.597636Z\",\"expires_at\":\"2026-10-27T14:52:24.938743Z\"}",
+        "completed": "2026-10-26T14:52:42.218Z"
+      },
+      {
+        "url": "/api/chat/attachments/jobs/attjob_e3e801e436e54076974936e959274942?session_id=46c9882a56484b428fae56aeeaf4935b",
+        "method": "GET",
+        "started": "2026-10-26T14:52:42.969Z",
+        "request_body": null,
+        "status": 200,
+        "response_body": "{\"schema_version\":\"chat-attachment-job.v1\",\"job_id\":\"attjob_e3e801e436e54076974936e959274942\",\"session_id\":\"46c9882a56484b428fae56aeeaf4935b\",\"status\":\"processing\",\"stage\":\"parsing\",\"progress\":60,\"attachment_ref\":null,\"error_code\":null,\"created_at\":\"2026-10-26T14:52:24.938743Z\",\"updated_at\":\"2026-10-26T14:52:25.597636Z\",\"expires_at\":\"2026-10-27T14:52:24.938743Z\"}",
+        "completed": "2026-10-26T14:52:43.169Z"
+      },
+      {
+        "url": "/api/chat/attachments/jobs/attjob_e3e801e436e54076974936e959274942?session_id=46c9882a56484b428fae56aeeaf4935b",
+        "method": "GET",
+        "started": "2026-10-26T14:52:43.935Z",
+        "request_body": null,
+        "status": 200,
+        "response_body": "{\"schema_version\":\"chat-attachment-job.v1\",\"job_id\":\"attjob_e3e801e436e54076974936e959274942\",\"session_id\":\"46c9882a56484b428fae56aeeaf4935b\",\"status\":\"processing\",\"stage\":\"parsing\",\"progress\":60,\"attachment_ref\":null,\"error_code\":null,\"created_at\":\"2026-10-26T14:52:24.938743Z\",\"updated_at\":\"2026-10-26T14:52:25.597636Z\",\"expires_at\":\"2026-10-27T14:52:24.938743Z\"}",
+        "completed": "2026-10-26T14:52:44.129Z"
+      },
+      {
+        "url": "/api/chat/attachments/jobs/attjob_e3e801e436e54076974936e959274942?session_id=46c9882a56484b428fae56aeeaf4935b",
+        "method": "GET",
+        "started": "2026-10-26T14:52:44.889Z",
+        "request_body": null,
+        "status": 200,
+        "response_body": "{\"schema_version\":\"chat-attachment-job.v1\",\"job_id\":\"attjob_e3e801e436e54076974936e959274942\",\"session_id\":\"46c9882a56484b428fae56aeeaf4935b\",\"status\":\"processing\",\"stage\":\"parsing\",\"progress\":60,\"attachment_ref\":null,\"error_code\":null,\"created_at\":\"2026-10-26T14:52:24.938743Z\",\"updated_at\":\"2026-10-26T14:52:25.597636Z\",\"expires_at\":\"2026-10-27T14:52:24.938743Z\"}",
+        "completed": "2026-10-26T14:52:45.092Z"
+      },
+      {
+        "url": "/api/chat/attachments/jobs/attjob_e3e801e436e54076974936e959274942?session_id=46c9882a56484b428fae56aeeaf4935b",
+        "method": "GET",
+        "started": "2026-10-26T14:52:45.845Z",
+        "request_body": null,
+        "status": 200,
+        "response_body": "{\"schema_version\":\"chat-attachment-job.v1\",\"job_id\":\"attjob_e3e801e436e54076974936e959274942\",\"session_id\":\"46c9882a56484b428fae56aeeaf4935b\",\"status\":\"processing\",\"stage\":\"parsing\",\"progress\":60,\"attachment_ref\":null,\"error_code\":null,\"created_at\":\"2026-10-26T14:52:24.938743Z\",\"updated_at\":\"2026-10-26T14:52:25.597636Z\",\"expires_at\":\"2026-10-27T14:52:24.938743Z\"}",
+        "completed": "2026-10-26T14:52:46.046Z"
+      },
+      {
+        "url": "/api/chat/attachments/jobs/attjob_e3e801e436e54076974936e959274942?session_id=46c9882a56484b428fae56aeeaf4935b",
+        "method": "GET",
+        "started": "2026-10-26T14:52:46.798Z",
+        "request_body": null,
+        "status": 200,
+        "response_body": "{\"schema_version\":\"chat-attachment-job.v1\",\"job_id\":\"attjob_e3e801e436e54076974936e959274942\",\"session_id\":\"46c9882a56484b428fae56aeeaf4935b\",\"status\":\"processing\",\"stage\":\"parsing\",\"progress\":60,\"attachment_ref\":null,\"error_code\":null,\"created_at\":\"2026-10-26T14:52:24.938743Z\",\"updated_at\":\"2026-10-26T14:52:25.597636Z\",\"expires_at\":\"2026-10-27T14:52:24.938743Z\"}",
+        "completed": "2026-10-26T14:52:46.990Z"
+      },
+      {
+        "url": "/api/chat/attachments/jobs/attjob_e3e801e436e54076974936e959274942?session_id=46c9882a56484b428fae56aeeaf4935b",
+        "method": "GET",
+        "started": "2026-10-26T14:52:47.752Z",
+        "request_body": null,
+        "status": 200,
+        "response_body": "{\"schema_version\":\"chat-attachment-job.v1\",\"job_id\":\"attjob_e3e801e436e54076974936e959274942\",\"session_id\":\"46c9882a56484b428fae56aeeaf4935b\",\"status\":\"processing\",\"stage\":\"parsing\",\"progress\":60,\"attachment_ref\":null,\"error_code\":null,\"created_at\":\"2026-10-26T14:52:24.938743Z\",\"updated_at\":\"2026-10-26T14:52:25.597636Z\",\"expires_at\":\"2026-10-27T14:52:24.938743Z\"}",
+        "completed": "2026-10-26T14:52:47.952Z"
+      },
+      {
+        "url": "/api/chat/attachments/jobs/attjob_e3e801e436e54076974936e959274942?session_id=46c9882a56484b428fae56aeeaf4935b",
+        "method": "GET",
+        "started": "2026-10-26T14:52:48.708Z",
+        "request_body": null,
+        "status": 200,
+        "response_body": "{\"schema_version\":\"chat-attachment-job.v1\",\"job_id\":\"attjob_e3e801e436e54076974936e959274942\",\"session_id\":\"46c9882a56484b428fae56aeeaf4935b\",\"status\":\"processing\",\"stage\":\"parsing\",\"progress\":60,\"attachment_ref\":null,\"error_code\":null,\"created_at\":\"2026-10-26T14:52:24.938743Z\",\"updated_at\":\"2026-10-26T14:52:25.597636Z\",\"expires_at\":\"2026-10-27T14:52:24.938743Z\"}",
+        "completed": "2026-10-26T14:52:48.911Z"
+      },
+      {
+        "url": "/api/chat/attachments/jobs/attjob_e3e801e436e54076974936e959274942?session_id=46c9882a56484b428fae56aeeaf4935b",
+        "method": "GET",
+        "started": "2026-10-26T14:52:49.663Z",
+        "request_body": null,
+        "status": 200,
+        "response_body": "{\"schema_version\":\"chat-attachment-job.v1\",\"job_id\":\"attjob_e3e801e436e54076974936e959274942\",\"session_id\":\"46c9882a56484b428fae56aeeaf4935b\",\"status\":\"processing\",\"stage\":\"parsing\",\"progress\":60,\"attachment_ref\":null,\"error_code\":null,\"created_at\":\"2026-10-26T14:52:24.938743Z\",\"updated_at\":\"2026-10-26T14:52:25.597636Z\",\"expires_at\":\"2026-10-27T14:52:24.938743Z\"}",
+        "completed": "2026-10-26T14:52:49.858Z"
+      },
+      {
+        "url": "/api/chat/attachments/jobs/attjob_e3e801e436e54076974936e959274942?session_id=46c9882a56484b428fae56aeeaf4935b",
+        "method": "GET",
+        "started": "2026-10-26T14:52:50.618Z",
+        "request_body": null,
+        "status": 200,
+        "response_body": "{\"schema_version\":\"chat-attachment-job.v1\",\"job_id\":\"attjob_e3e801e436e54076974936e959274942\",\"session_id\":\"46c9882a56484b428fae56aeeaf4935b\",\"status\":\"processing\",\"stage\":\"parsing\",\"progress\":60,\"attachment_ref\":null,\"error_code\":null,\"created_at\":\"2026-10-26T14:52:24.938743Z\",\"updated_at\":\"2026-10-26T14:52:25.597636Z\",\"expires_at\":\"2026-10-27T14:52:24.938743Z\"}",
+        "completed": "2026-10-26T14:52:50.811Z"
+      },
+      {
+        "url": "/api/chat/attachments/jobs/attjob_e3e801e436e54076974936e959274942?session_id=46c9882a56484b428fae56aeeaf4935b",
+        "method": "GET",
+        "started": "2026-10-26T14:52:51.568Z",
+        "request_body": null,
+        "status": 200,
+        "response_body": "{\"schema_version\":\"chat-attachment-job.v1\",\"job_id\":\"attjob_e3e801e436e54076974936e959274942\",\"session_id\":\"46c9882a56484b428fae56aeeaf4935b\",\"status\":\"processing\",\"stage\":\"parsing\",\"progress\":60,\"attachment_ref\":null,\"error_code\":null,\"created_at\":\"2026-10-26T14:52:24.938743Z\",\"updated_at\":\"2026-10-26T14:52:25.597636Z\",\"expires_at\":\"2026-10-27T14:52:24.938743Z\"}",
+        "completed": "2026-10-26T14:52:51.769Z"
+      },
+      {
+        "url": "/api/chat/attachments/jobs/attjob_e3e801e436e54076974936e959274942?session_id=46c9882a56484b428fae56aeeaf4935b",
+        "method": "GET",
+        "started": "2026-10-26T14:52:52.534Z",
+        "request_body": null,
+        "status": 200,
+        "response_body": "{\"schema_version\":\"chat-attachment-job.v1\",\"job_id\":\"attjob_e3e801e436e54076974936e959274942\",\"session_id\":\"46c9882a56484b428fae56aeeaf4935b\",\"status\":\"processing\",\"stage\":\"parsing\",\"progress\":60,\"attachment_ref\":null,\"error_code\":null,\"created_at\":\"2026-10-26T14:52:24.938743Z\",\"updated_at\":\"2026-10-26T14:52:25.597636Z\",\"expires_at\":\"2026-10-27T14:52:24.938743Z\"}",
+        "completed": "2026-10-26T14:52:52.732Z"
+      },
+      {
+        "url": "/api/chat/attachments/jobs/attjob_e3e801e436e54076974936e959274942?session_id=46c9882a56484b428fae56aeeaf4935b",
+        "method": "GET",
+        "started": "2026-10-26T14:52:53.490Z",
+        "request_body": null,
+        "status": 200,
+        "response_body": "{\"schema_version\":\"chat-attachment-job.v1\",\"job_id\":\"attjob_e3e801e436e54076974936e959274942\",\"session_id\":\"46c9882a56484b428fae56aeeaf4935b\",\"status\":\"processing\",\"stage\":\"parsing\",\"progress\":60,\"attachment_ref\":null,\"error_code\":null,\"created_at\":\"2026-10-26T14:52:24.938743Z\",\"updated_at\":\"2026-10-26T14:52:25.597636Z\",\"expires_at\":\"2026-10-27T14:52:24.938743Z\"}",
+        "completed": "2026-10-26T14:52:53.682Z"
+      },
+      {
+        "url": "/api/chat/attachments/jobs/attjob_e3e801e436e54076974936e959274942?session_id=46c9882a56484b428fae56aeeaf4935b",
+        "method": "GET",
+        "started": "2026-10-26T14:52:54.440Z",
+        "request_body": null,
+        "status": 200,
+        "response_body": "{\"schema_version\":\"chat-attachment-job.v1\",\"job_id\":\"attjob_e3e801e436e54076974936e959274942\",\"session_id\":\"46c9882a56484b428fae56aeeaf4935b\",\"status\":\"processing\",\"stage\":\"parsing\",\"progress\":60,\"attachment_ref\":null,\"error_code\":null,\"created_at\":\"2026-10-26T14:52:24.938743Z\",\"updated_at\":\"2026-10-26T14:52:25.597636Z\",\"expires_at\":\"2026-10-27T14:52:24.938743Z\"}",
+        "completed": "2026-10-26T14:52:54.640Z"
+      },
+      {
+        "url": "/api/chat/attachments/jobs/attjob_e3e801e436e54076974936e959274942?session_id=46c9882a56484b428fae56aeeaf4935b",
+        "method": "GET",
+        "started": "2026-10-26T14:52:55.391Z",
+        "request_body": null,
+        "status": 200,
+        "response_body": "{\"schema_version\":\"chat-attachment-job.v1\",\"job_id\":\"attjob_e3e801e436e54076974936e959274942\",\"session_id\":\"46c9882a56484b428fae56aeeaf4935b\",\"status\":\"processing\",\"stage\":\"parsing\",\"progress\":60,\"attachment_ref\":null,\"error_code\":null,\"created_at\":\"2026-10-26T14:52:24.938743Z\",\"updated_at\":\"2026-10-26T14:52:25.597636Z\",\"expires_at\":\"2026-10-27T14:52:24.938743Z\"}",
+        "completed": "2026-10-26T14:52:55.590Z"
+      },
+      {
+        "url": "/api/chat/attachments/jobs/attjob_e3e801e436e54076974936e959274942?session_id=46c9882a56484b428fae56aeeaf4935b",
+        "method": "GET",
+        "started": "2026-10-26T14:52:56.342Z",
+        "request_body": null,
+        "status": 200,
+        "response_body": "{\"schema_version\":\"chat-attachment-job.v1\",\"job_id\":\"attjob_e3e801e436e54076974936e959274942\",\"session_id\":\"46c9882a56484b428fae56aeeaf4935b\",\"status\":\"processing\",\"stage\":\"parsing\",\"progress\":60,\"attachment_ref\":null,\"error_code\":null,\"created_at\":\"2026-10-26T14:52:24.938743Z\",\"updated_at\":\"2026-10-26T14:52:25.597636Z\",\"expires_at\":\"2026-10-27T14:52:24.938743Z\"}",
+        "completed": "2026-10-26T14:52:56.536Z"
+      },
+      {
+        "url": "/api/chat/attachments/jobs/attjob_e3e801e436e54076974936e959274942?session_id=46c9882a56484b428fae56aeeaf4935b",
+        "method": "GET",
+        "started": "2026-10-26T14:52:57.292Z",
+        "request_body": null,
+        "status": 200,
+        "response_body": "{\"schema_version\":\"chat-attachment-job.v1\",\"job_id\":\"attjob_e3e801e436e54076974936e959274942\",\"session_id\":\"46c9882a56484b428fae56aeeaf4935b\",\"status\":\"processing\",\"stage\":\"parsing\",\"progress\":60,\"attachment_ref\":null,\"error_code\":null,\"created_at\":\"2026-10-26T14:52:24.938743Z\",\"updated_at\":\"2026-10-26T14:52:25.597636Z\",\"expires_at\":\"2026-10-27T14:52:24.938743Z\"}",
+        "completed": "2026-10-26T14:52:57.492Z"
+      },
+      {
+        "url": "/api/chat/attachments/jobs/attjob_e3e801e436e54076974936e959274942?session_id=46c9882a56484b428fae56aeeaf4935b",
+        "method": "GET",
+        "started": "2026-10-26T14:52:58.244Z",
+        "request_body": null,
+        "status": 200,
+        "response_body": "{\"schema_version\":\"chat-attachment-job.v1\",\"job_id\":\"attjob_e3e801e436e54076974936e959274942\",\"session_id\":\"46c9882a56484b428fae56aeeaf4935b\",\"status\":\"processing\",\"stage\":\"parsing\",\"progress\":60,\"attachment_ref\":null,\"error_code\":null,\"created_at\":\"2026-10-26T14:52:24.938743Z\",\"updated_at\":\"2026-10-26T14:52:25.597636Z\",\"expires_at\":\"2026-10-27T14:52:24.938743Z\"}",
+        "completed": "2026-10-26T14:52:58.445Z"
+      },
+      {
+        "url": "/api/chat/attachments/jobs/attjob_e3e801e436e54076974936e959274942?session_id=46c9882a56484b428fae56aeeaf4935b",
+        "method": "GET",
+        "started": "2026-10-26T14:52:59.200Z",
+        "request_body": null,
+        "status": 200,
+        "response_body": "{\"schema_version\":\"chat-attachment-job.v1\",\"job_id\":\"attjob_e3e801e436e54076974936e959274942\",\"session_id\":\"46c9882a56484b428fae56aeeaf4935b\",\"status\":\"processing\",\"stage\":\"parsing\",\"progress\":60,\"attachment_ref\":null,\"error_code\":null,\"created_at\":\"2026-10-26T14:52:24.938743Z\",\"updated_at\":\"2026-10-26T14:52:25.597636Z\",\"expires_at\":\"2026-10-27T14:52:24.938743Z\"}",
+        "completed": "2026-10-26T14:52:59.393Z"
+      },
+      {
+        "url": "/api/chat/attachments/jobs/attjob_e3e801e436e54076974936e959274942?session_id=46c9882a56484b428fae56aeeaf4935b",
+        "method": "GET",
+        "started": "2026-10-26T14:53:00.157Z",
+        "request_body": null,
+        "status": 200,
+        "response_body": "{\"schema_version\":\"chat-attachment-job.v1\",\"job_id\":\"attjob_e3e801e436e54076974936e959274942\",\"session_id\":\"46c9882a56484b428fae56aeeaf4935b\",\"status\":\"processing\",\"stage\":\"parsing\",\"progress\":60,\"attachment_ref\":null,\"error_code\":null,\"created_at\":\"2026-10-26T14:52:24.938743Z\",\"updated_at\":\"2026-10-26T14:52:25.597636Z\",\"expires_at\":\"2026-10-27T14:52:24.938743Z\"}",
+        "completed": "2026-10-26T14:53:00.350Z"
+      },
+      {
+        "url": "/api/chat/attachments/jobs/attjob_e3e801e436e54076974936e959274942?session_id=46c9882a56484b428fae56aeeaf4935b",
+        "method": "GET",
+        "started": "2026-10-26T14:53:01.103Z",
+        "request_body": null,
+        "status": 200,
+        "response_body": "{\"schema_version\":\"chat-attachment-job.v1\",\"job_id\":\"attjob_e3e801e436e54076974936e959274942\",\"session_id\":\"46c9882a56484b428fae56aeeaf4935b\",\"status\":\"processing\",\"stage\":\"parsing\",\"progress\":60,\"attachment_ref\":null,\"error_code\":null,\"created_at\":\"2026-10-26T14:52:24.938743Z\",\"updated_at\":\"2026-10-26T14:52:25.597636Z\",\"expires_at\":\"2026-10-27T14:52:24.938743Z\"}",
+        "completed": "2026-10-26T14:53:01.296Z"
+      },
+      {
+        "url": "/api/chat/attachments/jobs/attjob_e3e801e436e54076974936e959274942?session_id=46c9882a56484b428fae56aeeaf4935b",
+        "method": "GET",
+        "started": "2026-10-26T14:53:02.058Z",
+        "request_body": null,
+        "status": 200,
+        "response_body": "{\"schema_version\":\"chat-attachment-job.v1\",\"job_id\":\"attjob_e3e801e436e54076974936e959274942\",\"session_id\":\"46c9882a56484b428fae56aeeaf4935b\",\"status\":\"processing\",\"stage\":\"parsing\",\"progress\":60,\"attachment_ref\":null,\"error_code\":null,\"created_at\":\"2026-10-26T14:52:24.938743Z\",\"updated_at\":\"2026-10-26T14:52:25.597636Z\",\"expires_at\":\"2026-10-27T14:52:24.938743Z\"}",
+        "completed": "2026-10-26T14:53:02.257Z"
+      },
+      {
+        "url": "/api/chat/attachments/jobs/attjob_e3e801e436e54076974936e959274942?session_id=46c9882a56484b428fae56aeeaf4935b",
+        "method": "GET",
+        "started": "2026-10-26T14:53:03.014Z",
+        "request_body": null,
+        "status": 200,
+        "response_body": "{\"schema_version\":\"chat-attachment-job.v1\",\"job_id\":\"attjob_e3e801e436e54076974936e959274942\",\"session_id\":\"46c9882a56484b428fae56aeeaf4935b\",\"status\":\"processing\",\"stage\":\"parsing\",\"progress\":60,\"attachment_ref\":null,\"error_code\":null,\"created_at\":\"2026-10-26T14:52:24.938743Z\",\"updated_at\":\"2026-10-26T14:52:25.597636Z\",\"expires_at\":\"2026-10-27T14:52:24.938743Z\"}",
+        "completed": "2026-10-26T14:53:03.208Z"
+      },
+      {
+        "url": "/api/chat/attachments/jobs/attjob_e3e801e436e54076974936e959274942?session_id=46c9882a56484b428fae56aeeaf4935b",
+        "method": "GET",
+        "started": "2026-10-26T14:53:03.969Z",
+        "request_body": null,
+        "status": 200,
+        "response_body": "{\"schema_version\":\"chat-attachment-job.v1\",\"job_id\":\"attjob_e3e801e436e54076974936e959274942\",\"session_id\":\"46c9882a56484b428fae56aeeaf4935b\",\"status\":\"processing\",\"stage\":\"parsing\",\"progress\":60,\"attachment_ref\":null,\"error_code\":null,\"created_at\":\"2026-10-26T14:52:24.938743Z\",\"updated_at\":\"2026-10-26T14:52:25.597636Z\",\"expires_at\":\"2026-10-27T14:52:24.938743Z\"}",
+        "completed": "2026-10-26T14:53:04.169Z"
+      },
+      {
+        "url": "/api/chat/attachments/jobs/attjob_e3e801e436e54076974936e959274942?session_id=46c9882a56484b428fae56aeeaf4935b",
+        "method": "GET",
+        "started": "2026-10-26T14:53:04.922Z",
+        "request_body": null,
+        "status": 200,
+        "response_body": "{\"schema_version\":\"chat-attachment-job.v1\",\"job_id\":\"attjob_e3e801e436e54076974936e959274942\",\"session_id\":\"46c9882a56484b428fae56aeeaf4935b\",\"status\":\"processing\",\"stage\":\"parsing\",\"progress\":60,\"attachment_ref\":null,\"error_code\":null,\"created_at\":\"2026-10-26T14:52:24.938743Z\",\"updated_at\":\"2026-10-26T14:52:25.597636Z\",\"expires_at\":\"2026-10-27T14:52:24.938743Z\"}",
+        "completed": "2026-10-26T14:53:05.128Z"
+      },
+      {
+        "url": "/api/chat/attachments/jobs/attjob_e3e801e436e54076974936e959274942?session_id=46c9882a56484b428fae56aeeaf4935b",
+        "method": "GET",
+        "started": "2026-10-26T14:53:05.889Z",
+        "request_body": null,
+        "status": 200,
+        "response_body": "{\"schema_version\":\"chat-attachment-job.v1\",\"job_id\":\"attjob_e3e801e436e54076974936e959274942\",\"session_id\":\"46c9882a56484b428fae56aeeaf4935b\",\"status\":\"processing\",\"stage\":\"parsing\",\"progress\":60,\"attachment_ref\":null,\"error_code\":null,\"created_at\":\"2026-10-26T14:52:24.938743Z\",\"updated_at\":\"2026-10-26T14:52:25.597636Z\",\"expires_at\":\"2026-10-27T14:52:24.938743Z\"}",
+        "completed": "2026-10-26T14:53:06.086Z"
+      },
+      {
+        "url": "/api/chat/attachments/jobs/attjob_e3e801e436e54076974936e959274942?session_id=46c9882a56484b428fae56aeeaf4935b",
+        "method": "GET",
+        "started": "2026-10-26T14:53:06.845Z",
+        "request_body": null,
+        "status": 200,
+        "response_body": "{\"schema_version\":\"chat-attachment-job.v1\",\"job_id\":\"attjob_e3e801e436e54076974936e959274942\",\"session_id\":\"46c9882a56484b428fae56aeeaf4935b\",\"status\":\"processing\",\"stage\":\"parsing\",\"progress\":60,\"attachment_ref\":null,\"error_code\":null,\"created_at\":\"2026-10-26T14:52:24.938743Z\",\"updated_at\":\"2026-10-26T14:52:25.597636Z\",\"expires_at\":\"2026-10-27T14:52:24.938743Z\"}",
+        "completed": "2026-10-26T14:53:07.048Z"
+      },
+      {
+        "url": "/api/chat/attachments/jobs/attjob_e3e801e436e54076974936e959274942?session_id=46c9882a56484b428fae56aeeaf4935b",
+        "method": "GET",
+        "started": "2026-10-26T14:53:07.810Z",
+        "request_body": null,
+        "status": 200,
+        "response_body": "{\"schema_version\":\"chat-attachment-job.v1\",\"job_id\":\"attjob_e3e801e436e54076974936e959274942\",\"session_id\":\"46c9882a56484b428fae56aeeaf4935b\",\"status\":\"processing\",\"stage\":\"parsing\",\"progress\":60,\"attachment_ref\":null,\"error_code\":null,\"created_at\":\"2026-10-26T14:52:24.938743Z\",\"updated_at\":\"2026-10-26T14:52:25.597636Z\",\"expires_at\":\"2026-10-27T14:52:24.938743Z\"}",
+        "completed": "2026-10-26T14:53:08.010Z"
+      },
+      {
+        "url": "/api/chat/attachments/jobs/attjob_e3e801e436e54076974936e959274942?session_id=46c9882a56484b428fae56aeeaf4935b",
+        "method": "GET",
+        "started": "2026-10-26T14:53:08.765Z",
+        "request_body": null,
+        "status": 200,
+        "response_body": "{\"schema_version\":\"chat-attachment-job.v1\",\"job_id\":\"attjob_e3e801e436e54076974936e959274942\",\"session_id\":\"46c9882a56484b428fae56aeeaf4935b\",\"status\":\"processing\",\"stage\":\"parsing\",\"progress\":60,\"attachment_ref\":null,\"error_code\":null,\"created_at\":\"2026-10-26T14:52:24.938743Z\",\"updated_at\":\"2026-10-26T14:52:25.597636Z\",\"expires_at\":\"2026-10-27T14:52:24.938743Z\"}",
+        "completed": "2026-10-26T14:53:08.958Z"
+      },
+      {
+        "url": "/api/chat/attachments/jobs/attjob_e3e801e436e54076974936e959274942?session_id=46c9882a56484b428fae56aeeaf4935b",
+        "method": "GET",
+        "started": "2026-10-26T14:53:09.716Z",
+        "request_body": null,
+        "status": 200,
+        "response_body": "{\"schema_version\":\"chat-attachment-job.v1\",\"job_id\":\"attjob_e3e801e436e54076974936e959274942\",\"session_id\":\"46c9882a56484b428fae56aeeaf4935b\",\"status\":\"processing\",\"stage\":\"parsing\",\"progress\":60,\"attachment_ref\":null,\"error_code\":null,\"created_at\":\"2026-10-26T14:52:24.938743Z\",\"updated_at\":\"2026-10-26T14:52:25.597636Z\",\"expires_at\":\"2026-10-27T14:52:24.938743Z\"}",
+        "completed": "2026-10-26T14:53:09.914Z"
+      },
+      {
+        "url": "/api/chat/attachments/jobs/attjob_e3e801e436e54076974936e959274942?session_id=46c9882a56484b428fae56aeeaf4935b",
+        "method": "GET",
+        "started": "2026-10-26T14:53:10.669Z",
+        "request_body": null,
+        "status": 200,
+        "response_body": "{\"schema_version\":\"chat-attachment-job.v1\",\"job_id\":\"attjob_e3e801e436e54076974936e959274942\",\"session_id\":\"46c9882a56484b428fae56aeeaf4935b\",\"status\":\"processing\",\"stage\":\"parsing\",\"progress\":60,\"attachment_ref\":null,\"error_code\":null,\"created_at\":\"2026-10-26T14:52:24.938743Z\",\"updated_at\":\"2026-10-26T14:52:25.597636Z\",\"expires_at\":\"2026-10-27T14:52:24.938743Z\"}",
+        "completed": "2026-10-26T14:53:10.934Z"
+      },
+      {
+        "url": "/api/chat/attachments/jobs/attjob_e3e801e436e54076974936e959274942?session_id=46c9882a56484b428fae56aeeaf4935b",
+        "method": "GET",
+        "started": "2026-10-26T14:53:11.698Z",
+        "request_body": null,
+        "status": 200,
+        "response_body": "{\"schema_version\":\"chat-attachment-job.v1\",\"job_id\":\"attjob_e3e801e436e54076974936e959274942\",\"session_id\":\"46c9882a56484b428fae56aeeaf4935b\",\"status\":\"processing\",\"stage\":\"parsing\",\"progress\":60,\"attachment_ref\":null,\"error_code\":null,\"created_at\":\"2026-10-26T14:52:24.938743Z\",\"updated_at\":\"2026-10-26T14:52:25.597636Z\",\"expires_at\":\"2026-10-27T14:52:24.938743Z\"}",
+        "completed": "2026-10-26T14:53:11.894Z"
+      },
+      {
+        "url": "/api/chat/attachments/jobs/attjob_e3e801e436e54076974936e959274942?session_id=46c9882a56484b428fae56aeeaf4935b",
+        "method": "GET",
+        "started": "2026-10-26T14:53:12.653Z",
+        "request_body": null,
+        "status": 200,
+        "response_body": "{\"schema_version\":\"chat-attachment-job.v1\",\"job_id\":\"attjob_e3e801e436e54076974936e959274942\",\"session_id\":\"46c9882a56484b428fae56aeeaf4935b\",\"status\":\"processing\",\"stage\":\"parsing\",\"progress\":60,\"attachment_ref\":null,\"error_code\":null,\"created_at\":\"2026-10-26T14:52:24.938743Z\",\"updated_at\":\"2026-10-26T14:52:25.597636Z\",\"expires_at\":\"2026-10-27T14:52:24.938743Z\"}",
+        "completed": "2026-10-26T14:53:12.846Z"
+      },
+      {
+        "url": "/api/chat/attachments/jobs/attjob_e3e801e436e54076974936e959274942?session_id=46c9882a56484b428fae56aeeaf4935b",
+        "method": "GET",
+        "started": "2026-10-26T14:53:13.606Z",
+        "request_body": null,
+        "status": 200,
+        "response_body": "{\"schema_version\":\"chat-attachment-job.v1\",\"job_id\":\"attjob_e3e801e436e54076974936e959274942\",\"session_id\":\"46c9882a56484b428fae56aeeaf4935b\",\"status\":\"processing\",\"stage\":\"parsing\",\"progress\":60,\"attachment_ref\":null,\"error_code\":null,\"created_at\":\"2026-10-26T14:52:24.938743Z\",\"updated_at\":\"2026-10-26T14:52:25.597636Z\",\"expires_at\":\"2026-10-27T14:52:24.938743Z\"}",
+        "completed": "2026-10-26T14:53:13.804Z"
+      },
+      {
+        "url": "/api/chat/attachments/jobs/attjob_e3e801e436e54076974936e959274942?session_id=46c9882a56484b428fae56aeeaf4935b",
+        "method": "GET",
+        "started": "2026-10-26T14:53:14.559Z",
+        "request_body": null,
+        "status": 200,
+        "response_body": "{\"schema_version\":\"chat-attachment-job.v1\",\"job_id\":\"attjob_e3e801e436e54076974936e959274942\",\"session_id\":\"46c9882a56484b428fae56aeeaf4935b\",\"status\":\"processing\",\"stage\":\"parsing\",\"progress\":60,\"attachment_ref\":null,\"error_code\":null,\"created_at\":\"2026-10-26T14:52:24.938743Z\",\"updated_at\":\"2026-10-26T14:52:25.597636Z\",\"expires_at\":\"2026-10-27T14:52:24.938743Z\"}",
+        "completed": "2026-10-26T14:53:14.758Z"
+      },
+      {
+        "url": "/api/chat/attachments/jobs/attjob_e3e801e436e54076974936e959274942?session_id=46c9882a56484b428fae56aeeaf4935b",
+        "method": "GET",
+        "started": "2026-10-26T14:53:15.510Z",
+        "request_body": null,
+        "status": 200,
+        "response_body": "{\"schema_version\":\"chat-attachment-job.v1\",\"job_id\":\"attjob_e3e801e436e54076974936e959274942\",\"session_id\":\"46c9882a56484b428fae56aeeaf4935b\",\"status\":\"processing\",\"stage\":\"parsing\",\"progress\":60,\"attachment_ref\":null,\"error_code\":null,\"created_at\":\"2026-10-26T14:52:24.938743Z\",\"updated_at\":\"2026-10-26T14:52:25.597636Z\",\"expires_at\":\"2026-10-27T14:52:24.938743Z\"}",
+        "completed": "2026-10-26T14:53:15.703Z"
+      },
+      {
+        "url": "/api/chat/attachments/jobs/attjob_e3e801e436e54076974936e959274942?session_id=46c9882a56484b428fae56aeeaf4935b",
+        "method": "GET",
+        "started": "2026-10-26T14:53:16.462Z",
+        "request_body": null,
+        "status": 200,
+        "response_body": "{\"schema_version\":\"chat-attachment-job.v1\",\"job_id\":\"attjob_e3e801e436e54076974936e959274942\",\"session_id\":\"46c9882a56484b428fae56aeeaf4935b\",\"status\":\"processing\",\"stage\":\"parsing\",\"progress\":60,\"attachment_ref\":null,\"error_code\":null,\"created_at\":\"2026-10-26T14:52:24.938743Z\",\"updated_at\":\"2026-10-26T14:52:25.597636Z\",\"expires_at\":\"2026-10-27T14:52:24.938743Z\"}",
+        "completed": "2026-10-26T14:53:16.664Z"
+      },
+      {
+        "url": "/api/chat/attachments/jobs/attjob_e3e801e436e54076974936e959274942?session_id=46c9882a56484b428fae56aeeaf4935b",
+        "method": "GET",
+        "started": "2026-10-26T14:53:17.427Z",
+        "request_body": null,
+        "status": 200,
+        "response_body": "{\"schema_version\":\"chat-attachment-job.v1\",\"job_id\":\"attjob_e3e801e436e54076974936e959274942\",\"session_id\":\"46c9882a56484b428fae56aeeaf4935b\",\"status\":\"processing\",\"stage\":\"parsing\",\"progress\":60,\"attachment_ref\":null,\"error_code\":null,\"created_at\":\"2026-10-26T14:52:24.938743Z\",\"updated_at\":\"2026-10-26T14:52:25.597636Z\",\"expires_at\":\"2026-10-27T14:52:24.938743Z\"}",
+        "completed": "2026-10-26T14:53:17.626Z"
+      },
+      {
+        "url": "/api/chat/attachments/jobs/attjob_e3e801e436e54076974936e959274942?session_id=46c9882a56484b428fae56aeeaf4935b",
+        "method": "GET",
+        "started": "2026-10-26T14:53:18.384Z",
+        "request_body": null,
+        "status": 200,
+        "response_body": "{\"schema_version\":\"chat-attachment-job.v1\",\"job_id\":\"attjob_e3e801e436e54076974936e959274942\",\"session_id\":\"46c9882a56484b428fae56aeeaf4935b\",\"status\":\"processing\",\"stage\":\"parsing\",\"progress\":60,\"attachment_ref\":null,\"error_code\":null,\"created_at\":\"2026-10-26T14:52:24.938743Z\",\"updated_at\":\"2026-10-26T14:52:25.597636Z\",\"expires_at\":\"2026-10-27T14:52:24.938743Z\"}",
+        "completed": "2026-10-26T14:53:18.584Z"
+      },
+      {
+        "url": "/api/chat/attachments/jobs/attjob_e3e801e436e54076974936e959274942?session_id=46c9882a56484b428fae56aeeaf4935b",
+        "method": "GET",
+        "started": "2026-10-26T14:53:19.339Z",
+        "request_body": null,
+        "status": 200,
+        "response_body": "{\"schema_version\":\"chat-attachment-job.v1\",\"job_id\":\"attjob_e3e801e436e54076974936e959274942\",\"session_id\":\"46c9882a56484b428fae56aeeaf4935b\",\"status\":\"processing\",\"stage\":\"parsing\",\"progress\":60,\"attachment_ref\":null,\"error_code\":null,\"created_at\":\"2026-10-26T14:52:24.938743Z\",\"updated_at\":\"2026-10-26T14:52:25.597636Z\",\"expires_at\":\"2026-10-27T14:52:24.938743Z\"}",
+        "completed": "2026-10-26T14:53:19.534Z"
+      },
+      {
+        "url": "/api/chat/attachments/jobs/attjob_e3e801e436e54076974936e959274942?session_id=46c9882a56484b428fae56aeeaf4935b",
+        "method": "GET",
+        "started": "2026-10-26T14:53:20.292Z",
+        "request_body": null,
+        "status": 200,
+        "response_body": "{\"schema_version\":\"chat-attachment-job.v1\",\"job_id\":\"attjob_e3e801e436e54076974936e959274942\",\"session_id\":\"46c9882a56484b428fae56aeeaf4935b\",\"status\":\"processing\",\"stage\":\"parsing\",\"progress\":60,\"attachment_ref\":null,\"error_code\":null,\"created_at\":\"2026-10-26T14:52:24.938743Z\",\"updated_at\":\"2026-10-26T14:52:25.597636Z\",\"expires_at\":\"2026-10-27T14:52:24.938743Z\"}",
+        "completed": "2026-10-26T14:53:20.492Z"
+      },
+      {
+        "url": "/api/chat/attachments/jobs/attjob_e3e801e436e54076974936e959274942?session_id=46c9882a56484b428fae56aeeaf4935b",
+        "method": "GET",
+        "started": "2026-10-26T14:53:21.242Z",
+        "request_body": null,
+        "status": 200,
+        "response_body": "{\"schema_version\":\"chat-attachment-job.v1\",\"job_id\":\"attjob_e3e801e436e54076974936e959274942\",\"session_id\":\"46c9882a56484b428fae56aeeaf4935b\",\"status\":\"processing\",\"stage\":\"parsing\",\"progress\":60,\"attachment_ref\":null,\"error_code\":null,\"created_at\":\"2026-10-26T14:52:24.938743Z\",\"updated_at\":\"2026-10-26T14:52:25.597636Z\",\"expires_at\":\"2026-10-27T14:52:24.938743Z\"}",
+        "completed": "2026-10-26T14:53:21.435Z"
+      },
+      {
+        "url": "/api/chat/attachments/jobs/attjob_e3e801e436e54076974936e959274942?session_id=46c9882a56484b428fae56aeeaf4935b",
+        "method": "GET",
+        "started": "2026-10-26T14:53:22.197Z",
+        "request_body": null,
+        "status": 200,
+        "response_body": "{\"schema_version\":\"chat-attachment-job.v1\",\"job_id\":\"attjob_e3e801e436e54076974936e959274942\",\"session_id\":\"46c9882a56484b428fae56aeeaf4935b\",\"status\":\"processing\",\"stage\":\"parsing\",\"progress\":60,\"attachment_ref\":null,\"error_code\":null,\"created_at\":\"2026-10-26T14:52:24.938743Z\",\"updated_at\":\"2026-10-26T14:52:25.597636Z\",\"expires_at\":\"2026-10-27T14:52:24.938743Z\"}",
+        "completed": "2026-10-26T14:53:22.390Z"
+      },
+      {
+        "url": "/api/chat/attachments/jobs/attjob_e3e801e436e54076974936e959274942?session_id=46c9882a56484b428fae56aeeaf4935b",
+        "method": "GET",
+        "started": "2026-10-26T14:53:23.150Z",
+        "request_body": null,
+        "status": 200,
+        "response_body": "{\"schema_version\":\"chat-attachment-job.v1\",\"job_id\":\"attjob_e3e801e436e54076974936e959274942\",\"session_id\":\"46c9882a56484b428fae56aeeaf4935b\",\"status\":\"processing\",\"stage\":\"parsing\",\"progress\":60,\"attachment_ref\":null,\"error_code\":null,\"created_at\":\"2026-10-26T14:52:24.938743Z\",\"updated_at\":\"2026-10-26T14:52:25.597636Z\",\"expires_at\":\"2026-10-27T14:52:24.938743Z\"}",
+        "completed": "2026-10-26T14:53:23.348Z"
+      },
+      {
+        "url": "/api/chat/attachments/jobs/attjob_e3e801e436e54076974936e959274942?session_id=46c9882a56484b428fae56aeeaf4935b",
+        "method": "GET",
+        "started": "2026-10-26T14:53:24.106Z",
+        "request_body": null,
+        "status": 200,
+        "response_body": "{\"schema_version\":\"chat-attachment-job.v1\",\"job_id\":\"attjob_e3e801e436e54076974936e959274942\",\"session_id\":\"46c9882a56484b428fae56aeeaf4935b\",\"status\":\"processing\",\"stage\":\"parsing\",\"progress\":60,\"attachment_ref\":null,\"error_code\":null,\"created_at\":\"2026-10-26T14:52:24.938743Z\",\"updated_at\":\"2026-10-26T14:52:25.597636Z\",\"expires_at\":\"2026-10-27T14:52:24.938743Z\"}",
+        "completed": "2026-10-26T14:53:24.306Z"
+      },
+      {
+        "url": "/api/chat/attachments/jobs/attjob_e3e801e436e54076974936e959274942?session_id=46c9882a56484b428fae56aeeaf4935b",
+        "method": "GET",
+        "started": "2026-10-26T14:53:25.063Z",
+        "request_body": null,
+        "status": 200,
+        "response_body": "{\"schema_version\":\"chat-attachment-job.v1\",\"job_id\":\"attjob_e3e801e436e54076974936e959274942\",\"session_id\":\"46c9882a56484b428fae56aeeaf4935b\",\"status\":\"processing\",\"stage\":\"parsing\",\"progress\":60,\"attachment_ref\":null,\"error_code\":null,\"created_at\":\"2026-10-26T14:52:24.938743Z\",\"updated_at\":\"2026-10-26T14:52:25.597636Z\",\"expires_at\":\"2026-10-27T14:52:24.938743Z\"}",
+        "completed": "2026-10-26T14:53:25.260Z"
+      },
+      {
+        "url": "/api/chat/attachments/jobs/attjob_e3e801e436e54076974936e959274942?session_id=46c9882a56484b428fae56aeeaf4935b",
+        "method": "GET",
+        "started": "2026-10-26T14:53:26.018Z",
+        "request_body": null,
+        "status": 200,
+        "response_body": "{\"schema_version\":\"chat-attachment-job.v1\",\"job_id\":\"attjob_e3e801e436e54076974936e959274942\",\"session_id\":\"46c9882a56484b428fae56aeeaf4935b\",\"status\":\"failed\",\"stage\":\"failed\",\"progress\":60,\"attachment_ref\":null,\"error_code\":\"ATTACHMENT_PARSE_FAILED\",\"created_at\":\"2026-10-26T14:52:24.938743Z\",\"updated_at\":\"2026-10-26T14:53:25.633493Z\",\"expires_at\":\"2026-10-27T14:52:24.938743Z\"}",
+        "completed": "2026-10-26T14:53:26.218Z"
+      },
+      {
+        "url": "/api/chat/attachments?session_id=46c9882a56484b428fae56aeeaf4935b",
+        "method": "GET",
+        "started": "2026-10-26T14:53:26.216Z",
+        "request_body": null,
+        "status": 200,
+        "response_body": "[]",
+        "completed": "2026-10-26T14:53:26.346Z"
+      }
+    ]
+  },
+  "session_id": null,
+  "actor": {
+    "status": 200,
+    "body": {
+      "user_id": "a73ab999-4702-4b82-898e-18afae460a65",
+      "username": "acceptance26_employee",
+      "display_name": "验收专用-employee",
+      "email": null,
+      "department": null,
+      "primary_department_id": null,
+      "primary_department": null,
+      "phone": null,
+      "position": null,
+      "timezone": "Asia/Shanghai",
+      "language": "zh-CN",
+      "role": "analyst",
+      "status": "ACTIVE",
+      "is_active": true,
+      "status_changed_at": "2026-10-26T13:53:03.802475Z",
+      "status_changed_by": "a4f9c3e4-20e7-4566-9387-b8da765db119",
+      "must_change_password": false,
+      "failed_login_count": 0,
+      "locked_until": null,
+      "last_login_at": "2026-10-26T14:58:31.241932Z",
+      "created_at": "2026-10-26T13:53:03.802475Z",
+      "updated_at": "2026-10-26T14:58:31.241932Z"
+    }
+  },
+  "case_id": "OCR-02",
+  "question": "读取验收清晰表格图片，提取A01=100、A02=200并保留来源。",
+  "elapsed_s": 408.8663966655731,
+  "layer": "real_employee_browser",
+  "assessment": "pending_content_and_trace_review"
+}

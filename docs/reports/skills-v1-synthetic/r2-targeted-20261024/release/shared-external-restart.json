@@ -1,0 +1,73 @@
+{
+  "captured_at": "2026-10-24T16:07:34.903099+00:00",
+  "read_only_shared": true,
+  "shared_operations_by_this_agent": 0,
+  "external_restart_reported_by_parent": true,
+  "http": {
+    "healthz": {
+      "http_status": 200,
+      "body": {
+        "status": "ok",
+        "version": "0.0.0"
+      }
+    },
+    "readyz": {
+      "http_status": 200,
+      "body": {
+        "status": "ready",
+        "version": "0.0.0",
+        "checks": {
+          "config": true,
+          "runtime": true
+        }
+      }
+    },
+    "openapi.json": {
+      "http_status": 200,
+      "sha256": "cea227f19680af308852cee2e6e6b8b4a3431081abb713f961b4e22771259336",
+      "history_dto": {
+        "MessageStructuredResultV1DTO": true,
+        "MessageStructuredResultV2DTO-Input": true,
+        "MessageStructuredResultV2DTO-Output": true
+      }
+    }
+  },
+  "database": {
+    "revision": [
+      "20261022_0059"
+    ],
+    "chat_active_correlations": 0,
+    "office_states": {},
+    "report_run_states": {},
+    "report_job_states": {
+      "failed": 2
+    }
+  },
+  "process": {
+    "port": 5100,
+    "pid": 24460,
+    "created": "2026-10-24T15:34:26.8450800Z",
+    "command": "\"E:\\python3.12.8\\python.exe\" -m app.main --no-reload"
+  },
+  "last_fix_files": {
+    "apps/api/app/infrastructure/storage/office_artifacts.py": {
+      "sha256": "53600be7da5816c844d5723a4a09933bc92a7a404d3c464c96052e7139b819f4",
+      "modified_at": "2026-10-24T15:57:02.469003+00:00",
+      "modified_after_process_started": true,
+      "loaded_code_attested": false
+    },
+    "apps/api/app/infrastructure/office_meeting_execution.py": {
+      "sha256": "4ab317ec08b643b0a5a8e1a6b3a88c382f8a210f49f531bc157fb348586f4453",
+      "modified_at": "2026-10-24T15:34:24.307234+00:00",
+      "modified_after_process_started": false,
+      "loaded_code_attested": false
+    },
+    "apps/api/app/application/office_skill_chat.py": {
+      "sha256": "56e48292b94349bdf31ceefeee08b32708fa636881288abafa61670c39cb8e20",
+      "modified_at": "2026-10-24T14:40:45.876620+00:00",
+      "modified_after_process_started": false,
+      "loaded_code_attested": false
+    }
+  },
+  "loading_conclusion": "History DTO fix is observed in actual OpenAPI. Latest Office fixes are not attested in the shared process; disk hash or timestamps alone cannot prove full module loading."
+}

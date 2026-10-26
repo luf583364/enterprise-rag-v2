@@ -1,0 +1,205 @@
+{
+  "baseline_source_sha256": "a479edac8936b1af863fb64c99276c5f770440bff0a8899d99ccefbb59ee9f0e",
+  "target_source_sha256": "a96f2e228276ef08ec2678f663d05c07268ef03b9c27fdfaaa9164e829d48df9",
+  "target_package_manifest_sha256": "16f656f584cb59f26ee50737b70a58bcad2a9eddf4e689ae0f2dd21b4d9f7ad3",
+  "target_profile_sha256": "0c489845257dc1a743b22ee3cb067c8a589154de7314398d5722ad8488a9f8a9",
+  "functional_degrade_profile_sha256": "e17521d9e3ed2f4498653557a642ce7c9a7e646c55479a9d0de0350db2a5f249",
+  "source_drift_during_copy": [],
+  "source_files": 2765,
+  "added": [
+    "apps/api/app/tests/test_document_identity_version.py",
+    "apps/api/app/tests/test_office_employee_history_seed.py",
+    "apps/api/app/tests/test_office_first_stop_probe.py",
+    "apps/api/app/tests/test_office_pptx_authoring.py",
+    "scripts/release/office_first_stop_probe.py",
+    "scripts/skills_v1_pdf_candidate_trial.py"
+  ],
+  "removed": [],
+  "changed": [
+    "apps/api/app/application/attachment_semantic_entailment_verifier.py",
+    "apps/api/app/application/attachment_targeted_analysis.py",
+    "apps/api/app/application/operation_span_projection.py",
+    "apps/api/app/domain/agent_run/resolver.py",
+    "apps/api/app/domain/query_routing/intent_taxonomy.py",
+    "apps/api/app/domain/query_routing/semantic_task_context.py",
+    "apps/api/app/infrastructure/office_dsh_executor.py",
+    "apps/api/app/infrastructure/office_meeting_execution.py",
+    "apps/api/app/tests/test_attachment_targeted_analysis.py",
+    "apps/api/app/tests/test_office_meeting_generation.py",
+    "apps/api/app/tests/test_office_meeting_verification.py",
+    "apps/api/app/tests/test_office_probe_transport.py",
+    "apps/api/app/tests/test_office_trial_recording.py",
+    "apps/api/app/tests/test_recording_closeout.py",
+    "apps/web/src/api/managedSkills.test.ts",
+    "apps/web/src/api/managedSkills.ts",
+    "apps/web/src/components/dialogue/DialogueComposer.test.ts",
+    "apps/web/src/components/dialogue/DialogueComposer.vue",
+    "apps/web/src/components/dialogue/SkillRunPanel.test.ts",
+    "apps/web/src/components/dialogue/SkillRunPanel.vue",
+    "apps/web/src/types/managedSkills.ts",
+    "apps/web/src/views/DialogueView.lifecycle.test.ts",
+    "apps/web/src/views/DialogueView.vue",
+    "apps/web/src/views/ManagedSkillsPage.vue",
+    "docs/api/operation_snapshot_v1.md",
+    "docs/api/semantic_task_context_v1.md",
+    "docs/architecture/system_operating_guide.md",
+    "docs/decisions/2026-10-23-required-conversation-recording-v1.md",
+    "docs/decisions/2026-10-24-delivery-preference-origin-proposed.md",
+    "scripts/skills_v1_employee_server.py",
+    "scripts/skills_v1_real_agent_probe.py"
+  ],
+  "changed_source_hashes": {
+    "apps/api/app/application/attachment_semantic_entailment_verifier.py": {
+      "baseline": "3ca07bcd9a37ef56776131d668b51d64dbf17129ac4c3b410a10fbd94d001d36",
+      "target": "5efd6da747ab474d7362ee60b314ef25943c279b947479ca75d4edec082c46a2"
+    },
+    "apps/api/app/application/attachment_targeted_analysis.py": {
+      "baseline": "b09d4f070138995fcded0a870fcb61d9e266e145fb62de16138052edf42c52b0",
+      "target": "f90e238fec991c490042bb1d1c5f72db7c7ead8820a796e8401a6c6b4ca5ec66"
+    },
+    "apps/api/app/application/operation_span_projection.py": {
+      "baseline": "8c8bd51eab749adb186d65132dfdf53a13a4e1e24843dacc95acaa2ec53af570",
+      "target": "a1e6ffdc61493fa2d1c139b5edb483a2ac613d265a687b36b9a55b3d613df728"
+    },
+    "apps/api/app/domain/agent_run/resolver.py": {
+      "baseline": "c45c24c4a5f5985fee7447471c59e5618c2148509a6c4f6cf330c1922c927431",
+      "target": "9fd496f6528552c682cf5a3ff3e9a01b1faf1ce1c5381dc2ed5c202f9c1e7552"
+    },
+    "apps/api/app/domain/query_routing/intent_taxonomy.py": {
+      "baseline": "23308d3aae04deb28810c0f781391bf410e91a53b9777abcc8a47eb74b3c7b4a",
+      "target": "0cd9acb06a0cf9ade119caf2f43178d17b850df438a70aff6bbcefa75c9b8871"
+    },
+    "apps/api/app/domain/query_routing/semantic_task_context.py": {
+      "baseline": "bc6ba268a368102018bcbf33569395c7be3651b82f0b753fcfdb7ab3c6daa95a",
+      "target": "8a20fd52def7a93ce242d9f8035275a9e7c27f99a276e1cdc97aae3e72c150d2"
+    },
+    "apps/api/app/infrastructure/office_dsh_executor.py": {
+      "baseline": "9344d0a77d0d6480bc6056e44354d8156340162875b7749a19567644e6427355",
+      "target": "904949321b49477f47fb681958b4a5007845402792320741c5eac24d9256a087"
+    },
+    "apps/api/app/infrastructure/office_meeting_execution.py": {
+      "baseline": "4ab317ec08b643b0a5a8e1a6b3a88c382f8a210f49f531bc157fb348586f4453",
+      "target": "9d028ff37aa6881286e57072339e433e16016e1e255b526f7d0d206e4089afea"
+    },
+    "apps/api/app/tests/test_attachment_targeted_analysis.py": {
+      "baseline": "8c6485d536aa03268d875c576e55d7159494896038d28a935ef7ac51d88259a1",
+      "target": "c984d6f5d6fb6500433f0eed51048e75dbc8096c05aa8f29b49943dced8e6e3a"
+    },
+    "apps/api/app/tests/test_document_identity_version.py": {
+      "baseline": null,
+      "target": "df15e633db16af46f8f6ffa5840c2e40f099677fee7f6b3614bf814f8c4cbc47"
+    },
+    "apps/api/app/tests/test_office_employee_history_seed.py": {
+      "baseline": null,
+      "target": "38abee86096e22944580db03ed489ca629934abd66aba8b750b14d4c68649467"
+    },
+    "apps/api/app/tests/test_office_first_stop_probe.py": {
+      "baseline": null,
+      "target": "636bc28d73c9f3194d91fadd2a3ef673c7bc70eb3676d44473ebff136532c256"
+    },
+    "apps/api/app/tests/test_office_meeting_generation.py": {
+      "baseline": "cc9f37670eb1d2fd8174e7e529247284e0292ab52b765b9420115e7783a71883",
+      "target": "f53de1f83dae9293c8253b296a1ff735b83db395637e0214470ef7c2a35ffe05"
+    },
+    "apps/api/app/tests/test_office_meeting_verification.py": {
+      "baseline": "8386fe45ea68a587498e222585452c34324632305febea9eac13a980a28a6b86",
+      "target": "f211ceeda9d7ae3adc32982397e45f130aa732ab3ea8e2567957376559ab5754"
+    },
+    "apps/api/app/tests/test_office_pptx_authoring.py": {
+      "baseline": null,
+      "target": "a437b1fc3b172beb5ef823ccaa2f76346013b296c5676af6c59ec84c3ec2d282"
+    },
+    "apps/api/app/tests/test_office_probe_transport.py": {
+      "baseline": "1d06c7032005324b7c892c82efe21b5993f51b68cf28366b360f9dfe589ce11e",
+      "target": "9b6fa97e6d61066e034a017b1e82856e95d41567cdd00fb646390c2c831eb091"
+    },
+    "apps/api/app/tests/test_office_trial_recording.py": {
+      "baseline": "a1422c3752e4723af3db2444f47d2c53b6fe6e718d5ff35c371524c19efb7322",
+      "target": "804c470ab7ad3845a0440276e58fe2df29f4857430e3dc73aecc90705d472296"
+    },
+    "apps/api/app/tests/test_recording_closeout.py": {
+      "baseline": "ab2b8830e91d86218efd160171edf315439deed9d8840c9225283184a9df77f7",
+      "target": "8d02f8d0a5a978c43b3d75bbda4e1baba94eee04387193e0c36bcff2efbfd12b"
+    },
+    "apps/web/src/api/managedSkills.test.ts": {
+      "baseline": "76a0e6299a1f1b0513ad2cce776211e6b2219cbae3601d2be9a3b711cb48a95e",
+      "target": "74b5399f19dae1ecaffaf0a8da5006e4a613fc1ba723eb1fb37394a9f3df8be3"
+    },
+    "apps/web/src/api/managedSkills.ts": {
+      "baseline": "5499d8af4fa816a4acecc74029e1e6c539a72beeefa952ec2234a89a82f5b992",
+      "target": "8ba70f6621e41972c65a1704b92020fa0348508c492a8b594f866869943bcbcf"
+    },
+    "apps/web/src/components/dialogue/DialogueComposer.test.ts": {
+      "baseline": "55b20a4ebc16b07fbadd7e583c81fcb7dcb2cfbc6b5147c64cd5cdbde4e78516",
+      "target": "47cf0929647996c74d6b13bcbd8dc85b5e01632e7e1373cdb18d53097f2a366c"
+    },
+    "apps/web/src/components/dialogue/DialogueComposer.vue": {
+      "baseline": "e9e2b2906b2c1f05ca04fd3657621f03a5ecc936da7477d120ca28d740585d83",
+      "target": "c354b3ba8b8c5e12edc809a25c489993215c8666fabeecd09f82cb9ed9136dd9"
+    },
+    "apps/web/src/components/dialogue/SkillRunPanel.test.ts": {
+      "baseline": "1eb200c1235fe4307e510211c1eb11b50e3fdb4d36c9b0d200e31be2e87428b9",
+      "target": "f32649a54775290c54edfcdb16c8b6e032dcabbd375afd4ac955dadec373ccf1"
+    },
+    "apps/web/src/components/dialogue/SkillRunPanel.vue": {
+      "baseline": "486b9df7a3811fef75ff0869e8be5927fddad710bc5d4d55523570d39f21fdec",
+      "target": "49f67cddf5dd79779d460663b045c7783864f31638a36d89ede3d176830090a6"
+    },
+    "apps/web/src/types/managedSkills.ts": {
+      "baseline": "e37e072ac698926ef716d5251d53594aae0764ececd3a0c3899da804da0889d6",
+      "target": "f326862f935db8a3fb198b4004ba041797807119a3c6a67568dc1ef58a2f4def"
+    },
+    "apps/web/src/views/DialogueView.lifecycle.test.ts": {
+      "baseline": "b1b6df30e33fbb5be64d87197c5d9e7c7d9ef212a3add235216f2fce9be71c9d",
+      "target": "f7d0e3047d0cfea8d91439390e7128cc9b98416c424f6883eb6ee196d634fa1a"
+    },
+    "apps/web/src/views/DialogueView.vue": {
+      "baseline": "6cdd9b046967fc062606745298272ce638bf04c6e3884b9f9be745b174137546",
+      "target": "a3e2c9482d5bb59a6382fa741ad3867c7c7923faa1e7101f6c4e46e5421a7666"
+    },
+    "apps/web/src/views/ManagedSkillsPage.vue": {
+      "baseline": "c859ea979a346e099d1731865ede895465466abea348ab2e9db3d4aab0ed1812",
+      "target": "1ab799441853683867555c5149b0e7ce675ae3ebae517e1d9f84e494c97579cc"
+    },
+    "docs/api/operation_snapshot_v1.md": {
+      "baseline": "57b7b6018a8766a1460dbce36ace4a6a2feee270e108d0606715d9cced107dd4",
+      "target": "d7e4665a6042d7ec8f9c447e838db4bd606c5197b99a4c8d94cb813e7a37160c"
+    },
+    "docs/api/semantic_task_context_v1.md": {
+      "baseline": "820b85f623611a0ddf5c5e417977bdf9e16afeb7b7fb91de97fe073c19e222f0",
+      "target": "88b30dbd488905c65f08e662a7688344cd141d7db5fb24561556f0faf10959ca"
+    },
+    "docs/architecture/system_operating_guide.md": {
+      "baseline": "51af703877b60f035aefcf536366924c578025d4c5e4fed6b13eed2031f1aded",
+      "target": "1f58a8308322fcb5b78f524ca9b5bd5a45974dc3da04fab3cbf6e2c9421cf6ab"
+    },
+    "docs/decisions/2026-10-23-required-conversation-recording-v1.md": {
+      "baseline": "a1d225fcc5ddd1bb6df661a46da23a85f5ec7c857040bd96d3266aa038cd8005",
+      "target": "471274968dbfda5b7349b17444082d6678cd3beacc0f56a9032b30fa9b200fc7"
+    },
+    "docs/decisions/2026-10-24-delivery-preference-origin-proposed.md": {
+      "baseline": "298a92ca95b5a0ce0cf9dfb86e9763b7ae36448958f858f959b23e98c39252ba",
+      "target": "f712e5ce657b73988d67d9c59f2b1ec96402808819b6d6d3ad07594f20fb86a2"
+    },
+    "scripts/release/office_first_stop_probe.py": {
+      "baseline": null,
+      "target": "5b2667d6d1a3d5707b8bc37da4afed6f0081fb97fdb7ae77e37fb3f61a91976e"
+    },
+    "scripts/skills_v1_employee_server.py": {
+      "baseline": "f993625b80b2e2a100d8d6770e39b07d12c62dca3d3eda56297b36e3c6ba6166",
+      "target": "b0a8c30edf253241911663735c533615c5a6b2cdd775c771ffe0d386c1d03792"
+    },
+    "scripts/skills_v1_pdf_candidate_trial.py": {
+      "baseline": null,
+      "target": "35bcb3f985d36580daff697617ffae0ce0b8d680bc04ba672797eb4e96376e05"
+    },
+    "scripts/skills_v1_real_agent_probe.py": {
+      "baseline": "6b17fa141233113e0fa3f94f77a8138c878aef9b59ce06426afbcd2474e93a6a",
+      "target": "10eb2b2ec901401f9fdd72266fd99b91c10309b483e4845e7c5a7566766ba12a"
+    }
+  },
+  "scope_note": "contains other authorized recording/routing/Office-entry UX changes, not all attributable to this Office root task",
+  "new_ddl": false,
+  "runtime_sha256": "4325f6202023ab0afc7475ad90d91571abc17693ea6cc1fc2e83051c183d0a8a",
+  "resources_sha256": "aefe001c9321fa67fc1d35733c28a84756984eb94fe2cb65a9f4f2cb9664f807"
+}

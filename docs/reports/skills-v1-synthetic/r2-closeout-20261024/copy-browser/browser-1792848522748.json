@@ -1,0 +1,117 @@
+{
+  "status": "failed",
+  "requests": [
+    {
+      "path": "/api/auth/login",
+      "status": 200
+    },
+    {
+      "path": "/api/auth/me/access-context",
+      "status": 200
+    },
+    {
+      "path": "/api/report-notifications",
+      "status": 200
+    },
+    {
+      "path": "/api/sessions",
+      "status": 200
+    },
+    {
+      "path": "/api/sessions",
+      "status": 201
+    },
+    {
+      "path": "/api/auth/me",
+      "status": 200
+    },
+    {
+      "path": "/api/auth/me/access-context",
+      "status": 200
+    },
+    {
+      "path": "/api/sessions",
+      "status": 200
+    },
+    {
+      "path": "/api/report-notifications",
+      "status": 200
+    },
+    {
+      "path": "/api/chat/attachments/capability",
+      "status": 409
+    },
+    {
+      "path": "/api/sessions/session-5043fcfb-971e-45c8-add7-65bcd801165f/messages",
+      "status": 200
+    },
+    {
+      "path": "/api/chat/attachments",
+      "status": 200
+    },
+    {
+      "path": "/api/model-access/v1/availability",
+      "status": 500
+    },
+    {
+      "path": "/api/model-access/v1/availability",
+      "status": 500
+    },
+    {
+      "path": "/api/sessions/session-5043fcfb-971e-45c8-add7-65bcd801165f/pending-task",
+      "status": 500
+    },
+    {
+      "path": "/api/sessions/session-5043fcfb-971e-45c8-add7-65bcd801165f/pending-task",
+      "status": 500
+    },
+    {
+      "path": "/api/reports/tasks",
+      "status": 500
+    },
+    {
+      "path": "/api/reports/tasks",
+      "status": 500
+    },
+    {
+      "path": "/api/model-access/v1/availability",
+      "status": 500
+    }
+  ],
+  "errors": [],
+  "checks": [
+    "Real employee password login and application navigation"
+  ],
+  "startedRequests": [
+    "/api/auth/login",
+    "/api/auth/me/access-context",
+    "/api/report-notifications",
+    "/api/sessions",
+    "/api/sessions",
+    "/api/chat/attachments/capability",
+    "/api/chat/attachments",
+    "/api/model-access/v1/availability",
+    "/api/sessions/session-5043fcfb-971e-45c8-add7-65bcd801165f/messages",
+    "/api/sessions/session-5043fcfb-971e-45c8-add7-65bcd801165f/pending-task",
+    "/api/sessions/session-5043fcfb-971e-45c8-add7-65bcd801165f/pending-task",
+    "/api/reports/tasks",
+    "/api/auth/me",
+    "/api/auth/me/access-context",
+    "/api/sessions",
+    "/api/report-notifications",
+    "/api/chat/attachments/capability",
+    "/api/model-access/v1/availability",
+    "/api/chat/attachments/capability",
+    "/api/model-access/v1/availability",
+    "/api/chat/attachments",
+    "/api/sessions/session-5043fcfb-971e-45c8-add7-65bcd801165f/messages",
+    "/api/sessions/session-5043fcfb-971e-45c8-add7-65bcd801165f/pending-task",
+    "/api/sessions/session-5043fcfb-971e-45c8-add7-65bcd801165f/pending-task",
+    "/api/reports/tasks",
+    "/api/reports/tasks",
+    "/api/model-access/v1/availability"
+  ],
+  "pageText": "S\n配色\n任务状态\n\n待办状态暂时无法读取，请重试。\n\n刷新状态\n今天有什么需要一起完成？\n\n从一个问题开始，让知识与数据为工作提供帮助。\n\n按 Enter 发送，Shift + Enter 换行；输入 / 查看可用技能。\n上传\n回答方式暂不可用\n暂无可用模型\n\n回答方式暂时无法确认，请刷新后重试。\n重试\n\n查企业知识\n制度、流程与企业资料\n阅读文件\n内容梳理与重点提取\n分析业务\n业务提问与变化分析\n\n回答方式暂时无法确认，请刷新后重试。",
+  "failure": "page.evaluate: SyntaxError: Failed to execute 'json' on 'Response': Unexpected end of JSON input\n    at eval (eval at evaluate (:303:30), <anonymous>:1:116)\n    at async <anonymous>:329:30",
+  "failurePageText": "S\n配色\n任务状态\n\n待办状态暂时无法读取，请重试。\n\n刷新状态\n今天有什么需要一起完成？\n\n从一个问题开始，让知识与数据为工作提供帮助。\n\n按 Enter 发送，Shift + Enter 换行；输入 / 查看可用技能。\n上传\n回答方式暂不可用\n暂无可用模型\n\n回答方式暂时无法确认，请刷新后重试。\n重试\n\n查企业知识\n制度、流程与企业资料\n阅读文件\n内容梳理与重点提取\n分析业务\n业务提问与变化分析\n\n回答方式暂时无法确认，请刷新后重试。"
+}

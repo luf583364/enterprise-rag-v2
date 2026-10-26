@@ -1,0 +1,70 @@
+{
+  "observed_at": "2026-10-25T04:45:10.435499+00:00",
+  "read_only": true,
+  "db_relative": "data/app.db",
+  "revision": [
+    "20261022_0059"
+  ],
+  "observations": {
+    "ingestion_jobs": {
+      "by_status": [
+        [
+          "ready",
+          43
+        ]
+      ]
+    },
+    "knowledge_base_change_jobs": {
+      "by_status": [
+        [
+          "succeeded",
+          52
+        ]
+      ]
+    },
+    "chat_attachment_jobs": {
+      "by_status": [
+        [
+          "failed",
+          1
+        ]
+      ]
+    },
+    "report_jobs": {
+      "by_status": [
+        [
+          "failed",
+          2
+        ]
+      ]
+    },
+    "report_runs": {
+      "by_status": []
+    },
+    "chat_sessions": {
+      "active_correlation_count": 0
+    },
+    "report_schedule_revisions": {
+      "current_by_status": []
+    },
+    "managed_skill_runs": {
+      "count": 0,
+      "by_status": {},
+      "run_ids": []
+    }
+  },
+  "models": [
+    {
+      "workspace_id": "organization-default",
+      "data_profile_id": "validation_snapshot",
+      "activation_revision": 6,
+      "active_release_id": "b208a92474084ae497554a70959c4958",
+      "state_field_names": [
+        "active_release_id",
+        "activation_revision",
+        "disabled_connection_ids",
+        "last_activation_at"
+      ]
+    }
+  ]
+}

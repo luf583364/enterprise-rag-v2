@@ -1,0 +1,22 @@
+[
+  {
+    "path": "apps\\api\\app\\tests\\test_office_skill_chat.py",
+    "frozen_test_sha256": "2f4d7739088722ad6cb61b76b0e6d1d9d34b9e5dbc4b7c2015e3d71cc8bb646b",
+    "corrected_test_sha256": "0cdaf31d610972d84bf4cd79db6364917f59e92453a08197ac75527e8bc87bfd"
+  },
+  {
+    "path": "apps\\api\\app\\tests\\test_attachment_model_preauthorization.py",
+    "frozen_test_sha256": "5bc2e95cd93ade7400e89e3ed942762b67f040e05b2ed07b6eb078f3b151349f",
+    "corrected_test_sha256": "8c5cb4a2bfe31d9b00a1885e518d811cc5064f8e1c4923c8587c1e96ea79774f"
+  },
+  {
+    "path": "apps\\api\\app\\tests\\test_model_access_store.py",
+    "frozen_test_sha256": "f146fa42396ebac09f84378b3a3c127da4dced5095b4998fc897dc6cb2b5a53f",
+    "corrected_test_sha256": "a95f57e9f91b163ef21d8cb861c9f86dd7ceae85430a80e72790fd875eddbbd2"
+  },
+  {
+    "path": "apps\\api\\app\\tests\\test_attachment_model_runtime.py",
+    "frozen_test_sha256": "55cef4c3a06c04ee74c6d82455b7399e8e71ef4328d9fb96d450d94c5f9f5650",
+    "corrected_test_sha256": "92aac84094610eae6728f7660fa494418a0ac51efc737c5929829e732ebf382d"
+  }
+]

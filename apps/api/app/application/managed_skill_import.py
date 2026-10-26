@@ -167,6 +167,39 @@ def package_adapter_reasons(package: InspectedSkillPackage) -> tuple[str, ...]:
     return ()
 
 
+def package_instruction_reasons(package: InspectedSkillPackage) -> tuple[str, ...]:
+    """The text profile loads sealed instructions; it neither installs nor grants tools."""
+    reasons = package_adapter_reasons(package)
+    if reasons:
+        return reasons
+    if sum(len(content) for _, content in package.files) > MAX_SKILL_MD_BYTES:
+        return ("skill_instruction_content_too_large",)
+    for path, content in package.files:
+        if path != "SKILL.md" and not (
+            path.startswith("references/") and PurePosixPath(path).suffix.lower() in {".md", ".txt"}
+        ):
+            return ("skill_instruction_resources_unsupported",)
+        try:
+            if "\x00" in content.decode("utf-8", errors="strict"):
+                return ("skill_instruction_encoding_invalid",)
+        except UnicodeError:
+            return ("skill_instruction_encoding_invalid",)
+    header = _frontmatter(dict(package.files)["SKILL.md"])
+    if any(header.get(name) for name in ("allowed-tools", "compatibility", "dependencies", "requires", "tools", "mcp")):
+        return ("skill_instruction_dependencies_unsupported",)
+    if any(name in header and type(header[name]) is not bool for name in (
+        "disable-model-invocation", "user-invocable"
+    )):
+        return ("skill_instruction_invocation_invalid",)
+    return ()
+
+
+def instruction_invocation_policy(package: InspectedSkillPackage) -> tuple[bool, bool]:
+    """Return (user-invocable, model-invocable) from the sealed package declaration."""
+    header = _frontmatter(dict(package.files)["SKILL.md"])
+    return header.get("user-invocable", True) is True, header.get("disable-model-invocation", False) is False
+
+
 async def import_github_skill(
     repository: str,
     ref: str,

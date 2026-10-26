@@ -1,0 +1,112 @@
+{
+  "synthetic_only": true,
+  "shared_operations": 0,
+  "model_calls": 0,
+  "new_agent_runs": 0,
+  "browser_flows": 0,
+  "bundle": "E:\\TraeWorkStation\\enterprise-rag-v2\\artifacts\\r2-release\\cross-provider-20261025\\target",
+  "package_manifest_sha256": "5e33f2e109073400ac04a317c4c359fe7e56de30417ed0a698cbaf45b82cb0e7",
+  "source_sha256": "590fe53664c0c2bd397f3488052794d52978284cbfbd1c5e72348ee5aa79766b",
+  "profile_sha256": "9f59ac5507b6c0e23b325ef0db495f9f4919cf664623df70157d77dc631ae41e",
+  "port": 5274,
+  "launcher_pid": 53528,
+  "http": [
+    {
+      "path": "/readyz",
+      "phase": "startup_poll",
+      "status": 200
+    },
+    {
+      "path": "/healthz",
+      "status": 200
+    },
+    {
+      "path": "/readyz",
+      "status": 200
+    },
+    {
+      "path": "/openapi.json",
+      "status": 200
+    },
+    {
+      "path": "/api/model-access/v1/catalog?provider_key=deepseek",
+      "status": 200
+    },
+    {
+      "path": "/api/auth/login",
+      "status": 200
+    },
+    {
+      "path": "owned_synthetic_history",
+      "status": 200
+    }
+  ],
+  "readiness_connect_failures": 68,
+  "new_empty_cache_read_prefix": "E:\\TraeWorkStation\\enterprise-rag-v2\\artifacts\\r2-release\\cross-provider-20261025\\target-state\\empty-pycache",
+  "cache_prefix_preflight_empty": true,
+  "history_dto": {
+    "MessageStructuredResultV1DTO": true,
+    "MessageStructuredResultV2DTO-Input": true,
+    "MessageStructuredResultV2DTO-Output": true
+  },
+  "catalog": {
+    "catalog_version": "model-catalog.2026-10-25.v1",
+    "entries": [
+      {
+        "provider_key": "deepseek",
+        "model_id": "deepseek-flash",
+        "display_name": "deepseek-flash",
+        "source": "builtin",
+        "metadata": {
+          "context_tokens": 1048576,
+          "max_output_tokens": 393216,
+          "streaming": true,
+          "vision": true,
+          "structured_output": true,
+          "tool_calls": true,
+          "embedding_dimensions": null,
+          "embedding_space_id": null
+        },
+        "model_kind": "chat",
+        "metadata_source_ref": "https://api-docs.deepseek.com/quick_start/pricing/ (checked 2026-10-25)",
+        "account_listed": false,
+        "last_seen_at": null,
+        "needs_review": true
+      },
+      {
+        "provider_key": "deepseek",
+        "model_id": "deepseek-v4-pro",
+        "display_name": "deepseek-v4-pro",
+        "source": "builtin",
+        "metadata": {
+          "context_tokens": 1048576,
+          "max_output_tokens": 393216,
+          "streaming": true,
+          "vision": false,
+          "structured_output": true,
+          "tool_calls": true,
+          "embedding_dimensions": null,
+          "embedding_space_id": null
+        },
+        "model_kind": "chat",
+        "metadata_source_ref": "https://api-docs.deepseek.com/quick_start/pricing/ (checked 2026-10-25)",
+        "account_listed": false,
+        "last_seen_at": null,
+        "needs_review": true
+      }
+    ],
+    "updated_at": null,
+    "refresh_state": "never",
+    "last_success_at": null,
+    "error_code": null
+  },
+  "office_history_present": true,
+  "exit_code": 0,
+  "port_released": true,
+  "agent_run_count_unchanged": true,
+  "revision": null,
+  "synthetic_schema_version_proof": "unversioned_fixture_not_shared_schema_attestation",
+  "frozen_source_loaded": true,
+  "cache_prefix_post_exit_empty": true,
+  "status": "startup_history_shutdown_passed"
+}

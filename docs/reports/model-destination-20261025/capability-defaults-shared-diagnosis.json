@@ -1,0 +1,26 @@
+{
+  "purpose": "Model catalog capability fields only",
+  "provider_calls": 0,
+  "configuration_writes": 0,
+  "requests": [
+    {
+      "method": "POST",
+      "path": "/api/auth/login",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/model-access/v1/catalog?provider_key=deepseek",
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "path": "/api/auth/logout",
+      "status": 200
+    }
+  ],
+  "api_pid": 47308,
+  "catalog_version": "model-catalog.2026-10-22.v1",
+  "refresh_state": "never",
+  "entries": []
+}

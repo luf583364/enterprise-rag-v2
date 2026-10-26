@@ -1,0 +1,26 @@
+{
+  "recorded_at": "2026-10-24T16:00:13.668169+00:00",
+  "batch": "final-stable",
+  "passed": 6,
+  "failed": 0,
+  "skipped": 0,
+  "elapsed_seconds": 3.98,
+  "scope": [
+    "source projection",
+    "secret exclusion",
+    "runtime tamper",
+    "unexpected source file",
+    "destination boundary",
+    "concurrent copy drift",
+    "exact Office image binding"
+  ],
+  "ruff_F": "passed",
+  "model_calls": 0,
+  "browser_flows": 0,
+  "separate_from_prior_batches": true,
+  "source_sha256": {
+    "scripts/release/office_maintenance_bundle.py": "168bbcb63155fdf1afb6e68e4e76664347ca52b804261d20b5a4ff2b442b602c",
+    "scripts/release/office_bundle_boot.py": "8baa061a70a49c7141ea846e3e5877f68eab5e04ad25025b3225ad52b768b241",
+    "apps/api/app/tests/test_office_maintenance_bundle.py": "bc4c27314284fc4b23bc7f5a01d936c31f1a92386bc2f6626638c73a13a420a5"
+  }
+}

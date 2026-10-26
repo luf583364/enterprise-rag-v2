@@ -27,7 +27,9 @@ Analysis 的内部内容 profile 为 `AttachmentDocumentContentV2`，版本 `att
 | finding | fact 的 title、body、items；或完整 record_set | 有序主题、子项；材料/办理要求在原顺序中的表格 |
 | recommendation | 每条建议一个 recommendation，明确 audience、body | 行动建议下的受众分组，每组独立编号 |
 
-建议及概览通过 `premise_finding_indices` 绑定实际依赖的 finding，转换为正式 Claim IDs。每步独立核验，一条 HR 建议失败不剔除其他通过的 HR 建议。材料表仍整体核验，不展示未通过的行或单元格。
+建议及概览的正式前提 Claim IDs 由服务端按下述完整事实优先规则生成，历史 `premise_finding_indices` 不作为运行时绑定权威。每步独立核验，一条 HR 建议失败不剔除其他通过的 HR 建议。材料表仍整体核验，不展示未通过的行或单元格。
+
+2026-10-26 修正：文档介绍可能独立于八个展示 finding，单用交集会在独立语义核验前丢弃概览/结论；finding 的候选引用也可能在独立核验时收窄，不能把候选声明当作最终支持。对 `role=overview` 和 `role=action`，逐已引用来源优先绑定保留**全部**原文的同源现有 exact fact；没有完整 exact fact 的长段才依赖语义 finding。不会把窄 finding 的已验证支持扩宽；截断 sentinel 不代表全文。任何缺失或不匹配仍拒绝。所有 exact 前提先经事实核验，新解释/建议的完整正文、受众及嵌入事实再独立核验；通用 premise-bound 合同、DTO、verification_mode、来源/版本绑定及预算不变。最初 overview-only 修复证据为 `docs/reports/attachment-preauth-20261025/overview-premise-red-valid.xml`、`overview-narrowing-red.xml` 和 `overview-narrowing-regression.xml`；后续建议前提及显式组选择修复见 `group-only-red.xml`、`group-only-joint.xml`。不同批次不累加为一次验收，隔离合成验证不能替代真实文档内容验收。
 
 Delivery 只从已核验 profile 取字段，固定章节顺序、编号和受众分组。受众用已有 KeyFindings section label 和 recommendation statement_kind 传给前端；前端不从自由文本猜测业务分组。空的结论、概览、建议槽位显示“—”，不补写事实；现有核验限制在末尾保留。无法交付的整体拒绝结果仍使用拒绝路径。
 

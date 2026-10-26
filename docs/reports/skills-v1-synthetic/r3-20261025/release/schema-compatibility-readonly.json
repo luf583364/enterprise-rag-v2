@@ -1,0 +1,975 @@
+{
+  "recorded_at": "2026-10-25T03:12:21.172045+00:00",
+  "shared_mode": "sqlite_uri_mode_ro",
+  "shared_writes": 0,
+  "scope": "selected_identity_chat_skill_and_report_table_columns_and_foreign_keys_not_full_DB_or_migration_rehearsal",
+  "shared_revision": [
+    [
+      "20261022_0059"
+    ]
+  ],
+  "synthetic_has_alembic_version": false,
+  "comparison": {
+    "users": {
+      "present_shared": true,
+      "present_synthetic": true,
+      "column_names_types_nullability_pk_equal": true,
+      "foreign_keys_equal": true,
+      "server_defaults_equal": false
+    },
+    "chat_sessions": {
+      "present_shared": true,
+      "present_synthetic": true,
+      "column_names_types_nullability_pk_equal": true,
+      "foreign_keys_equal": true,
+      "server_defaults_equal": true
+    },
+    "chat_messages": {
+      "present_shared": true,
+      "present_synthetic": true,
+      "column_names_types_nullability_pk_equal": true,
+      "foreign_keys_equal": true,
+      "server_defaults_equal": true
+    },
+    "managed_skills": {
+      "present_shared": true,
+      "present_synthetic": true,
+      "column_names_types_nullability_pk_equal": true,
+      "foreign_keys_equal": true,
+      "server_defaults_equal": true
+    },
+    "managed_skill_versions": {
+      "present_shared": true,
+      "present_synthetic": true,
+      "column_names_types_nullability_pk_equal": true,
+      "foreign_keys_equal": true,
+      "server_defaults_equal": true
+    },
+    "managed_skill_grants": {
+      "present_shared": true,
+      "present_synthetic": true,
+      "column_names_types_nullability_pk_equal": true,
+      "foreign_keys_equal": true,
+      "server_defaults_equal": true
+    },
+    "managed_skill_runs": {
+      "present_shared": true,
+      "present_synthetic": true,
+      "column_names_types_nullability_pk_equal": true,
+      "foreign_keys_equal": true,
+      "server_defaults_equal": true
+    },
+    "report_jobs": {
+      "present_shared": true,
+      "present_synthetic": true,
+      "column_names_types_nullability_pk_equal": true,
+      "foreign_keys_equal": true,
+      "server_defaults_equal": true
+    },
+    "report_runs": {
+      "present_shared": true,
+      "present_synthetic": true,
+      "column_names_types_nullability_pk_equal": true,
+      "foreign_keys_equal": true,
+      "server_defaults_equal": true
+    },
+    "report_schedule_revisions": {
+      "present_shared": true,
+      "present_synthetic": true,
+      "column_names_types_nullability_pk_equal": true,
+      "foreign_keys_equal": true,
+      "server_defaults_equal": false
+    },
+    "auth_sessions": {
+      "present_shared": true,
+      "present_synthetic": true,
+      "column_names_types_nullability_pk_equal": true,
+      "foreign_keys_equal": true,
+      "server_defaults_equal": true
+    }
+  },
+  "structure_sha256": {
+    "shared_readonly": "b4ac31df5f07d828e42a2bdfe3f2eee3e27b9700585684275af7f908f0422abd",
+    "synthetic_rehearsal": "c7536ddccbe551ff1ecff7cdcb74039801248e3c4b26be352b9c5d2fa5435a0f"
+  },
+  "migration_execution": false,
+  "all_index_trigger_constraint_equivalence": "not_claimed",
+  "all_selected_required_columns_and_foreign_keys_match": true,
+  "normalization_note": "SQL mapped columns are compared by name; column ordering does not imply compatibility failure. Server defaults are separately reported, not erased.",
+  "raw_order_or_default_differences": {
+    "users": {
+      "shared": {
+        "columns": [
+          {
+            "name": "user_id",
+            "type": "VARCHAR(36)",
+            "notnull": 1,
+            "default": null,
+            "pk": 1
+          },
+          {
+            "name": "username",
+            "type": "VARCHAR(64)",
+            "notnull": 1,
+            "default": null,
+            "pk": 0
+          },
+          {
+            "name": "display_name",
+            "type": "VARCHAR(128)",
+            "notnull": 1,
+            "default": null,
+            "pk": 0
+          },
+          {
+            "name": "email",
+            "type": "VARCHAR(254)",
+            "notnull": 0,
+            "default": null,
+            "pk": 0
+          },
+          {
+            "name": "department",
+            "type": "VARCHAR(128)",
+            "notnull": 0,
+            "default": null,
+            "pk": 0
+          },
+          {
+            "name": "role",
+            "type": "VARCHAR(32)",
+            "notnull": 1,
+            "default": null,
+            "pk": 0
+          },
+          {
+            "name": "password_hash",
+            "type": "VARCHAR(512)",
+            "notnull": 1,
+            "default": null,
+            "pk": 0
+          },
+          {
+            "name": "is_active",
+            "type": "BOOLEAN",
+            "notnull": 1,
+            "default": null,
+            "pk": 0
+          },
+          {
+            "name": "must_change_password",
+            "type": "BOOLEAN",
+            "notnull": 1,
+            "default": null,
+            "pk": 0
+          },
+          {
+            "name": "failed_login_count",
+            "type": "INTEGER",
+            "notnull": 1,
+            "default": null,
+            "pk": 0
+          },
+          {
+            "name": "locked_until",
+            "type": "DATETIME",
+            "notnull": 0,
+            "default": null,
+            "pk": 0
+          },
+          {
+            "name": "last_login_at",
+            "type": "DATETIME",
+            "notnull": 0,
+            "default": null,
+            "pk": 0
+          },
+          {
+            "name": "created_at",
+            "type": "DATETIME",
+            "notnull": 1,
+            "default": null,
+            "pk": 0
+          },
+          {
+            "name": "updated_at",
+            "type": "DATETIME",
+            "notnull": 1,
+            "default": null,
+            "pk": 0
+          },
+          {
+            "name": "created_by",
+            "type": "VARCHAR(36)",
+            "notnull": 0,
+            "default": null,
+            "pk": 0
+          },
+          {
+            "name": "phone",
+            "type": "VARCHAR(32)",
+            "notnull": 0,
+            "default": null,
+            "pk": 0
+          },
+          {
+            "name": "position",
+            "type": "VARCHAR(128)",
+            "notnull": 0,
+            "default": null,
+            "pk": 0
+          },
+          {
+            "name": "timezone",
+            "type": "VARCHAR(64)",
+            "notnull": 1,
+            "default": "'Asia/Shanghai'",
+            "pk": 0
+          },
+          {
+            "name": "language",
+            "type": "VARCHAR(16)",
+            "notnull": 1,
+            "default": "'zh-CN'",
+            "pk": 0
+          },
+          {
+            "name": "status",
+            "type": "VARCHAR(16)",
+            "notnull": 1,
+            "default": "'ACTIVE'",
+            "pk": 0
+          },
+          {
+            "name": "status_changed_at",
+            "type": "DATETIME",
+            "notnull": 1,
+            "default": "CURRENT_TIMESTAMP",
+            "pk": 0
+          },
+          {
+            "name": "status_changed_by",
+            "type": "VARCHAR(36)",
+            "notnull": 0,
+            "default": null,
+            "pk": 0
+          }
+        ],
+        "foreign_keys": []
+      },
+      "synthetic": {
+        "columns": [
+          {
+            "name": "user_id",
+            "type": "VARCHAR(36)",
+            "notnull": 1,
+            "default": null,
+            "pk": 1
+          },
+          {
+            "name": "username",
+            "type": "VARCHAR(64)",
+            "notnull": 1,
+            "default": null,
+            "pk": 0
+          },
+          {
+            "name": "display_name",
+            "type": "VARCHAR(128)",
+            "notnull": 1,
+            "default": null,
+            "pk": 0
+          },
+          {
+            "name": "email",
+            "type": "VARCHAR(254)",
+            "notnull": 0,
+            "default": null,
+            "pk": 0
+          },
+          {
+            "name": "department",
+            "type": "VARCHAR(128)",
+            "notnull": 0,
+            "default": null,
+            "pk": 0
+          },
+          {
+            "name": "phone",
+            "type": "VARCHAR(32)",
+            "notnull": 0,
+            "default": null,
+            "pk": 0
+          },
+          {
+            "name": "position",
+            "type": "VARCHAR(128)",
+            "notnull": 0,
+            "default": null,
+            "pk": 0
+          },
+          {
+            "name": "timezone",
+            "type": "VARCHAR(64)",
+            "notnull": 1,
+            "default": null,
+            "pk": 0
+          },
+          {
+            "name": "language",
+            "type": "VARCHAR(16)",
+            "notnull": 1,
+            "default": null,
+            "pk": 0
+          },
+          {
+            "name": "role",
+            "type": "VARCHAR(32)",
+            "notnull": 1,
+            "default": null,
+            "pk": 0
+          },
+          {
+            "name": "password_hash",
+            "type": "VARCHAR(512)",
+            "notnull": 1,
+            "default": null,
+            "pk": 0
+          },
+          {
+            "name": "status",
+            "type": "VARCHAR(16)",
+            "notnull": 1,
+            "default": "'ACTIVE'",
+            "pk": 0
+          },
+          {
+            "name": "is_active",
+            "type": "BOOLEAN",
+            "notnull": 1,
+            "default": null,
+            "pk": 0
+          },
+          {
+            "name": "status_changed_at",
+            "type": "DATETIME",
+            "notnull": 1,
+            "default": "CURRENT_TIMESTAMP",
+            "pk": 0
+          },
+          {
+            "name": "status_changed_by",
+            "type": "VARCHAR(36)",
+            "notnull": 0,
+            "default": null,
+            "pk": 0
+          },
+          {
+            "name": "must_change_password",
+            "type": "BOOLEAN",
+            "notnull": 1,
+            "default": null,
+            "pk": 0
+          },
+          {
+            "name": "failed_login_count",
+            "type": "INTEGER",
+            "notnull": 1,
+            "default": null,
+            "pk": 0
+          },
+          {
+            "name": "locked_until",
+            "type": "DATETIME",
+            "notnull": 0,
+            "default": null,
+            "pk": 0
+          },
+          {
+            "name": "last_login_at",
+            "type": "DATETIME",
+            "notnull": 0,
+            "default": null,
+            "pk": 0
+          },
+          {
+            "name": "created_at",
+            "type": "DATETIME",
+            "notnull": 1,
+            "default": null,
+            "pk": 0
+          },
+          {
+            "name": "updated_at",
+            "type": "DATETIME",
+            "notnull": 1,
+            "default": null,
+            "pk": 0
+          },
+          {
+            "name": "created_by",
+            "type": "VARCHAR(36)",
+            "notnull": 0,
+            "default": null,
+            "pk": 0
+          }
+        ],
+        "foreign_keys": []
+      }
+    },
+    "chat_sessions": {
+      "shared": {
+        "columns": [
+          {
+            "name": "session_id",
+            "type": "VARCHAR(64)",
+            "notnull": 1,
+            "default": null,
+            "pk": 1
+          },
+          {
+            "name": "session_type",
+            "type": "VARCHAR(16)",
+            "notnull": 1,
+            "default": null,
+            "pk": 0
+          },
+          {
+            "name": "title",
+            "type": "VARCHAR(256)",
+            "notnull": 1,
+            "default": null,
+            "pk": 0
+          },
+          {
+            "name": "created_at",
+            "type": "VARCHAR(64)",
+            "notnull": 1,
+            "default": null,
+            "pk": 0
+          },
+          {
+            "name": "updated_at",
+            "type": "VARCHAR(64)",
+            "notnull": 1,
+            "default": null,
+            "pk": 0
+          },
+          {
+            "name": "workspace_mode",
+            "type": "VARCHAR(16)",
+            "notnull": 1,
+            "default": "'knowledge'",
+            "pk": 0
+          },
+          {
+            "name": "owner_actor_id",
+            "type": "VARCHAR(64)",
+            "notnull": 0,
+            "default": null,
+            "pk": 0
+          },
+          {
+            "name": "message_revision",
+            "type": "INTEGER",
+            "notnull": 1,
+            "default": "'0'",
+            "pk": 0
+          },
+          {
+            "name": "active_correlation_id",
+            "type": "VARCHAR(96)",
+            "notnull": 0,
+            "default": null,
+            "pk": 0
+          },
+          {
+            "name": "active_started_at",
+            "type": "VARCHAR(64)",
+            "notnull": 0,
+            "default": null,
+            "pk": 0
+          }
+        ],
+        "foreign_keys": []
+      },
+      "synthetic": {
+        "columns": [
+          {
+            "name": "session_id",
+            "type": "VARCHAR(64)",
+            "notnull": 1,
+            "default": null,
+            "pk": 1
+          },
+          {
+            "name": "session_type",
+            "type": "VARCHAR(16)",
+            "notnull": 1,
+            "default": null,
+            "pk": 0
+          },
+          {
+            "name": "workspace_mode",
+            "type": "VARCHAR(16)",
+            "notnull": 1,
+            "default": "'knowledge'",
+            "pk": 0
+          },
+          {
+            "name": "owner_actor_id",
+            "type": "VARCHAR(64)",
+            "notnull": 0,
+            "default": null,
+            "pk": 0
+          },
+          {
+            "name": "message_revision",
+            "type": "INTEGER",
+            "notnull": 1,
+            "default": "'0'",
+            "pk": 0
+          },
+          {
+            "name": "active_correlation_id",
+            "type": "VARCHAR(96)",
+            "notnull": 0,
+            "default": null,
+            "pk": 0
+          },
+          {
+            "name": "active_started_at",
+            "type": "VARCHAR(64)",
+            "notnull": 0,
+            "default": null,
+            "pk": 0
+          },
+          {
+            "name": "title",
+            "type": "VARCHAR(256)",
+            "notnull": 1,
+            "default": null,
+            "pk": 0
+          },
+          {
+            "name": "created_at",
+            "type": "VARCHAR(64)",
+            "notnull": 1,
+            "default": null,
+            "pk": 0
+          },
+          {
+            "name": "updated_at",
+            "type": "VARCHAR(64)",
+            "notnull": 1,
+            "default": null,
+            "pk": 0
+          }
+        ],
+        "foreign_keys": []
+      }
+    },
+    "chat_messages": {
+      "shared": {
+        "columns": [
+          {
+            "name": "message_id",
+            "type": "VARCHAR(64)",
+            "notnull": 1,
+            "default": null,
+            "pk": 1
+          },
+          {
+            "name": "session_id",
+            "type": "VARCHAR(64)",
+            "notnull": 1,
+            "default": null,
+            "pk": 0
+          },
+          {
+            "name": "role",
+            "type": "VARCHAR(16)",
+            "notnull": 1,
+            "default": null,
+            "pk": 0
+          },
+          {
+            "name": "content",
+            "type": "TEXT",
+            "notnull": 1,
+            "default": null,
+            "pk": 0
+          },
+          {
+            "name": "citations_json",
+            "type": "JSON",
+            "notnull": 0,
+            "default": null,
+            "pk": 0
+          },
+          {
+            "name": "request_id",
+            "type": "VARCHAR(64)",
+            "notnull": 0,
+            "default": null,
+            "pk": 0
+          },
+          {
+            "name": "created_at",
+            "type": "VARCHAR(64)",
+            "notnull": 1,
+            "default": null,
+            "pk": 0
+          },
+          {
+            "name": "workspace_mode",
+            "type": "VARCHAR(16)",
+            "notnull": 1,
+            "default": "'knowledge'",
+            "pk": 0
+          },
+          {
+            "name": "ordinal",
+            "type": "INTEGER",
+            "notnull": 0,
+            "default": null,
+            "pk": 0
+          },
+          {
+            "name": "idempotency_key",
+            "type": "VARCHAR(128)",
+            "notnull": 0,
+            "default": null,
+            "pk": 0
+          },
+          {
+            "name": "actor_id",
+            "type": "VARCHAR(64)",
+            "notnull": 0,
+            "default": null,
+            "pk": 0
+          },
+          {
+            "name": "delivery_status",
+            "type": "VARCHAR(16)",
+            "notnull": 0,
+            "default": null,
+            "pk": 0
+          },
+          {
+            "name": "error_code",
+            "type": "VARCHAR(64)",
+            "notnull": 0,
+            "default": null,
+            "pk": 0
+          },
+          {
+            "name": "structured_result_json",
+            "type": "JSON",
+            "notnull": 0,
+            "default": null,
+            "pk": 0
+          }
+        ],
+        "foreign_keys": []
+      },
+      "synthetic": {
+        "columns": [
+          {
+            "name": "message_id",
+            "type": "VARCHAR(64)",
+            "notnull": 1,
+            "default": null,
+            "pk": 1
+          },
+          {
+            "name": "session_id",
+            "type": "VARCHAR(64)",
+            "notnull": 1,
+            "default": null,
+            "pk": 0
+          },
+          {
+            "name": "workspace_mode",
+            "type": "VARCHAR(16)",
+            "notnull": 1,
+            "default": "'knowledge'",
+            "pk": 0
+          },
+          {
+            "name": "role",
+            "type": "VARCHAR(16)",
+            "notnull": 1,
+            "default": null,
+            "pk": 0
+          },
+          {
+            "name": "content",
+            "type": "TEXT",
+            "notnull": 1,
+            "default": null,
+            "pk": 0
+          },
+          {
+            "name": "citations_json",
+            "type": "JSON",
+            "notnull": 0,
+            "default": null,
+            "pk": 0
+          },
+          {
+            "name": "structured_result_json",
+            "type": "JSON",
+            "notnull": 0,
+            "default": null,
+            "pk": 0
+          },
+          {
+            "name": "request_id",
+            "type": "VARCHAR(64)",
+            "notnull": 0,
+            "default": null,
+            "pk": 0
+          },
+          {
+            "name": "ordinal",
+            "type": "INTEGER",
+            "notnull": 0,
+            "default": null,
+            "pk": 0
+          },
+          {
+            "name": "idempotency_key",
+            "type": "VARCHAR(128)",
+            "notnull": 0,
+            "default": null,
+            "pk": 0
+          },
+          {
+            "name": "actor_id",
+            "type": "VARCHAR(64)",
+            "notnull": 0,
+            "default": null,
+            "pk": 0
+          },
+          {
+            "name": "delivery_status",
+            "type": "VARCHAR(16)",
+            "notnull": 0,
+            "default": null,
+            "pk": 0
+          },
+          {
+            "name": "error_code",
+            "type": "VARCHAR(64)",
+            "notnull": 0,
+            "default": null,
+            "pk": 0
+          },
+          {
+            "name": "created_at",
+            "type": "VARCHAR(64)",
+            "notnull": 1,
+            "default": null,
+            "pk": 0
+          }
+        ],
+        "foreign_keys": []
+      }
+    },
+    "report_schedule_revisions": {
+      "shared": {
+        "columns": [
+          {
+            "name": "schedule_id",
+            "type": "VARCHAR(256)",
+            "notnull": 1,
+            "default": null,
+            "pk": 1
+          },
+          {
+            "name": "revision",
+            "type": "INTEGER",
+            "notnull": 1,
+            "default": null,
+            "pk": 2
+          },
+          {
+            "name": "organization_id",
+            "type": "VARCHAR(256)",
+            "notnull": 1,
+            "default": null,
+            "pk": 0
+          },
+          {
+            "name": "owner_actor_id",
+            "type": "VARCHAR(256)",
+            "notnull": 1,
+            "default": null,
+            "pk": 0
+          },
+          {
+            "name": "definition_id",
+            "type": "VARCHAR(256)",
+            "notnull": 1,
+            "default": null,
+            "pk": 0
+          },
+          {
+            "name": "definition_revision",
+            "type": "INTEGER",
+            "notnull": 1,
+            "default": null,
+            "pk": 0
+          },
+          {
+            "name": "recipient_revision_id",
+            "type": "VARCHAR(256)",
+            "notnull": 1,
+            "default": null,
+            "pk": 0
+          },
+          {
+            "name": "recipient_revision",
+            "type": "INTEGER",
+            "notnull": 1,
+            "default": null,
+            "pk": 0
+          },
+          {
+            "name": "status",
+            "type": "VARCHAR(16)",
+            "notnull": 1,
+            "default": null,
+            "pk": 0
+          },
+          {
+            "name": "is_current",
+            "type": "BOOLEAN",
+            "notnull": 1,
+            "default": "1",
+            "pk": 0
+          },
+          {
+            "name": "payload_json",
+            "type": "JSON",
+            "notnull": 1,
+            "default": null,
+            "pk": 0
+          },
+          {
+            "name": "record_hash",
+            "type": "VARCHAR(64)",
+            "notnull": 1,
+            "default": null,
+            "pk": 0
+          },
+          {
+            "name": "created_at",
+            "type": "VARCHAR(64)",
+            "notnull": 1,
+            "default": null,
+            "pk": 0
+          }
+        ],
+        "foreign_keys": []
+      },
+      "synthetic": {
+        "columns": [
+          {
+            "name": "schedule_id",
+            "type": "VARCHAR(256)",
+            "notnull": 1,
+            "default": null,
+            "pk": 1
+          },
+          {
+            "name": "revision",
+            "type": "INTEGER",
+            "notnull": 1,
+            "default": null,
+            "pk": 2
+          },
+          {
+            "name": "organization_id",
+            "type": "VARCHAR(256)",
+            "notnull": 1,
+            "default": null,
+            "pk": 0
+          },
+          {
+            "name": "owner_actor_id",
+            "type": "VARCHAR(256)",
+            "notnull": 1,
+            "default": null,
+            "pk": 0
+          },
+          {
+            "name": "definition_id",
+            "type": "VARCHAR(256)",
+            "notnull": 1,
+            "default": null,
+            "pk": 0
+          },
+          {
+            "name": "definition_revision",
+            "type": "INTEGER",
+            "notnull": 1,
+            "default": null,
+            "pk": 0
+          },
+          {
+            "name": "recipient_revision_id",
+            "type": "VARCHAR(256)",
+            "notnull": 1,
+            "default": null,
+            "pk": 0
+          },
+          {
+            "name": "recipient_revision",
+            "type": "INTEGER",
+            "notnull": 1,
+            "default": null,
+            "pk": 0
+          },
+          {
+            "name": "status",
+            "type": "VARCHAR(16)",
+            "notnull": 1,
+            "default": null,
+            "pk": 0
+          },
+          {
+            "name": "is_current",
+            "type": "BOOLEAN",
+            "notnull": 1,
+            "default": null,
+            "pk": 0
+          },
+          {
+            "name": "payload_json",
+            "type": "JSON",
+            "notnull": 1,
+            "default": null,
+            "pk": 0
+          },
+          {
+            "name": "record_hash",
+            "type": "VARCHAR(64)",
+            "notnull": 1,
+            "default": null,
+            "pk": 0
+          },
+          {
+            "name": "created_at",
+            "type": "VARCHAR(64)",
+            "notnull": 1,
+            "default": null,
+            "pk": 0
+          }
+        ],
+        "foreign_keys": []
+      }
+    }
+  }
+}

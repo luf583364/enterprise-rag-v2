@@ -1,0 +1,40 @@
+{
+  "at": "2026-10-26T08:10:23.753766+00:00",
+  "mode": "shared-api",
+  "results": [
+    {
+      "repeat": 1,
+      "request_id": null,
+      "model_id": "glm-5.3",
+      "result": {
+        "test_id": "de9f23c2a24c4064b041ba1cd847f8ed",
+        "status": "passed",
+        "checked_at": "2026-10-26T08:10:24.775334Z",
+        "expires_at": "2026-10-26T08:25:24.775334Z",
+        "connection_fingerprint": "01c1c105549748bc97eb63f008ebd629",
+        "model_id": "glm-5.3",
+        "purpose_id": "query_understanding",
+        "latency_ms": 1266,
+        "error_code": null
+      }
+    },
+    {
+      "repeat": 1,
+      "request_id": null,
+      "model_id": "glm-5.2",
+      "result": {
+        "test_id": "363fb8ebc5994d8cb1d23ff17927c206",
+        "status": "passed",
+        "checked_at": "2026-10-26T08:10:26.264090Z",
+        "expires_at": "2026-10-26T08:25:26.264090Z",
+        "connection_fingerprint": "9a84b71238ab423f83934d4b10fd88ba",
+        "model_id": "glm-5.2",
+        "purpose_id": "query_understanding",
+        "latency_ms": 1436,
+        "error_code": null
+      }
+    }
+  ],
+  "publication_unchanged": true,
+  "draft_unchanged": true
+}

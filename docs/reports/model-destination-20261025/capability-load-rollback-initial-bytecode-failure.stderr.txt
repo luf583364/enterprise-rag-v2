@@ -1,0 +1,9 @@
+Traceback (most recent call last):
+  File "E:\TraeWorkStation\enterprise-rag-v2\artifacts\r2-release\model-capabilities-20261025\rollback\source\scripts\release\office_bundle_boot.py", line 120, in <module>
+    main()
+  File "E:\TraeWorkStation\enterprise-rag-v2\artifacts\r2-release\model-capabilities-20261025\rollback\source\scripts\release\office_bundle_boot.py", line 39, in main
+    manifest = verify(bundle)
+               ^^^^^^^^^^^^^^
+  File "E:\TraeWorkStation\enterprise-rag-v2\artifacts\r2-release\model-capabilities-20261025\rollback\source\scripts\release\office_maintenance_bundle.py", line 165, in verify
+    raise ValueError("bundle source file set changed")
+ValueError: bundle source file set changed

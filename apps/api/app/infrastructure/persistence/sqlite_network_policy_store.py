@@ -29,6 +29,7 @@ from app.domain.network_policy.contracts import (
     TurnAdmissionV1,
     AnalyticsSummaryPermitV1,
     SyntheticPlanningPermitV1,
+    AttachmentModelPreauthorizationRuleV1,
 )
 from app.infrastructure.persistence.db import SessionFactory
 from app.infrastructure.persistence.sqlite_session_message_store import _session_record
@@ -725,6 +726,8 @@ class SQLiteNetworkPolicyStore:
         synthetic_planning: SyntheticPlanningPermitV1 | None = None,
         synthetic_planning_call: EgressCallV1 | None = None,
         business_planning_call: EgressCallV1 | None = None,
+        attachment_approvals: tuple[tuple[SourceVersionRefV1, AttachmentModelPreauthorizationRuleV1], ...] = (),
+        attachment_call: EgressCallV1 | None = None,
     ) -> EgressDecisionV1:
         if synthetic_planning is not None:
             try:
@@ -764,6 +767,34 @@ class SQLiteNetworkPolicyStore:
                 decision.policy_revision,
                 decision.reason_code,
             )
+            if attachment_approvals:
+                from app.domain.query_routing.hashing import canonical_sha256
+
+                call = attachment_call
+                if (call is None or call.call_id != decision.call_id
+                        or call.context.actor_id != actor_id or call.context.request_id != request_id
+                        or call.context.trace_id != trace_id or call.context.workspace_id != scope.workspace_id
+                        or call.context.data_profile_version != scope.data_profile_version):
+                    raise NetworkPolicyStoreError("network_request_invalid")
+                call_hash = sha256(call.call_id.encode()).hexdigest()
+                rules = {rule.model_dump_json(): rule for _, rule in attachment_approvals}
+                for _, rule in sorted(rules.items()):
+                    self._audit(
+                        session, scope, actor_id, request_id, trace_id, "attachment_policy",
+                        call_hash + ":" + sha256(rule.policy_id.encode()).hexdigest()
+                        + ":" + str(rule.revision) + ":" + canonical_sha256(rule),
+                        decision.policy_revision, decision.reason_code,
+                    )
+                for operation, value in (
+                    ("attachment_policy_sources", canonical_sha256([
+                        {"source": source.model_dump(mode="json"), "policy": canonical_sha256(rule)}
+                        for source, rule in attachment_approvals
+                    ])),
+                    ("attachment_policy_destination", canonical_sha256(call.binding)),
+                ):
+                    self._audit(session, scope, actor_id, request_id, trace_id,
+                                operation, call_hash + ":" + value,
+                                decision.policy_revision, decision.reason_code)
             if analytics_summary is not None:
                 from app.domain.query_routing.hashing import canonical_sha256
 

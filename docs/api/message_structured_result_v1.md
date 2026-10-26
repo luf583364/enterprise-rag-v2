@@ -29,6 +29,11 @@ message record is the durable source after refresh.
 
 - `version` is fixed to `message-structured-result.v1`.
 - `blocks` preserves display order and contains at most 16 blocks.
+- `office_skill_run` is optional/nullable and uses the existing
+  `OfficeSkillRunEventV1` contract from `managed_skills_v1.md`. Both history v1
+  and v2 accept this same typed event; a restored task card fetches the current
+  authorized run before exposing verified artifact downloads. This is a history
+  projection of the existing SSE event, not a new event or an authorization grant.
 - `kind` is a stable capability identifier, not a data-source or business-table
   name.
 - `payload` is owned and validated by the renderer registered for that `kind`.

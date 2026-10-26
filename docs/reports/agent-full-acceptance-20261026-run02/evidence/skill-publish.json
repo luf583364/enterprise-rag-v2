@@ -1,0 +1,422 @@
+[
+  {
+    "url": "/api/admin/managed-skills/office.source-report",
+    "request": null,
+    "status": 200,
+    "response": {
+      "skill": {
+        "skill_id": "office.source-report",
+        "active_revision": null,
+        "enabled": false,
+        "revision": 1,
+        "updated_at": "2026-10-26T02:38:44.710470Z"
+      },
+      "versions": [
+        {
+          "version": {
+            "schema_version": "managed-skill-version.v1",
+            "skill_pin": {
+              "skill_id": "office.source-report",
+              "revision": 1,
+              "skill_version": "1.0.0",
+              "content_hash": "085c342cc37eda13bbddad110754489c5468def85224d2aff0036eaeec21640f"
+            },
+            "display_name": "资料报告",
+            "description": "从本次已授权资料整理报告摘录，保留数字、单位和原文出处。",
+            "adapter_kind": "source_report",
+            "origin": "dsh_official",
+            "inspection": {
+              "schema_version": "enterprise-skill-package-inspection.v1",
+              "package_ref": {
+                "schema_version": "versioned-artifact-ref.v1",
+                "artifact_id": "skill-package:source-report",
+                "artifact_schema_version": "enterprise-skill-package.v1",
+                "revision": 1,
+                "artifact_hash": "67350def187b2c7a1a0264e3f716c9ce4154675ad06fe2bc9bb338defa8e927c"
+              },
+              "source_repository": null,
+              "source_commit": null,
+              "name": "source-report",
+              "description": "从本次已授权资料整理报告摘录，保留数字、单位和原文出处。",
+              "license": null,
+              "compatibility": null,
+              "metadata": {},
+              "files": [
+                {
+                  "path": "SKILL.md",
+                  "size": 269,
+                  "sha256": "7b994a0519dfbad75c69b730a01ba06a34e169cca4092512eb7b0f9ddc1abdfa"
+                },
+                {
+                  "path": "references/dsh/office-docx/SKILL.md",
+                  "size": 3725,
+                  "sha256": "5c18a4368834b83494e45eef813143de6d723a2f348b54b013e4779ee3832b24"
+                },
+                {
+                  "path": "references/dsh/office-export-pdf/SKILL.md",
+                  "size": 1761,
+                  "sha256": "f474f6e2daa61875f4a1e346a83bf566e934ef9469de7b04ca2d137b66630723"
+                },
+                {
+                  "path": "references/dsh/office-pptx/SKILL.md",
+                  "size": 4415,
+                  "sha256": "3d2f09443f4ac82b4989ff100fc095c7b3e518dbb606df1c260ea1175eca056f"
+                },
+                {
+                  "path": "references/dsh/office-recalculate/SKILL.md",
+                  "size": 1723,
+                  "sha256": "acc3729600af3660348944f0145f36359d60dabd349660947d6740d73feaceaf"
+                },
+                {
+                  "path": "references/dsh/office-render/SKILL.md",
+                  "size": 4841,
+                  "sha256": "7ad77f63958bc5e69b1d5b2ebd2dac36eeaa4737563f72c7a941c2e22bfd551c"
+                },
+                {
+                  "path": "references/dsh/office-xlsx/SKILL.md",
+                  "size": 4579,
+                  "sha256": "5b16d47b06d0b545c99c72f25ba6bd7063843adf2d487b1b0aee5b1f0d6db80e"
+                },
+                {
+                  "path": "references/dsh/office/SKILL.md",
+                  "size": 957,
+                  "sha256": "d5b9c95af707c95ca5d2d92cd7af21d04811dd8e88b99518947bdde11f2d9885"
+                },
+                {
+                  "path": "references/dsh/office/references/sidecar.md",
+                  "size": 2510,
+                  "sha256": "4ce0f056c6b483e124cd51dc6c9a104bece03392fac46125388007ab72d95f76"
+                }
+              ],
+              "format_status": "compatible",
+              "runtime_status": "needs_review",
+              "reason_codes": []
+            },
+            "source_directory": null,
+            "sdk_version": "0.2.1rc2",
+            "runtime_version": "0.2.1rc2",
+            "resource_hashes": {
+              "agent-worker.py": "dc03717bf4545fddbb3cdf46d319844621eb6de86b708ea7ead98be1995ff370",
+              "dsh-runtime.exe": "b6f70327db1392b4ff879b8be26c87349b14933c1b4f7a90b391446bb005aae8",
+              "dsh-downloads.json": "a42c1a716dfa6f9c8ab3dc489c762b669394f3b9c4bb3dcbe3a15a5c1159f62b",
+              "primary-runtime.tree": "df54396586c22e4faa1988549e284b0ba8a218cca0a96d66cf3db7150d700f67",
+              "office-sidecar.tree": "6e1152e9e08f62769ab7f3dabcc2f49828a2b562a19cdc8bd4df1a51bd351a02",
+              "sdk-default-profile": "6e19a614ad803f1d8f362c96e79ec6f549d4b3a2334554397fbbd671cdb49234",
+              "office-worker.py": "d7501bac26bbcd456df34beac900aaa23535df2f1967bc9f850229732e8e2946",
+              "office-copy-core.py": "2d2931212afe26352d049bc66423f16edc0b2687ed20ae31905e81376c2a192a",
+              "office-openpyxl.tree": "4ebfea75cf1ea23689699747bd3886499905f0fc904bc5792de731da2c5d34ab",
+              "office-et-xmlfile.tree": "5dcf8632efd874ea722c6fefb919ae1c1ea47fc28f923db677bdaf7343458b30",
+              "office-pillow.tree": "e191a876a03e1cb6fc51753b4cc2a4cd66476350250a374e528025ddc5c26614",
+              "profile-policy": "4e5bad0e9e735f9794b6d7611539ef454d55143450cedde391fe6d8bba11e72a",
+              "office/SKILL.md": "d5b9c95af707c95ca5d2d92cd7af21d04811dd8e88b99518947bdde11f2d9885",
+              "office/references/sidecar.md": "4ce0f056c6b483e124cd51dc6c9a104bece03392fac46125388007ab72d95f76",
+              "office-docx/SKILL.md": "5c18a4368834b83494e45eef813143de6d723a2f348b54b013e4779ee3832b24",
+              "office-export-pdf/SKILL.md": "f474f6e2daa61875f4a1e346a83bf566e934ef9469de7b04ca2d137b66630723",
+              "office-pptx/SKILL.md": "3d2f09443f4ac82b4989ff100fc095c7b3e518dbb606df1c260ea1175eca056f",
+              "office-recalculate/SKILL.md": "acc3729600af3660348944f0145f36359d60dabd349660947d6740d73feaceaf",
+              "office-render/SKILL.md": "7ad77f63958bc5e69b1d5b2ebd2dac36eeaa4737563f72c7a941c2e22bfd551c",
+              "office-xlsx/SKILL.md": "5b16d47b06d0b545c99c72f25ba6bd7063843adf2d487b1b0aee5b1f0d6db80e",
+              "dsh-image-sha256": "4a174128ca57b186f0e5d08a22c4d4776fdcfaeb0370e1a162262fdc985fde38",
+              "office-execution-contract.v1": "c0b2b7a06ed6a159761b00c74ddc4333d282d34c8a192815cbbff08c56ed603c"
+            },
+            "created_by": "a4f9c3e4-20e7-4566-9387-b8da765db119",
+            "created_at": "2026-10-26T02:38:44.710470Z"
+          },
+          "state": {
+            "skill_id": "office.source-report",
+            "version_revision": 1,
+            "status": "draft",
+            "compatibility": "ready",
+            "reason_codes": [],
+            "trial_run_id": "8f10ac72-57e5-40c2-9a7b-47de50fd9f71",
+            "trial_reviews": [],
+            "model_use_scope": null,
+            "revision": 3,
+            "updated_at": "2026-10-26T14:42:58.048118Z"
+          },
+          "acceptanceRequired": true,
+          "requiredAcceptanceCases": [
+            "document"
+          ],
+          "publicationPolicy": "office_trial"
+        }
+      ],
+      "grants": []
+    }
+  },
+  {
+    "url": "/api/admin/managed-skills/review-trial",
+    "request": {
+      "skill_pin": {
+        "skill_id": "office.source-report",
+        "revision": 1,
+        "skill_version": "1.0.0",
+        "content_hash": "085c342cc37eda13bbddad110754489c5468def85224d2aff0036eaeec21640f"
+      },
+      "run_id": "8f10ac72-57e5-40c2-9a7b-47de50fd9f71",
+      "session_id": "2a199402867f46b1a7b3b2d84c9b1fa3",
+      "expected_state_revision": 3,
+      "case_id": "document",
+      "expected_result": "三个原文事项逐条保留；张三/2026-11-10/120000/未完成，李四/2026-11-12/8000/已完成，仓库盘点缺失字段明确未提供；Word真实下载hash一致，PNG页面可读。额外模板待确认项不作为已知事实。",
+      "decision": "accepted",
+      "checks": [
+        "goal",
+        "values",
+        "exceptions",
+        "readability"
+      ]
+    },
+    "status": 200,
+    "response": {
+      "skill_id": "office.source-report",
+      "version_revision": 1,
+      "status": "draft",
+      "compatibility": "ready",
+      "reason_codes": [],
+      "trial_run_id": "8f10ac72-57e5-40c2-9a7b-47de50fd9f71",
+      "trial_reviews": [
+        {
+          "schema_version": "office-trial-review.v1",
+          "skill_pin": {
+            "skill_id": "office.source-report",
+            "revision": 1,
+            "skill_version": "1.0.0",
+            "content_hash": "085c342cc37eda13bbddad110754489c5468def85224d2aff0036eaeec21640f"
+          },
+          "run_id": "8f10ac72-57e5-40c2-9a7b-47de50fd9f71",
+          "run_payload_hash": "8d4d718571445bd79e79bc2a280e039784713b60c1bc85a9a149a456e672707b",
+          "plan_sha256": null,
+          "artifacts_sha256": "905f6859a8c0a8bbcbe57cffaa3389288f5b83b8acd5805ad140841469365ba8",
+          "case_kind": "document",
+          "case_id": "document",
+          "expected_result": "三个原文事项逐条保留；张三/2026-11-10/120000/未完成，李四/2026-11-12/8000/已完成，仓库盘点缺失字段明确未提供；Word真实下载hash一致，PNG页面可读。额外模板待确认项不作为已知事实。",
+          "decision": "accepted",
+          "checks": [
+            "goal",
+            "values",
+            "exceptions",
+            "readability"
+          ],
+          "reviewer_id": "a4f9c3e4-20e7-4566-9387-b8da765db119",
+          "reviewed_at": "2026-10-26T14:50:14.924784Z"
+        }
+      ],
+      "model_use_scope": null,
+      "revision": 4,
+      "updated_at": "2026-10-26T14:50:14.924784Z"
+    }
+  },
+  {
+    "url": "/api/admin/managed-skills/publish",
+    "request": {
+      "skill_pin": {
+        "skill_id": "office.source-report",
+        "revision": 1,
+        "skill_version": "1.0.0",
+        "content_hash": "085c342cc37eda13bbddad110754489c5468def85224d2aff0036eaeec21640f"
+      },
+      "expected_revision": 1,
+      "expected_state_revision": 4
+    },
+    "status": 200,
+    "response": {
+      "skill_id": "office.source-report",
+      "active_revision": 1,
+      "enabled": true,
+      "revision": 2,
+      "updated_at": "2026-10-26T14:50:15.951908Z"
+    }
+  },
+  {
+    "url": "/api/admin/managed-skills/office.source-report",
+    "request": null,
+    "status": 200,
+    "response": {
+      "skill": {
+        "skill_id": "office.source-report",
+        "active_revision": 1,
+        "enabled": true,
+        "revision": 2,
+        "updated_at": "2026-10-26T14:50:15.951908Z"
+      },
+      "versions": [
+        {
+          "version": {
+            "schema_version": "managed-skill-version.v1",
+            "skill_pin": {
+              "skill_id": "office.source-report",
+              "revision": 1,
+              "skill_version": "1.0.0",
+              "content_hash": "085c342cc37eda13bbddad110754489c5468def85224d2aff0036eaeec21640f"
+            },
+            "display_name": "资料报告",
+            "description": "从本次已授权资料整理报告摘录，保留数字、单位和原文出处。",
+            "adapter_kind": "source_report",
+            "origin": "dsh_official",
+            "inspection": {
+              "schema_version": "enterprise-skill-package-inspection.v1",
+              "package_ref": {
+                "schema_version": "versioned-artifact-ref.v1",
+                "artifact_id": "skill-package:source-report",
+                "artifact_schema_version": "enterprise-skill-package.v1",
+                "revision": 1,
+                "artifact_hash": "67350def187b2c7a1a0264e3f716c9ce4154675ad06fe2bc9bb338defa8e927c"
+              },
+              "source_repository": null,
+              "source_commit": null,
+              "name": "source-report",
+              "description": "从本次已授权资料整理报告摘录，保留数字、单位和原文出处。",
+              "license": null,
+              "compatibility": null,
+              "metadata": {},
+              "files": [
+                {
+                  "path": "SKILL.md",
+                  "size": 269,
+                  "sha256": "7b994a0519dfbad75c69b730a01ba06a34e169cca4092512eb7b0f9ddc1abdfa"
+                },
+                {
+                  "path": "references/dsh/office-docx/SKILL.md",
+                  "size": 3725,
+                  "sha256": "5c18a4368834b83494e45eef813143de6d723a2f348b54b013e4779ee3832b24"
+                },
+                {
+                  "path": "references/dsh/office-export-pdf/SKILL.md",
+                  "size": 1761,
+                  "sha256": "f474f6e2daa61875f4a1e346a83bf566e934ef9469de7b04ca2d137b66630723"
+                },
+                {
+                  "path": "references/dsh/office-pptx/SKILL.md",
+                  "size": 4415,
+                  "sha256": "3d2f09443f4ac82b4989ff100fc095c7b3e518dbb606df1c260ea1175eca056f"
+                },
+                {
+                  "path": "references/dsh/office-recalculate/SKILL.md",
+                  "size": 1723,
+                  "sha256": "acc3729600af3660348944f0145f36359d60dabd349660947d6740d73feaceaf"
+                },
+                {
+                  "path": "references/dsh/office-render/SKILL.md",
+                  "size": 4841,
+                  "sha256": "7ad77f63958bc5e69b1d5b2ebd2dac36eeaa4737563f72c7a941c2e22bfd551c"
+                },
+                {
+                  "path": "references/dsh/office-xlsx/SKILL.md",
+                  "size": 4579,
+                  "sha256": "5b16d47b06d0b545c99c72f25ba6bd7063843adf2d487b1b0aee5b1f0d6db80e"
+                },
+                {
+                  "path": "references/dsh/office/SKILL.md",
+                  "size": 957,
+                  "sha256": "d5b9c95af707c95ca5d2d92cd7af21d04811dd8e88b99518947bdde11f2d9885"
+                },
+                {
+                  "path": "references/dsh/office/references/sidecar.md",
+                  "size": 2510,
+                  "sha256": "4ce0f056c6b483e124cd51dc6c9a104bece03392fac46125388007ab72d95f76"
+                }
+              ],
+              "format_status": "compatible",
+              "runtime_status": "needs_review",
+              "reason_codes": []
+            },
+            "source_directory": null,
+            "sdk_version": "0.2.1rc2",
+            "runtime_version": "0.2.1rc2",
+            "resource_hashes": {
+              "agent-worker.py": "dc03717bf4545fddbb3cdf46d319844621eb6de86b708ea7ead98be1995ff370",
+              "dsh-runtime.exe": "b6f70327db1392b4ff879b8be26c87349b14933c1b4f7a90b391446bb005aae8",
+              "dsh-downloads.json": "a42c1a716dfa6f9c8ab3dc489c762b669394f3b9c4bb3dcbe3a15a5c1159f62b",
+              "primary-runtime.tree": "df54396586c22e4faa1988549e284b0ba8a218cca0a96d66cf3db7150d700f67",
+              "office-sidecar.tree": "6e1152e9e08f62769ab7f3dabcc2f49828a2b562a19cdc8bd4df1a51bd351a02",
+              "sdk-default-profile": "6e19a614ad803f1d8f362c96e79ec6f549d4b3a2334554397fbbd671cdb49234",
+              "office-worker.py": "d7501bac26bbcd456df34beac900aaa23535df2f1967bc9f850229732e8e2946",
+              "office-copy-core.py": "2d2931212afe26352d049bc66423f16edc0b2687ed20ae31905e81376c2a192a",
+              "office-openpyxl.tree": "4ebfea75cf1ea23689699747bd3886499905f0fc904bc5792de731da2c5d34ab",
+              "office-et-xmlfile.tree": "5dcf8632efd874ea722c6fefb919ae1c1ea47fc28f923db677bdaf7343458b30",
+              "office-pillow.tree": "e191a876a03e1cb6fc51753b4cc2a4cd66476350250a374e528025ddc5c26614",
+              "profile-policy": "4e5bad0e9e735f9794b6d7611539ef454d55143450cedde391fe6d8bba11e72a",
+              "office/SKILL.md": "d5b9c95af707c95ca5d2d92cd7af21d04811dd8e88b99518947bdde11f2d9885",
+              "office/references/sidecar.md": "4ce0f056c6b483e124cd51dc6c9a104bece03392fac46125388007ab72d95f76",
+              "office-docx/SKILL.md": "5c18a4368834b83494e45eef813143de6d723a2f348b54b013e4779ee3832b24",
+              "office-export-pdf/SKILL.md": "f474f6e2daa61875f4a1e346a83bf566e934ef9469de7b04ca2d137b66630723",
+              "office-pptx/SKILL.md": "3d2f09443f4ac82b4989ff100fc095c7b3e518dbb606df1c260ea1175eca056f",
+              "office-recalculate/SKILL.md": "acc3729600af3660348944f0145f36359d60dabd349660947d6740d73feaceaf",
+              "office-render/SKILL.md": "7ad77f63958bc5e69b1d5b2ebd2dac36eeaa4737563f72c7a941c2e22bfd551c",
+              "office-xlsx/SKILL.md": "5b16d47b06d0b545c99c72f25ba6bd7063843adf2d487b1b0aee5b1f0d6db80e",
+              "dsh-image-sha256": "4a174128ca57b186f0e5d08a22c4d4776fdcfaeb0370e1a162262fdc985fde38",
+              "office-execution-contract.v1": "c0b2b7a06ed6a159761b00c74ddc4333d282d34c8a192815cbbff08c56ed603c"
+            },
+            "created_by": "a4f9c3e4-20e7-4566-9387-b8da765db119",
+            "created_at": "2026-10-26T02:38:44.710470Z"
+          },
+          "state": {
+            "skill_id": "office.source-report",
+            "version_revision": 1,
+            "status": "published",
+            "compatibility": "ready",
+            "reason_codes": [],
+            "trial_run_id": "8f10ac72-57e5-40c2-9a7b-47de50fd9f71",
+            "trial_reviews": [
+              {
+                "schema_version": "office-trial-review.v1",
+                "skill_pin": {
+                  "skill_id": "office.source-report",
+                  "revision": 1,
+                  "skill_version": "1.0.0",
+                  "content_hash": "085c342cc37eda13bbddad110754489c5468def85224d2aff0036eaeec21640f"
+                },
+                "run_id": "8f10ac72-57e5-40c2-9a7b-47de50fd9f71",
+                "run_payload_hash": "8d4d718571445bd79e79bc2a280e039784713b60c1bc85a9a149a456e672707b",
+                "plan_sha256": null,
+                "artifacts_sha256": "905f6859a8c0a8bbcbe57cffaa3389288f5b83b8acd5805ad140841469365ba8",
+                "case_kind": "document",
+                "case_id": "document",
+                "expected_result": "三个原文事项逐条保留；张三/2026-11-10/120000/未完成，李四/2026-11-12/8000/已完成，仓库盘点缺失字段明确未提供；Word真实下载hash一致，PNG页面可读。额外模板待确认项不作为已知事实。",
+                "decision": "accepted",
+                "checks": [
+                  "goal",
+                  "values",
+                  "exceptions",
+                  "readability"
+                ],
+                "reviewer_id": "a4f9c3e4-20e7-4566-9387-b8da765db119",
+                "reviewed_at": "2026-10-26T14:50:14.924784Z"
+              }
+            ],
+            "model_use_scope": null,
+            "revision": 5,
+            "updated_at": "2026-10-26T14:50:15.951908Z"
+          },
+          "acceptanceRequired": true,
+          "requiredAcceptanceCases": [
+            "document"
+          ],
+          "publicationPolicy": "office_trial"
+        }
+      ],
+      "grants": []
+    }
+  },
+  {
+    "url": "/api/admin/managed-skills/office.source-report/grants",
+    "request": {
+      "expected_revision": 2,
+      "subjects": [
+        {
+          "subject_type": "USER",
+          "subject_id": "a73ab999-4702-4b82-898e-18afae460a65",
+          "active": true
+        }
+      ]
+    },
+    "status": 200,
+    "response": {
+      "skill_id": "office.source-report",
+      "active_revision": 1,
+      "enabled": true,
+      "revision": 3,
+      "updated_at": "2026-10-26T14:50:16.173628Z"
+    }
+  }
+]

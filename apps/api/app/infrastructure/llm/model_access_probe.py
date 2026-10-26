@@ -9,10 +9,13 @@ import base64
 from collections.abc import Callable
 from io import BytesIO
 from urllib.parse import urlencode, urlsplit
+from pydantic import ValidationError
 
-from app.domain.model_access.catalog import STRUCTURED_PURPOSES, provider_for
+from app.domain.model_access.catalog import STRUCTURED_PURPOSES, documented_model_defaults, provider_for
+from app.domain.model_access.contracts import CatalogEntryV1, ModelCapabilitiesV1
 from app.domain.network_policy.targets import DestinationPolicy
 from app.infrastructure.governed_http import GovernedHttpClient, ProviderRequestFailed
+from app.infrastructure.llm.generator import _apply_chat_protocol
 
 
 class ModelAccessProbe:
@@ -195,10 +198,9 @@ class ModelAccessProbe:
             path = "/api/chat"
         else:
             payload["max_tokens"] = 64
-            if adapter == "glm":
-                payload["thinking"] = {"type": "disabled"}
             if structured:
                 payload["response_format"] = {"type": "json_object"}
+            _apply_chat_protocol(payload, connection["provider_key"])
             path = "/chat/completions"
         response = self.client.request_json(
             policy,
@@ -228,7 +230,7 @@ class ModelAccessProbe:
         policy: DestinationPolicy,
         secret: str | None,
         authorize: Callable[[], None],
-    ) -> list[str] | None:
+    ) -> list[CatalogEntryV1] | None:
         provider = provider_for(connection["provider_key"])
         if provider.catalog_discovery == "unsupported":
             return None
@@ -245,13 +247,49 @@ class ModelAccessProbe:
         rows = response.get("models" if ollama else "data")
         if not isinstance(rows, list) or len(rows) > 1000:
             raise ProviderRequestFailed()
-        names = []
+        entries: dict[str, CatalogEntryV1] = {}
         for row in rows:
             name = row.get("name" if ollama else "id") if isinstance(row, dict) else None
             if not isinstance(name, str) or not 0 < len(name) <= 256 or not name.strip():
                 raise ProviderRequestFailed()
             if any(ord(char) < 32 or ord(char) == 127 for char in name):
                 raise ProviderRequestFailed()
-            if name not in names:
-                names.append(name)
-        return names
+            label = None if ollama else row.get("name")
+            if label is not None and (
+                not isinstance(label, str) or len(label) > 120
+                or any(ord(char) < 32 or ord(char) == 127 for char in label)
+            ):
+                raise ProviderRequestFailed()
+            if name not in entries:
+                defaults = documented_model_defaults(connection["provider_key"], name)
+                metadata = dict(defaults.pop("metadata", {}))
+                if connection["provider_key"] == "deepseek":
+                    for remote, local in (("context_window", "context_tokens"), ("max_output_tokens", "max_output_tokens")):
+                        if remote in row:
+                            if row[remote] is not None and (type(row[remote]) is not int or not 0 < row[remote] <= 2**53 - 1):
+                                raise ProviderRequestFailed()
+                            metadata[local] = row[remote]
+                    if "input_modalities" in row:
+                        modalities = row["input_modalities"]
+                        if not isinstance(modalities, list) or not modalities or len(modalities) > 2 or any(value not in ("text", "image") for value in modalities):
+                            raise ProviderRequestFailed()
+                        metadata["vision"] = "image" in modalities
+                    if any(key in row for key in ("context_window", "max_output_tokens", "input_modalities")):
+                        defaults["metadata_source_ref"] = connection["base_url"].rstrip("/") + "/models" + (
+                            "; " + defaults["metadata_source_ref"] if defaults.get("metadata_source_ref") else ""
+                        )
+                if len(defaults.get("metadata_source_ref", "")) > 2048:
+                    raise ProviderRequestFailed()
+                try:
+                    capabilities = ModelCapabilitiesV1.model_validate(metadata) if metadata else None
+                except ValidationError:
+                    raise ProviderRequestFailed() from None
+                if capabilities and capabilities.context_tokens and capabilities.max_output_tokens and capabilities.max_output_tokens >= capabilities.context_tokens:
+                    raise ProviderRequestFailed()
+                entries[name] = CatalogEntryV1(
+                    provider_key=connection["provider_key"], model_id=name,
+                    display_name=(label.strip() if label else "") or name[:120],
+                    source="discovered", account_listed=True, needs_review=False,
+                    metadata=capabilities, **defaults,
+                )
+        return list(entries.values())

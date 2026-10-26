@@ -1,0 +1,13 @@
+{"event": "maintenance_rehearsal_boot", "source_sha256": "590fe53664c0c2bd397f3488052794d52978284cbfbd1c5e72348ee5aa79766b", "runtime_sha256": "4325f6202023ab0afc7475ad90d91571abc17693ea6cc1fc2e83051c183d0a8a", "resources_sha256": "aefe001c9321fa67fc1d35733c28a84756984eb94fe2cb65a9f4f2cb9664f807", "profile_sha256": "9f59ac5507b6c0e23b325ef0db495f9f4919cf664623df70157d77dc631ae41e", "office_agent_image": "sha256:4a174128ca57b186f0e5d08a22c4d4776fdcfaeb0370e1a162262fdc985fde38", "rollback_candidate": false, "port": 5274, "synthetic_database": "E:\\TraeWorkStation\\enterprise-rag-v2\\artifacts\\r2-release\\cross-provider-20261025\\target-state\\application.db", "copy_flag": true, "meeting_flag": true}
+{"event": "maintenance_module_loaded", "main_module": "E:\\TraeWorkStation\\enterprise-rag-v2\\artifacts\\r2-release\\cross-provider-20261025\\target\\source\\apps\\api\\app\\main.py", "source_sha256": "590fe53664c0c2bd397f3488052794d52978284cbfbd1c5e72348ee5aa79766b"}
+{"timestamp": "2026-10-25T14:05:35.045725+00:00", "level": "INFO", "logger": "sentence_transformers.base.model", "message": "No device provided, using cpu", "request_id": null}
+{"timestamp": "2026-10-25T14:05:35.045725+00:00", "level": "INFO", "logger": "sentence_transformers.base.model", "message": "No modules.json found for E:\\TraeWorkStation\\enterprise-rag-v2\\artifacts\\r2-release\\resources-v1\\reranker, initializing a new CrossEncoder model.", "request_id": null}
+INFO:     127.0.0.1:51750 - "GET /readyz HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51750 - "GET /healthz HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51750 - "GET /readyz HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51750 - "GET /openapi.json HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51750 - "POST /api/auth/login HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51750 - "GET /api/model-access/v1/catalog?provider_key=deepseek HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51750 - "POST /api/auth/logout HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51750 - "POST /api/auth/login HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51750 - "GET /api/sessions/session-9af12be9-b555-4b8e-848a-efc08a1daad1/messages HTTP/1.1" 200 OK

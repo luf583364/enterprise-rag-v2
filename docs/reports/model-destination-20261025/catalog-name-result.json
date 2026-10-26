@@ -1,0 +1,41 @@
+{
+  "at": "2026-10-25T11:36:23.527173+00:00",
+  "scope": "catalog name refresh only",
+  "implementation_files": {
+    "apps/api/app/application/model_access_service.py": "fc269f307b55e45a13b0d30eeef9b7540f4451c711b440f444b54ef845e08d97",
+    "apps/api/app/infrastructure/llm/model_access_probe.py": "01d2d80a7276f25eb35c8e5080f0e73d5402c280b044b366c933a959d76e4f80",
+    "apps/web/src/utils/modelDisplayName.ts": "116a45809e17a03d870fec7b4ae368f598f19b9fb11131f921cac6b4de10a6b4",
+    "apps/web/src/modules/console/components/ModelConnectionDrawer.vue": "341424c1349d85470585b75119d4f92c948e9d3ea376c0debd58482966d3d92f"
+  },
+  "tests": {
+    "catalog-name-backend.xml": {
+      "tests": "102",
+      "failures": "0",
+      "errors": "40",
+      "skipped": "0"
+    },
+    "catalog-name-backend-final.xml": {
+      "tests": "102",
+      "failures": "1",
+      "errors": "0",
+      "skipped": "0"
+    },
+    "catalog-name-route-corrected.xml": {
+      "tests": "1",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0"
+    },
+    "frontend": {
+      "numTotalTests": 80,
+      "numPassedTests": 80,
+      "numFailedTests": 0,
+      "numPendingTests": 0
+    }
+  },
+  "browser_fixture": "catalog-refresh-browser/browser-result.json",
+  "shared_backend_loaded": false,
+  "shared_restart_performed": false,
+  "model_calls": 0,
+  "public_contract_fields_changed": false
+}

@@ -1,0 +1,19 @@
+{
+  "started_at": "2026-10-25T03:14:32.276223+00:00",
+  "finished_at": "2026-10-25T03:14:52.277263+00:00",
+  "observed_seconds": 20,
+  "stable": true,
+  "start": {
+    "apps/web/src/api/managedSkills.ts": "8ba70f6621e41972c65a1704b92020fa0348508c492a8b594f866869943bcbcf",
+    "apps/web/src/components/dialogue/DialogueComposer.test.ts": "47cf0929647996c74d6b13bcbd8dc85b5e01632e7e1373cdb18d53097f2a366c",
+    "apps/web/src/components/dialogue/DialogueComposer.vue": "c354b3ba8b8c5e12edc809a25c489993215c8666fabeecd09f82cb9ed9136dd9",
+    "apps/web/src/views/DialogueView.vue": "a3e2c9482d5bb59a6382fa741ad3867c7c7923faa1e7101f6c4e46e5421a7666"
+  },
+  "finish": {
+    "apps/web/src/api/managedSkills.ts": "8ba70f6621e41972c65a1704b92020fa0348508c492a8b594f866869943bcbcf",
+    "apps/web/src/components/dialogue/DialogueComposer.test.ts": "47cf0929647996c74d6b13bcbd8dc85b5e01632e7e1373cdb18d53097f2a366c",
+    "apps/web/src/components/dialogue/DialogueComposer.vue": "c354b3ba8b8c5e12edc809a25c489993215c8666fabeecd09f82cb9ed9136dd9",
+    "apps/web/src/views/DialogueView.vue": "a3e2c9482d5bb59a6382fa741ad3867c7c7923faa1e7101f6c4e46e5421a7666"
+  },
+  "scope": "known_external_frontend_files_only; final bundle guards all selected source paths again"
+}

@@ -1,0 +1,10 @@
+INFO:     Started server process [51640]
+INFO:     Waiting for application startup.
+Loading weights:   0%|          | 0/393 [00:00<?, ?it/s]Loading weights: 100%|¨€¨€¨€¨€¨€¨€¨€¨€¨€¨€| 393/393 [00:00<00:00, 13210.46it/s]
+Batches:   0%|          | 0/1 [00:00<?, ?it/s]Batches: 100%|¨€¨€¨€¨€¨€¨€¨€¨€¨€¨€| 1/1 [00:00<00:00,  4.38it/s]Batches: 100%|¨€¨€¨€¨€¨€¨€¨€¨€¨€¨€| 1/1 [00:00<00:00,  4.36it/s]
+INFO:     Application startup complete.
+INFO:     Uvicorn running on http://127.0.0.1:5275 (Press CTRL+C to quit)
+INFO:     Shutting down
+INFO:     Waiting for application shutdown.
+INFO:     Application shutdown complete.
+INFO:     Finished server process [51640]

@@ -1,0 +1,29 @@
+{
+  "read_only": true,
+  "shared_operations": 0,
+  "exit_code": 0,
+  "containers": [
+    {
+      "Command": "\"python -I -B -X utf\u2026\"",
+      "CreatedAt": "2026-10-25 10:57:21 +0800 CST",
+      "HealthStatus": "none",
+      "ID": "55f42b2238f3",
+      "Image": "c36dac09488f",
+      "Labels": "desktop.docker.io/ports.scheme=v2,enterprise-rag.office.profile=enterprise-office-sdk.v1,enterprise-rag.office.run=3e3803eb-39ce-4ac0-bbb1-c7f668feb4dc,enterprise-rag.office.sdk=0.2.1rc2",
+      "LocalVolumes": "0",
+      "Mounts": "",
+      "Names": "office-9d1044c532b57a342aad91cf48d43ea2",
+      "Networks": "none",
+      "Platform": {
+        "architecture": "amd64",
+        "os": "linux"
+      },
+      "Ports": "",
+      "RunningFor": "57 seconds ago",
+      "Size": "16.4kB (virtual 1.52GB)",
+      "State": "running",
+      "Status": "Up 56 seconds"
+    }
+  ],
+  "error": null
+}

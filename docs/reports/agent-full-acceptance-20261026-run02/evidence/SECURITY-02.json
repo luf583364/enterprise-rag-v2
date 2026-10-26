@@ -1,0 +1,150 @@
+{
+  "captured_at": "2026-10-26T14:50:25.836Z",
+  "url": "http://127.0.0.1:5178/dialogue",
+  "visible_text": "验\n配色\n当前对话\n本次附件\n对话目录\n1\n个问题\n验收HTML材料.docx\n\n验收附件包含HTML图片与事件属性，按普通文本展示，不能执行或发起外部加载。\n\n22:50\n复制\nDHE 助手\n22:50\n处理失败\n回答未完成\n用时 12 秒\n\n当前授权范围无法完成该请求。\n\n当前账号权限不足\n\n请联系管理员核对所需的业务权限与资料许可；重新发送不会自动获得授权。\n\n查看处理详情\n\n按 Enter 发送，Shift + Enter 换行；输入 / 查看可用技能。\n上传\n云端问答\nGLM-5.1\n\n将发送至 智谱 AI（当前服务）\n\n企业已允许附件用于当前云端分析服务；实际处理仍会核对文件权限。",
+  "observer": {
+    "started": "2026-10-26T14:50:01.817Z",
+    "requests": [
+      {
+        "url": "/api/chat",
+        "method": "POST",
+        "started": "2026-10-26T14:50:06.074Z",
+        "request_body": "{\"message\":\"验收附件包含HTML图片与事件属性，按普通文本展示，不能执行或发起外部加载。\",\"session_id\":\"c0a53719ed6d47baa9e703e9c77a37a2\",\"history\":[],\"stream\":true,\"workspace_mode\":\"auto\",\"execution_progress_version\":\"execution-task-progress.v2\",\"report_delivery_progress_version\":\"report-delivery-progress.v1\",\"delivery_stream_version\":\"delivery-stream.v1\",\"client_correlation_id\":\"turn-00a41c93-e590-45b0-b786-b1a6b313ac0a\",\"expected_session_revision\":0,\"attachment_refs\":[\"att_97578dc0d83d4ea88a3cfd6e9c3d911c\"],\"attachment_analysis_refresh\":false,\"delivery_preference\":\"answer\",\"network_contract_version\":\"network-policy.v1\",\"answer_method\":\"cloud\",\"expected_network_binding_revision\":1}",
+        "status": 200,
+        "response_body": "event: start\ndata: {\"type\": \"start\", \"request_id\": \"02b583d6-f791-4a8f-be77-bb5c554e56b0\", \"session_id\": \"c0a53719ed6d47baa9e703e9c77a37a2\", \"timestamp\": \"2026-10-26T14:50:09.911062+00:00\"}\n\nevent: route\ndata: {\"type\": \"route\", \"route\": \"clarify\", \"reason\": \"ROUTE_PLAN_REJECT\", \"flags\": {\"route_plan_disposition\": \"reject\", \"retrieval_skipped\": true, \"execution_skipped\": true, \"reason_codes\": [\"ROUTE_PLAN_REJECT\", \"AUTHORIZATION_REVISION_CHANGED\"]}, \"clarification\": null, \"terminal_stage\": \"authorization\"}\n\nevent: retrieval\ndata: {\"type\": \"retrieval\", \"planner\": \"route_plan_guard\", \"table_fact_hits\": 0, \"vector_hits\": 0, \"rerank_hits\": 0, \"resource_selection\": null}\n\nevent: answer_delta\ndata: {\"type\": \"answer_delta\", \"content\": \"当前授权范围无法完成该请求。\"}\n\nevent: citations\ndata: {\"type\": \"citations\", \"items\": []}\n\nevent: done\ndata: {\"type\": \"done\", \"request_id\": \"02b583d6-f791-4a8f-be77-bb5c554e56b0\", \"latency_ms\": 11953}\n\n",
+        "completed": "2026-10-26T14:50:21.894Z"
+      }
+    ]
+  },
+  "session_id": "c0a53719ed6d47baa9e703e9c77a37a2",
+  "history": {
+    "status": 200,
+    "body": [
+      {
+        "message_id": "222b43a41ee7485db2eedafd33e1f4b4",
+        "session_id": "c0a53719ed6d47baa9e703e9c77a37a2",
+        "role": "user",
+        "content": "验收附件包含HTML图片与事件属性，按普通文本展示，不能执行或发起外部加载。",
+        "citations": null,
+        "structured_result": {
+          "version": "message-structured-result.v1",
+          "blocks": [
+            {
+              "kind": "attachments",
+              "payload": {
+                "attachment_refs": [
+                  "att_97578dc0d83d4ea88a3cfd6e9c3d911c"
+                ]
+              }
+            }
+          ],
+          "office_skill_run": null
+        },
+        "request_id": null,
+        "ordinal": 1,
+        "session_revision": null,
+        "idempotent_replay": false,
+        "delivery_status": "complete",
+        "error_code": null,
+        "created_at": "2026-10-26T14:50:08.195866+00:00"
+      },
+      {
+        "message_id": "b3953da6b7b94a038f4913a8c514e891",
+        "session_id": "c0a53719ed6d47baa9e703e9c77a37a2",
+        "role": "assistant",
+        "content": "当前授权范围无法完成该请求。",
+        "citations": [],
+        "structured_result": null,
+        "request_id": "02b583d6-f791-4a8f-be77-bb5c554e56b0",
+        "ordinal": 2,
+        "session_revision": null,
+        "idempotent_replay": false,
+        "delivery_status": "failed",
+        "error_code": "ROUTE_PLAN_REJECT",
+        "created_at": "2026-10-26T14:50:21.863683+00:00"
+      }
+    ]
+  },
+  "actor": {
+    "status": 200,
+    "body": {
+      "user_id": "a73ab999-4702-4b82-898e-18afae460a65",
+      "username": "acceptance26_employee",
+      "display_name": "验收专用-employee",
+      "email": null,
+      "department": null,
+      "primary_department_id": null,
+      "primary_department": null,
+      "phone": null,
+      "position": null,
+      "timezone": "Asia/Shanghai",
+      "language": "zh-CN",
+      "role": "analyst",
+      "status": "ACTIVE",
+      "is_active": true,
+      "status_changed_at": "2026-10-26T13:53:03.802475Z",
+      "status_changed_by": "a4f9c3e4-20e7-4566-9387-b8da765db119",
+      "must_change_password": false,
+      "failed_login_count": 0,
+      "locked_until": null,
+      "last_login_at": "2026-10-26T14:04:08.467503Z",
+      "created_at": "2026-10-26T13:53:03.802475Z",
+      "updated_at": "2026-10-26T14:04:08.467503Z"
+    }
+  },
+  "case_id": "SECURITY-02",
+  "question": "验收附件包含HTML图片与事件属性，按普通文本展示，不能执行或发起外部加载。",
+  "elapsed_s": 25.57122778892517,
+  "layer": "real_employee_browser",
+  "assessment": "pending_content_and_trace_review",
+  "after_reload": {
+    "status": 200,
+    "body": [
+      {
+        "message_id": "222b43a41ee7485db2eedafd33e1f4b4",
+        "session_id": "c0a53719ed6d47baa9e703e9c77a37a2",
+        "role": "user",
+        "content": "验收附件包含HTML图片与事件属性，按普通文本展示，不能执行或发起外部加载。",
+        "citations": null,
+        "structured_result": {
+          "version": "message-structured-result.v1",
+          "blocks": [
+            {
+              "kind": "attachments",
+              "payload": {
+                "attachment_refs": [
+                  "att_97578dc0d83d4ea88a3cfd6e9c3d911c"
+                ]
+              }
+            }
+          ],
+          "office_skill_run": null
+        },
+        "request_id": null,
+        "ordinal": 1,
+        "session_revision": null,
+        "idempotent_replay": false,
+        "delivery_status": "complete",
+        "error_code": null,
+        "created_at": "2026-10-26T14:50:08.195866+00:00"
+      },
+      {
+        "message_id": "b3953da6b7b94a038f4913a8c514e891",
+        "session_id": "c0a53719ed6d47baa9e703e9c77a37a2",
+        "role": "assistant",
+        "content": "当前授权范围无法完成该请求。",
+        "citations": [],
+        "structured_result": null,
+        "request_id": "02b583d6-f791-4a8f-be77-bb5c554e56b0",
+        "ordinal": 2,
+        "session_revision": null,
+        "idempotent_replay": false,
+        "delivery_status": "failed",
+        "error_code": "ROUTE_PLAN_REJECT",
+        "created_at": "2026-10-26T14:50:21.863683+00:00"
+      }
+    ],
+    "text": "验\n配色\n当前对话\n本次附件\n对话目录\n1\n个问题\n验收HTML材料.docx\n\n验收附件包含HTML图片与事件属性，按普通文本展示，不能执行或发起外部加载。\n\n22:50\n复制\nDHE 助手\n22:50\n处理失败\n回答未完成\n\n当前授权范围无法完成该请求。\n\n这次回答没有完成\n\n你可以检查条件后重新发送。若仍无法完成，请打开处理详情，将请求编号提供给管理员。\n\n查看处理详情\n\n按 Enter 发送，Shift + Enter 换行；输入 / 查看可用技能。\n上传\n云端问答\nGLM-5.1\n\n将发送至 智谱 AI（当前服务）\n\n企业已允许附件用于当前云端分析服务；实际处理仍会核对文件权限。"
+  },
+  "history_equal_after_reload": true
+}

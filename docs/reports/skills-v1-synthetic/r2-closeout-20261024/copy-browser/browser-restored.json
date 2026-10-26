@@ -1,0 +1,299 @@
+{
+  "status": "copy_complete",
+  "requests": [
+    {
+      "path": "/api/auth/login",
+      "status": 200
+    },
+    {
+      "path": "/api/auth/me/access-context",
+      "status": 200
+    },
+    {
+      "path": "/api/report-notifications",
+      "status": 200
+    },
+    {
+      "path": "/api/sessions",
+      "status": 200
+    },
+    {
+      "path": "/api/sessions",
+      "status": 201
+    },
+    {
+      "path": "/api/auth/me",
+      "status": 200
+    },
+    {
+      "path": "/api/auth/me/access-context",
+      "status": 200
+    },
+    {
+      "path": "/api/sessions",
+      "status": 200
+    },
+    {
+      "path": "/api/report-notifications",
+      "status": 200
+    },
+    {
+      "path": "/api/chat/attachments/capability",
+      "status": 409
+    },
+    {
+      "path": "/api/chat/attachments",
+      "status": 200
+    },
+    {
+      "path": "/api/sessions/session-69cba6de-e4d4-43c8-a576-2e2867dca73b/messages",
+      "status": 200
+    },
+    {
+      "path": "/api/sessions/session-69cba6de-e4d4-43c8-a576-2e2867dca73b/pending-task",
+      "status": 200
+    },
+    {
+      "path": "/api/reports/tasks",
+      "status": 200
+    },
+    {
+      "path": "/api/sessions",
+      "status": 200
+    },
+    {
+      "path": "/api/chat/attachments/capability",
+      "status": 200
+    },
+    {
+      "path": "/api/sessions/session-69cba6de-e4d4-43c8-a576-2e2867dca73b/pending-task",
+      "status": 200
+    },
+    {
+      "path": "/api/chat/attachments",
+      "status": 200
+    },
+    {
+      "path": "/api/reports/tasks",
+      "status": 200
+    },
+    {
+      "path": "/api/sessions/session-9af12be9-b555-4b8e-848a-efc08a1daad1/messages",
+      "status": 200
+    },
+    {
+      "path": "/api/model-access/v1/availability",
+      "status": 200
+    },
+    {
+      "path": "/api/sessions/session-9af12be9-b555-4b8e-848a-efc08a1daad1/pending-task",
+      "status": 200
+    },
+    {
+      "path": "/api/model-access/v1/availability",
+      "status": 200
+    },
+    {
+      "path": "/api/reports/tasks",
+      "status": 200
+    },
+    {
+      "path": "/api/chat/managed-skills/runs/a71bef1e-c594-4231-bbbb-8b8747d2690a",
+      "status": 200
+    },
+    {
+      "path": "/api/sessions/session-9af12be9-b555-4b8e-848a-efc08a1daad1/pending-task",
+      "status": 200
+    },
+    {
+      "path": "/api/reports/tasks",
+      "status": 200
+    },
+    {
+      "path": "/api/chat/managed-skills/runs/a71bef1e-c594-4231-bbbb-8b8747d2690a/artifacts/office-ccda4279a7771d52861231f9b17cc5fbd493d015534fe4f12fd80280d07f342c",
+      "status": 200
+    },
+    {
+      "path": "/api/model-access/v1/availability",
+      "status": 200
+    },
+    {
+      "path": "/api/chat/managed-skills/runs/a71bef1e-c594-4231-bbbb-8b8747d2690a/artifacts/office-e11773ddb7ee88bd4792282a47b34a0e557d8b764c008d29cc9e0590833fc266",
+      "status": 200
+    },
+    {
+      "path": "/api/model-access/v1/chat-logo-assets/dece08699c594a07a5a9fcf9cc0465ee",
+      "status": 200
+    },
+    {
+      "path": "/api/chat/managed-skills/runs/a71bef1e-c594-4231-bbbb-8b8747d2690a/artifacts/office-e11773ddb7ee88bd4792282a47b34a0e557d8b764c008d29cc9e0590833fc266",
+      "status": 200
+    },
+    {
+      "path": "/api/sessions",
+      "status": 200
+    },
+    {
+      "path": "/api/auth/me",
+      "status": 200
+    },
+    {
+      "path": "/api/auth/me/access-context",
+      "status": 200
+    },
+    {
+      "path": "/api/sessions",
+      "status": 200
+    },
+    {
+      "path": "/api/report-notifications",
+      "status": 200
+    },
+    {
+      "path": "/api/chat/attachments/capability",
+      "status": 409
+    },
+    {
+      "path": "/api/chat/attachments",
+      "status": 200
+    },
+    {
+      "path": "/api/sessions/session-69cba6de-e4d4-43c8-a576-2e2867dca73b/messages",
+      "status": 200
+    },
+    {
+      "path": "/api/sessions/session-69cba6de-e4d4-43c8-a576-2e2867dca73b/pending-task",
+      "status": 200
+    },
+    {
+      "path": "/api/reports/tasks",
+      "status": 200
+    },
+    {
+      "path": "/api/sessions/session-69cba6de-e4d4-43c8-a576-2e2867dca73b/pending-task",
+      "status": 200
+    },
+    {
+      "path": "/api/reports/tasks",
+      "status": 200
+    },
+    {
+      "path": "/api/model-access/v1/availability",
+      "status": 200
+    },
+    {
+      "path": "/api/model-access/v1/availability",
+      "status": 200
+    },
+    {
+      "path": "/api/chat/attachments/capability",
+      "status": 200
+    },
+    {
+      "path": "/api/chat/attachments",
+      "status": 200
+    },
+    {
+      "path": "/api/sessions/session-9af12be9-b555-4b8e-848a-efc08a1daad1/messages",
+      "status": 200
+    },
+    {
+      "path": "/api/sessions/session-9af12be9-b555-4b8e-848a-efc08a1daad1/pending-task",
+      "status": 200
+    },
+    {
+      "path": "/api/reports/tasks",
+      "status": 200
+    },
+    {
+      "path": "/api/chat/managed-skills/runs/a71bef1e-c594-4231-bbbb-8b8747d2690a",
+      "status": 200
+    },
+    {
+      "path": "/api/sessions/session-9af12be9-b555-4b8e-848a-efc08a1daad1/pending-task",
+      "status": 200
+    },
+    {
+      "path": "/api/sessions/session-69cba6de-e4d4-43c8-a576-2e2867dca73b/network-binding",
+      "status": 200
+    }
+  ],
+  "errors": [],
+  "checks": [
+    "Real employee password login and application navigation",
+    "Actual employee authorized result-copy-unrecalculated.xlsx download",
+    "Actual employee authorized result-selection.xlsx download",
+    "Only selected values preview downloaded; full-copy preview withheld",
+    "Full copy and selected result retained after browser refresh and history selection; unrecalculated warning retained"
+  ],
+  "startedRequests": [
+    "/api/auth/login",
+    "/api/auth/me/access-context",
+    "/api/report-notifications",
+    "/api/sessions",
+    "/api/sessions",
+    "/api/chat/attachments/capability",
+    "/api/chat/attachments",
+    "/api/model-access/v1/availability",
+    "/api/sessions/session-69cba6de-e4d4-43c8-a576-2e2867dca73b/messages",
+    "/api/sessions/session-69cba6de-e4d4-43c8-a576-2e2867dca73b/pending-task",
+    "/api/reports/tasks",
+    "/api/sessions/session-69cba6de-e4d4-43c8-a576-2e2867dca73b/pending-task",
+    "/api/auth/me",
+    "/api/auth/me/access-context",
+    "/api/sessions",
+    "/api/report-notifications",
+    "/api/chat/attachments/capability",
+    "/api/model-access/v1/availability",
+    "/api/chat/attachments/capability",
+    "/api/model-access/v1/availability",
+    "/api/chat/attachments",
+    "/api/sessions/session-69cba6de-e4d4-43c8-a576-2e2867dca73b/messages",
+    "/api/sessions/session-69cba6de-e4d4-43c8-a576-2e2867dca73b/pending-task",
+    "/api/sessions/session-69cba6de-e4d4-43c8-a576-2e2867dca73b/pending-task",
+    "/api/reports/tasks",
+    "/api/sessions",
+    "/api/chat/attachments/capability",
+    "/api/model-access/v1/availability",
+    "/api/chat/attachments",
+    "/api/sessions/session-9af12be9-b555-4b8e-848a-efc08a1daad1/pending-task",
+    "/api/sessions/session-9af12be9-b555-4b8e-848a-efc08a1daad1/messages",
+    "/api/reports/tasks",
+    "/api/chat/managed-skills/runs/a71bef1e-c594-4231-bbbb-8b8747d2690a",
+    "/api/sessions/session-9af12be9-b555-4b8e-848a-efc08a1daad1/pending-task",
+    "/api/reports/tasks",
+    "/api/reports/tasks",
+    "/api/chat/managed-skills/runs/a71bef1e-c594-4231-bbbb-8b8747d2690a/artifacts/office-ccda4279a7771d52861231f9b17cc5fbd493d015534fe4f12fd80280d07f342c",
+    "/api/model-access/v1/chat-logo-assets/dece08699c594a07a5a9fcf9cc0465ee",
+    "/api/chat/managed-skills/runs/a71bef1e-c594-4231-bbbb-8b8747d2690a/artifacts/office-e11773ddb7ee88bd4792282a47b34a0e557d8b764c008d29cc9e0590833fc266",
+    "/api/chat/managed-skills/runs/a71bef1e-c594-4231-bbbb-8b8747d2690a/artifacts/office-e11773ddb7ee88bd4792282a47b34a0e557d8b764c008d29cc9e0590833fc266",
+    "/api/sessions",
+    "/api/auth/me",
+    "/api/auth/me/access-context",
+    "/api/sessions",
+    "/api/report-notifications",
+    "/api/chat/attachments/capability",
+    "/api/model-access/v1/availability",
+    "/api/chat/attachments/capability",
+    "/api/model-access/v1/availability",
+    "/api/chat/attachments",
+    "/api/sessions/session-69cba6de-e4d4-43c8-a576-2e2867dca73b/messages",
+    "/api/sessions/session-69cba6de-e4d4-43c8-a576-2e2867dca73b/pending-task",
+    "/api/sessions/session-69cba6de-e4d4-43c8-a576-2e2867dca73b/pending-task",
+    "/api/reports/tasks",
+    "/api/reports/tasks",
+    "/api/sessions/session-69cba6de-e4d4-43c8-a576-2e2867dca73b/network-binding",
+    "/api/chat/attachments/capability",
+    "/api/model-access/v1/availability",
+    "/api/chat/attachments",
+    "/api/model-access/v1/chat-logo-assets/dece08699c594a07a5a9fcf9cc0465ee",
+    "/api/sessions/session-9af12be9-b555-4b8e-848a-efc08a1daad1/pending-task",
+    "/api/sessions/session-9af12be9-b555-4b8e-848a-efc08a1daad1/messages",
+    "/api/chat/managed-skills/runs/a71bef1e-c594-4231-bbbb-8b8747d2690a",
+    "/api/sessions/session-9af12be9-b555-4b8e-848a-efc08a1daad1/pending-task",
+    "/api/reports/tasks",
+    "/api/reports/tasks"
+  ],
+  "finalPageText": "S\n配色\n对话记录\n新建对话\n全部\n进行中\n未读\n今天\n智能对话 5\n21:43\n按ID匹配写入Amount至基准副本\n21:39\n智能对话 3\n21:28\n智能对话 2\n21:24\n智能对话 1\n21:23\n\n5 个对话 · 按时间分组\n\n按ID匹配写入Amount至基准副本\n本次附件\n对话目录\n1\n个问题\nbase.xlsx\nsource.xlsx\n\n按明确 ID 精确匹配，将来源 Amount 写入基准副本中匹配行的 Amount。保留全部基准行和前导零；未匹配保持原值。按已冻结选区和字段规则生成已验证结果，不改原件。\n\n21:38\n复制\nDHE 助手\n21:39\n部分完成\n1.0.0 · 第 1 次执行\n刷新技能任务\n\n选区输入合计 3 行 · 选区结果 2 行 · 匹配关系 1 条 · 修改 1 个单元格。未解决问题 1 条（不代表行数）。输入合计包含基准与各来源的选区，不能直接与选区结果行数比较。\n\n无歧义记录已处理；存在未匹配、冲突或无效键等待处理问题，未自动填零、选取重复来源或覆盖冲突值。请下载结果，查看“异常”工作表中的具体原因、影响及处理建议，修正资料或处理规则后重新提交。\n\n获准写入及保留检查已通过；公式未重算、计算结果未验证。可下载以下文件。\n\n完整副本保留原工作簿范围和公式，但未重算，计算结果未验证，暂不提供预览。另附 result-selection.xlsx 选区核验结果，未匹配和冲突明细在该文件的“异常”工作表；完整副本不添加工作表，以上选区行数不代表完整副本总行数。\n\nresult-copy-unrecalculated.xlsx\n4.9 KB · 写入与保留检查通过；计算结果未验证\n下载\nresult-selection.xlsx\n5.9 KB · 已验证\n下载\n下载首页预览（PNG）\n\n21:39\n复制\n按 Enter 发送，Shift + Enter 换行；输入 / 查看可用技能。\n上传\n云端问答\n暂无可用模型\n\n会话详情\n按ID匹配写入Amount至基准副本\n2026/10/24 21:31\n当前会话",
+  "refreshedPageText": "S\n配色\n对话记录\n新建对话\n全部\n进行中\n未读\n今天\n智能对话 5\n21:43\n按ID匹配写入Amount至基准副本\n21:39\n智能对话 3\n21:28\n智能对话 2\n21:24\n智能对话 1\n21:23\n\n5 个对话 · 按时间分组\n\n按ID匹配写入Amount至基准副本\n本次附件\n对话目录\n1\n个问题\nbase.xlsx\nsource.xlsx\n\n按明确 ID 精确匹配，将来源 Amount 写入基准副本中匹配行的 Amount。保留全部基准行和前导零；未匹配保持原值。按已冻结选区和字段规则生成已验证结果，不改原件。\n\n21:38\n复制\nDHE 助手\n21:39\n部分完成\n1.0.0 · 第 1 次执行\n刷新技能任务\n\n选区输入合计 3 行 · 选区结果 2 行 · 匹配关系 1 条 · 修改 1 个单元格。未解决问题 1 条（不代表行数）。输入合计包含基准与各来源的选区，不能直接与选区结果行数比较。\n\n无歧义记录已处理；存在未匹配、冲突或无效键等待处理问题，未自动填零、选取重复来源或覆盖冲突值。请下载结果，查看“异常”工作表中的具体原因、影响及处理建议，修正资料或处理规则后重新提交。\n\n获准写入及保留检查已通过；公式未重算、计算结果未验证。可下载以下文件。\n\n完整副本保留原工作簿范围和公式，但未重算，计算结果未验证，暂不提供预览。另附 result-selection.xlsx 选区核验结果，未匹配和冲突明细在该文件的“异常”工作表；完整副本不添加工作表，以上选区行数不代表完整副本总行数。\n\nresult-copy-unrecalculated.xlsx\n4.9 KB · 写入与保留检查通过；计算结果未验证\n下载\nresult-selection.xlsx\n5.9 KB · 已验证\n下载\n下载首页预览（PNG）\n\n21:39\n复制\n按 Enter 发送，Shift + Enter 换行；输入 / 查看可用技能。\n上传\n云端问答\nGLM-5.1\n\n将发送至 智谱 AI（当前服务）\n\n会话详情\n按ID匹配写入Amount至基准副本\n2026/10/24 21:31\n当前会话"
+}

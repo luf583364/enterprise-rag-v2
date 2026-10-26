@@ -1,0 +1,66 @@
+```json
+{
+  "schema_version": "meeting-semantic-check.v1",
+  "candidate_sha256": "6d49f6a13678f8ddb909911e238024fef7e9586bbdbf7f20708ed1b998eaef2b",
+  "source_bundle_sha256": "7ffdfe72f2fb4c3e5c26e4e9c25a95d5012aa225841f6162d674c93906801f30",
+  "verifier_pin": "structured-meeting-verifier.v1",
+  "checked_scope": [
+    {
+      "source_id": "att_535a9a3d8fd148b4b3ab1bc4903cdc52",
+      "text_sha256": "758f9176e0d5d996a9b61a0696f3345e0a89a6159dcea74ae77b074970866ef2",
+      "first_line": 1,
+      "last_line": 4
+    },
+    {
+      "source_id": "office-text:7f4536903a5859651f2bcea0f96f54fbabcb3264d1c474aeb195e22689cfea5f",
+      "text_sha256": "7f4536903a5859651f2bcea0f96f54fbabcb3264d1c474aeb195e22689cfea5f",
+      "first_line": 1,
+      "last_line": 1
+    }
+  ],
+  "coverage_verdict": "entailed",
+  "no_items_verdict": "entailed",
+  "items": [
+    {
+      "item_id": "item_1",
+      "fields": {
+        "task": "entailed",
+        "owner": "entailed",
+        "deadline": "entailed",
+        "kind": "entailed",
+        "decision_state": "entailed"
+      }
+    },
+    {
+      "item_id": "item_2",
+      "fields": {
+        "task": "entailed",
+        "owner": "entailed",
+        "deadline": "entailed",
+        "kind": "entailed",
+        "decision_state": "entailed"
+      }
+    },
+    {
+      "item_id": "item_3",
+      "fields": {
+        "task": "entailed",
+        "owner": "entailed",
+        "deadline": "entailed",
+        "kind": "entailed",
+        "decision_state": "entailed"
+      }
+    },
+    {
+      "item_id": "item_4",
+      "fields": {
+        "task": "entailed",
+        "owner": "entailed",
+        "deadline": "entailed",
+        "kind": "entailed",
+        "decision_state": "entailed"
+      }
+    }
+  ]
+}
+```

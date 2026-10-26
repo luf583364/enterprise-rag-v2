@@ -1,0 +1,68 @@
+{
+  "started_at": "2026-10-23T10:33:25.247248+08:00",
+  "image": "sha256:641e4ac7070712beb15617b8230dddc17fc56511ed94ea4c095f0f4b10d16939",
+  "model_calls": 0,
+  "synthetic_only": true,
+  "steps": [
+    {
+      "name": "docx_pdf",
+      "passed": true,
+      "files": [
+        {
+          "file": "docx_pdf-1.pdf",
+          "sha256": "f909fbbef8f35ddfc307129d6f656de90494a4a7bef0b5807bb9a25642407558",
+          "bytes": 16989,
+          "backend": "wasm",
+          "missing_fonts": [],
+          "pages": 1,
+          "expected_fact_present": true
+        }
+      ],
+      "elapsed_seconds": 4.179394
+    },
+    {
+      "name": "xlsx_recalculate",
+      "passed": true,
+      "files": [
+        {
+          "file": "xlsx_recalculate-1.xlsx",
+          "sha256": "55c2bd113f4fa7b68e3a8a2e6f2d2e268bdd3e5381e63f4cf0eb353660d7cd77",
+          "bytes": 6274,
+          "backend": "wasm",
+          "missing_fonts": [
+            "Calibri"
+          ],
+          "value": 150,
+          "formula_preserved": true
+        }
+      ],
+      "elapsed_seconds": 3.145705
+    },
+    {
+      "name": "docx_preview",
+      "passed": true,
+      "files": [
+        {
+          "file": "docx_preview-1.png",
+          "sha256": "e85baa277cba63d595d9482786caa147d52c1710d69cf66fb0d1f12befde30bc",
+          "bytes": 11372,
+          "backend": "wasm",
+          "missing_fonts": [],
+          "dimensions": [
+            816,
+            1056
+          ]
+        }
+      ],
+      "elapsed_seconds": 3.530567
+    }
+  ],
+  "status": "passed_fixed_operations_only",
+  "input_hashes": {
+    "docx": "a59a9fe3cda3e3fee9405885652f76a5bebeeda08a39a19d5f1af81bdb0ae65a",
+    "xlsx": "8dffe56c94507d62017a106f4245ed34011004a6fa8b367e02a85fb5d5ca07ae"
+  },
+  "original_inputs_unchanged": true,
+  "remaining_probe_containers": [],
+  "finished_at": "2026-10-23T10:33:37.463711+08:00"
+}

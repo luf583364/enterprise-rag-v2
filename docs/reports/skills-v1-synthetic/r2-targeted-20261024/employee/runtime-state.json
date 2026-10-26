@@ -1,0 +1,55 @@
+﻿{
+    "observed_at":  "2026-10-24T15:01:19.4073260Z",
+    "processes":  [
+                      {
+                          "port":  5100,
+                          "pid":  10584,
+                          "creation_utc":  "2026-10-24T12:41:22.3167080Z",
+                          "command":  "\"E:\\python3.12.8\\python.exe\" -m app.main --no-reload"
+                      },
+                      {
+                          "port":  5173,
+                          "pid":  10820,
+                          "creation_utc":  "2026-10-24T12:41:46.9792580Z",
+                          "command":  "\"node\"   \"E:\\TraeWorkStation\\enterprise-rag-v2\\apps\\web\\node_modules\\.bin\\\\..\\vite\\bin\\vite.js\" "
+                      },
+                      {
+                          "port":  5191,
+                          "pid":  46404,
+                          "creation_utc":  "2026-10-24T13:30:11.8894050Z",
+                          "command":  "\"E:\\python3.12.8\\python.exe\" scripts/skills_v1_employee_server.py --workspace artifacts/copy-browser-20261024 --port 5191"
+                      },
+                      {
+                          "port":  5192,
+                          "pid":  18344,
+                          "creation_utc":  "2026-10-24T12:15:02.5973080Z",
+                          "command":  "\"E:\\node\\node.exe\" scripts/skills_v1_employee_frontend.mjs"
+                      },
+                      {
+                          "port":  5201,
+                          "pid":  40672,
+                          "creation_utc":  "2026-10-24T14:45:54.9164370Z",
+                          "command":  "\"E:\\python3.12.8\\python.exe\" scripts/skills_v1_employee_server.py --workspace artifacts/multi-new-employee-20261024 --seed-synthetic-evidence docs/reports/skills-v1-synthetic/r2-closeout-20261024/copy-employee-transport/verification.json --port 5201"
+                      },
+                      {
+                          "port":  5202,
+                          "pid":  3328,
+                          "creation_utc":  "2026-10-24T14:46:08.3349840Z",
+                          "command":  "\"E:\\node\\node.exe\" scripts/skills_v1_employee_frontend.mjs"
+                      },
+                      {
+                          "port":  5203,
+                          "pid":  43192,
+                          "creation_utc":  "2026-10-24T14:49:53.7570070Z",
+                          "command":  "\"E:\\python3.12.8\\python.exe\" scripts/skills_v1_employee_server.py --workspace artifacts/reconcile-new-employee-20261024 --seed-synthetic-evidence docs/reports/skills-v1-synthetic/r2-closeout-20261024/copy-employee-transport/verification.json --port 5203"
+                      },
+                      {
+                          "port":  5204,
+                          "pid":  10252,
+                          "creation_utc":  "2026-10-24T14:50:06.7108810Z",
+                          "command":  "\"E:\\node\\node.exe\" scripts/skills_v1_employee_frontend.mjs"
+                      }
+                  ],
+    "shared_and_B_unchanged":  true,
+    "new_instances_loaded_proof":  "New formal login/upload/execution/validated downloads and persisted run evidence."
+}

@@ -156,12 +156,21 @@ def resolve_time_expression(
 ) -> TimeResolution:
     """Parse only approved deterministic period forms.
 
-    The reference date is supplied by the owning domain: business operations
-    use their governed source cutoff, while knowledge retrieval uses the
-    request timestamp projected into the declared user timezone.
+    Query Routing supplies the trusted request timestamp in the declared
+    timezone. Offline/legacy callers supply their explicit reference date;
+    the parser never reads a wall clock or changes data coverage.
     """
 
     normalized = text.strip()
+    if relative_periods:
+        normalized = re.sub(
+            r"(今年|本年|去年|前年)(?=\s*(?:第?[一二三四1-4]\s*季|[上下]\s*半年|"
+            r"(?:1[0-2]|0?[1-9]|[一二三四五六七八九十]{1,3})\s*月))",
+            lambda m: f"{reference_date.year + {'今年': 0, '本年': 0, '去年': -1, '前年': -2}[m[1]]}年",
+            normalized,
+        )
+    # Expand an elided unit, not a comparison: 第一至第二季度 is one continuous range.
+    normalized = re.sub(r"(第?[一二三四1-4])\s*(至|到)\s*(第?[一二三四1-4]\s*季度)", r"\1季度\2\3", normalized)
     granularity = _requested_granularity(normalized)
 
     full_range = _FULL_DATE_RANGE_RE.search(normalized) or _ISO_DATE_RANGE_RE.search(normalized)
@@ -258,6 +267,9 @@ def resolve_time_expression(
     half_comparison_year = calendar_half_comparison_year(normalized)
     if half_comparison_year is not None:
         return TimeResolution(time_range=_year_range(half_comparison_year), granularity=TimeGranularity.month)
+    paired = _paired_calendar_periods(normalized, granularity)
+    if paired is not None:
+        return paired
     if _is_explicit_comparison(normalized) and len(years) >= 2:
         previous_year, current_year = years[0], years[1]
         return TimeResolution(
@@ -388,6 +400,42 @@ def resolve_time_expression(
         return TimeResolution(time_range=_year_range(years[0]), granularity=granularity)
 
     return TimeResolution(granularity=granularity, missing_slots=["time_range"])
+
+
+def _paired_calendar_periods(text: str, granularity: TimeGranularity | None) -> TimeResolution | None:
+    for pattern in (_QUARTER_RE, _HALF_YEAR_RE):
+        matches = list(pattern.finditer(text))
+        if len(matches) < 2:
+            continue
+        if len(matches) != 2:
+            return TimeResolution(granularity=granularity, missing_slots=["time_range"])
+        first, second = matches
+        first_year = first.group(1) or (first.group(3) if pattern is _QUARTER_RE else None)
+        second_year = second.group(1) or (second.group(3) if pattern is _QUARTER_RE else None)
+        if first_year is None:
+            return TimeResolution(granularity=granularity, missing_slots=["year"])
+        periods = []
+        for match, year in ((first, int(first_year)), (second, int(second_year or first_year))):
+            if pattern is _QUARTER_RE:
+                value = match.group(2) or match.group(4)
+                quarter = int(value) if value.isdigit() else _QUARTERS[value]
+                periods.append(_calendar_quarter(year, (quarter - 1) * 3 + 1))
+            else:
+                periods.append(TimeRange(period_type="half_year", start=date(year, 1 if match[2] == "上" else 7, 1),
+                                         end=date(year, 6, 30) if match[2] == "上" else date(year, 12, 31)))
+        between = text[first.end():second.start()].strip()
+        if re.fullmatch(r"(?:至|到|[-~—–])", between):
+            return TimeResolution(time_range=TimeRange(period_type="custom",
+                start=min(p.start for p in periods), end=max(p.end for p in periods)), granularity=granularity)
+        if not any(word in text for word in ("比较", "对比", "相比", "同比", "环比", "主期", "基期")):
+            return TimeResolution(granularity=granularity, missing_slots=["time_range"])
+        # Explicit roles/前置“与…相比” outrank surface order; never sort calendar years.
+        baseline_first = bool(re.search(r"(?:为|作为)基期", between) or
+                              re.search(r"基期[为是：:\s]*$", text[:first.start()]) or
+                              re.search(r"(?:与|相比于|相对于)\s*$", text[:first.start()]))
+        primary, baseline = reversed(periods) if baseline_first else periods
+        return TimeResolution(time_range=primary, comparison_time_range=baseline, granularity=granularity)
+    return None
 
 
 def contains_unscoped_month(text: str) -> bool:

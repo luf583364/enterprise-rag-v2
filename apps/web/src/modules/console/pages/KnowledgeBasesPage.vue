@@ -192,7 +192,7 @@ onMounted(loadRuntime);
 </script>
 
 <template>
-  <div>
+  <div class="knowledge-health-page">
     <ConsolePageHeader crumb="系统治理 / 数据与知识" title="知识库运行健康">
       <template #actions>
         <button v-if="canManageKnowledge" type="button" class="primary" @click="goToKnowledgeManagement"><ConsoleIcon name="book" :size="15" /> 新建知识库</button>
@@ -258,7 +258,6 @@ onMounted(loadRuntime);
                 <div><span>可用文档</span><b>{{ kb.documents.filter((doc) => doc.retrievable).length }} / {{ kb.fileCount }}</b></div>
                 <div><span>处理中</span><b>{{ kb.processingFileCount }}</b></div>
                 <div><span>需处理</span><b>{{ kb.attentionFileCount }}</b></div>
-                <div class="kb-tags"><span>更新时间</span><b>{{ formatTime(kb.updatedAt) }}</b></div>
               </div>
             </button>
           </div>
@@ -288,6 +287,16 @@ onMounted(loadRuntime);
             <span class="kb-id">知识库 ID: {{ selected.kbId }}</span>
           </div>
 
+            <aside class="health-card">
+              <div class="health-stat"><span>可用文档覆盖率</span><div class="health-value">{{ activeCoverage }}%</div></div>
+              <div class="health-facts">
+                <div><span>可用文档</span><b>{{ selected.documents.filter((doc) => doc.retrievable).length }}</b></div>
+                <div><span>文档总数</span><b>{{ selected.fileCount }}</b></div>
+                <div><span>处理中</span><b>{{ selected.processingFileCount }}</b></div>
+                <div><span>需处理</span><b>{{ selected.attentionFileCount }}</b></div>
+              </div>
+            </aside>
+
           <div class="detail-cols">
             <div class="detail-main">
               <div class="field"><span class="fl">运行说明</span><p>{{ selected.healthNote }}</p></div>
@@ -298,9 +307,6 @@ onMounted(loadRuntime);
                     {{ selected.ownerDisplayName || "历史数据（未记录创建人）" }}
                   </b>
                 </div>
-                <div><span>可用文档 / 总数</span><b>{{ selected.documents.filter((doc) => doc.retrievable).length }} / {{ selected.fileCount }}</b></div>
-                <div><span>处理中</span><b>{{ selected.processingFileCount }}</b></div>
-                <div><span>需处理</span><b>{{ selected.attentionFileCount }}</b></div>
                 <div><span>创建时间</span><b>{{ formatTime(selected.createdAt) }}</b></div>
                 <div><span>更新时间</span><b>{{ formatTime(selected.updatedAt) }}</b></div>
               </div>
@@ -320,16 +326,7 @@ onMounted(loadRuntime);
               </details>
             </div>
 
-            <aside class="health-card">
-              <div class="health-head"><span>运行概况</span><StatusBadge :tone="healthTone(selected.health)">{{ healthLabel(selected.health) }}</StatusBadge></div>
-              <div class="health-stat"><span>可用文档覆盖率</span><div class="health-value">{{ activeCoverage }}%</div></div>
-              <div class="health-facts">
-                <div><span>可用文档</span><b>{{ selected.documents.filter((doc) => doc.retrievable).length }}</b></div>
-                <div><span>文档总数</span><b>{{ selected.fileCount }}</b></div>
-                <div><span>处理中</span><b>{{ selected.processingFileCount }}</b></div>
-                <div><span>需处理</span><b>{{ selected.attentionFileCount }}</b></div>
-              </div>
-            </aside>
+
           </div>
 
           <div class="tabs" role="tablist" aria-label="知识库运行详情"><button v-for="tab in tabs" :key="tab" type="button" role="tab" :aria-selected="tab === activeTab" :class="{ active: tab === activeTab }" @click="activeTab = tab">{{ tab }}</button></div>
@@ -355,16 +352,14 @@ onMounted(loadRuntime);
             </div>
             <div class="table-scroll">
               <table>
-                <thead><tr><th class="left">文档名</th><th class="left">类型</th><th class="left">任务状态</th><th class="left">数据状态</th><th>活动 / 存储 Chunk</th><th class="left">最后更新</th><th class="left">错误</th></tr></thead>
+                <thead><tr><th class="left">文档名</th><th class="left">任务状态</th><th class="left">数据状态</th><th>活动 / 存储 Chunk</th><th class="left">最后更新</th></tr></thead>
                 <tbody>
                   <tr v-for="doc in pagedDocuments" :key="doc.fileId">
-                    <td class="left"><span class="doc-name"><ConsoleIcon name="file" :size="14" /> {{ doc.filename }}</span><small class="row-id">{{ doc.fileId }}</small></td>
-                    <td class="left muted">{{ documentType(doc.contentType, doc.filename) }}</td>
-                    <td class="left">{{ doc.status }} · {{ doc.progress }}%</td>
+                    <td class="left"><span class="doc-name"><ConsoleIcon name="file" :size="14" /> {{ doc.filename }}</span><small class="row-id" :title="doc.fileId">{{ documentType(doc.contentType, doc.filename) }} · {{ doc.fileId }}</small></td>
+                    <td class="left">{{ doc.status }} · {{ doc.progress }}%<small v-if="doc.error" class="error-text">{{ doc.error }}</small></td>
                     <td class="left"><StatusBadge :tone="stateTone(doc.dataState)">{{ stateLabel(doc.dataState) }}</StatusBadge></td>
                     <td class="num">{{ doc.activeChunkCount.toLocaleString() }} / {{ doc.storedChunkCount.toLocaleString() }}</td>
                     <td class="left muted nowrap">{{ formatTime(doc.updatedAt) }}</td>
-                    <td class="left error-text">{{ doc.error || "-" }}</td>
                   </tr>
                 </tbody>
               </table>
@@ -406,6 +401,10 @@ onMounted(loadRuntime);
 </template>
 
 <style scoped>
+.knowledge-health-page { min-width: 0; container-type: inline-size; }
+button:focus-visible, summary:focus-visible { outline: 2px solid var(--console-primary); outline-offset: 2px; }
+.doc-filters { display: grid; grid-template-columns: minmax(0, 1fr) 200px; }
+.doc-filters .search { width: 100%; }
 .panel { min-width: 0; background: var(--console-card-bg); border: 1px solid var(--console-border); border-radius: var(--console-card-radius); box-shadow: var(--console-card-shadow-soft); padding: 16px 18px; }
 .state-panel { display: grid; gap: 10px; justify-items: start; padding: 28px; background: var(--console-card-bg); border: 1px solid var(--console-border); border-radius: var(--console-card-radius); color: var(--console-text-secondary); }
 .permission-state { border-color: rgba(179, 116, 0, 0.28); }
@@ -415,16 +414,38 @@ onMounted(loadRuntime);
 .kpi-ic { display: grid; flex: none; place-items: center; width: 40px; height: 40px; border-radius: 12px; }
 .tone-blue .kpi-ic { color: var(--console-primary-ink); background: var(--console-primary-soft); }.tone-success .kpi-ic { color: var(--console-success); background: var(--console-success-soft); }.tone-info .kpi-ic { color: var(--console-info); background: var(--console-info-soft); }.tone-danger .kpi-ic { color: var(--console-danger); background: var(--console-danger-soft); }
 .kpi-label { color: var(--console-text-secondary); font-size: var(--text-label); }.kpi-value { margin: 6px 0 4px; color: var(--console-text-primary); font-size: 26px; font-weight: var(--weight-semibold); }.kpi-sub { font-size: var(--text-caption); }.kpi-sub.neutral { color: var(--console-text-muted); }
-.main-grid { display: grid; grid-template-columns: minmax(320px, 400px) minmax(0, 1fr); gap: var(--console-section-gap); align-items: stretch; }.list-panel { display: flex; flex-direction: column; min-height: 760px; }.detail-panel { min-height: 760px; }.panel-title { margin-bottom: 14px; }.panel-title h3 { margin: 0; font-size: 17px; font-weight: var(--weight-semibold); }
-.list-filters,.doc-filters { display: flex; gap: 10px; margin-bottom: 14px; }.search { display: flex; align-items: center; gap: 8px; flex: 1; height: 36px; padding: 0 10px; border: 1px solid var(--console-border-strong); border-radius: 8px; background: var(--c-surface); color: var(--console-text-muted); }.search:focus-within { border-color: var(--console-primary); box-shadow: 0 0 0 3px var(--console-primary-soft); }.search input { flex: 1; border: 0; outline: none; background: transparent; color: var(--console-text-primary); font-size: var(--text-label); }.flex1 { flex: 1; }
-.kb-list { display: grid; gap: 12px; }.kb-card { width: 100%; padding: 13px 14px; text-align: left; background: var(--c-surface); border: 1px solid var(--console-border); border-radius: 11px; cursor: pointer; transition: transform .18s ease,border-color .18s ease,box-shadow .18s ease; }.kb-card:hover { transform: translateY(-2px); border-color: rgba(var(--c-brand-rgb), .38); box-shadow: 0 12px 26px rgba(31,31,26,.09); }.kb-card.active { border-color: rgba(var(--c-brand-rgb), .55); background: var(--console-primary-soft); }.kb-card-head { display: flex; align-items: center; gap: 8px; color: var(--console-primary-ink); }.kb-card-head strong { color: var(--console-text-primary); font-size: var(--text-body); }.kb-status { margin-left: auto; font-size: var(--text-caption); }.kb-status.success { color: var(--console-success); }.kb-status.info { color: var(--console-info); }.kb-status.warning { color: #b37400; }.kb-status.danger { color: var(--console-danger); }.kb-status.neutral { color: var(--console-text-muted); }
+.main-grid { display: grid; grid-template-columns: 280px minmax(0, 1fr); gap: var(--console-section-gap); align-items: stretch; }.list-panel { display: flex; flex-direction: column; min-height: 0; }.detail-panel { display: flex; flex-direction: column; min-width: 0; min-height: 0; }.panel-title { margin-bottom: 14px; }.panel-title h3 { margin: 0; font-size: 17px; font-weight: var(--weight-semibold); }
+.list-filters { flex-wrap: wrap; }
+.list-filters { display: flex; }
+.list-filters,.doc-filters { gap: 10px; margin-bottom: 14px; }.search { min-width: 0; display: flex; align-items: center; gap: 8px; flex: 1; height: 36px; padding: 0 10px; border: 1px solid var(--console-border-strong); border-radius: 8px; background: var(--c-surface); color: var(--console-text-muted); }.search:focus-within { border-color: var(--console-primary); box-shadow: 0 0 0 3px var(--console-primary-soft); }.search input { min-width: 0; width: 100%; flex: 1; border: 0; outline: none; background: transparent; color: var(--console-text-primary); font-size: var(--text-label); }.flex1 { flex: 1; }
+.kb-list { display: grid; gap: 8px; }.kb-card { width: 100%; padding: 12px; text-align: left; background: var(--c-surface); border: 1px solid var(--console-border); border-radius: 11px; cursor: pointer; transition: transform .18s ease,border-color .18s ease,box-shadow .18s ease; }.kb-card:hover { border-color: rgba(var(--c-brand-rgb), .38); box-shadow: 0 12px 26px rgba(31,31,26,.09); }.kb-card.active { border-color: rgba(var(--c-brand-rgb), .55); background: var(--console-primary-soft); }.kb-card-head { display: flex; align-items: center; gap: 8px; color: var(--console-primary-ink); }.kb-card-head strong { min-width: 0; overflow-wrap: anywhere; color: var(--console-text-primary); font-size: var(--text-body); }.kb-status { flex: none; margin-left: auto; font-size: var(--text-caption); }.kb-status.success { color: var(--console-success); }.kb-status.info { color: var(--console-info); }.kb-status.warning { color: #b37400; }.kb-status.danger { color: var(--console-danger); }.kb-status.neutral { color: var(--console-text-muted); }
 .kb-card-stats { display: grid; grid-template-columns: repeat(3,1fr); gap: 8px 12px; margin-top: 12px; }.kb-card-stats>div { display: grid; gap: 2px; }.kb-card-stats span { color: var(--console-text-muted); font-size: var(--text-caption); }.kb-card-stats b { color: var(--console-text-secondary); font-size: var(--text-label); font-weight: var(--weight-semibold); }.kb-tags { grid-column: 1/-1; }
 .detail-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding-bottom: 14px; border-bottom: 1px solid var(--console-border); }.detail-title { display: flex; align-items: center; gap: 10px; }.detail-title h2 { margin: 0; font-size: 20px; font-weight: var(--weight-semibold); }.kb-id { color: var(--console-text-muted); font-size: var(--text-caption); }
-.detail-cols { display: grid; grid-template-columns: minmax(0,1fr) minmax(280px,320px); gap: 20px; padding: 16px 0; border-bottom: 1px solid var(--console-border); }.field { margin-bottom: 14px; }.fl { display: block; margin-bottom: 6px; color: var(--console-text-muted); font-size: var(--text-caption); }.field p { margin: 0; color: var(--console-text-secondary); font-size: var(--text-label); line-height: 1.6; }.meta-grid { display: grid; grid-template-columns: repeat(3,1fr); gap: 14px; margin-bottom: 14px; }.meta-grid>div,.config-grid>div { display: grid; gap: 4px; min-width: 0; }.meta-grid span,.config-grid span { color: var(--console-text-muted); font-size: var(--text-caption); }.meta-grid b,.config-grid b { color: var(--console-text-primary); font-size: var(--text-label); font-weight: var(--weight-semibold); overflow-wrap: anywhere; }.config-grid { display: grid; grid-template-columns: repeat(2,1fr); gap: 14px; }.technical-details { padding-top: 12px; border-top: 1px solid var(--console-border); }.technical-details summary { color: var(--console-primary-ink); font-size: var(--text-label); font-weight: var(--weight-semibold); cursor: pointer; }.technical-details .config-grid { margin-top: 14px; }
-.health-card { padding: 14px; background: var(--c-surface-2); border: 1px solid var(--console-border); border-radius: 12px; }.health-head { display: flex; align-items: center; justify-content: space-between; color: var(--console-text-secondary); font-size: var(--text-label); font-weight: var(--weight-semibold); }.health-stat { margin: 12px 0; }.health-stat>span { color: var(--console-text-muted); font-size: var(--text-caption); }.health-value { margin-top: 4px; color: var(--console-text-primary); font-size: var(--text-title); font-weight: var(--weight-semibold); }.health-facts { display: grid; grid-template-columns: repeat(2,1fr); gap: 10px; }.health-facts div { display: grid; gap: 3px; padding: 8px; background: var(--c-surface); border-radius: 8px; }.health-facts span { color: var(--console-text-muted); font-size: var(--text-caption); }.health-facts b { font-size: var(--text-body); }
+.detail-cols { display: grid; grid-template-columns: minmax(0,1fr); gap: 20px; padding: 16px 0; border-bottom: 1px solid var(--console-border); }.field { margin-bottom: 14px; }.fl { display: block; margin-bottom: 6px; color: var(--console-text-muted); font-size: var(--text-caption); }.field p { margin: 0; color: var(--console-text-secondary); font-size: var(--text-label); line-height: 1.6; }.meta-grid { display: grid; grid-template-columns: repeat(3,1fr); gap: 14px; margin-bottom: 14px; }.meta-grid>div,.config-grid>div { display: grid; gap: 4px; min-width: 0; }.meta-grid span,.config-grid span { color: var(--console-text-muted); font-size: var(--text-caption); }.meta-grid b,.config-grid b { color: var(--console-text-primary); font-size: var(--text-label); font-weight: var(--weight-semibold); overflow-wrap: anywhere; }.config-grid { display: grid; grid-template-columns: repeat(2,1fr); gap: 14px; }.technical-details { padding-top: 12px; border-top: 1px solid var(--console-border); }.technical-details summary { color: var(--console-primary-ink); font-size: var(--text-label); font-weight: var(--weight-semibold); cursor: pointer; }.technical-details .config-grid { margin-top: 14px; }
+.health-card { display: grid; grid-template-columns: 140px minmax(0, 1fr); align-items: center; gap: 16px; margin-top: 16px; padding: 14px; background: var(--c-surface-2); border: 1px solid var(--console-border); border-radius: 12px; }.health-head { display: flex; align-items: center; justify-content: space-between; color: var(--console-text-secondary); font-size: var(--text-label); font-weight: var(--weight-semibold); }.health-stat { margin: 0; }.health-stat>span { color: var(--console-text-muted); font-size: var(--text-caption); }.health-value { margin-top: 4px; color: var(--console-text-primary); font-size: var(--text-title); font-weight: var(--weight-semibold); }.health-facts { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 10px; }.health-facts div { display: grid; gap: 3px; padding: 8px; background: var(--c-surface); border-radius: 8px; }.health-facts span { color: var(--console-text-muted); font-size: var(--text-caption); }.health-facts b { font-size: var(--text-body); }
 .tabs { display: flex; gap: 22px; margin: 16px 0 14px; border-bottom: 1px solid var(--console-border); }.tabs button { position: relative; padding: 0 0 12px; border: 0; background: transparent; color: var(--console-text-secondary); font-size: var(--text-body); font-weight: var(--weight-semibold); cursor: pointer; }.tabs button.active { color: var(--console-primary-ink); }.tabs button.active::after { content:""; position:absolute; left:0; right:0; bottom:-1px; height:2px; background:var(--console-primary); }
-.table-scroll { overflow-x: auto; }table { width:100%; border-collapse:collapse; font-size: var(--text-label); }thead th { padding:11px 10px; color:var(--console-text-secondary); font-weight: var(--weight-semibold); text-align:right; white-space:nowrap; border-bottom:1px solid var(--console-border); }thead th.left { text-align:left; }tbody td { padding:12px 10px; text-align:right; border-bottom:1px solid var(--console-border); color:var(--console-text-primary); vertical-align:top; }tbody td.left { text-align:left; }tbody tr:hover td { background:var(--c-surface-2); }.num { font-variant-numeric:tabular-nums; }.muted { color:var(--console-text-secondary); }.nowrap { white-space:nowrap; }.doc-name { display:inline-flex; align-items:center; gap:6px; color: var(--console-primary-ink); font-weight: var(--weight-semibold); }.row-id { display:block; margin-top:4px; color:var(--console-text-muted); max-width:260px; overflow:hidden; text-overflow:ellipsis; }.error-text { max-width:220px; color:var(--console-danger); word-break:break-word; }
+.table-scroll { overflow-x: auto; }table { min-width: 680px; width:100%; border-collapse:collapse; font-size: var(--text-label); }thead th { padding:11px 10px; color:var(--console-text-secondary); font-weight: var(--weight-semibold); text-align:right; white-space:nowrap; border-bottom:1px solid var(--console-border); }thead th.left { text-align:left; }tbody td { padding:12px 10px; text-align:right; border-bottom:1px solid var(--console-border); color:var(--console-text-primary); vertical-align:top; }tbody td.left { text-align:left; }tbody tr:hover td { background:var(--c-surface-2); }.num { font-variant-numeric:tabular-nums; }.muted { color:var(--console-text-secondary); }.nowrap { white-space:nowrap; }.doc-name { overflow-wrap: anywhere; display:inline-flex; align-items:center; gap:6px; color: var(--console-primary-ink); font-weight: var(--weight-semibold); }.row-id { white-space:nowrap; display:block; margin-top:4px; color:var(--console-text-muted); max-width:180px; overflow:hidden; text-overflow:ellipsis; }.error-text { display: block; margin-top: 6px; max-width:220px; color:var(--console-danger); word-break:break-word; }
 .inline-empty { padding:24px; text-align:center; color:var(--console-text-muted); background:var(--c-surface-2); border-radius:10px; }.list-foot { display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; margin-top:14px; color:var(--console-text-secondary); font-size: var(--text-label); }.panel-pagination { margin-top:auto; padding-top:14px; }.pager { display:flex; align-items:center; gap:6px; }.pg { min-width:30px; height:30px; padding:0 8px; border:1px solid var(--console-border); border-radius:7px; background:var(--c-surface); color:var(--console-text-secondary); cursor:pointer; }.pg:hover:not(:disabled) { border-color:var(--console-primary); color: var(--console-primary-ink); }.pg.active { border-color:var(--console-primary); background:var(--console-primary-soft); color: var(--console-primary-ink); font-weight: var(--weight-semibold); }.pg:disabled { opacity:.42; cursor:not-allowed; }.ellipsis { display:inline-grid; place-items:center; min-width:22px; color:var(--console-text-muted); }
 select { height:36px; padding:0 10px; border:1px solid var(--console-border-strong); border-radius:8px; background:var(--c-surface); color:var(--console-text-primary); font-size: var(--text-label); }.primary,.ghost { display:inline-flex; align-items:center; gap:6px; height:34px; padding:0 14px; border-radius:8px; font-size: var(--text-label); font-weight: var(--weight-semibold); cursor:pointer; }.primary { color: var(--c-on-brand); background:var(--console-primary); border:0; }.ghost { color:var(--console-text-secondary); background:var(--c-surface); border:1px solid var(--console-border-strong); }.ghost:disabled { opacity:.55; cursor:not-allowed; }
-@media (max-width:1400px){.kpis{grid-template-columns:repeat(2,1fr)}.main-grid,.detail-cols{grid-template-columns:1fr}.main-grid{align-items:start}.list-panel,.detail-panel{width:100%;min-height:0}.panel-pagination{margin-top:14px}}@media (prefers-reduced-motion:reduce){.kb-card{transition:none}.kb-card:hover{transform:none}}
+@container (max-width: 1000px) {
+  .main-grid { grid-template-columns: 250px minmax(0, 1fr); }
+  .health-card { grid-template-columns: 1fr; }
+  .meta-grid { grid-template-columns: 1fr; }
+  .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@container (max-width: 740px) {
+  .main-grid { grid-template-columns: 1fr; }
+  .kb-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .list-filters > .search { flex-basis: 180px; }
+  .panel-pagination { margin-top: 14px; }
+  .doc-filters { grid-template-columns: 1fr; }
+  .health-facts, .config-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@container (max-width: 450px) {
+  .kb-list { grid-template-columns: 1fr; max-height: 320px; overflow-y: auto; }
+  .kpi { padding: 12px; gap: 8px; }
+  .kpi-ic { width: 28px; height: 28px; }
+  .pager { flex-wrap: wrap; }
+}
+@media (prefers-reduced-motion:reduce){.kb-card{transition:none}.kb-card:hover{transform:none}}
 </style>

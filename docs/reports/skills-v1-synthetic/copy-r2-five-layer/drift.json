@@ -1,0 +1,184 @@
+{
+  "image": "sha256:3868f96edb2645ebc98d62c54e069654f3006114d1fa58f090bf6efa74d57241",
+  "model_calls": 0,
+  "agent_generation": "deterministic_test_fixture_not_agent_acceptance",
+  "copy_execution": "real_isolated_fixed_worker",
+  "mode": "drift",
+  "calls": [
+    "agent",
+    "copy"
+  ],
+  "state": {
+    "schema_version": "agent-run-state.v2",
+    "state_id": "office-state-run-1",
+    "agent_run_id": "run-1",
+    "revision": 9,
+    "parent_revision_ref": {
+      "artifact_id": "office-state-run-1",
+      "revision": 8,
+      "artifact_hash": "ad4019938712d3ccc3ee49aea440ac0b553d98da35a1ed1a3eb0896f9018dd9c"
+    },
+    "lifecycle": "refused",
+    "request_ref": {
+      "request_id": "request-1",
+      "trace_id": "request-1",
+      "agent_run_id": "run-1",
+      "actor_id": "user-1",
+      "workspace": "conversation",
+      "query_envelope_hash": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+      "context_packet_id": "context-1",
+      "context_packet_revision": 1
+    },
+    "query_envelope_ref": {
+      "artifact_id": "request-1",
+      "revision": 1,
+      "artifact_hash": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+    },
+    "context_packet_ref": {
+      "artifact_id": "context-1",
+      "revision": 1,
+      "artifact_hash": "f00f80af14e8b75002510d708ca6e925b1be8754d18950f933008bbf75d3d7a2"
+    },
+    "route_plan_ref": {
+      "artifact_id": "office-route-136934b193146f45dda4dc1d662fa0cc",
+      "revision": 1,
+      "artifact_hash": "136934b193146f45dda4dc1d662fa0ccbc322fb03b368101bf9b878ca2e57550"
+    },
+    "pending_route_state_ref": null,
+    "execution_plan_ref": {
+      "artifact_id": "office-plan-run-1",
+      "revision": 2,
+      "artifact_hash": "33d3d536846b9bbd2e23f5578f5796dd47ea5d2ca9e84e6d9eb85893a5a83349"
+    },
+    "scope_grant_ref": {
+      "grant_id": "grant-1",
+      "grant_version": "authorized-scope-grant.v1",
+      "grant_hash": "0766fec97771823a5e0db75cd0e0d29e03c18ee3a79813024d3b108c0290ef6e",
+      "scope_outcome": "full",
+      "issued_at": "2026-10-24T12:31:49.179210Z",
+      "expires_at": "2026-10-24T12:36:50.179210Z",
+      "authorization_revision": 0,
+      "authorization_revalidate_at": null
+    },
+    "runtime_ref": {
+      "release_id": "release-1",
+      "runtime_data_profile_id": "data-1",
+      "runtime_data_profile_version": "data-v1",
+      "capability_registry_version": "cap-v1",
+      "source_binding_version": "source-v1",
+      "policy_snapshot_version": "policy-v1",
+      "contract_version": "tool-result.v1"
+    },
+    "knowledge_base_snapshot_ref": null,
+    "execution_batch_refs": [
+      {
+        "artifact_id": "office-execution-76ee1e737c763037fbc39b144b282861",
+        "revision": 1,
+        "artifact_hash": "76ee1e737c763037fbc39b144b28286189030a8d80d0afe2e05f55b8ba18e1a5"
+      }
+    ],
+    "evidence_bundle_ref": {
+      "artifact_id": "office-evidence-f1dd706892b7b8873fd83de212ff22c38b64623c47df241270ed51d451d72649",
+      "revision": 1,
+      "artifact_hash": "eb5593b51d6aa419c892d1048be1377f2e503088b2e9795deb3e974a32736f7e"
+    },
+    "delta_requirement_ref": {
+      "artifact_id": "office-copy-requirement-5f0575ae9b3c5432b0d749670812a6bb",
+      "revision": 1,
+      "artifact_hash": "5f0575ae9b3c5432b0d749670812a6bbced07aa8101058dc5eb45659b55c5842"
+    },
+    "analysis_input_ref": {
+      "artifact_id": "context-1",
+      "revision": 1,
+      "artifact_hash": "f00f80af14e8b75002510d708ca6e925b1be8754d18950f933008bbf75d3d7a2"
+    },
+    "analysis_output_ref": null,
+    "delivery_plan_ref": null,
+    "answer_view_ref": null,
+    "persisted_delivery_ref": null,
+    "emission_ref": null,
+    "budget_state": {
+      "max_calls": 2,
+      "used_calls": 1,
+      "max_elapsed_ms": 120000,
+      "elapsed_ms": 36
+    },
+    "control_state": {
+      "execution_round": 2,
+      "superstep": 0,
+      "bounded_replans_used": 1,
+      "cancellation_requested": false,
+      "cancellation_reason_code": null,
+      "applied_patch_refs": [
+        {
+          "idempotency_key": "office:run-1:execution:1",
+          "patch_hash": "a2914289d98704332cfd58ee24dbe59daadf32c8edded5bc7171a610d3583206",
+          "applied_revision": 2
+        },
+        {
+          "idempotency_key": "office:run-1:execution:2",
+          "patch_hash": "9d625b53ab7a4b43c1ad20f28706d4c51dd88c19dd1deca61b258dac64fdb85e",
+          "applied_revision": 3
+        },
+        {
+          "idempotency_key": "office:run-1:evidence:3",
+          "patch_hash": "d840a6e6eec3f23c901fa73db82498d520c1e9e7c5be359faa8b857e5d11b9d9",
+          "applied_revision": 4
+        },
+        {
+          "idempotency_key": "office:run-1:evidence:4",
+          "patch_hash": "419f48dedcbe34e5c0b1334f39842f25c4178d35ae5b25a2e33f7036ef54513d",
+          "applied_revision": 5
+        },
+        {
+          "idempotency_key": "office:run-1:analysis:5",
+          "patch_hash": "a6d80c4e5ea69757bc30233d5ca505765134026dc0432743a228affaa6dd0b50",
+          "applied_revision": 6
+        },
+        {
+          "idempotency_key": "office:run-1:analysis:6",
+          "patch_hash": "d042d0afcb4fe54b09f55d2958c3a3bebe7eb2e1e771d8b27240aae304e30a77",
+          "applied_revision": 7
+        },
+        {
+          "idempotency_key": "office:run-1:execution:7",
+          "patch_hash": "8ae1d14cfa61af005fcc5de27641e9fa76bafdf99478f79d993acbc1b2da8821",
+          "applied_revision": 8
+        },
+        {
+          "idempotency_key": "office:run-1:execution:8",
+          "patch_hash": "c6afec7447425221d84f3bc0b7d207b9ac2b3d7021846954e3c6548bb21fed43",
+          "applied_revision": 9
+        }
+      ]
+    },
+    "next_action": {
+      "action": "refuse",
+      "reason_code": "TOOL_EXECUTION_FAILED",
+      "target_ref": null
+    },
+    "reason_codes": [
+      "OFFICE_ROUTE_READY",
+      "OFFICE_EXECUTION_STARTED",
+      "OFFICE_EXECUTION_READY",
+      "OFFICE_EVIDENCE_STARTED",
+      "OFFICE_EVIDENCE_READY",
+      "OFFICE_ANALYSIS_STARTED",
+      "OFFICE_COPY_APPLY_REQUIRED",
+      "OFFICE_COPY_APPLY_READY",
+      "TOOL_EXECUTION_FAILED"
+    ],
+    "safe_errors": [
+      {
+        "error_id": "office-error-8",
+        "code": "TOOL_EXECUTION_FAILED",
+        "source_node": "execution",
+        "retryable": false,
+        "internal_error_ref": null
+      }
+    ],
+    "created_at": "2026-10-24T12:31:51.206077Z",
+    "updated_at": "2026-10-24T12:31:51.248613Z"
+  },
+  "delivery": null
+}

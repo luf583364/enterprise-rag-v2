@@ -1,0 +1,260 @@
+ M .env.example
+ M apps/api/app/api/chat.py
+ M apps/api/app/api/chat_attachments.py
+ M apps/api/app/api/observability.py
+ M apps/api/app/api/office_trial_runtime.py
+ M apps/api/app/application/analysis_shadow_runner.py
+ M apps/api/app/application/authorized_scope_service.py
+ M apps/api/app/application/chat_attachment_service.py
+ M apps/api/app/application/chat_model_sources.py
+ M apps/api/app/application/chat_service.py
+ M apps/api/app/application/container.py
+ M apps/api/app/application/current_five_layer_runtime.py
+ M apps/api/app/application/delivery_shadow_v1.py
+ M apps/api/app/application/evidence_assembler.py
+ M apps/api/app/application/goal_business_evidence.py
+ M apps/api/app/application/goal_composite_delivery_projection.py
+ M apps/api/app/application/goal_delivery_projection.py
+ M apps/api/app/application/goal_document_analysis.py
+ M apps/api/app/application/goal_evidence_status.py
+ M apps/api/app/application/goal_routing_service.py
+ M apps/api/app/application/managed_skill_catalog_service.py
+ M apps/api/app/application/managed_skill_run_service.py
+ M apps/api/app/application/model_request_runtime.py
+ M apps/api/app/application/multi_goal_route_plan_validator.py
+ M apps/api/app/application/office_skill_chat.py
+ M apps/api/app/application/office_skill_delivery.py
+ M apps/api/app/application/office_skill_runtime.py
+ M apps/api/app/application/operation_snapshot_service.py
+ M apps/api/app/application/overview_service.py
+ M apps/api/app/application/plan_executor.py
+ M apps/api/app/application/query_log_stream.py
+ M apps/api/app/application/route_plan_service.py
+ M apps/api/app/core/config.py
+ M apps/api/app/domain/agent_run/execution_result.py
+ M apps/api/app/domain/agent_run/goal_business_analysis.py
+ M apps/api/app/domain/agent_run/goal_business_delivery.py
+ M apps/api/app/domain/agent_run/goal_catalog_analysis.py
+ M apps/api/app/domain/agent_run/goal_catalog_delivery.py
+ M apps/api/app/domain/agent_run/understanding.py
+ M apps/api/app/domain/analytics/time_model.py
+ M apps/api/app/domain/context/resolver.py
+ M apps/api/app/domain/context/rewriter.py
+ M apps/api/app/domain/evidence/goal_catalog.py
+ M apps/api/app/domain/ingestion/parsers/router.py
+ M apps/api/app/domain/observability/sink.py
+ M apps/api/app/domain/query_routing/intent_taxonomy.py
+ M apps/api/app/domain/query_routing/semantic_task_context.py
+ M apps/api/app/domain/skill_runtime/managed.py
+ M apps/api/app/domain/skill_runtime/office.py
+ M apps/api/app/infrastructure/observability/factory.py
+ M apps/api/app/infrastructure/observability/jsonl_sink.py
+ M apps/api/app/infrastructure/ocr/factory.py
+ M apps/api/app/infrastructure/office_document_executor.py
+ M apps/api/app/infrastructure/office_dsh_executor.py
+ M apps/api/app/infrastructure/persistence/sqlite_managed_skill_store.py
+ M apps/api/app/infrastructure/storage/chat_attachment_providers.py
+ M apps/api/app/infrastructure/storage/office_artifacts.py
+ M apps/api/app/schemas/chat.py
+ M apps/api/app/schemas/chat_attachment_jobs.py
+ M apps/api/app/schemas/events.py
+ M apps/api/app/schemas/managed_skills.py
+ M apps/api/app/schemas/sessions.py
+ M apps/api/app/tests/_configuration_surface_fixtures.py
+ M apps/api/app/tests/test_answer_view_sse_v2.py
+ M apps/api/app/tests/test_chat_attachment_jobs_v1.py
+ M apps/api/app/tests/test_chat_attachment_originals_api.py
+ M apps/api/app/tests/test_managed_skill_runs.py
+ M apps/api/app/tests/test_office_artifacts.py
+ M apps/api/app/tests/test_office_chat_ingress.py
+ M apps/api/app/tests/test_office_document_executor.py
+ M apps/api/app/tests/test_office_dsh_agent_worker.py
+ M apps/api/app/tests/test_office_dsh_executor.py
+ M apps/api/app/tests/test_office_model_sources.py
+ M apps/api/app/tests/test_office_skill_chat.py
+ M apps/api/app/tests/test_office_skill_delivery.py
+ M apps/api/app/tests/test_office_skill_events.py
+ M apps/api/app/tests/test_office_skill_routing.py
+ M apps/api/app/tests/test_office_skill_runtime.py
+ M apps/api/app/tests/test_query_log_stream.py
+ M apps/api/app/tests/test_server_memory_primary.py
+ M apps/api/app/tests/test_skill_package_inspection.py
+ M apps/api/config/application.example.yaml
+ D apps/api/tmphjso6k70
+ D apps/api/tmpio1ko2n8
+ M apps/web/src/api/managedSkills.test.ts
+ M apps/web/src/api/managedSkills.ts
+ M apps/web/src/components/AppShell.vue
+ M apps/web/src/components/ChatContainer.vue
+ M apps/web/src/components/SessionRail.vue
+ M apps/web/src/components/dialogue/DialogueComposer.test.ts
+ M apps/web/src/components/dialogue/DialogueComposer.vue
+ M apps/web/src/components/dialogue/SkillRunPanel.vue
+ M apps/web/src/modules/console/components/operations/OperationSnapshotPanel.vue
+ M apps/web/src/modules/console/components/operations/OperationStageRail.test.ts
+ M apps/web/src/modules/console/components/operations/OperationStageRail.vue
+ M apps/web/src/modules/console/pages/BadCasesPage.test.ts
+ M apps/web/src/modules/console/pages/BadCasesPage.vue
+ M apps/web/src/modules/console/pages/KnowledgeBasesPage.test.ts
+ M apps/web/src/modules/console/pages/KnowledgeBasesPage.vue
+ M apps/web/src/modules/console/pages/OverviewPage.test.ts
+ M apps/web/src/modules/console/pages/OverviewPage.vue
+ M apps/web/src/modules/console/pages/TracesPage.accounts.test.ts
+ M apps/web/src/modules/console/pages/TracesPage.test.ts
+ M apps/web/src/modules/console/pages/TracesPage.vue
+ M apps/web/src/stores/dialogue.business.test.ts
+ M apps/web/src/types/events.ts
+ M apps/web/src/types/managedSkills.ts
+ M apps/web/src/types/observability.ts
+ M apps/web/src/types/sessions.ts
+ M apps/web/src/utils/sseParser.test.ts
+ M apps/web/src/utils/sseParser.ts
+ M apps/web/src/utils/uploadFileValidation.test.ts
+ M apps/web/src/utils/uploadFileValidation.ts
+ M apps/web/src/views/DialogueView.lifecycle.test.ts
+ M apps/web/src/views/DialogueView.test.ts
+ M apps/web/src/views/DialogueView.vue
+ M apps/web/src/views/ManagedSkillsPage.vue
+ M docs/api/managed_skills_v1.md
+ M docs/api/message_structured_result_v1.md
+ M docs/api/operation_snapshot_v1.md
+ M docs/architecture/system_operating_guide.md
+ M docs/decisions/2026-10-22-managed-skills-office-agent-v1.md
+ M docs/learning/engineering-memory.md
+ M docs/learning/troubleshooting-playbook.md
+ M docs/plans/2026-10-22-enterprise-skills-v1/capability_gap_matrix.md
+ M docs/plans/2026-10-22-enterprise-skills-v1/findings.md
+ M docs/plans/2026-10-22-enterprise-skills-v1/progress.md
+ M docs/plans/2026-10-22-enterprise-skills-v1/task_plan.md
+ M packages/shared-types/src/chat-attachments.ts
+ M packages/shared-types/src/chat.ts
+ M scripts/skills-v1-dsh.Dockerfile
+ M scripts/skills_v1_dsh_agent_worker.py
+ M scripts/skills_v1_office_operations.py
+ M scripts/skills_v1_real_agent_probe.py
+?? .aoci/
+?? .audit/
+?? .t/
+?? .taste-skill/
+?? apps/api/.managed-skills-pytest-20261022-a8b17/
+?? apps/api/.managed-skills-pytest-20261022-e69bf/
+?? apps/api/.managed-skills-pytest-20261022-g571c/
+?? apps/api/.managed-skills-pytest-20261022-h581c/
+?? apps/api/.managed-skills-pytest-20261022-i591c/
+?? apps/api/.managed-skills-pytest-20261022-j601c/
+?? apps/api/app/application/office_meeting_verification.py
+?? apps/api/app/application/office_workbook_copy_verification.py
+?? apps/api/app/application/office_workbook_verification.py
+?? apps/api/app/application/operation_span_projection.py
+?? apps/api/app/domain/ingestion/parsers/csv_parser.py
+?? apps/api/app/domain/observability/operation_result_projection.py
+?? apps/api/app/domain/skill_runtime/meeting.py
+?? apps/api/app/domain/skill_runtime/workbook.py
+?? apps/api/app/domain/skill_runtime/workbook_copy.py
+?? apps/api/app/infrastructure/office_meeting_execution.py
+?? apps/api/app/infrastructure/office_table_files.py
+?? apps/api/app/infrastructure/office_table_operations.py
+?? apps/api/app/infrastructure/office_workbook_copy_check.py
+?? apps/api/app/infrastructure/office_workbook_copy_core.py
+?? apps/api/app/infrastructure/office_workbook_copy_execution.py
+?? apps/api/app/infrastructure/office_workbook_execution.py
+?? apps/api/app/tests/fixtures/routing_intent_audit_20261024/
+?? apps/api/app/tests/test_csv_chat_attachments.py
+?? apps/api/app/tests/test_office_copy_delivery_boundary.py
+?? apps/api/app/tests/test_office_employee_upload_boundary.py
+?? apps/api/app/tests/test_office_meeting_budget.py
+?? apps/api/app/tests/test_office_meeting_execution.py
+?? apps/api/app/tests/test_office_meeting_semantic_boundaries.py
+?? apps/api/app/tests/test_office_meeting_verification.py
+?? apps/api/app/tests/test_office_print_layout.py
+?? apps/api/app/tests/test_office_probe_transport.py
+?? apps/api/app/tests/test_office_table_files.py
+?? apps/api/app/tests/test_office_table_operations.py
+?? apps/api/app/tests/test_office_workbook_copy_check.py
+?? apps/api/app/tests/test_office_workbook_copy_contract.py
+?? apps/api/app/tests/test_office_workbook_copy_ingress.py
+?? apps/api/app/tests/test_office_workbook_copy_runtime.py
+?? apps/api/app/tests/test_office_workbook_execution.py
+?? apps/api/app/tests/test_office_workbook_verification.py
+?? apps/api/app/tests/test_operation_recording_alignment.py
+?? apps/api/app/tests/test_recording_closeout.py
+?? apps/api/app/tests/test_required_conversation_recording.py
+?? apps/api/app/tests/test_routing_intent_handoff_regression.py
+?? apps/api/app/tests/test_routing_intent_time_regression.py
+?? apps/api/app/tests/test_skills_table_acceptance_fixtures.py
+?? apps/api/app/tests/test_skills_v1_meeting_cases.py
+?? apps/api/enterprise-rag-test-runtime-bmmd9757/
+?? apps/api/enterprise-rag-test-runtime-k6esl2h9/
+?? apps/api/pytest-of-19161/
+?? apps/web/e2e/dialogue-workspace.mjs
+?? apps/web/e2e/operations-workspaces.mjs
+?? apps/web/src/components/dialogue/SkillRunPanel.test.ts
+?? apps/web/src/components/dialogue/WorkbookPlanEditor.test.ts
+?? apps/web/src/components/dialogue/WorkbookPlanEditor.vue
+?? apps/web/src/modules/console/components/operations/OperationSteps.vue
+?? apps/web/src/modules/console/components/operations/requestDiagnostics.test.ts
+?? apps/web/src/modules/console/components/operations/requestDiagnostics.ts
+?? docs/decisions/2026-10-23-office-copy-and-semantic-verification-increments.md
+?? docs/decisions/2026-10-23-office-verified-report-source-boundary-v1.md
+?? docs/decisions/2026-10-23-office-workbook-transfer-contract-v1.md
+?? docs/decisions/2026-10-23-required-conversation-recording-v1.md
+?? docs/learning/daily/2026-10-24.md
+?? docs/plans/2026-10-22-enterprise-skills-v1/entry_audit_2026-10-23.md
+?? docs/plans/2026-10-22-enterprise-skills-v1/runtime_baseline_2026-10-23.md
+?? docs/plans/2026-10-22-enterprise-skills-v1/security_audit_2026-10-23.md
+?? docs/plans/2026-10-23-operation-observability-alignment.md
+?? docs/reports/2026-10-23-dialogue-entry-ui.md
+?? docs/reports/2026-10-23-operation-snapshot-recording-audit.md
+?? docs/reports/2026-10-23-operation-snapshot-recording-fix.md
+?? docs/reports/2026-10-23-operation-snapshot-ui.md
+?? docs/reports/2026-10-23-operations-column-alignment.md
+?? docs/reports/2026-10-23-operations-workspaces-ui.md
+?? docs/reports/2026-10-24-required-conversation-recording.md
+?? docs/reports/skills-v1-synthetic/2026-10-23-employee-flow-boundary.md
+?? docs/reports/skills-v1-synthetic/copy-r2-five-layer-format/
+?? docs/reports/skills-v1-synthetic/copy-r2-five-layer/
+?? docs/reports/skills-v1-synthetic/copy-r2-isolated/
+?? docs/reports/skills-v1-synthetic/employee-browser-20261024/
+?? docs/reports/skills-v1-synthetic/fixed-office-20261023/
+?? docs/reports/skills-v1-synthetic/phase1-20261023-docx-no-todo/
+?? docs/reports/skills-v1-synthetic/phase1-20261023-docx/
+?? docs/reports/skills-v1-synthetic/phase1-20261023-source-report-content-check/
+?? docs/reports/skills-v1-synthetic/phase1-20261023-source-report-heading/
+?? docs/reports/skills-v1-synthetic/phase1-20261023-source-report/
+?? docs/reports/skills-v1-synthetic/phase1-20261023-table-agent-v2/
+?? docs/reports/skills-v1-synthetic/phase1-20261023-table-agent/
+?? docs/reports/skills-v1-synthetic/phase1-20261023-table-cancel/
+?? docs/reports/skills-v1-synthetic/phase2-table-concat-downloads-v2/
+?? docs/reports/skills-v1-synthetic/phase2-table-concat-downloads/
+?? docs/reports/skills-v1-synthetic/phase2-table-concat/
+?? docs/reports/skills-v1-synthetic/phase2-table-counts.json
+?? docs/reports/skills-v1-synthetic/phase2-table-downloads/
+?? docs/reports/skills-v1-synthetic/phase2-table-multi-enrich-v2/
+?? docs/reports/skills-v1-synthetic/phase2-table-multi-enrich/
+?? docs/reports/skills-v1-synthetic/phase2-table-reconcile/
+?? docs/reports/skills-v1-synthetic/phase2-table-version-drift-v2/
+?? docs/reports/skills-v1-synthetic/phase2-table-version-drift-v3/
+?? docs/reports/skills-v1-synthetic/phase2-table-version-drift-v4/
+?? docs/reports/skills-v1-synthetic/phase2-table-version-drift/
+?? docs/reports/skills-v1-synthetic/phase3-copy-agent-20261024/
+?? docs/reports/skills-v1-synthetic/phase3-copy-trial-downloads-20261024/
+?? docs/reports/skills-v1-synthetic/phase3-meeting-structured-20261024-v2/
+?? docs/reports/skills-v1-synthetic/phase3-meeting-structured-20261024-v3/
+?? docs/reports/skills-v1-synthetic/phase3-meeting-structured-20261024/
+?? docs/reports/skills-v1-synthetic/r2-closeout-20261024/
+?? docs/reports/skills-v1-synthetic/r2-code-state-20261024.json
+?? docs/reports/skills-v1-synthetic/r2-targeted-20261024/
+?? docs/reports/skills-v1-synthetic/table-candidate-20261023-final/
+?? docs/reports/skills-v1-synthetic/table-candidate-20261023-v2/
+?? docs/reports/skills-v1-synthetic/table-candidate-20261023-v3/
+?? docs/reports/skills-v1-synthetic/table-candidate-20261023-v4/
+?? docs/reports/skills-v1-synthetic/table-candidate-20261023-v5/
+?? docs/reports/skills-v1-synthetic/table-candidate-20261023/
+?? scripts/skills_v1_employee_frontend.mjs
+?? scripts/skills_v1_employee_server.py
+?? scripts/skills_v1_existing_workbook_audit.py
+?? scripts/skills_v1_meeting_cases.py
+?? scripts/skills_v1_table_candidate_probe.py
+?? scripts/skills_v1_table_fixtures.py
+?? scripts/verify_office_composer_v1.mjs
+?? scripts/verify_office_employee_flow.mjs

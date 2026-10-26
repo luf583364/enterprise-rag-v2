@@ -72,15 +72,10 @@ describe("BadCasesPage", () => {
     expect(source).toContain("white-space: nowrap");
   });
 
-  it("keeps desktop workbench panels visually aligned while scrolling inside panels", () => {
-    expect(source).toContain("--bad-case-workbench-height: max(560px, calc(100vh - 250px))");
-    expect(source).toContain("align-items: stretch");
-    expect(source).toContain(".workbench > .panel");
-    expect(source).toContain("min-height: var(--bad-case-workbench-height)");
-    expect(source).toContain("max-height: var(--bad-case-workbench-height)");
+  it("keeps review controls in the main workspace and evidence available on demand", () => {
+    expect(source).toContain('class="case-detail"');
+    expect(source).toContain('<details class="panel diagnosis-panel">');
     expect(source).toContain('class="queue-tab-panel"');
-    expect(source).toContain(".queue-tab-panel");
-    expect(source).toContain("flex: 1");
-    expect(source).toContain("min-height: 0");
+    expect(source).not.toContain("--bad-case-workbench-height");
   });
 });

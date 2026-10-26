@@ -1,0 +1,26 @@
+{
+  "synthetic_only": true,
+  "live_store_readonly": true,
+  "model_release_id": "b208a92474084ae497554a70959c4958",
+  "activation_revision": 6,
+  "model_id": "glm-5.1",
+  "tool_calls": true,
+  "office_image": "sha256:3868f96edb2645ebc98d62c54e069654f3006114d1fa58f090bf6efa74d57241",
+  "flags": {
+    "managed_skills_v1": true,
+    "office_skill_execution_v1": true,
+    "network_modes_v1": true,
+    "model_access_v1": true,
+    "server_session_memory": true,
+    "shared_context_tool": true,
+    "conversation_memory_actions": true,
+    "conversation_model_selection": true
+  },
+  "api_port": 5203,
+  "workspace": "E:\\TraeWorkStation\\enterprise-rag-v2\\artifacts\\reconcile-new-employee-20261024",
+  "full_container": true,
+  "production_chat_route": true,
+  "identity_overrides": false,
+  "model_calls": 0,
+  "status": "prepared"
+}

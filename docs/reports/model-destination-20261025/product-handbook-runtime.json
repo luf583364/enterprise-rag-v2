@@ -1,0 +1,42 @@
+{
+  "checked_at": "2026-10-25T15:11:09.400618+00:00",
+  "previous_verified_api_pid": 53272,
+  "previous_verified_pid_exists": false,
+  "listeners": [
+    {
+      "port": 5100,
+      "pid": 43496,
+      "created": 1792938566.1932323,
+      "executable": "E:\\TraeWorkStation\\enterprise-rag-v2\\artifacts\\r2-release\\runtime-v1\\python\\python.exe",
+      "cwd": "E:\\TraeWorkStation\\enterprise-rag-v2\\apps\\api",
+      "effective_process_flag_overrides": {
+        "FF_V2_MODEL_ACCESS_V1": "true",
+        "FF_V2_NETWORK_MODES_V1": "true",
+        "FF_V2_CONVERSATION_MODEL_SELECTION": "true",
+        "FF_V2_MANAGED_INSTRUCTION_SKILLS_V1": "false",
+        "FF_V2_ATTACHMENT_MODEL_PREAUTH_V1": "true"
+      }
+    },
+    {
+      "port": 5173,
+      "pid": 10820,
+      "created": 1792845706.979258,
+      "executable": "E:\\node\\node.exe",
+      "cwd": "E:\\TraeWorkStation\\enterprise-rag-v2\\apps\\web"
+    }
+  ],
+  "model_publication": [
+    [
+      7,
+      "888decec367c46ef820a71912c8ce94d"
+    ]
+  ],
+  "schema_revision": [
+    [
+      "20261022_0059"
+    ]
+  ],
+  "source_loading_of_other_process_not_attested": true,
+  "model_calls": 0,
+  "shared_writes": 0
+}

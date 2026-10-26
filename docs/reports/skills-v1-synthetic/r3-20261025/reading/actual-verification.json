@@ -1,0 +1,66 @@
+{
+  "schema_version": "analysis-verification-result.v2",
+  "verification_result_id": "analysis-verification-c69c6784a416bda3cab68101",
+  "analysis_input_ref": {
+    "artifact_id": "analysis-input-5bf506b9f74ed8c33c44c9ec",
+    "revision": 1,
+    "artifact_hash": "b92bab581951883f87b23d58aa7ab34224e71f9e4334333ce72b1495ce37bb98"
+  },
+  "analysis_input_hash": "b92bab581951883f87b23d58aa7ab34224e71f9e4334333ce72b1495ce37bb98",
+  "candidate_set_ref": {
+    "artifact_id": "attachment-targeted-candidates-f2da037591639710a688e73e",
+    "revision": 1,
+    "artifact_hash": "3f5d6faf0b684bfeeeeddc4be1b08ed0aa824cb11ccb1a997f7e2655bad74da8"
+  },
+  "candidate_set_hash": "3f5d6faf0b684bfeeeeddc4be1b08ed0aa824cb11ccb1a997f7e2655bad74da8",
+  "outcome": "verified_with_limitations",
+  "verified_claims": [
+    {
+      "schema_version": "verified-claim.v2",
+      "claim_id": "attachment-targeted-claim-fedc6e20f2b83a3aaea7bc41",
+      "statement_kind": "fact",
+      "text": "这份资料的负责人是张三",
+      "scope": {
+        "schema_version": "claim-scope.v2",
+        "subject_refs": [
+          "att_e11b4f7cbf6e4e7ca1e22a6256bbf7ed"
+        ],
+        "entity_refs": [],
+        "period_start": null,
+        "period_end": null,
+        "data_as_of": null
+      },
+      "evidence_refs": [
+        {
+          "schema_version": "analysis-evidence-reference.v2",
+          "evidence_id": "evidence-01df82eb63abaa972d1e1faf",
+          "evidence_hash": "7b6f6bbb252a5b979f2f91df1f8205b95848a81e6e6d9ba7afec57c24ff83f5e",
+          "requirement_id": "evidence-requirement:4068a18bc4593de3ce257186"
+        }
+      ],
+      "calculation_ref": null,
+      "comparison_matrix_ref": null,
+      "premise_claim_ids": [],
+      "verification_reason_code": "ATTACHMENT_SEMANTIC_ENTAILMENT_VERIFIED"
+    }
+  ],
+  "rejected_claims": [],
+  "comparison_matrices": [],
+  "calculations": [],
+  "evidence_refs": [
+    {
+      "schema_version": "analysis-evidence-reference.v2",
+      "evidence_id": "evidence-01df82eb63abaa972d1e1faf",
+      "evidence_hash": "7b6f6bbb252a5b979f2f91df1f8205b95848a81e6e6d9ba7afec57c24ff83f5e",
+      "requirement_id": "evidence-requirement:4068a18bc4593de3ce257186"
+    }
+  ],
+  "limitations": [
+    "ATTACHMENT_TARGETED_RETRIEVAL_PARTIAL_COVERAGE",
+    "ANALYSIS_DATA_AS_OF_UNKNOWN"
+  ],
+  "reason_codes": [
+    "ANALYSIS_VERIFIED_WITH_LIMITATIONS"
+  ],
+  "data_as_of": null
+}

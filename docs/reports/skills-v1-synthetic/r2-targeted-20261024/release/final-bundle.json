@@ -1,0 +1,44 @@
+{
+  "schema_version": "office-maintenance-bundle.v1",
+  "label": "office-r2-final-review-20261025",
+  "created_at": "2026-10-24T16:10:44.827669+00:00",
+  "base_commit": "c9bc4377146f417715803001cfd493688850e9cf",
+  "source_drift_during_copy": [],
+  "runtime_directory": "E:\\TraeWorkStation\\enterprise-rag-v2\\artifacts\\r2-release\\runtime-v1",
+  "runtime_sha256": "4325f6202023ab0afc7475ad90d91571abc17693ea6cc1fc2e83051c183d0a8a",
+  "secret_environment_reference": "E:\\TraeWorkStation\\enterprise-rag-v2\\.env",
+  "secret_application_config_reference": "E:\\TraeWorkStation\\enterprise-rag-v2\\apps\\api\\config\\application.local.yaml",
+  "shared_database_included": false,
+  "source_is_complete_worktree_projection": true,
+  "scope": "API and worker source/resources; web and desktop source/locks included; no shared cutover",
+  "office_image_references": [
+    "sha256:c36dac09488f1a6855afb5ddf17b5b011e34127a6cf2c09853d012fae7ac3675",
+    "sha256:3868f96edb2645ebc98d62c54e069654f3006114d1fa58f090bf6efa74d57241",
+    "sha256:4a174128ca57b186f0e5d08a22c4d4776fdcfaeb0370e1a162262fdc985fde38"
+  ],
+  "dsh_sdk_runtime": "0.2.1rc2",
+  "resources_directory": "E:\\TraeWorkStation\\enterprise-rag-v2\\artifacts\\r2-release\\resources-v1",
+  "resources_sha256": "aefe001c9321fa67fc1d35733c28a84756984eb94fe2cb65a9f4f2cb9664f807",
+  "source_sha256": "a479edac8936b1af863fb64c99276c5f770440bff0a8899d99ccefbb59ee9f0e",
+  "working_tree_patch_sha256": "5ae51a0976c566a9f85e232bb439067222ead270a543640491d7ecc54d9cb376",
+  "application_configuration_sha256": "51b9b0a9dc13c49c02db19f2c5c998111e1b887a2e8163278d52e835510207f5",
+  "profiles": {
+    "target": {
+      "overrides": {},
+      "office_agent_image": "sha256:4a174128ca57b186f0e5d08a22c4d4776fdcfaeb0370e1a162262fdc985fde38",
+      "profile_sha256": "2c064b651d50c366c869ccc75ec905eadfda3b64ad4ae2b44264194ea75c040b"
+    },
+    "rollback": {
+      "overrides": {
+        "FF_V2_OFFICE_WORKBOOK_COPY_V1": "false",
+        "FF_V2_OFFICE_STRUCTURED_MEETING_V1": "false"
+      },
+      "office_agent_image": "sha256:3868f96edb2645ebc98d62c54e069654f3006114d1fa58f090bf6efa74d57241",
+      "profile_sha256": "3dd515aadf797d31ade79a4f7f1703696480a6111d2d0b3f1e0fa8904e1f3030"
+    }
+  },
+  "source_file_count": 2759,
+  "flag_count": 137,
+  "full_manifest_reference": "E:\\TraeWorkStation\\enterprise-rag-v2\\artifacts\\r2-release\\final-20261025\\manifest.json",
+  "source_projection_excludes_plans_and_reports": true
+}

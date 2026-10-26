@@ -1,0 +1,3822 @@
+[
+  {
+    "evidence": "meeting-size-diagnostic",
+    "recorded_turn": 1,
+    "run_id": "4009e662-0641-4627-875a-c7a285ea4303",
+    "request_id": "df842e4d-01c0-420b-801e-b98080b64c8e",
+    "task_status": "failed",
+    "task_attempt": 1,
+    "task_total_limit_seconds": 240,
+    "task_call_limit": 16,
+    "exact_remaining_task_budget_seconds": null,
+    "remaining_budget_note": "not directly recorded; capped timeout argument is retained",
+    "phase": "trial",
+    "status": "failed",
+    "invoked_provider": true,
+    "started_at": "2026-10-24T15:00:19.037782+00:00",
+    "purpose": "answer",
+    "model_id": "glm-5.1",
+    "model_release_id": "b208a92474084ae497554a70959c4958",
+    "timeout_requested_seconds": 90,
+    "binding_timeout_seconds": 60,
+    "effective_limit_before_prepare_seconds": 60,
+    "requested_max_tokens": 1024,
+    "effective_output_limit": 1024,
+    "request_json_bytes": 7794,
+    "message_count": 2,
+    "tool_count": 0,
+    "first_body_chunk_observed_at": "2026-10-24T15:00:48.099301+00:00",
+    "response_bytes_observed": 3121,
+    "application_http_retries": 0,
+    "http_attempts": 1,
+    "first_token_at": null,
+    "transport": [
+      {
+        "stage": "dns",
+        "started_at": "2026-10-24T15:00:19.305972+00:00",
+        "status": "returned",
+        "finished_at": "2026-10-24T15:00:19.318479+00:00",
+        "elapsed_seconds": 0.01274
+      },
+      {
+        "stage": "tcp_and_tls_connect",
+        "started_at": "2026-10-24T15:00:19.450450+00:00",
+        "status": "returned",
+        "finished_at": "2026-10-24T15:00:19.526137+00:00",
+        "elapsed_seconds": 0.076334
+      },
+      {
+        "stage": "tcp_connect",
+        "started_at": "2026-10-24T15:00:19.450450+00:00",
+        "status": "returned",
+        "finished_at": "2026-10-24T15:00:19.462868+00:00",
+        "elapsed_seconds": 0.012347
+      },
+      {
+        "stage": "response_headers",
+        "started_at": "2026-10-24T15:00:19.527141+00:00",
+        "status": "returned",
+        "finished_at": "2026-10-24T15:00:48.099301+00:00",
+        "elapsed_seconds": 28.572525
+      }
+    ],
+    "forward_started_at": "2026-10-24T15:00:19.527141+00:00",
+    "error_code": "MODEL_OUTPUT_TRUNCATED",
+    "usage": {
+      "prompt_tokens_estimate": 1948
+    },
+    "elapsed_seconds": 29.062,
+    "finished_at": "2026-10-24T15:00:48.101301+00:00"
+  },
+  {
+    "evidence": "meeting-compact-generation",
+    "recorded_turn": 1,
+    "run_id": "f1594351-b341-4f5e-8c68-627248d49f38",
+    "request_id": "602332cf-ced2-4cac-9162-1f8b7bd21f35",
+    "task_status": "failed",
+    "task_attempt": 1,
+    "task_total_limit_seconds": 240,
+    "task_call_limit": 16,
+    "exact_remaining_task_budget_seconds": null,
+    "remaining_budget_note": "not directly recorded; capped timeout argument is retained",
+    "phase": "trial",
+    "status": "succeeded",
+    "invoked_provider": true,
+    "started_at": "2026-10-24T15:12:04.900969+00:00",
+    "purpose": "answer",
+    "model_id": "glm-5.1",
+    "model_release_id": "b208a92474084ae497554a70959c4958",
+    "timeout_requested_seconds": 90,
+    "binding_timeout_seconds": 60,
+    "effective_limit_before_prepare_seconds": 60,
+    "requested_max_tokens": null,
+    "effective_output_limit": 32768,
+    "request_json_bytes": 7419,
+    "message_count": 2,
+    "tool_count": 0,
+    "first_body_chunk_observed_at": "2026-10-24T15:12:39.864206+00:00",
+    "response_bytes_observed": 5241,
+    "application_http_retries": 0,
+    "http_attempts": 1,
+    "first_token_at": null,
+    "transport": [
+      {
+        "stage": "dns",
+        "started_at": "2026-10-24T15:12:05.172534+00:00",
+        "status": "returned",
+        "finished_at": "2026-10-24T15:12:05.187853+00:00",
+        "elapsed_seconds": 0.015701
+      },
+      {
+        "stage": "tcp_and_tls_connect",
+        "started_at": "2026-10-24T15:12:05.325616+00:00",
+        "status": "returned",
+        "finished_at": "2026-10-24T15:12:05.406028+00:00",
+        "elapsed_seconds": 0.0804
+      },
+      {
+        "stage": "tcp_connect",
+        "started_at": "2026-10-24T15:12:05.325616+00:00",
+        "status": "returned",
+        "finished_at": "2026-10-24T15:12:05.338692+00:00",
+        "elapsed_seconds": 0.013148
+      },
+      {
+        "stage": "response_headers",
+        "started_at": "2026-10-24T15:12:05.406028+00:00",
+        "status": "returned",
+        "finished_at": "2026-10-24T15:12:39.863206+00:00",
+        "elapsed_seconds": 34.45707
+      }
+    ],
+    "forward_started_at": "2026-10-24T15:12:05.406028+00:00",
+    "usage": {
+      "prompt_tokens_estimate": 1855,
+      "prompt_tokens": 2025,
+      "completion_tokens": 1310
+    },
+    "synthetic_response_path": "docs\\reports\\skills-v1-synthetic\\r2-targeted-20261024\\meeting-compact-generation\\synthetic-structured-turn-1.txt",
+    "json_error": {
+      "position": 0,
+      "line": 1,
+      "column": 1
+    },
+    "finish_reason": "stop",
+    "tool_names": [],
+    "elapsed_seconds": 34.953,
+    "finished_at": "2026-10-24T15:12:39.867205+00:00"
+  },
+  {
+    "evidence": "meeting-literal-generation",
+    "recorded_turn": 1,
+    "run_id": "2524a718-d231-4996-976d-804ab76b9664",
+    "request_id": "25ba5b35-1751-499d-af3a-01c254862f58",
+    "task_status": "succeeded",
+    "task_attempt": 1,
+    "task_total_limit_seconds": 240,
+    "task_call_limit": 16,
+    "exact_remaining_task_budget_seconds": null,
+    "remaining_budget_note": "not directly recorded; capped timeout argument is retained",
+    "phase": "trial",
+    "status": "succeeded",
+    "invoked_provider": true,
+    "started_at": "2026-10-24T15:29:06.799990+00:00",
+    "purpose": "answer",
+    "model_id": "glm-5.1",
+    "model_release_id": "b208a92474084ae497554a70959c4958",
+    "timeout_requested_seconds": 90,
+    "binding_timeout_seconds": 60,
+    "effective_limit_before_prepare_seconds": 60,
+    "requested_max_tokens": null,
+    "effective_output_limit": 32768,
+    "request_json_bytes": 7655,
+    "message_count": 2,
+    "tool_count": 0,
+    "first_body_chunk_observed_at": "2026-10-24T15:29:42.457313+00:00",
+    "response_bytes_observed": 6261,
+    "application_http_retries": 0,
+    "http_attempts": 1,
+    "first_token_at": null,
+    "transport": [
+      {
+        "stage": "dns",
+        "started_at": "2026-10-24T15:29:07.074073+00:00",
+        "status": "returned",
+        "finished_at": "2026-10-24T15:29:07.077662+00:00",
+        "elapsed_seconds": 0.004279
+      },
+      {
+        "stage": "tcp_and_tls_connect",
+        "started_at": "2026-10-24T15:29:07.212688+00:00",
+        "status": "returned",
+        "finished_at": "2026-10-24T15:29:07.291441+00:00",
+        "elapsed_seconds": 0.078018
+      },
+      {
+        "stage": "tcp_connect",
+        "started_at": "2026-10-24T15:29:07.212688+00:00",
+        "status": "returned",
+        "finished_at": "2026-10-24T15:29:07.226438+00:00",
+        "elapsed_seconds": 0.012946
+      },
+      {
+        "stage": "response_headers",
+        "started_at": "2026-10-24T15:29:07.291441+00:00",
+        "status": "returned",
+        "finished_at": "2026-10-24T15:29:42.457313+00:00",
+        "elapsed_seconds": 35.165887
+      }
+    ],
+    "forward_started_at": "2026-10-24T15:29:07.291441+00:00",
+    "usage": {
+      "prompt_tokens_estimate": 1914,
+      "prompt_tokens": 2093,
+      "completion_tokens": 1307
+    },
+    "synthetic_response_path": "docs\\reports\\skills-v1-synthetic\\r2-targeted-20261024\\meeting-literal-generation\\synthetic-structured-turn-1.txt",
+    "json_error": {
+      "position": 0,
+      "line": 1,
+      "column": 1
+    },
+    "finish_reason": "stop",
+    "tool_names": [],
+    "elapsed_seconds": 35.656,
+    "finished_at": "2026-10-24T15:29:42.459820+00:00"
+  },
+  {
+    "evidence": "meeting-literal-generation",
+    "recorded_turn": 2,
+    "run_id": "2524a718-d231-4996-976d-804ab76b9664",
+    "request_id": "25ba5b35-1751-499d-af3a-01c254862f58",
+    "task_status": "succeeded",
+    "task_attempt": 1,
+    "task_total_limit_seconds": 240,
+    "task_call_limit": 16,
+    "exact_remaining_task_budget_seconds": null,
+    "remaining_budget_note": "not directly recorded; capped timeout argument is retained",
+    "phase": "trial",
+    "status": "succeeded",
+    "invoked_provider": true,
+    "started_at": "2026-10-24T15:29:42.953378+00:00",
+    "purpose": "answer",
+    "model_id": "glm-5.1",
+    "model_release_id": "b208a92474084ae497554a70959c4958",
+    "timeout_requested_seconds": 90,
+    "binding_timeout_seconds": 60,
+    "effective_limit_before_prepare_seconds": 60,
+    "requested_max_tokens": null,
+    "effective_output_limit": 32768,
+    "request_json_bytes": 17993,
+    "message_count": 2,
+    "tool_count": 0,
+    "first_body_chunk_observed_at": "2026-10-24T15:30:01.509308+00:00",
+    "response_bytes_observed": 2356,
+    "application_http_retries": 0,
+    "http_attempts": 1,
+    "first_token_at": null,
+    "transport": [
+      {
+        "stage": "dns",
+        "started_at": "2026-10-24T15:29:43.222991+00:00",
+        "status": "returned",
+        "finished_at": "2026-10-24T15:29:43.227992+00:00",
+        "elapsed_seconds": 0.004976
+      },
+      {
+        "stage": "tcp_and_tls_connect",
+        "started_at": "2026-10-24T15:29:43.362805+00:00",
+        "status": "returned",
+        "finished_at": "2026-10-24T15:29:43.439449+00:00",
+        "elapsed_seconds": 0.077225
+      },
+      {
+        "stage": "tcp_connect",
+        "started_at": "2026-10-24T15:29:43.362805+00:00",
+        "status": "returned",
+        "finished_at": "2026-10-24T15:29:43.376571+00:00",
+        "elapsed_seconds": 0.013658
+      },
+      {
+        "stage": "response_headers",
+        "started_at": "2026-10-24T15:29:43.440449+00:00",
+        "status": "returned",
+        "finished_at": "2026-10-24T15:30:01.509308+00:00",
+        "elapsed_seconds": 18.069346
+      }
+    ],
+    "forward_started_at": "2026-10-24T15:29:43.440449+00:00",
+    "usage": {
+      "prompt_tokens_estimate": 4499,
+      "prompt_tokens": 7026,
+      "completion_tokens": 652
+    },
+    "synthetic_response_path": "docs\\reports\\skills-v1-synthetic\\r2-targeted-20261024\\meeting-literal-generation\\synthetic-structured-turn-2.txt",
+    "json_error": {
+      "position": 0,
+      "line": 1,
+      "column": 1
+    },
+    "finish_reason": "stop",
+    "tool_names": [],
+    "elapsed_seconds": 18.563,
+    "finished_at": "2026-10-24T15:30:01.511308+00:00"
+  },
+  {
+    "evidence": "meeting-literal-generation",
+    "recorded_turn": 3,
+    "run_id": "2524a718-d231-4996-976d-804ab76b9664",
+    "request_id": "25ba5b35-1751-499d-af3a-01c254862f58",
+    "task_status": "succeeded",
+    "task_attempt": 1,
+    "task_total_limit_seconds": 240,
+    "task_call_limit": 16,
+    "exact_remaining_task_budget_seconds": null,
+    "remaining_budget_note": "not directly recorded; capped timeout argument is retained",
+    "phase": "trial",
+    "status": "succeeded",
+    "invoked_provider": true,
+    "started_at": "2026-10-24T15:30:03.054280+00:00",
+    "purpose": "answer",
+    "model_id": "glm-5.1",
+    "model_release_id": "b208a92474084ae497554a70959c4958",
+    "timeout_requested_seconds": 90,
+    "binding_timeout_seconds": 60,
+    "effective_limit_before_prepare_seconds": 60,
+    "requested_max_tokens": 32768,
+    "effective_output_limit": 32768,
+    "request_json_bytes": 14167,
+    "message_count": 4,
+    "tool_count": 13,
+    "first_body_chunk_observed_at": "2026-10-24T15:30:09.857327+00:00",
+    "response_bytes_observed": 834,
+    "application_http_retries": 0,
+    "http_attempts": 1,
+    "first_token_at": null,
+    "transport": [
+      {
+        "stage": "dns",
+        "started_at": "2026-10-24T15:30:03.324715+00:00",
+        "status": "returned",
+        "finished_at": "2026-10-24T15:30:03.325715+00:00",
+        "elapsed_seconds": 0.00049
+      },
+      {
+        "stage": "tcp_and_tls_connect",
+        "started_at": "2026-10-24T15:30:03.455679+00:00",
+        "status": "returned",
+        "finished_at": "2026-10-24T15:30:03.527646+00:00",
+        "elapsed_seconds": 0.072519
+      },
+      {
+        "stage": "tcp_connect",
+        "started_at": "2026-10-24T15:30:03.455679+00:00",
+        "status": "returned",
+        "finished_at": "2026-10-24T15:30:03.466869+00:00",
+        "elapsed_seconds": 0.011869
+      },
+      {
+        "stage": "response_headers",
+        "started_at": "2026-10-24T15:30:03.528646+00:00",
+        "status": "returned",
+        "finished_at": "2026-10-24T15:30:09.857327+00:00",
+        "elapsed_seconds": 6.328944
+      }
+    ],
+    "forward_started_at": "2026-10-24T15:30:03.528646+00:00",
+    "usage": {
+      "prompt_tokens_estimate": 3448,
+      "prompt_tokens": 3103,
+      "completion_tokens": 28
+    },
+    "finish_reason": "tool_calls",
+    "tool_names": [
+      "skill",
+      "skill",
+      "load_workspace_dependencies"
+    ],
+    "public_skills": [
+      "office-docx"
+    ],
+    "elapsed_seconds": 6.813,
+    "finished_at": "2026-10-24T15:30:09.858327+00:00"
+  },
+  {
+    "evidence": "meeting-literal-generation",
+    "recorded_turn": 4,
+    "run_id": "2524a718-d231-4996-976d-804ab76b9664",
+    "request_id": "25ba5b35-1751-499d-af3a-01c254862f58",
+    "task_status": "succeeded",
+    "task_attempt": 1,
+    "task_total_limit_seconds": 240,
+    "task_call_limit": 16,
+    "exact_remaining_task_budget_seconds": null,
+    "remaining_budget_note": "not directly recorded; capped timeout argument is retained",
+    "phase": "trial",
+    "status": "succeeded",
+    "invoked_provider": true,
+    "started_at": "2026-10-24T15:30:10.506003+00:00",
+    "purpose": "answer",
+    "model_id": "glm-5.1",
+    "model_release_id": "b208a92474084ae497554a70959c4958",
+    "timeout_requested_seconds": 90,
+    "binding_timeout_seconds": 60,
+    "effective_limit_before_prepare_seconds": 60,
+    "requested_max_tokens": 32768,
+    "effective_output_limit": 32768,
+    "request_json_bytes": 20616,
+    "message_count": 8,
+    "tool_count": 13,
+    "first_body_chunk_observed_at": "2026-10-24T15:30:16.650090+00:00",
+    "response_bytes_observed": 589,
+    "application_http_retries": 0,
+    "http_attempts": 1,
+    "first_token_at": null,
+    "transport": [
+      {
+        "stage": "dns",
+        "started_at": "2026-10-24T15:30:10.774590+00:00",
+        "status": "returned",
+        "finished_at": "2026-10-24T15:30:10.775590+00:00",
+        "elapsed_seconds": 0.000475
+      },
+      {
+        "stage": "tcp_and_tls_connect",
+        "started_at": "2026-10-24T15:30:10.907110+00:00",
+        "status": "returned",
+        "finished_at": "2026-10-24T15:30:10.981515+00:00",
+        "elapsed_seconds": 0.07425
+      },
+      {
+        "stage": "tcp_connect",
+        "started_at": "2026-10-24T15:30:10.907110+00:00",
+        "status": "returned",
+        "finished_at": "2026-10-24T15:30:10.919087+00:00",
+        "elapsed_seconds": 0.012092
+      },
+      {
+        "stage": "response_headers",
+        "started_at": "2026-10-24T15:30:10.981515+00:00",
+        "status": "returned",
+        "finished_at": "2026-10-24T15:30:16.650090+00:00",
+        "elapsed_seconds": 5.668211
+      }
+    ],
+    "forward_started_at": "2026-10-24T15:30:10.981515+00:00",
+    "usage": {
+      "prompt_tokens_estimate": 5048,
+      "prompt_tokens": 4490,
+      "completion_tokens": 17
+    },
+    "finish_reason": "tool_calls",
+    "tool_names": [
+      "glob"
+    ],
+    "elapsed_seconds": 6.157,
+    "finished_at": "2026-10-24T15:30:16.651091+00:00"
+  },
+  {
+    "evidence": "meeting-literal-generation",
+    "recorded_turn": 5,
+    "run_id": "2524a718-d231-4996-976d-804ab76b9664",
+    "request_id": "25ba5b35-1751-499d-af3a-01c254862f58",
+    "task_status": "succeeded",
+    "task_attempt": 1,
+    "task_total_limit_seconds": 240,
+    "task_call_limit": 16,
+    "exact_remaining_task_budget_seconds": null,
+    "remaining_budget_note": "not directly recorded; capped timeout argument is retained",
+    "phase": "trial",
+    "status": "succeeded",
+    "invoked_provider": true,
+    "started_at": "2026-10-24T15:30:17.300756+00:00",
+    "purpose": "answer",
+    "model_id": "glm-5.1",
+    "model_release_id": "b208a92474084ae497554a70959c4958",
+    "timeout_requested_seconds": 90,
+    "binding_timeout_seconds": 60,
+    "effective_limit_before_prepare_seconds": 60,
+    "requested_max_tokens": 32768,
+    "effective_output_limit": 32768,
+    "request_json_bytes": 20917,
+    "message_count": 10,
+    "tool_count": 13,
+    "first_body_chunk_observed_at": "2026-10-24T15:30:20.892506+00:00",
+    "response_bytes_observed": 615,
+    "application_http_retries": 0,
+    "http_attempts": 1,
+    "first_token_at": null,
+    "transport": [
+      {
+        "stage": "dns",
+        "started_at": "2026-10-24T15:30:17.577242+00:00",
+        "status": "returned",
+        "finished_at": "2026-10-24T15:30:17.586242+00:00",
+        "elapsed_seconds": 0.008166
+      },
+      {
+        "stage": "tcp_and_tls_connect",
+        "started_at": "2026-10-24T15:30:17.719469+00:00",
+        "status": "returned",
+        "finished_at": "2026-10-24T15:30:17.794777+00:00",
+        "elapsed_seconds": 0.074855
+      },
+      {
+        "stage": "tcp_connect",
+        "started_at": "2026-10-24T15:30:17.719469+00:00",
+        "status": "returned",
+        "finished_at": "2026-10-24T15:30:17.730469+00:00",
+        "elapsed_seconds": 0.011065
+      },
+      {
+        "stage": "response_headers",
+        "started_at": "2026-10-24T15:30:17.794777+00:00",
+        "status": "returned",
+        "finished_at": "2026-10-24T15:30:20.892506+00:00",
+        "elapsed_seconds": 3.097439
+      }
+    ],
+    "forward_started_at": "2026-10-24T15:30:17.794777+00:00",
+    "usage": {
+      "prompt_tokens_estimate": 5119,
+      "prompt_tokens": 4519,
+      "completion_tokens": 24
+    },
+    "finish_reason": "tool_calls",
+    "tool_names": [
+      "glob"
+    ],
+    "elapsed_seconds": 3.594,
+    "finished_at": "2026-10-24T15:30:20.893007+00:00"
+  },
+  {
+    "evidence": "meeting-literal-generation",
+    "recorded_turn": 6,
+    "run_id": "2524a718-d231-4996-976d-804ab76b9664",
+    "request_id": "25ba5b35-1751-499d-af3a-01c254862f58",
+    "task_status": "succeeded",
+    "task_attempt": 1,
+    "task_total_limit_seconds": 240,
+    "task_call_limit": 16,
+    "exact_remaining_task_budget_seconds": null,
+    "remaining_budget_note": "not directly recorded; capped timeout argument is retained",
+    "phase": "trial",
+    "status": "succeeded",
+    "invoked_provider": true,
+    "started_at": "2026-10-24T15:30:21.538862+00:00",
+    "purpose": "answer",
+    "model_id": "glm-5.1",
+    "model_release_id": "b208a92474084ae497554a70959c4958",
+    "timeout_requested_seconds": 90,
+    "binding_timeout_seconds": 60,
+    "effective_limit_before_prepare_seconds": 60,
+    "requested_max_tokens": 32768,
+    "effective_output_limit": 32768,
+    "request_json_bytes": 21242,
+    "message_count": 12,
+    "tool_count": 13,
+    "first_body_chunk_observed_at": "2026-10-24T15:30:27.328375+00:00",
+    "response_bytes_observed": 643,
+    "application_http_retries": 0,
+    "http_attempts": 1,
+    "first_token_at": null,
+    "transport": [
+      {
+        "stage": "dns",
+        "started_at": "2026-10-24T15:30:21.818812+00:00",
+        "status": "returned",
+        "finished_at": "2026-10-24T15:30:21.819327+00:00",
+        "elapsed_seconds": 0.00047
+      },
+      {
+        "stage": "tcp_and_tls_connect",
+        "started_at": "2026-10-24T15:30:21.950665+00:00",
+        "status": "returned",
+        "finished_at": "2026-10-24T15:30:22.056168+00:00",
+        "elapsed_seconds": 0.105676
+      },
+      {
+        "stage": "tcp_connect",
+        "started_at": "2026-10-24T15:30:21.950665+00:00",
+        "status": "returned",
+        "finished_at": "2026-10-24T15:30:21.990605+00:00",
+        "elapsed_seconds": 0.039529
+      },
+      {
+        "stage": "response_headers",
+        "started_at": "2026-10-24T15:30:22.057168+00:00",
+        "status": "returned",
+        "finished_at": "2026-10-24T15:30:27.328375+00:00",
+        "elapsed_seconds": 5.271491
+      }
+    ],
+    "forward_started_at": "2026-10-24T15:30:22.056168+00:00",
+    "usage": {
+      "prompt_tokens_estimate": 5195,
+      "prompt_tokens": 4555,
+      "completion_tokens": 31
+    },
+    "finish_reason": "tool_calls",
+    "tool_names": [
+      "bash"
+    ],
+    "elapsed_seconds": 5.796,
+    "finished_at": "2026-10-24T15:30:27.330374+00:00"
+  },
+  {
+    "evidence": "meeting-literal-generation",
+    "recorded_turn": 7,
+    "run_id": "2524a718-d231-4996-976d-804ab76b9664",
+    "request_id": "25ba5b35-1751-499d-af3a-01c254862f58",
+    "task_status": "succeeded",
+    "task_attempt": 1,
+    "task_total_limit_seconds": 240,
+    "task_call_limit": 16,
+    "exact_remaining_task_budget_seconds": null,
+    "remaining_budget_note": "not directly recorded; capped timeout argument is retained",
+    "phase": "trial",
+    "status": "succeeded",
+    "invoked_provider": true,
+    "started_at": "2026-10-24T15:30:27.977994+00:00",
+    "purpose": "answer",
+    "model_id": "glm-5.1",
+    "model_release_id": "b208a92474084ae497554a70959c4958",
+    "timeout_requested_seconds": 90,
+    "binding_timeout_seconds": 60,
+    "effective_limit_before_prepare_seconds": 60,
+    "requested_max_tokens": 32768,
+    "effective_output_limit": 32768,
+    "request_json_bytes": 21725,
+    "message_count": 14,
+    "tool_count": 13,
+    "first_body_chunk_observed_at": "2026-10-24T15:30:32.822421+00:00",
+    "response_bytes_observed": 604,
+    "application_http_retries": 0,
+    "http_attempts": 1,
+    "first_token_at": null,
+    "transport": [
+      {
+        "stage": "dns",
+        "started_at": "2026-10-24T15:30:28.253294+00:00",
+        "status": "returned",
+        "finished_at": "2026-10-24T15:30:28.253796+00:00",
+        "elapsed_seconds": 0.000506
+      },
+      {
+        "stage": "tcp_and_tls_connect",
+        "started_at": "2026-10-24T15:30:28.387509+00:00",
+        "status": "returned",
+        "finished_at": "2026-10-24T15:30:28.461609+00:00",
+        "elapsed_seconds": 0.073995
+      },
+      {
+        "stage": "tcp_connect",
+        "started_at": "2026-10-24T15:30:28.387509+00:00",
+        "status": "returned",
+        "finished_at": "2026-10-24T15:30:28.400186+00:00",
+        "elapsed_seconds": 0.012732
+      },
+      {
+        "stage": "response_headers",
+        "started_at": "2026-10-24T15:30:28.461609+00:00",
+        "status": "returned",
+        "finished_at": "2026-10-24T15:30:32.822421+00:00",
+        "elapsed_seconds": 4.360618
+      }
+    ],
+    "forward_started_at": "2026-10-24T15:30:28.461609+00:00",
+    "usage": {
+      "prompt_tokens_estimate": 5312,
+      "prompt_tokens": 4670,
+      "completion_tokens": 21
+    },
+    "finish_reason": "tool_calls",
+    "tool_names": [
+      "read"
+    ],
+    "elapsed_seconds": 4.843,
+    "finished_at": "2026-10-24T15:30:32.823423+00:00"
+  },
+  {
+    "evidence": "meeting-literal-generation",
+    "recorded_turn": 8,
+    "run_id": "2524a718-d231-4996-976d-804ab76b9664",
+    "request_id": "25ba5b35-1751-499d-af3a-01c254862f58",
+    "task_status": "succeeded",
+    "task_attempt": 1,
+    "task_total_limit_seconds": 240,
+    "task_call_limit": 16,
+    "exact_remaining_task_budget_seconds": null,
+    "remaining_budget_note": "not directly recorded; capped timeout argument is retained",
+    "phase": "trial",
+    "status": "succeeded",
+    "invoked_provider": true,
+    "started_at": "2026-10-24T15:30:33.529670+00:00",
+    "purpose": "answer",
+    "model_id": "glm-5.1",
+    "model_release_id": "b208a92474084ae497554a70959c4958",
+    "timeout_requested_seconds": 90,
+    "binding_timeout_seconds": 60,
+    "effective_limit_before_prepare_seconds": 60,
+    "requested_max_tokens": 32768,
+    "effective_output_limit": 32768,
+    "request_json_bytes": 22535,
+    "message_count": 16,
+    "tool_count": 13,
+    "first_body_chunk_observed_at": "2026-10-24T15:30:42.774553+00:00",
+    "response_bytes_observed": 1011,
+    "application_http_retries": 0,
+    "http_attempts": 1,
+    "first_token_at": null,
+    "transport": [
+      {
+        "stage": "dns",
+        "started_at": "2026-10-24T15:30:34.001755+00:00",
+        "status": "returned",
+        "finished_at": "2026-10-24T15:30:34.007758+00:00",
+        "elapsed_seconds": 0.005993
+      },
+      {
+        "stage": "tcp_and_tls_connect",
+        "started_at": "2026-10-24T15:30:34.138954+00:00",
+        "status": "returned",
+        "finished_at": "2026-10-24T15:30:34.214813+00:00",
+        "elapsed_seconds": 0.075734
+      },
+      {
+        "stage": "tcp_connect",
+        "started_at": "2026-10-24T15:30:34.138954+00:00",
+        "status": "returned",
+        "finished_at": "2026-10-24T15:30:34.152495+00:00",
+        "elapsed_seconds": 0.012845
+      },
+      {
+        "stage": "response_headers",
+        "started_at": "2026-10-24T15:30:34.214813+00:00",
+        "status": "returned",
+        "finished_at": "2026-10-24T15:30:42.774553+00:00",
+        "elapsed_seconds": 8.559439
+      }
+    ],
+    "forward_started_at": "2026-10-24T15:30:34.214813+00:00",
+    "usage": {
+      "prompt_tokens_estimate": 5510,
+      "prompt_tokens": 4832,
+      "completion_tokens": 141
+    },
+    "finish_reason": "tool_calls",
+    "tool_names": [
+      "bash"
+    ],
+    "elapsed_seconds": 9.25,
+    "finished_at": "2026-10-24T15:30:42.776553+00:00"
+  },
+  {
+    "evidence": "meeting-literal-generation",
+    "recorded_turn": 9,
+    "run_id": "2524a718-d231-4996-976d-804ab76b9664",
+    "request_id": "25ba5b35-1751-499d-af3a-01c254862f58",
+    "task_status": "succeeded",
+    "task_attempt": 1,
+    "task_total_limit_seconds": 240,
+    "task_call_limit": 16,
+    "exact_remaining_task_budget_seconds": null,
+    "remaining_budget_note": "not directly recorded; capped timeout argument is retained",
+    "phase": "trial",
+    "status": "succeeded",
+    "invoked_provider": true,
+    "started_at": "2026-10-24T15:30:43.423204+00:00",
+    "purpose": "answer",
+    "model_id": "glm-5.1",
+    "model_release_id": "b208a92474084ae497554a70959c4958",
+    "timeout_requested_seconds": 90,
+    "binding_timeout_seconds": 60,
+    "effective_limit_before_prepare_seconds": 60,
+    "requested_max_tokens": 32768,
+    "effective_output_limit": 32768,
+    "request_json_bytes": 23998,
+    "message_count": 18,
+    "tool_count": 13,
+    "first_body_chunk_observed_at": "2026-10-24T15:31:07.075017+00:00",
+    "response_bytes_observed": 4212,
+    "application_http_retries": 0,
+    "http_attempts": 1,
+    "first_token_at": null,
+    "transport": [
+      {
+        "stage": "dns",
+        "started_at": "2026-10-24T15:30:43.692481+00:00",
+        "status": "returned",
+        "finished_at": "2026-10-24T15:30:43.693483+00:00",
+        "elapsed_seconds": 0.000493
+      },
+      {
+        "stage": "tcp_and_tls_connect",
+        "started_at": "2026-10-24T15:30:43.824695+00:00",
+        "status": "returned",
+        "finished_at": "2026-10-24T15:30:43.899377+00:00",
+        "elapsed_seconds": 0.074362
+      },
+      {
+        "stage": "tcp_connect",
+        "started_at": "2026-10-24T15:30:43.824695+00:00",
+        "status": "returned",
+        "finished_at": "2026-10-24T15:30:43.836695+00:00",
+        "elapsed_seconds": 0.012062
+      },
+      {
+        "stage": "response_headers",
+        "started_at": "2026-10-24T15:30:43.899377+00:00",
+        "status": "returned",
+        "finished_at": "2026-10-24T15:31:07.074012+00:00",
+        "elapsed_seconds": 23.174278
+      }
+    ],
+    "forward_started_at": "2026-10-24T15:30:43.899377+00:00",
+    "usage": {
+      "prompt_tokens_estimate": 5871,
+      "prompt_tokens": 5169,
+      "completion_tokens": 798
+    },
+    "finish_reason": "tool_calls",
+    "tool_names": [
+      "write"
+    ],
+    "elapsed_seconds": 23.656,
+    "finished_at": "2026-10-24T15:31:07.078035+00:00"
+  },
+  {
+    "evidence": "meeting-literal-generation",
+    "recorded_turn": 10,
+    "run_id": "2524a718-d231-4996-976d-804ab76b9664",
+    "request_id": "25ba5b35-1751-499d-af3a-01c254862f58",
+    "task_status": "succeeded",
+    "task_attempt": 1,
+    "task_total_limit_seconds": 240,
+    "task_call_limit": 16,
+    "exact_remaining_task_budget_seconds": null,
+    "remaining_budget_note": "not directly recorded; capped timeout argument is retained",
+    "phase": "trial",
+    "status": "succeeded",
+    "invoked_provider": true,
+    "started_at": "2026-10-24T15:31:07.727847+00:00",
+    "purpose": "answer",
+    "model_id": "glm-5.1",
+    "model_release_id": "b208a92474084ae497554a70959c4958",
+    "timeout_requested_seconds": 90,
+    "binding_timeout_seconds": 60,
+    "effective_limit_before_prepare_seconds": 60,
+    "requested_max_tokens": 32768,
+    "effective_output_limit": 32768,
+    "request_json_bytes": 27996,
+    "message_count": 20,
+    "tool_count": 13,
+    "first_body_chunk_observed_at": "2026-10-24T15:31:14.188606+00:00",
+    "response_bytes_observed": 813,
+    "application_http_retries": 0,
+    "http_attempts": 1,
+    "first_token_at": null,
+    "transport": [
+      {
+        "stage": "dns",
+        "started_at": "2026-10-24T15:31:08.046565+00:00",
+        "status": "returned",
+        "finished_at": "2026-10-24T15:31:08.046565+00:00",
+        "elapsed_seconds": 0.000523
+      },
+      {
+        "stage": "tcp_and_tls_connect",
+        "started_at": "2026-10-24T15:31:08.208704+00:00",
+        "status": "returned",
+        "finished_at": "2026-10-24T15:31:08.284333+00:00",
+        "elapsed_seconds": 0.075378
+      },
+      {
+        "stage": "tcp_connect",
+        "started_at": "2026-10-24T15:31:08.208704+00:00",
+        "status": "returned",
+        "finished_at": "2026-10-24T15:31:08.221210+00:00",
+        "elapsed_seconds": 0.01272
+      },
+      {
+        "stage": "response_headers",
+        "started_at": "2026-10-24T15:31:08.284333+00:00",
+        "status": "returned",
+        "finished_at": "2026-10-24T15:31:14.188606+00:00",
+        "elapsed_seconds": 5.904701
+      }
+    ],
+    "forward_started_at": "2026-10-24T15:31:08.284333+00:00",
+    "usage": {
+      "prompt_tokens_estimate": 6864,
+      "prompt_tokens": 5998,
+      "completion_tokens": 92
+    },
+    "finish_reason": "tool_calls",
+    "tool_names": [
+      "bash"
+    ],
+    "elapsed_seconds": 6.453,
+    "finished_at": "2026-10-24T15:31:14.190606+00:00"
+  },
+  {
+    "evidence": "meeting-literal-generation",
+    "recorded_turn": 11,
+    "run_id": "2524a718-d231-4996-976d-804ab76b9664",
+    "request_id": "25ba5b35-1751-499d-af3a-01c254862f58",
+    "task_status": "succeeded",
+    "task_attempt": 1,
+    "task_total_limit_seconds": 240,
+    "task_call_limit": 16,
+    "exact_remaining_task_budget_seconds": null,
+    "remaining_budget_note": "not directly recorded; capped timeout argument is retained",
+    "phase": "trial",
+    "status": "succeeded",
+    "invoked_provider": true,
+    "started_at": "2026-10-24T15:31:14.978552+00:00",
+    "purpose": "answer",
+    "model_id": "glm-5.1",
+    "model_release_id": "b208a92474084ae497554a70959c4958",
+    "timeout_requested_seconds": 90,
+    "binding_timeout_seconds": 60,
+    "effective_limit_before_prepare_seconds": 60,
+    "requested_max_tokens": 32768,
+    "effective_output_limit": 32768,
+    "request_json_bytes": 29066,
+    "message_count": 22,
+    "tool_count": 13,
+    "first_body_chunk_observed_at": "2026-10-24T15:31:21.672947+00:00",
+    "response_bytes_observed": 946,
+    "application_http_retries": 0,
+    "http_attempts": 1,
+    "first_token_at": null,
+    "transport": [
+      {
+        "stage": "dns",
+        "started_at": "2026-10-24T15:31:15.255286+00:00",
+        "status": "returned",
+        "finished_at": "2026-10-24T15:31:15.255286+00:00",
+        "elapsed_seconds": 0.000443
+      },
+      {
+        "stage": "tcp_and_tls_connect",
+        "started_at": "2026-10-24T15:31:15.389972+00:00",
+        "status": "returned",
+        "finished_at": "2026-10-24T15:31:15.486354+00:00",
+        "elapsed_seconds": 0.09614
+      },
+      {
+        "stage": "tcp_connect",
+        "started_at": "2026-10-24T15:31:15.389972+00:00",
+        "status": "returned",
+        "finished_at": "2026-10-24T15:31:15.422515+00:00",
+        "elapsed_seconds": 0.032172
+      },
+      {
+        "stage": "response_headers",
+        "started_at": "2026-10-24T15:31:15.486354+00:00",
+        "status": "returned",
+        "finished_at": "2026-10-24T15:31:21.672947+00:00",
+        "elapsed_seconds": 6.18629
+      }
+    ],
+    "forward_started_at": "2026-10-24T15:31:15.486354+00:00",
+    "usage": {
+      "prompt_tokens_estimate": 7125,
+      "prompt_tokens": 6295,
+      "completion_tokens": 74
+    },
+    "finish_reason": "tool_calls",
+    "tool_names": [
+      "read",
+      "bash"
+    ],
+    "elapsed_seconds": 6.687,
+    "finished_at": "2026-10-24T15:31:21.673946+00:00"
+  },
+  {
+    "evidence": "meeting-literal-generation",
+    "recorded_turn": 12,
+    "run_id": "2524a718-d231-4996-976d-804ab76b9664",
+    "request_id": "25ba5b35-1751-499d-af3a-01c254862f58",
+    "task_status": "succeeded",
+    "task_attempt": 1,
+    "task_total_limit_seconds": 240,
+    "task_call_limit": 16,
+    "exact_remaining_task_budget_seconds": null,
+    "remaining_budget_note": "not directly recorded; capped timeout argument is retained",
+    "phase": "trial",
+    "status": "succeeded",
+    "invoked_provider": true,
+    "started_at": "2026-10-24T15:31:22.323804+00:00",
+    "purpose": "answer",
+    "model_id": "glm-5.1",
+    "model_release_id": "b208a92474084ae497554a70959c4958",
+    "timeout_requested_seconds": 90,
+    "binding_timeout_seconds": 60,
+    "effective_limit_before_prepare_seconds": 60,
+    "requested_max_tokens": 32768,
+    "effective_output_limit": 32768,
+    "request_json_bytes": 30230,
+    "message_count": 25,
+    "tool_count": 13,
+    "first_body_chunk_observed_at": "2026-10-24T15:31:32.607987+00:00",
+    "response_bytes_observed": 1065,
+    "application_http_retries": 0,
+    "http_attempts": 1,
+    "first_token_at": null,
+    "transport": [
+      {
+        "stage": "dns",
+        "started_at": "2026-10-24T15:31:22.604870+00:00",
+        "status": "returned",
+        "finished_at": "2026-10-24T15:31:22.605446+00:00",
+        "elapsed_seconds": 0.000468
+      },
+      {
+        "stage": "tcp_and_tls_connect",
+        "started_at": "2026-10-24T15:31:22.744115+00:00",
+        "status": "returned",
+        "finished_at": "2026-10-24T15:31:22.820994+00:00",
+        "elapsed_seconds": 0.077619
+      },
+      {
+        "stage": "tcp_connect",
+        "started_at": "2026-10-24T15:31:22.744115+00:00",
+        "status": "returned",
+        "finished_at": "2026-10-24T15:31:22.758160+00:00",
+        "elapsed_seconds": 0.014466
+      },
+      {
+        "stage": "response_headers",
+        "started_at": "2026-10-24T15:31:22.821994+00:00",
+        "status": "returned",
+        "finished_at": "2026-10-24T15:31:32.607987+00:00",
+        "elapsed_seconds": 9.785755
+      }
+    ],
+    "forward_started_at": "2026-10-24T15:31:22.821994+00:00",
+    "usage": {
+      "prompt_tokens_estimate": 7408,
+      "prompt_tokens": 6533,
+      "completion_tokens": 150
+    },
+    "finish_reason": "stop",
+    "tool_names": [],
+    "elapsed_seconds": 10.282,
+    "finished_at": "2026-10-24T15:31:32.608987+00:00"
+  },
+  {
+    "evidence": "meeting-literal-generation",
+    "recorded_turn": 13,
+    "run_id": "e1e68067-e58a-4ef4-a994-eac9cf451d3e",
+    "request_id": "93f76c5c-1cae-44e9-a752-c557c7d6a0d6",
+    "task_status": "succeeded",
+    "task_attempt": 1,
+    "task_total_limit_seconds": 240,
+    "task_call_limit": 16,
+    "exact_remaining_task_budget_seconds": null,
+    "remaining_budget_note": "not directly recorded; capped timeout argument is retained",
+    "phase": "employee",
+    "status": "succeeded",
+    "invoked_provider": true,
+    "started_at": "2026-10-24T15:31:39.823954+00:00",
+    "purpose": "answer",
+    "model_id": "glm-5.1",
+    "model_release_id": "b208a92474084ae497554a70959c4958",
+    "timeout_requested_seconds": 90,
+    "binding_timeout_seconds": 60,
+    "effective_limit_before_prepare_seconds": 60,
+    "requested_max_tokens": null,
+    "effective_output_limit": 32768,
+    "request_json_bytes": 7655,
+    "message_count": 2,
+    "tool_count": 0,
+    "first_body_chunk_observed_at": "2026-10-24T15:32:12.681654+00:00",
+    "response_bytes_observed": 6237,
+    "application_http_retries": 0,
+    "http_attempts": 1,
+    "first_token_at": null,
+    "transport": [
+      {
+        "stage": "dns",
+        "started_at": "2026-10-24T15:31:40.086910+00:00",
+        "status": "returned",
+        "finished_at": "2026-10-24T15:31:40.087909+00:00",
+        "elapsed_seconds": 0.000465
+      },
+      {
+        "stage": "tcp_and_tls_connect",
+        "started_at": "2026-10-24T15:31:40.218746+00:00",
+        "status": "returned",
+        "finished_at": "2026-10-24T15:31:40.294023+00:00",
+        "elapsed_seconds": 0.074548
+      },
+      {
+        "stage": "tcp_connect",
+        "started_at": "2026-10-24T15:31:40.218746+00:00",
+        "status": "returned",
+        "finished_at": "2026-10-24T15:31:40.231746+00:00",
+        "elapsed_seconds": 0.012811
+      },
+      {
+        "stage": "response_headers",
+        "started_at": "2026-10-24T15:31:40.294023+00:00",
+        "status": "returned",
+        "finished_at": "2026-10-24T15:32:12.681111+00:00",
+        "elapsed_seconds": 32.386827
+      }
+    ],
+    "forward_started_at": "2026-10-24T15:31:40.294023+00:00",
+    "usage": {
+      "prompt_tokens_estimate": 1914,
+      "prompt_tokens": 2094,
+      "completion_tokens": 1299
+    },
+    "synthetic_response_path": "docs\\reports\\skills-v1-synthetic\\r2-targeted-20261024\\meeting-literal-generation\\synthetic-structured-turn-13.txt",
+    "json_error": {
+      "position": 0,
+      "line": 1,
+      "column": 1
+    },
+    "finish_reason": "stop",
+    "tool_names": [],
+    "elapsed_seconds": 32.86,
+    "finished_at": "2026-10-24T15:32:12.684822+00:00"
+  },
+  {
+    "evidence": "meeting-literal-generation",
+    "recorded_turn": 14,
+    "run_id": "e1e68067-e58a-4ef4-a994-eac9cf451d3e",
+    "request_id": "93f76c5c-1cae-44e9-a752-c557c7d6a0d6",
+    "task_status": "succeeded",
+    "task_attempt": 1,
+    "task_total_limit_seconds": 240,
+    "task_call_limit": 16,
+    "exact_remaining_task_budget_seconds": null,
+    "remaining_budget_note": "not directly recorded; capped timeout argument is retained",
+    "phase": "employee",
+    "status": "succeeded",
+    "invoked_provider": true,
+    "started_at": "2026-10-24T15:32:13.178404+00:00",
+    "purpose": "answer",
+    "model_id": "glm-5.1",
+    "model_release_id": "b208a92474084ae497554a70959c4958",
+    "timeout_requested_seconds": 90,
+    "binding_timeout_seconds": 60,
+    "effective_limit_before_prepare_seconds": 60,
+    "requested_max_tokens": null,
+    "effective_output_limit": 32768,
+    "request_json_bytes": 17992,
+    "message_count": 2,
+    "tool_count": 0,
+    "first_body_chunk_observed_at": "2026-10-24T15:32:34.414956+00:00",
+    "response_bytes_observed": 2359,
+    "application_http_retries": 0,
+    "http_attempts": 1,
+    "first_token_at": null,
+    "transport": [
+      {
+        "stage": "dns",
+        "started_at": "2026-10-24T15:32:13.452504+00:00",
+        "status": "returned",
+        "finished_at": "2026-10-24T15:32:13.453506+00:00",
+        "elapsed_seconds": 0.000807
+      },
+      {
+        "stage": "tcp_and_tls_connect",
+        "started_at": "2026-10-24T15:32:13.586660+00:00",
+        "status": "returned",
+        "finished_at": "2026-10-24T15:32:13.660500+00:00",
+        "elapsed_seconds": 0.074159
+      },
+      {
+        "stage": "tcp_connect",
+        "started_at": "2026-10-24T15:32:13.586660+00:00",
+        "status": "returned",
+        "finished_at": "2026-10-24T15:32:13.598918+00:00",
+        "elapsed_seconds": 0.012557
+      },
+      {
+        "stage": "response_headers",
+        "started_at": "2026-10-24T15:32:13.660500+00:00",
+        "status": "returned",
+        "finished_at": "2026-10-24T15:32:34.414956+00:00",
+        "elapsed_seconds": 20.754171
+      }
+    ],
+    "forward_started_at": "2026-10-24T15:32:13.660500+00:00",
+    "usage": {
+      "prompt_tokens_estimate": 4498,
+      "prompt_tokens": 7023,
+      "completion_tokens": 648
+    },
+    "synthetic_response_path": "docs\\reports\\skills-v1-synthetic\\r2-targeted-20261024\\meeting-literal-generation\\synthetic-structured-turn-14.txt",
+    "json_error": {
+      "position": 0,
+      "line": 1,
+      "column": 1
+    },
+    "finish_reason": "stop",
+    "tool_names": [],
+    "elapsed_seconds": 21.25,
+    "finished_at": "2026-10-24T15:32:34.417011+00:00"
+  },
+  {
+    "evidence": "meeting-literal-generation",
+    "recorded_turn": 15,
+    "run_id": "e1e68067-e58a-4ef4-a994-eac9cf451d3e",
+    "request_id": "93f76c5c-1cae-44e9-a752-c557c7d6a0d6",
+    "task_status": "succeeded",
+    "task_attempt": 1,
+    "task_total_limit_seconds": 240,
+    "task_call_limit": 16,
+    "exact_remaining_task_budget_seconds": null,
+    "remaining_budget_note": "not directly recorded; capped timeout argument is retained",
+    "phase": "employee",
+    "status": "succeeded",
+    "invoked_provider": true,
+    "started_at": "2026-10-24T15:32:35.995880+00:00",
+    "purpose": "answer",
+    "model_id": "glm-5.1",
+    "model_release_id": "b208a92474084ae497554a70959c4958",
+    "timeout_requested_seconds": 90,
+    "binding_timeout_seconds": 60,
+    "effective_limit_before_prepare_seconds": 60,
+    "requested_max_tokens": 32768,
+    "effective_output_limit": 32768,
+    "request_json_bytes": 14167,
+    "message_count": 4,
+    "tool_count": 13,
+    "first_body_chunk_observed_at": "2026-10-24T15:32:41.746783+00:00",
+    "response_bytes_observed": 835,
+    "application_http_retries": 0,
+    "http_attempts": 1,
+    "first_token_at": null,
+    "transport": [
+      {
+        "stage": "dns",
+        "started_at": "2026-10-24T15:32:36.262844+00:00",
+        "status": "returned",
+        "finished_at": "2026-10-24T15:32:36.268493+00:00",
+        "elapsed_seconds": 0.004765
+      },
+      {
+        "stage": "tcp_and_tls_connect",
+        "started_at": "2026-10-24T15:32:36.399178+00:00",
+        "status": "returned",
+        "finished_at": "2026-10-24T15:32:36.473346+00:00",
+        "elapsed_seconds": 0.073943
+      },
+      {
+        "stage": "tcp_connect",
+        "started_at": "2026-10-24T15:32:36.399178+00:00",
+        "status": "returned",
+        "finished_at": "2026-10-24T15:32:36.410684+00:00",
+        "elapsed_seconds": 0.011291
+      },
+      {
+        "stage": "response_headers",
+        "started_at": "2026-10-24T15:32:36.473346+00:00",
+        "status": "returned",
+        "finished_at": "2026-10-24T15:32:41.746783+00:00",
+        "elapsed_seconds": 5.272796
+      }
+    ],
+    "forward_started_at": "2026-10-24T15:32:36.473346+00:00",
+    "usage": {
+      "prompt_tokens_estimate": 3448,
+      "prompt_tokens": 3103,
+      "completion_tokens": 28
+    },
+    "finish_reason": "tool_calls",
+    "tool_names": [
+      "skill",
+      "skill",
+      "load_workspace_dependencies"
+    ],
+    "public_skills": [
+      "office-docx"
+    ],
+    "elapsed_seconds": 5.75,
+    "finished_at": "2026-10-24T15:32:41.747559+00:00"
+  },
+  {
+    "evidence": "meeting-literal-generation",
+    "recorded_turn": 16,
+    "run_id": "e1e68067-e58a-4ef4-a994-eac9cf451d3e",
+    "request_id": "93f76c5c-1cae-44e9-a752-c557c7d6a0d6",
+    "task_status": "succeeded",
+    "task_attempt": 1,
+    "task_total_limit_seconds": 240,
+    "task_call_limit": 16,
+    "exact_remaining_task_budget_seconds": null,
+    "remaining_budget_note": "not directly recorded; capped timeout argument is retained",
+    "phase": "employee",
+    "status": "succeeded",
+    "invoked_provider": true,
+    "started_at": "2026-10-24T15:32:42.401045+00:00",
+    "purpose": "answer",
+    "model_id": "glm-5.1",
+    "model_release_id": "b208a92474084ae497554a70959c4958",
+    "timeout_requested_seconds": 90,
+    "binding_timeout_seconds": 60,
+    "effective_limit_before_prepare_seconds": 60,
+    "requested_max_tokens": 32768,
+    "effective_output_limit": 32768,
+    "request_json_bytes": 20616,
+    "message_count": 8,
+    "tool_count": 13,
+    "first_body_chunk_observed_at": "2026-10-24T15:32:48.448040+00:00",
+    "response_bytes_observed": 589,
+    "application_http_retries": 0,
+    "http_attempts": 1,
+    "first_token_at": null,
+    "transport": [
+      {
+        "stage": "dns",
+        "started_at": "2026-10-24T15:32:42.673168+00:00",
+        "status": "returned",
+        "finished_at": "2026-10-24T15:32:42.673168+00:00",
+        "elapsed_seconds": 0.000479
+      },
+      {
+        "stage": "tcp_and_tls_connect",
+        "started_at": "2026-10-24T15:32:42.810346+00:00",
+        "status": "returned",
+        "finished_at": "2026-10-24T15:32:42.882930+00:00",
+        "elapsed_seconds": 0.073244
+      },
+      {
+        "stage": "tcp_connect",
+        "started_at": "2026-10-24T15:32:42.810346+00:00",
+        "status": "returned",
+        "finished_at": "2026-10-24T15:32:42.822397+00:00",
+        "elapsed_seconds": 0.011924
+      },
+      {
+        "stage": "response_headers",
+        "started_at": "2026-10-24T15:32:42.883929+00:00",
+        "status": "returned",
+        "finished_at": "2026-10-24T15:32:48.448040+00:00",
+        "elapsed_seconds": 5.564394
+      }
+    ],
+    "forward_started_at": "2026-10-24T15:32:42.883929+00:00",
+    "usage": {
+      "prompt_tokens_estimate": 5048,
+      "prompt_tokens": 4490,
+      "completion_tokens": 17
+    },
+    "finish_reason": "tool_calls",
+    "tool_names": [
+      "glob"
+    ],
+    "elapsed_seconds": 6.046,
+    "finished_at": "2026-10-24T15:32:48.449040+00:00"
+  },
+  {
+    "evidence": "meeting-literal-generation",
+    "recorded_turn": 17,
+    "run_id": "e1e68067-e58a-4ef4-a994-eac9cf451d3e",
+    "request_id": "93f76c5c-1cae-44e9-a752-c557c7d6a0d6",
+    "task_status": "succeeded",
+    "task_attempt": 1,
+    "task_total_limit_seconds": 240,
+    "task_call_limit": 16,
+    "exact_remaining_task_budget_seconds": null,
+    "remaining_budget_note": "not directly recorded; capped timeout argument is retained",
+    "phase": "employee",
+    "status": "succeeded",
+    "invoked_provider": true,
+    "started_at": "2026-10-24T15:32:49.107312+00:00",
+    "purpose": "answer",
+    "model_id": "glm-5.1",
+    "model_release_id": "b208a92474084ae497554a70959c4958",
+    "timeout_requested_seconds": 90,
+    "binding_timeout_seconds": 60,
+    "effective_limit_before_prepare_seconds": 60,
+    "requested_max_tokens": 32768,
+    "effective_output_limit": 32768,
+    "request_json_bytes": 20917,
+    "message_count": 10,
+    "tool_count": 13,
+    "first_body_chunk_observed_at": "2026-10-24T15:32:52.291087+00:00",
+    "response_bytes_observed": 657,
+    "application_http_retries": 0,
+    "http_attempts": 1,
+    "first_token_at": null,
+    "transport": [
+      {
+        "stage": "dns",
+        "started_at": "2026-10-24T15:32:49.379312+00:00",
+        "status": "returned",
+        "finished_at": "2026-10-24T15:32:49.379312+00:00",
+        "elapsed_seconds": 0.000495
+      },
+      {
+        "stage": "tcp_and_tls_connect",
+        "started_at": "2026-10-24T15:32:49.511955+00:00",
+        "status": "returned",
+        "finished_at": "2026-10-24T15:32:49.585728+00:00",
+        "elapsed_seconds": 0.0742
+      },
+      {
+        "stage": "tcp_connect",
+        "started_at": "2026-10-24T15:32:49.511955+00:00",
+        "status": "returned",
+        "finished_at": "2026-10-24T15:32:49.524022+00:00",
+        "elapsed_seconds": 0.012134
+      },
+      {
+        "stage": "response_headers",
+        "started_at": "2026-10-24T15:32:49.586729+00:00",
+        "status": "returned",
+        "finished_at": "2026-10-24T15:32:52.291087+00:00",
+        "elapsed_seconds": 2.704552
+      }
+    ],
+    "forward_started_at": "2026-10-24T15:32:49.586729+00:00",
+    "usage": {
+      "prompt_tokens_estimate": 5119,
+      "prompt_tokens": 4519,
+      "completion_tokens": 33
+    },
+    "finish_reason": "tool_calls",
+    "tool_names": [
+      "bash"
+    ],
+    "elapsed_seconds": 3.187,
+    "finished_at": "2026-10-24T15:32:52.292087+00:00"
+  },
+  {
+    "evidence": "meeting-literal-generation",
+    "recorded_turn": 18,
+    "run_id": "e1e68067-e58a-4ef4-a994-eac9cf451d3e",
+    "request_id": "93f76c5c-1cae-44e9-a752-c557c7d6a0d6",
+    "task_status": "succeeded",
+    "task_attempt": 1,
+    "task_total_limit_seconds": 240,
+    "task_call_limit": 16,
+    "exact_remaining_task_budget_seconds": null,
+    "remaining_budget_note": "not directly recorded; capped timeout argument is retained",
+    "phase": "employee",
+    "status": "succeeded",
+    "invoked_provider": true,
+    "started_at": "2026-10-24T15:32:52.952055+00:00",
+    "purpose": "answer",
+    "model_id": "glm-5.1",
+    "model_release_id": "b208a92474084ae497554a70959c4958",
+    "timeout_requested_seconds": 90,
+    "binding_timeout_seconds": 60,
+    "effective_limit_before_prepare_seconds": 60,
+    "requested_max_tokens": 32768,
+    "effective_output_limit": 32768,
+    "request_json_bytes": 21642,
+    "message_count": 12,
+    "tool_count": 13,
+    "first_body_chunk_observed_at": "2026-10-24T15:33:09.054434+00:00",
+    "response_bytes_observed": 2657,
+    "application_http_retries": 0,
+    "http_attempts": 1,
+    "first_token_at": null,
+    "transport": [
+      {
+        "stage": "dns",
+        "started_at": "2026-10-24T15:32:53.222632+00:00",
+        "status": "returned",
+        "finished_at": "2026-10-24T15:32:53.227358+00:00",
+        "elapsed_seconds": 0.004779
+      },
+      {
+        "stage": "tcp_and_tls_connect",
+        "started_at": "2026-10-24T15:32:53.362075+00:00",
+        "status": "returned",
+        "finished_at": "2026-10-24T15:32:53.439200+00:00",
+        "elapsed_seconds": 0.077342
+      },
+      {
+        "stage": "tcp_connect",
+        "started_at": "2026-10-24T15:32:53.362075+00:00",
+        "status": "returned",
+        "finished_at": "2026-10-24T15:32:53.374586+00:00",
+        "elapsed_seconds": 0.012687
+      },
+      {
+        "stage": "response_headers",
+        "started_at": "2026-10-24T15:32:53.439712+00:00",
+        "status": "returned",
+        "finished_at": "2026-10-24T15:33:09.054434+00:00",
+        "elapsed_seconds": 15.615208
+      }
+    ],
+    "forward_started_at": "2026-10-24T15:32:53.439712+00:00",
+    "usage": {
+      "prompt_tokens_estimate": 5295,
+      "prompt_tokens": 4652,
+      "completion_tokens": 444
+    },
+    "finish_reason": "tool_calls",
+    "tool_names": [
+      "write"
+    ],
+    "elapsed_seconds": 16.11,
+    "finished_at": "2026-10-24T15:33:09.056434+00:00"
+  },
+  {
+    "evidence": "meeting-literal-generation",
+    "recorded_turn": 19,
+    "run_id": "e1e68067-e58a-4ef4-a994-eac9cf451d3e",
+    "request_id": "93f76c5c-1cae-44e9-a752-c557c7d6a0d6",
+    "task_status": "succeeded",
+    "task_attempt": 1,
+    "task_total_limit_seconds": 240,
+    "task_call_limit": 16,
+    "exact_remaining_task_budget_seconds": null,
+    "remaining_budget_note": "not directly recorded; capped timeout argument is retained",
+    "phase": "employee",
+    "status": "succeeded",
+    "invoked_provider": true,
+    "started_at": "2026-10-24T15:33:09.700772+00:00",
+    "purpose": "answer",
+    "model_id": "glm-5.1",
+    "model_release_id": "b208a92474084ae497554a70959c4958",
+    "timeout_requested_seconds": 90,
+    "binding_timeout_seconds": 60,
+    "effective_limit_before_prepare_seconds": 60,
+    "requested_max_tokens": 32768,
+    "effective_output_limit": 32768,
+    "request_json_bytes": 24087,
+    "message_count": 14,
+    "tool_count": 13,
+    "first_body_chunk_observed_at": "2026-10-24T15:33:16.751133+00:00",
+    "response_bytes_observed": 800,
+    "application_http_retries": 0,
+    "http_attempts": 1,
+    "first_token_at": null,
+    "transport": [
+      {
+        "stage": "dns",
+        "started_at": "2026-10-24T15:33:09.972208+00:00",
+        "status": "returned",
+        "finished_at": "2026-10-24T15:33:09.977208+00:00",
+        "elapsed_seconds": 0.004815
+      },
+      {
+        "stage": "tcp_and_tls_connect",
+        "started_at": "2026-10-24T15:33:10.109790+00:00",
+        "status": "returned",
+        "finished_at": "2026-10-24T15:33:10.192596+00:00",
+        "elapsed_seconds": 0.082616
+      },
+      {
+        "stage": "tcp_connect",
+        "started_at": "2026-10-24T15:33:10.109790+00:00",
+        "status": "returned",
+        "finished_at": "2026-10-24T15:33:10.123592+00:00",
+        "elapsed_seconds": 0.013555
+      },
+      {
+        "stage": "response_headers",
+        "started_at": "2026-10-24T15:33:10.193596+00:00",
+        "status": "returned",
+        "finished_at": "2026-10-24T15:33:16.751133+00:00",
+        "elapsed_seconds": 6.557625
+      }
+    ],
+    "forward_started_at": "2026-10-24T15:33:10.193596+00:00",
+    "usage": {
+      "prompt_tokens_estimate": 5902,
+      "prompt_tokens": 5126,
+      "completion_tokens": 87
+    },
+    "finish_reason": "tool_calls",
+    "tool_names": [
+      "bash"
+    ],
+    "elapsed_seconds": 7.047,
+    "finished_at": "2026-10-24T15:33:16.752133+00:00"
+  },
+  {
+    "evidence": "meeting-literal-generation",
+    "recorded_turn": 20,
+    "run_id": "e1e68067-e58a-4ef4-a994-eac9cf451d3e",
+    "request_id": "93f76c5c-1cae-44e9-a752-c557c7d6a0d6",
+    "task_status": "succeeded",
+    "task_attempt": 1,
+    "task_total_limit_seconds": 240,
+    "task_call_limit": 16,
+    "exact_remaining_task_budget_seconds": null,
+    "remaining_budget_note": "not directly recorded; capped timeout argument is retained",
+    "phase": "employee",
+    "status": "succeeded",
+    "invoked_provider": true,
+    "started_at": "2026-10-24T15:33:17.625376+00:00",
+    "purpose": "answer",
+    "model_id": "glm-5.1",
+    "model_release_id": "b208a92474084ae497554a70959c4958",
+    "timeout_requested_seconds": 90,
+    "binding_timeout_seconds": 60,
+    "effective_limit_before_prepare_seconds": 60,
+    "requested_max_tokens": 32768,
+    "effective_output_limit": 32768,
+    "request_json_bytes": 24646,
+    "message_count": 16,
+    "tool_count": 13,
+    "first_body_chunk_observed_at": "2026-10-24T15:33:22.340156+00:00",
+    "response_bytes_observed": 812,
+    "application_http_retries": 0,
+    "http_attempts": 1,
+    "first_token_at": null,
+    "transport": [
+      {
+        "stage": "dns",
+        "started_at": "2026-10-24T15:33:17.903943+00:00",
+        "status": "returned",
+        "finished_at": "2026-10-24T15:33:17.904944+00:00",
+        "elapsed_seconds": 0.000484
+      },
+      {
+        "stage": "tcp_and_tls_connect",
+        "started_at": "2026-10-24T15:33:18.040189+00:00",
+        "status": "returned",
+        "finished_at": "2026-10-24T15:33:18.119911+00:00",
+        "elapsed_seconds": 0.079815
+      },
+      {
+        "stage": "tcp_connect",
+        "started_at": "2026-10-24T15:33:18.040189+00:00",
+        "status": "returned",
+        "finished_at": "2026-10-24T15:33:18.055189+00:00",
+        "elapsed_seconds": 0.015108
+      },
+      {
+        "stage": "response_headers",
+        "started_at": "2026-10-24T15:33:18.120430+00:00",
+        "status": "returned",
+        "finished_at": "2026-10-24T15:33:22.340156+00:00",
+        "elapsed_seconds": 4.219994
+      }
+    ],
+    "forward_started_at": "2026-10-24T15:33:18.120430+00:00",
+    "usage": {
+      "prompt_tokens_estimate": 6037,
+      "prompt_tokens": 5231,
+      "completion_tokens": 64
+    },
+    "finish_reason": "tool_calls",
+    "tool_names": [
+      "bash"
+    ],
+    "elapsed_seconds": 4.719,
+    "finished_at": "2026-10-24T15:33:22.341156+00:00"
+  },
+  {
+    "evidence": "meeting-literal-generation",
+    "recorded_turn": 21,
+    "run_id": "e1e68067-e58a-4ef4-a994-eac9cf451d3e",
+    "request_id": "93f76c5c-1cae-44e9-a752-c557c7d6a0d6",
+    "task_status": "succeeded",
+    "task_attempt": 1,
+    "task_total_limit_seconds": 240,
+    "task_call_limit": 16,
+    "exact_remaining_task_budget_seconds": null,
+    "remaining_budget_note": "not directly recorded; capped timeout argument is retained",
+    "phase": "employee",
+    "status": "succeeded",
+    "invoked_provider": true,
+    "started_at": "2026-10-24T15:33:22.994656+00:00",
+    "purpose": "answer",
+    "model_id": "glm-5.1",
+    "model_release_id": "b208a92474084ae497554a70959c4958",
+    "timeout_requested_seconds": 90,
+    "binding_timeout_seconds": 60,
+    "effective_limit_before_prepare_seconds": 60,
+    "requested_max_tokens": 32768,
+    "effective_output_limit": 32768,
+    "request_json_bytes": 25458,
+    "message_count": 18,
+    "tool_count": 13,
+    "first_body_chunk_observed_at": "2026-10-24T15:33:30.332945+00:00",
+    "response_bytes_observed": 1130,
+    "application_http_retries": 0,
+    "http_attempts": 1,
+    "first_token_at": null,
+    "transport": [
+      {
+        "stage": "dns",
+        "started_at": "2026-10-24T15:33:23.268613+00:00",
+        "status": "returned",
+        "finished_at": "2026-10-24T15:33:23.269613+00:00",
+        "elapsed_seconds": 0.00072
+      },
+      {
+        "stage": "tcp_and_tls_connect",
+        "started_at": "2026-10-24T15:33:23.405209+00:00",
+        "status": "returned",
+        "finished_at": "2026-10-24T15:33:23.487386+00:00",
+        "elapsed_seconds": 0.08261
+      },
+      {
+        "stage": "tcp_connect",
+        "started_at": "2026-10-24T15:33:23.405209+00:00",
+        "status": "returned",
+        "finished_at": "2026-10-24T15:33:23.419619+00:00",
+        "elapsed_seconds": 0.015085
+      },
+      {
+        "stage": "response_headers",
+        "started_at": "2026-10-24T15:33:23.488386+00:00",
+        "status": "returned",
+        "finished_at": "2026-10-24T15:33:30.332945+00:00",
+        "elapsed_seconds": 6.845584
+      }
+    ],
+    "forward_started_at": "2026-10-24T15:33:23.487386+00:00",
+    "usage": {
+      "prompt_tokens_estimate": 6235,
+      "prompt_tokens": 5405,
+      "completion_tokens": 156
+    },
+    "finish_reason": "stop",
+    "tool_names": [],
+    "elapsed_seconds": 7.328,
+    "finished_at": "2026-10-24T15:33:30.334399+00:00"
+  },
+  {
+    "evidence": "multipage-source-report",
+    "recorded_turn": 1,
+    "run_id": "f2ecaf11-0b86-42de-8ed7-0d205923c2f3",
+    "request_id": "544b9f29-1660-49cd-ba73-64fc7dd3233b",
+    "task_status": "succeeded",
+    "task_attempt": 1,
+    "task_total_limit_seconds": 240,
+    "task_call_limit": 16,
+    "exact_remaining_task_budget_seconds": null,
+    "remaining_budget_note": "not directly recorded; capped timeout argument is retained",
+    "phase": "trial",
+    "status": "succeeded",
+    "invoked_provider": true,
+    "started_at": "2026-10-24T15:38:49.278752+00:00",
+    "purpose": "answer",
+    "model_id": "glm-5.1",
+    "model_release_id": "b208a92474084ae497554a70959c4958",
+    "timeout_requested_seconds": 90,
+    "binding_timeout_seconds": 60,
+    "effective_limit_before_prepare_seconds": 60,
+    "requested_max_tokens": 32768,
+    "effective_output_limit": 32768,
+    "request_json_bytes": 16834,
+    "message_count": 4,
+    "tool_count": 13,
+    "first_body_chunk_observed_at": "2026-10-24T15:38:53.915966+00:00",
+    "response_bytes_observed": 868,
+    "application_http_retries": 0,
+    "http_attempts": 1,
+    "first_token_at": null,
+    "transport": [
+      {
+        "stage": "dns",
+        "started_at": "2026-10-24T15:38:49.584132+00:00",
+        "status": "returned",
+        "finished_at": "2026-10-24T15:38:49.588546+00:00",
+        "elapsed_seconds": 0.004564
+      },
+      {
+        "stage": "tcp_and_tls_connect",
+        "started_at": "2026-10-24T15:38:49.734965+00:00",
+        "status": "returned",
+        "finished_at": "2026-10-24T15:38:49.811716+00:00",
+        "elapsed_seconds": 0.076211
+      },
+      {
+        "stage": "tcp_connect",
+        "started_at": "2026-10-24T15:38:49.734965+00:00",
+        "status": "returned",
+        "finished_at": "2026-10-24T15:38:49.746967+00:00",
+        "elapsed_seconds": 0.011872
+      },
+      {
+        "stage": "response_headers",
+        "started_at": "2026-10-24T15:38:49.811716+00:00",
+        "status": "returned",
+        "finished_at": "2026-10-24T15:38:53.915966+00:00",
+        "elapsed_seconds": 4.103938
+      }
+    ],
+    "forward_started_at": "2026-10-24T15:38:49.811716+00:00",
+    "usage": {
+      "prompt_tokens_estimate": 4114,
+      "prompt_tokens": 3618,
+      "completion_tokens": 42
+    },
+    "finish_reason": "tool_calls",
+    "tool_names": [
+      "skill",
+      "skill",
+      "glob"
+    ],
+    "public_skills": [
+      "office-pptx"
+    ],
+    "elapsed_seconds": 4.64,
+    "finished_at": "2026-10-24T15:38:53.916965+00:00"
+  },
+  {
+    "evidence": "multipage-source-report",
+    "recorded_turn": 2,
+    "run_id": "f2ecaf11-0b86-42de-8ed7-0d205923c2f3",
+    "request_id": "544b9f29-1660-49cd-ba73-64fc7dd3233b",
+    "task_status": "succeeded",
+    "task_attempt": 1,
+    "task_total_limit_seconds": 240,
+    "task_call_limit": 16,
+    "exact_remaining_task_budget_seconds": null,
+    "remaining_budget_note": "not directly recorded; capped timeout argument is retained",
+    "phase": "trial",
+    "status": "succeeded",
+    "invoked_provider": true,
+    "started_at": "2026-10-24T15:38:54.385768+00:00",
+    "purpose": "answer",
+    "model_id": "glm-5.1",
+    "model_release_id": "b208a92474084ae497554a70959c4958",
+    "timeout_requested_seconds": 90,
+    "binding_timeout_seconds": 60,
+    "effective_limit_before_prepare_seconds": 60,
+    "requested_max_tokens": 32768,
+    "effective_output_limit": 32768,
+    "request_json_bytes": 22827,
+    "message_count": 8,
+    "tool_count": 13,
+    "first_body_chunk_observed_at": "2026-10-24T15:39:00.575603+00:00",
+    "response_bytes_observed": 965,
+    "application_http_retries": 0,
+    "http_attempts": 1,
+    "first_token_at": null,
+    "transport": [
+      {
+        "stage": "dns",
+        "started_at": "2026-10-24T15:38:54.684131+00:00",
+        "status": "returned",
+        "finished_at": "2026-10-24T15:38:54.688639+00:00",
+        "elapsed_seconds": 0.004691
+      },
+      {
+        "stage": "tcp_and_tls_connect",
+        "started_at": "2026-10-24T15:38:54.837018+00:00",
+        "status": "returned",
+        "finished_at": "2026-10-24T15:38:54.913976+00:00",
+        "elapsed_seconds": 0.076439
+      },
+      {
+        "stage": "tcp_connect",
+        "started_at": "2026-10-24T15:38:54.837018+00:00",
+        "status": "returned",
+        "finished_at": "2026-10-24T15:38:54.851464+00:00",
+        "elapsed_seconds": 0.013794
+      },
+      {
+        "stage": "response_headers",
+        "started_at": "2026-10-24T15:38:54.913976+00:00",
+        "status": "returned",
+        "finished_at": "2026-10-24T15:39:00.575603+00:00",
+        "elapsed_seconds": 5.661836
+      }
+    ],
+    "forward_started_at": "2026-10-24T15:38:54.913976+00:00",
+    "usage": {
+      "prompt_tokens_estimate": 5601,
+      "prompt_tokens": 4764,
+      "completion_tokens": 68
+    },
+    "finish_reason": "tool_calls",
+    "tool_names": [
+      "glob",
+      "glob",
+      "bash"
+    ],
+    "elapsed_seconds": 6.187,
+    "finished_at": "2026-10-24T15:39:00.577603+00:00"
+  },
+  {
+    "evidence": "multipage-source-report",
+    "recorded_turn": 3,
+    "run_id": "f2ecaf11-0b86-42de-8ed7-0d205923c2f3",
+    "request_id": "544b9f29-1660-49cd-ba73-64fc7dd3233b",
+    "task_status": "succeeded",
+    "task_attempt": 1,
+    "task_total_limit_seconds": 240,
+    "task_call_limit": 16,
+    "exact_remaining_task_budget_seconds": null,
+    "remaining_budget_note": "not directly recorded; capped timeout argument is retained",
+    "phase": "trial",
+    "status": "succeeded",
+    "invoked_provider": true,
+    "started_at": "2026-10-24T15:39:01.048965+00:00",
+    "purpose": "answer",
+    "model_id": "glm-5.1",
+    "model_release_id": "b208a92474084ae497554a70959c4958",
+    "timeout_requested_seconds": 90,
+    "binding_timeout_seconds": 60,
+    "effective_limit_before_prepare_seconds": 60,
+    "requested_max_tokens": 32768,
+    "effective_output_limit": 32768,
+    "request_json_bytes": 23695,
+    "message_count": 12,
+    "tool_count": 13,
+    "first_body_chunk_observed_at": "2026-10-24T15:39:08.615740+00:00",
+    "response_bytes_observed": 658,
+    "application_http_retries": 0,
+    "http_attempts": 1,
+    "first_token_at": null,
+    "transport": [
+      {
+        "stage": "dns",
+        "started_at": "2026-10-24T15:39:01.345352+00:00",
+        "status": "returned",
+        "finished_at": "2026-10-24T15:39:01.346352+00:00",
+        "elapsed_seconds": 0.000443
+      },
+      {
+        "stage": "tcp_and_tls_connect",
+        "started_at": "2026-10-24T15:39:01.495083+00:00",
+        "status": "returned",
+        "finished_at": "2026-10-24T15:39:01.569620+00:00",
+        "elapsed_seconds": 0.074636
+      },
+      {
+        "stage": "tcp_connect",
+        "started_at": "2026-10-24T15:39:01.495083+00:00",
+        "status": "returned",
+        "finished_at": "2026-10-24T15:39:01.508530+00:00",
+        "elapsed_seconds": 0.013123
+      },
+      {
+        "stage": "response_headers",
+        "started_at": "2026-10-24T15:39:01.570407+00:00",
+        "status": "returned",
+        "finished_at": "2026-10-24T15:39:08.615740+00:00",
+        "elapsed_seconds": 7.045633
+      }
+    ],
+    "forward_started_at": "2026-10-24T15:39:01.569620+00:00",
+    "usage": {
+      "prompt_tokens_estimate": 5806,
+      "prompt_tokens": 4858,
+      "completion_tokens": 33
+    },
+    "finish_reason": "tool_calls",
+    "tool_names": [
+      "bash"
+    ],
+    "elapsed_seconds": 7.563,
+    "finished_at": "2026-10-24T15:39:08.616740+00:00"
+  },
+  {
+    "evidence": "multipage-source-report",
+    "recorded_turn": 4,
+    "run_id": "f2ecaf11-0b86-42de-8ed7-0d205923c2f3",
+    "request_id": "544b9f29-1660-49cd-ba73-64fc7dd3233b",
+    "task_status": "succeeded",
+    "task_attempt": 1,
+    "task_total_limit_seconds": 240,
+    "task_call_limit": 16,
+    "exact_remaining_task_budget_seconds": null,
+    "remaining_budget_note": "not directly recorded; capped timeout argument is retained",
+    "phase": "trial",
+    "status": "succeeded",
+    "invoked_provider": true,
+    "started_at": "2026-10-24T15:39:09.085556+00:00",
+    "purpose": "answer",
+    "model_id": "glm-5.1",
+    "model_release_id": "b208a92474084ae497554a70959c4958",
+    "timeout_requested_seconds": 90,
+    "binding_timeout_seconds": 60,
+    "effective_limit_before_prepare_seconds": 60,
+    "requested_max_tokens": 32768,
+    "effective_output_limit": 32768,
+    "request_json_bytes": 27386,
+    "message_count": 14,
+    "tool_count": 13,
+    "first_body_chunk_observed_at": "2026-10-24T15:39:13.533546+00:00",
+    "response_bytes_observed": 564,
+    "application_http_retries": 0,
+    "http_attempts": 1,
+    "first_token_at": null,
+    "transport": [
+      {
+        "stage": "dns",
+        "started_at": "2026-10-24T15:39:09.390733+00:00",
+        "status": "returned",
+        "finished_at": "2026-10-24T15:39:09.390733+00:00",
+        "elapsed_seconds": 0.000509
+      },
+      {
+        "stage": "tcp_and_tls_connect",
+        "started_at": "2026-10-24T15:39:09.535941+00:00",
+        "status": "returned",
+        "finished_at": "2026-10-24T15:39:09.610987+00:00",
+        "elapsed_seconds": 0.074807
+      },
+      {
+        "stage": "tcp_connect",
+        "started_at": "2026-10-24T15:39:09.535941+00:00",
+        "status": "returned",
+        "finished_at": "2026-10-24T15:39:09.548407+00:00",
+        "elapsed_seconds": 0.012513
+      },
+      {
+        "stage": "response_headers",
+        "started_at": "2026-10-24T15:39:09.610987+00:00",
+        "status": "returned",
+        "finished_at": "2026-10-24T15:39:13.533546+00:00",
+        "elapsed_seconds": 3.9225
+      }
+    ],
+    "forward_started_at": "2026-10-24T15:39:09.610987+00:00",
+    "usage": {
+      "prompt_tokens_estimate": 6724,
+      "prompt_tokens": 6146,
+      "completion_tokens": 6
+    },
+    "finish_reason": "tool_calls",
+    "tool_names": [
+      "load_workspace_dependencies"
+    ],
+    "elapsed_seconds": 4.454,
+    "finished_at": "2026-10-24T15:39:13.534544+00:00"
+  },
+  {
+    "evidence": "multipage-source-report",
+    "recorded_turn": 5,
+    "run_id": "f2ecaf11-0b86-42de-8ed7-0d205923c2f3",
+    "request_id": "544b9f29-1660-49cd-ba73-64fc7dd3233b",
+    "task_status": "succeeded",
+    "task_attempt": 1,
+    "task_total_limit_seconds": 240,
+    "task_call_limit": 16,
+    "exact_remaining_task_budget_seconds": null,
+    "remaining_budget_note": "not directly recorded; capped timeout argument is retained",
+    "phase": "trial",
+    "status": "succeeded",
+    "invoked_provider": true,
+    "started_at": "2026-10-24T15:39:14.004165+00:00",
+    "purpose": "answer",
+    "model_id": "glm-5.1",
+    "model_release_id": "b208a92474084ae497554a70959c4958",
+    "timeout_requested_seconds": 90,
+    "binding_timeout_seconds": 60,
+    "effective_limit_before_prepare_seconds": 60,
+    "requested_max_tokens": 32768,
+    "effective_output_limit": 32768,
+    "request_json_bytes": 28898,
+    "message_count": 16,
+    "tool_count": 13,
+    "first_body_chunk_observed_at": "2026-10-24T15:39:56.645784+00:00",
+    "response_bytes_observed": 6864,
+    "application_http_retries": 0,
+    "http_attempts": 1,
+    "first_token_at": null,
+    "transport": [
+      {
+        "stage": "dns",
+        "started_at": "2026-10-24T15:39:14.310917+00:00",
+        "status": "returned",
+        "finished_at": "2026-10-24T15:39:14.310917+00:00",
+        "elapsed_seconds": 0.000473
+      },
+      {
+        "stage": "tcp_and_tls_connect",
+        "started_at": "2026-10-24T15:39:14.465510+00:00",
+        "status": "returned",
+        "finished_at": "2026-10-24T15:39:14.541835+00:00",
+        "elapsed_seconds": 0.075715
+      },
+      {
+        "stage": "tcp_connect",
+        "started_at": "2026-10-24T15:39:14.465510+00:00",
+        "status": "returned",
+        "finished_at": "2026-10-24T15:39:14.478510+00:00",
+        "elapsed_seconds": 0.012455
+      },
+      {
+        "stage": "response_headers",
+        "started_at": "2026-10-24T15:39:14.541835+00:00",
+        "status": "returned",
+        "finished_at": "2026-10-24T15:39:56.645784+00:00",
+        "elapsed_seconds": 42.104448
+      }
+    ],
+    "forward_started_at": "2026-10-24T15:39:14.541835+00:00",
+    "usage": {
+      "prompt_tokens_estimate": 7097,
+      "prompt_tokens": 6652,
+      "completion_tokens": 1432
+    },
+    "finish_reason": "tool_calls",
+    "tool_names": [
+      "write"
+    ],
+    "elapsed_seconds": 42.657,
+    "finished_at": "2026-10-24T15:39:56.649285+00:00"
+  },
+  {
+    "evidence": "multipage-source-report",
+    "recorded_turn": 6,
+    "run_id": "f2ecaf11-0b86-42de-8ed7-0d205923c2f3",
+    "request_id": "544b9f29-1660-49cd-ba73-64fc7dd3233b",
+    "task_status": "succeeded",
+    "task_attempt": 1,
+    "task_total_limit_seconds": 240,
+    "task_call_limit": 16,
+    "exact_remaining_task_budget_seconds": null,
+    "remaining_budget_note": "not directly recorded; capped timeout argument is retained",
+    "phase": "trial",
+    "status": "succeeded",
+    "invoked_provider": true,
+    "started_at": "2026-10-24T15:39:57.127440+00:00",
+    "purpose": "answer",
+    "model_id": "glm-5.1",
+    "model_release_id": "b208a92474084ae497554a70959c4958",
+    "timeout_requested_seconds": 90,
+    "binding_timeout_seconds": 60,
+    "effective_limit_before_prepare_seconds": 60,
+    "requested_max_tokens": 32768,
+    "effective_output_limit": 32768,
+    "request_json_bytes": 35541,
+    "message_count": 18,
+    "tool_count": 13,
+    "first_body_chunk_observed_at": "2026-10-24T15:40:04.267281+00:00",
+    "response_bytes_observed": 781,
+    "application_http_retries": 0,
+    "http_attempts": 1,
+    "first_token_at": null,
+    "transport": [
+      {
+        "stage": "dns",
+        "started_at": "2026-10-24T15:39:57.435959+00:00",
+        "status": "returned",
+        "finished_at": "2026-10-24T15:39:57.440467+00:00",
+        "elapsed_seconds": 0.00465
+      },
+      {
+        "stage": "tcp_and_tls_connect",
+        "started_at": "2026-10-24T15:39:57.591287+00:00",
+        "status": "returned",
+        "finished_at": "2026-10-24T15:39:57.666830+00:00",
+        "elapsed_seconds": 0.075405
+      },
+      {
+        "stage": "tcp_connect",
+        "started_at": "2026-10-24T15:39:57.591287+00:00",
+        "status": "returned",
+        "finished_at": "2026-10-24T15:39:57.604287+00:00",
+        "elapsed_seconds": 0.012904
+      },
+      {
+        "stage": "response_headers",
+        "started_at": "2026-10-24T15:39:57.666830+00:00",
+        "status": "returned",
+        "finished_at": "2026-10-24T15:40:04.267281+00:00",
+        "elapsed_seconds": 6.600166
+      }
+    ],
+    "forward_started_at": "2026-10-24T15:39:57.666830+00:00",
+    "usage": {
+      "prompt_tokens_estimate": 8753,
+      "prompt_tokens": 8113,
+      "completion_tokens": 86
+    },
+    "finish_reason": "tool_calls",
+    "tool_names": [
+      "bash"
+    ],
+    "elapsed_seconds": 7.141,
+    "finished_at": "2026-10-24T15:40:04.268786+00:00"
+  },
+  {
+    "evidence": "multipage-source-report",
+    "recorded_turn": 7,
+    "run_id": "f2ecaf11-0b86-42de-8ed7-0d205923c2f3",
+    "request_id": "544b9f29-1660-49cd-ba73-64fc7dd3233b",
+    "task_status": "succeeded",
+    "task_attempt": 1,
+    "task_total_limit_seconds": 240,
+    "task_call_limit": 16,
+    "exact_remaining_task_budget_seconds": null,
+    "remaining_budget_note": "not directly recorded; capped timeout argument is retained",
+    "phase": "trial",
+    "status": "succeeded",
+    "invoked_provider": true,
+    "started_at": "2026-10-24T15:40:04.741314+00:00",
+    "purpose": "answer",
+    "model_id": "glm-5.1",
+    "model_release_id": "b208a92474084ae497554a70959c4958",
+    "timeout_requested_seconds": 90,
+    "binding_timeout_seconds": 60,
+    "effective_limit_before_prepare_seconds": 60,
+    "requested_max_tokens": 32768,
+    "effective_output_limit": 32768,
+    "request_json_bytes": 36291,
+    "message_count": 20,
+    "tool_count": 13,
+    "first_body_chunk_observed_at": "2026-10-24T15:40:12.426976+00:00",
+    "response_bytes_observed": 856,
+    "application_http_retries": 0,
+    "http_attempts": 1,
+    "first_token_at": null,
+    "tool_error_types": [
+      "AssertionError"
+    ],
+    "tool_exit_codes": [
+      1
+    ],
+    "transport": [
+      {
+        "stage": "dns",
+        "started_at": "2026-10-24T15:40:05.052509+00:00",
+        "status": "returned",
+        "finished_at": "2026-10-24T15:40:05.053509+00:00",
+        "elapsed_seconds": 0.000434
+      },
+      {
+        "stage": "tcp_and_tls_connect",
+        "started_at": "2026-10-24T15:40:05.200842+00:00",
+        "status": "returned",
+        "finished_at": "2026-10-24T15:40:05.289042+00:00",
+        "elapsed_seconds": 0.087522
+      },
+      {
+        "stage": "tcp_connect",
+        "started_at": "2026-10-24T15:40:05.200842+00:00",
+        "status": "returned",
+        "finished_at": "2026-10-24T15:40:05.229217+00:00",
+        "elapsed_seconds": 0.027716
+      },
+      {
+        "stage": "response_headers",
+        "started_at": "2026-10-24T15:40:05.289042+00:00",
+        "status": "returned",
+        "finished_at": "2026-10-24T15:40:12.426976+00:00",
+        "elapsed_seconds": 7.1376
+      }
+    ],
+    "forward_started_at": "2026-10-24T15:40:05.289042+00:00",
+    "usage": {
+      "prompt_tokens_estimate": 8936,
+      "prompt_tokens": 8283,
+      "completion_tokens": 74
+    },
+    "finish_reason": "tool_calls",
+    "tool_names": [
+      "read"
+    ],
+    "elapsed_seconds": 7.687,
+    "finished_at": "2026-10-24T15:40:12.427976+00:00"
+  },
+  {
+    "evidence": "multipage-source-report",
+    "recorded_turn": 8,
+    "run_id": "f2ecaf11-0b86-42de-8ed7-0d205923c2f3",
+    "request_id": "544b9f29-1660-49cd-ba73-64fc7dd3233b",
+    "task_status": "succeeded",
+    "task_attempt": 1,
+    "task_total_limit_seconds": 240,
+    "task_call_limit": 16,
+    "exact_remaining_task_budget_seconds": null,
+    "remaining_budget_note": "not directly recorded; capped timeout argument is retained",
+    "phase": "trial",
+    "status": "succeeded",
+    "invoked_provider": true,
+    "started_at": "2026-10-24T15:40:12.902596+00:00",
+    "purpose": "answer",
+    "model_id": "glm-5.1",
+    "model_release_id": "b208a92474084ae497554a70959c4958",
+    "timeout_requested_seconds": 90,
+    "binding_timeout_seconds": 60,
+    "effective_limit_before_prepare_seconds": 60,
+    "requested_max_tokens": 32768,
+    "effective_output_limit": 32768,
+    "request_json_bytes": 43308,
+    "message_count": 22,
+    "tool_count": 13,
+    "first_body_chunk_observed_at": "2026-10-24T15:40:46.638233+00:00",
+    "response_bytes_observed": 6372,
+    "application_http_retries": 0,
+    "http_attempts": 1,
+    "first_token_at": null,
+    "transport": [
+      {
+        "stage": "dns",
+        "started_at": "2026-10-24T15:40:13.217546+00:00",
+        "status": "returned",
+        "finished_at": "2026-10-24T15:40:13.222546+00:00",
+        "elapsed_seconds": 0.005039
+      },
+      {
+        "stage": "tcp_and_tls_connect",
+        "started_at": "2026-10-24T15:40:13.371793+00:00",
+        "status": "returned",
+        "finished_at": "2026-10-24T15:40:13.445856+00:00",
+        "elapsed_seconds": 0.074158
+      },
+      {
+        "stage": "tcp_connect",
+        "started_at": "2026-10-24T15:40:13.372303+00:00",
+        "status": "returned",
+        "finished_at": "2026-10-24T15:40:13.384890+00:00",
+        "elapsed_seconds": 0.013027
+      },
+      {
+        "stage": "response_headers",
+        "started_at": "2026-10-24T15:40:13.445856+00:00",
+        "status": "returned",
+        "finished_at": "2026-10-24T15:40:46.638233+00:00",
+        "elapsed_seconds": 33.191935
+      }
+    ],
+    "forward_started_at": "2026-10-24T15:40:13.445856+00:00",
+    "usage": {
+      "prompt_tokens_estimate": 10685,
+      "prompt_tokens": 10166,
+      "completion_tokens": 1320
+    },
+    "finish_reason": "tool_calls",
+    "tool_names": [
+      "write"
+    ],
+    "elapsed_seconds": 33.734,
+    "finished_at": "2026-10-24T15:40:46.643835+00:00"
+  },
+  {
+    "evidence": "multipage-source-report",
+    "recorded_turn": 9,
+    "run_id": "f2ecaf11-0b86-42de-8ed7-0d205923c2f3",
+    "request_id": "544b9f29-1660-49cd-ba73-64fc7dd3233b",
+    "task_status": "succeeded",
+    "task_attempt": 1,
+    "task_total_limit_seconds": 240,
+    "task_call_limit": 16,
+    "exact_remaining_task_budget_seconds": null,
+    "remaining_budget_note": "not directly recorded; capped timeout argument is retained",
+    "phase": "trial",
+    "status": "succeeded",
+    "invoked_provider": true,
+    "started_at": "2026-10-24T15:40:47.121573+00:00",
+    "purpose": "answer",
+    "model_id": "glm-5.1",
+    "model_release_id": "b208a92474084ae497554a70959c4958",
+    "timeout_requested_seconds": 90,
+    "binding_timeout_seconds": 60,
+    "effective_limit_before_prepare_seconds": 60,
+    "requested_max_tokens": 32768,
+    "effective_output_limit": 32768,
+    "request_json_bytes": 49457,
+    "message_count": 24,
+    "tool_count": 13,
+    "first_body_chunk_observed_at": "2026-10-24T15:40:54.162141+00:00",
+    "response_bytes_observed": 784,
+    "application_http_retries": 0,
+    "http_attempts": 1,
+    "first_token_at": null,
+    "transport": [
+      {
+        "stage": "dns",
+        "started_at": "2026-10-24T15:40:47.439747+00:00",
+        "status": "returned",
+        "finished_at": "2026-10-24T15:40:47.439747+00:00",
+        "elapsed_seconds": 0.000482
+      },
+      {
+        "stage": "tcp_and_tls_connect",
+        "started_at": "2026-10-24T15:40:47.593399+00:00",
+        "status": "returned",
+        "finished_at": "2026-10-24T15:40:47.668047+00:00",
+        "elapsed_seconds": 0.074351
+      },
+      {
+        "stage": "tcp_connect",
+        "started_at": "2026-10-24T15:40:47.593399+00:00",
+        "status": "returned",
+        "finished_at": "2026-10-24T15:40:47.606110+00:00",
+        "elapsed_seconds": 0.012627
+      },
+      {
+        "stage": "response_headers",
+        "started_at": "2026-10-24T15:40:47.668047+00:00",
+        "status": "returned",
+        "finished_at": "2026-10-24T15:40:54.162141+00:00",
+        "elapsed_seconds": 6.493432
+      }
+    ],
+    "forward_started_at": "2026-10-24T15:40:47.668047+00:00",
+    "usage": {
+      "prompt_tokens_estimate": 12217,
+      "prompt_tokens": 11515,
+      "completion_tokens": 86
+    },
+    "finish_reason": "tool_calls",
+    "tool_names": [
+      "bash"
+    ],
+    "elapsed_seconds": 7.032,
+    "finished_at": "2026-10-24T15:40:54.163141+00:00"
+  },
+  {
+    "evidence": "multipage-source-report",
+    "recorded_turn": 10,
+    "run_id": "f2ecaf11-0b86-42de-8ed7-0d205923c2f3",
+    "request_id": "544b9f29-1660-49cd-ba73-64fc7dd3233b",
+    "task_status": "succeeded",
+    "task_attempt": 1,
+    "task_total_limit_seconds": 240,
+    "task_call_limit": 16,
+    "exact_remaining_task_budget_seconds": null,
+    "remaining_budget_note": "not directly recorded; capped timeout argument is retained",
+    "phase": "trial",
+    "status": "succeeded",
+    "invoked_provider": true,
+    "started_at": "2026-10-24T15:40:54.916193+00:00",
+    "purpose": "answer",
+    "model_id": "glm-5.1",
+    "model_release_id": "b208a92474084ae497554a70959c4958",
+    "timeout_requested_seconds": 90,
+    "binding_timeout_seconds": 60,
+    "effective_limit_before_prepare_seconds": 60,
+    "requested_max_tokens": 32768,
+    "effective_output_limit": 32768,
+    "request_json_bytes": 50522,
+    "message_count": 26,
+    "tool_count": 13,
+    "first_body_chunk_observed_at": "2026-10-24T15:41:03.920963+00:00",
+    "response_bytes_observed": 1306,
+    "application_http_retries": 0,
+    "http_attempts": 1,
+    "first_token_at": null,
+    "transport": [
+      {
+        "stage": "dns",
+        "started_at": "2026-10-24T15:40:55.238005+00:00",
+        "status": "returned",
+        "finished_at": "2026-10-24T15:40:55.239005+00:00",
+        "elapsed_seconds": 0.000475
+      },
+      {
+        "stage": "tcp_and_tls_connect",
+        "started_at": "2026-10-24T15:40:55.390683+00:00",
+        "status": "returned",
+        "finished_at": "2026-10-24T15:40:55.467208+00:00",
+        "elapsed_seconds": 0.076848
+      },
+      {
+        "stage": "tcp_connect",
+        "started_at": "2026-10-24T15:40:55.390683+00:00",
+        "status": "returned",
+        "finished_at": "2026-10-24T15:40:55.403187+00:00",
+        "elapsed_seconds": 0.012693
+      },
+      {
+        "stage": "response_headers",
+        "started_at": "2026-10-24T15:40:55.467208+00:00",
+        "status": "returned",
+        "finished_at": "2026-10-24T15:41:03.920963+00:00",
+        "elapsed_seconds": 8.453043
+      }
+    ],
+    "forward_started_at": "2026-10-24T15:40:55.467208+00:00",
+    "usage": {
+      "prompt_tokens_estimate": 12479,
+      "prompt_tokens": 11796,
+      "completion_tokens": 211
+    },
+    "finish_reason": "tool_calls",
+    "tool_names": [
+      "bash"
+    ],
+    "elapsed_seconds": 9.0,
+    "finished_at": "2026-10-24T15:41:03.921965+00:00"
+  },
+  {
+    "evidence": "multipage-source-report",
+    "recorded_turn": 11,
+    "run_id": "f2ecaf11-0b86-42de-8ed7-0d205923c2f3",
+    "request_id": "544b9f29-1660-49cd-ba73-64fc7dd3233b",
+    "task_status": "succeeded",
+    "task_attempt": 1,
+    "task_total_limit_seconds": 240,
+    "task_call_limit": 16,
+    "exact_remaining_task_budget_seconds": null,
+    "remaining_budget_note": "not directly recorded; capped timeout argument is retained",
+    "phase": "trial",
+    "status": "succeeded",
+    "invoked_provider": true,
+    "started_at": "2026-10-24T15:41:04.565809+00:00",
+    "purpose": "answer",
+    "model_id": "glm-5.1",
+    "model_release_id": "b208a92474084ae497554a70959c4958",
+    "timeout_requested_seconds": 90,
+    "binding_timeout_seconds": 60,
+    "effective_limit_before_prepare_seconds": 60,
+    "requested_max_tokens": 32768,
+    "effective_output_limit": 32768,
+    "request_json_bytes": 52146,
+    "message_count": 28,
+    "tool_count": 13,
+    "first_body_chunk_observed_at": "2026-10-24T15:41:10.097618+00:00",
+    "response_bytes_observed": 675,
+    "application_http_retries": 0,
+    "http_attempts": 1,
+    "first_token_at": null,
+    "transport": [
+      {
+        "stage": "dns",
+        "started_at": "2026-10-24T15:41:04.886616+00:00",
+        "status": "returned",
+        "finished_at": "2026-10-24T15:41:04.887617+00:00",
+        "elapsed_seconds": 0.000491
+      },
+      {
+        "stage": "tcp_and_tls_connect",
+        "started_at": "2026-10-24T15:41:05.040470+00:00",
+        "status": "returned",
+        "finished_at": "2026-10-24T15:41:05.112051+00:00",
+        "elapsed_seconds": 0.071414
+      },
+      {
+        "stage": "tcp_connect",
+        "started_at": "2026-10-24T15:41:05.040470+00:00",
+        "status": "returned",
+        "finished_at": "2026-10-24T15:41:05.050977+00:00",
+        "elapsed_seconds": 0.011107
+      },
+      {
+        "stage": "response_headers",
+        "started_at": "2026-10-24T15:41:05.112051+00:00",
+        "status": "returned",
+        "finished_at": "2026-10-24T15:41:10.097618+00:00",
+        "elapsed_seconds": 4.98517
+      }
+    ],
+    "forward_started_at": "2026-10-24T15:41:05.112051+00:00",
+    "usage": {
+      "prompt_tokens_estimate": 12880,
+      "prompt_tokens": 12228,
+      "completion_tokens": 31
+    },
+    "finish_reason": "tool_calls",
+    "tool_names": [
+      "read"
+    ],
+    "elapsed_seconds": 5.531,
+    "finished_at": "2026-10-24T15:41:10.098619+00:00"
+  },
+  {
+    "evidence": "multipage-source-report",
+    "recorded_turn": 12,
+    "run_id": "f2ecaf11-0b86-42de-8ed7-0d205923c2f3",
+    "request_id": "544b9f29-1660-49cd-ba73-64fc7dd3233b",
+    "task_status": "succeeded",
+    "task_attempt": 1,
+    "task_total_limit_seconds": 240,
+    "task_call_limit": 16,
+    "exact_remaining_task_budget_seconds": null,
+    "remaining_budget_note": "not directly recorded; capped timeout argument is retained",
+    "phase": "trial",
+    "status": "succeeded",
+    "invoked_provider": true,
+    "started_at": "2026-10-24T15:41:10.579556+00:00",
+    "purpose": "answer",
+    "model_id": "glm-5.1",
+    "model_release_id": "b208a92474084ae497554a70959c4958",
+    "timeout_requested_seconds": 90,
+    "binding_timeout_seconds": 60,
+    "effective_limit_before_prepare_seconds": 60,
+    "requested_max_tokens": 32768,
+    "effective_output_limit": 32768,
+    "request_json_bytes": 57127,
+    "message_count": 30,
+    "tool_count": 13,
+    "first_body_chunk_observed_at": "2026-10-24T15:41:22.146322+00:00",
+    "response_bytes_observed": 1331,
+    "application_http_retries": 0,
+    "http_attempts": 1,
+    "first_token_at": null,
+    "transport": [
+      {
+        "stage": "dns",
+        "started_at": "2026-10-24T15:41:10.904778+00:00",
+        "status": "returned",
+        "finished_at": "2026-10-24T15:41:10.904778+00:00",
+        "elapsed_seconds": 0.000531
+      },
+      {
+        "stage": "tcp_and_tls_connect",
+        "started_at": "2026-10-24T15:41:11.068305+00:00",
+        "status": "returned",
+        "finished_at": "2026-10-24T15:41:11.144860+00:00",
+        "elapsed_seconds": 0.076441
+      },
+      {
+        "stage": "tcp_connect",
+        "started_at": "2026-10-24T15:41:11.068305+00:00",
+        "status": "returned",
+        "finished_at": "2026-10-24T15:41:11.080728+00:00",
+        "elapsed_seconds": 0.012893
+      },
+      {
+        "stage": "response_headers",
+        "started_at": "2026-10-24T15:41:11.144860+00:00",
+        "status": "returned",
+        "finished_at": "2026-10-24T15:41:22.146322+00:00",
+        "elapsed_seconds": 11.001752
+      }
+    ],
+    "forward_started_at": "2026-10-24T15:41:11.144860+00:00",
+    "usage": {
+      "prompt_tokens_estimate": 14120,
+      "prompt_tokens": 13829,
+      "completion_tokens": 245
+    },
+    "finish_reason": "stop",
+    "tool_names": [],
+    "elapsed_seconds": 11.563,
+    "finished_at": "2026-10-24T15:41:22.147322+00:00"
+  },
+  {
+    "evidence": "multipage-source-report",
+    "recorded_turn": 13,
+    "run_id": "5b97b45e-e2e1-4adc-b9ec-aae92873ae69",
+    "request_id": "13ece5e5-8b22-4105-b53c-2cfa785efb7a",
+    "task_status": "failed",
+    "task_attempt": 1,
+    "task_total_limit_seconds": 240,
+    "task_call_limit": 16,
+    "exact_remaining_task_budget_seconds": null,
+    "remaining_budget_note": "not directly recorded; capped timeout argument is retained",
+    "phase": "employee",
+    "status": "succeeded",
+    "invoked_provider": true,
+    "started_at": "2026-10-24T15:41:29.461196+00:00",
+    "purpose": "answer",
+    "model_id": "glm-5.1",
+    "model_release_id": "b208a92474084ae497554a70959c4958",
+    "timeout_requested_seconds": 90,
+    "binding_timeout_seconds": 60,
+    "effective_limit_before_prepare_seconds": 60,
+    "requested_max_tokens": 32768,
+    "effective_output_limit": 32768,
+    "request_json_bytes": 16834,
+    "message_count": 4,
+    "tool_count": 13,
+    "first_body_chunk_observed_at": "2026-10-24T15:41:35.071092+00:00",
+    "response_bytes_observed": 733,
+    "application_http_retries": 0,
+    "http_attempts": 1,
+    "first_token_at": null,
+    "transport": [
+      {
+        "stage": "dns",
+        "started_at": "2026-10-24T15:41:29.755209+00:00",
+        "status": "returned",
+        "finished_at": "2026-10-24T15:41:29.755209+00:00",
+        "elapsed_seconds": 0.000598
+      },
+      {
+        "stage": "tcp_and_tls_connect",
+        "started_at": "2026-10-24T15:41:29.900477+00:00",
+        "status": "returned",
+        "finished_at": "2026-10-24T15:41:29.978607+00:00",
+        "elapsed_seconds": 0.078818
+      },
+      {
+        "stage": "tcp_connect",
+        "started_at": "2026-10-24T15:41:29.900477+00:00",
+        "status": "returned",
+        "finished_at": "2026-10-24T15:41:29.913370+00:00",
+        "elapsed_seconds": 0.013715
+      },
+      {
+        "stage": "response_headers",
+        "started_at": "2026-10-24T15:41:29.979609+00:00",
+        "status": "returned",
+        "finished_at": "2026-10-24T15:41:35.071092+00:00",
+        "elapsed_seconds": 5.091361
+      }
+    ],
+    "forward_started_at": "2026-10-24T15:41:29.979609+00:00",
+    "usage": {
+      "prompt_tokens_estimate": 4114,
+      "prompt_tokens": 3618,
+      "completion_tokens": 32
+    },
+    "finish_reason": "tool_calls",
+    "tool_names": [
+      "skill",
+      "glob"
+    ],
+    "public_skills": [
+      "office-pptx"
+    ],
+    "elapsed_seconds": 5.625,
+    "finished_at": "2026-10-24T15:41:35.071803+00:00"
+  },
+  {
+    "evidence": "multipage-source-report",
+    "recorded_turn": 14,
+    "run_id": "5b97b45e-e2e1-4adc-b9ec-aae92873ae69",
+    "request_id": "13ece5e5-8b22-4105-b53c-2cfa785efb7a",
+    "task_status": "failed",
+    "task_attempt": 1,
+    "task_total_limit_seconds": 240,
+    "task_call_limit": 16,
+    "exact_remaining_task_budget_seconds": null,
+    "remaining_budget_note": "not directly recorded; capped timeout argument is retained",
+    "phase": "employee",
+    "status": "succeeded",
+    "invoked_provider": true,
+    "started_at": "2026-10-24T15:41:35.551782+00:00",
+    "purpose": "answer",
+    "model_id": "glm-5.1",
+    "model_release_id": "b208a92474084ae497554a70959c4958",
+    "timeout_requested_seconds": 90,
+    "binding_timeout_seconds": 60,
+    "effective_limit_before_prepare_seconds": 60,
+    "requested_max_tokens": 32768,
+    "effective_output_limit": 32768,
+    "request_json_bytes": 22145,
+    "message_count": 7,
+    "tool_count": 13,
+    "first_body_chunk_observed_at": "2026-10-24T15:41:39.418985+00:00",
+    "response_bytes_observed": 783,
+    "application_http_retries": 0,
+    "http_attempts": 1,
+    "first_token_at": null,
+    "transport": [
+      {
+        "stage": "dns",
+        "started_at": "2026-10-24T15:41:35.857470+00:00",
+        "status": "returned",
+        "finished_at": "2026-10-24T15:41:35.858470+00:00",
+        "elapsed_seconds": 0.000432
+      },
+      {
+        "stage": "tcp_and_tls_connect",
+        "started_at": "2026-10-24T15:41:36.007447+00:00",
+        "status": "returned",
+        "finished_at": "2026-10-24T15:41:36.082912+00:00",
+        "elapsed_seconds": 0.075567
+      },
+      {
+        "stage": "tcp_connect",
+        "started_at": "2026-10-24T15:41:36.007447+00:00",
+        "status": "returned",
+        "finished_at": "2026-10-24T15:41:36.020448+00:00",
+        "elapsed_seconds": 0.012943
+      },
+      {
+        "stage": "response_headers",
+        "started_at": "2026-10-24T15:41:36.082912+00:00",
+        "status": "returned",
+        "finished_at": "2026-10-24T15:41:39.418985+00:00",
+        "elapsed_seconds": 3.335711
+      }
+    ],
+    "forward_started_at": "2026-10-24T15:41:36.082912+00:00",
+    "usage": {
+      "prompt_tokens_estimate": 5434,
+      "prompt_tokens": 4660,
+      "completion_tokens": 41
+    },
+    "finish_reason": "tool_calls",
+    "tool_names": [
+      "glob",
+      "bash"
+    ],
+    "elapsed_seconds": 3.875,
+    "finished_at": "2026-10-24T15:41:39.419692+00:00"
+  },
+  {
+    "evidence": "multipage-source-report",
+    "recorded_turn": 15,
+    "run_id": "5b97b45e-e2e1-4adc-b9ec-aae92873ae69",
+    "request_id": "13ece5e5-8b22-4105-b53c-2cfa785efb7a",
+    "task_status": "failed",
+    "task_attempt": 1,
+    "task_total_limit_seconds": 240,
+    "task_call_limit": 16,
+    "exact_remaining_task_budget_seconds": null,
+    "remaining_budget_note": "not directly recorded; capped timeout argument is retained",
+    "phase": "employee",
+    "status": "succeeded",
+    "invoked_provider": true,
+    "started_at": "2026-10-24T15:41:39.897915+00:00",
+    "purpose": "answer",
+    "model_id": "glm-5.1",
+    "model_release_id": "b208a92474084ae497554a70959c4958",
+    "timeout_requested_seconds": 90,
+    "binding_timeout_seconds": 60,
+    "effective_limit_before_prepare_seconds": 60,
+    "requested_max_tokens": 32768,
+    "effective_output_limit": 32768,
+    "request_json_bytes": 23019,
+    "message_count": 10,
+    "tool_count": 13,
+    "first_body_chunk_observed_at": "2026-10-24T15:41:45.345632+00:00",
+    "response_bytes_observed": 824,
+    "application_http_retries": 0,
+    "http_attempts": 1,
+    "first_token_at": null,
+    "transport": [
+      {
+        "stage": "dns",
+        "started_at": "2026-10-24T15:41:40.205796+00:00",
+        "status": "returned",
+        "finished_at": "2026-10-24T15:41:40.206305+00:00",
+        "elapsed_seconds": 0.000439
+      },
+      {
+        "stage": "tcp_and_tls_connect",
+        "started_at": "2026-10-24T15:41:40.351883+00:00",
+        "status": "returned",
+        "finished_at": "2026-10-24T15:41:40.425841+00:00",
+        "elapsed_seconds": 0.074311
+      },
+      {
+        "stage": "tcp_connect",
+        "started_at": "2026-10-24T15:41:40.351883+00:00",
+        "status": "returned",
+        "finished_at": "2026-10-24T15:41:40.363883+00:00",
+        "elapsed_seconds": 0.012067
+      },
+      {
+        "stage": "response_headers",
+        "started_at": "2026-10-24T15:41:40.426842+00:00",
+        "status": "returned",
+        "finished_at": "2026-10-24T15:41:45.345632+00:00",
+        "elapsed_seconds": 4.919534
+      }
+    ],
+    "forward_started_at": "2026-10-24T15:41:40.426842+00:00",
+    "usage": {
+      "prompt_tokens_estimate": 5644,
+      "prompt_tokens": 4861,
+      "completion_tokens": 51
+    },
+    "finish_reason": "tool_calls",
+    "tool_names": [
+      "bash",
+      "read"
+    ],
+    "elapsed_seconds": 5.453,
+    "finished_at": "2026-10-24T15:41:45.347633+00:00"
+  },
+  {
+    "evidence": "multipage-source-report",
+    "recorded_turn": 16,
+    "run_id": "5b97b45e-e2e1-4adc-b9ec-aae92873ae69",
+    "request_id": "13ece5e5-8b22-4105-b53c-2cfa785efb7a",
+    "task_status": "failed",
+    "task_attempt": 1,
+    "task_total_limit_seconds": 240,
+    "task_call_limit": 16,
+    "exact_remaining_task_budget_seconds": null,
+    "remaining_budget_note": "not directly recorded; capped timeout argument is retained",
+    "phase": "employee",
+    "status": "succeeded",
+    "invoked_provider": true,
+    "started_at": "2026-10-24T15:41:45.820114+00:00",
+    "purpose": "answer",
+    "model_id": "glm-5.1",
+    "model_release_id": "b208a92474084ae497554a70959c4958",
+    "timeout_requested_seconds": 90,
+    "binding_timeout_seconds": 60,
+    "effective_limit_before_prepare_seconds": 60,
+    "requested_max_tokens": 32768,
+    "effective_output_limit": 32768,
+    "request_json_bytes": 27051,
+    "message_count": 13,
+    "tool_count": 13,
+    "first_body_chunk_observed_at": "2026-10-24T15:41:51.133645+00:00",
+    "response_bytes_observed": 604,
+    "application_http_retries": 0,
+    "http_attempts": 1,
+    "first_token_at": null,
+    "transport": [
+      {
+        "stage": "dns",
+        "started_at": "2026-10-24T15:41:46.119558+00:00",
+        "status": "returned",
+        "finished_at": "2026-10-24T15:41:46.120218+00:00",
+        "elapsed_seconds": 0.00049
+      },
+      {
+        "stage": "tcp_and_tls_connect",
+        "started_at": "2026-10-24T15:41:46.265970+00:00",
+        "status": "returned",
+        "finished_at": "2026-10-24T15:41:46.339450+00:00",
+        "elapsed_seconds": 0.073869
+      },
+      {
+        "stage": "tcp_connect",
+        "started_at": "2026-10-24T15:41:46.265970+00:00",
+        "status": "returned",
+        "finished_at": "2026-10-24T15:41:46.278148+00:00",
+        "elapsed_seconds": 0.01269
+      },
+      {
+        "stage": "response_headers",
+        "started_at": "2026-10-24T15:41:46.339450+00:00",
+        "status": "returned",
+        "finished_at": "2026-10-24T15:41:51.133645+00:00",
+        "elapsed_seconds": 4.793661
+      }
+    ],
+    "forward_started_at": "2026-10-24T15:41:46.339450+00:00",
+    "usage": {
+      "prompt_tokens_estimate": 6644,
+      "prompt_tokens": 5854,
+      "completion_tokens": 21
+    },
+    "finish_reason": "tool_calls",
+    "tool_names": [
+      "read"
+    ],
+    "elapsed_seconds": 5.328,
+    "finished_at": "2026-10-24T15:41:51.136149+00:00"
+  },
+  {
+    "evidence": "multipage-source-report",
+    "recorded_turn": 17,
+    "run_id": "5b97b45e-e2e1-4adc-b9ec-aae92873ae69",
+    "request_id": "13ece5e5-8b22-4105-b53c-2cfa785efb7a",
+    "task_status": "failed",
+    "task_attempt": 1,
+    "task_total_limit_seconds": 240,
+    "task_call_limit": 16,
+    "exact_remaining_task_budget_seconds": null,
+    "remaining_budget_note": "not directly recorded; capped timeout argument is retained",
+    "phase": "employee",
+    "status": "succeeded",
+    "invoked_provider": true,
+    "started_at": "2026-10-24T15:41:51.614924+00:00",
+    "purpose": "answer",
+    "model_id": "glm-5.1",
+    "model_release_id": "b208a92474084ae497554a70959c4958",
+    "timeout_requested_seconds": 90,
+    "binding_timeout_seconds": 60,
+    "effective_limit_before_prepare_seconds": 60,
+    "requested_max_tokens": 32768,
+    "effective_output_limit": 32768,
+    "request_json_bytes": 29857,
+    "message_count": 15,
+    "tool_count": 13,
+    "first_body_chunk_observed_at": "2026-10-24T15:41:56.518256+00:00",
+    "response_bytes_observed": 658,
+    "application_http_retries": 0,
+    "http_attempts": 1,
+    "first_token_at": null,
+    "transport": [
+      {
+        "stage": "dns",
+        "started_at": "2026-10-24T15:41:51.918995+00:00",
+        "status": "returned",
+        "finished_at": "2026-10-24T15:41:51.924280+00:00",
+        "elapsed_seconds": 0.004781
+      },
+      {
+        "stage": "tcp_and_tls_connect",
+        "started_at": "2026-10-24T15:41:52.071648+00:00",
+        "status": "returned",
+        "finished_at": "2026-10-24T15:41:52.147176+00:00",
+        "elapsed_seconds": 0.075638
+      },
+      {
+        "stage": "tcp_connect",
+        "started_at": "2026-10-24T15:41:52.071648+00:00",
+        "status": "returned",
+        "finished_at": "2026-10-24T15:41:52.084248+00:00",
+        "elapsed_seconds": 0.013163
+      },
+      {
+        "stage": "response_headers",
+        "started_at": "2026-10-24T15:41:52.147176+00:00",
+        "status": "returned",
+        "finished_at": "2026-10-24T15:41:56.518256+00:00",
+        "elapsed_seconds": 4.370834
+      }
+    ],
+    "forward_started_at": "2026-10-24T15:41:52.147176+00:00",
+    "usage": {
+      "prompt_tokens_estimate": 7341,
+      "prompt_tokens": 6908,
+      "completion_tokens": 33
+    },
+    "finish_reason": "tool_calls",
+    "tool_names": [
+      "bash"
+    ],
+    "elapsed_seconds": 4.906,
+    "finished_at": "2026-10-24T15:41:56.519256+00:00"
+  },
+  {
+    "evidence": "multipage-source-report",
+    "recorded_turn": 18,
+    "run_id": "5b97b45e-e2e1-4adc-b9ec-aae92873ae69",
+    "request_id": "13ece5e5-8b22-4105-b53c-2cfa785efb7a",
+    "task_status": "failed",
+    "task_attempt": 1,
+    "task_total_limit_seconds": 240,
+    "task_call_limit": 16,
+    "exact_remaining_task_budget_seconds": null,
+    "remaining_budget_note": "not directly recorded; capped timeout argument is retained",
+    "phase": "employee",
+    "status": "succeeded",
+    "invoked_provider": true,
+    "started_at": "2026-10-24T15:41:56.994224+00:00",
+    "purpose": "answer",
+    "model_id": "glm-5.1",
+    "model_release_id": "b208a92474084ae497554a70959c4958",
+    "timeout_requested_seconds": 90,
+    "binding_timeout_seconds": 60,
+    "effective_limit_before_prepare_seconds": 60,
+    "requested_max_tokens": 32768,
+    "effective_output_limit": 32768,
+    "request_json_bytes": 33548,
+    "message_count": 17,
+    "tool_count": 13,
+    "first_body_chunk_observed_at": "2026-10-24T15:42:02.117136+00:00",
+    "response_bytes_observed": 752,
+    "application_http_retries": 0,
+    "http_attempts": 1,
+    "first_token_at": null,
+    "transport": [
+      {
+        "stage": "dns",
+        "started_at": "2026-10-24T15:41:57.302294+00:00",
+        "status": "returned",
+        "finished_at": "2026-10-24T15:41:57.303294+00:00",
+        "elapsed_seconds": 0.000538
+      },
+      {
+        "stage": "tcp_and_tls_connect",
+        "started_at": "2026-10-24T15:41:57.452148+00:00",
+        "status": "returned",
+        "finished_at": "2026-10-24T15:41:57.527814+00:00",
+        "elapsed_seconds": 0.075519
+      },
+      {
+        "stage": "tcp_connect",
+        "started_at": "2026-10-24T15:41:57.452148+00:00",
+        "status": "returned",
+        "finished_at": "2026-10-24T15:41:57.465148+00:00",
+        "elapsed_seconds": 0.012537
+      },
+      {
+        "stage": "response_headers",
+        "started_at": "2026-10-24T15:41:57.527814+00:00",
+        "status": "returned",
+        "finished_at": "2026-10-24T15:42:02.117136+00:00",
+        "elapsed_seconds": 4.588436
+      }
+    ],
+    "forward_started_at": "2026-10-24T15:41:57.527814+00:00",
+    "usage": {
+      "prompt_tokens_estimate": 8259,
+      "prompt_tokens": 8186,
+      "completion_tokens": 31
+    },
+    "finish_reason": "tool_calls",
+    "tool_names": [
+      "read",
+      "load_workspace_dependencies"
+    ],
+    "elapsed_seconds": 5.125,
+    "finished_at": "2026-10-24T15:42:02.118138+00:00"
+  },
+  {
+    "evidence": "multipage-source-report",
+    "recorded_turn": 19,
+    "run_id": "5b97b45e-e2e1-4adc-b9ec-aae92873ae69",
+    "request_id": "13ece5e5-8b22-4105-b53c-2cfa785efb7a",
+    "task_status": "failed",
+    "task_attempt": 1,
+    "task_total_limit_seconds": 240,
+    "task_call_limit": 16,
+    "exact_remaining_task_budget_seconds": null,
+    "remaining_budget_note": "not directly recorded; capped timeout argument is retained",
+    "phase": "employee",
+    "status": "succeeded",
+    "invoked_provider": true,
+    "started_at": "2026-10-24T15:42:02.610882+00:00",
+    "purpose": "answer",
+    "model_id": "glm-5.1",
+    "model_release_id": "b208a92474084ae497554a70959c4958",
+    "timeout_requested_seconds": 90,
+    "binding_timeout_seconds": 60,
+    "effective_limit_before_prepare_seconds": 60,
+    "requested_max_tokens": 32768,
+    "effective_output_limit": 32768,
+    "request_json_bytes": 38059,
+    "message_count": 20,
+    "tool_count": 13,
+    "first_body_chunk_observed_at": "2026-10-24T15:42:42.743274+00:00",
+    "response_bytes_observed": 6668,
+    "application_http_retries": 0,
+    "http_attempts": 1,
+    "first_token_at": null,
+    "transport": [
+      {
+        "stage": "dns",
+        "started_at": "2026-10-24T15:42:02.930005+00:00",
+        "status": "returned",
+        "finished_at": "2026-10-24T15:42:02.931007+00:00",
+        "elapsed_seconds": 0.000557
+      },
+      {
+        "stage": "tcp_and_tls_connect",
+        "started_at": "2026-10-24T15:42:03.080821+00:00",
+        "status": "returned",
+        "finished_at": "2026-10-24T15:42:03.169605+00:00",
+        "elapsed_seconds": 0.088783
+      },
+      {
+        "stage": "tcp_connect",
+        "started_at": "2026-10-24T15:42:03.080821+00:00",
+        "status": "returned",
+        "finished_at": "2026-10-24T15:42:03.106786+00:00",
+        "elapsed_seconds": 0.025213
+      },
+      {
+        "stage": "response_headers",
+        "started_at": "2026-10-24T15:42:03.169605+00:00",
+        "status": "returned",
+        "finished_at": "2026-10-24T15:42:42.742273+00:00",
+        "elapsed_seconds": 39.572401
+      }
+    ],
+    "forward_started_at": "2026-10-24T15:42:03.169605+00:00",
+    "usage": {
+      "prompt_tokens_estimate": 9379,
+      "prompt_tokens": 9332,
+      "completion_tokens": 1483
+    },
+    "finish_reason": "tool_calls",
+    "tool_names": [
+      "write"
+    ],
+    "elapsed_seconds": 40.14,
+    "finished_at": "2026-10-24T15:42:42.750234+00:00"
+  },
+  {
+    "evidence": "multipage-source-report",
+    "recorded_turn": 20,
+    "run_id": "5b97b45e-e2e1-4adc-b9ec-aae92873ae69",
+    "request_id": "13ece5e5-8b22-4105-b53c-2cfa785efb7a",
+    "task_status": "failed",
+    "task_attempt": 1,
+    "task_total_limit_seconds": 240,
+    "task_call_limit": 16,
+    "exact_remaining_task_budget_seconds": null,
+    "remaining_budget_note": "not directly recorded; capped timeout argument is retained",
+    "phase": "employee",
+    "status": "succeeded",
+    "invoked_provider": true,
+    "started_at": "2026-10-24T15:42:43.638064+00:00",
+    "purpose": "answer",
+    "model_id": "glm-5.1",
+    "model_release_id": "b208a92474084ae497554a70959c4958",
+    "timeout_requested_seconds": 90,
+    "binding_timeout_seconds": 60,
+    "effective_limit_before_prepare_seconds": 60,
+    "requested_max_tokens": 32768,
+    "effective_output_limit": 32768,
+    "request_json_bytes": 44512,
+    "message_count": 22,
+    "tool_count": 13,
+    "first_body_chunk_observed_at": "2026-10-24T15:42:52.086488+00:00",
+    "response_bytes_observed": 792,
+    "application_http_retries": 0,
+    "http_attempts": 1,
+    "first_token_at": null,
+    "transport": [
+      {
+        "stage": "dns",
+        "started_at": "2026-10-24T15:42:44.222211+00:00",
+        "status": "returned",
+        "finished_at": "2026-10-24T15:42:44.233211+00:00",
+        "elapsed_seconds": 0.011329
+      },
+      {
+        "stage": "tcp_and_tls_connect",
+        "started_at": "2026-10-24T15:42:44.536573+00:00",
+        "status": "returned",
+        "finished_at": "2026-10-24T15:42:44.651624+00:00",
+        "elapsed_seconds": 0.115131
+      },
+      {
+        "stage": "tcp_connect",
+        "started_at": "2026-10-24T15:42:44.536573+00:00",
+        "status": "returned",
+        "finished_at": "2026-10-24T15:42:44.549474+00:00",
+        "elapsed_seconds": 0.012929
+      },
+      {
+        "stage": "response_headers",
+        "started_at": "2026-10-24T15:42:44.651624+00:00",
+        "status": "returned",
+        "finished_at": "2026-10-24T15:42:52.086488+00:00",
+        "elapsed_seconds": 7.434787
+      }
+    ],
+    "forward_started_at": "2026-10-24T15:42:44.651624+00:00",
+    "usage": {
+      "prompt_tokens_estimate": 10975,
+      "prompt_tokens": 10845,
+      "completion_tokens": 89
+    },
+    "finish_reason": "tool_calls",
+    "tool_names": [
+      "bash"
+    ],
+    "elapsed_seconds": 8.453,
+    "finished_at": "2026-10-24T15:42:52.089162+00:00"
+  },
+  {
+    "evidence": "multipage-source-report",
+    "recorded_turn": 21,
+    "run_id": "5b97b45e-e2e1-4adc-b9ec-aae92873ae69",
+    "request_id": "13ece5e5-8b22-4105-b53c-2cfa785efb7a",
+    "task_status": "failed",
+    "task_attempt": 1,
+    "task_total_limit_seconds": 240,
+    "task_call_limit": 16,
+    "exact_remaining_task_budget_seconds": null,
+    "remaining_budget_note": "not directly recorded; capped timeout argument is retained",
+    "phase": "employee",
+    "status": "succeeded",
+    "invoked_provider": true,
+    "started_at": "2026-10-24T15:42:53.218742+00:00",
+    "purpose": "answer",
+    "model_id": "glm-5.1",
+    "model_release_id": "b208a92474084ae497554a70959c4958",
+    "timeout_requested_seconds": 90,
+    "binding_timeout_seconds": 60,
+    "effective_limit_before_prepare_seconds": 60,
+    "requested_max_tokens": 32768,
+    "effective_output_limit": 32768,
+    "request_json_bytes": 45027,
+    "message_count": 24,
+    "tool_count": 13,
+    "first_body_chunk_observed_at": "2026-10-24T15:43:17.099538+00:00",
+    "response_bytes_observed": 4243,
+    "application_http_retries": 0,
+    "http_attempts": 1,
+    "first_token_at": null,
+    "transport": [
+      {
+        "stage": "dns",
+        "started_at": "2026-10-24T15:42:53.826230+00:00",
+        "status": "returned",
+        "finished_at": "2026-10-24T15:42:53.826230+00:00",
+        "elapsed_seconds": 0.000662
+      },
+      {
+        "stage": "tcp_and_tls_connect",
+        "started_at": "2026-10-24T15:42:54.139322+00:00",
+        "status": "returned",
+        "finished_at": "2026-10-24T15:42:54.282794+00:00",
+        "elapsed_seconds": 0.143729
+      },
+      {
+        "stage": "tcp_connect",
+        "started_at": "2026-10-24T15:42:54.139322+00:00",
+        "status": "returned",
+        "finished_at": "2026-10-24T15:42:54.151895+00:00",
+        "elapsed_seconds": 0.013376
+      },
+      {
+        "stage": "response_headers",
+        "started_at": "2026-10-24T15:42:54.283297+00:00",
+        "status": "returned",
+        "finished_at": "2026-10-24T15:43:17.098538+00:00",
+        "elapsed_seconds": 22.815858
+      }
+    ],
+    "forward_started_at": "2026-10-24T15:42:54.283297+00:00",
+    "usage": {
+      "prompt_tokens_estimate": 11100,
+      "prompt_tokens": 10949,
+      "completion_tokens": 802
+    },
+    "finish_reason": "tool_calls",
+    "tool_names": [
+      "bash"
+    ],
+    "elapsed_seconds": 23.891,
+    "finished_at": "2026-10-24T15:43:17.102538+00:00"
+  },
+  {
+    "evidence": "multipage-source-report",
+    "recorded_turn": 22,
+    "run_id": "5b97b45e-e2e1-4adc-b9ec-aae92873ae69",
+    "request_id": "13ece5e5-8b22-4105-b53c-2cfa785efb7a",
+    "task_status": "failed",
+    "task_attempt": 1,
+    "task_total_limit_seconds": 240,
+    "task_call_limit": 16,
+    "exact_remaining_task_budget_seconds": null,
+    "remaining_budget_note": "not directly recorded; capped timeout argument is retained",
+    "phase": "employee",
+    "status": "succeeded",
+    "invoked_provider": true,
+    "started_at": "2026-10-24T15:43:18.180330+00:00",
+    "purpose": "answer",
+    "model_id": "glm-5.1",
+    "model_release_id": "b208a92474084ae497554a70959c4958",
+    "timeout_requested_seconds": 90,
+    "binding_timeout_seconds": 60,
+    "effective_limit_before_prepare_seconds": 60,
+    "requested_max_tokens": 32768,
+    "effective_output_limit": 32768,
+    "request_json_bytes": 50198,
+    "message_count": 26,
+    "tool_count": 13,
+    "first_body_chunk_observed_at": "2026-10-24T15:43:24.294681+00:00",
+    "response_bytes_observed": 643,
+    "application_http_retries": 0,
+    "http_attempts": 1,
+    "first_token_at": null,
+    "transport": [
+      {
+        "stage": "dns",
+        "started_at": "2026-10-24T15:43:18.772949+00:00",
+        "status": "returned",
+        "finished_at": "2026-10-24T15:43:18.773949+00:00",
+        "elapsed_seconds": 0.000702
+      },
+      {
+        "stage": "tcp_and_tls_connect",
+        "started_at": "2026-10-24T15:43:19.046999+00:00",
+        "status": "returned",
+        "finished_at": "2026-10-24T15:43:19.165591+00:00",
+        "elapsed_seconds": 0.118764
+      },
+      {
+        "stage": "tcp_connect",
+        "started_at": "2026-10-24T15:43:19.046999+00:00",
+        "status": "returned",
+        "finished_at": "2026-10-24T15:43:19.060425+00:00",
+        "elapsed_seconds": 0.012902
+      },
+      {
+        "stage": "response_headers",
+        "started_at": "2026-10-24T15:43:19.166592+00:00",
+        "status": "returned",
+        "finished_at": "2026-10-24T15:43:24.294681+00:00",
+        "elapsed_seconds": 5.128115
+      }
+    ],
+    "forward_started_at": "2026-10-24T15:43:19.166592+00:00",
+    "usage": {
+      "prompt_tokens_estimate": 12387,
+      "prompt_tokens": 12080,
+      "completion_tokens": 25
+    },
+    "finish_reason": "tool_calls",
+    "tool_names": [
+      "bash"
+    ],
+    "elapsed_seconds": 6.125,
+    "finished_at": "2026-10-24T15:43:24.295682+00:00"
+  },
+  {
+    "evidence": "multipage-source-report",
+    "recorded_turn": 23,
+    "run_id": "5b97b45e-e2e1-4adc-b9ec-aae92873ae69",
+    "request_id": "13ece5e5-8b22-4105-b53c-2cfa785efb7a",
+    "task_status": "failed",
+    "task_attempt": 1,
+    "task_total_limit_seconds": 240,
+    "task_call_limit": 16,
+    "exact_remaining_task_budget_seconds": null,
+    "remaining_budget_note": "not directly recorded; capped timeout argument is retained",
+    "phase": "employee",
+    "status": "succeeded",
+    "invoked_provider": true,
+    "started_at": "2026-10-24T15:43:25.250568+00:00",
+    "purpose": "answer",
+    "model_id": "glm-5.1",
+    "model_release_id": "b208a92474084ae497554a70959c4958",
+    "timeout_requested_seconds": 90,
+    "binding_timeout_seconds": 60,
+    "effective_limit_before_prepare_seconds": 60,
+    "requested_max_tokens": 32768,
+    "effective_output_limit": 32768,
+    "request_json_bytes": 54120,
+    "message_count": 28,
+    "tool_count": 13,
+    "first_body_chunk_observed_at": "2026-10-24T15:43:31.589203+00:00",
+    "response_bytes_observed": 679,
+    "application_http_retries": 0,
+    "http_attempts": 1,
+    "first_token_at": null,
+    "transport": [
+      {
+        "stage": "dns",
+        "started_at": "2026-10-24T15:43:25.912406+00:00",
+        "status": "returned",
+        "finished_at": "2026-10-24T15:43:25.913407+00:00",
+        "elapsed_seconds": 0.000702
+      },
+      {
+        "stage": "tcp_and_tls_connect",
+        "started_at": "2026-10-24T15:43:26.222845+00:00",
+        "status": "returned",
+        "finished_at": "2026-10-24T15:43:26.353892+00:00",
+        "elapsed_seconds": 0.130845
+      },
+      {
+        "stage": "tcp_connect",
+        "started_at": "2026-10-24T15:43:26.222845+00:00",
+        "status": "returned",
+        "finished_at": "2026-10-24T15:43:26.236353+00:00",
+        "elapsed_seconds": 0.013734
+      },
+      {
+        "stage": "response_headers",
+        "started_at": "2026-10-24T15:43:26.354892+00:00",
+        "status": "returned",
+        "finished_at": "2026-10-24T15:43:31.589203+00:00",
+        "elapsed_seconds": 5.234842
+      }
+    ],
+    "forward_started_at": "2026-10-24T15:43:26.353892+00:00",
+    "usage": {
+      "prompt_tokens_estimate": 13363,
+      "prompt_tokens": 13283,
+      "completion_tokens": 39
+    },
+    "finish_reason": "tool_calls",
+    "tool_names": [
+      "bash"
+    ],
+    "elapsed_seconds": 6.344,
+    "finished_at": "2026-10-24T15:43:31.592203+00:00"
+  },
+  {
+    "evidence": "multipage-source-report",
+    "recorded_turn": 24,
+    "run_id": "5b97b45e-e2e1-4adc-b9ec-aae92873ae69",
+    "request_id": "13ece5e5-8b22-4105-b53c-2cfa785efb7a",
+    "task_status": "failed",
+    "task_attempt": 1,
+    "task_total_limit_seconds": 240,
+    "task_call_limit": 16,
+    "exact_remaining_task_budget_seconds": null,
+    "remaining_budget_note": "not directly recorded; capped timeout argument is retained",
+    "phase": "employee",
+    "status": "succeeded",
+    "invoked_provider": true,
+    "started_at": "2026-10-24T15:43:32.480622+00:00",
+    "purpose": "answer",
+    "model_id": "glm-5.1",
+    "model_release_id": "b208a92474084ae497554a70959c4958",
+    "timeout_requested_seconds": 90,
+    "binding_timeout_seconds": 60,
+    "effective_limit_before_prepare_seconds": 60,
+    "requested_max_tokens": 32768,
+    "effective_output_limit": 32768,
+    "request_json_bytes": 54613,
+    "message_count": 30,
+    "tool_count": 13,
+    "first_body_chunk_observed_at": "2026-10-24T15:43:45.942869+00:00",
+    "response_bytes_observed": 1911,
+    "application_http_retries": 0,
+    "http_attempts": 1,
+    "first_token_at": null,
+    "transport": [
+      {
+        "stage": "dns",
+        "started_at": "2026-10-24T15:43:33.062993+00:00",
+        "status": "returned",
+        "finished_at": "2026-10-24T15:43:33.072549+00:00",
+        "elapsed_seconds": 0.009018
+      },
+      {
+        "stage": "tcp_and_tls_connect",
+        "started_at": "2026-10-24T15:43:33.358298+00:00",
+        "status": "returned",
+        "finished_at": "2026-10-24T15:43:33.477876+00:00",
+        "elapsed_seconds": 0.119467
+      },
+      {
+        "stage": "tcp_connect",
+        "started_at": "2026-10-24T15:43:33.358298+00:00",
+        "status": "returned",
+        "finished_at": "2026-10-24T15:43:33.372299+00:00",
+        "elapsed_seconds": 0.013417
+      },
+      {
+        "stage": "response_headers",
+        "started_at": "2026-10-24T15:43:33.478878+00:00",
+        "status": "returned",
+        "finished_at": "2026-10-24T15:43:45.942869+00:00",
+        "elapsed_seconds": 12.464159
+      }
+    ],
+    "forward_started_at": "2026-10-24T15:43:33.478878+00:00",
+    "usage": {
+      "prompt_tokens_estimate": 13482,
+      "prompt_tokens": 13392,
+      "completion_tokens": 332
+    },
+    "finish_reason": "tool_calls",
+    "tool_names": [
+      "bash"
+    ],
+    "elapsed_seconds": 13.468,
+    "finished_at": "2026-10-24T15:43:45.946384+00:00"
+  },
+  {
+    "evidence": "multipage-source-report",
+    "recorded_turn": 25,
+    "run_id": "5b97b45e-e2e1-4adc-b9ec-aae92873ae69",
+    "request_id": "13ece5e5-8b22-4105-b53c-2cfa785efb7a",
+    "task_status": "failed",
+    "task_attempt": 1,
+    "task_total_limit_seconds": 240,
+    "task_call_limit": 16,
+    "exact_remaining_task_budget_seconds": null,
+    "remaining_budget_note": "not directly recorded; capped timeout argument is retained",
+    "phase": "employee",
+    "status": "succeeded",
+    "invoked_provider": true,
+    "started_at": "2026-10-24T15:43:47.009049+00:00",
+    "purpose": "answer",
+    "model_id": "glm-5.1",
+    "model_release_id": "b208a92474084ae497554a70959c4958",
+    "timeout_requested_seconds": 90,
+    "binding_timeout_seconds": 60,
+    "effective_limit_before_prepare_seconds": 60,
+    "requested_max_tokens": 32768,
+    "effective_output_limit": 32768,
+    "request_json_bytes": 57952,
+    "message_count": 32,
+    "tool_count": 13,
+    "first_body_chunk_observed_at": "2026-10-24T15:43:52.956518+00:00",
+    "response_bytes_observed": 753,
+    "application_http_retries": 0,
+    "http_attempts": 1,
+    "first_token_at": null,
+    "tool_error_types": [
+      "AssertionError"
+    ],
+    "tool_exit_codes": [
+      1
+    ],
+    "transport": [
+      {
+        "stage": "dns",
+        "started_at": "2026-10-24T15:43:47.658610+00:00",
+        "status": "returned",
+        "finished_at": "2026-10-24T15:43:47.667895+00:00",
+        "elapsed_seconds": 0.008911
+      },
+      {
+        "stage": "tcp_and_tls_connect",
+        "started_at": "2026-10-24T15:43:48.012129+00:00",
+        "status": "returned",
+        "finished_at": "2026-10-24T15:43:48.137555+00:00",
+        "elapsed_seconds": 0.124921
+      },
+      {
+        "stage": "tcp_connect",
+        "started_at": "2026-10-24T15:43:48.012129+00:00",
+        "status": "returned",
+        "finished_at": "2026-10-24T15:43:48.024730+00:00",
+        "elapsed_seconds": 0.012164
+      },
+      {
+        "stage": "response_headers",
+        "started_at": "2026-10-24T15:43:48.139104+00:00",
+        "status": "returned",
+        "finished_at": "2026-10-24T15:43:52.956008+00:00",
+        "elapsed_seconds": 4.817117
+      }
+    ],
+    "forward_started_at": "2026-10-24T15:43:48.139104+00:00",
+    "usage": {
+      "prompt_tokens_estimate": 14312,
+      "prompt_tokens": 14131,
+      "completion_tokens": 58
+    },
+    "finish_reason": "tool_calls",
+    "tool_names": [
+      "read"
+    ],
+    "elapsed_seconds": 5.937,
+    "finished_at": "2026-10-24T15:43:52.958101+00:00"
+  },
+  {
+    "evidence": "multipage-source-report",
+    "recorded_turn": 26,
+    "run_id": "5b97b45e-e2e1-4adc-b9ec-aae92873ae69",
+    "request_id": "13ece5e5-8b22-4105-b53c-2cfa785efb7a",
+    "task_status": "failed",
+    "task_attempt": 1,
+    "task_total_limit_seconds": 240,
+    "task_call_limit": 16,
+    "exact_remaining_task_budget_seconds": null,
+    "remaining_budget_note": "not directly recorded; capped timeout argument is retained",
+    "phase": "employee",
+    "status": "succeeded",
+    "invoked_provider": true,
+    "started_at": "2026-10-24T15:43:53.852235+00:00",
+    "purpose": "answer",
+    "model_id": "glm-5.1",
+    "model_release_id": "b208a92474084ae497554a70959c4958",
+    "timeout_requested_seconds": 90,
+    "binding_timeout_seconds": 60,
+    "effective_limit_before_prepare_seconds": 60,
+    "requested_max_tokens": 32768,
+    "effective_output_limit": 32768,
+    "request_json_bytes": 64757,
+    "message_count": 34,
+    "tool_count": 13,
+    "first_body_chunk_observed_at": "2026-10-24T15:44:03.031784+00:00",
+    "response_bytes_observed": 1365,
+    "application_http_retries": 0,
+    "http_attempts": 1,
+    "first_token_at": null,
+    "transport": [
+      {
+        "stage": "dns",
+        "started_at": "2026-10-24T15:43:54.454515+00:00",
+        "status": "returned",
+        "finished_at": "2026-10-24T15:43:54.455516+00:00",
+        "elapsed_seconds": 0.000686
+      },
+      {
+        "stage": "tcp_and_tls_connect",
+        "started_at": "2026-10-24T15:43:54.745218+00:00",
+        "status": "returned",
+        "finished_at": "2026-10-24T15:43:54.864660+00:00",
+        "elapsed_seconds": 0.11921
+      },
+      {
+        "stage": "tcp_connect",
+        "started_at": "2026-10-24T15:43:54.745218+00:00",
+        "status": "returned",
+        "finished_at": "2026-10-24T15:43:54.757850+00:00",
+        "elapsed_seconds": 0.013031
+      },
+      {
+        "stage": "response_headers",
+        "started_at": "2026-10-24T15:43:54.864660+00:00",
+        "status": "returned",
+        "finished_at": "2026-10-24T15:44:03.031784+00:00",
+        "elapsed_seconds": 8.166551
+      }
+    ],
+    "forward_started_at": "2026-10-24T15:43:54.864660+00:00",
+    "usage": {
+      "prompt_tokens_estimate": 15997,
+      "prompt_tokens": 16013,
+      "completion_tokens": 201
+    },
+    "finish_reason": "tool_calls",
+    "tool_names": [
+      "edit"
+    ],
+    "elapsed_seconds": 9.188,
+    "finished_at": "2026-10-24T15:44:03.033783+00:00"
+  },
+  {
+    "evidence": "multipage-source-report",
+    "recorded_turn": 27,
+    "run_id": "5b97b45e-e2e1-4adc-b9ec-aae92873ae69",
+    "request_id": "13ece5e5-8b22-4105-b53c-2cfa785efb7a",
+    "task_status": "failed",
+    "task_attempt": 1,
+    "task_total_limit_seconds": 240,
+    "task_call_limit": 16,
+    "exact_remaining_task_budget_seconds": null,
+    "remaining_budget_note": "not directly recorded; capped timeout argument is retained",
+    "phase": "employee",
+    "status": "succeeded",
+    "invoked_provider": true,
+    "started_at": "2026-10-24T15:44:04.092118+00:00",
+    "purpose": "answer",
+    "model_id": "glm-5.1",
+    "model_release_id": "b208a92474084ae497554a70959c4958",
+    "timeout_requested_seconds": 82.17199999999139,
+    "binding_timeout_seconds": 60,
+    "effective_limit_before_prepare_seconds": 60,
+    "requested_max_tokens": 32768,
+    "effective_output_limit": 32768,
+    "request_json_bytes": 65860,
+    "message_count": 36,
+    "tool_count": 13,
+    "first_body_chunk_observed_at": "2026-10-24T15:44:11.438853+00:00",
+    "response_bytes_observed": 796,
+    "application_http_retries": 0,
+    "http_attempts": 1,
+    "first_token_at": null,
+    "transport": [
+      {
+        "stage": "dns",
+        "started_at": "2026-10-24T15:44:04.749251+00:00",
+        "status": "returned",
+        "finished_at": "2026-10-24T15:44:04.758251+00:00",
+        "elapsed_seconds": 0.009406
+      },
+      {
+        "stage": "tcp_and_tls_connect",
+        "started_at": "2026-10-24T15:44:05.052576+00:00",
+        "status": "returned",
+        "finished_at": "2026-10-24T15:44:05.179041+00:00",
+        "elapsed_seconds": 0.126155
+      },
+      {
+        "stage": "tcp_connect",
+        "started_at": "2026-10-24T15:44:05.052576+00:00",
+        "status": "returned",
+        "finished_at": "2026-10-24T15:44:05.065085+00:00",
+        "elapsed_seconds": 0.012449
+      },
+      {
+        "stage": "response_headers",
+        "started_at": "2026-10-24T15:44:05.200652+00:00",
+        "status": "returned",
+        "finished_at": "2026-10-24T15:44:11.438853+00:00",
+        "elapsed_seconds": 6.237312
+      }
+    ],
+    "forward_started_at": "2026-10-24T15:44:05.179041+00:00",
+    "usage": {
+      "prompt_tokens_estimate": 16266,
+      "prompt_tokens": 16231,
+      "completion_tokens": 87
+    },
+    "finish_reason": "tool_calls",
+    "tool_names": [
+      "bash"
+    ],
+    "elapsed_seconds": 7.344,
+    "finished_at": "2026-10-24T15:44:11.440853+00:00"
+  },
+  {
+    "evidence": "multipage-source-report",
+    "recorded_turn": 28,
+    "run_id": "5b97b45e-e2e1-4adc-b9ec-aae92873ae69",
+    "request_id": "13ece5e5-8b22-4105-b53c-2cfa785efb7a",
+    "task_status": "failed",
+    "task_attempt": 1,
+    "task_total_limit_seconds": 240,
+    "task_call_limit": 16,
+    "exact_remaining_task_budget_seconds": null,
+    "remaining_budget_note": "not directly recorded; capped timeout argument is retained",
+    "phase": "employee",
+    "status": "succeeded",
+    "invoked_provider": true,
+    "started_at": "2026-10-24T15:44:12.543833+00:00",
+    "purpose": "answer",
+    "model_id": "glm-5.1",
+    "model_release_id": "b208a92474084ae497554a70959c4958",
+    "timeout_requested_seconds": 73.71899999998277,
+    "binding_timeout_seconds": 60,
+    "effective_limit_before_prepare_seconds": 60,
+    "requested_max_tokens": 32768,
+    "effective_output_limit": 32768,
+    "request_json_bytes": 66378,
+    "message_count": 38,
+    "tool_count": 13,
+    "first_body_chunk_observed_at": "2026-10-24T15:44:36.918768+00:00",
+    "response_bytes_observed": 3964,
+    "application_http_retries": 0,
+    "http_attempts": 1,
+    "first_token_at": null,
+    "transport": [
+      {
+        "stage": "dns",
+        "started_at": "2026-10-24T15:44:13.202135+00:00",
+        "status": "returned",
+        "finished_at": "2026-10-24T15:44:13.204133+00:00",
+        "elapsed_seconds": 0.001256
+      },
+      {
+        "stage": "tcp_and_tls_connect",
+        "started_at": "2026-10-24T15:44:13.518696+00:00",
+        "status": "returned",
+        "finished_at": "2026-10-24T15:44:13.670577+00:00",
+        "elapsed_seconds": 0.151279
+      },
+      {
+        "stage": "tcp_connect",
+        "started_at": "2026-10-24T15:44:13.518696+00:00",
+        "status": "returned",
+        "finished_at": "2026-10-24T15:44:13.541664+00:00",
+        "elapsed_seconds": 0.022281
+      },
+      {
+        "stage": "response_headers",
+        "started_at": "2026-10-24T15:44:13.692676+00:00",
+        "status": "returned",
+        "finished_at": "2026-10-24T15:44:36.918768+00:00",
+        "elapsed_seconds": 23.226254
+      }
+    ],
+    "forward_started_at": "2026-10-24T15:44:13.671111+00:00",
+    "usage": {
+      "prompt_tokens_estimate": 16391,
+      "prompt_tokens": 16333,
+      "completion_tokens": 779
+    },
+    "finish_reason": "tool_calls",
+    "tool_names": [
+      "bash"
+    ],
+    "elapsed_seconds": 24.375,
+    "finished_at": "2026-10-24T15:44:36.921769+00:00"
+  }
+]

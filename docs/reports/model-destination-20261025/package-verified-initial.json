@@ -1,0 +1,18 @@
+{
+  "at": "2026-10-25T10:54:29.668345+00:00",
+  "gate": "passed",
+  "target_directory": "E:\\TraeWorkStation\\enterprise-rag-v2\\artifacts\\r2-release\\model-destination-20261025\\target",
+  "source_sha256": "b66e02c9856a96e0bfa738aac6b7148847461dfe9d72a4e27aa7455247afc82e",
+  "manifest_sha256": "59520fa460ef3abd6c3d8098d2c6820333e35c0762fd75c63f4ae79e737acc15",
+  "profile_sha256": "90af70d2835b9dba1d527e72330dbb127d2184fac83db7ef2b581b6e3d557602",
+  "runtime_sha256": "4325f6202023ab0afc7475ad90d91571abc17693ea6cc1fc2e83051c183d0a8a",
+  "resources_sha256": "aefe001c9321fa67fc1d35733c28a84756984eb94fe2cb65a9f4f2cb9664f807",
+  "currently_loaded_source_reference": "411b5f16bba4f79f5b494cc3a8e66cd71322adc69538636e010a6d253815cf8b",
+  "changes_from_current_shared_target": [
+    ".env.example",
+    "apps/api/app/tests/test_model_access_api.py"
+  ],
+  "api_product_code_changes": [],
+  "source_files_overwritten": 0,
+  "shared_restart_performed": false
+}

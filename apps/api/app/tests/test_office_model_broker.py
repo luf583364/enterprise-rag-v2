@@ -125,6 +125,22 @@ def test_glm_tool_call_is_returned_without_reasoning_or_provider_diagnostics():
     assert generator.complete_tool_turn(request(), timeout=1) == reply()
 
 
+def test_glm_53_tool_turn_uses_same_protocol_and_keeps_budget_and_reasoning_private():
+    response = reply()
+    response["model"] = "glm-5.3"
+    response["choices"][0]["message"]["reasoning_content"] = "private reasoning"
+    generator, client = model(response=response, model_id="glm-5.3")
+    value = request()
+    value["model"] = "glm-5.3"
+    result = generator.complete_tool_turn(value, timeout=1)
+    assert result["choices"][0]["message"]["tool_calls"] == response["choices"][0]["message"]["tool_calls"]
+    assert "reasoning_content" not in result["choices"][0]["message"]
+    payload = client.calls[0][1]["payload"]
+    assert payload["thinking"] == {"type": "enabled"}
+    assert payload["reasoning_effort"] == "low"
+    assert payload["max_tokens"] == 128
+
+
 @pytest.mark.parametrize("deny_at", [1, 2])
 def test_revocation_checks_each_turn_before_secret_and_at_actual_http(deny_at):
     seen, secrets = [], []

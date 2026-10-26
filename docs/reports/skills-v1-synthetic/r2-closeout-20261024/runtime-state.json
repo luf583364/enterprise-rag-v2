@@ -1,0 +1,345 @@
+{
+  "captured_at": "2026-10-24T13:10:56.868720+00:00",
+  "read_only_shared_inspection": true,
+  "shared_mutations": 0,
+  "model_calls": 0,
+  "production_release": false,
+  "branch": "codex/enterprise-office-skills-v1",
+  "base_commit": "c9bc4377146f417715803001cfd493688850e9cf",
+  "disk_configuration_whitelist": {
+    "FF_V2_SHARED_CONTEXT_TOOL": "true",
+    "FF_V2_SERVER_SESSION_MEMORY": "true",
+    "FF_V2_MODEL_ACCESS_V1": "true",
+    "FF_V2_NETWORK_MODES_V1": "true",
+    "FF_V2_MANAGED_SKILLS_V1": "true",
+    "FF_V2_OFFICE_SKILL_EXECUTION_V1": "true",
+    "FF_V2_OFFICE_TABLE_PROCESSING_V1": "true",
+    "FF_V2_OFFICE_WORKBOOK_COPY_V1": "true",
+    "FF_V2_OFFICE_STRUCTURED_MEETING_V1": "true",
+    "OFFICE_AGENT_IMAGE": {
+      "explicit_env_entry": false,
+      "code_default": "enterprise-rag-dsh:0.2.1rc2",
+      "process_environment_override": "not_inspected"
+    }
+  },
+  "disk_configuration_is_not_process_effective_proof": true,
+  "http": {
+    "5100": {
+      "healthz": {
+        "status_code": 200,
+        "body": {
+          "status": "ok",
+          "version": "0.0.0"
+        }
+      },
+      "openapi": {
+        "status_code": 200,
+        "sha256": "8c86d67a325696f2f145149e598abd16f6d017faed83f128de3e1f4b11c5fd86",
+        "history_fields": {
+          "MessageStructuredResultV1DTO": [
+            "blocks",
+            "version"
+          ],
+          "MessageStructuredResultV2DTO-Input": [
+            "answer_view_model",
+            "attachment_analysis_request",
+            "version"
+          ],
+          "MessageStructuredResultV2DTO-Output": [
+            "answer_view_model",
+            "attachment_analysis_request",
+            "version"
+          ]
+        },
+        "office_event_present": false
+      }
+    },
+    "5191": {
+      "healthz": {
+        "status_code": 200,
+        "body": {
+          "status": "ok",
+          "version": "0.0.0"
+        }
+      },
+      "openapi": {
+        "status_code": 200,
+        "sha256": "cea227f19680af308852cee2e6e6b8b4a3431081abb713f961b4e22771259336",
+        "history_fields": {
+          "MessageStructuredResultV1DTO": [
+            "blocks",
+            "office_skill_run",
+            "version"
+          ],
+          "MessageStructuredResultV2DTO-Input": [
+            "answer_view_model",
+            "attachment_analysis_request",
+            "office_skill_run",
+            "version"
+          ],
+          "MessageStructuredResultV2DTO-Output": [
+            "answer_view_model",
+            "attachment_analysis_request",
+            "office_skill_run",
+            "version"
+          ]
+        },
+        "office_event_present": true
+      }
+    },
+    "5173": {
+      "served_component_status": 200,
+      "served_component_sha256": "8e8c824effef31d8a73f60554a248031e7460453f7e86eba72baf251d75aba77",
+      "proof_boundary": "This is the module served now by Vite; it does not prove browser cache or API code state.",
+      "has_unresolved_count_logic": true,
+      "has_original_download_action": true
+    },
+    "5192": {
+      "served_component_status": 200,
+      "served_component_sha256": "3b169b2dd98f9e8fd5461a7e8a1c7f290df04882b4ab5e6aae969646dae5d9a4",
+      "proof_boundary": "This is the module served now by Vite; it does not prove browser cache or API code state.",
+      "has_unresolved_count_logic": true,
+      "has_original_download_action": true
+    }
+  },
+  "files": {
+    "apps/api/app/infrastructure/office_workbook_copy_execution.py": {
+      "sha256": "5b3fefc5a137988658f8f18f09ca354344edf130b05d687854db5b7ba3b0a05d",
+      "modified_at": "2026-10-24T12:40:10.896361+00:00",
+      "equals_previous_r2_capture": true
+    },
+    "apps/web/src/components/dialogue/WorkbookPlanEditor.vue": {
+      "sha256": "616a96294c5651086630e86ee6f7e79f276efcca314b0ba5598706bc9df88f36",
+      "modified_at": "2026-10-24T12:40:17.796922+00:00",
+      "equals_previous_r2_capture": true
+    },
+    "apps/api/app/schemas/sessions.py": {
+      "sha256": "3ec5a04ebccf1541edcf4dc8f843612286a3b2d2adc3c0d5c396cc5a31f08a42",
+      "modified_at": "2026-10-24T12:43:03.694896+00:00",
+      "equals_previous_r2_capture": true
+    },
+    "apps/api/app/domain/skill_runtime/workbook.py": {
+      "sha256": "e7fd0486a271730760eb22f4359bcf18ae85b5af7b5ef10a5854f7ae5d7c17a0",
+      "modified_at": "2026-10-24T12:39:20.641716+00:00",
+      "equals_previous_r2_capture": true
+    },
+    "apps/api/app/application/office_meeting_verification.py": {
+      "sha256": "273d7eaaa3f20ed2108d8e77422699436538514527e494ff1e5061a821e117b0",
+      "modified_at": "2026-10-23T06:53:45.076069+00:00",
+      "equals_previous_r2_capture": true
+    },
+    "scripts/skills_v1_real_agent_probe.py": {
+      "sha256": "4dcc30be688cd96ee6ea8a69141aca81b848a7608373c8bc2c4070b8ba906bc4",
+      "modified_at": "2026-10-24T13:09:54.467814+00:00",
+      "equals_previous_r2_capture": false
+    },
+    "apps/api/app/domain/skill_runtime/workbook_copy.py": {
+      "sha256": "6620711444ae056dbfcb07d7e824e2902b848c1fad318d3f870fbc47c1112783",
+      "modified_at": "2026-10-24T12:25:11.840014+00:00",
+      "equals_previous_r2_capture": true
+    },
+    "apps/api/app/infrastructure/office_dsh_executor.py": {
+      "sha256": "234d29dc2f8b885c2206e7af08f038feb1ccd3caf1c13c33c5a4646cb75e948f",
+      "modified_at": "2026-10-24T12:17:59.574172+00:00",
+      "equals_previous_r2_capture": true
+    },
+    "apps/api/app/application/managed_skill_run_service.py": {
+      "sha256": "299a9f8d30e6ad8152a10d72bb8ddd6d99a00ff995c6e99651b2afdc4deb7c8f",
+      "modified_at": "2026-10-24T13:09:44.167133+00:00",
+      "equals_previous_r2_capture": false
+    },
+    "apps/api/app/infrastructure/office_workbook_copy_core.py": {
+      "sha256": "2d2931212afe26352d049bc66423f16edc0b2687ed20ae31905e81376c2a192a",
+      "modified_at": "2026-10-23T06:48:08.568877+00:00",
+      "equals_previous_r2_capture": true
+    },
+    "scripts/verify_office_employee_flow.mjs": {
+      "sha256": "6d99f4ad900c6366cee2d25ce9bceff5350f5604201f6d18a4c69f5d69247a95",
+      "modified_at": "2026-10-24T12:45:51.894470+00:00",
+      "equals_previous_r2_capture": true
+    },
+    "apps/api/app/core/config.py": {
+      "sha256": "bfca7bcc522decb84fb9e80c0589f4928077dce9207e9d04a984e14c4421be7c",
+      "modified_at": "2026-10-24T12:18:09.994262+00:00",
+      "equals_previous_r2_capture": true
+    },
+    "apps/web/src/components/dialogue/SkillRunPanel.vue": {
+      "sha256": "3cb16cda297fdeb0c4e6870bea26c663074ef8a569c14ffe8a3685d365110d49",
+      "modified_at": "2026-10-24T13:10:17.569084+00:00",
+      "equals_previous_r2_capture": false
+    },
+    "apps/api/app/infrastructure/office_workbook_copy_check.py": {
+      "sha256": "02ead831743bca1cb862262878a6f5bcb8eb0d08e8cae7f5e2d5cb23c3f2683b",
+      "modified_at": "2026-10-23T06:24:00.772291+00:00",
+      "equals_previous_r2_capture": true
+    },
+    "apps/web/src/api/managedSkills.ts": {
+      "sha256": "5499d8af4fa816a4acecc74029e1e6c539a72beeefa952ec2234a89a82f5b992",
+      "modified_at": "2026-10-24T12:52:03.513456+00:00",
+      "equals_previous_r2_capture": true
+    },
+    "apps/api/app/application/office_skill_chat.py": {
+      "sha256": "bd45c47fe1531010da526e446ae7c8ec4ca40b76d977f9686b42c6df54a2c1b6",
+      "modified_at": "2026-10-24T12:40:28.042843+00:00",
+      "equals_previous_r2_capture": true
+    },
+    "scripts/skills_v1_employee_server.py": {
+      "sha256": "ff5362af1e666d0e69e74a41e18b6c716bc3a0e4905d94603b57efcbd38c5aee",
+      "modified_at": "2026-10-24T12:31:12.240515+00:00",
+      "equals_previous_r2_capture": true
+    },
+    "apps/api/app/application/office_skill_runtime.py": {
+      "sha256": "5ca7242a4eb756766ce23b11c529926b1cf14e601fe1337447600813d597cb54",
+      "modified_at": "2026-10-24T12:52:03.512145+00:00",
+      "equals_previous_r2_capture": true
+    },
+    "apps/api/app/domain/skill_runtime/meeting.py": {
+      "sha256": "f61bb237fd80548d269ca8fcf8283176156ffd7bd3873899defced20ba6e4e4f",
+      "modified_at": "2026-10-23T06:12:48.423237+00:00",
+      "equals_previous_r2_capture": true
+    },
+    "apps/api/app/application/office_workbook_copy_verification.py": {
+      "sha256": "d64c7923916f4151070ccb5fc35e046f4bf37ce2d793db939cd8edeb38780a10",
+      "modified_at": "2026-10-24T12:28:34.976753+00:00",
+      "equals_previous_r2_capture": true
+    },
+    "apps/api/app/infrastructure/office_meeting_execution.py": {
+      "sha256": "6cb4cccb35f05240c412a9b008e4ee8f93009240a9b21cb3cde14a73b9dd602c",
+      "modified_at": "2026-10-24T12:52:03.511092+00:00",
+      "equals_previous_r2_capture": true
+    },
+    "apps/api/app/main.py": {
+      "sha256": "d4c0748ea022f0bbe4451b0fc39d47a75b3a2ff16e71ced8f46dbc1e79ac6593",
+      "modified_at": "2026-10-22T14:04:49.030862+00:00",
+      "equals_previous_r2_capture": null
+    },
+    "apps/api/app/api/health.py": {
+      "sha256": "b436fc12051d7455c60defc0c19d71b16249de6bc99822b8d42f4955a687e81e",
+      "modified_at": "2026-09-05T02:15:23.616758+00:00",
+      "equals_previous_r2_capture": null
+    },
+    "start-dev.ps1": {
+      "sha256": "8d2345fde105bc08050a210b148c56cb95642b35ec70fefb0ccafb97dbcd8aee",
+      "modified_at": "2026-10-10T07:31:48.454397+00:00",
+      "equals_previous_r2_capture": null
+    },
+    "apps/api/alembic/versions/20261022_0059_managed_skills.py": {
+      "sha256": "0e57e9184ec69a08fe5264f6d268b88db845f66f28048e90c4ceb77810a3e761",
+      "modified_at": "2026-10-22T12:27:51.752332+00:00",
+      "equals_previous_r2_capture": null
+    },
+    "docs/decisions/2026-10-23-office-copy-and-semantic-verification-increments.md": {
+      "sha256": "b6939212539f5c468a7cd7d733dbb04d49d23c95c461dae9c76df7844c76a160",
+      "modified_at": "2026-10-24T12:58:36.680337+00:00",
+      "equals_previous_r2_capture": null
+    }
+  },
+  "databases": {
+    "shared": {
+      "path": "E:\\TraeWorkStation\\enterprise-rag-v2\\data\\app.db",
+      "sqlite_read_only": true,
+      "query_only": true,
+      "alembic_versions": [
+        "20261022_0059"
+      ],
+      "disk_migration_head": "20261022_0059",
+      "at_disk_head": true,
+      "managed_schema_present": true,
+      "run_status_counts": {},
+      "active_runs": [],
+      "active_count": 0,
+      "total_runs": 0,
+      "sample_at": "2026-10-24T13:10:57.052354+00:00",
+      "catalog_counts": {
+        "managed_skills": 0,
+        "managed_skill_versions": 0,
+        "managed_skill_grants": 0
+      }
+    },
+    "employee_independent": {
+      "path": "E:\\TraeWorkStation\\enterprise-rag-v2\\artifacts\\employee-full-flow-20261024\\application.db",
+      "sqlite_read_only": true,
+      "query_only": true,
+      "alembic_versions": [],
+      "disk_migration_head": "20261022_0059",
+      "at_disk_head": false,
+      "managed_schema_present": true,
+      "run_status_counts": {
+        "succeeded": 3
+      },
+      "active_runs": [],
+      "active_count": 0,
+      "total_runs": 3,
+      "sample_at": "2026-10-24T13:10:57.053922+00:00",
+      "catalog_counts": {
+        "managed_skills": 1,
+        "managed_skill_versions": 1,
+        "managed_skill_grants": 1
+      }
+    }
+  },
+  "limitations": [
+    "No API exposes a full loaded-source/build fingerprint; file hashes describe disk only.",
+    "OpenAPI proves only the loaded DTO contract difference.",
+    "No process environment inspection or secret values collected; config whitelist describes .env disk intent.",
+    "Active task counts are point-in-time and must be rechecked after admission is stopped."
+  ],
+  "processes": [
+    {
+      "port": 5100,
+      "pid": 10584,
+      "parent_pid": 19908,
+      "created_utc": "2026-10-24T12:41:22.3167080Z",
+      "command_line": "\"E:\\python3.12.8\\python.exe\" -m app.main --no-reload"
+    },
+    {
+      "port": 5173,
+      "pid": 10820,
+      "parent_pid": 16560,
+      "created_utc": "2026-10-24T12:41:46.9792580Z",
+      "command_line": "\"node\"   \"E:\\TraeWorkStation\\enterprise-rag-v2\\apps\\web\\node_modules\\.bin\\\\..\\vite\\bin\\vite.js\" "
+    },
+    {
+      "port": 5191,
+      "pid": 732,
+      "parent_pid": 11352,
+      "created_utc": "2026-10-24T12:43:53.3886820Z",
+      "command_line": "\"E:\\python3.12.8\\python.exe\" scripts/skills_v1_employee_server.py --workspace artifacts/employee-full-flow-20261024 --port 5191"
+    },
+    {
+      "port": 5192,
+      "pid": 18344,
+      "parent_pid": 11744,
+      "created_utc": "2026-10-24T12:15:02.5973080Z",
+      "command_line": "\"E:\\node\\node.exe\" scripts/skills_v1_employee_frontend.mjs"
+    }
+  ],
+  "migration_evidence": {
+    "disk_heads": [
+      "20261022_0059"
+    ],
+    "worktree_changes": [],
+    "r2_new_ddl_required": false,
+    "check_method": "AST revision graph + read-only alembic_version + scoped git status; did not invoke prepare_database (even --check writes a startup lock).",
+    "revision_nodes": 60
+  },
+  "docker": {
+    "configured_default": {
+      "requested": "enterprise-rag-dsh:0.2.1rc2",
+      "image_id": "sha256:f3c3061319b3f98ed40635726f140eab5ee1a5a5f319c4261a4256bda7f2b72a",
+      "inspect_return_code": 0
+    },
+    "existing_candidate": {
+      "requested": "sha256:c36dac09488f1a6855afb5ddf17b5b011e34127a6cf2c09853d012fae7ac3675",
+      "image_id": "sha256:c36dac09488f1a6855afb5ddf17b5b011e34127a6cf2c09853d012fae7ac3675",
+      "inspect_return_code": 0
+    },
+    "copy_candidate": {
+      "requested": "sha256:3868f96edb2645ebc98d62c54e069654f3006114d1fa58f090bf6efa74d57241",
+      "image_id": "sha256:3868f96edb2645ebc98d62c54e069654f3006114d1fa58f090bf6efa74d57241",
+      "inspect_return_code": 0
+    },
+    "running_office_containers": [],
+    "container_ps_return_code": 0
+  }
+}

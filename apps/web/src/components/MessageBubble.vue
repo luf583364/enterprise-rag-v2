@@ -175,6 +175,20 @@ const usesBusinessRenderer = computed(
 // bypassing the verified headings, limitations, citations, and table rules.
 const rendersAnswerView = computed(() => Boolean(props.message.answerView) && !isRevealing.value);
 const locallyStopped = computed(() => props.message.business?.diagnostics.error_code === CLIENT_STREAM_STOPPED);
+const deliveryFailureLabel = computed(() => props.message.answerView?.status === "refused" ? "已拒绝"
+  : props.message.answerView?.status === "failed" ? "交付失败" : null);
+const processingLabel = computed(() => {
+  if (locallyStopped.value) return "输出已停止";
+  if (props.message.status === "error") return deliveryFailureLabel.value ?? "回答未完成";
+  if (awaitingClarification.value) return "等待补充条件";
+  if (isProcessing.value) return thinkingLabel.value;
+  if (deliveryFailureLabel.value) return deliveryFailureLabel.value;
+  if (props.message.answerView?.status === "partial") return "部分交付";
+  return props.message.status === "complete" ? "回答已完成" : "状态待确认";
+});
+const completedSuccessfully = computed(() => props.message.status === "complete"
+  && !locallyStopped.value && !awaitingClarification.value
+  && (!props.message.answerView || props.message.answerView.status === "ready"));
 const recovery = computed(() => {
   const message = props.message;
   if (locallyStopped.value || message.role !== "assistant"
@@ -227,7 +241,7 @@ async function copyMessage(): Promise<void> {
       <span>DHE 助手</span>
       <time v-if="reportMode && messageTimestamp" :datetime="message.createdAt">{{ messageTimestamp }}</time>
       <span v-if="!reportMode && message.executionProgress && processingDuration" class="message__duration" :title="processingDuration.title">{{ processingDuration.label }}</span>
-      <span v-if="message.status === 'error'" :class="locallyStopped ? 'message__stopped-label' : 'message__error-label'">{{ locallyStopped ? '已停止' : '处理失败' }}</span>
+      <span v-if="message.status === 'error'" :class="locallyStopped ? 'message__stopped-label' : 'message__error-label'">{{ locallyStopped ? '已停止' : deliveryFailureLabel ?? '处理失败' }}</span>
       <span v-else-if="progressFailure">{{ message.executionProgress?.status === 'cancelled' ? '已取消' : '处理未完成' }}</span>
       <span v-else-if="isProcessing">正在生成</span>
     </header>
@@ -237,8 +251,8 @@ async function copyMessage(): Promise<void> {
     <button v-if="message.role === 'assistant' && !message.officeSkillRun && (reportMode || processingDuration) && !message.executionProgress"
       type="button" class="message__processing" @click="emit('openProcessing', message)">
         <ThinkingOrb v-if="isProcessing" :state="thinkingOrbState" :size="20" />
-        <Check v-else-if="reportMode && message.status === 'complete'" :size="15" aria-hidden="true" />
-      <span>{{ reportMode ? (locallyStopped ? '输出已停止' : message.status === 'error' ? '回答未完成' : awaitingClarification ? '等待补充条件' : isProcessing ? thinkingLabel : message.status === 'complete' ? '回答已完成' : '状态待确认') : '查看处理过程' }}</span><span v-if="processingDuration" class="message__duration" :title="processingDuration.title">{{ processingDuration.label }}</span>
+        <Check v-else-if="reportMode && completedSuccessfully" :size="15" aria-hidden="true" />
+      <span>{{ reportMode ? processingLabel : '查看处理过程' }}</span><span v-if="processingDuration" class="message__duration" :title="processingDuration.title">{{ processingDuration.label }}</span>
     </button>
 
     <ExecutionTaskProgress

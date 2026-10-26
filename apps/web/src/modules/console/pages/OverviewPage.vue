@@ -56,15 +56,17 @@ const routeOption = computed<EChartsCoreOption>(() => {
   return {
     color: items.map((item) => ROUTE_COLORS[item.route] ?? "#9c978d"),
     tooltip: { trigger: "item", formatter: "{b}：{c}%" },
-    legend: { bottom: 0, left: "center" },
+    xAxis: { show: false },
+    yAxis: { show: false },
+    legend: { show: false },
     series: [
       {
         name: "Route 分布",
         type: "pie",
-        radius: ["44%", "70%"],
-        center: ["50%", "42%"],
+        radius: ["52%", "78%"],
+        center: ["50%", "50%"],
         itemStyle: { borderColor: "#fff", borderWidth: 2 },
-        label: { formatter: "{b}\n{c}%", fontSize: 11 },
+        label: { show: false },
         data: items.map((item) => ({ name: item.label, value: item.value })),
       },
     ],
@@ -121,7 +123,7 @@ function kbHealthTone(status: KbHealthStatus): "success" | "info" | "warning" | 
     <section class="overview-intro">
       <ConsolePageHeader
         crumb="工作台"
-        title="总览"
+        title="运行总览"
         subtitle="查看平台请求、检索与问题处理的整体运行情况。"
       >
         <template #actions>
@@ -153,7 +155,7 @@ function kbHealthTone(status: KbHealthStatus): "success" | "info" | "warning" | 
             :icon="m.icon"
             :label="m.label"
             :value="m.value"
-            :delta="m.delta"
+            :delta="m.value === '—' || m.delta === '—' ? undefined : m.delta"
             :delta-up="m.deltaUp"
             :tone="m.tone"
           />
@@ -162,13 +164,21 @@ function kbHealthTone(status: KbHealthStatus): "success" | "info" | "warning" | 
 
       <section class="row-2 overview-analytics">
         <ChartPanel title="请求趋势" subtitle="最近 7 天" unit="请求 / ms" :option="trendOption" :height="268" />
-        <ChartPanel title="Route 分布" subtitle="最近 7 天占比" :option="routeOption" :height="252" />
+        <article class="panel route-distribution">
+          <ChartPanel title="路由分布" subtitle="最近 7 天占比" :option="routeOption" :height="190" />
+          <ul class="route-legend" aria-label="路由占比">
+            <li v-for="item in payload.routeShare" :key="item.route">
+              <span class="route-dot" :style="{ background: ROUTE_COLORS[item.route] ?? '#9c978d' }" />
+              <span>{{ item.label }}</span><strong>{{ item.value }}%</strong>
+            </li>
+          </ul>
+        </article>
       </section>
 
       <section class="row-3">
         <article class="panel anomalies-panel">
           <header class="panel-head">
-            <h3>异常 Trace</h3>
+            <h3>异常请求</h3>
             <RouterLink to="/admin/traces">查看全部</RouterLink>
           </header>
           <div v-if="payload.anomalies.length" class="anomaly-table-wrap">
@@ -177,7 +187,7 @@ function kbHealthTone(status: KbHealthStatus): "success" | "info" | "warning" | 
               <tbody>
                 <tr v-for="item in payload.anomalies.slice(0, 4)" :key="item.request_id">
                   <td><span class="route-pill">{{ item.route }}</span></td>
-                  <td class="anomaly-summary">{{ item.answer_preview }}</td>
+                  <td class="anomaly-summary">{{ item.answer_preview || "未记录回答摘要" }}</td>
                   <td>{{ item.refused ? "已拒答" : `${item.latency_ms} ms` }}</td>
                   <td><time>{{ formatTime(item.ts) }}</time></td>
                 </tr>
@@ -189,15 +199,13 @@ function kbHealthTone(status: KbHealthStatus): "success" | "info" | "warning" | 
 
         <article class="panel">
           <header class="panel-head">
-            <h3>待处理 Bad Case</h3>
+            <h3>待复核问题</h3>
             <RouterLink to="/admin/bad-cases">查看全部</RouterLink>
           </header>
           <ul v-if="payload.pendingBadCases.length" class="mini-list">
             <li v-for="item in payload.pendingBadCases.slice(0, 4)" :key="item.case_id">
-              <div class="mini-row">
-                <span class="route-pill">{{ item.label }}</span>
-              </div>
-              <p>{{ item.query }}</p>
+              <p class="case-query">{{ item.query }}</p>
+              <div class="mini-row"><span class="case-code" :title="item.label">{{ item.label }}</span></div>
               <time>{{ formatTime(item.created_at) }}</time>
             </li>
           </ul>
@@ -217,7 +225,7 @@ function kbHealthTone(status: KbHealthStatus): "success" | "info" | "warning" | 
                   {{ kbHealthLabel(kb.status) }}
                 </StatusBadge>
               </div>
-              <p>{{ kb.fileCount }} 个文件 · {{ kb.indexNote }}</p>
+              <p>{{ kb.indexNote || `${kb.fileCount} 个文件` }}</p>
             </li>
           </ul>
         </article>
@@ -227,6 +235,15 @@ function kbHealthTone(status: KbHealthStatus): "success" | "info" | "warning" | 
 </template>
 
 <style scoped>
+.route-distribution { padding: 0 16px 16px; }
+.route-distribution :deep(.chart-panel) { border: 0; box-shadow: none; padding-inline: 0; background: transparent; }
+.route-legend { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 20px; margin: 0; padding: 0; list-style: none; }
+.route-legend li { display: flex; align-items: center; gap: 7px; min-width: 0; font-size: var(--text-label); }
+.route-legend strong { margin-left: auto; font-variant-numeric: tabular-nums; }
+.route-dot { flex: none; width: 8px; height: 8px; border-radius: 50%; }
+.case-code { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--text-caption); color: var(--console-text-muted); }
+.mini-list .case-query { color: var(--console-text-primary); font-weight: var(--weight-medium); margin-top: 0; }
+
 .overview-page {
   width: 100%;
   margin: 0 auto;
@@ -319,14 +336,14 @@ function kbHealthTone(status: KbHealthStatus): "success" | "info" | "warning" | 
   margin-bottom: var(--console-section-gap);
 }
 
-.overview-analytics :deep(.chart-panel) {
+.overview-analytics > :deep(.chart-panel) {
   min-height: 318px;
 }
 .row-3 {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--console-section-gap);
-  align-items: start;
+  align-items: stretch;
 }
 .anomalies-panel {
   grid-column: 1 / -1;

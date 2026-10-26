@@ -173,6 +173,15 @@ export function validateOfficeSkillRun(event: Extract<ChatEvent, { type: "office
   const hash = (value: unknown) => typeof value === "string" && /^[0-9a-f]{64}$/.test(value);
   const text = (value: unknown): value is string => typeof value === "string" && value.trim().length > 0;
   const pin = event.skill_pin;
+  const summary = event.workbook_summary;
+  if (summary != null && (event.status !== "succeeded" || typeof summary !== "object" ||
+      Object.keys(summary).length !== 5 ||
+      ["input_rows", "output_rows", "matched_count", "changed_count", "unresolved_count"].some(key => {
+        const value = (summary as unknown as Record<string, unknown>)[key];
+        return typeof value !== "number" || !Number.isSafeInteger(value) || value < 0;
+      }))) {
+    throw new SseContractError("Invalid verified workbook summary");
+  }
   if (event.contract_version !== "office-skill-run.v1" || !text(event.request_id) || !text(event.run_id) || !text(event.session_id) ||
       !["queued", "running", "verifying", "succeeded", "failed", "cancelling", "cancelled", "timed_out"].includes(event.status) ||
       !pin || !text(pin.skill_id) || pin.skill_id.split(".").length < 2 || pin.skill_id.split(".").some(part => !part) ||

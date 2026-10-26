@@ -1,0 +1,21 @@
+{
+  "at": "2026-10-25T10:56:42.420432+00:00",
+  "gate": "passed",
+  "target_directory": "E:\\TraeWorkStation\\enterprise-rag-v2\\artifacts\\r2-release\\model-destination-20261025\\target-final",
+  "source_sha256": "74ddd35e4b605bd94ef763791cfcd91f54b7710bab557356d33940eef914047f",
+  "manifest_sha256": "8dbd5aaa074657025379dee349143fc707071e3d357c0fc07fe2d1d46c466ced",
+  "profile_sha256": "5d2c0aabc9b2fe9e48b61cacb5542c00273d8ee7f5631d088d797fdd09673fb0",
+  "runtime_sha256": "4325f6202023ab0afc7475ad90d91571abc17693ea6cc1fc2e83051c183d0a8a",
+  "resources_sha256": "aefe001c9321fa67fc1d35733c28a84756984eb94fe2cb65a9f4f2cb9664f807",
+  "runtime_resource_full_verification_reference": "package-verified-initial.json",
+  "currently_loaded_source_reference": "411b5f16bba4f79f5b494cc3a8e66cd71322adc69538636e010a6d253815cf8b",
+  "changes_from_current_shared_target": [
+    ".env.example",
+    "apps/api/app/tests/test_model_access_api.py",
+    "apps/web/src/modules/console/components/ModelConnectionDrawer.test.ts",
+    "apps/web/src/modules/console/components/ModelConnectionDrawer.vue"
+  ],
+  "api_product_code_changes": [],
+  "source_files_overwritten": 0,
+  "shared_restart_performed": false
+}

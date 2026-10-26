@@ -1,0 +1,61 @@
+{
+  "synthetic_identity": true,
+  "real_model_calls": 0,
+  "shared_writes": 0,
+  "browser_flows": 1,
+  "responses": [
+    {
+      "method": "GET",
+      "path": "/api/model-access/v1/availability",
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "path": "/api/sessions",
+      "status": 201
+    },
+    {
+      "method": "GET",
+      "path": "/api/model-access/v1/availability",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/model-access/v1/availability",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/model-access/v1/availability",
+      "status": 200
+    },
+    {
+      "method": "PUT",
+      "path": "/api/sessions/34d06b534fe44fc08ab63a9106e00ab1/network-binding",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/model-access/v1/availability",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/model-access/v1/availability",
+      "status": 200
+    }
+  ],
+  "errors": [],
+  "publication": {
+    "model_entry_id": "993968a43247473e96d6c5fa61e5cb15",
+    "real_model_calls": 0
+  },
+  "checks": [
+    "draft hidden before publish (API fixture assert)",
+    "menu refresh discovers new publication without page reload",
+    "cross-provider selection persists through production session route",
+    "recipient reflects selected connection",
+    "default option remains unchanged"
+  ],
+  "gate": "passed"
+}

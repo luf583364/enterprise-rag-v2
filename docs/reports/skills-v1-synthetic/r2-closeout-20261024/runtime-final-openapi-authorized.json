@@ -1,0 +1,42 @@
+{
+  "captured_at": "2026-10-24T14:08:59.416755+00:00",
+  "read_only": true,
+  "shared_mutations": 0,
+  "execution": "approved_localhost_read_outside_network_sandbox",
+  "5100": {
+    "reachable": true,
+    "openapi_sha256": "8c86d67a325696f2f145149e598abd16f6d017faed83f128de3e1f4b11c5fd86",
+    "history_office_field": {
+      "MessageStructuredResultV1DTO": false,
+      "MessageStructuredResultV2DTO-Input": false,
+      "MessageStructuredResultV2DTO-Output": false
+    }
+  },
+  "5191": {
+    "reachable": true,
+    "openapi_sha256": "cea227f19680af308852cee2e6e6b8b4a3431081abb713f961b4e22771259336",
+    "history_office_field": {
+      "MessageStructuredResultV1DTO": true,
+      "MessageStructuredResultV2DTO-Input": true,
+      "MessageStructuredResultV2DTO-Output": true
+    }
+  },
+  "5193": {
+    "reachable": true,
+    "openapi_sha256": "cea227f19680af308852cee2e6e6b8b4a3431081abb713f961b4e22771259336",
+    "history_office_field": {
+      "MessageStructuredResultV1DTO": true,
+      "MessageStructuredResultV2DTO-Input": true,
+      "MessageStructuredResultV2DTO-Output": true
+    }
+  },
+  "5195": {
+    "reachable": true,
+    "openapi_sha256": "cea227f19680af308852cee2e6e6b8b4a3431081abb713f961b4e22771259336",
+    "history_office_field": {
+      "MessageStructuredResultV1DTO": true,
+      "MessageStructuredResultV2DTO-Input": true,
+      "MessageStructuredResultV2DTO-Output": true
+    }
+  }
+}

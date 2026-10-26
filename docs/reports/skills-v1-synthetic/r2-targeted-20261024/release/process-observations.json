@@ -1,0 +1,26 @@
+﻿[
+    {
+        "port":  5100,
+        "pid":  10584,
+        "created":  "2026-10-24T12:41:22.3167080Z",
+        "command":  "\"E:\\python3.12.8\\python.exe\" -m app.main --no-reload"
+    },
+    {
+        "port":  5173,
+        "pid":  10820,
+        "created":  "2026-10-24T12:41:46.9792580Z",
+        "command":  "\"node\"   \"E:\\TraeWorkStation\\enterprise-rag-v2\\apps\\web\\node_modules\\.bin\\\\..\\vite\\bin\\vite.js\" "
+    },
+    {
+        "port":  5231,
+        "pid":  19812,
+        "created":  "2026-10-24T14:59:14.8085900Z",
+        "command":  "\"E:\\TraeWorkStation\\enterprise-rag-v2\\artifacts\\r2-release\\runtime-v1\\python\\python.exe\" -B E:/TraeWorkStation/enterprise-rag-v2/artifacts/r2-release/candidate-v2/source/scripts/release/office_bundle_boot.py --bundle E:/TraeWorkStation/enterprise-rag-v2/artifacts/r2-release/candidate-v2 --state E:/TraeWorkStation/enterprise-rag-v2/artifacts/r2-release/target-state-v1 --port 5231 --env-reference E:/TraeWorkStation/enterprise-rag-v2/.env --config-reference E:/TraeWorkStation/enterprise-rag-v2/apps/api/config/application.local.yaml"
+    },
+    {
+        "port":  5233,
+        "pid":  15468,
+        "created":  "2026-10-24T15:00:04.5928380Z",
+        "command":  "\"E:\\TraeWorkStation\\enterprise-rag-v2\\artifacts\\r2-release\\runtime-v1\\python\\python.exe\" -B E:/TraeWorkStation/enterprise-rag-v2/artifacts/r2-release/candidate-v2/source/scripts/release/office_bundle_boot.py --bundle E:/TraeWorkStation/enterprise-rag-v2/artifacts/r2-release/candidate-v2 --state E:/TraeWorkStation/enterprise-rag-v2/artifacts/r2-release/rollback-state-v1 --port 5233 --env-reference E:/TraeWorkStation/enterprise-rag-v2/.env --config-reference E:/TraeWorkStation/enterprise-rag-v2/apps/api/config/application.local.yaml --rollback"
+    }
+]

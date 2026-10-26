@@ -1,0 +1,81 @@
+{
+  "guard_batch": {
+    "passed": 10,
+    "failed": 0,
+    "errors": 0,
+    "skipped": 0,
+    "scope": [
+      "four new standalone probe guard cases",
+      "six existing bundle guard cases"
+    ],
+    "overlap": "six bundle cases overlap prior R2 batch; do not add as new capability coverage"
+  },
+  "transport_rehearsal": {
+    "cases": 2,
+    "http_requests": 8,
+    "tcp_listener_probes": 2,
+    "models": 0,
+    "business_tasks": 0,
+    "shared_operations": 0
+  },
+  "prior_attempts": [
+    {
+      "scope": "initial mixed guard/lifecycle command",
+      "status": "configuration_error_before_collection",
+      "reason": "sandbox temporary-directory write denied; no tests asserted passed"
+    },
+    {
+      "scope": "second mixed guard/lifecycle command",
+      "status": "stopped_after_no_further_output",
+      "observed_dots": 10,
+      "business_lifecycle_result": "not_claimed",
+      "reason": "extra unchanged lifecycle batch did not finish; existing lifecycle evidence retained, no production code in this scope was modified"
+    }
+  ],
+  "bundle_startup_batch": {
+    "variants": 2,
+    "target_status": "startup_history_shutdown_passed",
+    "source_rollback_status": "startup_history_shutdown_passed",
+    "http_requests": 12,
+    "readiness_connect_failures": 16,
+    "external_model_calls": 0,
+    "local_model_resource_initialization": "existing startup reranker load/warmup, separately from external provider requests",
+    "new_business_agent_runs": 0,
+    "browser_flows": 0,
+    "shared_operations": 0,
+    "separate_from_transport_and_old_22_http": true,
+    "startup_recovery_scope": "copied already-terminal synthetic payload; prior queued recovery evidence retained, no new queued task created",
+    "schema_scope": "unversioned synthetic fixture; readonly shared revision/head comparison recorded separately"
+  },
+  "final_v3_startup_batch": {
+    "status": "startup_history_shutdown_passed",
+    "source_sha256": "847f27ce3a6bbe6b533b0604f41633d643037f3f7ccdf6c1f4912afeb6e442ca",
+    "actual_http_requests": 6,
+    "readiness_connect_failures": 88,
+    "external_model_calls": 0,
+    "new_business_agent_runs": 0,
+    "normal_exit_code": 0,
+    "port_released": true,
+    "new_cache_read_prefix_preflight_and_post_exit_empty": true,
+    "supersedes_v2_target_not_additive_business_coverage": true
+  },
+  "file_and_cache_probes": {
+    "source_restore_cases": 2,
+    "current_v3_changed_files": 31,
+    "current_v3_added_files": 7,
+    "cache_stale_positive_negative_comparison": 1,
+    "http_requests": 0,
+    "model_calls": 0,
+    "real_dirty_worktree_backed_up": false,
+    "existing_startup_evidence_reused_for_identical_a479": true
+  },
+  "current_v3_and_source_rollback_pair": {
+    "actual_http_requests": 12,
+    "readiness_connect_failures": 94,
+    "external_models": 0,
+    "new_business_agent_runs": 0,
+    "browser_flows": 0,
+    "status": "both startup_history_shutdown passed",
+    "scope_note": "source rollback6 HTTP reused from earlier batch; v2 target6 is superseded history, do not add intersecting pairs"
+  }
+}

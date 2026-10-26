@@ -1,0 +1,28 @@
+{
+  "observed_at": "2026-10-24T15:29:38.920500+00:00",
+  "status": "prepared_waiting_model_window",
+  "case_id": "READ_SINGLE_OWNER",
+  "question": "???????????",
+  "expected_answer": "??",
+  "session_id": "session-a165fac3-0a62-4b75-b53b-b445a9586b9e",
+  "attachment_ref": "att_e11b4f7cbf6e4e7ca1e22a6256bbf7ed",
+  "input_sha256": "9226716b165fbf979ae560aecd997500de9eb75e8f9b6fc5a9b06751bf1a368c",
+  "grant": {
+    "source_kind": "attachment",
+    "source_id": "original:att_e11b4f7cbf6e4e7ca1e22a6256bbf7ed",
+    "source_version": "sha256:9226716b165fbf979ae560aecd997500de9eb75e8f9b6fc5a9b06751bf1a368c",
+    "content_hash": "9226716b165fbf979ae560aecd997500de9eb75e8f9b6fc5a9b06751bf1a368c",
+    "destination_id": "glm-current",
+    "destination_revision": 1,
+    "purpose": "attachment_analysis",
+    "reason": "Fixed synthetic attachment reading",
+    "expires_at": "2026-10-24T15:58:45.485515Z",
+    "approved_by": "26dd0a53-b435-405b-91a4-62bd70ee2ecd",
+    "approved_at": "2026-10-24T15:28:45.548088+00:00"
+  },
+  "new_session_and_upload": true,
+  "chat_messages_before_submission": 0,
+  "prior_composite_case_status": "refused: MULTI_GOAL_RESOURCE_BINDING_UNAVAILABLE; retained separately",
+  "contract_change": false,
+  "model_calls": 0
+}

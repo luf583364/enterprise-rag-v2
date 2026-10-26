@@ -122,7 +122,9 @@ async function revoke(grant: EgressGrantV1): Promise<void> {
     const result = await networkGrantsApi.setStatus(grant.grant_id, { expected_revision: grant.revision, status: "REVOKED" }, controller.signal);
     if (!current()) return;
     grants.value = grants.value.map((item) => item.grant_id === result.grant_id ? result : item);
-    notice.value = "外发许可已撤销";
+    notice.value = kind.value === "attachment"
+      ? "此文件许可已撤销；若企业预授权仍适用，附件仍可使用指定服务。已发送内容无法撤回。"
+      : "此文件许可已撤销；其他有效许可不受影响，已发送内容无法撤回。";
   } catch (caught) { if (current()) error.value = message(caught); }
   finally { if (current()) saving.value = false; }
 }
@@ -141,6 +143,7 @@ onBeforeUnmount(() => controller.abort());
   <section v-if="canManage" class="egress-panel" aria-label="文件外发许可">
     <header><div><h3>文件外发许可</h3><p>按具体文件版本、接收服务和用途授权，后续版本需重新设置。</p></div><button type="button" :aria-expanded="open" @click="open = !open">{{ open ? '收起' : '管理许可' }}</button></header>
     <div v-if="open" class="egress-body">
+      <p v-if="!kbId">这里管理单文件许可。企业附件预授权是独立依据；撤销单文件许可不等于停止全部外发。</p>
       <p v-if="error" role="alert">{{ error }}</p><p v-if="notice" role="status">{{ notice }}</p>
       <label v-if="!kbId">我的文件状态<AppSelect v-model="attachmentStatus" :disabled="loading || saving" :options="[{ value: 'uploaded', label: '原件已保存，待处理' }, { value: 'ready', label: '已处理就绪' }]" aria-label="我的文件状态" /></label>
       <label>文件<AppSelect v-model="sourceId" :disabled="loading || saving" :options="sources.map(item => ({ value: item.source_id, label: `${item.display_name} · ${item.scope_display_name}` }))" aria-label="授权文件" /></label>

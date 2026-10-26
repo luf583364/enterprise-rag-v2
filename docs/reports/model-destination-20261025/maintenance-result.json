@@ -1,0 +1,32 @@
+{
+  "at": "2026-10-25T11:09:35.041278+00:00",
+  "gate": "passed_scoped_configuration_load",
+  "reviewed_source_sha256": "74ddd35e4b605bd94ef763791cfcd91f54b7710bab557356d33940eef914047f",
+  "source_files_match_target_at_prestart": true,
+  "current_workspace_matches_target": false,
+  "later_other_task_edits": "post-start-source-drift.json",
+  "affected_model_files_still_match_target": [
+    "apps/web/src/modules/console/components/ModelConnectionDrawer.vue",
+    "apps/web/src/modules/console/pages/ModelConfigPage.vue",
+    "apps/web/src/modules/console/components/ModelConnectionDrawer.test.ts",
+    "apps/web/src/modules/console/pages/ModelConfigPage.test.ts",
+    "apps/api/app/tests/test_model_access_api.py",
+    ".env.example"
+  ],
+  "shared_restart_performed": true,
+  "api_pid": 47308,
+  "active_release_id": "b208a92474084ae497554a70959c4958",
+  "destination_configuration_sha256": "bca32946c48e44fc82d8013d9c2e946dfa8231c0cf06a4faf4407f0cbb5b7570",
+  "actual_page_passed": true,
+  "configuration_rollback_used": false,
+  "frontend_restarted": false,
+  "model_calls": 0,
+  "model_config_writes": 0,
+  "further_shared_operations_stopped": true,
+  "reference": [
+    "shared-loaded.json",
+    "shared-page.json",
+    "../../../artifacts/r2-release/model-destination-20261025/stopped.json",
+    "../../../artifacts/r2-release/model-destination-20261025/launch.json"
+  ]
+}

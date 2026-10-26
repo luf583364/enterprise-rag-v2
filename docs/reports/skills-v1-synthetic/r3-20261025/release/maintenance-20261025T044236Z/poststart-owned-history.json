@@ -1,0 +1,35 @@
+{
+  "checked_at": "2026-10-25T05:02:45.149787+00:00",
+  "gate": "passed",
+  "credential": "existing_deployment_api_key_in_memory",
+  "owned_session_id": "codex-sse-benchmark-321f857e4118",
+  "http_requests": 2,
+  "checks": [
+    {
+      "path": "/api/sessions/codex-sse-benchmark-321f857e4118/messages",
+      "status": 200
+    }
+  ],
+  "message_count": 2,
+  "structured_message_count": 0,
+  "message_fields": [
+    "citations",
+    "content",
+    "created_at",
+    "delivery_status",
+    "error_code",
+    "idempotent_replay",
+    "message_id",
+    "ordinal",
+    "request_id",
+    "role",
+    "session_id",
+    "session_revision",
+    "structured_result"
+  ],
+  "business_bodies_saved": false,
+  "employee_login_flow_claimed": false,
+  "new_office_tasks": 0,
+  "model_calls": 0,
+  "sse_calls": 0
+}

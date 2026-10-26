@@ -1,0 +1,127 @@
+{
+  "kind": "table_processing",
+  "output_format": "xlsx",
+  "parameters": {},
+  "pin": {
+    "content_hash": "298423a770744764583fad19fb0c676d0811f3157fae45c566f4c83e4ed61246",
+    "revision": 1,
+    "skill_id": "office.table-processing",
+    "skill_version": "1.0.0"
+  },
+  "publication_revision": 6,
+  "schema_version": "office-skill-invocation.v1",
+  "sources": [
+    {
+      "actor_id": "20e3fe34-fb16-450a-90bc-0cab4e9bcdf7",
+      "attachment_ref": "att_0609d35ecc234469b918dcb7c1d0de65",
+      "content_sha256": "0c9d2cb36c776d6e41a81f84cdc13703b100b774e334be9b1487ae947085d7c9",
+      "locator": "attachment:att_0609d35ecc234469b918dcb7c1d0de65",
+      "session_id": "session-79471658-2a4d-4fef-a519-fc27a6a345cb",
+      "source_id": "att_0609d35ecc234469b918dcb7c1d0de65",
+      "source_kind": "owned_attachment",
+      "source_version": "2026-10-24T14:50:53.634762+00:00",
+      "text": "{\"selection_sha256\":\"62c9b859201cc8a991cb37c1994e7a66cb292f52a03b0150f5747f6811dbb660\",\"table\":{\"columns\":[\"Order\",\"Line\",\"Amount\"],\"first_column\":1,\"rows\":[{\"cells\":[{\"number_format\":\"General\",\"type\":\"str\",\"value\":\"001\"},{\"number_format\":\"General\",\"type\":\"str\",\"value\":\"a\"},{\"number_format\":\"General\",\"type\":\"int\",\"value\":0}],\"physical_row_number\":null,\"row_number\":2},{\"cells\":[{\"number_format\":\"General\",\"type\":\"str\",\"value\":\"001\"},{\"number_format\":\"General\",\"type\":\"str\",\"value\":\"a\"},{\"number_format\":\"General\",\"type\":\"int\",\"value\":0}],\"physical_row_number\":null,\"row_number\":3},{\"cells\":[{\"number_format\":\"General\",\"type\":\"str\",\"value\":\"002\"},{\"number_format\":\"General\",\"type\":\"str\",\"value\":\"b\"},{\"number_format\":\"General\",\"type\":\"int\",\"value\":20}],\"physical_row_number\":null,\"row_number\":4},{\"cells\":[{\"number_format\":\"General\",\"type\":\"none\",\"value\":null},{\"number_format\":\"General\",\"type\":\"str\",\"value\":\"a\"},{\"number_format\":\"General\",\"type\":\"int\",\"value\":30}],\"physical_row_number\":null,\"row_number\":5},{\"cells\":[{\"number_format\":\"General\",\"type\":\"str\",\"value\":\"009\"},{\"number_format\":\"General\",\"type\":\"str\",\"value\":\"a\"},{\"number_format\":\"General\",\"type\":\"int\",\"value\":40}],\"physical_row_number\":null,\"row_number\":6},{\"cells\":[{\"number_format\":\"General\",\"type\":\"str\",\"value\":\"3\"},{\"number_format\":\"General\",\"type\":\"str\",\"value\":\"c\"},{\"number_format\":\"General\",\"type\":\"int\",\"value\":50}],\"physical_row_number\":null,\"row_number\":7},{\"cells\":[{\"number_format\":\"General\",\"type\":\"str\",\"value\":\"004\"},{\"number_format\":\"General\",\"type\":\"str\",\"value\":\"d\"},{\"number_format\":\"General\",\"type\":\"int\",\"value\":0}],\"physical_row_number\":null,\"row_number\":8},{\"cells\":[{\"number_format\":\"General\",\"type\":\"str\",\"value\":\"005\"},{\"number_format\":\"General\",\"type\":\"str\",\"value\":\"e\"},{\"number_format\":\"General\",\"type\":\"int\",\"value\":50}],\"physical_row_number\":null,\"row_number\":9}],\"sheet\":\"Data\"}}",
+      "text_sha256": "50a03c84e87bc46d20a2f57545778ad5b65bfe8fe2def39a40857cb93010d77b",
+      "verified_analysis_id": null
+    },
+    {
+      "actor_id": "20e3fe34-fb16-450a-90bc-0cab4e9bcdf7",
+      "attachment_ref": "att_04deb7b8a57d4cc09d44d8df27224e9c",
+      "content_sha256": "68039127028c716bbb999b26c3600788e4b31f57b8962f62cb0e63b7c0ef5c6c",
+      "locator": "attachment:att_04deb7b8a57d4cc09d44d8df27224e9c",
+      "session_id": "session-79471658-2a4d-4fef-a519-fc27a6a345cb",
+      "source_id": "att_04deb7b8a57d4cc09d44d8df27224e9c",
+      "source_kind": "owned_attachment",
+      "source_version": "2026-10-24T14:50:54.162450+00:00",
+      "text": "{\"selection_sha256\":\"cead3e0f0763cb6b03fbbee90d5ae9fb50f08d698076071c6104d0d01c8459eb\",\"table\":{\"columns\":[\"Code\",\"Item\",\"Value\"],\"first_column\":1,\"rows\":[{\"cells\":[{\"number_format\":\"General\",\"type\":\"str\",\"value\":\"001\"},{\"number_format\":\"General\",\"type\":\"str\",\"value\":\"a\"},{\"number_format\":\"General\",\"type\":\"int\",\"value\":0}],\"physical_row_number\":null,\"row_number\":2},{\"cells\":[{\"number_format\":\"General\",\"type\":\"str\",\"value\":\"002\"},{\"number_format\":\"General\",\"type\":\"str\",\"value\":\"b\"},{\"number_format\":\"General\",\"type\":\"int\",\"value\":21}],\"physical_row_number\":null,\"row_number\":3},{\"cells\":[{\"number_format\":\"General\",\"type\":\"str\",\"value\":\"002\"},{\"number_format\":\"General\",\"type\":\"str\",\"value\":\"b\"},{\"number_format\":\"General\",\"type\":\"int\",\"value\":22}],\"physical_row_number\":null,\"row_number\":4},{\"cells\":[{\"number_format\":\"General\",\"type\":\"str\",\"value\":\"008\"},{\"number_format\":\"General\",\"type\":\"str\",\"value\":\"a\"},{\"number_format\":\"General\",\"type\":\"int\",\"value\":80}],\"physical_row_number\":null,\"row_number\":5},{\"cells\":[{\"number_format\":\"General\",\"type\":\"none\",\"value\":null},{\"number_format\":\"General\",\"type\":\"str\",\"value\":\"a\"},{\"number_format\":\"General\",\"type\":\"int\",\"value\":90}],\"physical_row_number\":null,\"row_number\":6},{\"cells\":[{\"number_format\":\"General\",\"type\":\"int\",\"value\":3},{\"number_format\":\"General\",\"type\":\"str\",\"value\":\"c\"},{\"number_format\":\"General\",\"type\":\"int\",\"value\":50}],\"physical_row_number\":null,\"row_number\":7},{\"cells\":[{\"number_format\":\"General\",\"type\":\"str\",\"value\":\"004\"},{\"number_format\":\"General\",\"type\":\"str\",\"value\":\"d\"},{\"number_format\":\"General\",\"type\":\"int\",\"value\":0}],\"physical_row_number\":null,\"row_number\":8},{\"cells\":[{\"number_format\":\"General\",\"type\":\"str\",\"value\":\"005\"},{\"number_format\":\"General\",\"type\":\"str\",\"value\":\"e\"},{\"number_format\":\"General\",\"type\":\"int\",\"value\":51}],\"physical_row_number\":null,\"row_number\":9}],\"sheet\":\"Data\"}}",
+      "text_sha256": "91c858e6cdc0cc16c2ccb1a747c45de23af5fc96657d7c9a632fadf16f10a2d6",
+      "verified_analysis_id": null
+    },
+    {
+      "actor_id": "20e3fe34-fb16-450a-90bc-0cab4e9bcdf7",
+      "attachment_ref": null,
+      "content_sha256": "34c11750fcfa253aee0534726753a5c35d425e18cbb6910504e4ddb7feb7450b",
+      "locator": "user-input",
+      "session_id": "session-79471658-2a4d-4fef-a519-fc27a6a345cb",
+      "source_id": "office-text:34c11750fcfa253aee0534726753a5c35d425e18cbb6910504e4ddb7feb7450b",
+      "source_kind": "owned_text",
+      "source_version": "owned-office-input.v1",
+      "text": "按已明确的 Order 和 Line 组合键与 Code 和 Item 精确对账，比较 Amount 和 Value。列出相等、差异和两侧未匹配记录，保留重复键、空键及类型冲突的来源明细，不修改原件。",
+      "text_sha256": "34c11750fcfa253aee0534726753a5c35d425e18cbb6910504e4ddb7feb7450b",
+      "verified_analysis_id": null
+    }
+  ],
+  "title": "处理表格",
+  "workbook_binding": {
+    "inputs": [
+      {
+        "content_sha256": "0c9d2cb36c776d6e41a81f84cdc13703b100b774e334be9b1487ae947085d7c9",
+        "projection_sha256": "63751203903c1dc4c822709e7769148bc425ab60ee4acc6781e6ad71b20b3d50",
+        "selection_sha256": "62c9b859201cc8a991cb37c1994e7a66cb292f52a03b0150f5747f6811dbb660",
+        "source_id": "att_0609d35ecc234469b918dcb7c1d0de65",
+        "source_ref": "att_0609d35ecc234469b918dcb7c1d0de65",
+        "source_version": "2026-10-24T14:50:53.634762+00:00"
+      },
+      {
+        "content_sha256": "68039127028c716bbb999b26c3600788e4b31f57b8962f62cb0e63b7c0ef5c6c",
+        "projection_sha256": "47489670f7ed40afcff756b421fe3de6b5973047d94a9e79f9e1d6df3e59657a",
+        "selection_sha256": "cead3e0f0763cb6b03fbbee90d5ae9fb50f08d698076071c6104d0d01c8459eb",
+        "source_id": "att_04deb7b8a57d4cc09d44d8df27224e9c",
+        "source_ref": "att_04deb7b8a57d4cc09d44d8df27224e9c",
+        "source_version": "2026-10-24T14:50:54.162450+00:00"
+      }
+    ],
+    "plan_sha256": "d3c4ad5ef5ae4aaee210fd3f5e1ba7af0c6a6416048bba9911e7d144ecac1067"
+  },
+  "workbook_plan": {
+    "columns": [
+      {
+        "baseline_column": "Amount",
+        "output_column": "SourceAmount",
+        "source_column": "Value",
+        "source_id": "att_04deb7b8a57d4cc09d44d8df27224e9c"
+      }
+    ],
+    "inputs": [
+      {
+        "csv_options": null,
+        "first_column": 1,
+        "first_row": 2,
+        "header_row": 1,
+        "last_column": 3,
+        "last_row": 9,
+        "role": "baseline",
+        "sheet": "Data",
+        "source_id": "att_0609d35ecc234469b918dcb7c1d0de65"
+      },
+      {
+        "csv_options": null,
+        "first_column": 1,
+        "first_row": 2,
+        "header_row": 1,
+        "last_column": 3,
+        "last_row": 9,
+        "role": "source",
+        "sheet": "Data",
+        "source_id": "att_04deb7b8a57d4cc09d44d8df27224e9c"
+      }
+    ],
+    "keys": [
+      {
+        "baseline_column": "Order",
+        "source_column": "Code",
+        "source_id": "att_04deb7b8a57d4cc09d44d8df27224e9c"
+      },
+      {
+        "baseline_column": "Line",
+        "source_column": "Item",
+        "source_id": "att_04deb7b8a57d4cc09d44d8df27224e9c"
+      }
+    ],
+    "normalization": "none",
+    "operation": "reconcile",
+    "output_mode": "new_values",
+    "schema_version": "office-workbook-plan.v1",
+    "write_mode": "append"
+  }
+}

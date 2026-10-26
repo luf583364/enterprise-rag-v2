@@ -2,6 +2,7 @@
 // report_summary carries one verified V2 view with a pending artifact before final delivery.
 // task_progress is opt-in execution-task-progress.v2; it never supplies answer facts.
 // office_skill_run binds an explicit task/pin; only succeeded events expose verified artifact IDs.
+// Its optional workbook_summary contains verified counts; unresolved_count is issue count, not row count.
 // Canonical source: packages/shared-types/src/events.ts (via @shared alias).
 // delivery_chunk is delivery-stream.v1: request-local draft, never persisted as final AnswerView.
 // Do not redefine event shapes here — import them, so the contract stays single-source.

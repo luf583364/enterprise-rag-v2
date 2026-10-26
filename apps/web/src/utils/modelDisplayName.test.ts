@@ -22,4 +22,14 @@ describe("provider display names", () => {
     expect(modelDisplayName({ model_id: "unknown:Exact-ID" }, "glm")).toBe("unknown:Exact-ID");
     expect(modelDisplayName({ model_id: "glm-5.1" }, "custom")).toBe("glm-5.1");
   });
+  it("uses returned DeepSeek names without inventing version suffixes or overriding aliases", () => {
+    const flash = Object.freeze({ model_id: "deepseek-flash", display_name: "deepseek-flash" });
+    expect(modelDisplayName(flash, "deepseek")).toBe("deepseek-flash");
+    expect(modelDisplayName({ model_id: "deepseek-v4-pro" }, "deepseek")).toBe("deepseek-v4-pro");
+    expect(modelDisplayName({ ...flash, display_name: "DeepSeek-V4.1-Flash-1103" }, "deepseek")).toBe("DeepSeek-V4.1-Flash-1103");
+    expect(modelDisplayName(flash, "custom")).toBe("deepseek-flash");
+    expect(modelDisplayName({ ...flash, display_name: "团队模型" }, "deepseek")).toBe("团队模型");
+    expect(modelDisplayName({ ...flash, display_name: "Future provider version" }, "deepseek")).toBe("Future provider version");
+    expect(modelDisplayName({ model_id: "deepseek-future" }, "deepseek")).toBe("deepseek-future");
+  });
 });

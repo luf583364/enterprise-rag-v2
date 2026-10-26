@@ -1,0 +1,62 @@
+[
+  {
+    "source": "sales_lf_2024_2025",
+    "request": {
+      "subject_type": "USER",
+      "subject_id": "a73ab999-4702-4b82-898e-18afae460a65",
+      "status": "ACTIVE",
+      "valid_until": "2026-10-28T00:00:00+08:00",
+      "grant_reason": "负责人授权的冻结快照验收，仅专用测试员工"
+    },
+    "status": 200,
+    "response": {
+      "grant_id": "grant-cd99640d-81b1-44e9-a203-85dd5261faf4",
+      "resource_type": "DATABASE_SOURCE",
+      "resource_id": "sales_lf_2024_2025",
+      "subject_type": "USER",
+      "subject_id": "a73ab999-4702-4b82-898e-18afae460a65",
+      "capability": "QUERY",
+      "status": "ACTIVE",
+      "valid_from": null,
+      "valid_until": "2026-10-27T16:00:00Z",
+      "grant_reason": "负责人授权的冻结快照验收，仅专用测试员工",
+      "revoked_at": null,
+      "revoked_by": null,
+      "revision": 0,
+      "created_at": "2026-10-26T14:54:59.577027Z",
+      "created_by": "a4f9c3e4-20e7-4566-9387-b8da765db119",
+      "updated_at": "2026-10-26T14:54:59.577027Z",
+      "updated_by": "a4f9c3e4-20e7-4566-9387-b8da765db119"
+    }
+  },
+  {
+    "source": "logistics_lf_2024_2025",
+    "request": {
+      "subject_type": "USER",
+      "subject_id": "a73ab999-4702-4b82-898e-18afae460a65",
+      "status": "ACTIVE",
+      "valid_until": "2026-10-28T00:00:00+08:00",
+      "grant_reason": "负责人授权的冻结快照验收，仅专用测试员工"
+    },
+    "status": 200,
+    "response": {
+      "grant_id": "grant-92d5afc5-8247-43b1-85ef-661663577061",
+      "resource_type": "DATABASE_SOURCE",
+      "resource_id": "logistics_lf_2024_2025",
+      "subject_type": "USER",
+      "subject_id": "a73ab999-4702-4b82-898e-18afae460a65",
+      "capability": "QUERY",
+      "status": "ACTIVE",
+      "valid_from": null,
+      "valid_until": "2026-10-27T16:00:00Z",
+      "grant_reason": "负责人授权的冻结快照验收，仅专用测试员工",
+      "revoked_at": null,
+      "revoked_by": null,
+      "revision": 0,
+      "created_at": "2026-10-26T14:54:59.659747Z",
+      "created_by": "a4f9c3e4-20e7-4566-9387-b8da765db119",
+      "updated_at": "2026-10-26T14:54:59.659747Z",
+      "updated_by": "a4f9c3e4-20e7-4566-9387-b8da765db119"
+    }
+  }
+]

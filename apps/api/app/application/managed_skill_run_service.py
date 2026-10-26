@@ -32,7 +32,9 @@ from app.domain.skill_runtime.managed import (
 from app.domain.skill_runtime.office import OFFICE_MEDIA_TYPES, OfficeDeliveryV1
 from app.infrastructure.persistence.sqlite_managed_skill_store import SqliteManagedSkillStore
 from app.infrastructure.storage.file_store import FileStore
-from app.infrastructure.storage.office_artifacts import OfficeArtifactStore
+from app.infrastructure.storage.office_artifacts import (
+    OfficeArtifactRejected, OfficeArtifactStore, inspect_office_bytes,
+)
 
 
 @dataclass
@@ -195,6 +197,10 @@ class ManagedSkillRunService:
                 if any("TIMEOUT" in value for value in codes):
                     self._transition(record.run_id, "timed_out", error_code="skill_run_timeout")
                     return
+                if "OFFICE_MODEL_CALL_BUDGET_EXCEEDED" in codes:
+                    code = "skill_run_budget_exceeded"
+                if "OFFICE_MEETING_REVIEW_REQUIRED" in codes:
+                    code = "skill_meeting_review_required"
                 raise ManagedSkillError(code)
             if current.status != "verifying":
                 raise ManagedSkillError("skill_verification_phase_missing")
@@ -218,7 +224,7 @@ class ManagedSkillRunService:
                 metadata.append(
                     ManagedSkillArtifactV1(
                         artifact_id=item.artifact_id,
-                        filename=f"result.{item.format}",
+                        filename=(f"result-copy-unrecalculated.{item.format}" if item.artifact_id == delivery.artifacts[0].artifact_id else f"result-selection.{item.format}") if "OFFICE_WORKBOOK_COPY_UNRECALCULATED" in delivery.limitation_codes else f"result.{item.format}",
                         media_type=item.media_type,
                         size_bytes=item.byte_size,
                         sha256=item.sha256,
@@ -230,7 +236,8 @@ class ManagedSkillRunService:
             if cancellation.is_cancelled:
                 self._finish_cancel(record.run_id, cancellation)
             else:
-                self._transition(record.run_id, "succeeded", artifacts=tuple(metadata))
+                self._transition(record.run_id, "succeeded", artifacts=tuple(metadata),
+                                 workbook_summary=delivery.workbook_summary)
         except asyncio.CancelledError:
             cancellation.cancel("OWNER_CANCELLED")
             if worker is not None and not worker.done():
@@ -346,8 +353,20 @@ class ManagedSkillRunService:
         for _, entry in live:
             entry.task.result()
 
+    def inspect_trial_review(self, actor: AuthorizationContext, run: ManagedSkillRunV1):
+        from app.domain.skill_runtime.workbook import OfficeWorkbookPlanV1
+
+        self.catalog.owned_run(actor, run.run_id, session_id=run.session_id)
+        snapshot = self._snapshot(run)
+        self._require_inputs(actor, snapshot)
+        for artifact in run.artifacts:
+            self.download(actor, run.run_id, run.session_id, artifact.artifact_id)
+        plan = snapshot.get("invocation", {}).get("workbook_plan")
+        return OfficeWorkbookPlanV1.model_validate(plan) if plan else None
+
     def download(
-        self, actor: AuthorizationContext, run_id: str, session_id: str, artifact_id: str
+        self, actor: AuthorizationContext, run_id: str, session_id: str, artifact_id: str,
+        *, derivative: bool = False,
     ) -> tuple[ManagedSkillArtifactV1, bytes]:
         if not self._enabled():
             raise ManagedSkillError("managed_skills_disabled", status_code=404)
@@ -357,10 +376,28 @@ class ManagedSkillRunService:
         metadata = next((item for item in run.artifacts if item.artifact_id == artifact_id), None)
         if metadata is None:
             raise ManagedSkillError("skill_artifact_not_available", status_code=404)
-        self._require_inputs(actor, self._snapshot(run))
+        snapshot = self._snapshot(run)
+        self._require_inputs(actor, snapshot)
+        if derivative:
+            plan = snapshot.get("invocation", {}).get("workbook_plan") or {}
+            full_copy = plan.get("output_mode") == "baseline_copy" and (
+                metadata.artifact_id == run.artifacts[0].artifact_id or metadata.sha256 == run.artifacts[0].sha256)
+            if full_copy or metadata.filename.startswith("result-copy-unrecalculated."):
+                # Native render/conversion could evaluate formulas outside the frozen selected scope.
+                raise ManagedSkillError("skill_copy_preview_unavailable", status_code=409)
         data = self._read_artifact(run, artifact_id, metadata.sha256)
         if len(data) != metadata.size_bytes:
             raise ManagedSkillError("skill_artifact_size_mismatch")
+        output_format = next(
+            (kind for kind, media_type in OFFICE_MEDIA_TYPES.items() if media_type == metadata.media_type),
+            None,
+        )
+        if output_format is None:
+            raise ManagedSkillError("skill_artifact_type_mismatch")
+        try:
+            inspect_office_bytes(data, output_format)
+        except OfficeArtifactRejected as exc:
+            raise ManagedSkillError(exc.code) from exc
         self.catalog.owned_run(actor, run_id, session_id=session_id)
         self._require_inputs(actor, self._snapshot(run))
         return metadata, data

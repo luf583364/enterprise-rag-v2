@@ -30,8 +30,11 @@ from app.domain.network_policy.contracts import (
     ResolvedNetworkContextV1,
     SessionNetworkBindingV1,
     SourceAuthorizationV1,
+    AttachmentModelPreauthorizationRuleV1,
+    AttachmentModelPreauthorizationV1,
+    AttachmentPreauthorizationRecipientV1,
 )
-from app.domain.network_policy.policy import authorize_egress
+from app.domain.network_policy.policy import authorize_egress, attachment_preauthorization
 from app.domain.network_policy.errors import EgressPolicyDenied
 from app.domain.network_policy.targets import DestinationDenied
 from app.domain.query_routing.query_envelope import RuntimeSnapshot
@@ -65,6 +68,7 @@ class NetworkPolicyService:
         model_access_enabled: Callable[[], bool] = lambda: False,
         web_search_enabled: Callable[[], bool] = lambda: False,
         conversation_model_selection_enabled: Callable[[], bool] = lambda: False,
+        attachment_preauthorizations: Callable[[], tuple[AttachmentModelPreauthorizationRuleV1, ...]] = lambda: (),
     ):
         self.store, self.models = store, models
         self.current_actor, self.current_auth_session = current_actor, current_auth_session
@@ -77,23 +81,64 @@ class NetworkPolicyService:
         )
         self.web_search_enabled = web_search_enabled
         self.conversation_model_selection_enabled = conversation_model_selection_enabled
+        self.attachment_preauthorizations = attachment_preauthorizations
+
+    def _attachment_policies(self, scope):
+        return tuple(sorted((
+            rule for rule in self.attachment_preauthorizations()
+            if rule.workspace_id == scope.workspace_id
+            and rule.data_profile_version == scope.data_profile_version
+        ), key=lambda rule: rule.model_dump_json()))
+
+    def _attachment_policy_hint(self, scope, methods):
+        rules = self._attachment_policies(scope)
+        recipients = {}
+        applicable = {}
+        for method in methods:
+            if method.answer_method != "cloud" or not method.available:
+                continue
+            for recipient in method.recipients:
+                for rule in rules:
+                    if (rule.destination_id, rule.destination_revision) != (
+                        recipient.destination_id, recipient.destination_revision
+                    ):
+                        continue
+                    purposes = set(rule.purposes).intersection(recipient.purposes)
+                    if purposes:
+                        key = (rule.destination_id, rule.destination_revision)
+                        recipients.setdefault(key, set()).update(purposes)
+                        applicable[rule.model_dump_json()] = rule
+        if not recipients:
+            return None
+        return AttachmentModelPreauthorizationV1(
+            policy_hash=hashlib.sha256(json.dumps([
+                rule.model_dump(mode="json") for _, rule in sorted(applicable.items())
+            ], sort_keys=True, separators=(",", ":")).encode()).hexdigest(),
+            recipients=tuple(AttachmentPreauthorizationRecipientV1(
+                destination_id=key[0], destination_revision=key[1], purposes=tuple(sorted(purposes))
+            ) for key, purposes in sorted(recipients.items())),
+        )
 
     def _answer_model_options(
-        self, snapshot: PublishedModelSnapshot, method: str
+        self, snapshot: PublishedModelSnapshot, method: str, actor: AuthorizationContext
     ) -> tuple[AnswerModelOptionV1, ...]:
         if not self.conversation_model_selection_enabled():
             return ()
-        default_connection, default_model, _ = snapshot.model_binding("answer", method)
+        _, default_model, _ = snapshot.model_binding("answer", method)
         result = []
         for model in snapshot.release.models:
-            if (
-                model.connection_id != default_connection.connection_id
-                or model.model_kind != "chat"
-            ):
+            if model.model_kind != "chat":
                 continue
             try:
-                snapshot.model_binding("answer", method, model.model_entry_id)
-            except PurposeModelUnavailable:
+                connection, _, _ = snapshot.model_binding("answer", method, model.model_entry_id)
+                destination = self.models.destination(connection)
+                if method == "intranet" and destination.network_mode != "intranet":
+                    continue
+                if destination.network_mode == "connected" and not actor.has_capability("network.external_model.use"):
+                    continue
+                if connection.adapter_id != "ollama" and not self.models.secret(snapshot, connection):
+                    continue
+            except (PurposeModelUnavailable, DestinationDenied, ModelAccessSecretUnavailable, ModelAccessStoreError):
                 continue
             result.append(
                 AnswerModelOptionV1(
@@ -101,9 +146,9 @@ class NetworkPolicyService:
                     display_name=model.display_name,
                     model_id=model.model_id,
                     is_default=model.model_entry_id == default_model.model_entry_id,
-                    provider_key=default_connection.provider_key,
-                    provider_display_name=default_connection.display_name,
-                    logo_asset_id=default_connection.logo_asset_id,
+                    provider_key=connection.provider_key,
+                    provider_display_name=connection.display_name,
+                    logo_asset_id=connection.logo_asset_id,
                 )
             )
         return tuple(result)
@@ -159,7 +204,8 @@ class NetworkPolicyService:
         return replace(actor, credential_kind="auth_session"), auth
 
     def _method(
-        self, snapshot: PublishedModelSnapshot | None, method: str, actor: AuthorizationContext
+        self, snapshot: PublishedModelSnapshot | None, method: str, actor: AuthorizationContext,
+        selected_model: str | None = None,
     ):
         code = None
         recipients, summaries, answer_models = (), (), ()
@@ -174,8 +220,8 @@ class NetworkPolicyService:
                 if method == "web_search" and not actor.has_capability("network.web_search.use"):
                     raise NetworkPolicyError("network_permission_denied")
                 for purpose in self.required_purposes:
-                    snapshot.model_binding(purpose, method)
-                recipients, _ = self.models.recipients(snapshot, method)
+                    snapshot.model_binding(purpose, method, selected_model)
+                recipients, _ = self.models.recipients(snapshot, method, selected_model)
                 policies = {item.destination_id: item for item in self.models.destinations}
                 if any(
                     policies[item.destination_id].network_mode == "connected"
@@ -185,7 +231,7 @@ class NetworkPolicyService:
                     if not actor.has_capability("network.external_model.use"):
                         raise NetworkPolicyError("network_permission_denied")
                 result = []
-                for binding in snapshot.policy_bindings(method):
+                for binding in snapshot.policy_bindings(method, selected_model):
                     if binding.purpose == "web_search":
                         connection = next(
                             item
@@ -197,7 +243,7 @@ class NetworkPolicyService:
                         ):
                             raise PurposeModelUnavailable()
                         continue
-                    connection, model, _ = snapshot.model_binding(binding.purpose, method)
+                    connection, model, _ = snapshot.model_binding(binding.purpose, method, selected_model)
                     if connection.adapter_id != "ollama" and not self.models.secret(
                         snapshot, connection
                     ):
@@ -211,7 +257,7 @@ class NetworkPolicyService:
                         )
                     )
                 summaries = tuple(result)
-                answer_models = self._answer_model_options(snapshot, method)
+                answer_models = self._answer_model_options(snapshot, method, actor)
             except NetworkPolicyError as exc:
                 code = exc.code
             except (
@@ -252,8 +298,22 @@ class NetworkPolicyService:
         except PurposeModelUnavailable:
             snapshot = None
         methods = tuple(
-            self._method(snapshot, method, actor) for method in ("intranet", "cloud", "web_search")
+            self._method(snapshot, method, actor,
+                         binding.answer_model_entry_id if binding and binding.answer_method == method
+                         and self.conversation_model_selection_enabled() else None)
+            for method in ("intranet", "cloud", "web_search")
         )
+        attachment_policy = self._attachment_policy_hint(scope, methods)
+        if binding is not None and attachment_policy is not None:
+            try:
+                # A current publication cannot stand in for an owned session's disclosed recipient set.
+                if (snapshot is None or binding.answer_method != "cloud"
+                        or self.models.recipients(snapshot, binding.answer_method,
+                                                  binding.answer_model_entry_id)[1]
+                        != binding.recipient_set_hash):
+                    attachment_policy = None
+            except (PurposeModelUnavailable, DestinationDenied):
+                attachment_policy = None
         material = [
             scope.workspace_id,
             runtime.model_dump(mode="json"),
@@ -265,6 +325,7 @@ class NetworkPolicyService:
             snapshot.release.release_id if snapshot else None,
             snapshot.activation_revision if snapshot else None,
             [method.model_dump(mode="json") for method in methods],
+            attachment_policy.model_dump(mode="json") if attachment_policy else None,
         ]
         revision = hashlib.sha256(
             json.dumps(material, sort_keys=True, separators=(",", ":")).encode()
@@ -283,6 +344,7 @@ class NetworkPolicyService:
                 default_answer_method=default,
                 methods=methods,
                 network_binding_revision=binding.revision if binding else None,
+                attachment_preauthorization=attachment_policy,
             ),
             snapshot,
             state,
@@ -441,7 +503,8 @@ class NetworkPolicyService:
         actor, _ = self._identity(actor.actor_id, auth_session_id, actor.authorization_revision)
         try:
             snapshot = self.models.freeze()
-            method = self._method(snapshot, answer_method, actor)
+            selected_model = binding.answer_model_entry_id if self.conversation_model_selection_enabled() else None
+            method = self._method(snapshot, answer_method, actor, selected_model)
             if not method.available:
                 raise NetworkPolicyError(
                     method.reason_code or "purpose_model_unavailable",
@@ -513,6 +576,7 @@ class NetworkPolicyService:
         context = call.context
         scope = self._scope(context.data_profile_version)
         revision = self.store.get_state(scope)["revision"]
+        attachment_approvals = ()
         try:
             if not self.network_modes_enabled() or not self.model_access_enabled():
                 raise NetworkPolicyError("network_modes_unavailable", 503)
@@ -541,6 +605,14 @@ class NetworkPolicyService:
             ):
                 raise NetworkPolicyError("network_context_changed", 409)
             sources = (source_authorizations or self.source_authorizations)(call)
+            attachment_rules = self._attachment_policies(scope)
+            attachment_approvals = tuple(sorted((
+                (item.source, rule) for item in sources
+                if (rule := attachment_preauthorization(
+                    item, context, call.binding, attachment_rules
+                )) is not None
+            ), key=lambda item: (item[0].source_id, item[0].version, item[0].content_hash)))
+            preauthorized_sources = {source for source, _ in attachment_approvals}
             facts = NetworkPolicyFactsV1(
                 workspace_id=scope.workspace_id,
                 data_profile_version=scope.data_profile_version,
@@ -555,7 +627,12 @@ class NetworkPolicyService:
                     "disabled_connection_ids"
                 ],
                 sources=sources,
-                grants=self._grants(scope, sources),
+                grants=self._grants(scope, tuple(
+                    item for item in sources if item.source not in preauthorized_sources
+                    and not (item.source.kind == "attachment" and item.parents
+                             and all(parent in preauthorized_sources for parent in item.parents))
+                )),
+                attachment_preauthorizations=attachment_rules,
                 turn_admissions=self.store.get_source_turn_admissions(
                     scope,
                     context.conversation_session_id,
@@ -592,6 +669,8 @@ class NetworkPolicyService:
                 actor_id=context.actor_id,
                 request_id=context.request_id,
                 trace_id=context.trace_id,
+                **({"attachment_approvals": attachment_approvals, "attachment_call": call}
+                   if attachment_approvals else {}),
                 **({"analytics_summary": call.analytics_summary} if call.analytics_summary else {}),
                 **(
                     {"synthetic_planning": call.synthetic_planning, "synthetic_planning_call": call}

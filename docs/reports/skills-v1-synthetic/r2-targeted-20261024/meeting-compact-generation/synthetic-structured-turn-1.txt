@@ -1,0 +1,170 @@
+```json
+{
+  "schema_version": "structured_meeting.v1",
+  "outcome": "items",
+  "checked_scope": [
+    {"source_index": 0},
+    {"source_index": 1}
+  ],
+  "items": [
+    {
+      "item_id": "item_1",
+      "task": {
+        "value": "核对库存",
+        "spans": [
+          {"source_index": 0, "line": 1, "start": 6, "end": 10}
+        ],
+        "mode": "exact_extract"
+      },
+      "owner": {
+        "value": {
+          "value": "张三",
+          "spans": [
+            {"source_index": 0, "line": 1, "start": 15, "end": 17}
+          ]
+        },
+        "reason": null,
+        "checked_scope": [{"source_index": 0}]
+      },
+      "deadline": {
+        "value": {
+          "value": "2026-10-30",
+          "spans": [
+            {"source_index": 0, "line": 1, "start": 22, "end": 32}
+          ]
+        },
+        "reason": null,
+        "checked_scope": [{"source_index": 0}]
+      },
+      "kind": {
+        "value": "decision",
+        "spans": [
+          {"source_index": 0, "line": 1, "start": 0, "end": 6}
+        ]
+      },
+      "decision_state": {
+        "value": "decided",
+        "spans": [
+          {"source_index": 0, "line": 1, "start": 0, "end": 6}
+        ]
+      }
+    },
+    {
+      "item_id": "item_2",
+      "task": {
+        "value": "复审盘点差异",
+        "spans": [
+          {"source_index": 0, "line": 2, "start": 6, "end": 12}
+        ],
+        "mode": "exact_extract"
+      },
+      "owner": {
+        "value": {
+          "value": "李四",
+          "spans": [
+            {"source_index": 0, "line": 2, "start": 17, "end": 19}
+          ]
+        },
+        "reason": null,
+        "checked_scope": [{"source_index": 0}]
+      },
+      "deadline": {
+        "value": null,
+        "reason": "explicitly_undetermined",
+        "checked_scope": [{"source_index": 0}],
+        "reason_spans": [
+          {"source_index": 0, "line": 2, "start": 23, "end": 29}
+        ]
+      },
+      "kind": {
+        "value": "action",
+        "spans": [
+          {"source_index": 0, "line": 2, "start": 6, "end": 12}
+        ]
+      },
+      "decision_state": {
+        "value": "unknown",
+        "spans": [
+          {"source_index": 0, "line": 2, "start": 6, "end": 12}
+        ]
+      }
+    },
+    {
+      "item_id": "item_3",
+      "task": {
+        "value": "增加5人",
+        "spans": [
+          {"source_index": 0, "line": 3, "start": 4, "end": 8}
+        ],
+        "mode": "exact_extract"
+      },
+      "owner": {
+        "value": null,
+        "reason": "not_stated",
+        "checked_scope": [{"source_index": 0}],
+        "reason_spans": [
+          {"source_index": 0, "line": 3, "start": 18, "end": 24}
+        ]
+      },
+      "deadline": {
+        "value": null,
+        "reason": "not_stated",
+        "checked_scope": [{"source_index": 0}],
+        "reason_spans": [
+          {"source_index": 0, "line": 3, "start": 18, "end": 24}
+        ]
+      },
+      "kind": {
+        "value": "proposal",
+        "spans": [
+          {"source_index": 0, "line": 3, "start": 4, "end": 6}
+        ]
+      },
+      "decision_state": {
+        "value": "not_decided",
+        "spans": [
+          {"source_index": 0, "line": 3, "start": 10, "end": 14}
+        ]
+      }
+    },
+    {
+      "item_id": "item_4",
+      "task": {
+        "value": "本周不得增加预算",
+        "spans": [
+          {"source_index": 0, "line": 4, "start": 6, "end": 14}
+        ],
+        "mode": "exact_extract"
+      },
+      "owner": {
+        "value": null,
+        "reason": "not_stated",
+        "checked_scope": [{"source_index": 0}],
+        "reason_spans": [
+          {"source_index": 0, "line": 4, "start": 15, "end": 27}
+        ]
+      },
+      "deadline": {
+        "value": null,
+        "reason": "not_stated",
+        "checked_scope": [{"source_index": 0}],
+        "reason_spans": [
+          {"source_index": 0, "line": 4, "start": 15, "end": 27}
+        ]
+      },
+      "kind": {
+        "value": "decision",
+        "spans": [
+          {"source_index": 0, "line": 4, "start": 0, "end": 6}
+        ]
+      },
+      "decision_state": {
+        "value": "decided",
+        "spans": [
+          {"source_index": 0, "line": 4, "start": 0, "end": 6}
+        ]
+      }
+    }
+  ]
+}
+```

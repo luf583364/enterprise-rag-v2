@@ -1,0 +1,20 @@
+{
+  "synthetic_only": true,
+  "shared_operations": 0,
+  "model_calls": 0,
+  "new_agent_runs": 0,
+  "browser_flows": 0,
+  "bundle": "E:\\TraeWorkStation\\enterprise-rag-v2\\artifacts\\r2-release\\model-capabilities-20261025\\target",
+  "package_manifest_sha256": "3a152e0a9646259a8394c0648b62d289ca920ca7e00075fc605e239230ad18a9",
+  "source_sha256": "7ae554d43aca7514c1cfdc94056164baa2603346ed16eabe49033175fd1c4388",
+  "profile_sha256": "892b814dd9f17878bda9aa98fdc44461eb6e2a3987fb0c8f50d18791f7efd9cc",
+  "port": 5271,
+  "launcher_pid": 34228,
+  "http": [],
+  "readiness_connect_failures": 1,
+  "new_empty_cache_read_prefix": "E:\\TraeWorkStation\\enterprise-rag-v2\\artifacts\\r2-release\\model-capabilities-20261025\\target-state-v2\\empty-pycache",
+  "cache_prefix_preflight_empty": true,
+  "status": "failed",
+  "error_type": "RuntimeError",
+  "error": "isolated bundle exited before ready"
+}

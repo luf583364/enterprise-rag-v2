@@ -1,0 +1,26 @@
+[
+  {
+    "case": "multi-enrich",
+    "diagnostic_ids": 11,
+    "source_detail_rows": 14,
+    "informational_base_duplicate_ids": 2,
+    "unresolved_diagnostics": 9,
+    "output_rows": 6,
+    "modified_rows": 3,
+    "modified_cells": 5,
+    "new_model_calls": 0,
+    "basis": "actual_downloaded_xlsx_plus_frozen_oracle"
+  },
+  {
+    "case": "reconcile-mixed",
+    "diagnostic_ids": 10,
+    "source_detail_rows": 13,
+    "informational_base_duplicate_ids": 0,
+    "unresolved_diagnostics": 10,
+    "output_rows": 8,
+    "modified_rows": 0,
+    "modified_cells": 0,
+    "new_model_calls": 0,
+    "basis": "actual_downloaded_xlsx_plus_frozen_oracle"
+  }
+]

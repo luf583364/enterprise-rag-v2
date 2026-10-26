@@ -1,0 +1,259 @@
+{
+  "status": "failed",
+  "requests": [
+    {
+      "path": "/api/auth/login",
+      "status": 200
+    },
+    {
+      "path": "/api/auth/me/access-context",
+      "status": 200
+    },
+    {
+      "path": "/api/report-notifications",
+      "status": 200
+    },
+    {
+      "path": "/api/sessions",
+      "status": 200
+    },
+    {
+      "path": "/api/sessions",
+      "status": 201
+    },
+    {
+      "path": "/api/auth/me",
+      "status": 200
+    },
+    {
+      "path": "/api/auth/me/access-context",
+      "status": 200
+    },
+    {
+      "path": "/api/sessions",
+      "status": 200
+    },
+    {
+      "path": "/api/report-notifications",
+      "status": 200
+    },
+    {
+      "path": "/api/sessions/session-f53b9111-c987-4146-8b33-42714d3c0918/messages",
+      "status": 200
+    },
+    {
+      "path": "/api/chat/attachments/capability",
+      "status": 409
+    },
+    {
+      "path": "/api/chat/attachments",
+      "status": 200
+    },
+    {
+      "path": "/api/sessions/session-f53b9111-c987-4146-8b33-42714d3c0918/pending-task",
+      "status": 200
+    },
+    {
+      "path": "/api/reports/tasks",
+      "status": 200
+    },
+    {
+      "path": "/api/model-access/v1/availability",
+      "status": 200
+    },
+    {
+      "path": "/api/sessions/session-f53b9111-c987-4146-8b33-42714d3c0918/pending-task",
+      "status": 200
+    },
+    {
+      "path": "/api/reports/tasks",
+      "status": 200
+    },
+    {
+      "path": "/api/sessions/session-f53b9111-c987-4146-8b33-42714d3c0918/network-binding",
+      "status": 200
+    },
+    {
+      "path": "/api/chat/attachments/capability",
+      "status": 200
+    },
+    {
+      "path": "/api/model-access/v1/chat-logo-assets/dece08699c594a07a5a9fcf9cc0465ee",
+      "status": 200
+    },
+    {
+      "path": "/api/chat/managed-skills/runs/5883cc94-8da1-4f4a-aadc-b050935316c0/artifacts/office-7aa27ba1a9e2778eb88c3a81e35f6958f90fda33749712d5ba105d9e5f97cb30",
+      "status": 404
+    },
+    {
+      "path": "/api/sessions/614ceeb80ebb4e8faca83c4b210ec6a8/messages",
+      "status": 200
+    },
+    {
+      "path": "/api/sessions/session-f53b9111-c987-4146-8b33-42714d3c0918/pending-task",
+      "status": 200
+    },
+    {
+      "path": "/api/reports/tasks",
+      "status": 200
+    },
+    {
+      "path": "/api/chat/attachments/capability",
+      "status": 200
+    },
+    {
+      "path": "/api/chat/attachments",
+      "status": 200
+    },
+    {
+      "path": "/api/sessions/614ceeb80ebb4e8faca83c4b210ec6a8/messages",
+      "status": 200
+    },
+    {
+      "path": "/api/sessions/614ceeb80ebb4e8faca83c4b210ec6a8/pending-task",
+      "status": 200
+    },
+    {
+      "path": "/api/model-access/v1/availability",
+      "status": 409
+    },
+    {
+      "path": "/api/chat/managed-skills/runs/5883cc94-8da1-4f4a-aadc-b050935316c0",
+      "status": 404
+    },
+    {
+      "path": "/api/reports/tasks",
+      "status": 200
+    },
+    {
+      "path": "/api/sessions/614ceeb80ebb4e8faca83c4b210ec6a8/pending-task",
+      "status": 200
+    },
+    {
+      "path": "/api/reports/tasks",
+      "status": 200
+    }
+  ],
+  "errors": [],
+  "checks": [
+    "Real employee password login and application navigation"
+  ],
+  "startedRequests": [
+    "/api/auth/login",
+    "/api/auth/me/access-context",
+    "/api/report-notifications",
+    "/api/sessions",
+    "/api/sessions",
+    "/api/chat/attachments/capability",
+    "/api/chat/attachments",
+    "/api/model-access/v1/availability",
+    "/api/sessions/session-f53b9111-c987-4146-8b33-42714d3c0918/messages",
+    "/api/sessions/session-f53b9111-c987-4146-8b33-42714d3c0918/pending-task",
+    "/api/sessions/session-f53b9111-c987-4146-8b33-42714d3c0918/pending-task",
+    "/api/reports/tasks",
+    "/api/auth/me",
+    "/api/auth/me/access-context",
+    "/api/sessions",
+    "/api/report-notifications",
+    "/api/sessions/session-f53b9111-c987-4146-8b33-42714d3c0918/messages",
+    "/api/chat/attachments/capability",
+    "/api/chat/attachments",
+    "/api/model-access/v1/availability",
+    "/api/sessions/session-f53b9111-c987-4146-8b33-42714d3c0918/pending-task",
+    "/api/sessions/session-f53b9111-c987-4146-8b33-42714d3c0918/pending-task",
+    "/api/reports/tasks",
+    "/api/sessions/session-f53b9111-c987-4146-8b33-42714d3c0918/network-binding",
+    "/api/reports/tasks",
+    "/api/chat/attachments/capability",
+    "/api/model-access/v1/chat-logo-assets/dece08699c594a07a5a9fcf9cc0465ee",
+    "/api/chat/managed-skills/runs/5883cc94-8da1-4f4a-aadc-b050935316c0/artifacts/office-7aa27ba1a9e2778eb88c3a81e35f6958f90fda33749712d5ba105d9e5f97cb30",
+    "/api/sessions/614ceeb80ebb4e8faca83c4b210ec6a8/messages",
+    "/api/sessions/session-f53b9111-c987-4146-8b33-42714d3c0918/pending-task",
+    "/api/reports/tasks",
+    "/api/chat/attachments/capability",
+    "/api/model-access/v1/availability",
+    "/api/chat/attachments",
+    "/api/sessions/614ceeb80ebb4e8faca83c4b210ec6a8/pending-task",
+    "/api/sessions/614ceeb80ebb4e8faca83c4b210ec6a8/messages",
+    "/api/chat/managed-skills/runs/5883cc94-8da1-4f4a-aadc-b050935316c0",
+    "/api/sessions/614ceeb80ebb4e8faca83c4b210ec6a8/pending-task",
+    "/api/reports/tasks",
+    "/api/reports/tasks"
+  ],
+  "runId": "5883cc94-8da1-4f4a-aadc-b050935316c0",
+  "access": {
+    "status": 404,
+    "error": "{\"detail\":{\"code\":\"skill_not_available\"}}"
+  },
+  "history": {
+    "status": 200,
+    "body": [
+      {
+        "message_id": "45b54070835b4ee8b9f043299d1cb659",
+        "session_id": "614ceeb80ebb4e8faca83c4b210ec6a8",
+        "role": "user",
+        "content": "严格按已确认选区与计划，将来源表名称按编号匹配追加到基准表；保留编号文本、零值和未匹配行，输出结果和异常工作表。",
+        "citations": null,
+        "structured_result": {
+          "version": "message-structured-result.v1",
+          "blocks": [
+            {
+              "kind": "attachments",
+              "payload": {
+                "attachment_refs": [
+                  "att_cfa55b5628584dfab80bbcab97cf8967",
+                  "att_4a5aea12f18e4bf7b515507821a8b5c0"
+                ]
+              }
+            }
+          ],
+          "office_skill_run": null
+        },
+        "request_id": null,
+        "ordinal": 1,
+        "session_revision": null,
+        "idempotent_replay": false,
+        "delivery_status": "complete",
+        "error_code": null,
+        "created_at": "2026-10-24T13:49:37.613630+00:00"
+      },
+      {
+        "message_id": "f152c3a248ef4aad9ab7864e50de347d",
+        "session_id": "614ceeb80ebb4e8faca83c4b210ec6a8",
+        "role": "assistant",
+        "content": "已创建办公技能试跑任务。",
+        "citations": null,
+        "structured_result": {
+          "version": "message-structured-result.v1",
+          "blocks": [],
+          "office_skill_run": {
+            "type": "office_skill_run",
+            "contract_version": "office-skill-run.v1",
+            "request_id": "44784a31-ce2f-409e-9f21-882bdf000953",
+            "run_id": "5883cc94-8da1-4f4a-aadc-b050935316c0",
+            "session_id": "614ceeb80ebb4e8faca83c4b210ec6a8",
+            "status": "queued",
+            "skill_pin": {
+              "skill_id": "office.table-processing",
+              "revision": 1,
+              "skill_version": "1.0.0",
+              "content_hash": "1c86e59a51f99e30c8d0ad8266cb811b7c4fad924e2d274e0d059bebfc272136"
+            },
+            "artifacts": [],
+            "workbook_summary": null,
+            "error_code": null
+          }
+        },
+        "request_id": "44784a31-ce2f-409e-9f21-882bdf000953",
+        "ordinal": 2,
+        "session_revision": null,
+        "idempotent_replay": false,
+        "delivery_status": "complete",
+        "error_code": null,
+        "created_at": "2026-10-24T13:49:40.476670+00:00"
+      }
+    ]
+  },
+  "failure": "locator.waitFor: Timeout 20000ms exceeded.\nCall log:\n\u001b[2m  - waiting for getByText('部分完成', { exact: true }) to be visible\u001b[22m\n",
+  "failurePageText": "E\n配色\n对话记录\n新建对话\n全部\n进行中\n未读\n今天\n智能对话 3\n22:04\nSynthetic Office Agent acceptance\n21:49\nemployee\n21:47\n\n3 个对话 · 按时间分组\n\nSynthetic Office Agent acceptance\n本次附件\n对话目录\n1\n个问题\ntable-1.xlsx\ntable-2.xlsx\n\n严格按已确认选区与计划，将来源表名称按编号匹配追加到基准表；保留编号文本、零值和未匹配行，输出结果和异常工作表。\n\n21:49\n复制\nDHE 助手\n21:49\n任务状态待确认\n刷新技能任务\n\n技能已停用或当前账号无使用权限。\n重试\n\n21:49\n复制\n按 Enter 发送，Shift + Enter 换行；输入 / 查看可用技能。\n上传\n云端问答\nGLM-5.1\n\n将发送至 智谱 AI（当前服务）\n\n回答方式暂时无法确认，请刷新后重试。\n重试\n\n会话详情\nSynthetic Office Agent acceptance\n2026/10/24 21:47\n当前会话"
+}

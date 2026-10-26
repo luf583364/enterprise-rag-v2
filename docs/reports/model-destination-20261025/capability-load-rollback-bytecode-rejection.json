@@ -1,0 +1,20 @@
+{
+  "cause": "Rehearsal fixture imported frozen modules without bytecode suppression",
+  "untracked_files": [
+    "apps/api/app/__pycache__/__init__.cpython-312.pyc",
+    "apps/api/app/domain/__pycache__/__init__.cpython-312.pyc",
+    "apps/api/app/domain/authorization/__pycache__/__init__.cpython-312.pyc",
+    "apps/api/app/domain/authorization/__pycache__/capabilities.cpython-312.pyc",
+    "apps/api/app/domain/authorization/__pycache__/roles.cpython-312.pyc",
+    "apps/api/app/domain/identity/__pycache__/__init__.cpython-312.pyc",
+    "apps/api/app/domain/identity/__pycache__/departments.cpython-312.pyc",
+    "apps/api/app/domain/identity/__pycache__/models.cpython-312.pyc",
+    "apps/api/app/infrastructure/__pycache__/__init__.cpython-312.pyc",
+    "apps/api/app/infrastructure/persistence/__pycache__/__init__.cpython-312.pyc",
+    "apps/api/app/infrastructure/persistence/__pycache__/db.cpython-312.pyc",
+    "apps/api/app/infrastructure/persistence/__pycache__/role_store.cpython-312.pyc",
+    "apps/api/app/infrastructure/persistence/__pycache__/tables.cpython-312.pyc"
+  ],
+  "rejected_package_preserved": "E:\\TraeWorkStation\\enterprise-rag-v2\\artifacts\\r2-release\\model-capabilities-20261025\\rollback",
+  "declared_files_unchanged": true
+}

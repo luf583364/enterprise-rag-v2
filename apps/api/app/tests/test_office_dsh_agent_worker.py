@@ -87,6 +87,7 @@ def test_sdk_profile_is_exact_and_sensitive_plugins_are_disabled():
         "tool-subagent",
         "llm-deepseek",
         "session-telemetry-otel",
+        "tool-todo",
     ):
         assert patch[name]["disabled"] is True
     for name in ("agent-loop", "skill-office", "workspace-dependencies", "tool-bash", "tool-fs"):
@@ -141,6 +142,25 @@ def test_health_rejects_manifest_budget_mismatch(monkeypatch, tmp_path):
     monkeypatch.setattr(worker, "runtime_resources", lambda: None)
     with pytest.raises(ValueError, match="office_agent_budget_manifest_mismatch"):
         worker.health()
+
+
+@pytest.mark.parametrize("changed", [None, "skills_v1_office_operations.py", "office_workbook_copy_core.py"])
+def test_health_checks_actual_office_and_copy_resources(monkeypatch, tmp_path, changed):
+    value = {"max_task_seconds": worker.MAX_TASK_SECONDS,
+        "max_task_file_bytes": worker.MAX_TASK_FILE_BYTES, "skill_files": [],
+        "resource_hashes": {name: "a" * 64 for name in
+                            ("agent-worker.py", "office-worker.py", "office-copy-core.py")}}
+    manifest = tmp_path / "manifest.json"
+    manifest.write_text(json.dumps(value), encoding="utf-8")
+    monkeypatch.setattr(worker, "IMAGE_MANIFEST", manifest)
+    monkeypatch.setattr(worker, "require_container", lambda: None)
+    monkeypatch.setattr(worker, "runtime_resources", lambda: None)
+    monkeypatch.setattr(worker, "digest", lambda path: ("b" if path.name == changed else "a") * 64)
+    if changed:
+        with pytest.raises(ValueError, match="office_agent_resource_hash_mismatch"):
+            worker.health()
+    else:
+        assert worker.health() == value
 
 
 def test_task_total_file_budget_accepts_eight_mib_and_rejects_one_more_byte():
@@ -301,4 +321,5 @@ def test_image_installs_only_pinned_official_resources_at_build():
     assert copies == [
         "COPY skills_v1_dsh_agent_worker.py /opt/enterprise-office/worker.py",
         "COPY skills_v1_office_operations.py /opt/enterprise-office/skills_v1_office_operations.py",
+        "COPY office_workbook_copy_core.py /opt/enterprise-office/office_workbook_copy_core.py",
     ]

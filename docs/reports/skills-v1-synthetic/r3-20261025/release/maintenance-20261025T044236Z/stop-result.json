@@ -1,0 +1,30 @@
+{
+  "checked": {
+    "checked_at": "2026-10-25T04:52:10.518437+00:00",
+    "source_sha256": "847f27ce3a6bbe6b533b0604f41633d643037f3f7ccdf6c1f4912afeb6e442ca",
+    "active_connections": 0,
+    "active_database_work": 0,
+    "office_containers": [],
+    "model_activation_revision": 6,
+    "database_revision": "20261022_0059",
+    "gate": "passed"
+  },
+  "console_without_inspector": [
+    12068,
+    24568,
+    39168
+  ],
+  "lifecycle_before": [],
+  "signal_sent": true,
+  "signal_requested_at": "2026-10-25T04:52:10.519440+00:00",
+  "signal": "CTRL_BREAK_EVENT",
+  "finished_at": "2026-10-25T04:52:11.122132+00:00",
+  "old_api_pid_exited": true,
+  "old_stub_pid_exited": true,
+  "lifecycle_after": [],
+  "listener_released": true,
+  "normal_shutdown_logged": false,
+  "server_finished_logged": false,
+  "cleanup_error_logged": false,
+  "gate": "STOP_NO_FURTHER_SIGNAL"
+}

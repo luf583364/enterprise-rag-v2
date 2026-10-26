@@ -1,0 +1,49 @@
+{
+  "synthetic_only": true,
+  "live_store_readonly": true,
+  "model_release_id": "b208a92474084ae497554a70959c4958",
+  "activation_revision": 6,
+  "model_id": "glm-5.1",
+  "tool_calls": true,
+  "office_image": "sha256:c36dac09488f1a6855afb5ddf17b5b011e34127a6cf2c09853d012fae7ac3675",
+  "flags": {
+    "managed_skills_v1": true,
+    "office_skill_execution_v1": true,
+    "network_modes_v1": true,
+    "model_access_v1": true,
+    "server_session_memory": true,
+    "shared_context_tool": true,
+    "conversation_memory_actions": true,
+    "conversation_model_selection": true
+  },
+  "started_at": "2026-10-24T12:11:50.046917+00:00",
+  "validation_workspace": "E:\\TraeWorkStation\\enterprise-rag-v2\\apps\\api\\.oa-mhqcq9d8",
+  "phase": "register_and_check",
+  "kind": "meeting_minutes",
+  "output_format": "docx",
+  "structured_meeting": true,
+  "model_turns": [],
+  "primary_results": [],
+  "executor_failures": [],
+  "executor_cleanup": [],
+  "unverified_candidate_checks": [],
+  "health_reasons": [
+    "skill_office_resources_unpinned"
+  ],
+  "status": "failed",
+  "error_code": "probe_office_image_not_ready",
+  "error_locations": [
+    {
+      "file": "scripts\\skills_v1_real_agent_probe.py",
+      "line": 645,
+      "function": "execute"
+    }
+  ],
+  "egress_audits": [],
+  "model_turn_summary": {
+    "attempted": 0,
+    "succeeded": 0,
+    "elapsed_seconds": 0
+  },
+  "finished_at": "2026-10-24T12:11:52.718940+00:00"
+}

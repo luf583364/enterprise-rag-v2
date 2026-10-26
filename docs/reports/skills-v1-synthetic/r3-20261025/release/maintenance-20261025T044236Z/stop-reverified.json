@@ -1,0 +1,36 @@
+{
+  "checked_at": "2026-10-25T04:54:52.569218+00:00",
+  "original_stop_evidence": "stop-result.json",
+  "original_console_observation": "no_lifecycle_markers_in_redirected_console",
+  "resolved_by": "same_process_redirected_launcher_logs",
+  "source_stderr": {
+    "path": "logs\\desktop-runtime\\20261025T030502Z-33924\\api.stderr.log",
+    "mtime_utc": "2026-10-25T04:52:10.785684+00:00",
+    "sha256": "ee88f6598d69cdf2b0f3fd1249bc8f19e7ca23f027cec8c9ef3dc416222d2413",
+    "lifecycle_lines": [
+      "INFO:     Started server process [12068]",
+      "INFO:     Shutting down",
+      "INFO:     Waiting for application shutdown.",
+      "INFO:     Application shutdown complete.",
+      "INFO:     Finished server process [12068]"
+    ]
+  },
+  "source_stdout_sha256": "cee1e4d3031dcbb72ad0626a6bed31337362206f6aef5963d07038b1cfc86343",
+  "old_api_and_stub_and_shell_exited": true,
+  "listener_released": true,
+  "normal_shutdown_logged": true,
+  "server_finished_logged": true,
+  "cleanup_error_logged": false,
+  "office_containers": [],
+  "task_counts": {
+    "managed_skill_runs": 0,
+    "report_runs": 0,
+    "report_schedule_revisions": 0
+  },
+  "active_chat_count": 0,
+  "database_revision": [
+    "20261022_0059"
+  ],
+  "extra_signals": 0,
+  "gate": "passed"
+}

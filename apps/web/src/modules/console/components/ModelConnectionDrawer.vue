@@ -29,7 +29,7 @@ const props = defineProps<{
   hasDefaultModel?: boolean;
   defaultModes?: string[];
 }>();
-const emit = defineEmits<{ close: []; save: [value: ConnectionWrite, testedModels: (string | null)[], activation?: { defaultModelId: string }] }>();
+const emit = defineEmits<{ close: []; "refresh-destinations": []; save: [value: ConnectionWrite, testedModels: (string | null)[], activation?: { defaultModelId: string }] }>();
 const drawer = ref<HTMLElement>();
 const step = ref<"connection" | "models">(props.initialView === "models" || props.initialView === "model" ? "models" : "connection");
 const feedback = ref<HTMLElement>();
@@ -66,18 +66,59 @@ let catalogContext = 0;
 let lastAutomaticContext = -1;
 let disposed = false;
 const provider = computed(() => props.providers.find(item => item.provider_key === value.value.input.provider_key));
-const destination = computed(() => props.destinations.find(item => item.destination_id === value.value.input.destination_id));
+// Presentation hints only: an official origin never adds a server-approved destination.
+const officialOrigins: Record<string, string> = {
+  "https://api.deepseek.com": "deepseek", "https://open.bigmodel.cn": "glm",
+  "https://api.moonshot.cn": "moonshot",
+  "https://api.openai.com": "openai", "https://www.bing.com": "bing",
+  "https://www.so.com": "so", "https://api.search.brave.com": "brave",
+};
+function destinationProviders(item: ModelDestination): string[] {
+  const bindings = [...(props.existingConnections ?? []), ...(props.connection ? [props.connection] : [])]
+    .filter(connection => connection.destination_id === item.destination_id && connection.destination_revision === item.destination_revision && connection.base_url === item.base_url);
+  if (bindings.length) return bindings.map(connection => connection.provider_key);
+  try { const key = officialOrigins[new URL(item.base_url).origin]; return key ? [key] : []; }
+  catch { return []; }
+}
+const availableDestinations = computed(() => props.destinations.filter(item => {
+  if (!provider.value) return false;
+  const keys = destinationProviders(item);
+  if (!keys.length) return true; // Unrecognized approved proxies remain explicit manual choices.
+  return keys.includes(provider.value.provider_key) ||
+    (provider.value.provider_key === "custom" && keys.some(key => !["bing", "so", "brave"].includes(key)));
+}));
+const destination = computed(() => availableDestinations.value.find(item => item.destination_id === value.value.input.destination_id && item.destination_revision === value.value.input.destination_revision));
+const destinationHint = computed(() => !availableDestinations.value.length
+  ? `尚未登记 ${provider.value?.display_name ?? "此服务"} 的可用接收地址。请由部署管理员登记后重新读取地址。`
+  : "请选择该供应商的服务地址；使用代理时请确认代理支持此供应商。未选择地址前不会发送 API Key。");
 const candidates = computed(() => (catalog.value?.entries ?? []).map(item => ({ ...item, display_name: modelDisplayName(item, value.value.input.provider_key) })).filter(item => `${item.display_name} ${item.model_id}`.toLowerCase().includes(filter.value.toLowerCase())));
 function catalogModelName(modelId: string): string {
   return modelDisplayName(catalog.value?.entries.find(item => item.model_id === modelId.trim()) ?? { model_id: modelId.trim() }, value.value.input.provider_key);
 }
-watch(catalog, () => {
+watch(catalog, (current, previous) => {
+  if (!current) return;
   for (const model of value.value.models) {
-    if (!model.model_entry_id && (!model.display_name.trim() || model.display_name === model.model_id)) {
+    const prior = previous?.entries.find(item => item.model_id === model.model_id);
+    const wasCatalogName = prior && model.display_name === modelDisplayName(prior, value.value.input.provider_key);
+    if (!model.model_entry_id && (!model.display_name.trim() || model.display_name === model.model_id || wasCatalogName)) {
       model.display_name = catalogModelName(model.model_id);
     }
+    applyCatalogDefaults(model);
   }
 });
+
+function defaultsFor(model: ModelWrite) {
+  if (!catalog.value || ["stale", "failed"].includes(catalog.value.refresh_state)) return undefined;
+  return catalog.value.entries.find(item => item.model_id === model.model_id.trim() && item.metadata);
+}
+function applyCatalogDefaults(model: ModelWrite, replace = false) {
+  const candidate = defaultsFor(model);
+  if (!candidate || (!replace && Object.values(model.capabilities).some(value => value != null))) return;
+  if (!replace && model.model_entry_id && candidate.model_kind && model.model_kind !== candidate.model_kind) return;
+  model.capabilities = { ...candidate.metadata };
+  if (candidate.model_kind) model.model_kind = candidate.model_kind;
+  model.metadata_provenance = { source: "admin_confirmed", source_ref: candidate.metadata_source_ref || `catalog:${catalog.value!.catalog_version}/${model.model_id}` };
+}
 const selectedCount = computed(() => value.value.models.filter(model => model.model_id.trim()).length);
 const hasExistingDefault = computed(() => props.defaultModes ? props.defaultModes.includes(destination.value?.network_mode ?? "") : props.hasDefaultModel);
 const defaultOptions = computed(() => [
@@ -92,7 +133,7 @@ const readOnlyCredential = computed(() => props.connection?.credential_source ==
 const canDiscover = computed(() => Boolean(
   provider.value && provider.value.catalog_discovery !== "unsupported" &&
   value.value.input.service_kind === "model" && value.value.input.adapter_id &&
-  value.value.input.destination_id && value.value.input.base_url &&
+  destination.value && value.value.input.base_url &&
   (credentialAction.value === "replace" ? key.value.trim() :
     credentialAction.value === "retain" ? props.connection?.credential_configured &&
       props.connection.provider_key === value.value.input.provider_key &&
@@ -111,9 +152,12 @@ watch(() => [value.value.input.destination_id, value.value.input.destination_rev
   const saved = props.connection;
   if (saved && (saved.destination_id !== value.value.input.destination_id || saved.destination_revision !== value.value.input.destination_revision || saved.base_url !== value.value.input.base_url)) { credentialAction.value = readOnlyCredential.value ? "retain" : "replace"; key.value = ""; }
 });
-watch(() => props.destinations, items => {
-  if (!props.connection && !value.value.input.destination_id && items.length === 1) chooseDestination(items[0].destination_id);
-}, { immediate: true });
+watch(availableDestinations, items => {
+  if (props.connection) return;
+  if (!destination.value) Object.assign(value.value.input, { destination_id: "", destination_revision: 1, base_url: "" });
+  const matches = items.filter(item => destinationProviders(item).includes(value.value.input.provider_key));
+  if (!value.value.input.destination_id && matches.length === 1) chooseDestination(matches[0].destination_id);
+}, { immediate: true, flush: "sync" });
 watch(() => value.value.input.adapter_id, adapter => {
   value.value.input.service_kind = isSearchAdapter(adapter) ? "search" : "model";
   if (!props.connection && ["ollama", "bing_browser", "so_browser"].includes(adapter)) credentialAction.value = "remove";
@@ -124,7 +168,7 @@ watch(() => value.value.input.adapter_id, adapter => {
 onMounted(async () => {
   await nextTick();
   drawer.value?.focus();
-  if (value.value.input.provider_key && step.value === "models" && props.initialView !== "model") { await loadCatalog(); await autoDiscover(); }
+  if (value.value.input.provider_key && step.value === "models") { await loadCatalog(); await autoDiscover(); }
 });
 onScopeDispose(() => { disposed = true; catalogRequest += 1; key.value = ""; });
 watch(() => [props.error, localError.value, props.saving], async () => {
@@ -137,7 +181,8 @@ function close() {
 }
 
 function validateConnection() {
-  if (!value.value.input.provider_key || !value.value.input.destination_id) throw new Error("请选择供应商和获准接收方。");
+  if (!value.value.input.provider_key) throw new Error("请选择供应商。");
+  if (!destination.value) throw new Error(destinationHint.value);
   if (!value.value.input.adapter_id) throw new Error("请选择接入协议。");
   if (!value.value.input.base_url.trim()) throw new Error("请填写服务地址。");
   credential();
@@ -155,7 +200,7 @@ async function changeStep(target: "connection" | "models") {
   if (target === "models" && value.value.input.service_kind === "model") await autoDiscover();
 }
 function chooseDestination(id: string | number) {
-  const item = props.destinations.find(entry => entry.destination_id === id);
+  const item = availableDestinations.value.find(entry => entry.destination_id === id);
   if (!item) return;
   Object.assign(value.value.input, { destination_id: item.destination_id, destination_revision: item.destination_revision, base_url: item.base_url });
   message.value = "";
@@ -165,19 +210,12 @@ async function chooseProvider(id: string | number) {
   if (value.value.input.provider_key !== String(id)) {
     key.value = "";
     credentialAction.value = props.connection?.provider_key === String(id) ? "retain" : "replace";
+    if (!props.connection) Object.assign(value.value.input, { destination_id: "", destination_revision: 1, base_url: "" });
   }
   value.value.input.provider_key = String(id);
   if (useProviderName) value.value.input.display_name = provider.value?.display_name ?? "";
   const adapters = provider.value?.adapter_ids ?? [];
   value.value.input.adapter_id = adapters.length === 1 ? adapters[0] : "";
-  if (!props.connection && props.destinations.length > 1) {
-    // Reuse an unambiguous approved binding; provider labels are not authorization evidence.
-    const matches = props.destinations.filter(destination => props.existingConnections?.some(connection =>
-      connection.provider_key === value.value.input.provider_key && connection.destination_id === destination.destination_id &&
-      connection.destination_revision === destination.destination_revision && connection.base_url === destination.base_url));
-    if (matches.length === 1) chooseDestination(matches[0].destination_id);
-    else { value.value.input.destination_id = ""; value.value.input.base_url = ""; }
-  }
   value.value.input.service_kind = isSearchAdapter(value.value.input.adapter_id) ? "search" : "model";
   catalog.value = undefined;
   localError.value = "";
@@ -232,6 +270,7 @@ async function refreshCatalog() {
   const providerKey = value.value.input.provider_key;
   await run(async () => {
     try {
+      validateConnection();
       const result = await modelAccessApi.refreshCatalog(probe());
       if (!disposed && request === catalogRequest && providerKey === value.value.input.provider_key) catalog.value = result;
     } catch (error) { if (!disposed && request === catalogRequest) throw error; }
@@ -249,8 +288,8 @@ async function autoDiscover() {
 }
 function addModel(modelId = "", displayName = "") {
   if (modelId && value.value.models.some(model => model.model_id === modelId)) return;
-  const candidate = catalog.value?.entries.find(item => item.model_id === modelId);
-  const model: ModelWrite = { model_id: modelId, display_name: displayName.trim() || catalogModelName(modelId), model_kind: value.value.input.adapter_id === "jina_rerank" ? "rerank" : "chat", capabilities: { ...candidate?.metadata }, metadata_provenance: { source: "admin_confirmed", ...(candidate?.metadata ? { source_ref: `catalog:${catalog.value!.catalog_version}/${modelId}` } : {}) } };
+  const model: ModelWrite = { model_id: modelId, display_name: displayName.trim() || catalogModelName(modelId), model_kind: value.value.input.adapter_id === "jina_rerank" ? "rerank" : "chat", capabilities: {}, metadata_provenance: { source: "admin_confirmed" } };
+  applyCatalogDefaults(model);
   const empty = modelId ? value.value.models.findIndex(item => !item.model_id && !item.model_entry_id) : -1;
   if (empty >= 0) value.value.models.splice(empty, 1, model);
   else value.value.models.push(model);
@@ -262,6 +301,7 @@ function changeModelId(model: ModelWrite, event: Event) {
   if (useCatalogName) model.display_name = catalogModelName(model.model_id);
   model.capabilities = {};
   model.metadata_provenance = { source: "admin_confirmed" };
+  applyCatalogDefaults(model, true);
 }
 function removeModel(index: number) {
   if (defaultModel.value === value.value.models[index]?.model_id) defaultModel.value = "";
@@ -321,7 +361,7 @@ function selectVisible() { for (const candidate of candidates.value) addModel(ca
     <form id="model-connection-form" class="drawer-content" :inert="saving || busy || undefined" @submit.prevent="editingModel && initialView !== 'model' ? backToModels() : connection ? save(false, false) : step === 'connection' ? changeStep('models') : save(Boolean(canActivate))" @input="message = ''; localError = ''">
       <template v-if="editingModel">
         <button v-if="initialView !== 'model'" type="button" class="text-button" @click="backToModels"><ArrowLeft :size="16" />返回模型列表</button>
-        <ModelFields v-model:model="value.models[detailIndex]" @change-id="changeModelId(editingModel!, $event)" />
+        <ModelFields v-model:model="value.models[detailIndex]" :defaults="defaultsFor(editingModel)" :loading-defaults="busy" @apply-defaults="applyCatalogDefaults(editingModel!, true)" @change-id="changeModelId(editingModel!, $event)" />
       </template>
       <template v-else-if="step === 'connection'">
         <div class="fields">
@@ -342,8 +382,8 @@ function selectVisible() { for (const candidate of candidates.value) addModel(ca
         <section v-if="needsConnectionOptions" class="connection-advanced">
           <h3>连接信息</h3>
           <div class="fields">
-            <label class="wide">获准接收方<AppSelect :model-value="value.input.destination_id" :options="destinations.map(item => ({ value: item.destination_id, label: item.display_name }))" aria-label="获准接收方" @update:model-value="chooseDestination" /></label>
-            <p v-if="!destinations.length" class="notice wide" role="status">暂无获准接收方，请先完成服务接收地址授权。</p>
+            <label class="wide">获准接收方<AppSelect :model-value="value.input.destination_id" :options="availableDestinations.map(item => ({ value: item.destination_id, label: item.display_name }))" aria-label="获准接收方" @update:model-value="chooseDestination" /></label>
+            <div v-if="!destination" class="notice wide" role="status"><p>{{ destinationHint }}</p><button type="button" class="text-button" :disabled="busy || saving" @click="emit('refresh-destinations')">重新读取地址</button></div>
             <label v-if="provider && provider.adapter_ids.length !== 1" class="wide">接入协议<AppSelect v-model="value.input.adapter_id" :options="provider.adapter_ids.map(id => ({ value: id, label: id }))" aria-label="接入协议" /></label>
             <label class="wide">服务地址<input v-model="value.input.base_url" aria-label="服务地址" maxlength="2048" type="url" placeholder="选择接收方后自动填写"><small>须匹配所选接收方的获准地址。</small></label>
             <label class="wide">连接名称<input v-model="value.input.display_name" aria-label="连接名称" maxlength="80" placeholder="默认使用供应商名称"><small>根据所选供应商自动填写，可改成便于区分的名称；留空时使用供应商名称。</small></label>
@@ -356,6 +396,7 @@ function selectVisible() { for (const candidate of candidates.value) addModel(ca
           <div class="section-heading"><h3>模型目录 <small v-if="catalog">{{ catalog.entries.length }} 个候选模型</small></h3><ConsoleRefreshButton v-if="provider?.catalog_discovery !== 'unsupported'" :disabled="busy || saving || !canDiscover" :loading="busy" label="重新获取" @refresh="refreshCatalog" /></div>
           <p v-if="provider?.catalog_discovery === 'unsupported'" class="muted">该厂商暂未接入账号模型查询；下方为内置官方模型候选，非当前 Key 的可用性结果。可补充其他模型。</p>
           <p v-else class="muted">根据连接信息获取模型；选择需要的模型加入下方列表，目录列出不代表调用成功。</p>
+          <p v-if="value.input.provider_key === 'deepseek'" class="muted">重新获取会同步官方返回的模型名称；未提供具体版本日期时不补写日期。已有自定义名称和已发布配置保持不变。</p>
           <p v-if="catalog?.error_code" role="status" class="notice">获取失败（{{ catalog.error_code }}）。保留的旧目录仅供参考，可重试或手动填写。</p>
           <input v-if="catalog?.entries.length" v-model="filter" aria-label="筛选模型" placeholder="筛选名称或 ID">
           <p v-if="!candidates.length" class="muted">{{ busy ? '正在读取模型目录…' : '暂无匹配模型，可手动填写 ID。' }}</p>
@@ -388,7 +429,7 @@ function selectVisible() { for (const candidate of candidates.value) addModel(ca
           <template v-else>
             <button v-if="step === 'models'" :disabled="busy || saving" @click="changeStep('connection')">上一步</button>
             <button v-if="step === 'models' && canActivate" :disabled="busy || saving" @click="save()">仅保存并测试</button>
-            <button class="primary" type="submit" form="model-connection-form" :disabled="busy || saving">{{ saving ? '处理中…' : busy ? '正在获取…' : step === 'connection' ? (value.input.service_kind === 'search' ? '下一步：确认服务' : '下一步：选择模型') : canActivate ? '保存并启用' : '保存并测试' }}</button>
+            <button class="primary" type="submit" form="model-connection-form" :disabled="busy || saving || !destination">{{ saving ? '处理中…' : busy ? '正在获取…' : step === 'connection' ? (value.input.service_kind === 'search' ? '下一步：确认服务' : '下一步：选择模型') : canActivate ? '保存并启用' : '保存并测试' }}</button>
           </template>
         </div>
       </footer>

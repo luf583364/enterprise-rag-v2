@@ -173,6 +173,23 @@ async def test_network_formula_is_rejected_before_office_process(real_operations
         await real_operations.recalculate(content.getvalue(), cancellation=ExecutionCancellation())
 
 
+def test_operation_formula_gate_preserves_error_and_safe_formula_without_native_tools():
+    from app.infrastructure.office_document_executor import _validate_operation_input
+
+    workbook = Workbook()
+    workbook.active["A1"] = 1
+    for formula, accepted in [("=SUM(A1:A1)", True), ('=WEBSERVICE("https://example.invalid")', False)]:
+        workbook.active["A2"] = formula
+        content = BytesIO()
+        workbook.save(content)
+        if accepted:
+            _validate_operation_input(content.getvalue(), "xlsx")
+        else:
+            with pytest.raises(OfficeDocumentError, match="office_formula_not_allowed"):
+                _validate_operation_input(content.getvalue(), "xlsx")
+    workbook.close()
+
+
 def test_minimal_environment_does_not_inherit_model_credentials(tmp_path, monkeypatch):
     monkeypatch.setenv("OPENAI_API_KEY", "fixture-secret-never-forward")
     monkeypatch.setenv("PYTHONPATH", "untrusted-modules")

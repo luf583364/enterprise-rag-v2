@@ -1,0 +1,97 @@
+{
+  "checked_at": "2026-10-25T04:49:27.039982+00:00",
+  "gate": "passed",
+  "original_configured_resources_match_frozen": true,
+  "files": [
+    {
+      "resource": "embedding/.msc",
+      "sha256": "335fdb297f00795e06f4ea3366085aa94bcfc6dd88e010fe2b484c876550825d"
+    },
+    {
+      "resource": "embedding/.mv",
+      "sha256": "89134fdbdcafcf01c0db9c38b3c5277fd42783e1af35feb7800e420a0861064f"
+    },
+    {
+      "resource": "embedding/1_Pooling/config.json",
+      "sha256": "aaa8861589f80c961a03cc86c7eeaef7605c1676b9ab55329d33a304738769c6"
+    },
+    {
+      "resource": "embedding/config.json",
+      "sha256": "3853a7979202c348751b753e36f579c41d8da7d36af617d3d907e1fc9b441f2a"
+    },
+    {
+      "resource": "embedding/config_sentence_transformers.json",
+      "sha256": "940d5f50db195fa6e5e6a4f122c095f77880de259d74b14a65779ed48bdd7c56"
+    },
+    {
+      "resource": "embedding/configuration.json",
+      "sha256": "6bc26d64eb5024b4d1dab5a52371958b429256d6c9d59787f1f5294a54e0cebd"
+    },
+    {
+      "resource": "embedding/model.safetensors",
+      "sha256": "354763b9b1357bc9c44f62c6be2276321081ed2567773608c0d0785b61d5a026"
+    },
+    {
+      "resource": "embedding/modules.json",
+      "sha256": "84e40c8e006c9b1d6c122e02cba9b02458120b5fb0c87b746c41e0207cf642cf"
+    },
+    {
+      "resource": "embedding/pytorch_model.bin",
+      "sha256": "7c5fe667bbed05dc10e246e229b701ad266fe4d95ab946e9e5aa402056611b88"
+    },
+    {
+      "resource": "embedding/README.md",
+      "sha256": "c48a4eeea77f6b1d38b48ec1c5b8d4f86d5550cc43fa345a0db1b2ca1d082369"
+    },
+    {
+      "resource": "embedding/sentence_bert_config.json",
+      "sha256": "84e39fda68ccbff05bfa723ae9c0e70e23e2ec373b76e0f8c6e71af72a693cbf"
+    },
+    {
+      "resource": "embedding/special_tokens_map.json",
+      "sha256": "b6d346be366a7d1d48332dbc9fdf3bf8960b5d879522b7799ddba59e76237ee3"
+    },
+    {
+      "resource": "embedding/tokenizer.json",
+      "sha256": "48cea5d44424912a6fd1ea647bf4fe50b55ab8b1e5879c3275f80e339e8fae26"
+    },
+    {
+      "resource": "embedding/tokenizer_config.json",
+      "sha256": "e6f3b96db926a37d4039995fbf5ad17de158dfb8f6343d607e4dbaad18d75f5a"
+    },
+    {
+      "resource": "embedding/vocab.txt",
+      "sha256": "45bbac6b341c319adc98a532532882e91a9cefc0329aa57bac9ae761c27b291c"
+    },
+    {
+      "resource": "intent/intent_svm_model.pkl",
+      "sha256": "2b8a27fac4a7974968ec88aa084bc5cc5f382083ae9652c442074d98f1965cd6"
+    },
+    {
+      "resource": "reranker/config.json",
+      "sha256": "13dcd6c31d9fec9d1d8e158702072f62d7fa7d312a64b9fe057bec9a08cfe41a"
+    },
+    {
+      "resource": "reranker/model.safetensors",
+      "sha256": "d9e3e081faff1eefb84019509b2f5558fd74c1a05a2c7db22f74174fcedb5286"
+    },
+    {
+      "resource": "reranker/sentencepiece.bpe.model",
+      "sha256": "cfc8146abe2a0488e9e2a0c56de7952f7c11ab059eca145a0a727afce0db2865"
+    },
+    {
+      "resource": "reranker/special_tokens_map.json",
+      "sha256": "8c785abebea9ae3257b61681b4e6fd8365ceafde980c21970d001e834cf10835"
+    },
+    {
+      "resource": "reranker/tokenizer.json",
+      "sha256": "69564b696052886ed0ac63fa393e928384e0f8caada38c1f4864a9bfbf379c15"
+    },
+    {
+      "resource": "reranker/tokenizer_config.json",
+      "sha256": "7e4c1cc848840aeccdd763458c18dd525eb0f795c992e00ebe9c28554e7db2d4"
+    }
+  ],
+  "resource_sha256": "aefe001c9321fa67fc1d35733c28a84756984eb94fe2cb65a9f4f2cb9664f807",
+  "shared_operations": 0
+}

@@ -1,0 +1,210 @@
+{
+  "pages": [
+    "ID\nAmount\n001\n12.00\n002\n7\n",
+    "问题编号\n类型\n位置\n来源\n工作表\n原行\n关联问题\n原因\n影响\n处理建议\nissue-0\nunmatched_key\nbase\natt_e6ac04faab174f9f9c748acf75c98cb1\nData\n3\n未找到对应的来源记保留基准记录，未填入该来源的检查编号和选区，补充来源或确认无需匹配\n"
+  ],
+  "expected": "ID\nAmount\n001\n12\n002\n7\n问题编号\n类型\n位置\n来源\n工作表\n原行\n关联问题\n原因\n影响\n处理建议\nissue-0\nunmatched_key\nbase\natt_e6ac04faab174f9f9c748acf75c98cb1\nData\n3\n未找到对应的来源记录\n保留基准记录，未填入该来源的补充数据\n检查编号和选区，补充来源或确认无需匹配",
+  "cells": [
+    {
+      "sheet": "结果",
+      "cell": "A1",
+      "value": "ID",
+      "type": "s",
+      "format": "General"
+    },
+    {
+      "sheet": "结果",
+      "cell": "B1",
+      "value": "Amount",
+      "type": "s",
+      "format": "General"
+    },
+    {
+      "sheet": "结果",
+      "cell": "A2",
+      "value": "001",
+      "type": "s",
+      "format": "General"
+    },
+    {
+      "sheet": "结果",
+      "cell": "B2",
+      "value": 12,
+      "type": "n",
+      "format": "0.00"
+    },
+    {
+      "sheet": "结果",
+      "cell": "A3",
+      "value": "002",
+      "type": "s",
+      "format": "General"
+    },
+    {
+      "sheet": "结果",
+      "cell": "B3",
+      "value": 7,
+      "type": "n",
+      "format": "General"
+    },
+    {
+      "sheet": "异常",
+      "cell": "A1",
+      "value": "问题编号",
+      "type": "s",
+      "format": "General"
+    },
+    {
+      "sheet": "异常",
+      "cell": "B1",
+      "value": "类型",
+      "type": "s",
+      "format": "General"
+    },
+    {
+      "sheet": "异常",
+      "cell": "C1",
+      "value": "位置",
+      "type": "s",
+      "format": "General"
+    },
+    {
+      "sheet": "异常",
+      "cell": "D1",
+      "value": "来源",
+      "type": "s",
+      "format": "General"
+    },
+    {
+      "sheet": "异常",
+      "cell": "E1",
+      "value": "工作表",
+      "type": "s",
+      "format": "General"
+    },
+    {
+      "sheet": "异常",
+      "cell": "F1",
+      "value": "原行",
+      "type": "s",
+      "format": "General"
+    },
+    {
+      "sheet": "异常",
+      "cell": "G1",
+      "value": "关联问题",
+      "type": "s",
+      "format": "General"
+    },
+    {
+      "sheet": "异常",
+      "cell": "H1",
+      "value": "原因",
+      "type": "s",
+      "format": "General"
+    },
+    {
+      "sheet": "异常",
+      "cell": "I1",
+      "value": "影响",
+      "type": "s",
+      "format": "General"
+    },
+    {
+      "sheet": "异常",
+      "cell": "J1",
+      "value": "处理建议",
+      "type": "s",
+      "format": "General"
+    },
+    {
+      "sheet": "异常",
+      "cell": "A2",
+      "value": "issue-0",
+      "type": "s",
+      "format": "General"
+    },
+    {
+      "sheet": "异常",
+      "cell": "B2",
+      "value": "unmatched_key",
+      "type": "s",
+      "format": "General"
+    },
+    {
+      "sheet": "异常",
+      "cell": "C2",
+      "value": "base",
+      "type": "s",
+      "format": "General"
+    },
+    {
+      "sheet": "异常",
+      "cell": "D2",
+      "value": "att_e6ac04faab174f9f9c748acf75c98cb1",
+      "type": "s",
+      "format": "General"
+    },
+    {
+      "sheet": "异常",
+      "cell": "E2",
+      "value": "Data",
+      "type": "s",
+      "format": "General"
+    },
+    {
+      "sheet": "异常",
+      "cell": "F2",
+      "value": 3,
+      "type": "n",
+      "format": "General"
+    },
+    {
+      "sheet": "异常",
+      "cell": "H2",
+      "value": "未找到对应的来源记录",
+      "type": "s",
+      "format": "General"
+    },
+    {
+      "sheet": "异常",
+      "cell": "I2",
+      "value": "保留基准记录，未填入该来源的补充数据",
+      "type": "s",
+      "format": "General"
+    },
+    {
+      "sheet": "异常",
+      "cell": "J2",
+      "value": "检查编号和选区，补充来源或确认无需匹配",
+      "type": "s",
+      "format": "General"
+    }
+  ],
+  "diff": [
+    "--- ",
+    "+++ ",
+    "@@ -1,9 +1,10 @@",
+    " ID",
+    " Amount",
+    " 001",
+    "-12",
+    "+12.00",
+    " 002",
+    " 7",
+    "+",
+    " 问题编号",
+    " 类型",
+    " 位置",
+    "@@ -20,6 +21,4 @@",
+    " att_e6ac04faab174f9f9c748acf75c98cb1",
+    " Data",
+    " 3",
+    "-未找到对应的来源记录",
+    "-保留基准记录，未填入该来源的补充数据",
+    "-检查编号和选区，补充来源或确认无需匹配",
+    "+未找到对应的来源记保留基准记录，未填入该来源的检查编号和选区，补充来源或确认无需匹配"
+  ],
+  "image": "3868f96edb2645ebc98d62c54e069654f3006114d1fa58f090bf6efa74d57241",
+  "model_calls": 0
+}

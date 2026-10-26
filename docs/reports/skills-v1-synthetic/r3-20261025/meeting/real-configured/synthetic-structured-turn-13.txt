@@ -1,0 +1,244 @@
+```json
+{
+  "schema_version": "structured_meeting.v1",
+  "outcome": "items",
+  "checked_scope": "all_sources",
+  "items": [
+    {
+      "item_id": "item_1",
+      "task": {
+        "value": "核对库存",
+        "spans": [
+          {
+            "source_index": 0,
+            "line": 1,
+            "text": "核对库存"
+          }
+        ],
+        "mode": "exact_extract"
+      },
+      "owner": {
+        "value": {
+          "value": "张三",
+          "spans": [
+            {
+              "source_index": 0,
+              "line": 1,
+              "text": "张三"
+            }
+          ]
+        },
+        "reason": null,
+        "checked_scope": "all_sources",
+        "reason_spans": []
+      },
+      "deadline": {
+        "value": {
+          "value": "2026-10-30",
+          "spans": [
+            {
+              "source_index": 0,
+              "line": 1,
+              "text": "2026-10-30"
+            }
+          ]
+        },
+        "reason": null,
+        "checked_scope": "all_sources",
+        "reason_spans": []
+      },
+      "kind": {
+        "value": "action",
+        "spans": [
+          {
+            "source_index": 0,
+            "line": 1,
+            "text": "该项由张三负责"
+          }
+        ]
+      },
+      "decision_state": {
+        "value": "decided",
+        "spans": [
+          {
+            "source_index": 0,
+            "line": 1,
+            "text": "会议正式决定核对库存"
+          }
+        ]
+      }
+    },
+    {
+      "item_id": "item_2",
+      "task": {
+        "value": "复审盘点差异",
+        "spans": [
+          {
+            "source_index": 0,
+            "line": 2,
+            "text": "复审盘点差异"
+          }
+        ],
+        "mode": "exact_extract"
+      },
+      "owner": {
+        "value": {
+          "value": "李四",
+          "spans": [
+            {
+              "source_index": 0,
+              "line": 2,
+              "text": "李四"
+            }
+          ]
+        },
+        "reason": null,
+        "checked_scope": "all_sources",
+        "reason_spans": []
+      },
+      "deadline": {
+        "value": null,
+        "reason": "explicitly_undetermined",
+        "checked_scope": "all_sources",
+        "reason_spans": [
+          {
+            "source_index": 0,
+            "line": 2,
+            "text": "截止日期尚未确定"
+          }
+        ]
+      },
+      "kind": {
+        "value": "action",
+        "spans": [
+          {
+            "source_index": 0,
+            "line": 2,
+            "text": "该项由李四负责"
+          }
+        ]
+      },
+      "decision_state": {
+        "value": "unknown",
+        "spans": [
+          {
+            "source_index": 0,
+            "line": 2,
+            "text": "另一事项为复审盘点差异"
+          }
+        ]
+      }
+    },
+    {
+      "item_id": "item_3",
+      "task": {
+        "value": "增加5人",
+        "spans": [
+          {
+            "source_index": 0,
+            "line": 3,
+            "text": "增加5人"
+          }
+        ],
+        "mode": "exact_extract"
+      },
+      "owner": {
+        "value": null,
+        "reason": "explicitly_undetermined",
+        "checked_scope": "all_sources",
+        "reason_spans": [
+          {
+            "source_index": 0,
+            "line": 3,
+            "text": "也未指定负责人"
+          }
+        ]
+      },
+      "deadline": {
+        "value": null,
+        "reason": "not_stated",
+        "checked_scope": "all_sources",
+        "reason_spans": []
+      },
+      "kind": {
+        "value": "proposal",
+        "spans": [
+          {
+            "source_index": 0,
+            "line": 3,
+            "text": "王五建议增加5人"
+          }
+        ]
+      },
+      "decision_state": {
+        "value": "not_decided",
+        "spans": [
+          {
+            "source_index": 0,
+            "line": 3,
+            "text": "会议尚未决定"
+          }
+        ]
+      }
+    },
+    {
+      "item_id": "item_4",
+      "task": {
+        "value": "本周不得增加预算",
+        "spans": [
+          {
+            "source_index": 0,
+            "line": 4,
+            "text": "本周不得增加预算"
+          }
+        ],
+        "mode": "exact_extract"
+      },
+      "owner": {
+        "value": null,
+        "reason": "explicitly_undetermined",
+        "checked_scope": "all_sources",
+        "reason_spans": [
+          {
+            "source_index": 0,
+            "line": 4,
+            "text": "负责人和截止日期均尚未确定"
+          }
+        ]
+      },
+      "deadline": {
+        "value": null,
+        "reason": "explicitly_undetermined",
+        "checked_scope": "all_sources",
+        "reason_spans": [
+          {
+            "source_index": 0,
+            "line": 4,
+            "text": "负责人和截止日期均尚未确定"
+          }
+        ]
+      },
+      "kind": {
+        "value": "decision",
+        "spans": [
+          {
+            "source_index": 0,
+            "line": 4,
+            "text": "会议正式决定本周不得增加预算"
+          }
+        ]
+      },
+      "decision_state": {
+        "value": "decided",
+        "spans": [
+          {
+            "source_index": 0,
+            "line": 4,
+            "text": "会议正式决定本周不得增加预算"
+          }
+        ]
+      }
+    }
+  ]
+}
+```

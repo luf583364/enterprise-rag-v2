@@ -1,0 +1,18 @@
+{
+  "at": "2026-10-25T13:24:30.497410+00:00",
+  "loaded_source_sha256": "7ae554d43aca7514c1cfdc94056164baa2603346ed16eabe49033175fd1c4388",
+  "post_load_documentation_only": true,
+  "changes": [
+    {
+      "path": "docs/architecture/system_operating_guide.md",
+      "loaded_sha256": "37c294dcbff636ecc9fe7cd52bde39b0fde1653e9166b50225a2fd1a28d70c9c",
+      "current_sha256": "2f9691be0e46a81f9eda4167d410674d61d8496e9284b1ed67dd7d98bdd8a977"
+    }
+  ],
+  "frozen_target_unchanged": true,
+  "runtime_restarted_for_documentation": false,
+  "browser_http_responses": 40,
+  "browser_directory_refresh_requests": 2,
+  "model_inference_calls": 0,
+  "note": "Documentation was updated after formal page acceptance; full workspace hash is no longer the loaded package identity. Future maintenance must rebind source; no drift guard bypass."
+}

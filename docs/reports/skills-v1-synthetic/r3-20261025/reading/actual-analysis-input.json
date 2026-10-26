@@ -1,0 +1,412 @@
+{
+  "schema_version": "analysis-input.v1",
+  "analysis_input_id": "analysis-input-5bf506b9f74ed8c33c44c9ec",
+  "request_ref": {
+    "request_id": "53419f9e-d829-4c65-ab96-7a4cc94735f6",
+    "trace_id": "53419f9e-d829-4c65-ab96-7a4cc94735f6",
+    "agent_run_id": "ad14bc50-0658-4f52-ab9a-d65e11774d64",
+    "actor_id": "26dd0a53-b435-405b-91a4-62bd70ee2ecd",
+    "workspace": "knowledge",
+    "query_envelope_hash": "038e3fe26d13a7cbe773b3d258f5ad9c150bea07623df280b86bb3b458311214",
+    "context_packet_id": "641cd199-b5df-4239-8a2f-9a101c7a9543",
+    "context_packet_revision": 1
+  },
+  "plan_ref": {
+    "route_plan_id": "route-plan:2b7fbc55a5581c3383ddd81f",
+    "route_plan_revision": 1,
+    "route_plan_hash": "0453f3e5f2bb3b2f232b2a3b3ca4ae39face202e0ddb85ddd015f6c0e6b4ee37",
+    "execution_plan_id": "execution:attachment-targeted:6321a1b4a3db3b211b65fcd3",
+    "execution_plan_revision": 1,
+    "execution_plan_hash": "6854b3bdd441383780d0d72bf92fa6cc7afc9a15d0ffd8c1d895b40512b53fd2"
+  },
+  "scope_grant_ref": {
+    "grant_id": "grant:29c9a379c547412ba2c752ff17006263",
+    "grant_version": "authorized-scope-grant.v1",
+    "grant_hash": "812bb33f0a235683e800bbe61b3e2236c7cf0dadd65703e32f7abcabc4c6f605",
+    "scope_outcome": "full",
+    "issued_at": "2026-10-25T02:55:26.346117Z",
+    "expires_at": "2026-10-25T03:00:26.346117Z",
+    "authorization_revision": 29,
+    "authorization_revalidate_at": null
+  },
+  "runtime_ref": {
+    "release_id": "rel-20260721-073257",
+    "runtime_data_profile_id": "temporary-chat-attachment-store-v1",
+    "runtime_data_profile_version": "data-profile.sha256:3bad2e745340d7f6abb6829abfab17e2cd1b0263ccda901f9afbab6a3de6bebc",
+    "capability_registry_version": "capability-registry.sha256:3c521478ea075269a2213a1b5d89607e9333d1ae2253e03a4b61ea6ca3d9f8ac",
+    "source_binding_version": "source-binding.sha256:f8685e4289cc9aea5e3860a4a8d3389bb245dba9cd56b0e3b908ebd94de29cd8",
+    "policy_snapshot_version": "configuration.sha256:280d20b027341882f876b56da7f988ef2c4252bad3c0c6d4ed890fb8ce2a6e67",
+    "contract_version": "tool-result.v1"
+  },
+  "evidence_bundle_ref": {
+    "artifact_id": "evidence-bundle-a4aa68c1847ede8abc322243",
+    "revision": 1,
+    "artifact_hash": "ed0009cd5f9db009bf1165dd38dd9e696509f3e4e32937713a0fd093c56144e6"
+  },
+  "evidence_bundle_hash": "ed0009cd5f9db009bf1165dd38dd9e696509f3e4e32937713a0fd093c56144e6",
+  "sufficiency_decision_ref": {
+    "schema_version": "sufficiency-decision-ref.v1",
+    "decision_id": "sufficiency-2c0b1937a407c8501c60f189",
+    "decision_hash": "29cbfb4b82d0d60213fe433612313ecb785b21a09a7736bc14f8feab07d2e1e4"
+  },
+  "sufficiency_decision": {
+    "schema_version": "evidence-sufficiency-decision.v1",
+    "decision_id": "sufficiency-2c0b1937a407c8501c60f189",
+    "bundle_ref": {
+      "artifact_id": "evidence-bundle-a4aa68c1847ede8abc322243",
+      "revision": 1,
+      "artifact_hash": "ed0009cd5f9db009bf1165dd38dd9e696509f3e4e32937713a0fd093c56144e6"
+    },
+    "bundle_hash": "ed0009cd5f9db009bf1165dd38dd9e696509f3e4e32937713a0fd093c56144e6",
+    "outcome": "sufficient",
+    "requirement_coverage": [
+      {
+        "schema_version": "evidence-coverage.v1",
+        "coverage_id": "coverage-35859eea76a2b144bc304ba0",
+        "requirement_id": "evidence-requirement:4068a18bc4593de3ce257186",
+        "status": "covered",
+        "required_distinct_items": 1,
+        "matching_item_ids": [
+          "evidence-01df82eb63abaa972d1e1faf"
+        ],
+        "qualified_item_ids": [
+          "evidence-01df82eb63abaa972d1e1faf"
+        ],
+        "limited_item_ids": [],
+        "mismatched_item_ids": [],
+        "conflict_ids": [],
+        "reason_codes": [
+          "REQUIREMENT_COVERED"
+        ]
+      }
+    ],
+    "unresolved_requirement_ids": [],
+    "reason_codes": [
+      "EVIDENCE_SUFFICIENT"
+    ],
+    "next_action": {
+      "action": "continue_to_analysis",
+      "reason_code": "EVIDENCE_SUFFICIENT",
+      "target_ref": "evidence-bundle-a4aa68c1847ede8abc322243"
+    },
+    "assessed_at": "2026-10-25T02:55:26.478206Z"
+  },
+  "directive": {
+    "schema_version": "analysis-directive.v1",
+    "directive_id": "analysis-directive-8ef859f63f3b4bcde5ae8aea",
+    "analysis_kind": "grounded_answer",
+    "resolved_query": "这份资料的负责人是谁？",
+    "goal_refs": [
+      "goal:6d1a0dd0126e0779476b0db4"
+    ],
+    "subject_refs": [
+      "att_e11b4f7cbf6e4e7ca1e22a6256bbf7ed"
+    ],
+    "dimension_ids": [],
+    "dimension_requirements": [],
+    "comparison_spec": null,
+    "time_scope": null,
+    "requested_output_shapes": [
+      "answer"
+    ],
+    "completeness_policy": "allow_limited",
+    "analysis_budget_ref": null,
+    "derivation": "routing_deterministic",
+    "reason_codes": [
+      "ANALYSIS_DIRECTIVE_ROUTING_READY"
+    ]
+  },
+  "evidence": {
+    "schema_version": "governed-evidence-bundle.v1",
+    "bundle_id": "evidence-bundle-a4aa68c1847ede8abc322243",
+    "revision": 1,
+    "parent_bundle_ref": null,
+    "admission_result_hash": "015f4d2693ad8b56345bba4b6d5f7a0ae9ec2742ae1a457e2e8358b907ea0207",
+    "admission_result_hashes": [
+      "015f4d2693ad8b56345bba4b6d5f7a0ae9ec2742ae1a457e2e8358b907ea0207"
+    ],
+    "batch_ref": {
+      "artifact_id": "batch-7f4a3a0d7e9dfbe645a6d6ec",
+      "revision": 1,
+      "artifact_hash": "e3a637b8761b97c24f70095f56d38a93915bb4e544d2e3d938f3c211cb00e932"
+    },
+    "execution_batch_refs": [
+      {
+        "artifact_id": "batch-7f4a3a0d7e9dfbe645a6d6ec",
+        "revision": 1,
+        "artifact_hash": "e3a637b8761b97c24f70095f56d38a93915bb4e544d2e3d938f3c211cb00e932"
+      }
+    ],
+    "request_ref": {
+      "request_id": "53419f9e-d829-4c65-ab96-7a4cc94735f6",
+      "trace_id": "53419f9e-d829-4c65-ab96-7a4cc94735f6",
+      "agent_run_id": "ad14bc50-0658-4f52-ab9a-d65e11774d64",
+      "actor_id": "26dd0a53-b435-405b-91a4-62bd70ee2ecd",
+      "workspace": "knowledge",
+      "query_envelope_hash": "038e3fe26d13a7cbe773b3d258f5ad9c150bea07623df280b86bb3b458311214",
+      "context_packet_id": "641cd199-b5df-4239-8a2f-9a101c7a9543",
+      "context_packet_revision": 1
+    },
+    "plan_ref": {
+      "route_plan_id": "route-plan:2b7fbc55a5581c3383ddd81f",
+      "route_plan_revision": 1,
+      "route_plan_hash": "0453f3e5f2bb3b2f232b2a3b3ca4ae39face202e0ddb85ddd015f6c0e6b4ee37",
+      "execution_plan_id": "execution:attachment-targeted:6321a1b4a3db3b211b65fcd3",
+      "execution_plan_revision": 1,
+      "execution_plan_hash": "6854b3bdd441383780d0d72bf92fa6cc7afc9a15d0ffd8c1d895b40512b53fd2"
+    },
+    "scope_grant_ref": {
+      "grant_id": "grant:29c9a379c547412ba2c752ff17006263",
+      "grant_version": "authorized-scope-grant.v1",
+      "grant_hash": "812bb33f0a235683e800bbe61b3e2236c7cf0dadd65703e32f7abcabc4c6f605",
+      "scope_outcome": "full",
+      "issued_at": "2026-10-25T02:55:26.346117Z",
+      "expires_at": "2026-10-25T03:00:26.346117Z",
+      "authorization_revision": 29,
+      "authorization_revalidate_at": null
+    },
+    "runtime_ref": {
+      "release_id": "rel-20260721-073257",
+      "runtime_data_profile_id": "temporary-chat-attachment-store-v1",
+      "runtime_data_profile_version": "data-profile.sha256:3bad2e745340d7f6abb6829abfab17e2cd1b0263ccda901f9afbab6a3de6bebc",
+      "capability_registry_version": "capability-registry.sha256:3c521478ea075269a2213a1b5d89607e9333d1ae2253e03a4b61ea6ca3d9f8ac",
+      "source_binding_version": "source-binding.sha256:f8685e4289cc9aea5e3860a4a8d3389bb245dba9cd56b0e3b908ebd94de29cd8",
+      "policy_snapshot_version": "configuration.sha256:280d20b027341882f876b56da7f988ef2c4252bad3c0c6d4ed890fb8ce2a6e67",
+      "contract_version": "tool-result.v1"
+    },
+    "requirements": [
+      {
+        "schema_version": "evidence-requirement.v1",
+        "requirement_id": "evidence-requirement:4068a18bc4593de3ce257186",
+        "evidence_kind": "temporary_attachment",
+        "subject_refs": [
+          "att_e11b4f7cbf6e4e7ca1e22a6256bbf7ed"
+        ],
+        "minimum_distinct_items": 1
+      }
+    ],
+    "items": [
+      {
+        "schema_version": "governed-evidence-item.v1",
+        "evidence_id": "evidence-01df82eb63abaa972d1e1faf",
+        "candidate": {
+          "schema_version": "evidence-candidate.v1",
+          "candidate_id": "candidate-e8f0fc24d10431244e1d4879",
+          "candidate_kind": "attachment_retrieved_chunk_support",
+          "normalizer_key": "attachment_targeted_retrieval@v1",
+          "batch_id": "batch-7f4a3a0d7e9dfbe645a6d6ec",
+          "batch_revision": 1,
+          "batch_hash": "e3a637b8761b97c24f70095f56d38a93915bb4e544d2e3d938f3c211cb00e932",
+          "tool_call_id": "87acbcb8-de76-4a43-8968-7a15b41be2f7",
+          "envelope_hash": "0f08d3384a5436ae3f266727a174b7c0eb5fc2fc51a8e2b55f35d0d616c192bc",
+          "node_id": "node:attachment-targeted:6321a1b4a3db3b211b65fcd3",
+          "request_ref": {
+            "request_id": "53419f9e-d829-4c65-ab96-7a4cc94735f6",
+            "trace_id": "53419f9e-d829-4c65-ab96-7a4cc94735f6",
+            "agent_run_id": "ad14bc50-0658-4f52-ab9a-d65e11774d64",
+            "actor_id": "26dd0a53-b435-405b-91a4-62bd70ee2ecd",
+            "workspace": "knowledge",
+            "query_envelope_hash": "038e3fe26d13a7cbe773b3d258f5ad9c150bea07623df280b86bb3b458311214",
+            "context_packet_id": "641cd199-b5df-4239-8a2f-9a101c7a9543",
+            "context_packet_revision": 1
+          },
+          "plan_ref": {
+            "route_plan_id": "route-plan:2b7fbc55a5581c3383ddd81f",
+            "route_plan_revision": 1,
+            "route_plan_hash": "0453f3e5f2bb3b2f232b2a3b3ca4ae39face202e0ddb85ddd015f6c0e6b4ee37",
+            "execution_plan_id": "execution:attachment-targeted:6321a1b4a3db3b211b65fcd3",
+            "execution_plan_revision": 1,
+            "execution_plan_hash": "6854b3bdd441383780d0d72bf92fa6cc7afc9a15d0ffd8c1d895b40512b53fd2"
+          },
+          "scope_grant_ref": {
+            "grant_id": "grant:29c9a379c547412ba2c752ff17006263",
+            "grant_version": "authorized-scope-grant.v1",
+            "grant_hash": "812bb33f0a235683e800bbe61b3e2236c7cf0dadd65703e32f7abcabc4c6f605",
+            "scope_outcome": "full",
+            "issued_at": "2026-10-25T02:55:26.346117Z",
+            "expires_at": "2026-10-25T03:00:26.346117Z",
+            "authorization_revision": 29,
+            "authorization_revalidate_at": null
+          },
+          "runtime_ref": {
+            "release_id": "rel-20260721-073257",
+            "runtime_data_profile_id": "temporary-chat-attachment-store-v1",
+            "runtime_data_profile_version": "data-profile.sha256:3bad2e745340d7f6abb6829abfab17e2cd1b0263ccda901f9afbab6a3de6bebc",
+            "capability_registry_version": "capability-registry.sha256:3c521478ea075269a2213a1b5d89607e9333d1ae2253e03a4b61ea6ca3d9f8ac",
+            "source_binding_version": "source-binding.sha256:f8685e4289cc9aea5e3860a4a8d3389bb245dba9cd56b0e3b908ebd94de29cd8",
+            "policy_snapshot_version": "configuration.sha256:280d20b027341882f876b56da7f988ef2c4252bad3c0c6d4ed890fb8ce2a6e67",
+            "contract_version": "tool-result.v1"
+          },
+          "requirement_binding": {
+            "requirement_id": "evidence-requirement:4068a18bc4593de3ce257186",
+            "evidence_kind": "temporary_attachment",
+            "binding_status": "candidate",
+            "subject_refs": [
+              "att_e11b4f7cbf6e4e7ca1e22a6256bbf7ed"
+            ]
+          },
+          "subject_refs": [
+            "att_e11b4f7cbf6e4e7ca1e22a6256bbf7ed"
+          ],
+          "entity_refs": [],
+          "temporal_scope": {
+            "period_start": null,
+            "period_end": null,
+            "timezone": null
+          },
+          "freshness": {
+            "status": "not_applicable",
+            "data_as_of": null,
+            "reason_code": "ATTACHMENT_CONTENT_FRESHNESS_NOT_APPLICABLE"
+          },
+          "provenance": [
+            {
+              "source_kind": "temporary_attachment",
+              "source_id": "temporary-chat-attachment-store-v1",
+              "source_version": "d983eedcb70a34bd3737720bc5a4d80479bafda9c6ba72765d8c882d935c234c",
+              "release_id": "rel-20260721-073257",
+              "snapshot_id": null,
+              "index_version": null,
+              "document_id": null,
+              "connector_id": "legacy-attachment_targeted_retrieval-connector",
+              "connector_version": "v1",
+              "data_profile_id": "temporary-chat-attachment-store-v1",
+              "data_profile_version": "data-profile.sha256:3bad2e745340d7f6abb6829abfab17e2cd1b0263ccda901f9afbab6a3de6bebc",
+              "retrieved_at": "2026-10-25T02:55:27.200242Z"
+            },
+            {
+              "source_kind": "temporary_attachment",
+              "source_id": "temporary-chat-attachment-store-v1",
+              "source_version": "9f0f4f7daa02b59a978c5006ea97791e9b762b087864b5d88f8d36c4a2973e20",
+              "release_id": "rel-20260721-073257",
+              "snapshot_id": null,
+              "index_version": null,
+              "document_id": null,
+              "connector_id": "legacy-attachment_targeted_retrieval-connector",
+              "connector_version": "v1",
+              "data_profile_id": "temporary-chat-attachment-store-v1",
+              "data_profile_version": "data-profile.sha256:3bad2e745340d7f6abb6829abfab17e2cd1b0263ccda901f9afbab6a3de6bebc",
+              "retrieved_at": "2026-10-25T02:55:27.200242Z"
+            },
+            {
+              "source_kind": "temporary_attachment",
+              "source_id": "temporary-chat-attachment-store-v1",
+              "source_version": "attachment-targeted-retrieval-policy.v1",
+              "release_id": "rel-20260721-073257",
+              "snapshot_id": null,
+              "index_version": null,
+              "document_id": null,
+              "connector_id": "legacy-attachment_targeted_retrieval-connector",
+              "connector_version": "v1",
+              "data_profile_id": "temporary-chat-attachment-store-v1",
+              "data_profile_version": "data-profile.sha256:3bad2e745340d7f6abb6829abfab17e2cd1b0263ccda901f9afbab6a3de6bebc",
+              "retrieved_at": "2026-10-25T02:55:27.200242Z"
+            },
+            {
+              "source_kind": "temporary_attachment",
+              "source_id": "temporary-chat-attachment-store-v1",
+              "source_version": "9f0f4f7daa02b59a978c5006ea97791e9b762b087864b5d88f8d36c4a2973e20",
+              "release_id": "rel-20260721-073257",
+              "snapshot_id": null,
+              "index_version": "079ac5a12cc98c1fcb59ebc32d8631dff6c320a2fb5e7e6064d6735c2e8cdfb0",
+              "document_id": null,
+              "connector_id": "legacy-attachment_targeted_retrieval-connector",
+              "connector_version": "v1",
+              "data_profile_id": "temporary-chat-attachment-store-v1",
+              "data_profile_version": "data-profile.sha256:3bad2e745340d7f6abb6829abfab17e2cd1b0263ccda901f9afbab6a3de6bebc",
+              "retrieved_at": "2026-10-25T02:55:27.200242Z"
+            }
+          ],
+          "policy_proof_hash": "149f39ffba4c029c3802155f5c37498ddc287b4fa27beb3e3e34316e6f6eccee",
+          "data_classification": "confidential",
+          "warning_codes": [],
+          "limitation_codes": [],
+          "content": {
+            "content_kind": "attachment_retrieved_chunk_support",
+            "chunk_id": "att_e11b4f7cbf6e4e7ca1e22a6256bbf7ed:chunk:1:e7da093488aec42c",
+            "segment_id": "block:b0",
+            "attachment_ref": "att_e11b4f7cbf6e4e7ca1e22a6256bbf7ed",
+            "file_name": "reading-synthetic.txt",
+            "text": "合成验收资料。任务名称：检查演练台账。负责人：张三。截止日期：尚未确定。预算金额：未提供。讨论中有人建议周五完成，但尚未形成决定。",
+            "content_hash": "9226716b165fbf979ae560aecd997500de9eb75e8f9b6fc5a9b06751bf1a368c",
+            "source_content_hash": "9226716b165fbf979ae560aecd997500de9eb75e8f9b6fc5a9b06751bf1a368c",
+            "manifest_set_hash": "d983eedcb70a34bd3737720bc5a4d80479bafda9c6ba72765d8c882d935c234c",
+            "manifest_hash": "2a907615889460a775b0e193533a4b4b0fe3b6b80841e2c532d471f633a33760",
+            "manifest_schema_version": "attachment-analysis-manifest.v1",
+            "chunk_manifest_hash": "b5de3c365108db1b3f8f4f60a1d8d182a159fa9a67d9fa09cb5c494090cb401f",
+            "parser_name": "app.domain.ingestion.parsers.text_parser.TextParser",
+            "parser_version": "0.0.0",
+            "chunker_version": "attachment-structural-chunker.v1",
+            "chunk_target_tokens": 2000,
+            "processing_status": "processed",
+            "token_estimate": 49,
+            "page": null,
+            "heading_path": [],
+            "sheet_name": null,
+            "table_id": null,
+            "row_start": null,
+            "row_end": null,
+            "source_span": "file",
+            "char_start": 0,
+            "char_end": 65,
+            "retrieval_rank": 1,
+            "match_kind": "lexical",
+            "fused_score": 0.03278688524590164,
+            "protected_locator_match": false,
+            "retrieval_universe_hash": "9f0f4f7daa02b59a978c5006ea97791e9b762b087864b5d88f8d36c4a2973e20",
+            "retrieval_scope_attachment_refs": [
+              "att_e11b4f7cbf6e4e7ca1e22a6256bbf7ed"
+            ],
+            "retrieval_policy_version": "attachment-targeted-retrieval-policy.v1",
+            "index_content_hash": "079ac5a12cc98c1fcb59ebc32d8631dff6c320a2fb5e7e6064d6735c2e8cdfb0",
+            "source_truncated": false
+          },
+          "canonical_identity": "70bf8e50dc74cb520b747f40b825b1f7cfb6bb6eb8b56327d97f4a9f401ec3b9"
+        },
+        "admission_decision_ref": "decision-01df82eb63abaa972d1e1faf",
+        "admission_decision_hash": "e3d793733559578bfdf15881955b5b4cd903270685c77271f2a19c5a5ac9a81d",
+        "provenance_assessment_ref": "provenance-2506c1822fb7d9d69187d54d",
+        "provenance_assessment_hash": "8f809f0863af01e0e261fd82746f34eda0d9a398c7079264f0958fec67e36d35",
+        "freshness_assessment_ref": "freshness-ae9eaf960027c0723077ca59",
+        "freshness_assessment_hash": "b030ee1cc5c636dac3e406182dc376e6dc6129da18a30f4269b6e8b771e7ae89",
+        "admission_limitation_codes": []
+      }
+    ],
+    "duplicate_groups": [],
+    "conflicts": [],
+    "requirement_coverage": [
+      {
+        "schema_version": "evidence-coverage.v1",
+        "coverage_id": "coverage-35859eea76a2b144bc304ba0",
+        "requirement_id": "evidence-requirement:4068a18bc4593de3ce257186",
+        "status": "covered",
+        "required_distinct_items": 1,
+        "matching_item_ids": [
+          "evidence-01df82eb63abaa972d1e1faf"
+        ],
+        "qualified_item_ids": [
+          "evidence-01df82eb63abaa972d1e1faf"
+        ],
+        "limited_item_ids": [],
+        "mismatched_item_ids": [],
+        "conflict_ids": [],
+        "reason_codes": [
+          "REQUIREMENT_COVERED"
+        ]
+      }
+    ],
+    "empty_tool_call_ids": [],
+    "non_candidate_tool_call_ids": [],
+    "built_at": "2026-10-25T02:55:26.478206Z"
+  },
+  "handoff_mode": "full",
+  "limitations": [],
+  "budget": {
+    "schema_version": "analysis-budget.v1",
+    "max_claims": 8,
+    "max_comparison_cells": 1,
+    "max_output_tokens": 1536,
+    "max_duration_ms": 15000
+  },
+  "handoff_at": "2026-10-25T02:55:26.478206Z"
+}

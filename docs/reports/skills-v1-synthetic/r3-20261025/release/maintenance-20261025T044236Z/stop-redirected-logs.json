@@ -1,0 +1,35 @@
+{
+  "checked_at": "2026-10-25T04:54:02.261043+00:00",
+  "old_console_logging_was_redirected": true,
+  "files": [
+    {
+      "path": "logs\\desktop-runtime\\20261025T030502Z-33924\\api.stderr.log",
+      "mtime_utc": "2026-10-25T04:52:10.785684+00:00",
+      "sha256": "ee88f6598d69cdf2b0f3fd1249bc8f19e7ca23f027cec8c9ef3dc416222d2413",
+      "lifecycle_lines": [
+        "INFO:     Started server process [12068]",
+        "INFO:     Shutting down",
+        "INFO:     Waiting for application shutdown.",
+        "INFO:     Application shutdown complete.",
+        "INFO:     Finished server process [12068]"
+      ]
+    },
+    {
+      "path": "logs\\desktop-runtime\\20261024T153421Z-39924\\api.stderr.log",
+      "mtime_utc": "2026-10-24T15:35:06.656147+00:00",
+      "sha256": "dc54b0c9a983c1897d6c0738ba823fd1f532412851b9b6f2d5f2bc7886aa7c88",
+      "lifecycle_lines": [
+        "INFO:     Started server process [24460]"
+      ]
+    },
+    {
+      "path": "logs\\desktop-runtime\\20261023T051443Z-23860\\api.stderr.log",
+      "mtime_utc": "2026-10-23T05:15:11.575476+00:00",
+      "sha256": "a945f32d3fa7f79ffa43f0d680795d0919b30158edc7395028e82aa7fa52b10d",
+      "lifecycle_lines": [
+        "INFO:     Started server process [22344]"
+      ]
+    }
+  ],
+  "signal_sent": false
+}

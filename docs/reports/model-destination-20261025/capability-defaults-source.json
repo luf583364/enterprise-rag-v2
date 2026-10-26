@@ -1,0 +1,71 @@
+{
+    "recorded_at":  "2026-10-25T19:53:40.5608624+08:00",
+    "scope":  "Bounded model catalog defaults; includes prerequisite name refresh; not a complete release target",
+    "head":  "c9bc4377146f417715803001cfd493688850e9cf",
+    "branch":  "codex/enterprise-office-skills-v1",
+    "shared_backend_loaded":  false,
+    "provider_calls":  0,
+    "backend_tests":  {
+                          "errors":  0,
+                          "skipped":  0,
+                          "failed":  0,
+                          "passed":  114
+                      },
+    "frontend_tests":  {
+                           "skipped":  0,
+                           "failed":  0,
+                           "passed":  87
+                       },
+    "typescript":  "passed",
+    "browser":  "passed, synthetic transport",
+    "files":  [
+                  {
+                      "path":  "apps/api/app/domain/model_access/catalog.py",
+                      "sha256":  "fac048ccb62e3b0b2e74e0d75a1615ae00fb3c240cb053d146f47e44629997c5"
+                  },
+                  {
+                      "path":  "apps/api/app/domain/model_access/contracts.py",
+                      "sha256":  "caad4292278afc0fced136e66be3f61073c9571cd8a4643d4c771caf16fbb123"
+                  },
+                  {
+                      "path":  "apps/api/app/infrastructure/llm/model_access_probe.py",
+                      "sha256":  "19743eddadf86018dffe4386cf1c1a2607c45fa6cc329ae839e88f16be8f7eea"
+                  },
+                  {
+                      "path":  "apps/api/app/application/model_access_service.py",
+                      "sha256":  "fc269f307b55e45a13b0d30eeef9b7540f4451c711b440f444b54ef845e08d97"
+                  },
+                  {
+                      "path":  "apps/api/app/tests/test_model_access_api.py",
+                      "sha256":  "75bd301ac9de28b3136f0de256d588b6b4529a000cb92830a37708420ae8b89d"
+                  },
+                  {
+                      "path":  "apps/api/app/tests/test_model_access_probe.py",
+                      "sha256":  "50baea48557105523517c6eee7b9072c55128478c22c0f1519d13b733ea88acf"
+                  },
+                  {
+                      "path":  "apps/web/src/modules/console/components/ModelConnectionDrawer.vue",
+                      "sha256":  "6d6b20f320890b4f83d586660e5bd4b93ddd2802ccb8344df9ca2893b82672f2"
+                  },
+                  {
+                      "path":  "apps/web/src/modules/console/components/ModelConnectionDrawer.test.ts",
+                      "sha256":  "3ec4b125b7ee7928ad50486465bfcb06498c5c8360dc51f42c22f3a4ee8313b2"
+                  },
+                  {
+                      "path":  "apps/web/src/modules/console/components/ModelFields.vue",
+                      "sha256":  "04337da53d9f60df560350951886194bd2273f7f9f2ebb34b0e3436fda71874f"
+                  },
+                  {
+                      "path":  "packages/shared-types/src/modelAccess.ts",
+                      "sha256":  "e6c0a4127d8e9150577d24e501b47440d83a003b5c3850aea0c78719dabdf251"
+                  },
+                  {
+                      "path":  "docs/api/model_access_v1.md",
+                      "sha256":  "a8a1c406e0c46f848b9df9d93ca0db5980b9fbe549b8ea9b82429691e5cfedcd"
+                  },
+                  {
+                      "path":  "docs/reports/model-destination-20261025/capability-defaults-browser.mjs",
+                      "sha256":  "1a73db201c8e37409493f0247cf34e5d41dfb198f6675b2d9882bb6e96239388"
+                  }
+              ]
+}

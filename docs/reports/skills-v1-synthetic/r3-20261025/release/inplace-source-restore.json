@@ -1,0 +1,81 @@
+{
+  "recorded_at": "2026-10-25T03:28:34.248159+00:00",
+  "source_restore": {
+    "status": "passed",
+    "synthetic_copy_only": true,
+    "real_worktree_modified": false,
+    "frozen_bundles_modified": false,
+    "baseline_startup_reused": true,
+    "changed_files_restored": [
+      "apps/api/app/application/attachment_semantic_entailment_verifier.py",
+      "apps/api/app/application/attachment_targeted_analysis.py",
+      "apps/api/app/application/operation_span_projection.py",
+      "apps/api/app/domain/agent_run/resolver.py",
+      "apps/api/app/domain/query_routing/intent_taxonomy.py",
+      "apps/api/app/domain/query_routing/semantic_task_context.py",
+      "apps/api/app/infrastructure/office_dsh_executor.py",
+      "apps/api/app/infrastructure/office_meeting_execution.py",
+      "apps/api/app/tests/test_attachment_targeted_analysis.py",
+      "apps/api/app/tests/test_office_meeting_generation.py",
+      "apps/api/app/tests/test_office_meeting_verification.py",
+      "apps/api/app/tests/test_office_probe_transport.py",
+      "apps/api/app/tests/test_office_trial_recording.py",
+      "apps/api/app/tests/test_recording_closeout.py",
+      "apps/web/src/api/managedSkills.test.ts",
+      "apps/web/src/api/managedSkills.ts",
+      "apps/web/src/components/dialogue/DialogueComposer.test.ts",
+      "apps/web/src/components/dialogue/DialogueComposer.vue",
+      "apps/web/src/components/dialogue/SkillRunPanel.test.ts",
+      "apps/web/src/components/dialogue/SkillRunPanel.vue",
+      "apps/web/src/types/managedSkills.ts",
+      "apps/web/src/views/DialogueView.lifecycle.test.ts",
+      "apps/web/src/views/DialogueView.vue",
+      "apps/web/src/views/ManagedSkillsPage.vue",
+      "docs/api/operation_snapshot_v1.md",
+      "docs/api/semantic_task_context_v1.md",
+      "docs/architecture/system_operating_guide.md",
+      "docs/decisions/2026-10-23-required-conversation-recording-v1.md",
+      "docs/decisions/2026-10-24-delivery-preference-origin-proposed.md",
+      "scripts/skills_v1_employee_server.py",
+      "scripts/skills_v1_real_agent_probe.py"
+    ],
+    "added_files_preserved_and_restored": [
+      "apps/api/app/tests/test_document_identity_version.py",
+      "apps/api/app/tests/test_office_employee_history_seed.py",
+      "apps/api/app/tests/test_office_first_stop_probe.py",
+      "apps/api/app/tests/test_office_pptx_authoring.py",
+      "scripts/release/office_first_stop_probe.py",
+      "scripts/skills_v1_pdf_candidate_trial.py"
+    ],
+    "backup_a96_sha256": "a96f2e228276ef08ec2678f663d05c07268ef03b9c27fdfaaa9164e829d48df9",
+    "restored_a479_sha256": "a479edac8936b1af863fb64c99276c5f770440bff0a8899d99ccefbb59ee9f0e",
+    "returned_a96_sha256": "a96f2e228276ef08ec2678f663d05c07268ef03b9c27fdfaaa9164e829d48df9",
+    "undeclared_dirty_file_refused": true,
+    "synthetic_dirty_file_preserved_in_own_backup": true,
+    "post_backup_declared_write_refused": true,
+    "backup_is_real_complete_dirty_worktree": false,
+    "production_precondition": "separately preserve actual full dirty worktree and patch; refuse any new writes; specific source-restore authorization required",
+    "models": 0,
+    "http_requests": 0,
+    "shared_operations": 0
+  },
+  "cache_read_boundary": {
+    "status": "passed",
+    "synthetic_fixture_only": true,
+    "same_size_same_mtime": true,
+    "B_alone_reads_existing_cache": {
+      "value": "cache",
+      "prefix": null,
+      "dont_write": true
+    },
+    "B_with_new_empty_prefix_reads_source": {
+      "value": "truth",
+      "prefix": "E:\\TraeWorkStation\\enterprise-rag-v2\\artifacts\\r2-release\\pycache-prefix-probe-r3\\fresh-read-prefix",
+      "dont_write": true
+    },
+    "prefix_remains_empty": true,
+    "real_worktree_modified": false,
+    "models": 0,
+    "http_requests": 0
+  }
+}

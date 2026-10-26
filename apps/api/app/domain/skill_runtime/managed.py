@@ -13,8 +13,10 @@ from app.domain.query_routing.query_envelope import ContractModel
 from app.domain.skill_runtime.ingress import SkillPackageInspectionV1
 from app.domain.skill_runtime.manifest import SkillPinV1
 from app.domain.skill_runtime.office import OfficeSkillKind
+from app.domain.skill_runtime.workbook import OfficeWorkbookSummaryV1
 
-SkillAdapterKind = OfficeSkillKind | Literal["unadapted"]
+SkillAdapterKind = OfficeSkillKind | Literal["unadapted", "instruction"]
+SkillModelUseScope = Literal["intranet_only", "configured_models"]
 SkillRunStatus = Literal[
     "queued", "running", "verifying", "succeeded", "failed", "cancelling", "cancelled", "timed_out"
 ]
@@ -44,7 +46,7 @@ class ManagedSkillV1(ContractModel):
 
 
 class ManagedSkillVersionV1(ContractModel):
-    schema_version: Literal["managed-skill-version.v1"] = "managed-skill-version.v1"
+    schema_version: Literal["managed-skill-version.v1", "managed-skill-version.v2"] = "managed-skill-version.v1"
     skill_pin: SkillPinV1
     display_name: str = Field(min_length=1, max_length=128)
     description: str = Field(min_length=1, max_length=1024)
@@ -60,6 +62,10 @@ class ManagedSkillVersionV1(ContractModel):
 
     @classmethod
     def build(cls, *, skill_id: str, revision: int, skill_version: str, **values: object):
+        values["schema_version"] = (
+            "managed-skill-version.v2" if values.get("adapter_kind") == "instruction"
+            else "managed-skill-version.v1"
+        )
         pin = SkillPinV1(
             skill_id=skill_id, revision=revision, skill_version=skill_version, content_hash="0" * 64
         )
@@ -92,7 +98,13 @@ class ManagedSkillVersionV1(ContractModel):
                 or any(c not in "0123456789abcdef" for c in digest)
             ):
                 raise ValueError("resource hash must be an exact SHA256")
-        if self.adapter_kind != "unadapted" and (
+        if (self.adapter_kind == "instruction") != (self.schema_version == "managed-skill-version.v2"):
+            raise ValueError("instruction skills require the v2 version contract")
+        if self.adapter_kind == "instruction" and (
+            self.sdk_version is not None or self.runtime_version is not None or self.resource_hashes
+        ):
+            raise ValueError("instruction skills do not use Office dependencies")
+        if self.adapter_kind not in {"unadapted", "instruction"} and (
             self.sdk_version != DSH_SDK_VERSION or self.runtime_version != DSH_SDK_VERSION
         ):
             raise ValueError("office adapters require the pinned SDK and runtime")
@@ -101,6 +113,33 @@ class ManagedSkillVersionV1(ContractModel):
     @property
     def package_ref(self) -> VersionedArtifactRefV1:
         return self.inspection.package_ref
+
+
+TrialReviewCheck = Literal["goal", "values", "exceptions", "readability"]
+
+
+class SkillTrialReviewV1(ContractModel):
+    schema_version: Literal["office-trial-review.v1"] = "office-trial-review.v1"
+    skill_pin: SkillPinV1
+    run_id: str
+    run_payload_hash: str = Field(pattern=r"^[0-9a-f]{64}$")
+    plan_sha256: str | None = Field(default=None, pattern=r"^[0-9a-f]{64}$")
+    artifacts_sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
+    case_kind: Literal["document", "concat:new_values", "enrich:new_values", "reconcile:new_values", "enrich:baseline_copy"]
+    case_id: str = Field(min_length=1, max_length=128)
+    expected_result: str = Field(min_length=1, max_length=2000)
+    decision: Literal["accepted", "rejected"]
+    checks: tuple[TrialReviewCheck, ...] = ()
+    reviewer_id: str
+    reviewed_at: AwareDatetime
+
+
+def required_trial_cases(adapter_kind: str) -> tuple[str, ...]:
+    if adapter_kind == "instruction":
+        return ()
+    if adapter_kind == "table_processing":
+        return ("concat:new_values", "enrich:new_values", "reconcile:new_values", "enrich:baseline_copy")
+    return ("document",)
 
 
 class ManagedSkillVersionStateV1(ContractModel):
@@ -112,6 +151,8 @@ class ManagedSkillVersionStateV1(ContractModel):
     )
     reason_codes: tuple[str, ...] = ()
     trial_run_id: str | None = None
+    trial_reviews: tuple[SkillTrialReviewV1, ...] = Field(default=(), max_length=256)
+    model_use_scope: SkillModelUseScope | None = None
     revision: int = Field(default=1, ge=1)
     updated_at: AwareDatetime
 
@@ -189,6 +230,7 @@ class ManagedSkillRunV1(ContractModel):
     trace_id: str = Field(min_length=1, max_length=128)
     input_ref: str = Field(min_length=1, max_length=256)
     artifacts: tuple[ManagedSkillArtifactV1, ...] = Field(default=(), max_length=16)
+    workbook_summary: OfficeWorkbookSummaryV1 | None = None
     error_code: str | None = Field(default=None, max_length=128)
     events: tuple[ManagedSkillRunEventV1, ...] = Field(default=(), max_length=16)
     revision: int = Field(default=1, ge=1)
@@ -201,6 +243,16 @@ class ManagedSkillRunV1(ContractModel):
             raise ValueError("successful run requires verified artifacts and no error")
         if self.status != "succeeded" and self.artifacts:
             raise ValueError("only successful runs expose artifacts")
+        if self.status != "succeeded" and self.workbook_summary is not None:
+            raise ValueError("only verified runs expose workbook summaries")
         if len({item.artifact_id for item in self.artifacts}) != len(self.artifacts):
             raise ValueError("duplicate artifact ids")
         return self
+
+
+def trial_artifacts_sha256(run: ManagedSkillRunV1) -> str:
+    return canonical_sha256([item.model_dump(mode="json") for item in run.artifacts])
+
+
+def latest_trial_reviews(state: ManagedSkillVersionStateV1) -> dict[str, SkillTrialReviewV1]:
+    return {review.case_kind: review for review in state.trial_reviews}

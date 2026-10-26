@@ -1,0 +1,2856 @@
+{
+  "synthetic_only": true,
+  "live_store_readonly": true,
+  "model_release_id": "b208a92474084ae497554a70959c4958",
+  "activation_revision": 6,
+  "model_id": "glm-5.1",
+  "tool_calls": true,
+  "office_image": "sha256:c36dac09488f1a6855afb5ddf17b5b011e34127a6cf2c09853d012fae7ac3675",
+  "flags": {
+    "managed_skills_v1": true,
+    "office_skill_execution_v1": true,
+    "network_modes_v1": true,
+    "model_access_v1": true,
+    "server_session_memory": true,
+    "shared_context_tool": true,
+    "conversation_memory_actions": true,
+    "conversation_model_selection": true
+  },
+  "started_at": "2026-10-24T15:28:56.143157+00:00",
+  "validation_workspace": "E:\\TraeWorkStation\\enterprise-rag-v2\\apps\\api\\.oa-twapu92x",
+  "phase": "download",
+  "kind": "meeting_minutes",
+  "output_format": "docx",
+  "host_source_sha256_at_start": {
+    "apps/api/app/infrastructure/office_dsh_executor.py": "9344d0a77d0d6480bc6056e44354d8156340162875b7749a19567644e6427355",
+    "apps/api/app/infrastructure/office_meeting_execution.py": "471512cacdc47df60d49cc2f915f7dd885eed70921dafc2dfa0c1d1060071acd",
+    "apps/api/app/application/office_meeting_verification.py": "273d7eaaa3f20ed2108d8e77422699436538514527e494ff1e5061a821e117b0",
+    "apps/api/app/application/managed_skill_run_service.py": "299a9f8d30e6ad8152a10d72bb8ddd6d99a00ff995c6e99651b2afdc4deb7c8f",
+    "apps/api/app/application/office_skill_delivery.py": "12044d70e773ba04fe3e381dfbc2cb813bff28813a9cfd22741199ba16f95f29",
+    "scripts/skills_v1_real_agent_probe.py": "29260e74598a9f70b6b162edb89b2877a31e5d11f306ba23836d363305a4d244"
+  },
+  "structured_meeting": true,
+  "model_turns": [
+    {
+      "phase": "trial",
+      "status": "succeeded",
+      "invoked_provider": true,
+      "started_at": "2026-10-24T15:29:06.799990+00:00",
+      "purpose": "answer",
+      "model_id": "glm-5.1",
+      "model_release_id": "b208a92474084ae497554a70959c4958",
+      "timeout_requested_seconds": 90,
+      "binding_timeout_seconds": 60,
+      "effective_limit_before_prepare_seconds": 60,
+      "requested_max_tokens": null,
+      "effective_output_limit": 32768,
+      "request_json_bytes": 7655,
+      "message_count": 2,
+      "tool_count": 0,
+      "first_body_chunk_observed_at": "2026-10-24T15:29:42.457313+00:00",
+      "response_bytes_observed": 6261,
+      "application_http_retries": 0,
+      "http_attempts": 1,
+      "first_token_at": null,
+      "transport": [
+        {
+          "stage": "dns",
+          "started_at": "2026-10-24T15:29:07.074073+00:00",
+          "status": "returned",
+          "finished_at": "2026-10-24T15:29:07.077662+00:00",
+          "elapsed_seconds": 0.004279
+        },
+        {
+          "stage": "tcp_and_tls_connect",
+          "started_at": "2026-10-24T15:29:07.212688+00:00",
+          "status": "returned",
+          "finished_at": "2026-10-24T15:29:07.291441+00:00",
+          "elapsed_seconds": 0.078018
+        },
+        {
+          "stage": "tcp_connect",
+          "started_at": "2026-10-24T15:29:07.212688+00:00",
+          "status": "returned",
+          "finished_at": "2026-10-24T15:29:07.226438+00:00",
+          "elapsed_seconds": 0.012946
+        },
+        {
+          "stage": "response_headers",
+          "started_at": "2026-10-24T15:29:07.291441+00:00",
+          "status": "returned",
+          "finished_at": "2026-10-24T15:29:42.457313+00:00",
+          "elapsed_seconds": 35.165887
+        }
+      ],
+      "forward_started_at": "2026-10-24T15:29:07.291441+00:00",
+      "usage": {
+        "prompt_tokens_estimate": 1914,
+        "prompt_tokens": 2093,
+        "completion_tokens": 1307
+      },
+      "synthetic_response_path": "docs\\reports\\skills-v1-synthetic\\r2-targeted-20261024\\meeting-literal-generation\\synthetic-structured-turn-1.txt",
+      "json_error": {
+        "position": 0,
+        "line": 1,
+        "column": 1
+      },
+      "finish_reason": "stop",
+      "tool_names": [],
+      "elapsed_seconds": 35.656,
+      "finished_at": "2026-10-24T15:29:42.459820+00:00"
+    },
+    {
+      "phase": "trial",
+      "status": "succeeded",
+      "invoked_provider": true,
+      "started_at": "2026-10-24T15:29:42.953378+00:00",
+      "purpose": "answer",
+      "model_id": "glm-5.1",
+      "model_release_id": "b208a92474084ae497554a70959c4958",
+      "timeout_requested_seconds": 90,
+      "binding_timeout_seconds": 60,
+      "effective_limit_before_prepare_seconds": 60,
+      "requested_max_tokens": null,
+      "effective_output_limit": 32768,
+      "request_json_bytes": 17993,
+      "message_count": 2,
+      "tool_count": 0,
+      "first_body_chunk_observed_at": "2026-10-24T15:30:01.509308+00:00",
+      "response_bytes_observed": 2356,
+      "application_http_retries": 0,
+      "http_attempts": 1,
+      "first_token_at": null,
+      "transport": [
+        {
+          "stage": "dns",
+          "started_at": "2026-10-24T15:29:43.222991+00:00",
+          "status": "returned",
+          "finished_at": "2026-10-24T15:29:43.227992+00:00",
+          "elapsed_seconds": 0.004976
+        },
+        {
+          "stage": "tcp_and_tls_connect",
+          "started_at": "2026-10-24T15:29:43.362805+00:00",
+          "status": "returned",
+          "finished_at": "2026-10-24T15:29:43.439449+00:00",
+          "elapsed_seconds": 0.077225
+        },
+        {
+          "stage": "tcp_connect",
+          "started_at": "2026-10-24T15:29:43.362805+00:00",
+          "status": "returned",
+          "finished_at": "2026-10-24T15:29:43.376571+00:00",
+          "elapsed_seconds": 0.013658
+        },
+        {
+          "stage": "response_headers",
+          "started_at": "2026-10-24T15:29:43.440449+00:00",
+          "status": "returned",
+          "finished_at": "2026-10-24T15:30:01.509308+00:00",
+          "elapsed_seconds": 18.069346
+        }
+      ],
+      "forward_started_at": "2026-10-24T15:29:43.440449+00:00",
+      "usage": {
+        "prompt_tokens_estimate": 4499,
+        "prompt_tokens": 7026,
+        "completion_tokens": 652
+      },
+      "synthetic_response_path": "docs\\reports\\skills-v1-synthetic\\r2-targeted-20261024\\meeting-literal-generation\\synthetic-structured-turn-2.txt",
+      "json_error": {
+        "position": 0,
+        "line": 1,
+        "column": 1
+      },
+      "finish_reason": "stop",
+      "tool_names": [],
+      "elapsed_seconds": 18.563,
+      "finished_at": "2026-10-24T15:30:01.511308+00:00"
+    },
+    {
+      "phase": "trial",
+      "status": "succeeded",
+      "invoked_provider": true,
+      "started_at": "2026-10-24T15:30:03.054280+00:00",
+      "purpose": "answer",
+      "model_id": "glm-5.1",
+      "model_release_id": "b208a92474084ae497554a70959c4958",
+      "timeout_requested_seconds": 90,
+      "binding_timeout_seconds": 60,
+      "effective_limit_before_prepare_seconds": 60,
+      "requested_max_tokens": 32768,
+      "effective_output_limit": 32768,
+      "request_json_bytes": 14167,
+      "message_count": 4,
+      "tool_count": 13,
+      "first_body_chunk_observed_at": "2026-10-24T15:30:09.857327+00:00",
+      "response_bytes_observed": 834,
+      "application_http_retries": 0,
+      "http_attempts": 1,
+      "first_token_at": null,
+      "transport": [
+        {
+          "stage": "dns",
+          "started_at": "2026-10-24T15:30:03.324715+00:00",
+          "status": "returned",
+          "finished_at": "2026-10-24T15:30:03.325715+00:00",
+          "elapsed_seconds": 0.00049
+        },
+        {
+          "stage": "tcp_and_tls_connect",
+          "started_at": "2026-10-24T15:30:03.455679+00:00",
+          "status": "returned",
+          "finished_at": "2026-10-24T15:30:03.527646+00:00",
+          "elapsed_seconds": 0.072519
+        },
+        {
+          "stage": "tcp_connect",
+          "started_at": "2026-10-24T15:30:03.455679+00:00",
+          "status": "returned",
+          "finished_at": "2026-10-24T15:30:03.466869+00:00",
+          "elapsed_seconds": 0.011869
+        },
+        {
+          "stage": "response_headers",
+          "started_at": "2026-10-24T15:30:03.528646+00:00",
+          "status": "returned",
+          "finished_at": "2026-10-24T15:30:09.857327+00:00",
+          "elapsed_seconds": 6.328944
+        }
+      ],
+      "forward_started_at": "2026-10-24T15:30:03.528646+00:00",
+      "usage": {
+        "prompt_tokens_estimate": 3448,
+        "prompt_tokens": 3103,
+        "completion_tokens": 28
+      },
+      "finish_reason": "tool_calls",
+      "tool_names": [
+        "skill",
+        "skill",
+        "load_workspace_dependencies"
+      ],
+      "public_skills": [
+        "office-docx"
+      ],
+      "elapsed_seconds": 6.813,
+      "finished_at": "2026-10-24T15:30:09.858327+00:00"
+    },
+    {
+      "phase": "trial",
+      "status": "succeeded",
+      "invoked_provider": true,
+      "started_at": "2026-10-24T15:30:10.506003+00:00",
+      "purpose": "answer",
+      "model_id": "glm-5.1",
+      "model_release_id": "b208a92474084ae497554a70959c4958",
+      "timeout_requested_seconds": 90,
+      "binding_timeout_seconds": 60,
+      "effective_limit_before_prepare_seconds": 60,
+      "requested_max_tokens": 32768,
+      "effective_output_limit": 32768,
+      "request_json_bytes": 20616,
+      "message_count": 8,
+      "tool_count": 13,
+      "first_body_chunk_observed_at": "2026-10-24T15:30:16.650090+00:00",
+      "response_bytes_observed": 589,
+      "application_http_retries": 0,
+      "http_attempts": 1,
+      "first_token_at": null,
+      "transport": [
+        {
+          "stage": "dns",
+          "started_at": "2026-10-24T15:30:10.774590+00:00",
+          "status": "returned",
+          "finished_at": "2026-10-24T15:30:10.775590+00:00",
+          "elapsed_seconds": 0.000475
+        },
+        {
+          "stage": "tcp_and_tls_connect",
+          "started_at": "2026-10-24T15:30:10.907110+00:00",
+          "status": "returned",
+          "finished_at": "2026-10-24T15:30:10.981515+00:00",
+          "elapsed_seconds": 0.07425
+        },
+        {
+          "stage": "tcp_connect",
+          "started_at": "2026-10-24T15:30:10.907110+00:00",
+          "status": "returned",
+          "finished_at": "2026-10-24T15:30:10.919087+00:00",
+          "elapsed_seconds": 0.012092
+        },
+        {
+          "stage": "response_headers",
+          "started_at": "2026-10-24T15:30:10.981515+00:00",
+          "status": "returned",
+          "finished_at": "2026-10-24T15:30:16.650090+00:00",
+          "elapsed_seconds": 5.668211
+        }
+      ],
+      "forward_started_at": "2026-10-24T15:30:10.981515+00:00",
+      "usage": {
+        "prompt_tokens_estimate": 5048,
+        "prompt_tokens": 4490,
+        "completion_tokens": 17
+      },
+      "finish_reason": "tool_calls",
+      "tool_names": [
+        "glob"
+      ],
+      "elapsed_seconds": 6.157,
+      "finished_at": "2026-10-24T15:30:16.651091+00:00"
+    },
+    {
+      "phase": "trial",
+      "status": "succeeded",
+      "invoked_provider": true,
+      "started_at": "2026-10-24T15:30:17.300756+00:00",
+      "purpose": "answer",
+      "model_id": "glm-5.1",
+      "model_release_id": "b208a92474084ae497554a70959c4958",
+      "timeout_requested_seconds": 90,
+      "binding_timeout_seconds": 60,
+      "effective_limit_before_prepare_seconds": 60,
+      "requested_max_tokens": 32768,
+      "effective_output_limit": 32768,
+      "request_json_bytes": 20917,
+      "message_count": 10,
+      "tool_count": 13,
+      "first_body_chunk_observed_at": "2026-10-24T15:30:20.892506+00:00",
+      "response_bytes_observed": 615,
+      "application_http_retries": 0,
+      "http_attempts": 1,
+      "first_token_at": null,
+      "transport": [
+        {
+          "stage": "dns",
+          "started_at": "2026-10-24T15:30:17.577242+00:00",
+          "status": "returned",
+          "finished_at": "2026-10-24T15:30:17.586242+00:00",
+          "elapsed_seconds": 0.008166
+        },
+        {
+          "stage": "tcp_and_tls_connect",
+          "started_at": "2026-10-24T15:30:17.719469+00:00",
+          "status": "returned",
+          "finished_at": "2026-10-24T15:30:17.794777+00:00",
+          "elapsed_seconds": 0.074855
+        },
+        {
+          "stage": "tcp_connect",
+          "started_at": "2026-10-24T15:30:17.719469+00:00",
+          "status": "returned",
+          "finished_at": "2026-10-24T15:30:17.730469+00:00",
+          "elapsed_seconds": 0.011065
+        },
+        {
+          "stage": "response_headers",
+          "started_at": "2026-10-24T15:30:17.794777+00:00",
+          "status": "returned",
+          "finished_at": "2026-10-24T15:30:20.892506+00:00",
+          "elapsed_seconds": 3.097439
+        }
+      ],
+      "forward_started_at": "2026-10-24T15:30:17.794777+00:00",
+      "usage": {
+        "prompt_tokens_estimate": 5119,
+        "prompt_tokens": 4519,
+        "completion_tokens": 24
+      },
+      "finish_reason": "tool_calls",
+      "tool_names": [
+        "glob"
+      ],
+      "elapsed_seconds": 3.594,
+      "finished_at": "2026-10-24T15:30:20.893007+00:00"
+    },
+    {
+      "phase": "trial",
+      "status": "succeeded",
+      "invoked_provider": true,
+      "started_at": "2026-10-24T15:30:21.538862+00:00",
+      "purpose": "answer",
+      "model_id": "glm-5.1",
+      "model_release_id": "b208a92474084ae497554a70959c4958",
+      "timeout_requested_seconds": 90,
+      "binding_timeout_seconds": 60,
+      "effective_limit_before_prepare_seconds": 60,
+      "requested_max_tokens": 32768,
+      "effective_output_limit": 32768,
+      "request_json_bytes": 21242,
+      "message_count": 12,
+      "tool_count": 13,
+      "first_body_chunk_observed_at": "2026-10-24T15:30:27.328375+00:00",
+      "response_bytes_observed": 643,
+      "application_http_retries": 0,
+      "http_attempts": 1,
+      "first_token_at": null,
+      "transport": [
+        {
+          "stage": "dns",
+          "started_at": "2026-10-24T15:30:21.818812+00:00",
+          "status": "returned",
+          "finished_at": "2026-10-24T15:30:21.819327+00:00",
+          "elapsed_seconds": 0.00047
+        },
+        {
+          "stage": "tcp_and_tls_connect",
+          "started_at": "2026-10-24T15:30:21.950665+00:00",
+          "status": "returned",
+          "finished_at": "2026-10-24T15:30:22.056168+00:00",
+          "elapsed_seconds": 0.105676
+        },
+        {
+          "stage": "tcp_connect",
+          "started_at": "2026-10-24T15:30:21.950665+00:00",
+          "status": "returned",
+          "finished_at": "2026-10-24T15:30:21.990605+00:00",
+          "elapsed_seconds": 0.039529
+        },
+        {
+          "stage": "response_headers",
+          "started_at": "2026-10-24T15:30:22.057168+00:00",
+          "status": "returned",
+          "finished_at": "2026-10-24T15:30:27.328375+00:00",
+          "elapsed_seconds": 5.271491
+        }
+      ],
+      "forward_started_at": "2026-10-24T15:30:22.056168+00:00",
+      "usage": {
+        "prompt_tokens_estimate": 5195,
+        "prompt_tokens": 4555,
+        "completion_tokens": 31
+      },
+      "finish_reason": "tool_calls",
+      "tool_names": [
+        "bash"
+      ],
+      "elapsed_seconds": 5.796,
+      "finished_at": "2026-10-24T15:30:27.330374+00:00"
+    },
+    {
+      "phase": "trial",
+      "status": "succeeded",
+      "invoked_provider": true,
+      "started_at": "2026-10-24T15:30:27.977994+00:00",
+      "purpose": "answer",
+      "model_id": "glm-5.1",
+      "model_release_id": "b208a92474084ae497554a70959c4958",
+      "timeout_requested_seconds": 90,
+      "binding_timeout_seconds": 60,
+      "effective_limit_before_prepare_seconds": 60,
+      "requested_max_tokens": 32768,
+      "effective_output_limit": 32768,
+      "request_json_bytes": 21725,
+      "message_count": 14,
+      "tool_count": 13,
+      "first_body_chunk_observed_at": "2026-10-24T15:30:32.822421+00:00",
+      "response_bytes_observed": 604,
+      "application_http_retries": 0,
+      "http_attempts": 1,
+      "first_token_at": null,
+      "transport": [
+        {
+          "stage": "dns",
+          "started_at": "2026-10-24T15:30:28.253294+00:00",
+          "status": "returned",
+          "finished_at": "2026-10-24T15:30:28.253796+00:00",
+          "elapsed_seconds": 0.000506
+        },
+        {
+          "stage": "tcp_and_tls_connect",
+          "started_at": "2026-10-24T15:30:28.387509+00:00",
+          "status": "returned",
+          "finished_at": "2026-10-24T15:30:28.461609+00:00",
+          "elapsed_seconds": 0.073995
+        },
+        {
+          "stage": "tcp_connect",
+          "started_at": "2026-10-24T15:30:28.387509+00:00",
+          "status": "returned",
+          "finished_at": "2026-10-24T15:30:28.400186+00:00",
+          "elapsed_seconds": 0.012732
+        },
+        {
+          "stage": "response_headers",
+          "started_at": "2026-10-24T15:30:28.461609+00:00",
+          "status": "returned",
+          "finished_at": "2026-10-24T15:30:32.822421+00:00",
+          "elapsed_seconds": 4.360618
+        }
+      ],
+      "forward_started_at": "2026-10-24T15:30:28.461609+00:00",
+      "usage": {
+        "prompt_tokens_estimate": 5312,
+        "prompt_tokens": 4670,
+        "completion_tokens": 21
+      },
+      "finish_reason": "tool_calls",
+      "tool_names": [
+        "read"
+      ],
+      "elapsed_seconds": 4.843,
+      "finished_at": "2026-10-24T15:30:32.823423+00:00"
+    },
+    {
+      "phase": "trial",
+      "status": "succeeded",
+      "invoked_provider": true,
+      "started_at": "2026-10-24T15:30:33.529670+00:00",
+      "purpose": "answer",
+      "model_id": "glm-5.1",
+      "model_release_id": "b208a92474084ae497554a70959c4958",
+      "timeout_requested_seconds": 90,
+      "binding_timeout_seconds": 60,
+      "effective_limit_before_prepare_seconds": 60,
+      "requested_max_tokens": 32768,
+      "effective_output_limit": 32768,
+      "request_json_bytes": 22535,
+      "message_count": 16,
+      "tool_count": 13,
+      "first_body_chunk_observed_at": "2026-10-24T15:30:42.774553+00:00",
+      "response_bytes_observed": 1011,
+      "application_http_retries": 0,
+      "http_attempts": 1,
+      "first_token_at": null,
+      "transport": [
+        {
+          "stage": "dns",
+          "started_at": "2026-10-24T15:30:34.001755+00:00",
+          "status": "returned",
+          "finished_at": "2026-10-24T15:30:34.007758+00:00",
+          "elapsed_seconds": 0.005993
+        },
+        {
+          "stage": "tcp_and_tls_connect",
+          "started_at": "2026-10-24T15:30:34.138954+00:00",
+          "status": "returned",
+          "finished_at": "2026-10-24T15:30:34.214813+00:00",
+          "elapsed_seconds": 0.075734
+        },
+        {
+          "stage": "tcp_connect",
+          "started_at": "2026-10-24T15:30:34.138954+00:00",
+          "status": "returned",
+          "finished_at": "2026-10-24T15:30:34.152495+00:00",
+          "elapsed_seconds": 0.012845
+        },
+        {
+          "stage": "response_headers",
+          "started_at": "2026-10-24T15:30:34.214813+00:00",
+          "status": "returned",
+          "finished_at": "2026-10-24T15:30:42.774553+00:00",
+          "elapsed_seconds": 8.559439
+        }
+      ],
+      "forward_started_at": "2026-10-24T15:30:34.214813+00:00",
+      "usage": {
+        "prompt_tokens_estimate": 5510,
+        "prompt_tokens": 4832,
+        "completion_tokens": 141
+      },
+      "finish_reason": "tool_calls",
+      "tool_names": [
+        "bash"
+      ],
+      "elapsed_seconds": 9.25,
+      "finished_at": "2026-10-24T15:30:42.776553+00:00"
+    },
+    {
+      "phase": "trial",
+      "status": "succeeded",
+      "invoked_provider": true,
+      "started_at": "2026-10-24T15:30:43.423204+00:00",
+      "purpose": "answer",
+      "model_id": "glm-5.1",
+      "model_release_id": "b208a92474084ae497554a70959c4958",
+      "timeout_requested_seconds": 90,
+      "binding_timeout_seconds": 60,
+      "effective_limit_before_prepare_seconds": 60,
+      "requested_max_tokens": 32768,
+      "effective_output_limit": 32768,
+      "request_json_bytes": 23998,
+      "message_count": 18,
+      "tool_count": 13,
+      "first_body_chunk_observed_at": "2026-10-24T15:31:07.075017+00:00",
+      "response_bytes_observed": 4212,
+      "application_http_retries": 0,
+      "http_attempts": 1,
+      "first_token_at": null,
+      "transport": [
+        {
+          "stage": "dns",
+          "started_at": "2026-10-24T15:30:43.692481+00:00",
+          "status": "returned",
+          "finished_at": "2026-10-24T15:30:43.693483+00:00",
+          "elapsed_seconds": 0.000493
+        },
+        {
+          "stage": "tcp_and_tls_connect",
+          "started_at": "2026-10-24T15:30:43.824695+00:00",
+          "status": "returned",
+          "finished_at": "2026-10-24T15:30:43.899377+00:00",
+          "elapsed_seconds": 0.074362
+        },
+        {
+          "stage": "tcp_connect",
+          "started_at": "2026-10-24T15:30:43.824695+00:00",
+          "status": "returned",
+          "finished_at": "2026-10-24T15:30:43.836695+00:00",
+          "elapsed_seconds": 0.012062
+        },
+        {
+          "stage": "response_headers",
+          "started_at": "2026-10-24T15:30:43.899377+00:00",
+          "status": "returned",
+          "finished_at": "2026-10-24T15:31:07.074012+00:00",
+          "elapsed_seconds": 23.174278
+        }
+      ],
+      "forward_started_at": "2026-10-24T15:30:43.899377+00:00",
+      "usage": {
+        "prompt_tokens_estimate": 5871,
+        "prompt_tokens": 5169,
+        "completion_tokens": 798
+      },
+      "finish_reason": "tool_calls",
+      "tool_names": [
+        "write"
+      ],
+      "elapsed_seconds": 23.656,
+      "finished_at": "2026-10-24T15:31:07.078035+00:00"
+    },
+    {
+      "phase": "trial",
+      "status": "succeeded",
+      "invoked_provider": true,
+      "started_at": "2026-10-24T15:31:07.727847+00:00",
+      "purpose": "answer",
+      "model_id": "glm-5.1",
+      "model_release_id": "b208a92474084ae497554a70959c4958",
+      "timeout_requested_seconds": 90,
+      "binding_timeout_seconds": 60,
+      "effective_limit_before_prepare_seconds": 60,
+      "requested_max_tokens": 32768,
+      "effective_output_limit": 32768,
+      "request_json_bytes": 27996,
+      "message_count": 20,
+      "tool_count": 13,
+      "first_body_chunk_observed_at": "2026-10-24T15:31:14.188606+00:00",
+      "response_bytes_observed": 813,
+      "application_http_retries": 0,
+      "http_attempts": 1,
+      "first_token_at": null,
+      "transport": [
+        {
+          "stage": "dns",
+          "started_at": "2026-10-24T15:31:08.046565+00:00",
+          "status": "returned",
+          "finished_at": "2026-10-24T15:31:08.046565+00:00",
+          "elapsed_seconds": 0.000523
+        },
+        {
+          "stage": "tcp_and_tls_connect",
+          "started_at": "2026-10-24T15:31:08.208704+00:00",
+          "status": "returned",
+          "finished_at": "2026-10-24T15:31:08.284333+00:00",
+          "elapsed_seconds": 0.075378
+        },
+        {
+          "stage": "tcp_connect",
+          "started_at": "2026-10-24T15:31:08.208704+00:00",
+          "status": "returned",
+          "finished_at": "2026-10-24T15:31:08.221210+00:00",
+          "elapsed_seconds": 0.01272
+        },
+        {
+          "stage": "response_headers",
+          "started_at": "2026-10-24T15:31:08.284333+00:00",
+          "status": "returned",
+          "finished_at": "2026-10-24T15:31:14.188606+00:00",
+          "elapsed_seconds": 5.904701
+        }
+      ],
+      "forward_started_at": "2026-10-24T15:31:08.284333+00:00",
+      "usage": {
+        "prompt_tokens_estimate": 6864,
+        "prompt_tokens": 5998,
+        "completion_tokens": 92
+      },
+      "finish_reason": "tool_calls",
+      "tool_names": [
+        "bash"
+      ],
+      "elapsed_seconds": 6.453,
+      "finished_at": "2026-10-24T15:31:14.190606+00:00"
+    },
+    {
+      "phase": "trial",
+      "status": "succeeded",
+      "invoked_provider": true,
+      "started_at": "2026-10-24T15:31:14.978552+00:00",
+      "purpose": "answer",
+      "model_id": "glm-5.1",
+      "model_release_id": "b208a92474084ae497554a70959c4958",
+      "timeout_requested_seconds": 90,
+      "binding_timeout_seconds": 60,
+      "effective_limit_before_prepare_seconds": 60,
+      "requested_max_tokens": 32768,
+      "effective_output_limit": 32768,
+      "request_json_bytes": 29066,
+      "message_count": 22,
+      "tool_count": 13,
+      "first_body_chunk_observed_at": "2026-10-24T15:31:21.672947+00:00",
+      "response_bytes_observed": 946,
+      "application_http_retries": 0,
+      "http_attempts": 1,
+      "first_token_at": null,
+      "transport": [
+        {
+          "stage": "dns",
+          "started_at": "2026-10-24T15:31:15.255286+00:00",
+          "status": "returned",
+          "finished_at": "2026-10-24T15:31:15.255286+00:00",
+          "elapsed_seconds": 0.000443
+        },
+        {
+          "stage": "tcp_and_tls_connect",
+          "started_at": "2026-10-24T15:31:15.389972+00:00",
+          "status": "returned",
+          "finished_at": "2026-10-24T15:31:15.486354+00:00",
+          "elapsed_seconds": 0.09614
+        },
+        {
+          "stage": "tcp_connect",
+          "started_at": "2026-10-24T15:31:15.389972+00:00",
+          "status": "returned",
+          "finished_at": "2026-10-24T15:31:15.422515+00:00",
+          "elapsed_seconds": 0.032172
+        },
+        {
+          "stage": "response_headers",
+          "started_at": "2026-10-24T15:31:15.486354+00:00",
+          "status": "returned",
+          "finished_at": "2026-10-24T15:31:21.672947+00:00",
+          "elapsed_seconds": 6.18629
+        }
+      ],
+      "forward_started_at": "2026-10-24T15:31:15.486354+00:00",
+      "usage": {
+        "prompt_tokens_estimate": 7125,
+        "prompt_tokens": 6295,
+        "completion_tokens": 74
+      },
+      "finish_reason": "tool_calls",
+      "tool_names": [
+        "read",
+        "bash"
+      ],
+      "elapsed_seconds": 6.687,
+      "finished_at": "2026-10-24T15:31:21.673946+00:00"
+    },
+    {
+      "phase": "trial",
+      "status": "succeeded",
+      "invoked_provider": true,
+      "started_at": "2026-10-24T15:31:22.323804+00:00",
+      "purpose": "answer",
+      "model_id": "glm-5.1",
+      "model_release_id": "b208a92474084ae497554a70959c4958",
+      "timeout_requested_seconds": 90,
+      "binding_timeout_seconds": 60,
+      "effective_limit_before_prepare_seconds": 60,
+      "requested_max_tokens": 32768,
+      "effective_output_limit": 32768,
+      "request_json_bytes": 30230,
+      "message_count": 25,
+      "tool_count": 13,
+      "first_body_chunk_observed_at": "2026-10-24T15:31:32.607987+00:00",
+      "response_bytes_observed": 1065,
+      "application_http_retries": 0,
+      "http_attempts": 1,
+      "first_token_at": null,
+      "transport": [
+        {
+          "stage": "dns",
+          "started_at": "2026-10-24T15:31:22.604870+00:00",
+          "status": "returned",
+          "finished_at": "2026-10-24T15:31:22.605446+00:00",
+          "elapsed_seconds": 0.000468
+        },
+        {
+          "stage": "tcp_and_tls_connect",
+          "started_at": "2026-10-24T15:31:22.744115+00:00",
+          "status": "returned",
+          "finished_at": "2026-10-24T15:31:22.820994+00:00",
+          "elapsed_seconds": 0.077619
+        },
+        {
+          "stage": "tcp_connect",
+          "started_at": "2026-10-24T15:31:22.744115+00:00",
+          "status": "returned",
+          "finished_at": "2026-10-24T15:31:22.758160+00:00",
+          "elapsed_seconds": 0.014466
+        },
+        {
+          "stage": "response_headers",
+          "started_at": "2026-10-24T15:31:22.821994+00:00",
+          "status": "returned",
+          "finished_at": "2026-10-24T15:31:32.607987+00:00",
+          "elapsed_seconds": 9.785755
+        }
+      ],
+      "forward_started_at": "2026-10-24T15:31:22.821994+00:00",
+      "usage": {
+        "prompt_tokens_estimate": 7408,
+        "prompt_tokens": 6533,
+        "completion_tokens": 150
+      },
+      "finish_reason": "stop",
+      "tool_names": [],
+      "elapsed_seconds": 10.282,
+      "finished_at": "2026-10-24T15:31:32.608987+00:00"
+    },
+    {
+      "phase": "employee",
+      "status": "succeeded",
+      "invoked_provider": true,
+      "started_at": "2026-10-24T15:31:39.823954+00:00",
+      "purpose": "answer",
+      "model_id": "glm-5.1",
+      "model_release_id": "b208a92474084ae497554a70959c4958",
+      "timeout_requested_seconds": 90,
+      "binding_timeout_seconds": 60,
+      "effective_limit_before_prepare_seconds": 60,
+      "requested_max_tokens": null,
+      "effective_output_limit": 32768,
+      "request_json_bytes": 7655,
+      "message_count": 2,
+      "tool_count": 0,
+      "first_body_chunk_observed_at": "2026-10-24T15:32:12.681654+00:00",
+      "response_bytes_observed": 6237,
+      "application_http_retries": 0,
+      "http_attempts": 1,
+      "first_token_at": null,
+      "transport": [
+        {
+          "stage": "dns",
+          "started_at": "2026-10-24T15:31:40.086910+00:00",
+          "status": "returned",
+          "finished_at": "2026-10-24T15:31:40.087909+00:00",
+          "elapsed_seconds": 0.000465
+        },
+        {
+          "stage": "tcp_and_tls_connect",
+          "started_at": "2026-10-24T15:31:40.218746+00:00",
+          "status": "returned",
+          "finished_at": "2026-10-24T15:31:40.294023+00:00",
+          "elapsed_seconds": 0.074548
+        },
+        {
+          "stage": "tcp_connect",
+          "started_at": "2026-10-24T15:31:40.218746+00:00",
+          "status": "returned",
+          "finished_at": "2026-10-24T15:31:40.231746+00:00",
+          "elapsed_seconds": 0.012811
+        },
+        {
+          "stage": "response_headers",
+          "started_at": "2026-10-24T15:31:40.294023+00:00",
+          "status": "returned",
+          "finished_at": "2026-10-24T15:32:12.681111+00:00",
+          "elapsed_seconds": 32.386827
+        }
+      ],
+      "forward_started_at": "2026-10-24T15:31:40.294023+00:00",
+      "usage": {
+        "prompt_tokens_estimate": 1914,
+        "prompt_tokens": 2094,
+        "completion_tokens": 1299
+      },
+      "synthetic_response_path": "docs\\reports\\skills-v1-synthetic\\r2-targeted-20261024\\meeting-literal-generation\\synthetic-structured-turn-13.txt",
+      "json_error": {
+        "position": 0,
+        "line": 1,
+        "column": 1
+      },
+      "finish_reason": "stop",
+      "tool_names": [],
+      "elapsed_seconds": 32.86,
+      "finished_at": "2026-10-24T15:32:12.684822+00:00"
+    },
+    {
+      "phase": "employee",
+      "status": "succeeded",
+      "invoked_provider": true,
+      "started_at": "2026-10-24T15:32:13.178404+00:00",
+      "purpose": "answer",
+      "model_id": "glm-5.1",
+      "model_release_id": "b208a92474084ae497554a70959c4958",
+      "timeout_requested_seconds": 90,
+      "binding_timeout_seconds": 60,
+      "effective_limit_before_prepare_seconds": 60,
+      "requested_max_tokens": null,
+      "effective_output_limit": 32768,
+      "request_json_bytes": 17992,
+      "message_count": 2,
+      "tool_count": 0,
+      "first_body_chunk_observed_at": "2026-10-24T15:32:34.414956+00:00",
+      "response_bytes_observed": 2359,
+      "application_http_retries": 0,
+      "http_attempts": 1,
+      "first_token_at": null,
+      "transport": [
+        {
+          "stage": "dns",
+          "started_at": "2026-10-24T15:32:13.452504+00:00",
+          "status": "returned",
+          "finished_at": "2026-10-24T15:32:13.453506+00:00",
+          "elapsed_seconds": 0.000807
+        },
+        {
+          "stage": "tcp_and_tls_connect",
+          "started_at": "2026-10-24T15:32:13.586660+00:00",
+          "status": "returned",
+          "finished_at": "2026-10-24T15:32:13.660500+00:00",
+          "elapsed_seconds": 0.074159
+        },
+        {
+          "stage": "tcp_connect",
+          "started_at": "2026-10-24T15:32:13.586660+00:00",
+          "status": "returned",
+          "finished_at": "2026-10-24T15:32:13.598918+00:00",
+          "elapsed_seconds": 0.012557
+        },
+        {
+          "stage": "response_headers",
+          "started_at": "2026-10-24T15:32:13.660500+00:00",
+          "status": "returned",
+          "finished_at": "2026-10-24T15:32:34.414956+00:00",
+          "elapsed_seconds": 20.754171
+        }
+      ],
+      "forward_started_at": "2026-10-24T15:32:13.660500+00:00",
+      "usage": {
+        "prompt_tokens_estimate": 4498,
+        "prompt_tokens": 7023,
+        "completion_tokens": 648
+      },
+      "synthetic_response_path": "docs\\reports\\skills-v1-synthetic\\r2-targeted-20261024\\meeting-literal-generation\\synthetic-structured-turn-14.txt",
+      "json_error": {
+        "position": 0,
+        "line": 1,
+        "column": 1
+      },
+      "finish_reason": "stop",
+      "tool_names": [],
+      "elapsed_seconds": 21.25,
+      "finished_at": "2026-10-24T15:32:34.417011+00:00"
+    },
+    {
+      "phase": "employee",
+      "status": "succeeded",
+      "invoked_provider": true,
+      "started_at": "2026-10-24T15:32:35.995880+00:00",
+      "purpose": "answer",
+      "model_id": "glm-5.1",
+      "model_release_id": "b208a92474084ae497554a70959c4958",
+      "timeout_requested_seconds": 90,
+      "binding_timeout_seconds": 60,
+      "effective_limit_before_prepare_seconds": 60,
+      "requested_max_tokens": 32768,
+      "effective_output_limit": 32768,
+      "request_json_bytes": 14167,
+      "message_count": 4,
+      "tool_count": 13,
+      "first_body_chunk_observed_at": "2026-10-24T15:32:41.746783+00:00",
+      "response_bytes_observed": 835,
+      "application_http_retries": 0,
+      "http_attempts": 1,
+      "first_token_at": null,
+      "transport": [
+        {
+          "stage": "dns",
+          "started_at": "2026-10-24T15:32:36.262844+00:00",
+          "status": "returned",
+          "finished_at": "2026-10-24T15:32:36.268493+00:00",
+          "elapsed_seconds": 0.004765
+        },
+        {
+          "stage": "tcp_and_tls_connect",
+          "started_at": "2026-10-24T15:32:36.399178+00:00",
+          "status": "returned",
+          "finished_at": "2026-10-24T15:32:36.473346+00:00",
+          "elapsed_seconds": 0.073943
+        },
+        {
+          "stage": "tcp_connect",
+          "started_at": "2026-10-24T15:32:36.399178+00:00",
+          "status": "returned",
+          "finished_at": "2026-10-24T15:32:36.410684+00:00",
+          "elapsed_seconds": 0.011291
+        },
+        {
+          "stage": "response_headers",
+          "started_at": "2026-10-24T15:32:36.473346+00:00",
+          "status": "returned",
+          "finished_at": "2026-10-24T15:32:41.746783+00:00",
+          "elapsed_seconds": 5.272796
+        }
+      ],
+      "forward_started_at": "2026-10-24T15:32:36.473346+00:00",
+      "usage": {
+        "prompt_tokens_estimate": 3448,
+        "prompt_tokens": 3103,
+        "completion_tokens": 28
+      },
+      "finish_reason": "tool_calls",
+      "tool_names": [
+        "skill",
+        "skill",
+        "load_workspace_dependencies"
+      ],
+      "public_skills": [
+        "office-docx"
+      ],
+      "elapsed_seconds": 5.75,
+      "finished_at": "2026-10-24T15:32:41.747559+00:00"
+    },
+    {
+      "phase": "employee",
+      "status": "succeeded",
+      "invoked_provider": true,
+      "started_at": "2026-10-24T15:32:42.401045+00:00",
+      "purpose": "answer",
+      "model_id": "glm-5.1",
+      "model_release_id": "b208a92474084ae497554a70959c4958",
+      "timeout_requested_seconds": 90,
+      "binding_timeout_seconds": 60,
+      "effective_limit_before_prepare_seconds": 60,
+      "requested_max_tokens": 32768,
+      "effective_output_limit": 32768,
+      "request_json_bytes": 20616,
+      "message_count": 8,
+      "tool_count": 13,
+      "first_body_chunk_observed_at": "2026-10-24T15:32:48.448040+00:00",
+      "response_bytes_observed": 589,
+      "application_http_retries": 0,
+      "http_attempts": 1,
+      "first_token_at": null,
+      "transport": [
+        {
+          "stage": "dns",
+          "started_at": "2026-10-24T15:32:42.673168+00:00",
+          "status": "returned",
+          "finished_at": "2026-10-24T15:32:42.673168+00:00",
+          "elapsed_seconds": 0.000479
+        },
+        {
+          "stage": "tcp_and_tls_connect",
+          "started_at": "2026-10-24T15:32:42.810346+00:00",
+          "status": "returned",
+          "finished_at": "2026-10-24T15:32:42.882930+00:00",
+          "elapsed_seconds": 0.073244
+        },
+        {
+          "stage": "tcp_connect",
+          "started_at": "2026-10-24T15:32:42.810346+00:00",
+          "status": "returned",
+          "finished_at": "2026-10-24T15:32:42.822397+00:00",
+          "elapsed_seconds": 0.011924
+        },
+        {
+          "stage": "response_headers",
+          "started_at": "2026-10-24T15:32:42.883929+00:00",
+          "status": "returned",
+          "finished_at": "2026-10-24T15:32:48.448040+00:00",
+          "elapsed_seconds": 5.564394
+        }
+      ],
+      "forward_started_at": "2026-10-24T15:32:42.883929+00:00",
+      "usage": {
+        "prompt_tokens_estimate": 5048,
+        "prompt_tokens": 4490,
+        "completion_tokens": 17
+      },
+      "finish_reason": "tool_calls",
+      "tool_names": [
+        "glob"
+      ],
+      "elapsed_seconds": 6.046,
+      "finished_at": "2026-10-24T15:32:48.449040+00:00"
+    },
+    {
+      "phase": "employee",
+      "status": "succeeded",
+      "invoked_provider": true,
+      "started_at": "2026-10-24T15:32:49.107312+00:00",
+      "purpose": "answer",
+      "model_id": "glm-5.1",
+      "model_release_id": "b208a92474084ae497554a70959c4958",
+      "timeout_requested_seconds": 90,
+      "binding_timeout_seconds": 60,
+      "effective_limit_before_prepare_seconds": 60,
+      "requested_max_tokens": 32768,
+      "effective_output_limit": 32768,
+      "request_json_bytes": 20917,
+      "message_count": 10,
+      "tool_count": 13,
+      "first_body_chunk_observed_at": "2026-10-24T15:32:52.291087+00:00",
+      "response_bytes_observed": 657,
+      "application_http_retries": 0,
+      "http_attempts": 1,
+      "first_token_at": null,
+      "transport": [
+        {
+          "stage": "dns",
+          "started_at": "2026-10-24T15:32:49.379312+00:00",
+          "status": "returned",
+          "finished_at": "2026-10-24T15:32:49.379312+00:00",
+          "elapsed_seconds": 0.000495
+        },
+        {
+          "stage": "tcp_and_tls_connect",
+          "started_at": "2026-10-24T15:32:49.511955+00:00",
+          "status": "returned",
+          "finished_at": "2026-10-24T15:32:49.585728+00:00",
+          "elapsed_seconds": 0.0742
+        },
+        {
+          "stage": "tcp_connect",
+          "started_at": "2026-10-24T15:32:49.511955+00:00",
+          "status": "returned",
+          "finished_at": "2026-10-24T15:32:49.524022+00:00",
+          "elapsed_seconds": 0.012134
+        },
+        {
+          "stage": "response_headers",
+          "started_at": "2026-10-24T15:32:49.586729+00:00",
+          "status": "returned",
+          "finished_at": "2026-10-24T15:32:52.291087+00:00",
+          "elapsed_seconds": 2.704552
+        }
+      ],
+      "forward_started_at": "2026-10-24T15:32:49.586729+00:00",
+      "usage": {
+        "prompt_tokens_estimate": 5119,
+        "prompt_tokens": 4519,
+        "completion_tokens": 33
+      },
+      "finish_reason": "tool_calls",
+      "tool_names": [
+        "bash"
+      ],
+      "elapsed_seconds": 3.187,
+      "finished_at": "2026-10-24T15:32:52.292087+00:00"
+    },
+    {
+      "phase": "employee",
+      "status": "succeeded",
+      "invoked_provider": true,
+      "started_at": "2026-10-24T15:32:52.952055+00:00",
+      "purpose": "answer",
+      "model_id": "glm-5.1",
+      "model_release_id": "b208a92474084ae497554a70959c4958",
+      "timeout_requested_seconds": 90,
+      "binding_timeout_seconds": 60,
+      "effective_limit_before_prepare_seconds": 60,
+      "requested_max_tokens": 32768,
+      "effective_output_limit": 32768,
+      "request_json_bytes": 21642,
+      "message_count": 12,
+      "tool_count": 13,
+      "first_body_chunk_observed_at": "2026-10-24T15:33:09.054434+00:00",
+      "response_bytes_observed": 2657,
+      "application_http_retries": 0,
+      "http_attempts": 1,
+      "first_token_at": null,
+      "transport": [
+        {
+          "stage": "dns",
+          "started_at": "2026-10-24T15:32:53.222632+00:00",
+          "status": "returned",
+          "finished_at": "2026-10-24T15:32:53.227358+00:00",
+          "elapsed_seconds": 0.004779
+        },
+        {
+          "stage": "tcp_and_tls_connect",
+          "started_at": "2026-10-24T15:32:53.362075+00:00",
+          "status": "returned",
+          "finished_at": "2026-10-24T15:32:53.439200+00:00",
+          "elapsed_seconds": 0.077342
+        },
+        {
+          "stage": "tcp_connect",
+          "started_at": "2026-10-24T15:32:53.362075+00:00",
+          "status": "returned",
+          "finished_at": "2026-10-24T15:32:53.374586+00:00",
+          "elapsed_seconds": 0.012687
+        },
+        {
+          "stage": "response_headers",
+          "started_at": "2026-10-24T15:32:53.439712+00:00",
+          "status": "returned",
+          "finished_at": "2026-10-24T15:33:09.054434+00:00",
+          "elapsed_seconds": 15.615208
+        }
+      ],
+      "forward_started_at": "2026-10-24T15:32:53.439712+00:00",
+      "usage": {
+        "prompt_tokens_estimate": 5295,
+        "prompt_tokens": 4652,
+        "completion_tokens": 444
+      },
+      "finish_reason": "tool_calls",
+      "tool_names": [
+        "write"
+      ],
+      "elapsed_seconds": 16.11,
+      "finished_at": "2026-10-24T15:33:09.056434+00:00"
+    },
+    {
+      "phase": "employee",
+      "status": "succeeded",
+      "invoked_provider": true,
+      "started_at": "2026-10-24T15:33:09.700772+00:00",
+      "purpose": "answer",
+      "model_id": "glm-5.1",
+      "model_release_id": "b208a92474084ae497554a70959c4958",
+      "timeout_requested_seconds": 90,
+      "binding_timeout_seconds": 60,
+      "effective_limit_before_prepare_seconds": 60,
+      "requested_max_tokens": 32768,
+      "effective_output_limit": 32768,
+      "request_json_bytes": 24087,
+      "message_count": 14,
+      "tool_count": 13,
+      "first_body_chunk_observed_at": "2026-10-24T15:33:16.751133+00:00",
+      "response_bytes_observed": 800,
+      "application_http_retries": 0,
+      "http_attempts": 1,
+      "first_token_at": null,
+      "transport": [
+        {
+          "stage": "dns",
+          "started_at": "2026-10-24T15:33:09.972208+00:00",
+          "status": "returned",
+          "finished_at": "2026-10-24T15:33:09.977208+00:00",
+          "elapsed_seconds": 0.004815
+        },
+        {
+          "stage": "tcp_and_tls_connect",
+          "started_at": "2026-10-24T15:33:10.109790+00:00",
+          "status": "returned",
+          "finished_at": "2026-10-24T15:33:10.192596+00:00",
+          "elapsed_seconds": 0.082616
+        },
+        {
+          "stage": "tcp_connect",
+          "started_at": "2026-10-24T15:33:10.109790+00:00",
+          "status": "returned",
+          "finished_at": "2026-10-24T15:33:10.123592+00:00",
+          "elapsed_seconds": 0.013555
+        },
+        {
+          "stage": "response_headers",
+          "started_at": "2026-10-24T15:33:10.193596+00:00",
+          "status": "returned",
+          "finished_at": "2026-10-24T15:33:16.751133+00:00",
+          "elapsed_seconds": 6.557625
+        }
+      ],
+      "forward_started_at": "2026-10-24T15:33:10.193596+00:00",
+      "usage": {
+        "prompt_tokens_estimate": 5902,
+        "prompt_tokens": 5126,
+        "completion_tokens": 87
+      },
+      "finish_reason": "tool_calls",
+      "tool_names": [
+        "bash"
+      ],
+      "elapsed_seconds": 7.047,
+      "finished_at": "2026-10-24T15:33:16.752133+00:00"
+    },
+    {
+      "phase": "employee",
+      "status": "succeeded",
+      "invoked_provider": true,
+      "started_at": "2026-10-24T15:33:17.625376+00:00",
+      "purpose": "answer",
+      "model_id": "glm-5.1",
+      "model_release_id": "b208a92474084ae497554a70959c4958",
+      "timeout_requested_seconds": 90,
+      "binding_timeout_seconds": 60,
+      "effective_limit_before_prepare_seconds": 60,
+      "requested_max_tokens": 32768,
+      "effective_output_limit": 32768,
+      "request_json_bytes": 24646,
+      "message_count": 16,
+      "tool_count": 13,
+      "first_body_chunk_observed_at": "2026-10-24T15:33:22.340156+00:00",
+      "response_bytes_observed": 812,
+      "application_http_retries": 0,
+      "http_attempts": 1,
+      "first_token_at": null,
+      "transport": [
+        {
+          "stage": "dns",
+          "started_at": "2026-10-24T15:33:17.903943+00:00",
+          "status": "returned",
+          "finished_at": "2026-10-24T15:33:17.904944+00:00",
+          "elapsed_seconds": 0.000484
+        },
+        {
+          "stage": "tcp_and_tls_connect",
+          "started_at": "2026-10-24T15:33:18.040189+00:00",
+          "status": "returned",
+          "finished_at": "2026-10-24T15:33:18.119911+00:00",
+          "elapsed_seconds": 0.079815
+        },
+        {
+          "stage": "tcp_connect",
+          "started_at": "2026-10-24T15:33:18.040189+00:00",
+          "status": "returned",
+          "finished_at": "2026-10-24T15:33:18.055189+00:00",
+          "elapsed_seconds": 0.015108
+        },
+        {
+          "stage": "response_headers",
+          "started_at": "2026-10-24T15:33:18.120430+00:00",
+          "status": "returned",
+          "finished_at": "2026-10-24T15:33:22.340156+00:00",
+          "elapsed_seconds": 4.219994
+        }
+      ],
+      "forward_started_at": "2026-10-24T15:33:18.120430+00:00",
+      "usage": {
+        "prompt_tokens_estimate": 6037,
+        "prompt_tokens": 5231,
+        "completion_tokens": 64
+      },
+      "finish_reason": "tool_calls",
+      "tool_names": [
+        "bash"
+      ],
+      "elapsed_seconds": 4.719,
+      "finished_at": "2026-10-24T15:33:22.341156+00:00"
+    },
+    {
+      "phase": "employee",
+      "status": "succeeded",
+      "invoked_provider": true,
+      "started_at": "2026-10-24T15:33:22.994656+00:00",
+      "purpose": "answer",
+      "model_id": "glm-5.1",
+      "model_release_id": "b208a92474084ae497554a70959c4958",
+      "timeout_requested_seconds": 90,
+      "binding_timeout_seconds": 60,
+      "effective_limit_before_prepare_seconds": 60,
+      "requested_max_tokens": 32768,
+      "effective_output_limit": 32768,
+      "request_json_bytes": 25458,
+      "message_count": 18,
+      "tool_count": 13,
+      "first_body_chunk_observed_at": "2026-10-24T15:33:30.332945+00:00",
+      "response_bytes_observed": 1130,
+      "application_http_retries": 0,
+      "http_attempts": 1,
+      "first_token_at": null,
+      "transport": [
+        {
+          "stage": "dns",
+          "started_at": "2026-10-24T15:33:23.268613+00:00",
+          "status": "returned",
+          "finished_at": "2026-10-24T15:33:23.269613+00:00",
+          "elapsed_seconds": 0.00072
+        },
+        {
+          "stage": "tcp_and_tls_connect",
+          "started_at": "2026-10-24T15:33:23.405209+00:00",
+          "status": "returned",
+          "finished_at": "2026-10-24T15:33:23.487386+00:00",
+          "elapsed_seconds": 0.08261
+        },
+        {
+          "stage": "tcp_connect",
+          "started_at": "2026-10-24T15:33:23.405209+00:00",
+          "status": "returned",
+          "finished_at": "2026-10-24T15:33:23.419619+00:00",
+          "elapsed_seconds": 0.015085
+        },
+        {
+          "stage": "response_headers",
+          "started_at": "2026-10-24T15:33:23.488386+00:00",
+          "status": "returned",
+          "finished_at": "2026-10-24T15:33:30.332945+00:00",
+          "elapsed_seconds": 6.845584
+        }
+      ],
+      "forward_started_at": "2026-10-24T15:33:23.487386+00:00",
+      "usage": {
+        "prompt_tokens_estimate": 6235,
+        "prompt_tokens": 5405,
+        "completion_tokens": 156
+      },
+      "finish_reason": "stop",
+      "tool_names": [],
+      "elapsed_seconds": 7.328,
+      "finished_at": "2026-10-24T15:33:30.334399+00:00"
+    }
+  ],
+  "primary_results": [
+    {
+      "run_id": "2524a718-d231-4996-976d-804ab76b9664",
+      "lifecycle": "delivery_ready",
+      "reason_codes": [
+        "OFFICE_ROUTE_READY",
+        "OFFICE_EXECUTION_STARTED",
+        "OFFICE_EXECUTION_READY",
+        "OFFICE_EVIDENCE_STARTED",
+        "OFFICE_EVIDENCE_READY",
+        "OFFICE_ANALYSIS_STARTED",
+        "OFFICE_ANALYSIS_VERIFIED",
+        "OFFICE_DELIVERY_STARTED",
+        "OFFICE_DELIVERY_READY"
+      ]
+    },
+    {
+      "run_id": "e1e68067-e58a-4ef4-a994-eac9cf451d3e",
+      "lifecycle": "delivery_ready",
+      "reason_codes": [
+        "OFFICE_ROUTE_READY",
+        "OFFICE_EXECUTION_STARTED",
+        "OFFICE_EXECUTION_READY",
+        "OFFICE_EVIDENCE_STARTED",
+        "OFFICE_EVIDENCE_READY",
+        "OFFICE_ANALYSIS_STARTED",
+        "OFFICE_ANALYSIS_VERIFIED",
+        "OFFICE_DELIVERY_STARTED",
+        "OFFICE_DELIVERY_READY"
+      ]
+    }
+  ],
+  "executor_failures": [],
+  "executor_cleanup": [
+    {
+      "run_id": "2524a718-d231-4996-976d-804ab76b9664",
+      "confirmed": true
+    },
+    {
+      "run_id": "e1e68067-e58a-4ef4-a994-eac9cf451d3e",
+      "confirmed": true
+    }
+  ],
+  "unverified_candidate_checks": [
+    {
+      "run_id": "2524a718-d231-4996-976d-804ab76b9664",
+      "artifacts": [
+        {
+          "format": "docx",
+          "bytes": 36957
+        }
+      ],
+      "content_checks": [
+        {
+          "format": "docx",
+          "normalized_file_text": "会议纪要决定：核对库存负责人：张三截止日期：2026-10-30状态：已决定建议：增加5人负责人：未明确截止日期：未明确状态：尚未决定决定：本周不得增加预算负责人：未明确截止日期：未明确状态：已决定待核对事项0条；未通过核验事项1条。",
+          "normalized_block_text": "会议纪要",
+          "file_text_chars": 117,
+          "block_text_chars": 4
+        }
+      ],
+      "support_checks": [],
+      "fact_checks": [],
+      "meeting": {
+        "schema_version": "structured_meeting.v1",
+        "outcome": "items",
+        "checked_scope": [
+          {
+            "source_id": "att_497c74f364c24ef88e352692060e3480",
+            "text_sha256": "758f9176e0d5d996a9b61a0696f3345e0a89a6159dcea74ae77b074970866ef2",
+            "first_line": 1,
+            "last_line": 4
+          },
+          {
+            "source_id": "office-text:7f4536903a5859651f2bcea0f96f54fbabcb3264d1c474aeb195e22689cfea5f",
+            "text_sha256": "7f4536903a5859651f2bcea0f96f54fbabcb3264d1c474aeb195e22689cfea5f",
+            "first_line": 1,
+            "last_line": 1
+          }
+        ],
+        "items": [
+          {
+            "item_id": "1",
+            "task": {
+              "value": "核对库存",
+              "spans": [
+                {
+                  "source_id": "att_497c74f364c24ef88e352692060e3480",
+                  "text_sha256": "758f9176e0d5d996a9b61a0696f3345e0a89a6159dcea74ae77b074970866ef2",
+                  "locator": "attachment:att_497c74f364c24ef88e352692060e3480#line=1",
+                  "quote": "会议正式决定核对库存。该项由张三负责，2026-10-30完成。",
+                  "start": 6,
+                  "end": 10
+                }
+              ],
+              "mode": "exact_extract"
+            },
+            "owner": {
+              "value": {
+                "value": "张三",
+                "spans": [
+                  {
+                    "source_id": "att_497c74f364c24ef88e352692060e3480",
+                    "text_sha256": "758f9176e0d5d996a9b61a0696f3345e0a89a6159dcea74ae77b074970866ef2",
+                    "locator": "attachment:att_497c74f364c24ef88e352692060e3480#line=1",
+                    "quote": "会议正式决定核对库存。该项由张三负责，2026-10-30完成。",
+                    "start": 14,
+                    "end": 16
+                  }
+                ]
+              },
+              "reason": null,
+              "checked_scope": [
+                {
+                  "source_id": "att_497c74f364c24ef88e352692060e3480",
+                  "text_sha256": "758f9176e0d5d996a9b61a0696f3345e0a89a6159dcea74ae77b074970866ef2",
+                  "first_line": 1,
+                  "last_line": 4
+                },
+                {
+                  "source_id": "office-text:7f4536903a5859651f2bcea0f96f54fbabcb3264d1c474aeb195e22689cfea5f",
+                  "text_sha256": "7f4536903a5859651f2bcea0f96f54fbabcb3264d1c474aeb195e22689cfea5f",
+                  "first_line": 1,
+                  "last_line": 1
+                }
+              ],
+              "reason_spans": []
+            },
+            "deadline": {
+              "value": {
+                "value": "2026-10-30",
+                "spans": [
+                  {
+                    "source_id": "att_497c74f364c24ef88e352692060e3480",
+                    "text_sha256": "758f9176e0d5d996a9b61a0696f3345e0a89a6159dcea74ae77b074970866ef2",
+                    "locator": "attachment:att_497c74f364c24ef88e352692060e3480#line=1",
+                    "quote": "会议正式决定核对库存。该项由张三负责，2026-10-30完成。",
+                    "start": 19,
+                    "end": 29
+                  }
+                ]
+              },
+              "reason": null,
+              "checked_scope": [
+                {
+                  "source_id": "att_497c74f364c24ef88e352692060e3480",
+                  "text_sha256": "758f9176e0d5d996a9b61a0696f3345e0a89a6159dcea74ae77b074970866ef2",
+                  "first_line": 1,
+                  "last_line": 4
+                },
+                {
+                  "source_id": "office-text:7f4536903a5859651f2bcea0f96f54fbabcb3264d1c474aeb195e22689cfea5f",
+                  "text_sha256": "7f4536903a5859651f2bcea0f96f54fbabcb3264d1c474aeb195e22689cfea5f",
+                  "first_line": 1,
+                  "last_line": 1
+                }
+              ],
+              "reason_spans": []
+            },
+            "kind": {
+              "value": "decision",
+              "spans": [
+                {
+                  "source_id": "att_497c74f364c24ef88e352692060e3480",
+                  "text_sha256": "758f9176e0d5d996a9b61a0696f3345e0a89a6159dcea74ae77b074970866ef2",
+                  "locator": "attachment:att_497c74f364c24ef88e352692060e3480#line=1",
+                  "quote": "会议正式决定核对库存。该项由张三负责，2026-10-30完成。",
+                  "start": 0,
+                  "end": 6
+                }
+              ]
+            },
+            "decision_state": {
+              "value": "decided",
+              "spans": [
+                {
+                  "source_id": "att_497c74f364c24ef88e352692060e3480",
+                  "text_sha256": "758f9176e0d5d996a9b61a0696f3345e0a89a6159dcea74ae77b074970866ef2",
+                  "locator": "attachment:att_497c74f364c24ef88e352692060e3480#line=1",
+                  "quote": "会议正式决定核对库存。该项由张三负责，2026-10-30完成。",
+                  "start": 0,
+                  "end": 6
+                }
+              ]
+            }
+          },
+          {
+            "item_id": "2",
+            "task": {
+              "value": "复审盘点差异",
+              "spans": [
+                {
+                  "source_id": "att_497c74f364c24ef88e352692060e3480",
+                  "text_sha256": "758f9176e0d5d996a9b61a0696f3345e0a89a6159dcea74ae77b074970866ef2",
+                  "locator": "attachment:att_497c74f364c24ef88e352692060e3480#line=2",
+                  "quote": "另一事项为复审盘点差异。该项由李四负责，截止日期尚未确定。",
+                  "start": 5,
+                  "end": 11
+                }
+              ],
+              "mode": "exact_extract"
+            },
+            "owner": {
+              "value": {
+                "value": "李四",
+                "spans": [
+                  {
+                    "source_id": "att_497c74f364c24ef88e352692060e3480",
+                    "text_sha256": "758f9176e0d5d996a9b61a0696f3345e0a89a6159dcea74ae77b074970866ef2",
+                    "locator": "attachment:att_497c74f364c24ef88e352692060e3480#line=2",
+                    "quote": "另一事项为复审盘点差异。该项由李四负责，截止日期尚未确定。",
+                    "start": 15,
+                    "end": 17
+                  }
+                ]
+              },
+              "reason": null,
+              "checked_scope": [
+                {
+                  "source_id": "att_497c74f364c24ef88e352692060e3480",
+                  "text_sha256": "758f9176e0d5d996a9b61a0696f3345e0a89a6159dcea74ae77b074970866ef2",
+                  "first_line": 1,
+                  "last_line": 4
+                },
+                {
+                  "source_id": "office-text:7f4536903a5859651f2bcea0f96f54fbabcb3264d1c474aeb195e22689cfea5f",
+                  "text_sha256": "7f4536903a5859651f2bcea0f96f54fbabcb3264d1c474aeb195e22689cfea5f",
+                  "first_line": 1,
+                  "last_line": 1
+                }
+              ],
+              "reason_spans": []
+            },
+            "deadline": {
+              "value": null,
+              "reason": "not_stated",
+              "checked_scope": [
+                {
+                  "source_id": "att_497c74f364c24ef88e352692060e3480",
+                  "text_sha256": "758f9176e0d5d996a9b61a0696f3345e0a89a6159dcea74ae77b074970866ef2",
+                  "first_line": 1,
+                  "last_line": 4
+                },
+                {
+                  "source_id": "office-text:7f4536903a5859651f2bcea0f96f54fbabcb3264d1c474aeb195e22689cfea5f",
+                  "text_sha256": "7f4536903a5859651f2bcea0f96f54fbabcb3264d1c474aeb195e22689cfea5f",
+                  "first_line": 1,
+                  "last_line": 1
+                }
+              ],
+              "reason_spans": [
+                {
+                  "source_id": "att_497c74f364c24ef88e352692060e3480",
+                  "text_sha256": "758f9176e0d5d996a9b61a0696f3345e0a89a6159dcea74ae77b074970866ef2",
+                  "locator": "attachment:att_497c74f364c24ef88e352692060e3480#line=2",
+                  "quote": "另一事项为复审盘点差异。该项由李四负责，截止日期尚未确定。",
+                  "start": 20,
+                  "end": 28
+                }
+              ]
+            },
+            "kind": {
+              "value": "action",
+              "spans": [
+                {
+                  "source_id": "att_497c74f364c24ef88e352692060e3480",
+                  "text_sha256": "758f9176e0d5d996a9b61a0696f3345e0a89a6159dcea74ae77b074970866ef2",
+                  "locator": "attachment:att_497c74f364c24ef88e352692060e3480#line=2",
+                  "quote": "另一事项为复审盘点差异。该项由李四负责，截止日期尚未确定。",
+                  "start": 12,
+                  "end": 19
+                }
+              ]
+            },
+            "decision_state": {
+              "value": "decided",
+              "spans": [
+                {
+                  "source_id": "att_497c74f364c24ef88e352692060e3480",
+                  "text_sha256": "758f9176e0d5d996a9b61a0696f3345e0a89a6159dcea74ae77b074970866ef2",
+                  "locator": "attachment:att_497c74f364c24ef88e352692060e3480#line=2",
+                  "quote": "另一事项为复审盘点差异。该项由李四负责，截止日期尚未确定。",
+                  "start": 12,
+                  "end": 19
+                }
+              ]
+            }
+          },
+          {
+            "item_id": "3",
+            "task": {
+              "value": "增加5人",
+              "spans": [
+                {
+                  "source_id": "att_497c74f364c24ef88e352692060e3480",
+                  "text_sha256": "758f9176e0d5d996a9b61a0696f3345e0a89a6159dcea74ae77b074970866ef2",
+                  "locator": "attachment:att_497c74f364c24ef88e352692060e3480#line=3",
+                  "quote": "王五建议增加5人，会议尚未决定，也未指定负责人。",
+                  "start": 4,
+                  "end": 8
+                }
+              ],
+              "mode": "exact_extract"
+            },
+            "owner": {
+              "value": null,
+              "reason": "not_stated",
+              "checked_scope": [
+                {
+                  "source_id": "att_497c74f364c24ef88e352692060e3480",
+                  "text_sha256": "758f9176e0d5d996a9b61a0696f3345e0a89a6159dcea74ae77b074970866ef2",
+                  "first_line": 1,
+                  "last_line": 4
+                },
+                {
+                  "source_id": "office-text:7f4536903a5859651f2bcea0f96f54fbabcb3264d1c474aeb195e22689cfea5f",
+                  "text_sha256": "7f4536903a5859651f2bcea0f96f54fbabcb3264d1c474aeb195e22689cfea5f",
+                  "first_line": 1,
+                  "last_line": 1
+                }
+              ],
+              "reason_spans": [
+                {
+                  "source_id": "att_497c74f364c24ef88e352692060e3480",
+                  "text_sha256": "758f9176e0d5d996a9b61a0696f3345e0a89a6159dcea74ae77b074970866ef2",
+                  "locator": "attachment:att_497c74f364c24ef88e352692060e3480#line=3",
+                  "quote": "王五建议增加5人，会议尚未决定，也未指定负责人。",
+                  "start": 16,
+                  "end": 23
+                }
+              ]
+            },
+            "deadline": {
+              "value": null,
+              "reason": "not_stated",
+              "checked_scope": [
+                {
+                  "source_id": "att_497c74f364c24ef88e352692060e3480",
+                  "text_sha256": "758f9176e0d5d996a9b61a0696f3345e0a89a6159dcea74ae77b074970866ef2",
+                  "first_line": 1,
+                  "last_line": 4
+                },
+                {
+                  "source_id": "office-text:7f4536903a5859651f2bcea0f96f54fbabcb3264d1c474aeb195e22689cfea5f",
+                  "text_sha256": "7f4536903a5859651f2bcea0f96f54fbabcb3264d1c474aeb195e22689cfea5f",
+                  "first_line": 1,
+                  "last_line": 1
+                }
+              ],
+              "reason_spans": []
+            },
+            "kind": {
+              "value": "proposal",
+              "spans": [
+                {
+                  "source_id": "att_497c74f364c24ef88e352692060e3480",
+                  "text_sha256": "758f9176e0d5d996a9b61a0696f3345e0a89a6159dcea74ae77b074970866ef2",
+                  "locator": "attachment:att_497c74f364c24ef88e352692060e3480#line=3",
+                  "quote": "王五建议增加5人，会议尚未决定，也未指定负责人。",
+                  "start": 0,
+                  "end": 4
+                }
+              ]
+            },
+            "decision_state": {
+              "value": "not_decided",
+              "spans": [
+                {
+                  "source_id": "att_497c74f364c24ef88e352692060e3480",
+                  "text_sha256": "758f9176e0d5d996a9b61a0696f3345e0a89a6159dcea74ae77b074970866ef2",
+                  "locator": "attachment:att_497c74f364c24ef88e352692060e3480#line=3",
+                  "quote": "王五建议增加5人，会议尚未决定，也未指定负责人。",
+                  "start": 9,
+                  "end": 15
+                }
+              ]
+            }
+          },
+          {
+            "item_id": "4",
+            "task": {
+              "value": "本周不得增加预算",
+              "spans": [
+                {
+                  "source_id": "att_497c74f364c24ef88e352692060e3480",
+                  "text_sha256": "758f9176e0d5d996a9b61a0696f3345e0a89a6159dcea74ae77b074970866ef2",
+                  "locator": "attachment:att_497c74f364c24ef88e352692060e3480#line=4",
+                  "quote": "会议正式决定本周不得增加预算。负责人和截止日期均尚未确定。",
+                  "start": 6,
+                  "end": 14
+                }
+              ],
+              "mode": "exact_extract"
+            },
+            "owner": {
+              "value": null,
+              "reason": "not_stated",
+              "checked_scope": [
+                {
+                  "source_id": "att_497c74f364c24ef88e352692060e3480",
+                  "text_sha256": "758f9176e0d5d996a9b61a0696f3345e0a89a6159dcea74ae77b074970866ef2",
+                  "first_line": 1,
+                  "last_line": 4
+                },
+                {
+                  "source_id": "office-text:7f4536903a5859651f2bcea0f96f54fbabcb3264d1c474aeb195e22689cfea5f",
+                  "text_sha256": "7f4536903a5859651f2bcea0f96f54fbabcb3264d1c474aeb195e22689cfea5f",
+                  "first_line": 1,
+                  "last_line": 1
+                }
+              ],
+              "reason_spans": [
+                {
+                  "source_id": "att_497c74f364c24ef88e352692060e3480",
+                  "text_sha256": "758f9176e0d5d996a9b61a0696f3345e0a89a6159dcea74ae77b074970866ef2",
+                  "locator": "attachment:att_497c74f364c24ef88e352692060e3480#line=4",
+                  "quote": "会议正式决定本周不得增加预算。负责人和截止日期均尚未确定。",
+                  "start": 15,
+                  "end": 28
+                }
+              ]
+            },
+            "deadline": {
+              "value": null,
+              "reason": "not_stated",
+              "checked_scope": [
+                {
+                  "source_id": "att_497c74f364c24ef88e352692060e3480",
+                  "text_sha256": "758f9176e0d5d996a9b61a0696f3345e0a89a6159dcea74ae77b074970866ef2",
+                  "first_line": 1,
+                  "last_line": 4
+                },
+                {
+                  "source_id": "office-text:7f4536903a5859651f2bcea0f96f54fbabcb3264d1c474aeb195e22689cfea5f",
+                  "text_sha256": "7f4536903a5859651f2bcea0f96f54fbabcb3264d1c474aeb195e22689cfea5f",
+                  "first_line": 1,
+                  "last_line": 1
+                }
+              ],
+              "reason_spans": [
+                {
+                  "source_id": "att_497c74f364c24ef88e352692060e3480",
+                  "text_sha256": "758f9176e0d5d996a9b61a0696f3345e0a89a6159dcea74ae77b074970866ef2",
+                  "locator": "attachment:att_497c74f364c24ef88e352692060e3480#line=4",
+                  "quote": "会议正式决定本周不得增加预算。负责人和截止日期均尚未确定。",
+                  "start": 15,
+                  "end": 28
+                }
+              ]
+            },
+            "kind": {
+              "value": "decision",
+              "spans": [
+                {
+                  "source_id": "att_497c74f364c24ef88e352692060e3480",
+                  "text_sha256": "758f9176e0d5d996a9b61a0696f3345e0a89a6159dcea74ae77b074970866ef2",
+                  "locator": "attachment:att_497c74f364c24ef88e352692060e3480#line=4",
+                  "quote": "会议正式决定本周不得增加预算。负责人和截止日期均尚未确定。",
+                  "start": 0,
+                  "end": 6
+                }
+              ]
+            },
+            "decision_state": {
+              "value": "decided",
+              "spans": [
+                {
+                  "source_id": "att_497c74f364c24ef88e352692060e3480",
+                  "text_sha256": "758f9176e0d5d996a9b61a0696f3345e0a89a6159dcea74ae77b074970866ef2",
+                  "locator": "attachment:att_497c74f364c24ef88e352692060e3480#line=4",
+                  "quote": "会议正式决定本周不得增加预算。负责人和截止日期均尚未确定。",
+                  "start": 0,
+                  "end": 6
+                }
+              ]
+            }
+          }
+        ]
+      },
+      "meeting_check": {
+        "schema_version": "meeting-semantic-check.v1",
+        "candidate_sha256": "e04e3c473b9c359a4a14c6bb11bb9b99eac83997372c744b1c8af1c747860b9d",
+        "source_bundle_sha256": "8d3ff4a2070102066433a58293f097f40ac08f7a5ad1b0b482176e5bc82a8a33",
+        "verifier_pin": "structured-meeting-verifier.v1",
+        "checked_scope": [
+          {
+            "source_id": "att_497c74f364c24ef88e352692060e3480",
+            "text_sha256": "758f9176e0d5d996a9b61a0696f3345e0a89a6159dcea74ae77b074970866ef2",
+            "first_line": 1,
+            "last_line": 4
+          },
+          {
+            "source_id": "office-text:7f4536903a5859651f2bcea0f96f54fbabcb3264d1c474aeb195e22689cfea5f",
+            "text_sha256": "7f4536903a5859651f2bcea0f96f54fbabcb3264d1c474aeb195e22689cfea5f",
+            "first_line": 1,
+            "last_line": 1
+          }
+        ],
+        "coverage_verdict": "entailed",
+        "no_items_verdict": "entailed",
+        "items": [
+          {
+            "item_id": "1",
+            "fields": {
+              "task": "entailed",
+              "owner": "entailed",
+              "deadline": "entailed",
+              "kind": "entailed",
+              "decision_state": "entailed"
+            }
+          },
+          {
+            "item_id": "2",
+            "fields": {
+              "task": "entailed",
+              "owner": "entailed",
+              "deadline": "entailed",
+              "kind": "entailed",
+              "decision_state": "contradicted"
+            }
+          },
+          {
+            "item_id": "3",
+            "fields": {
+              "task": "entailed",
+              "owner": "entailed",
+              "deadline": "entailed",
+              "kind": "entailed",
+              "decision_state": "entailed"
+            }
+          },
+          {
+            "item_id": "4",
+            "fields": {
+              "task": "entailed",
+              "owner": "entailed",
+              "deadline": "entailed",
+              "kind": "entailed",
+              "decision_state": "entailed"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "run_id": "e1e68067-e58a-4ef4-a994-eac9cf451d3e",
+      "artifacts": [
+        {
+          "format": "docx",
+          "bytes": 36824
+        }
+      ],
+      "content_checks": [
+        {
+          "format": "docx",
+          "normalized_file_text": "会议纪要决定：核对库存负责人：张三截止日期：2026-10-30状态：已决定建议：增加5人负责人：未明确截止日期：未明确状态：尚未决定决定：本周不得增加预算负责人：未明确截止日期：未明确状态：已决定待核对事项0条；未通过核验事项1条。",
+          "normalized_block_text": "会议纪要",
+          "file_text_chars": 117,
+          "block_text_chars": 4
+        }
+      ],
+      "support_checks": [],
+      "fact_checks": [],
+      "meeting": {
+        "schema_version": "structured_meeting.v1",
+        "outcome": "items",
+        "checked_scope": [
+          {
+            "source_id": "att_9e35c2e74a0941838354114eaf00c43e",
+            "text_sha256": "758f9176e0d5d996a9b61a0696f3345e0a89a6159dcea74ae77b074970866ef2",
+            "first_line": 1,
+            "last_line": 4
+          },
+          {
+            "source_id": "office-text:7f4536903a5859651f2bcea0f96f54fbabcb3264d1c474aeb195e22689cfea5f",
+            "text_sha256": "7f4536903a5859651f2bcea0f96f54fbabcb3264d1c474aeb195e22689cfea5f",
+            "first_line": 1,
+            "last_line": 1
+          }
+        ],
+        "items": [
+          {
+            "item_id": "1",
+            "task": {
+              "value": "核对库存",
+              "spans": [
+                {
+                  "source_id": "att_9e35c2e74a0941838354114eaf00c43e",
+                  "text_sha256": "758f9176e0d5d996a9b61a0696f3345e0a89a6159dcea74ae77b074970866ef2",
+                  "locator": "attachment:att_9e35c2e74a0941838354114eaf00c43e#line=1",
+                  "quote": "会议正式决定核对库存。该项由张三负责，2026-10-30完成。",
+                  "start": 6,
+                  "end": 10
+                }
+              ],
+              "mode": "exact_extract"
+            },
+            "owner": {
+              "value": {
+                "value": "张三",
+                "spans": [
+                  {
+                    "source_id": "att_9e35c2e74a0941838354114eaf00c43e",
+                    "text_sha256": "758f9176e0d5d996a9b61a0696f3345e0a89a6159dcea74ae77b074970866ef2",
+                    "locator": "attachment:att_9e35c2e74a0941838354114eaf00c43e#line=1",
+                    "quote": "会议正式决定核对库存。该项由张三负责，2026-10-30完成。",
+                    "start": 14,
+                    "end": 16
+                  }
+                ]
+              },
+              "reason": null,
+              "checked_scope": [
+                {
+                  "source_id": "att_9e35c2e74a0941838354114eaf00c43e",
+                  "text_sha256": "758f9176e0d5d996a9b61a0696f3345e0a89a6159dcea74ae77b074970866ef2",
+                  "first_line": 1,
+                  "last_line": 4
+                },
+                {
+                  "source_id": "office-text:7f4536903a5859651f2bcea0f96f54fbabcb3264d1c474aeb195e22689cfea5f",
+                  "text_sha256": "7f4536903a5859651f2bcea0f96f54fbabcb3264d1c474aeb195e22689cfea5f",
+                  "first_line": 1,
+                  "last_line": 1
+                }
+              ],
+              "reason_spans": []
+            },
+            "deadline": {
+              "value": {
+                "value": "2026-10-30",
+                "spans": [
+                  {
+                    "source_id": "att_9e35c2e74a0941838354114eaf00c43e",
+                    "text_sha256": "758f9176e0d5d996a9b61a0696f3345e0a89a6159dcea74ae77b074970866ef2",
+                    "locator": "attachment:att_9e35c2e74a0941838354114eaf00c43e#line=1",
+                    "quote": "会议正式决定核对库存。该项由张三负责，2026-10-30完成。",
+                    "start": 19,
+                    "end": 29
+                  }
+                ]
+              },
+              "reason": null,
+              "checked_scope": [
+                {
+                  "source_id": "att_9e35c2e74a0941838354114eaf00c43e",
+                  "text_sha256": "758f9176e0d5d996a9b61a0696f3345e0a89a6159dcea74ae77b074970866ef2",
+                  "first_line": 1,
+                  "last_line": 4
+                },
+                {
+                  "source_id": "office-text:7f4536903a5859651f2bcea0f96f54fbabcb3264d1c474aeb195e22689cfea5f",
+                  "text_sha256": "7f4536903a5859651f2bcea0f96f54fbabcb3264d1c474aeb195e22689cfea5f",
+                  "first_line": 1,
+                  "last_line": 1
+                }
+              ],
+              "reason_spans": []
+            },
+            "kind": {
+              "value": "decision",
+              "spans": [
+                {
+                  "source_id": "att_9e35c2e74a0941838354114eaf00c43e",
+                  "text_sha256": "758f9176e0d5d996a9b61a0696f3345e0a89a6159dcea74ae77b074970866ef2",
+                  "locator": "attachment:att_9e35c2e74a0941838354114eaf00c43e#line=1",
+                  "quote": "会议正式决定核对库存。该项由张三负责，2026-10-30完成。",
+                  "start": 2,
+                  "end": 6
+                }
+              ]
+            },
+            "decision_state": {
+              "value": "decided",
+              "spans": [
+                {
+                  "source_id": "att_9e35c2e74a0941838354114eaf00c43e",
+                  "text_sha256": "758f9176e0d5d996a9b61a0696f3345e0a89a6159dcea74ae77b074970866ef2",
+                  "locator": "attachment:att_9e35c2e74a0941838354114eaf00c43e#line=1",
+                  "quote": "会议正式决定核对库存。该项由张三负责，2026-10-30完成。",
+                  "start": 2,
+                  "end": 6
+                }
+              ]
+            }
+          },
+          {
+            "item_id": "2",
+            "task": {
+              "value": "复审盘点差异",
+              "spans": [
+                {
+                  "source_id": "att_9e35c2e74a0941838354114eaf00c43e",
+                  "text_sha256": "758f9176e0d5d996a9b61a0696f3345e0a89a6159dcea74ae77b074970866ef2",
+                  "locator": "attachment:att_9e35c2e74a0941838354114eaf00c43e#line=2",
+                  "quote": "另一事项为复审盘点差异。该项由李四负责，截止日期尚未确定。",
+                  "start": 5,
+                  "end": 11
+                }
+              ],
+              "mode": "exact_extract"
+            },
+            "owner": {
+              "value": {
+                "value": "李四",
+                "spans": [
+                  {
+                    "source_id": "att_9e35c2e74a0941838354114eaf00c43e",
+                    "text_sha256": "758f9176e0d5d996a9b61a0696f3345e0a89a6159dcea74ae77b074970866ef2",
+                    "locator": "attachment:att_9e35c2e74a0941838354114eaf00c43e#line=2",
+                    "quote": "另一事项为复审盘点差异。该项由李四负责，截止日期尚未确定。",
+                    "start": 15,
+                    "end": 17
+                  }
+                ]
+              },
+              "reason": null,
+              "checked_scope": [
+                {
+                  "source_id": "att_9e35c2e74a0941838354114eaf00c43e",
+                  "text_sha256": "758f9176e0d5d996a9b61a0696f3345e0a89a6159dcea74ae77b074970866ef2",
+                  "first_line": 1,
+                  "last_line": 4
+                },
+                {
+                  "source_id": "office-text:7f4536903a5859651f2bcea0f96f54fbabcb3264d1c474aeb195e22689cfea5f",
+                  "text_sha256": "7f4536903a5859651f2bcea0f96f54fbabcb3264d1c474aeb195e22689cfea5f",
+                  "first_line": 1,
+                  "last_line": 1
+                }
+              ],
+              "reason_spans": []
+            },
+            "deadline": {
+              "value": null,
+              "reason": "not_stated",
+              "checked_scope": [
+                {
+                  "source_id": "att_9e35c2e74a0941838354114eaf00c43e",
+                  "text_sha256": "758f9176e0d5d996a9b61a0696f3345e0a89a6159dcea74ae77b074970866ef2",
+                  "first_line": 1,
+                  "last_line": 4
+                },
+                {
+                  "source_id": "office-text:7f4536903a5859651f2bcea0f96f54fbabcb3264d1c474aeb195e22689cfea5f",
+                  "text_sha256": "7f4536903a5859651f2bcea0f96f54fbabcb3264d1c474aeb195e22689cfea5f",
+                  "first_line": 1,
+                  "last_line": 1
+                }
+              ],
+              "reason_spans": [
+                {
+                  "source_id": "att_9e35c2e74a0941838354114eaf00c43e",
+                  "text_sha256": "758f9176e0d5d996a9b61a0696f3345e0a89a6159dcea74ae77b074970866ef2",
+                  "locator": "attachment:att_9e35c2e74a0941838354114eaf00c43e#line=2",
+                  "quote": "另一事项为复审盘点差异。该项由李四负责，截止日期尚未确定。",
+                  "start": 20,
+                  "end": 28
+                }
+              ]
+            },
+            "kind": {
+              "value": "action",
+              "spans": [
+                {
+                  "source_id": "att_9e35c2e74a0941838354114eaf00c43e",
+                  "text_sha256": "758f9176e0d5d996a9b61a0696f3345e0a89a6159dcea74ae77b074970866ef2",
+                  "locator": "attachment:att_9e35c2e74a0941838354114eaf00c43e#line=2",
+                  "quote": "另一事项为复审盘点差异。该项由李四负责，截止日期尚未确定。",
+                  "start": 5,
+                  "end": 11
+                }
+              ]
+            },
+            "decision_state": {
+              "value": "decided",
+              "spans": [
+                {
+                  "source_id": "att_9e35c2e74a0941838354114eaf00c43e",
+                  "text_sha256": "758f9176e0d5d996a9b61a0696f3345e0a89a6159dcea74ae77b074970866ef2",
+                  "locator": "attachment:att_9e35c2e74a0941838354114eaf00c43e#line=2",
+                  "quote": "另一事项为复审盘点差异。该项由李四负责，截止日期尚未确定。",
+                  "start": 0,
+                  "end": 11
+                }
+              ]
+            }
+          },
+          {
+            "item_id": "3",
+            "task": {
+              "value": "增加5人",
+              "spans": [
+                {
+                  "source_id": "att_9e35c2e74a0941838354114eaf00c43e",
+                  "text_sha256": "758f9176e0d5d996a9b61a0696f3345e0a89a6159dcea74ae77b074970866ef2",
+                  "locator": "attachment:att_9e35c2e74a0941838354114eaf00c43e#line=3",
+                  "quote": "王五建议增加5人，会议尚未决定，也未指定负责人。",
+                  "start": 4,
+                  "end": 8
+                }
+              ],
+              "mode": "exact_extract"
+            },
+            "owner": {
+              "value": null,
+              "reason": "not_stated",
+              "checked_scope": [
+                {
+                  "source_id": "att_9e35c2e74a0941838354114eaf00c43e",
+                  "text_sha256": "758f9176e0d5d996a9b61a0696f3345e0a89a6159dcea74ae77b074970866ef2",
+                  "first_line": 1,
+                  "last_line": 4
+                },
+                {
+                  "source_id": "office-text:7f4536903a5859651f2bcea0f96f54fbabcb3264d1c474aeb195e22689cfea5f",
+                  "text_sha256": "7f4536903a5859651f2bcea0f96f54fbabcb3264d1c474aeb195e22689cfea5f",
+                  "first_line": 1,
+                  "last_line": 1
+                }
+              ],
+              "reason_spans": [
+                {
+                  "source_id": "att_9e35c2e74a0941838354114eaf00c43e",
+                  "text_sha256": "758f9176e0d5d996a9b61a0696f3345e0a89a6159dcea74ae77b074970866ef2",
+                  "locator": "attachment:att_9e35c2e74a0941838354114eaf00c43e#line=3",
+                  "quote": "王五建议增加5人，会议尚未决定，也未指定负责人。",
+                  "start": 16,
+                  "end": 23
+                }
+              ]
+            },
+            "deadline": {
+              "value": null,
+              "reason": "not_stated",
+              "checked_scope": [
+                {
+                  "source_id": "att_9e35c2e74a0941838354114eaf00c43e",
+                  "text_sha256": "758f9176e0d5d996a9b61a0696f3345e0a89a6159dcea74ae77b074970866ef2",
+                  "first_line": 1,
+                  "last_line": 4
+                },
+                {
+                  "source_id": "office-text:7f4536903a5859651f2bcea0f96f54fbabcb3264d1c474aeb195e22689cfea5f",
+                  "text_sha256": "7f4536903a5859651f2bcea0f96f54fbabcb3264d1c474aeb195e22689cfea5f",
+                  "first_line": 1,
+                  "last_line": 1
+                }
+              ],
+              "reason_spans": []
+            },
+            "kind": {
+              "value": "proposal",
+              "spans": [
+                {
+                  "source_id": "att_9e35c2e74a0941838354114eaf00c43e",
+                  "text_sha256": "758f9176e0d5d996a9b61a0696f3345e0a89a6159dcea74ae77b074970866ef2",
+                  "locator": "attachment:att_9e35c2e74a0941838354114eaf00c43e#line=3",
+                  "quote": "王五建议增加5人，会议尚未决定，也未指定负责人。",
+                  "start": 2,
+                  "end": 4
+                }
+              ]
+            },
+            "decision_state": {
+              "value": "not_decided",
+              "spans": [
+                {
+                  "source_id": "att_9e35c2e74a0941838354114eaf00c43e",
+                  "text_sha256": "758f9176e0d5d996a9b61a0696f3345e0a89a6159dcea74ae77b074970866ef2",
+                  "locator": "attachment:att_9e35c2e74a0941838354114eaf00c43e#line=3",
+                  "quote": "王五建议增加5人，会议尚未决定，也未指定负责人。",
+                  "start": 11,
+                  "end": 15
+                }
+              ]
+            }
+          },
+          {
+            "item_id": "4",
+            "task": {
+              "value": "本周不得增加预算",
+              "spans": [
+                {
+                  "source_id": "att_9e35c2e74a0941838354114eaf00c43e",
+                  "text_sha256": "758f9176e0d5d996a9b61a0696f3345e0a89a6159dcea74ae77b074970866ef2",
+                  "locator": "attachment:att_9e35c2e74a0941838354114eaf00c43e#line=4",
+                  "quote": "会议正式决定本周不得增加预算。负责人和截止日期均尚未确定。",
+                  "start": 6,
+                  "end": 14
+                }
+              ],
+              "mode": "exact_extract"
+            },
+            "owner": {
+              "value": null,
+              "reason": "not_stated",
+              "checked_scope": [
+                {
+                  "source_id": "att_9e35c2e74a0941838354114eaf00c43e",
+                  "text_sha256": "758f9176e0d5d996a9b61a0696f3345e0a89a6159dcea74ae77b074970866ef2",
+                  "first_line": 1,
+                  "last_line": 4
+                },
+                {
+                  "source_id": "office-text:7f4536903a5859651f2bcea0f96f54fbabcb3264d1c474aeb195e22689cfea5f",
+                  "text_sha256": "7f4536903a5859651f2bcea0f96f54fbabcb3264d1c474aeb195e22689cfea5f",
+                  "first_line": 1,
+                  "last_line": 1
+                }
+              ],
+              "reason_spans": [
+                {
+                  "source_id": "att_9e35c2e74a0941838354114eaf00c43e",
+                  "text_sha256": "758f9176e0d5d996a9b61a0696f3345e0a89a6159dcea74ae77b074970866ef2",
+                  "locator": "attachment:att_9e35c2e74a0941838354114eaf00c43e#line=4",
+                  "quote": "会议正式决定本周不得增加预算。负责人和截止日期均尚未确定。",
+                  "start": 15,
+                  "end": 28
+                }
+              ]
+            },
+            "deadline": {
+              "value": null,
+              "reason": "not_stated",
+              "checked_scope": [
+                {
+                  "source_id": "att_9e35c2e74a0941838354114eaf00c43e",
+                  "text_sha256": "758f9176e0d5d996a9b61a0696f3345e0a89a6159dcea74ae77b074970866ef2",
+                  "first_line": 1,
+                  "last_line": 4
+                },
+                {
+                  "source_id": "office-text:7f4536903a5859651f2bcea0f96f54fbabcb3264d1c474aeb195e22689cfea5f",
+                  "text_sha256": "7f4536903a5859651f2bcea0f96f54fbabcb3264d1c474aeb195e22689cfea5f",
+                  "first_line": 1,
+                  "last_line": 1
+                }
+              ],
+              "reason_spans": [
+                {
+                  "source_id": "att_9e35c2e74a0941838354114eaf00c43e",
+                  "text_sha256": "758f9176e0d5d996a9b61a0696f3345e0a89a6159dcea74ae77b074970866ef2",
+                  "locator": "attachment:att_9e35c2e74a0941838354114eaf00c43e#line=4",
+                  "quote": "会议正式决定本周不得增加预算。负责人和截止日期均尚未确定。",
+                  "start": 15,
+                  "end": 28
+                }
+              ]
+            },
+            "kind": {
+              "value": "decision",
+              "spans": [
+                {
+                  "source_id": "att_9e35c2e74a0941838354114eaf00c43e",
+                  "text_sha256": "758f9176e0d5d996a9b61a0696f3345e0a89a6159dcea74ae77b074970866ef2",
+                  "locator": "attachment:att_9e35c2e74a0941838354114eaf00c43e#line=4",
+                  "quote": "会议正式决定本周不得增加预算。负责人和截止日期均尚未确定。",
+                  "start": 2,
+                  "end": 6
+                }
+              ]
+            },
+            "decision_state": {
+              "value": "decided",
+              "spans": [
+                {
+                  "source_id": "att_9e35c2e74a0941838354114eaf00c43e",
+                  "text_sha256": "758f9176e0d5d996a9b61a0696f3345e0a89a6159dcea74ae77b074970866ef2",
+                  "locator": "attachment:att_9e35c2e74a0941838354114eaf00c43e#line=4",
+                  "quote": "会议正式决定本周不得增加预算。负责人和截止日期均尚未确定。",
+                  "start": 2,
+                  "end": 6
+                }
+              ]
+            }
+          }
+        ]
+      },
+      "meeting_check": {
+        "schema_version": "meeting-semantic-check.v1",
+        "candidate_sha256": "220e78e680a161dd6785b81573d0c76ff32b022f9db40a16c30776320e8771a6",
+        "source_bundle_sha256": "46cfd65f3058d74d32275d4263c7780e7f9e60a8dbd8f98108bf62fb777976bd",
+        "verifier_pin": "structured-meeting-verifier.v1",
+        "checked_scope": [
+          {
+            "source_id": "att_9e35c2e74a0941838354114eaf00c43e",
+            "text_sha256": "758f9176e0d5d996a9b61a0696f3345e0a89a6159dcea74ae77b074970866ef2",
+            "first_line": 1,
+            "last_line": 4
+          },
+          {
+            "source_id": "office-text:7f4536903a5859651f2bcea0f96f54fbabcb3264d1c474aeb195e22689cfea5f",
+            "text_sha256": "7f4536903a5859651f2bcea0f96f54fbabcb3264d1c474aeb195e22689cfea5f",
+            "first_line": 1,
+            "last_line": 1
+          }
+        ],
+        "coverage_verdict": "entailed",
+        "no_items_verdict": "entailed",
+        "items": [
+          {
+            "item_id": "1",
+            "fields": {
+              "task": "entailed",
+              "owner": "entailed",
+              "deadline": "entailed",
+              "kind": "entailed",
+              "decision_state": "entailed"
+            }
+          },
+          {
+            "item_id": "2",
+            "fields": {
+              "task": "entailed",
+              "owner": "entailed",
+              "deadline": "entailed",
+              "kind": "contradicted",
+              "decision_state": "entailed"
+            }
+          },
+          {
+            "item_id": "3",
+            "fields": {
+              "task": "entailed",
+              "owner": "entailed",
+              "deadline": "entailed",
+              "kind": "entailed",
+              "decision_state": "entailed"
+            }
+          },
+          {
+            "item_id": "4",
+            "fields": {
+              "task": "entailed",
+              "owner": "entailed",
+              "deadline": "entailed",
+              "kind": "entailed",
+              "decision_state": "entailed"
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "health_reasons": [],
+  "skill_pin": {
+    "skill_id": "office.meeting-minutes",
+    "revision": 1,
+    "skill_version": "1.0.0",
+    "content_hash": "a63a4ac3ee97c0403cd67d858894393c6b4b07e76b63bdd861f0d8bccf794961"
+  },
+  "image_id": "c36dac09488f1a6855afb5ddf17b5b011e34127a6cf2c09853d012fae7ac3675",
+  "synthetic_attachment_egress_grants": [
+    {
+      "owner": "admin",
+      "grant_id": "7f89d5177ab44583888437657aa30a0d",
+      "purpose": "answer",
+      "source_version_pinned": true,
+      "content_hash_pinned": true
+    },
+    {
+      "owner": "employee",
+      "grant_id": "e166fdd6347448739930064a1eb03344",
+      "purpose": "answer",
+      "source_version_pinned": true,
+      "content_hash_pinned": true
+    }
+  ],
+  "trial": {
+    "schema_version": "managed-skill-run.v1",
+    "run_id": "2524a718-d231-4996-976d-804ab76b9664",
+    "actor_id": "0fd603a0-cc5f-4338-83c0-45efd18150b4",
+    "workspace_id": "organization-default",
+    "session_id": "949192163f7d4422b7447fb4f7b363a3",
+    "skill_pin": {
+      "skill_id": "office.meeting-minutes",
+      "revision": 1,
+      "skill_version": "1.0.0",
+      "content_hash": "a63a4ac3ee97c0403cd67d858894393c6b4b07e76b63bdd861f0d8bccf794961"
+    },
+    "idempotency_key": "synthetic-trial",
+    "payload_hash": "499d468e5aca581b54fb2d015c844b323d94c76f8838359507c4799294a9b5ca",
+    "mode": "trial",
+    "status": "succeeded",
+    "attempt": 1,
+    "trace_id": "25ba5b35-1751-499d-af3a-01c254862f58",
+    "input_ref": "f15670b259b149c4feea1028525894ea9428007273a5678b206d51e254675355",
+    "artifacts": [
+      {
+        "artifact_id": "office-2974fb9bd3d65383260bdd32c97e62611791ad97d7510c1654f75c00ea03f744",
+        "filename": "result.docx",
+        "media_type": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+        "size_bytes": 36957,
+        "sha256": "2974fb9bd3d65383260bdd32c97e62611791ad97d7510c1654f75c00ea03f744",
+        "verified_content_hash": "a5f445353b8b0194cebe8378432c27e6f51785e500a99ae832779b0cc3c3085d"
+      }
+    ],
+    "workbook_summary": null,
+    "error_code": null,
+    "events": [
+      {
+        "status": "queued",
+        "occurred_at": "2026-10-24T15:29:04.303848Z",
+        "error_code": null
+      },
+      {
+        "status": "running",
+        "occurred_at": "2026-10-24T15:29:04.363331Z",
+        "error_code": null
+      },
+      {
+        "status": "verifying",
+        "occurred_at": "2026-10-24T15:31:33.546001Z",
+        "error_code": null
+      },
+      {
+        "status": "succeeded",
+        "occurred_at": "2026-10-24T15:31:35.144809Z",
+        "error_code": null
+      }
+    ],
+    "revision": 4,
+    "created_at": "2026-10-24T15:29:04.303848Z",
+    "updated_at": "2026-10-24T15:31:35.144809Z"
+  },
+  "employee": {
+    "schema_version": "managed-skill-run.v1",
+    "run_id": "e1e68067-e58a-4ef4-a994-eac9cf451d3e",
+    "actor_id": "e278c815-9c11-4820-bef2-3ee1bd7825eb",
+    "workspace_id": "organization-default",
+    "session_id": "754ed9da074b4364abceeff84ee94425",
+    "skill_pin": {
+      "skill_id": "office.meeting-minutes",
+      "revision": 1,
+      "skill_version": "1.0.0",
+      "content_hash": "a63a4ac3ee97c0403cd67d858894393c6b4b07e76b63bdd861f0d8bccf794961"
+    },
+    "idempotency_key": "c3afdafa2bdf414efb90d1439315f347f404277745930d261be8c390022a3ed2",
+    "payload_hash": "082d19cb3e195d753281bbe78c1a6d5e3021c6540667d73f0ad703d2480975c0",
+    "mode": "employee",
+    "status": "succeeded",
+    "attempt": 1,
+    "trace_id": "93f76c5c-1cae-44e9-a752-c557c7d6a0d6",
+    "input_ref": "2e4de993dba496f5d9d4c197dec4f9a2833f98b83df33995765e3ec5cbe2dc38",
+    "artifacts": [
+      {
+        "artifact_id": "office-47be829ad1fab424ffe1578a6a7cccb5201ea4e89617a507ccd29d525624aa06",
+        "filename": "result.docx",
+        "media_type": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+        "size_bytes": 36824,
+        "sha256": "47be829ad1fab424ffe1578a6a7cccb5201ea4e89617a507ccd29d525624aa06",
+        "verified_content_hash": "a5f445353b8b0194cebe8378432c27e6f51785e500a99ae832779b0cc3c3085d"
+      }
+    ],
+    "workbook_summary": null,
+    "error_code": null,
+    "events": [
+      {
+        "status": "queued",
+        "occurred_at": "2026-10-24T15:31:37.796071Z",
+        "error_code": null
+      },
+      {
+        "status": "running",
+        "occurred_at": "2026-10-24T15:31:37.833811Z",
+        "error_code": null
+      },
+      {
+        "status": "verifying",
+        "occurred_at": "2026-10-24T15:33:31.272371Z",
+        "error_code": null
+      },
+      {
+        "status": "succeeded",
+        "occurred_at": "2026-10-24T15:33:32.504632Z",
+        "error_code": null
+      }
+    ],
+    "revision": 4,
+    "created_at": "2026-10-24T15:31:37.796071Z",
+    "updated_at": "2026-10-24T15:33:32.504632Z"
+  },
+  "history_reopened": true,
+  "outputs": {},
+  "status": "failed",
+  "error_code": "probe_docx_source_text_missing",
+  "error_locations": [
+    {
+      "file": "scripts\\skills_v1_real_agent_probe.py",
+      "line": 1225,
+      "function": "execute"
+    }
+  ],
+  "egress_audits": [
+    {
+      "request_id": "25ba5b35-1751-499d-af3a-01c254862f58",
+      "outcome": "egress_allowed"
+    },
+    {
+      "request_id": "25ba5b35-1751-499d-af3a-01c254862f58",
+      "outcome": "egress_allowed"
+    },
+    {
+      "request_id": "25ba5b35-1751-499d-af3a-01c254862f58",
+      "outcome": "egress_allowed"
+    },
+    {
+      "request_id": "25ba5b35-1751-499d-af3a-01c254862f58",
+      "outcome": "egress_allowed"
+    },
+    {
+      "request_id": "25ba5b35-1751-499d-af3a-01c254862f58",
+      "outcome": "egress_allowed"
+    },
+    {
+      "request_id": "25ba5b35-1751-499d-af3a-01c254862f58",
+      "outcome": "egress_allowed"
+    },
+    {
+      "request_id": "25ba5b35-1751-499d-af3a-01c254862f58",
+      "outcome": "egress_allowed"
+    },
+    {
+      "request_id": "25ba5b35-1751-499d-af3a-01c254862f58",
+      "outcome": "egress_allowed"
+    },
+    {
+      "request_id": "25ba5b35-1751-499d-af3a-01c254862f58",
+      "outcome": "egress_allowed"
+    },
+    {
+      "request_id": "25ba5b35-1751-499d-af3a-01c254862f58",
+      "outcome": "egress_allowed"
+    },
+    {
+      "request_id": "25ba5b35-1751-499d-af3a-01c254862f58",
+      "outcome": "egress_allowed"
+    },
+    {
+      "request_id": "25ba5b35-1751-499d-af3a-01c254862f58",
+      "outcome": "egress_allowed"
+    },
+    {
+      "request_id": "25ba5b35-1751-499d-af3a-01c254862f58",
+      "outcome": "egress_allowed"
+    },
+    {
+      "request_id": "25ba5b35-1751-499d-af3a-01c254862f58",
+      "outcome": "egress_allowed"
+    },
+    {
+      "request_id": "25ba5b35-1751-499d-af3a-01c254862f58",
+      "outcome": "egress_allowed"
+    },
+    {
+      "request_id": "25ba5b35-1751-499d-af3a-01c254862f58",
+      "outcome": "egress_allowed"
+    },
+    {
+      "request_id": "25ba5b35-1751-499d-af3a-01c254862f58",
+      "outcome": "egress_allowed"
+    },
+    {
+      "request_id": "25ba5b35-1751-499d-af3a-01c254862f58",
+      "outcome": "egress_allowed"
+    },
+    {
+      "request_id": "25ba5b35-1751-499d-af3a-01c254862f58",
+      "outcome": "egress_allowed"
+    },
+    {
+      "request_id": "25ba5b35-1751-499d-af3a-01c254862f58",
+      "outcome": "egress_allowed"
+    },
+    {
+      "request_id": "25ba5b35-1751-499d-af3a-01c254862f58",
+      "outcome": "egress_allowed"
+    },
+    {
+      "request_id": "25ba5b35-1751-499d-af3a-01c254862f58",
+      "outcome": "egress_allowed"
+    },
+    {
+      "request_id": "25ba5b35-1751-499d-af3a-01c254862f58",
+      "outcome": "egress_allowed"
+    },
+    {
+      "request_id": "25ba5b35-1751-499d-af3a-01c254862f58",
+      "outcome": "egress_allowed"
+    },
+    {
+      "request_id": "25ba5b35-1751-499d-af3a-01c254862f58",
+      "outcome": "egress_allowed"
+    },
+    {
+      "request_id": "25ba5b35-1751-499d-af3a-01c254862f58",
+      "outcome": "egress_allowed"
+    },
+    {
+      "request_id": "25ba5b35-1751-499d-af3a-01c254862f58",
+      "outcome": "egress_allowed"
+    },
+    {
+      "request_id": "25ba5b35-1751-499d-af3a-01c254862f58",
+      "outcome": "egress_allowed"
+    },
+    {
+      "request_id": "25ba5b35-1751-499d-af3a-01c254862f58",
+      "outcome": "egress_allowed"
+    },
+    {
+      "request_id": "25ba5b35-1751-499d-af3a-01c254862f58",
+      "outcome": "egress_allowed"
+    },
+    {
+      "request_id": "25ba5b35-1751-499d-af3a-01c254862f58",
+      "outcome": "egress_allowed"
+    },
+    {
+      "request_id": "25ba5b35-1751-499d-af3a-01c254862f58",
+      "outcome": "egress_allowed"
+    },
+    {
+      "request_id": "25ba5b35-1751-499d-af3a-01c254862f58",
+      "outcome": "egress_allowed"
+    },
+    {
+      "request_id": "25ba5b35-1751-499d-af3a-01c254862f58",
+      "outcome": "egress_allowed"
+    },
+    {
+      "request_id": "25ba5b35-1751-499d-af3a-01c254862f58",
+      "outcome": "egress_allowed"
+    },
+    {
+      "request_id": "25ba5b35-1751-499d-af3a-01c254862f58",
+      "outcome": "egress_allowed"
+    },
+    {
+      "request_id": "93f76c5c-1cae-44e9-a752-c557c7d6a0d6",
+      "outcome": "egress_allowed"
+    },
+    {
+      "request_id": "93f76c5c-1cae-44e9-a752-c557c7d6a0d6",
+      "outcome": "egress_allowed"
+    },
+    {
+      "request_id": "93f76c5c-1cae-44e9-a752-c557c7d6a0d6",
+      "outcome": "egress_allowed"
+    },
+    {
+      "request_id": "93f76c5c-1cae-44e9-a752-c557c7d6a0d6",
+      "outcome": "egress_allowed"
+    },
+    {
+      "request_id": "93f76c5c-1cae-44e9-a752-c557c7d6a0d6",
+      "outcome": "egress_allowed"
+    },
+    {
+      "request_id": "93f76c5c-1cae-44e9-a752-c557c7d6a0d6",
+      "outcome": "egress_allowed"
+    },
+    {
+      "request_id": "93f76c5c-1cae-44e9-a752-c557c7d6a0d6",
+      "outcome": "egress_allowed"
+    },
+    {
+      "request_id": "93f76c5c-1cae-44e9-a752-c557c7d6a0d6",
+      "outcome": "egress_allowed"
+    },
+    {
+      "request_id": "93f76c5c-1cae-44e9-a752-c557c7d6a0d6",
+      "outcome": "egress_allowed"
+    },
+    {
+      "request_id": "93f76c5c-1cae-44e9-a752-c557c7d6a0d6",
+      "outcome": "egress_allowed"
+    },
+    {
+      "request_id": "93f76c5c-1cae-44e9-a752-c557c7d6a0d6",
+      "outcome": "egress_allowed"
+    },
+    {
+      "request_id": "93f76c5c-1cae-44e9-a752-c557c7d6a0d6",
+      "outcome": "egress_allowed"
+    },
+    {
+      "request_id": "93f76c5c-1cae-44e9-a752-c557c7d6a0d6",
+      "outcome": "egress_allowed"
+    },
+    {
+      "request_id": "93f76c5c-1cae-44e9-a752-c557c7d6a0d6",
+      "outcome": "egress_allowed"
+    },
+    {
+      "request_id": "93f76c5c-1cae-44e9-a752-c557c7d6a0d6",
+      "outcome": "egress_allowed"
+    },
+    {
+      "request_id": "93f76c5c-1cae-44e9-a752-c557c7d6a0d6",
+      "outcome": "egress_allowed"
+    },
+    {
+      "request_id": "93f76c5c-1cae-44e9-a752-c557c7d6a0d6",
+      "outcome": "egress_allowed"
+    },
+    {
+      "request_id": "93f76c5c-1cae-44e9-a752-c557c7d6a0d6",
+      "outcome": "egress_allowed"
+    },
+    {
+      "request_id": "93f76c5c-1cae-44e9-a752-c557c7d6a0d6",
+      "outcome": "egress_allowed"
+    },
+    {
+      "request_id": "93f76c5c-1cae-44e9-a752-c557c7d6a0d6",
+      "outcome": "egress_allowed"
+    },
+    {
+      "request_id": "93f76c5c-1cae-44e9-a752-c557c7d6a0d6",
+      "outcome": "egress_allowed"
+    },
+    {
+      "request_id": "93f76c5c-1cae-44e9-a752-c557c7d6a0d6",
+      "outcome": "egress_allowed"
+    },
+    {
+      "request_id": "93f76c5c-1cae-44e9-a752-c557c7d6a0d6",
+      "outcome": "egress_allowed"
+    },
+    {
+      "request_id": "93f76c5c-1cae-44e9-a752-c557c7d6a0d6",
+      "outcome": "egress_allowed"
+    },
+    {
+      "request_id": "93f76c5c-1cae-44e9-a752-c557c7d6a0d6",
+      "outcome": "egress_allowed"
+    },
+    {
+      "request_id": "93f76c5c-1cae-44e9-a752-c557c7d6a0d6",
+      "outcome": "egress_allowed"
+    },
+    {
+      "request_id": "93f76c5c-1cae-44e9-a752-c557c7d6a0d6",
+      "outcome": "egress_allowed"
+    }
+  ],
+  "model_turn_summary": {
+    "attempted": 21,
+    "succeeded": 21,
+    "elapsed_seconds": 242.047
+  },
+  "finished_at": "2026-10-24T15:33:32.991731+00:00"
+}

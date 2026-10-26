@@ -1,0 +1,69 @@
+{
+  "checked_at": "2026-10-25T11:09:00.763925+00:00",
+  "gate": "post_start_source_drift",
+  "reviewed_source_sha256": "74ddd35e4b605bd94ef763791cfcd91f54b7710bab557356d33940eef914047f",
+  "changes": [
+    {
+      "path": "apps/api/app/application/managed_skill_catalog_service.py",
+      "reviewed_sha256": "97e7f17fe1c874bfeb536c320fe524f832c240b655558c8080022bd0bb78f4d4",
+      "current_sha256": "fb602a753ecd54dc62aee50dd2e020d6331cc8ba4995c37d71098bdb710e7735",
+      "last_write_utc": "2026-10-25T11:08:14.445373+00:00"
+    },
+    {
+      "path": "apps/api/app/application/managed_skill_import.py",
+      "reviewed_sha256": "df580159062383bafd5fa88ff88b1b7b33ffcedfbc5d6dc45b7d7c45b9d435ab",
+      "current_sha256": "bfcdd81dc6a2ce36ca1c38f7841fca56e10a9bf2ce1e5ae88707d10d9bb20222",
+      "last_write_utc": "2026-10-25T11:07:45.900878+00:00"
+    },
+    {
+      "path": "apps/api/app/domain/network_policy/contracts.py",
+      "reviewed_sha256": "5d3166ef3e985af31c60d84d414aaafd8b0b35995cd243eb1c688e76f36cba2e",
+      "current_sha256": "379e3dbf642ee7b2051e32a127dcebe4b0072b5e3999c4ffcb3cd124e0f8d387",
+      "last_write_utc": "2026-10-25T11:08:31.196803+00:00"
+    },
+    {
+      "path": "apps/api/app/domain/skill_runtime/managed.py",
+      "reviewed_sha256": "e747cd16f6e3b38a52b19638d20d959937bf4cc9c7de526da9aa450ae0de8715",
+      "current_sha256": "97716170fb154506af591a6bbfe7a3a6acada68b9f4244c183af1452c61fca89",
+      "last_write_utc": "2026-10-25T11:07:11.779372+00:00"
+    },
+    {
+      "path": "apps/api/app/schemas/managed_skills.py",
+      "reviewed_sha256": "367c955cb80eefef5113927c47759d0f62ea1400aa413a079f032dbb7cc33170",
+      "current_sha256": "9425eba1f0a704cc00eeca505e63ed8c5f7e36b7546b0b5a45e4e46a3be0e7af",
+      "last_write_utc": "2026-10-25T11:07:11.779874+00:00"
+    },
+    {
+      "path": "apps/web/src/api/managedSkills.ts",
+      "reviewed_sha256": "dbaa6ca5f5d0f5f81de8fb02f34c316fcc2b87209e8e8f67c065e6529e1bdbe0",
+      "current_sha256": "c1f79fc63661e6f60818d6db65a44ef0b1a1e25c7f1aa526ff1ebe24586dfb59",
+      "last_write_utc": "2026-10-25T11:06:47.064939+00:00"
+    },
+    {
+      "path": "apps/web/src/components/dialogue/DialogueComposer.vue",
+      "reviewed_sha256": "dba4e1e2096476277036b10d30c98a18b0b0dfd03451d20d911a43e495bd5c90",
+      "current_sha256": "660ba5e70dde47274a923ac407ed5da483e2094bb964f89278406cf05aafd29b",
+      "last_write_utc": "2026-10-25T11:08:37.965345+00:00"
+    },
+    {
+      "path": "apps/web/src/types/managedSkills.ts",
+      "reviewed_sha256": "f326862f935db8a3fb198b4004ba041797807119a3c6a67568dc1ef58a2f4def",
+      "current_sha256": "d1952664a1c3c900807df8f0e6b1d882709ec64053a212b5d4896f6163804d4d",
+      "last_write_utc": "2026-10-25T11:06:47.063530+00:00"
+    },
+    {
+      "path": "apps/web/src/views/DialogueView.vue",
+      "reviewed_sha256": "a3e2c9482d5bb59a6382fa741ad3867c7c7923faa1e7101f6c4e46e5421a7666",
+      "current_sha256": "8c60a5c4bd2b9067046a7cf869803014eb9aff8c71859071eb36f3f782f1ac36",
+      "last_write_utc": "2026-10-25T11:08:37.966348+00:00"
+    },
+    {
+      "path": "apps/web/src/views/ManagedSkillsPage.vue",
+      "reviewed_sha256": "db542356feb292b668408770866081dcef9f3cbd81c119e488b98885639db62c",
+      "current_sha256": "6159971e5974ad5beeafd7a9b43f36749f5cc8b0ea35c61cf7263077d655e998",
+      "last_write_utc": "2026-10-25T11:07:53.972618+00:00"
+    }
+  ],
+  "source_overwritten": false,
+  "further_reload_attempted": false
+}

@@ -1,0 +1,61 @@
+--- a/apps/api/app/infrastructure/llm/generator.py
++++ b/apps/api/app/infrastructure/llm/generator.py
+@@ -536,6 +536,10 @@
+     tokens don't silently consume max_tokens and truncate the visible answer."""
+ 
+     normalized = (thinking_type or "").strip().lower()
++    # GLM-5.3 no longer accepts disabled; keep the requested output budget intact.
++    if normalized == "disabled" and body.get("model") == "glm-5.3":
++        normalized = "enabled"
++        body["reasoning_effort"] = "low"
+     if normalized in {"disabled", "enabled"}:
+         body["thinking"] = {"type": normalized}
+ 
+--- a/apps/api/app/infrastructure/llm/model_access_generator.py
++++ b/apps/api/app/infrastructure/llm/model_access_generator.py
+@@ -2,7 +2,7 @@
+ 
+ Protocols: https://docs.ollama.com/api/chat and
+ https://developers.openai.com/api/reference/resources/chat ; GLM retains its
+-documented chat/completions protocol and explicit thinking disable.
++documented chat/completions protocol and model-compatible thinking parameters.
+ """
+ 
+ from __future__ import annotations
+@@ -29,7 +29,7 @@
+ from app.domain.tokens.estimator import estimate_messages_tokens, estimate_tokens
+ from app.infrastructure.governed_http import GovernedHttpClient, ProviderRequestFailed
+ from app.infrastructure.llm.attachment_semantic_completion import BoundedAnalysisCompletionRequest
+-from app.infrastructure.llm.generator import LLMGenerationError
++from app.infrastructure.llm.generator import LLMGenerationError, _apply_thinking
+ 
+ 
+ class PublishedModelGenerator:
+@@ -139,7 +139,7 @@
+             path = "/chat/completions"
+             payload["max_tokens"] = output
+             if self.provider_id == "glm":
+-                payload["thinking"] = {"type": "disabled"}
++                _apply_thinking(payload, "disabled")
+             elif stream and self._connection.provider_key == "openai":
+                 payload["stream_options"] = {"include_usage": True}
+             if structured:
+--- a/apps/api/app/infrastructure/llm/model_access_probe.py
++++ b/apps/api/app/infrastructure/llm/model_access_probe.py
+@@ -15,6 +15,7 @@
+ from app.domain.model_access.contracts import CatalogEntryV1, ModelCapabilitiesV1
+ from app.domain.network_policy.targets import DestinationPolicy
+ from app.infrastructure.governed_http import GovernedHttpClient, ProviderRequestFailed
++from app.infrastructure.llm.generator import _apply_thinking
+ 
+ 
+ class ModelAccessProbe:
+@@ -198,7 +199,7 @@
+         else:
+             payload["max_tokens"] = 64
+             if adapter == "glm":
+-                payload["thinking"] = {"type": "disabled"}
++                _apply_thinking(payload, "disabled")
+             if structured:
+                 payload["response_format"] = {"type": "json_object"}
+             path = "/chat/completions"

@@ -519,6 +519,21 @@ def _project_sections(
                 visibility="details",
             )
         )
+    if compose_chat:
+        pairs = list(zip(sections, blocks, strict=True))
+        for label, anchor_kind, anchor_label in (
+            ("补充指标说明", "metric_grid", "delivery.metrics.supplementary"),
+            ("季度对照说明", "metric_grid", "delivery.metrics.quarters"),
+            ("月度走势说明", "chart" if any(block.kind == "chart" for block in blocks) else "data_table", None),
+        ):
+            explanation = next((pair for pair in pairs if pair[1].kind == "summary" and pair[1].label == label), None)
+            anchor = next((pair for pair in pairs if pair[1].kind == anchor_kind
+                           and (anchor_label is None or pair[1].label == anchor_label)), None)
+            if explanation is not None and anchor is not None:
+                pairs.remove(explanation)
+                pairs.insert(pairs.index(anchor) + 1, explanation)
+        sections = [section.model_copy(update={"order": order}) for order, (section, _) in enumerate(pairs)]
+        blocks = [block.model_copy(update={"order": order}) for order, (_, block) in enumerate(pairs)]
     return tuple(sections), tuple(blocks), tuple(dict.fromkeys(degraded))
 
 

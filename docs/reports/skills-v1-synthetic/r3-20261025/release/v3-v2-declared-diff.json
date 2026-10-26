@@ -1,0 +1,12 @@
+[
+  {
+    "name": "apps/web/src/components/dialogue/DialogueComposer.vue",
+    "v2": "c354b3ba8b8c5e12edc809a25c489993215c8666fabeecd09f82cb9ed9136dd9",
+    "v3": "dba4e1e2096476277036b10d30c98a18b0b0dfd03451d20d911a43e495bd5c90"
+  },
+  {
+    "name": "scripts/verify_skill_menu_ui.mjs",
+    "v2": null,
+    "v3": "4eff3267c7e987bc73e60b465503f80c7c744a824908169b81981f7bbcbf8ce8"
+  }
+]

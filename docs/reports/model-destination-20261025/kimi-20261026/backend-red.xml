@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?><testsuites name="pytest tests"><testsuite name="pytest" errors="0" failures="1" skipped="0" tests="1" time="6.285" timestamp="2026-10-26T15:59:39.699745+08:00" hostname="Shuker"><testcase classname="app.tests.test_model_access_api" name="test_kimi_account_catalog_uses_approved_v1_endpoint_without_saving_or_publishing" time="2.651"><failure message="AssertionError: assert 'unsupported' == 'fresh'&#10;  &#10;  - fresh&#10;  + unsupported">harness = namespace(actor=AuthorizationContext(actor_id='test-admin', actor_username='test-admin', user_status=&lt;UserStatus.ACTIV...odelAccessService object at 0x000001EB1E976780&gt;, client=&lt;starlette.testclient.TestClient object at 0x000001EB1ED8D070&gt;)
+
+    def test_kimi_account_catalog_uses_approved_v1_endpoint_without_saving_or_publishing(harness):
+        from app.infrastructure.llm.model_access_probe import ModelAccessProbe
+    
+        h = harness
+        h.service.destinations["moonshot-cn-official"] = DestinationPolicy(
+            destination_id="moonshot-cn-official", destination_revision=1,
+            display_name="Kimi 中国站官方 API", network_mode="connected",
+            base_url="https://api.moonshot.cn/v1",
+        )
+        calls = []
+    
+        class Transport:
+            def request_json(self, policy, url, *, authorize, method, headers):
+                authorize()
+                policy.check_url(url)
+                assert url == "https://api.moonshot.cn/v1/models" and method == "GET"
+                assert headers == {"Authorization": f"Bearer {SECRET}"}
+                calls.append(url)
+                return {"data": [{"id": "synthetic-kimi", "object": "model", "owned_by": "moonshot"}]}
+    
+        h.service.probe = ModelAccessProbe(Transport())
+        request = {
+            **SCHEMA,
+            "connection_input": {**_input(), "provider_key": "moonshot", "destination_id": "moonshot-cn-official", "base_url": "https://api.moonshot.cn/v1"},
+            "credential": {"action": "replace", "value": SECRET},
+        }
+        denied = deepcopy(request)
+        denied["connection_input"]["base_url"] = "https://api.moonshot.cn.example.test/v1"
+        assert h.client.post(PREFIX + "/catalog/refresh", json=denied).status_code == 403
+        denied = deepcopy(request)
+        denied["connection_input"]["destination_revision"] = 2
+        assert h.client.post(PREFIX + "/catalog/refresh", json=denied).status_code == 403
+        assert calls == []
+        result = _ok(h.client.post(PREFIX + "/catalog/refresh", json=request))
+&gt;       assert result["refresh_state"] == "fresh"
+E       AssertionError: assert 'unsupported' == 'fresh'
+E         
+E         - fresh
+E         + unsupported
+
+app\tests\test_model_access_api.py:595: AssertionError</failure></testcase></testsuite></testsuites>

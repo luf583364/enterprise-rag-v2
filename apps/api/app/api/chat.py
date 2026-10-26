@@ -147,6 +147,12 @@ async def chat(
             raise HTTPException(status_code=503, detail={"code": "network_modes_unavailable"})
     query_envelope_enabled = _query_envelope_enabled(settings)
     office_requested = request.skill_selection is not None
+    instruction_requested = request.instruction_skill_selection is not None
+    if instruction_requested and not (
+        settings.flags.managed_skills_v1 and settings.flags.managed_instruction_skills_v1
+        and query_envelope_enabled and settings.flags.network_modes_v1
+    ):
+        raise HTTPException(503, detail={"code": "skill_instruction_disabled"})
     if office_requested and not (settings.flags.managed_skills_v1
                                 and settings.flags.office_skill_execution_v1
                                 and query_envelope_enabled):
@@ -185,7 +191,8 @@ async def chat(
     web_search_primary = None
     authorize_legacy = None
     attachment_context = ""
-    request_id_override = None
+    recording_required = settings.flags.operation_recording_required_v1
+    request_id_override = str(uuid.uuid4()) if recording_required else None
     root_span_id = None
     if query_envelope_enabled:
         request_id_override = str(uuid.uuid4())
@@ -416,6 +423,13 @@ async def chat(
                     ),
                     request_id=request_id_override,
                 )
+                if recording_required:
+                    replay_log = QueryLogStream(
+                        container.observability_sink, request=request, principal=principal,
+                        release_id=container.release_id, request_id=request_id_override,
+                        required=True, reused_request_id=cached.request_id,
+                    )
+                    replay_events = replay_log.wrap_stream(replay_events, progress_text="")
                 if _should_stream_response(request.stream, settings):
                     return chat_event_stream(replay_events)
                 return await _buffer_chat_response(replay_events)
@@ -455,7 +469,7 @@ async def chat(
         ) from exc
 
     effective_request = prepared.request if prepared is not None else request
-    if office_requested and not isinstance(query_envelope, QueryEnvelopeV3):
+    if (office_requested or instruction_requested) and not isinstance(query_envelope, QueryEnvelopeV3):
         if memory is not None and prepared is not None:
             memory._fail(prepared, error_code="network_context_required")
         raise HTTPException(409, detail={"code": "network_context_required"})
@@ -540,6 +554,7 @@ async def chat(
         principal=principal,
         release_id=container.release_id,
         request_id=request_id_override,
+        required=recording_required,
     )
 
     def consume_delivery_view(view_model):
@@ -558,8 +573,20 @@ async def chat(
             query_log.accept_view(delivered_view)
         return delivered_view
 
+    instruction_runtime = None
+    if (settings.flags.managed_instruction_skills_v1 and settings.flags.managed_skills_v1
+        and model_sources is not None and principal is not None
+        and getattr(container, "managed_skill_catalog_service", None) is not None):
+        from app.application.instruction_skill_chat import InstructionSkillChat
+        instruction_runtime = InstructionSkillChat(
+            container.managed_skill_catalog_service, authorization_context, model_sources,
+            enabled=lambda: get_settings().flags.managed_instruction_skills_v1
+                            and get_settings().flags.managed_skills_v1,
+        )
+
     create_events = partial(
         run_chat_stream,
+        instruction_skill_runtime=instruction_runtime,
         office_skill_chat=getattr(container, "office_skill_chat", None),
         office_model_runtime=model_runtime,
         office_model_sources=model_sources,

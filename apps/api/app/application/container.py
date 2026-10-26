@@ -695,7 +695,8 @@ class Container:
             )
             self.chat_attachment_service = ChatAttachmentService(
                 store=self.chat_attachment_store,
-                parser_router=self.parser_router,
+                parser_router=build_parser_router(settings, allow_csv=settings.flags.office_table_processing_v1),
+                allow_csv=settings.flags.office_table_processing_v1,
             )
             if settings.flags.chat_attachment_full_text_analysis_v1:
                 from app.application.temporary_attachment_scope_resolver import (

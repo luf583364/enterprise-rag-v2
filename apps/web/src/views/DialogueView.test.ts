@@ -89,7 +89,9 @@ describe("Unified dialogue entry boundaries", () => {
     );
 
     expect(railSource).toContain('<slot name="actions" />');
-    expect(source).toContain("<template #actions>");
+    expect(source).not.toContain("<template #actions>");
+    expect(source).toContain("<template #toolbar>");
+    expect(source).toContain('aria-label="查看本会话附件"');
     expect(source).toContain("SessionAttachmentDrawer");
     expect(source).toContain("listChatAttachments(sessionId");
     expect(source).toContain("sessions.isPersistedSession(sessionId)");

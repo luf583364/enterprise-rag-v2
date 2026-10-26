@@ -1,0 +1,17 @@
+{
+  "at": "2026-10-26T09:57:39.466290+00:00",
+  "scope": "Kimi K2.6 protocol and documented candidate defaults",
+  "source_files": {
+    "apps/api/app/domain/model_access/catalog.py": "bf24df63e6bc9bc994cee026e765bf5f4f249ff81a9b512407eddfd9615de8d4",
+    "apps/api/app/infrastructure/llm/generator.py": "6acaf93f961fa57aaf93e8bc618033504405b615befabfc37ece443e4f378293",
+    "apps/api/app/infrastructure/llm/model_access_probe.py": "549275363f93f1bda48967fd3d25b0d43557150f45f6b9048a79f31e85c96260",
+    "apps/api/app/infrastructure/llm/model_access_generator.py": "c5cf82fc2367c96b4aaa1afd7703d724bf8d122fe97fde1bdf8b826740e2cf53"
+  },
+  "shared_reload_performed": false,
+  "real_probe_request_id": "cc041b37356d40bb865ff241815ee673",
+  "real_probe_calls": 1,
+  "business_files_sent": 0,
+  "raw_model_diagnostics_saved": false,
+  "draft_and_publication_unchanged": true,
+  "new_flags": []
+}

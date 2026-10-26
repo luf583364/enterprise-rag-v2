@@ -53,7 +53,7 @@ harness = shared_harness
 
 
 @pytest.fixture
-def chat(sources, monkeypatch):
+def chat(sources, monkeypatch, request):
     h = sources
     h.messages = SessionMessageService(
         SqliteSessionMessageStore(h.sessions), owned_mode=True, actor_id=h.actor.actor_id
@@ -88,7 +88,7 @@ def chat(sources, monkeypatch):
         return request, plan, grant, runtime
 
     monkeypatch.setattr(ingress, "refs", refs)
-    h.prepared = prepare(h, "Initial question", "correlation-1")
+    h.prepared = prepare(h, getattr(request, "param", "Initial question"), "correlation-1")
     return h
 
 
@@ -226,8 +226,7 @@ def test_explicit_attachment_request_isolates_attachment_derived_history(chat):
     assert selected.input_sources == (model_sources.user_source,)
 
 
-def test_attachment_evidence_resolves_exact_manifest_and_never_uses_chunk_hash(chat):
-    h = chat
+def attachment_evidence(h, count=1, *, changed_last_manifest=False):
     resolved = h.attachments.resolve(
         actor_id=h.actor.actor_id,
         session_id=h.context.conversation_session_id,
@@ -235,16 +234,20 @@ def test_attachment_evidence_resolves_exact_manifest_and_never_uses_chunk_hash(c
     )
     binding = resolved.manifest_bindings[0]
     payload = AttachmentChunkFactsPayloadV1(
-        excerpts=(
+        excerpts=tuple(
             AttachmentChunkFactV1(
-                chunk_id="chunk-attachment",
-                segment_id="segment-1",
+                chunk_id=f"chunk-attachment-{index}",
+                segment_id=f"segment-{index}",
                 attachment_ref="att-1",
                 file_name="att-1.txt",
-                text="Synthetic attachment paragraph",
+                text=f"Synthetic attachment paragraph {index}",
                 content_hash="f" * 64,
                 source_content_hash=binding.content_hash,
-                manifest_hash=binding.manifest_hash,
+                manifest_hash=(
+                    "e" * 64
+                    if changed_last_manifest and index == count - 1
+                    else binding.manifest_hash
+                ),
                 manifest_schema_version="attachment-analysis-manifest.v1",
                 chunk_manifest_hash="d" * 64,
                 parser_name="synthetic",
@@ -252,12 +255,13 @@ def test_attachment_evidence_resolves_exact_manifest_and_never_uses_chunk_hash(c
                 chunker_version="attachment-structural-chunker.v1",
                 chunk_target_tokens=2000,
                 token_estimate=12,
-            ),
+            )
+            for index in range(count)
         ),
         manifest_set_hash=resolved.manifest_set_hash,
         chunk_manifest_hashes=("d" * 64,),
-        total_chunks=1,
-        processed_chunks=1,
+        total_chunks=count,
+        processed_chunks=count,
     )
     envelope = ingress.result(
         payload=payload,
@@ -293,14 +297,48 @@ def test_attachment_evidence_resolves_exact_manifest_and_never_uses_chunk_hash(c
         ),
         built_at=ingress.NOW,
     )
-    assert len(bundle.items) == 1
+    assert len(bundle.items) == count
+    return binding, bundle
+
+
+@pytest.mark.parametrize("count", [1, 32, 33, 61])
+def test_attachment_evidence_resolves_exact_manifest_and_never_uses_chunk_hash(chat, count):
+    h = chat
+    binding, bundle = attachment_evidence(h, count)
+    model_sources = collector(h, attachments=(binding,))
+    with model_evidence_observer(model_sources.observe_bundle), model_evidence_scope(bundle):
+        selected = model_sources.for_model("attachment_analysis", None)
+    assert selected.attachment_bindings == (binding,)
+    assert len(selected.input_sources) == 2  # Current question and one attachment, not its chunks.
+    assert len(bundle.items) == count  # Deduplicating source identity never removes evidence.
+    saved = StoredModelSourcesV1.model_validate(model_sources.completed_sources("Synthetic result"))
+    assert saved.sources.attachment_bindings == (binding,)
     with model_evidence_scope(bundle):
-        selected = collector(h, attachments=(binding,)).for_model("attachment_analysis", None)
         with pytest.raises(NetworkPolicyError, match="source_lineage_unresolved"):
             collector(h).for_model("attachment_analysis", None)
     source = next(item for item in selected.input_sources if item.kind == "attachment")
     assert source.content_hash == binding.content_hash and source.content_hash != "f" * 64
     assert source.version == binding.manifest_hash
+
+
+def test_repeated_attachment_evidence_still_checks_the_last_chunk_manifest(chat):
+    binding, bundle = attachment_evidence(chat, 61, changed_last_manifest=True)
+    selected = collector(chat, attachments=(binding,))
+    with pytest.raises(NetworkPolicyError, match="source_lineage_unresolved"):
+        with model_evidence_observer(selected.observe_bundle), model_evidence_scope(bundle):
+            selected.for_model("attachment_analysis", None)
+
+
+def test_distinct_attachment_binding_limit_is_not_relaxed(chat):
+    from pydantic import ValidationError
+    from app.application.model_request_runtime import ModelCallSources
+
+    binding, _ = attachment_evidence(chat)
+    bindings = tuple(
+        binding.model_copy(update={"attachment_ref": f"att-{index}"}) for index in range(33)
+    )
+    with pytest.raises(ValidationError, match="at most 32"):
+        ModelCallSources(input_sources=(collector(chat).user_source,), attachment_bindings=bindings)
 
 
 def test_stored_assistant_keeps_document_parents_in_the_next_owned_turn(chat):
@@ -367,11 +405,12 @@ def test_independent_input_excludes_old_text_and_revoked_sources_together(chat, 
     assert saved.sources.document_lineages == ()
 
 
-def test_dependent_input_keeps_revoked_history_denied(chat):
+@pytest.mark.parametrize("query", ["Follow up", "把刚才的结果解释一下", "刚才的数字正确吗？"])
+def test_dependent_input_keeps_revoked_history_denied(chat, query):
     h = chat
     first = collector(h)
     first.for_model("answer", document_pack(h))
-    second = collector(h, complete(h, first))
+    second = collector(h, complete(h, first, text=query))
     original = second.base
     h.readable = False
     raw = '{"needs_history":true,"confidence":0.99}'
@@ -384,6 +423,25 @@ def test_dependent_input_keeps_revoked_history_denied(chat):
             document_lineages=selected.document_lineages,
             conversation_sources=selected.conversation_sources,
         )
+
+
+@pytest.mark.parametrize("chat", ["看看2025年7月销售额"], indirect=True)
+@pytest.mark.parametrize("query", ["改成2024年，月份不变", "不要查询，只告诉我你理解的需求"])
+def test_user_condition_edits_exclude_answer_text_and_provenance_together(chat, query):
+    h = chat
+    first = collector(h)
+    first.for_model("answer", document_pack(h))
+    prepared = complete(h, first, text=query)
+    second = collector(h, prepared)
+    h.readable = False
+    history = second.select_history(SimpleNamespace(requires_history=lambda _: True))
+    assert [(turn.role, turn.content) for turn in history] == [("user", "看看2025年7月销售额")]
+    selected = second.for_model("query_rewrite", None)
+    assert selected.input_sources == (message_source(h.prepared.user_message), second.user_source)
+    assert not selected.document_lineages and h.document_source not in selected.input_sources
+    assert all(not fact.parents for fact in selected.conversation_sources)
+    saved = StoredModelSourcesV1.model_validate(second.completed_sources("需求解释"))
+    assert not saved.sources.document_lineages
 
 
 @pytest.mark.parametrize("pending", [True, False])
@@ -590,6 +648,8 @@ def test_valid_slot_continuation_precedes_a_failing_history_classifier(
     [
         "not json",
         '{"needs_history":false,"confidence":0.7}',
+        # Raw synthetic audit response 09948e39-6daf-4402-84a7-9e93a4225a66; keep the 0.9 gate.
+        '```json\n{"needs_history": true, "confidence": 0.8}\n```',
         '{"needs_history":"false","confidence":0.99}',
         '{"needs_history":false,"confidence":true}',
         '{"needs_history":false,"confidence":NaN}',

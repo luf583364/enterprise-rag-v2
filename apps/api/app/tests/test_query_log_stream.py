@@ -277,7 +277,8 @@ def test_historical_unknown_latency_is_excluded_from_runtime_metrics():
 
 
 @pytest.mark.parametrize("stream", [False, True])
-def test_chat_api_wires_primary_log_for_both_transports(tmp_path, monkeypatch, stream):
+@pytest.mark.parametrize("required,broken", [(False, False), (True, False), (True, True)])
+def test_chat_api_wires_primary_log_for_both_transports(tmp_path, monkeypatch, stream, required, broken):
     import importlib
     from fastapi import FastAPI
     from fastapi.testclient import TestClient
@@ -287,7 +288,19 @@ def test_chat_api_wires_primary_log_for_both_transports(tmp_path, monkeypatch, s
     from app.core.flags import require_flag
 
     chat_api = importlib.import_module("app.api.chat")
-    sink = JsonlSink(tmp_path)
+    sink = JsonlSink(tmp_path, durable=required)
+    monkeypatch.setenv("FF_V2_OPERATION_RECORDING_REQUIRED_V1", str(required).lower())
+    called = []
+    async def primary(*args, **kwargs):
+        called.append(True)
+        async for event in _primary():
+            if isinstance(event, (StartEvent, DoneEvent)):
+                event = event.model_copy(update={"request_id": kwargs.get("request_id_override") or event.request_id})
+            yield event
+    if broken:
+        def fail(record):
+            raise OSError("full")
+        monkeypatch.setattr(sink, "record_query", fail)
     container = SimpleNamespace(
         observability_sink=sink,
         release_id="release-test",
@@ -295,7 +308,7 @@ def test_chat_api_wires_primary_log_for_both_transports(tmp_path, monkeypatch, s
         db_service=None,
         generator=None,
     )
-    monkeypatch.setattr(chat_api, "run_chat_stream", lambda *args, **kwargs: _primary())
+    monkeypatch.setattr(chat_api, "run_chat_stream", primary)
     monkeypatch.setattr(chat_api, "_query_envelope_enabled", lambda settings: False)
     monkeypatch.setattr(chat_api, "_server_memory_service", lambda *args, **kwargs: None)
     monkeypatch.setattr(chat_api, "effective_server_memory_mode", lambda settings: "disabled")
@@ -311,7 +324,13 @@ def test_chat_api_wires_primary_log_for_both_transports(tmp_path, monkeypatch, s
         _env_file=None, chat_response_mode="request"
     )
     with TestClient(app) as client:
-        response = client.post("/api/chat", json={"message": "question", "stream": stream})
+        response = client.post("/api/chat", json={"message": "question", "stream": stream, "session_id": "conversation"})
+    if broken:
+        assert response.status_code == (200 if stream else 503)
+        assert "diagnostic_persistence_unavailable" in response.text
+        assert not called
+        assert "event: done" not in response.text
+        return
     assert response.status_code == 200
     (record,) = sink.read_queries()
     assert record.actor_id == "employee"

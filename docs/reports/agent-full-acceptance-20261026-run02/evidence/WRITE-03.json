@@ -1,0 +1,139 @@
+{
+  "case_id": "WRITE-03",
+  "layer": "real_employee_http",
+  "question": "把验收计划中的待办原文整理成Word，缺少的日期明确标记未提供。",
+  "events": [
+    {
+      "type": "start",
+      "request_id": "fdd2407d-89d6-4729-871a-2b39d16ad6de",
+      "session_id": "ad567b9300ae4020b8d10401437ea107",
+      "timestamp": "2026-10-26T15:04:19.187078+00:00"
+    },
+    {
+      "type": "office_skill_run",
+      "contract_version": "office-skill-run.v1",
+      "request_id": "fdd2407d-89d6-4729-871a-2b39d16ad6de",
+      "run_id": "c938a989-c1d3-45e0-b6eb-608c7c7ab59e",
+      "session_id": "ad567b9300ae4020b8d10401437ea107",
+      "status": "queued",
+      "skill_pin": {
+        "skill_id": "office.source-report",
+        "revision": 1,
+        "skill_version": "1.0.0",
+        "content_hash": "085c342cc37eda13bbddad110754489c5468def85224d2aff0036eaeec21640f"
+      },
+      "artifacts": [],
+      "workbook_summary": null,
+      "error_code": null
+    },
+    {
+      "type": "answer_delta",
+      "content": "已创建办公任务，可在任务卡查看进度和验证后的文件。"
+    },
+    {
+      "type": "done",
+      "request_id": "fdd2407d-89d6-4729-871a-2b39d16ad6de",
+      "latency_ms": 1625
+    }
+  ],
+  "session": {
+    "session_id": "ad567b9300ae4020b8d10401437ea107",
+    "session_type": "dialogue",
+    "title": "验收 WRITE-03",
+    "message_revision": 0,
+    "created_at": "2026-10-26T15:04:15.024724+00:00",
+    "updated_at": "2026-10-26T15:04:15.024724+00:00",
+    "network_binding": {
+      "session_id": "ad567b9300ae4020b8d10401437ea107",
+      "actor_id": "a73ab999-4702-4b82-898e-18afae460a65",
+      "workspace_id": "organization-default",
+      "data_profile_version": "data-profile.sha256:3bad2e745340d7f6abb6829abfab17e2cd1b0263ccda901f9afbab6a3de6bebc",
+      "answer_method": "cloud",
+      "answer_model_entry_id": "9a4d2ddaab834be9843d6d4f0d95a5a8",
+      "recipient_set_hash": "17b2d5a99cb70d20f058f9e70f11fd03a430bf900b40a7e77962aac7f472d50d",
+      "revision": 1,
+      "created_at": "2026-10-26T15:04:15.024724Z"
+    }
+  },
+  "uploads": [
+    {
+      "status": 201,
+      "body": {
+        "attachment_ref": "att_ab7cbd67b78d42e68ffdfdf12833d9bf",
+        "file_name": "验收工作计划.docx",
+        "content_type": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+        "size_bytes": 36846,
+        "source_type": "document",
+        "status": "ready",
+        "content_truncated": false
+      }
+    }
+  ],
+  "request": {
+    "message": "把验收计划中的待办原文整理成Word，缺少的日期明确标记未提供。",
+    "session_id": "ad567b9300ae4020b8d10401437ea107",
+    "history": [],
+    "stream": true,
+    "workspace_mode": "auto",
+    "client_correlation_id": "a26-f76049e8da454ca0b78198445ac4ec9e",
+    "expected_session_revision": 0,
+    "attachment_refs": [
+      "att_ab7cbd67b78d42e68ffdfdf12833d9bf"
+    ],
+    "delivery_preference": "answer",
+    "network_contract_version": "network-policy.v1",
+    "answer_method": "cloud",
+    "expected_network_binding_revision": 1,
+    "skill_selection": {
+      "pin": {
+        "skill_id": "office.source-report",
+        "revision": 1,
+        "skill_version": "1.0.0",
+        "content_hash": "085c342cc37eda13bbddad110754489c5468def85224d2aff0036eaeec21640f"
+      },
+      "output_format": "docx",
+      "title": "验收 WRITE-03"
+    }
+  },
+  "chat_status": 200,
+  "sse": "event: start\ndata: {\"type\": \"start\", \"request_id\": \"fdd2407d-89d6-4729-871a-2b39d16ad6de\", \"session_id\": \"ad567b9300ae4020b8d10401437ea107\", \"timestamp\": \"2026-10-26T15:04:19.187078+00:00\"}\n\nevent: office_skill_run\ndata: {\"type\": \"office_skill_run\", \"contract_version\": \"office-skill-run.v1\", \"request_id\": \"fdd2407d-89d6-4729-871a-2b39d16ad6de\", \"run_id\": \"c938a989-c1d3-45e0-b6eb-608c7c7ab59e\", \"session_id\": \"ad567b9300ae4020b8d10401437ea107\", \"status\": \"queued\", \"skill_pin\": {\"skill_id\": \"office.source-report\", \"revision\": 1, \"skill_version\": \"1.0.0\", \"content_hash\": \"085c342cc37eda13bbddad110754489c5468def85224d2aff0036eaeec21640f\"}, \"artifacts\": [], \"workbook_summary\": null, \"error_code\": null}\n\nevent: answer_delta\ndata: {\"type\": \"answer_delta\", \"content\": \"已创建办公任务，可在任务卡查看进度和验证后的文件。\"}\n\nevent: done\ndata: {\"type\": \"done\", \"request_id\": \"fdd2407d-89d6-4729-871a-2b39d16ad6de\", \"latency_ms\": 1625}\n\n",
+  "run_status": 200,
+  "run": {
+    "schema_version": "managed-skill-run.v1",
+    "run_id": "c938a989-c1d3-45e0-b6eb-608c7c7ab59e",
+    "actor_id": "a73ab999-4702-4b82-898e-18afae460a65",
+    "workspace_id": "organization-default",
+    "session_id": "ad567b9300ae4020b8d10401437ea107",
+    "skill_pin": {
+      "skill_id": "office.source-report",
+      "revision": 1,
+      "skill_version": "1.0.0",
+      "content_hash": "085c342cc37eda13bbddad110754489c5468def85224d2aff0036eaeec21640f"
+    },
+    "idempotency_key": "a26-f76049e8da454ca0b78198445ac4ec9e",
+    "payload_hash": "751f832c9b2b271bd81e57f47028ee2f8cff68ed8cb46e2ba225a256de95651b",
+    "mode": "employee",
+    "status": "running",
+    "attempt": 1,
+    "trace_id": "fdd2407d-89d6-4729-871a-2b39d16ad6de",
+    "input_ref": "9930564679e15c8856d8e27aa7bf522cbf39fafc6115bc89215fde254804e6b8",
+    "artifacts": [],
+    "workbook_summary": null,
+    "error_code": null,
+    "events": [
+      {
+        "status": "queued",
+        "occurred_at": "2026-10-26T15:04:20.655549Z",
+        "error_code": null
+      },
+      {
+        "status": "running",
+        "occurred_at": "2026-10-26T15:04:20.676266Z",
+        "error_code": null
+      }
+    ],
+    "revision": 2,
+    "created_at": "2026-10-26T15:04:20.655549Z",
+    "updated_at": "2026-10-26T15:04:20.676266Z"
+  }
+}

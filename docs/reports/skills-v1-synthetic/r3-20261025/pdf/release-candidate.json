@@ -1,0 +1,335 @@
+{
+  "schema": "isolated-office-pdf-candidate-review.v1",
+  "environment": "isolated_synthetic_only",
+  "version": {
+    "schema_version": "managed-skill-version.v1",
+    "skill_pin": {
+      "skill_id": "office.table-processing",
+      "revision": 2,
+      "skill_version": "1.0.1",
+      "content_hash": "4ecaa7216a28c9e8e7f3e518aa96707298108b675c3751c4f26a9588e41b6e70"
+    },
+    "display_name": "处理表格",
+    "description": "按明确选区和字段映射合并台账、补列或对账，保留冲突与来源。",
+    "adapter_kind": "table_processing",
+    "origin": "dsh_official",
+    "inspection": {
+      "schema_version": "enterprise-skill-package-inspection.v1",
+      "package_ref": {
+        "schema_version": "versioned-artifact-ref.v1",
+        "artifact_id": "skill-package:table-processing",
+        "artifact_schema_version": "enterprise-skill-package.v1",
+        "revision": 1,
+        "artifact_hash": "9173814abb99d07794e7a9703a8cb258119565d0a8d3224457f85dae125cb1de"
+      },
+      "source_repository": null,
+      "source_commit": null,
+      "name": "table-processing",
+      "description": "按明确选区和字段映射合并台账、补列或对账，保留冲突与来源。",
+      "license": null,
+      "compatibility": null,
+      "metadata": {},
+      "files": [
+        {
+          "path": "SKILL.md",
+          "size": 284,
+          "sha256": "45f1b7bb2ed4ab32236c04503591e0c95aafca2440226166bab4b70160d86697"
+        },
+        {
+          "path": "references/dsh/office-docx/SKILL.md",
+          "size": 3725,
+          "sha256": "5c18a4368834b83494e45eef813143de6d723a2f348b54b013e4779ee3832b24"
+        },
+        {
+          "path": "references/dsh/office-export-pdf/SKILL.md",
+          "size": 1761,
+          "sha256": "f474f6e2daa61875f4a1e346a83bf566e934ef9469de7b04ca2d137b66630723"
+        },
+        {
+          "path": "references/dsh/office-pptx/SKILL.md",
+          "size": 4415,
+          "sha256": "3d2f09443f4ac82b4989ff100fc095c7b3e518dbb606df1c260ea1175eca056f"
+        },
+        {
+          "path": "references/dsh/office-recalculate/SKILL.md",
+          "size": 1723,
+          "sha256": "acc3729600af3660348944f0145f36359d60dabd349660947d6740d73feaceaf"
+        },
+        {
+          "path": "references/dsh/office-render/SKILL.md",
+          "size": 4841,
+          "sha256": "7ad77f63958bc5e69b1d5b2ebd2dac36eeaa4737563f72c7a941c2e22bfd551c"
+        },
+        {
+          "path": "references/dsh/office-xlsx/SKILL.md",
+          "size": 4579,
+          "sha256": "5b16d47b06d0b545c99c72f25ba6bd7063843adf2d487b1b0aee5b1f0d6db80e"
+        },
+        {
+          "path": "references/dsh/office/SKILL.md",
+          "size": 957,
+          "sha256": "d5b9c95af707c95ca5d2d92cd7af21d04811dd8e88b99518947bdde11f2d9885"
+        },
+        {
+          "path": "references/dsh/office/references/sidecar.md",
+          "size": 2510,
+          "sha256": "4ce0f056c6b483e124cd51dc6c9a104bece03392fac46125388007ab72d95f76"
+        }
+      ],
+      "format_status": "compatible",
+      "runtime_status": "needs_review",
+      "reason_codes": []
+    },
+    "source_directory": null,
+    "sdk_version": "0.2.1rc2",
+    "runtime_version": "0.2.1rc2",
+    "resource_hashes": {
+      "agent-worker.py": "dc03717bf4545fddbb3cdf46d319844621eb6de86b708ea7ead98be1995ff370",
+      "dsh-runtime.exe": "b6f70327db1392b4ff879b8be26c87349b14933c1b4f7a90b391446bb005aae8",
+      "dsh-downloads.json": "a42c1a716dfa6f9c8ab3dc489c762b669394f3b9c4bb3dcbe3a15a5c1159f62b",
+      "primary-runtime.tree": "df54396586c22e4faa1988549e284b0ba8a218cca0a96d66cf3db7150d700f67",
+      "office-sidecar.tree": "6e1152e9e08f62769ab7f3dabcc2f49828a2b562a19cdc8bd4df1a51bd351a02",
+      "sdk-default-profile": "6e19a614ad803f1d8f362c96e79ec6f549d4b3a2334554397fbbd671cdb49234",
+      "office-worker.py": "d7501bac26bbcd456df34beac900aaa23535df2f1967bc9f850229732e8e2946",
+      "office-copy-core.py": "2d2931212afe26352d049bc66423f16edc0b2687ed20ae31905e81376c2a192a",
+      "office-openpyxl.tree": "4ebfea75cf1ea23689699747bd3886499905f0fc904bc5792de731da2c5d34ab",
+      "office-et-xmlfile.tree": "5dcf8632efd874ea722c6fefb919ae1c1ea47fc28f923db677bdaf7343458b30",
+      "office-pillow.tree": "e191a876a03e1cb6fc51753b4cc2a4cd66476350250a374e528025ddc5c26614",
+      "profile-policy": "4e5bad0e9e735f9794b6d7611539ef454d55143450cedde391fe6d8bba11e72a",
+      "office/SKILL.md": "d5b9c95af707c95ca5d2d92cd7af21d04811dd8e88b99518947bdde11f2d9885",
+      "office/references/sidecar.md": "4ce0f056c6b483e124cd51dc6c9a104bece03392fac46125388007ab72d95f76",
+      "office-docx/SKILL.md": "5c18a4368834b83494e45eef813143de6d723a2f348b54b013e4779ee3832b24",
+      "office-export-pdf/SKILL.md": "f474f6e2daa61875f4a1e346a83bf566e934ef9469de7b04ca2d137b66630723",
+      "office-pptx/SKILL.md": "3d2f09443f4ac82b4989ff100fc095c7b3e518dbb606df1c260ea1175eca056f",
+      "office-recalculate/SKILL.md": "acc3729600af3660348944f0145f36359d60dabd349660947d6740d73feaceaf",
+      "office-render/SKILL.md": "7ad77f63958bc5e69b1d5b2ebd2dac36eeaa4737563f72c7a941c2e22bfd551c",
+      "office-xlsx/SKILL.md": "5b16d47b06d0b545c99c72f25ba6bd7063843adf2d487b1b0aee5b1f0d6db80e",
+      "dsh-image-sha256": "4a174128ca57b186f0e5d08a22c4d4776fdcfaeb0370e1a162262fdc985fde38",
+      "office-execution-contract.v1": "c0b2b7a06ed6a159761b00c74ddc4333d282d34c8a192815cbbff08c56ed603c"
+    },
+    "created_by": "2653391d-f17a-4ab9-9e64-e72923600c3f",
+    "created_at": "2026-10-25T03:03:53.296607Z"
+  },
+  "candidate_state": {
+    "skill_id": "office.table-processing",
+    "version_revision": 2,
+    "status": "draft",
+    "compatibility": "ready",
+    "reason_codes": [],
+    "trial_run_id": "bdfb5bfd-804e-4a99-8333-964fd9dfdfd4",
+    "revision": 3,
+    "updated_at": "2026-10-25T03:03:59.042439Z"
+  },
+  "trial_run_id": "bdfb5bfd-804e-4a99-8333-964fd9dfdfd4",
+  "selector": [
+    {
+      "pin": {
+        "skill_id": "office.table-processing",
+        "revision": 2,
+        "skill_version": "1.0.1",
+        "content_hash": "4ecaa7216a28c9e8e7f3e518aa96707298108b675c3751c4f26a9588e41b6e70"
+      },
+      "resources": {
+        "agent-worker.py": "dc03717bf4545fddbb3cdf46d319844621eb6de86b708ea7ead98be1995ff370",
+        "dsh-runtime.exe": "b6f70327db1392b4ff879b8be26c87349b14933c1b4f7a90b391446bb005aae8",
+        "dsh-downloads.json": "a42c1a716dfa6f9c8ab3dc489c762b669394f3b9c4bb3dcbe3a15a5c1159f62b",
+        "primary-runtime.tree": "df54396586c22e4faa1988549e284b0ba8a218cca0a96d66cf3db7150d700f67",
+        "office-sidecar.tree": "6e1152e9e08f62769ab7f3dabcc2f49828a2b562a19cdc8bd4df1a51bd351a02",
+        "sdk-default-profile": "6e19a614ad803f1d8f362c96e79ec6f549d4b3a2334554397fbbd671cdb49234",
+        "office-worker.py": "d7501bac26bbcd456df34beac900aaa23535df2f1967bc9f850229732e8e2946",
+        "office-copy-core.py": "2d2931212afe26352d049bc66423f16edc0b2687ed20ae31905e81376c2a192a",
+        "office-openpyxl.tree": "4ebfea75cf1ea23689699747bd3886499905f0fc904bc5792de731da2c5d34ab",
+        "office-et-xmlfile.tree": "5dcf8632efd874ea722c6fefb919ae1c1ea47fc28f923db677bdaf7343458b30",
+        "office-pillow.tree": "e191a876a03e1cb6fc51753b4cc2a4cd66476350250a374e528025ddc5c26614",
+        "profile-policy": "4e5bad0e9e735f9794b6d7611539ef454d55143450cedde391fe6d8bba11e72a",
+        "office/SKILL.md": "d5b9c95af707c95ca5d2d92cd7af21d04811dd8e88b99518947bdde11f2d9885",
+        "office/references/sidecar.md": "4ce0f056c6b483e124cd51dc6c9a104bece03392fac46125388007ab72d95f76",
+        "office-docx/SKILL.md": "5c18a4368834b83494e45eef813143de6d723a2f348b54b013e4779ee3832b24",
+        "office-export-pdf/SKILL.md": "f474f6e2daa61875f4a1e346a83bf566e934ef9469de7b04ca2d137b66630723",
+        "office-pptx/SKILL.md": "3d2f09443f4ac82b4989ff100fc095c7b3e518dbb606df1c260ea1175eca056f",
+        "office-recalculate/SKILL.md": "acc3729600af3660348944f0145f36359d60dabd349660947d6740d73feaceaf",
+        "office-render/SKILL.md": "7ad77f63958bc5e69b1d5b2ebd2dac36eeaa4737563f72c7a941c2e22bfd551c",
+        "office-xlsx/SKILL.md": "5b16d47b06d0b545c99c72f25ba6bd7063843adf2d487b1b0aee5b1f0d6db80e",
+        "dsh-image-sha256": "4a174128ca57b186f0e5d08a22c4d4776fdcfaeb0370e1a162262fdc985fde38",
+        "office-execution-contract.v1": "c0b2b7a06ed6a159761b00c74ddc4333d282d34c8a192815cbbff08c56ed603c"
+      }
+    },
+    {
+      "pin": {
+        "skill_id": "office.table-processing",
+        "revision": 2,
+        "skill_version": "1.0.1",
+        "content_hash": "4ecaa7216a28c9e8e7f3e518aa96707298108b675c3751c4f26a9588e41b6e70"
+      },
+      "resources": {
+        "agent-worker.py": "dc03717bf4545fddbb3cdf46d319844621eb6de86b708ea7ead98be1995ff370",
+        "dsh-runtime.exe": "b6f70327db1392b4ff879b8be26c87349b14933c1b4f7a90b391446bb005aae8",
+        "dsh-downloads.json": "a42c1a716dfa6f9c8ab3dc489c762b669394f3b9c4bb3dcbe3a15a5c1159f62b",
+        "primary-runtime.tree": "df54396586c22e4faa1988549e284b0ba8a218cca0a96d66cf3db7150d700f67",
+        "office-sidecar.tree": "6e1152e9e08f62769ab7f3dabcc2f49828a2b562a19cdc8bd4df1a51bd351a02",
+        "sdk-default-profile": "6e19a614ad803f1d8f362c96e79ec6f549d4b3a2334554397fbbd671cdb49234",
+        "office-worker.py": "d7501bac26bbcd456df34beac900aaa23535df2f1967bc9f850229732e8e2946",
+        "office-copy-core.py": "2d2931212afe26352d049bc66423f16edc0b2687ed20ae31905e81376c2a192a",
+        "office-openpyxl.tree": "4ebfea75cf1ea23689699747bd3886499905f0fc904bc5792de731da2c5d34ab",
+        "office-et-xmlfile.tree": "5dcf8632efd874ea722c6fefb919ae1c1ea47fc28f923db677bdaf7343458b30",
+        "office-pillow.tree": "e191a876a03e1cb6fc51753b4cc2a4cd66476350250a374e528025ddc5c26614",
+        "profile-policy": "4e5bad0e9e735f9794b6d7611539ef454d55143450cedde391fe6d8bba11e72a",
+        "office/SKILL.md": "d5b9c95af707c95ca5d2d92cd7af21d04811dd8e88b99518947bdde11f2d9885",
+        "office/references/sidecar.md": "4ce0f056c6b483e124cd51dc6c9a104bece03392fac46125388007ab72d95f76",
+        "office-docx/SKILL.md": "5c18a4368834b83494e45eef813143de6d723a2f348b54b013e4779ee3832b24",
+        "office-export-pdf/SKILL.md": "f474f6e2daa61875f4a1e346a83bf566e934ef9469de7b04ca2d137b66630723",
+        "office-pptx/SKILL.md": "3d2f09443f4ac82b4989ff100fc095c7b3e518dbb606df1c260ea1175eca056f",
+        "office-recalculate/SKILL.md": "acc3729600af3660348944f0145f36359d60dabd349660947d6740d73feaceaf",
+        "office-render/SKILL.md": "7ad77f63958bc5e69b1d5b2ebd2dac36eeaa4737563f72c7a941c2e22bfd551c",
+        "office-xlsx/SKILL.md": "5b16d47b06d0b545c99c72f25ba6bd7063843adf2d487b1b0aee5b1f0d6db80e",
+        "dsh-image-sha256": "4a174128ca57b186f0e5d08a22c4d4776fdcfaeb0370e1a162262fdc985fde38",
+        "office-execution-contract.v1": "c0b2b7a06ed6a159761b00c74ddc4333d282d34c8a192815cbbff08c56ed603c"
+      }
+    }
+  ],
+  "previous_version": {
+    "schema_version": "managed-skill-version.v1",
+    "skill_pin": {
+      "skill_id": "office.table-processing",
+      "revision": 1,
+      "skill_version": "1.0.0",
+      "content_hash": "fb2d27f0ee3379ddcbc57ef1048779b49243edea9f49e6e0fd1b70f57aee24b3"
+    },
+    "display_name": "处理表格",
+    "description": "按明确选区和字段映射合并台账、补列或对账，保留冲突与来源。",
+    "adapter_kind": "table_processing",
+    "origin": "dsh_official",
+    "inspection": {
+      "schema_version": "enterprise-skill-package-inspection.v1",
+      "package_ref": {
+        "schema_version": "versioned-artifact-ref.v1",
+        "artifact_id": "skill-package:table-processing",
+        "artifact_schema_version": "enterprise-skill-package.v1",
+        "revision": 1,
+        "artifact_hash": "9173814abb99d07794e7a9703a8cb258119565d0a8d3224457f85dae125cb1de"
+      },
+      "source_repository": null,
+      "source_commit": null,
+      "name": "table-processing",
+      "description": "按明确选区和字段映射合并台账、补列或对账，保留冲突与来源。",
+      "license": null,
+      "compatibility": null,
+      "metadata": {},
+      "files": [
+        {
+          "path": "SKILL.md",
+          "size": 284,
+          "sha256": "45f1b7bb2ed4ab32236c04503591e0c95aafca2440226166bab4b70160d86697"
+        },
+        {
+          "path": "references/dsh/office-docx/SKILL.md",
+          "size": 3725,
+          "sha256": "5c18a4368834b83494e45eef813143de6d723a2f348b54b013e4779ee3832b24"
+        },
+        {
+          "path": "references/dsh/office-export-pdf/SKILL.md",
+          "size": 1761,
+          "sha256": "f474f6e2daa61875f4a1e346a83bf566e934ef9469de7b04ca2d137b66630723"
+        },
+        {
+          "path": "references/dsh/office-pptx/SKILL.md",
+          "size": 4415,
+          "sha256": "3d2f09443f4ac82b4989ff100fc095c7b3e518dbb606df1c260ea1175eca056f"
+        },
+        {
+          "path": "references/dsh/office-recalculate/SKILL.md",
+          "size": 1723,
+          "sha256": "acc3729600af3660348944f0145f36359d60dabd349660947d6740d73feaceaf"
+        },
+        {
+          "path": "references/dsh/office-render/SKILL.md",
+          "size": 4841,
+          "sha256": "7ad77f63958bc5e69b1d5b2ebd2dac36eeaa4737563f72c7a941c2e22bfd551c"
+        },
+        {
+          "path": "references/dsh/office-xlsx/SKILL.md",
+          "size": 4579,
+          "sha256": "5b16d47b06d0b545c99c72f25ba6bd7063843adf2d487b1b0aee5b1f0d6db80e"
+        },
+        {
+          "path": "references/dsh/office/SKILL.md",
+          "size": 957,
+          "sha256": "d5b9c95af707c95ca5d2d92cd7af21d04811dd8e88b99518947bdde11f2d9885"
+        },
+        {
+          "path": "references/dsh/office/references/sidecar.md",
+          "size": 2510,
+          "sha256": "4ce0f056c6b483e124cd51dc6c9a104bece03392fac46125388007ab72d95f76"
+        }
+      ],
+      "format_status": "compatible",
+      "runtime_status": "needs_review",
+      "reason_codes": []
+    },
+    "source_directory": null,
+    "sdk_version": "0.2.1rc2",
+    "runtime_version": "0.2.1rc2",
+    "resource_hashes": {
+      "agent-worker.py": "94066527e2cbb98542b0aa8db800ca701edd3fdc81700192e843293e722e0b17",
+      "dsh-runtime.exe": "b6f70327db1392b4ff879b8be26c87349b14933c1b4f7a90b391446bb005aae8",
+      "dsh-downloads.json": "a42c1a716dfa6f9c8ab3dc489c762b669394f3b9c4bb3dcbe3a15a5c1159f62b",
+      "primary-runtime.tree": "df54396586c22e4faa1988549e284b0ba8a218cca0a96d66cf3db7150d700f67",
+      "office-sidecar.tree": "6e1152e9e08f62769ab7f3dabcc2f49828a2b562a19cdc8bd4df1a51bd351a02",
+      "sdk-default-profile": "6e19a614ad803f1d8f362c96e79ec6f549d4b3a2334554397fbbd671cdb49234",
+      "office-worker.py": "82fd5a3e7a79744022036b23955c8e5dddaa8065988e36a9baa3699dd89d9c8d",
+      "office-pillow.tree": "e191a876a03e1cb6fc51753b4cc2a4cd66476350250a374e528025ddc5c26614",
+      "profile-policy": "4e5bad0e9e735f9794b6d7611539ef454d55143450cedde391fe6d8bba11e72a",
+      "office/SKILL.md": "d5b9c95af707c95ca5d2d92cd7af21d04811dd8e88b99518947bdde11f2d9885",
+      "office/references/sidecar.md": "4ce0f056c6b483e124cd51dc6c9a104bece03392fac46125388007ab72d95f76",
+      "office-docx/SKILL.md": "5c18a4368834b83494e45eef813143de6d723a2f348b54b013e4779ee3832b24",
+      "office-export-pdf/SKILL.md": "f474f6e2daa61875f4a1e346a83bf566e934ef9469de7b04ca2d137b66630723",
+      "office-pptx/SKILL.md": "3d2f09443f4ac82b4989ff100fc095c7b3e518dbb606df1c260ea1175eca056f",
+      "office-recalculate/SKILL.md": "acc3729600af3660348944f0145f36359d60dabd349660947d6740d73feaceaf",
+      "office-render/SKILL.md": "7ad77f63958bc5e69b1d5b2ebd2dac36eeaa4737563f72c7a941c2e22bfd551c",
+      "office-xlsx/SKILL.md": "5b16d47b06d0b545c99c72f25ba6bd7063843adf2d487b1b0aee5b1f0d6db80e",
+      "dsh-image-sha256": "c36dac09488f1a6855afb5ddf17b5b011e34127a6cf2c09853d012fae7ac3675",
+      "office-execution-contract.v1": "c0b2b7a06ed6a159761b00c74ddc4333d282d34c8a192815cbbff08c56ed603c"
+    },
+    "created_by": "2653391d-f17a-4ab9-9e64-e72923600c3f",
+    "created_at": "2026-10-25T03:03:51.767409Z"
+  },
+  "previous_candidate_unchanged": true,
+  "published": false,
+  "production_registered": false,
+  "outputs": {
+    "original": {
+      "status": 200,
+      "sha256": "e215091b37dfbc3aaf0135213d44996179ba38724160d455cf58bcd2c0de9688",
+      "bytes": 7182,
+      "source_artifact_id": "office-e215091b37dfbc3aaf0135213d44996179ba38724160d455cf58bcd2c0de9688",
+      "source_sha256": "e215091b37dfbc3aaf0135213d44996179ba38724160d455cf58bcd2c0de9688",
+      "content_disposition": "attachment; filename*=UTF-8''result.xlsx"
+    },
+    "pdf": {
+      "status": 200,
+      "sha256": "a9cc1cd2d9dfc34c548d2569a96999cff25c60f7ce14e234925599d6ebdb2694",
+      "bytes": 60962,
+      "source_artifact_id": "office-e215091b37dfbc3aaf0135213d44996179ba38724160d455cf58bcd2c0de9688",
+      "source_sha256": "e215091b37dfbc3aaf0135213d44996179ba38724160d455cf58bcd2c0de9688",
+      "content_disposition": "attachment; filename*=UTF-8''result.pdf"
+    },
+    "png": {
+      "status": 200,
+      "sha256": "c76e217673adc2d253d8b218844e7f4d8c45409de69921a7c75c24c23916e7f9",
+      "bytes": 15085,
+      "source_artifact_id": "office-e215091b37dfbc3aaf0135213d44996179ba38724160d455cf58bcd2c0de9688",
+      "source_sha256": "e215091b37dfbc3aaf0135213d44996179ba38724160d455cf58bcd2c0de9688",
+      "content_disposition": "attachment; filename*=UTF-8''page-0001.png"
+    }
+  },
+  "loaded_source_hashes": {
+    "apps/api/app/infrastructure/office_dsh_executor.py": "2856544cb8e02cac2eabed2cacd465505459622c21288da70de37b50963bf1b0",
+    "apps/api/app/infrastructure/office_meeting_execution.py": "9d028ff37aa6881286e57072339e433e16016e1e255b526f7d0d206e4089afea",
+    "apps/api/app/application/office_meeting_verification.py": "273d7eaaa3f20ed2108d8e77422699436538514527e494ff1e5061a821e117b0",
+    "apps/api/app/application/managed_skill_run_service.py": "299a9f8d30e6ad8152a10d72bb8ddd6d99a00ff995c6e99651b2afdc4deb7c8f",
+    "apps/api/app/application/office_skill_delivery.py": "12044d70e773ba04fe3e381dfbc2cb813bff28813a9cfd22741199ba16f95f29",
+    "scripts/skills_v1_real_agent_probe.py": "10eb2b2ec901401f9fdd72266fd99b91c10309b483e4845e7c5a7566766ba12a"
+  },
+  "model_release_id": "b208a92474084ae497554a70959c4958",
+  "trial_evidence_sha256": "6b1bb07a50298d29fb9ada3e043dd17cf866fe43f7d6116babfe75d989c5f514"
+}

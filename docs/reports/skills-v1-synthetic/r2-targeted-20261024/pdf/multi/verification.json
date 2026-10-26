@@ -1,0 +1,19 @@
+{
+  "candidate": "sha256:1c8446d0c3eecda496c9e2c40b25785b770d126600c70cab080fd536c4eddb10",
+  "model_calls": 0,
+  "source": "docs\\reports\\skills-v1-synthetic\\r2-closeout-20261024\\multi-employee-transport\\result.xlsx",
+  "source_sha256": "8432cc35c57f3bcd0b723c5ccf7eac2465b8329d30283b5fb218bd3926902934",
+  "source_unchanged": true,
+  "derived_source_bound": true,
+  "pdf_sha256": "403b902b1ac9f590387f8dfc04f451b928dd795a34bb28b011f9e3957a232c6b",
+  "pdf_pages": 2,
+  "all_pages_text": [
+    "Order\nLine\nAmount\nSourceAmount\nName\n001\na\n0\n0 Alpha\n001\na\n0\n0 Alpha\n002\nb\n20\na\n30\n009\na\n40\n3\nc\n50\nGamma\n",
+    "问题编号\n类型\n位置\n来源\n工作表\n原行\n关联问题\n原因\n影响\n处理建议\nissue-0\nempty_key\nsource\nData\n6\n匹配字段为空\n该记录未参与正常匹配\n补齐明确的匹配字段后重新处理\nissue-1\nduplicate_key\nsource\nData\n3\n相同匹配键出现多条记录\nissue-1\nduplicate_key\nsource\nData\n4\n相同匹配键出现多条记录\nissue-2\nempty_key\nbase\nData\n5\n匹配字段为空\n该记录未参与正常匹配\n补齐明确的匹配字段后重新处理\nissue-3\nduplicate_key\nbase\nData\n2\n相同匹配键出现多条记录\nissue-3\nduplicate_key\nbase\nData\n3\n相同匹配键出现多条记录\nissue-4\nsource_conflict\nbase\nData\n4 issue-1\n来源中同一匹配键对应多条记录\n未用有歧义的来源覆盖基准数据\nissue-5\nunmatched_key\nbase\nData\n6\n未找到对应的来源记录\nissue-6\nunmatched_key\nbase\nData\n7\n未找到对应的来源记录\nissue-7\nempty_key\nbase\nData\n5\n匹配字段为空\n该记录未参与正常匹配\n补齐明确的匹配字段后重新处理\nissue-8\nduplicate_key\nbase\nData\n2\n相同匹配键出现多条记录\nissue-8\nduplicate_key\nbase\nData\n3\n相同匹配键出现多条记录\nissue-9\nunmatched_key\nbase\nData\n4\n未找到对应的来源记录\nissue-10\nunmatched_key\nbase\nData\n6\n未找到对应的来源记录\natt_9279958343c74c45bedc2\na3d0f8a8b5d\natt_9279958343c74c45bedc2\na3d0f8a8b5d\n保留原记录；来源重复时不自动选\n择或展开\n确认重复是否合理；来源重复需明\n确选择或聚合规则\natt_9279958343c74c45bedc2\na3d0f8a8b5d\n保留原记录；来源重复时不自动选\n择或展开\n确认重复是否合理；来源重复需明\n确选择或聚合规则\natt_9acdacf1a9d447e3a4796\n44482a13d23\natt_9acdacf1a9d447e3a4796\n44482a13d23\n保留原记录；来源重复时不自动选\n择或展开\n确认重复是否合理；来源重复需明\n确选择或聚合规则\natt_9acdacf1a9d447e3a4796\n44482a13d23\n保留原记录；来源重复时不自动选\n择或展开\n确认重复是否合理；来源重复需明\n确选择或聚合规则\natt_9acdacf1a9d447e3a4796\n44482a13d23\n查看关联重复组，明确选取、聚合\n或展开规则\natt_9acdacf1a9d447e3a4796\n44482a13d23\n保留基准记录，未填入该来源的补\n充数据\n检查编号和选区，补充来源或确认\n无需匹配\natt_9acdacf1a9d447e3a4796\n44482a13d23\n保留基准记录，未填入该来源的补\n充数据\n检查编号和选区，补充来源或确认\n无需匹配\natt_9acdacf1a9d447e3a4796\n44482a13d23\natt_9acdacf1a9d447e3a4796\n44482a13d23\n保留原记录；来源重复时不自动选\n择或展开\n确认重复是否合理；来源重复需明\n确选择或聚合规则\natt_9acdacf1a9d447e3a4796\n44482a13d23\n保留原记录；来源重复时不自动选\n择或展开\n确认重复是否合理；来源重复需明\n确选择或聚合规则\natt_9acdacf1a9d447e3a4796\n44482a13d23\n保留基准记录，未填入该来源的补\n充数据\n检查编号和选区，补充来源或确认\n无需匹配\natt_9acdacf1a9d447e3a4796\n44482a13d23\n保留基准记录，未填入该来源的补\n充数据\n检查编号和选区，补充来源或确认\n无需匹配\n"
+  ],
+  "full_text_equal": false,
+  "expected_chars": 1662,
+  "actual_chars": 1662,
+  "png_source_bound": true,
+  "png_count": 2
+}

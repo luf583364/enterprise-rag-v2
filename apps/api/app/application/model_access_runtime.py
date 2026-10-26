@@ -77,7 +77,6 @@ class PublishedModelSnapshot:
             if (
                 selected is None
                 or default_model is None
-                or selected.connection_id != default_model.connection_id
             ):
                 raise PurposeModelUnavailable()
             binding = binding.model_copy(

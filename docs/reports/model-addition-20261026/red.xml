@@ -1,0 +1,193 @@
+<?xml version="1.0" encoding="utf-8"?><testsuites name="pytest tests"><testsuite name="pytest" errors="0" failures="6" skipped="0" tests="15" time="4.201" timestamp="2026-10-26T14:26:05.625701+08:00" hostname="Shuker"><testcase classname="app.tests.test_model_access_probe" name="test_glm_53_probe_uses_supported_thinking_without_changing_call_budget[answer]" time="3.190"><failure message="app.infrastructure.governed_http.ProviderRequestFailed: MODEL_PROVIDER_REJECTED">purpose = 'answer'
+
+    @pytest.mark.parametrize("purpose", ["answer", "query_understanding", "attachment_analysis"])
+    def test_glm_53_probe_uses_supported_thinking_without_changing_call_budget(purpose):
+        probe, connection, policy, transport = setup_probe(
+            "glm", reply_with_content("glm", '{"ok":true}')
+        )
+        original_request = transport.request_json
+    
+        def require_supported_protocol(*args, **kwargs):
+            payload = kwargs["payload"]
+            if payload.get("thinking") != {"type": "enabled"}:
+                raise ProviderRequestFailed(http_status=400)
+            assert payload["reasoning_effort"] == "low"
+            assert payload["max_tokens"] == 64
+            return original_request(*args, **kwargs)
+    
+        transport.request_json = require_supported_protocol
+&gt;       probe.test(connection, policy, "synthetic-secret", "glm-5.3", purpose, lambda: None)
+
+app\tests\test_model_access_probe.py:73: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+app\infrastructure\llm\model_access_probe.py:205: in test
+    response = self.client.request_json(
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+args = (DestinationPolicy(destination_id='synthetic', destination_revision=1, display_name='Synthetic', network_mode='connect...ase_url='https://provider.example.test/v1', allowed_ip_ranges=()), 'https://provider.example.test/v1/chat/completions')
+kwargs = {'authorize': &lt;function test_glm_53_probe_uses_supported_thinking_without_changing_call_budget.&lt;locals&gt;.&lt;lambda&gt; at 0x...: {'model': 'glm-5.3', 'messages': [{'role': 'user', 'content': 'Reply OK.'}], 'stream': False, 'max_tokens': 64, ...}}
+
+    def require_supported_protocol(*args, **kwargs):
+        payload = kwargs["payload"]
+        if payload.get("thinking") != {"type": "enabled"}:
+&gt;           raise ProviderRequestFailed(http_status=400)
+E           app.infrastructure.governed_http.ProviderRequestFailed: MODEL_PROVIDER_REJECTED
+
+app\tests\test_model_access_probe.py:67: ProviderRequestFailed</failure></testcase><testcase classname="app.tests.test_model_access_probe" name="test_glm_53_probe_uses_supported_thinking_without_changing_call_budget[query_understanding]" time="0.003"><failure message="app.infrastructure.governed_http.ProviderRequestFailed: MODEL_PROVIDER_REJECTED">purpose = 'query_understanding'
+
+    @pytest.mark.parametrize("purpose", ["answer", "query_understanding", "attachment_analysis"])
+    def test_glm_53_probe_uses_supported_thinking_without_changing_call_budget(purpose):
+        probe, connection, policy, transport = setup_probe(
+            "glm", reply_with_content("glm", '{"ok":true}')
+        )
+        original_request = transport.request_json
+    
+        def require_supported_protocol(*args, **kwargs):
+            payload = kwargs["payload"]
+            if payload.get("thinking") != {"type": "enabled"}:
+                raise ProviderRequestFailed(http_status=400)
+            assert payload["reasoning_effort"] == "low"
+            assert payload["max_tokens"] == 64
+            return original_request(*args, **kwargs)
+    
+        transport.request_json = require_supported_protocol
+&gt;       probe.test(connection, policy, "synthetic-secret", "glm-5.3", purpose, lambda: None)
+
+app\tests\test_model_access_probe.py:73: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+app\infrastructure\llm\model_access_probe.py:205: in test
+    response = self.client.request_json(
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+args = (DestinationPolicy(destination_id='synthetic', destination_revision=1, display_name='Synthetic', network_mode='connect...ase_url='https://provider.example.test/v1', allowed_ip_ranges=()), 'https://provider.example.test/v1/chat/completions')
+kwargs = {'authorize': &lt;function test_glm_53_probe_uses_supported_thinking_without_changing_call_budget.&lt;locals&gt;.&lt;lambda&gt; at 0x...m-5.3', 'messages': [{'role': 'user', 'content': 'Return JSON {"ok":true}.'}], 'stream': False, 'max_tokens': 64, ...}}
+
+    def require_supported_protocol(*args, **kwargs):
+        payload = kwargs["payload"]
+        if payload.get("thinking") != {"type": "enabled"}:
+&gt;           raise ProviderRequestFailed(http_status=400)
+E           app.infrastructure.governed_http.ProviderRequestFailed: MODEL_PROVIDER_REJECTED
+
+app\tests\test_model_access_probe.py:67: ProviderRequestFailed</failure></testcase><testcase classname="app.tests.test_model_access_probe" name="test_glm_53_probe_uses_supported_thinking_without_changing_call_budget[attachment_analysis]" time="0.003"><failure message="app.infrastructure.governed_http.ProviderRequestFailed: MODEL_PROVIDER_REJECTED">purpose = 'attachment_analysis'
+
+    @pytest.mark.parametrize("purpose", ["answer", "query_understanding", "attachment_analysis"])
+    def test_glm_53_probe_uses_supported_thinking_without_changing_call_budget(purpose):
+        probe, connection, policy, transport = setup_probe(
+            "glm", reply_with_content("glm", '{"ok":true}')
+        )
+        original_request = transport.request_json
+    
+        def require_supported_protocol(*args, **kwargs):
+            payload = kwargs["payload"]
+            if payload.get("thinking") != {"type": "enabled"}:
+                raise ProviderRequestFailed(http_status=400)
+            assert payload["reasoning_effort"] == "low"
+            assert payload["max_tokens"] == 64
+            return original_request(*args, **kwargs)
+    
+        transport.request_json = require_supported_protocol
+&gt;       probe.test(connection, policy, "synthetic-secret", "glm-5.3", purpose, lambda: None)
+
+app\tests\test_model_access_probe.py:73: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+app\infrastructure\llm\model_access_probe.py:205: in test
+    response = self.client.request_json(
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+args = (DestinationPolicy(destination_id='synthetic', destination_revision=1, display_name='Synthetic', network_mode='connect...ase_url='https://provider.example.test/v1', allowed_ip_ranges=()), 'https://provider.example.test/v1/chat/completions')
+kwargs = {'authorize': &lt;function test_glm_53_probe_uses_supported_thinking_without_changing_call_budget.&lt;locals&gt;.&lt;lambda&gt; at 0x...m-5.3', 'messages': [{'role': 'user', 'content': 'Return JSON {"ok":true}.'}], 'stream': False, 'max_tokens': 64, ...}}
+
+    def require_supported_protocol(*args, **kwargs):
+        payload = kwargs["payload"]
+        if payload.get("thinking") != {"type": "enabled"}:
+&gt;           raise ProviderRequestFailed(http_status=400)
+E           app.infrastructure.governed_http.ProviderRequestFailed: MODEL_PROVIDER_REJECTED
+
+app\tests\test_model_access_probe.py:67: ProviderRequestFailed</failure></testcase><testcase classname="app.tests.test_model_access_generator" name="test_model_protocol_is_shared_across_calls_without_changing_budget[generate-glm-5.3]" time="0.003"><failure message="AssertionError: assert {'type': 'disabled'} == {'type': 'enabled'}&#10;  &#10;  Differing items:&#10;  {'type': 'disabled'} != {'type': 'enabled'}&#10;  Use -v to get more diff">model_id = 'glm-5.3', method = 'generate'
+
+    @pytest.mark.parametrize("model_id", ["glm-5.3", "glm-5.2", "glm-5.1", "future-model"])
+    @pytest.mark.parametrize("method", ["generate", "stream_generate", "complete"])
+    def test_model_protocol_is_shared_across_calls_without_changing_budget(model_id, method):
+        response = full_reply(text='{"ok":true}')
+        if method == "stream_generate":
+            response = [
+                {"choices": [{"delta": {"reasoning_content": "private reasoning"}}]},
+                {"choices": [{"delta": {"content": '{"ok":true}'}, "finish_reason": "stop"}]},
+            ]
+        client = FakeClient(response)
+        model = adapter(client=client, model_id=model_id)
+        if method == "complete":
+            result = model.complete(AttachmentSemanticCompletionRequest("proposal_map", "Prompt", 64, 1000))
+        elif method == "stream_generate":
+            result = "".join(model.stream_generate("Prompt", EVIDENCE, max_tokens=64))
+        else:
+            result = model.generate("Prompt", EVIDENCE, max_tokens=64)
+        assert result == '{"ok":true}'
+        payload = client.calls[0][1]["payload"]
+        assert payload["max_tokens"] == 64
+&gt;       assert payload["thinking"] == {"type": "enabled" if model_id == "glm-5.3" else "disabled"}
+E       AssertionError: assert {'type': 'disabled'} == {'type': 'enabled'}
+E         
+E         Differing items:
+E         {'type': 'disabled'} != {'type': 'enabled'}
+E         Use -v to get more diff
+
+app\tests\test_model_access_generator.py:172: AssertionError</failure></testcase><testcase classname="app.tests.test_model_access_generator" name="test_model_protocol_is_shared_across_calls_without_changing_budget[generate-glm-5.2]" time="0.003" /><testcase classname="app.tests.test_model_access_generator" name="test_model_protocol_is_shared_across_calls_without_changing_budget[generate-glm-5.1]" time="0.003" /><testcase classname="app.tests.test_model_access_generator" name="test_model_protocol_is_shared_across_calls_without_changing_budget[generate-future-model]" time="0.003" /><testcase classname="app.tests.test_model_access_generator" name="test_model_protocol_is_shared_across_calls_without_changing_budget[stream_generate-glm-5.3]" time="0.003"><failure message="AssertionError: assert {'type': 'disabled'} == {'type': 'enabled'}&#10;  &#10;  Differing items:&#10;  {'type': 'disabled'} != {'type': 'enabled'}&#10;  Use -v to get more diff">model_id = 'glm-5.3', method = 'stream_generate'
+
+    @pytest.mark.parametrize("model_id", ["glm-5.3", "glm-5.2", "glm-5.1", "future-model"])
+    @pytest.mark.parametrize("method", ["generate", "stream_generate", "complete"])
+    def test_model_protocol_is_shared_across_calls_without_changing_budget(model_id, method):
+        response = full_reply(text='{"ok":true}')
+        if method == "stream_generate":
+            response = [
+                {"choices": [{"delta": {"reasoning_content": "private reasoning"}}]},
+                {"choices": [{"delta": {"content": '{"ok":true}'}, "finish_reason": "stop"}]},
+            ]
+        client = FakeClient(response)
+        model = adapter(client=client, model_id=model_id)
+        if method == "complete":
+            result = model.complete(AttachmentSemanticCompletionRequest("proposal_map", "Prompt", 64, 1000))
+        elif method == "stream_generate":
+            result = "".join(model.stream_generate("Prompt", EVIDENCE, max_tokens=64))
+        else:
+            result = model.generate("Prompt", EVIDENCE, max_tokens=64)
+        assert result == '{"ok":true}'
+        payload = client.calls[0][1]["payload"]
+        assert payload["max_tokens"] == 64
+&gt;       assert payload["thinking"] == {"type": "enabled" if model_id == "glm-5.3" else "disabled"}
+E       AssertionError: assert {'type': 'disabled'} == {'type': 'enabled'}
+E         
+E         Differing items:
+E         {'type': 'disabled'} != {'type': 'enabled'}
+E         Use -v to get more diff
+
+app\tests\test_model_access_generator.py:172: AssertionError</failure></testcase><testcase classname="app.tests.test_model_access_generator" name="test_model_protocol_is_shared_across_calls_without_changing_budget[stream_generate-glm-5.2]" time="0.003" /><testcase classname="app.tests.test_model_access_generator" name="test_model_protocol_is_shared_across_calls_without_changing_budget[stream_generate-glm-5.1]" time="0.003" /><testcase classname="app.tests.test_model_access_generator" name="test_model_protocol_is_shared_across_calls_without_changing_budget[stream_generate-future-model]" time="0.003" /><testcase classname="app.tests.test_model_access_generator" name="test_model_protocol_is_shared_across_calls_without_changing_budget[complete-glm-5.3]" time="0.003"><failure message="AssertionError: assert {'type': 'disabled'} == {'type': 'enabled'}&#10;  &#10;  Differing items:&#10;  {'type': 'disabled'} != {'type': 'enabled'}&#10;  Use -v to get more diff">model_id = 'glm-5.3', method = 'complete'
+
+    @pytest.mark.parametrize("model_id", ["glm-5.3", "glm-5.2", "glm-5.1", "future-model"])
+    @pytest.mark.parametrize("method", ["generate", "stream_generate", "complete"])
+    def test_model_protocol_is_shared_across_calls_without_changing_budget(model_id, method):
+        response = full_reply(text='{"ok":true}')
+        if method == "stream_generate":
+            response = [
+                {"choices": [{"delta": {"reasoning_content": "private reasoning"}}]},
+                {"choices": [{"delta": {"content": '{"ok":true}'}, "finish_reason": "stop"}]},
+            ]
+        client = FakeClient(response)
+        model = adapter(client=client, model_id=model_id)
+        if method == "complete":
+            result = model.complete(AttachmentSemanticCompletionRequest("proposal_map", "Prompt", 64, 1000))
+        elif method == "stream_generate":
+            result = "".join(model.stream_generate("Prompt", EVIDENCE, max_tokens=64))
+        else:
+            result = model.generate("Prompt", EVIDENCE, max_tokens=64)
+        assert result == '{"ok":true}'
+        payload = client.calls[0][1]["payload"]
+        assert payload["max_tokens"] == 64
+&gt;       assert payload["thinking"] == {"type": "enabled" if model_id == "glm-5.3" else "disabled"}
+E       AssertionError: assert {'type': 'disabled'} == {'type': 'enabled'}
+E         
+E         Differing items:
+E         {'type': 'disabled'} != {'type': 'enabled'}
+E         Use -v to get more diff
+
+app\tests\test_model_access_generator.py:172: AssertionError</failure></testcase><testcase classname="app.tests.test_model_access_generator" name="test_model_protocol_is_shared_across_calls_without_changing_budget[complete-glm-5.2]" time="0.003" /><testcase classname="app.tests.test_model_access_generator" name="test_model_protocol_is_shared_across_calls_without_changing_budget[complete-glm-5.1]" time="0.003" /><testcase classname="app.tests.test_model_access_generator" name="test_model_protocol_is_shared_across_calls_without_changing_budget[complete-future-model]" time="0.003" /></testsuite></testsuites>

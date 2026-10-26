@@ -1,0 +1,88 @@
+{
+  "attachment_full_text_analysis_v1": true,
+  "attachment_targeted_retrieval_v1": true,
+  "model_access_v1": true,
+  "release_id": "b208a92474084ae497554a70959c4958",
+  "activation_revision": 6,
+  "bindings": [
+    {
+      "purpose": "answer",
+      "model": "glm-5.1",
+      "destination_id": "glm-current",
+      "destination_revision": 1
+    },
+    {
+      "purpose": "question_decompose",
+      "model": "glm-5.1",
+      "destination_id": "glm-current",
+      "destination_revision": 1
+    },
+    {
+      "purpose": "query_rewrite",
+      "model": "glm-5.1",
+      "destination_id": "glm-current",
+      "destination_revision": 1
+    },
+    {
+      "purpose": "conversation_title",
+      "model": "glm-5.1",
+      "destination_id": "glm-current",
+      "destination_revision": 1
+    },
+    {
+      "purpose": "query_understanding",
+      "model": "glm-5.1",
+      "destination_id": "glm-current",
+      "destination_revision": 1
+    },
+    {
+      "purpose": "workspace_intent",
+      "model": "glm-5.1",
+      "destination_id": "glm-current",
+      "destination_revision": 1
+    },
+    {
+      "purpose": "attachment_analysis",
+      "model": "glm-5.1",
+      "destination_id": "glm-current",
+      "destination_revision": 1
+    },
+    {
+      "purpose": "knowledge_analysis",
+      "model": "glm-5.1",
+      "destination_id": "glm-current",
+      "destination_revision": 1
+    },
+    {
+      "purpose": "knowledge_base_rerank",
+      "model": "glm-5.1",
+      "destination_id": "glm-current",
+      "destination_revision": 1
+    },
+    {
+      "purpose": "knowledge_base_profile",
+      "model": "glm-5.1",
+      "destination_id": "glm-current",
+      "destination_revision": 1
+    },
+    {
+      "purpose": "ocr",
+      "model": "glm-ocr",
+      "destination_id": "glm-current",
+      "destination_revision": 1
+    },
+    {
+      "purpose": "embedding",
+      "model": "embedding-3",
+      "destination_id": "glm-current",
+      "destination_revision": 1
+    },
+    {
+      "purpose": "analysis_planning",
+      "model": "glm-5.1",
+      "destination_id": "glm-current",
+      "destination_revision": 1
+    }
+  ],
+  "loaded_instance_proof": "Flags read from runtime source; full Container startup completed. Non-null runtime object not directly introspected via public API."
+}

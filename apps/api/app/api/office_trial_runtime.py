@@ -13,6 +13,9 @@ from app.application.model_request_runtime import ModelRequestRuntime
 from app.application.network_policy_service import NetworkPolicyError
 from app.application.server_memory_service import ServerMemoryService
 from app.application.session_message_service import SessionMessageService
+from app.application.query_log_stream import QueryLogStream
+from app.domain.observability.sink import DiagnosticPersistenceError, observation_scope
+from app.domain.observability.operation_result_projection import record_runtime_versions
 from app.domain.context.session_store import (
     IdempotencyConflict, SessionNotFound, SessionRevisionConflict,
     SessionTurnInProgress, SessionTurnStateConflict,
@@ -32,11 +35,13 @@ class OfficeTrialContext:
     model_runtime: ModelRequestRuntime
     model_sources: ChatModelSources
     run: ManagedSkillRunV1 | None = None
+    preparation_completed: bool = False
 
 
 @asynccontextmanager
 async def prepare_office_trial_context(
-    chat_request, *, http_request, settings, container, principal, actor, idempotency_key
+    chat_request, *, http_request, settings, container, principal, actor, idempotency_key,
+    preparation_only: bool = False,
 ):
     """Resolve the actual owned binding; never invent a session/model authority.
 
@@ -113,33 +118,57 @@ async def prepare_office_trial_context(
     except (SessionRevisionConflict, SessionTurnStateConflict, IdempotencyConflict):
         raise NetworkPolicyError("session_turn_conflict", 409) from None
     closed = False
+    diagnostic = QueryLogStream(
+        container.observability_sink, request=request, principal=principal,
+        release_id=envelope.runtime_snapshot.release_id, request_id=request_id,
+        required=settings.flags.operation_recording_required_v1,
+    )
     try:
-        runtime, sources = prepare_chat_models(
-            container, settings, envelope, prepared, network, sessions
-        )
-        trial = OfficeTrialContext(request, envelope, runtime, sources)
-        yield trial
-        if trial.run is None:
-            raise NetworkPolicyError("skill_trial_unavailable", 409)
+        if diagnostic.required:
+            diagnostic.begin()
+        # The background task inherits this existing request-local observer.
+        with observation_scope(diagnostic, request_id, envelope.runtime_snapshot.release_id):
+            record_runtime_versions(diagnostic, envelope)
+            runtime, sources = prepare_chat_models(
+                container, settings, envelope, prepared, network, sessions
+            )
+            trial = OfficeTrialContext(request, envelope, runtime, sources)
+            yield trial
+            if trial.run is None and not (preparation_only and trial.preparation_completed):
+                raise NetworkPolicyError("skill_trial_unavailable", 409)
 
         async def accepted():
             yield StartEvent(request_id=request_id, session_id=request.session_id,
                              timestamp=datetime.now(UTC).isoformat())
-            yield OfficeSkillRunEventV1(
-                request_id=request_id, run_id=trial.run.run_id, session_id=request.session_id,
-                status=trial.run.status, skill_pin=trial.run.skill_pin,
-                artifacts=trial.run.artifacts, error_code=trial.run.error_code,
-            )
-            yield AnswerDeltaEvent(content="已创建办公技能试跑任务。")
+            if preparation_only:
+                yield AnswerDeltaEvent(content="已整理表格处理要求，请核对候选计划或补充具体信息；尚未执行文件处理。")
+            else:
+                yield OfficeSkillRunEventV1(
+                    request_id=request_id, run_id=trial.run.run_id, session_id=request.session_id,
+                    status=trial.run.status, skill_pin=trial.run.skill_pin,
+                    artifacts=trial.run.artifacts, error_code=trial.run.error_code,
+                    workbook_summary=trial.run.workbook_summary,
+                )
+                yield AnswerDeltaEvent(content="已创建办公技能试跑任务。")
             yield DoneEvent(request_id=request_id, latency_ms=0)
 
-        async for event in memory.wrap_stream(
-            accepted(), prepared, retrieval_progress_text="",
-            model_sources=sources.completed_sources,
-        ):
+        async for event in diagnostic.wrap_stream(memory.wrap_stream(
+            accepted(), prepared, retrieval_progress_text="", model_sources=sources.completed_sources,
+        ), progress_text=""):
             if isinstance(event, ErrorEvent):
                 raise NetworkPolicyError(event.code, 503)
         closed = True
+    except DiagnosticPersistenceError:
+        raise NetworkPolicyError(DiagnosticPersistenceError.code, 503) from None
+    except Exception as exc:
+        async def failed():
+            yield ErrorEvent(code=getattr(exc, "code", "skill_trial_unavailable"),
+                             message="办公技能试跑未能受理。")
+
+        async for event in diagnostic.wrap_stream(failed(), progress_text=""):
+            if isinstance(event, ErrorEvent) and event.code == DiagnosticPersistenceError.code:
+                raise NetworkPolicyError(event.code, 503) from None
+        raise
     finally:
         if not closed:
             memory._fail(prepared, error_code="skill_trial_not_started")

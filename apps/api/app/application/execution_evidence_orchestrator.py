@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 from datetime import UTC, datetime
 from time import perf_counter_ns
 from typing import Literal
@@ -175,7 +176,8 @@ class ExecutionEvidenceOrchestrator:
             )
             raise
         self._record_batch(validated_plan, initial_batch)
-        initial_admission, initial_bundle = self._process(
+        initial_admission, initial_bundle = await asyncio.to_thread(
+            self._process,
             initial_batch,
             requirements,
             assessed_at=assessed_at,
@@ -187,7 +189,8 @@ class ExecutionEvidenceOrchestrator:
             0,
             initial_batch.budget_usage.max_elapsed_ms - initial_batch.budget_usage.elapsed_ms,
         )
-        initial_decision = self._judge_bundle(
+        initial_decision = await asyncio.to_thread(
+            self._judge_bundle,
             initial_bundle,
             SufficiencyEvaluationContext(
                 expected_bundle_ref=_bundle_ref(initial_bundle),
@@ -305,14 +308,16 @@ class ExecutionEvidenceOrchestrator:
             delta_batch,
             dependency_plan=validated_plan,
         )
-        delta_admission, delta_bundle = self._process(
+        delta_admission, delta_bundle = await asyncio.to_thread(
+            self._process,
             delta_batch,
             requirements,
             assessed_at=assessed_at,
             previous_bundle=initial_bundle,
         )
         gain = calculate_evidence_gain(initial_bundle, delta_bundle)
-        final_decision = self._judge_bundle(
+        final_decision = await asyncio.to_thread(
+            self._judge_bundle,
             delta_bundle,
             SufficiencyEvaluationContext(
                 expected_bundle_ref=_bundle_ref(delta_bundle),

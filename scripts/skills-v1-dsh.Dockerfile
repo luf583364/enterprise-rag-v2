@@ -1,4 +1,4 @@
-# Build context MUST contain only this Dockerfile and the two worker scripts.
+# Build context MUST contain only this Dockerfile, two workers and the fixed copy core.
 # Never pass the repository, .env, project files or user directories to Docker.
 ARG BASE_IMAGE=python:3.12-slim-bookworm
 FROM ${BASE_IMAGE}
@@ -15,9 +15,10 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     && rm -rf /var/lib/apt/lists/*
 RUN python -m pip install --no-cache-dir \
     "deepseek-harness-sdk==${DSH_VERSION}" "deepseek-harness-runtime-bin==${DSH_VERSION}" \
-    "Pillow==12.3.0"
+    "Pillow==12.3.0" "openpyxl==3.1.5" "et-xmlfile==2.0.0"
 COPY skills_v1_dsh_agent_worker.py /opt/enterprise-office/worker.py
 COPY skills_v1_office_operations.py /opt/enterprise-office/skills_v1_office_operations.py
+COPY office_workbook_copy_core.py /opt/enterprise-office/office_workbook_copy_core.py
 RUN OFFICE_IMAGE_BUILD=1 python /opt/enterprise-office/worker.py --prepare-resources \
     && chmod -R a-w /opt/enterprise-office /opt/dsh-resources \
     && mkdir -p /task && chown 10001:10001 /task

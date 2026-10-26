@@ -1,0 +1,28 @@
+{
+  "checks": [
+    "New Pro selection prefills kind, six capability fields and dated source; vision is false",
+    "Unknown model clears prior recommendations and leaves capabilities unknown",
+    "Existing manual capabilities and alias preserved until explicit apply; original prop remains unchanged",
+    "Mobile controls remain in viewport; explicit save emits recommended values through existing draft contract only"
+  ],
+  "errors": [],
+  "requests": [
+    {
+      "path": "/api/model-access/v1/catalog/refresh",
+      "method": "POST"
+    },
+    {
+      "path": "/api/model-access/v1/catalog",
+      "method": "GET"
+    },
+    {
+      "path": "/api/model-access/v1/catalog/refresh",
+      "method": "POST"
+    }
+  ],
+  "external_requests": [],
+  "synthetic": true,
+  "real_model_calls": 0,
+  "shared_writes": 0,
+  "gate": "passed"
+}

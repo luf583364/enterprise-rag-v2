@@ -1,0 +1,208 @@
+{
+  "model_calls": 0,
+  "independent_expected_fields_passed": [
+    {
+      "run_id": "c7d25958-a6e2-4ebd-a21e-eee5b85f2231",
+      "cases": [
+        {
+          "case_id": "R3M01",
+          "expected_fields": [
+            "核对库存",
+            "张三",
+            "2026-10-30",
+            null,
+            "action",
+            "decided"
+          ],
+          "actual_fields": [
+            "核对库存",
+            "张三",
+            "2026-10-30",
+            null,
+            "action",
+            "decided"
+          ]
+        },
+        {
+          "case_id": "R3M02",
+          "expected_fields": [
+            "复审盘点差异",
+            "李四",
+            null,
+            "explicitly_undetermined",
+            "action",
+            "unknown"
+          ],
+          "actual_fields": [
+            "复审盘点差异",
+            "李四",
+            null,
+            "explicitly_undetermined",
+            "action",
+            "unknown"
+          ]
+        },
+        {
+          "case_id": "R3M03",
+          "expected_fields": [
+            "增加5人",
+            null,
+            null,
+            "not_stated",
+            "proposal",
+            "not_decided"
+          ],
+          "actual_fields": [
+            "增加5人",
+            null,
+            null,
+            "not_stated",
+            "proposal",
+            "not_decided"
+          ]
+        },
+        {
+          "case_id": "R3M04",
+          "expected_fields": [
+            "本周不得增加预算",
+            null,
+            null,
+            "explicitly_undetermined",
+            "decision",
+            "decided"
+          ],
+          "actual_fields": [
+            "本周不得增加预算",
+            null,
+            null,
+            "explicitly_undetermined",
+            "decision",
+            "decided"
+          ]
+        }
+      ],
+      "analysis": {
+        "verified": [
+          "1",
+          "2",
+          "3",
+          "4"
+        ],
+        "pending": [],
+        "rejected": [],
+        "no_items": false,
+        "status": "verified"
+      }
+    },
+    {
+      "run_id": "3e3803eb-39ce-4ac0-bbb1-c7f668feb4dc",
+      "cases": [
+        {
+          "case_id": "R3M01",
+          "expected_fields": [
+            "核对库存",
+            "张三",
+            "2026-10-30",
+            null,
+            "action",
+            "decided"
+          ],
+          "actual_fields": [
+            "核对库存",
+            "张三",
+            "2026-10-30",
+            null,
+            "action",
+            "decided"
+          ]
+        },
+        {
+          "case_id": "R3M02",
+          "expected_fields": [
+            "复审盘点差异",
+            "李四",
+            null,
+            "explicitly_undetermined",
+            "action",
+            "unknown"
+          ],
+          "actual_fields": [
+            "复审盘点差异",
+            "李四",
+            null,
+            "explicitly_undetermined",
+            "action",
+            "unknown"
+          ]
+        },
+        {
+          "case_id": "R3M03",
+          "expected_fields": [
+            "增加5人",
+            null,
+            null,
+            "not_stated",
+            "proposal",
+            "not_decided"
+          ],
+          "actual_fields": [
+            "增加5人",
+            null,
+            null,
+            "not_stated",
+            "proposal",
+            "not_decided"
+          ]
+        },
+        {
+          "case_id": "R3M04",
+          "expected_fields": [
+            "本周不得增加预算",
+            null,
+            null,
+            "explicitly_undetermined",
+            "decision",
+            "decided"
+          ],
+          "actual_fields": [
+            "本周不得增加预算",
+            null,
+            null,
+            "explicitly_undetermined",
+            "decision",
+            "decided"
+          ]
+        }
+      ],
+      "analysis": {
+        "verified": [
+          "item_1",
+          "item_2",
+          "item_3",
+          "item_4"
+        ],
+        "pending": [],
+        "rejected": [],
+        "no_items": false,
+        "status": "verified"
+      }
+    }
+  ],
+  "employee_docx_pdf_actual_content_matches": true,
+  "pdf_pages": 1,
+  "visual_review": "All four items readable on the single actual page; no clipping or overlap.",
+  "artifact_hashes": {
+    "docx": {
+      "sha256": "b7364f0fd07a877e73b6b9f2b34fcb8095437e0b9aae48cf25fde08be4f35a28",
+      "bytes": 36909
+    },
+    "pdf": {
+      "sha256": "54ec4169833395a532c693f1a70e9e2b8d239e1467ee3d88384cc5b97ac02a37",
+      "bytes": 24525
+    },
+    "png": {
+      "sha256": "4410882c075890d913af73b275d97c89db6ab9cabb463891323a223780bc7771",
+      "bytes": 49003
+    }
+  }
+}

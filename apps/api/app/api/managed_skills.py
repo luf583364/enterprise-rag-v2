@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import anyio
+from hashlib import sha256
 from typing import Literal
 from fastapi import APIRouter, Depends, File, HTTPException, Query, Request, Response, UploadFile
 from urllib.parse import quote
@@ -22,6 +23,7 @@ from app.domain.skill_runtime.managed import (
     ManagedSkillV1,
     ManagedSkillVersionStateV1,
     ManagedSkillVersionV1,
+    required_trial_cases,
 )
 from app.schemas.managed_skills import (
     AvailableManagedSkillRead,
@@ -38,7 +40,10 @@ from app.schemas.managed_skills import (
     ReplaceSkillGrantsRequest,
     SkillRevisionRequest,
     SkillTrialRequest,
+    ReviewSkillTrialRequest,
+    PrepareWorkbookRequest,
 )
+from app.domain.skill_runtime.workbook_preparation import OfficeWorkbookProposalV1
 
 router = APIRouter(prefix="/api/admin/managed-skills", tags=["managed-skills"])
 chat_router = APIRouter(prefix="/api/chat/managed-skills", tags=["managed-skills"])
@@ -56,12 +61,15 @@ def get_managed_skill_service(
     return service
 
 
-def _read_model(value) -> ManagedSkillRead:
+def _read_model(value, *, acceptance_enabled: bool = False) -> ManagedSkillRead:
     skill, versions, grants = value
     return ManagedSkillRead(
         skill=skill,
         versions=tuple(
-            ManagedSkillVersionRead(version=version, state=state) for version, state in versions
+            ManagedSkillVersionRead(version=version, state=state,
+                acceptance_required=acceptance_enabled and version.adapter_kind != "instruction",
+                required_acceptance_cases=required_trial_cases(version.adapter_kind) if acceptance_enabled else ())
+            for version, state in versions
         ),
         grants=grants,
     )
@@ -83,7 +91,7 @@ def list_skills(
     response.headers["Cache-Control"] = "no-store"
     return _call(
         lambda: ManagedSkillsRead(
-            entries=tuple(_read_model(value) for value in service.list_admin(actor))
+            entries=tuple(_read_model(value, acceptance_enabled=service._acceptance_enabled()) for value in service.list_admin(actor))
         )
     )
 
@@ -164,6 +172,46 @@ def check_skill(
     )
 
 
+@router.post("/prepare-workbook", response_model=OfficeWorkbookProposalV1, dependencies=[Depends(_write)])
+@chat_router.post("/prepare-workbook", response_model=OfficeWorkbookProposalV1)
+async def prepare_workbook_plan(
+    request: PrepareWorkbookRequest, http_request: Request,
+    principal: IdentityPrincipal | None = Depends(optional_principal),
+    actor: AuthorizationContext = Depends(get_authorization_context),
+    settings: Settings = Depends(get_settings),
+    container: Container = Depends(get_container),
+):
+    from app.api.office_trial_runtime import prepare_office_trial_context
+    from app.application.office_workbook_planning import prepare_workbook
+    from app.schemas.chat import ChatRequest
+    bridge = getattr(container, "office_skill_chat", None)
+    if bridge is None or not settings.flags.office_natural_language_plan_v1:
+        raise HTTPException(404, detail={"code": "skill_workbook_preparation_disabled"})
+    chat = ChatRequest(message=request.message, session_id=request.session_id,
+        attachment_refs=[item.source_id for item in request.selections], workspace_mode="auto", stream=False)
+    mode = "trial" if http_request.url.path.startswith("/api/admin/") else "employee"
+    try:
+        async with prepare_office_trial_context(chat, http_request=http_request, settings=settings, container=container,
+            principal=principal, actor=actor, idempotency_key=sha256(request.model_dump_json().encode()).hexdigest(),
+            preparation_only=True) as context:
+            return await prepare_workbook(bridge, request, context, mode=mode)
+    except ManagedSkillError as exc:
+        raise HTTPException(exc.status_code, detail={"code": exc.code}) from exc
+    except NetworkPolicyError as exc:
+        raise HTTPException(exc.status, detail={"code": exc.code}) from exc
+    except TimeoutError:
+        raise HTTPException(504, detail={"code": "skill_workbook_preparation_timeout"}) from None
+
+
+@router.post("/review-trial", response_model=ManagedSkillVersionStateV1, dependencies=[Depends(_write)])
+def review_skill_trial(
+    request: ReviewSkillTrialRequest,
+    actor: AuthorizationContext = Depends(get_authorization_context),
+    service: ManagedSkillCatalogService = Depends(get_managed_skill_service),
+):
+    return _call(lambda: service.review_trial(actor, request.skill_pin, **request.model_dump(exclude={"skill_pin"})))
+
+
 @router.post("/publish", response_model=ManagedSkillV1, dependencies=[Depends(_write)])
 def publish_skill(
     request: PublishSkillRequest,
@@ -176,6 +224,7 @@ def publish_skill(
             request.skill_pin,
             expected_revision=request.expected_revision,
             expected_state_revision=request.expected_state_revision,
+            model_use_scope=request.model_use_scope,
         )
     )
 
@@ -215,7 +264,7 @@ def skill_detail(
     actor: AuthorizationContext = Depends(get_authorization_context),
     service: ManagedSkillCatalogService = Depends(get_managed_skill_service),
 ):
-    return _call(lambda: _read_model(service.detail(actor, skill_id)))
+    return _call(lambda: _read_model(service.detail(actor, skill_id), acceptance_enabled=service._acceptance_enabled()))
 
 
 @router.post("/{skill_id}/disable", response_model=ManagedSkillV1, dependencies=[Depends(_write)])
@@ -264,6 +313,8 @@ def available_skills(
                     adapter_kind=version.adapter_kind,
                     available=not reasons,
                     reason_codes=reasons,
+                    user_invocable=service.invocation_policy(version)[0] if not reasons else False,
+                    model_invocable=service.invocation_policy(version)[1] if not reasons else False,
                 )
                 for version, reasons in service.available(actor)
             )

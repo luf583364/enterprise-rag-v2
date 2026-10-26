@@ -1,0 +1,9 @@
+{
+  "synthetic_only": true,
+  "model_calls": 0,
+  "agent_acceptance": false,
+  "verification_state": "unverified",
+  "status": "failed",
+  "error_type": "AssertionError",
+  "error": ""
+}

@@ -1,5 +1,8 @@
 """One Delivery composition of verified Goal outputs and safe terminal states."""
 
+from app.domain.observability.sink import observe_result
+from app.domain.observability.operation_result_projection import stage_result
+
 from typing import Literal
 from datetime import datetime
 
@@ -53,6 +56,7 @@ class GoalCompositeDeliveryProjectionV1(ContractModel):
     content_hash: str = Field(pattern=r"^[0-9a-f]{64}$")
 
     @classmethod
+    @observe_result("delivery.goal_composite", lambda result: stage_result("delivery", result.outcome))
     def build(cls, **values):
         payload = {"schema_version": cls.model_fields["schema_version"].default, **values}
         draft = cls.model_construct(**payload)

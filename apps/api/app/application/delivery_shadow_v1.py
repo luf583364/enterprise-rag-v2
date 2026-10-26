@@ -2,10 +2,11 @@
 
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import UTC, datetime
 from time import perf_counter_ns
 
 from app.application.analysis_output_adapter_v1 import AnalysisOutputAdapterV1
+from app.domain.observability.operation_result_projection import stage_result
 from app.application.answer_view_projector_v1 import (
     DeterministicAnswerViewProjectorV1,
 )
@@ -26,7 +27,7 @@ from app.domain.agent_run.delivery_ports import (
 )
 from app.domain.agent_run.evidence import GovernedEvidenceBundle
 from app.domain.observability.delivery_shadow import DeliveryShadowProjectionV1
-from app.domain.observability.sink import ObservabilitySink
+from app.domain.observability.sink import ObservabilitySink, record_operation_stage
 from app.domain.observability.span import SpanRecord
 from app.domain.query_routing.hashing import canonical_sha256
 
@@ -64,7 +65,7 @@ class DeliveryShadowV1:
         view_model_consumer: ViewModelConsumerV1 | None = None,
         server_catalog_consumer: ServerCatalogConsumerV1 | None = None,
     ) -> DeliveryShadowProjectionV1:
-        started_ns = perf_counter_ns()
+        started_at, started_ns = datetime.now(UTC), perf_counter_ns()
         try:
             projection = self._observe(
                 evidence=evidence,
@@ -85,6 +86,15 @@ class DeliveryShadowV1:
                 reason_codes=("DELIVERY_SHADOW_UNEXPECTED_FAILURE",),
             )
         self._record_best_effort(handoff, projection, observed_at)
+        if view_model_consumer is not None:
+            record_operation_stage(stage_result("delivery", {
+                "projected": "ready", "planned_degraded": "partial",
+                "not_deliverable": "blocked",
+            }.get(projection.outcome, projection.outcome), (
+                ("delivery.section_count", projection.section_count),
+                ("delivery.block_count", projection.block_count),
+                ("delivery.citation_count", projection.citation_count),
+            )), started_at=started_at, duration_ms=projection.duration_ms)
         return projection
 
     def _observe(

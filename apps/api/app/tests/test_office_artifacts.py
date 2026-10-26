@@ -57,3 +57,66 @@ def test_extension_does_not_establish_file_type_and_hidden_footer_is_checked():
         inspect_office_bytes(document(), "xlsx")
     footer = b'<w:hdr xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:p><w:r><w:t>Unapproved 999</w:t></w:r></w:p></w:hdr>'
     assert "999" in inspect_office_bytes(add_part(document(), "word/header9.xml", footer), "docx")
+
+
+@pytest.mark.parametrize("encoding", ["utf-8", "utf-16", "utf-16-le", "utf-16-be"])
+def test_xml_entities_are_rejected_independent_of_encoding(encoding):
+    xml = ('<?xml version="1.0" encoding="UTF-16"?>'
+           '<!DOCTYPE x [<!ENTITY proof "expanded">]><x>&proof;</x>')
+    if encoding == "utf-8":
+        xml = xml.replace("UTF-16", "UTF-8")
+    with pytest.raises(OfficeArtifactRejected, match="office_xml_entities_rejected"):
+        inspect_office_bytes(add_part(document(), "word/probe.xml", xml.encode(encoding)), "docx")
+
+
+def test_plain_utf16_xml_remains_accepted():
+    data = '<?xml version="1.0" encoding="UTF-16"?><x>plain</x>'.encode("utf-16")
+    assert inspect_office_bytes(add_part(document(), "word/probe.xml", data), "docx")
+
+
+@pytest.mark.parametrize("formula", [
+    '=WEBSERVICE("https://example.invalid/probe")',
+    '=HYPERLINK("https://example.invalid/probe","open")',
+    "=cmd|' /C echo probe'!A0", "='[external.xlsx]Sheet1'!A1",
+])
+def test_candidate_workbook_rejects_unsafe_uncached_formulas(formula):
+    from openpyxl import Workbook
+
+    workbook, content = Workbook(), io.BytesIO()
+    workbook.active["A1"] = "authorized source"
+    workbook.active["B1"] = formula
+    workbook.save(content)
+    workbook.close()
+    with pytest.raises(OfficeArtifactRejected, match="office_formula_not_allowed"):
+        inspect_office_bytes(content.getvalue(), "xlsx")
+
+
+def test_safe_formula_preserves_independent_cached_value_extraction():
+    from openpyxl import Workbook
+
+    workbook, content = Workbook(), io.BytesIO()
+    workbook.active.append([1, 2, "=SUM(A1:B1)"])
+    workbook.save(content)
+    workbook.close()
+    result = io.BytesIO()
+    with zipfile.ZipFile(io.BytesIO(content.getvalue())) as original, zipfile.ZipFile(result, "w") as changed:
+        for entry in original.infolist():
+            data = original.read(entry)
+            if entry.filename == "xl/worksheets/sheet1.xml":
+                data = data.replace(b"<v></v>", b"<v>3</v>")
+            changed.writestr(entry, data)
+    assert inspect_office_bytes(result.getvalue(), "xlsx") == "1\n2\n3"
+
+
+@pytest.mark.parametrize("y,code", [(20, None), (5806805760, "office_pptx_text_outside_slide")])
+def test_pptx_xml_text_is_not_proof_when_its_text_box_is_outside_the_slide(y, code):
+    target = io.BytesIO()
+    with zipfile.ZipFile(target, "w") as z:
+        z.writestr("[Content_Types].xml", "<Types/>")
+        z.writestr("ppt/presentation.xml", '<p:presentation xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"><p:sldSz cx="12191695" cy="6858000"/></p:presentation>')
+        z.writestr("ppt/slides/slide1.xml", f'''<p:sld xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><p:cSld><p:spTree><p:sp><p:spPr><a:xfrm><a:off x="20" y="{y}"/><a:ext cx="500" cy="500"/></a:xfrm></p:spPr><p:txBody><a:p><a:r><a:t>Actual text</a:t></a:r></a:p></p:txBody></p:sp></p:spTree></p:cSld></p:sld>''')
+    if code:
+        with pytest.raises(OfficeArtifactRejected, match=code):
+            inspect_office_bytes(target.getvalue(), "pptx")
+    else:
+        assert inspect_office_bytes(target.getvalue(), "pptx") == "Actual text"

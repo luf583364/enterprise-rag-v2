@@ -25,6 +25,7 @@ from app.domain.skill_runtime.office import (
     OfficeExecutionBindingV1,
     OfficeSkillInvocationV1,
 )
+from app.domain.skill_runtime.workbook_preparation import OfficeWorkbookPreparationV1, OfficeWorkbookProposalV1
 
 if TYPE_CHECKING:
     from app.application.office_skill_runtime import OfficeExecutor
@@ -39,7 +40,7 @@ class OfficeSkillError(RuntimeError):
 class OfficePrimaryRequestV1(ContractModel):
     """Internal request assembled only from trusted ingress and materialized sources."""
 
-    invocation: OfficeSkillInvocationV1
+    invocation: OfficeSkillInvocationV1 | OfficeWorkbookPreparationV1
     request_ref: RequestRef
     runtime_ref: RuntimeRef
     query_envelope_ref: ArtifactRef
@@ -57,7 +58,7 @@ class OfficeRunPacketV1(OfficePrimaryRequestV1):
 
 class OfficePrimaryResultV1(ContractModel):
     state: AgentRunStateV2
-    delivery: OfficeDeliveryV1 | None = None
+    delivery: OfficeDeliveryV1 | OfficeWorkbookProposalV1 | None = None
 
 
 OfficeAccessRevalidator = Callable[
@@ -170,7 +171,7 @@ def compile_office_request(request: OfficePrimaryRequestV1, *, now: datetime) ->
         raise OfficeSkillError("OFFICE_DIRECT_DATA_SCOPE_UNSUPPORTED")
     node = ExecutionNode(
         node_id="office-generate",
-        tool_name="office_skill_execute",
+        tool_name="office.workbook.inspect_structure.v1" if isinstance(invocation, OfficeWorkbookPreparationV1) else "office_skill_execute",
         capability_id=OFFICE_CAPABILITY_ID,
         inputs={"invocation_hash": invocation.content_hash},
         requirement_ids=["office-sources"],

@@ -1,0 +1,22 @@
+{
+  "observed_at": "2026-10-24T14:52:12.024449+00:00",
+  "http_status": 409,
+  "error_code": "network_context_changed",
+  "route": "GET /api/model-access/v1/availability?session_id=b6c4b72d47b843a292b28eac42a7b93d",
+  "source": "apps/api/app/application/network_policy_service.py:_availability",
+  "predicate": "session_id and get_binding(current_profile, owner) is None and has_binding(session_id, owner)",
+  "old_binding": {
+    "session_id": "b6c4b72d47b843a292b28eac42a7b93d",
+    "workspace_id": "organization-default",
+    "data_profile_version": "data-profile.sha256:93c09d7468982101f83d9a34c7ff8c9716f9daec1b3c40e39c2a0c2b369184f3",
+    "actor_id": "10bd8be5-6d89-418b-8a34-af0ae52bb80f"
+  },
+  "current_container_bound_session": {
+    "session_id": "session-6b29fbe2-0439-4699-99d4-0d56e48958ed",
+    "workspace_id": "organization-default",
+    "data_profile_version": "data-profile.sha256:3bad2e745340d7f6abb6829abfab17e2cd1b0263ccda901f9afbab6a3de6bebc",
+    "actor_id": "10bd8be5-6d89-418b-8a34-af0ae52bb80f"
+  },
+  "conclusion": "Existing fixture data-profile binding differs from formal Container. Correct fail-closed response; not model downtime.",
+  "resolution": "New isolated synthetic actor/session and official upload/model-selection/binding flow; keep old source bindings unchanged."
+}

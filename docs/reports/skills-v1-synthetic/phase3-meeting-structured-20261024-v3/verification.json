@@ -1,0 +1,157 @@
+{
+  "synthetic_only": true,
+  "live_store_readonly": true,
+  "model_release_id": "b208a92474084ae497554a70959c4958",
+  "activation_revision": 6,
+  "model_id": "glm-5.1",
+  "tool_calls": true,
+  "office_image": "sha256:c36dac09488f1a6855afb5ddf17b5b011e34127a6cf2c09853d012fae7ac3675",
+  "flags": {
+    "managed_skills_v1": true,
+    "office_skill_execution_v1": true,
+    "network_modes_v1": true,
+    "model_access_v1": true,
+    "server_session_memory": true,
+    "shared_context_tool": true,
+    "conversation_memory_actions": true,
+    "conversation_model_selection": true
+  },
+  "started_at": "2026-10-24T12:41:00.336581+00:00",
+  "validation_workspace": "E:\\TraeWorkStation\\enterprise-rag-v2\\apps\\api\\.oa-jg9t92mt",
+  "phase": "trial",
+  "kind": "meeting_minutes",
+  "output_format": "docx",
+  "structured_meeting": true,
+  "model_turns": [
+    {
+      "phase": "trial",
+      "status": "failed",
+      "invoked_provider": true,
+      "started_at": "2026-10-24T12:41:10.471406+00:00",
+      "forward_started_at": "2026-10-24T12:41:10.958391+00:00",
+      "error_code": "MODEL_PROVIDER_TIMEOUT",
+      "elapsed_seconds": 60.016,
+      "finished_at": "2026-10-24T12:42:10.486028+00:00"
+    }
+  ],
+  "primary_results": [
+    {
+      "run_id": "0a14f339-99fa-4e52-85d9-0b5bcbf6c337",
+      "lifecycle": "refused",
+      "reason_codes": [
+        "OFFICE_ROUTE_READY",
+        "OFFICE_EXECUTION_STARTED",
+        "OFFICE_MODEL_PROVIDER_TIMEOUT"
+      ]
+    }
+  ],
+  "executor_failures": [
+    {
+      "run_id": "0a14f339-99fa-4e52-85d9-0b5bcbf6c337",
+      "code": "OFFICE_MODEL_PROVIDER_TIMEOUT"
+    }
+  ],
+  "executor_cleanup": [
+    {
+      "run_id": "0a14f339-99fa-4e52-85d9-0b5bcbf6c337",
+      "confirmed": true
+    }
+  ],
+  "unverified_candidate_checks": [],
+  "health_reasons": [],
+  "skill_pin": {
+    "skill_id": "office.meeting-minutes",
+    "revision": 1,
+    "skill_version": "1.0.0",
+    "content_hash": "fc9887a9189b971a7dedff5aabbf4b37e9e46d3c452f879ee38e81e09dba82bc"
+  },
+  "image_id": "c36dac09488f1a6855afb5ddf17b5b011e34127a6cf2c09853d012fae7ac3675",
+  "synthetic_attachment_egress_grants": [
+    {
+      "owner": "admin",
+      "grant_id": "ca0fd9e699a04649a908afac545cb838",
+      "purpose": "answer",
+      "source_version_pinned": true,
+      "content_hash_pinned": true
+    },
+    {
+      "owner": "employee",
+      "grant_id": "ffb4a18be54649cfb6235ab64958c0aa",
+      "purpose": "answer",
+      "source_version_pinned": true,
+      "content_hash_pinned": true
+    }
+  ],
+  "trial": {
+    "schema_version": "managed-skill-run.v1",
+    "run_id": "0a14f339-99fa-4e52-85d9-0b5bcbf6c337",
+    "actor_id": "fa91644e-f833-4906-b4ad-c624794b8d54",
+    "workspace_id": "organization-default",
+    "session_id": "b157c8739da94885a5472ad45e5fca3a",
+    "skill_pin": {
+      "skill_id": "office.meeting-minutes",
+      "revision": 1,
+      "skill_version": "1.0.0",
+      "content_hash": "fc9887a9189b971a7dedff5aabbf4b37e9e46d3c452f879ee38e81e09dba82bc"
+    },
+    "idempotency_key": "synthetic-trial",
+    "payload_hash": "5ea11a30ad5824dcbc52eb22c7430839847f39447db3c2f6aec4c89c40c26ae9",
+    "mode": "trial",
+    "status": "timed_out",
+    "attempt": 1,
+    "trace_id": "c3dda9e4-c3b2-4125-a87d-c3cd292cb007",
+    "input_ref": "5a9ce9a60e533e5ad59dbe2a1559fedc39008c2388aaedb03a707d9533bf67de",
+    "artifacts": [],
+    "workbook_summary": null,
+    "error_code": "skill_run_timeout",
+    "events": [
+      {
+        "status": "queued",
+        "occurred_at": "2026-10-24T12:41:08.086138Z",
+        "error_code": null
+      },
+      {
+        "status": "running",
+        "occurred_at": "2026-10-24T12:41:08.134362Z",
+        "error_code": null
+      },
+      {
+        "status": "timed_out",
+        "occurred_at": "2026-10-24T12:42:11.169652Z",
+        "error_code": "skill_run_timeout"
+      }
+    ],
+    "revision": 3,
+    "created_at": "2026-10-24T12:41:08.086138Z",
+    "updated_at": "2026-10-24T12:42:11.169652Z"
+  },
+  "status": "failed",
+  "error_code": "probe_trial_not_succeeded",
+  "error_locations": [
+    {
+      "file": "scripts\\skills_v1_real_agent_probe.py",
+      "line": 793,
+      "function": "execute"
+    }
+  ],
+  "egress_audits": [
+    {
+      "request_id": "c3dda9e4-c3b2-4125-a87d-c3cd292cb007",
+      "outcome": "egress_allowed"
+    },
+    {
+      "request_id": "c3dda9e4-c3b2-4125-a87d-c3cd292cb007",
+      "outcome": "egress_allowed"
+    },
+    {
+      "request_id": "c3dda9e4-c3b2-4125-a87d-c3cd292cb007",
+      "outcome": "egress_allowed"
+    }
+  ],
+  "model_turn_summary": {
+    "attempted": 1,
+    "succeeded": 0,
+    "elapsed_seconds": 60.016
+  },
+  "finished_at": "2026-10-24T12:42:11.323537+00:00"
+}

@@ -1,0 +1,308 @@
+{
+  "read_at": "2026-10-26T07:24:55.146504+00:00",
+  "query_records": [
+    {
+      "request_id": "b8a3fcfa-4a34-4667-98a3-095052e3d06e",
+      "session_id": "session-311fa0e6-db38-4a4b-93e7-665629ea608c",
+      "ts": "2026-10-26T06:29:58.629791+00:00",
+      "route": "unknown",
+      "reason_codes": [
+        "REQUEST_OUTCOME_PENDING"
+      ],
+      "disposition": "proceed",
+      "terminal_stage": "delivery",
+      "execution_invoked": false,
+      "retrieval_invoked": false,
+      "release_id": "rel-20260721-073257",
+      "latency_ms": 0
+    },
+    {
+      "request_id": "b8a3fcfa-4a34-4667-98a3-095052e3d06e",
+      "session_id": "session-311fa0e6-db38-4a4b-93e7-665629ea608c",
+      "ts": "2026-10-26T06:30:11.764518+00:00",
+      "route": "route_guard",
+      "reason_codes": [
+        "DYNAMIC_PLANNING_INPUT_UNAVAILABLE",
+        "GOVERNED_SALES_LEGACY_FALLBACK_BLOCKED"
+      ],
+      "disposition": "reject",
+      "terminal_stage": "execution",
+      "execution_invoked": false,
+      "retrieval_invoked": false,
+      "release_id": "rel-20260721-073257",
+      "latency_ms": 11717
+    }
+  ],
+  "spans": [
+    {
+      "trace_id": "b8a3fcfa-4a34-4667-98a3-095052e3d06e",
+      "name": "operation.runtime_bound",
+      "start_ts": "2026-10-26T06:30:00.051693+00:00",
+      "end_ts": "2026-10-26T06:30:00.051693+00:00",
+      "duration_ms": 0,
+      "status": "ok",
+      "attributes": {
+        "runtime_versions": "{\"release_id\":\"rel-20260721-073257\",\"configuration_version\":\"configuration.sha256:53e9f874e35663995fa2f13aca2f3cebfa1a89dae7ed03caced741961fc6e961\",\"capability_registry_version\":\"capability-registry.sha256:4ce8d0c8efe04eda367e9ee0321d1aea972c2b32bdfa8bc61c02aff02b09325e\",\"data_profile_version\":\"data-profile.sha256:3bad2e745340d7f6abb6829abfab17e2cd1b0263ccda901f9afbab6a3de6bebc\",\"source_binding_version\":\"source-binding.sha256:a6c8e8496a8929629a8be3678804db8210c3fc893a770c9736ab2299d81bff6b\",\"policy_snapshot_version\":null,\"index_versions\":[]}"
+      }
+    },
+    {
+      "trace_id": "b8a3fcfa-4a34-4667-98a3-095052e3d06e",
+      "name": "request.received",
+      "start_ts": "2026-10-26T06:30:00.130535+00:00",
+      "end_ts": "2026-10-26T06:30:00.130535+00:00",
+      "duration_ms": 0,
+      "status": "ok",
+      "attributes": {
+        "schema": "request",
+        "version": 1,
+        "reason": "STARTED"
+      }
+    },
+    {
+      "trace_id": "b8a3fcfa-4a34-4667-98a3-095052e3d06e",
+      "name": "identity.resolved",
+      "start_ts": "2026-10-26T06:30:00.154935+00:00",
+      "end_ts": "2026-10-26T06:30:00.154935+00:00",
+      "duration_ms": 0,
+      "status": "ok",
+      "attributes": {
+        "schema": "identity",
+        "version": 1,
+        "count": 1,
+        "reason": "IDENTITY_RESOLVED"
+      }
+    },
+    {
+      "trace_id": "b8a3fcfa-4a34-4667-98a3-095052e3d06e",
+      "name": "session.validated",
+      "start_ts": "2026-10-26T06:30:00.165450+00:00",
+      "end_ts": "2026-10-26T06:30:00.165450+00:00",
+      "duration_ms": 0,
+      "status": "ok",
+      "attributes": {
+        "schema": "session",
+        "version": 1,
+        "count": 0,
+        "reason": "SESSION_VALIDATED"
+      }
+    },
+    {
+      "trace_id": "b8a3fcfa-4a34-4667-98a3-095052e3d06e",
+      "name": "runtime.snapshot.bound",
+      "start_ts": "2026-10-26T06:30:00.183798+00:00",
+      "end_ts": "2026-10-26T06:30:00.183798+00:00",
+      "duration_ms": 0,
+      "status": "ok",
+      "attributes": {
+        "schema": "runtime_snapshot",
+        "version": 1,
+        "hash": "sha256:8000a53d7f4d49856d5a1def09ee2554d36f614376b19532b774f3d43d2eafc6",
+        "ref": "runtime:8000a53d7f4d49856d5a1def09ee2554",
+        "count": 6,
+        "reason": "RELEASE_BOUND"
+      }
+    },
+    {
+      "trace_id": "b8a3fcfa-4a34-4667-98a3-095052e3d06e",
+      "name": "query.envelope.created",
+      "start_ts": "2026-10-26T06:30:00.196751+00:00",
+      "end_ts": "2026-10-26T06:30:00.196751+00:00",
+      "duration_ms": 0,
+      "status": "ok",
+      "attributes": {
+        "schema": "query_envelope",
+        "version": 1,
+        "hash": "sha256:14a12c5dbc082b2f585f30e53e5da37a9628cfcb91894a89bdbd683dd3b97ebb",
+        "ref": "envelope:14a12c5dbc082b2f585f30e53e5da37a",
+        "count": 0,
+        "reason": "QUERY_ENVELOPE_CREATED"
+      }
+    },
+    {
+      "trace_id": "b8a3fcfa-4a34-4667-98a3-095052e3d06e",
+      "name": "context.packet.created",
+      "start_ts": "2026-10-26T06:30:00.351815+00:00",
+      "end_ts": "2026-10-26T06:30:00.351815+00:00",
+      "duration_ms": 0,
+      "status": "ok",
+      "attributes": {
+        "schema": "context_packet",
+        "version": 1,
+        "ref": "context:159c6298-debc-4269-a1e7-5c53de6cbe0b",
+        "count": 0,
+        "reason": "CONTEXT_BUILT"
+      }
+    },
+    {
+      "trace_id": "b8a3fcfa-4a34-4667-98a3-095052e3d06e",
+      "name": "operation.started",
+      "start_ts": "2026-10-26T06:30:00.365838+00:00",
+      "end_ts": "2026-10-26T06:30:00.365838+00:00",
+      "duration_ms": 0,
+      "status": "ok",
+      "attributes": {
+        "operation_pending": true,
+        "stage_name": "chat.query_routing"
+      }
+    },
+    {
+      "trace_id": "b8a3fcfa-4a34-4667-98a3-095052e3d06e",
+      "name": "operation.started",
+      "start_ts": "2026-10-26T06:30:00.400722+00:00",
+      "end_ts": "2026-10-26T06:30:00.400722+00:00",
+      "duration_ms": 0,
+      "status": "ok",
+      "attributes": {
+        "purpose": "query_understanding",
+        "operation": "generate",
+        "operation_pending": true,
+        "stage_name": "model.completion"
+      }
+    },
+    {
+      "trace_id": "b8a3fcfa-4a34-4667-98a3-095052e3d06e",
+      "name": "model.completion",
+      "start_ts": "2026-10-26T06:30:00.400722+00:00",
+      "end_ts": "2026-10-26T06:30:10.918409+00:00",
+      "duration_ms": 10516,
+      "status": "ok",
+      "attributes": {
+        "purpose": "query_understanding",
+        "operation": "generate"
+      }
+    },
+    {
+      "trace_id": "b8a3fcfa-4a34-4667-98a3-095052e3d06e",
+      "name": "operation.started",
+      "start_ts": "2026-10-26T06:30:10.937014+00:00",
+      "end_ts": "2026-10-26T06:30:10.937014+00:00",
+      "duration_ms": 0,
+      "status": "ok",
+      "attributes": {
+        "response_chars": 583,
+        "attempt": 1,
+        "operation_pending": true,
+        "stage_name": "routing.semantic_candidate_validation"
+      }
+    },
+    {
+      "trace_id": "b8a3fcfa-4a34-4667-98a3-095052e3d06e",
+      "name": "routing.semantic_candidate_validation",
+      "start_ts": "2026-10-26T06:30:10.937014+00:00",
+      "end_ts": "2026-10-26T06:30:10.948443+00:00",
+      "duration_ms": 0,
+      "status": "ok",
+      "attributes": {
+        "response_chars": 583,
+        "attempt": 1
+      }
+    },
+    {
+      "trace_id": "b8a3fcfa-4a34-4667-98a3-095052e3d06e",
+      "name": "operation.started",
+      "start_ts": "2026-10-26T06:30:10.961136+00:00",
+      "end_ts": "2026-10-26T06:30:10.961136+00:00",
+      "duration_ms": 0,
+      "status": "ok",
+      "attributes": {
+        "response_chars": 1125,
+        "operation_pending": true,
+        "stage_name": "routing.candidate_validation"
+      }
+    },
+    {
+      "trace_id": "b8a3fcfa-4a34-4667-98a3-095052e3d06e",
+      "name": "routing.candidate_validation",
+      "start_ts": "2026-10-26T06:30:10.961136+00:00",
+      "end_ts": "2026-10-26T06:30:10.974149+00:00",
+      "duration_ms": 16,
+      "status": "ok",
+      "attributes": {
+        "response_chars": 1125
+      }
+    },
+    {
+      "trace_id": "b8a3fcfa-4a34-4667-98a3-095052e3d06e",
+      "name": "understanding.candidate.created",
+      "start_ts": "2026-10-26T06:30:10.984621+00:00",
+      "end_ts": "2026-10-26T06:30:10.984621+00:00",
+      "duration_ms": 0,
+      "status": "ok",
+      "attributes": {
+        "schema": "understanding_candidate",
+        "version": 1,
+        "hash": "sha256:9fba3dee0c1e27a8438eec85257c0bc32564fb036e8e085b79d4a0830cc43949",
+        "count": 1,
+        "reason": "UNDERSTANDING_RESOLVED"
+      }
+    },
+    {
+      "trace_id": "b8a3fcfa-4a34-4667-98a3-095052e3d06e",
+      "name": "slots.resolved",
+      "start_ts": "2026-10-26T06:30:11.002448+00:00",
+      "end_ts": "2026-10-26T06:30:11.002448+00:00",
+      "duration_ms": 0,
+      "status": "ok",
+      "attributes": {
+        "schema": "resolved_slots",
+        "version": 1,
+        "hash": "sha256:f4d2b4f62cfe3cc96416891d1247cea815210750e843c9e61a584a2d7411ccb0",
+        "count": 1,
+        "reason": "SLOTS_RESOLVED"
+      }
+    },
+    {
+      "trace_id": "b8a3fcfa-4a34-4667-98a3-095052e3d06e",
+      "name": "scope.authorized",
+      "start_ts": "2026-10-26T06:30:11.149519+00:00",
+      "end_ts": "2026-10-26T06:30:11.149519+00:00",
+      "duration_ms": 0,
+      "status": "ok",
+      "attributes": {
+        "schema": "authorized_scope",
+        "version": 1,
+        "hash": "sha256:1d6f6b23bac8ab787a127fc6a7c42e240359198e2fe53a4f20dbad39fc1a8c5d",
+        "ref": "scope:1d6f6b23bac8ab787a127fc6",
+        "count": 1,
+        "reason": "SCOPE_AUTHORIZED"
+      }
+    },
+    {
+      "trace_id": "b8a3fcfa-4a34-4667-98a3-095052e3d06e",
+      "name": "route.plan.created",
+      "start_ts": "2026-10-26T06:30:11.161550+00:00",
+      "end_ts": "2026-10-26T06:30:11.161550+00:00",
+      "duration_ms": 0,
+      "status": "ok",
+      "attributes": {
+        "schema": "route_plan",
+        "version": 1,
+        "hash": "sha256:bc26dc5f9a5bee38f345d0b01c0e43e7ca7117402b2af63ad800066e7b465941",
+        "ref": "route-plan:4b37846cfe7293160290c0b8",
+        "count": 1,
+        "reason": "ROUTE_PLANNED"
+      }
+    },
+    {
+      "trace_id": "b8a3fcfa-4a34-4667-98a3-095052e3d06e",
+      "name": "chat.query_routing",
+      "start_ts": "2026-10-26T06:30:00.365838+00:00",
+      "end_ts": "2026-10-26T06:30:11.171612+00:00",
+      "duration_ms": 10812,
+      "status": "ok",
+      "attributes": {}
+    },
+    {
+      "trace_id": "b8a3fcfa-4a34-4667-98a3-095052e3d06e",
+      "name": "chat.delivery_transport",
+      "start_ts": "2026-10-26T06:30:11.804573+00:00",
+      "end_ts": "2026-10-26T06:30:11.804573+00:00",
+      "duration_ms": 0,
+      "status": "ok",
+      "attributes": {
+        "operation_stage": "{\"layer\":\"delivery\",\"status\":\"succeeded\",\"authority\":\"legacy\",\"source_kinds\":[\"runtime_span\"],\"duration_ms\":null,\"artifact_refs\":[],\"metrics\":[],\"reason_codes\":[\"SERVER_OUTPUT_COMPLETED\"]}"
+      }
+    }
+  ],
+  "boundary": "exact failed request; no prompt, answer, source content or credentials"
+}

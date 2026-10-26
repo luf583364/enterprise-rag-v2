@@ -1,0 +1,303 @@
+{
+  "synthetic_only": true,
+  "live_store_readonly": true,
+  "model_release_id": "b208a92474084ae497554a70959c4958",
+  "activation_revision": 6,
+  "model_id": "glm-5.1",
+  "tool_calls": true,
+  "office_image": "sha256:3868f96edb2645ebc98d62c54e069654f3006114d1fa58f090bf6efa74d57241",
+  "flags": {
+    "managed_skills_v1": true,
+    "office_skill_execution_v1": true,
+    "network_modes_v1": true,
+    "model_access_v1": true,
+    "server_session_memory": true,
+    "shared_context_tool": true,
+    "conversation_memory_actions": true,
+    "conversation_model_selection": true
+  },
+  "started_at": "2026-10-24T13:13:02.823779+00:00",
+  "validation_workspace": "E:\\TraeWorkStation\\enterprise-rag-v2\\apps\\api\\.oa-nx1u687i",
+  "phase": "register_and_check",
+  "kind": "table_processing",
+  "output_format": "xlsx",
+  "structured_meeting": false,
+  "model_turns": [],
+  "primary_results": [],
+  "executor_failures": [],
+  "executor_cleanup": [],
+  "unverified_candidate_checks": [],
+  "resumed_trial_evidence": "E:\\TraeWorkStation\\enterprise-rag-v2\\docs\\reports\\skills-v1-synthetic\\phase3-copy-agent-20261024\\verification.json",
+  "trial": {
+    "schema_version": "managed-skill-run.v1",
+    "run_id": "5747c6e4-b992-49cc-9b12-c3257e8c0453",
+    "actor_id": "17fcee94-dd36-4c66-8933-0c6b51e92c78",
+    "workspace_id": "organization-default",
+    "session_id": "08287f40b473469a971c5f59e795786b",
+    "skill_pin": {
+      "skill_id": "office.table-processing",
+      "revision": 1,
+      "skill_version": "1.0.0",
+      "content_hash": "298423a770744764583fad19fb0c676d0811f3157fae45c566f4c83e4ed61246"
+    },
+    "idempotency_key": "synthetic-trial",
+    "payload_hash": "8955c3cbcdcab0b3938cb16808dc7dbdceb88045c9f4f67745e0c327ebc63a58",
+    "mode": "trial",
+    "status": "succeeded",
+    "attempt": 1,
+    "trace_id": "ae66bd08-d0de-49a2-a028-ad6df204ab97",
+    "input_ref": "d4418881c835d91d709b9318d3e8f3e92a671c9d42d8802ed981b39a843cac54",
+    "artifacts": [
+      {
+        "artifact_id": "office-fa19344c15fadcebcfe1a2f20293bcc7cf6b5a281f410c7f7e3651f78108ccb9",
+        "filename": "result-copy-unrecalculated.xlsx",
+        "media_type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        "size_bytes": 5023,
+        "sha256": "fa19344c15fadcebcfe1a2f20293bcc7cf6b5a281f410c7f7e3651f78108ccb9",
+        "verified_content_hash": "cebb0ed997747c317d6723fa16150d8ff4670f2aa8c069431e08a60ab3edda14"
+      },
+      {
+        "artifact_id": "office-490787ffa120edbef5b8cc0026d012b8ae8643a1cb373e8d7448c9832ab60cee",
+        "filename": "result-selection.xlsx",
+        "media_type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        "size_bytes": 6076,
+        "sha256": "490787ffa120edbef5b8cc0026d012b8ae8643a1cb373e8d7448c9832ab60cee",
+        "verified_content_hash": "a787d96176835ab75990b7e5970b83a84a931232d1274471809290c492daf2b6"
+      }
+    ],
+    "workbook_summary": {
+      "input_rows": 3,
+      "output_rows": 2,
+      "matched_count": 1,
+      "changed_count": 1,
+      "unresolved_count": 1
+    },
+    "error_code": null,
+    "events": [
+      {
+        "status": "queued",
+        "occurred_at": "2026-10-24T12:50:40.610866Z",
+        "error_code": null
+      },
+      {
+        "status": "running",
+        "occurred_at": "2026-10-24T12:50:40.655704Z",
+        "error_code": null
+      },
+      {
+        "status": "verifying",
+        "occurred_at": "2026-10-24T12:52:31.265834Z",
+        "error_code": null
+      },
+      {
+        "status": "succeeded",
+        "occurred_at": "2026-10-24T12:52:37.103192Z",
+        "error_code": null
+      }
+    ],
+    "revision": 4,
+    "created_at": "2026-10-24T12:50:40.610866Z",
+    "updated_at": "2026-10-24T12:52:37.103192Z"
+  },
+  "health_reasons": [],
+  "skill_pin": {
+    "skill_id": "office.table-processing",
+    "revision": 1,
+    "skill_version": "1.0.0",
+    "content_hash": "298423a770744764583fad19fb0c676d0811f3157fae45c566f4c83e4ed61246"
+  },
+  "image_id": "3868f96edb2645ebc98d62c54e069654f3006114d1fa58f090bf6efa74d57241",
+  "validation_kind": "persisted_admin_copy_trial_downloads",
+  "model_calls": 0,
+  "table_case": "baseline_copy",
+  "outputs": {
+    "result-copy-unrecalculated.xlsx": {
+      "sha256": "fa19344c15fadcebcfe1a2f20293bcc7cf6b5a281f410c7f7e3651f78108ccb9",
+      "bytes": 5023
+    },
+    "result-selection.xlsx": {
+      "sha256": "490787ffa120edbef5b8cc0026d012b8ae8643a1cb373e8d7448c9832ab60cee",
+      "bytes": 6076
+    }
+  },
+  "copy_preview_refusals": {
+    "pdf": 409,
+    "png": 409
+  },
+  "download_denials": {
+    "original_version_drift": [
+      404,
+      404,
+      404
+    ],
+    "cross_session": [
+      404,
+      404,
+      404
+    ],
+    "cross_actor": [
+      404,
+      404,
+      404
+    ]
+  },
+  "copy_business_check": {
+    "approved_write_B2": 12,
+    "unmatched_row_retained": true,
+    "target_number_format": "000",
+    "formula_expression_preserved": true,
+    "recalculated": false,
+    "layout_preserved": true,
+    "unselected_column_preserved_not_sent_to_agent": true
+  },
+  "copy_actual_diff": {
+    "candidate_sha256": "fa19344c15fadcebcfe1a2f20293bcc7cf6b5a281f410c7f7e3651f78108ccb9",
+    "changed_cells": 1,
+    "formula_count": 1,
+    "cache_state": "invalidated",
+    "cache_changes": [],
+    "status": "checked",
+    "regions": [
+      {
+        "sheet": "Data",
+        "first_row": 1,
+        "first_column": 1,
+        "last_row": 3,
+        "last_column": 3,
+        "excluded_writes": [
+          {
+            "sheet": "Data",
+            "row": 2,
+            "column": 2
+          }
+        ],
+        "materialized_cell_count": 9,
+        "unchanged_values_sha256": "a095641030afe4a523eb793f1ff6d510ce1866a7ef1f4443a51f3b77a74dba5a",
+        "unchanged_types_sha256": "dd514ace3c1843dbc1710ffa2b5e369ebc4ea84882204328ca8a11b3c01bad3e",
+        "unchanged_formulas_sha256": "86d1f3b857a57708213f3cd4455aa8b7ba7020cc52d00e6625956e4dd3ee6461",
+        "unchanged_styles_sha256": "1e2559113923f725e2b08c98167925b2e32f5e4327e609b83f373b28c8b9ca94"
+      }
+    ],
+    "package_parts": [
+      {
+        "name": "docProps/app.xml",
+        "before_sha256": "209fca6b00afe72a5029754b94be5953d8f16d96f67130325566b9366ad4ccc5",
+        "after_sha256": "209fca6b00afe72a5029754b94be5953d8f16d96f67130325566b9366ad4ccc5",
+        "business_writes": [],
+        "cache_clears": [],
+        "unchanged_structure_sha256": "209fca6b00afe72a5029754b94be5953d8f16d96f67130325566b9366ad4ccc5"
+      },
+      {
+        "name": "docProps/core.xml",
+        "before_sha256": "fe9816e1215938e7362f65a6c2eaa1930d6e6c2f829426f42562dc009f73e4a4",
+        "after_sha256": "fe9816e1215938e7362f65a6c2eaa1930d6e6c2f829426f42562dc009f73e4a4",
+        "business_writes": [],
+        "cache_clears": [],
+        "unchanged_structure_sha256": "fe9816e1215938e7362f65a6c2eaa1930d6e6c2f829426f42562dc009f73e4a4"
+      },
+      {
+        "name": "xl/theme/theme1.xml",
+        "before_sha256": "d15e8ebf78ef7b9720839d7ae8fdc81a7df5bc24706d8e137df61a5683c358d9",
+        "after_sha256": "d15e8ebf78ef7b9720839d7ae8fdc81a7df5bc24706d8e137df61a5683c358d9",
+        "business_writes": [],
+        "cache_clears": [],
+        "unchanged_structure_sha256": "d15e8ebf78ef7b9720839d7ae8fdc81a7df5bc24706d8e137df61a5683c358d9"
+      },
+      {
+        "name": "xl/worksheets/sheet1.xml",
+        "before_sha256": "a4600cdf844906ecdd729f705f95f85c0cb2849ef119fd00282e487247903497",
+        "after_sha256": "2d7bce63b4681f2586f598d4e0a53e2dd6f59821e9822e347baa05c3c78aaf26",
+        "business_writes": [
+          {
+            "sheet": "Data",
+            "row": 2,
+            "column": 2
+          }
+        ],
+        "cache_clears": [],
+        "unchanged_structure_sha256": "41a8b53338303f948361425f5fa50c982646e92e330dc22abed0bb0ce08d4ff6"
+      },
+      {
+        "name": "xl/styles.xml",
+        "before_sha256": "1703187eb9fa93534f31d8833a179b449234d20dc662521e97e1529a2f155721",
+        "after_sha256": "1703187eb9fa93534f31d8833a179b449234d20dc662521e97e1529a2f155721",
+        "business_writes": [],
+        "cache_clears": [],
+        "unchanged_structure_sha256": "1703187eb9fa93534f31d8833a179b449234d20dc662521e97e1529a2f155721"
+      },
+      {
+        "name": "_rels/.rels",
+        "before_sha256": "c545941ba36c15fcdce4ae4568c663f3ced1a2226ad5082d3fd66b178bfac11a",
+        "after_sha256": "c545941ba36c15fcdce4ae4568c663f3ced1a2226ad5082d3fd66b178bfac11a",
+        "business_writes": [],
+        "cache_clears": [],
+        "unchanged_structure_sha256": "c545941ba36c15fcdce4ae4568c663f3ced1a2226ad5082d3fd66b178bfac11a"
+      },
+      {
+        "name": "xl/workbook.xml",
+        "before_sha256": "86273697d31d5990dc7f5a58b88f399df268115fd691bc1548841dd2f7c65d16",
+        "after_sha256": "86273697d31d5990dc7f5a58b88f399df268115fd691bc1548841dd2f7c65d16",
+        "business_writes": [],
+        "cache_clears": [],
+        "unchanged_structure_sha256": "86273697d31d5990dc7f5a58b88f399df268115fd691bc1548841dd2f7c65d16"
+      },
+      {
+        "name": "xl/_rels/workbook.xml.rels",
+        "before_sha256": "26ad8fcc38d41229833e624496df364492772697ad2e5d6696e1738f05ba225f",
+        "after_sha256": "26ad8fcc38d41229833e624496df364492772697ad2e5d6696e1738f05ba225f",
+        "business_writes": [],
+        "cache_clears": [],
+        "unchanged_structure_sha256": "26ad8fcc38d41229833e624496df364492772697ad2e5d6696e1738f05ba225f"
+      },
+      {
+        "name": "[Content_Types].xml",
+        "before_sha256": "ba5af858089dd3357b4e4408a86694ff0a62ec37f21ef57a3a09544dc0ab18c4",
+        "after_sha256": "ba5af858089dd3357b4e4408a86694ff0a62ec37f21ef57a3a09544dc0ab18c4",
+        "business_writes": [],
+        "cache_clears": [],
+        "unchanged_structure_sha256": "ba5af858089dd3357b4e4408a86694ff0a62ec37f21ef57a3a09544dc0ab18c4"
+      }
+    ],
+    "recalculated": false,
+    "verification": "candidate_copy_structure_checked"
+  },
+  "copy_selection_download_verified": true,
+  "original_version_drift_restored": true,
+  "status": "failed",
+  "employee_flow_verified": false,
+  "limitation": "Admin trial download evidence only; employee Agent attempt timed out and was not retried.",
+  "persisted_history": {
+    "http_status": 200,
+    "artifact_identity_preserved": true,
+    "partial_issue_count": 1
+  },
+  "selected_derivatives": {
+    "pdf": {
+      "status": 409,
+      "bytes": 54,
+      "detail": {
+        "code": "skill_conversion_content_changed"
+      }
+    }
+  },
+  "error_code": "probe_selected_derivative_failed",
+  "error_locations": [
+    {
+      "file": "scripts\\skills_v1_real_agent_probe.py",
+      "line": 837,
+      "function": "execute"
+    },
+    {
+      "file": "<stdin>",
+      "line": 31,
+      "function": "checked"
+    }
+  ],
+  "egress_audits": [],
+  "model_turn_summary": {
+    "attempted": 0,
+    "succeeded": 0,
+    "elapsed_seconds": 0
+  },
+  "finished_at": "2026-10-24T13:13:12.850957+00:00"
+}

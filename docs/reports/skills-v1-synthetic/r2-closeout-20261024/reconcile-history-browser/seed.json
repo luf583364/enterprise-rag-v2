@@ -1,0 +1,13 @@
+{
+  "source_evidence": "E:\\TraeWorkStation\\enterprise-rag-v2\\docs\\reports\\skills-v1-synthetic\\r2-closeout-20261024\\reconcile-mixed\\verification.json",
+  "source_workspace": "E:\\TraeWorkStation\\enterprise-rag-v2\\apps\\api\\.oa-pyy3bf54",
+  "snapshot": "sqlite_backup",
+  "synthetic_only": true,
+  "office_image": "sha256:c36dac09488f1a6855afb5ddf17b5b011e34127a6cf2c09853d012fae7ac3675",
+  "retained_skill_pin": {
+    "skill_id": "office.table-processing",
+    "revision": 1,
+    "skill_version": "1.0.0",
+    "content_hash": "1c86e59a51f99e30c8d0ad8266cb811b7c4fad924e2d274e0d059bebfc272136"
+  }
+}

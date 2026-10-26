@@ -45,12 +45,13 @@ subprocess sandbox sandbox-policy bash-sandbox approval permission shell-env
 tool-bash tool-jobs fs-observation-policy tool-fs tool-fs-search skill
 skill-filesystem tool-skill token-meter compaction-basic timeout-policy
 spill-local spill-policy session-checkpoint-policy tool-result-pruner image-offload
-tool-todo repeat-tool-reminder tools system-prompt agent-loop fs-sandbox
+repeat-tool-reminder tools system-prompt agent-loop fs-sandbox
 sdk-app-startup sdk-jsonrpc-server workspace-dependencies skill-office
 """.split()
 )
 KNOWN_PLUGINS = ALLOWED_PLUGINS | frozenset(
     """
+tool-todo
 tool-plugin-manager plugin-manager hmr deepseek-llm-api-extensions typert-gateway
 remote-access session-title session-title-llm plugin-package-inventory-deepseek
 agent-default-model llm-retry config-editor settings deepseek-account otel
@@ -214,6 +215,9 @@ def prepare_resources():
         "office-worker.py": digest(
             Path(__file__).with_name("skills_v1_office_operations.py")
         ),
+        "office-copy-core.py": digest(Path(__file__).with_name("office_workbook_copy_core.py")),
+        "office-openpyxl.tree": tree_digest(Path(__import__("openpyxl").__file__).parent),
+        "office-et-xmlfile.tree": tree_digest(Path(__import__("et_xmlfile").__file__).parent),
         "office-pillow.tree": tree_digest(Path(PIL.__file__).parent),
         "profile-policy": hashlib.sha256(
             json.dumps(
@@ -287,6 +291,12 @@ def health():
         raise ValueError("office_agent_file_budget_manifest_mismatch")
     if value["resource_hashes"]["agent-worker.py"] != digest(Path(__file__)):
         raise ValueError("office_agent_worker_hash_mismatch")
+    resources = {"office-worker.py": "skills_v1_office_operations.py"}
+    if "office-copy-core.py" in value["resource_hashes"]:
+        resources["office-copy-core.py"] = "office_workbook_copy_core.py"
+    for name, filename in resources.items():
+        if value["resource_hashes"].get(name) != digest(Path(__file__).with_name(filename)):
+            raise ValueError("office_agent_resource_hash_mismatch")
     for item in value["skill_files"]:
         if (
             hashlib.sha256(base64.b64decode(item["data"], validate=True)).hexdigest()
@@ -605,9 +615,12 @@ def main():
         raise ValueError("office_agent_arguments_invalid")
     require_container()  # Reject host bare-run before importing/starting SDK.
     task = read_message()
-    if task.get("operation") in {"convert", "recalculate", "render_images"}:
+    if task.get("operation") in {"convert", "recalculate", "render_images", "apply_copy"}:
         health()
-        if set(task) != {"operation", "format", "data", "timeout_ms"}:
+        expected = {"operation", "format", "data", "timeout_ms"}
+        if task["operation"] == "apply_copy":
+            expected.add("copy_plan")
+        if set(task) != expected:
             raise ValueError("office_agent_operation_invalid")
         import importlib.util
 
@@ -620,10 +633,17 @@ def main():
         TASK_ROOT.mkdir(mode=0o700, exist_ok=False)
         signal.signal(signal.SIGALRM, lambda *_: os._exit(124))
         signal.alarm(120)
-        files = operations.office_command(task, TASK_ROOT)
+        check = None
+        if task["operation"] == "apply_copy":
+            files, check = operations.copy_command(task, TASK_ROOT)
+        else:
+            files = operations.office_command(task, TASK_ROOT)
         if sum(item["byte_size"] for item in files) > MAX_ARTIFACT:
             raise ValueError("office_agent_output_size_rejected")
-        emit({"type": "operation_result", "files": files})
+        payload = {"type": "operation_result", "files": files}
+        if check is not None:
+            payload["copy_check"] = check
+        emit(payload)
         return
     emit(run(task))
 

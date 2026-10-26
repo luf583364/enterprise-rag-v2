@@ -1,0 +1,94 @@
+{
+  "runtime_files": {
+    "apps/api/app/infrastructure/office_dsh_executor.py": "904949321b49477f47fb681958b4a5007845402792320741c5eac24d9256a087",
+    "apps/api/app/tests/test_office_pptx_authoring.py": "a437b1fc3b172beb5ef823ccaa2f76346013b296c5676af6c59ec84c3ec2d282"
+  },
+  "test_batches": {
+    "tests-focused.xml": [
+      {
+        "errors": "0",
+        "failures": "0",
+        "skipped": "0",
+        "tests": "21",
+        "time": "4.305"
+      }
+    ],
+    "tests-final.xml": [
+      {
+        "errors": "0",
+        "failures": "0",
+        "skipped": "0",
+        "tests": "92",
+        "time": "10.395"
+      }
+    ],
+    "tests-direct-input.xml": [
+      {
+        "errors": "0",
+        "failures": "0",
+        "skipped": "0",
+        "tests": "9",
+        "time": "4.014"
+      }
+    ]
+  },
+  "experiments": {
+    "real-multipage": {
+      "trial_run_id": "091e06e6-f7db-4917-8775-81246d0a3dfc",
+      "pin": {
+        "skill_id": "office.source-report",
+        "revision": 1,
+        "skill_version": "1.0.0",
+        "content_hash": "25b30a0efdc74cd01a19de8c2b9124b047292e56a9664c9df0dda487181083a5"
+      },
+      "status": "timed_out",
+      "model_turn_summary": {
+        "attempted": 6,
+        "succeeded": 5,
+        "elapsed_seconds": 88.532
+      },
+      "source_sha_at_start": "2856544cb8e02cac2eabed2cacd465505459622c21288da70de37b50963bf1b0",
+      "cleanup": [
+        {
+          "run_id": "091e06e6-f7db-4917-8775-81246d0a3dfc",
+          "confirmed": true
+        }
+      ],
+      "employee_started": false,
+      "verification_sha256": "02b081dbf6716e04d341bad6589e63d7a90b863b3590a2e0214cb09fe7132efe"
+    },
+    "real-direct-input": {
+      "trial_run_id": "c494f594-99f0-4f53-9c03-d84ec91d3996",
+      "pin": {
+        "skill_id": "office.source-report",
+        "revision": 1,
+        "skill_version": "1.0.0",
+        "content_hash": "41fb3dc3f88a3026ac9377fc4cf4d8f3fed443f466c25effdfd6f97b02433077"
+      },
+      "status": "timed_out",
+      "model_turn_summary": {
+        "attempted": 5,
+        "succeeded": 4,
+        "elapsed_seconds": 81.751
+      },
+      "source_sha_at_start": "904949321b49477f47fb681958b4a5007845402792320741c5eac24d9256a087",
+      "cleanup": [
+        {
+          "run_id": "c494f594-99f0-4f53-9c03-d84ec91d3996",
+          "confirmed": true
+        }
+      ],
+      "employee_started": false,
+      "verification_sha256": "cfa6803e21898f7de3e0b988dc8d98d0bb7b4fe8ee90e55f381c70e4f489a3d1"
+    }
+  },
+  "production_operations": false,
+  "shared_restart": false,
+  "new_worker_image": false,
+  "closed_subtasks": [
+    "PPT-only authoring instructions implemented",
+    "old_bad_rejected",
+    "old_good_accepted"
+  ],
+  "remaining": "real_multipage_employee_delivery_not_verified"
+}

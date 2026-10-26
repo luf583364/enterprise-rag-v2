@@ -1,0 +1,327 @@
+{
+  "synthetic_only": true,
+  "live_store_readonly": true,
+  "model_release_id": "b208a92474084ae497554a70959c4958",
+  "activation_revision": 6,
+  "model_id": "glm-5.1",
+  "tool_calls": true,
+  "office_image": "sha256:c36dac09488f1a6855afb5ddf17b5b011e34127a6cf2c09853d012fae7ac3675",
+  "flags": {
+    "managed_skills_v1": true,
+    "office_skill_execution_v1": true,
+    "network_modes_v1": true,
+    "model_access_v1": true,
+    "server_session_memory": true,
+    "shared_context_tool": true,
+    "conversation_memory_actions": true,
+    "conversation_model_selection": true
+  },
+  "started_at": "2026-10-23T05:45:49.403220+00:00",
+  "validation_workspace": "E:\\TraeWorkStation\\enterprise-rag-v2\\apps\\api\\.oa-7yd6hq44",
+  "phase": "trial",
+  "kind": "table_processing",
+  "output_format": "xlsx",
+  "model_turns": [
+    {
+      "phase": "trial",
+      "status": "succeeded",
+      "invoked_provider": true,
+      "started_at": "2026-10-23T05:46:00.929483+00:00",
+      "forward_started_at": "2026-10-23T05:46:01.430126+00:00",
+      "usage": {
+        "prompt_tokens_estimate": 3651,
+        "prompt_tokens": 3268,
+        "completion_tokens": 96
+      },
+      "finish_reason": "tool_calls",
+      "tool_names": [
+        "skill",
+        "bash",
+        "load_workspace_dependencies"
+      ],
+      "public_skills": [
+        "office-xlsx"
+      ],
+      "elapsed_seconds": 7.313,
+      "finished_at": "2026-10-23T05:46:08.232973+00:00"
+    },
+    {
+      "phase": "trial",
+      "status": "failed",
+      "invoked_provider": true,
+      "started_at": "2026-10-23T05:46:08.949271+00:00",
+      "forward_started_at": "2026-10-23T05:46:09.452044+00:00",
+      "error_code": "MODEL_PROVIDER_TIMEOUT",
+      "elapsed_seconds": 60.016,
+      "finished_at": "2026-10-23T05:47:08.965441+00:00"
+    }
+  ],
+  "primary_results": [
+    {
+      "run_id": "1a958ff4-6722-49a8-af1e-3c3a771488a8",
+      "lifecycle": "refused",
+      "reason_codes": [
+        "OFFICE_ROUTE_READY",
+        "OFFICE_EXECUTION_STARTED",
+        "TOOL_EXECUTION_FAILED"
+      ]
+    }
+  ],
+  "executor_failures": [
+    {
+      "run_id": "1a958ff4-6722-49a8-af1e-3c3a771488a8",
+      "code": "MODEL_PROVIDER_TIMEOUT"
+    }
+  ],
+  "executor_cleanup": [
+    {
+      "run_id": "1a958ff4-6722-49a8-af1e-3c3a771488a8",
+      "confirmed": true
+    }
+  ],
+  "unverified_candidate_checks": [],
+  "health_reasons": [],
+  "skill_pin": {
+    "skill_id": "office.table-processing",
+    "revision": 1,
+    "skill_version": "1.0.0",
+    "content_hash": "ef32f57a78ea6eb0aa15fbf296d0a24a83f29449bc7be7981cf2e4c0ced240dd"
+  },
+  "image_id": "c36dac09488f1a6855afb5ddf17b5b011e34127a6cf2c09853d012fae7ac3675",
+  "deterministic_preflight": {
+    "summary": {
+      "input_rows": 12,
+      "output_rows": 6,
+      "matched_count": 0,
+      "changed_count": 0,
+      "unresolved_count": 9
+    },
+    "issue_codes": [
+      "duplicate_key",
+      "empty_key",
+      "key_type_mismatch",
+      "left_only",
+      "right_only"
+    ],
+    "independent_primary_oracle": true
+  },
+  "synthetic_attachment_egress_grants": [
+    {
+      "owner": "admin",
+      "grant_id": "0d0f9095b39c4f4a882f90a5d4541758",
+      "purpose": "answer",
+      "source_version_pinned": true,
+      "content_hash_pinned": true
+    },
+    {
+      "owner": "admin",
+      "grant_id": "53563915450f4738b344a2be5fb07410",
+      "purpose": "answer",
+      "source_version_pinned": true,
+      "content_hash_pinned": true
+    },
+    {
+      "owner": "employee",
+      "grant_id": "e7774c952aac4bcaa2bf7711de94cad4",
+      "purpose": "answer",
+      "source_version_pinned": true,
+      "content_hash_pinned": true
+    },
+    {
+      "owner": "employee",
+      "grant_id": "55287892b9194e4596f95c213d5632d1",
+      "purpose": "answer",
+      "source_version_pinned": true,
+      "content_hash_pinned": true
+    }
+  ],
+  "table_case": "reconcile",
+  "workbook_plans": {
+    "admin": {
+      "schema_version": "office-workbook-plan.v1",
+      "operation": "reconcile",
+      "output_mode": "new_values",
+      "inputs": [
+        {
+          "source_id": "att_2145d3cf6fde44e99d0f1c82938e7252",
+          "role": "baseline",
+          "sheet": "Data",
+          "header_row": 1,
+          "first_row": 2,
+          "last_row": 7,
+          "first_column": 1,
+          "last_column": 3,
+          "csv_options": null
+        },
+        {
+          "source_id": "att_cd213dbdbba74585a52c5a75244305e2",
+          "role": "source",
+          "sheet": "Data",
+          "header_row": 1,
+          "first_row": 2,
+          "last_row": 7,
+          "first_column": 1,
+          "last_column": 3,
+          "csv_options": null
+        }
+      ],
+      "keys": [
+        {
+          "baseline_column": "Order",
+          "source_id": "att_cd213dbdbba74585a52c5a75244305e2",
+          "source_column": "Code"
+        },
+        {
+          "baseline_column": "Line",
+          "source_id": "att_cd213dbdbba74585a52c5a75244305e2",
+          "source_column": "Item"
+        }
+      ],
+      "columns": [
+        {
+          "source_id": "att_cd213dbdbba74585a52c5a75244305e2",
+          "source_column": "Value",
+          "output_column": "SourceAmount",
+          "baseline_column": "Amount"
+        }
+      ],
+      "write_mode": "append",
+      "normalization": "none"
+    },
+    "employee": {
+      "schema_version": "office-workbook-plan.v1",
+      "operation": "reconcile",
+      "output_mode": "new_values",
+      "inputs": [
+        {
+          "source_id": "att_5127a1e7b6824b47be4b876d0d57f0a1",
+          "role": "baseline",
+          "sheet": "Data",
+          "header_row": 1,
+          "first_row": 2,
+          "last_row": 7,
+          "first_column": 1,
+          "last_column": 3,
+          "csv_options": null
+        },
+        {
+          "source_id": "att_b373d2698a47479a974b9bec2d103bb6",
+          "role": "source",
+          "sheet": "Data",
+          "header_row": 1,
+          "first_row": 2,
+          "last_row": 7,
+          "first_column": 1,
+          "last_column": 3,
+          "csv_options": null
+        }
+      ],
+      "keys": [
+        {
+          "baseline_column": "Order",
+          "source_id": "att_b373d2698a47479a974b9bec2d103bb6",
+          "source_column": "Code"
+        },
+        {
+          "baseline_column": "Line",
+          "source_id": "att_b373d2698a47479a974b9bec2d103bb6",
+          "source_column": "Item"
+        }
+      ],
+      "columns": [
+        {
+          "source_id": "att_b373d2698a47479a974b9bec2d103bb6",
+          "source_column": "Value",
+          "output_column": "SourceAmount",
+          "baseline_column": "Amount"
+        }
+      ],
+      "write_mode": "append",
+      "normalization": "none"
+    }
+  },
+  "trial": {
+    "schema_version": "managed-skill-run.v1",
+    "run_id": "1a958ff4-6722-49a8-af1e-3c3a771488a8",
+    "actor_id": "29b089d2-d157-420f-937d-9743d2b7b96c",
+    "workspace_id": "organization-default",
+    "session_id": "ab7224e4f514435887437d28883c87e3",
+    "skill_pin": {
+      "skill_id": "office.table-processing",
+      "revision": 1,
+      "skill_version": "1.0.0",
+      "content_hash": "ef32f57a78ea6eb0aa15fbf296d0a24a83f29449bc7be7981cf2e4c0ced240dd"
+    },
+    "idempotency_key": "synthetic-trial",
+    "payload_hash": "3295dd4ade1cd693ceef84bab93f4026d8fd713fed4dc07ce220816f374fca51",
+    "mode": "trial",
+    "status": "failed",
+    "attempt": 1,
+    "trace_id": "00204b12-c3fa-49fc-a762-ece0c893a40f",
+    "input_ref": "65c4dd8f30fca624c03d5fc2d6608bc3a5f22721adea2d39b1418d8ce596a4a1",
+    "artifacts": [],
+    "workbook_summary": null,
+    "error_code": "skill_primary_refused",
+    "events": [
+      {
+        "status": "queued",
+        "occurred_at": "2026-10-23T05:45:57.469987Z",
+        "error_code": null
+      },
+      {
+        "status": "running",
+        "occurred_at": "2026-10-23T05:45:57.523324Z",
+        "error_code": null
+      },
+      {
+        "status": "failed",
+        "occurred_at": "2026-10-23T05:47:09.670560Z",
+        "error_code": "skill_primary_refused"
+      }
+    ],
+    "revision": 3,
+    "created_at": "2026-10-23T05:45:57.469987Z",
+    "updated_at": "2026-10-23T05:47:09.670560Z"
+  },
+  "status": "failed",
+  "error_code": "probe_trial_not_succeeded",
+  "error_locations": [
+    {
+      "file": "scripts\\skills_v1_real_agent_probe.py",
+      "line": 780,
+      "function": "execute"
+    }
+  ],
+  "egress_audits": [
+    {
+      "request_id": "00204b12-c3fa-49fc-a762-ece0c893a40f",
+      "outcome": "egress_allowed"
+    },
+    {
+      "request_id": "00204b12-c3fa-49fc-a762-ece0c893a40f",
+      "outcome": "egress_allowed"
+    },
+    {
+      "request_id": "00204b12-c3fa-49fc-a762-ece0c893a40f",
+      "outcome": "egress_allowed"
+    },
+    {
+      "request_id": "00204b12-c3fa-49fc-a762-ece0c893a40f",
+      "outcome": "egress_allowed"
+    },
+    {
+      "request_id": "00204b12-c3fa-49fc-a762-ece0c893a40f",
+      "outcome": "egress_allowed"
+    },
+    {
+      "request_id": "00204b12-c3fa-49fc-a762-ece0c893a40f",
+      "outcome": "egress_allowed"
+    }
+  ],
+  "model_turn_summary": {
+    "attempted": 2,
+    "succeeded": 1,
+    "elapsed_seconds": 67.329
+  },
+  "finished_at": "2026-10-23T05:47:09.827654+00:00"
+}

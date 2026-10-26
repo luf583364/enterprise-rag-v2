@@ -1,0 +1,96 @@
+{
+  "synthetic_only": true,
+  "model_calls": 0,
+  "agent_acceptance": false,
+  "verification_state": "unverified",
+  "status": "passed_local_table_candidates_only",
+  "input_hashes": {
+    "base.xlsx": "72afb3a62efbaa34528041d8fd161657f849961a25d417a184ee18902e6b93ed",
+    "source.csv": "5be194d6916de70296dac86d587734e91fcbf1abc1956ef9507e13ad836cccc4"
+  },
+  "result_sha256": "f685de5df818cb13d0bc3bd20efb292b9f889dfd9f26ae0e3fd4b3fb36851e41",
+  "rows": {
+    "base": 5,
+    "source": 4,
+    "merged": 9,
+    "enriched": 5
+  },
+  "matched_base_rows": 2,
+  "unmatched_base_rows": 1,
+  "conflict_base_rows": 1,
+  "invalid_base_keys": 1,
+  "issue_counts": {
+    "enrich": {
+      "duplicate_key": 2,
+      "empty_key": 1,
+      "source_conflict": 1,
+      "unmatched_key": 1
+    },
+    "reconcile": {
+      "empty_key": 1,
+      "duplicate_key": 2,
+      "left_only": 1,
+      "right_only": 1
+    }
+  },
+  "plan": {
+    "baseline": "base.xlsx/Orders",
+    "source": "source.csv/CSV",
+    "key": {
+      "Order": "ID"
+    },
+    "merge_mapping": {
+      "ID": "Order"
+    },
+    "enrich_mapping": {
+      "Customer": "Customer"
+    },
+    "compare_mapping": {
+      "Amount": "Amount"
+    },
+    "normalization": "none",
+    "csv_encoding": "utf-8-sig",
+    "csv_delimiter": ",",
+    "overwrite": false,
+    "formula_conversion": false,
+    "output_mode": "new values-only workbook"
+  },
+  "limitations": [
+    "CSV Amount remains text; no implicit numeric conversion",
+    "Mode-B formula/style copy editing not implemented",
+    "No Office DTO/Evidence/Analysis/download integration",
+    "Partial conflicts remain unresolved"
+  ],
+  "preview": [
+    {
+      "file": "preview-1.png",
+      "sha256": "9d2bef79978999a5a057bef62eb4731f7f9f49e14abe997975e969fdd383b3c0",
+      "missing_fonts": [
+        "Calibri"
+      ]
+    },
+    {
+      "file": "preview-2.png",
+      "sha256": "c2017614fed80fc1fa83f20f18504b1dca33ae5683a33d19afb5a6616c8ff9c0",
+      "missing_fonts": [
+        "Calibri"
+      ]
+    },
+    {
+      "file": "preview-3.png",
+      "sha256": "f2eec1618625baf3515718fb529d1692f1a8392d549b1dff73977d87402b23ea",
+      "missing_fonts": [
+        "Calibri"
+      ]
+    },
+    {
+      "file": "preview-4.png",
+      "sha256": "d07b6e7a4b2e3bfd109a8b85437b7477d7db95ae8f24ab8f471cfe6bb77e933e",
+      "missing_fonts": [
+        "Calibri"
+      ]
+    }
+  ],
+  "originals_unchanged": true,
+  "remaining_probe_containers": []
+}

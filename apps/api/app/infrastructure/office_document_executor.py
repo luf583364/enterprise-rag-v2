@@ -32,6 +32,7 @@ from app.application.office_skill_runtime import (
 )
 from app.domain.agent_run.budget import ExecutionCancellation
 from app.domain.skill_runtime.office import (
+    OFFICE_DOCUMENT_HEADINGS,
     OFFICE_HEADINGS,
     OFFICE_MEDIA_TYPES,
     OfficeCandidateBlockV1,
@@ -42,28 +43,12 @@ from app.domain.skill_runtime.office import (
     OfficeSkillInvocationV1,
     OfficeSourceSupportV1,
 )
-from app.infrastructure.storage.office_artifacts import OfficeArtifactStore, inspect_office_bytes
+from app.infrastructure.storage.office_artifacts import (
+    OfficeArtifactRejected, OfficeArtifactStore, inspect_office_bytes,
+)
 
 MAX_BYTES = 50 * 1024 * 1024
 MAX_WIRE = 72 * 1024 * 1024
-_FORMULA_FUNCTIONS = frozenset(
-    {
-        "SUM",
-        "AVERAGE",
-        "MIN",
-        "MAX",
-        "COUNT",
-        "COUNTA",
-        "ABS",
-        "ROUND",
-        "ROUNDUP",
-        "ROUNDDOWN",
-        "IF",
-        "AND",
-        "OR",
-        "NOT",
-    }
-)
 
 
 class OfficeDocumentError(RuntimeError):
@@ -95,11 +80,7 @@ class OfficeOperationResult:
 
 
 def build_office_blocks(invocation: OfficeSkillInvocationV1) -> tuple[OfficeCandidateBlockV1, ...]:
-    heading = {
-        "meeting_minutes": "会议纪要",
-        "policy_comparison": "制度对比报告",
-        "verified_report": "分析报告",
-    }[invocation.kind]
+    heading = OFFICE_DOCUMENT_HEADINGS[invocation.kind]
     assert heading in OFFICE_HEADINGS
     blocks = [OfficeCandidateBlockV1(block_id="title", kind="heading", text=heading)]
     if invocation.kind == "policy_comparison":
@@ -371,7 +352,12 @@ def _terminate_recorded_job(name: str):
 
 def _validate_operation_input(data: bytes, kind: OfficeFormat) -> None:
     # Reject links/macros/embedded payloads before passing a file to native tools.
-    inspect_office_bytes(data, kind)
+    try:
+        inspect_office_bytes(data, kind)
+    except OfficeArtifactRejected as exc:
+        if exc.code == "office_formula_not_allowed":
+            raise OfficeDocumentError(exc.code) from exc
+        raise
     from app.infrastructure.storage.office_artifacts import _xml
 
     with zipfile.ZipFile(io.BytesIO(data)) as archive:
@@ -382,15 +368,6 @@ def _validate_operation_input(data: bytes, kind: OfficeFormat) -> None:
                 target = node.get("Target", "")
                 if re.match(r"^(?:[a-z][a-z0-9+.-]*:|//|\\\\)", target, re.IGNORECASE):
                     raise OfficeDocumentError("office_external_reference_rejected")
-                if node.tag == "{http://schemas.openxmlformats.org/spreadsheetml/2006/main}f":
-                    formula = node.text or ""
-                    functions = set(re.findall(r"([A-Za-z_.]+)\s*\(", formula.upper()))
-                    if (
-                        not functions <= _FORMULA_FUNCTIONS
-                        or not re.fullmatch(r"[A-Za-z0-9$():,+*/^%<>=. \-]+", formula)
-                        or any(token in formula for token in ("[", "]", "!", "|", "\\", '"'))
-                    ):
-                        raise OfficeDocumentError("office_formula_not_allowed")
 
 
 def _remove_workspace(workspace: Path, root: Path) -> None:

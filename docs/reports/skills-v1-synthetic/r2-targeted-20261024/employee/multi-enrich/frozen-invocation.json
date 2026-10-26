@@ -1,0 +1,175 @@
+{
+  "kind": "table_processing",
+  "output_format": "xlsx",
+  "parameters": {},
+  "pin": {
+    "content_hash": "298423a770744764583fad19fb0c676d0811f3157fae45c566f4c83e4ed61246",
+    "revision": 1,
+    "skill_id": "office.table-processing",
+    "skill_version": "1.0.0"
+  },
+  "publication_revision": 6,
+  "schema_version": "office-skill-invocation.v1",
+  "sources": [
+    {
+      "actor_id": "2e5c1d79-4e41-42eb-9af0-fcd6fd09360d",
+      "attachment_ref": "att_4f31e2a05ac74b1f9b71bb34bf8226a1",
+      "content_sha256": "9f897dac8fdb9ed9685d086c1066559c6f9de7b79ec19f559874aa5a18ae89f8",
+      "locator": "attachment:att_4f31e2a05ac74b1f9b71bb34bf8226a1",
+      "session_id": "session-a4d5f4d6-189c-4071-bc84-ad85763f8d14",
+      "source_id": "att_4f31e2a05ac74b1f9b71bb34bf8226a1",
+      "source_kind": "owned_attachment",
+      "source_version": "2026-10-24T14:47:27.391791+00:00",
+      "text": "{\"selection_sha256\":\"cf37acf302609a2cf3d2e43a4538edfdc9bd45f6d557fce13e15943efaed78e5\",\"table\":{\"columns\":[\"Order\",\"Line\",\"Amount\"],\"first_column\":1,\"rows\":[{\"cells\":[{\"number_format\":\"General\",\"type\":\"str\",\"value\":\"001\"},{\"number_format\":\"General\",\"type\":\"str\",\"value\":\"a\"},{\"number_format\":\"General\",\"type\":\"int\",\"value\":0}],\"physical_row_number\":null,\"row_number\":2},{\"cells\":[{\"number_format\":\"General\",\"type\":\"str\",\"value\":\"001\"},{\"number_format\":\"General\",\"type\":\"str\",\"value\":\"a\"},{\"number_format\":\"General\",\"type\":\"int\",\"value\":0}],\"physical_row_number\":null,\"row_number\":3},{\"cells\":[{\"number_format\":\"General\",\"type\":\"str\",\"value\":\"002\"},{\"number_format\":\"General\",\"type\":\"str\",\"value\":\"b\"},{\"number_format\":\"General\",\"type\":\"int\",\"value\":20}],\"physical_row_number\":null,\"row_number\":4},{\"cells\":[{\"number_format\":\"General\",\"type\":\"none\",\"value\":null},{\"number_format\":\"General\",\"type\":\"str\",\"value\":\"a\"},{\"number_format\":\"General\",\"type\":\"int\",\"value\":30}],\"physical_row_number\":null,\"row_number\":5},{\"cells\":[{\"number_format\":\"General\",\"type\":\"str\",\"value\":\"009\"},{\"number_format\":\"General\",\"type\":\"str\",\"value\":\"a\"},{\"number_format\":\"General\",\"type\":\"int\",\"value\":40}],\"physical_row_number\":null,\"row_number\":6},{\"cells\":[{\"number_format\":\"General\",\"type\":\"str\",\"value\":\"3\"},{\"number_format\":\"General\",\"type\":\"str\",\"value\":\"c\"},{\"number_format\":\"General\",\"type\":\"int\",\"value\":50}],\"physical_row_number\":null,\"row_number\":7}],\"sheet\":\"Data\"}}",
+      "text_sha256": "3c80312fd70a289efd56708b0d80caeac8474fd1ef95e618e1c82ec6192b581d",
+      "verified_analysis_id": null
+    },
+    {
+      "actor_id": "2e5c1d79-4e41-42eb-9af0-fcd6fd09360d",
+      "attachment_ref": "att_073c669463ca4b08a404656307464ad0",
+      "content_sha256": "206ce7dddf7eda1a1b6f406c48ef7bcbc0ce22c9c9d3d069291d4aa43803f2d5",
+      "locator": "attachment:att_073c669463ca4b08a404656307464ad0",
+      "session_id": "session-a4d5f4d6-189c-4071-bc84-ad85763f8d14",
+      "source_id": "att_073c669463ca4b08a404656307464ad0",
+      "source_kind": "owned_attachment",
+      "source_version": "2026-10-24T14:47:28.147521+00:00",
+      "text": "{\"selection_sha256\":\"2202890d641cdfa4768bb5f0b4e7af7865c32334ff000a3752f9031bd90ff6c8\",\"table\":{\"columns\":[\"Code\",\"Item\",\"Value\"],\"first_column\":1,\"rows\":[{\"cells\":[{\"number_format\":\"General\",\"type\":\"str\",\"value\":\"001\"},{\"number_format\":\"General\",\"type\":\"str\",\"value\":\"a\"},{\"number_format\":\"General\",\"type\":\"int\",\"value\":0}],\"physical_row_number\":null,\"row_number\":2},{\"cells\":[{\"number_format\":\"General\",\"type\":\"str\",\"value\":\"002\"},{\"number_format\":\"General\",\"type\":\"str\",\"value\":\"b\"},{\"number_format\":\"General\",\"type\":\"int\",\"value\":21}],\"physical_row_number\":null,\"row_number\":3},{\"cells\":[{\"number_format\":\"General\",\"type\":\"str\",\"value\":\"002\"},{\"number_format\":\"General\",\"type\":\"str\",\"value\":\"b\"},{\"number_format\":\"General\",\"type\":\"int\",\"value\":22}],\"physical_row_number\":null,\"row_number\":4},{\"cells\":[{\"number_format\":\"General\",\"type\":\"str\",\"value\":\"008\"},{\"number_format\":\"General\",\"type\":\"str\",\"value\":\"a\"},{\"number_format\":\"General\",\"type\":\"int\",\"value\":80}],\"physical_row_number\":null,\"row_number\":5},{\"cells\":[{\"number_format\":\"General\",\"type\":\"none\",\"value\":null},{\"number_format\":\"General\",\"type\":\"str\",\"value\":\"a\"},{\"number_format\":\"General\",\"type\":\"int\",\"value\":90}],\"physical_row_number\":null,\"row_number\":6},{\"cells\":[{\"number_format\":\"General\",\"type\":\"int\",\"value\":3},{\"number_format\":\"General\",\"type\":\"str\",\"value\":\"c\"},{\"number_format\":\"General\",\"type\":\"int\",\"value\":50}],\"physical_row_number\":null,\"row_number\":7}],\"sheet\":\"Data\"}}",
+      "text_sha256": "1d898c908a3a75501e3e91f37d6718b1165b1f9566f019e373329b81cdd07824",
+      "verified_analysis_id": null
+    },
+    {
+      "actor_id": "2e5c1d79-4e41-42eb-9af0-fcd6fd09360d",
+      "attachment_ref": "att_e96c424a902c4b638a6c238f2ca75aa2",
+      "content_sha256": "c5eb35ec2345df1e1f2a41bd13b4c0cf5352620fae4a365b1ac4eb415488d95f",
+      "locator": "attachment:att_e96c424a902c4b638a6c238f2ca75aa2",
+      "session_id": "session-a4d5f4d6-189c-4071-bc84-ad85763f8d14",
+      "source_id": "att_e96c424a902c4b638a6c238f2ca75aa2",
+      "source_kind": "owned_attachment",
+      "source_version": "2026-10-24T14:47:29.020935+00:00",
+      "text": "{\"selection_sha256\":\"2a3770252ee66e3bca84eeedef198dd49d53633ce04ba02660bd5ce7193fb44e\",\"table\":{\"columns\":[\"Code\",\"Item\",\"Name\"],\"first_column\":1,\"rows\":[{\"cells\":[{\"number_format\":\"General\",\"type\":\"str\",\"value\":\"001\"},{\"number_format\":\"General\",\"type\":\"str\",\"value\":\"a\"},{\"number_format\":\"General\",\"type\":\"str\",\"value\":\"Alpha\"}],\"physical_row_number\":null,\"row_number\":2},{\"cells\":[{\"number_format\":\"General\",\"type\":\"str\",\"value\":\"3\"},{\"number_format\":\"General\",\"type\":\"str\",\"value\":\"c\"},{\"number_format\":\"General\",\"type\":\"str\",\"value\":\"Gamma\"}],\"physical_row_number\":null,\"row_number\":3}],\"sheet\":\"Data\"}}",
+      "text_sha256": "ef605c7bbd4bb66ab110c290683fdfeebd32dadbb2873a4f93bc7c5cb6d1bb37",
+      "verified_analysis_id": null
+    },
+    {
+      "actor_id": "2e5c1d79-4e41-42eb-9af0-fcd6fd09360d",
+      "attachment_ref": null,
+      "content_sha256": "6a1b0c9f23f41ce5abc81c59fbcf6aa4491e5d4a9c49b712870a7f8970a19479",
+      "locator": "user-input",
+      "session_id": "session-a4d5f4d6-189c-4071-bc84-ad85763f8d14",
+      "source_id": "office-text:6a1b0c9f23f41ce5abc81c59fbcf6aa4491e5d4a9c49b712870a7f8970a19479",
+      "source_kind": "owned_text",
+      "source_version": "owned-office-input.v1",
+      "text": "按已明确的 Order 和 Line 组合键匹配 Code 和 Item，从两个来源分别补充 SourceAmount 和 Name；保留基准行顺序与前导零，来源重复、空键、类型冲突和未匹配均记录具体原因、影响及建议，不猜测、不覆盖原件。",
+      "text_sha256": "6a1b0c9f23f41ce5abc81c59fbcf6aa4491e5d4a9c49b712870a7f8970a19479",
+      "verified_analysis_id": null
+    }
+  ],
+  "title": "处理表格",
+  "workbook_binding": {
+    "inputs": [
+      {
+        "content_sha256": "9f897dac8fdb9ed9685d086c1066559c6f9de7b79ec19f559874aa5a18ae89f8",
+        "projection_sha256": "1be7e59c6a5cdededdce58619c458dd48fe12bff77d56dc5b11b1260ccf13af8",
+        "selection_sha256": "cf37acf302609a2cf3d2e43a4538edfdc9bd45f6d557fce13e15943efaed78e5",
+        "source_id": "att_4f31e2a05ac74b1f9b71bb34bf8226a1",
+        "source_ref": "att_4f31e2a05ac74b1f9b71bb34bf8226a1",
+        "source_version": "2026-10-24T14:47:27.391791+00:00"
+      },
+      {
+        "content_sha256": "206ce7dddf7eda1a1b6f406c48ef7bcbc0ce22c9c9d3d069291d4aa43803f2d5",
+        "projection_sha256": "5cf47b054b84ec0fe2f56abbdd9b2a5af9714a992361687dd8149ec9ceb03898",
+        "selection_sha256": "2202890d641cdfa4768bb5f0b4e7af7865c32334ff000a3752f9031bd90ff6c8",
+        "source_id": "att_073c669463ca4b08a404656307464ad0",
+        "source_ref": "att_073c669463ca4b08a404656307464ad0",
+        "source_version": "2026-10-24T14:47:28.147521+00:00"
+      },
+      {
+        "content_sha256": "c5eb35ec2345df1e1f2a41bd13b4c0cf5352620fae4a365b1ac4eb415488d95f",
+        "projection_sha256": "acf6fe919ea984793eedfc6e0e0cf1e3b28f741a3991d40886b5d37b66f0ef87",
+        "selection_sha256": "2a3770252ee66e3bca84eeedef198dd49d53633ce04ba02660bd5ce7193fb44e",
+        "source_id": "att_e96c424a902c4b638a6c238f2ca75aa2",
+        "source_ref": "att_e96c424a902c4b638a6c238f2ca75aa2",
+        "source_version": "2026-10-24T14:47:29.020935+00:00"
+      }
+    ],
+    "plan_sha256": "97af4f2dcd1bec239b938228d57f5a53439aef52c81029dcc3f109a9ec90c66e"
+  },
+  "workbook_plan": {
+    "columns": [
+      {
+        "baseline_column": null,
+        "output_column": "SourceAmount",
+        "source_column": "Value",
+        "source_id": "att_073c669463ca4b08a404656307464ad0"
+      },
+      {
+        "baseline_column": null,
+        "output_column": "Name",
+        "source_column": "Name",
+        "source_id": "att_e96c424a902c4b638a6c238f2ca75aa2"
+      }
+    ],
+    "inputs": [
+      {
+        "csv_options": null,
+        "first_column": 1,
+        "first_row": 2,
+        "header_row": 1,
+        "last_column": 3,
+        "last_row": 7,
+        "role": "baseline",
+        "sheet": "Data",
+        "source_id": "att_4f31e2a05ac74b1f9b71bb34bf8226a1"
+      },
+      {
+        "csv_options": null,
+        "first_column": 1,
+        "first_row": 2,
+        "header_row": 1,
+        "last_column": 3,
+        "last_row": 7,
+        "role": "source",
+        "sheet": "Data",
+        "source_id": "att_073c669463ca4b08a404656307464ad0"
+      },
+      {
+        "csv_options": null,
+        "first_column": 1,
+        "first_row": 2,
+        "header_row": 1,
+        "last_column": 3,
+        "last_row": 3,
+        "role": "source",
+        "sheet": "Data",
+        "source_id": "att_e96c424a902c4b638a6c238f2ca75aa2"
+      }
+    ],
+    "keys": [
+      {
+        "baseline_column": "Order",
+        "source_column": "Code",
+        "source_id": "att_073c669463ca4b08a404656307464ad0"
+      },
+      {
+        "baseline_column": "Line",
+        "source_column": "Item",
+        "source_id": "att_073c669463ca4b08a404656307464ad0"
+      },
+      {
+        "baseline_column": "Order",
+        "source_column": "Code",
+        "source_id": "att_e96c424a902c4b638a6c238f2ca75aa2"
+      },
+      {
+        "baseline_column": "Line",
+        "source_column": "Item",
+        "source_id": "att_e96c424a902c4b638a6c238f2ca75aa2"
+      }
+    ],
+    "normalization": "none",
+    "operation": "enrich",
+    "output_mode": "new_values",
+    "schema_version": "office-workbook-plan.v1",
+    "write_mode": "append"
+  }
+}

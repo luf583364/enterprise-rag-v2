@@ -1,0 +1,19 @@
+{
+  "candidate": "sha256:1c8446d0c3eecda496c9e2c40b25785b770d126600c70cab080fd536c4eddb10",
+  "model_calls": 0,
+  "source": "docs\\reports\\skills-v1-synthetic\\r2-closeout-20261024\\reconcile-mixed\\result.xlsx",
+  "source_sha256": "7aa27ba1a9e2778eb88c3a81e35f6958f90fda33749712d5ba105d9e5f97cb30",
+  "source_unchanged": true,
+  "derived_source_bound": true,
+  "pdf_sha256": "e70fa42cb9666a2e448f6da106898dd186bc90b6bf3d3f674b404c8c941f1dca",
+  "pdf_pages": 2,
+  "all_pages_text": [
+    "Order\nLine\nAmount\n001\na\n0\n001\na\n0\n002\nb\n20\na\n30\n009\na\n40\n3\nc\n50\n004\nd\n0\n005\ne\n50\n",
+    "问题编号\n类型\n位置\n来源\n工作表\n原行\n关联问题\n原因\n影响\n处理建议\nissue-0\nempty_key\nleft\nData\n5\n匹配字段为空\n该记录未参与正常匹配\n补齐明确的匹配字段后重新处理\nissue-1\nduplicate_key\nleft\nData\n2\n相同匹配键出现多条记录\nissue-1\nduplicate_key\nleft\nData\n3\n相同匹配键出现多条记录\nissue-2\nempty_key\nright\nData\n6\n匹配字段为空\n该记录未参与正常匹配\n补齐明确的匹配字段后重新处理\nissue-3\nduplicate_key\nright\nData\n3\n相同匹配键出现多条记录\nissue-3\nduplicate_key\nright\nData\n4\n相同匹配键出现多条记录\nissue-4\nleft_only\nleft\nData\n6\n记录仅存在于基准表\n对账未找到另一表对应记录\nissue-5\nleft_only\nleft\nData\n7\n记录仅存在于基准表\n对账未找到另一表对应记录\nissue-6\nright_only\nright\nData\n5\n记录仅存在于另一张表\n对账未找到基准表对应记录\nissue-7\nright_only\nright\nData\n7\n记录仅存在于另一张表\n对账未找到基准表对应记录\nissue-8\nkey_type_mismatch\nright\nData\n7\n匹配键的类型不同\nissue-9\nvalue_difference\nboth\nData\n9\n匹配记录的指定字段值不同\nissue-9\nvalue_difference\nboth\nData\n9\n匹配记录的指定字段值不同\natt_cfa55b5628584dfab80bbc\nab97cf8967\natt_cfa55b5628584dfab80bbc\nab97cf8967\n保留原记录；来源重复时不自动选\n择或展开\n确认重复是否合理；来源重复需明\n确选择或聚合规则\natt_cfa55b5628584dfab80bbc\nab97cf8967\n保留原记录；来源重复时不自动选\n择或展开\n确认重复是否合理；来源重复需明\n确选择或聚合规则\natt_4a5aea12f18e4bf7b5155\n07821a8b5c0\natt_4a5aea12f18e4bf7b5155\n07821a8b5c0\n保留原记录；来源重复时不自动选\n择或展开\n确认重复是否合理；来源重复需明\n确选择或聚合规则\natt_4a5aea12f18e4bf7b5155\n07821a8b5c0\n保留原记录；来源重复时不自动选\n择或展开\n确认重复是否合理；来源重复需明\n确选择或聚合规则\natt_cfa55b5628584dfab80bbc\nab97cf8967\n核查选区及匹配键，确认是否遗漏\n或为合理差异\natt_cfa55b5628584dfab80bbc\nab97cf8967\n核查选区及匹配键，确认是否遗漏\n或为合理差异\natt_4a5aea12f18e4bf7b5155\n07821a8b5c0\n核查选区及匹配键，确认是否新增\n或为合理差异\natt_4a5aea12f18e4bf7b5155\n07821a8b5c0\n核查选区及匹配键，确认是否新增\n或为合理差异\natt_4a5aea12f18e4bf7b5155\n07821a8b5c0\n未将文本编号和数值编号自动视为\n同一记录\n确认编号含义与前导零，明确类型\n转换后重试\natt_cfa55b5628584dfab80bbc\nab97cf8967\n差异已保留，未自动判定哪一方正\n确\n追溯双方原行，确认正确值及后续\n更新规则\natt_4a5aea12f18e4bf7b5155\n07821a8b5c0\n差异已保留，未自动判定哪一方正\n确\n追溯双方原行，确认正确值及后续\n更新规则\n"
+  ],
+  "full_text_equal": false,
+  "expected_chars": 1504,
+  "actual_chars": 1504,
+  "png_source_bound": true,
+  "png_count": 2
+}

@@ -1,0 +1,943 @@
+{
+  "synthetic_only": true,
+  "live_store_readonly": true,
+  "model_release_id": "b208a92474084ae497554a70959c4958",
+  "activation_revision": 6,
+  "model_id": "glm-5.1",
+  "tool_calls": true,
+  "office_image": "sha256:3868f96edb2645ebc98d62c54e069654f3006114d1fa58f090bf6efa74d57241",
+  "flags": {
+    "managed_skills_v1": true,
+    "office_skill_execution_v1": true,
+    "network_modes_v1": true,
+    "model_access_v1": true,
+    "server_session_memory": true,
+    "shared_context_tool": true,
+    "conversation_memory_actions": true,
+    "conversation_model_selection": true
+  },
+  "started_at": "2026-10-24T12:50:32.268561+00:00",
+  "validation_workspace": "E:\\TraeWorkStation\\enterprise-rag-v2\\apps\\api\\.oa-nx1u687i",
+  "phase": "employee",
+  "kind": "table_processing",
+  "output_format": "xlsx",
+  "structured_meeting": false,
+  "model_turns": [
+    {
+      "phase": "trial",
+      "status": "succeeded",
+      "invoked_provider": true,
+      "started_at": "2026-10-24T12:50:44.725571+00:00",
+      "forward_started_at": "2026-10-24T12:50:45.278917+00:00",
+      "usage": {
+        "prompt_tokens_estimate": 3685,
+        "prompt_tokens": 3298,
+        "completion_tokens": 79
+      },
+      "finish_reason": "tool_calls",
+      "tool_names": [
+        "skill",
+        "bash",
+        "load_workspace_dependencies"
+      ],
+      "public_skills": [
+        "office-xlsx"
+      ],
+      "elapsed_seconds": 7.531,
+      "finished_at": "2026-10-24T12:50:52.255824+00:00"
+    },
+    {
+      "phase": "trial",
+      "status": "succeeded",
+      "invoked_provider": true,
+      "started_at": "2026-10-24T12:50:53.181989+00:00",
+      "forward_started_at": "2026-10-24T12:50:53.701842+00:00",
+      "usage": {
+        "prompt_tokens_estimate": 5464,
+        "prompt_tokens": 4890,
+        "completion_tokens": 32
+      },
+      "finish_reason": "tool_calls",
+      "tool_names": [
+        "bash"
+      ],
+      "elapsed_seconds": 6.422,
+      "finished_at": "2026-10-24T12:50:59.617121+00:00"
+    },
+    {
+      "phase": "trial",
+      "status": "succeeded",
+      "invoked_provider": true,
+      "started_at": "2026-10-24T12:51:00.534419+00:00",
+      "forward_started_at": "2026-10-24T12:51:01.049499+00:00",
+      "usage": {
+        "prompt_tokens_estimate": 6220,
+        "prompt_tokens": 5705,
+        "completion_tokens": 1722
+      },
+      "finish_reason": "tool_calls",
+      "tool_names": [
+        "write"
+      ],
+      "elapsed_seconds": 44.328,
+      "finished_at": "2026-10-24T12:51:44.855039+00:00"
+    },
+    {
+      "phase": "trial",
+      "status": "succeeded",
+      "invoked_provider": true,
+      "started_at": "2026-10-24T12:51:45.783529+00:00",
+      "forward_started_at": "2026-10-24T12:51:46.301422+00:00",
+      "usage": {
+        "prompt_tokens_estimate": 8260,
+        "prompt_tokens": 7458,
+        "completion_tokens": 83
+      },
+      "finish_reason": "tool_calls",
+      "tool_names": [
+        "bash"
+      ],
+      "elapsed_seconds": 8.5,
+      "finished_at": "2026-10-24T12:51:54.279550+00:00"
+    },
+    {
+      "phase": "trial",
+      "status": "succeeded",
+      "invoked_provider": true,
+      "started_at": "2026-10-24T12:51:55.725633+00:00",
+      "forward_started_at": "2026-10-24T12:51:56.241982+00:00",
+      "usage": {
+        "prompt_tokens_estimate": 8394,
+        "prompt_tokens": 7563,
+        "completion_tokens": 52
+      },
+      "finish_reason": "tool_calls",
+      "tool_names": [
+        "write"
+      ],
+      "elapsed_seconds": 7.078,
+      "finished_at": "2026-10-24T12:52:02.801444+00:00"
+    },
+    {
+      "phase": "trial",
+      "status": "succeeded",
+      "invoked_provider": true,
+      "started_at": "2026-10-24T12:52:03.716599+00:00",
+      "forward_started_at": "2026-10-24T12:52:06.391322+00:00",
+      "usage": {
+        "prompt_tokens_estimate": 8536,
+        "prompt_tokens": 7645,
+        "completion_tokens": 277
+      },
+      "finish_reason": "tool_calls",
+      "tool_names": [
+        "bash"
+      ],
+      "elapsed_seconds": 14.141,
+      "finished_at": "2026-10-24T12:52:17.863874+00:00"
+    },
+    {
+      "phase": "trial",
+      "status": "succeeded",
+      "invoked_provider": true,
+      "started_at": "2026-10-24T12:52:18.867023+00:00",
+      "forward_started_at": "2026-10-24T12:52:19.386426+00:00",
+      "usage": {
+        "prompt_tokens_estimate": 9016,
+        "prompt_tokens": 8184,
+        "completion_tokens": 213
+      },
+      "finish_reason": "stop",
+      "tool_names": [],
+      "elapsed_seconds": 11.422,
+      "finished_at": "2026-10-24T12:52:30.274318+00:00"
+    },
+    {
+      "phase": "employee",
+      "status": "succeeded",
+      "invoked_provider": true,
+      "started_at": "2026-10-24T12:52:43.485197+00:00",
+      "forward_started_at": "2026-10-24T12:52:43.977137+00:00",
+      "usage": {
+        "prompt_tokens_estimate": 3685,
+        "prompt_tokens": 3298,
+        "completion_tokens": 57
+      },
+      "finish_reason": "tool_calls",
+      "tool_names": [
+        "skill",
+        "bash",
+        "load_workspace_dependencies"
+      ],
+      "public_skills": [
+        "office-xlsx"
+      ],
+      "elapsed_seconds": 6.047,
+      "finished_at": "2026-10-24T12:52:49.526428+00:00"
+    },
+    {
+      "phase": "employee",
+      "status": "failed",
+      "invoked_provider": true,
+      "started_at": "2026-10-24T12:52:50.437696+00:00",
+      "forward_started_at": "2026-10-24T12:52:50.945880+00:00",
+      "error_code": "MODEL_PROVIDER_TIMEOUT",
+      "elapsed_seconds": 60.0,
+      "finished_at": "2026-10-24T12:53:50.441439+00:00"
+    }
+  ],
+  "primary_results": [
+    {
+      "run_id": "5747c6e4-b992-49cc-9b12-c3257e8c0453",
+      "lifecycle": "delivery_ready",
+      "reason_codes": [
+        "OFFICE_ROUTE_READY",
+        "OFFICE_EXECUTION_STARTED",
+        "OFFICE_EXECUTION_READY",
+        "OFFICE_EVIDENCE_STARTED",
+        "OFFICE_EVIDENCE_READY",
+        "OFFICE_ANALYSIS_STARTED",
+        "OFFICE_COPY_APPLY_REQUIRED",
+        "OFFICE_COPY_APPLY_READY",
+        "OFFICE_ANALYSIS_VERIFIED",
+        "OFFICE_DELIVERY_STARTED",
+        "OFFICE_DELIVERY_READY"
+      ]
+    },
+    {
+      "run_id": "468cca09-b649-49a3-91d1-306f5b0f86d7",
+      "lifecycle": "refused",
+      "reason_codes": [
+        "OFFICE_ROUTE_READY",
+        "OFFICE_EXECUTION_STARTED",
+        "OFFICE_MODEL_PROVIDER_TIMEOUT"
+      ]
+    }
+  ],
+  "executor_failures": [
+    {
+      "run_id": "468cca09-b649-49a3-91d1-306f5b0f86d7",
+      "code": "OFFICE_MODEL_PROVIDER_TIMEOUT"
+    }
+  ],
+  "executor_cleanup": [
+    {
+      "run_id": "5747c6e4-b992-49cc-9b12-c3257e8c0453",
+      "confirmed": true
+    },
+    {
+      "run_id": "468cca09-b649-49a3-91d1-306f5b0f86d7",
+      "confirmed": true
+    }
+  ],
+  "unverified_candidate_checks": [
+    {
+      "run_id": "5747c6e4-b992-49cc-9b12-c3257e8c0453",
+      "artifacts": [
+        {
+          "format": "xlsx",
+          "bytes": 6076
+        }
+      ],
+      "content_checks": [
+        {
+          "format": "xlsx",
+          "normalized_file_text": "IDAmount001120027问题编号类型位置来源工作表原行关联问题原因影响处理建议issue-0unmatched_keybaseatt_e6ac04faab174f9f9c748acf75c98cb1Data3未找到对应的来源记录保留基准记录，未填入该来源的补充数据检查编号和选区，补充来源或确认无需匹配",
+          "normalized_block_text": "",
+          "file_text_chars": 156,
+          "block_text_chars": 0
+        }
+      ],
+      "support_checks": [],
+      "fact_checks": [],
+      "workbook_inspection": {
+        "inspection_version": "office-workbook-inspection.v1",
+        "output_sha256": "490787ffa120edbef5b8cc0026d012b8ae8643a1cb373e8d7448c9832ab60cee",
+        "expected_tables": [
+          {
+            "sheet": "结果",
+            "columns": [
+              "ID",
+              "Amount"
+            ],
+            "first_column": 1,
+            "rows": [
+              {
+                "row_number": 2,
+                "cells": [
+                  {
+                    "type": "str",
+                    "value": "001",
+                    "number_format": "General"
+                  },
+                  {
+                    "type": "int",
+                    "value": 12,
+                    "number_format": "0.00"
+                  }
+                ],
+                "physical_row_number": null
+              },
+              {
+                "row_number": 3,
+                "cells": [
+                  {
+                    "type": "str",
+                    "value": "002",
+                    "number_format": "General"
+                  },
+                  {
+                    "type": "int",
+                    "value": 7,
+                    "number_format": "General"
+                  }
+                ],
+                "physical_row_number": null
+              }
+            ]
+          },
+          {
+            "sheet": "异常",
+            "columns": [
+              "问题编号",
+              "类型",
+              "位置",
+              "来源",
+              "工作表",
+              "原行",
+              "关联问题",
+              "原因",
+              "影响",
+              "处理建议"
+            ],
+            "first_column": 1,
+            "rows": [
+              {
+                "row_number": 2,
+                "cells": [
+                  {
+                    "type": "str",
+                    "value": "issue-0",
+                    "number_format": "General"
+                  },
+                  {
+                    "type": "str",
+                    "value": "unmatched_key",
+                    "number_format": "General"
+                  },
+                  {
+                    "type": "str",
+                    "value": "base",
+                    "number_format": "General"
+                  },
+                  {
+                    "type": "str",
+                    "value": "att_e6ac04faab174f9f9c748acf75c98cb1",
+                    "number_format": "General"
+                  },
+                  {
+                    "type": "str",
+                    "value": "Data",
+                    "number_format": "General"
+                  },
+                  {
+                    "type": "int",
+                    "value": 3,
+                    "number_format": "General"
+                  },
+                  {
+                    "type": "none",
+                    "value": null,
+                    "number_format": "General"
+                  },
+                  {
+                    "type": "str",
+                    "value": "未找到对应的来源记录",
+                    "number_format": "General"
+                  },
+                  {
+                    "type": "str",
+                    "value": "保留基准记录，未填入该来源的补充数据",
+                    "number_format": "General"
+                  },
+                  {
+                    "type": "str",
+                    "value": "检查编号和选区，补充来源或确认无需匹配",
+                    "number_format": "General"
+                  }
+                ],
+                "physical_row_number": null
+              }
+            ]
+          }
+        ],
+        "tables": [
+          {
+            "sheet": "结果",
+            "columns": [
+              "ID",
+              "Amount"
+            ],
+            "first_column": 1,
+            "rows": [
+              {
+                "row_number": 2,
+                "cells": [
+                  {
+                    "type": "str",
+                    "value": "001",
+                    "number_format": "General"
+                  },
+                  {
+                    "type": "int",
+                    "value": 12,
+                    "number_format": "0.00"
+                  }
+                ],
+                "physical_row_number": null
+              },
+              {
+                "row_number": 3,
+                "cells": [
+                  {
+                    "type": "str",
+                    "value": "002",
+                    "number_format": "General"
+                  },
+                  {
+                    "type": "int",
+                    "value": 7,
+                    "number_format": "General"
+                  }
+                ],
+                "physical_row_number": null
+              }
+            ]
+          },
+          {
+            "sheet": "异常",
+            "columns": [
+              "问题编号",
+              "类型",
+              "位置",
+              "来源",
+              "工作表",
+              "原行",
+              "关联问题",
+              "原因",
+              "影响",
+              "处理建议"
+            ],
+            "first_column": 1,
+            "rows": [
+              {
+                "row_number": 2,
+                "cells": [
+                  {
+                    "type": "str",
+                    "value": "issue-0",
+                    "number_format": "General"
+                  },
+                  {
+                    "type": "str",
+                    "value": "unmatched_key",
+                    "number_format": "General"
+                  },
+                  {
+                    "type": "str",
+                    "value": "base",
+                    "number_format": "General"
+                  },
+                  {
+                    "type": "str",
+                    "value": "att_e6ac04faab174f9f9c748acf75c98cb1",
+                    "number_format": "General"
+                  },
+                  {
+                    "type": "str",
+                    "value": "Data",
+                    "number_format": "General"
+                  },
+                  {
+                    "type": "int",
+                    "value": 3,
+                    "number_format": "General"
+                  },
+                  {
+                    "type": "none",
+                    "value": null,
+                    "number_format": "General"
+                  },
+                  {
+                    "type": "str",
+                    "value": "未找到对应的来源记录",
+                    "number_format": "General"
+                  },
+                  {
+                    "type": "str",
+                    "value": "保留基准记录，未填入该来源的补充数据",
+                    "number_format": "General"
+                  },
+                  {
+                    "type": "str",
+                    "value": "检查编号和选区，补充来源或确认无需匹配",
+                    "number_format": "General"
+                  }
+                ],
+                "physical_row_number": null
+              }
+            ]
+          }
+        ],
+        "matches": [
+          {
+            "baseline": {
+              "source_id": "att_e6ac04faab174f9f9c748acf75c98cb1",
+              "sheet": "Data",
+              "row_number": 2
+            },
+            "source": {
+              "source_id": "att_3163abba31894022b1962968c5ed185b",
+              "sheet": "Data",
+              "row_number": 2
+            }
+          }
+        ],
+        "changes": [
+          {
+            "baseline": {
+              "source_id": "att_e6ac04faab174f9f9c748acf75c98cb1",
+              "sheet": "Data",
+              "row_number": 2
+            },
+            "source": {
+              "source_id": "att_3163abba31894022b1962968c5ed185b",
+              "sheet": "Data",
+              "row_number": 2
+            },
+            "target_column": "Amount",
+            "source_column": "Amount",
+            "old_value": {
+              "type": "int",
+              "value": 0,
+              "number_format": "000"
+            },
+            "new_value": {
+              "type": "int",
+              "value": 12,
+              "number_format": "0.00"
+            }
+          }
+        ],
+        "issues": [
+          {
+            "issue_id": "issue-0",
+            "code": "unmatched_key",
+            "side": "base",
+            "rows": [
+              {
+                "source_id": "att_e6ac04faab174f9f9c748acf75c98cb1",
+                "sheet": "Data",
+                "row_number": 3
+              }
+            ],
+            "fields": [
+              "ID"
+            ],
+            "related_issue_id": null
+          }
+        ],
+        "input_rows": 3,
+        "output_rows": 2,
+        "unmodified_region_checks": []
+      }
+    }
+  ],
+  "health_reasons": [],
+  "skill_pin": {
+    "skill_id": "office.table-processing",
+    "revision": 1,
+    "skill_version": "1.0.0",
+    "content_hash": "298423a770744764583fad19fb0c676d0811f3157fae45c566f4c83e4ed61246"
+  },
+  "image_id": "3868f96edb2645ebc98d62c54e069654f3006114d1fa58f090bf6efa74d57241",
+  "deterministic_preflight": {
+    "passed": true,
+    "selected_rows": 2,
+    "approved_write": "Data!B2",
+    "source_rows": 1,
+    "unmatched": 1
+  },
+  "synthetic_attachment_egress_grants": [
+    {
+      "owner": "admin",
+      "grant_id": "9be5b654e98b4b019921787e3246eb08",
+      "purpose": "answer",
+      "source_version_pinned": true,
+      "content_hash_pinned": true
+    },
+    {
+      "owner": "admin",
+      "grant_id": "521209ae97e14318b4835ae3336bca2d",
+      "purpose": "answer",
+      "source_version_pinned": true,
+      "content_hash_pinned": true
+    },
+    {
+      "owner": "employee",
+      "grant_id": "32d9aa2a77f942ef9166f5f13913473b",
+      "purpose": "answer",
+      "source_version_pinned": true,
+      "content_hash_pinned": true
+    },
+    {
+      "owner": "employee",
+      "grant_id": "e831a4d475604205b808131c5f44f64f",
+      "purpose": "answer",
+      "source_version_pinned": true,
+      "content_hash_pinned": true
+    }
+  ],
+  "table_case": "baseline_copy",
+  "workbook_plans": {
+    "admin": {
+      "schema_version": "office-workbook-plan.v1",
+      "operation": "enrich",
+      "output_mode": "baseline_copy",
+      "inputs": [
+        {
+          "source_id": "att_e6ac04faab174f9f9c748acf75c98cb1",
+          "role": "baseline",
+          "sheet": "Data",
+          "header_row": 1,
+          "first_row": 2,
+          "last_row": 3,
+          "first_column": 1,
+          "last_column": 2,
+          "csv_options": null
+        },
+        {
+          "source_id": "att_3163abba31894022b1962968c5ed185b",
+          "role": "source",
+          "sheet": "Data",
+          "header_row": 1,
+          "first_row": 2,
+          "last_row": 2,
+          "first_column": 1,
+          "last_column": 2,
+          "csv_options": null
+        }
+      ],
+      "keys": [
+        {
+          "baseline_column": "ID",
+          "source_id": "att_3163abba31894022b1962968c5ed185b",
+          "source_column": "ID"
+        }
+      ],
+      "columns": [
+        {
+          "source_id": "att_3163abba31894022b1962968c5ed185b",
+          "source_column": "Amount",
+          "output_column": "Amount",
+          "baseline_column": null
+        }
+      ],
+      "write_mode": "overwrite",
+      "normalization": "none"
+    },
+    "employee": {
+      "schema_version": "office-workbook-plan.v1",
+      "operation": "enrich",
+      "output_mode": "baseline_copy",
+      "inputs": [
+        {
+          "source_id": "att_9ea1673af87e4454a3019ba8d800961b",
+          "role": "baseline",
+          "sheet": "Data",
+          "header_row": 1,
+          "first_row": 2,
+          "last_row": 3,
+          "first_column": 1,
+          "last_column": 2,
+          "csv_options": null
+        },
+        {
+          "source_id": "att_37502e13259b413593b08f29e6d42657",
+          "role": "source",
+          "sheet": "Data",
+          "header_row": 1,
+          "first_row": 2,
+          "last_row": 2,
+          "first_column": 1,
+          "last_column": 2,
+          "csv_options": null
+        }
+      ],
+      "keys": [
+        {
+          "baseline_column": "ID",
+          "source_id": "att_37502e13259b413593b08f29e6d42657",
+          "source_column": "ID"
+        }
+      ],
+      "columns": [
+        {
+          "source_id": "att_37502e13259b413593b08f29e6d42657",
+          "source_column": "Amount",
+          "output_column": "Amount",
+          "baseline_column": null
+        }
+      ],
+      "write_mode": "overwrite",
+      "normalization": "none"
+    }
+  },
+  "trial": {
+    "schema_version": "managed-skill-run.v1",
+    "run_id": "5747c6e4-b992-49cc-9b12-c3257e8c0453",
+    "actor_id": "17fcee94-dd36-4c66-8933-0c6b51e92c78",
+    "workspace_id": "organization-default",
+    "session_id": "08287f40b473469a971c5f59e795786b",
+    "skill_pin": {
+      "skill_id": "office.table-processing",
+      "revision": 1,
+      "skill_version": "1.0.0",
+      "content_hash": "298423a770744764583fad19fb0c676d0811f3157fae45c566f4c83e4ed61246"
+    },
+    "idempotency_key": "synthetic-trial",
+    "payload_hash": "8955c3cbcdcab0b3938cb16808dc7dbdceb88045c9f4f67745e0c327ebc63a58",
+    "mode": "trial",
+    "status": "succeeded",
+    "attempt": 1,
+    "trace_id": "ae66bd08-d0de-49a2-a028-ad6df204ab97",
+    "input_ref": "d4418881c835d91d709b9318d3e8f3e92a671c9d42d8802ed981b39a843cac54",
+    "artifacts": [
+      {
+        "artifact_id": "office-fa19344c15fadcebcfe1a2f20293bcc7cf6b5a281f410c7f7e3651f78108ccb9",
+        "filename": "result-copy-unrecalculated.xlsx",
+        "media_type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        "size_bytes": 5023,
+        "sha256": "fa19344c15fadcebcfe1a2f20293bcc7cf6b5a281f410c7f7e3651f78108ccb9",
+        "verified_content_hash": "cebb0ed997747c317d6723fa16150d8ff4670f2aa8c069431e08a60ab3edda14"
+      },
+      {
+        "artifact_id": "office-490787ffa120edbef5b8cc0026d012b8ae8643a1cb373e8d7448c9832ab60cee",
+        "filename": "result-selection.xlsx",
+        "media_type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        "size_bytes": 6076,
+        "sha256": "490787ffa120edbef5b8cc0026d012b8ae8643a1cb373e8d7448c9832ab60cee",
+        "verified_content_hash": "a787d96176835ab75990b7e5970b83a84a931232d1274471809290c492daf2b6"
+      }
+    ],
+    "workbook_summary": {
+      "input_rows": 3,
+      "output_rows": 2,
+      "matched_count": 1,
+      "changed_count": 1,
+      "unresolved_count": 1
+    },
+    "error_code": null,
+    "events": [
+      {
+        "status": "queued",
+        "occurred_at": "2026-10-24T12:50:40.610866Z",
+        "error_code": null
+      },
+      {
+        "status": "running",
+        "occurred_at": "2026-10-24T12:50:40.655704Z",
+        "error_code": null
+      },
+      {
+        "status": "verifying",
+        "occurred_at": "2026-10-24T12:52:31.265834Z",
+        "error_code": null
+      },
+      {
+        "status": "succeeded",
+        "occurred_at": "2026-10-24T12:52:37.103192Z",
+        "error_code": null
+      }
+    ],
+    "revision": 4,
+    "created_at": "2026-10-24T12:50:40.610866Z",
+    "updated_at": "2026-10-24T12:52:37.103192Z"
+  },
+  "trial_workbook_summary_checked": {
+    "input_rows": 3,
+    "output_rows": 2,
+    "matched_count": 1,
+    "changed_count": 1,
+    "unresolved_count": 1
+  },
+  "employee": {
+    "schema_version": "managed-skill-run.v1",
+    "run_id": "468cca09-b649-49a3-91d1-306f5b0f86d7",
+    "actor_id": "38ebefea-1f78-4d66-a092-08e4e0c30b80",
+    "workspace_id": "organization-default",
+    "session_id": "bf6656ef0a33432790a99e873158c26f",
+    "skill_pin": {
+      "skill_id": "office.table-processing",
+      "revision": 1,
+      "skill_version": "1.0.0",
+      "content_hash": "298423a770744764583fad19fb0c676d0811f3157fae45c566f4c83e4ed61246"
+    },
+    "idempotency_key": "572c91a1b4d97e77f61e921899d1f46db754baf8ec216de52c4a5fb1c8b62146",
+    "payload_hash": "f1ed5867837433138ffa9296b21738b40cbc2027b4689ff741160c90f6850f0a",
+    "mode": "employee",
+    "status": "timed_out",
+    "attempt": 1,
+    "trace_id": "41fff01a-a607-4f8d-a54d-a6a0735c821c",
+    "input_ref": "18cdfde7cfc4060fc92017a948c12bb4b50bf06d9562db567952511ac9859c44",
+    "artifacts": [],
+    "workbook_summary": null,
+    "error_code": "skill_run_timeout",
+    "events": [
+      {
+        "status": "queued",
+        "occurred_at": "2026-10-24T12:52:40.024689Z",
+        "error_code": null
+      },
+      {
+        "status": "running",
+        "occurred_at": "2026-10-24T12:52:40.058544Z",
+        "error_code": null
+      },
+      {
+        "status": "timed_out",
+        "occurred_at": "2026-10-24T12:53:51.136244Z",
+        "error_code": "skill_run_timeout"
+      }
+    ],
+    "revision": 3,
+    "created_at": "2026-10-24T12:52:40.024689Z",
+    "updated_at": "2026-10-24T12:53:51.136244Z"
+  },
+  "history_reopened": true,
+  "status": "failed",
+  "error_code": "probe_employee_not_succeeded",
+  "error_locations": [
+    {
+      "file": "scripts\\skills_v1_real_agent_probe.py",
+      "line": 918,
+      "function": "execute"
+    }
+  ],
+  "egress_audits": [
+    {
+      "request_id": "ae66bd08-d0de-49a2-a028-ad6df204ab97",
+      "outcome": "egress_allowed"
+    },
+    {
+      "request_id": "ae66bd08-d0de-49a2-a028-ad6df204ab97",
+      "outcome": "egress_allowed"
+    },
+    {
+      "request_id": "ae66bd08-d0de-49a2-a028-ad6df204ab97",
+      "outcome": "egress_allowed"
+    },
+    {
+      "request_id": "ae66bd08-d0de-49a2-a028-ad6df204ab97",
+      "outcome": "egress_allowed"
+    },
+    {
+      "request_id": "ae66bd08-d0de-49a2-a028-ad6df204ab97",
+      "outcome": "egress_allowed"
+    },
+    {
+      "request_id": "ae66bd08-d0de-49a2-a028-ad6df204ab97",
+      "outcome": "egress_allowed"
+    },
+    {
+      "request_id": "ae66bd08-d0de-49a2-a028-ad6df204ab97",
+      "outcome": "egress_allowed"
+    },
+    {
+      "request_id": "ae66bd08-d0de-49a2-a028-ad6df204ab97",
+      "outcome": "egress_allowed"
+    },
+    {
+      "request_id": "ae66bd08-d0de-49a2-a028-ad6df204ab97",
+      "outcome": "egress_allowed"
+    },
+    {
+      "request_id": "ae66bd08-d0de-49a2-a028-ad6df204ab97",
+      "outcome": "egress_allowed"
+    },
+    {
+      "request_id": "ae66bd08-d0de-49a2-a028-ad6df204ab97",
+      "outcome": "egress_allowed"
+    },
+    {
+      "request_id": "ae66bd08-d0de-49a2-a028-ad6df204ab97",
+      "outcome": "egress_allowed"
+    },
+    {
+      "request_id": "ae66bd08-d0de-49a2-a028-ad6df204ab97",
+      "outcome": "egress_allowed"
+    },
+    {
+      "request_id": "ae66bd08-d0de-49a2-a028-ad6df204ab97",
+      "outcome": "egress_allowed"
+    },
+    {
+      "request_id": "ae66bd08-d0de-49a2-a028-ad6df204ab97",
+      "outcome": "egress_allowed"
+    },
+    {
+      "request_id": "ae66bd08-d0de-49a2-a028-ad6df204ab97",
+      "outcome": "egress_allowed"
+    },
+    {
+      "request_id": "ae66bd08-d0de-49a2-a028-ad6df204ab97",
+      "outcome": "egress_allowed"
+    },
+    {
+      "request_id": "ae66bd08-d0de-49a2-a028-ad6df204ab97",
+      "outcome": "egress_allowed"
+    },
+    {
+      "request_id": "ae66bd08-d0de-49a2-a028-ad6df204ab97",
+      "outcome": "egress_allowed"
+    },
+    {
+      "request_id": "ae66bd08-d0de-49a2-a028-ad6df204ab97",
+      "outcome": "egress_allowed"
+    },
+    {
+      "request_id": "ae66bd08-d0de-49a2-a028-ad6df204ab97",
+      "outcome": "egress_allowed"
+    },
+    {
+      "request_id": "41fff01a-a607-4f8d-a54d-a6a0735c821c",
+      "outcome": "egress_allowed"
+    },
+    {
+      "request_id": "41fff01a-a607-4f8d-a54d-a6a0735c821c",
+      "outcome": "egress_allowed"
+    },
+    {
+      "request_id": "41fff01a-a607-4f8d-a54d-a6a0735c821c",
+      "outcome": "egress_allowed"
+    },
+    {
+      "request_id": "41fff01a-a607-4f8d-a54d-a6a0735c821c",
+      "outcome": "egress_allowed"
+    },
+    {
+      "request_id": "41fff01a-a607-4f8d-a54d-a6a0735c821c",
+      "outcome": "egress_allowed"
+    },
+    {
+      "request_id": "41fff01a-a607-4f8d-a54d-a6a0735c821c",
+      "outcome": "egress_allowed"
+    }
+  ],
+  "model_turn_summary": {
+    "attempted": 9,
+    "succeeded": 8,
+    "elapsed_seconds": 165.469
+  },
+  "finished_at": "2026-10-24T12:53:51.296690+00:00"
+}

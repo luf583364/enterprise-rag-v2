@@ -1,0 +1,224 @@
+{
+  "synthetic_only": true,
+  "live_store_readonly": true,
+  "model_release_id": "b208a92474084ae497554a70959c4958",
+  "activation_revision": 6,
+  "model_id": "glm-5.1",
+  "tool_calls": true,
+  "office_image": "sha256:c36dac09488f1a6855afb5ddf17b5b011e34127a6cf2c09853d012fae7ac3675",
+  "flags": {
+    "managed_skills_v1": true,
+    "office_skill_execution_v1": true,
+    "network_modes_v1": true,
+    "model_access_v1": true,
+    "server_session_memory": true,
+    "shared_context_tool": true,
+    "conversation_memory_actions": true,
+    "conversation_model_selection": true
+  },
+  "started_at": "2026-10-23T05:52:22.350580+00:00",
+  "validation_workspace": "E:\\TraeWorkStation\\enterprise-rag-v2\\apps\\api\\.oa-j7z84h4q",
+  "phase": "register_and_check",
+  "kind": "table_processing",
+  "output_format": "xlsx",
+  "model_turns": [],
+  "primary_results": [],
+  "executor_failures": [],
+  "executor_cleanup": [],
+  "unverified_candidate_checks": [],
+  "resumed_trial_evidence": "E:\\TraeWorkStation\\enterprise-rag-v2\\docs\\reports\\skills-v1-synthetic\\phase1-20261023-table-agent-v2\\verification.json",
+  "trial": {
+    "schema_version": "managed-skill-run.v1",
+    "run_id": "eb4e5fc9-5657-4413-97aa-dbaa5cbe4f68",
+    "actor_id": "7330a425-6b6d-441f-a1b0-ef01f298dbb1",
+    "workspace_id": "organization-default",
+    "session_id": "da8643454d674972961f8e32bc66412c",
+    "skill_pin": {
+      "skill_id": "office.table-processing",
+      "revision": 1,
+      "skill_version": "1.0.0",
+      "content_hash": "10fe83a8cafd8fbbdf4c52271e78cf0037cf66ab095fd454cc3440fe2f5b25c7"
+    },
+    "idempotency_key": "synthetic-trial",
+    "payload_hash": "035af4900fbd060063bd9076005ed4b8d6bf49afd862f29ce9576642b02f6cda",
+    "mode": "trial",
+    "status": "succeeded",
+    "attempt": 1,
+    "trace_id": "0149e1a6-f315-4cbb-99e5-9d658662b487",
+    "input_ref": "a098d1d210f6b593df9c06b56215e56bb9ad552d119747a749bbc86f17a52cbb",
+    "artifacts": [
+      {
+        "artifact_id": "office-fcd52432673b9569449ddf61736219a0e4fba519b23e01f92ceba670294463cc",
+        "filename": "result.xlsx",
+        "media_type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        "size_bytes": 5923,
+        "sha256": "fcd52432673b9569449ddf61736219a0e4fba519b23e01f92ceba670294463cc",
+        "verified_content_hash": "86225ff157180f866e52f737f87e4522bc079bfb6fdfeaec0cd85097f8ef8b3d"
+      }
+    ],
+    "workbook_summary": {
+      "input_rows": 5,
+      "output_rows": 3,
+      "matched_count": 2,
+      "changed_count": 2,
+      "unresolved_count": 1
+    },
+    "error_code": null,
+    "events": [
+      {
+        "status": "queued",
+        "occurred_at": "2026-10-23T04:45:12.042625Z",
+        "error_code": null
+      },
+      {
+        "status": "running",
+        "occurred_at": "2026-10-23T04:45:12.108342Z",
+        "error_code": null
+      },
+      {
+        "status": "verifying",
+        "occurred_at": "2026-10-23T04:47:36.275269Z",
+        "error_code": null
+      },
+      {
+        "status": "succeeded",
+        "occurred_at": "2026-10-23T04:47:39.199050Z",
+        "error_code": null
+      }
+    ],
+    "revision": 4,
+    "created_at": "2026-10-23T04:45:12.042625Z",
+    "updated_at": "2026-10-23T04:47:39.199050Z"
+  },
+  "synthetic_grant_restored": true,
+  "health_reasons": [],
+  "skill_pin": {
+    "skill_id": "office.table-processing",
+    "revision": 1,
+    "skill_version": "1.0.0",
+    "content_hash": "10fe83a8cafd8fbbdf4c52271e78cf0037cf66ab095fd454cc3440fe2f5b25c7"
+  },
+  "image_id": "c36dac09488f1a6855afb5ddf17b5b011e34127a6cf2c09853d012fae7ac3675",
+  "synthetic_attachment_egress_grants": [],
+  "table_case": "single",
+  "workbook_plans": {
+    "admin": {
+      "schema_version": "office-workbook-plan.v1",
+      "operation": "enrich",
+      "output_mode": "new_values",
+      "inputs": [
+        {
+          "source_id": "att_fdc53476072944938ed0e8afae7d662b",
+          "role": "baseline",
+          "sheet": "Data",
+          "header_row": 1,
+          "first_row": 2,
+          "last_row": 4,
+          "first_column": 1,
+          "last_column": 2,
+          "csv_options": null
+        },
+        {
+          "source_id": "att_33e1041f9c984896b360cbd9d02d6b21",
+          "role": "source",
+          "sheet": "Data",
+          "header_row": 1,
+          "first_row": 2,
+          "last_row": 3,
+          "first_column": 1,
+          "last_column": 2,
+          "csv_options": null
+        }
+      ],
+      "keys": [
+        {
+          "baseline_column": "编号",
+          "source_id": "att_33e1041f9c984896b360cbd9d02d6b21",
+          "source_column": "编号"
+        }
+      ],
+      "columns": [
+        {
+          "source_id": "att_33e1041f9c984896b360cbd9d02d6b21",
+          "source_column": "名称",
+          "output_column": "名称",
+          "baseline_column": null
+        }
+      ],
+      "write_mode": "append",
+      "normalization": "none"
+    },
+    "employee": {
+      "schema_version": "office-workbook-plan.v1",
+      "operation": "enrich",
+      "output_mode": "new_values",
+      "inputs": [
+        {
+          "source_id": "att_2a98293a8199453c9d1a06da04843851",
+          "role": "baseline",
+          "sheet": "Data",
+          "header_row": 1,
+          "first_row": 2,
+          "last_row": 4,
+          "first_column": 1,
+          "last_column": 2,
+          "csv_options": null
+        },
+        {
+          "source_id": "att_db1bd8d28ac84ba5b3ecc10499eea484",
+          "role": "source",
+          "sheet": "Data",
+          "header_row": 1,
+          "first_row": 2,
+          "last_row": 3,
+          "first_column": 1,
+          "last_column": 2,
+          "csv_options": null
+        }
+      ],
+      "keys": [
+        {
+          "baseline_column": "编号",
+          "source_id": "att_db1bd8d28ac84ba5b3ecc10499eea484",
+          "source_column": "编号"
+        }
+      ],
+      "columns": [
+        {
+          "source_id": "att_db1bd8d28ac84ba5b3ecc10499eea484",
+          "source_column": "名称",
+          "output_column": "名称",
+          "baseline_column": null
+        }
+      ],
+      "write_mode": "append",
+      "normalization": "none"
+    }
+  },
+  "status": "failed",
+  "error_code": "ChatAttachmentNotFound",
+  "error_locations": [
+    {
+      "file": "scripts\\skills_v1_real_agent_probe.py",
+      "line": 766,
+      "function": "execute"
+    },
+    {
+      "file": "apps\\api\\app\\infrastructure\\storage\\catalog_chat_attachment_store.py",
+      "line": 188,
+      "function": "read_owned_original"
+    },
+    {
+      "file": "apps\\api\\app\\infrastructure\\storage\\catalog_chat_attachment_store.py",
+      "line": 184,
+      "function": "_record_owned"
+    }
+  ],
+  "egress_audits": [],
+  "model_turn_summary": {
+    "attempted": 0,
+    "succeeded": 0,
+    "elapsed_seconds": 0
+  },
+  "finished_at": "2026-10-23T05:52:26.030257+00:00"
+}

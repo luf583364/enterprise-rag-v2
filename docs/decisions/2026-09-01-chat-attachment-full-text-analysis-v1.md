@@ -198,6 +198,32 @@ and presents only verified semantic claims and their citations. Unknown Claim
 profiles are refused. The standard exact-excerpt strategy remains unchanged as
 the deterministic compatibility seam.
 
+### Processing versus semantic citation coverage clarification (2026-10-26)
+
+The real XLSX request `291000f0-d253-4718-b4b3-40347120e34f` returned a model
+proposal but was rejected with
+`ATTACHMENT_SEMANTIC_PROPOSAL_EVIDENCE_COVERAGE_INCOMPLETE`. Its raw candidate
+was not saved, so the omitted IDs and their contents are not known. The confirmed
+implementation issue is that map validation equated the union of semantic
+citations with the complete processed source set, a stronger requirement than
+the processing and Snapshot closure contracts above.
+
+Map now permits a supported semantic subset, while recording coverage only from
+actual inputs of successful calls. Every original Evidence item must still be
+processed and receive its independently verified exact-excerpt sentinel. Failed
+or omitted map groups cannot count as complete; fabricated, cross-group,
+duplicate and out-of-scope IDs remain rejected. Reduce preserves the complete
+support set of its existing input claims; it does not invent citations for
+sources that were processed but not used in those claims. No DTO, authorization,
+model purpose, deadline or output budget changes. This does not certify semantic
+content completeness from source processing alone.
+
+The owner-authorized correction replaces non-frozen unit expectations for
+mandatory map citation coverage; it does not alter frozen evaluation data.
+Deterministic red/green evidence is recorded in
+`docs/reports/attachment-preauth-20261025/coverage-semantics-red.xml` and
+`coverage-semantics-green.xml`. Real user content acceptance remains separate.
+
 ### Production cutover status (2026-09-03)
 
 The enabled production constructor now supplies the attachment Goal and private

@@ -2,7 +2,7 @@
 
 Protocols: https://docs.ollama.com/api/chat and
 https://developers.openai.com/api/reference/resources/chat ; GLM retains its
-documented chat/completions protocol and explicit thinking disable.
+documented chat/completions protocol and model-compatible thinking parameters.
 """
 
 from __future__ import annotations
@@ -29,7 +29,7 @@ from app.domain.tokens.budget import resolve_generation_budget_limits
 from app.domain.tokens.estimator import estimate_messages_tokens, estimate_tokens
 from app.infrastructure.governed_http import GovernedHttpClient, ProviderRequestFailed
 from app.infrastructure.llm.attachment_semantic_completion import BoundedAnalysisCompletionRequest
-from app.infrastructure.llm.generator import LLMGenerationError
+from app.infrastructure.llm.generator import LLMGenerationError, _apply_chat_protocol
 
 
 class PublishedModelGenerator:
@@ -138,13 +138,12 @@ class PublishedModelGenerator:
         else:
             path = "/chat/completions"
             payload["max_tokens"] = output
-            if self.provider_id == "glm":
-                payload["thinking"] = {"type": "disabled"}
-            elif stream and self._connection.provider_key == "openai":
+            if stream and self._connection.provider_key == "openai":
                 payload["stream_options"] = {"include_usage": True}
             if structured:
                 payload["response_format"] = {"type": "json_object"}
                 payload["temperature"] = 0
+            _apply_chat_protocol(payload, self._connection.provider_key)
         if stream:
             headers["Accept"] = (
                 "application/x-ndjson" if self.provider_id == "ollama" else "text/event-stream"
@@ -403,6 +402,7 @@ class PublishedModelGenerator:
         for key in ("tools", "tool_choice", "temperature", "parallel_tool_calls"):
             if key in worker_payload and worker_payload[key] != []:
                 payload[key] = worker_payload[key]
+        _apply_chat_protocol(payload, self._connection.provider_key)
         if usage_sink is not None:
             usage_sink.update(prompt_tokens_estimate=estimated, streaming=False)
         try:

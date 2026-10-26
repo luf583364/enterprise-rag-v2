@@ -1,6 +1,8 @@
 """Formal Office issuer tests; stores/executor are replaced at their existing ports."""
 
 from datetime import UTC, datetime
+from hashlib import sha256
+from io import BytesIO
 from types import SimpleNamespace
 
 import pytest
@@ -241,6 +243,119 @@ def test_two_attachment_scope_preserves_user_order_and_distinct_original_hashes(
     )
     assert routed.invocation.sources == (old, new)
     assert len(args["require_authorized_inputs"].calls) == 2
+
+
+def workbook_inputs():
+    from openpyxl import Workbook
+    from app.domain.skill_runtime.workbook import OfficeWorkbookPlanV1
+    from app.infrastructure.office_workbook_execution import bind_workbook, project_workbook_source
+
+    plan = OfficeWorkbookPlanV1.model_validate({"operation": "concat", "inputs": [
+        {"source_id": ref, "role": role, "sheet": "Data", "header_row": 1,
+         "first_row": 2, "last_row": 2, "first_column": 1, "last_column": 1}
+        for ref, role in (("att-a", "baseline"), ("att-b", "source"))]})
+    originals = {}
+    for selection in plan.inputs:
+        book = Workbook()
+        book.active.title = "Data"
+        book.active.append(("ID", "unselected"))
+        book.active.append(("001", "unselected-value"))
+        output = BytesIO()
+        book.save(output)
+        book.close()
+        originals[selection.source_id] = output.getvalue()
+
+    def materialize():
+        return tuple(source(project_workbook_source(originals[item.source_id], source_ref=item.source_id,
+            selection=item), source_id=item.source_id, kind="owned_attachment").model_copy(update={
+                "content_sha256": sha256(originals[item.source_id]).hexdigest()}) for item in plan.inputs)
+
+    sources = materialize()
+    args, registry, manifests, _ = inputs(sources=sources)
+    invocation = args["invocation"].model_copy(update={"kind": "table_processing", "output_format": "xlsx",
+        "workbook_plan": plan, "workbook_binding": bind_workbook(plan, sources)})
+    args["invocation"] = invocation
+    authority = CurrentAuthority(invocation)
+
+    def require_current(envelope, current):
+        authority(envelope, current)
+        if current.sources != materialize():
+            raise OfficeSkillError("OFFICE_PUBLICATION_OR_SOURCE_REVOKED")
+
+    args["require_authorized_inputs"] = require_current
+    for item in plan.inputs:
+        # The full owned manifest is deliberately different from the selected projection.
+        manifests._manifests[item.source_id] = _entry(item.source_id,
+            actor_id="user-1", session_id="session-1", content_hash="b" * 64)
+    return args, registry, manifests, authority, originals
+
+
+def test_workbook_issuer_preserves_manifest_scope_and_calls_current_original_authority():
+    args, _, manifests, authority, _ = workbook_inputs()
+    routed = build_office_route(**args)
+    assert routed.grant.attachment_refs == ("att-a", "att-b")
+    assert routed.grant.authorization_mode == "enforce"
+    assert len(authority.calls) == 2
+    assert manifests.calls == [("att-a", "user-1", "session-1"), ("att-b", "user-1", "session-1")]
+
+
+@pytest.mark.parametrize("field,value", [
+    ("source_ref", "att-other"), ("source_version", "changed"), ("content_sha256", "f" * 64),
+    ("selection_sha256", "f" * 64), ("projection_sha256", "f" * 64),
+])
+def test_workbook_issuer_rejects_forged_input_binding(field, value):
+    args, _, _, authority, _ = workbook_inputs()
+    invocation = args["invocation"]
+    binding = invocation.workbook_binding
+    args["invocation"] = invocation.model_copy(update={"workbook_binding": binding.model_copy(update={
+        "inputs": (binding.inputs[0].model_copy(update={field: value}), binding.inputs[1])})})
+    with pytest.raises(OfficeSkillError, match="OFFICE_ATTACHMENT_VERSION_MISMATCH"):
+        build_office_route(**args)
+    assert not authority.calls
+
+
+@pytest.mark.parametrize("case", ["projection", "duplicate_binding", "extra_selection"])
+def test_workbook_issuer_rejects_projection_or_selection_identity_drift(case):
+    args, _, _, authority, _ = workbook_inputs()
+    invocation = args["invocation"]
+    if case == "projection":
+        first = invocation.sources[0]
+        text = first.text.replace('"001"', '"999"')
+        assert text != first.text
+        first = first.model_copy(update={"text": text, "text_sha256": sha256(text.encode()).hexdigest()})
+        invocation = invocation.model_copy(update={"sources": (first, invocation.sources[1])})
+    elif case == "duplicate_binding":
+        binding = invocation.workbook_binding.model_copy(update={
+            "inputs": (invocation.workbook_binding.inputs[0],) * 2})
+        invocation = invocation.model_copy(update={"workbook_binding": binding})
+    else:
+        plan = invocation.workbook_plan.model_copy(update={"inputs": (*invocation.workbook_plan.inputs,
+            invocation.workbook_plan.inputs[0].model_copy(update={"source_id": "att-unrequested"}))})
+        invocation = invocation.model_copy(update={"workbook_plan": plan,
+            "workbook_binding": invocation.workbook_binding.model_copy(update={"plan_sha256": plan.content_hash})})
+    args["invocation"] = invocation
+    with pytest.raises(OfficeSkillError, match="OFFICE_ATTACHMENT_(VERSION|SCOPE)_MISMATCH"):
+        build_office_route(**args)
+    assert not authority.calls
+
+
+@pytest.mark.parametrize("case", ["owner", "truncated", "unrequested", "revoked", "original_changed"])
+def test_workbook_issuer_still_requires_owned_scope_and_current_original(case):
+    args, _, manifests, authority, originals = workbook_inputs()
+    if case in {"owner", "truncated"}:
+        manifests._manifests["att-a"] = _entry("att-a", actor_id="other" if case == "owner" else "user-1",
+            session_id="session-1", content_hash="b" * 64, source_truncated=case == "truncated")
+    elif case == "unrequested":
+        args["envelope"] = args["envelope"].model_copy(update={
+            "requested_resources": RequestedResources(attachment_refs=("att-a",))})
+    elif case == "revoked":
+        authority.revoked = True
+    else:
+        # A valid ZIP permits trailing bytes: selected values stay identical, original hash changes.
+        originals["att-a"] += b"changed-original"
+    with pytest.raises((OfficeSkillError, TemporaryAttachmentScopeResolutionError)):
+        build_office_route(**args)
+    assert bool(authority.calls) == (case in {"revoked", "original_changed"})
 
 
 @pytest.mark.parametrize("case", ["original_changed", "text_changed", "missing", "extra", "duplicate"])

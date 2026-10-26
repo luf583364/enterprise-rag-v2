@@ -1,0 +1,62 @@
+{
+  "case": "current",
+  "source": "E:\\TraeWorkStation\\enterprise-rag-v2\\docs\\reports\\skills-v1-synthetic\\r3-20261025\\meeting\\real-configured\\verification.json",
+  "employee": {
+    "schema_version": "managed-skill-run.v1",
+    "run_id": "3e3803eb-39ce-4ac0-bbb1-c7f668feb4dc",
+    "actor_id": "a371be6b-921c-4065-b92b-a0a1b0023825",
+    "workspace_id": "organization-default",
+    "session_id": "0b44c9c10702428b8f98e37cd5450d98",
+    "skill_pin": {
+      "skill_id": "office.meeting-minutes",
+      "revision": 1,
+      "skill_version": "1.0.0",
+      "content_hash": "ba093fe4303ede7902df5e51f78ce5ecfe439d4a9e77404054eff71706fcdb67"
+    },
+    "idempotency_key": "fcade446684d8156958c29c8e7b2232e35e16c4c1b78b10d58530942e7cca21d",
+    "payload_hash": "574ab712aa5183e809d121601431f3cf915fc8b598aedc20f109aa5c7f51eece",
+    "mode": "employee",
+    "status": "succeeded",
+    "attempt": 1,
+    "trace_id": "78a8a60f-8ef6-4ca0-9a4e-055ea2d3f7b4",
+    "input_ref": "20e42b934f6e4a0f3a9cc7561864a3a7c26d1a5b023f2439b891f7fc57d4dcef",
+    "artifacts": [
+      {
+        "artifact_id": "office-b7364f0fd07a877e73b6b9f2b34fcb8095437e0b9aae48cf25fde08be4f35a28",
+        "filename": "result.docx",
+        "media_type": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+        "size_bytes": 36909,
+        "sha256": "b7364f0fd07a877e73b6b9f2b34fcb8095437e0b9aae48cf25fde08be4f35a28",
+        "verified_content_hash": "6d669d8ff19d029b40c1879e3671f983458f132949b50464ec10c3c24d0d0051"
+      }
+    ],
+    "workbook_summary": null,
+    "error_code": null,
+    "events": [
+      {
+        "status": "queued",
+        "occurred_at": "2026-10-25T02:57:20.205555Z",
+        "error_code": null
+      },
+      {
+        "status": "running",
+        "occurred_at": "2026-10-25T02:57:20.281317Z",
+        "error_code": null
+      },
+      {
+        "status": "verifying",
+        "occurred_at": "2026-10-25T02:59:47.948757Z",
+        "error_code": null
+      },
+      {
+        "status": "succeeded",
+        "occurred_at": "2026-10-25T02:59:49.309797Z",
+        "error_code": null
+      }
+    ],
+    "revision": 4,
+    "created_at": "2026-10-25T02:57:20.205555Z",
+    "updated_at": "2026-10-25T02:59:49.309797Z"
+  },
+  "validation_workspace": "E:\\TraeWorkStation\\enterprise-rag-v2\\artifacts\\r3-meeting-browser-current"
+}

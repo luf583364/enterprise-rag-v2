@@ -1,0 +1,33 @@
+{
+  "api_pid": 16828,
+  "api_create_time": 1792924818.3916287,
+  "stub_pid": 38812,
+  "stub_create_time": 1792924818.3557348,
+  "old_log": "E:/TraeWorkStation/enterprise-rag-v2/artifacts/r2-release/attachment-reload-20261025-03/api.stderr.log",
+  "previous_destinations": [
+    {
+      "destination_id": "glm-current",
+      "destination_revision": 1,
+      "display_name": "\u667a\u8c31 AI\uff08\u5f53\u524d\u670d\u52a1\uff09",
+      "network_mode": "connected",
+      "base_url": "https://open.bigmodel.cn/api/paas/v4",
+      "allowed_ip_ranges": []
+    },
+    {
+      "destination_id": "bing-public-web",
+      "destination_revision": 1,
+      "display_name": "Bing \u516c\u5f00\u7f51\u9875\u641c\u7d22",
+      "network_mode": "connected",
+      "base_url": "https://www.bing.com",
+      "allowed_ip_ranges": []
+    },
+    {
+      "destination_id": "so-public-web",
+      "destination_revision": 1,
+      "display_name": "360 \u516c\u5f00\u7f51\u9875\u641c\u7d22",
+      "network_mode": "connected",
+      "base_url": "https://www.so.com",
+      "allowed_ip_ranges": []
+    }
+  ]
+}

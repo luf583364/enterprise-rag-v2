@@ -1,0 +1,11 @@
+{
+  "checks": [],
+  "errors": [],
+  "discovery": [],
+  "external_requests": [],
+  "synthetic": true,
+  "real_model_calls": 0,
+  "shared_writes": 0,
+  "gate": "failed",
+  "failure": "Error: page.goto: net::ERR_NETWORK_ACCESS_DENIED at http://127.0.0.1:56151/__model-destination\nCall log:\n\u001b[2m  - navigating to \"http://127.0.0.1:56151/__model-destination\", waiting until \"load\"\u001b[22m\n"
+}

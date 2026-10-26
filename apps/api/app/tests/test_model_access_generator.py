@@ -80,6 +80,8 @@ def adapter(
     destination=None,
     authorize=lambda _: None,
     secret=lambda: "synthetic-secret",
+    model_id="configured-model",
+    provider_key=None,
 ):
     destination = destination or DestinationPolicy(
         destination_id="destination-1",
@@ -92,7 +94,7 @@ def adapter(
         connection_id="connection-1",
         revision=1,
         display_name="Synthetic",
-        provider_key="openai" if adapter_id == "openai_compatible" else adapter_id,
+        provider_key=provider_key or ("openai" if adapter_id == "openai_compatible" else adapter_id),
         adapter_id=adapter_id,
         service_kind="model",
         base_url=destination.base_url,
@@ -107,7 +109,7 @@ def adapter(
         model_entry_id="model-1",
         revision=2,
         connection_id=connection.connection_id,
-        model_id="configured-model",
+        model_id=model_id,
         display_name="Published model",
         model_kind="chat",
         capabilities={
@@ -148,6 +150,31 @@ def full_reply(adapter_id="glm", text="Synthetic answer", reason="stop"):
     }
 
 
+@pytest.mark.parametrize("model_id", ["glm-5.3", "glm-5.2", "glm-5.1", "future-model"])
+@pytest.mark.parametrize("method", ["generate", "stream_generate", "complete"])
+def test_model_protocol_is_shared_across_calls_without_changing_budget(model_id, method):
+    response = full_reply(text='{"ok":true}')
+    if method == "stream_generate":
+        response = [
+            {"choices": [{"delta": {"reasoning_content": "private reasoning"}}]},
+            {"choices": [{"delta": {"content": '{"ok":true}'}, "finish_reason": "stop"}]},
+        ]
+    client = FakeClient(response)
+    model = adapter(client=client, model_id=model_id)
+    if method == "complete":
+        result = model.complete(AttachmentSemanticCompletionRequest("proposal_map", "Prompt", 64, 1000))
+    elif method == "stream_generate":
+        result = "".join(model.stream_generate("Prompt", EVIDENCE, max_tokens=64))
+    else:
+        result = model.generate("Prompt", EVIDENCE, max_tokens=64)
+    assert result == '{"ok":true}'
+    payload = client.calls[0][1]["payload"]
+    assert payload["max_tokens"] == 64
+    assert payload["thinking"] == {"type": "enabled" if model_id == "glm-5.3" else "disabled"}
+    assert payload.get("reasoning_effort") == ("low" if model_id == "glm-5.3" else None)
+    assert len(client.calls) == 1
+
+
 @pytest.mark.parametrize("provider", ["glm", "ollama", "openai_compatible"])
 def test_full_prompt_and_minimum_published_and_call_budget_reach_provider(provider):
     client = FakeClient(full_reply(provider))
@@ -173,6 +200,44 @@ def test_full_prompt_and_minimum_published_and_call_budget_reach_provider(provid
     )
     assert usage["prompt_tokens"] == 20 and usage["completion_tokens"] == 10
     assert usage["model"] == "configured-model" and usage["streaming"] is False
+
+
+@pytest.mark.parametrize("method", ["generate", "stream_generate", "complete"])
+def test_kimi_answer_and_structured_paths_share_compatible_parameters(method):
+    response = full_reply(text='{"ok":true}')
+    if method == "stream_generate":
+        response = [{"choices": [{"delta": {"content": '{"ok":true}'}, "finish_reason": "stop"}]}]
+    client = FakeClient(response)
+    model = adapter("openai_compatible", client=client, model_id="kimi-k2.6", provider_key="moonshot")
+    if method == "complete":
+        result = model.complete(AttachmentSemanticCompletionRequest("proposal_map", "Prompt", 64, 1000))
+    elif method == "stream_generate":
+        result = "".join(model.stream_generate("Prompt", EVIDENCE, max_tokens=64))
+    else:
+        result = model.generate("Prompt", EVIDENCE, max_tokens=64)
+    assert result == '{"ok":true}'
+    payload = client.calls[0][1]["payload"]
+    assert payload["thinking"] == {"type": "disabled"}
+    assert "temperature" not in payload
+    assert payload["max_tokens"] == 64
+    assert len(client.calls) == 1
+
+
+def test_kimi_tool_turn_keeps_full_scope_and_budget_after_worker_sampling_options():
+    from app.tests.test_office_model_broker import model, reply, request
+
+    seen = []
+    response = reply(tool=False)
+    response["model"] = "kimi-k2.6"
+    generator, client = model(adapter_id="openai_compatible", provider_key="moonshot", model_id="kimi-k2.6", response=response, authorize=seen.append)
+    value = {**request(), "model": "kimi-k2.6", "temperature": 0.0}
+    generator.complete_tool_turn(value, timeout=1)
+    payload = client.calls[0][1]["payload"]
+    assert payload["thinking"] == {"type": "disabled"} and "temperature" not in payload
+    assert payload["max_tokens"] == value["max_tokens"] == 128
+    assert payload["messages"] == value["messages"] and payload["tools"] == value["tools"]
+    assert len(seen) == 2 and seen[0] == seen[1]
+    assert len(client.calls) == 1
 
 
 @pytest.mark.parametrize("provider", ["glm", "ollama", "openai_compatible"])

@@ -17,6 +17,12 @@ from app.domain.network_policy.contracts import (
     AnalyticsSummaryPermitV1,
     SyntheticPlanningPermitV1,
     BusinessPlanningPermitV1,
+    SkillPackagePermitV1,
+    AttachmentModelPreauthorizationRuleV1,
+    SourceAuthorizationV1,
+    ResolvedNetworkContextV1,
+    PurposeDestinationBindingV1,
+    ORIGINAL_ATTACHMENT_SOURCE_PREFIX,
 )
 from app.domain.network_policy.targets import parse_target, DestinationDenied
 
@@ -37,6 +43,30 @@ _OBVIOUS_CREDENTIAL = re.compile(
 
 def contains_obvious_credentials(text: str) -> bool:
     return bool(_OBVIOUS_CREDENTIAL.search(text))
+
+
+def attachment_preauthorization(
+    source: SourceAuthorizationV1,
+    context: ResolvedNetworkContextV1,
+    binding: PurposeDestinationBindingV1,
+    rules: tuple[AttachmentModelPreauthorizationRuleV1, ...],
+) -> AttachmentModelPreauthorizationRuleV1 | None:
+    """Match only a currently resolved original; all common gates still apply."""
+    if (
+        source.source.kind != "attachment" or source.parents
+        or not source.in_request_scope or not source.currently_readable or not source.lineage_resolved
+        or not source.source.source_id.startswith(ORIGINAL_ATTACHMENT_SOURCE_PREFIX)
+        or source.source.version != "sha256:" + source.source.content_hash
+        or context.answer_method != "cloud" or binding.network_mode != "connected"
+    ):
+        return None
+    return next((rule for rule in rules if (
+        rule.workspace_id == context.workspace_id
+        and rule.data_profile_version == context.data_profile_version
+        and rule.destination_id == binding.destination_id
+        and rule.destination_revision == binding.destination_revision
+        and binding.purpose in rule.purposes
+    )), None)
 
 
 def authorize_egress(
@@ -241,6 +271,34 @@ def authorize_egress(
         stack.append((source, True))
         stack.extend((parent, False) for parent in reversed(fact.parents))
 
+    skill_sources = tuple(source for source in ordered if source.kind == "skill_package")
+    skill_permit = call.skill_packages
+    if skill_sources or skill_permit is not None:
+        try:
+            if skill_permit is None:
+                return decision("egress_source_denied")
+            skill_permit = SkillPackagePermitV1.model_validate(skill_permit.model_dump())
+        except ValueError:
+            return decision("egress_source_denied")
+        approved = {item.source for item in skill_permit.sources}
+        if (
+            binding.purpose != "answer"
+            or skill_permit.context != context
+            or skill_permit.binding != binding
+            or len(approved) != len(skill_permit.sources)
+            or approved != set(skill_sources)
+            or any(
+                not item.in_request_scope or not item.currently_readable
+                or not item.lineage_resolved
+                or source_map[(item.source.kind, item.source.source_id)].parents
+                for item in skill_permit.sources
+            )
+            or (binding.network_mode == "connected" and any(
+                item.model_use_scope != "configured_models" for item in skill_permit.sources
+            ))
+        ):
+            return decision("egress_source_denied")
+
     # 3. A retained model release is allowed; the owned session binding is not mutable.
     session = facts.session_binding
     if (
@@ -298,10 +356,18 @@ def authorize_egress(
                 continue
             if source.kind == "public_web":
                 continue
+            if source.kind == "skill_package":
+                # The exact package, current authorization and recipient are bound above.
+                continue
             if source.kind == "attachment" and source_map[(source.kind, source.source_id)].parents:
                 # The source resolver binds extracted attachment text to its
                 # exact original file. Every parent was traversed above and
                 # still requires its own current version/destination grant.
+                continue
+            if attachment_preauthorization(
+                source_map[(source.kind, source.source_id)], context, binding,
+                facts.attachment_preauthorizations,
+            ) is not None:
                 continue
             if source.kind == "conversation_turn":
                 if source_map[(source.kind, source.source_id)].parents:

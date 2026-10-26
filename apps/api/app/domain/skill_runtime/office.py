@@ -14,12 +14,25 @@ from pydantic import Field, model_validator
 from app.domain.query_routing.hashing import canonical_sha256
 from app.domain.query_routing.query_envelope import ContractId, ContractModel, NonEmptyStr
 from app.domain.skill_runtime.manifest import SkillPinV1
+from app.domain.skill_runtime.meeting import MeetingCandidateV1, MeetingSemanticCheckV1
+from app.domain.skill_runtime.workbook_copy import CopyCheckV1, CopyDeliveryBindingV1
+from app.domain.skill_runtime.workbook import OfficeWorkbookPlanV1, OfficeWorkbookBindingV1, OfficeWorkbookInspectionV1, OfficeWorkbookSummaryV1
 
-OfficeSkillKind = Literal["meeting_minutes", "policy_comparison", "verified_report"]
+OfficeSkillKind = Literal["meeting_minutes", "policy_comparison", "verified_report", "source_report", "table_processing"]
 OfficeFormat = Literal["docx", "pptx", "xlsx"]
 OFFICE_GOAL_TYPE = "office.document.create"
 OFFICE_CAPABILITY_ID = "office_skill_execute"
 OFFICE_MAX_ELAPSED_MS = 240_000
+OFFICE_MAX_SOURCES = 16
+OFFICE_MAX_SOURCE_CHARS = 500_000
+OFFICE_MAX_TOTAL_SOURCE_CHARS = 1_000_000
+OFFICE_DOCUMENT_HEADINGS = {
+    "meeting_minutes": "会议纪要",
+    "policy_comparison": "制度对比报告",
+    "verified_report": "分析报告",
+    "source_report": "摘要报告",
+    "table_processing": "表格处理",
+}
 
 
 OFFICE_HEADINGS = frozenset(
@@ -66,7 +79,7 @@ class OfficeSourceV1(ContractModel):
     source_kind: Literal["owned_attachment", "owned_text", "verified_analysis"]
     source_version: NonEmptyStr
     content_sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
-    text: str = Field(min_length=1, max_length=500_000)
+    text: str = Field(min_length=1, max_length=OFFICE_MAX_SOURCE_CHARS)
     text_sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
     actor_id: ContractId
     session_id: ContractId
@@ -93,10 +106,19 @@ class OfficeSkillInvocationV1(ContractModel):
     output_format: OfficeFormat = "docx"
     title: NonEmptyStr = Field(max_length=200)
     parameters: dict[str, str] = Field(default_factory=dict, max_length=16)
-    sources: tuple[OfficeSourceV1, ...] = Field(min_length=1, max_length=16)
+    sources: tuple[OfficeSourceV1, ...] = Field(min_length=1, max_length=OFFICE_MAX_SOURCES)
+    workbook_plan: OfficeWorkbookPlanV1 | None = None
+    workbook_binding: OfficeWorkbookBindingV1 | None = None
 
     @model_validator(mode="after")
     def _invocation_is_closed(self) -> "OfficeSkillInvocationV1":
+        if self.kind == "table_processing":
+            if self.workbook_plan is None or self.workbook_binding is None or self.output_format != "xlsx":
+                raise ValueError("OFFICE_WORKBOOK_PLAN_REQUIRED")
+            if self.workbook_binding.plan_sha256 != self.workbook_plan.content_hash:
+                raise ValueError("OFFICE_WORKBOOK_PLAN_CHANGED")
+        elif self.workbook_plan is not None or self.workbook_binding is not None:
+            raise ValueError("OFFICE_WORKBOOK_PLAN_NOT_APPLICABLE")
         if len({source.source_id for source in self.sources}) != len(self.sources):
             raise ValueError("OFFICE_SOURCE_ID_DUPLICATED")
         if any(
@@ -104,19 +126,25 @@ class OfficeSkillInvocationV1(ContractModel):
             for key, value in self.parameters.items()
         ):
             raise ValueError("OFFICE_PARAMETERS_INVALID")
-        if sum(len(source.text) for source in self.sources) > 1_000_000:
+        if sum(len(source.text) for source in self.sources) > OFFICE_MAX_TOTAL_SOURCE_CHARS:
             raise ValueError("OFFICE_SOURCE_BUDGET_EXCEEDED")
         if self.kind == "verified_report" and not any(
             source.source_kind == "verified_analysis" for source in self.sources
         ):
             raise ValueError("OFFICE_VERIFIED_ANALYSIS_REQUIRED")
+        if self.kind == "source_report" and any(
+            source.source_kind == "verified_analysis" for source in self.sources
+        ):
+            raise ValueError("OFFICE_CURRENT_MATERIAL_REQUIRED")
         if self.kind == "policy_comparison" and len(self.sources) < 2:
             raise ValueError("OFFICE_COMPARISON_SOURCES_REQUIRED")
         return self
 
     @property
     def content_hash(self) -> str:
-        return canonical_sha256(self)
+        # Preserve persisted pre-workbook invocations and their exact pinned hashes.
+        return canonical_sha256(self.model_dump(exclude={"workbook_plan", "workbook_binding"})
+                                if self.workbook_plan is None else self)
 
 
 class OfficeExecutionBindingV1(ContractModel):
@@ -204,14 +232,44 @@ class OfficeCandidatePayloadV1(ContractModel):
     artifacts: tuple[OfficeArtifactCandidateV1, ...] = Field(min_length=1, max_length=3)
     blocks: tuple[OfficeCandidateBlockV1, ...] = Field(min_length=1, max_length=512)
     verification_state: Literal["candidate"] = "candidate"
+    meeting: MeetingCandidateV1 | None = None
+    meeting_check: MeetingSemanticCheckV1 | None = None
 
     @model_validator(mode="after")
     def _identities_unique(self) -> "OfficeCandidatePayloadV1":
+        if (self.meeting is None) != (self.meeting_check is None):
+            raise ValueError("OFFICE_MEETING_CHECK_REQUIRED")
         if len({item.artifact_id for item in self.artifacts}) != len(self.artifacts):
             raise ValueError("OFFICE_ARTIFACT_ID_DUPLICATED")
         if len({item.block_id for item in self.blocks}) != len(self.blocks):
             raise ValueError("OFFICE_BLOCK_ID_DUPLICATED")
         return self
+
+
+class OfficeWorkbookCandidatePayloadV1(ContractModel):
+    payload_kind: Literal["office_workbook_candidate.v1"] = "office_workbook_candidate.v1"
+    copy_check: CopyCheckV1 | None = None
+    copy_delivery_binding: CopyDeliveryBindingV1 | None = None
+    selected_artifact: OfficeArtifactCandidateV1 | None = None
+
+    @model_validator(mode="after")
+    def _copy_proof_complete(self):
+        fields = (self.copy_check, self.copy_delivery_binding, self.selected_artifact)
+        if any(x is not None for x in fields) and not all(x is not None for x in fields):
+            raise ValueError("OFFICE_COPY_PROOF_INCOMPLETE")
+        if self.copy_check is not None and (len(self.artifacts) != 2 or self.artifacts[1] != self.selected_artifact):
+            raise ValueError("OFFICE_COPY_SELECTION_ARTIFACT_REQUIRED")
+        if self.copy_check is None and len(self.artifacts) != 1:
+            raise ValueError("OFFICE_WORKBOOK_ARTIFACT_SET_INVALID")
+        return self
+    invocation_hash: str = Field(pattern=r"^[0-9a-f]{64}$")
+    plan_sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
+    pin: SkillPinV1
+    publication_revision: int = Field(ge=1)
+    source_refs: tuple[OfficeCandidateSourceRefV1, ...] = Field(min_length=2, max_length=16)
+    artifacts: tuple[OfficeArtifactCandidateV1, ...] = Field(min_length=1, max_length=2)
+    inspection: OfficeWorkbookInspectionV1
+    verification_state: Literal["candidate"] = "candidate"
 
 
 class OfficeVerifiedArtifactV1(ContractModel):
@@ -232,5 +290,6 @@ class OfficeDeliveryV1(ContractModel):
     publication_revision: int = Field(ge=1)
     artifacts: tuple[OfficeVerifiedArtifactV1, ...] = Field(min_length=1, max_length=3)
     source_ids: tuple[ContractId, ...]
-    verification: Literal["verified_extracts", "verified_text_diff"] = "verified_extracts"
+    verification: Literal["verified_extracts", "verified_text_diff", "verified_workbook_operations", "verified_structured_meeting"] = "verified_extracts"
+    workbook_summary: OfficeWorkbookSummaryV1 | None = None
     limitation_codes: tuple[str, ...] = ("OFFICE_EXTRACTIVE_VERIFICATION_ONLY",)

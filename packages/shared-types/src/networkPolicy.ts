@@ -3,7 +3,7 @@ import type { ModelKind, ModelNetworkMode, ModelPurposeId } from "./modelAccess"
 
 export type AnswerMethod = "intranet" | "cloud" | "web_search";
 export type EgressPurpose = ModelPurposeId | "web_search";
-export type NetworkSourceKind = "document" | "attachment" | "conversation_turn" | "public_web" | "database_record" | "analytics_summary" | "synthetic_tool_observation" | "business_tool_observation";
+export type NetworkSourceKind = "document" | "attachment" | "conversation_turn" | "public_web" | "database_record" | "analytics_summary" | "synthetic_tool_observation" | "business_tool_observation" | "skill_package";
 
 export interface NetworkPreferenceV1 {
   contract_version: "network-policy.v1";
@@ -213,6 +213,18 @@ export interface NetworkAvailabilityV1 {
   default_answer_method?: AnswerMethod | null;
   methods: AnswerMethodAvailabilityV1[];
   network_binding_revision?: number | null;
+  attachment_preauthorization?: AttachmentModelPreauthorizationV1 | null;
+}
+
+/** Read-only preparation hint. Every actual send is authorized again server-side. */
+export interface AttachmentModelPreauthorizationV1 {
+  schema_version: "attachment-model-preauthorization.v1";
+  policy_hash: string;
+  recipients: {
+    destination_id: string;
+    destination_revision: number;
+    purposes: ModelPurposeId[];
+  }[];
 }
 
 /** Server-only request approval. No production issuer is configured by default. */

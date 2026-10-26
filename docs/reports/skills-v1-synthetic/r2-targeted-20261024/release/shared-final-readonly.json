@@ -1,0 +1,93 @@
+{
+  "captured_at": "2026-10-24T16:26:28.298554+00:00",
+  "shared_operations": 0,
+  "read_only_shared": true,
+  "http_requests": 3,
+  "http": {
+    "healthz": {
+      "status": 200,
+      "state": "ok"
+    },
+    "readyz": {
+      "status": 200,
+      "state": "ready"
+    },
+    "openapi.json": {
+      "status": 200,
+      "sha256": "cea227f19680af308852cee2e6e6b8b4a3431081abb713f961b4e22771259336",
+      "history_dto": {
+        "MessageStructuredResultV1DTO": true,
+        "MessageStructuredResultV2DTO-Input": true,
+        "MessageStructuredResultV2DTO-Output": true
+      }
+    }
+  },
+  "revision": [
+    "20261022_0059"
+  ],
+  "chat_active_correlations": 0,
+  "office_states": {},
+  "report_run_states": {},
+  "report_job_states": {
+    "failed": 2
+  },
+  "processes": [
+    {
+      "port": 5100,
+      "listening": true,
+      "pid": 24460,
+      "created": "2026-10-24T15:34:26.8450800Z",
+      "command": "\"E:\\python3.12.8\\python.exe\" -m app.main --no-reload"
+    },
+    {
+      "port": 5173,
+      "listening": true,
+      "pid": 10820,
+      "created": "2026-10-24T12:41:46.9792580Z",
+      "command": "\"node\"   \"E:\\TraeWorkStation\\enterprise-rag-v2\\apps\\web\\node_modules\\.bin\\\\..\\vite\\bin\\vite.js\" "
+    },
+    {
+      "port": 5231,
+      "listening": false,
+      "pid": null,
+      "created": null,
+      "command": null
+    },
+    {
+      "port": 5233,
+      "listening": false,
+      "pid": null,
+      "created": null,
+      "command": null
+    },
+    {
+      "port": 5235,
+      "listening": false,
+      "pid": null,
+      "created": null,
+      "command": null
+    },
+    {
+      "port": 5237,
+      "listening": false,
+      "pid": null,
+      "created": null,
+      "command": null
+    },
+    {
+      "port": 5241,
+      "listening": false,
+      "pid": null,
+      "created": null,
+      "command": null
+    },
+    {
+      "port": 5243,
+      "listening": false,
+      "pid": null,
+      "created": null,
+      "command": null
+    }
+  ],
+  "not_drain_proof": true
+}

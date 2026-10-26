@@ -1,0 +1,106 @@
+{
+  "captured_at": "2026-10-24T14:58:38.031213+00:00",
+  "shared_readonly": true,
+  "database_path": "E:\\TraeWorkStation\\enterprise-rag-v2\\data\\app.db",
+  "alembic_revision": [
+    "20261022_0059"
+  ],
+  "relevant_tables": [
+    "chat_sessions",
+    "experiment_runs",
+    "report_jobs",
+    "report_snapshots",
+    "report_export_artifacts",
+    "auth_sessions",
+    "entity_registry_runtime_pointer",
+    "report_snapshot_v4_records",
+    "report_definition_revisions",
+    "report_recipient_revisions",
+    "report_schedule_revisions",
+    "report_runs",
+    "report_delivery_records",
+    "report_control_audit_events",
+    "report_snapshot_v4_request_links",
+    "session_network_bindings",
+    "session_network_binding_revisions",
+    "goal_report_artifact_records",
+    "data_query_rule_states",
+    "data_query_rule_audit",
+    "managed_skill_runs"
+  ],
+  "managed_skill_runs": {
+    "count": 0,
+    "columns": [
+      "run_id",
+      "skill_id",
+      "version_revision",
+      "actor_id",
+      "workspace_id",
+      "session_id",
+      "idempotency_key",
+      "revision",
+      "updated_at",
+      "payload"
+    ]
+  },
+  "report_jobs": {
+    "count": 2,
+    "columns": [
+      "job_id",
+      "report_request_json",
+      "status",
+      "report_id",
+      "error",
+      "created_at",
+      "updated_at"
+    ]
+  },
+  "report_snapshots": {
+    "count": 26,
+    "columns": [
+      "report_id",
+      "report_type",
+      "period_type",
+      "period_start",
+      "period_end",
+      "data_as_of",
+      "template_id",
+      "template_version",
+      "metrics_snapshot_json",
+      "charts_snapshot_json",
+      "tables_snapshot_json",
+      "narrative",
+      "source_query_ids_json",
+      "release_id",
+      "workspace_mode",
+      "created_at",
+      "created_by",
+      "created_by_role",
+      "status",
+      "export_artifacts_json",
+      "content_hash",
+      "is_latest",
+      "plans_snapshot_json",
+      "detail_projection_json",
+      "source_snapshot_json",
+      "metric_versions_json",
+      "trace_id",
+      "narratives_snapshot_json",
+      "schema_version",
+      "snapshot_payload_json"
+    ]
+  },
+  "inflight_observations": {
+    "chat_active_correlations": 0,
+    "report_run_states": {},
+    "report_job_states": {
+      "failed": 2
+    },
+    "office_states": {},
+    "coverage_limit": "DB state is not an authoritative count of all SSE/request/legacy execution work; admission control absent"
+  },
+  "source_alembic_heads": [
+    "20261022_0059"
+  ],
+  "requires_migration_at_observation": false
+}

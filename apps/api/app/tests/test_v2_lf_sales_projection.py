@@ -290,8 +290,8 @@ def test_server_owned_rewrite_uses_effective_query_without_second_memory_read():
     assert "LF_SINGLE_GOAL_V2_VERIFIED" in result.reason_codes
 
 
-@pytest.mark.parametrize("model_year,projects", [(2024, True), (2025, False)])
-def test_relative_time_uses_source_cutoff_instead_of_request_year(model_year, projects):
+@pytest.mark.parametrize("model_year,projects", [(2024, False), (2025, True)])
+def test_relative_time_uses_request_year_instead_of_source_cutoff(model_year, projects):
     query = "统计去年销售总额"
     payload = _candidate(query)
     payload["time_expression"] = f"{model_year}年"
@@ -306,5 +306,5 @@ def test_relative_time_uses_source_cutoff_instead_of_request_year(model_year, pr
     result = service.route(packet=_packet(query), envelope=envelope)
     assert ("LF_SINGLE_GOAL_V2_VERIFIED" in getattr(result, "reason_codes", ())) is projects
     if projects:
-        assert result.resolved.time_range.start == date(2024, 1, 1)
-        assert result.resolved.time_range.end == date(2024, 12, 31)
+        assert result.resolved.time_range.start == date(2025, 1, 1)
+        assert result.resolved.time_range.end == date(2025, 12, 31)

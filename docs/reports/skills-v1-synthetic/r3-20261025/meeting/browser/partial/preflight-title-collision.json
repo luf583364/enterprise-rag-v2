@@ -1,0 +1,115 @@
+{
+  "case": "partial",
+  "run_id": "e1e68067-e58a-4ef4-a994-eac9cf451d3e",
+  "requests": [
+    {
+      "path": "/api/auth/login",
+      "method": "POST"
+    },
+    {
+      "path": "/api/auth/me/access-context",
+      "method": "GET"
+    },
+    {
+      "path": "/api/report-notifications",
+      "method": "GET"
+    },
+    {
+      "path": "/api/sessions",
+      "method": "GET"
+    },
+    {
+      "path": "/api/sessions",
+      "method": "POST"
+    },
+    {
+      "path": "/api/chat/attachments/capability",
+      "method": "GET"
+    },
+    {
+      "path": "/api/chat/attachments",
+      "method": "GET"
+    },
+    {
+      "path": "/api/model-access/v1/availability",
+      "method": "GET"
+    },
+    {
+      "path": "/api/sessions/session-b2c3a796-931e-4cd7-8f58-a4fd31289d4c/messages",
+      "method": "GET"
+    },
+    {
+      "path": "/api/sessions/session-b2c3a796-931e-4cd7-8f58-a4fd31289d4c/pending-task",
+      "method": "GET"
+    },
+    {
+      "path": "/api/reports/tasks",
+      "method": "GET"
+    },
+    {
+      "path": "/api/sessions/session-b2c3a796-931e-4cd7-8f58-a4fd31289d4c/pending-task",
+      "method": "GET"
+    },
+    {
+      "path": "/api/auth/me",
+      "method": "GET"
+    },
+    {
+      "path": "/api/auth/me/access-context",
+      "method": "GET"
+    },
+    {
+      "path": "/api/sessions",
+      "method": "GET"
+    },
+    {
+      "path": "/api/report-notifications",
+      "method": "GET"
+    },
+    {
+      "path": "/api/chat/attachments/capability",
+      "method": "GET"
+    },
+    {
+      "path": "/api/model-access/v1/availability",
+      "method": "GET"
+    },
+    {
+      "path": "/api/chat/attachments/capability",
+      "method": "GET"
+    },
+    {
+      "path": "/api/model-access/v1/availability",
+      "method": "GET"
+    },
+    {
+      "path": "/api/chat/attachments",
+      "method": "GET"
+    },
+    {
+      "path": "/api/sessions/session-b2c3a796-931e-4cd7-8f58-a4fd31289d4c/messages",
+      "method": "GET"
+    },
+    {
+      "path": "/api/sessions/session-b2c3a796-931e-4cd7-8f58-a4fd31289d4c/pending-task",
+      "method": "GET"
+    },
+    {
+      "path": "/api/sessions/session-b2c3a796-931e-4cd7-8f58-a4fd31289d4c/pending-task",
+      "method": "GET"
+    },
+    {
+      "path": "/api/sessions",
+      "method": "GET"
+    },
+    {
+      "path": "/api/reports/tasks",
+      "method": "GET"
+    }
+  ],
+  "errors": [],
+  "model_calls": 0,
+  "new_tasks": 0,
+  "status": "failed",
+  "failure": "Error: locator.click: Error: strict mode violation: getByRole('button', { name: /Synthetic Office Agent acceptance/ }) resolved to 3 elements:\n    1) <button type=\"button\" data-v-ca604cf1=\"\" class=\"session-main\">…</button> aka getByRole('button', { name: 'Synthetic Office Agent' }).first()\n    2) <button type=\"button\" data-v-ca604cf1=\"\" class=\"session-main\">…</button> aka getByRole('button', { name: 'Synthetic Office Agent' }).nth(1)\n    3) <button type=\"button\" data-v-ca604cf1=\"\" class=\"session-main\">…</button> aka getByRole('button', { name: 'Synthetic Office Agent' }).nth(2)\n\nCall log:\n\u001b[2m  - waiting for getByRole('button', { name: /Synthetic Office Agent acceptance/ })\u001b[22m\n"
+}

@@ -6,6 +6,8 @@ from dataclasses import dataclass
 import re
 from typing import Literal
 
+from app.domain.db.slots import extract_order_identifiers
+
 
 class LfAnalyticsRequestRejected(ValueError):
     def __init__(self, code: str = "LF_ANALYTICS_METRIC_NOT_APPROVED") -> None:
@@ -82,14 +84,9 @@ _ANALYTICS_ACTION_TERMS = (
     "summarize",
 )
 _LOOKUP_PROJECTION_TERMS = (
-    "查询",
-    "查找",
     "记录",
     "明细",
     "详情",
-    "输出",
-    "列出",
-    "lookup",
     "record",
     "detail",
 )
@@ -178,6 +175,25 @@ def report_response_mode(query: str) -> Literal["report_only", "analysis_and_rep
     )
 
 
+def analytical_metric_status(query: str) -> Literal["unconfirmed", "unapproved"] | None:
+    """Status of an analytical request; this never substitutes a business metric."""
+    normalized = "".join(query.split())
+    if re.search(r"(?:指标|统计口径)(?:尚未|还未|没有|未)(?:确认|确定|选定)", query):
+        return "unconfirmed"
+    if any(term in normalized for term in _BLOCKED):
+        return "unapproved"
+    if not any(alias in normalized for aliases, _ in _APPROVED for alias in aliases):
+        return "unconfirmed"
+    return None
+
+
+def is_metric_only_reply(query: str) -> bool:
+    # Only a bare catalog label is deterministic; richer replies retain semantic planning.
+    return query.strip(" \t\r\n。！？!?，,") in {
+        alias for aliases, _ in _APPROVED for alias in aliases
+    }
+
+
 def select_lf_metric_intent(query: str) -> LfMetricIntent | None:
     normalized = "".join(query.split()).lower()
     if not normalized:
@@ -187,8 +203,9 @@ def select_lf_metric_intent(query: str) -> LfMetricIntent | None:
     # aggregate-metric request.  Let semantic routing keep it on the lookup or
     # explicitly selected knowledge path unless the user separately asks for
     # an analytical operation.
-    if any(term in normalized for term in _LOOKUP_PROJECTION_TERMS) and not any(
-        term in normalized for term in _ANALYTICS_ACTION_TERMS
+    if extract_order_identifiers(query) or (
+        any(term in normalized for term in _LOOKUP_PROJECTION_TERMS)
+        and not any(term in normalized for term in _ANALYTICS_ACTION_TERMS)
     ):
         return None
     if any(term in normalized for term in _BLOCKED):

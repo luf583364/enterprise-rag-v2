@@ -1,0 +1,63 @@
+{
+  "observed_at": "2026-10-24T14:10:09.504850+00:00",
+  "status": "existing_reconcile_employee_history_and_download_verified",
+  "original_execution_report": "../reconcile-mixed/verification.json",
+  "run_id": "5883cc94-8da1-4f4a-aadc-b050935316c0",
+  "actor_id": "37bc5270-acf9-430c-91a1-9d230922cb01",
+  "session_id": "614ceeb80ebb4e8faca83c4b210ec6a8",
+  "existing_run_payload_unchanged": true,
+  "managed_run_count_unchanged": true,
+  "source_password_fixture_unchanged": true,
+  "input_originals": [
+    {
+      "path": "attachments/att_085e5b3f3f9d400ea3cf3ac7fb7a0334/original.xlsx",
+      "sha256": "c36ccc47c30de76126fd9e71de897a5d7757650b64d1a7784d7d434cdf2a4064"
+    },
+    {
+      "path": "attachments/att_2e8fbb221cd847efa2f0347f6dea4868/original.xlsx",
+      "sha256": "94a7a6d5cb3124e986be76954d2423abac8bb949a39b2596dda4d79ce200a452"
+    },
+    {
+      "path": "attachments/att_4a5aea12f18e4bf7b515507821a8b5c0/original.xlsx",
+      "sha256": "94a7a6d5cb3124e986be76954d2423abac8bb949a39b2596dda4d79ce200a452"
+    },
+    {
+      "path": "attachments/att_cfa55b5628584dfab80bbcab97cf8967/original.xlsx",
+      "sha256": "c36ccc47c30de76126fd9e71de897a5d7757650b64d1a7784d7d434cdf2a4064"
+    }
+  ],
+  "download_sha256": "7aa27ba1a9e2778eb88c3a81e35f6958f90fda33749712d5ba105d9e5f97cb30",
+  "download_matches_verified_artifact": true,
+  "workbook_shapes": {
+    "结果": {
+      "rows_including_header": 9,
+      "columns": 3
+    },
+    "异常": {
+      "rows_including_header": 14,
+      "columns": 10
+    }
+  },
+  "distinct_issues": 10,
+  "issue_source_detail_rows": 13,
+  "before_restoration_access": {
+    "status": 404,
+    "error": "{\"detail\":{\"code\":\"skill_not_available\"}}"
+  },
+  "after_restoration_access": {
+    "status": 200,
+    "error": null
+  },
+  "current_history_checks": [
+    "Real employee password login and application navigation",
+    "Existing verified artifact and selected preview downloaded through actual owner UI",
+    "Same persisted task rendered after actual page refresh; no chat execution submitted"
+  ],
+  "new_agent_tasks": 0,
+  "new_external_model_calls": 0,
+  "limitations": [
+    "Original execution reused; no new browser task submitted.",
+    "Old fixture session model availability returns409; history and file delivery succeeded independently.",
+    "PDF previously refused remains unverified; no new PDF attempt."
+  ]
+}

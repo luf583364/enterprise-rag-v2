@@ -951,7 +951,9 @@ class AuthorizedScopeService:
         )
         if not enabled:
             raise OfficeSkillError("OFFICE_SKILL_DISABLED")
-        invocation = OfficeSkillInvocationV1.model_validate(invocation.model_dump())
+        from app.domain.skill_runtime.workbook_preparation import OfficeWorkbookPreparationV1
+        invocation_type = OfficeWorkbookPreparationV1 if isinstance(invocation, OfficeWorkbookPreparationV1) else OfficeSkillInvocationV1
+        invocation = invocation_type.model_validate(invocation.model_dump())
         requested = envelope.requested_resources
         if requested.knowledge_base_ids or requested.document_ids:
             raise OfficeSkillError("OFFICE_DIRECT_DATA_SCOPE_UNSUPPORTED")
@@ -991,11 +993,46 @@ class AuthorizedScopeService:
             )
             by_ref = {item.attachment_ref: item for item in scope.manifest_bindings}
             if set(by_ref) != set(attachments) or any(
-                by_ref[source.attachment_ref].content_hash != source.text_sha256
+                (invocation.workbook_plan is None
+                 and by_ref[source.attachment_ref].content_hash != source.text_sha256)
                 or by_ref[source.attachment_ref].source_truncated
                 for source in invocation.sources if source.attachment_ref
             ):
                 raise OfficeSkillError("OFFICE_ATTACHMENT_VERSION_MISMATCH")
+        if invocation.workbook_plan is not None:
+            import json
+            from app.domain.skill_runtime.workbook import (
+                OfficeWorkbookInputBindingV1, WorkbookProjectionV1,
+            )
+
+            # A selected table JSON is not the full attachment manifest. Retain
+            # manifest ownership above and bind the projection to its original;
+            # the mandatory callback below rereads authorized original bytes.
+            plan_inputs = {item.source_id: item for item in invocation.workbook_plan.inputs}
+            bound_inputs = {item.source_id: item for item in invocation.workbook_binding.inputs}
+            if (set(plan_inputs) != set(attachments) or set(bound_inputs) != set(attachments)
+                    or len(bound_inputs) != len(invocation.workbook_binding.inputs)):
+                raise OfficeSkillError("OFFICE_ATTACHMENT_SCOPE_MISMATCH")
+            for source in invocation.sources:
+                if source.attachment_ref is None:
+                    continue
+                try:
+                    selection = plan_inputs[source.source_id]
+                    projection_data = json.loads(source.text)
+                    if (source.source_id != source.attachment_ref
+                            or set(projection_data) != {"selection_sha256", "table"}
+                            or projection_data["selection_sha256"] != selection.selection_sha256):
+                        raise ValueError("projection_binding_changed")
+                    projection = WorkbookProjectionV1(source_id=source.source_id,
+                        source_ref=source.attachment_ref, source_version=source.source_version,
+                        content_sha256=source.content_sha256, selection_sha256=selection.selection_sha256,
+                        table=projection_data["table"])
+                    expected = OfficeWorkbookInputBindingV1(**projection.model_dump(exclude={"table"}),
+                        projection_sha256=projection.projection_sha256)
+                    if expected != bound_inputs[source.source_id]:
+                        raise ValueError("projection_binding_changed")
+                except (ValueError, TypeError, KeyError) as exc:
+                    raise OfficeSkillError("OFFICE_ATTACHMENT_VERSION_MISMATCH") from exc
         # Required even for text-only input: active session, exact publication,
         # current assignment and source content are independent authorization gates.
         require_authorized_inputs(envelope, invocation)

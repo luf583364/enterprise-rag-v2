@@ -1,0 +1,13 @@
+{
+  "at": "2026-10-25T11:05:49.760Z",
+  "synthetic": false,
+  "model_calls": 0,
+  "model_config_writes": 0,
+  "checks": [],
+  "blocked_requests": [],
+  "api_responses": [],
+  "page_errors": [],
+  "gate": "failed",
+  "failure": "TimeoutError: locator.click: Timeout 30000ms exceeded.\nCall log:\n\u001b[2m  - waiting for getByRole('button', { name: '添加模型服务', exact: true })\u001b[22m\n",
+  "logout_status": 200
+}

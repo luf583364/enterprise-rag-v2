@@ -1,0 +1,7 @@
+FROM enterprise-rag-dsh:0.2.1rc2-copy-r2-budget-20261023-candidate
+USER root
+COPY skills_v1_office_operations.py /opt/enterprise-office/skills_v1_office_operations.py
+COPY skills_v1_dsh_agent_worker.py /opt/enterprise-office/worker.py
+RUN chmod a+r,a-w /opt/enterprise-office/skills_v1_office_operations.py
+RUN python -c "import hashlib,json; from pathlib import Path; root=Path('/opt/enterprise-office'); p=root/'manifest.json'; v=json.loads(p.read_text()); names={'office-worker.py':'skills_v1_office_operations.py','agent-worker.py':'worker.py','office-copy-core.py':'office_workbook_copy_core.py'}; v['resource_hashes'].update({k:hashlib.sha256((root/n).read_bytes()).hexdigest() for k,n in names.items()}); p.write_text(json.dumps(v,ensure_ascii=False)); p.chmod(0o444); (root/'worker.py').chmod(0o444)"
+USER 10001:10001

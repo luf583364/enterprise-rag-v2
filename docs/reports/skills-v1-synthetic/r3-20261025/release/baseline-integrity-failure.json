@@ -1,0 +1,10 @@
+{
+  "status": "failed_file_set_verification",
+  "source_sha256": "a479edac8936b1af863fb64c99276c5f770440bff0a8899d99ccefbb59ee9f0e",
+  "added_files": [
+    "apps/api/app/application/__pycache__/attachment_semantic_entailment_verifier.cpython-312.pyc"
+  ],
+  "missing_files": [],
+  "changed_declared_files": [],
+  "action": "no_frozen_files_modified_or_deleted"
+}

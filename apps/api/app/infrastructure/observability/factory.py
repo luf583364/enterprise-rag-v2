@@ -11,5 +11,8 @@ from app.infrastructure.observability.jsonl_sink import JsonlSink
 
 def build_observability_sink(settings: Settings) -> ObservabilitySink:
     if settings.flags.observability:
-        return JsonlSink(Path(settings.observability_log_dir))
+        return JsonlSink(
+            Path(settings.observability_log_dir),
+            durable=settings.flags.operation_recording_required_v1,
+        )
     return NullSink()

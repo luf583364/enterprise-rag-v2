@@ -1,0 +1,30 @@
+{
+  "recorded_at": "2026-10-25T02:52:47.6167880Z",
+  "read_only": true,
+  "shared_operations": 0,
+  "processes": [
+    {
+      "pid": 10820,
+      "parent": 16560,
+      "name": "node.exe",
+      "created": "2026-10-24T12:41:46.9792580Z",
+      "command": "\"node\"   \"E:\\TraeWorkStation\\enterprise-rag-v2\\apps\\web\\node_modules\\.bin\\\\..\\vite\\bin\\vite.js\" "
+    },
+    {
+      "pid": 15752,
+      "parent": 38428,
+      "name": "python.exe",
+      "created": "2026-10-24T15:34:26.8329030Z",
+      "command": "\"E:\\TraeWorkStation\\enterprise-rag-v2\\apps\\api\\.venv\\Scripts\\python.exe\" -m app.main --no-reload"
+    },
+    {
+      "pid": 24460,
+      "parent": 15752,
+      "name": "python.exe",
+      "created": "2026-10-24T15:34:26.8450800Z",
+      "command": "\"E:\\python3.12.8\\python.exe\" -m app.main --no-reload"
+    }
+  ],
+  "signal_sent": false,
+  "console_identity_evidence": "shared-console-readonly.json"
+}

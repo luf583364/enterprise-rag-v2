@@ -1,0 +1,224 @@
+{
+  "at": "2026-10-25T13:20:49.251Z",
+  "synthetic": false,
+  "model_calls": 0,
+  "model_config_writes": 0,
+  "checks": [
+    {
+      "model": "Pro",
+      "official_page": true,
+      "real_directory_response": true,
+      "defaults_applied_in_form_only": true,
+      "expected_values_passed": true,
+      "model_name_preserved": true,
+      "refresh_before_open": false
+    },
+    {
+      "model": "Flash",
+      "official_page": true,
+      "real_directory_response": true,
+      "defaults_applied_in_form_only": true,
+      "expected_values_passed": true,
+      "model_name_preserved": true,
+      "refresh_before_open": true
+    }
+  ],
+  "blocked_requests": [],
+  "api_responses": [
+    {
+      "method": "GET",
+      "path": "/api/auth/me",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/auth/me/access-context",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/sessions",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/report-notifications",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/model-access/v1/destinations",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/model-access/v1/providers",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/model-access/v1/state",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/model-access/v1/releases",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/sessions/session-6c061fa5-b56a-4786-9be6-39a49942989c/messages",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/model-access/v1/draft",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/model-access/v1/environment",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/model-access/v1/releases/b208a92474084ae497554a70959c4958",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/sessions/session-6c061fa5-b56a-4786-9be6-39a49942989c/pending-task",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/reports/tasks",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/model-access/v1/logo-assets/dece08699c594a07a5a9fcf9cc0465ee",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/model-access/v1/catalog",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/model-access/v1/availability",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/model-access/v1/availability",
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "path": "/api/model-access/v1/catalog/refresh",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/auth/me",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/auth/me/access-context",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/sessions",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/report-notifications",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/model-access/v1/providers",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/model-access/v1/destinations",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/model-access/v1/draft",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/model-access/v1/state",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/sessions/session-6c061fa5-b56a-4786-9be6-39a49942989c/messages",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/model-access/v1/releases",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/model-access/v1/environment",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/model-access/v1/releases/b208a92474084ae497554a70959c4958",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/sessions/session-6c061fa5-b56a-4786-9be6-39a49942989c/pending-task",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/reports/tasks",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/model-access/v1/logo-assets/dece08699c594a07a5a9fcf9cc0465ee",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/model-access/v1/catalog",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/model-access/v1/availability",
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "path": "/api/model-access/v1/catalog/refresh",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/model-access/v1/availability",
+      "status": 200
+    }
+  ],
+  "page_errors": [],
+  "directory_refresh_requests": 2,
+  "login_status": 200,
+  "gate": "passed",
+  "logout_status": 200
+}

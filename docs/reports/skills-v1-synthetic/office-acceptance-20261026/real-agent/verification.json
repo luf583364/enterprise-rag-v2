@@ -1,0 +1,992 @@
+{
+  "synthetic_only": true,
+  "live_store_readonly": true,
+  "model_release_id": "888decec367c46ef820a71912c8ce94d",
+  "activation_revision": 7,
+  "model_id": "glm-5.1",
+  "tool_calls": true,
+  "office_image": "enterprise-rag-dsh:0.2.1rc2",
+  "flags": {
+    "managed_skills_v1": true,
+    "office_skill_execution_v1": true,
+    "network_modes_v1": true,
+    "model_access_v1": true,
+    "server_session_memory": true,
+    "shared_context_tool": true,
+    "conversation_memory_actions": true,
+    "conversation_model_selection": true
+  },
+  "started_at": "2026-10-26T04:05:29.580361+00:00",
+  "validation_workspace": "E:\\TraeWorkStation\\enterprise-rag-v2\\apps\\api\\.oa-8qbavzsh",
+  "phase": "trial",
+  "kind": "table_processing",
+  "output_format": "xlsx",
+  "host_source_sha256_at_start": {
+    "apps/api/app/infrastructure/office_dsh_executor.py": "904949321b49477f47fb681958b4a5007845402792320741c5eac24d9256a087",
+    "apps/api/app/infrastructure/office_meeting_execution.py": "9d028ff37aa6881286e57072339e433e16016e1e255b526f7d0d206e4089afea",
+    "apps/api/app/application/office_meeting_verification.py": "273d7eaaa3f20ed2108d8e77422699436538514527e494ff1e5061a821e117b0",
+    "apps/api/app/application/managed_skill_run_service.py": "fc0d4b180bef4ab95f69d150dcc8ac5e92137a8450314419a9aef319fbe9b851",
+    "apps/api/app/application/office_skill_delivery.py": "12044d70e773ba04fe3e381dfbc2cb813bff28813a9cfd22741199ba16f95f29",
+    "scripts/skills_v1_real_agent_probe.py": "4e37dbf67c1ea0bb4ca9799d3660b76a0deea96e6334e652307b6c28ecb587e2"
+  },
+  "structured_meeting": false,
+  "model_turns": [
+    {
+      "phase": "trial",
+      "status": "succeeded",
+      "invoked_provider": true,
+      "started_at": "2026-10-26T04:05:49.047983+00:00",
+      "purpose": "answer",
+      "model_id": "glm-5.1",
+      "model_release_id": "888decec367c46ef820a71912c8ce94d",
+      "timeout_requested_seconds": 90,
+      "binding_timeout_seconds": 60,
+      "effective_limit_before_prepare_seconds": 60,
+      "requested_max_tokens": 32768,
+      "effective_output_limit": 32768,
+      "request_json_bytes": 16049,
+      "message_count": 4,
+      "tool_count": 14,
+      "first_body_chunk_observed_at": "2026-10-26T04:05:56.167504+00:00",
+      "response_bytes_observed": 1065,
+      "application_http_retries": 0,
+      "http_attempts": 1,
+      "first_token_at": null,
+      "transport": [
+        {
+          "stage": "dns",
+          "started_at": "2026-10-26T04:05:49.672651+00:00",
+          "status": "returned",
+          "finished_at": "2026-10-26T04:05:49.692714+00:00",
+          "elapsed_seconds": 0.020459
+        },
+        {
+          "stage": "tcp_and_tls_connect",
+          "started_at": "2026-10-26T04:05:49.971901+00:00",
+          "status": "returned",
+          "finished_at": "2026-10-26T04:05:50.125269+00:00",
+          "elapsed_seconds": 0.152811
+        },
+        {
+          "stage": "tcp_connect",
+          "started_at": "2026-10-26T04:05:49.971901+00:00",
+          "status": "returned",
+          "finished_at": "2026-10-26T04:05:49.985152+00:00",
+          "elapsed_seconds": 0.012939
+        },
+        {
+          "stage": "response_headers",
+          "started_at": "2026-10-26T04:05:50.125269+00:00",
+          "status": "returned",
+          "finished_at": "2026-10-26T04:05:56.167504+00:00",
+          "elapsed_seconds": 6.041574
+        }
+      ],
+      "forward_started_at": "2026-10-26T04:05:50.125269+00:00",
+      "usage": {
+        "prompt_tokens_estimate": 3907,
+        "prompt_tokens": 3516,
+        "completion_tokens": 89
+      },
+      "finish_reason": "tool_calls",
+      "tool_names": [
+        "skill",
+        "bash",
+        "load_workspace_dependencies"
+      ],
+      "public_skills": [
+        "office-xlsx"
+      ],
+      "elapsed_seconds": 7.125,
+      "finished_at": "2026-10-26T04:05:56.177876+00:00"
+    },
+    {
+      "phase": "trial",
+      "status": "succeeded",
+      "invoked_provider": true,
+      "started_at": "2026-10-26T04:05:57.659514+00:00",
+      "purpose": "answer",
+      "model_id": "glm-5.1",
+      "model_release_id": "888decec367c46ef820a71912c8ce94d",
+      "timeout_requested_seconds": 90,
+      "binding_timeout_seconds": 60,
+      "effective_limit_before_prepare_seconds": 60,
+      "requested_max_tokens": 32768,
+      "effective_output_limit": 32768,
+      "request_json_bytes": 30791,
+      "message_count": 8,
+      "tool_count": 14,
+      "first_body_chunk_observed_at": "2026-10-26T04:06:32.785265+00:00",
+      "response_bytes_observed": 6279,
+      "application_http_retries": 0,
+      "http_attempts": 1,
+      "first_token_at": null,
+      "transport": [
+        {
+          "stage": "dns",
+          "started_at": "2026-10-26T04:05:58.257884+00:00",
+          "status": "returned",
+          "finished_at": "2026-10-26T04:05:58.257884+00:00",
+          "elapsed_seconds": 0.000425
+        },
+        {
+          "stage": "tcp_and_tls_connect",
+          "started_at": "2026-10-26T04:05:58.547362+00:00",
+          "status": "returned",
+          "finished_at": "2026-10-26T04:05:58.694167+00:00",
+          "elapsed_seconds": 0.146924
+        },
+        {
+          "stage": "tcp_connect",
+          "started_at": "2026-10-26T04:05:58.547362+00:00",
+          "status": "returned",
+          "finished_at": "2026-10-26T04:05:58.562786+00:00",
+          "elapsed_seconds": 0.014665
+        },
+        {
+          "stage": "response_headers",
+          "started_at": "2026-10-26T04:05:58.696732+00:00",
+          "status": "returned",
+          "finished_at": "2026-10-26T04:06:32.785265+00:00",
+          "elapsed_seconds": 34.089507
+        }
+      ],
+      "forward_started_at": "2026-10-26T04:05:58.696225+00:00",
+      "usage": {
+        "prompt_tokens_estimate": 7581,
+        "prompt_tokens": 6727,
+        "completion_tokens": 1192
+      },
+      "finish_reason": "tool_calls",
+      "tool_names": [
+        "write"
+      ],
+      "elapsed_seconds": 35.14,
+      "finished_at": "2026-10-26T04:06:32.790349+00:00"
+    },
+    {
+      "phase": "trial",
+      "status": "succeeded",
+      "invoked_provider": true,
+      "started_at": "2026-10-26T04:06:34.296921+00:00",
+      "purpose": "answer",
+      "model_id": "glm-5.1",
+      "model_release_id": "888decec367c46ef820a71912c8ce94d",
+      "timeout_requested_seconds": 70.67199999996228,
+      "binding_timeout_seconds": 60,
+      "effective_limit_before_prepare_seconds": 60,
+      "requested_max_tokens": 32768,
+      "effective_output_limit": 32768,
+      "request_json_bytes": 36855,
+      "message_count": 10,
+      "tool_count": 14,
+      "first_body_chunk_observed_at": "2026-10-26T04:06:40.219335+00:00",
+      "response_bytes_observed": 710,
+      "application_http_retries": 0,
+      "http_attempts": 1,
+      "first_token_at": null,
+      "transport": [
+        {
+          "stage": "dns",
+          "started_at": "2026-10-26T04:06:34.896544+00:00",
+          "status": "returned",
+          "finished_at": "2026-10-26T04:06:34.897558+00:00",
+          "elapsed_seconds": 0.00086
+        },
+        {
+          "stage": "tcp_and_tls_connect",
+          "started_at": "2026-10-26T04:06:35.181536+00:00",
+          "status": "returned",
+          "finished_at": "2026-10-26T04:06:35.324285+00:00",
+          "elapsed_seconds": 0.141933
+        },
+        {
+          "stage": "tcp_connect",
+          "started_at": "2026-10-26T04:06:35.181536+00:00",
+          "status": "returned",
+          "finished_at": "2026-10-26T04:06:35.193884+00:00",
+          "elapsed_seconds": 0.012933
+        },
+        {
+          "stage": "response_headers",
+          "started_at": "2026-10-26T04:06:35.324798+00:00",
+          "status": "returned",
+          "finished_at": "2026-10-26T04:06:40.219335+00:00",
+          "elapsed_seconds": 4.89474
+        }
+      ],
+      "forward_started_at": "2026-10-26T04:06:35.324798+00:00",
+      "usage": {
+        "prompt_tokens_estimate": 9092,
+        "prompt_tokens": 7950,
+        "completion_tokens": 46
+      },
+      "finish_reason": "tool_calls",
+      "tool_names": [
+        "bash"
+      ],
+      "elapsed_seconds": 5.922,
+      "finished_at": "2026-10-26T04:06:40.220842+00:00"
+    },
+    {
+      "phase": "trial",
+      "status": "succeeded",
+      "invoked_provider": true,
+      "started_at": "2026-10-26T04:06:41.641460+00:00",
+      "purpose": "answer",
+      "model_id": "glm-5.1",
+      "model_release_id": "888decec367c46ef820a71912c8ce94d",
+      "timeout_requested_seconds": 63.32799999997951,
+      "binding_timeout_seconds": 60,
+      "effective_limit_before_prepare_seconds": 60,
+      "requested_max_tokens": 32768,
+      "effective_output_limit": 32768,
+      "request_json_bytes": 37254,
+      "message_count": 12,
+      "tool_count": 14,
+      "first_body_chunk_observed_at": "2026-10-26T04:06:50.455981+00:00",
+      "response_bytes_observed": 833,
+      "application_http_retries": 0,
+      "http_attempts": 1,
+      "first_token_at": null,
+      "transport": [
+        {
+          "stage": "dns",
+          "started_at": "2026-10-26T04:06:42.209681+00:00",
+          "status": "returned",
+          "finished_at": "2026-10-26T04:06:42.209681+00:00",
+          "elapsed_seconds": 0.000704
+        },
+        {
+          "stage": "tcp_and_tls_connect",
+          "started_at": "2026-10-26T04:06:42.491059+00:00",
+          "status": "returned",
+          "finished_at": "2026-10-26T04:06:42.628764+00:00",
+          "elapsed_seconds": 0.138105
+        },
+        {
+          "stage": "tcp_connect",
+          "started_at": "2026-10-26T04:06:42.491059+00:00",
+          "status": "returned",
+          "finished_at": "2026-10-26T04:06:42.505279+00:00",
+          "elapsed_seconds": 0.014278
+        },
+        {
+          "stage": "response_headers",
+          "started_at": "2026-10-26T04:06:42.636224+00:00",
+          "status": "returned",
+          "finished_at": "2026-10-26T04:06:50.455198+00:00",
+          "elapsed_seconds": 7.819685
+        }
+      ],
+      "forward_started_at": "2026-10-26T04:06:42.628764+00:00",
+      "usage": {
+        "prompt_tokens_estimate": 9187,
+        "prompt_tokens": 8003,
+        "completion_tokens": 98
+      },
+      "finish_reason": "tool_calls",
+      "tool_names": [
+        "bash"
+      ],
+      "elapsed_seconds": 8.828,
+      "finished_at": "2026-10-26T04:06:50.464061+00:00"
+    },
+    {
+      "phase": "trial",
+      "status": "succeeded",
+      "invoked_provider": true,
+      "started_at": "2026-10-26T04:06:52.275618+00:00",
+      "purpose": "answer",
+      "model_id": "glm-5.1",
+      "model_release_id": "888decec367c46ef820a71912c8ce94d",
+      "timeout_requested_seconds": 52.68699999997625,
+      "binding_timeout_seconds": 60,
+      "effective_limit_before_prepare_seconds": 52.68699999997625,
+      "requested_max_tokens": 32768,
+      "effective_output_limit": 32768,
+      "request_json_bytes": 39538,
+      "message_count": 14,
+      "tool_count": 14,
+      "first_body_chunk_observed_at": "2026-10-26T04:06:59.117737+00:00",
+      "response_bytes_observed": 714,
+      "application_http_retries": 0,
+      "http_attempts": 1,
+      "first_token_at": null,
+      "transport": [
+        {
+          "stage": "dns",
+          "started_at": "2026-10-26T04:06:52.871630+00:00",
+          "status": "returned",
+          "finished_at": "2026-10-26T04:06:52.883258+00:00",
+          "elapsed_seconds": 0.012224
+        },
+        {
+          "stage": "tcp_and_tls_connect",
+          "started_at": "2026-10-26T04:06:53.155653+00:00",
+          "status": "returned",
+          "finished_at": "2026-10-26T04:06:53.297633+00:00",
+          "elapsed_seconds": 0.141378
+        },
+        {
+          "stage": "tcp_connect",
+          "started_at": "2026-10-26T04:06:53.155653+00:00",
+          "status": "returned",
+          "finished_at": "2026-10-26T04:06:53.183222+00:00",
+          "elapsed_seconds": 0.026931
+        },
+        {
+          "stage": "response_headers",
+          "started_at": "2026-10-26T04:06:53.298745+00:00",
+          "status": "returned",
+          "finished_at": "2026-10-26T04:06:59.117737+00:00",
+          "elapsed_seconds": 5.819176
+        }
+      ],
+      "forward_started_at": "2026-10-26T04:06:53.298241+00:00",
+      "usage": {
+        "prompt_tokens_estimate": 9754,
+        "prompt_tokens": 8844,
+        "completion_tokens": 54
+      },
+      "finish_reason": "tool_calls",
+      "tool_names": [
+        "read"
+      ],
+      "elapsed_seconds": 6.843,
+      "finished_at": "2026-10-26T04:06:59.126036+00:00"
+    },
+    {
+      "phase": "trial",
+      "status": "succeeded",
+      "invoked_provider": true,
+      "started_at": "2026-10-26T04:07:00.639981+00:00",
+      "purpose": "answer",
+      "model_id": "glm-5.1",
+      "model_release_id": "888decec367c46ef820a71912c8ce94d",
+      "timeout_requested_seconds": 44.32799999997951,
+      "binding_timeout_seconds": 60,
+      "effective_limit_before_prepare_seconds": 44.32799999997951,
+      "requested_max_tokens": 32768,
+      "effective_output_limit": 32768,
+      "request_json_bytes": 45907,
+      "message_count": 16,
+      "tool_count": 14,
+      "first_body_chunk_observed_at": "2026-10-26T04:07:09.132066+00:00",
+      "response_bytes_observed": 1003,
+      "application_http_retries": 0,
+      "http_attempts": 1,
+      "first_token_at": null,
+      "transport": [
+        {
+          "stage": "dns",
+          "started_at": "2026-10-26T04:07:01.330334+00:00",
+          "status": "returned",
+          "finished_at": "2026-10-26T04:07:01.331334+00:00",
+          "elapsed_seconds": 0.000973
+        },
+        {
+          "stage": "tcp_and_tls_connect",
+          "started_at": "2026-10-26T04:07:01.659615+00:00",
+          "status": "returned",
+          "finished_at": "2026-10-26T04:07:01.801570+00:00",
+          "elapsed_seconds": 0.142826
+        },
+        {
+          "stage": "tcp_connect",
+          "started_at": "2026-10-26T04:07:01.659615+00:00",
+          "status": "returned",
+          "finished_at": "2026-10-26T04:07:01.673094+00:00",
+          "elapsed_seconds": 0.01372
+        },
+        {
+          "stage": "response_headers",
+          "started_at": "2026-10-26T04:07:01.802570+00:00",
+          "status": "returned",
+          "finished_at": "2026-10-26T04:07:09.132066+00:00",
+          "elapsed_seconds": 7.329312
+        }
+      ],
+      "forward_started_at": "2026-10-26T04:07:01.802570+00:00",
+      "usage": {
+        "prompt_tokens_estimate": 11341,
+        "prompt_tokens": 10370,
+        "completion_tokens": 94
+      },
+      "finish_reason": "tool_calls",
+      "tool_names": [
+        "edit"
+      ],
+      "elapsed_seconds": 8.5,
+      "finished_at": "2026-10-26T04:07:09.133570+00:00"
+    },
+    {
+      "phase": "trial",
+      "status": "succeeded",
+      "invoked_provider": true,
+      "started_at": "2026-10-26T04:07:10.671632+00:00",
+      "purpose": "answer",
+      "model_id": "glm-5.1",
+      "model_release_id": "888decec367c46ef820a71912c8ce94d",
+      "timeout_requested_seconds": 34.29699999996228,
+      "binding_timeout_seconds": 60,
+      "effective_limit_before_prepare_seconds": 34.29699999996228,
+      "requested_max_tokens": 32768,
+      "effective_output_limit": 32768,
+      "request_json_bytes": 46649,
+      "message_count": 18,
+      "tool_count": 14,
+      "first_body_chunk_observed_at": "2026-10-26T04:07:20.156390+00:00",
+      "response_bytes_observed": 837,
+      "application_http_retries": 0,
+      "http_attempts": 1,
+      "first_token_at": null,
+      "transport": [
+        {
+          "stage": "dns",
+          "started_at": "2026-10-26T04:07:11.289735+00:00",
+          "status": "returned",
+          "finished_at": "2026-10-26T04:07:11.295268+00:00",
+          "elapsed_seconds": 0.005223
+        },
+        {
+          "stage": "tcp_and_tls_connect",
+          "started_at": "2026-10-26T04:07:11.651928+00:00",
+          "status": "returned",
+          "finished_at": "2026-10-26T04:07:11.786586+00:00",
+          "elapsed_seconds": 0.13498
+        },
+        {
+          "stage": "tcp_connect",
+          "started_at": "2026-10-26T04:07:11.651928+00:00",
+          "status": "returned",
+          "finished_at": "2026-10-26T04:07:11.665228+00:00",
+          "elapsed_seconds": 0.012707
+        },
+        {
+          "stage": "response_headers",
+          "started_at": "2026-10-26T04:07:11.786586+00:00",
+          "status": "returned",
+          "finished_at": "2026-10-26T04:07:20.156390+00:00",
+          "elapsed_seconds": 8.369488
+        }
+      ],
+      "forward_started_at": "2026-10-26T04:07:11.786586+00:00",
+      "usage": {
+        "prompt_tokens_estimate": 11522,
+        "prompt_tokens": 10482,
+        "completion_tokens": 99
+      },
+      "finish_reason": "tool_calls",
+      "tool_names": [
+        "bash"
+      ],
+      "elapsed_seconds": 9.5,
+      "finished_at": "2026-10-26T04:07:20.166057+00:00"
+    },
+    {
+      "phase": "trial",
+      "status": "failed",
+      "invoked_provider": true,
+      "started_at": "2026-10-26T04:07:21.851343+00:00",
+      "purpose": "answer",
+      "model_id": "glm-5.1",
+      "model_release_id": "888decec367c46ef820a71912c8ce94d",
+      "timeout_requested_seconds": 23.10899999999674,
+      "binding_timeout_seconds": 60,
+      "effective_limit_before_prepare_seconds": 23.10899999999674,
+      "requested_max_tokens": 32768,
+      "effective_output_limit": 32768,
+      "request_json_bytes": 48934,
+      "message_count": 20,
+      "tool_count": 14,
+      "first_body_chunk_observed_at": null,
+      "response_bytes_observed": 0,
+      "application_http_retries": 0,
+      "http_attempts": 1,
+      "first_token_at": null,
+      "transport": [
+        {
+          "stage": "dns",
+          "started_at": "2026-10-26T04:07:22.485419+00:00",
+          "status": "returned",
+          "finished_at": "2026-10-26T04:07:22.486423+00:00",
+          "elapsed_seconds": 0.000744
+        },
+        {
+          "stage": "tcp_and_tls_connect",
+          "started_at": "2026-10-26T04:07:22.781044+00:00",
+          "status": "returned",
+          "finished_at": "2026-10-26T04:07:22.931481+00:00",
+          "elapsed_seconds": 0.149416
+        },
+        {
+          "stage": "tcp_connect",
+          "started_at": "2026-10-26T04:07:22.781044+00:00",
+          "status": "returned",
+          "finished_at": "2026-10-26T04:07:22.818360+00:00",
+          "elapsed_seconds": 0.036306
+        },
+        {
+          "stage": "response_headers",
+          "started_at": "2026-10-26T04:07:22.931481+00:00",
+          "status": "failed",
+          "error_type": "RemoteDisconnected",
+          "finished_at": "2026-10-26T04:07:44.989367+00:00",
+          "elapsed_seconds": 22.057686
+        }
+      ],
+      "forward_started_at": "2026-10-26T04:07:22.931481+00:00",
+      "error_code": "MODEL_PROVIDER_TIMEOUT",
+      "usage": {
+        "prompt_tokens_estimate": 12089
+      },
+      "elapsed_seconds": 23.125,
+      "finished_at": "2026-10-26T04:07:44.989367+00:00"
+    }
+  ],
+  "primary_results": [
+    {
+      "run_id": "07b41aed-0b0e-4014-8657-4b6ad73ed2fe",
+      "lifecycle": "refused",
+      "reason_codes": [
+        "OFFICE_ROUTE_READY",
+        "OFFICE_EXECUTION_STARTED",
+        "OFFICE_MODEL_PROVIDER_TIMEOUT"
+      ]
+    }
+  ],
+  "executor_failures": [
+    {
+      "run_id": "07b41aed-0b0e-4014-8657-4b6ad73ed2fe",
+      "code": "OFFICE_MODEL_PROVIDER_TIMEOUT"
+    }
+  ],
+  "executor_cleanup": [
+    {
+      "run_id": "07b41aed-0b0e-4014-8657-4b6ad73ed2fe",
+      "confirmed": true
+    }
+  ],
+  "unverified_candidate_checks": [],
+  "health_reasons": [],
+  "skill_pin": {
+    "skill_id": "office.table-processing",
+    "revision": 1,
+    "skill_version": "1.0.0",
+    "content_hash": "903327973a9a4d38fe4045b8f735871f8f66a6013c9436ca6fbf5aa60ff9a76d"
+  },
+  "registered_version": {
+    "schema_version": "managed-skill-version.v1",
+    "skill_pin": {
+      "skill_id": "office.table-processing",
+      "revision": 1,
+      "skill_version": "1.0.0",
+      "content_hash": "903327973a9a4d38fe4045b8f735871f8f66a6013c9436ca6fbf5aa60ff9a76d"
+    },
+    "display_name": "处理表格",
+    "description": "按明确选区和字段映射合并台账、补列或对账，保留冲突与来源。",
+    "adapter_kind": "table_processing",
+    "origin": "dsh_official",
+    "inspection": {
+      "schema_version": "enterprise-skill-package-inspection.v1",
+      "package_ref": {
+        "schema_version": "versioned-artifact-ref.v1",
+        "artifact_id": "skill-package:table-processing",
+        "artifact_schema_version": "enterprise-skill-package.v1",
+        "revision": 1,
+        "artifact_hash": "9173814abb99d07794e7a9703a8cb258119565d0a8d3224457f85dae125cb1de"
+      },
+      "source_repository": null,
+      "source_commit": null,
+      "name": "table-processing",
+      "description": "按明确选区和字段映射合并台账、补列或对账，保留冲突与来源。",
+      "license": null,
+      "compatibility": null,
+      "metadata": {},
+      "files": [
+        {
+          "path": "SKILL.md",
+          "size": 284,
+          "sha256": "45f1b7bb2ed4ab32236c04503591e0c95aafca2440226166bab4b70160d86697"
+        },
+        {
+          "path": "references/dsh/office-docx/SKILL.md",
+          "size": 3725,
+          "sha256": "5c18a4368834b83494e45eef813143de6d723a2f348b54b013e4779ee3832b24"
+        },
+        {
+          "path": "references/dsh/office-export-pdf/SKILL.md",
+          "size": 1761,
+          "sha256": "f474f6e2daa61875f4a1e346a83bf566e934ef9469de7b04ca2d137b66630723"
+        },
+        {
+          "path": "references/dsh/office-pptx/SKILL.md",
+          "size": 4415,
+          "sha256": "3d2f09443f4ac82b4989ff100fc095c7b3e518dbb606df1c260ea1175eca056f"
+        },
+        {
+          "path": "references/dsh/office-recalculate/SKILL.md",
+          "size": 1723,
+          "sha256": "acc3729600af3660348944f0145f36359d60dabd349660947d6740d73feaceaf"
+        },
+        {
+          "path": "references/dsh/office-render/SKILL.md",
+          "size": 4841,
+          "sha256": "7ad77f63958bc5e69b1d5b2ebd2dac36eeaa4737563f72c7a941c2e22bfd551c"
+        },
+        {
+          "path": "references/dsh/office-xlsx/SKILL.md",
+          "size": 4579,
+          "sha256": "5b16d47b06d0b545c99c72f25ba6bd7063843adf2d487b1b0aee5b1f0d6db80e"
+        },
+        {
+          "path": "references/dsh/office/SKILL.md",
+          "size": 957,
+          "sha256": "d5b9c95af707c95ca5d2d92cd7af21d04811dd8e88b99518947bdde11f2d9885"
+        },
+        {
+          "path": "references/dsh/office/references/sidecar.md",
+          "size": 2510,
+          "sha256": "4ce0f056c6b483e124cd51dc6c9a104bece03392fac46125388007ab72d95f76"
+        }
+      ],
+      "format_status": "compatible",
+      "runtime_status": "needs_review",
+      "reason_codes": []
+    },
+    "source_directory": null,
+    "sdk_version": "0.2.1rc2",
+    "runtime_version": "0.2.1rc2",
+    "resource_hashes": {
+      "agent-worker.py": "31fcd799a87730ec620c831df206ae484ef470b4bc3e25491eae7cdecc93d30f",
+      "dsh-runtime.exe": "b6f70327db1392b4ff879b8be26c87349b14933c1b4f7a90b391446bb005aae8",
+      "dsh-downloads.json": "a42c1a716dfa6f9c8ab3dc489c762b669394f3b9c4bb3dcbe3a15a5c1159f62b",
+      "primary-runtime.tree": "df54396586c22e4faa1988549e284b0ba8a218cca0a96d66cf3db7150d700f67",
+      "office-sidecar.tree": "6e1152e9e08f62769ab7f3dabcc2f49828a2b562a19cdc8bd4df1a51bd351a02",
+      "sdk-default-profile": "6e19a614ad803f1d8f362c96e79ec6f549d4b3a2334554397fbbd671cdb49234",
+      "office-worker.py": "82fd5a3e7a79744022036b23955c8e5dddaa8065988e36a9baa3699dd89d9c8d",
+      "office-pillow.tree": "e191a876a03e1cb6fc51753b4cc2a4cd66476350250a374e528025ddc5c26614",
+      "profile-policy": "3e33025d4dc1f383d64d8be1387ed0b04f11376b1424c4a250c94489608abdcb",
+      "office/SKILL.md": "d5b9c95af707c95ca5d2d92cd7af21d04811dd8e88b99518947bdde11f2d9885",
+      "office/references/sidecar.md": "4ce0f056c6b483e124cd51dc6c9a104bece03392fac46125388007ab72d95f76",
+      "office-docx/SKILL.md": "5c18a4368834b83494e45eef813143de6d723a2f348b54b013e4779ee3832b24",
+      "office-export-pdf/SKILL.md": "f474f6e2daa61875f4a1e346a83bf566e934ef9469de7b04ca2d137b66630723",
+      "office-pptx/SKILL.md": "3d2f09443f4ac82b4989ff100fc095c7b3e518dbb606df1c260ea1175eca056f",
+      "office-recalculate/SKILL.md": "acc3729600af3660348944f0145f36359d60dabd349660947d6740d73feaceaf",
+      "office-render/SKILL.md": "7ad77f63958bc5e69b1d5b2ebd2dac36eeaa4737563f72c7a941c2e22bfd551c",
+      "office-xlsx/SKILL.md": "5b16d47b06d0b545c99c72f25ba6bd7063843adf2d487b1b0aee5b1f0d6db80e",
+      "dsh-image-sha256": "f3c3061319b3f98ed40635726f140eab5ee1a5a5f319c4261a4256bda7f2b72a",
+      "office-execution-contract.v1": "c0b2b7a06ed6a159761b00c74ddc4333d282d34c8a192815cbbff08c56ed603c"
+    },
+    "created_by": "f8f4b2ee-0e08-48f5-9556-8538cf278790",
+    "created_at": "2026-10-26T04:05:35.579678Z"
+  },
+  "image_id": "f3c3061319b3f98ed40635726f140eab5ee1a5a5f319c4261a4256bda7f2b72a",
+  "deterministic_preflight": {
+    "summary": {
+      "input_rows": 7,
+      "output_rows": 4,
+      "matched_count": 3,
+      "changed_count": 6,
+      "unresolved_count": 1
+    },
+    "issue_codes": [
+      "unmatched_key"
+    ],
+    "independent_primary_oracle": true
+  },
+  "synthetic_attachment_egress_grants": [
+    {
+      "owner": "admin",
+      "grant_id": "55193544ff11458a8d6a5b2f64e804c3",
+      "purpose": "answer",
+      "source_version_pinned": true,
+      "content_hash_pinned": true
+    },
+    {
+      "owner": "admin",
+      "grant_id": "b39dbb15ede04bbeaf58c4b74312208a",
+      "purpose": "answer",
+      "source_version_pinned": true,
+      "content_hash_pinned": true
+    },
+    {
+      "owner": "employee",
+      "grant_id": "5a4e0258769b49808a48c25f04098151",
+      "purpose": "answer",
+      "source_version_pinned": true,
+      "content_hash_pinned": true
+    },
+    {
+      "owner": "employee",
+      "grant_id": "e99668bc1df748f8acaa8241bdef7331",
+      "purpose": "answer",
+      "source_version_pinned": true,
+      "content_hash_pinned": true
+    }
+  ],
+  "table_case": "sales_logistics",
+  "workbook_plans": {
+    "admin": {
+      "schema_version": "office-workbook-plan.v1",
+      "operation": "enrich",
+      "output_mode": "new_values",
+      "inputs": [
+        {
+          "source_id": "att_84470370a5aa4ca4ad11c25fef2ba0ba",
+          "role": "baseline",
+          "sheet": "Data",
+          "header_row": 1,
+          "first_row": 2,
+          "last_row": 5,
+          "first_column": 1,
+          "last_column": 5,
+          "csv_options": null
+        },
+        {
+          "source_id": "att_c24b946d42ee4751837a2e3f38710c76",
+          "role": "source",
+          "sheet": "Data",
+          "header_row": 1,
+          "first_row": 2,
+          "last_row": 4,
+          "first_column": 1,
+          "last_column": 3,
+          "csv_options": null
+        }
+      ],
+      "keys": [
+        {
+          "baseline_column": "订单号",
+          "source_id": "att_c24b946d42ee4751837a2e3f38710c76",
+          "source_column": "订单号"
+        }
+      ],
+      "columns": [
+        {
+          "source_id": "att_c24b946d42ee4751837a2e3f38710c76",
+          "source_column": "承运商",
+          "output_column": "承运商",
+          "baseline_column": null
+        },
+        {
+          "source_id": "att_c24b946d42ee4751837a2e3f38710c76",
+          "source_column": "发货日期",
+          "output_column": "发货日期",
+          "baseline_column": null
+        }
+      ],
+      "write_mode": "fill_empty",
+      "normalization": "none"
+    },
+    "employee": {
+      "schema_version": "office-workbook-plan.v1",
+      "operation": "enrich",
+      "output_mode": "new_values",
+      "inputs": [
+        {
+          "source_id": "att_75bedb1e92a84a3ab510e81d8080edb6",
+          "role": "baseline",
+          "sheet": "Data",
+          "header_row": 1,
+          "first_row": 2,
+          "last_row": 5,
+          "first_column": 1,
+          "last_column": 5,
+          "csv_options": null
+        },
+        {
+          "source_id": "att_549abc502ecc4ece97ec63f28930e8e4",
+          "role": "source",
+          "sheet": "Data",
+          "header_row": 1,
+          "first_row": 2,
+          "last_row": 4,
+          "first_column": 1,
+          "last_column": 3,
+          "csv_options": null
+        }
+      ],
+      "keys": [
+        {
+          "baseline_column": "订单号",
+          "source_id": "att_549abc502ecc4ece97ec63f28930e8e4",
+          "source_column": "订单号"
+        }
+      ],
+      "columns": [
+        {
+          "source_id": "att_549abc502ecc4ece97ec63f28930e8e4",
+          "source_column": "承运商",
+          "output_column": "承运商",
+          "baseline_column": null
+        },
+        {
+          "source_id": "att_549abc502ecc4ece97ec63f28930e8e4",
+          "source_column": "发货日期",
+          "output_column": "发货日期",
+          "baseline_column": null
+        }
+      ],
+      "write_mode": "fill_empty",
+      "normalization": "none"
+    }
+  },
+  "trial": {
+    "schema_version": "managed-skill-run.v1",
+    "run_id": "07b41aed-0b0e-4014-8657-4b6ad73ed2fe",
+    "actor_id": "f8f4b2ee-0e08-48f5-9556-8538cf278790",
+    "workspace_id": "organization-default",
+    "session_id": "e389c957421a4fa1a8a83dc6168521e7",
+    "skill_pin": {
+      "skill_id": "office.table-processing",
+      "revision": 1,
+      "skill_version": "1.0.0",
+      "content_hash": "903327973a9a4d38fe4045b8f735871f8f66a6013c9436ca6fbf5aa60ff9a76d"
+    },
+    "idempotency_key": "synthetic-trial",
+    "payload_hash": "9a48e26e964bdae4ad90700e231dc8b4652ac7199cc2fbb9ffde8455bdcc6a8f",
+    "mode": "trial",
+    "status": "timed_out",
+    "attempt": 1,
+    "trace_id": "afd3e852-de5e-4355-8835-a397d5f3a84a",
+    "input_ref": "b102ad6b76d6562b66356618377af93f608718a1db606c215caf330ba2a91575",
+    "artifacts": [],
+    "workbook_summary": null,
+    "error_code": "skill_run_timeout",
+    "events": [
+      {
+        "status": "queued",
+        "occurred_at": "2026-10-26T04:05:43.402793Z",
+        "error_code": null
+      },
+      {
+        "status": "running",
+        "occurred_at": "2026-10-26T04:05:43.513560Z",
+        "error_code": null
+      },
+      {
+        "status": "timed_out",
+        "occurred_at": "2026-10-26T04:07:45.163495Z",
+        "error_code": "skill_run_timeout"
+      }
+    ],
+    "revision": 3,
+    "created_at": "2026-10-26T04:05:43.402793Z",
+    "updated_at": "2026-10-26T04:07:45.163495Z"
+  },
+  "status": "failed",
+  "error_code": "probe_trial_not_succeeded",
+  "error_locations": [
+    {
+      "file": "scripts\\skills_v1_real_agent_probe.py",
+      "line": 1148,
+      "function": "execute"
+    }
+  ],
+  "egress_audits": [
+    {
+      "request_id": "afd3e852-de5e-4355-8835-a397d5f3a84a",
+      "outcome": "egress_allowed"
+    },
+    {
+      "request_id": "afd3e852-de5e-4355-8835-a397d5f3a84a",
+      "outcome": "egress_allowed"
+    },
+    {
+      "request_id": "afd3e852-de5e-4355-8835-a397d5f3a84a",
+      "outcome": "egress_allowed"
+    },
+    {
+      "request_id": "afd3e852-de5e-4355-8835-a397d5f3a84a",
+      "outcome": "egress_allowed"
+    },
+    {
+      "request_id": "afd3e852-de5e-4355-8835-a397d5f3a84a",
+      "outcome": "egress_allowed"
+    },
+    {
+      "request_id": "afd3e852-de5e-4355-8835-a397d5f3a84a",
+      "outcome": "egress_allowed"
+    },
+    {
+      "request_id": "afd3e852-de5e-4355-8835-a397d5f3a84a",
+      "outcome": "egress_allowed"
+    },
+    {
+      "request_id": "afd3e852-de5e-4355-8835-a397d5f3a84a",
+      "outcome": "egress_allowed"
+    },
+    {
+      "request_id": "afd3e852-de5e-4355-8835-a397d5f3a84a",
+      "outcome": "egress_allowed"
+    },
+    {
+      "request_id": "afd3e852-de5e-4355-8835-a397d5f3a84a",
+      "outcome": "egress_allowed"
+    },
+    {
+      "request_id": "afd3e852-de5e-4355-8835-a397d5f3a84a",
+      "outcome": "egress_allowed"
+    },
+    {
+      "request_id": "afd3e852-de5e-4355-8835-a397d5f3a84a",
+      "outcome": "egress_allowed"
+    },
+    {
+      "request_id": "afd3e852-de5e-4355-8835-a397d5f3a84a",
+      "outcome": "egress_allowed"
+    },
+    {
+      "request_id": "afd3e852-de5e-4355-8835-a397d5f3a84a",
+      "outcome": "egress_allowed"
+    },
+    {
+      "request_id": "afd3e852-de5e-4355-8835-a397d5f3a84a",
+      "outcome": "egress_allowed"
+    },
+    {
+      "request_id": "afd3e852-de5e-4355-8835-a397d5f3a84a",
+      "outcome": "egress_allowed"
+    },
+    {
+      "request_id": "afd3e852-de5e-4355-8835-a397d5f3a84a",
+      "outcome": "egress_allowed"
+    },
+    {
+      "request_id": "afd3e852-de5e-4355-8835-a397d5f3a84a",
+      "outcome": "egress_allowed"
+    },
+    {
+      "request_id": "afd3e852-de5e-4355-8835-a397d5f3a84a",
+      "outcome": "egress_allowed"
+    },
+    {
+      "request_id": "afd3e852-de5e-4355-8835-a397d5f3a84a",
+      "outcome": "egress_allowed"
+    },
+    {
+      "request_id": "afd3e852-de5e-4355-8835-a397d5f3a84a",
+      "outcome": "egress_allowed"
+    },
+    {
+      "request_id": "afd3e852-de5e-4355-8835-a397d5f3a84a",
+      "outcome": "egress_allowed"
+    },
+    {
+      "request_id": "afd3e852-de5e-4355-8835-a397d5f3a84a",
+      "outcome": "egress_allowed"
+    },
+    {
+      "request_id": "afd3e852-de5e-4355-8835-a397d5f3a84a",
+      "outcome": "egress_allowed"
+    }
+  ],
+  "model_turn_summary": {
+    "attempted": 8,
+    "succeeded": 7,
+    "elapsed_seconds": 104.983
+  },
+  "finished_at": "2026-10-26T04:07:45.333903+00:00"
+}

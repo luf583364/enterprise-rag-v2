@@ -8,7 +8,7 @@ describe("overview content presentation", () => {
   it("renders the existing anomaly projection in a labelled table without inventing row actions", () => {
     expect(source).toContain('class="anomaly-table" aria-label="异常请求记录"');
     expect(source).toContain('v-for="item in payload.anomalies.slice(0, 4)"');
-    expect(source).toContain("{{ item.answer_preview }}");
+    expect(source).toContain('{{ item.answer_preview || "未记录回答摘要" }}');
     expect(source).toContain('{{ item.refused ? "已拒答" : `${item.latency_ms} ms` }}');
     expect(source).toContain("{{ formatTime(item.ts) }}");
     expect(source).toContain('to="/admin/traces"');

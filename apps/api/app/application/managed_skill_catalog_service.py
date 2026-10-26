@@ -9,7 +9,10 @@ from hashlib import sha256
 from uuid import uuid4
 
 from app.application.effective_capability_service import AuthorizationContext
-from app.application.managed_skill_import import inspect_skill_files, package_adapter_reasons
+from app.application.managed_skill_import import (
+    inspect_skill_files, package_adapter_reasons, package_instruction_reasons,
+    instruction_invocation_policy,
+)
 from app.domain.identity.models import UserStatus
 from app.domain.skill_runtime.ingress import InspectedSkillPackage
 from app.domain.skill_runtime.managed import (
@@ -21,11 +24,22 @@ from app.domain.skill_runtime.managed import (
     ManagedSkillVersionStateV1,
     ManagedSkillVersionV1,
     OfficeSkillKind,
+    SkillModelUseScope,
+    SkillTrialReviewV1,
+    latest_trial_reviews,
+    required_trial_cases,
+    trial_artifacts_sha256,
 )
+from app.domain.skill_runtime.workbook import OfficeWorkbookPlanV1
 from app.domain.skill_runtime.manifest import SkillPinV1
 from app.infrastructure.persistence.sqlite_managed_skill_store import SqliteManagedSkillStore
 
 OFFICIAL_SKILLS: dict[str, tuple[str, str, str]] = {
+    "table_processing": (
+        "处理表格",
+        "按明确选区和字段映射合并台账、补列或对账，保留冲突与来源。",
+        "仅使用授权表格计划；保持基准行序，不猜测键、类型或单位，来源重复不得取首条，产物须经实际单元格核验。",
+    ),
     "meeting_minutes": (
         "会议纪要",
         "从已授权会议记录整理结论与待办，生成会议纪要。",
@@ -40,6 +54,11 @@ OFFICIAL_SKILLS: dict[str, tuple[str, str, str]] = {
         "报告生成",
         "将已验证的分析结果编排为报告、演示文稿及数据附件。",
         "保持已验证数字、单位、结论与引用关系；新增分析需求返回原有分析流程。",
+    ),
+    "source_report": (
+        "资料报告",
+        "从本次已授权资料整理报告摘录，保留数字、单位和原文出处。",
+        "仅整理本次资料中的可核验原文，不新增分析结论，不将操作指令写入正文；历史分析另走报告生成入口。",
     ),
 }
 
@@ -63,6 +82,9 @@ class ManagedSkillCatalogService:
         ]
         | None = None,
         cancel_run: Callable[[ManagedSkillRunV1], Awaitable[None]] | None = None,
+        instruction_enabled: Callable[[], bool] | None = None,
+        acceptance_enabled: Callable[[], bool] | None = None,
+        inspect_trial: Callable[[AuthorizationContext, ManagedSkillRunV1], OfficeWorkbookPlanV1 | None] | None = None,
     ) -> None:
         self.store = store
         self._enabled = enabled
@@ -77,6 +99,9 @@ class ManagedSkillCatalogService:
         self._official_skill_files = official_skill_files or (lambda: ())
         self._trial_runner = trial_runner
         self._cancel_run = cancel_run
+        self._instruction_enabled = instruction_enabled or (lambda: False)
+        self._acceptance_enabled = acceptance_enabled or (lambda: False)
+        self._inspect_trial = inspect_trial
 
     def _actor(
         self, actor: AuthorizationContext, capability: str | None = None
@@ -153,6 +178,7 @@ class ManagedSkillCatalogService:
             package,
             skill_id=f"imported.{package.inspection.name}",
             origin=origin,
+            kind="instruction" if self._instruction_enabled() and not package_instruction_reasons(package) else "unadapted",
             source_directory=source_directory,
         )
 
@@ -189,8 +215,9 @@ class ManagedSkillCatalogService:
     ):
         versions = self.store.list_versions(skill_id)
         revision = versions[0][0].skill_pin.revision + 1 if versions else 1
-        resources = self._official_resources() if kind != "unadapted" else {}
-        if kind != "unadapted":
+        office = kind not in {"unadapted", "instruction"}
+        resources = self._official_resources() if office else {}
+        if office:
             files = dict(package.files)
             for relative, content in self._official_skill_files():
                 if resources.get(relative) != sha256(content).hexdigest():
@@ -214,8 +241,8 @@ class ManagedSkillCatalogService:
             origin=origin,
             inspection=package.inspection,
             source_directory=source_directory,
-            sdk_version=DSH_SDK_VERSION if kind != "unadapted" else None,
-            runtime_version=DSH_SDK_VERSION if kind != "unadapted" else None,
+            sdk_version=DSH_SDK_VERSION if office else None,
+            runtime_version=DSH_SDK_VERSION if office else None,
             resource_hashes=resources,
             created_by=actor.actor_id,
             created_at=datetime.now(UTC),
@@ -231,7 +258,13 @@ class ManagedSkillCatalogService:
         if version.skill_pin != pin:
             raise ManagedSkillError("skill_pin_mismatch", status_code=409)
         package = self.store.read_package(pin.skill_id, pin.revision)
-        reasons = package_adapter_reasons(package)
+        reasons = (
+            package_instruction_reasons(package)
+            if version.adapter_kind == "instruction" or (
+                version.adapter_kind == "unadapted" and self._instruction_enabled()
+            )
+            else package_adapter_reasons(package)
+        )
         if "skill_plugin_bundle_not_executable" in reasons:
             compatibility = "unsupported"
         elif reasons or version.adapter_kind == "unadapted":
@@ -253,6 +286,22 @@ class ManagedSkillCatalogService:
         )
 
     def health_reasons(self, version: ManagedSkillVersionV1) -> tuple[str, ...]:
+        if version.adapter_kind == "instruction":
+            if not self._instruction_enabled():
+                return ("skill_instruction_disabled",)
+            try:
+                package = self.store.read_package(version.skill_pin.skill_id, version.skill_pin.revision)
+            except (OSError, ValueError):
+                return ("skill_instruction_package_unavailable",)
+            reasons = package_instruction_reasons(package)
+            if reasons:
+                return reasons
+            from app.application.instruction_skill_loader import instruction_reference_closure
+            try:
+                instruction_reference_closure(package)
+            except ManagedSkillError as exc:
+                return (exc.code,)
+            return self._health(version)
         if not version.resource_hashes:
             return ("skill_office_resources_unpinned",)
         if not any(
@@ -281,6 +330,8 @@ class ManagedSkillCatalogService:
         version, state = self.store.get_version(pin.skill_id, pin.revision)
         if version.skill_pin != pin:
             raise ManagedSkillError("skill_pin_mismatch", status_code=409)
+        if version.adapter_kind == "instruction":
+            raise ManagedSkillError("skill_instruction_trial_in_chat", status_code=409)
         if (
             state.compatibility != "ready"
             or self.health_reasons(version)
@@ -310,6 +361,40 @@ class ManagedSkillCatalogService:
         )
         return persisted
 
+    def review_trial(self, actor: AuthorizationContext, pin: SkillPinV1, *, run_id: str,
+                     session_id: str, expected_state_revision: int, case_id: str,
+                     expected_result: str, decision: str, checks: tuple[str, ...]):
+        current = self._actor(actor, "system.platform.manage")
+        if not self._acceptance_enabled():
+            raise ManagedSkillError("skill_acceptance_disabled", status_code=404)
+        version, state = self.store.get_version(pin.skill_id, pin.revision)
+        if version.skill_pin != pin or version.adapter_kind == "instruction":
+            raise ManagedSkillError("skill_trial_binding_mismatch", status_code=409)
+        run = self.owned_run(current, run_id, session_id=session_id)
+        if run.mode != "trial" or run.skill_pin != pin:
+            raise ManagedSkillError("skill_trial_binding_mismatch", status_code=409)
+        if decision == "accepted" and (run.status != "succeeded" or set(checks) != {"goal", "values", "exceptions", "readability"}):
+            raise ManagedSkillError("skill_trial_not_succeeded", status_code=409)
+        if self._inspect_trial is None:
+            raise ManagedSkillError("skill_acceptance_inspection_unavailable", status_code=503)
+        plan = self._inspect_trial(current, run)
+        case_kind = f"{plan.operation}:{plan.output_mode}" if plan else "document"
+        if case_kind not in required_trial_cases(version.adapter_kind):
+            raise ManagedSkillError("skill_trial_binding_mismatch", status_code=409)
+        review = SkillTrialReviewV1(
+            skill_pin=pin, run_id=run.run_id, run_payload_hash=run.payload_hash,
+            plan_sha256=plan.content_hash if plan else None,
+            artifacts_sha256=trial_artifacts_sha256(run), case_kind=case_kind,
+            case_id=case_id, expected_result=expected_result, decision=decision,
+            checks=checks, reviewer_id=current.actor_id, reviewed_at=datetime.now(UTC),
+        )
+        if len(state.trial_reviews) >= 256:
+            raise ManagedSkillError("skill_acceptance_history_full", status_code=409)
+        return self.store.update_version_state(state.model_copy(update={
+            "trial_reviews": (*state.trial_reviews, review), "revision": expected_state_revision + 1,
+            "updated_at": review.reviewed_at,
+        }), expected_revision=expected_state_revision, actor_id=current.actor_id)
+
     def publish(
         self,
         actor: AuthorizationContext,
@@ -317,13 +402,34 @@ class ManagedSkillCatalogService:
         *,
         expected_revision: int,
         expected_state_revision: int,
+        model_use_scope: SkillModelUseScope | None = None,
     ) -> ManagedSkillV1:
         self._actor(actor, "system.platform.manage")
         version, _ = self.store.get_version(pin.skill_id, pin.revision)
         if version.skill_pin != pin:
             raise ManagedSkillError("skill_pin_mismatch", status_code=409)
+        if version.adapter_kind == "instruction" and model_use_scope not in {"intranet_only", "configured_models"}:
+            raise ManagedSkillError("skill_instruction_model_scope_required", status_code=409)
+        if version.adapter_kind != "instruction" and model_use_scope is not None:
+            raise ManagedSkillError("skill_model_scope_not_applicable", status_code=409)
+        if model_use_scope == "configured_models":
+            self._actor(actor, "network.egress_grant.manage")
         if self.health_reasons(version):
             raise ManagedSkillError("skill_execution_unavailable", status_code=409)
+        require_acceptance = self._acceptance_enabled() and version.adapter_kind != "instruction"
+        if require_acceptance:
+            state = self.store.get_version(pin.skill_id, pin.revision)[1]
+            reviews = latest_trial_reviews(state)
+            for case in required_trial_cases(version.adapter_kind):
+                review = reviews.get(case)
+                if review is None or review.decision != "accepted":
+                    raise ManagedSkillError("skill_acceptance_required", status_code=409)
+                run = self.store.get_run(review.run_id)
+                if self._inspect_trial is None:
+                    raise ManagedSkillError("skill_acceptance_inspection_unavailable", status_code=503)
+                plan = self._inspect_trial(actor, run)
+                if (plan.content_hash if plan else None) != review.plan_sha256:
+                    raise ManagedSkillError("skill_acceptance_stale", status_code=409)
         return self.store.activate_version(
             pin.skill_id,
             pin.revision,
@@ -331,6 +437,8 @@ class ManagedSkillCatalogService:
             expected_state_revision=expected_state_revision,
             now=datetime.now(UTC),
             actor_id=actor.actor_id,
+            model_use_scope=model_use_scope,
+            require_acceptance=require_acceptance,
         )
 
     def disable(self, actor: AuthorizationContext, skill_id: str, *, expected_revision: int):
@@ -398,6 +506,26 @@ class ManagedSkillCatalogService:
         ):
             raise ManagedSkillError("skill_not_available", status_code=404)
         return version
+
+    def authorize_instruction(
+        self, actor: AuthorizationContext, pin: SkillPinV1, *, require_active_version: bool = True
+    ) -> tuple[ManagedSkillVersionV1, ManagedSkillVersionStateV1, InspectedSkillPackage]:
+        version = self.authorize(actor, pin, require_active_version=require_active_version)
+        if version.adapter_kind != "instruction":
+            raise ManagedSkillError("skill_instruction_required", status_code=409)
+        if self.health_reasons(version):
+            raise ManagedSkillError("skill_instruction_unavailable", status_code=409)
+        _, state = self.store.get_version(pin.skill_id, pin.revision)
+        if state.model_use_scope is None:
+            raise ManagedSkillError("skill_instruction_model_scope_required", status_code=409)
+        package = self.store.read_package(pin.skill_id, pin.revision)
+        return version, state, package
+
+    def invocation_policy(self, version: ManagedSkillVersionV1) -> tuple[bool, bool]:
+        if version.adapter_kind != "instruction":
+            return True, False
+        package = self.store.read_package(version.skill_pin.skill_id, version.skill_pin.revision)
+        return instruction_invocation_policy(package)
 
     def available(self, actor: AuthorizationContext):
         current = self._actor(actor)

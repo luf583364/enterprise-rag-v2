@@ -79,6 +79,29 @@ def test_disabled_entry_preserves_verified_answer_without_planning_admission(mon
     _run_baseline(monkeypatch)
 
 
+@pytest.mark.parametrize("session_id", ["fresh-sales-session", "restored-sales-session"])
+def test_ordinary_sales_query_after_session_switch_uses_governed_chain_with_dynamic_off(monkeypatch, session_id):
+    original_primary, original_envelope = baseline.GovernedAnalyticsChatPrimary, baseline._network_envelope
+
+    def envelope(query):
+        value = original_envelope(query)
+        return type(value).model_validate({**value.model_dump(),
+            "conversation_context": value.conversation_context.model_copy(update={"conversation_session_id": session_id}),
+            "network_context": value.network_context.model_copy(update={"conversation_session_id": session_id})})
+
+    def forbidden(**kwargs):
+        raise AssertionError("ordinary governed queries must not acquire unapproved dynamic planning input")
+
+    def construct(**kwargs):
+        return original_primary(**kwargs, dynamic_execution_enabled=False,
+            dynamic_request_admission=forbidden, dynamic_request_scope_factory=forbidden)
+
+    monkeypatch.setattr(baseline, "_network_envelope", envelope)
+    monkeypatch.setattr(baseline, "GovernedAnalyticsChatPrimary", construct)
+    baseline.test_chat_reaches_verified_answer_with_original_network_binding(
+        monkeypatch, True, "帮我分析一下2025年全年的销售额情况。", "sales_amount_total_by_month", 12)
+
+
 def test_business_authority_absent_refuses_before_source_preflight(monkeypatch):
     from app.application.business_planning_inputs import business_planning_request_scope
 

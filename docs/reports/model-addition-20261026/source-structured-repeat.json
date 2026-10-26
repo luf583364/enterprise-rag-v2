@@ -1,0 +1,45 @@
+{
+  "at": "2026-10-26T07:16:01.937951+00:00",
+  "mode": "source-service",
+  "results": [
+    {
+      "repeat": 1,
+      "request_id": "df4ff5a7dde142b6b198fb30c1be9285",
+      "model_id": "glm-5.2",
+      "result": {
+        "test_id": "aceda26b865547a59a0f483b498392e2",
+        "status": "passed",
+        "checked_at": "2026-10-26T07:16:06.730927+00:00",
+        "expires_at": "2026-10-26T07:31:06.730927+00:00",
+        "connection_fingerprint": "823f0c9df4fd4d3f9147c5f376348116",
+        "model_id": "glm-5.2",
+        "purpose_id": "query_understanding",
+        "latency_ms": 1358,
+        "error_code": null
+      }
+    },
+    {
+      "repeat": 2,
+      "request_id": "0069f75be72f4b409ceab3676f22f1ba",
+      "model_id": "glm-5.2",
+      "result": {
+        "test_id": "79982b35bda648c6a9816a976dfc963c",
+        "status": "passed",
+        "checked_at": "2026-10-26T07:16:08.114257+00:00",
+        "expires_at": "2026-10-26T07:31:08.114257+00:00",
+        "connection_fingerprint": "a5612c8ae9334bcea5dfe9fba93dbd2d",
+        "model_id": "glm-5.2",
+        "purpose_id": "query_understanding",
+        "latency_ms": 6327,
+        "error_code": null
+      }
+    }
+  ],
+  "source_hashes": {
+    "generator.py": "f5c1781d043b7a99d6a676e6c06151037ee04cefa9d76eae10fe55546bc79de8",
+    "model_access_generator.py": "99da20b5bb417a96cc615b4cd418aeaa9aec0fb72e3bb8eb0cf2a5c27382e7e9",
+    "model_access_probe.py": "9ceb37defacf163cb93d29596a6a93b29476d852f296d7e5ec87a727c811b732"
+  },
+  "publication_unchanged": true,
+  "draft_unchanged": true
+}

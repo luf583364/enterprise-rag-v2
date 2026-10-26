@@ -1,0 +1,130 @@
+{
+  "synthetic_only": true,
+  "live_store_readonly": true,
+  "model_release_id": "b208a92474084ae497554a70959c4958",
+  "activation_revision": 6,
+  "model_id": "glm-5.1",
+  "tool_calls": true,
+  "office_image": "sha256:3868f96edb2645ebc98d62c54e069654f3006114d1fa58f090bf6efa74d57241",
+  "flags": {
+    "managed_skills_v1": true,
+    "office_skill_execution_v1": true,
+    "network_modes_v1": true,
+    "model_access_v1": true,
+    "server_session_memory": true,
+    "shared_context_tool": true,
+    "conversation_memory_actions": true,
+    "conversation_model_selection": true
+  },
+  "started_at": "2026-10-24T13:14:55.202286+00:00",
+  "validation_workspace": "E:\\TraeWorkStation\\enterprise-rag-v2\\apps\\api\\.oa-nx1u687i",
+  "phase": "register_and_check",
+  "kind": "table_processing",
+  "output_format": "xlsx",
+  "structured_meeting": false,
+  "model_turns": [],
+  "primary_results": [],
+  "executor_failures": [],
+  "executor_cleanup": [],
+  "unverified_candidate_checks": [],
+  "resumed_trial_evidence": "E:\\TraeWorkStation\\enterprise-rag-v2\\docs\\reports\\skills-v1-synthetic\\phase3-copy-agent-20261024\\verification.json",
+  "trial": {
+    "schema_version": "managed-skill-run.v1",
+    "run_id": "5747c6e4-b992-49cc-9b12-c3257e8c0453",
+    "actor_id": "17fcee94-dd36-4c66-8933-0c6b51e92c78",
+    "workspace_id": "organization-default",
+    "session_id": "08287f40b473469a971c5f59e795786b",
+    "skill_pin": {
+      "skill_id": "office.table-processing",
+      "revision": 1,
+      "skill_version": "1.0.0",
+      "content_hash": "298423a770744764583fad19fb0c676d0811f3157fae45c566f4c83e4ed61246"
+    },
+    "idempotency_key": "synthetic-trial",
+    "payload_hash": "8955c3cbcdcab0b3938cb16808dc7dbdceb88045c9f4f67745e0c327ebc63a58",
+    "mode": "trial",
+    "status": "succeeded",
+    "attempt": 1,
+    "trace_id": "ae66bd08-d0de-49a2-a028-ad6df204ab97",
+    "input_ref": "d4418881c835d91d709b9318d3e8f3e92a671c9d42d8802ed981b39a843cac54",
+    "artifacts": [
+      {
+        "artifact_id": "office-fa19344c15fadcebcfe1a2f20293bcc7cf6b5a281f410c7f7e3651f78108ccb9",
+        "filename": "result-copy-unrecalculated.xlsx",
+        "media_type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        "size_bytes": 5023,
+        "sha256": "fa19344c15fadcebcfe1a2f20293bcc7cf6b5a281f410c7f7e3651f78108ccb9",
+        "verified_content_hash": "cebb0ed997747c317d6723fa16150d8ff4670f2aa8c069431e08a60ab3edda14"
+      },
+      {
+        "artifact_id": "office-490787ffa120edbef5b8cc0026d012b8ae8643a1cb373e8d7448c9832ab60cee",
+        "filename": "result-selection.xlsx",
+        "media_type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        "size_bytes": 6076,
+        "sha256": "490787ffa120edbef5b8cc0026d012b8ae8643a1cb373e8d7448c9832ab60cee",
+        "verified_content_hash": "a787d96176835ab75990b7e5970b83a84a931232d1274471809290c492daf2b6"
+      }
+    ],
+    "workbook_summary": {
+      "input_rows": 3,
+      "output_rows": 2,
+      "matched_count": 1,
+      "changed_count": 1,
+      "unresolved_count": 1
+    },
+    "error_code": null,
+    "events": [
+      {
+        "status": "queued",
+        "occurred_at": "2026-10-24T12:50:40.610866Z",
+        "error_code": null
+      },
+      {
+        "status": "running",
+        "occurred_at": "2026-10-24T12:50:40.655704Z",
+        "error_code": null
+      },
+      {
+        "status": "verifying",
+        "occurred_at": "2026-10-24T12:52:31.265834Z",
+        "error_code": null
+      },
+      {
+        "status": "succeeded",
+        "occurred_at": "2026-10-24T12:52:37.103192Z",
+        "error_code": null
+      }
+    ],
+    "revision": 4,
+    "created_at": "2026-10-24T12:50:40.610866Z",
+    "updated_at": "2026-10-24T12:52:37.103192Z"
+  },
+  "health_reasons": [],
+  "skill_pin": {
+    "skill_id": "office.table-processing",
+    "revision": 1,
+    "skill_version": "1.0.0",
+    "content_hash": "298423a770744764583fad19fb0c676d0811f3157fae45c566f4c83e4ed61246"
+  },
+  "image_id": "3868f96edb2645ebc98d62c54e069654f3006114d1fa58f090bf6efa74d57241",
+  "persisted_history": {
+    "http_status": 200,
+    "artifact_identity_preserved": true,
+    "partial_issue_count": 1
+  },
+  "selected_png": {
+    "status": 200,
+    "bytes": 2836
+  },
+  "status": "succeeded",
+  "model_calls": 0,
+  "validation_kind": "persisted_copy_history_selection_png",
+  "employee_flow_verified": false,
+  "egress_audits": [],
+  "model_turn_summary": {
+    "attempted": 0,
+    "succeeded": 0,
+    "elapsed_seconds": 0
+  },
+  "finished_at": "2026-10-24T13:15:02.794695+00:00"
+}

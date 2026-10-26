@@ -31,7 +31,8 @@ PROVIDERS: Final = (
             display_name=name,
             adapter_ids=("openai_compatible",),
             # https://api-docs.deepseek.com/api/list-models/
-            catalog_discovery="authenticated" if key == "deepseek" else "unsupported",
+            # https://platform.kimi.com/docs/api/list-models
+            catalog_discovery="authenticated" if key in {"deepseek", "moonshot"} else "unsupported",
         )
         for key, name in (
             ("deepseek", "DeepSeek"),
@@ -94,8 +95,10 @@ BUILTIN_MODELS: Final = {
     ),
     "ollama": ("qwen3:8b",),  # https://ollama.com/library/qwen3:8b
     "openai": ("gpt-4.1",),  # https://developers.openai.com/api/docs/models/gpt-4.1
+    "deepseek": ("deepseek-flash", "deepseek-v4-pro"),
+    "moonshot": ("kimi-k2.6",),
 }
-CATALOG_VERSION = "model-catalog.2026-10-22.v1"
+CATALOG_VERSION = "model-catalog.2026-10-26.v1"
 # Conservative decimal K/M budgets from the official overview above. Other
 # capabilities stay unknown; a catalogue entry never proves a successful call.
 GLM_TEXT_BUDGETS: Final = {
@@ -106,6 +109,32 @@ GLM_TEXT_BUDGETS: Final = {
     "glm-4-flashx-250414": (128_000, 16_000),
     "glm-4-flash-250414": (128_000, 16_000),
 }
+# https://api-docs.deepseek.com/quick_start/pricing/ and /api/create-chat-completion/, checked 2026-10-25.
+# shortcut: documented fallbacks need review when aliases change; live declared values take precedence.
+DEEPSEEK_DEFAULTS: Final = {
+    model_id: {"context_tokens": 1048576, "max_output_tokens": 393216,
+               "streaming": True, "structured_output": True, "tool_calls": True,
+               "vision": model_id == "deepseek-flash"}
+    for model_id in ("deepseek-flash", "deepseek-v4-pro")
+}
+
+
+def documented_model_defaults(provider_key: str, model_id: str) -> dict:
+    if provider_key == "moonshot" and model_id == "kimi-k2.6":
+        # The documented 32768 default is not a verified maximum output capacity.
+        return {"metadata": {"context_tokens": 262144, "streaming": True, "vision": True,
+                             "structured_output": True, "tool_calls": True}, "model_kind": "chat",
+                "metadata_source_ref": "https://platform.kimi.com/docs/guide/kimi-k2-6-quickstart ; https://platform.kimi.com/docs/pricing/chat (checked 2026-10-26)"}
+    if provider_key == "deepseek" and model_id in DEEPSEEK_DEFAULTS:
+        return {"metadata": dict(DEEPSEEK_DEFAULTS[model_id]), "model_kind": "chat",
+                "metadata_source_ref": "https://api-docs.deepseek.com/quick_start/pricing/ (checked 2026-10-25)"}
+    if provider_key == "glm" and model_id in GLM_TEXT_BUDGETS:
+        context, output = GLM_TEXT_BUDGETS[model_id]
+        return {"metadata": {"context_tokens": context, "max_output_tokens": output}, "model_kind": "chat",
+                "metadata_source_ref": "https://docs.bigmodel.cn/cn/guide/start/model-overview (checked 2026-10-22)"}
+    return {}
+
+
 STRUCTURED_PURPOSES: Final = frozenset(
     {
         "analysis_planning",
@@ -138,10 +167,7 @@ def builtin_catalog(provider_key: str) -> dict:
                 "model_id": model_id,
                 "display_name": model_id,
                 "source": "builtin",
-                "metadata": (
-                    {"context_tokens": GLM_TEXT_BUDGETS[model_id][0], "max_output_tokens": GLM_TEXT_BUDGETS[model_id][1]}
-                    if provider_key == "glm" and model_id in GLM_TEXT_BUDGETS else None
-                ),
+                **documented_model_defaults(provider_key, model_id),
                 "account_listed": False,
                 "last_seen_at": None,
                 "needs_review": True,

@@ -1,0 +1,19 @@
+{
+  "at_utc": "2026-10-26T08:20:10.914719+00:00",
+  "approval": "owner approved config load for ba21a480 target",
+  "action": "stopped_before_signal",
+  "old_pid": 24140,
+  "old_pid_present": false,
+  "new_pid": 34728,
+  "new_source_modifications_detected": 13,
+  "new_process_flag_overrides": {
+    "FF_V2_DYNAMIC_ANALYSIS_EXECUTION_V1": "true",
+    "FF_V2_BUSINESS_PLANNING_INPUTS_V1": "true"
+  },
+  "root_env_intent": {
+    "FF_V2_DYNAMIC_ANALYSIS_EXECUTION_V1": "false",
+    "FF_V2_BUSINESS_PLANNING_INPUTS_V1": "false"
+  },
+  "shared_stop_restart_cancel_db_write_by_this_run": false,
+  "cause": "approved stop conditions met: changed process and source"
+}

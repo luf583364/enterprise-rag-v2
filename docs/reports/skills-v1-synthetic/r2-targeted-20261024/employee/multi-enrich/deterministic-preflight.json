@@ -1,0 +1,16 @@
+{
+  "summary": {
+    "input_rows": 14,
+    "output_rows": 6,
+    "matched_count": 5,
+    "changed_count": 5,
+    "unresolved_count": 9
+  },
+  "issue_codes": [
+    "duplicate_key",
+    "empty_key",
+    "source_conflict",
+    "unmatched_key"
+  ],
+  "independent_primary_oracle": true
+}

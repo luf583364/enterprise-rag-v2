@@ -1,0 +1,21 @@
+﻿{
+    "recorded_at":  "2026-10-25T03:17:37.5686105Z",
+    "read_only":  true,
+    "shared_operations":  0,
+    "listeners":  [
+                      {
+                          "address":  "127.0.0.1",
+                          "port":  5173,
+                          "pid":  10820,
+                          "created":  "2026-10-24T12:41:46.9792580Z",
+                          "command":  "\"node\"   \"E:\\TraeWorkStation\\enterprise-rag-v2\\apps\\web\\node_modules\\.bin\\\\..\\vite\\bin\\vite.js\" "
+                      },
+                      {
+                          "address":  "127.0.0.1",
+                          "port":  5100,
+                          "pid":  12068,
+                          "created":  "2026-10-25T03:05:07.2708770Z",
+                          "command":  "\"E:\\python3.12.8\\python.exe\" -m app.main --no-reload"
+                      }
+                  ]
+}

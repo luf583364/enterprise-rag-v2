@@ -1,0 +1,27 @@
+{
+  "health": [
+    {
+      "path": "/health",
+      "status": 200
+    },
+    {
+      "path": "/readyz",
+      "status": 200
+    }
+  ],
+  "api_pid": 34728,
+  "api_created": 1793001828.8968318,
+  "command": [
+    "E:\\python3.12.8\\python.exe",
+    "-B",
+    "-X",
+    "pycache_prefix=E:\\TraeWorkStation\\enterprise-rag-v2\\docs\\reports\\model-addition-20261026\\fresh-pycache",
+    "-m",
+    "app.main",
+    "--no-reload"
+  ],
+  "old_api_stopped": true,
+  "publication_unchanged": true,
+  "database_revision_unchanged": true,
+  "source_hashes_match": true
+}

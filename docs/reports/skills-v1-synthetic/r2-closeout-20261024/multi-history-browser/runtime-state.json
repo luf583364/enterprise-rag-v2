@@ -1,0 +1,72 @@
+﻿{
+    "observed_at":  "2026-10-24T14:10:45.4427806Z",
+    "processes":  [
+                      {
+                          "port":  5100,
+                          "pid":  10584,
+                          "creation_utc":  "2026-10-24T12:41:22.3167080Z",
+                          "command":  "\"E:\\python3.12.8\\python.exe\" -m app.main --no-reload"
+                      },
+                      {
+                          "port":  5173,
+                          "pid":  10820,
+                          "creation_utc":  "2026-10-24T12:41:46.9792580Z",
+                          "command":  "\"node\"   \"E:\\TraeWorkStation\\enterprise-rag-v2\\apps\\web\\node_modules\\.bin\\\\..\\vite\\bin\\vite.js\" "
+                      },
+                      {
+                          "port":  5191,
+                          "pid":  46404,
+                          "creation_utc":  "2026-10-24T13:30:11.8894050Z",
+                          "command":  "\"E:\\python3.12.8\\python.exe\" scripts/skills_v1_employee_server.py --workspace artifacts/copy-browser-20261024 --port 5191"
+                      },
+                      {
+                          "port":  5192,
+                          "pid":  18344,
+                          "creation_utc":  "2026-10-24T12:15:02.5973080Z",
+                          "command":  "\"E:\\node\\node.exe\" scripts/skills_v1_employee_frontend.mjs"
+                      },
+                      {
+                          "port":  5193,
+                          "pid":  37556,
+                          "creation_utc":  "2026-10-24T14:01:34.0874290Z",
+                          "command":  "\"E:\\python3.12.8\\python.exe\" scripts/skills_v1_employee_server.py --workspace artifacts/multi-history-browser-20261024 --history-owner employee --restore-history-grant --port 5193"
+                      },
+                      {
+                          "port":  5194,
+                          "pid":  44496,
+                          "creation_utc":  "2026-10-24T14:00:07.5556750Z",
+                          "command":  "\"E:\\node\\node.exe\" scripts/skills_v1_employee_frontend.mjs"
+                      },
+                      {
+                          "port":  5195,
+                          "pid":  31216,
+                          "creation_utc":  "2026-10-24T14:05:16.6552980Z",
+                          "command":  "\"E:\\python3.12.8\\python.exe\" scripts/skills_v1_employee_server.py --workspace artifacts/reconcile-history-browser-20261024 --history-owner employee --restore-history-grant --port 5195"
+                      },
+                      {
+                          "port":  5196,
+                          "pid":  9172,
+                          "creation_utc":  "2026-10-24T14:03:35.5612060Z",
+                          "command":  "\"E:\\node\\node.exe\" scripts/skills_v1_employee_frontend.mjs"
+                      }
+                  ],
+    "disk_hashes":  [
+                        {
+                            "path":  "scripts/skills_v1_employee_server.py",
+                            "sha256":  "98b20397dd61e062ea33e8de5b0a0565dd3e410a5b09c1262626be3f8ad46357",
+                            "modified_utc":  "2026-10-24T13:56:34.5732772Z"
+                        },
+                        {
+                            "path":  "scripts/skills_v1_employee_frontend.mjs",
+                            "sha256":  "be6f2e2fdfbe23ec3ade11a252b034c1d5ef6c845c340ef6e23ecd93ca1b5584",
+                            "modified_utc":  "2026-10-24T13:56:04.8690727Z"
+                        },
+                        {
+                            "path":  "scripts/verify_office_employee_flow.mjs",
+                            "sha256":  "1c71e2c3516db910427eae14e1cc8b422b9710eef926573b132be12c9e26c33d",
+                            "modified_utc":  "2026-10-24T13:58:37.6920326Z"
+                        }
+                    ],
+    "shared_instances_unchanged":  true,
+    "loaded_proof":  "Successful formal employee password login, persisted history route, original-owner grant refusal then restoration, actual XLSX/PNG and refresh shown in browser evidence. Disk hashes do not prove all modules of existing processes loaded."
+}

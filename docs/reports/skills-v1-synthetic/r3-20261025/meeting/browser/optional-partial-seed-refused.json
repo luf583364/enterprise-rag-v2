@@ -1,0 +1,14 @@
+{
+  "run_id": "e1e68067-e58a-4ef4-a994-eac9cf451d3e",
+  "phase": "synthetic_seed_preflight",
+  "status": "blocked_before_start",
+  "reason": "seed_synthetic_success_required",
+  "actual_report_status": "partial_meeting_delivery_verified",
+  "helper_allowed_statuses": [
+    "succeeded",
+    "partial_delivery_verified with employee succeeded"
+  ],
+  "models": 0,
+  "source_changed": false,
+  "guard_bypassed": false
+}

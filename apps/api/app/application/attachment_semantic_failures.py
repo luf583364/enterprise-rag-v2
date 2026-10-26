@@ -3,6 +3,35 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
+import re
+
+from pydantic import ValidationError
+
+
+def attachment_failure_reason_codes(error: Exception) -> tuple[str, ...]:
+    """Keep typed causes, never exception messages, validator inputs or provider bodies."""
+    codes: list[str] = []
+    current: BaseException | None = error
+    seen: set[int] = set()
+    while current is not None and id(current) not in seen and len(seen) < 8:
+        seen.add(id(current))
+        nested = getattr(current, "reason_codes", ())
+        candidates = (getattr(current, "code", None), *(nested if isinstance(nested, (list, tuple)) else ()))
+        codes.extend(code for code in candidates if isinstance(code, str)
+                     and re.fullmatch(r"[A-Za-z][A-Za-z0-9_]{0,127}", code))
+        if isinstance(current, ValidationError):
+            fields = {"attachment_bindings", "input_sources", "document_lineages", "conversation_sources"}
+            if current.title == "ModelCallSources":
+                for issue in current.errors(include_input=False, include_context=False, include_url=False):
+                    if issue["type"] == "too_long" and len(issue["loc"]) == 1 and issue["loc"][0] in fields:
+                        codes.append(f"MODEL_SOURCE_{issue['loc'][0].upper()}_LIMIT_EXCEEDED")
+                codes.append("MODEL_SOURCE_CONTRACT_INVALID")
+            else:
+                codes.append("ATTACHMENT_CONTRACT_VALIDATION_FAILED")
+        elif isinstance(current, TimeoutError):
+            codes.append("STEP_TIMEOUT")
+        current = current.__cause__ or current.__context__
+    return tuple(dict.fromkeys(codes))[:32] or ("ATTACHMENT_INTERNAL_ERROR",)
 
 
 def attachment_semantic_failure_reason(
@@ -34,7 +63,10 @@ def attachment_semantic_failure_reason(
 def attachment_failure_message(reason_codes: tuple[str, ...]) -> str:
     """Describe a known failure without exposing provider text or source details."""
     if "ATTACHMENT_SOURCE_EGRESS_DENIED" in reason_codes:
-        return "附件的云端分析许可不可用或已到期，请更新该附件的许可后重试。"
+        return (
+            "附件的云端分析许可不可用或已到期。文件已解析不代表已获准发送至云端。"
+            "请由具有外发许可管理权限的管理员，为此文件配置当前接收服务的“附件分析”用途许可后重试。"
+        )
     operations = ("PROPOSAL", "PROPOSAL_RETRY", "PROPOSAL_REPAIR", "VERIFIER")
     if any(f"ATTACHMENT_SEMANTIC_{op}_TIMEOUT" in reason_codes for op in operations):
         return "附件分析模型响应超时，本次未生成可交付的分析结果。请稍后重试。"

@@ -163,10 +163,7 @@ const hasVisibleContent = computed(
             <summary v-if="item.collapsible">{{ item.lead }}<span>查看条款</span></summary>
             <strong v-else-if="item.lead" v-text="item.lead" />
             <SafeMarkdownContent v-if="documentMode && hasOutline(item.body)" :content="item.body" :allow-tables="false" />
-            <SafeInlineText
-              v-else
-              :text="item.body"
-            />
+            <span v-else class="finding-prose"><SafeInlineText :text="documentMode ? item.body.replace(/^(?:\r?\n)+|(?:\r?\n)+$/g, '') : item.body" /></span>
             <template v-if="reportMode"><button v-for="citation in citationsFor(item.citation_ids)" :key="citation.citation_id" type="button" class="inline-evidence" :aria-label="`查看依据：${citationSourceTitle(citation)}`" @click.stop="emit('openSource', citation)">依据</button></template>
           </component>
         </li>

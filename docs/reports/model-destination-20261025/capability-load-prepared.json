@@ -1,0 +1,46 @@
+{
+  "checked_at": "2026-10-25T13:18:11.773223+00:00",
+  "gate": "prepared",
+  "source_sha256": "7ae554d43aca7514c1cfdc94056164baa2603346ed16eabe49033175fd1c4388",
+  "runtime_sha256": "4325f6202023ab0afc7475ad90d91571abc17693ea6cc1fc2e83051c183d0a8a",
+  "old_pid": 47308,
+  "old_created": 1792926192.9438806,
+  "command": [
+    "E:\\TraeWorkStation\\enterprise-rag-v2\\artifacts\\r2-release\\runtime-v1\\venv\\Scripts\\python.exe",
+    "-B",
+    "-X",
+    "pycache_prefix=E:\\TraeWorkStation\\enterprise-rag-v2\\artifacts\\r2-release\\model-capabilities-20261025\\empty-pycache",
+    "-m",
+    "app.main",
+    "--no-reload"
+  ],
+  "cwd": "E:\\TraeWorkStation\\enterprise-rag-v2\\apps\\api",
+  "web": [
+    {
+      "pid": 10820,
+      "created": 1792845706.979258
+    }
+  ],
+  "active_tasks": 0,
+  "active_api_connections": 0,
+  "office_containers": 0,
+  "database_revision": "20261022_0059",
+  "activation_revision": 6,
+  "active_release_id": "b208a92474084ae497554a70959c4958",
+  "held_disabled_flags": {
+    "FF_V2_MANAGED_INSTRUCTION_SKILLS_V1": "false",
+    "FF_V2_ATTACHMENT_MODEL_PREAUTH_V1": "false"
+  },
+  "settings_check": {
+    "port": 5100,
+    "host": "127.0.0.1",
+    "database": "sqlite:///E:/TraeWorkStation/enterprise-rag-v2/data/app.db",
+    "instruction": false,
+    "preauth": false,
+    "catalog": "model-catalog.2026-10-25.v1"
+  },
+  "environment_values_serialized": false,
+  "source_files_overwritten": 0,
+  "shared_restart_performed": false,
+  "web_and_doc_changes_outside_api_reload": []
+}

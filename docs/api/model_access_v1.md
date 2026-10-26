@@ -11,6 +11,11 @@
 设置页按 PC 展示紧凑默认模型行、可搜索厂商列表和内联连接编辑，查看场景只切换视图；保存草稿、保存后测试、发布、
 冲突保护和回退沿用原控制面。聊天选择只影响后续发送，不据当前选择补写历史模型归属。
 
+2026-10-26 Kimi 接入修订：经[官方目录接口](https://platform.kimi.com/docs/api/list-models)核对，
+`moonshot` 复用既有 `openai_compatible` 的鉴权目录读取；中国站已登记接收方时请求
+`https://api.moonshot.cn/v1/models`。目录发现不赋予模型能力、用途或资料外发许可，不预填未经验证的容量。
+地址仍由部署清单批准，前端只识别该清单内的官方 origin；未知代理保持手动选择。
+
 2026-10-16 目录补充：DeepSeek、通义千问/百炼、豆包/火山方舟、Kimi/Moonshot、MiniMax、
 硅基流动、Gemini、OpenRouter 登记为既有 `openai_compatible` 的兼容服务商；没有新增原生
 协议、候选型号、能力声明、地址或账号授权。`ProviderDescriptorV1` 的字符串 key 扩展不改变
@@ -52,7 +57,7 @@ REST/SSE 字段。实际目的地仍须部署允许，保存、测试和发布�
 | `ModelEntryV1` | `model_entry_id,revision,connection_id,model_id,display_name,model_kind,capabilities,metadata_provenance,catalog_presence,validation_state`；实际 model_id 1..256 字符，和显示名称分开 |
 | `ModelCapabilitiesV1` | `context_tokens?,max_output_tokens?,streaming?,vision?,structured_output?,tool_calls?,embedding_dimensions?,embedding_space_id?`；token/维度为正整数，布尔未知为 null |
 | `MetadataProvenanceV1` | `source=builtin/official/admin_confirmed,source_ref?,confirmed_by?,confirmed_at,catalog_version?`；管理员确认值须记录服务端 actor，官方引用仅作文本展示，不自动抓取任意 URL |
-| `CatalogEntryV1` | `provider_key,model_id,display_name,source=builtin/discovered/manual,metadata?,account_listed,last_seen_at?,needs_review`；仅是候选，不自动生成用途绑定 |
+| `CatalogEntryV1` | `provider_key,model_id,display_name,source=builtin/discovered/manual,metadata?,model_kind?,metadata_source_ref?,account_listed,last_seen_at?,needs_review`；可选类型与能力依据仅用于预填；仅是候选，不自动生成用途绑定 |
 | `CatalogSnapshotV1` | `catalog_version,entries,updated_at?,refresh_state=never/fresh/stale/failed/unsupported,last_success_at?,error_code?`；失败保留最后成功条目 |
 | `DestinationSummaryV1` | `destination_id,destination_revision,display_name,network_mode,base_url`；只公开管理员配置需要的摘要，不返回允许 IP 段、凭据或其他部署细节 |
 | `PurposeBindingV1` | `purpose_id,network_mode=intranet/connected,model_entry_id,model_revision,timeout_seconds,max_output_tokens?,required_capabilities`；绑定只能引用同一发布快照内型号 |
@@ -164,6 +169,31 @@ model_id?,purpose_id?,latency_ms?,error_code?}`。fingerprint 为不透明服务
 限制候选为每次 10 秒、最多 1000 条、响应 1 MiB、ID 256 字符、显示名 120 字符；超限拒绝新快照，
 保留最后成功目录并标 stale。远程值为不可信文本。目录消失仅标 needs_review，不删除配置、不切换
 用途、不覆盖发布预算；手动 ID 经过相同测试/兼容校验。刷新不提供任意 endpoint 后缀或请求头。
+
+2026-10-25 名称保留修复：已声明支持 `/models` 的适配器将实际 `id` 与可选 `name`
+分别映射至既有 `CatalogEntryV1.model_id/display_name`；同一 ID 的名称更新替换当前目录
+条目，不当成新增型号。未提供或空名称回退 ID，不按日期、静态映射或模型回答推断版本。
+非法类型、控制字符和超长名称拒绝本次快照，沿用 stale/failed 语义。Ollama 的 `name`
+仍按其协议作为调用 ID。目录刷新可更新本次表单中尚未保存、仍使用上次目录名称的选项；
+自定义名称和已保存/发布的配置不自动改写。此修复复用现有字段与批准地址，不新增 DTO、
+抓取站点、后台轮询、模型测试或自动发布。
+
+2026-10-25 能力预填修订：目录新增可选 `model_kind`（已有 ModelKind 枚举）和
+`metadata_source_ref`（最长2048字符）；旧缓存或旧客户端可以省略，模型写入/发布合同不变。
+已核对型号复用维护目录提供已知 `ModelCapabilitiesV1`、类型及带核对日期的官方资料依据。
+DeepSeek `/models` 实际返回的 `context_window`、`max_output_tokens`、`input_modalities`
+分别映射上下文、输出上限和图片理解，优先于文档预设；显式 null 的数值保持未知。
+数值必须为正安全整数，输出小于上下文；模态必须为非空 text/image 列表。非法值拒绝新快照，
+不回退为“支持”。未知型号没有依据的能力保持未知；不同供应商不复用 DeepSeek 的字段解释。
+
+首版预设范围：DeepSeek Flash/Pro 的类型、上下文、输出、流式、JSON、工具与图片能力；
+现有 GLM 文本目录的已核对容量及类型。详见维护目录的精确型号和来源，未覆盖型号不猜测。
+新选模型和能力完全空白的同类型编辑草稿可以自动填入；已有非空设置（包括 false）不自动覆盖。
+“应用目录建议值”显式替换当前表单的类型、能力及依据；改为未知 ID 清空旧能力。
+stale/failed 目录不提供预填；编辑模式读取既有目录并按原权限获取最新目录，不执行推理探针。
+目录值只写入当前表单，保存才提交原草稿接口；服务端仍按原规则记录确认人、时间与
+`admin_confirmed` 来源，客户端不能将建议伪装成已验证能力。用途、任务额度、连接测试、
+出网授权和显式发布门禁不变；模型最大输出不等于每次任务的输出预算。
 
 搜索初版默认上限候选：调用 10 秒、结果 5 条（最大 10）、正文 5 页、单页 1 MiB、总计 5 MiB。
 部署可收紧。搜索 connection 使用相同保存、合成测试、发布流程，独立凭据不得从聊天连接继承；

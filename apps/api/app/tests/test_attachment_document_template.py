@@ -385,7 +385,7 @@ def test_typed_prompts_share_server_derived_premises_and_closed_shapes():
     ):
         assert "exactly one conclusion and exactly one overview" in prompt
         assert "Do not output premise_finding_indices" in prompt
-        assert "server derives conservative premise links" in prompt
+        assert "server binds selected sources to complete exact facts" in prompt
         assert "at most four distinct audiences" in prompt
         assert "omit title/note/items" in prompt
         assert "EXACTLY ONE of document or record_set" in prompt
@@ -413,7 +413,14 @@ def test_interpretation_premises_are_derived_from_shared_evidence_not_model_indi
         for claim in proposal.candidates.claims
         if claim.statement_kind == "fact" and claim.verification_mode == "semantic_entailment"
     }
-    assert set(conclusion.premise_claim_ids) == finding_ids
+    complete_source_fact_ids = {
+        claim.claim_id
+        for claim in proposal.candidates.claims
+        if claim.verification_mode == "exact_excerpt"
+        and claim.text == analysis_input.evidence.items[0].candidate.content.text
+    }
+    assert complete_source_fact_ids
+    assert set(conclusion.premise_claim_ids) == complete_source_fact_ids
     assert proposal.records[0].claim_id in finding_ids
 
 

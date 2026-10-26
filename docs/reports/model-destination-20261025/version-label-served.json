@@ -1,0 +1,11 @@
+{
+  "at": "2026-10-25T11:20:19.113206+00:00",
+  "gate": "passed",
+  "frontend_source_served": true,
+  "checked_path": "/src/utils/modelDisplayName.ts",
+  "http_status": 200,
+  "api_restarted": false,
+  "model_calls": 0,
+  "prior_sandbox_probe": "WinError 10013 before connection",
+  "scope": "Vite serves updated label module; not a new browser or model inference test"
+}

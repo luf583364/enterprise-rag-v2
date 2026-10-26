@@ -3,6 +3,8 @@ from __future__ import annotations
 import json
 from datetime import timedelta
 
+import pytest
+
 from app.application.attachment_full_text_analysis import (
     AttachmentFullTextAnalysisCoordinator,
 )
@@ -67,6 +69,69 @@ def _case(*, partial: bool = False):
     )
     assert analysis_result.artifact is not None
     return request.evidence, analysis_result.artifact
+
+
+def test_projection_failure_logs_structure_without_document_body(caplog):
+    from pydantic import ValidationError
+
+    class BrokenProjector:
+        def project(self, *args):
+            raise ValidationError.from_exception_data("SyntheticView", [{
+                "type": "string_too_long", "loc": ("items", 0, "text"),
+                "input": "PRIVATE_DOCUMENT_BODY", "ctx": {"max_length": 2},
+            }])
+
+    evidence, analysis = _case()
+    result = AttachmentFullTextDeliveryCoordinator(projector=BrokenProjector()).deliver(
+        evidence, analysis, locale="zh-CN", timezone="Asia/Shanghai",
+        observed_at=NOW + timedelta(seconds=4),
+    )
+    assert result.failure_code == "ATTACHMENT_DELIVERY_PROJECTION_FAILED"
+    assert "string_too_long" in caplog.text
+    assert "items" in caplog.text and "text" in caplog.text
+    assert analysis.analysis_output.request_ref.request_id in caplog.text
+    assert "PRIVATE_DOCUMENT_BODY" not in caplog.text
+
+
+@pytest.mark.parametrize("rejected_slots", [("conclusion",), ("overview",), ("conclusion", "overview")])
+def test_partial_document_without_summary_keeps_citation_selection_closed(rejected_slots):
+    from app.tests.test_attachment_document_template import Verifier
+    from app.domain.agent_run.attachment_document_template import AttachmentDocumentContentV2
+
+    request = _two_chunk_request()
+    first, second = (item.evidence_id for item in request.evidence.items)
+    claims = [{
+        "role": "finding", "text": f"Synthetic fact {index}",
+        "document": AttachmentDocumentContentV2(
+            slot="finding", title=f"Topic {index}", body=f"Synthetic fact {index}",
+        ).model_dump(mode="json"),
+        "evidence_ids": [first],
+    } for index in range(1)]
+    claims.extend({
+        "role": "overview", "text": "Synthetic summary",
+        "document": AttachmentDocumentContentV2(
+            slot=slot, body="Rejected summary" if slot in rejected_slots else "Supported summary",
+        ).model_dump(mode="json"),
+        "evidence_ids": [first, second] if slot in rejected_slots else [first],
+    } for slot in ("conclusion", "overview"))
+    analysis = AttachmentFullTextAnalysisCoordinator(
+        strategy=AttachmentSemanticAnalysisStrategy(
+            _QueueCompletion(json.dumps({"claims": claims})), document_template_enabled=True,
+        ),
+        verifier=ClaimVerifierV2(semantic_verifier=Verifier(reject_step="Rejected summary")),
+    ).analyze(request, produced_at=NOW + timedelta(seconds=3))
+    assert analysis.artifact is not None, analysis.reason_codes
+    result = AttachmentFullTextDeliveryCoordinator().deliver(
+        request.evidence, analysis.artifact, locale="zh-CN", timezone="Asia/Shanghai",
+        observed_at=NOW + timedelta(seconds=4),
+    )
+    assert result.answer_view is not None, result.reason_codes
+    assert result.answer_view.status == "partial"
+    summaries = [block for block in result.answer_view.blocks if block.kind == "summary"]
+    assert [block.label for block in summaries[:2]] == ["结论", "文件概览"]
+    assert sum(block.body == "—" for block in summaries[:2]) == len(rejected_slots)
+    assert all(not block.citation_ids for block in summaries if block.body == "—")
+    assert {citation.evidence_id for citation in result.answer_view.citations} == {first}
 
 
 def test_attachment_delivery_builds_closed_answer_view_using_public_catalog_only() -> None:

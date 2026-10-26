@@ -1,14 +1,16 @@
 <script setup lang="ts">
 import ConsoleRefreshButton from "@/modules/console/components/ConsoleRefreshButton.vue";
-import { onBeforeUnmount, ref, watch } from "vue";
+import { computed, onBeforeUnmount, ref, watch } from "vue";
 import { Download } from "@lucide/vue";
 import { downloadSkillArtifact, managedSkillsApi, skillError, skillReason } from "@/api/managedSkills";
-import { skillRunLabels, skillRunTerminal } from "@/types/managedSkills";
+import { fullCopyVerificationNotice, verifiedFilesNotice, skillRunHasFullCopy, skillRunStatusLabel, skillRunTerminal } from "@/types/managedSkills";
 import type { ManagedSkillRun, SkillRunArtifact } from "@/types/managedSkills";
 
 const props = defineProps<{ runId: string; sessionId: string; initialRun?: ManagedSkillRun }>();
 const emit = defineEmits<{ updated: [run: ManagedSkillRun] }>();
 const run = ref<ManagedSkillRun | null>(props.initialRun ?? null);
+const partiallyCompleted = computed(() => run.value?.status === "succeeded" && (run.value.workbook_summary?.unresolved_count ?? 0) > 0);
+const fullCopy = computed(() => skillRunHasFullCopy(run.value));
 const error = ref("");
 const busy = ref(false), cancelling = ref(false), downloading = ref("");
 let controller: AbortController | null = null;
@@ -59,17 +61,20 @@ onBeforeUnmount(() => { ++generation; clear(); });
 
 <template>
   <section class="skill-run-panel" aria-label="技能执行任务">
-    <header><div><strong>{{ run ? skillRunLabels[run.status] : busy ? '正在读取任务…' : '任务状态待确认' }}</strong><small v-if="run">{{ run.skill_pin.skill_version }} · 第 {{ run.attempt }} 次执行</small></div><button v-if="run && !skillRunTerminal(run.status)" type="button" :disabled="cancelling || run.status === 'cancelling'" @click="cancel">{{ cancelling || run.status === 'cancelling' ? '正在取消…' : '取消任务' }}</button><ConsoleRefreshButton v-else :disabled="busy" aria-label="刷新技能任务" :loading="busy" label="刷新技能任务" @refresh="refresh" /></header>
-    <p class="run-state" role="status" aria-live="polite">{{ run?.status === 'verifying' ? '文件已生成，正在核对内容与来源。验证通过后才能下载。' : run?.status === 'cancelling' ? '正在停止实际执行，完成后将更新为已取消。' : run?.status === 'succeeded' ? '内容验证已通过，可下载以下文件。' : run?.status === 'queued' ? '任务已提交，等待可用执行资源。' : run?.status === 'running' ? '正在按所选技能版本处理本次资料。' : '' }}</p>
+    <header><div><strong>{{ run ? skillRunStatusLabel(run) : busy ? '正在读取任务…' : '任务状态待确认' }}</strong><small v-if="run">{{ run.skill_pin.skill_version }} · 第 {{ run.attempt }} 次执行</small></div><button v-if="run && !skillRunTerminal(run.status)" type="button" :disabled="cancelling || run.status === 'cancelling'" @click="cancel">{{ cancelling || run.status === 'cancelling' ? '正在取消…' : '取消任务' }}</button><ConsoleRefreshButton v-else :disabled="busy" aria-label="刷新技能任务" :loading="busy" label="刷新技能任务" @refresh="refresh" /></header>
+    <p v-if="run?.status === 'succeeded' && run.workbook_summary" class="run-state">选区输入合计 {{ run.workbook_summary.input_rows }} 行 · 选区结果 {{ run.workbook_summary.output_rows }} 行 · 匹配关系 {{ run.workbook_summary.matched_count }} 条 · 修改 {{ run.workbook_summary.changed_count }} 个单元格。未解决问题 {{ run.workbook_summary.unresolved_count }} 条（不代表行数）。输入合计包含基准与各来源的选区，不能直接与选区结果行数比较。</p>
+    <p v-if="partiallyCompleted" class="run-state">无歧义记录已处理；存在未匹配、冲突或无效键等待处理问题，未自动填零、选取重复来源或覆盖冲突值。请下载结果，查看“异常”工作表中的具体原因、影响及处理建议，修正资料或处理规则后重新提交。</p>
+    <p class="run-state" role="status" aria-live="polite">{{ run?.status === 'verifying' ? '文件已生成，正在核对内容与来源。验证通过后才能下载。' : run?.status === 'cancelling' ? '已请求停止，正在确认执行与资源清理；终态待确认。' : run?.status === 'succeeded' ? fullCopy ? fullCopyVerificationNotice + '可下载以下文件。' : verifiedFilesNotice : run?.status === 'queued' ? '任务已提交，等待可用执行资源。' : run?.status === 'running' ? '正在按所选技能版本处理本次资料。' : '' }}</p>
     <p v-if="run?.error_code" class="run-error" role="alert">{{ skillReason(run.error_code) }}</p>
+    <p v-if="fullCopy" class="run-state">完整副本保留原工作簿范围和公式，但未重算，计算结果未验证，暂不提供预览。另附 result-selection.xlsx 选区核验结果，未匹配和冲突明细在该文件的“异常”工作表；完整副本不添加工作表，以上选区行数不代表完整副本总行数。</p>
     <p v-if="error" class="run-error" role="alert">{{ error }}<ConsoleRefreshButton :disabled="busy" :loading="busy" label="重试" @refresh="refresh" /></p>
     <ul v-if="run?.status === 'succeeded'" class="run-artifacts">
       <li v-for="artifact in run.artifacts" :key="artifact.artifact_id">
-        <span><b>{{ artifact.filename }}</b><small>{{ (artifact.size_bytes / 1024).toFixed(1) }} KB · 已验证</small></span>
+        <span><b>{{ artifact.filename }}</b><small>{{ (artifact.size_bytes / 1024).toFixed(1) }} KB · {{ artifact.filename.startsWith('result-copy-unrecalculated.') ? '写入与保留检查通过；计算结果未验证' : '已验证' }}</small></span>
         <div class="artifact-actions">
           <button type="button" :disabled="Boolean(downloading)" :aria-label="`下载 ${artifact.filename}`" @click="download(artifact)"><Download :size="15" />{{ downloading === `${artifact.artifact_id}:original` ? '下载中…' : '下载' }}</button>
           <button v-if="/\.(docx|pptx)$/i.test(artifact.filename)" type="button" :disabled="Boolean(downloading)" :aria-label="`导出 PDF ${artifact.filename}`" @click="download(artifact, 'pdf')">{{ downloading === `${artifact.artifact_id}:pdf` ? '正在生成…' : '导出 PDF' }}</button>
-          <button v-if="/\.(docx|pptx|xlsx)$/i.test(artifact.filename)" type="button" :disabled="Boolean(downloading)" :aria-label="`下载首页预览 PNG ${artifact.filename}`" @click="download(artifact, 'png')">{{ downloading === `${artifact.artifact_id}:png` ? '正在生成…' : '下载首页预览（PNG）' }}</button>
+          <button v-if="/\.(docx|pptx|xlsx)$/i.test(artifact.filename) && !artifact.filename.startsWith('result-copy-unrecalculated.')" type="button" :disabled="Boolean(downloading)" :aria-label="`下载首页预览 PNG ${artifact.filename}`" @click="download(artifact, 'png')">{{ downloading === `${artifact.artifact_id}:png` ? '正在生成…' : '下载首页预览（PNG）' }}</button>
         </div>
       </li>
     </ul>

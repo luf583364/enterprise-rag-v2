@@ -89,9 +89,11 @@ watch(
     }
     const identityRevision = auth.identityRevision;
     void sessionsStore.ensureHydrated().then((hydrated) => {
-      if (!hydrated || identityRevision !== auth.identityRevision) return;
-      if (!sessionsStore.isPersistedSession(sessionsStore.activeDialogueSessionId)) return;
-      dialogueStore.selectSession(sessionsStore.activeDialogueSessionId);
+      if (identityRevision !== auth.identityRevision) return;
+      if (hydrated && sessionsStore.isPersistedSession(sessionsStore.activeDialogueSessionId)) {
+        dialogueStore.selectSession(sessionsStore.activeDialogueSessionId);
+      }
+      void dialogueStore.prepareNetworkAvailability();
     });
   },
   { immediate: true },
@@ -452,7 +454,7 @@ async function signOut(): Promise<void> {
       <div class="route-stage" :class="{ 'is-workspace': route.name === 'dialogue' }">
         <RouterView v-slot="{ Component, route: renderedRoute }">
           <Transition name="route-page" mode="out-in" appear>
-            <component :is="Component" :key="renderedRoute.path" />
+            <component :is="Component" :key="renderedRoute.path" @welcome="collapsed = true" />
           </Transition>
         </RouterView>
       </div>
@@ -517,6 +519,7 @@ async function signOut(): Promise<void> {
   height: 100vh;
   cursor: col-resize;
 }
+:global(body.is-resizing-rail) .sidebar { transition: none; }
 
 .primary-rail-resizer:focus-visible {
   outline: var(--focus-outline);

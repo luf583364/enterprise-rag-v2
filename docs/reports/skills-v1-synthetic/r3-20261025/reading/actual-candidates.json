@@ -1,0 +1,62 @@
+{
+  "schema_version": "analysis-candidate-set.v1",
+  "candidate_set_id": "attachment-targeted-candidates-f2da037591639710a688e73e",
+  "analysis_input_ref": {
+    "artifact_id": "analysis-input-5bf506b9f74ed8c33c44c9ec",
+    "revision": 1,
+    "artifact_hash": "b92bab581951883f87b23d58aa7ab34224e71f9e4334333ce72b1495ce37bb98"
+  },
+  "analysis_input_hash": "b92bab581951883f87b23d58aa7ab34224e71f9e4334333ce72b1495ce37bb98",
+  "strategy_ref": {
+    "schema_version": "analysis-strategy-ref.v1",
+    "strategy_id": "attachment-targeted-analysis",
+    "strategy_version": "v1",
+    "strategy_kind": "targeted_attachment_answer",
+    "implementation_revision": "v1"
+  },
+  "outcome": "ready_with_limitations",
+  "claims": [
+    {
+      "schema_version": "analysis-candidate-claim.v1",
+      "claim_id": "attachment-targeted-claim-fedc6e20f2b83a3aaea7bc41",
+      "statement_kind": "fact",
+      "text": "这份资料的负责人是张三",
+      "scope": {
+        "schema_version": "claim-scope.v2",
+        "subject_refs": [
+          "att_e11b4f7cbf6e4e7ca1e22a6256bbf7ed"
+        ],
+        "entity_refs": [],
+        "period_start": null,
+        "period_end": null,
+        "data_as_of": null
+      },
+      "evidence_ids": [
+        "evidence-01df82eb63abaa972d1e1faf"
+      ],
+      "verification_mode": "semantic_entailment",
+      "metric_id": null,
+      "asserted_value": null,
+      "unit": null,
+      "calculation_ref": null,
+      "comparison_matrix_ref": null,
+      "premise_claim_ids": []
+    }
+  ],
+  "comparison_matrices": [],
+  "calculations": [],
+  "budget_usage": {
+    "schema_version": "analysis-budget-usage.v1",
+    "required_claims": 1,
+    "produced_claims": 1,
+    "required_comparison_cells": 0,
+    "produced_comparison_cells": 0,
+    "elapsed_ms": 0
+  },
+  "limitations": [
+    "ATTACHMENT_TARGETED_RETRIEVAL_PARTIAL_COVERAGE"
+  ],
+  "reason_codes": [
+    "ATTACHMENT_TARGETED_ANSWER_CANDIDATES_READY"
+  ]
+}

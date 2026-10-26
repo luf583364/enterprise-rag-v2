@@ -219,6 +219,8 @@ class CatalogEntryV1(ModelAccessDTO):
     display_name: DisplayName
     source: Literal["builtin", "discovered", "manual"]
     metadata: ModelCapabilitiesV1 | None = None
+    model_kind: ModelKind | None = None
+    metadata_source_ref: Annotated[str, StringConstraints(max_length=2048)] | None = None
     account_listed: bool
     last_seen_at: AwareDatetime | None = None
     needs_review: bool

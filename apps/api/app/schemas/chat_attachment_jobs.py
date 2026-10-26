@@ -12,6 +12,7 @@ class ChatAttachmentCapabilityResponse(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
     mode: Literal["sync_v1", "async_job_v1", "original_job_v1"]
+    allow_csv: bool = False
 
 
 class ChatAttachmentJobResponse(BaseModel):

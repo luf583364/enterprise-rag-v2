@@ -1,0 +1,24 @@
+{
+  "checked_at": "2026-10-25T03:18:39.981707+00:00",
+  "shared_operations": 0,
+  "model_calls": 0,
+  "bundles": {
+    "target": {
+      "directory": "artifacts\\r2-release\\target-20261025-r3-v2",
+      "source_sha256": "a96f2e228276ef08ec2678f663d05c07268ef03b9c27fdfaaa9164e829d48df9",
+      "package_manifest_sha256": "16f656f584cb59f26ee50737b70a58bcad2a9eddf4e689ae0f2dd21b4d9f7ad3",
+      "source_files": 2765,
+      "whole_source_runtime_resources_sealed_set": true
+    },
+    "source_rollback": {
+      "directory": "artifacts\\r2-release\\rollback-source-20261025-r3",
+      "source_sha256": "a479edac8936b1af863fb64c99276c5f770440bff0a8899d99ccefbb59ee9f0e",
+      "package_manifest_sha256": "6e0fc485ecdced1646bafe1ff650cf5a9770f402daf354ddda46c9c4c8a51ec5",
+      "source_files": 2759,
+      "whole_source_runtime_resources_sealed_set": true
+    }
+  },
+  "workspace_matches_final_selected_source": true,
+  "workspace_diff": {},
+  "current_projection_sha256": "a96f2e228276ef08ec2678f663d05c07268ef03b9c27fdfaaa9164e829d48df9"
+}

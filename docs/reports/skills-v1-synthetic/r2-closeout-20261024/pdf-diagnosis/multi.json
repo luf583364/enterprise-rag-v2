@@ -1,0 +1,1299 @@
+{
+  "pages": [
+    "Order\nLine\nAmount\nSourceAmount\nName\n001\na\n0\n0 Alpha\n001\na\n0\n0 Alpha\n002\nb\n20\na\n30\n009\na\n40\n3\nc\n50\nGamma\n",
+    "问题编号\n类型\n位置\n来源\n工作表\n原行\n关联问题\n原因\n影响\n处理建议\nissue-0\nempty_key\nsource\natt_9279958343c74c45bedc2a3d0f8a8b5d\nData\n6\n匹配字段为空\n该记录未参与正常匹配\n补齐明确的匹配字段后重新处理\nissue-1\nduplicate_key\nsource\natt_9279958343c74c45bedc2a3d0f8a8b5d\nData\n3\n相同匹配键出现多条记录保留原记录；来源重复时不自动确认重复是否合理；来源重复需明确选择或聚合规则\nissue-1\nduplicate_key\nsource\natt_9279958343c74c45bedc2a3d0f8a8b5d\nData\n4\n相同匹配键出现多条记录保留原记录；来源重复时不自动确认重复是否合理；来源重复需明确选择或聚合规则\nissue-2\nempty_key\nbase\natt_9acdacf1a9d447e3a479644482a13d23\nData\n5\n匹配字段为空\n该记录未参与正常匹配\n补齐明确的匹配字段后重新处理\nissue-3\nduplicate_key\nbase\natt_9acdacf1a9d447e3a479644482a13d23\nData\n2\n相同匹配键出现多条记录保留原记录；来源重复时不自动确认重复是否合理；来源重复需明确选择或聚合规则\nissue-3\nduplicate_key\nbase\natt_9acdacf1a9d447e3a479644482a13d23\nData\n3\n相同匹配键出现多条记录保留原记录；来源重复时不自动确认重复是否合理；来源重复需明确选择或聚合规则\nissue-4\nsource_conflict\nbase\natt_9acdacf1a9d447e3a479644482a13d23\nData\n4 issue-1\n来源中同一匹配键对应多未用有歧义的来源覆盖基准数据查看关联重复组，明确选取、聚合或展开规则\nissue-5\nunmatched_key\nbase\natt_9acdacf1a9d447e3a479644482a13d23\nData\n6\n未找到对应的来源记录保留基准记录，未填入该来源的检查编号和选区，补充来源或确认无需匹配\nissue-6\nunmatched_key\nbase\natt_9acdacf1a9d447e3a479644482a13d23\nData\n7\n未找到对应的来源记录保留基准记录，未填入该来源的检查编号和选区，补充来源或确认无需匹配\nissue-7\nempty_key\nbase\natt_9acdacf1a9d447e3a479644482a13d23\nData\n5\n匹配字段为空\n该记录未参与正常匹配\n补齐明确的匹配字段后重新处理\nissue-8\nduplicate_key\nbase\natt_9acdacf1a9d447e3a479644482a13d23\nData\n2\n相同匹配键出现多条记录保留原记录；来源重复时不自动确认重复是否合理；来源重复需明确选择或聚合规则\nissue-8\nduplicate_key\nbase\natt_9acdacf1a9d447e3a479644482a13d23\nData\n3\n相同匹配键出现多条记录保留原记录；来源重复时不自动确认重复是否合理；来源重复需明确选择或聚合规则\nissue-9\nunmatched_key\nbase\natt_9acdacf1a9d447e3a479644482a13d23\nData\n4\n未找到对应的来源记录保留基准记录，未填入该来源的检查编号和选区，补充来源或确认无需匹配\nissue-10\nunmatched_key\nbase\natt_9acdacf1a9d447e3a479644482a13d23\nData\n6\n未找到对应的来源记录保留基准记录，未填入该来源的检查编号和选区，补充来源或确认无需匹配\n"
+  ],
+  "expected": "Order\nLine\nAmount\nSourceAmount\nName\n001\na\n0\n0\nAlpha\n001\na\n0\n0\nAlpha\n002\nb\n20\na\n30\n009\na\n40\n3\nc\n50\nGamma\n问题编号\n类型\n位置\n来源\n工作表\n原行\n关联问题\n原因\n影响\n处理建议\nissue-0\nempty_key\nsource\natt_9279958343c74c45bedc2a3d0f8a8b5d\nData\n6\n匹配字段为空\n该记录未参与正常匹配\n补齐明确的匹配字段后重新处理\nissue-1\nduplicate_key\nsource\natt_9279958343c74c45bedc2a3d0f8a8b5d\nData\n3\n相同匹配键出现多条记录\n保留原记录；来源重复时不自动选择或展开\n确认重复是否合理；来源重复需明确选择或聚合规则\nissue-1\nduplicate_key\nsource\natt_9279958343c74c45bedc2a3d0f8a8b5d\nData\n4\n相同匹配键出现多条记录\n保留原记录；来源重复时不自动选择或展开\n确认重复是否合理；来源重复需明确选择或聚合规则\nissue-2\nempty_key\nbase\natt_9acdacf1a9d447e3a479644482a13d23\nData\n5\n匹配字段为空\n该记录未参与正常匹配\n补齐明确的匹配字段后重新处理\nissue-3\nduplicate_key\nbase\natt_9acdacf1a9d447e3a479644482a13d23\nData\n2\n相同匹配键出现多条记录\n保留原记录；来源重复时不自动选择或展开\n确认重复是否合理；来源重复需明确选择或聚合规则\nissue-3\nduplicate_key\nbase\natt_9acdacf1a9d447e3a479644482a13d23\nData\n3\n相同匹配键出现多条记录\n保留原记录；来源重复时不自动选择或展开\n确认重复是否合理；来源重复需明确选择或聚合规则\nissue-4\nsource_conflict\nbase\natt_9acdacf1a9d447e3a479644482a13d23\nData\n4\nissue-1\n来源中同一匹配键对应多条记录\n未用有歧义的来源覆盖基准数据\n查看关联重复组，明确选取、聚合或展开规则\nissue-5\nunmatched_key\nbase\natt_9acdacf1a9d447e3a479644482a13d23\nData\n6\n未找到对应的来源记录\n保留基准记录，未填入该来源的补充数据\n检查编号和选区，补充来源或确认无需匹配\nissue-6\nunmatched_key\nbase\natt_9acdacf1a9d447e3a479644482a13d23\nData\n7\n未找到对应的来源记录\n保留基准记录，未填入该来源的补充数据\n检查编号和选区，补充来源或确认无需匹配\nissue-7\nempty_key\nbase\natt_9acdacf1a9d447e3a479644482a13d23\nData\n5\n匹配字段为空\n该记录未参与正常匹配\n补齐明确的匹配字段后重新处理\nissue-8\nduplicate_key\nbase\natt_9acdacf1a9d447e3a479644482a13d23\nData\n2\n相同匹配键出现多条记录\n保留原记录；来源重复时不自动选择或展开\n确认重复是否合理；来源重复需明确选择或聚合规则\nissue-8\nduplicate_key\nbase\natt_9acdacf1a9d447e3a479644482a13d23\nData\n3\n相同匹配键出现多条记录\n保留原记录；来源重复时不自动选择或展开\n确认重复是否合理；来源重复需明确选择或聚合规则\nissue-9\nunmatched_key\nbase\natt_9acdacf1a9d447e3a479644482a13d23\nData\n4\n未找到对应的来源记录\n保留基准记录，未填入该来源的补充数据\n检查编号和选区，补充来源或确认无需匹配\nissue-10\nunmatched_key\nbase\natt_9acdacf1a9d447e3a479644482a13d23\nData\n6\n未找到对应的来源记录\n保留基准记录，未填入该来源的补充数据\n检查编号和选区，补充来源或确认无需匹配",
+  "cells": [
+    {
+      "sheet": "结果",
+      "cell": "A1",
+      "value": "Order",
+      "type": "s",
+      "format": "General"
+    },
+    {
+      "sheet": "结果",
+      "cell": "B1",
+      "value": "Line",
+      "type": "s",
+      "format": "General"
+    },
+    {
+      "sheet": "结果",
+      "cell": "C1",
+      "value": "Amount",
+      "type": "s",
+      "format": "General"
+    },
+    {
+      "sheet": "结果",
+      "cell": "D1",
+      "value": "SourceAmount",
+      "type": "s",
+      "format": "General"
+    },
+    {
+      "sheet": "结果",
+      "cell": "E1",
+      "value": "Name",
+      "type": "s",
+      "format": "General"
+    },
+    {
+      "sheet": "结果",
+      "cell": "A2",
+      "value": "001",
+      "type": "s",
+      "format": "General"
+    },
+    {
+      "sheet": "结果",
+      "cell": "B2",
+      "value": "a",
+      "type": "s",
+      "format": "General"
+    },
+    {
+      "sheet": "结果",
+      "cell": "C2",
+      "value": 0,
+      "type": "n",
+      "format": "General"
+    },
+    {
+      "sheet": "结果",
+      "cell": "D2",
+      "value": 0,
+      "type": "n",
+      "format": "General"
+    },
+    {
+      "sheet": "结果",
+      "cell": "E2",
+      "value": "Alpha",
+      "type": "s",
+      "format": "General"
+    },
+    {
+      "sheet": "结果",
+      "cell": "A3",
+      "value": "001",
+      "type": "s",
+      "format": "General"
+    },
+    {
+      "sheet": "结果",
+      "cell": "B3",
+      "value": "a",
+      "type": "s",
+      "format": "General"
+    },
+    {
+      "sheet": "结果",
+      "cell": "C3",
+      "value": 0,
+      "type": "n",
+      "format": "General"
+    },
+    {
+      "sheet": "结果",
+      "cell": "D3",
+      "value": 0,
+      "type": "n",
+      "format": "General"
+    },
+    {
+      "sheet": "结果",
+      "cell": "E3",
+      "value": "Alpha",
+      "type": "s",
+      "format": "General"
+    },
+    {
+      "sheet": "结果",
+      "cell": "A4",
+      "value": "002",
+      "type": "s",
+      "format": "General"
+    },
+    {
+      "sheet": "结果",
+      "cell": "B4",
+      "value": "b",
+      "type": "s",
+      "format": "General"
+    },
+    {
+      "sheet": "结果",
+      "cell": "C4",
+      "value": 20,
+      "type": "n",
+      "format": "General"
+    },
+    {
+      "sheet": "结果",
+      "cell": "B5",
+      "value": "a",
+      "type": "s",
+      "format": "General"
+    },
+    {
+      "sheet": "结果",
+      "cell": "C5",
+      "value": 30,
+      "type": "n",
+      "format": "General"
+    },
+    {
+      "sheet": "结果",
+      "cell": "A6",
+      "value": "009",
+      "type": "s",
+      "format": "General"
+    },
+    {
+      "sheet": "结果",
+      "cell": "B6",
+      "value": "a",
+      "type": "s",
+      "format": "General"
+    },
+    {
+      "sheet": "结果",
+      "cell": "C6",
+      "value": 40,
+      "type": "n",
+      "format": "General"
+    },
+    {
+      "sheet": "结果",
+      "cell": "A7",
+      "value": "3",
+      "type": "s",
+      "format": "General"
+    },
+    {
+      "sheet": "结果",
+      "cell": "B7",
+      "value": "c",
+      "type": "s",
+      "format": "General"
+    },
+    {
+      "sheet": "结果",
+      "cell": "C7",
+      "value": 50,
+      "type": "n",
+      "format": "General"
+    },
+    {
+      "sheet": "结果",
+      "cell": "E7",
+      "value": "Gamma",
+      "type": "s",
+      "format": "General"
+    },
+    {
+      "sheet": "异常",
+      "cell": "A1",
+      "value": "问题编号",
+      "type": "s",
+      "format": "General"
+    },
+    {
+      "sheet": "异常",
+      "cell": "B1",
+      "value": "类型",
+      "type": "s",
+      "format": "General"
+    },
+    {
+      "sheet": "异常",
+      "cell": "C1",
+      "value": "位置",
+      "type": "s",
+      "format": "General"
+    },
+    {
+      "sheet": "异常",
+      "cell": "D1",
+      "value": "来源",
+      "type": "s",
+      "format": "General"
+    },
+    {
+      "sheet": "异常",
+      "cell": "E1",
+      "value": "工作表",
+      "type": "s",
+      "format": "General"
+    },
+    {
+      "sheet": "异常",
+      "cell": "F1",
+      "value": "原行",
+      "type": "s",
+      "format": "General"
+    },
+    {
+      "sheet": "异常",
+      "cell": "G1",
+      "value": "关联问题",
+      "type": "s",
+      "format": "General"
+    },
+    {
+      "sheet": "异常",
+      "cell": "H1",
+      "value": "原因",
+      "type": "s",
+      "format": "General"
+    },
+    {
+      "sheet": "异常",
+      "cell": "I1",
+      "value": "影响",
+      "type": "s",
+      "format": "General"
+    },
+    {
+      "sheet": "异常",
+      "cell": "J1",
+      "value": "处理建议",
+      "type": "s",
+      "format": "General"
+    },
+    {
+      "sheet": "异常",
+      "cell": "A2",
+      "value": "issue-0",
+      "type": "s",
+      "format": "General"
+    },
+    {
+      "sheet": "异常",
+      "cell": "B2",
+      "value": "empty_key",
+      "type": "s",
+      "format": "General"
+    },
+    {
+      "sheet": "异常",
+      "cell": "C2",
+      "value": "source",
+      "type": "s",
+      "format": "General"
+    },
+    {
+      "sheet": "异常",
+      "cell": "D2",
+      "value": "att_9279958343c74c45bedc2a3d0f8a8b5d",
+      "type": "s",
+      "format": "General"
+    },
+    {
+      "sheet": "异常",
+      "cell": "E2",
+      "value": "Data",
+      "type": "s",
+      "format": "General"
+    },
+    {
+      "sheet": "异常",
+      "cell": "F2",
+      "value": 6,
+      "type": "n",
+      "format": "General"
+    },
+    {
+      "sheet": "异常",
+      "cell": "H2",
+      "value": "匹配字段为空",
+      "type": "s",
+      "format": "General"
+    },
+    {
+      "sheet": "异常",
+      "cell": "I2",
+      "value": "该记录未参与正常匹配",
+      "type": "s",
+      "format": "General"
+    },
+    {
+      "sheet": "异常",
+      "cell": "J2",
+      "value": "补齐明确的匹配字段后重新处理",
+      "type": "s",
+      "format": "General"
+    },
+    {
+      "sheet": "异常",
+      "cell": "A3",
+      "value": "issue-1",
+      "type": "s",
+      "format": "General"
+    },
+    {
+      "sheet": "异常",
+      "cell": "B3",
+      "value": "duplicate_key",
+      "type": "s",
+      "format": "General"
+    },
+    {
+      "sheet": "异常",
+      "cell": "C3",
+      "value": "source",
+      "type": "s",
+      "format": "General"
+    },
+    {
+      "sheet": "异常",
+      "cell": "D3",
+      "value": "att_9279958343c74c45bedc2a3d0f8a8b5d",
+      "type": "s",
+      "format": "General"
+    },
+    {
+      "sheet": "异常",
+      "cell": "E3",
+      "value": "Data",
+      "type": "s",
+      "format": "General"
+    },
+    {
+      "sheet": "异常",
+      "cell": "F3",
+      "value": 3,
+      "type": "n",
+      "format": "General"
+    },
+    {
+      "sheet": "异常",
+      "cell": "H3",
+      "value": "相同匹配键出现多条记录",
+      "type": "s",
+      "format": "General"
+    },
+    {
+      "sheet": "异常",
+      "cell": "I3",
+      "value": "保留原记录；来源重复时不自动选择或展开",
+      "type": "s",
+      "format": "General"
+    },
+    {
+      "sheet": "异常",
+      "cell": "J3",
+      "value": "确认重复是否合理；来源重复需明确选择或聚合规则",
+      "type": "s",
+      "format": "General"
+    },
+    {
+      "sheet": "异常",
+      "cell": "A4",
+      "value": "issue-1",
+      "type": "s",
+      "format": "General"
+    },
+    {
+      "sheet": "异常",
+      "cell": "B4",
+      "value": "duplicate_key",
+      "type": "s",
+      "format": "General"
+    },
+    {
+      "sheet": "异常",
+      "cell": "C4",
+      "value": "source",
+      "type": "s",
+      "format": "General"
+    },
+    {
+      "sheet": "异常",
+      "cell": "D4",
+      "value": "att_9279958343c74c45bedc2a3d0f8a8b5d",
+      "type": "s",
+      "format": "General"
+    },
+    {
+      "sheet": "异常",
+      "cell": "E4",
+      "value": "Data",
+      "type": "s",
+      "format": "General"
+    },
+    {
+      "sheet": "异常",
+      "cell": "F4",
+      "value": 4,
+      "type": "n",
+      "format": "General"
+    },
+    {
+      "sheet": "异常",
+      "cell": "H4",
+      "value": "相同匹配键出现多条记录",
+      "type": "s",
+      "format": "General"
+    },
+    {
+      "sheet": "异常",
+      "cell": "I4",
+      "value": "保留原记录；来源重复时不自动选择或展开",
+      "type": "s",
+      "format": "General"
+    },
+    {
+      "sheet": "异常",
+      "cell": "J4",
+      "value": "确认重复是否合理；来源重复需明确选择或聚合规则",
+      "type": "s",
+      "format": "General"
+    },
+    {
+      "sheet": "异常",
+      "cell": "A5",
+      "value": "issue-2",
+      "type": "s",
+      "format": "General"
+    },
+    {
+      "sheet": "异常",
+      "cell": "B5",
+      "value": "empty_key",
+      "type": "s",
+      "format": "General"
+    },
+    {
+      "sheet": "异常",
+      "cell": "C5",
+      "value": "base",
+      "type": "s",
+      "format": "General"
+    },
+    {
+      "sheet": "异常",
+      "cell": "D5",
+      "value": "att_9acdacf1a9d447e3a479644482a13d23",
+      "type": "s",
+      "format": "General"
+    },
+    {
+      "sheet": "异常",
+      "cell": "E5",
+      "value": "Data",
+      "type": "s",
+      "format": "General"
+    },
+    {
+      "sheet": "异常",
+      "cell": "F5",
+      "value": 5,
+      "type": "n",
+      "format": "General"
+    },
+    {
+      "sheet": "异常",
+      "cell": "H5",
+      "value": "匹配字段为空",
+      "type": "s",
+      "format": "General"
+    },
+    {
+      "sheet": "异常",
+      "cell": "I5",
+      "value": "该记录未参与正常匹配",
+      "type": "s",
+      "format": "General"
+    },
+    {
+      "sheet": "异常",
+      "cell": "J5",
+      "value": "补齐明确的匹配字段后重新处理",
+      "type": "s",
+      "format": "General"
+    },
+    {
+      "sheet": "异常",
+      "cell": "A6",
+      "value": "issue-3",
+      "type": "s",
+      "format": "General"
+    },
+    {
+      "sheet": "异常",
+      "cell": "B6",
+      "value": "duplicate_key",
+      "type": "s",
+      "format": "General"
+    },
+    {
+      "sheet": "异常",
+      "cell": "C6",
+      "value": "base",
+      "type": "s",
+      "format": "General"
+    },
+    {
+      "sheet": "异常",
+      "cell": "D6",
+      "value": "att_9acdacf1a9d447e3a479644482a13d23",
+      "type": "s",
+      "format": "General"
+    },
+    {
+      "sheet": "异常",
+      "cell": "E6",
+      "value": "Data",
+      "type": "s",
+      "format": "General"
+    },
+    {
+      "sheet": "异常",
+      "cell": "F6",
+      "value": 2,
+      "type": "n",
+      "format": "General"
+    },
+    {
+      "sheet": "异常",
+      "cell": "H6",
+      "value": "相同匹配键出现多条记录",
+      "type": "s",
+      "format": "General"
+    },
+    {
+      "sheet": "异常",
+      "cell": "I6",
+      "value": "保留原记录；来源重复时不自动选择或展开",
+      "type": "s",
+      "format": "General"
+    },
+    {
+      "sheet": "异常",
+      "cell": "J6",
+      "value": "确认重复是否合理；来源重复需明确选择或聚合规则",
+      "type": "s",
+      "format": "General"
+    },
+    {
+      "sheet": "异常",
+      "cell": "A7",
+      "value": "issue-3",
+      "type": "s",
+      "format": "General"
+    },
+    {
+      "sheet": "异常",
+      "cell": "B7",
+      "value": "duplicate_key",
+      "type": "s",
+      "format": "General"
+    },
+    {
+      "sheet": "异常",
+      "cell": "C7",
+      "value": "base",
+      "type": "s",
+      "format": "General"
+    },
+    {
+      "sheet": "异常",
+      "cell": "D7",
+      "value": "att_9acdacf1a9d447e3a479644482a13d23",
+      "type": "s",
+      "format": "General"
+    },
+    {
+      "sheet": "异常",
+      "cell": "E7",
+      "value": "Data",
+      "type": "s",
+      "format": "General"
+    },
+    {
+      "sheet": "异常",
+      "cell": "F7",
+      "value": 3,
+      "type": "n",
+      "format": "General"
+    },
+    {
+      "sheet": "异常",
+      "cell": "H7",
+      "value": "相同匹配键出现多条记录",
+      "type": "s",
+      "format": "General"
+    },
+    {
+      "sheet": "异常",
+      "cell": "I7",
+      "value": "保留原记录；来源重复时不自动选择或展开",
+      "type": "s",
+      "format": "General"
+    },
+    {
+      "sheet": "异常",
+      "cell": "J7",
+      "value": "确认重复是否合理；来源重复需明确选择或聚合规则",
+      "type": "s",
+      "format": "General"
+    },
+    {
+      "sheet": "异常",
+      "cell": "A8",
+      "value": "issue-4",
+      "type": "s",
+      "format": "General"
+    },
+    {
+      "sheet": "异常",
+      "cell": "B8",
+      "value": "source_conflict",
+      "type": "s",
+      "format": "General"
+    },
+    {
+      "sheet": "异常",
+      "cell": "C8",
+      "value": "base",
+      "type": "s",
+      "format": "General"
+    },
+    {
+      "sheet": "异常",
+      "cell": "D8",
+      "value": "att_9acdacf1a9d447e3a479644482a13d23",
+      "type": "s",
+      "format": "General"
+    },
+    {
+      "sheet": "异常",
+      "cell": "E8",
+      "value": "Data",
+      "type": "s",
+      "format": "General"
+    },
+    {
+      "sheet": "异常",
+      "cell": "F8",
+      "value": 4,
+      "type": "n",
+      "format": "General"
+    },
+    {
+      "sheet": "异常",
+      "cell": "G8",
+      "value": "issue-1",
+      "type": "s",
+      "format": "General"
+    },
+    {
+      "sheet": "异常",
+      "cell": "H8",
+      "value": "来源中同一匹配键对应多条记录",
+      "type": "s",
+      "format": "General"
+    },
+    {
+      "sheet": "异常",
+      "cell": "I8",
+      "value": "未用有歧义的来源覆盖基准数据",
+      "type": "s",
+      "format": "General"
+    },
+    {
+      "sheet": "异常",
+      "cell": "J8",
+      "value": "查看关联重复组，明确选取、聚合或展开规则",
+      "type": "s",
+      "format": "General"
+    },
+    {
+      "sheet": "异常",
+      "cell": "A9",
+      "value": "issue-5",
+      "type": "s",
+      "format": "General"
+    },
+    {
+      "sheet": "异常",
+      "cell": "B9",
+      "value": "unmatched_key",
+      "type": "s",
+      "format": "General"
+    },
+    {
+      "sheet": "异常",
+      "cell": "C9",
+      "value": "base",
+      "type": "s",
+      "format": "General"
+    },
+    {
+      "sheet": "异常",
+      "cell": "D9",
+      "value": "att_9acdacf1a9d447e3a479644482a13d23",
+      "type": "s",
+      "format": "General"
+    },
+    {
+      "sheet": "异常",
+      "cell": "E9",
+      "value": "Data",
+      "type": "s",
+      "format": "General"
+    },
+    {
+      "sheet": "异常",
+      "cell": "F9",
+      "value": 6,
+      "type": "n",
+      "format": "General"
+    },
+    {
+      "sheet": "异常",
+      "cell": "H9",
+      "value": "未找到对应的来源记录",
+      "type": "s",
+      "format": "General"
+    },
+    {
+      "sheet": "异常",
+      "cell": "I9",
+      "value": "保留基准记录，未填入该来源的补充数据",
+      "type": "s",
+      "format": "General"
+    },
+    {
+      "sheet": "异常",
+      "cell": "J9",
+      "value": "检查编号和选区，补充来源或确认无需匹配",
+      "type": "s",
+      "format": "General"
+    },
+    {
+      "sheet": "异常",
+      "cell": "A10",
+      "value": "issue-6",
+      "type": "s",
+      "format": "General"
+    },
+    {
+      "sheet": "异常",
+      "cell": "B10",
+      "value": "unmatched_key",
+      "type": "s",
+      "format": "General"
+    },
+    {
+      "sheet": "异常",
+      "cell": "C10",
+      "value": "base",
+      "type": "s",
+      "format": "General"
+    },
+    {
+      "sheet": "异常",
+      "cell": "D10",
+      "value": "att_9acdacf1a9d447e3a479644482a13d23",
+      "type": "s",
+      "format": "General"
+    },
+    {
+      "sheet": "异常",
+      "cell": "E10",
+      "value": "Data",
+      "type": "s",
+      "format": "General"
+    },
+    {
+      "sheet": "异常",
+      "cell": "F10",
+      "value": 7,
+      "type": "n",
+      "format": "General"
+    },
+    {
+      "sheet": "异常",
+      "cell": "H10",
+      "value": "未找到对应的来源记录",
+      "type": "s",
+      "format": "General"
+    },
+    {
+      "sheet": "异常",
+      "cell": "I10",
+      "value": "保留基准记录，未填入该来源的补充数据",
+      "type": "s",
+      "format": "General"
+    },
+    {
+      "sheet": "异常",
+      "cell": "J10",
+      "value": "检查编号和选区，补充来源或确认无需匹配",
+      "type": "s",
+      "format": "General"
+    },
+    {
+      "sheet": "异常",
+      "cell": "A11",
+      "value": "issue-7",
+      "type": "s",
+      "format": "General"
+    },
+    {
+      "sheet": "异常",
+      "cell": "B11",
+      "value": "empty_key",
+      "type": "s",
+      "format": "General"
+    },
+    {
+      "sheet": "异常",
+      "cell": "C11",
+      "value": "base",
+      "type": "s",
+      "format": "General"
+    },
+    {
+      "sheet": "异常",
+      "cell": "D11",
+      "value": "att_9acdacf1a9d447e3a479644482a13d23",
+      "type": "s",
+      "format": "General"
+    },
+    {
+      "sheet": "异常",
+      "cell": "E11",
+      "value": "Data",
+      "type": "s",
+      "format": "General"
+    },
+    {
+      "sheet": "异常",
+      "cell": "F11",
+      "value": 5,
+      "type": "n",
+      "format": "General"
+    },
+    {
+      "sheet": "异常",
+      "cell": "H11",
+      "value": "匹配字段为空",
+      "type": "s",
+      "format": "General"
+    },
+    {
+      "sheet": "异常",
+      "cell": "I11",
+      "value": "该记录未参与正常匹配",
+      "type": "s",
+      "format": "General"
+    },
+    {
+      "sheet": "异常",
+      "cell": "J11",
+      "value": "补齐明确的匹配字段后重新处理",
+      "type": "s",
+      "format": "General"
+    },
+    {
+      "sheet": "异常",
+      "cell": "A12",
+      "value": "issue-8",
+      "type": "s",
+      "format": "General"
+    },
+    {
+      "sheet": "异常",
+      "cell": "B12",
+      "value": "duplicate_key",
+      "type": "s",
+      "format": "General"
+    },
+    {
+      "sheet": "异常",
+      "cell": "C12",
+      "value": "base",
+      "type": "s",
+      "format": "General"
+    },
+    {
+      "sheet": "异常",
+      "cell": "D12",
+      "value": "att_9acdacf1a9d447e3a479644482a13d23",
+      "type": "s",
+      "format": "General"
+    },
+    {
+      "sheet": "异常",
+      "cell": "E12",
+      "value": "Data",
+      "type": "s",
+      "format": "General"
+    },
+    {
+      "sheet": "异常",
+      "cell": "F12",
+      "value": 2,
+      "type": "n",
+      "format": "General"
+    },
+    {
+      "sheet": "异常",
+      "cell": "H12",
+      "value": "相同匹配键出现多条记录",
+      "type": "s",
+      "format": "General"
+    },
+    {
+      "sheet": "异常",
+      "cell": "I12",
+      "value": "保留原记录；来源重复时不自动选择或展开",
+      "type": "s",
+      "format": "General"
+    },
+    {
+      "sheet": "异常",
+      "cell": "J12",
+      "value": "确认重复是否合理；来源重复需明确选择或聚合规则",
+      "type": "s",
+      "format": "General"
+    },
+    {
+      "sheet": "异常",
+      "cell": "A13",
+      "value": "issue-8",
+      "type": "s",
+      "format": "General"
+    },
+    {
+      "sheet": "异常",
+      "cell": "B13",
+      "value": "duplicate_key",
+      "type": "s",
+      "format": "General"
+    },
+    {
+      "sheet": "异常",
+      "cell": "C13",
+      "value": "base",
+      "type": "s",
+      "format": "General"
+    },
+    {
+      "sheet": "异常",
+      "cell": "D13",
+      "value": "att_9acdacf1a9d447e3a479644482a13d23",
+      "type": "s",
+      "format": "General"
+    },
+    {
+      "sheet": "异常",
+      "cell": "E13",
+      "value": "Data",
+      "type": "s",
+      "format": "General"
+    },
+    {
+      "sheet": "异常",
+      "cell": "F13",
+      "value": 3,
+      "type": "n",
+      "format": "General"
+    },
+    {
+      "sheet": "异常",
+      "cell": "H13",
+      "value": "相同匹配键出现多条记录",
+      "type": "s",
+      "format": "General"
+    },
+    {
+      "sheet": "异常",
+      "cell": "I13",
+      "value": "保留原记录；来源重复时不自动选择或展开",
+      "type": "s",
+      "format": "General"
+    },
+    {
+      "sheet": "异常",
+      "cell": "J13",
+      "value": "确认重复是否合理；来源重复需明确选择或聚合规则",
+      "type": "s",
+      "format": "General"
+    },
+    {
+      "sheet": "异常",
+      "cell": "A14",
+      "value": "issue-9",
+      "type": "s",
+      "format": "General"
+    },
+    {
+      "sheet": "异常",
+      "cell": "B14",
+      "value": "unmatched_key",
+      "type": "s",
+      "format": "General"
+    },
+    {
+      "sheet": "异常",
+      "cell": "C14",
+      "value": "base",
+      "type": "s",
+      "format": "General"
+    },
+    {
+      "sheet": "异常",
+      "cell": "D14",
+      "value": "att_9acdacf1a9d447e3a479644482a13d23",
+      "type": "s",
+      "format": "General"
+    },
+    {
+      "sheet": "异常",
+      "cell": "E14",
+      "value": "Data",
+      "type": "s",
+      "format": "General"
+    },
+    {
+      "sheet": "异常",
+      "cell": "F14",
+      "value": 4,
+      "type": "n",
+      "format": "General"
+    },
+    {
+      "sheet": "异常",
+      "cell": "H14",
+      "value": "未找到对应的来源记录",
+      "type": "s",
+      "format": "General"
+    },
+    {
+      "sheet": "异常",
+      "cell": "I14",
+      "value": "保留基准记录，未填入该来源的补充数据",
+      "type": "s",
+      "format": "General"
+    },
+    {
+      "sheet": "异常",
+      "cell": "J14",
+      "value": "检查编号和选区，补充来源或确认无需匹配",
+      "type": "s",
+      "format": "General"
+    },
+    {
+      "sheet": "异常",
+      "cell": "A15",
+      "value": "issue-10",
+      "type": "s",
+      "format": "General"
+    },
+    {
+      "sheet": "异常",
+      "cell": "B15",
+      "value": "unmatched_key",
+      "type": "s",
+      "format": "General"
+    },
+    {
+      "sheet": "异常",
+      "cell": "C15",
+      "value": "base",
+      "type": "s",
+      "format": "General"
+    },
+    {
+      "sheet": "异常",
+      "cell": "D15",
+      "value": "att_9acdacf1a9d447e3a479644482a13d23",
+      "type": "s",
+      "format": "General"
+    },
+    {
+      "sheet": "异常",
+      "cell": "E15",
+      "value": "Data",
+      "type": "s",
+      "format": "General"
+    },
+    {
+      "sheet": "异常",
+      "cell": "F15",
+      "value": 6,
+      "type": "n",
+      "format": "General"
+    },
+    {
+      "sheet": "异常",
+      "cell": "H15",
+      "value": "未找到对应的来源记录",
+      "type": "s",
+      "format": "General"
+    },
+    {
+      "sheet": "异常",
+      "cell": "I15",
+      "value": "保留基准记录，未填入该来源的补充数据",
+      "type": "s",
+      "format": "General"
+    },
+    {
+      "sheet": "异常",
+      "cell": "J15",
+      "value": "检查编号和选区，补充来源或确认无需匹配",
+      "type": "s",
+      "format": "General"
+    }
+  ],
+  "diff": [
+    "--- ",
+    "+++ ",
+    "@@ -6,13 +6,11 @@",
+    " 001",
+    " a",
+    " 0",
+    "-0",
+    "-Alpha",
+    "+0 Alpha",
+    " 001",
+    " a",
+    " 0",
+    "-0",
+    "-Alpha",
+    "+0 Alpha",
+    " 002",
+    " b",
+    " 20",
+    "@@ -25,6 +23,7 @@",
+    " c",
+    " 50",
+    " Gamma",
+    "+",
+    " 问题编号",
+    " 类型",
+    " 位置",
+    "@@ -50,18 +49,14 @@",
+    " att_9279958343c74c45bedc2a3d0f8a8b5d",
+    " Data",
+    " 3",
+    "-相同匹配键出现多条记录",
+    "-保留原记录；来源重复时不自动选择或展开",
+    "-确认重复是否合理；来源重复需明确选择或聚合规则",
+    "+相同匹配键出现多条记录保留原记录；来源重复时不自动确认重复是否合理；来源重复需明确选择或聚合规则",
+    " issue-1",
+    " duplicate_key",
+    " source",
+    " att_9279958343c74c45bedc2a3d0f8a8b5d",
+    " Data",
+    " 4",
+    "-相同匹配键出现多条记录",
+    "-保留原记录；来源重复时不自动选择或展开",
+    "-确认重复是否合理；来源重复需明确选择或聚合规则",
+    "+相同匹配键出现多条记录保留原记录；来源重复时不自动确认重复是否合理；来源重复需明确选择或聚合规则",
+    " issue-2",
+    " empty_key",
+    " base",
+    "@@ -77,46 +72,35 @@",
+    " att_9acdacf1a9d447e3a479644482a13d23",
+    " Data",
+    " 2",
+    "-相同匹配键出现多条记录",
+    "-保留原记录；来源重复时不自动选择或展开",
+    "-确认重复是否合理；来源重复需明确选择或聚合规则",
+    "+相同匹配键出现多条记录保留原记录；来源重复时不自动确认重复是否合理；来源重复需明确选择或聚合规则",
+    " issue-3",
+    " duplicate_key",
+    " base",
+    " att_9acdacf1a9d447e3a479644482a13d23",
+    " Data",
+    " 3",
+    "-相同匹配键出现多条记录",
+    "-保留原记录；来源重复时不自动选择或展开",
+    "-确认重复是否合理；来源重复需明确选择或聚合规则",
+    "+相同匹配键出现多条记录保留原记录；来源重复时不自动确认重复是否合理；来源重复需明确选择或聚合规则",
+    " issue-4",
+    " source_conflict",
+    " base",
+    " att_9acdacf1a9d447e3a479644482a13d23",
+    " Data",
+    "-4",
+    "-issue-1",
+    "-来源中同一匹配键对应多条记录",
+    "-未用有歧义的来源覆盖基准数据",
+    "-查看关联重复组，明确选取、聚合或展开规则",
+    "+4 issue-1",
+    "+来源中同一匹配键对应多未用有歧义的来源覆盖基准数据查看关联重复组，明确选取、聚合或展开规则",
+    " issue-5",
+    " unmatched_key",
+    " base",
+    " att_9acdacf1a9d447e3a479644482a13d23",
+    " Data",
+    " 6",
+    "-未找到对应的来源记录",
+    "-保留基准记录，未填入该来源的补充数据",
+    "-检查编号和选区，补充来源或确认无需匹配",
+    "+未找到对应的来源记录保留基准记录，未填入该来源的检查编号和选区，补充来源或确认无需匹配",
+    " issue-6",
+    " unmatched_key",
+    " base",
+    " att_9acdacf1a9d447e3a479644482a13d23",
+    " Data",
+    " 7",
+    "-未找到对应的来源记录",
+    "-保留基准记录，未填入该来源的补充数据",
+    "-检查编号和选区，补充来源或确认无需匹配",
+    "+未找到对应的来源记录保留基准记录，未填入该来源的检查编号和选区，补充来源或确认无需匹配",
+    " issue-7",
+    " empty_key",
+    " base",
+    "@@ -132,33 +116,25 @@",
+    " att_9acdacf1a9d447e3a479644482a13d23",
+    " Data",
+    " 2",
+    "-相同匹配键出现多条记录",
+    "-保留原记录；来源重复时不自动选择或展开",
+    "-确认重复是否合理；来源重复需明确选择或聚合规则",
+    "+相同匹配键出现多条记录保留原记录；来源重复时不自动确认重复是否合理；来源重复需明确选择或聚合规则",
+    " issue-8",
+    " duplicate_key",
+    " base",
+    " att_9acdacf1a9d447e3a479644482a13d23",
+    " Data",
+    " 3",
+    "-相同匹配键出现多条记录",
+    "-保留原记录；来源重复时不自动选择或展开",
+    "-确认重复是否合理；来源重复需明确选择或聚合规则",
+    "+相同匹配键出现多条记录保留原记录；来源重复时不自动确认重复是否合理；来源重复需明确选择或聚合规则",
+    " issue-9",
+    " unmatched_key",
+    " base",
+    " att_9acdacf1a9d447e3a479644482a13d23",
+    " Data",
+    " 4",
+    "-未找到对应的来源记录",
+    "-保留基准记录，未填入该来源的补充数据",
+    "-检查编号和选区，补充来源或确认无需匹配",
+    "+未找到对应的来源记录保留基准记录，未填入该来源的检查编号和选区，补充来源或确认无需匹配",
+    " issue-10",
+    " unmatched_key",
+    " base",
+    " att_9acdacf1a9d447e3a479644482a13d23",
+    " Data",
+    " 6",
+    "-未找到对应的来源记录",
+    "-保留基准记录，未填入该来源的补充数据",
+    "-检查编号和选区，补充来源或确认无需匹配",
+    "+未找到对应的来源记录保留基准记录，未填入该来源的检查编号和选区，补充来源或确认无需匹配"
+  ],
+  "image": "c36dac09488f1a6855afb5ddf17b5b011e34127a6cf2c09853d012fae7ac3675",
+  "model_calls": 0
+}

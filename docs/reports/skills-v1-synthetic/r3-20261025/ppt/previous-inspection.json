@@ -1,0 +1,336 @@
+{
+  "model_calls": 0,
+  "image": "sha256:4a174128ca57b186f0e5d08a22c4d4776fdcfaeb0370e1a162262fdc985fde38",
+  "official_resources": {
+    "sdk_version": "0.2.1rc2",
+    "skill_sha256": "3d2f09443f4ac82b4989ff100fc095c7b3e518dbb606df1c260ea1175eca056f",
+    "util_path": "/opt/dsh-resources/390b6f3423ce2102d2dce9df80cd440dfcba25cccad4090499e7de551be2abf8/primary/primary-runtime/dependencies/python/lib/python3.12/site-packages/pptx/util.py",
+    "util_sha256": "b8327c3d75a19f0c22ca888e1376df36a09df48e8757dbc61d0c7c20308905a6"
+  },
+  "bad": {
+    "sha256": "d9d31a7880825ead30516e9e796b6fc058890d94312c0dd40c445aebf0cb77d7",
+    "current_rejection": "office_pptx_text_outside_slide",
+    "geometry": {
+      "slides": 4,
+      "shape_bounds_inside": false
+    },
+    "positions": [
+      {
+        "part": "ppt/slides/slide1.xml",
+        "x": 548640,
+        "y": 365760
+      },
+      {
+        "part": "ppt/slides/slide2.xml",
+        "x": 548640,
+        "y": 365760
+      },
+      {
+        "part": "ppt/slides/slide2.xml",
+        "x": 548640,
+        "y": 5806805760
+      },
+      {
+        "part": "ppt/slides/slide2.xml",
+        "x": 548640,
+        "y": 10000345760
+      },
+      {
+        "part": "ppt/slides/slide2.xml",
+        "x": 548640,
+        "y": 14193885760
+      },
+      {
+        "part": "ppt/slides/slide3.xml",
+        "x": 548640,
+        "y": 365760
+      },
+      {
+        "part": "ppt/slides/slide3.xml",
+        "x": 548640,
+        "y": 5806805760
+      },
+      {
+        "part": "ppt/slides/slide3.xml",
+        "x": 548640,
+        "y": 10000345760
+      },
+      {
+        "part": "ppt/slides/slide4.xml",
+        "x": 548640,
+        "y": 365760
+      },
+      {
+        "part": "ppt/slides/slide4.xml",
+        "x": 548640,
+        "y": 5806805760
+      },
+      {
+        "part": "ppt/slides/slide4.xml",
+        "x": 548640,
+        "y": 10000345760
+      },
+      {
+        "part": "ppt/slides/slide4.xml",
+        "x": 548640,
+        "y": 14193885760
+      }
+    ]
+  },
+  "old_good": {
+    "sha256": "66fb6c7d824407f115d988190bc74858843bd402957ed9c51bdb2f0e3848e4c2",
+    "current_admission": "accepted"
+  },
+  "historical_tool_arguments": "not_retained_cannot_identify_exact_original_script_line",
+  "historical_turns": [
+    {
+      "phase": "trial",
+      "tools": [
+        "skill",
+        "skill",
+        "glob"
+      ],
+      "errors": [],
+      "seconds": 4.64
+    },
+    {
+      "phase": "trial",
+      "tools": [
+        "glob",
+        "glob",
+        "bash"
+      ],
+      "errors": [],
+      "seconds": 6.187
+    },
+    {
+      "phase": "trial",
+      "tools": [
+        "bash"
+      ],
+      "errors": [],
+      "seconds": 7.563
+    },
+    {
+      "phase": "trial",
+      "tools": [
+        "load_workspace_dependencies"
+      ],
+      "errors": [],
+      "seconds": 4.454
+    },
+    {
+      "phase": "trial",
+      "tools": [
+        "write"
+      ],
+      "errors": [],
+      "seconds": 42.657
+    },
+    {
+      "phase": "trial",
+      "tools": [
+        "bash"
+      ],
+      "errors": [],
+      "seconds": 7.141
+    },
+    {
+      "phase": "trial",
+      "tools": [
+        "read"
+      ],
+      "errors": [
+        "AssertionError"
+      ],
+      "seconds": 7.687
+    },
+    {
+      "phase": "trial",
+      "tools": [
+        "write"
+      ],
+      "errors": [],
+      "seconds": 33.734
+    },
+    {
+      "phase": "trial",
+      "tools": [
+        "bash"
+      ],
+      "errors": [],
+      "seconds": 7.032
+    },
+    {
+      "phase": "trial",
+      "tools": [
+        "bash"
+      ],
+      "errors": [],
+      "seconds": 9.0
+    },
+    {
+      "phase": "trial",
+      "tools": [
+        "read"
+      ],
+      "errors": [],
+      "seconds": 5.531
+    },
+    {
+      "phase": "trial",
+      "tools": [],
+      "errors": [],
+      "seconds": 11.563
+    },
+    {
+      "phase": "employee",
+      "tools": [
+        "skill",
+        "glob"
+      ],
+      "errors": [],
+      "seconds": 5.625
+    },
+    {
+      "phase": "employee",
+      "tools": [
+        "glob",
+        "bash"
+      ],
+      "errors": [],
+      "seconds": 3.875
+    },
+    {
+      "phase": "employee",
+      "tools": [
+        "bash",
+        "read"
+      ],
+      "errors": [],
+      "seconds": 5.453
+    },
+    {
+      "phase": "employee",
+      "tools": [
+        "read"
+      ],
+      "errors": [],
+      "seconds": 5.328
+    },
+    {
+      "phase": "employee",
+      "tools": [
+        "bash"
+      ],
+      "errors": [],
+      "seconds": 4.906
+    },
+    {
+      "phase": "employee",
+      "tools": [
+        "read",
+        "load_workspace_dependencies"
+      ],
+      "errors": [],
+      "seconds": 5.125
+    },
+    {
+      "phase": "employee",
+      "tools": [
+        "write"
+      ],
+      "errors": [],
+      "seconds": 40.14
+    },
+    {
+      "phase": "employee",
+      "tools": [
+        "bash"
+      ],
+      "errors": [],
+      "seconds": 8.453
+    },
+    {
+      "phase": "employee",
+      "tools": [
+        "bash"
+      ],
+      "errors": [],
+      "seconds": 23.891
+    },
+    {
+      "phase": "employee",
+      "tools": [
+        "bash"
+      ],
+      "errors": [],
+      "seconds": 6.125
+    },
+    {
+      "phase": "employee",
+      "tools": [
+        "bash"
+      ],
+      "errors": [],
+      "seconds": 6.344
+    },
+    {
+      "phase": "employee",
+      "tools": [
+        "bash"
+      ],
+      "errors": [],
+      "seconds": 13.468
+    },
+    {
+      "phase": "employee",
+      "tools": [
+        "read"
+      ],
+      "errors": [
+        "AssertionError"
+      ],
+      "seconds": 5.937
+    },
+    {
+      "phase": "employee",
+      "tools": [
+        "edit"
+      ],
+      "errors": [],
+      "seconds": 9.188
+    },
+    {
+      "phase": "employee",
+      "tools": [
+        "bash"
+      ],
+      "errors": [],
+      "seconds": 7.344
+    },
+    {
+      "phase": "employee",
+      "tools": [
+        "bash"
+      ],
+      "errors": [],
+      "seconds": 24.375
+    }
+  ],
+  "reason": "body_geometry_outside_slide; installed_Inches_converts_numeric_inches_to_EMU_and_Pt_also_returns_EMU",
+  "experiment": {
+    "change": "PPTX-only authoring instructions use returned Python, single unit conversion and one body box per source/page",
+    "unchanged": [
+      "sources",
+      "public verification",
+      "approved model",
+      "official Agent",
+      "image",
+      "16 calls",
+      "240 task seconds",
+      "60 binding seconds"
+    ],
+    "stop": "one admin trial and one employee attempt; no blind retry; keep any failure"
+  }
+}

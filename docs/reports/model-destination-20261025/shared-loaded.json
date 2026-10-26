@@ -1,0 +1,96 @@
+{
+  "at": "2026-10-25T11:04:48.937980+00:00",
+  "checks": [
+    {
+      "method": "GET",
+      "path": "/health",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/readyz",
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "path": "/api/auth/login",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/model-access/v1/destinations",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/model-access/v1/providers",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/model-access/v1/state",
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "path": "/api/auth/logout",
+      "status": 200
+    }
+  ],
+  "model_calls": 0,
+  "model_config_writes": 0,
+  "credentials_exported": false,
+  "api_pid": 47308,
+  "api_created": 1792926192.9438806,
+  "command": [
+    "E:\\TraeWorkStation\\enterprise-rag-v2\\artifacts\\r2-release\\runtime-v1\\python\\python.exe",
+    "-B",
+    "-X",
+    "pycache_prefix=E:\\TraeWorkStation\\enterprise-rag-v2\\artifacts\\r2-release\\model-destination-20261025\\empty-pycache",
+    "-m",
+    "app.main",
+    "--no-reload"
+  ],
+  "source_sha256": "74ddd35e4b605bd94ef763791cfcd91f54b7710bab557356d33940eef914047f",
+  "destination_configuration_sha256": "bca32946c48e44fc82d8013d9c2e946dfa8231c0cf06a4faf4407f0cbb5b7570",
+  "process_destination_ids": [
+    "glm-current",
+    "bing-public-web",
+    "so-public-web",
+    "deepseek-official"
+  ],
+  "frontend_unchanged": true,
+  "destination_ids": [
+    "glm-current",
+    "bing-public-web",
+    "so-public-web",
+    "deepseek-official"
+  ],
+  "deepseek": [
+    {
+      "destination_id": "deepseek-official",
+      "destination_revision": 1,
+      "display_name": "DeepSeek 官方 API",
+      "network_mode": "connected",
+      "base_url": "https://api.deepseek.com"
+    }
+  ],
+  "provider": {
+    "provider_key": "deepseek",
+    "display_name": "DeepSeek",
+    "logo_asset_id": null,
+    "adapter_ids": [
+      "openai_compatible"
+    ],
+    "catalog_discovery": "authenticated"
+  },
+  "active_release_id": "b208a92474084ae497554a70959c4958",
+  "database_revision": "20261022_0059",
+  "activation_revision": 6,
+  "active_chat_tasks": 0,
+  "office_runs": 0,
+  "report_runs": 0,
+  "office_containers": 0,
+  "gate": "passed",
+  "http_requests": 7
+}

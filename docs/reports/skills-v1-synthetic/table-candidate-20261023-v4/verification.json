@@ -1,0 +1,71 @@
+{
+  "synthetic_only": true,
+  "model_calls": 0,
+  "agent_acceptance": false,
+  "verification_state": "unverified",
+  "status": "passed_local_table_candidates_only",
+  "input_hashes": {
+    "base.xlsx": "b804d950c778f670da90611cea96792ed065cadbf577fe89d767754309eb437d",
+    "source.csv": "5be194d6916de70296dac86d587734e91fcbf1abc1956ef9507e13ad836cccc4"
+  },
+  "result_sha256": "3106c2d4a0a19f79e60cc1ace4263f6ad1755f6d351e2fd6402eecffd4e93936",
+  "rows": {
+    "base": 5,
+    "source": 4,
+    "merged": 9,
+    "enriched": 5
+  },
+  "matched_base_rows": 2,
+  "unmatched_base_rows": 1,
+  "conflict_base_rows": 1,
+  "invalid_base_keys": 1,
+  "issue_counts": {
+    "enrich": {
+      "duplicate_key": 2,
+      "empty_key": 1,
+      "source_conflict": 1,
+      "unmatched_key": 1
+    },
+    "reconcile": {
+      "empty_key": 1,
+      "duplicate_key": 2,
+      "left_only": 1,
+      "right_only": 1
+    }
+  },
+  "plan": {
+    "baseline": "base.xlsx/Orders",
+    "source": "source.csv/CSV",
+    "key": {
+      "Order": "ID"
+    },
+    "merge_mapping": {
+      "ID": "Order"
+    },
+    "enrich_mapping": {
+      "Customer": "Customer"
+    },
+    "compare_mapping": {
+      "Amount": "Amount"
+    },
+    "normalization": "none",
+    "csv_encoding": "utf-8-sig",
+    "csv_delimiter": ",",
+    "overwrite": false,
+    "formula_conversion": false,
+    "output_mode": "new values-only workbook"
+  },
+  "limitations": [
+    "CSV Amount remains text; no implicit numeric conversion",
+    "Mode-B formula/style copy editing not implemented",
+    "No Office DTO/Evidence/Analysis/download integration",
+    "Partial conflicts remain unresolved",
+    "Service image preview limited to four pages; PDF reviewed separately"
+  ],
+  "pdf_pages": 9,
+  "pdf_sha256": "0740511d7245e40922af8107cb1a2d58250f38fe5667f967f699952055b6b265",
+  "preview_status": "not_requested_over_existing_four_page_limit",
+  "preview": [],
+  "originals_unchanged": true,
+  "remaining_probe_containers": []
+}

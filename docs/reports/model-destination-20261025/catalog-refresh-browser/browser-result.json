@@ -1,0 +1,24 @@
+{
+  "checks": [
+    "Unrelated model/search destinations hidden; missing address explained; next step disabled",
+    "Refresh preserves key; selects exact approved address; next step reads account catalog without saving",
+    "Same callable ID refreshes 1017 to synthetic 1103 in directory and selected row; no duplicate or save",
+    "Mobile dialog and next-step control stay inside viewport"
+  ],
+  "errors": [],
+  "discovery": [
+    {
+      "destination_id": "deepseek-official",
+      "provider_key": "deepseek"
+    },
+    {
+      "destination_id": "deepseek-official",
+      "provider_key": "deepseek"
+    }
+  ],
+  "external_requests": [],
+  "synthetic": true,
+  "real_model_calls": 0,
+  "shared_writes": 0,
+  "gate": "passed"
+}

@@ -698,6 +698,23 @@ function officeSkillEvent(): OfficeSkillRunEventV1 {
 function officeFrame(event: unknown): string { return `event: office_skill_run\ndata: ${JSON.stringify(event)}\n\n`; }
 function officeStart(): string { return 'event: start\ndata: {"type":"start","request_id":"office-request","session_id":"office-session","timestamp":"2026-10-22T12:00:00Z"}\n\n'; }
 
+it("accepts verified workbook counts and rejects unverified or malformed summaries", () => {
+  const workbook_summary = { input_rows: 7, output_rows: 3, matched_count: 2, changed_count: 2, unresolved_count: 1 };
+  const event = { ...officeSkillEvent(), status: "succeeded", artifacts: [officeArtifact()], workbook_summary };
+  const parser = new SseParser();
+  parser.feed(officeStart());
+  expect(parser.feed(officeFrame(event))[0]).toMatchObject({ workbook_summary });
+  for (const invalid of [
+    { ...event, status: "running", artifacts: [] },
+    { ...event, workbook_summary: { ...workbook_summary, unresolved_count: -1 } },
+    { ...event, workbook_summary: { ...workbook_summary, matched_count: true } },
+  ]) {
+    const checker = new SseParser();
+    checker.feed(officeStart());
+    expect(() => checker.feed(officeFrame(invalid))).toThrow();
+  }
+});
+
 function answerViewV2(value: string | number): AnswerViewModelV2 {
   return {
     schema_version: "answer-view-model.v2",

@@ -1,0 +1,53 @@
+{
+  "synthetic_only": true,
+  "shared_operations": 0,
+  "model_calls": 0,
+  "new_agent_runs": 0,
+  "browser_flows": 0,
+  "bundle": "E:\\TraeWorkStation\\enterprise-rag-v2\\artifacts\\r2-release\\target-20261025-r3-v2",
+  "package_manifest_sha256": "16f656f584cb59f26ee50737b70a58bcad2a9eddf4e689ae0f2dd21b4d9f7ad3",
+  "source_sha256": "a96f2e228276ef08ec2678f663d05c07268ef03b9c27fdfaaa9164e829d48df9",
+  "profile_sha256": "0c489845257dc1a743b22ee3cb067c8a589154de7314398d5722ad8488a9f8a9",
+  "port": 5253,
+  "launcher_pid": 16284,
+  "http": [
+    {
+      "path": "/readyz",
+      "phase": "startup_poll",
+      "status": 200
+    },
+    {
+      "path": "/healthz",
+      "status": 200
+    },
+    {
+      "path": "/readyz",
+      "status": 200
+    },
+    {
+      "path": "/openapi.json",
+      "status": 200
+    },
+    {
+      "path": "/api/auth/login",
+      "status": 200
+    },
+    {
+      "path": "owned_synthetic_history",
+      "status": 200
+    }
+  ],
+  "readiness_connect_failures": 10,
+  "history_dto": {
+    "MessageStructuredResultV1DTO": true,
+    "MessageStructuredResultV2DTO-Input": true,
+    "MessageStructuredResultV2DTO-Output": true
+  },
+  "office_history_present": true,
+  "exit_code": 0,
+  "port_released": true,
+  "agent_run_count_unchanged": true,
+  "revision": null,
+  "synthetic_schema_version_proof": "unversioned_fixture_not_shared_schema_attestation",
+  "status": "startup_history_shutdown_passed"
+}

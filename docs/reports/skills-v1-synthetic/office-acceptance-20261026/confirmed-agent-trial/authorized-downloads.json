@@ -1,0 +1,17 @@
+{
+  "model_calls": 0,
+  "boundary": "actual download routes; synthetic identity; no browser login or publication",
+  "outputs": {
+    "original": {
+      "http_status": 200,
+      "sha256": "14022bfa88c6903461c6029bc5eb7d967ae866b2d21c55f568c8f59b7dc4dc89",
+      "bytes": 6368
+    },
+    "png": {
+      "http_status": 200,
+      "sha256": "0597cd42897bf5bcc4488e407f803f1c6b25b1a22e68079c224fa7379045b573",
+      "bytes": 26829
+    }
+  },
+  "wrong_session_and_identity_refused": true
+}

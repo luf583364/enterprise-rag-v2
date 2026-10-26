@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?><testsuites name="pytest tests"><testsuite name="pytest" errors="1" failures="0" skipped="0" tests="1" time="4.309" timestamp="2026-10-26T15:08:41.746558+08:00" hostname="Shuker"><testcase classname="" name="app.tests.test_llm_streaming" time="0.000"><error message="collection failure">app\tests\test_llm_streaming.py:128: in &lt;module&gt;
+    @pytest.mark.parametrize("model_id", ["glm-5.1", "glm-5.2", "glm-5.3"])
+     ^^^^^^
+E   NameError: name 'pytest' is not defined</error></testcase></testsuite></testsuites>

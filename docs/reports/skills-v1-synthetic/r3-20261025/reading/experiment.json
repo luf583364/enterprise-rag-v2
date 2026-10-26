@@ -1,0 +1,11 @@
+{
+  "started_at": "2026-10-25T02:53:52.491976+00:00",
+  "synthetic_only": true,
+  "question": "这份资料的负责人是谁？",
+  "expected_answer": "张三",
+  "source_sha256": "9226716b165fbf979ae560aecd997500de9eb75e8f9b6fc5a9b06751bf1a368c",
+  "goal": "Verify the corrected targeted content/scope binding, with strict semantic verification",
+  "stopping_condition": "one formal request, retain any refusal; no identical retry",
+  "production_body_logging_changed": false,
+  "shared_operations": false
+}

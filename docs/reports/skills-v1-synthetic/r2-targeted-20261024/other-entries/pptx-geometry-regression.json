@@ -1,0 +1,23 @@
+{
+  "model_calls": 0,
+  "cases": [
+    {
+      "evidence": "managed-real-agent-pptx",
+      "artifact_sha256": "66fb6c7d824407f115d988190bc74858843bd402957ed9c51bdb2f0e3848e4c2",
+      "status": "accepted",
+      "code": null
+    },
+    {
+      "evidence": "managed-real-agent-pptx-downloads",
+      "artifact_sha256": "66fb6c7d824407f115d988190bc74858843bd402957ed9c51bdb2f0e3848e4c2",
+      "status": "accepted",
+      "code": null
+    },
+    {
+      "evidence": "r2-targeted-20261024/multipage-source-report",
+      "artifact_sha256": "d9d31a7880825ead30516e9e796b6fc058890d94312c0dd40c445aebf0cb77d7",
+      "status": "rejected",
+      "code": "office_pptx_text_outside_slide"
+    }
+  ]
+}

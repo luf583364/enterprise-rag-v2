@@ -1,0 +1,22 @@
+{
+  "change": "add_only_owner_requested_deepseek_destination",
+  "previous_destination_ids": [
+    "glm-current",
+    "bing-public-web",
+    "so-public-web"
+  ],
+  "previous_destinations_sha256": "3b6ddc7e6517d11d5265fc427293d733a06dd99b0ebdc0037a4854b0537a9080",
+  "destination": {
+    "destination_id": "deepseek-official",
+    "destination_revision": 1,
+    "display_name": "DeepSeek \u5b98\u65b9 API",
+    "network_mode": "connected",
+    "base_url": "https://api.deepseek.com",
+    "allowed_ip_ranges": []
+  },
+  "new_destinations_sha256": "bca32946c48e44fc82d8013d9c2e946dfa8231c0cf06a4faf4407f0cbb5b7570",
+  "other_env_values_unchanged": true,
+  "shared_restart_performed": false,
+  "credentials_exported_to_report": false,
+  "model_release_changed": false
+}

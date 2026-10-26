@@ -1,0 +1,25 @@
+{
+  "status": "passed",
+  "synthetic_only": true,
+  "shared_operations": 0,
+  "signal": {
+    "signal": "CTRL_BREAK_EVENT",
+    "console_processes": [
+      5280,
+      19492,
+      38624
+    ],
+    "shared_signal": false
+  },
+  "new_connections_refused": true,
+  "finite_sse_done_preserved": true,
+  "long_subscription_requires_client_close": true,
+  "headers_are_not_completion": true,
+  "detached_work_outlives_http": true,
+  "detached_wait_is_probe_only_not_production_office_shutdown": true,
+  "normal_shutdown_logged": true,
+  "exit_code": 3,
+  "models": 0,
+  "business_tasks": 0,
+  "http_requests": 4
+}

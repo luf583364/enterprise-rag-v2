@@ -1,0 +1,98 @@
+{
+  "observed_at": "2026-10-24T13:54:05.590850+00:00",
+  "read_only": true,
+  "source_report": "../multi-downloads-v2/verification.json",
+  "source_workspace": "E:\\TraeWorkStation\\enterprise-rag-v2\\apps\\api\\.oa-pig3zn6_",
+  "run": {
+    "schema_version": "managed-skill-run.v1",
+    "run_id": "1cab79a2-5444-4e09-b90e-5a348250d1c2",
+    "actor_id": "10bd8be5-6d89-418b-8a34-af0ae52bb80f",
+    "workspace_id": "organization-default",
+    "session_id": "b6c4b72d47b843a292b28eac42a7b93d",
+    "skill_pin": {
+      "skill_id": "office.table-processing",
+      "revision": 1,
+      "skill_version": "1.0.0",
+      "content_hash": "65ad004fe729a6142a146cdd3ed2448aca1057216e07199640275f4335ec39e8"
+    },
+    "idempotency_key": "f3e0ec0ea671f2d67b462227bc2873aa0cff5ffd402215a7183bda263ca1b10b",
+    "payload_hash": "49d226fc9ffe069d4df97863d440bbcd856db97d718057a6c36c2dadf0112a6a",
+    "mode": "employee",
+    "status": "succeeded",
+    "attempt": 1,
+    "trace_id": "2dab8170-8cb6-4fc9-84f9-745d1c21648d",
+    "input_ref": "966eba04bfc861c2100a49166b5720f96517cab03422cbf0ca08692f46228f5d",
+    "artifacts": [
+      {
+        "artifact_id": "office-8432cc35c57f3bcd0b723c5ccf7eac2465b8329d30283b5fb218bd3926902934",
+        "filename": "result.xlsx",
+        "media_type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        "size_bytes": 7188,
+        "sha256": "8432cc35c57f3bcd0b723c5ccf7eac2465b8329d30283b5fb218bd3926902934",
+        "verified_content_hash": "1718b597c127644be9f616f3cd37437c5354f5799593eb7e780a2516d45fb060"
+      }
+    ],
+    "workbook_summary": {
+      "input_rows": 14,
+      "output_rows": 6,
+      "matched_count": 5,
+      "changed_count": 5,
+      "unresolved_count": 9
+    },
+    "error_code": null,
+    "events": [
+      {
+        "status": "queued",
+        "occurred_at": "2026-10-24T13:19:20.300388Z",
+        "error_code": null
+      },
+      {
+        "status": "running",
+        "occurred_at": "2026-10-24T13:19:20.345193Z",
+        "error_code": null
+      },
+      {
+        "status": "verifying",
+        "occurred_at": "2026-10-24T13:21:05.546114Z",
+        "error_code": null
+      },
+      {
+        "status": "succeeded",
+        "occurred_at": "2026-10-24T13:21:06.917238Z",
+        "error_code": null
+      }
+    ],
+    "revision": 4,
+    "created_at": "2026-10-24T13:19:20.300388Z",
+    "updated_at": "2026-10-24T13:21:06.917238Z"
+  },
+  "identity": {
+    "username": "employee",
+    "role": "analyst",
+    "status": "ACTIVE",
+    "fixture_non_login_password": true,
+    "owner_matches_run_actor": true
+  },
+  "messages": [
+    {
+      "role": "assistant",
+      "has_office_skill_run": true,
+      "persisted_run_id": "1cab79a2-5444-4e09-b90e-5a348250d1c2"
+    },
+    {
+      "role": "user",
+      "has_office_skill_run": false,
+      "persisted_run_id": null
+    }
+  ],
+  "browser_verified": false,
+  "blocking_reason": "Existing synthetic employee uses unused-test-hash, not a real password hash; current B instance has a distinct employee actor and database. No identity override or ownership rewrite performed.",
+  "minimum_preparation": [
+    "Consistent SQLite/attachment/office snapshot into a new synthetic root.",
+    "Set a synthetic password for the original employee via identity mechanism only in new clone; retain actor/session/task/artifact ownership.",
+    "Separate 5193/5194 production Container/Vite instance with original pinned resources and no model task.",
+    "Login as that original actor; render history/partial explanation; download existing verified file; no ended egress grant reuse."
+  ],
+  "shared_or_source_mutations": false,
+  "new_model_calls": 0
+}

@@ -1,3 +1,9 @@
+## 执行入口：用户结果与跨会话复发（2026-10-26）
+
+最近十五天的跨会话回读确认：10月12日已写入“沿实际链路、修共同原因、验证后交付”，10月19日已有分层证据规则；反复返工不能只靠再增加原则解决。具体执行动作集中在 [排错与交付执行手册](troubleshooting-playbook.md#修复与交付执行规则)，历史问题及结论边界见 [十五天复盘](../reports/2026-10-26-fifteen-day-engineering-retrospective.md)。后续任务从该入口执行，不复制另一套流程。
+
+关键经验：以同一次用户流程的首次偏离定位根因；同时核对受影响调用方、实际运行版本和最终内容。非空不等于正确，局部通过不等于用户完成。复发先核对旧证据与新变化；准确保留已成功修复和限定结项，不把所有后续失败追认为同一 Bug。本次只修订工作方法，没有重新验收产品；负责人理解不作为额外门槛。
+
 ## 2026-07-03 P1-P8 platform spine from skeletons to verifiable behavior
 
 ### Problem Solved
@@ -3384,6 +3390,7 @@
 - 结构化调用可先映射为局部稳定别名，解析后回映到本次真实 ID 并再次执行 schema 与 Evidence 归属校验；自由文本和真实引用身份不改。
 - 可复现性还要同时固定发布快照、来源集合、模型版本与参数；真实三次重复提问仍需在相同账号和 source set 下验证。
 - **可复用结论：先消除非语义输入漂移，再讨论模型随机性；ID 归一化不能削弱回映后的证据校验。**
+- 2026-10-26 补证：附件重传仍会改变 canonical ID；若先按其 hash 分配 E/G 别名再排序，Prompt 依旧漂移。先按可信内容/阅读顺序排序再分配私有别名，表格说明去掉随机附件引用；最终仍映回本请求真实 ID，不更改来源范围、证据颗粒度或已支持前提。稳定 verifier 联合 184、proposer 最终 170 项通过；真实最新 XLSX 仍 partial，不能把输入稳定性当作所有语义错误的根因或修复证明。依据：docs/reports/attachment-preauth-20261025/REPORT.md。
 
 ## 2026-10-19｜能力交付必须区分六级证据
 
@@ -3501,3 +3508,62 @@
 - 实际两动态开关本地 true、typed/example false、API ready；生产输入 authority None、summary egress false，真实业务仍阻断。配置开关不签发数据许可。
 - 入口：ModelConfigPage.vue、ModelConnectionDrawer.vue、model_access_probe.py、原发布/网络控制；证据见今日两步配置计划、OCR/feature-enable 回执。
 - 待理解点：负责人尚未确认可独立区分目录、测试、发布、许可，后续沿一次正常操作的阶段结果核对。
+- 2026-10-26 模型兼容补充：共享 _apply_thinking 仅将 glm-5.3 的 disabled 意图转 enabled/low；legacy generate/stream、已发布模型生成与连接探针复用同一边界，旧型号和原预算不变，不新增通用开关。后端 238、evaluation 71 及重载后 6 个固定回答/2 个 JSON 探针通过；未发布新模型、未改变默认模型。早期拒绝未留供应商正文，不能追认为唯一已知根因；10 秒超时历史仍保留。依据：docs/reports/model-addition-20261026/REPORT.md。7 月“关闭 GLM thinking”的经验不能无条件跨型号照搬。
+
+## 2026-10-24｜受治理 Office 的实际产物验收与增量边界
+
+### 解决的问题与数据流
+- 承接 10 月 23 日证据：表格精确编辑不能使用检索 manifest 字符串；模型“完成”不证明文件值/类型/来源正确。原链为 Routing 冻结计划和选区→Execution 物化获准输入/实际字节检查→Evidence→Analysis 核对业务不变量→Delivery 当前权限下载。
+- 原件/选区/计划/pin/候选 hash 分别绑定；未选列和隐藏页不进入模型。问题数、匹配关系数、修改单元格数分开。CSV 只扩相应聊天入口，不自动扩公共知识库。
+### 已有验证
+- 资料报告真实合成 18 次模型请求后 DOCX/PDF/PNG 与拒绝下载矩阵通过；单补列 5→3 行、匹配2/修改2/问题1，前导零/0/未选列和下载通过。合并13→13行，后续零模型下载复验通过；多来源补列和对账仍有失败。
+- copy-r2 受控独立检查为 candidate_copy_structure_checked、0模型，原件不变/版本漂移拒绝、零修改 no_changes；不是已完成全链业务验收。structured_meeting 已批准 r2 并有接线代码，但本次未找到真实标准答案验收报告，不推断通过。
+- 今日会议运行补充：phase3-meeting-structured-20261024 首次资源未固定，0模型失败；v2 准备通过但唯一调用 60.016 秒 MODEL_PROVIDER_TIMEOUT，试跑失败、无产物、清理确认。只证明准备/调用阶段结果，不能当语义正确率或已修复证据。
+### 为什么这样设计与边界
+- 完整副本交付权不能从选区许可推导；cache invalidated 不是已重算，no_changes 不伪造业务写入。字段 null 与核验 unknown 不同；会议的建议/决定/否定/主人与日期须独立核验，不能只验证有引用。
+- 历史 verified Analysis 外发 ADR 仍 PROPOSED，已结束单次许可不复活。完整员工浏览器流程未完成，真实业务暂停不变，本地开关不证明共享 no-reload 进程已加载。
+- 入口：office_workbook_execution.py、office_workbook_verification.py、office_skill_runtime.py、managed_skill_run_service.py；依据为 integration.v1/r2 ADR 与 docs/reports/skills-v1-synthetic 下 10 月 23 日 verification.json。
+### 我必须理解与表达
+- 负责人业务规则与 r2 实施批准已记录，独立技术判断尚未验证。下次先解释一个版本漂移拒绝和一个部分完成样例，再查原件/计划/候选身份。
+- 60秒表达：在原五层中冻结授权选区并独立检查实际文件，分别验收生成、事实、下载和历史；保留冲突、缓存未验证及失败样例，不用模型自报或固定工具通过冒充整体业务成功。
+
+### 2026-10-26 连续性更新（证据窗口 10 月 25–26 日）
+- R3 后续报告已关闭阅读代表单问题、会议标准答案及部分员工表格流程缺口；会议管理员/员工各 12 次调用、4 项标准答案通过，不是任意自由改写或固定 KB 问题全通过。多页 PPT 仍超时无候选；PDF 4a 通过只证明独立草稿候选，不代表发布或完整副本 PDF/PNG。
+- 原 concat 7 行是计划执行成功却业务目标错配；新 proposal 先明确 concat/enrich/reconcile、基准、映射、fill_empty/overwrite，再以 actor/workspace/session、来源版本/hash、pin 与 15 分钟有效期冻结；确认时重验，变化失效。
+- 当前最小路由仅发送当前用户指令，结构/选区由授权 Execution 检查，不让模型自行读表或扩来源。确认前后共享 16 次/240 秒，不重置预算；一次真实合成 enrich 为 1 次准备+9 次 Agent、约195.9秒，输入7/输出4、匹配3/修改单元格6/问题1，原件不变、实际下载及越权拒绝通过。
+- 新 proposal 的完整员工浏览器链、管理员效果评审、共享启用与发布仍分别待验；DI 合成身份不能冒称生产员工登录。原真实业务暂停不解除。依据：docs/decisions/2026-10-26-office-natural-language-plan-proposal-v1.md、docs/reports/skills-v1-synthetic/{r3-20261025,office-acceptance-20261026}/README.md。
+
+## 2026-10-24｜请求阶段诊断与持久记录分别验收
+
+### 解决的问题与核心链路
+- 承接 10 月 23 日快照修复：正常 Span 退出不等于业务成功，handoff 不等于分析完成，零耗时 lineage 不等于层耗时。沿原 Sink 记录类型化开始/终态，读取时按请求 ID 汇总保留日志，实际区间并集避免父子/并行重复相加。
+- 冻结版本来自请求当时 RuntimeSnapshot；不拿当前配置补历史。兼容、不适用、缺失、失败与 Primary 分开，前端不按固定比例估算阶段耗时。
+### 验证与强制记录后续
+- 原 JUnit 183/114/102 次执行均无失败，去重332项；共享 API 曾获准重启，公开合成请求和历史读取/桌面浏览器已有证据。这不是后续强制记录能力的全套验收证明。
+- 后续 OWNER 批准 FF_V2_OPERATION_RECORDING_REQUIRED_V1：执行前持久锚点，flush/fsync；失败即停止，返回 diagnostic_persistence_unavailable，不发成功 Done。已有代码/本地 true，依赖观测；本次未找到独立结果报告或共享加载证明，保持未验证部分。
+### 边界与复用
+- 进程硬退出可只留 pending 锚点，不猜终态；永久存储故障无法保证记录故障自身。已经流式发出的内容不可撤回，服务端完成不代表浏览器确认。ID/hash 是引用身份，不是正文永久保存或下载许可。
+- 入口：query_log_stream.py、domain/observability/sink.py、operation_span_projection.py、operation_snapshot_service.py；正式依据 docs/decisions/2026-10-23-required-conversation-recording-v1.md。
+- 负责人独立归因判断尚未确认；下次选择一条不完整请求，沿锚点/开始标记/最终记录说明哪些是事实、哪些无法确认。60秒表达：将“诊断展示准确”与“记录持久性保证”分阶段验收，复用原控制面，不制造绿色状态或第二编排链。
+- 2026-10-26 回读更新：docs/reports/2026-10-25-recording-status.md 已明确本地开发与有限定向验收关闭；去重 226 项、后续历史投影 34/试跑记录5（替身0模型），旧5521条记录读取前后原JSONL hash不变。试跑入口锚点、后台观测继承、typed终态投影已有证据；10月24日的“未找到报告”不再作为当前状态。部署加载与独立固定KB业务拒绝分开，不因后者重开记录模块，也不将不同Run拼成同次验收。
+
+## 2026-10-26｜指令型 Skill 复用生命周期而不继承事实权威
+
+### 问题、设计与边界
+- 文本指令需要可安装/检查/启用/禁用，但不得变成跨层脚本入口或业务证据。沿原 ZIP/GitHub 封装、不可变版本、CAS、授权和审计加载 SKILL.md 及引用闭包内 UTF-8 文本；缺失、循环、越界、未知资源拒绝，不执行脚本/工具/二进制或外部 URL。
+- QR 既有业务优先级不变，仅 conversation.social_reply 承接；Execution 用摘要选候选（至多32，超过转人工明确选择），再精确 pin 加载。只带当前用户指令，禁用后不借历史重新发送旧技能输出。
+- skill_package 仅为受控指令来源，不进入业务 Evidence；摘要/正文每次模型调用都重验当前版本、状态、人员及目的地许可。检查通过不是模型效果验收；Office 仍要求同 pin 真实试跑及实际文件核验。
+### 证据与复用
+- 后端88通过/1 Windows链接跳过，前端154及14个拦截API Vue场景有报告；隔离HTTP/SQLite替身不等于真实模型或在线GitHub接入。FF_V2_MANAGED_INSTRUCTION_SKILLS_V1本地true、示例false；报告共享进程快照未加载，收尾未重启/启用。
+- 入口与依据：docs/decisions/2026-10-25-managed-instruction-skills-v1.md、docs/reports/2026-10-25-skill-lifecycle-implementation.md。
+- 60秒表达：复用同一生命周期管理指令包，在逐调用许可下加载精确文本版本，把安装完整性、运行授权和业务正确性分开，不让指令包装成事实或工具权限。
+
+## 2026-10-26｜附件企业预授权不替代逐调用检查
+
+### 问题与核心链路
+- 重复人工 grant 不适合已批准的企业附件用途；策略只覆盖精确 workspace/profile/destination 和已有 purpose，不外溢至 KB、数据库或其他供应商。
+- 每次实际发送仍重验 actor/session、来源父链/版本/可读性、用途、预算与审计；审计失败不发送。UI缓存只展示可用性，不能签发许可；旧精确grant路径保留，关闭预授权不是关闭所有旧有效grant的总开关。
+### 证据、取舍与风险
+- 原路径grant查询8次变0、SQL112变104，但中位16.105→16.517ms，不宣称延迟改善。JUnit204通过；后续输入稳定与终态投影另有定向证据，不能相加当唯一套件。
+- 最新真实XLSX单请求10次模型调用后 partial，结论/概览可显示且刷新保留；独立semantic-review仍未通过内容准确性。响应头等待0字节不能证明供应商排队，不能用HTTP200、空错误字段或UI恢复把业务问题关闭。
+- 依据：docs/reports/attachment-preauth-20261025/REPORT.md 与 workflow-xlsx-11/semantic-review.json；不复制原业务行到知识库。60秒表达：把企业预授权变成逐调用控制的输入而不是旁路，减少重复授权操作但保留实时撤销、精确范围、审计失败关闭和独立内容验收。

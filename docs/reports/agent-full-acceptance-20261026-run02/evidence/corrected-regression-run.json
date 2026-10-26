@@ -1,0 +1,14 @@
+{
+  "exit_code": 1,
+  "duration_s": 98.58058476448059,
+  "modules": [
+    "test_office_skill_chat.py",
+    "test_attachment_model_preauthorization.py",
+    "test_model_access_store.py",
+    "test_attachment_model_runtime.py",
+    "test_office_document_executor.py",
+    "test_office_dsh_agent_worker.py",
+    "test_office_trial_acceptance.py"
+  ],
+  "new_real_model_calls": 0
+}

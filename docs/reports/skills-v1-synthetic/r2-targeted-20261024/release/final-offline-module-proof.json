@@ -1,0 +1,52 @@
+{
+  "recorded_at": "2026-10-24T16:22:02.547414+00:00",
+  "scope": "separate_offline_process_from_frozen_source_not_original_API_process_attestation",
+  "source_sha256": "a479edac8936b1af863fb64c99276c5f770440bff0a8899d99ccefbb59ee9f0e",
+  "executable": "E:\\TraeWorkStation\\enterprise-rag-v2\\artifacts\\r2-release\\runtime-v1\\venv\\Scripts\\python.exe",
+  "model_calls": 0,
+  "browser_flows": 0,
+  "modules": {
+    "app.infrastructure.office_meeting_execution": {
+      "file": "E:\\TraeWorkStation\\enterprise-rag-v2\\artifacts\\r2-release\\final-20261025\\source\\apps\\api\\app\\infrastructure\\office_meeting_execution.py",
+      "sha256": "4ab317ec08b643b0a5a8e1a6b3a88c382f8a210f49f531bc157fb348586f4453",
+      "matches_frozen_manifest": true
+    },
+    "app.infrastructure.storage.office_artifacts": {
+      "file": "E:\\TraeWorkStation\\enterprise-rag-v2\\artifacts\\r2-release\\final-20261025\\source\\apps\\api\\app\\infrastructure\\storage\\office_artifacts.py",
+      "sha256": "53600be7da5816c844d5723a4a09933bc92a7a404d3c464c96052e7139b819f4",
+      "matches_frozen_manifest": true
+    },
+    "app.application.attachment_targeted_primary_runtime": {
+      "file": "E:\\TraeWorkStation\\enterprise-rag-v2\\artifacts\\r2-release\\final-20261025\\source\\apps\\api\\app\\application\\attachment_targeted_primary_runtime.py",
+      "sha256": "13782bc2af91f0bb73f414177850037cc2ff09c786d6dc6688b3dcd906a0f7b9",
+      "matches_frozen_manifest": true
+    },
+    "app.application.attachment_targeted_analysis": {
+      "file": "E:\\TraeWorkStation\\enterprise-rag-v2\\artifacts\\r2-release\\final-20261025\\source\\apps\\api\\app\\application\\attachment_targeted_analysis.py",
+      "sha256": "b09d4f070138995fcded0a870fcb61d9e266e145fb62de16138052edf42c52b0",
+      "matches_frozen_manifest": true
+    },
+    "app.application.attachment_targeted_analysis_strategy": {
+      "file": "E:\\TraeWorkStation\\enterprise-rag-v2\\artifacts\\r2-release\\final-20261025\\source\\apps\\api\\app\\application\\attachment_targeted_analysis_strategy.py",
+      "sha256": "5d6d97b5caa33d0b0972c72f82033d0e56c9b1316ac5f2611ddcd206fdb7fe1b",
+      "matches_frozen_manifest": true
+    },
+    "app.schemas.sessions": {
+      "file": "E:\\TraeWorkStation\\enterprise-rag-v2\\artifacts\\r2-release\\final-20261025\\source\\apps\\api\\app\\schemas\\sessions.py",
+      "sha256": "3ec5a04ebccf1541edcf4dc8f843612286a3b2d2adc3c0d5c396cc5a31f08a42",
+      "matches_frozen_manifest": true
+    }
+  },
+  "compact_metadata_restore": {
+    "status": "passed",
+    "semantic_model_verification": false,
+    "meaning": "literal referenced fields deterministically restore the approved candidate"
+  },
+  "bad_pptx": {
+    "status": "rejected_as_expected",
+    "error_code": "office_pptx_text_outside_slide",
+    "artifact_sha256": "d9d31a7880825ead30516e9e796b6fc058890d94312c0dd40c445aebf0cb77d7"
+  },
+  "independent_pure_cases": 2,
+  "status": "passed"
+}

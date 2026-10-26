@@ -1,0 +1,511 @@
+{
+  "synthetic_only": true,
+  "live_store_readonly": true,
+  "model_release_id": "b208a92474084ae497554a70959c4958",
+  "activation_revision": 6,
+  "model_id": "glm-5.1",
+  "tool_calls": true,
+  "office_image": "sha256:c36dac09488f1a6855afb5ddf17b5b011e34127a6cf2c09853d012fae7ac3675",
+  "flags": {
+    "managed_skills_v1": true,
+    "office_skill_execution_v1": true,
+    "network_modes_v1": true,
+    "model_access_v1": true,
+    "server_session_memory": true,
+    "shared_context_tool": true,
+    "conversation_memory_actions": true,
+    "conversation_model_selection": true
+  },
+  "started_at": "2026-10-23T03:09:02.883640+00:00",
+  "validation_workspace": "E:\\TraeWorkStation\\enterprise-rag-v2\\apps\\api\\.oa-k4zuyp3m",
+  "phase": "trial",
+  "kind": "source_report",
+  "output_format": "docx",
+  "model_turns": [
+    {
+      "phase": "trial",
+      "status": "succeeded",
+      "invoked_provider": true,
+      "started_at": "2026-10-23T03:09:13.626465+00:00",
+      "forward_started_at": "2026-10-23T03:09:14.109967+00:00",
+      "usage": {
+        "prompt_tokens_estimate": 4055,
+        "prompt_tokens": 3571,
+        "completion_tokens": 31
+      },
+      "finish_reason": "tool_calls",
+      "tool_names": [
+        "skill",
+        "glob"
+      ],
+      "public_skills": [
+        "office-docx"
+      ],
+      "elapsed_seconds": 5.782,
+      "finished_at": "2026-10-23T03:09:19.403233+00:00"
+    },
+    {
+      "phase": "trial",
+      "status": "succeeded",
+      "invoked_provider": true,
+      "started_at": "2026-10-23T03:09:19.831383+00:00",
+      "forward_started_at": "2026-10-23T03:09:20.307936+00:00",
+      "usage": {
+        "prompt_tokens_estimate": 5197,
+        "prompt_tokens": 4385,
+        "completion_tokens": 42
+      },
+      "finish_reason": "tool_calls",
+      "tool_names": [
+        "glob",
+        "bash"
+      ],
+      "elapsed_seconds": 6.704,
+      "finished_at": "2026-10-23T03:09:26.524814+00:00"
+    },
+    {
+      "phase": "trial",
+      "status": "succeeded",
+      "invoked_provider": true,
+      "started_at": "2026-10-23T03:09:26.954433+00:00",
+      "forward_started_at": "2026-10-23T03:09:27.422772+00:00",
+      "usage": {
+        "prompt_tokens_estimate": 5408,
+        "prompt_tokens": 4587,
+        "completion_tokens": 43
+      },
+      "finish_reason": "tool_calls",
+      "tool_names": [
+        "bash",
+        "read"
+      ],
+      "elapsed_seconds": 9.344,
+      "finished_at": "2026-10-23T03:09:36.301045+00:00"
+    },
+    {
+      "phase": "trial",
+      "status": "succeeded",
+      "invoked_provider": true,
+      "started_at": "2026-10-23T03:09:36.732687+00:00",
+      "forward_started_at": "2026-10-23T03:09:37.211602+00:00",
+      "usage": {
+        "prompt_tokens_estimate": 6866,
+        "prompt_tokens": 6635,
+        "completion_tokens": 38
+      },
+      "finish_reason": "tool_calls",
+      "tool_names": [
+        "read",
+        "read"
+      ],
+      "elapsed_seconds": 7.812,
+      "finished_at": "2026-10-23T03:09:44.547253+00:00"
+    },
+    {
+      "phase": "trial",
+      "status": "succeeded",
+      "invoked_provider": true,
+      "started_at": "2026-10-23T03:09:44.975396+00:00",
+      "forward_started_at": "2026-10-23T03:09:45.445021+00:00",
+      "usage": {
+        "prompt_tokens_estimate": 7622,
+        "prompt_tokens": 7528,
+        "completion_tokens": 11
+      },
+      "finish_reason": "tool_calls",
+      "tool_names": [
+        "skill"
+      ],
+      "elapsed_seconds": 5.234,
+      "finished_at": "2026-10-23T03:09:50.207689+00:00"
+    },
+    {
+      "phase": "trial",
+      "status": "succeeded",
+      "invoked_provider": true,
+      "started_at": "2026-10-23T03:09:50.641099+00:00",
+      "forward_started_at": "2026-10-23T03:09:51.123801+00:00",
+      "usage": {
+        "prompt_tokens_estimate": 7798,
+        "prompt_tokens": 7635,
+        "completion_tokens": 6
+      },
+      "finish_reason": "tool_calls",
+      "tool_names": [
+        "load_workspace_dependencies"
+      ],
+      "elapsed_seconds": 4.359,
+      "finished_at": "2026-10-23T03:09:54.995740+00:00"
+    },
+    {
+      "phase": "trial",
+      "status": "succeeded",
+      "invoked_provider": true,
+      "started_at": "2026-10-23T03:09:55.423908+00:00",
+      "forward_started_at": "2026-10-23T03:09:55.906302+00:00",
+      "usage": {
+        "prompt_tokens_estimate": 8172,
+        "prompt_tokens": 8141,
+        "completion_tokens": 1236
+      },
+      "finish_reason": "tool_calls",
+      "tool_names": [
+        "write"
+      ],
+      "elapsed_seconds": 39.266,
+      "finished_at": "2026-10-23T03:10:34.687014+00:00"
+    },
+    {
+      "phase": "trial",
+      "status": "succeeded",
+      "invoked_provider": true,
+      "started_at": "2026-10-23T03:10:35.116690+00:00",
+      "forward_started_at": "2026-10-23T03:10:35.608335+00:00",
+      "usage": {
+        "prompt_tokens_estimate": 9598,
+        "prompt_tokens": 9407,
+        "completion_tokens": 82
+      },
+      "finish_reason": "tool_calls",
+      "tool_names": [
+        "bash"
+      ],
+      "elapsed_seconds": 6.578,
+      "finished_at": "2026-10-23T03:10:41.695398+00:00"
+    },
+    {
+      "phase": "trial",
+      "status": "succeeded",
+      "invoked_provider": true,
+      "started_at": "2026-10-23T03:10:42.278945+00:00",
+      "forward_started_at": "2026-10-23T03:10:42.777332+00:00",
+      "usage": {
+        "prompt_tokens_estimate": 9719,
+        "prompt_tokens": 9503,
+        "completion_tokens": 159
+      },
+      "finish_reason": "tool_calls",
+      "tool_names": [
+        "read",
+        "bash"
+      ],
+      "elapsed_seconds": 10.046,
+      "finished_at": "2026-10-23T03:10:52.330373+00:00"
+    },
+    {
+      "phase": "trial",
+      "status": "succeeded",
+      "invoked_provider": true,
+      "started_at": "2026-10-23T03:10:52.857239+00:00",
+      "forward_started_at": "2026-10-23T03:10:53.362951+00:00",
+      "usage": {
+        "prompt_tokens_estimate": 10373,
+        "prompt_tokens": 10266,
+        "completion_tokens": 519
+      },
+      "finish_reason": "tool_calls",
+      "tool_names": [
+        "bash"
+      ],
+      "elapsed_seconds": 21.39,
+      "finished_at": "2026-10-23T03:11:14.256345+00:00"
+    },
+    {
+      "phase": "trial",
+      "status": "succeeded",
+      "invoked_provider": true,
+      "started_at": "2026-10-23T03:11:14.789753+00:00",
+      "forward_started_at": "2026-10-23T03:11:15.278373+00:00",
+      "usage": {
+        "prompt_tokens_estimate": 11015,
+        "prompt_tokens": 10884,
+        "completion_tokens": 319
+      },
+      "finish_reason": "stop",
+      "tool_names": [],
+      "elapsed_seconds": 13.515,
+      "finished_at": "2026-10-23T03:11:28.296537+00:00"
+    }
+  ],
+  "primary_results": [
+    {
+      "run_id": "23e05590-57d5-4ed8-baa6-87ad2ef67595",
+      "lifecycle": "refused",
+      "reason_codes": [
+        "OFFICE_ROUTE_READY",
+        "OFFICE_EXECUTION_STARTED",
+        "OFFICE_EXECUTION_READY",
+        "OFFICE_EVIDENCE_STARTED",
+        "OFFICE_EVIDENCE_READY",
+        "OFFICE_ANALYSIS_STARTED",
+        "OFFICE_DOCUMENT_CONTENT_UNCOVERED"
+      ]
+    }
+  ],
+  "executor_failures": [],
+  "executor_cleanup": [
+    {
+      "run_id": "23e05590-57d5-4ed8-baa6-87ad2ef67595",
+      "confirmed": true
+    }
+  ],
+  "unverified_candidate_checks": [
+    {
+      "run_id": "23e05590-57d5-4ed8-baa6-87ad2ef67595",
+      "artifacts": [
+        {
+          "format": "docx",
+          "bytes": 36794
+        }
+      ],
+      "support_checks": [
+        {
+          "block_kind": "fact",
+          "source_exists": true,
+          "source_hash_matches": true,
+          "locator_prefix_matches": true,
+          "line_number_valid": true,
+          "whole_line_quote_matches": true
+        },
+        {
+          "block_kind": "fact",
+          "source_exists": true,
+          "source_hash_matches": true,
+          "locator_prefix_matches": true,
+          "line_number_valid": true,
+          "whole_line_quote_matches": true
+        }
+      ],
+      "fact_checks": [
+        {
+          "fact_support_count": 1,
+          "fact_text_matches_quote": true
+        },
+        {
+          "fact_support_count": 1,
+          "fact_text_matches_quote": true
+        }
+      ]
+    }
+  ],
+  "health_reasons": [],
+  "skill_pin": {
+    "skill_id": "office.source-report",
+    "revision": 1,
+    "skill_version": "1.0.0",
+    "content_hash": "de27f1943c84922acb6d471c00daf4c47355309c5e6d3601ed405b1e50de1d63"
+  },
+  "image_id": "c36dac09488f1a6855afb5ddf17b5b011e34127a6cf2c09853d012fae7ac3675",
+  "synthetic_attachment_egress_grants": [
+    {
+      "owner": "admin",
+      "grant_id": "9b972e29cded47ce8d42cdbe34c0cfc6",
+      "purpose": "answer",
+      "source_version_pinned": true,
+      "content_hash_pinned": true
+    },
+    {
+      "owner": "employee",
+      "grant_id": "f13c8f7a9ca940ae99ae439d35ba0d9d",
+      "purpose": "answer",
+      "source_version_pinned": true,
+      "content_hash_pinned": true
+    }
+  ],
+  "trial": {
+    "schema_version": "managed-skill-run.v1",
+    "run_id": "23e05590-57d5-4ed8-baa6-87ad2ef67595",
+    "actor_id": "c2518a77-caea-4dd8-ba69-dfec4c5e3d4f",
+    "workspace_id": "organization-default",
+    "session_id": "9c7a0fe83fc7438fa260aaf83ff04c04",
+    "skill_pin": {
+      "skill_id": "office.source-report",
+      "revision": 1,
+      "skill_version": "1.0.0",
+      "content_hash": "de27f1943c84922acb6d471c00daf4c47355309c5e6d3601ed405b1e50de1d63"
+    },
+    "idempotency_key": "synthetic-trial",
+    "payload_hash": "22fb41358e4c89785d489c76dd06e7ebc805f6174cf526aa58104dbdc961a61b",
+    "mode": "trial",
+    "status": "failed",
+    "attempt": 1,
+    "trace_id": "037c7217-fc82-4419-aaad-f828f700a3ef",
+    "input_ref": "4be97566a3bead154676f86c63bf5126243e9e46a3a7aaa36fd807ca909b62ac",
+    "artifacts": [],
+    "error_code": "skill_primary_refused",
+    "events": [
+      {
+        "status": "queued",
+        "occurred_at": "2026-10-23T03:09:10.627520Z",
+        "error_code": null
+      },
+      {
+        "status": "running",
+        "occurred_at": "2026-10-23T03:09:10.682919Z",
+        "error_code": null
+      },
+      {
+        "status": "verifying",
+        "occurred_at": "2026-10-23T03:11:29.148098Z",
+        "error_code": null
+      },
+      {
+        "status": "failed",
+        "occurred_at": "2026-10-23T03:11:29.720634Z",
+        "error_code": "skill_primary_refused"
+      }
+    ],
+    "revision": 4,
+    "created_at": "2026-10-23T03:09:10.627520Z",
+    "updated_at": "2026-10-23T03:11:29.720634Z"
+  },
+  "status": "failed",
+  "error_code": "probe_trial_not_succeeded",
+  "error_locations": [
+    {
+      "file": "scripts\\skills_v1_real_agent_probe.py",
+      "line": 638,
+      "function": "execute"
+    }
+  ],
+  "egress_audits": [
+    {
+      "request_id": "037c7217-fc82-4419-aaad-f828f700a3ef",
+      "outcome": "egress_allowed"
+    },
+    {
+      "request_id": "037c7217-fc82-4419-aaad-f828f700a3ef",
+      "outcome": "egress_allowed"
+    },
+    {
+      "request_id": "037c7217-fc82-4419-aaad-f828f700a3ef",
+      "outcome": "egress_allowed"
+    },
+    {
+      "request_id": "037c7217-fc82-4419-aaad-f828f700a3ef",
+      "outcome": "egress_allowed"
+    },
+    {
+      "request_id": "037c7217-fc82-4419-aaad-f828f700a3ef",
+      "outcome": "egress_allowed"
+    },
+    {
+      "request_id": "037c7217-fc82-4419-aaad-f828f700a3ef",
+      "outcome": "egress_allowed"
+    },
+    {
+      "request_id": "037c7217-fc82-4419-aaad-f828f700a3ef",
+      "outcome": "egress_allowed"
+    },
+    {
+      "request_id": "037c7217-fc82-4419-aaad-f828f700a3ef",
+      "outcome": "egress_allowed"
+    },
+    {
+      "request_id": "037c7217-fc82-4419-aaad-f828f700a3ef",
+      "outcome": "egress_allowed"
+    },
+    {
+      "request_id": "037c7217-fc82-4419-aaad-f828f700a3ef",
+      "outcome": "egress_allowed"
+    },
+    {
+      "request_id": "037c7217-fc82-4419-aaad-f828f700a3ef",
+      "outcome": "egress_allowed"
+    },
+    {
+      "request_id": "037c7217-fc82-4419-aaad-f828f700a3ef",
+      "outcome": "egress_allowed"
+    },
+    {
+      "request_id": "037c7217-fc82-4419-aaad-f828f700a3ef",
+      "outcome": "egress_allowed"
+    },
+    {
+      "request_id": "037c7217-fc82-4419-aaad-f828f700a3ef",
+      "outcome": "egress_allowed"
+    },
+    {
+      "request_id": "037c7217-fc82-4419-aaad-f828f700a3ef",
+      "outcome": "egress_allowed"
+    },
+    {
+      "request_id": "037c7217-fc82-4419-aaad-f828f700a3ef",
+      "outcome": "egress_allowed"
+    },
+    {
+      "request_id": "037c7217-fc82-4419-aaad-f828f700a3ef",
+      "outcome": "egress_allowed"
+    },
+    {
+      "request_id": "037c7217-fc82-4419-aaad-f828f700a3ef",
+      "outcome": "egress_allowed"
+    },
+    {
+      "request_id": "037c7217-fc82-4419-aaad-f828f700a3ef",
+      "outcome": "egress_allowed"
+    },
+    {
+      "request_id": "037c7217-fc82-4419-aaad-f828f700a3ef",
+      "outcome": "egress_allowed"
+    },
+    {
+      "request_id": "037c7217-fc82-4419-aaad-f828f700a3ef",
+      "outcome": "egress_allowed"
+    },
+    {
+      "request_id": "037c7217-fc82-4419-aaad-f828f700a3ef",
+      "outcome": "egress_allowed"
+    },
+    {
+      "request_id": "037c7217-fc82-4419-aaad-f828f700a3ef",
+      "outcome": "egress_allowed"
+    },
+    {
+      "request_id": "037c7217-fc82-4419-aaad-f828f700a3ef",
+      "outcome": "egress_allowed"
+    },
+    {
+      "request_id": "037c7217-fc82-4419-aaad-f828f700a3ef",
+      "outcome": "egress_allowed"
+    },
+    {
+      "request_id": "037c7217-fc82-4419-aaad-f828f700a3ef",
+      "outcome": "egress_allowed"
+    },
+    {
+      "request_id": "037c7217-fc82-4419-aaad-f828f700a3ef",
+      "outcome": "egress_allowed"
+    },
+    {
+      "request_id": "037c7217-fc82-4419-aaad-f828f700a3ef",
+      "outcome": "egress_allowed"
+    },
+    {
+      "request_id": "037c7217-fc82-4419-aaad-f828f700a3ef",
+      "outcome": "egress_allowed"
+    },
+    {
+      "request_id": "037c7217-fc82-4419-aaad-f828f700a3ef",
+      "outcome": "egress_allowed"
+    },
+    {
+      "request_id": "037c7217-fc82-4419-aaad-f828f700a3ef",
+      "outcome": "egress_allowed"
+    },
+    {
+      "request_id": "037c7217-fc82-4419-aaad-f828f700a3ef",
+      "outcome": "egress_allowed"
+    },
+    {
+      "request_id": "037c7217-fc82-4419-aaad-f828f700a3ef",
+      "outcome": "egress_allowed"
+    }
+  ],
+  "model_turn_summary": {
+    "attempted": 11,
+    "succeeded": 11,
+    "elapsed_seconds": 130.03
+  },
+  "finished_at": "2026-10-23T03:11:29.873283+00:00"
+}

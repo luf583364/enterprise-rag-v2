@@ -1,0 +1,23 @@
+﻿[
+    {
+        "ProcessId":  39168,
+        "ParentProcessId":  19908,
+        "Name":  "powershell.exe",
+        "CreationDate":  "\/Date(1792897506979)\/",
+        "CommandLine":  "\"C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe\" -NoExit -NoProfile -ExecutionPolicy Bypass -Command \u0026 \u0027E:\\TraeWorkStation\\enterprise-rag-v2\\apps\\api\\.venv\\Scripts\\python.exe\u0027 -m app.main --no-reload "
+    },
+    {
+        "ProcessId":  24568,
+        "ParentProcessId":  39168,
+        "Name":  "python.exe",
+        "CreationDate":  "\/Date(1792897507262)\/",
+        "CommandLine":  "\"E:\\TraeWorkStation\\enterprise-rag-v2\\apps\\api\\.venv\\Scripts\\python.exe\" -m app.main --no-reload"
+    },
+    {
+        "ProcessId":  12068,
+        "ParentProcessId":  24568,
+        "Name":  "python.exe",
+        "CreationDate":  "\/Date(1792897507270)\/",
+        "CommandLine":  "\"E:\\python3.12.8\\python.exe\" -m app.main --no-reload"
+    }
+]

@@ -1,0 +1,9 @@
+{
+  "image": "sha256:911f55a5839b248272a510b9b9f6cfb15619804f9db1e64e6d8d7dc8451c6862",
+  "status": "rejected",
+  "stage": "isolated_health",
+  "error": "office_agent_worker_hash_mismatch",
+  "cause": "build copied new worker to a name different from inherited entrypoint worker.py",
+  "model_calls": 0,
+  "conversions": 0
+}

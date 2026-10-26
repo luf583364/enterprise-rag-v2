@@ -1,0 +1,118 @@
+{
+  "captured_at": "2026-10-24T15:02:51.268528+00:00",
+  "synthetic_only": true,
+  "target": {
+    "healthz": {
+      "status": "ok",
+      "version": "0.0.0"
+    },
+    "readyz": {
+      "status": "ready",
+      "version": "0.0.0",
+      "checks": {
+        "config": true,
+        "runtime": true
+      }
+    },
+    "history_dto": {
+      "MessageStructuredResultV1DTO": true,
+      "MessageStructuredResultV2DTO-Input": true,
+      "MessageStructuredResultV2DTO-Output": true
+    },
+    "recovery_after": {
+      "schema_version": "managed-skill-run.v1",
+      "run_id": "release-recovery-target-v1",
+      "actor_id": "9edb83ec-abfb-42aa-bb68-ff3a798e6670",
+      "workspace_id": "organization-default",
+      "session_id": "session-9af12be9-b555-4b8e-848a-efc08a1daad1",
+      "skill_pin": {
+        "skill_id": "office.table-processing",
+        "revision": 1,
+        "skill_version": "1.0.0",
+        "content_hash": "298423a770744764583fad19fb0c676d0811f3157fae45c566f4c83e4ed61246"
+      },
+      "idempotency_key": "release-recovery-target-v1",
+      "payload_hash": "b6edff1a34a1a29ada237f473b490607b6469f3a777bfd194954fe900d8df0ac",
+      "mode": "employee",
+      "status": "failed",
+      "attempt": 1,
+      "trace_id": "release-recovery-target-v1",
+      "input_ref": "a1825ce1d4c62e4ce6326776c232fceef56862a463ae0d3a51a11a8abb751695",
+      "artifacts": [],
+      "workbook_summary": null,
+      "error_code": "skill_worker_interrupted",
+      "events": [
+        {
+          "status": "queued",
+          "occurred_at": "2026-10-24T14:56:50.886778Z",
+          "error_code": null
+        },
+        {
+          "status": "failed",
+          "occurred_at": "2026-10-24T14:59:26.122027Z",
+          "error_code": "skill_worker_interrupted"
+        }
+      ],
+      "revision": 2,
+      "created_at": "2026-10-24T14:56:50.886778Z",
+      "updated_at": "2026-10-24T14:59:26.122027Z"
+    }
+  },
+  "rollback": {
+    "healthz": {
+      "status": "ok",
+      "version": "0.0.0"
+    },
+    "readyz": {
+      "status": "ready",
+      "version": "0.0.0",
+      "checks": {
+        "config": true,
+        "runtime": true
+      }
+    },
+    "history_dto": {
+      "MessageStructuredResultV1DTO": true,
+      "MessageStructuredResultV2DTO-Input": true,
+      "MessageStructuredResultV2DTO-Output": true
+    },
+    "recovery_after": {
+      "schema_version": "managed-skill-run.v1",
+      "run_id": "release-recovery-rollback-v1",
+      "actor_id": "9edb83ec-abfb-42aa-bb68-ff3a798e6670",
+      "workspace_id": "organization-default",
+      "session_id": "session-9af12be9-b555-4b8e-848a-efc08a1daad1",
+      "skill_pin": {
+        "skill_id": "office.table-processing",
+        "revision": 1,
+        "skill_version": "1.0.0",
+        "content_hash": "298423a770744764583fad19fb0c676d0811f3157fae45c566f4c83e4ed61246"
+      },
+      "idempotency_key": "release-recovery-rollback-v1",
+      "payload_hash": "b6edff1a34a1a29ada237f473b490607b6469f3a777bfd194954fe900d8df0ac",
+      "mode": "employee",
+      "status": "failed",
+      "attempt": 1,
+      "trace_id": "release-recovery-rollback-v1",
+      "input_ref": "a1825ce1d4c62e4ce6326776c232fceef56862a463ae0d3a51a11a8abb751695",
+      "artifacts": [],
+      "workbook_summary": null,
+      "error_code": "skill_worker_interrupted",
+      "events": [
+        {
+          "status": "queued",
+          "occurred_at": "2026-10-24T14:56:50.905077Z",
+          "error_code": null
+        },
+        {
+          "status": "failed",
+          "occurred_at": "2026-10-24T15:00:16.027126Z",
+          "error_code": "skill_worker_interrupted"
+        }
+      ],
+      "revision": 2,
+      "created_at": "2026-10-24T14:56:50.905077Z",
+      "updated_at": "2026-10-24T15:00:16.027126Z"
+    }
+  }
+}

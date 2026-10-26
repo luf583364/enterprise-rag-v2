@@ -1,4 +1,4 @@
-import type { NetworkAvailabilityV1 } from "@shared/networkPolicy";
+import type { EgressPurpose, NetworkAvailabilityV1, SessionNetworkBindingV1 } from "@shared/networkPolicy";
 
 export class NetworkPolicyApiError extends Error {
   constructor(readonly status: number, readonly code: string) {
@@ -22,7 +22,35 @@ export async function fetchNetworkAvailability(sessionId?: string): Promise<Netw
       !Array.isArray(body.methods) || body.methods.length !== 3) {
     throw new NetworkPolicyApiError(503, "network_policy_unavailable");
   }
+  const policy = body.attachment_preauthorization;
+  if (policy != null && (policy.schema_version !== "attachment-model-preauthorization.v1" ||
+      typeof policy.policy_hash !== "string" || !/^[a-f0-9]{64}$/.test(policy.policy_hash) ||
+      !Array.isArray(policy.recipients) || policy.recipients.length > 100 ||
+      policy.recipients.some((recipient: Record<string, unknown>) => !recipient ||
+        typeof recipient.destination_id !== "string" || !recipient.destination_id ||
+        !Number.isSafeInteger(recipient.destination_revision) || Number(recipient.destination_revision) < 1 ||
+        !Array.isArray(recipient.purposes) || !recipient.purposes.length ||
+        recipient.purposes.some(purpose => typeof purpose !== "string" || !purpose)))) {
+    throw new NetworkPolicyApiError(503, "network_policy_unavailable");
+  }
   return body as NetworkAvailabilityV1;
+}
+
+export function isAttachmentPurposePreauthorized(
+  availability: NetworkAvailabilityV1 | null,
+  binding: SessionNetworkBindingV1 | null,
+  purpose: EgressPurpose,
+): boolean {
+  const policy = availability?.attachment_preauthorization;
+  if (!policy || !binding || binding.answer_method !== "cloud" ||
+      availability?.network_binding_revision !== binding.revision) return false;
+  const method = availability.methods.find(item => item.answer_method === binding.answer_method);
+  if (!method?.available) return false;
+  const recipients = method.recipients.filter(item => item.purposes.includes(purpose));
+  if (recipients.length !== 1) return false;
+  return policy.recipients.some(item => item.destination_id === recipients[0].destination_id &&
+    item.destination_revision === recipients[0].destination_revision &&
+    item.purposes.some(allowed => allowed === purpose));
 }
 
 export function networkReason(code?: string | null): string {

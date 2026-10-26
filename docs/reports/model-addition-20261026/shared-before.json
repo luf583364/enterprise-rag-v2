@@ -1,0 +1,24 @@
+{
+  "at": "2026-10-26T06:44:16.493817+00:00",
+  "mode": "shared-api",
+  "results": [
+    {
+      "repeat": 1,
+      "request_id": null,
+      "model_id": "glm-5.2",
+      "result": {
+        "test_id": "546ffc38e6754075971f5170439959c1",
+        "status": "passed",
+        "checked_at": "2026-10-26T06:44:17.525602Z",
+        "expires_at": "2026-10-26T06:59:17.525602Z",
+        "connection_fingerprint": "2dfb688f7b0543529dd9718e5487a181",
+        "model_id": "glm-5.2",
+        "purpose_id": "answer",
+        "latency_ms": 1719,
+        "error_code": null
+      }
+    }
+  ],
+  "publication_unchanged": true,
+  "draft_unchanged": true
+}

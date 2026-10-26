@@ -11,6 +11,7 @@ from app.domain.agent_run.policy import GOAL_CAPABILITY_REQUIREMENTS
 from app.domain.agent_run.models import ContextPacket
 from app.domain.agent_run.resolver import ResolvedGoalsV1
 from app.domain.db.slots import extract_slots
+from app.domain.query_routing.lf_metric_intent import analytical_metric_status
 from app.application.authorized_scope_service import (
     GoalDocumentAuthorizationDecisionV1,
     GoalDocumentAuthorizationDecisionV2,
@@ -204,6 +205,8 @@ class GoalExecutionResolver:
                 capability_ids: tuple[str, ...] = ()
             elif (
                 unsupported_knowledge_intent
+                or goal.goal_type in {"business.descriptive_analysis", "business.comparison"}
+                and analytical_metric_status(goal.standalone_query) == "unapproved"
                 or dependency_capability_ids is not None
                 and bool(goal.depends_on_goal_ids)
                 and not required.issubset(dependency_capability_ids)

@@ -1,0 +1,74 @@
+```json
+{
+  "schema_version": "structured_meeting.v1",
+  "outcome": "items",
+  "checked_scope": [
+    {
+      "source_id": "att_6a822139a0c54594b2143f3daea1d193",
+      "text_sha256": "758f9176e0d5d996a9b61a0696f3345e0a89a6159dcea74ae77b074970866ef2",
+      "first_line": 1,
+      "last_line": 4
+    },
+    {
+      "source_id": "office-text:7f4536903a5859651f2bcea0f96f54fbabcb3264d1c474aeb195e22689cfea5f",
+      "text_sha256": "7f4536903a5859651f2bcea0f96f54fbabcb3264d1c474aeb195e22689cfea5f",
+      "first_line": 1,
+      "last_line": 1
+    }
+  ],
+  "items": [
+    {
+      "item_id": "1",
+      "task": {
+        "value": "核对库存",
+        "spans": [
+          {
+            "source_id": "att_6a822139a0c54594b2143f3daea1d193",
+            "text_sha256": "758f9176e0d5d996a9b61a0696f3345e0a89a6159dcea74ae77b074970866ef2",
+            "locator": "attachment:att_6a822139a0c54594b2143f3daea1d193#line=1",
+            "quote": "核对库存",
+            "start": 6,
+            "end": 10
+          }
+        ],
+        "mode": "exact_extract"
+      },
+      "owner": {
+        "value": {
+          "value": "张三",
+          "spans": [
+            {
+              "source_id": "att_6a822139a0c54594b2143f3daea1d193",
+              "text_sha256": "758f9176e0d5d996a9b61a0696f3345e0a89a6159dcea74ae77b074970866ef2",
+              "locator": "attachment:att_6a822139a0c54594b2143f3daea1d193#line=1",
+              "quote": "张三",
+              "start": 15,
+              "end": 17
+            }
+          ]
+        },
+        "reason": null,
+        "checked_scope": [
+          {
+            "source_id": "att_6a822139a0c54594b2143f3daea1d193",
+            "text_sha256": "758f9176e0d5d996a9b61a0696f3345e0a89a6159dcea74ae77b074970866ef2",
+            "first_line": 1,
+            "last_line": 4
+          },
+          {
+            "source_id": "office-text:7f4536903a5859651f2bcea0f96f54fbabcb3264d1c474aeb195e22689cfea5f",
+            "text_sha256": "7f4536903a5859651f2bcea0f96f54fbabcb3264d1c474aeb195e22689cfea5f",
+            "first_line": 1,
+            "last_line": 1
+          }
+        ],
+        "reason_spans": []
+      },
+      "deadline": {
+        "value": {
+          "value": "2026-10-30",
+          "spans": [
+            {
+              "source_id": "att_6a822139a0c54594b2143f3daea1d193",
+              "text_sha256": "758f9176e0d5d996a9b61a0696f3345e0a89a6159dcea74ae77b074970866ef2",
+              "locator": "attachment:att_6a822139a0c54594b214

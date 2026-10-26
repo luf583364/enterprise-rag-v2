@@ -1,0 +1,22 @@
+{
+  "checked_at": "2026-10-25T03:42:07.124844+00:00",
+  "current_target": "artifacts\\r2-release\\target-20261025-r3-v3",
+  "source_sha256": "847f27ce3a6bbe6b533b0604f41633d643037f3f7ccdf6c1f4912afeb6e442ca",
+  "package_manifest_sha256": "aa2f2c2c80d9bf0f81d95f554a0969374ff71e86401e93aff70c799804dccb0f",
+  "target_profile_sha256": "7d93d61f43e2ad56b30ef0c85986203036faad7ead034bc2a9bc52d384383583",
+  "functional_degrade_profile_sha256": "7b13adda8fbfc6ce8adfc83066c07679aa837f3161ee97abc4ab31f97db80ecb",
+  "source_files": 2766,
+  "whole_target_source_runtime_resources_sealed_set": true,
+  "workspace_matches_final_selected_source": true,
+  "workspace_diff": {
+    "added": [],
+    "removed": [],
+    "changed": []
+  },
+  "workspace_projection_sha256": "847f27ce3a6bbe6b533b0604f41633d643037f3f7ccdf6c1f4912afeb6e442ca",
+  "superseded_v2": "target-20261025-r3-v2 / a96f2e228276ef08ec2678f663d05c07268ef03b9c27fdfaaa9164e829d48df9",
+  "source_rollback_evidence": "source-rollback-package.json, rollback-source-startup-reverified.json, inplace-source-restore-v3.json",
+  "final_target_repack_if_any_later_drift": false,
+  "shared_operations": 0,
+  "model_calls": 0
+}

@@ -23,7 +23,6 @@ from app.domain.agent_run.analysis_verification import (
 )
 from app.domain.agent_run.attachment_targeted_analysis import AttachmentTargetedVerifiedAnalysisV1
 from app.domain.agent_run.execution_result import ArtifactRef
-from app.domain.context.temporary_attachment_scope import TEMPORARY_ATTACHMENT_TARGETED_GOAL
 from app.domain.evidence.candidates import AttachmentRetrievedChunkSupportContentV1
 from app.domain.query_routing.hashing import canonical_sha256
 
@@ -106,7 +105,8 @@ class AttachmentTargetedAnalysisCoordinator:
                 analysis_output=analysis_output,
                 reason_codes=_non_deliverable_reason_codes(
                     snapshot_result.reason_codes,
-                    verification.reason_codes,
+                    (*verification.reason_codes,
+                     *(claim.reason_code for claim in verification.rejected_claims)),
                 ),
             )
 
@@ -131,9 +131,9 @@ class AttachmentTargetedAnalysisCoordinator:
 
 def _validate_targeted_request(request: AnalysisHandoffRequestV2) -> tuple[str, ...]:
     directive = request.directive
-    if directive.analysis_kind != "grounded_answer" or directive.goal_refs != (
-        TEMPORARY_ATTACHMENT_TARGETED_GOAL,
-    ):
+    # The primary ingress binds this instance ID to the targeted RoutePlan goal.
+    # Handoff V2 retains that authority via directive hash and Evidence plan ref.
+    if directive.analysis_kind != "grounded_answer" or len(directive.goal_refs) != 1:
         raise ValueError(
             "targeted attachment Analysis requires only the targeted grounded-answer Goal"
         )

@@ -47,6 +47,7 @@ from app.domain.agent_run.answer_view_model_v2 import AnswerViewModelV2
 from app.domain.agent_run.task_progress_v2 import ExecutionTaskProgressV2
 from app.domain.agent_run.delivery_stream_v1 import DeliveryPayload
 from app.domain.skill_runtime.managed import ManagedSkillArtifactV1, SkillRunStatus
+from app.domain.skill_runtime.workbook import OfficeWorkbookSummaryV1
 from app.domain.skill_runtime.manifest import SkillPinV1
 from app.domain.query_routing.route_plan import SubjectChoiceViewV1
 
@@ -304,6 +305,7 @@ class OfficeSkillRunEventV1(BaseModel):
     status: SkillRunStatus
     skill_pin: SkillPinV1
     artifacts: tuple[ManagedSkillArtifactV1, ...] = ()
+    workbook_summary: OfficeWorkbookSummaryV1 | None = None
     error_code: str | None = None
 
     @model_validator(mode="after")
@@ -312,6 +314,8 @@ class OfficeSkillRunEventV1(BaseModel):
             raise ValueError("successful office event requires verified artifacts")
         if self.status != "succeeded" and self.artifacts:
             raise ValueError("unverified office artifacts cannot be delivered")
+        if self.status != "succeeded" and self.workbook_summary is not None:
+            raise ValueError("unverified workbook summaries cannot be delivered")
         return self
 
 

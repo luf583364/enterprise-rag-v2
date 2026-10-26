@@ -1,0 +1,104 @@
+{
+  "at": "2026-10-26T08:07:53.302053+00:00",
+  "mode": "shared-api",
+  "results": [
+    {
+      "repeat": 1,
+      "request_id": null,
+      "model_id": "glm-5.3",
+      "result": {
+        "test_id": "48592b6450334ddb93444f7570724c29",
+        "status": "passed",
+        "checked_at": "2026-10-26T08:07:54.543047Z",
+        "expires_at": "2026-10-26T08:22:54.543047Z",
+        "connection_fingerprint": "9007a76d4eaa40ad96f832d46f36260c",
+        "model_id": "glm-5.3",
+        "purpose_id": "answer",
+        "latency_ms": 1500,
+        "error_code": null
+      }
+    },
+    {
+      "repeat": 1,
+      "request_id": null,
+      "model_id": "glm-5.2",
+      "result": {
+        "test_id": "e7e0a3c5e5a748319765d81a190572c3",
+        "status": "passed",
+        "checked_at": "2026-10-26T08:07:56.264342Z",
+        "expires_at": "2026-10-26T08:22:56.264342Z",
+        "connection_fingerprint": "d3e05f0be551452baf8fda33efb2a2f7",
+        "model_id": "glm-5.2",
+        "purpose_id": "answer",
+        "latency_ms": 1610,
+        "error_code": null
+      }
+    },
+    {
+      "repeat": 1,
+      "request_id": null,
+      "model_id": "glm-5.1",
+      "result": {
+        "test_id": "e62f1987ea204ff8b8aacf60fb85d34e",
+        "status": "passed",
+        "checked_at": "2026-10-26T08:07:58.099823Z",
+        "expires_at": "2026-10-26T08:22:58.099823Z",
+        "connection_fingerprint": "529e8d5c682548d396a5009035459333",
+        "model_id": "glm-5.1",
+        "purpose_id": "answer",
+        "latency_ms": 4467,
+        "error_code": null
+      }
+    },
+    {
+      "repeat": 2,
+      "request_id": null,
+      "model_id": "glm-5.3",
+      "result": {
+        "test_id": "de6d5bdf8b054073bb16bbec06aea1af",
+        "status": "passed",
+        "checked_at": "2026-10-26T08:08:02.777290Z",
+        "expires_at": "2026-10-26T08:23:02.777290Z",
+        "connection_fingerprint": "5186083dd8ec4c41be2519a7e810e159",
+        "model_id": "glm-5.3",
+        "purpose_id": "answer",
+        "latency_ms": 1438,
+        "error_code": null
+      }
+    },
+    {
+      "repeat": 2,
+      "request_id": null,
+      "model_id": "glm-5.2",
+      "result": {
+        "test_id": "4c589e402d01434092bd2ca804be76a6",
+        "status": "passed",
+        "checked_at": "2026-10-26T08:08:04.436655Z",
+        "expires_at": "2026-10-26T08:23:04.436655Z",
+        "connection_fingerprint": "968a7ce8c5e841fd9ccff5012d810d39",
+        "model_id": "glm-5.2",
+        "purpose_id": "answer",
+        "latency_ms": 1438,
+        "error_code": null
+      }
+    },
+    {
+      "repeat": 2,
+      "request_id": null,
+      "model_id": "glm-5.1",
+      "result": {
+        "test_id": "4631e1137704423fb22ada18cc4db337",
+        "status": "passed",
+        "checked_at": "2026-10-26T08:08:06.115679Z",
+        "expires_at": "2026-10-26T08:23:06.115679Z",
+        "connection_fingerprint": "91fd8e10df17444e9d73b5f98ccc9a2f",
+        "model_id": "glm-5.1",
+        "purpose_id": "answer",
+        "latency_ms": 3843,
+        "error_code": null
+      }
+    }
+  ],
+  "publication_unchanged": true,
+  "draft_unchanged": true
+}

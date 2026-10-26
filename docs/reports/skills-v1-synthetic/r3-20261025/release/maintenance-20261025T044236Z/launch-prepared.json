@@ -1,0 +1,34 @@
+{
+  "prepared_at": "2026-10-25T04:51:49.374582+00:00",
+  "source_sha256": "847f27ce3a6bbe6b533b0604f41633d643037f3f7ccdf6c1f4912afeb6e442ca",
+  "manifest_sha256": "aa2f2c2c80d9bf0f81d95f554a0969374ff71e86401e93aff70c799804dccb0f",
+  "profile_sha256": "7d93d61f43e2ad56b30ef0c85986203036faad7ead034bc2a9bc52d384383583",
+  "runtime_sha256": "4325f6202023ab0afc7475ad90d91571abc17693ea6cc1fc2e83051c183d0a8a",
+  "resources_sha256": "aefe001c9321fa67fc1d35733c28a84756984eb94fe2cb65a9f4f2cb9664f807",
+  "command": [
+    "E:\\TraeWorkStation\\enterprise-rag-v2\\artifacts\\r2-release\\runtime-v1\\venv\\Scripts\\python.exe",
+    "-B",
+    "-X",
+    "pycache_prefix=E:\\TraeWorkStation\\enterprise-rag-v2\\artifacts\\r2-release\\maintenance-20261025T044236Z\\empty-pycache",
+    "-m",
+    "app.main",
+    "--no-reload"
+  ],
+  "cwd": "E:\\TraeWorkStation\\enterprise-rag-v2\\apps\\api",
+  "cache_prefix": "E:\\TraeWorkStation\\enterprise-rag-v2\\artifacts\\r2-release\\maintenance-20261025T044236Z\\empty-pycache",
+  "office_image": "sha256:4a174128ca57b186f0e5d08a22c4d4776fdcfaeb0370e1a162262fdc985fde38",
+  "removed_override_names": [],
+  "environment_secrets": "read from original controlled references; never serialized",
+  "source_files_overwritten": 0,
+  "settings": {
+    "database_url": "sqlite:///E:/TraeWorkStation/enterprise-rag-v2/data/app.db",
+    "persistence_backend": "sqlite",
+    "office_artifact_root": "E:\\TraeWorkStation\\enterprise-rag-v2\\data\\office_artifacts",
+    "api_host": "127.0.0.1",
+    "api_port": 5100,
+    "office_agent_image": "sha256:4a174128ca57b186f0e5d08a22c4d4776fdcfaeb0370e1a162262fdc985fde38",
+    "app_env": "dev"
+  },
+  "gate": "prepared",
+  "shared_start": false
+}

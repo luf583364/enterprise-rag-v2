@@ -1,0 +1,22 @@
+{"event": "server_version", "monotonic": 181196.484, "uvicorn": "0.49.0", "python": "3.12.8"}
+{"event": "startup", "monotonic": 181196.546}
+{"event": "request_start", "monotonic": 181196.562, "path": "/accepted"}
+{"event": "response_headers", "monotonic": 181196.562, "path": "/accepted"}
+{"event": "last_body", "monotonic": 181196.562, "path": "/accepted"}
+{"event": "request_finalizer", "monotonic": 181196.562, "path": "/accepted"}
+{"event": "detached_work_start", "monotonic": 181196.562}
+{"event": "request_start", "monotonic": 181196.578, "path": "/slow"}
+{"event": "response_headers", "monotonic": 181196.578, "path": "/slow"}
+{"event": "request_start", "monotonic": 181196.578, "path": "/finite"}
+{"event": "response_headers", "monotonic": 181196.578, "path": "/finite"}
+{"event": "request_start", "monotonic": 181196.593, "path": "/watch"}
+{"event": "response_headers", "monotonic": 181196.593, "path": "/watch"}
+{"event": "last_body", "monotonic": 181197.39, "path": "/slow"}
+{"event": "request_finalizer", "monotonic": 181197.39, "path": "/slow"}
+{"event": "last_body", "monotonic": 181198.39, "path": "/finite"}
+{"event": "request_finalizer", "monotonic": 181198.39, "path": "/finite"}
+{"event": "last_body", "monotonic": 181198.39, "path": "/watch"}
+{"event": "request_finalizer", "monotonic": 181198.39, "path": "/watch"}
+{"event": "lifespan_shutdown_begin", "monotonic": 181198.5, "detached_work": 1}
+{"event": "detached_work_finish", "monotonic": 181199.171}
+{"event": "lifespan_shutdown_complete", "monotonic": 181199.171}

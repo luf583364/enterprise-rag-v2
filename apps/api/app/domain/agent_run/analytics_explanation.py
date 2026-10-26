@@ -238,7 +238,45 @@ def output_narrative_sections(output, *, concise: bool = False) -> tuple[tuple[s
             explanation.render(snapshot)
             grouped.setdefault("业务提醒", []).append(DEGRADED_MESSAGES[explanation.reason_code])
     grouped.setdefault("业务提醒", []).append("仅凭这组月度汇总，还不能判断变化的业务原因。")
-    return tuple((label, "\n\n".join(texts)) for label, texts in grouped.items())
+    # Keep the explanation fact/token catalogue unchanged for sealed historical replies.
+    if output.findings:
+        grouped["月度走势说明"] = [text for label, text in baseline if label == "核心发现"]
+    calculations = {item.formula_id: item for item in snapshot.calculations}
+    supplementary = []
+    for key, description in (
+        ("peak_vs_mean", "最高月份相对本期月均值的偏离率"),
+        ("low_vs_mean", "最低月份相对本期月均值的偏离率"),
+        ("peak_share", "最高月份占本期合计的比例"),
+        ("latest_change", "末月相对上月的变化率"),
+    ):
+        item = calculations.get(PREFIX + key)
+        if item is not None:
+            supplementary.append(f"{description}为 {_display_calculation(item)}。")
+    if supplementary and snapshot.analysis_input.directive.period_comparison != "calendar_halves":
+        supplementary.append("变化率与偏离率均按各自基准计算，不代表同比；基数为负时不作增长或下降解读。")
+        grouped["补充指标说明"] = supplementary
+    quarters = [item for item in snapshot.calculations if item.formula_id.startswith(PREFIX + "quarter.")]
+    if quarters and snapshot.analysis_input.directive.period_comparison != "calendar_halves":
+        texts = []
+        previous = None
+        for quarter in quarters:
+            period = quarter.formula_id.rsplit(".", 1)[1]
+            text = f"{period} 合计 {_display_calculation(quarter)}"
+            rate = calculations.get(PREFIX + "quarter_change." + period)
+            if previous is not None:
+                previous_period = previous.formula_id.rsplit(".", 1)[1]
+                if previous.result_decimal > 0 and rate is not None:
+                    direction = "增加" if rate.result_decimal > 0 else "减少" if rate.result_decimal < 0 else "持平"
+                    text += f"，较 {previous_period} {direction}"
+                    if rate.result_decimal:
+                        text += f" {_display_calculation(rate, absolute_percent=True)}"
+                elif previous.result_decimal <= 0:
+                    text += f"；{previous_period} 的基数为零或负数，不作增长率解读"
+            texts.append(text + "。")
+            previous = quarter
+        texts.append("这里只比较所选范围内的完整季度，不代表同比，也不能据此判断业务原因。")
+        grouped["季度对照说明"] = texts
+    return tuple((label, "\n\n".join(texts)) for label, texts in grouped.items() if texts)
 
 
 def _display_calculation(item, *, absolute_percent=False) -> str:

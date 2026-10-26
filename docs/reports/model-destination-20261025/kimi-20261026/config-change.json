@@ -1,0 +1,51 @@
+{
+  "destination": {
+    "destination_id": "moonshot-cn-official",
+    "destination_revision": 1,
+    "display_name": "Kimi 中国站官方 API",
+    "network_mode": "connected",
+    "base_url": "https://api.moonshot.cn/v1",
+    "allowed_ip_ranges": []
+  },
+  "previous_destinations": [
+    {
+      "destination_id": "glm-current",
+      "destination_revision": 1,
+      "display_name": "智谱 AI（当前服务）",
+      "network_mode": "connected",
+      "base_url": "https://open.bigmodel.cn/api/paas/v4",
+      "allowed_ip_ranges": []
+    },
+    {
+      "destination_id": "bing-public-web",
+      "destination_revision": 1,
+      "display_name": "Bing 公开网页搜索",
+      "network_mode": "connected",
+      "base_url": "https://www.bing.com",
+      "allowed_ip_ranges": []
+    },
+    {
+      "destination_id": "so-public-web",
+      "destination_revision": 1,
+      "display_name": "360 公开网页搜索",
+      "network_mode": "connected",
+      "base_url": "https://www.so.com",
+      "allowed_ip_ranges": []
+    },
+    {
+      "destination_id": "deepseek-official",
+      "destination_revision": 1,
+      "display_name": "DeepSeek 官方 API",
+      "network_mode": "connected",
+      "base_url": "https://api.deepseek.com",
+      "allowed_ip_ranges": []
+    }
+  ],
+  "previous_destinations_sha256": "bca32946c48e44fc82d8013d9c2e946dfa8231c0cf06a4faf4407f0cbb5b7570",
+  "new_destinations_sha256": "3874663177de29fc9c9bb74a69e760750b37b6ccd1f2ac99c75ae2cce0cf97e2",
+  "other_environment_values_unchanged": true,
+  "shared_restart_performed": false,
+  "provider_calls": 0,
+  "model_publication_changed": false,
+  "source_grants_changed": false
+}

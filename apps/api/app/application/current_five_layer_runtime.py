@@ -21,6 +21,8 @@ from app.application.five_layer_runtime import (
     is_owner_run_cancellation_reason,
 )
 from app.application.execution_progress import observe_phase
+from app.domain.observability.sink import observe_stage
+from app.domain.observability.operation_result_projection import stage_result, state_artifact_refs
 from app.domain.agent_run.budget import ExecutionCancellation
 from app.domain.agent_run.execution_result import RequestRef, RuntimeRef, ScopeGrantRef
 from app.domain.agent_run.state_machine_v2 import AGENT_RUN_TERMINAL_LIFECYCLES_V2
@@ -410,17 +412,40 @@ class CurrentFiveLayerRuntime:
             self._require_active_scope(state)
         if node_id in {"execution", "evidence", "analysis", "delivery"}:
             observe_phase(state.request_ref.request_id, node_id)
-        patch = await mode.invoke(node_id, state)
-        if mode.cancellation is not None and is_owner_run_cancellation_reason(
-            mode.cancellation.reason_code
-        ):
-            if patch.lifecycle != "cancelled":
-                raise FiveLayerCancellationRequested(
-                    "AgentRun was cancelled during layer execution"
-                )
-        if patch.source_node != node_id:
-            raise FiveLayerRuntimeError("node returned a patch owned by another layer")
-        return mode.apply(state, patch)
+        layer = "delivery" if node_id in {"persist_delivery", "emit_delivery"} else node_id
+        with observe_stage(f"operation.{layer}") as attributes:
+            patch = await mode.invoke(node_id, state)
+            if mode.cancellation is not None and is_owner_run_cancellation_reason(
+                mode.cancellation.reason_code
+            ):
+                if patch.lifecycle != "cancelled":
+                    raise FiveLayerCancellationRequested(
+                        "AgentRun was cancelled during layer execution"
+                    )
+            if patch.source_node != node_id:
+                raise FiveLayerRuntimeError("node returned a patch owned by another layer")
+            updated = mode.apply(state, patch)
+            lifecycle = updated.lifecycle
+            attributes["run_lifecycle"] = lifecycle
+            outcome = {
+                "route_ready": "ready", "execution_ready": "ready", "evidence_ready": "ready",
+                "analysis_ready": "ready", "delivery_ready": "ready", "persisted": "ready",
+                "completed": "ready", "refused": "refused", "failed": "failed",
+                "cancelled": "cancelled",
+                "evidence_ready_limited": "partial", "analysis_ready_limited": "partial",
+                "delivery_ready_degraded": "partial", "delta_required": "partial",
+                "clarification_required": "partial",
+            }.get(lifecycle)
+            if outcome is not None:
+                stage = stage_result(layer, outcome)
+                stage = stage.model_copy(update={
+                    "artifact_refs": state_artifact_refs(updated, layer),
+                    "reason_codes": tuple(dict.fromkeys((*stage.reason_codes, *updated.reason_codes)))[:64],
+                })
+                if lifecycle == "clarification_required":
+                    stage = stage.model_copy(update={"status": "clarification_required"})
+                attributes["operation_stage"] = stage.model_dump_json()
+            return updated
 
     @staticmethod
     def _raise_if_cancelled(

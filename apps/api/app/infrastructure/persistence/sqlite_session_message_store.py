@@ -26,7 +26,10 @@ from app.domain.context.session_store import (
     StoredConversationMessage,
     StoredConversationSession,
 )
-from app.domain.context.conversation_outcome import assistant_is_history_eligible
+from app.domain.context.conversation_outcome import (
+    assistant_delivery_failure_reason,
+    assistant_is_history_eligible,
+)
 from app.infrastructure.persistence.db import SessionFactory
 from app.infrastructure.persistence.tables import MessageRow, SessionRow
 from app.schemas.chat import ChatTurn
@@ -404,6 +407,7 @@ class SqliteSessionMessageStore(SessionPersistenceStore):
                 session.rollback()
                 raise SessionTurnStateConflict("active turn completion lost")
             user_row.delivery_status = "complete"
+            failure_reason = assistant_delivery_failure_reason(structured_result)
             row = MessageRow(
                 message_id=uuid.uuid4().hex,
                 session_id=session_id,
@@ -415,8 +419,8 @@ class SqliteSessionMessageStore(SessionPersistenceStore):
                 ordinal=next_revision,
                 actor_id=actor_id,
                 idempotency_key=assistant_key,
-                delivery_status="complete",
-                error_code=None,
+                delivery_status="failed" if failure_reason is not None else "complete",
+                error_code=_safe_error_code(failure_reason) if failure_reason is not None else None,
                 created_at=now,
             )
             session.add(row)
@@ -729,18 +733,23 @@ def _context_messages(
 ) -> tuple[StoredConversationMessage, ...]:
     rows = session.scalars(
         select(MessageRow)
-        .where(
-            MessageRow.session_id == session_id,
-            (MessageRow.delivery_status.is_(None) | (MessageRow.delivery_status == "complete")),
-        )
+        .where(MessageRow.session_id == session_id)
         .order_by(MessageRow.ordinal.desc(), MessageRow.created_at.desc())
         .limit(max(8, limit * 4))
     ).all()
     rows.reverse()
     messages = tuple(_message_record(row) for row in rows)
-    excluded: set[str] = set()
+    # Keep failed rows in the bounded read until their entire round is excluded;
+    # filtering them in SQL would leave an orphaned, completed user request.
+    excluded = {
+        message.message_id for message in messages
+        if message.delivery_status not in {None, "complete"}
+    }
     for index, message in enumerate(messages):
-        if message.role != "assistant" or assistant_is_history_eligible(message.structured_result):
+        if message.role != "assistant" or (
+            message.delivery_status in {None, "complete"}
+            and assistant_is_history_eligible(message.structured_result)
+        ):
             continue
         excluded.add(message.message_id)
         if index > 0 and messages[index - 1].role == "user":
@@ -858,6 +867,12 @@ def _session_record(row: SessionRow) -> StoredConversationSession:
 
 
 def _message_record(row: MessageRow) -> StoredConversationMessage:
+    delivery_status, error_code = row.delivery_status, row.error_code
+    if row.role == "assistant" and delivery_status in {None, "complete"}:
+        # Read-only compatibility for pre-fix rows; never rewrite historical evidence.
+        failure_reason = assistant_delivery_failure_reason(row.structured_result_json)
+        if failure_reason is not None:
+            delivery_status, error_code = "failed", _safe_error_code(failure_reason)
     return StoredConversationMessage(
         message_id=row.message_id,
         session_id=row.session_id,
@@ -869,7 +884,7 @@ def _message_record(row: MessageRow) -> StoredConversationMessage:
         ordinal=row.ordinal,
         actor_id=row.actor_id,
         idempotency_key=row.idempotency_key,
-        delivery_status=row.delivery_status,
-        error_code=row.error_code,
+        delivery_status=delivery_status,
+        error_code=error_code,
         created_at=row.created_at,
     )

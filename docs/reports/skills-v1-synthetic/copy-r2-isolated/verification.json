@@ -1,0 +1,284 @@
+{
+  "status": "passed",
+  "image": "sha256:2403555ab751c17d6a86cd5b32007c3df589c94f10473b6589664278ba15fe4e",
+  "resource_hashes": {
+    "agent-worker.py": "01ecadd2ff63e5b0e31b045c210b4aeb4906fccdd85635da354baa07cd96a215",
+    "dsh-runtime.exe": "b6f70327db1392b4ff879b8be26c87349b14933c1b4f7a90b391446bb005aae8",
+    "dsh-downloads.json": "a42c1a716dfa6f9c8ab3dc489c762b669394f3b9c4bb3dcbe3a15a5c1159f62b",
+    "primary-runtime.tree": "df54396586c22e4faa1988549e284b0ba8a218cca0a96d66cf3db7150d700f67",
+    "office-sidecar.tree": "6e1152e9e08f62769ab7f3dabcc2f49828a2b562a19cdc8bd4df1a51bd351a02",
+    "sdk-default-profile": "6e19a614ad803f1d8f362c96e79ec6f549d4b3a2334554397fbbd671cdb49234",
+    "office-worker.py": "9f6d8d6734150acd77a03a61ba7d4dcbef7ff92560ed5764d79c3a5f3b2800c2",
+    "office-copy-core.py": "34ff67837609eaf9f31c2ee970668d048098b887d511e396cb1a081b90d391a2",
+    "office-openpyxl.tree": "4ebfea75cf1ea23689699747bd3886499905f0fc904bc5792de731da2c5d34ab",
+    "office-et-xmlfile.tree": "5dcf8632efd874ea722c6fefb919ae1c1ea47fc28f923db677bdaf7343458b30",
+    "office-pillow.tree": "e191a876a03e1cb6fc51753b4cc2a4cd66476350250a374e528025ddc5c26614",
+    "profile-policy": "4e5bad0e9e735f9794b6d7611539ef454d55143450cedde391fe6d8bba11e72a",
+    "office/SKILL.md": "d5b9c95af707c95ca5d2d92cd7af21d04811dd8e88b99518947bdde11f2d9885",
+    "office/references/sidecar.md": "4ce0f056c6b483e124cd51dc6c9a104bece03392fac46125388007ab72d95f76",
+    "office-docx/SKILL.md": "5c18a4368834b83494e45eef813143de6d723a2f348b54b013e4779ee3832b24",
+    "office-export-pdf/SKILL.md": "f474f6e2daa61875f4a1e346a83bf566e934ef9469de7b04ca2d137b66630723",
+    "office-pptx/SKILL.md": "3d2f09443f4ac82b4989ff100fc095c7b3e518dbb606df1c260ea1175eca056f",
+    "office-recalculate/SKILL.md": "acc3729600af3660348944f0145f36359d60dabd349660947d6740d73feaceaf",
+    "office-render/SKILL.md": "7ad77f63958bc5e69b1d5b2ebd2dac36eeaa4737563f72c7a941c2e22bfd551c",
+    "office-xlsx/SKILL.md": "5b16d47b06d0b545c99c72f25ba6bd7063843adf2d487b1b0aee5b1f0d6db80e",
+    "dsh-image-sha256": "2403555ab751c17d6a86cd5b32007c3df589c94f10473b6589664278ba15fe4e",
+    "office-execution-contract.v1": "c0b2b7a06ed6a159761b00c74ddc4333d282d34c8a192815cbbff08c56ed603c"
+  },
+  "model_calls": 0,
+  "execution": "isolated fixed operations only; not Agent authoring acceptance",
+  "copy_check": {
+    "candidate_sha256": "24aa953621c0b7e3bc98afa3e887d9d247fbda8bbc77d5015991d86ddb90b93b",
+    "changed_cells": 1,
+    "formula_count": 1,
+    "cache_state": "invalidated",
+    "cache_changes": [],
+    "status": "checked",
+    "regions": [
+      {
+        "sheet": "台账",
+        "first_row": 1,
+        "first_column": 1,
+        "last_row": 2,
+        "last_column": 3,
+        "excluded_writes": [
+          {
+            "sheet": "台账",
+            "row": 2,
+            "column": 2
+          }
+        ],
+        "materialized_cell_count": 6,
+        "unchanged_values_sha256": "96f896ea2a646a3ef4cd9179e46f9d89ec853328327a6c229d51e049061dd951",
+        "unchanged_types_sha256": "0b4dc40755891b92a03bb00c069c9529a065833fd6490afd498a072eb7ebe852",
+        "unchanged_formulas_sha256": "7d47c577ef7573723c8017f23c1eb3b49fbf3e37580c0ba63db92d1ecbc1d5f9",
+        "unchanged_styles_sha256": "30015f444f40cd2355c02f2bb3ca40eaee55fab830f3d89855eb72f87a4f7176"
+      },
+      {
+        "sheet": "内部",
+        "first_row": 1,
+        "first_column": 1,
+        "last_row": 1,
+        "last_column": 1,
+        "excluded_writes": [],
+        "materialized_cell_count": 1,
+        "unchanged_values_sha256": "4ff76182b694d270a85281f27227ea66cfd1d5db886ad1af6205d1dcec16065b",
+        "unchanged_types_sha256": "e61fa57747b0c6be9eb0abd6550654a475e6ffaad57d01530fe35f97452b71b0",
+        "unchanged_formulas_sha256": "0896da64b8cb3624dd9e6f784f00573044c712e576277e70925cfe2576522a95",
+        "unchanged_styles_sha256": "95de8d50e9d278fdda725626ca720fc0dedc0849c5587c74bf0893208802a47e"
+      }
+    ],
+    "package_parts": [
+      {
+        "name": "docProps/app.xml",
+        "before_sha256": "209fca6b00afe72a5029754b94be5953d8f16d96f67130325566b9366ad4ccc5",
+        "after_sha256": "209fca6b00afe72a5029754b94be5953d8f16d96f67130325566b9366ad4ccc5",
+        "business_writes": [],
+        "cache_clears": [],
+        "unchanged_structure_sha256": "209fca6b00afe72a5029754b94be5953d8f16d96f67130325566b9366ad4ccc5"
+      },
+      {
+        "name": "docProps/core.xml",
+        "before_sha256": "e68ec90e43b45722d5b1642a24b07c5d3cf7093c8fb4eb1f22dad3a0d95ec6b4",
+        "after_sha256": "e68ec90e43b45722d5b1642a24b07c5d3cf7093c8fb4eb1f22dad3a0d95ec6b4",
+        "business_writes": [],
+        "cache_clears": [],
+        "unchanged_structure_sha256": "e68ec90e43b45722d5b1642a24b07c5d3cf7093c8fb4eb1f22dad3a0d95ec6b4"
+      },
+      {
+        "name": "xl/theme/theme1.xml",
+        "before_sha256": "d15e8ebf78ef7b9720839d7ae8fdc81a7df5bc24706d8e137df61a5683c358d9",
+        "after_sha256": "d15e8ebf78ef7b9720839d7ae8fdc81a7df5bc24706d8e137df61a5683c358d9",
+        "business_writes": [],
+        "cache_clears": [],
+        "unchanged_structure_sha256": "d15e8ebf78ef7b9720839d7ae8fdc81a7df5bc24706d8e137df61a5683c358d9"
+      },
+      {
+        "name": "xl/worksheets/sheet1.xml",
+        "before_sha256": "e0159c2edc4229079ca3423895b3806b2aa39636d87ff47e5f586b4df8e1aa43",
+        "after_sha256": "c7f1c26ae1ba90b4edd27143a1ed16c6bddefd78c202a3a4122b26d107f09c11",
+        "business_writes": [
+          {
+            "sheet": "台账",
+            "row": 2,
+            "column": 2
+          }
+        ],
+        "cache_clears": [],
+        "unchanged_structure_sha256": "1e0c20d011aea08e8b7360468f025f0d0fcbc4279fda81ceee7f4676d48a520c"
+      },
+      {
+        "name": "xl/worksheets/sheet2.xml",
+        "before_sha256": "cf708fde4960850af7a42dfc9e9352faf7aac970b7f75f273b42e448807c5bb0",
+        "after_sha256": "cf708fde4960850af7a42dfc9e9352faf7aac970b7f75f273b42e448807c5bb0",
+        "business_writes": [],
+        "cache_clears": [],
+        "unchanged_structure_sha256": "b2def903cde2363c7df1145ae01286b572e862b5987812a750145a050f5966f9"
+      },
+      {
+        "name": "xl/styles.xml",
+        "before_sha256": "017a42024cc673d61ae44a796710f7ac1f9012ad9966b71efe59d4c420e6e5ea",
+        "after_sha256": "017a42024cc673d61ae44a796710f7ac1f9012ad9966b71efe59d4c420e6e5ea",
+        "business_writes": [],
+        "cache_clears": [],
+        "unchanged_structure_sha256": "017a42024cc673d61ae44a796710f7ac1f9012ad9966b71efe59d4c420e6e5ea"
+      },
+      {
+        "name": "_rels/.rels",
+        "before_sha256": "c545941ba36c15fcdce4ae4568c663f3ced1a2226ad5082d3fd66b178bfac11a",
+        "after_sha256": "c545941ba36c15fcdce4ae4568c663f3ced1a2226ad5082d3fd66b178bfac11a",
+        "business_writes": [],
+        "cache_clears": [],
+        "unchanged_structure_sha256": "c545941ba36c15fcdce4ae4568c663f3ced1a2226ad5082d3fd66b178bfac11a"
+      },
+      {
+        "name": "xl/workbook.xml",
+        "before_sha256": "5dcb9f4face783bd02f7b210e054c081064fb1e992e9bb4c05102b293ed237d6",
+        "after_sha256": "5dcb9f4face783bd02f7b210e054c081064fb1e992e9bb4c05102b293ed237d6",
+        "business_writes": [],
+        "cache_clears": [],
+        "unchanged_structure_sha256": "5dcb9f4face783bd02f7b210e054c081064fb1e992e9bb4c05102b293ed237d6"
+      },
+      {
+        "name": "xl/_rels/workbook.xml.rels",
+        "before_sha256": "d3b58263f0f6fe71647d0431c9bd3d237fac84f69645ab20ddeffea7232374d0",
+        "after_sha256": "d3b58263f0f6fe71647d0431c9bd3d237fac84f69645ab20ddeffea7232374d0",
+        "business_writes": [],
+        "cache_clears": [],
+        "unchanged_structure_sha256": "d3b58263f0f6fe71647d0431c9bd3d237fac84f69645ab20ddeffea7232374d0"
+      },
+      {
+        "name": "[Content_Types].xml",
+        "before_sha256": "31376d16cf444bfe248cb65b2b310d4ba28ae600940c64010f1f156f9833787f",
+        "after_sha256": "31376d16cf444bfe248cb65b2b310d4ba28ae600940c64010f1f156f9833787f",
+        "business_writes": [],
+        "cache_clears": [],
+        "unchanged_structure_sha256": "31376d16cf444bfe248cb65b2b310d4ba28ae600940c64010f1f156f9833787f"
+      }
+    ],
+    "recalculated": false,
+    "verification": "candidate_copy_structure_checked"
+  },
+  "zero_change_check": {
+    "candidate_sha256": "3c9d74cb078239653a6a3f5f43e7d29f50de6fbd46462d1ae70ab2e376721e8a",
+    "changed_cells": 0,
+    "formula_count": 1,
+    "cache_state": "preserved_unaffected",
+    "cache_changes": [],
+    "status": "no_changes",
+    "regions": [
+      {
+        "sheet": "台账",
+        "first_row": 1,
+        "first_column": 1,
+        "last_row": 2,
+        "last_column": 3,
+        "excluded_writes": [],
+        "materialized_cell_count": 6,
+        "unchanged_values_sha256": "f8cd27e2e37226352862c392faa90424f179d552ff45544557216aa99e770cc1",
+        "unchanged_types_sha256": "fa352416fc6ad2a2ae57828de2f2a6604b195197007fa7271c178104d51e0741",
+        "unchanged_formulas_sha256": "bba4ef2baeb7ad8b48a2e681d8f0997ca1f73d79ba3de9cb4393c145c078074e",
+        "unchanged_styles_sha256": "d77b7df3d99bca927e2fd81fdb03022aa9f4630baa056d31b9cf80a63ac5ad04"
+      },
+      {
+        "sheet": "内部",
+        "first_row": 1,
+        "first_column": 1,
+        "last_row": 1,
+        "last_column": 1,
+        "excluded_writes": [],
+        "materialized_cell_count": 1,
+        "unchanged_values_sha256": "4ff76182b694d270a85281f27227ea66cfd1d5db886ad1af6205d1dcec16065b",
+        "unchanged_types_sha256": "e61fa57747b0c6be9eb0abd6550654a475e6ffaad57d01530fe35f97452b71b0",
+        "unchanged_formulas_sha256": "0896da64b8cb3624dd9e6f784f00573044c712e576277e70925cfe2576522a95",
+        "unchanged_styles_sha256": "95de8d50e9d278fdda725626ca720fc0dedc0849c5587c74bf0893208802a47e"
+      }
+    ],
+    "package_parts": [
+      {
+        "name": "docProps/app.xml",
+        "before_sha256": "209fca6b00afe72a5029754b94be5953d8f16d96f67130325566b9366ad4ccc5",
+        "after_sha256": "209fca6b00afe72a5029754b94be5953d8f16d96f67130325566b9366ad4ccc5",
+        "business_writes": [],
+        "cache_clears": [],
+        "unchanged_structure_sha256": "209fca6b00afe72a5029754b94be5953d8f16d96f67130325566b9366ad4ccc5"
+      },
+      {
+        "name": "docProps/core.xml",
+        "before_sha256": "e68ec90e43b45722d5b1642a24b07c5d3cf7093c8fb4eb1f22dad3a0d95ec6b4",
+        "after_sha256": "e68ec90e43b45722d5b1642a24b07c5d3cf7093c8fb4eb1f22dad3a0d95ec6b4",
+        "business_writes": [],
+        "cache_clears": [],
+        "unchanged_structure_sha256": "e68ec90e43b45722d5b1642a24b07c5d3cf7093c8fb4eb1f22dad3a0d95ec6b4"
+      },
+      {
+        "name": "xl/theme/theme1.xml",
+        "before_sha256": "d15e8ebf78ef7b9720839d7ae8fdc81a7df5bc24706d8e137df61a5683c358d9",
+        "after_sha256": "d15e8ebf78ef7b9720839d7ae8fdc81a7df5bc24706d8e137df61a5683c358d9",
+        "business_writes": [],
+        "cache_clears": [],
+        "unchanged_structure_sha256": "d15e8ebf78ef7b9720839d7ae8fdc81a7df5bc24706d8e137df61a5683c358d9"
+      },
+      {
+        "name": "xl/worksheets/sheet1.xml",
+        "before_sha256": "e0159c2edc4229079ca3423895b3806b2aa39636d87ff47e5f586b4df8e1aa43",
+        "after_sha256": "e0159c2edc4229079ca3423895b3806b2aa39636d87ff47e5f586b4df8e1aa43",
+        "business_writes": [],
+        "cache_clears": [],
+        "unchanged_structure_sha256": "1e0c20d011aea08e8b7360468f025f0d0fcbc4279fda81ceee7f4676d48a520c"
+      },
+      {
+        "name": "xl/worksheets/sheet2.xml",
+        "before_sha256": "cf708fde4960850af7a42dfc9e9352faf7aac970b7f75f273b42e448807c5bb0",
+        "after_sha256": "cf708fde4960850af7a42dfc9e9352faf7aac970b7f75f273b42e448807c5bb0",
+        "business_writes": [],
+        "cache_clears": [],
+        "unchanged_structure_sha256": "b2def903cde2363c7df1145ae01286b572e862b5987812a750145a050f5966f9"
+      },
+      {
+        "name": "xl/styles.xml",
+        "before_sha256": "017a42024cc673d61ae44a796710f7ac1f9012ad9966b71efe59d4c420e6e5ea",
+        "after_sha256": "017a42024cc673d61ae44a796710f7ac1f9012ad9966b71efe59d4c420e6e5ea",
+        "business_writes": [],
+        "cache_clears": [],
+        "unchanged_structure_sha256": "017a42024cc673d61ae44a796710f7ac1f9012ad9966b71efe59d4c420e6e5ea"
+      },
+      {
+        "name": "_rels/.rels",
+        "before_sha256": "c545941ba36c15fcdce4ae4568c663f3ced1a2226ad5082d3fd66b178bfac11a",
+        "after_sha256": "c545941ba36c15fcdce4ae4568c663f3ced1a2226ad5082d3fd66b178bfac11a",
+        "business_writes": [],
+        "cache_clears": [],
+        "unchanged_structure_sha256": "c545941ba36c15fcdce4ae4568c663f3ced1a2226ad5082d3fd66b178bfac11a"
+      },
+      {
+        "name": "xl/workbook.xml",
+        "before_sha256": "5dcb9f4face783bd02f7b210e054c081064fb1e992e9bb4c05102b293ed237d6",
+        "after_sha256": "5dcb9f4face783bd02f7b210e054c081064fb1e992e9bb4c05102b293ed237d6",
+        "business_writes": [],
+        "cache_clears": [],
+        "unchanged_structure_sha256": "5dcb9f4face783bd02f7b210e054c081064fb1e992e9bb4c05102b293ed237d6"
+      },
+      {
+        "name": "xl/_rels/workbook.xml.rels",
+        "before_sha256": "d3b58263f0f6fe71647d0431c9bd3d237fac84f69645ab20ddeffea7232374d0",
+        "after_sha256": "d3b58263f0f6fe71647d0431c9bd3d237fac84f69645ab20ddeffea7232374d0",
+        "business_writes": [],
+        "cache_clears": [],
+        "unchanged_structure_sha256": "d3b58263f0f6fe71647d0431c9bd3d237fac84f69645ab20ddeffea7232374d0"
+      },
+      {
+        "name": "[Content_Types].xml",
+        "before_sha256": "31376d16cf444bfe248cb65b2b310d4ba28ae600940c64010f1f156f9833787f",
+        "after_sha256": "31376d16cf444bfe248cb65b2b310d4ba28ae600940c64010f1f156f9833787f",
+        "business_writes": [],
+        "cache_clears": [],
+        "unchanged_structure_sha256": "31376d16cf444bfe248cb65b2b310d4ba28ae600940c64010f1f156f9833787f"
+      }
+    ],
+    "recalculated": false,
+    "verification": "candidate_copy_structure_checked"
+  },
+  "version_drift_rejected": true,
+  "original_unchanged": true
+}

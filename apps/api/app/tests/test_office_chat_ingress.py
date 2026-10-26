@@ -69,3 +69,8 @@ def test_owned_memory_and_buffered_response_keep_the_same_task_identity(tmp_path
     restored = sessions.list_messages("owner-session")[-1]
     assert restored.structured_result["office_skill_run"] == event.model_dump(mode="json")
     assert restored.structured_result["version"] == "message-structured-result.v1"
+    # The HTTP history projection must accept the same persisted event; merely
+    # reading the store missed the real employee refresh 500 regression.
+    from app.api.sessions import _to_message_dto
+    public = _to_message_dto(restored).model_dump(mode="json")
+    assert public["structured_result"]["office_skill_run"] == event.model_dump(mode="json")

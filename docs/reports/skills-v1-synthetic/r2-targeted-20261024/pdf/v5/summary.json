@@ -1,0 +1,167 @@
+{
+  "multi-http": {
+    "status": "succeeded",
+    "model_turns": [],
+    "outputs": {
+      "xlsx": {
+        "sha256": "8432cc35c57f3bcd0b723c5ccf7eac2465b8329d30283b5fb218bd3926902934",
+        "bytes": 7188
+      },
+      "pdf": {
+        "sha256": "8f834b345c0dcc0e7aab852aaddbcbe02b7939c328ec7cdef21ef0577165a3da",
+        "bytes": 60962
+      },
+      "png": {
+        "sha256": "c76e217673adc2d253d8b218844e7f4d8c45409de69921a7c75c24c23916e7f9",
+        "bytes": 15085
+      }
+    },
+    "history_reopened": true,
+    "download_denials_by_shape": {
+      "original_version_drift": {
+        "original": 404,
+        "pdf": 404,
+        "png": 404
+      },
+      "cross_session": {
+        "original": 404,
+        "pdf": 404,
+        "png": 404
+      },
+      "cross_actor": {
+        "original": 404,
+        "pdf": 404,
+        "png": 404
+      },
+      "revoked_grant": {
+        "original": 404,
+        "pdf": 404,
+        "png": 404
+      }
+    },
+    "original_version_drift_restored": true,
+    "input_originals_unchanged": [
+      {
+        "owner": "employee",
+        "ref": "att_9acdacf1a9d447e3a479644482a13d23",
+        "sha256": "81b31fae55c2cbe647535c845669f59d4ffa84678eebf936fb90657f188b3ccc",
+        "unchanged": true
+      },
+      {
+        "owner": "employee",
+        "ref": "att_9279958343c74c45bedc2a3d0f8a8b5d",
+        "sha256": "7e160e07cb6a8ee74dcf1d4c69b31fd5dedf8fb018689a717f45510bf550c39a",
+        "unchanged": true
+      },
+      {
+        "owner": "employee",
+        "ref": "att_c178434322464c9b80e35638ff284489",
+        "sha256": "bfac241fea25a898925eaf3750029b8cd9599791f78f8ddd6d355e03d49f8969",
+        "unchanged": true
+      }
+    ],
+    "derivative_delivery_verified": true
+  },
+  "reconcile-http": {
+    "status": "succeeded",
+    "model_turns": [],
+    "outputs": {
+      "xlsx": {
+        "sha256": "7aa27ba1a9e2778eb88c3a81e35f6958f90fda33749712d5ba105d9e5f97cb30",
+        "bytes": 7219
+      },
+      "pdf": {
+        "sha256": "216945e87b991b4919318cda56deacac8da298addffd480fb805c5cc294b5982",
+        "bytes": 67922
+      },
+      "png": {
+        "sha256": "a14e867dce7a8334d3caab22eb37ae1fa40931cabe8c84d0eb3ec8ce0ffe2682",
+        "bytes": 11238
+      }
+    },
+    "history_reopened": true,
+    "download_denials_by_shape": {
+      "original_version_drift": {
+        "original": 404,
+        "pdf": 404,
+        "png": 404
+      },
+      "cross_session": {
+        "original": 404,
+        "pdf": 404,
+        "png": 404
+      },
+      "cross_actor": {
+        "original": 404,
+        "pdf": 404,
+        "png": 404
+      },
+      "revoked_grant": {
+        "original": 404,
+        "pdf": 404,
+        "png": 404
+      }
+    },
+    "original_version_drift_restored": true,
+    "input_originals_unchanged": [
+      {
+        "owner": "employee",
+        "ref": "att_cfa55b5628584dfab80bbcab97cf8967",
+        "sha256": "c36ccc47c30de76126fd9e71de897a5d7757650b64d1a7784d7d434cdf2a4064",
+        "unchanged": true
+      },
+      {
+        "owner": "employee",
+        "ref": "att_4a5aea12f18e4bf7b515507821a8b5c0",
+        "sha256": "94a7a6d5cb3124e986be76954d2423abac8bb949a39b2596dda4d79ce200a452",
+        "unchanged": true
+      }
+    ],
+    "derivative_delivery_verified": true
+  },
+  "source_hashes": {
+    "scripts/skills_v1_office_operations.py": "d7501bac26bbcd456df34beac900aaa23535df2f1967bc9f850229732e8e2946",
+    "scripts/skills_v1_dsh_agent_worker.py": "dc03717bf4545fddbb3cdf46d319844621eb6de86b708ea7ead98be1995ff370",
+    "apps/api/app/application/office_skill_delivery.py": "12044d70e773ba04fe3e381dfbc2cb813bff28813a9cfd22741199ba16f95f29",
+    "apps/api/app/tests/test_office_pdf_cell_coverage.py": "bef76e9addb9d46184e33a2aa409cd365a7e91c54be590db420e435022642319",
+    "apps/api/app/tests/test_office_print_layout.py": "473545e8c70cf1e679dfdb5cb7eeabd441f825c647cfbdb9676389cdf3e50f7f"
+  },
+  "fixed_image": "sha256:4a174128ca57b186f0e5d08a22c4d4776fdcfaeb0370e1a162262fdc985fde38",
+  "tests": [
+    {
+      "batch": "grid-layout-delivery",
+      "passed": 35,
+      "failed": 0,
+      "skipped": 0
+    },
+    {
+      "batch": "document-executor-copy-boundary",
+      "passed": 17,
+      "failed": 0,
+      "skipped": 0
+    }
+  ],
+  "copy-trial-http": {
+    "status": "succeeded",
+    "model_turns": [],
+    "download_denials": {
+      "original_version_drift": [
+        404,
+        404,
+        404
+      ],
+      "cross_session": [
+        404,
+        404,
+        404
+      ],
+      "cross_actor": [
+        404,
+        404,
+        404
+      ]
+    },
+    "copy_selection_download_verified": true,
+    "copy_download_denials": null
+  }
+}

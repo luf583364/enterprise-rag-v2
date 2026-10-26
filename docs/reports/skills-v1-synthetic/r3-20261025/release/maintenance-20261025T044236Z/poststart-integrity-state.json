@@ -1,0 +1,87 @@
+{
+  "checked_at": "2026-10-25T05:02:25.718595+00:00",
+  "gate": "passed",
+  "source_sha256": "847f27ce3a6bbe6b533b0604f41633d643037f3f7ccdf6c1f4912afeb6e442ca",
+  "source_file_count": 2766,
+  "workspace_drift": {
+    "changed": [],
+    "added": [],
+    "removed": []
+  },
+  "target_runtime_resources_and_sealed_file_sets": "verified_after_launch",
+  "runtime_sha256": "4325f6202023ab0afc7475ad90d91571abc17693ea6cc1fc2e83051c183d0a8a",
+  "resources_sha256": "aefe001c9321fa67fc1d35733c28a84756984eb94fe2cb65a9f4f2cb9664f807",
+  "configuration_whitelist_match": true,
+  "nonsecret_application_config_match": true,
+  "flags": {
+    "FF_V2_MANAGED_SKILLS_V1": "true",
+    "FF_V2_OFFICE_SKILL_EXECUTION_V1": "true",
+    "FF_V2_OFFICE_WORKBOOK_COPY_V1": "true",
+    "FF_V2_OFFICE_STRUCTURED_MEETING_V1": "true"
+  },
+  "read_only_database": {
+    "revision": [
+      "20261022_0059"
+    ],
+    "task_statuses": {
+      "ingestion_jobs": [
+        [
+          "ready",
+          43
+        ]
+      ],
+      "knowledge_base_change_jobs": [
+        [
+          "succeeded",
+          52
+        ]
+      ],
+      "chat_attachment_jobs": [
+        [
+          "failed",
+          1
+        ]
+      ],
+      "report_jobs": [
+        [
+          "failed",
+          2
+        ]
+      ],
+      "report_runs": []
+    },
+    "office_runs": 0,
+    "active_chat_correlations": 0,
+    "current_report_schedules": 0,
+    "model_releases": [
+      {
+        "activation_revision": 6,
+        "active_release_id": "b208a92474084ae497554a70959c4958"
+      }
+    ],
+    "observed_counts_and_states_unchanged": true,
+    "entire_database_unchanged_claimed": false
+  },
+  "api_pid": 18740,
+  "api_create_time": 1792904119.9168084,
+  "api_cwd": "E:\\TraeWorkStation\\enterprise-rag-v2\\apps\\api",
+  "api_executable": "E:\\TraeWorkStation\\enterprise-rag-v2\\artifacts\\r2-release\\runtime-v1\\python\\python.exe",
+  "api_command": [
+    "E:\\TraeWorkStation\\enterprise-rag-v2\\artifacts\\r2-release\\runtime-v1\\python\\python.exe",
+    "-B",
+    "-X",
+    "pycache_prefix=E:\\TraeWorkStation\\enterprise-rag-v2\\artifacts\\r2-release\\maintenance-20261025T044236Z\\empty-pycache",
+    "-m",
+    "app.main",
+    "--no-reload"
+  ],
+  "frontend_pid": 10820,
+  "frontend_unchanged": true,
+  "cache_prefix_empty": true,
+  "office_containers": [],
+  "source_rollback_used": false,
+  "source_files_overwritten": 0,
+  "migration_executed": false,
+  "skill_publish_executed": false,
+  "business_acceptance_resumed": false
+}

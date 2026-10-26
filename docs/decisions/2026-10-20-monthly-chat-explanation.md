@@ -174,3 +174,54 @@ API 已重启并加载获批的外发增量，原年度问题及“只要一句�
 收尾验证：外发策略、汇总授权和聊天来源回归 110 passed；四份配置均 false，
 按 API 进程启动环境重载设置确认汇总外发 false、解读 true，`/readyz` 返回 ready。
 本轮验证 0 次云模型业务数据调用；未重跑全库发布门禁。`git diff --check` 通过。
+
+### 2026-10-26：数据块旁缺少对应说明
+
+负责人截图对应智能对话 84，请求 `4850c067-f884-49cc-810b-08ee8c9d336d`。
+正常登录后的消息 API 证明：保存结果只有总额/月均正文、外发拒绝提醒和指标式核心发现；
+季度数据没有说明，图表后只有一致性提示。坏例登记为
+`5698d7c6-6ef5-407b-9bdf-e315bf2a94dd`（pending，未进入训练或 golden）。
+同一投影还服务销售订单数、有图/无图等入口，不是年份或金额特判。
+
+最小修复继续使用 Analysis 的确定性说明及原 SummaryBlock：解释补充指标的比较基准，
+逐季度说明合计与相邻完整季度变化，复用已有峰谷/阶段说明。零或负季度基数不作增长率解读。
+Delivery 把说明排在对应指标组或图表之后；没有图表时放在明细表之后，说明默认可见。
+原事实快照、模型 explanation 的事实/token 目录、精确数字、引用及历史保存结果保持不变。
+简短回答和关闭 composition 的兼容路径保留；不增加 DTO、事件、依赖或新开关。
+
+验证：后端相关专项及冻结销售报告门禁 91 项通过；前端 AnswerViewRenderer、DeliveryBlocks、
+sseParser 共 113 项通过；Ruff 与局部 diff 检查通过。旧测试用 `object.__new__` 跳过构造器，
+本次补齐其当前 `instruction_sources=None`、`office=False` 默认状态，不改出网生产逻辑。
+合成订单数据经完整 Analysis/Delivery 校验后在真实 Vue 组件呈现，三类说明可见，月度说明紧邻图表；
+该浏览器检查拦截所有业务 API，不是实际销售请求验收。
+记录位于 `logs/monthly-data-explanations-20261026/browser-checks.json`。
+
+本机通过 `start-dev.ps1 -RestartApi -NoBrowser -SkipMigrations` 加载修复，API/前端就绪。
+重启后正常登录只读复核原会话，AnswerView 保存哈希未变，检查期间新聊天请求数为零。
+沿用 `FF_V2_ANALYSIS_DELIVERY_COMPOSITION_V1=true`、`FF_V2_SALES_BI_SUMMARY_V1=true`，
+依赖现有受控月度分析和交付；`FF_V2_ANALYTICS_EXPLANATION_V1=true`，
+`FF_V2_ANALYTICS_SUMMARY_EGRESS_V1=false`。撤回本批两个生产文件的局部 diff 并重启即可回退；
+关闭 composition 并重启则恢复其原有兼容路径。没有更改配置值、历史消息或数据库结构。
+自动审批最初拒绝创建云端会话提交真实销售问题的验收脚本；随后负责人明确批准
+“允许，仅提交这一次原问题，业务数据外发保持关闭”。该许可已用于下述唯一请求，不延伸到后续请求。
+全库发布门禁未运行，未提交或发布。
+
+理解状态：负责人确认了“数据需要对应文字说明”的要求；是否能独立定位 Analysis 说明与
+Delivery 排序尚未确认。真实业务路径已由下述一次请求核对；负责人可对照页面文字与引用
+继续判断“统计变化”和“业务原因”的区别，本轮不宣称已完成理解验收。
+
+### 同日单次授权后的真实验收
+
+仅提交原问题“帮我分析一下2025年全年的销售额情况。”一次。
+会话 `a37a28deda8249489655cde2744469f2`，请求 `08c386b6-3044-4743-9179-d6ba250a2330`，
+服务端保存一条用户问题及一条 complete 助手回答。三类说明位于对应数据块后：
+季度说明包含 Q3 较 Q2 增加 30.18%、Q4 较 Q3 减少 26.63%；月度说明包含峰谷、
+后六个月比较及 2025-10 最大环比降幅。合计原值 `14204779443.75`、12 行月度数据和
+12 条引用保持；复制保留完整金额，刷新两轮仍可见，AnswerView 哈希一致，页面异常为零。
+
+汇总外发开关始终为 false，结果明确记录 `EXPLANATION_EGRESS_DENIED`，上述说明来自本地
+确定性投影。浏览器读取 SSE body 时遇到 CDP `No data found`，未重发问题；后续仅正常登录
+读取服务端消息和恢复页面，且拦截所有新聊天请求。本轮不声称已验证逐事件 SSE 顺序。
+请求详情 API 的 audit 列表为空，因此不把这项检查表述为完整出网审计或网络抓包证明。
+验证记录：`logs/monthly-data-explanations-20261026/authorized-checks.json`；
+实际页面：同目录 `authorized-answer.png`、`authorized-chart-explanation.png`。

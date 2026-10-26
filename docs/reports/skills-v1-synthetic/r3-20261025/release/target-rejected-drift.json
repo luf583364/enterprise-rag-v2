@@ -1,0 +1,22 @@
+{
+  "status": "rejected_source_drift",
+  "candidate": "artifacts/r2-release/target-20261025-r3",
+  "source_sha256": "bdc44dba1d3b50b7bfa3fcf0eadafef7c30dde2077b9ff20cfd7bb9c599cd603",
+  "drift": [
+    {
+      "path": "apps/web/src/api/managedSkills.ts",
+      "copied_sha256": "c8b35e58b00c1c74dc28e9cd6aa96d7fcfb66fd100900f1082d017bfaa227433",
+      "current_sha256": "8ba70f6621e41972c65a1704b92020fa0348508c492a8b594f866869943bcbcf",
+      "current_modified_utc": "2026-10-25T03:11:52.537850+00:00"
+    },
+    {
+      "path": "apps/web/src/components/dialogue/DialogueComposer.test.ts",
+      "copied_sha256": "55b20a4ebc16b07fbadd7e583c81fcb7dcb2cfbc6b5147c64cd5cdbde4e78516",
+      "current_sha256": "47cf0929647996c74d6b13bcbd8dc85b5e01632e7e1373cdb18d53097f2a366c",
+      "current_modified_utc": "2026-10-25T03:11:52.540850+00:00"
+    }
+  ],
+  "started": false,
+  "source_was_not_overwritten": true,
+  "not_final_target": true
+}

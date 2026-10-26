@@ -1,0 +1,929 @@
+{
+  "status": "copy_complete",
+  "requests": [
+    {
+      "path": "/api/auth/login",
+      "status": 200
+    },
+    {
+      "path": "/api/auth/me/access-context",
+      "status": 200
+    },
+    {
+      "path": "/api/report-notifications",
+      "status": 200
+    },
+    {
+      "path": "/api/sessions",
+      "status": 200
+    },
+    {
+      "path": "/api/sessions",
+      "status": 201
+    },
+    {
+      "path": "/api/auth/me",
+      "status": 200
+    },
+    {
+      "path": "/api/auth/me/access-context",
+      "status": 200
+    },
+    {
+      "path": "/api/sessions",
+      "status": 200
+    },
+    {
+      "path": "/api/report-notifications",
+      "status": 200
+    },
+    {
+      "path": "/api/chat/attachments/capability",
+      "status": 409
+    },
+    {
+      "path": "/api/chat/attachments",
+      "status": 200
+    },
+    {
+      "path": "/api/sessions/session-9af12be9-b555-4b8e-848a-efc08a1daad1/messages",
+      "status": 200
+    },
+    {
+      "path": "/api/sessions/session-9af12be9-b555-4b8e-848a-efc08a1daad1/pending-task",
+      "status": 200
+    },
+    {
+      "path": "/api/reports/tasks",
+      "status": 200
+    },
+    {
+      "path": "/api/sessions/session-9af12be9-b555-4b8e-848a-efc08a1daad1/pending-task",
+      "status": 200
+    },
+    {
+      "path": "/api/reports/tasks",
+      "status": 200
+    },
+    {
+      "path": "/api/model-access/v1/availability",
+      "status": 200
+    },
+    {
+      "path": "/api/model-access/v1/availability",
+      "status": 200
+    },
+    {
+      "path": "/api/sessions/session-9af12be9-b555-4b8e-848a-efc08a1daad1/network-binding",
+      "status": 200
+    },
+    {
+      "path": "/api/chat/attachments/capability",
+      "status": 200
+    },
+    {
+      "path": "/api/model-access/v1/chat-logo-assets/dece08699c594a07a5a9fcf9cc0465ee",
+      "status": 200
+    },
+    {
+      "path": "/api/model-access/v1/availability",
+      "status": 200
+    },
+    {
+      "path": "/api/chat/attachments/capability",
+      "status": 200
+    },
+    {
+      "path": "/api/chat/attachments/capability",
+      "status": 200
+    },
+    {
+      "path": "/api/chat/attachments/originals",
+      "status": 201
+    },
+    {
+      "path": "/api/chat/attachments/originals",
+      "status": 201
+    },
+    {
+      "path": "/api/chat/attachments/originals/att_27c7b8a019c24f798641c1e6a9380165/jobs",
+      "status": 202
+    },
+    {
+      "path": "/api/sessions",
+      "status": 200
+    },
+    {
+      "path": "/api/chat/attachments/originals/att_5335dfd9801044338e0e613d23b99ffb/jobs",
+      "status": 202
+    },
+    {
+      "path": "/api/chat/attachments",
+      "status": 200
+    },
+    {
+      "path": "/api/chat/attachments/jobs/attjob_fa9f042ac2fd474fbbf6291a97723b13",
+      "status": 200
+    },
+    {
+      "path": "/api/chat/attachments",
+      "status": 200
+    },
+    {
+      "path": "/api/chat/attachments/jobs/attjob_9eb295fecb5e4d98b4337acf15416ba7",
+      "status": 200
+    },
+    {
+      "path": "/api/chat/attachments/jobs/attjob_fa9f042ac2fd474fbbf6291a97723b13",
+      "status": 200
+    },
+    {
+      "path": "/api/chat/attachments",
+      "status": 200
+    },
+    {
+      "path": "/api/chat/attachments/jobs/attjob_9eb295fecb5e4d98b4337acf15416ba7",
+      "status": 200
+    },
+    {
+      "path": "/api/chat/attachments",
+      "status": 200
+    },
+    {
+      "path": "/api/chat/attachments",
+      "status": 200
+    },
+    {
+      "path": "/api/chat/skills",
+      "status": 200
+    },
+    {
+      "path": "/api/chat/managed-skills",
+      "status": 200
+    },
+    {
+      "path": "/api/sessions/session-9af12be9-b555-4b8e-848a-efc08a1daad1/memory-capability",
+      "status": 200
+    },
+    {
+      "path": "/api/chat",
+      "status": 200
+    },
+    {
+      "path": "/api/chat/managed-skills/runs/a71bef1e-c594-4231-bbbb-8b8747d2690a",
+      "status": 200
+    },
+    {
+      "path": "/api/sessions/session-9af12be9-b555-4b8e-848a-efc08a1daad1/pending-task",
+      "status": 200
+    },
+    {
+      "path": "/api/chat/managed-skills/runs/a71bef1e-c594-4231-bbbb-8b8747d2690a",
+      "status": 200
+    },
+    {
+      "path": "/api/chat/managed-skills/runs/a71bef1e-c594-4231-bbbb-8b8747d2690a",
+      "status": 200
+    },
+    {
+      "path": "/api/chat/managed-skills/runs/a71bef1e-c594-4231-bbbb-8b8747d2690a",
+      "status": 200
+    },
+    {
+      "path": "/api/sessions/session-9af12be9-b555-4b8e-848a-efc08a1daad1/title-suggestion",
+      "status": 200
+    },
+    {
+      "path": "/api/sessions/session-9af12be9-b555-4b8e-848a-efc08a1daad1",
+      "status": 200
+    },
+    {
+      "path": "/api/chat/managed-skills/runs/a71bef1e-c594-4231-bbbb-8b8747d2690a",
+      "status": 200
+    },
+    {
+      "path": "/api/chat/managed-skills/runs/a71bef1e-c594-4231-bbbb-8b8747d2690a",
+      "status": 200
+    },
+    {
+      "path": "/api/chat/managed-skills/runs/a71bef1e-c594-4231-bbbb-8b8747d2690a",
+      "status": 200
+    },
+    {
+      "path": "/api/chat/managed-skills/runs/a71bef1e-c594-4231-bbbb-8b8747d2690a",
+      "status": 200
+    },
+    {
+      "path": "/api/chat/managed-skills/runs/a71bef1e-c594-4231-bbbb-8b8747d2690a",
+      "status": 200
+    },
+    {
+      "path": "/api/chat/managed-skills/runs/a71bef1e-c594-4231-bbbb-8b8747d2690a",
+      "status": 200
+    },
+    {
+      "path": "/api/chat/managed-skills/runs/a71bef1e-c594-4231-bbbb-8b8747d2690a",
+      "status": 200
+    },
+    {
+      "path": "/api/chat/managed-skills/runs/a71bef1e-c594-4231-bbbb-8b8747d2690a",
+      "status": 200
+    },
+    {
+      "path": "/api/chat/managed-skills/runs/a71bef1e-c594-4231-bbbb-8b8747d2690a",
+      "status": 200
+    },
+    {
+      "path": "/api/chat/managed-skills/runs/a71bef1e-c594-4231-bbbb-8b8747d2690a",
+      "status": 200
+    },
+    {
+      "path": "/api/chat/managed-skills/runs/a71bef1e-c594-4231-bbbb-8b8747d2690a",
+      "status": 200
+    },
+    {
+      "path": "/api/chat/managed-skills/runs/a71bef1e-c594-4231-bbbb-8b8747d2690a",
+      "status": 200
+    },
+    {
+      "path": "/api/chat/managed-skills/runs/a71bef1e-c594-4231-bbbb-8b8747d2690a",
+      "status": 200
+    },
+    {
+      "path": "/api/chat/managed-skills/runs/a71bef1e-c594-4231-bbbb-8b8747d2690a",
+      "status": 200
+    },
+    {
+      "path": "/api/chat/managed-skills/runs/a71bef1e-c594-4231-bbbb-8b8747d2690a",
+      "status": 200
+    },
+    {
+      "path": "/api/chat/managed-skills/runs/a71bef1e-c594-4231-bbbb-8b8747d2690a",
+      "status": 200
+    },
+    {
+      "path": "/api/chat/managed-skills/runs/a71bef1e-c594-4231-bbbb-8b8747d2690a",
+      "status": 200
+    },
+    {
+      "path": "/api/chat/managed-skills/runs/a71bef1e-c594-4231-bbbb-8b8747d2690a",
+      "status": 200
+    },
+    {
+      "path": "/api/chat/managed-skills/runs/a71bef1e-c594-4231-bbbb-8b8747d2690a",
+      "status": 200
+    },
+    {
+      "path": "/api/chat/managed-skills/runs/a71bef1e-c594-4231-bbbb-8b8747d2690a",
+      "status": 200
+    },
+    {
+      "path": "/api/chat/managed-skills/runs/a71bef1e-c594-4231-bbbb-8b8747d2690a",
+      "status": 200
+    },
+    {
+      "path": "/api/chat/managed-skills/runs/a71bef1e-c594-4231-bbbb-8b8747d2690a",
+      "status": 200
+    },
+    {
+      "path": "/api/chat/managed-skills/runs/a71bef1e-c594-4231-bbbb-8b8747d2690a",
+      "status": 200
+    },
+    {
+      "path": "/api/chat/managed-skills/runs/a71bef1e-c594-4231-bbbb-8b8747d2690a",
+      "status": 200
+    },
+    {
+      "path": "/api/chat/managed-skills/runs/a71bef1e-c594-4231-bbbb-8b8747d2690a",
+      "status": 200
+    },
+    {
+      "path": "/api/chat/managed-skills/runs/a71bef1e-c594-4231-bbbb-8b8747d2690a",
+      "status": 200
+    },
+    {
+      "path": "/api/chat/managed-skills/runs/a71bef1e-c594-4231-bbbb-8b8747d2690a",
+      "status": 200
+    },
+    {
+      "path": "/api/chat/managed-skills/runs/a71bef1e-c594-4231-bbbb-8b8747d2690a",
+      "status": 200
+    },
+    {
+      "path": "/api/chat/managed-skills/runs/a71bef1e-c594-4231-bbbb-8b8747d2690a",
+      "status": 200
+    },
+    {
+      "path": "/api/chat/managed-skills/runs/a71bef1e-c594-4231-bbbb-8b8747d2690a",
+      "status": 200
+    },
+    {
+      "path": "/api/chat/managed-skills/runs/a71bef1e-c594-4231-bbbb-8b8747d2690a",
+      "status": 200
+    },
+    {
+      "path": "/api/chat/managed-skills/runs/a71bef1e-c594-4231-bbbb-8b8747d2690a",
+      "status": 200
+    },
+    {
+      "path": "/api/chat/managed-skills/runs/a71bef1e-c594-4231-bbbb-8b8747d2690a",
+      "status": 200
+    },
+    {
+      "path": "/api/chat/managed-skills/runs/a71bef1e-c594-4231-bbbb-8b8747d2690a",
+      "status": 200
+    },
+    {
+      "path": "/api/chat/managed-skills/runs/a71bef1e-c594-4231-bbbb-8b8747d2690a",
+      "status": 200
+    },
+    {
+      "path": "/api/chat/managed-skills/runs/a71bef1e-c594-4231-bbbb-8b8747d2690a",
+      "status": 200
+    },
+    {
+      "path": "/api/chat/managed-skills/runs/a71bef1e-c594-4231-bbbb-8b8747d2690a",
+      "status": 200
+    },
+    {
+      "path": "/api/chat/managed-skills/runs/a71bef1e-c594-4231-bbbb-8b8747d2690a",
+      "status": 200
+    },
+    {
+      "path": "/api/chat/managed-skills/runs/a71bef1e-c594-4231-bbbb-8b8747d2690a",
+      "status": 200
+    },
+    {
+      "path": "/api/chat/managed-skills/runs/a71bef1e-c594-4231-bbbb-8b8747d2690a",
+      "status": 200
+    },
+    {
+      "path": "/api/chat/managed-skills/runs/a71bef1e-c594-4231-bbbb-8b8747d2690a",
+      "status": 200
+    },
+    {
+      "path": "/api/chat/managed-skills/runs/a71bef1e-c594-4231-bbbb-8b8747d2690a",
+      "status": 200
+    },
+    {
+      "path": "/api/chat/managed-skills/runs/a71bef1e-c594-4231-bbbb-8b8747d2690a",
+      "status": 200
+    },
+    {
+      "path": "/api/chat/managed-skills/runs/a71bef1e-c594-4231-bbbb-8b8747d2690a",
+      "status": 200
+    },
+    {
+      "path": "/api/chat/managed-skills/runs/a71bef1e-c594-4231-bbbb-8b8747d2690a",
+      "status": 200
+    },
+    {
+      "path": "/api/chat/managed-skills/runs/a71bef1e-c594-4231-bbbb-8b8747d2690a",
+      "status": 200
+    },
+    {
+      "path": "/api/chat/managed-skills/runs/a71bef1e-c594-4231-bbbb-8b8747d2690a",
+      "status": 200
+    },
+    {
+      "path": "/api/chat/managed-skills/runs/a71bef1e-c594-4231-bbbb-8b8747d2690a",
+      "status": 200
+    },
+    {
+      "path": "/api/chat/managed-skills/runs/a71bef1e-c594-4231-bbbb-8b8747d2690a",
+      "status": 200
+    },
+    {
+      "path": "/api/chat/managed-skills/runs/a71bef1e-c594-4231-bbbb-8b8747d2690a",
+      "status": 200
+    },
+    {
+      "path": "/api/chat/managed-skills/runs/a71bef1e-c594-4231-bbbb-8b8747d2690a",
+      "status": 200
+    },
+    {
+      "path": "/api/chat/managed-skills/runs/a71bef1e-c594-4231-bbbb-8b8747d2690a",
+      "status": 200
+    },
+    {
+      "path": "/api/chat/managed-skills/runs/a71bef1e-c594-4231-bbbb-8b8747d2690a",
+      "status": 200
+    },
+    {
+      "path": "/api/chat/managed-skills/runs/a71bef1e-c594-4231-bbbb-8b8747d2690a",
+      "status": 200
+    },
+    {
+      "path": "/api/chat/managed-skills/runs/a71bef1e-c594-4231-bbbb-8b8747d2690a",
+      "status": 200
+    },
+    {
+      "path": "/api/chat/managed-skills/runs/a71bef1e-c594-4231-bbbb-8b8747d2690a",
+      "status": 200
+    },
+    {
+      "path": "/api/chat/managed-skills/runs/a71bef1e-c594-4231-bbbb-8b8747d2690a",
+      "status": 200
+    },
+    {
+      "path": "/api/chat/managed-skills/runs/a71bef1e-c594-4231-bbbb-8b8747d2690a",
+      "status": 200
+    },
+    {
+      "path": "/api/chat/managed-skills/runs/a71bef1e-c594-4231-bbbb-8b8747d2690a",
+      "status": 200
+    },
+    {
+      "path": "/api/chat/managed-skills/runs/a71bef1e-c594-4231-bbbb-8b8747d2690a",
+      "status": 200
+    },
+    {
+      "path": "/api/chat/managed-skills/runs/a71bef1e-c594-4231-bbbb-8b8747d2690a",
+      "status": 200
+    },
+    {
+      "path": "/api/chat/managed-skills/runs/a71bef1e-c594-4231-bbbb-8b8747d2690a",
+      "status": 200
+    },
+    {
+      "path": "/api/chat/managed-skills/runs/a71bef1e-c594-4231-bbbb-8b8747d2690a",
+      "status": 200
+    },
+    {
+      "path": "/api/chat/managed-skills/runs/a71bef1e-c594-4231-bbbb-8b8747d2690a",
+      "status": 200
+    },
+    {
+      "path": "/api/chat/managed-skills/runs/a71bef1e-c594-4231-bbbb-8b8747d2690a",
+      "status": 200
+    },
+    {
+      "path": "/api/chat/managed-skills/runs/a71bef1e-c594-4231-bbbb-8b8747d2690a",
+      "status": 200
+    },
+    {
+      "path": "/api/chat/managed-skills/runs/a71bef1e-c594-4231-bbbb-8b8747d2690a",
+      "status": 200
+    },
+    {
+      "path": "/api/chat/managed-skills/runs/a71bef1e-c594-4231-bbbb-8b8747d2690a",
+      "status": 200
+    },
+    {
+      "path": "/api/chat/managed-skills/runs/a71bef1e-c594-4231-bbbb-8b8747d2690a",
+      "status": 200
+    },
+    {
+      "path": "/api/chat/managed-skills/runs/a71bef1e-c594-4231-bbbb-8b8747d2690a/artifacts/office-ccda4279a7771d52861231f9b17cc5fbd493d015534fe4f12fd80280d07f342c",
+      "status": 200
+    },
+    {
+      "path": "/api/chat/managed-skills/runs/a71bef1e-c594-4231-bbbb-8b8747d2690a/artifacts/office-e11773ddb7ee88bd4792282a47b34a0e557d8b764c008d29cc9e0590833fc266",
+      "status": 200
+    },
+    {
+      "path": "/api/sessions",
+      "status": 200
+    },
+    {
+      "path": "/api/auth/me",
+      "status": 200
+    },
+    {
+      "path": "/api/auth/me/access-context",
+      "status": 200
+    },
+    {
+      "path": "/api/sessions",
+      "status": 200
+    },
+    {
+      "path": "/api/report-notifications",
+      "status": 200
+    },
+    {
+      "path": "/api/chat/attachments/capability",
+      "status": 200
+    },
+    {
+      "path": "/api/chat/attachments",
+      "status": 200
+    },
+    {
+      "path": "/api/sessions/session-9af12be9-b555-4b8e-848a-efc08a1daad1/messages",
+      "status": 200
+    },
+    {
+      "path": "/api/sessions/session-9af12be9-b555-4b8e-848a-efc08a1daad1/pending-task",
+      "status": 200
+    },
+    {
+      "path": "/api/reports/tasks",
+      "status": 200
+    },
+    {
+      "path": "/api/chat/managed-skills/runs/a71bef1e-c594-4231-bbbb-8b8747d2690a",
+      "status": 200
+    },
+    {
+      "path": "/api/sessions/session-9af12be9-b555-4b8e-848a-efc08a1daad1/pending-task",
+      "status": 200
+    }
+  ],
+  "errors": [],
+  "checks": [
+    "Real employee password login and application navigation",
+    "Browser selected exact skill/version and workbook parameters, submitted production chat",
+    "Actual employee authorized result-copy-unrecalculated.xlsx download",
+    "Actual employee authorized result-selection.xlsx download",
+    "Full copy and selected result retained after browser refresh and history selection; unrecalculated warning retained"
+  ],
+  "startedRequests": [
+    "/api/auth/login",
+    "/api/auth/me/access-context",
+    "/api/report-notifications",
+    "/api/sessions",
+    "/api/sessions",
+    "/api/chat/attachments/capability",
+    "/api/chat/attachments",
+    "/api/model-access/v1/availability",
+    "/api/sessions/session-9af12be9-b555-4b8e-848a-efc08a1daad1/messages",
+    "/api/sessions/session-9af12be9-b555-4b8e-848a-efc08a1daad1/pending-task",
+    "/api/sessions/session-9af12be9-b555-4b8e-848a-efc08a1daad1/pending-task",
+    "/api/reports/tasks",
+    "/api/auth/me",
+    "/api/auth/me/access-context",
+    "/api/sessions",
+    "/api/report-notifications",
+    "/api/chat/attachments/capability",
+    "/api/model-access/v1/availability",
+    "/api/chat/attachments/capability",
+    "/api/model-access/v1/availability",
+    "/api/chat/attachments",
+    "/api/sessions/session-9af12be9-b555-4b8e-848a-efc08a1daad1/messages",
+    "/api/sessions/session-9af12be9-b555-4b8e-848a-efc08a1daad1/pending-task",
+    "/api/sessions/session-9af12be9-b555-4b8e-848a-efc08a1daad1/pending-task",
+    "/api/reports/tasks",
+    "/api/reports/tasks",
+    "/api/sessions/session-9af12be9-b555-4b8e-848a-efc08a1daad1/network-binding",
+    "/api/chat/attachments/capability",
+    "/api/model-access/v1/chat-logo-assets/dece08699c594a07a5a9fcf9cc0465ee",
+    "/api/model-access/v1/availability",
+    "/api/chat/attachments/capability",
+    "/api/chat/attachments/capability",
+    "/api/chat/attachments/originals",
+    "/api/chat/attachments/originals",
+    "/api/chat/attachments/originals/att_27c7b8a019c24f798641c1e6a9380165/jobs",
+    "/api/chat/attachments/originals/att_5335dfd9801044338e0e613d23b99ffb/jobs",
+    "/api/sessions",
+    "/api/chat/attachments/jobs/attjob_fa9f042ac2fd474fbbf6291a97723b13",
+    "/api/chat/attachments",
+    "/api/chat/attachments",
+    "/api/chat/attachments/jobs/attjob_9eb295fecb5e4d98b4337acf15416ba7",
+    "/api/chat/attachments/jobs/attjob_fa9f042ac2fd474fbbf6291a97723b13",
+    "/api/chat/attachments",
+    "/api/chat/attachments/jobs/attjob_9eb295fecb5e4d98b4337acf15416ba7",
+    "/api/chat/attachments",
+    "/api/chat/attachments",
+    "/api/chat/skills",
+    "/api/chat/managed-skills",
+    "/api/sessions/session-9af12be9-b555-4b8e-848a-efc08a1daad1/memory-capability",
+    "/api/chat",
+    "/api/chat/managed-skills/runs/a71bef1e-c594-4231-bbbb-8b8747d2690a",
+    "/api/sessions/session-9af12be9-b555-4b8e-848a-efc08a1daad1/pending-task",
+    "/api/sessions/session-9af12be9-b555-4b8e-848a-efc08a1daad1/title-suggestion",
+    "/api/chat/managed-skills/runs/a71bef1e-c594-4231-bbbb-8b8747d2690a",
+    "/api/chat/managed-skills/runs/a71bef1e-c594-4231-bbbb-8b8747d2690a",
+    "/api/chat/managed-skills/runs/a71bef1e-c594-4231-bbbb-8b8747d2690a",
+    "/api/sessions/session-9af12be9-b555-4b8e-848a-efc08a1daad1",
+    "/api/chat/managed-skills/runs/a71bef1e-c594-4231-bbbb-8b8747d2690a",
+    "/api/chat/managed-skills/runs/a71bef1e-c594-4231-bbbb-8b8747d2690a",
+    "/api/chat/managed-skills/runs/a71bef1e-c594-4231-bbbb-8b8747d2690a",
+    "/api/chat/managed-skills/runs/a71bef1e-c594-4231-bbbb-8b8747d2690a",
+    "/api/chat/managed-skills/runs/a71bef1e-c594-4231-bbbb-8b8747d2690a",
+    "/api/chat/managed-skills/runs/a71bef1e-c594-4231-bbbb-8b8747d2690a",
+    "/api/chat/managed-skills/runs/a71bef1e-c594-4231-bbbb-8b8747d2690a",
+    "/api/chat/managed-skills/runs/a71bef1e-c594-4231-bbbb-8b8747d2690a",
+    "/api/chat/managed-skills/runs/a71bef1e-c594-4231-bbbb-8b8747d2690a",
+    "/api/chat/managed-skills/runs/a71bef1e-c594-4231-bbbb-8b8747d2690a",
+    "/api/chat/managed-skills/runs/a71bef1e-c594-4231-bbbb-8b8747d2690a",
+    "/api/chat/managed-skills/runs/a71bef1e-c594-4231-bbbb-8b8747d2690a",
+    "/api/chat/managed-skills/runs/a71bef1e-c594-4231-bbbb-8b8747d2690a",
+    "/api/chat/managed-skills/runs/a71bef1e-c594-4231-bbbb-8b8747d2690a",
+    "/api/chat/managed-skills/runs/a71bef1e-c594-4231-bbbb-8b8747d2690a",
+    "/api/chat/managed-skills/runs/a71bef1e-c594-4231-bbbb-8b8747d2690a",
+    "/api/chat/managed-skills/runs/a71bef1e-c594-4231-bbbb-8b8747d2690a",
+    "/api/chat/managed-skills/runs/a71bef1e-c594-4231-bbbb-8b8747d2690a",
+    "/api/chat/managed-skills/runs/a71bef1e-c594-4231-bbbb-8b8747d2690a",
+    "/api/chat/managed-skills/runs/a71bef1e-c594-4231-bbbb-8b8747d2690a",
+    "/api/chat/managed-skills/runs/a71bef1e-c594-4231-bbbb-8b8747d2690a",
+    "/api/chat/managed-skills/runs/a71bef1e-c594-4231-bbbb-8b8747d2690a",
+    "/api/chat/managed-skills/runs/a71bef1e-c594-4231-bbbb-8b8747d2690a",
+    "/api/chat/managed-skills/runs/a71bef1e-c594-4231-bbbb-8b8747d2690a",
+    "/api/chat/managed-skills/runs/a71bef1e-c594-4231-bbbb-8b8747d2690a",
+    "/api/chat/managed-skills/runs/a71bef1e-c594-4231-bbbb-8b8747d2690a",
+    "/api/chat/managed-skills/runs/a71bef1e-c594-4231-bbbb-8b8747d2690a",
+    "/api/chat/managed-skills/runs/a71bef1e-c594-4231-bbbb-8b8747d2690a",
+    "/api/chat/managed-skills/runs/a71bef1e-c594-4231-bbbb-8b8747d2690a",
+    "/api/chat/managed-skills/runs/a71bef1e-c594-4231-bbbb-8b8747d2690a",
+    "/api/chat/managed-skills/runs/a71bef1e-c594-4231-bbbb-8b8747d2690a",
+    "/api/chat/managed-skills/runs/a71bef1e-c594-4231-bbbb-8b8747d2690a",
+    "/api/chat/managed-skills/runs/a71bef1e-c594-4231-bbbb-8b8747d2690a",
+    "/api/chat/managed-skills/runs/a71bef1e-c594-4231-bbbb-8b8747d2690a",
+    "/api/chat/managed-skills/runs/a71bef1e-c594-4231-bbbb-8b8747d2690a",
+    "/api/chat/managed-skills/runs/a71bef1e-c594-4231-bbbb-8b8747d2690a",
+    "/api/chat/managed-skills/runs/a71bef1e-c594-4231-bbbb-8b8747d2690a",
+    "/api/chat/managed-skills/runs/a71bef1e-c594-4231-bbbb-8b8747d2690a",
+    "/api/chat/managed-skills/runs/a71bef1e-c594-4231-bbbb-8b8747d2690a",
+    "/api/chat/managed-skills/runs/a71bef1e-c594-4231-bbbb-8b8747d2690a",
+    "/api/chat/managed-skills/runs/a71bef1e-c594-4231-bbbb-8b8747d2690a",
+    "/api/chat/managed-skills/runs/a71bef1e-c594-4231-bbbb-8b8747d2690a",
+    "/api/chat/managed-skills/runs/a71bef1e-c594-4231-bbbb-8b8747d2690a",
+    "/api/chat/managed-skills/runs/a71bef1e-c594-4231-bbbb-8b8747d2690a",
+    "/api/chat/managed-skills/runs/a71bef1e-c594-4231-bbbb-8b8747d2690a",
+    "/api/chat/managed-skills/runs/a71bef1e-c594-4231-bbbb-8b8747d2690a",
+    "/api/chat/managed-skills/runs/a71bef1e-c594-4231-bbbb-8b8747d2690a",
+    "/api/chat/managed-skills/runs/a71bef1e-c594-4231-bbbb-8b8747d2690a",
+    "/api/chat/managed-skills/runs/a71bef1e-c594-4231-bbbb-8b8747d2690a",
+    "/api/chat/managed-skills/runs/a71bef1e-c594-4231-bbbb-8b8747d2690a",
+    "/api/chat/managed-skills/runs/a71bef1e-c594-4231-bbbb-8b8747d2690a",
+    "/api/chat/managed-skills/runs/a71bef1e-c594-4231-bbbb-8b8747d2690a",
+    "/api/chat/managed-skills/runs/a71bef1e-c594-4231-bbbb-8b8747d2690a",
+    "/api/chat/managed-skills/runs/a71bef1e-c594-4231-bbbb-8b8747d2690a",
+    "/api/chat/managed-skills/runs/a71bef1e-c594-4231-bbbb-8b8747d2690a",
+    "/api/chat/managed-skills/runs/a71bef1e-c594-4231-bbbb-8b8747d2690a",
+    "/api/chat/managed-skills/runs/a71bef1e-c594-4231-bbbb-8b8747d2690a",
+    "/api/chat/managed-skills/runs/a71bef1e-c594-4231-bbbb-8b8747d2690a",
+    "/api/chat/managed-skills/runs/a71bef1e-c594-4231-bbbb-8b8747d2690a",
+    "/api/chat/managed-skills/runs/a71bef1e-c594-4231-bbbb-8b8747d2690a",
+    "/api/chat/managed-skills/runs/a71bef1e-c594-4231-bbbb-8b8747d2690a",
+    "/api/chat/managed-skills/runs/a71bef1e-c594-4231-bbbb-8b8747d2690a",
+    "/api/chat/managed-skills/runs/a71bef1e-c594-4231-bbbb-8b8747d2690a",
+    "/api/chat/managed-skills/runs/a71bef1e-c594-4231-bbbb-8b8747d2690a",
+    "/api/chat/managed-skills/runs/a71bef1e-c594-4231-bbbb-8b8747d2690a",
+    "/api/chat/managed-skills/runs/a71bef1e-c594-4231-bbbb-8b8747d2690a",
+    "/api/chat/managed-skills/runs/a71bef1e-c594-4231-bbbb-8b8747d2690a",
+    "/api/chat/managed-skills/runs/a71bef1e-c594-4231-bbbb-8b8747d2690a",
+    "/api/chat/managed-skills/runs/a71bef1e-c594-4231-bbbb-8b8747d2690a",
+    "/api/chat/managed-skills/runs/a71bef1e-c594-4231-bbbb-8b8747d2690a/artifacts/office-ccda4279a7771d52861231f9b17cc5fbd493d015534fe4f12fd80280d07f342c",
+    "/api/chat/managed-skills/runs/a71bef1e-c594-4231-bbbb-8b8747d2690a/artifacts/office-e11773ddb7ee88bd4792282a47b34a0e557d8b764c008d29cc9e0590833fc266",
+    "/api/sessions",
+    "/api/auth/me",
+    "/api/auth/me/access-context",
+    "/api/sessions",
+    "/api/report-notifications",
+    "/api/chat/attachments/capability",
+    "/api/model-access/v1/availability",
+    "/api/chat/attachments/capability",
+    "/api/model-access/v1/availability",
+    "/api/chat/attachments",
+    "/api/chat/attachments/capability",
+    "/api/sessions/session-9af12be9-b555-4b8e-848a-efc08a1daad1/messages",
+    "/api/sessions/session-9af12be9-b555-4b8e-848a-efc08a1daad1/pending-task",
+    "/api/chat/managed-skills/runs/a71bef1e-c594-4231-bbbb-8b8747d2690a",
+    "/api/sessions/session-9af12be9-b555-4b8e-848a-efc08a1daad1/pending-task",
+    "/api/reports/tasks",
+    "/api/sessions/session-9af12be9-b555-4b8e-848a-efc08a1daad1/pending-task",
+    "/api/reports/tasks"
+  ],
+  "pageText": "S\n配色\n今天有什么需要一起完成？\n\n从一个问题开始，让知识与数据为工作提供帮助。\n\n按 Enter 发送，Shift + Enter 换行；输入 / 查看可用技能。\nXLSX\nbase.xlsx\nXLSX · 4.9 KB\n处理中\n：服务器正在处理…\nXLSX\nsource.xlsx\nXLSX · 4.8 KB\n处理中\n：服务器正在处理…\n上传\n云端问答\nGLM-5.1\n\n将发送至 智谱 AI（当前服务）\n\n2 个附件正在处理\n\n查企业知识\n制度、流程与企业资料\n阅读文件\n内容梳理与重点提取\n分析业务\n业务提问与变化分析\n\n选择一个起点，补充你的问题；也可以直接输入。",
+  "availability": {
+    "status": 200,
+    "body": {
+      "contract_version": "model-access.v1",
+      "availability_revision": "f261b790cd83cec2f5599ee2c17d51f58de396a1b5ff8e39e6e0ec27e5ead2f8",
+      "default_answer_method": "cloud",
+      "methods": [
+        {
+          "answer_method": "intranet",
+          "available": false,
+          "reason_code": "purpose_model_unavailable",
+          "recipients": [],
+          "model_summary": [],
+          "answer_model_options": []
+        },
+        {
+          "answer_method": "cloud",
+          "available": true,
+          "reason_code": null,
+          "recipients": [
+            {
+              "destination_id": "glm-current",
+              "destination_revision": 1,
+              "display_name": "智谱 AI（当前服务）",
+              "service_host": "open.bigmodel.cn",
+              "purposes": [
+                "answer",
+                "question_decompose",
+                "query_rewrite",
+                "conversation_title",
+                "query_understanding",
+                "workspace_intent",
+                "attachment_analysis",
+                "knowledge_analysis",
+                "knowledge_base_rerank",
+                "knowledge_base_profile",
+                "ocr",
+                "embedding",
+                "analysis_planning"
+              ]
+            }
+          ],
+          "model_summary": [
+            {
+              "purpose_id": "answer",
+              "display_name": "glm-5.1",
+              "model_id": "glm-5.1",
+              "model_kind": "chat"
+            },
+            {
+              "purpose_id": "question_decompose",
+              "display_name": "glm-5.1",
+              "model_id": "glm-5.1",
+              "model_kind": "chat"
+            },
+            {
+              "purpose_id": "query_rewrite",
+              "display_name": "glm-5.1",
+              "model_id": "glm-5.1",
+              "model_kind": "chat"
+            },
+            {
+              "purpose_id": "conversation_title",
+              "display_name": "glm-5.1",
+              "model_id": "glm-5.1",
+              "model_kind": "chat"
+            },
+            {
+              "purpose_id": "query_understanding",
+              "display_name": "glm-5.1",
+              "model_id": "glm-5.1",
+              "model_kind": "chat"
+            },
+            {
+              "purpose_id": "workspace_intent",
+              "display_name": "glm-5.1",
+              "model_id": "glm-5.1",
+              "model_kind": "chat"
+            },
+            {
+              "purpose_id": "attachment_analysis",
+              "display_name": "glm-5.1",
+              "model_id": "glm-5.1",
+              "model_kind": "chat"
+            },
+            {
+              "purpose_id": "knowledge_analysis",
+              "display_name": "glm-5.1",
+              "model_id": "glm-5.1",
+              "model_kind": "chat"
+            },
+            {
+              "purpose_id": "knowledge_base_rerank",
+              "display_name": "glm-5.1",
+              "model_id": "glm-5.1",
+              "model_kind": "chat"
+            },
+            {
+              "purpose_id": "knowledge_base_profile",
+              "display_name": "glm-5.1",
+              "model_id": "glm-5.1",
+              "model_kind": "chat"
+            },
+            {
+              "purpose_id": "ocr",
+              "display_name": "GLM OCR",
+              "model_id": "glm-ocr",
+              "model_kind": "ocr"
+            },
+            {
+              "purpose_id": "embedding",
+              "display_name": "Embedding-3",
+              "model_id": "embedding-3",
+              "model_kind": "embedding"
+            },
+            {
+              "purpose_id": "analysis_planning",
+              "display_name": "glm-5.1",
+              "model_id": "glm-5.1",
+              "model_kind": "chat"
+            }
+          ],
+          "answer_model_options": [
+            {
+              "model_entry_id": "9a4d2ddaab834be9843d6d4f0d95a5a8",
+              "display_name": "glm-5.1",
+              "model_id": "glm-5.1",
+              "is_default": true,
+              "provider_key": "glm",
+              "provider_display_name": "智谱 AI",
+              "logo_asset_id": "dece08699c594a07a5a9fcf9cc0465ee"
+            }
+          ]
+        },
+        {
+          "answer_method": "web_search",
+          "available": false,
+          "reason_code": "network_permission_denied",
+          "recipients": [],
+          "model_summary": [],
+          "answer_model_options": []
+        }
+      ],
+      "network_binding_revision": null
+    }
+  },
+  "uploaded": [
+    {
+      "session_id": "session-9af12be9-b555-4b8e-848a-efc08a1daad1",
+      "session_type": "dialogue",
+      "title": "智能对话 4",
+      "message_revision": 0,
+      "created_at": "2026-10-24T13:31:08.921835+00:00",
+      "updated_at": "2026-10-24T13:31:08.921835+00:00",
+      "network_binding": {
+        "session_id": "session-9af12be9-b555-4b8e-848a-efc08a1daad1",
+        "actor_id": "9edb83ec-abfb-42aa-bb68-ff3a798e6670",
+        "workspace_id": "organization-default",
+        "data_profile_version": "data-profile.sha256:3bad2e745340d7f6abb6829abfab17e2cd1b0263ccda901f9afbab6a3de6bebc",
+        "answer_method": "cloud",
+        "answer_model_entry_id": "9a4d2ddaab834be9843d6d4f0d95a5a8",
+        "recipient_set_hash": "17b2d5a99cb70d20f058f9e70f11fd03a430bf900b40a7e77962aac7f472d50d",
+        "revision": 1,
+        "created_at": "2026-10-24T13:31:21.140028Z"
+      }
+    },
+    {
+      "session_id": "session-5043fcfb-971e-45c8-add7-65bcd801165f",
+      "session_type": "dialogue",
+      "title": "智能对话 3",
+      "message_revision": 0,
+      "created_at": "2026-10-24T13:28:30.025560+00:00",
+      "updated_at": "2026-10-24T13:28:30.025560+00:00",
+      "network_binding": null
+    },
+    {
+      "session_id": "session-692fcaaa-baff-4f22-a6eb-7f0fc2855994",
+      "session_type": "dialogue",
+      "title": "智能对话 2",
+      "message_revision": 0,
+      "created_at": "2026-10-24T13:24:41.573667+00:00",
+      "updated_at": "2026-10-24T13:24:41.573667+00:00",
+      "network_binding": {
+        "session_id": "session-692fcaaa-baff-4f22-a6eb-7f0fc2855994",
+        "actor_id": "9edb83ec-abfb-42aa-bb68-ff3a798e6670",
+        "workspace_id": "organization-default",
+        "data_profile_version": "data-profile.sha256:3bad2e745340d7f6abb6829abfab17e2cd1b0263ccda901f9afbab6a3de6bebc",
+        "answer_method": "cloud",
+        "answer_model_entry_id": "9a4d2ddaab834be9843d6d4f0d95a5a8",
+        "recipient_set_hash": "17b2d5a99cb70d20f058f9e70f11fd03a430bf900b40a7e77962aac7f472d50d",
+        "revision": 1,
+        "created_at": "2026-10-24T13:24:52.755234Z"
+      }
+    },
+    {
+      "session_id": "session-1bc1d644-c925-45f5-be7e-05c192dd741b",
+      "session_type": "dialogue",
+      "title": "智能对话 1",
+      "message_revision": 0,
+      "created_at": "2026-10-24T13:23:44.976896+00:00",
+      "updated_at": "2026-10-24T13:23:44.976896+00:00",
+      "network_binding": {
+        "session_id": "session-1bc1d644-c925-45f5-be7e-05c192dd741b",
+        "actor_id": "9edb83ec-abfb-42aa-bb68-ff3a798e6670",
+        "workspace_id": "organization-default",
+        "data_profile_version": "data-profile.sha256:3bad2e745340d7f6abb6829abfab17e2cd1b0263ccda901f9afbab6a3de6bebc",
+        "answer_method": "cloud",
+        "answer_model_entry_id": "9a4d2ddaab834be9843d6d4f0d95a5a8",
+        "recipient_set_hash": "17b2d5a99cb70d20f058f9e70f11fd03a430bf900b40a7e77962aac7f472d50d",
+        "revision": 1,
+        "created_at": "2026-10-24T13:23:56.713962Z"
+      }
+    }
+  ],
+  "attachments": [
+    {
+      "attachment_ref": "att_5335dfd9801044338e0e613d23b99ffb",
+      "file_name": "source.xlsx",
+      "content_type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+      "size_bytes": 4914,
+      "source_type": "document",
+      "status": "ready",
+      "content_truncated": false,
+      "created_at": "2026-10-24T13:31:29.826193+00:00"
+    },
+    {
+      "attachment_ref": "att_27c7b8a019c24f798641c1e6a9380165",
+      "file_name": "base.xlsx",
+      "content_type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+      "size_bytes": 5012,
+      "source_type": "document",
+      "status": "ready",
+      "content_truncated": false,
+      "created_at": "2026-10-24T13:31:28.078887+00:00"
+    }
+  ],
+  "finalPageText": "S\n配色\n按ID匹配写入Amount至基准副本\n本次附件\n对话目录\n1\n个问题\nbase.xlsx\nsource.xlsx\n\n按明确 ID 精确匹配，将来源 Amount 写入基准副本中匹配行的 Amount。保留全部基准行和前导零；未匹配保持原值。按已冻结选区和字段规则生成已验证结果，不改原件。\n\n21:38\n复制\nDHE 助手\n21:38\n部分完成\n1.0.0 · 第 1 次执行\n刷新技能任务\n\n选区输入合计 3 行 · 选区结果 2 行 · 匹配关系 1 条 · 修改 1 个单元格。未解决问题 1 条（不代表行数）。输入合计包含基准与各来源的选区，不能直接与选区结果行数比较。\n\n无歧义记录已处理；存在未匹配、冲突或无效键等待处理问题，未自动填零、选取重复来源或覆盖冲突值。请下载结果，查看“异常”工作表中的具体原因、影响及处理建议，修正资料或处理规则后重新提交。\n\n获准写入及保留检查已通过；公式未重算、计算结果未验证。可下载以下文件。\n\n完整副本保留原工作簿范围和公式，但未重算，计算结果未验证，暂不提供预览。另附 result-selection.xlsx 选区核验结果，未匹配和冲突明细在该文件的“异常”工作表；完整副本不添加工作表，以上选区行数不代表完整副本总行数。\n\nresult-copy-unrecalculated.xlsx\n4.9 KB · 写入与保留检查通过；计算结果未验证\n下载\nresult-selection.xlsx\n5.9 KB · 已验证\n下载\n下载首页预览（PNG）\n\n21:38\n复制\n按 Enter 发送，Shift + Enter 换行；输入 / 查看可用技能。\n上传\n云端问答\nGLM-5.1\n\n将发送至 智谱 AI（当前服务）",
+  "finalSessionId": "session-9af12be9-b555-4b8e-848a-efc08a1daad1",
+  "refreshedPageText": "S\n配色\n对话记录\n新建对话\n全部\n进行中\n未读\n今天\n按ID匹配写入Amount至基准副本\n21:39\n智能对话 3\n21:28\n智能对话 2\n21:24\n智能对话 1\n21:23\n\n4 个对话 · 按时间分组\n\n按ID匹配写入Amount至基准副本\n本次附件\n对话目录\n1\n个问题\nbase.xlsx\nsource.xlsx\n\n按明确 ID 精确匹配，将来源 Amount 写入基准副本中匹配行的 Amount。保留全部基准行和前导零；未匹配保持原值。按已冻结选区和字段规则生成已验证结果，不改原件。\n\n21:38\n复制\nDHE 助手\n21:39\n部分完成\n1.0.0 · 第 1 次执行\n刷新技能任务\n\n选区输入合计 3 行 · 选区结果 2 行 · 匹配关系 1 条 · 修改 1 个单元格。未解决问题 1 条（不代表行数）。输入合计包含基准与各来源的选区，不能直接与选区结果行数比较。\n\n无歧义记录已处理；存在未匹配、冲突或无效键等待处理问题，未自动填零、选取重复来源或覆盖冲突值。请下载结果，查看“异常”工作表中的具体原因、影响及处理建议，修正资料或处理规则后重新提交。\n\n获准写入及保留检查已通过；公式未重算、计算结果未验证。可下载以下文件。\n\n完整副本保留原工作簿范围和公式，但未重算，计算结果未验证，暂不提供预览。另附 result-selection.xlsx 选区核验结果，未匹配和冲突明细在该文件的“异常”工作表；完整副本不添加工作表，以上选区行数不代表完整副本总行数。\n\nresult-copy-unrecalculated.xlsx\n4.9 KB · 写入与保留检查通过；计算结果未验证\n下载\nresult-selection.xlsx\n5.9 KB · 已验证\n下载\n下载首页预览（PNG）\n\n21:39\n复制\n按 Enter 发送，Shift + Enter 换行；输入 / 查看可用技能。\n上传\n云端问答\n暂无可用模型\n\n会话详情\n按ID匹配写入Amount至基准副本\n2026/10/24 21:31\n当前会话"
+}
