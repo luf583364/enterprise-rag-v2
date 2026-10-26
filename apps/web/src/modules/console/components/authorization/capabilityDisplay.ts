@@ -4,6 +4,9 @@ const MODULE_LABELS: Record<string, string> = {
   knowledge: "知识库与检索",
   report: "报告与交付",
   system: "系统治理",
+  business: "业务数据",
+  model_access: "模型接入",
+  network: "网络与资料外发",
 };
 
 const RISK_LEVEL_LABELS: Record<string, string> = {

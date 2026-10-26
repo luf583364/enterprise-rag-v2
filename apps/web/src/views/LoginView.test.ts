@@ -30,13 +30,13 @@ describe("LoginView", () => {
     expect(heading).toBe("让经营数据与企业知识，<br>在同一个工作台<em>协同。</em>");
   });
 
-  it("shares the palette picker and original capability icons without changing redirects", () => {
+  it("shares the palette picker and capability icons while preserving forced password change", () => {
     expect(source).toContain("<ThemePicker />");
     for (const icon of ["BarChart3", "BookOpen", "ShieldCheck"]) {
       expect(source).toContain(`<${icon} :size="24" aria-hidden="true" />`);
     }
-    expect(source).toContain('!target.startsWith("//")');
-    expect(source).toContain('user.must_change_password ? "/change-password" : redirectTarget()');
+    expect(source).toContain('user.must_change_password ? "/change-password" : loginRedirectTarget(route.query.redirect)');
+    expect(source).toContain("await router.replace(");
     expect(source).toContain("color: var(--c-on-brand, white)");
   });
 

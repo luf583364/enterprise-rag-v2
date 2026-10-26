@@ -49,5 +49,4 @@ ol { padding: 0; list-style: none; }
 li { display: flex; align-items: baseline; gap: 12px; margin-top: .35rem; }
 li > span:first-child { min-width: 4em; }
 small { color: var(--c-text-sub); }
-@media (pointer: coarse) { summary { min-height: 44px; padding-block: 10px; } }
 </style>

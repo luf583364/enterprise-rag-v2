@@ -5,6 +5,7 @@ import type { BusinessMessagePayload } from "@shared/business";
 import type { AnswerViewModelV1 } from "@shared/answer-view-model";
 import type { ExecutionTaskProgressV2 } from "@shared/events";
 import type { ChatEvent } from "@/types/events";
+import type { OfficeSkillRunEventV1 } from "@shared/chat";
 import type { IdentityUser } from "@/types/identity";
 import type { MessageDTO } from "@/types/sessions";
 
@@ -89,6 +90,53 @@ describe("dialogue business result isolation", () => {
     runBusinessTurn.mockImplementation(async ({ sessionId }: { sessionId: string }) =>
       payload(sessionId),
     );
+  });
+
+  it("forwards an instruction pin only on the selected turn", async () => {
+    const store = useDialogueStore();
+    const selection = { schema_version: "instruction-skill-selection.v1" as const,
+      pin: { skill_id: "imported.writing", revision: 2, skill_version: "1.0.1", content_hash: "a".repeat(64) } };
+    await store.sendMessage("Rewrite the supplied sentence", [], undefined, false, undefined, selection);
+    expect(runBusinessTurn.mock.calls[0][0].instructionSkillSelection).toEqual(selection);
+    expect(runBusinessTurn.mock.calls[0][0].skillSelection).toBeUndefined();
+    await store.sendMessage("An ordinary follow-up");
+    expect(runBusinessTurn.mock.calls[1][0].instructionSkillSelection).toBeUndefined();
+  });
+
+  it("binds skill events to the submitting session and does not carry the selection to the next turn", async () => {
+    const store = useDialogueStore();
+    const event = officeRun(store.sessionId, `${store.sessionId}-request`);
+    runBusinessTurn.mockImplementationOnce(async (request, options) => {
+      options.onChatEvent({ type: "start", request_id: event.request_id, session_id: request.sessionId, timestamp: "2026-10-22T00:00:00Z" });
+      options.onChatEvent({ ...event, session_id: "another-session" });
+      expect(store.messages.at(-1)?.officeSkillRun).toBeUndefined();
+      options.onChatEvent(event);
+      return { ...payload(request.sessionId), text: "" };
+    });
+    const selection = { pin: event.skill_pin, output_format: "docx" as const, title: "会议纪要" };
+    await store.sendMessage("整理会议资料", [], undefined, false, selection);
+    expect(store.messages.at(-1)?.officeSkillRun).toEqual(event);
+    expect(store.messages.at(-1)?.content).not.toContain("未返回答案");
+    expect(runBusinessTurn.mock.calls[0][0].skillSelection).toEqual(selection);
+    await store.sendMessage("普通提问");
+    expect(runBusinessTurn.mock.calls[1][0].skillSelection).toBeUndefined();
+  });
+
+  it.each([false, true])("restores only session-bound persisted skill runs (mismatch=%s)", async mismatch => {
+    authenticate();
+    listSessions.mockResolvedValueOnce([{ session_id: "skill-session", session_type: "dialogue", title: "技能验证", created_at: "2026-10-22T00:00:00Z" }]);
+    const event = officeRun(mismatch ? "another-session" : "skill-session", "request-y40");
+    event.status = "succeeded";
+    event.artifacts = [{ artifact_id: "copy", filename: "result-copy-unrecalculated.xlsx",
+      media_type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", size_bytes: 100,
+      sha256: "a".repeat(64), verified_content_hash: "b".repeat(64) }];
+    event.workbook_summary = { input_rows: 3, output_rows: 2, matched_count: 1, changed_count: 1, unresolved_count: 1 };
+    listMessages.mockResolvedValueOnce([messageDto("skill-session", { version: "message-structured-result.v1", blocks: [], office_skill_run: event })]);
+    await useSessionsStore().ensureHydrated();
+    const store = useDialogueStore();
+    store.selectSession("skill-session");
+    await vi.waitFor(() => expect(store.messages).toHaveLength(1));
+    expect(store.messages[0].officeSkillRun).toEqual(mismatch ? undefined : event);
   });
 
   it("passes explicit attachment refresh and retains all original references", async () => {
@@ -1291,6 +1339,12 @@ function authenticate(): void {
     updated_at: null,
   };
   useAuthStore().user = user;
+}
+
+function officeRun(sessionId: string, requestId: string): OfficeSkillRunEventV1 {
+  return { type: "office_skill_run", contract_version: "office-skill-run.v1", request_id: requestId,
+    run_id: "run-1", session_id: sessionId, status: "queued", error_code: null, artifacts: [],
+    skill_pin: { skill_id: "minutes", revision: 1, skill_version: "1.0", content_hash: "a".repeat(64) } };
 }
 
 function payload(sessionId: string): BusinessMessagePayload {

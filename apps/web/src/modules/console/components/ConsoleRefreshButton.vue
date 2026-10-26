@@ -45,9 +45,9 @@ defineEmits<{
   min-width: 88px;
   min-height: 36px;
   padding: 0 14px;
-  color: var(--console-text-secondary);
-  background: #fff;
-  border: 1px solid var(--console-border-strong);
+  color: var(--c-text-sub);
+  background: var(--c-surface);
+  border: 1px solid var(--c-border-strong);
   border-radius: 8px;
   font: inherit;
   font-size: var(--text-label);
@@ -63,23 +63,23 @@ defineEmits<{
 }
 
 .console-refresh-button:hover:not(:disabled) {
-  color: var(--console-primary-ink);
-  background: var(--console-primary-soft);
-  border-color: color-mix(in srgb, var(--console-primary) 42%, var(--console-border-strong));
+  color: var(--c-brand-link);
+  background: var(--c-brand-soft);
+  border-color: color-mix(in srgb, var(--c-brand) 42%, var(--c-border-strong));
 }
 
 .console-refresh-button:focus-visible {
-  outline: 2px solid var(--console-primary);
+  outline: 2px solid var(--c-brand);
   outline-offset: 2px;
 }
 
 .console-refresh-button:active:not(:disabled) {
-  color: var(--console-primary-active);
-  background: color-mix(in srgb, var(--console-primary-soft) 76%, #fff);
+  color: var(--c-brand-hover);
+  background: color-mix(in srgb, var(--c-brand-soft) 76%, var(--c-surface));
 }
 
 .console-refresh-button:disabled {
-  color: var(--console-text-muted);
+  color: var(--c-text-muted);
   cursor: not-allowed;
   opacity: 0.68;
 }

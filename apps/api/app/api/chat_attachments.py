@@ -174,13 +174,13 @@ async def get_chat_attachment_capability(
             )
         ):
             raise HTTPException(503, detail={"code": "attachment_original_processing_unavailable"})
-        return ChatAttachmentCapabilityResponse(mode="original_job_v1")
+        return ChatAttachmentCapabilityResponse(mode="original_job_v1", allow_csv=flags.office_table_processing_v1)
     mode = (
         "async_job_v1"
         if getattr(container, "chat_attachment_job_service", None) is not None
         else "sync_v1"
     )
-    return ChatAttachmentCapabilityResponse(mode=mode)
+    return ChatAttachmentCapabilityResponse(mode=mode, allow_csv=flags.office_table_processing_v1)
 
 
 @router.post(

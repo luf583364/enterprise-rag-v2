@@ -266,7 +266,10 @@ def test_owned_bound_capability_selects_original_flow_and_never_falls_back(http)
     path = "/api/chat/attachments/capability"
     params = {"session_id": h.conversation.session_id}
     response = h.client.get(path, params=params)
-    assert response.status_code == 200 and response.json() == {"mode": "original_job_v1"}
+    assert response.status_code == 200 and response.json() == {"mode": "original_job_v1", "allow_csv": False}
+    h.flags.office_table_processing_v1 = True
+    assert h.client.get(path, params=params).json() == {"mode": "original_job_v1", "allow_csv": True}
+    h.flags.office_table_processing_v1 = False
     for flag in (
         "model_access_v1",
         "network_modes_v1",

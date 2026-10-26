@@ -23,6 +23,25 @@ const binding: ContentBindingV1 = {
   evidence_ids: [],
 };
 
+it("keeps server-selected supplementary metrics collapsed for live and restored views", async () => {
+  const html = await renderToString(h(AnswerViewRenderer, {
+    viewModel: analyticsView([{
+      kind: "metric_grid", block_id: "supplementary", label: "delivery.metrics.supplementary",
+      order: 0, binding: { ...binding, data_view_ids: ["summary-view"], calculation_ids: ["calc"] },
+      citation_ids: [], visibility: "details", items: [{
+        metric_id: "monthly_summary.latest", label: "末月", value_type: "decimal", value: "123.4500",
+        formatted_value: "123.4500 count", unit: "count", calculation_id: "calc", claim_id: null,
+        evidence_ids: [], trend: "unknown", comparison_text: null,
+      }],
+    }]),
+    reportMode: true,
+  }));
+  expect(html).toContain("<details");
+  expect(html).toContain("变化与补充统计");
+  expect(html).toContain("123.4500");
+  expect(html).not.toMatch(/<details[^>]*\sopen(?:\s|>)/);
+});
+
 function view(
   status: AnswerViewModelV1["status"] = "ready",
   blocks: AnswerBlockV1[] = [],
@@ -397,6 +416,23 @@ describe("AnswerViewRenderer", () => {
     expect(html).not.toContain("<strong>这里不是 HTML</strong>");
   });
 
+  it("renders resources without repeating the enclosing answer metadata or narrative", async () => {
+    const model = view("partial", [summaryBlock, {
+      block_id: "resources", kind: "actions", order: 2, binding,
+      citation_ids: [], visibility: "primary",
+      actions: [{ action_id: "open-report", action_type: "open_artifact", label: "打开报告",
+        enabled: true, target_artifact_id: "report-one" }],
+    }]);
+    const html = await renderToString(h(AnswerViewRenderer, { viewModel: model, resourcesOnly: true }));
+    expect(html).toContain("打开报告");
+    expect(html).not.toContain("数据截止：");
+    expect(html).not.toContain("delivery-notice");
+    expect(html).not.toContain("已验证摘要");
+    const ordinary = await renderToString(h(AnswerViewRenderer, { viewModel: model }));
+    expect(ordinary).toContain("数据截止：");
+    expect(ordinary).toContain("部分交付");
+  });
+
   it("covers loading, empty, error and partial states", async () => {
     const loading = await renderToString(h(AnswerViewRenderer, { state: "loading" }));
     const empty = await renderToString(h(AnswerViewRenderer, { state: "empty" }));
@@ -621,7 +657,7 @@ describe("AnswerViewRenderer", () => {
     expect(html).toContain("14204779443.75");
     expect(html).not.toContain("is-document");
     expect(html).toContain("1418332346");
-    expect(html.match(/1890916\.125 吨/g)).toHaveLength(1);
+    expect(html.match(/>1890916\.125 吨</g)).toHaveLength(1);
     expect(html).toContain("金额单位尚未确认。");
     expect(html).toContain("销售订单数据");
     expect(html).not.toContain("SOURCE_CURRENCY_UNCONFIRMED");
@@ -755,5 +791,15 @@ describe("AnswerViewRenderer", () => {
     expect(v2Html).not.toContain("类型 <code");
     expect(v1Html).toContain("已验证摘要");
     expect(v1Html).toContain("&lt;strong&gt;这里不是 HTML&lt;/strong&gt;");
+  });
+
+  it("respects details visibility in report mode without collapsing ordinary answers", async () => {
+    const model = view("ready", [{ ...summaryBlock, visibility: "details" }]);
+    const report = await renderToString(h(AnswerViewRenderer, { viewModel: model, reportMode: true }));
+    const ordinary = await renderToString(h(AnswerViewRenderer, { viewModel: model }));
+    expect(report).toContain("<details");
+    expect(report).not.toContain("<details open");
+    expect(ordinary).not.toContain("<details");
+    expect(report).toContain("已验证摘要");
   });
 });

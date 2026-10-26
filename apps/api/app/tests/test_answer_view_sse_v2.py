@@ -111,6 +111,7 @@ def test_existing_structured_result_v2_restores_answer_view_model_v2() -> None:
     assert restored.model_dump(mode="json") == {
         **payload,
         "attachment_analysis_request": None,
+        "office_skill_run": None,
     }
 
 

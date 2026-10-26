@@ -59,7 +59,7 @@ const colors = computed(() => {
   void colorTheme.value;
   const css = getComputedStyle(document.documentElement);
   return {
-    brand: css.getPropertyValue("--c-brand").trim(), info: css.getPropertyValue("--c-info").trim(),
+    brand: css.getPropertyValue("--c-brand-link").trim(), info: css.getPropertyValue("--c-info").trim(),
     text: css.getPropertyValue("--c-text-sub").trim(), border: css.getPropertyValue("--c-border").trim(),
   };
 });
@@ -252,7 +252,7 @@ function chartOption(chart: ChartBlockV2, index: number): EChartsCoreOption {
 
 <style scoped>
 .logistics-dashboard { display: grid; gap: var(--sp-4); min-width: 0; }
-[data-metric] { --metric-ink: var(--c-brand); }
+[data-metric] { --metric-ink: var(--c-brand-link); }
 [data-metric="delivery_quantity_total"] { --metric-ink: var(--c-info); }
 .logistics-dashboard__heading { display: flex; align-items: baseline; justify-content: space-between; gap: var(--sp-3); flex-wrap: wrap; }
 h2, h3, p { margin: 0; } h2 { font-size: var(--text-body); } h3 { font-size: var(--text-label); }
@@ -274,7 +274,7 @@ h2, h3, p { margin: 0; } h2 { font-size: var(--text-body); } h3 { font-size: var
 .logistics-kpi--primary .logistics-kpi__footer > span { color: var(--c-on-brand); opacity: .85; }
 .logistics-status { display: flex; gap: var(--sp-2); align-items: center; flex-wrap: wrap; color: var(--c-text-sub); font-size: var(--text-caption); }
 .logistics-status > svg { flex: none; }.logistics-status > button { margin-left: auto; }
-button { display: inline-flex; align-items: center; justify-content: center; gap: var(--sp-2); font: inherit; color: var(--c-brand); border: 0; background: transparent; cursor: pointer; }
+button { display: inline-flex; align-items: center; justify-content: center; gap: var(--sp-2); font: inherit; color: var(--c-brand-link); border: 0; background: transparent; cursor: pointer; }
 button:disabled { opacity: .5; cursor: default; } button:focus-visible, summary:focus-visible, .logistics-detail:focus-visible { outline: var(--focus-outline); outline-offset: 3px; }
 .logistics-analysis { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: var(--sp-4); align-items: stretch; }
 .logistics-trend { display: grid; grid-template-rows: auto 1fr 1fr; }
@@ -284,7 +284,7 @@ button:disabled { opacity: .5; cursor: default; } button:focus-visible, summary:
 .logistics-chart-key i.is-comparison { border-top-style: dashed; }
 .logistics-section-head { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-3); flex-wrap: wrap; padding: var(--sp-5) var(--sp-6); }
 .logistics-section-head h2 { font-size: var(--text-section); }.logistics-section-head p { margin-top: var(--sp-1); color: var(--c-text-sub); font-size: var(--text-caption); }
-.logistics-tag { padding: var(--sp-1) var(--sp-2); background: var(--c-brand-soft); border-radius: var(--r-sm); color: var(--c-brand); font-size: var(--text-caption); }
+.logistics-tag { padding: var(--sp-1) var(--sp-2); background: var(--c-brand-soft); border-radius: var(--r-sm); color: var(--c-brand-link); font-size: var(--text-caption); }
 .logistics-chart { display: flex; flex-direction: column; padding: 0 var(--sp-6) var(--sp-4); }.logistics-chart + .logistics-chart { border-top: 1px solid var(--c-border); padding-top: var(--sp-4); }
 .logistics-chart :deep(.chart-panel) { display: flex; flex-direction: column; flex: 1; padding: 0; border: 0; box-shadow: none; background: transparent; }
 .logistics-chart :deep(.chart-body) { position: relative; flex: 1; }
@@ -328,5 +328,4 @@ button:disabled { opacity: .5; cursor: default; } button:focus-visible, summary:
 .logistics-sources__body { display: grid; gap: var(--sp-4); padding: 0 var(--sp-6) var(--sp-5); }.logistics-source:empty { display: none; }.logistics-source h3 { margin-bottom: var(--sp-2); }
 .logistics-dashboard__empty { padding: var(--sp-5); color: var(--c-text-sub); font-size: var(--text-label); background: var(--panel-bg); border-radius: var(--r-lg); }
 @media (min-width: 1680px) { .logistics-analysis { grid-template-columns: minmax(0, 1fr) 380px; } }
-@media (max-width: 900px) { .logistics-dashboard__grid, .logistics-analysis, .logistics-details__grid { grid-template-columns: minmax(0, 1fr); }.logistics-months { grid-template-columns: repeat(auto-fit, minmax(52px, 1fr)); }.logistics-sources > summary { flex-wrap: wrap; }.logistics-kpi__footer { flex-wrap: wrap; } }
 </style>

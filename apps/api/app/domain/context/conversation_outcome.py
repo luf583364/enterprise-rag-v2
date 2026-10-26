@@ -37,6 +37,27 @@ def stored_conversation_outcome(
     ).model_dump(mode="json")
 
 
+def assistant_delivery_failure_reason(structured_result: dict[str, Any] | None) -> str | None:
+    """Project an existing typed terminal outcome into the message delivery status.
+
+    Done closes the transport, including refused/failed answers. It must not turn
+    those outcomes into successful history. Legacy text, clarification, partial
+    answers and explicit cancellation retain their existing completion semantics.
+    """
+    if not isinstance(structured_result, dict):
+        return None
+    raw_outcome = structured_result.get(CONVERSATION_OUTCOME_KEY)
+    if raw_outcome is None:
+        return None
+    try:
+        outcome = StoredConversationOutcomeV1.model_validate(raw_outcome)
+    except ValidationError:
+        return "conversation_outcome_invalid"
+    if outcome.status not in {"failed", "refused"}:
+        return None
+    return next(iter(outcome.reason_codes), f"assistant_{outcome.status}")
+
+
 def assistant_is_history_eligible(structured_result: dict[str, Any] | None) -> bool:
     """Return whether a completed assistant result may enter future model context.
 

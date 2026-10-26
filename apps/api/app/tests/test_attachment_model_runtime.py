@@ -7,6 +7,7 @@ from types import SimpleNamespace
 import pytest
 
 from app.api import attachment_model_runtime as boundary
+from app.application import model_request_runtime
 from app.application.chat_attachment_job_service import ChatAttachmentJobService
 from app.application.chat_attachment_service import ChatAttachmentService
 from app.application.network_policy_service import NetworkPolicyService
@@ -14,7 +15,6 @@ from app.application.network_source_service import NetworkSourceService
 from app.application.temporary_attachment_scope_resolver import TemporaryAttachmentScopeResolver
 from app.core.config import Settings
 from app.domain.network_policy.contracts import EgressGrantCreateV1
-from app.infrastructure.ocr import model_access_engine
 from app.infrastructure.ocr.factory import build_parser_router
 from app.infrastructure.persistence.sqlite_chat_attachment_catalog import (
     SqliteChatAttachmentCatalog,
@@ -183,7 +183,7 @@ def test_actual_original_job_ocr_rechecks_permission_before_transport(
             return super().request_json(*args, **kwargs)
 
     client = Client({"md_results": "Synthetic OCR result"})
-    monkeypatch.setattr(model_access_engine, "GovernedHttpClient", lambda: client)
+    monkeypatch.setattr(model_request_runtime, "GovernedHttpClient", lambda **_: client)
     h.jobs.process_job(
         h.job.job_id,
         actor_id=context.actor_id,

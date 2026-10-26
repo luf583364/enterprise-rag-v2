@@ -1,7 +1,8 @@
 """Deterministic Delivery projection for verified Goal Analysis results."""
 
 from datetime import datetime
-from app.domain.observability.sink import observe_stage
+from app.domain.observability.sink import observe_stage, observe_result
+from app.domain.observability.operation_result_projection import goal_delivery
 
 from app.domain.agent_run.goal_analysis_request import (
     GoalAnalysisRequestV1,
@@ -268,7 +269,7 @@ def _build_goal_delivery_request(
     )
 
 
-@observe_stage("chat.goal_delivery")
+@observe_result("chat.goal_delivery", goal_delivery)
 def project_goal_delivery(
     request: GoalDeliveryRequestV1 | GoalDeliveryRequestV2,
 ) -> GoalDeliveryProjectionV1 | GoalDeliveryProjectionV2:

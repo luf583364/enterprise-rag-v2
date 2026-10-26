@@ -229,9 +229,8 @@ async function startEnvironment(reason) {
     if (!mainWindow) return;
     launch = startLauncherProcess({
       repoRoot: repositoryRoot,
-      // Opening the development desktop is an explicit request for the current
-      // worktree. Restart the verified repository-owned API so backend edits
-      // cannot be hidden behind a healthy but stale process.
+      // Refresh development-owned APIs; start-dev preserves verified maintenance
+      // runtimes, whose replacement must follow their controlled maintenance flow.
       restartApi: true,
       environment: { ...process.env, DHE_RUNTIME_LOG_DIR: runtimeLogDirectory },
       onEvent: (event) => publishLauncherEvent(event),

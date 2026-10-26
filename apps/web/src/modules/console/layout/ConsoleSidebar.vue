@@ -92,7 +92,7 @@ function isActive(to: string): boolean {
 }
 .brand-logo {
   display: flex;
-  color: var(--console-primary);
+  color: var(--console-primary-ink);
 }
 .brand-copy {
   display: grid;

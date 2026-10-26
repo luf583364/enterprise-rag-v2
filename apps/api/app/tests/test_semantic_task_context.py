@@ -759,7 +759,7 @@ def test_invalid_semantic_proposal_retains_its_own_failure_reason():
 
 
 def test_report_and_unavailable_requirements_survive_compact_adaptation():
-    query = "统计销售额；生成报告；解释原因"
+    query = "统计销售额；生成PDF报告；解释原因"
     task = proposal(query)
     task["desired_output"] = "report"
     task["deliverable_spec"] = {
@@ -771,13 +771,13 @@ def test_report_and_unavailable_requirements_survive_compact_adaptation():
         {"goal_type": "business.descriptive_analysis", "span": {"start": 0, "end": 6}},
         {
             "goal_type": "delivery.report_request",
-            "span": {"start": 6, "end": 11},
+            "span": {"start": 6, "end": 14},
             "depends_on": [1],
             "output_intent": "report",
         },
         {
             "goal_type": None,
-            "span": {"start": 11, "end": len(query)},
+            "span": {"start": 14, "end": len(query)},
             "unmapped_reason": "UNREGISTERED_GOAL",
             "depends_on": [1],
         },

@@ -205,8 +205,8 @@ def _count_metric(
 
 
 def _success_metric(today: list[QueryLogRecord], yesterday: list[QueryLogRecord]) -> KpiItem:
-    today = [record for record in today if record.record_source == "runtime"]
-    yesterday = [record for record in yesterday if record.record_source == "runtime"]
+    today = [record for record in today if _has_runtime_outcome(record)]
+    yesterday = [record for record in yesterday if _has_runtime_outcome(record)]
     current = _success_rate(today)
     previous = _success_rate(yesterday)
     return KpiItem(
@@ -221,8 +221,8 @@ def _success_metric(today: list[QueryLogRecord], yesterday: list[QueryLogRecord]
 
 
 def _p95_metric(today: list[QueryLogRecord], yesterday: list[QueryLogRecord]) -> KpiItem:
-    today = [record for record in today if record.record_source == "runtime"]
-    yesterday = [record for record in yesterday if record.record_source == "runtime"]
+    today = [record for record in today if _has_runtime_outcome(record)]
+    yesterday = [record for record in yesterday if _has_runtime_outcome(record)]
     current = _p95([record.latency_ms for record in today])
     previous = _p95([record.latency_ms for record in yesterday])
     return KpiItem(
@@ -236,6 +236,10 @@ def _p95_metric(today: list[QueryLogRecord], yesterday: list[QueryLogRecord]) ->
     )
 
 
+def _has_runtime_outcome(record: QueryLogRecord) -> bool:
+    return record.record_source == "runtime" and "REQUEST_OUTCOME_PENDING" not in record.reason_codes
+
+
 def _success_rate(records: list[QueryLogRecord]) -> float:
     if not records:
         return 0.0
@@ -245,7 +249,7 @@ def _success_rate(records: list[QueryLogRecord]) -> float:
 
 def _trend_point(queries: list[QueryLogRecord], day: date) -> OverviewTrendPoint:
     day_records = _records_on(queries, day)
-    latencies = [record.latency_ms for record in day_records if record.record_source == "runtime"]
+    latencies = [record.latency_ms for record in day_records if _has_runtime_outcome(record)]
     return OverviewTrendPoint(
         date=day.isoformat(),
         requests=len(day_records),

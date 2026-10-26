@@ -1,6 +1,8 @@
 import { defineStore } from "pinia";
+import { applyDeliveryChunk } from "@/utils/deliveryStream";
 import { computed, ref, shallowRef, watch } from "vue";
 import { runBusinessTurn } from "@/api/business";
+import type { OfficeSkillSelectionV1, InstructionSkillSelectionV1 } from "@shared/chat";
 import { SessionsApiError, sessionsApi } from "@/api/sessions";
 import { fetchNetworkAvailability, networkReason } from "@/api/networkPolicy";
 import type { AnswerMethod, NetworkAvailabilityV1 } from "@shared/networkPolicy";
@@ -68,6 +70,8 @@ export const useDialogueStore = defineStore("dialogue", () => {
         item.answer_method === networkBinding.value?.answer_method && item.available))) ||
     (Boolean(networkBinding.value) && networkState.value === "off"));
   let availabilityRequest = 0;
+  let preparedAvailabilityKey: string | null = null;
+  let availabilityLoading: { key: string; promise: Promise<void> } | null = null;
   const messagesBySession = ref<Record<string, ChatMessage[]>>({
     [DEFAULT_DIALOGUE_SESSION_ID]: [],
   });
@@ -142,6 +146,8 @@ export const useDialogueStore = defineStore("dialogue", () => {
     networkError.value = "";
     networkChanging.value = false;
     availabilityRequest += 1;
+    preparedAvailabilityKey = null;
+    availabilityLoading = null;
     messagesBySession.value = { [DEFAULT_DIALOGUE_SESSION_ID]: [] };
     tracesBySession.value = { [DEFAULT_DIALOGUE_SESSION_ID]: emptyTrace(DEFAULT_DIALOGUE_SESSION_ID) };
     historyLoadErrorsBySession.value = {};
@@ -168,25 +174,49 @@ export const useDialogueStore = defineStore("dialogue", () => {
     return true;
   }
 
-  async function loadNetworkAvailability(): Promise<void> {
-    if (!auth.isAuthenticated) { networkState.value = "off"; return; }
+  function availabilityKey(): string {
+    return JSON.stringify([auth.identityRevision, sessionId.value, networkBinding.value?.revision ?? null]);
+  }
+
+  function prepareNetworkAvailability(): Promise<void> {
+    if (preparedAvailabilityKey === availabilityKey() && ["ready", "off"].includes(networkState.value)) {
+      return Promise.resolve();
+    }
+    return loadNetworkAvailability();
+  }
+
+  function loadNetworkAvailability(background = false): Promise<void> {
+    if (!auth.isAuthenticated) { networkState.value = "off"; return Promise.resolve(); }
+    const key = availabilityKey();
+    if (availabilityLoading?.key === key) return availabilityLoading.promise;
+    const promise = fetchAvailability(key, background).finally(() => {
+      if (availabilityLoading?.promise === promise) availabilityLoading = null;
+    });
+    availabilityLoading = { key, promise };
+    return promise;
+  }
+
+  async function fetchAvailability(key: string, background: boolean): Promise<void> {
     const request = ++availabilityRequest;
     const identity = auth.identityRevision;
     const targetSessionId = sessionId.value;
-    networkState.value = "loading";
+    if (!background || networkState.value !== "ready") networkState.value = "loading";
     networkError.value = "";
     try {
       const activeSessionId = sessions.isPersistedSession(targetSessionId)
         ? targetSessionId
         : undefined;
       const result = await fetchNetworkAvailability(activeSessionId);
-      if (request !== availabilityRequest || identity !== auth.identityRevision || targetSessionId !== sessionId.value) return;
+      if (request !== availabilityRequest || identity !== auth.identityRevision || key !== availabilityKey()) return;
       networkAvailability.value = result;
+      preparedAvailabilityKey = key;
       networkState.value = !result || result.methods.every(item =>
         !item.available && item.reason_code === "network_modes_unavailable") ? "off" : "ready";
       if (networkState.value === "off" && networkBinding.value) networkError.value = "此会话的回答方式已停用，请联系管理员。";
     } catch {
-      if (request !== availabilityRequest || identity !== auth.identityRevision || targetSessionId !== sessionId.value) return;
+      if (request !== availabilityRequest || identity !== auth.identityRevision || key !== availabilityKey()) return;
+      preparedAvailabilityKey = null;
+      networkAvailability.value = null;
       networkState.value = "error";
       networkError.value = "回答方式暂时无法确认，请刷新后重试。";
     }
@@ -407,10 +437,12 @@ export const useDialogueStore = defineStore("dialogue", () => {
     attachmentRefs: string[] = [],
     requestedAnalysisOutputRef?: RequestedAnalysisOutputRefV2,
     attachmentAnalysisRefresh = false,
+    skillSelection?: OfficeSkillSelectionV1,
+    instructionSkillSelection?: InstructionSkillSelectionV1,
   ): Promise<boolean> {
     if (queuedMessages.value.length && !activeClarificationResume(pendingClarificationsBySession.value, sessionId.value)) return false;
     return sendMessageForSession(sessionId.value, content, attachmentRefs,
-      requestedAnalysisOutputRef, attachmentAnalysisRefresh);
+      requestedAnalysisOutputRef, attachmentAnalysisRefresh, undefined, undefined, skillSelection, instructionSkillSelection);
   }
 
   async function sendMessageForSession(
@@ -421,6 +453,8 @@ export const useDialogueStore = defineStore("dialogue", () => {
     attachmentAnalysisRefresh = false,
     queued?: QueuedDialogueMessage,
     selectedOptionId?: string,
+    skillSelection?: OfficeSkillSelectionV1,
+    instructionSkillSelection?: InstructionSkillSelectionV1,
   ): Promise<boolean> {
     const message = content.trim();
     if (!message || activeRuns.value[targetSessionId] || recoveringPendingTasks.value[targetSessionId] ||
@@ -534,6 +568,8 @@ export const useDialogueStore = defineStore("dialogue", () => {
         clarificationResume: submittedClarification && selectedOptionId
           ? { ...submittedClarification, selected_option_id: selectedOptionId } : submittedClarification,
         requestedAnalysisOutputRef,
+        skillSelection,
+        instructionSkillSelection,
         networkBinding: boundNetwork,
       },
       {
@@ -961,7 +997,7 @@ export const useDialogueStore = defineStore("dialogue", () => {
       assistant.status = status;
       assistant.activity = undefined;
       assistant.traceSnapshot = cloneTrace(runTrace);
-      if (!assistant.content && status === "complete") {
+      if (!assistant.content && status === "complete" && !assistant.officeSkillRun) {
         assistant.content = emptyCompletionText(runTrace);
       }
       if (status === "complete" && run.clientMessageWritesAllowed) {
@@ -1046,6 +1082,11 @@ export const useDialogueStore = defineStore("dialogue", () => {
   function applyChatEvent(event: ChatEvent, run: DialogueRun): void {
     const runTrace = activeTrace(run);
     switch (event.type) {
+      case "office_skill_run":
+        if (event.session_id === run.sessionId && event.request_id === activeAssistant(run)?.requestId) {
+          patchAssistant({ officeSkillRun: event, activity: undefined }, run);
+        }
+        break;
       case "start":
         runTrace.requestId = event.request_id;
         runTrace.sessionId = event.session_id;
@@ -1090,6 +1131,13 @@ export const useDialogueStore = defineStore("dialogue", () => {
           sealAssistant("error", run);
         }
         break;
+      case "delivery_chunk": {
+        const assistant = activeAssistant(run);
+        if (run.phase !== "streaming" || assistant?.status !== "streaming" || event.request_id !== assistant.requestId) break;
+        const deliveryDraft = applyDeliveryChunk(assistant.deliveryDraft ?? null, event, assistant.requestId);
+        patchAssistant({ deliveryDraft, answerView: null, activity: undefined }, run);
+        break;
+      }
       case "task_progress": {
         const assistant = activeAssistant(run);
         const next = event.progress;
@@ -1182,6 +1230,7 @@ export const useDialogueStore = defineStore("dialogue", () => {
     networkChanging,
     networkBlocked,
     loadNetworkAvailability,
+    prepareNetworkAvailability,
     changeAnswerMethod,
     changeAnswerModel,
     createConversation,
@@ -1255,8 +1304,10 @@ function emptyCompletionText(trace: TraceState): string {
 
 function toChatMessage(dto: MessageDTO): ChatMessage {
   const answerView = answerViewFromStructuredResult(dto.structured_result);
+  const officeRun = dto.structured_result?.office_skill_run;
   return {
     id: dto.message_id,
+    persistedMessageId: dto.message_id,
     role: dto.role,
     content: dto.content,
     createdAt: dto.created_at,
@@ -1264,6 +1315,9 @@ function toChatMessage(dto: MessageDTO): ChatMessage {
     status: chatMessageStatus(dto.delivery_status, answerView?.status),
     citations: dto.citations ?? [],
     answerView,
+    officeSkillRun: dto.role === "assistant" && officeRun?.type === "office_skill_run" &&
+      officeRun.contract_version === "office-skill-run.v1" && officeRun.session_id === dto.session_id &&
+      officeRun.request_id === dto.request_id && typeof officeRun.run_id === "string" ? officeRun : undefined,
     attachmentRefs: dto.role === "user" ? attachmentRefsFromStructuredResult(dto.structured_result) : [],
     attachmentAnalysisRequest: dto.structured_result?.version === "message-structured-result.v2"
       ? dto.structured_result.attachment_analysis_request : null,

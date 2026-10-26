@@ -5,6 +5,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 import yaml
+import pytest
 
 from app.application.chat_service import run_chat_stream
 from app.application.legacy_execution_intent_adapter import LegacyExecutionIntentAdapter
@@ -25,6 +26,26 @@ from app.tests.test_direct_answer_no_tools_v1 import (
 )
 from app.tests.test_route_plan_fixtures import NOW, _env, _validator
 from app.tests._configuration_surface_fixtures import configuration_surface_path
+
+
+@pytest.mark.parametrize("query", [
+    "换个话题，只回答当前年份的四位数字。", "按当前日期写一个通用提醒，不查询企业资料。",
+])
+def test_ordinary_model_prompt_has_frozen_server_time_without_replacing_user_intent(monkeypatch, query):
+    _enable_direct_context(monkeypatch)
+    generator = _CountingGenerator()
+    envelope = _env("request-1")
+    asyncio.run(_collect(
+        ChatRequest(message=query), query_envelope=envelope,
+        route_plan_service=_FixedRoutePlanService(_direct_answer_plan(query)),
+        legacy_execution_intent_adapter=LegacyExecutionIntentAdapter(_validator(), clock=lambda: NOW),
+        generator=generator, answer_service=_ForbiddenAnswerService(),
+        db_service=_ForbiddenDbService(), business_service=_ForbiddenBusinessService(),
+    ))
+    assert generator.calls == 1 and generator.evidence_sizes == [0]
+    assert envelope.request_context.received_at.isoformat() in generator.prompts[0]
+    assert envelope.query_input.timezone in generator.prompts[0]
+    assert generator.prompts[0].endswith(f"user: {query}")
 
 
 def test_current_time_reply_uses_request_time_in_shanghai_across_midnight() -> None:

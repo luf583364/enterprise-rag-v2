@@ -26,8 +26,8 @@ _POST_0031_BINDINGS = {
         "business.analytics.execute",
         "system.badcase.read",
     },
-    UserRole.ANALYST: {"business.analytics.execute"},
-    UserRole.VIEWER: set(),
+    UserRole.ANALYST: {"business.analytics.execute", "network.external_model.use"},
+    UserRole.VIEWER: {"network.external_model.use"},
 }
 _FROZEN_0031_ROLE_CAPABILITY_KEYS = {
     role: ROLE_CAPABILITY_KEYS[role] - _POST_0031_BINDINGS[role]
@@ -336,10 +336,16 @@ def test_0031_downgrade_refuses_lossy_rbac_state(
 
 def _init_pre_super_admin_bootstrap(engine) -> None:
     # These fixtures represent the three-role bootstrap accepted by 0031.
-    # Current init_db also seeds the explicit super administrator from 0043;
-    # that newer role must not silently broaden 0031's frozen compatibility gate.
+    # Remove the later 0043 role and 0057 reader model use so this fixture keeps
+    # representing 0031's historical bootstrap, rather than broadening its gate.
     init_db(engine)
     with engine.begin() as connection:
+        connection.execute(
+            text(
+                "DELETE FROM role_capabilities WHERE capability_key='network.external_model.use' "
+                "AND role_id IN ('builtin:viewer', 'builtin:analyst')"
+            )
+        )
         connection.execute(
             text("DELETE FROM role_capabilities WHERE role_id = 'builtin:super_admin'")
         )

@@ -6,7 +6,7 @@ import logging
 
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, field, replace
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from time import monotonic
 from typing import Literal, Protocol, cast
 
@@ -21,6 +21,8 @@ from app.application.agent_tools import (
     ToolResultEnvelope,
 )
 from app.application.execution_control_context import ExecutionScopeViolation
+from app.domain.skill_runtime.office import OfficeCandidatePayloadV1, OfficeWorkbookCandidatePayloadV1
+from app.domain.skill_runtime.workbook_preparation import OfficeWorkbookStructurePayloadV1
 from app.application.goal_continuation_service import restore_completed_goals
 from app.application.multi_goal_execution_context import (
     BoundGoalDependency,
@@ -33,9 +35,11 @@ from app.application.governed_analytics_execution_input_v2 import (
 )
 from app.domain.agent_run.budget import (
     BudgetExceededError,
+    BudgetReservation,
     ExecutionBudgetController,
     ExecutionCancellation,
 )
+from app.domain.agent_run.execution_loop import ExecutionLoopBudgetPortV1
 from app.domain.agent_run.execution_plan import ExecutionNode, ExecutionPlan
 from app.domain.agent_run.goal_execution_result import (
     GoalExecutionBatchV1,
@@ -87,7 +91,8 @@ from app.domain.skill_runtime.knowledge_retrieval_contract import KNOWLEDGE_MULT
 from app.domain.query_routing.hashing import canonical_sha256
 from app.domain.query_routing.query_envelope import ContractModel
 from app.domain.skill_runtime.external_news import NEWS_FAILURE_CODES
-from app.domain.observability.sink import observe_stage
+from app.domain.observability.sink import observe_stage, observe_result
+from app.domain.observability.operation_result_projection import goal_execution
 from app.domain.retrieval.errors import RetrievalOperationalError
 
 
@@ -175,6 +180,7 @@ class PlanExecutor:
         goal_result_binding_enabled: bool = False,
         clock: Callable[[], datetime] | None = None,
         monotonic_ms: Callable[[], int] | None = None,
+        budget_type: type[AgentExecutionBudget] = AgentExecutionBudget,
     ) -> None:
         self._tools = {tool.tool_name: tool for tool in tools}
         self._tools_v2 = {tool.tool_name: tool for tool in tools_v2}
@@ -190,6 +196,7 @@ class PlanExecutor:
         self._goal_result_binding_enabled = goal_result_binding_enabled
         self._clock = clock or (lambda: datetime.now(UTC))
         self._monotonic_ms = monotonic_ms or _monotonic_ms
+        self._budget_type = budget_type
 
     @property
     def published_goal_tools(self) -> tuple[GoalAgentTool, ...]:
@@ -307,6 +314,8 @@ class PlanExecutor:
         execution_round: int = 1,
         superstep: int = 0,
         cancellation: ExecutionCancellation | None = None,
+        loop_budget: ExecutionLoopBudgetPortV1 | None = None,
+        node_contexts: Mapping[str, ToolExecutionContextV2] | None = None,
     ) -> ExecutionResultBatchV2:
         """Execute native V2 tools through the same scheduler used by V1."""
 
@@ -322,6 +331,10 @@ class PlanExecutor:
             node_inputs,
             context=context,
             runtime_lineage_ref=runtime_lineage_ref,
+        )
+        contexts = _require_node_contexts(
+            plan, node_contexts, context=context, node_inputs=inputs,
+            runtime_lineage_ref=runtime_lineage_ref, at=_aware(self._clock()),
         )
         batch_key = idempotency_key or (
             f"{context.agent_run_id}:{plan.execution_id}:round-{execution_round}:step-{superstep}"
@@ -339,18 +352,24 @@ class PlanExecutor:
             execution_round=execution_round,
             superstep=superstep,
             clock=self._clock,
+            node_contexts=contexts,
         )
         outcome = await self._run_scheduler(
             plan,
             context,
             mode,
             cancellation=cancellation,
+            loop_budget=loop_budget,
         )
         completed_at = _aware(self._clock())
         results = tuple(
             cast(ToolResultEnvelopeV2, outcome.completed[node.node_id]) for node in plan.nodes
         )
         budget_snapshot = outcome.budget.snapshot()
+        dispatch = outcome.dispatch_usage
+        reason_code = budget_snapshot.reason_code if budget_snapshot.state != "active" else (
+            dispatch.reason_code if dispatch is not None else None
+        )
         return ExecutionResultBatchV2(
             batch_id=(
                 "batch-v2-"
@@ -388,13 +407,18 @@ class PlanExecutor:
             ),
             budget_usage=BudgetUsage(
                 max_calls=plan.max_calls,
-                used_calls=budget_snapshot.total_calls,
-                max_elapsed_ms=plan.max_elapsed_ms,
-                elapsed_ms=min(budget_snapshot.elapsed_ms, plan.max_elapsed_ms),
-                exhausted=budget_snapshot.state != "active",
-                reason_code=(
-                    budget_snapshot.reason_code if budget_snapshot.state != "active" else None
+                used_calls=(
+                    len(dispatch.reservations) if dispatch is not None
+                    else budget_snapshot.total_calls
                 ),
+                max_elapsed_ms=plan.max_elapsed_ms,
+                elapsed_ms=min(
+                    max(0, self._monotonic_ms() - dispatch.started_at_ms)
+                    if dispatch is not None else budget_snapshot.elapsed_ms,
+                    plan.max_elapsed_ms,
+                ),
+                exhausted=reason_code is not None,
+                reason_code=reason_code,
             ),
             failure_summary=summarize_failures_v2(results),
             content_summary=summarize_content_v2(results),
@@ -402,6 +426,7 @@ class PlanExecutor:
             completed_at=max(started_at, completed_at),
         )
 
+    @observe_result("execution.goal_batch", goal_execution)
     async def execute_goals(
         self,
         context: GoalToolExecutionContext,
@@ -528,16 +553,23 @@ class PlanExecutor:
         *,
         cancellation: ExecutionCancellation,
         initial_completed: Mapping[str, "_ScheduledEnvelope"] | None = None,
+        loop_budget: ExecutionLoopBudgetPortV1 | None = None,
     ) -> "_ScheduleOutcome":
         """The one DAG ready/dependency/budget/timeout/cancellation loop."""
 
-        budget = ExecutionBudgetController(
-            AgentExecutionBudget(
-                max_calls=plan.max_calls,
-                max_elapsed_ms=plan.max_elapsed_ms,
-            ),
-            now_ms=self._monotonic_ms,
-        )
+        dispatch_usage = None
+        if loop_budget is None:
+            budget = ExecutionBudgetController(
+                self._budget_type(
+                    max_calls=plan.max_calls,
+                    max_elapsed_ms=plan.max_elapsed_ms,
+                ),
+                now_ms=self._monotonic_ms,
+            )
+        else:
+            dispatch_usage = _DispatchUsage(self._monotonic_ms(), plan.max_calls)
+            loop_budget.remaining_elapsed_ms()
+            budget = loop_budget.execution
         observe_plan(plan, context.request_id, context.agent_run_id)
         completed: dict[str, _ScheduledEnvelope] = dict(initial_completed or {})
         if not set(completed).issubset(node.node_id for node in plan.nodes):
@@ -585,7 +617,9 @@ class PlanExecutor:
                     del remaining[node.node_id]
             if runnable:
                 mode.prepare_ready(completed)
-                max_parallel_nodes = max(max_parallel_nodes, len(runnable))
+                max_parallel_nodes = max(
+                    max_parallel_nodes, len(runnable) if loop_budget is None else 1,
+                )
                 batch_results = await self._execute_ready(
                     runnable,
                     context,
@@ -594,6 +628,8 @@ class PlanExecutor:
                     cancellation=cancellation,
                     max_elapsed_ms=plan.max_elapsed_ms,
                     claim_recovery=claim_recovery,
+                    loop_budget=loop_budget,
+                    dispatch_usage=dispatch_usage,
                 )
                 for envelope in batch_results:
                     node_id = mode.node_id(envelope)
@@ -603,6 +639,7 @@ class PlanExecutor:
             completed=completed,
             max_parallel_nodes=max_parallel_nodes,
             budget=budget,
+            dispatch_usage=dispatch_usage,
         )
 
     async def _execute_ready(
@@ -615,17 +652,22 @@ class PlanExecutor:
         cancellation: ExecutionCancellation,
         max_elapsed_ms: int,
         claim_recovery: Callable[[], bool],
+        loop_budget: ExecutionLoopBudgetPortV1 | None = None,
+        dispatch_usage: "_DispatchUsage | None" = None,
     ) -> list["_ScheduledEnvelope"]:
         results: dict[str, _ScheduledEnvelope] = {}
 
         async def dispatch(node: ExecutionNode) -> None:
+            node_context = mode.context_for(node) if isinstance(mode, _V2ExecutionMode) else context
             result = await self._invoke(
                 node,
-                context,
+                node_context,
                 mode,
                 budget,
                 cancellation=cancellation,
                 max_elapsed_ms=max_elapsed_ms,
+                loop_budget=loop_budget,
+                dispatch_usage=dispatch_usage,
             )
             if (
                 self._goal_feedback_enabled
@@ -656,6 +698,8 @@ class PlanExecutor:
                         budget,
                         cancellation=cancellation,
                         max_elapsed_ms=max_elapsed_ms,
+                        loop_budget=loop_budget,
+                        dispatch_usage=dispatch_usage,
                     )
             results[node.node_id] = result
             status = mode.status(results[node.node_id])
@@ -668,9 +712,13 @@ class PlanExecutor:
                 else ("cancelled" if status == "cancelled" else "failed"),
             )
 
-        async with anyio.create_task_group() as task_group:
+        if loop_budget is not None:
             for node in nodes:
-                task_group.start_soon(dispatch, node)
+                await dispatch(node)
+        else:
+            async with anyio.create_task_group() as task_group:
+                for node in nodes:
+                    task_group.start_soon(dispatch, node)
         return [results[node.node_id] for node in nodes]
 
     async def _invoke(
@@ -682,6 +730,40 @@ class PlanExecutor:
         *,
         cancellation: ExecutionCancellation,
         max_elapsed_ms: int,
+        loop_budget: ExecutionLoopBudgetPortV1 | None = None,
+        dispatch_usage: "_DispatchUsage | None" = None,
+    ) -> "_ScheduledEnvelope":
+        with observe_stage("execution.tool", node_id=node.node_id, tool_name=node.tool_name) as observed:
+            result = await self._invoke_result(
+                node, context, mode, budget, cancellation=cancellation,
+                max_elapsed_ms=max_elapsed_ms, loop_budget=loop_budget, dispatch_usage=dispatch_usage,
+            )
+            observed["outcome"] = mode.status(result)
+            if isinstance(result, GoalToolResultV1):
+                observed["result_hash"] = result.content_hash
+                observed["goal_id"] = result.goal_id
+            else:
+                observed["tool_call_id"] = result.tool_call_id
+                if isinstance(result, ToolResultEnvelopeV2):
+                    observed["result_hash"] = result.envelope_hash
+            error = result.error_code if isinstance(result, (GoalToolResultV1, ToolResultEnvelope)) else (
+                result.error.code if result.error else None
+            )
+            if error:
+                observed["reason_code"] = error
+            return result
+
+    async def _invoke_result(
+        self,
+        node: ExecutionNode,
+        context: "_SchedulerToolExecutionContext",
+        mode: "_ExecutionMode",
+        budget: ExecutionBudgetController,
+        *,
+        cancellation: ExecutionCancellation,
+        max_elapsed_ms: int,
+        loop_budget: ExecutionLoopBudgetPortV1 | None = None,
+        dispatch_usage: "_DispatchUsage | None" = None,
     ) -> "_ScheduledEnvelope":
         started_ms = self._monotonic_ms()
         started_at = _aware(self._clock())
@@ -706,6 +788,10 @@ class PlanExecutor:
             # Cross-cutting authorization is enforced here even when a future
             # tool implementation forgets its own defense-in-depth check.
             context.assert_node_authorized(node, at=_aware(self._clock()))
+            if isinstance(mode, _V2ExecutionMode) and mode.node_contexts is not None:
+                revalidate_at = context.control.grant.authorization_revalidate_at
+                if revalidate_at is not None and _aware(self._clock()) >= revalidate_at:
+                    raise ExecutionScopeViolation("SCOPE_GRANT_REVALIDATION_REQUIRED")
         except ExecutionScopeViolation as exc:
             return mode.with_duration(
                 mode.denied(node, exc.code),
@@ -715,7 +801,22 @@ class PlanExecutor:
                 self._clock,
             )
         try:
+            if loop_budget is not None:
+                if dispatch_usage is None:
+                    raise ValueError("shared dispatch usage is required")
+                if len(dispatch_usage.reservations) >= dispatch_usage.max_calls:
+                    dispatch_usage.reason_code = "DISPATCH_CALL_LIMIT_EXHAUSTED"
+                    raise BudgetExceededError(dispatch_usage.reason_code)
+                if loop_budget.remaining_elapsed_ms() <= 0:
+                    raise BudgetExceededError(
+                        budget.snapshot().reason_code or "ELAPSED_BUDGET_EXHAUSTED",
+                    )
+                if self._monotonic_ms() - dispatch_usage.started_at_ms >= max_elapsed_ms:
+                    dispatch_usage.reason_code = "DISPATCH_ELAPSED_BUDGET_EXHAUSTED"
+                    raise BudgetExceededError(dispatch_usage.reason_code)
             reservation = budget.reserve(node.tool_name)
+            if dispatch_usage is not None:
+                dispatch_usage.reservations.append(reservation)
         except BudgetExceededError as exc:
             return mode.with_duration(
                 (mode.failed if isinstance(context, GoalToolExecutionContext) else mode.denied)(
@@ -728,10 +829,22 @@ class PlanExecutor:
                 self._clock,
             )
         try:
-            remaining_seconds = max(
-                0.001,
-                (max_elapsed_ms - budget.snapshot().elapsed_ms) / 1000,
-            )
+            if loop_budget is not None and dispatch_usage is not None:
+                remaining_ms = min(
+                    max_elapsed_ms - (self._monotonic_ms() - dispatch_usage.started_at_ms),
+                    loop_budget.remaining_elapsed_ms(),
+                )
+                if remaining_ms <= 0:
+                    dispatch_usage.reason_code = (
+                        budget.snapshot().reason_code or "DISPATCH_ELAPSED_BUDGET_EXHAUSTED"
+                    )
+                    raise BudgetExceededError(dispatch_usage.reason_code)
+                remaining_seconds = remaining_ms / 1000
+            else:
+                remaining_seconds = max(
+                    0.001,
+                    (max_elapsed_ms - budget.snapshot().elapsed_ms) / 1000,
+                )
             observe_node(node.node_id, "running")
             with anyio.fail_after(remaining_seconds) as call_timeout:
                 envelope = await mode.invoke(node, cancellation)
@@ -746,6 +859,15 @@ class PlanExecutor:
                     self._clock,
                 )
             accepted = mode.validate_result(node, envelope)
+            if loop_budget is not None:
+                loop_budget.remaining_elapsed_ms()
+                if dispatch_usage is not None and (
+                    self._monotonic_ms() - dispatch_usage.started_at_ms >= max_elapsed_ms
+                ):
+                    dispatch_usage.reason_code = (
+                        budget.snapshot().reason_code or "DISPATCH_ELAPSED_BUDGET_EXHAUSTED"
+                    )
+                    raise BudgetExceededError(dispatch_usage.reason_code)
             budget.complete(reservation)
             return mode.with_duration(
                 accepted,
@@ -863,6 +985,17 @@ class _ScheduleOutcome:
     completed: dict[str, _ScheduledEnvelope]
     max_parallel_nodes: int
     budget: ExecutionBudgetController
+    dispatch_usage: "_DispatchUsage | None" = None
+
+
+@dataclass
+class _DispatchUsage:
+    """Actual reservations for this child receipt, not another budget authority."""
+
+    started_at_ms: int
+    max_calls: int
+    reservations: list[BudgetReservation] = field(default_factory=list)
+    reason_code: str | None = None
 
 
 class _ExecutionMode(Protocol):
@@ -985,6 +1118,10 @@ class _V2ExecutionMode:
     execution_round: int
     superstep: int
     clock: Callable[[], datetime]
+    node_contexts: dict[str, ToolExecutionContextV2] | None = None
+
+    def context_for(self, node: ExecutionNode) -> ToolExecutionContextV2:
+        return self.context if self.node_contexts is None else self.node_contexts[node.node_id]
 
     def prepare_ready(self, completed: dict[str, _ScheduledEnvelope]) -> None:
         del completed
@@ -1015,7 +1152,7 @@ class _V2ExecutionMode:
     ) -> ToolResultEnvelopeV2:
         return await self.tools[node.tool_name].execute_v2(
             node,
-            self.context,
+            self.context_for(node),
             self.node_inputs[node.node_id],
             self.runtime_lineage_ref,
             cancellation,
@@ -1035,7 +1172,8 @@ class _V2ExecutionMode:
             accepted = ToolResultEnvelopeV2.model_validate(envelope.model_dump())
         except ValidationError as exc:
             raise _ToolResultValidationError from exc
-        binding = self.context.control.binding
+        context = self.context_for(node)
+        binding = context.control.binding
         expected_node_ref = NodeRef(
             node_id=node.node_id,
             attempt=1,
@@ -1051,8 +1189,8 @@ class _V2ExecutionMode:
         )
         expected_requirements = _expected_requirement_bindings(
             node,
-            self.context.control.plan,
-            self.context,
+            context.control.plan,
+            context,
             subject_refs=expected_subject_refs,
         )
         proof = accepted.policy_proof
@@ -1061,7 +1199,7 @@ class _V2ExecutionMode:
         field_policy_ids = tuple(item.artifact_id for item in binding.field_policy_refs)
         exact = (
             accepted.request_ref == binding.request_ref
-            and accepted.plan_ref == self.context.control.binding.plan_ref
+            and accepted.plan_ref == binding.plan_ref
             and accepted.scope_grant_ref == scope_ref
             and accepted.runtime_lineage_ref == self.runtime_lineage_ref
             and accepted.node_ref == expected_node_ref
@@ -1146,7 +1284,8 @@ class _V2ExecutionMode:
                 adapter_version="v2",
             )
         )
-        binding = self.context.control.binding
+        context = self.context_for(node)
+        binding = context.control.binding
         scope_ref = binding.scope_grant_ref
         filtered = bool(binding.row_policy_refs or binding.field_policy_refs)
         now = _aware(self.clock())
@@ -1165,7 +1304,7 @@ class _V2ExecutionMode:
             ),
             idempotency_key=(f"{self.batch_idempotency_key}:{node.node_id}:attempt-1"),
             request_ref=binding.request_ref,
-            plan_ref=self.context.control.binding.plan_ref,
+            plan_ref=binding.plan_ref,
             scope_grant_ref=scope_ref,
             runtime_lineage_ref=self.runtime_lineage_ref,
             node_ref=NodeRef(
@@ -1178,8 +1317,8 @@ class _V2ExecutionMode:
             status=status,
             requirement_bindings=_expected_requirement_bindings(
                 node,
-                self.context.control.plan,
-                self.context,
+                context.control.plan,
+                context,
             ),
             policy_proof=PolicyProof(
                 grant_id=scope_ref.grant_id,
@@ -1480,6 +1619,88 @@ class _ToolResultValidationError(ValueError):
     pass
 
 
+def _require_node_contexts(
+    plan: ExecutionPlan,
+    node_contexts: Mapping[str, ToolExecutionContextV2] | None,
+    *,
+    context: ToolExecutionContextV2,
+    node_inputs: Mapping[str, ContractModel],
+    runtime_lineage_ref: RuntimeLineageRefV1,
+    at: datetime,
+) -> dict[str, ToolExecutionContextV2] | None:
+    """Bind each monthly input to its own existing control over one shared plan."""
+    if node_contexts is None:
+        return None
+    context = ToolExecutionContextV2.model_validate(context.model_dump())
+    expected = {node.node_id for node in plan.nodes}
+    if set(node_contexts) != expected or set(node_inputs) != expected:
+        raise ValueError("node context/input keys must exactly match the execution plan nodes")
+    shared_fields = (
+        "request_ref", "plan_ref", "scope_grant_ref", "runtime_ref", "actor_id", "role",
+        "workspace", "authorized_capability_ids", "authorized_source_ids",
+        "authorized_entity_ids", "knowledge_base_ids", "document_ids", "attachment_refs",
+        "data_profile_refs", "source_binding_refs", "source_binding_versions",
+        "row_policy_refs", "field_policy_refs",
+    )
+    root_binding = context.control.binding
+    shared_hash = canonical_sha256(root_binding.model_dump(mode="json", include=set(shared_fields)))
+    accepted: dict[str, ToolExecutionContextV2] = {}
+    directive_hash = None
+    for node in plan.nodes:
+        value = node_contexts[node.node_id]
+        typed_input = node_inputs[node.node_id]
+        if type(value) is not ToolExecutionContextV2 or type(typed_input) is not GovernedAnalyticsExecutionInputV2:
+            raise ValueError("per-node contexts require governed monthly analytics inputs")
+        scoped = ToolExecutionContextV2.model_validate(value.model_dump())
+        source = GovernedAnalyticsExecutionInputV2.model_validate(typed_input.model_dump())
+        binding, spec = scoped.control.binding, source.query_spec
+        current_directive_hash = canonical_sha256(source.analysis_directive.to_ref())
+        if directive_hash is None:
+            directive_hash = current_directive_hash
+        request, route = binding.request_ref, binding.plan_ref
+        if (
+            source.report_window is not None
+            or node.inputs != {
+                "execution_input_id": source.execution_input_id,
+                "execution_input_hash": source.content_hash,
+            }
+            or scoped.control.plan != plan
+            or canonical_sha256(binding.model_dump(mode="json", include=set(shared_fields))) != shared_hash
+            or scoped.control.grant != context.control.grant
+            or canonical_sha256(binding.query_spec_ref) != canonical_sha256(spec.to_ref())
+            or source.scope_grant.to_execution_ref() != binding.scope_grant_ref
+            or source.runtime_lineage != runtime_lineage_ref
+            or binding.runtime_ref != runtime_lineage_ref
+            or source.query_envelope_ref.artifact_id != request.request_id
+            or source.query_envelope_ref.artifact_hash != request.query_envelope_hash
+            or (source.route_plan_ref.artifact_id, source.route_plan_ref.revision,
+                source.route_plan_ref.artifact_hash)
+            != (route.route_plan_id, route.route_plan_revision, route.route_plan_hash)
+            or spec.data_profile_refs != binding.data_profile_refs
+            or spec.source_binding_refs != binding.source_binding_refs
+            or source.row_policy_refs != binding.row_policy_refs
+            or source.field_policy_refs != binding.field_policy_refs
+            or current_directive_hash != directive_hash
+            or node.tool_name != "descriptive_analytics"
+            or (node.capability_id or node.tool_name) != spec.capability_id
+            or node.source_ids != (spec.source_id,)
+            or scoped.source_ids != node.source_ids
+            or node.entity_refs != source.resolved_policies.entity_ids
+            or scoped.entity_refs != node.entity_refs
+            or (scoped.knowledge_base_id, scoped.document_ids, scoped.attachment_refs)
+            != (context.knowledge_base_id, context.document_ids, context.attachment_refs)
+            or scoped.period_start != spec.period_start
+            or scoped.period_end != spec.period_end_exclusive - timedelta(days=1)
+        ):
+            raise ValueError(f"node context {node.node_id!r} does not match its exact input and original scope")
+        scoped.assert_node_authorized(node, at=at)
+        revalidate_at = scoped.control.grant.authorization_revalidate_at
+        if revalidate_at is not None and at >= revalidate_at:
+            raise ExecutionScopeViolation("SCOPE_GRANT_REVALIDATION_REQUIRED")
+        accepted[node.node_id] = scoped
+    return accepted
+
+
 def _require_node_inputs(
     plan: ExecutionPlan,
     node_inputs: Mapping[str, ContractModel],
@@ -1708,6 +1929,35 @@ def _to_canonical_result(
         if status in {"ok", "empty"} and source_id is not None
         else ()
     )
+    if status == "ok" and isinstance(payload, OfficeWorkbookStructurePayloadV1):
+        provenance = tuple(SourceProvenance(
+            source_kind="temporary_attachment", source_id=item.source_id, source_version=item.source_version,
+            release_id=context.control.binding.runtime_ref.release_id, snapshot_id=item.content_sha256,
+            connector_id="office-workbook-structure", connector_version="v1",
+            data_profile_id=context.control.binding.runtime_ref.runtime_data_profile_id,
+            data_profile_version=context.control.binding.runtime_ref.runtime_data_profile_version,
+            retrieved_at=legacy.completed_at or batch_completed_at,
+        ) for item in payload.structures)
+    if status == "ok" and isinstance(payload, (OfficeCandidatePayloadV1, OfficeWorkbookCandidatePayloadV1)):
+        provenance = tuple(
+            SourceProvenance(
+                source_kind={
+                    "owned_attachment": "temporary_attachment",
+                    "owned_text": "context_packet",
+                    "verified_analysis": "analytics_snapshot",
+                }[source.source_kind],
+                source_id=source.source_id,
+                source_version=source.source_version,
+                release_id=context.control.binding.runtime_ref.release_id,
+                snapshot_id=source.content_sha256,
+                connector_id="office-skill-executor",
+                connector_version="v1",
+                data_profile_id=context.control.binding.runtime_ref.runtime_data_profile_id,
+                data_profile_version=context.control.binding.runtime_ref.runtime_data_profile_version,
+                retrieved_at=legacy.completed_at or batch_completed_at,
+            )
+            for source in payload.source_refs
+        )
     # Several chunks from one document share a source-level provenance row;
     # excerpt-level lineage remains intact in the payload.
     if document_lineages:
@@ -1972,6 +2222,8 @@ def _source_id(
 
 def _source_kind(tool_name: str) -> str:
     return {
+        "office_skill_execute": "context_packet",
+        "office.workbook.inspect_structure.v1": "temporary_attachment",
         "business_lookup": "governed_database",
         "descriptive_analytics": "analytics_snapshot",
         "knowledge_search": "vector_index",
@@ -1984,6 +2236,8 @@ def _source_kind(tool_name: str) -> str:
 
 def _payload_kind(tool_name: str) -> str:
     return {
+        "office_skill_execute": "office_candidate.v1",
+        "office.workbook.inspect_structure.v1": "office_workbook_structure.v1",
         "business_lookup": "business_records.v1",
         "descriptive_analytics": "aggregate_metrics.v1",
         "knowledge_search": "document_excerpts.v1",
@@ -2006,6 +2260,10 @@ def _payload_kind_v2(tool_name: str) -> str:
 
 
 def _payload_count(payload) -> int:
+    if isinstance(payload, OfficeWorkbookStructurePayloadV1):
+        return len(payload.structures)
+    if isinstance(payload, (OfficeCandidatePayloadV1, OfficeWorkbookCandidatePayloadV1)):
+        return len(payload.artifacts)
     if hasattr(payload, "records"):
         return len(payload.records)
     if hasattr(payload, "metrics"):

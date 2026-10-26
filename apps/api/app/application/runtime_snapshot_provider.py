@@ -13,6 +13,7 @@ from app.domain.query_routing.scope_registry_provider import (
     ScopeRegistryContext,
     SourceBindingVersionedScopeRegistryProvider,
     ScopeRegistryProvider,
+    capability_registry_version,
     source_binding_version,
 )
 from app.application.knowledge_scope_registry_provider import StaticScopeRegistryProvider
@@ -66,13 +67,7 @@ class RuntimeSnapshotProvider:
         return RuntimeSnapshot(
             release_id=self._release_id,
             configuration_version=_version("configuration", _safe_configuration(self._app_config)),
-            capability_registry_version=_version(
-                "capability-registry",
-                {
-                    role: policy.model_dump(mode="json")
-                    for role, policy in sorted(registry.roles.items())
-                },
-            ),
+            capability_registry_version=capability_registry_version(registry),
             standard_business_model_version=self._business_model_version,
             data_profile_version=runtime_data_profile_version(analytics),
             source_binding_version=_source_binding_version(self._registry_provider, registry),

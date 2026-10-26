@@ -76,6 +76,14 @@ AGENT_RUN_STATE_PATCH_V3_SCHEMA_VERSION = "agent-run-state-patch.v3"
 CONTEXT_PACKET_V1_SCHEMA_VERSION = "context-packet.v1"
 EXECUTION_PLAN_V1_SCHEMA_VERSION = "execution-plan.v1"
 
+_LOOP_HANDOFF_FIELD = "execution_loop_evidence_input_ref"
+_LOOP_HANDOFF_SCHEMA = "execution-loop-evidence-input.v1"
+_LOOP_EVIDENCE_SCHEMAS = (
+    "governed-evidence-bundle.v3",
+    "evidence-citation-catalog.v3",
+    "analysis-input.v3",
+)
+
 __all__ = [
     "AGENT_RUN_STATE_PATCH_V3_SCHEMA_VERSION",
     "AGENT_RUN_STATE_V3_SCHEMA_VERSION",
@@ -206,14 +214,15 @@ class AgentRunStateV3(ContractModel):
                 EXECUTION_RESULT_BATCH_V2_SCHEMA_VERSION,
                 "ExecutionResultBatch",
             )
+        evidence_schema, catalog_schema, input_schema = _evidence_contracts(self)
         _validate_optional_schema(
             self.evidence_bundle_ref,
-            GOVERNED_EVIDENCE_BUNDLE_V2_SCHEMA_VERSION,
+            evidence_schema,
             "Governed Evidence Bundle",
         )
         _validate_optional_schema(
             self.citation_catalog_ref,
-            EVIDENCE_CITATION_CATALOG_V2_SCHEMA_VERSION,
+            catalog_schema,
             "Evidence Citation Catalog",
         )
         _validate_optional_schema(
@@ -223,7 +232,7 @@ class AgentRunStateV3(ContractModel):
         )
         _validate_optional_schema(
             self.analysis_input_ref,
-            ANALYSIS_INPUT_V2_SCHEMA_VERSION,
+            input_schema,
             "Analysis Input",
         )
         _validate_optional_schema(
@@ -437,7 +446,7 @@ class AgentRunStatePatchV3(ContractModel):
 
     @model_validator(mode="after")
     def _patch_is_closed(self) -> "AgentRunStatePatchV3":
-        changes = tuple(getattr(self, field) is not None for field in _SCALAR_PATCH_FIELDS) + (
+        changes = tuple(getattr(self, field) is not None for field in _scalar_patch_fields(self)) + (
             bool(self.append_execution_batch_refs),
             bool(self.append_reason_codes),
             bool(self.append_safe_errors),
@@ -492,6 +501,9 @@ def apply_state_patch_v3(
     if patch.control_state is not None:
         _assert_control_not_rewound(state.control_state, patch.control_state)
     _assert_bounded_delta_transition(state, patch)
+    _assert_immutable_ref(
+        _loop_handoff_ref(state), _loop_handoff_ref(patch), "Execution loop Evidence input"
+    )
     for field, label in (
         ("route_plan_ref", "route plan"),
         ("context_packet_ref", "context packet"),
@@ -564,7 +576,7 @@ def apply_state_patch_v3(
         "safe_errors": errors,
         "updated_at": patch.updated_at,
     }
-    for field in _SCALAR_PATCH_FIELDS:
+    for field in _scalar_patch_fields(patch):
         value = getattr(patch, field)
         if value is not None:
             update[field] = value
@@ -601,6 +613,7 @@ _SCALAR_PATCH_FIELDS = (
 
 def _validate_patch_schemas(patch: AgentRunStatePatchV3) -> None:
     execution_input_schema, execution_input_label = _execution_input_contract(patch.schema_version)
+    evidence_schema, catalog_schema, input_schema = _evidence_contracts(patch)
     expected = (
         (patch.context_packet_ref, CONTEXT_PACKET_V1_SCHEMA_VERSION, "ContextPacket"),
         (patch.route_plan_ref, ROUTE_PLAN_SCHEMA_VERSION, "RoutePlan"),
@@ -624,12 +637,12 @@ def _validate_patch_schemas(patch: AgentRunStatePatchV3) -> None:
         ),
         (
             patch.evidence_bundle_ref,
-            GOVERNED_EVIDENCE_BUNDLE_V2_SCHEMA_VERSION,
+            evidence_schema,
             "Governed Evidence Bundle",
         ),
         (
             patch.citation_catalog_ref,
-            EVIDENCE_CITATION_CATALOG_V2_SCHEMA_VERSION,
+            catalog_schema,
             "Evidence Citation Catalog",
         ),
         (
@@ -637,7 +650,7 @@ def _validate_patch_schemas(patch: AgentRunStatePatchV3) -> None:
             BOUNDED_EVIDENCE_DELTA_V2_SCHEMA_VERSION,
             "bounded Evidence Delta",
         ),
-        (patch.analysis_input_ref, ANALYSIS_INPUT_V2_SCHEMA_VERSION, "Analysis Input"),
+        (patch.analysis_input_ref, input_schema, "Analysis Input"),
         (patch.analysis_output_ref, ANALYSIS_OUTPUT_ENVELOPE_V2, "Analysis Output"),
         (patch.delivery_plan_ref, DELIVERY_PLAN_V2, "Delivery Plan"),
         (patch.answer_view_ref, ANSWER_VIEW_MODEL_V2, "Answer View"),
@@ -681,6 +694,26 @@ def _assert_bounded_delta_transition(
     patch: AgentRunStatePatchV3,
 ) -> None:
     proposed_control = patch.control_state or state.control_state
+    handoff = _loop_handoff_ref(state)
+    proposed_handoff = _loop_handoff_ref(patch)
+    if proposed_handoff is not None and handoff is None:
+        if (
+            state.schema_version != "agent-run-state.v4"
+            or state.lifecycle != "executing"
+            or patch.lifecycle != "execution_ready"
+            or not (state.execution_batch_refs or patch.append_execution_batch_refs)
+        ):
+            raise ValueError("Execution loop handoff requires completed V4 Execution and batches")
+    if handoff is not None or proposed_handoff is not None:
+        if (
+            state.delta_requirement_ref is not None
+            or patch.delta_requirement_ref is not None
+            or state.lifecycle == "delta_required"
+            or patch.lifecycle == "delta_required"
+            or proposed_control.execution_round != state.control_state.execution_round
+            or proposed_control.bounded_replans_used != state.control_state.bounded_replans_used
+        ):
+            raise ValueError("Execution loop handoff does not permit bounded Delta recovery")
     entering_delta = patch.lifecycle == "delta_required"
     resuming_execution = state.lifecycle == "delta_required" and patch.lifecycle == "executing"
     execution_round_advanced = (
@@ -773,6 +806,7 @@ def _assert_node_owns_patch(patch: AgentRunStatePatchV3) -> None:
             "append_execution_batch_refs",
             "budget_state",
             "control_state",
+            *({_LOOP_HANDOFF_FIELD} if patch.schema_version == "agent-run-state-patch.v4" else ()),
         },
         "evidence": {
             "evidence_bundle_ref",
@@ -789,7 +823,7 @@ def _assert_node_owns_patch(patch: AgentRunStatePatchV3) -> None:
     written = {
         field
         for field in (
-            *_SCALAR_PATCH_FIELDS,
+            *_scalar_patch_fields(patch),
             "append_execution_batch_refs",
         )
         if (
@@ -814,8 +848,8 @@ def _patch_has_semantic_change(
     patch: AgentRunStatePatchV3,
 ) -> bool:
     if any(
-        (value := getattr(patch, field)) is not None and value != getattr(state, field)
-        for field in _SCALAR_PATCH_FIELDS
+        (value := getattr(patch, field)) is not None and value != getattr(state, field, None)
+        for field in _scalar_patch_fields(patch)
     ):
         return True
     if patch.append_execution_batch_refs or patch.append_safe_errors:
@@ -826,6 +860,53 @@ def _patch_has_semantic_change(
 def _assert_immutable_ref(current: object | None, proposed: object | None, label: str) -> None:
     if current is not None and proposed is not None and current != proposed:
         raise ValueError(f"{label} ref cannot be overwritten")
+
+
+def _scalar_patch_fields(patch: AgentRunStatePatchV3) -> tuple[str, ...]:
+    if patch.schema_version == "agent-run-state-patch.v4":
+        return (*_SCALAR_PATCH_FIELDS, _LOOP_HANDOFF_FIELD)
+    return _SCALAR_PATCH_FIELDS
+
+
+def _loop_handoff_ref(
+    value: AgentRunStateV3 | AgentRunStatePatchV3,
+) -> VersionedArtifactRefV1 | None:
+    if value.schema_version not in {"agent-run-state.v4", "agent-run-state-patch.v4"}:
+        return None
+    ref = getattr(value, _LOOP_HANDOFF_FIELD, None)
+    _validate_optional_schema(ref, _LOOP_HANDOFF_SCHEMA, "Execution loop Evidence input")
+    return ref
+
+
+def _evidence_contracts(
+    value: AgentRunStateV3 | AgentRunStatePatchV3,
+) -> tuple[str, str, str]:
+    handoff = _loop_handoff_ref(value)
+    refs = (value.evidence_bundle_ref, value.citation_catalog_ref, value.analysis_input_ref)
+    # An Evidence patch cannot write Execution's handoff; the resulting state gates V3.
+    loop_patch = value.schema_version == "agent-run-state-patch.v4" and any(
+        ref is not None and ref.artifact_schema_version == schema
+        for ref, schema in zip(refs, _LOOP_EVIDENCE_SCHEMAS, strict=True)
+    )
+    if handoff is not None or loop_patch:
+        if any(ref is not None for ref in refs) and any(ref is None for ref in refs):
+            raise ValueError("Execution loop Evidence requires Bundle, Catalog and Analysis Input together")
+        if isinstance(value, AgentRunStateV3) and handoff is not None:
+            if (
+                value.execution_plan_ref is None
+                or value.execution_input_ref is None
+                or value.execution_control_context_ref is None
+                or not value.execution_batch_refs
+            ):
+                raise ValueError("Execution loop handoff requires macro Execution refs and batches")
+            if value.delta_requirement_ref is not None or value.lifecycle == "delta_required":
+                raise ValueError("Execution loop handoff does not permit bounded Delta recovery")
+        return _LOOP_EVIDENCE_SCHEMAS
+    return (
+        GOVERNED_EVIDENCE_BUNDLE_V2_SCHEMA_VERSION,
+        EVIDENCE_CITATION_CATALOG_V2_SCHEMA_VERSION,
+        ANALYSIS_INPUT_V2_SCHEMA_VERSION,
+    )
 
 
 def _assert_versioned_ref(

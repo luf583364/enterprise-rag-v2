@@ -50,7 +50,7 @@ const emit = defineEmits<{ retry: [] }>();
   width: 42px;
   height: 42px;
   border-radius: 12px;
-  background: #fff;
+  background: var(--c-surface);
   color: var(--c-danger);
 }
 
@@ -82,7 +82,7 @@ const emit = defineEmits<{ retry: [] }>();
   margin-top: 14px;
   border: 1px solid rgba(159, 63, 50, 0.28);
   border-radius: 8px;
-  background: #fff;
+  background: var(--c-surface);
   color: var(--c-danger);
   padding: 7px 13px;
   font-weight: var(--weight-semibold);

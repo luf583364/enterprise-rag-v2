@@ -10,6 +10,7 @@ from pydantic import Field
 
 from app.application.agent_tools import ToolExecutionContext, ToolExecutionContextV2
 from app.domain.agent_run.budget import ExecutionCancellation
+from app.domain.agent_run.execution_loop import ExecutionLoopBudgetPortV1
 from app.domain.agent_run.execution_plan import ExecutionPlan
 from app.domain.agent_run.execution_result import ExecutionResultBatch
 from app.domain.agent_run.execution_result_v2 import ExecutionResultBatchV2
@@ -115,4 +116,6 @@ class OrchestrationRuntimeV2(OrchestrationRuntime, Protocol):
         runtime_lineage_ref: RuntimeLineageRefV1,
         *,
         cancellation: ExecutionCancellation | None = None,
+        loop_budget: ExecutionLoopBudgetPortV1 | None = None,
+        node_contexts: Mapping[str, ToolExecutionContextV2] | None = None,
     ) -> ExecutionResultBatchV2: ...

@@ -22,6 +22,8 @@ ToolName = Literal[
     "attachment_targeted_retrieval",
     "report_generate",
     "web_search",
+    "office_skill_execute",
+    "office.workbook.inspect_structure.v1",
 ]
 
 MAX_EXECUTION_ELAPSED_MS = 120_000

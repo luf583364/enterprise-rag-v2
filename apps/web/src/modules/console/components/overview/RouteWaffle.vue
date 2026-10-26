@@ -110,12 +110,4 @@ const dots = computed(() =>
   font-size: 15px;
   font-variant-numeric: tabular-nums;
 }
-@media (max-width: 520px) {
-  .waffle-wrap {
-    grid-template-columns: 1fr;
-  }
-  .waffle {
-    margin: 0 auto;
-  }
-}
 </style>

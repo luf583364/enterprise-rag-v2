@@ -69,3 +69,31 @@ cancel取消整个当前请求，关闭pending并生成既有取消需求的非�
 `routing.semantic_candidate_validation` 记录长度/次数/固定问题；`routing.pending_reply` 记录动作与槽位种类，不记录条件正文。旧 `routing.goal_resolution`、pending审计、ScopeGrant与五层request/trace保持原合同。
 
 具体依赖、回退和边界见 [ADR](../decisions/2026-10-15-semantic-task-context-v1.md)。
+
+## 2026-10-24 路由意图交接修复（现有合同内）
+
+- 顶层 `desired_output=analysis` 合法，requirement 的 `output_intent` 仍只接受本页已有枚举；
+  提示从 Schema 取得枚举，修正提示提供字段路径、校验错误及允许值。总候选调用上限仍为两次，
+  不把非法 analysis 自动转换成 answer。需求 span 仍须完整覆盖原文；格式、约束不替代需求覆盖。
+  单目标 constraints 的原文范围须位于本目标内；跨目标条件只能走原 shared_constraints 校验。
+  同一分析追加指标可保留为一个完整需求，不拆成缺失时间的孤立片段。
+- “先不要查询，只解释需求”经 Query Routing 判断否定作用范围后复用零工具普通回复。
+  业务条件和操作限制仍保留在原文；引用文字、只禁止物流或文件导出不因此全局禁止执行。
+- 完整需求中的 Excel/PDF 是交付要求，不自动创建报告 Goal。候选格式须与原文肯定的导出要求一致；
+  不接受模型凭空添加格式，也不静默丢弃原文格式。RoutePlan 组成与校验复用同一交付解析函数。
+  当前普通界面自动传入的 `answer` 不再覆盖验证后的分析/格式要求；这不授予工具、文件或数据权限。
+  当前无法完整区分第三方客户端主动选择 answer 与自动默认 answer 的来源及冲突优先级，不能宣称该语义已完成。
+  [来源增量提案](../decisions/2026-10-24-delivery-preference-origin-proposed.md)保留为后续独立合同事项，
+  本轮不实施、不新增字段或开关、不创建相关开发任务，也不阻塞本轮结项。
+- QueryPlan 的明确澄清决定保留至 RoutePlan 和 pending 恢复；不会重新走不适用 Goal 路径而变成拒绝。
+  指标未确认使用已有 objective 缺失条件。已表达但口径未批准与已批准但能力不可用，均不能被写成无数据或完成。
+- `proceed` 仅允许进入 Execution 规划，随后编译为 unavailable 仍合法。格式诉求保留不代表文件已生成。
+
+验证证据见仓库 `logs/routing-intent-fix-20261024-01/REPORT.md`；没有新增 SSE、公开 DTO、
+业务口径或执行能力，也未修改调用预算、权限、网络准入和历史预检置信度门槛。
+
+## 2026-10-25 指定文件身份校验
+
+知识问答原文包含 `《完整文件名.pdf/docx/xlsx/pptx/txt/md》`（含旧 Office 扩展名）时，候选 subjects 必须保留完整文件名及精确原文 span；仅提取主题或文件名片段时，以 `NAMED_DOCUMENT_IDENTITY_REQUIRED` 进入既有一次候选修正，仍不合格则拒绝。不增加候选预算、文件访问授权或新的版本选择能力。
+
+经原文 span/hash 验证的上述文件名内年份/编号属于来源身份，可从 answer/summary/comparison 的版本条件文本中屏蔽；文件名之外的“最新”、年份条件及无法定位的模型版本约束仍保留版本门禁。不据文件名称声称标准现行有效。固定已发布来源的真实问题仍未完成成功问答验收，详见 [本轮状态表](../reports/2026-10-25-recording-status.md)。

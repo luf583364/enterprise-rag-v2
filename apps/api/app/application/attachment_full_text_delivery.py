@@ -4,6 +4,8 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import datetime
+import logging
+import traceback
 from typing import Literal, Protocol
 
 from pydantic import ValidationError
@@ -36,6 +38,8 @@ AttachmentFullTextDeliveryOutcome = Literal[
     "delivered_with_limitations",
     "refused",
 ]
+
+_logger = logging.getLogger(__name__)
 AttachmentFullTextDeliveryFailureCode = Literal[
     "ATTACHMENT_DELIVERY_INPUT_CONTRACT_INVALID",
     "ATTACHMENT_DELIVERY_TIME_INVALID",
@@ -210,7 +214,24 @@ class AttachmentFullTextDeliveryCoordinator:
                 snapshot,
                 catalog,
             )
-        except Exception:
+        except Exception as exc:
+            # Pydantic messages/inputs and arbitrary exception text may contain
+            # document bodies. Record only bounded structural diagnostics.
+            issues = (
+                tuple((item["type"], tuple(
+                    part if isinstance(part, int) else (
+                        part if part in {"blocks", "items", "text", "body", "citations", "citation_ids",
+                                         "evidence_ids", "binding", "claim_ids", "reason_codes", "label",
+                                         "preview_text", "content_hash", "order", "status"} else "field"
+                    ) for part in item["loc"]
+                )) for item in exc.errors(include_url=False, include_context=False, include_input=False)[:8])
+                if isinstance(exc, ValidationError) else ()
+            )
+            frames = tuple((frame.name, frame.lineno) for frame in traceback.extract_tb(exc.__traceback__)[-6:])
+            _logger.error(
+                "attachment Delivery projection failed request_id=%s exception_type=%s issues=%s frames=%s",
+                output.request_ref.request_id, type(exc).__name__, issues, frames,
+            )
             return _refused("ATTACHMENT_DELIVERY_PROJECTION_FAILED")
 
         material_limitations = tuple(

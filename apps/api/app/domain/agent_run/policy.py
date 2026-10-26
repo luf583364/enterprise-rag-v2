@@ -15,12 +15,14 @@ from app.domain.context.temporary_attachment_scope import (
     TEMPORARY_ATTACHMENT_TARGETED_CAPABILITY_ID,
     TEMPORARY_ATTACHMENT_TARGETED_GOAL,
 )
+from app.domain.skill_runtime.office import OFFICE_CAPABILITY_ID, OFFICE_GOAL_TYPE
 
 
 # Authorization capabilities are policy concepts, not execution tool IDs. This
 # mapping stays outside the Goal Registry so semantic outcomes remain decoupled
 # from authorization and execution implementation choices.
 GOAL_CAPABILITY_REQUIREMENTS: dict[str, frozenset[str]] = {
+    OFFICE_GOAL_TYPE: frozenset({OFFICE_CAPABILITY_ID}),
     "knowledge.question_answer": frozenset({"knowledge_search"}),
     "web.search": frozenset({"web.search"}),
     TEMPORARY_ATTACHMENT_FULL_TEXT_GOAL: frozenset({TEMPORARY_ATTACHMENT_FULL_TEXT_CAPABILITY_ID}),

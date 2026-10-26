@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import re
 
+from app.domain.analytics.time_model import contains_relative_period_expression
+from app.domain.query_routing.lf_metric_intent import analytical_metric_status, is_metric_only_reply
 from app.domain.context.models import ContextResolution
 from app.schemas.chat import ChatTurn
 
@@ -16,12 +18,13 @@ _CORRECTION_PREFIX_RE = re.compile(
     r"答案(?:不正确|不对|不准确)|回答(?:不正确|不对|不准确))[，, ]?"
 )
 _REPLACEMENT_RE = re.compile(
-    r"^(?:我说的是|我是说|换成|改成|纠正一下[：:，, ]?)(?P<target>.+?)[。！？?]*$"
+    r"^(?:我说的是|我是说|换成|改成|改为|纠正一下[：:，, ]?)(?P<target>.+?)[。！？?]*$"
 )
 _CONTRAST_RE = re.compile(r"^不是(?P<old>.+?)[，,]\s*(?:而)?是(?P<target>.+?)[。！？?]*$")
 _YEAR_FOLLOWUP_RE = re.compile(r"^(?:那|那么)?(?P<target>\d{4}\s*年)(?:呢)?[。！？?]*$")
 # Surface text substitution only; executable time values still belong to the time guard.
 _EXPLICIT_YEAR_RE = re.compile(r"(?<![A-Za-z0-9])\d{4}\s*年")
+_YEAR_TERM_RE = re.compile(r"(?<![A-Za-z0-9])(?:\d{4}\s*年|今年|本年|去年|前年)")
 _BARE_SUBJECT_RE = re.compile(r"[\u4e00-\u9fffA-Za-z0-9（）()·\- ]{2,80}")
 _SUBJECT_QUESTION_RE = re.compile(
     r"^(?P<entity>[\u4e00-\u9fffA-Za-z0-9（）()·\- ]{2,80}?)(?:的|是什么|是谁|何时|什么时候)"
@@ -55,6 +58,7 @@ _GREETING_RE = re.compile(
     re.IGNORECASE,
 )
 
+# Retained for the historical greeting-window policy, never for intent validity.
 _MIN_COMPLETE_QUESTION_LEN = 6
 
 # Subject-less continuation follow-ups (2026-07-08 screenshot bug). A terse turn
@@ -108,7 +112,9 @@ def resolve_context(query: str, history: list[ChatTurn]) -> ContextResolution:
     last_user_turn = _last_user_message(history)
     last_substantive_user_turn = _last_substantive_user_message(history)
 
-    replacement, effective = _replacement_query(query, last_substantive_user_turn)
+    replacement, effective = _condition_edit(query, last_substantive_user_turn)
+    if not replacement:
+        replacement, effective = _replacement_query(query, last_substantive_user_turn)
     if replacement:
         return ContextResolution(
             dialogue_act="follow_up" if effective else "clarify",
@@ -251,7 +257,9 @@ def resolve_context(query: str, history: list[ChatTurn]) -> ContextResolution:
             inherited_context={"previous_query": last_substantive_user_turn},
         )
 
-    if len(query) >= _MIN_COMPLETE_QUESTION_LEN:
+    # Context resolution may reject unresolved references, not infer missing
+    # intent from character count. Semantic routing owns the remaining input.
+    if query:
         return ContextResolution(
             dialogue_act="new_question",
             standalone_query=query,
@@ -293,7 +301,12 @@ def _last_substantive_user_message(history: list[ChatTurn]) -> str | None:
         feedback = _CORRECTION_PREFIX_RE.match(content)
         if feedback and not content[feedback.end() :].strip("：:，,。！？? "):
             continue
-        replaced, effective = _replacement_query(content, previous)
+        if previous and is_metric_only_reply(content) and analytical_metric_status(previous) == "unconfirmed":
+            previous = previous.rstrip("。 ") + "；本次指标：" + content
+            continue
+        replaced, effective = _condition_edit(content, previous)
+        if not replaced:
+            replaced, effective = _replacement_query(content, previous)
         if replaced:
             previous = effective
             continue
@@ -351,16 +364,18 @@ def _replacement_query(query: str, previous: str | None) -> tuple[bool, str | No
     if not previous:
         return True, None
     target = match.group("target").strip()
-    year = _EXPLICIT_YEAR_RE.match(target)
+    year = _YEAR_TERM_RE.match(target)
     if year:
-        years = list(_EXPLICIT_YEAR_RE.finditer(previous))
+        years = list(_YEAR_TERM_RE.finditer(previous))
         remaining = target[year.end() :].strip("的，, ")
-        if len(years) != 1 or (remaining and remaining not in previous):
+        preserve = re.fullmatch(r"(?:季度|月份|月|日期|日|其余(?:条件)?|其他(?:条件)?)(?:保持)?不变", remaining)
+        if len(years) != 1 or (remaining and remaining not in previous and not preserve):
             return True, None
         old = years[0]
         return True, previous[: old.start()] + year.group(0) + previous[old.end() :]
     if (
-        not _BARE_SUBJECT_RE.fullmatch(target)
+        contains_relative_period_expression(target)
+        or not _BARE_SUBJECT_RE.fullmatch(target)
         or _RELATIVE_SUBJECT_RE.fullmatch(target)
         or "的" in target
         or _INTERROGATIVE_RE.search(target)
@@ -370,6 +385,31 @@ def _replacement_query(query: str, previous: str | None) -> tuple[bool, str | No
     if "old" in match.groupdict() and match.group("old").strip() != _previous_subject(previous):
         return True, None
     return True, _substitute_entity(previous, target)
+
+
+def _condition_edit(query: str, previous: str | None) -> tuple[bool, str | None]:
+    """Fold explicit user edits only; assistant answers never supply task conditions."""
+    value = query.strip("。！？? ")
+    dimension = re.fullmatch(r"(?:再|也)?按(.{1,20})(?:拆一下|拆分|分组|细分)", value)
+    add = re.fullmatch(r"(.{1,20})(?:也一起看|也看看|也看一下)", value)
+    replace = re.fullmatch(r"不要(.{1,20})[，,]\s*(?:改成|改为|只看)(.{1,20})", value)
+    if not (dimension or add or replace):
+        return False, None
+    if not previous:
+        return True, None
+    if replace:
+        old, new = replace.groups()
+        if old not in previous:
+            return True, None
+        if old in {"同比", "环比"} and new in {"同比", "环比"}:
+            # A relative baseline depends on the comparison operator; re-resolve it downstream.
+            if len(_YEAR_TERM_RE.findall(previous)) > 1:
+                return True, None
+            previous = re.sub(r"与第?[一二三四1-4]季度(?:同比|环比)", new, previous)
+            previous = re.sub(r"(?:同比|环比)(?:第?[一二三四1-4]季度)?", new, previous)
+            return True, previous
+        return True, previous.replace(old, new)
+    return True, previous.rstrip("。 ") + "；" + value + "。"
 
 
 def _rewrite_style_followup(previous_query: str, query: str) -> str:

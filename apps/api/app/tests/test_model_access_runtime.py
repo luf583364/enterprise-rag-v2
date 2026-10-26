@@ -109,15 +109,17 @@ def test_answer_model_selection_changes_only_the_answer_binding(harness):
     default = default.model_copy(
         update={"capabilities": default.capabilities.model_copy(update={"structured_output": True})}
     )
-    alternate = default.model_copy(
-        update={"model_entry_id": "alternate-answer", "model_id": "alternate-model"}
-    )
+    connection = snapshot.release.connections[0].model_copy(update={"connection_id":"alternate-connection",
+        "destination_id":"alternate-destination", "provider_key":"deepseek"})
+    alternate = default.model_copy(update={"model_entry_id": "alternate-answer", "model_id": "alternate-model",
+        "connection_id":connection.connection_id})
     other_purposes = ("attachment_analysis", "query_rewrite")
     bindings = snapshot.release.purpose_bindings
     snapshot = snapshot.__class__(
         release=snapshot.release.model_copy(
             update={
                 "models": (default, *snapshot.release.models[1:], alternate),
+                "connections": (*snapshot.release.connections, connection),
                 "purpose_bindings": bindings
                 + tuple(
                     bindings[0].model_copy(update={"purpose_id": purpose})

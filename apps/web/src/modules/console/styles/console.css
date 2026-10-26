@@ -38,6 +38,7 @@
   --console-border-strong: var(--c-border-strong);
   --console-page-bg: var(--c-bg);
   --console-card-bg: var(--c-surface);
+  --console-surface-subtle: var(--c-surface-2);
 
   /* warm workspace rail — same family as the page canvas, one step lighter
      than the content area so it reads as a distinct panel without going dark. */

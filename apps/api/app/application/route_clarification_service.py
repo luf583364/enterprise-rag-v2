@@ -212,6 +212,10 @@ def goal_slot_question(state: PendingRouteStateV2, *, time_reply: str | None = N
     target = slot_clarification_target(state)
     focus = clarification_focus(target.missing_requirements)
     prefix = f"第 {target.ordinal} 项：" if len(state.goal_states) > 1 else ""
+    if focus.requirement == "objective" and target.goal_type in {
+        "business.descriptive_analysis", "business.comparison"
+    }:
+        return f"{prefix}请确认本次要分析的指标及目标；不会替你选择指标或推定业务口径。"
     if focus.requirement in {"time_scope", "time_range"}:
         date_basis = (
             "将按订单/销售日期筛选。" if target.goal_type == "business.order.lookup" else ""

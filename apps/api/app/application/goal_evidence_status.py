@@ -1,5 +1,9 @@
 """Pure projection of sealed Goal execution and Evidence into safe statuses."""
 
+from app.domain.observability.sink import observe_result
+from app.domain.observability.operation_result_projection import goal_evidence_status
+
+
 from datetime import datetime
 
 from app.application.evidence_assembler import EvidenceAssembler, EvidenceIngressError
@@ -36,6 +40,7 @@ from app.domain.agent_run.goal_revision_analysis_request import GoalDocumentEvid
 from app.domain.agent_run.goal_catalog_analysis_request import GoalDocumentEvidenceViewV5
 
 
+@observe_result("evidence.goal_status", goal_evidence_status)
 def build_goal_evidence_status_batch(
     route: RoutePlanV3,
     compilation: GoalExecutionPlanCompilationV1,

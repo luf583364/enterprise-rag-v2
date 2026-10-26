@@ -14,7 +14,7 @@
   overflow: hidden;
   border: 1px solid var(--c-border);
   border-radius: 20px;
-  background: #f7f5ef;
+  background: var(--c-bg);
   box-shadow: -16px 0 42px rgba(36, 35, 31, 0.16);
   padding: 0;
 }
@@ -39,8 +39,8 @@
   cursor: pointer;
   border: 1px solid rgba(31, 35, 32, 0.12);
   border-radius: 8px;
-  background: #fffefa;
-  color: #3f423b;
+  background: var(--c-surface-soft);
+  color: var(--c-text);
   font-size: var(--text-chat);
   line-height: 1;
 }
@@ -53,7 +53,7 @@
   background: rgba(20, 20, 17, 0.18);
 }
 
-@media (max-width: 600px), (max-height: 600px) {
+@media (max-height: 600px) {
   .workspace-drawer {
     --drawer-content-padding: 10px;
     top: 16px;

@@ -1,5 +1,9 @@
 """Current catalog admission for the original DbService's per-Goal typed results."""
 
+from app.domain.observability.sink import observe_result
+from app.domain.observability.operation_result_projection import goal_business_evidence
+
+
 from datetime import datetime
 
 from app.application.goal_database_query_access import GoalDatabaseQueryAccessFactory
@@ -25,6 +29,7 @@ from app.domain.evidence.goal_business_records import (
 from app.domain.query_routing.hashing import canonical_sha256
 
 
+@observe_result("evidence.goal_business", goal_business_evidence)
 def build_goal_business_evidence(
     handoff: MultiGoalRouteHandoffV1,
     compilation: GoalExecutionPlanCompilationV1,

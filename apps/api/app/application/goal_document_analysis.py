@@ -1,7 +1,8 @@
 """Request-scoped knowledge Analysis for the new Goal path."""
 
 import time
-from app.domain.observability.sink import observe_stage
+from app.domain.observability.sink import observe_stage, observe_result
+from app.domain.observability.operation_result_projection import goal_analysis
 from app.domain.evidence.freshness import (
     DOCUMENT_CONTENT_DATE_UNREVIEWED,
     is_undated_document_content,
@@ -68,7 +69,7 @@ def split_goal_analysis_budget(
     )
 
 
-@observe_stage("chat.goal_analysis")
+@observe_result("chat.goal_analysis", goal_analysis)
 def analyze_goal_documents(
     request: GoalAnalysisRequestV1
     | GoalAnalysisRequestV2

@@ -131,7 +131,6 @@ describe("HomeView approved content layout", () => {
     expect(source).not.toContain("示例附件");
     expect(source).toContain("var(--font-display, var(--font-sans))");
     expect(source).toContain("var(--c-on-brand, #fff)");
-    expect(source).toContain("@media (max-width: 940px)");
     expect(source).toContain(".home-workspace.single-column");
   });
 

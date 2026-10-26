@@ -1,0 +1,20 @@
+export type FeedbackValue = "like" | "dislike" | "withdrawn";
+export type FeedbackReason = "incorrect" | "incomplete" | "outdated" | "citation" | "other";
+export interface MessageFeedbackWrite {
+  expected_revision: number;
+  value: FeedbackValue;
+  reason?: FeedbackReason | null;
+  correction?: string;
+}
+export interface MessageFeedback {
+  feedback_id: string;
+  revision: number;
+  value: FeedbackValue;
+  reason: FeedbackReason | null;
+  correction: string;
+  updated_at: string;
+}
+export interface MessageFeedbackState {
+  enabled: boolean;
+  feedback: MessageFeedback | null;
+}

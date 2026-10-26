@@ -224,9 +224,4 @@ function removeTerm(term: string): void {
   line-height: 1.5;
 }
 
-@media (max-width: 720px) {
-  .profile-tag-list {
-    max-height: 176px;
-  }
-}
 </style>

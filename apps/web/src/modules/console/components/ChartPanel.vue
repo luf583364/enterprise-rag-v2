@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from "vue";
-import { use } from "echarts/core";
+import { use, util } from "echarts/core";
 import type { EChartsCoreOption } from "echarts/core";
 import VChart from "vue-echarts";
+import { useColorTheme } from "@/composables/useColorTheme";
 
 let chartRuntimePromise: Promise<void> | null = null;
 
@@ -67,55 +68,63 @@ onMounted(async () => {
   }
 });
 
-// Low-saturation warm palette — ink green first (the console's one brand
-// color), then muted gray-blue / amber / gray-purple / brick-red / sage as
-// supporting series colors. Matches --console-* token values (ECharts renders
-// to canvas, so these can't be read from CSS custom properties at draw time).
-const palette = ["#2f6d55", "#5f7e9a", "#d59b2a", "#8b7ba8", "#c85c4a", "#7a9b8e"];
-
-const chartOption = computed<EChartsCoreOption>(() => ({
-  color: palette,
-  backgroundColor: "transparent",
-  textStyle: {
-    color: "#1f1f1a",
-    fontFamily: "system-ui, -apple-system, Segoe UI, sans-serif",
-  },
-  grid: {
-    top: 36,
-    right: 18,
-    bottom: 34,
-    left: 46,
-    containLabel: true,
-  },
-  tooltip: {
-    trigger: "axis",
-    confine: true,
-    backgroundColor: "rgba(255,255,255,0.98)",
-    borderColor: "#d9d2c1",
-    borderWidth: 1,
-    textStyle: { color: "#1f1f1a", fontSize: 12 },
-    extraCssText: "box-shadow:0 8px 24px rgba(31,31,26,.12);border-radius:8px;",
-  },
-  legend: {
-    top: 0,
-    right: 76,
-    itemWidth: 10,
-    itemHeight: 10,
-    textStyle: { color: "#6f6a60", fontSize: 12 },
-  },
-  xAxis: {
-    axisLabel: { color: "#6f6a60", fontSize: 11 },
-    axisLine: { lineStyle: { color: "#d9d2c1" } },
-    axisTick: { show: false },
-  },
-  yAxis: {
-    name: props.unit,
-    nameTextStyle: { color: "#9c978d", fontSize: 11, align: "right" },
-    axisLabel: { color: "#6f6a60", fontSize: 11 },
-    splitLine: { lineStyle: { color: "#efe9dc" } },
-  },
-  ...props.option,
-}));
+const { colorTheme } = useColorTheme();
+const chartOption = computed<EChartsCoreOption>(() => {
+  void colorTheme.value;
+  if (typeof document === "undefined") return props.option;
+  // Resolve the existing CSS tokens before handing colors to the canvas renderer.
+  const css = getComputedStyle(document.documentElement);
+  const token = (name: string) => css.getPropertyValue(name).trim();
+  const defaults: EChartsCoreOption = {
+    color: ["--c-brand-link", "--c-info", "--c-warning", "--c-copper", "--c-danger", "--c-success"].map(token),
+    backgroundColor: "transparent",
+    textStyle: {
+      color: token("--c-text"),
+      fontFamily: token("--font-sans"),
+    },
+    grid: {
+      top: 36,
+      right: 18,
+      bottom: 34,
+      left: 46,
+      containLabel: true,
+    },
+    tooltip: {
+      trigger: "axis",
+      confine: true,
+      backgroundColor: token("--c-surface"),
+      borderColor: token("--c-border-strong"),
+      borderWidth: 1,
+      textStyle: { color: token("--c-text"), fontSize: 12 },
+      extraCssText: "box-shadow:0 8px 24px rgba(31,31,26,.12);border-radius:8px;",
+    },
+    legend: {
+      top: 0,
+      right: 76,
+      itemWidth: 10,
+      itemHeight: 10,
+      textStyle: { color: token("--c-text-sub"), fontSize: 12 },
+    },
+    xAxis: {
+      axisLabel: { color: token("--c-text-sub"), fontSize: 11 },
+      axisLine: { lineStyle: { color: token("--c-border-strong") } },
+      axisTick: { show: false },
+    },
+    yAxis: {
+      name: props.unit,
+      nameTextStyle: { color: token("--c-text-muted"), fontSize: 11, align: "right" },
+      axisLabel: { color: token("--c-text-sub"), fontSize: 11 },
+      splitLine: { lineStyle: { color: token("--c-border") } },
+    },
+  };
+  // Callers often supply axes/tooltip objects; a shallow spread loses theme text and surfaces.
+  const option = util.merge(util.clone(defaults), props.option, true);
+  for (const axis of ["xAxis", "yAxis"] as const) {
+    const axes = props.option[axis];
+    if (Array.isArray(axes)) option[axis] = axes.map(item => util.merge(util.clone(defaults[axis]), item, true));
+  }
+  return option;
+});
 
 function onChartClick(payload: unknown): void {
   emit("chartClick", payload);

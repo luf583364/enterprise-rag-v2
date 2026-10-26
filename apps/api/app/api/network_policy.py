@@ -60,6 +60,10 @@ def network_control_service(
         raise NetworkPolicyError("network_policy_unavailable", 503)
     admin = get_model_access_service(request, settings, container)
     identity = get_identity_service(settings)
+    # Configuration is a process snapshot; do not reparse .env for each model call.
+    attachment_rules = (
+        settings.attachment_model_preauth_rules if settings.flags.attachment_model_preauth_v1 else ()
+    )
 
     def current_actor(actor_id: str) -> AuthorizationContext:
         try:
@@ -78,5 +82,6 @@ def network_control_service(
         model_access_enabled=lambda: settings.flags.model_access_v1,
         web_search_enabled=lambda: settings.flags.web_search_v1,
         conversation_model_selection_enabled=lambda: settings.flags.conversation_model_selection,
+        attachment_preauthorizations=lambda: attachment_rules,
         required_purposes=required_model_publication_purposes(settings, get_app_config()),
     )

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, defineAsyncComponent, onBeforeUnmount, ref, watch } from "vue";
 import { Check, Copy } from "@lucide/vue";
+import brandSealUrl from "@/assets/dhe-brand-seal-sidebar.png";
 
 import AnswerFooter from "@/components/AnswerFooter.vue";
 import ExecutionTaskProgress from "@/components/ExecutionTaskProgress.vue";
@@ -10,8 +11,10 @@ import ThinkingOrb from "@/components/ThinkingOrb.vue";
 import DynamicResultTable from "@/components/DynamicResultTable.vue";
 import SafeMarkdownContent from "@/components/chat-home/SafeMarkdownContent.vue";
 import MessageAttachments from "@/components/dialogue/MessageAttachments.vue";
+import SkillRunPanel from "@/components/dialogue/SkillRunPanel.vue";
 import type { ChatAttachmentItem } from "@/types/chatAttachments";
 import AnswerViewRenderer from "@/components/delivery/AnswerViewRenderer.vue";
+import DeliveryDraftRenderer from "@/components/delivery/DeliveryDraftRenderer.vue";
 import type { ChatMessage } from "@/stores/chat";
 import type { SourceCitation as CitationItem } from "@/utils/citationSources";
 import { copyPlainText } from "@/utils/copyPlainText";
@@ -32,6 +35,7 @@ const props = defineProps<{
   attachments?: ChatAttachmentItem[];
   user?: Pick<IdentityUser, "display_name" | "username"> | null;
   active?: boolean;
+  reportMode?: boolean;
   relatedConcepts?: { label: string; prompt: string }[];
   subjectChoice?: (NonNullable<RouteClarification["subject_choice"]> & {
     pendingId: string; expiresAt: string;
@@ -60,9 +64,12 @@ watch(visibleContent, () => { if (props.active) emit("textRevealed"); }, { flush
 
 const copyState = ref<"idle" | "copied" | "error">("idle");
 const answerRenderer = ref<InstanceType<typeof AnswerViewRenderer> | null>(null);
+const draftRenderer = ref<InstanceType<typeof DeliveryDraftRenderer> | null>(null);
+const draftRevealing = ref(false);
 
 function answerCopyText(): string {
-  return answerRenderer.value?.copyText() ?? "";
+  const text = props.message.deliveryDraft ? draftRenderer.value?.copyText() ?? "" : answerRenderer.value?.copyText() ?? "";
+  return props.message.status === "error" ? `${text}\n\n本次回答未完成，内容可能不完整。` : text;
 }
 let copyResetTimer: ReturnType<typeof setTimeout> | null = null;
 const choiceExpired = ref(false);
@@ -168,6 +175,20 @@ const usesBusinessRenderer = computed(
 // bypassing the verified headings, limitations, citations, and table rules.
 const rendersAnswerView = computed(() => Boolean(props.message.answerView) && !isRevealing.value);
 const locallyStopped = computed(() => props.message.business?.diagnostics.error_code === CLIENT_STREAM_STOPPED);
+const deliveryFailureLabel = computed(() => props.message.answerView?.status === "refused" ? "已拒绝"
+  : props.message.answerView?.status === "failed" ? "交付失败" : null);
+const processingLabel = computed(() => {
+  if (locallyStopped.value) return "输出已停止";
+  if (props.message.status === "error") return deliveryFailureLabel.value ?? "回答未完成";
+  if (awaitingClarification.value) return "等待补充条件";
+  if (isProcessing.value) return thinkingLabel.value;
+  if (deliveryFailureLabel.value) return deliveryFailureLabel.value;
+  if (props.message.answerView?.status === "partial") return "部分交付";
+  return props.message.status === "complete" ? "回答已完成" : "状态待确认";
+});
+const completedSuccessfully = computed(() => props.message.status === "complete"
+  && !locallyStopped.value && !awaitingClarification.value
+  && (!props.message.answerView || props.message.answerView.status === "ready"));
 const recovery = computed(() => {
   const message = props.message;
   if (locallyStopped.value || message.role !== "assistant"
@@ -201,34 +222,37 @@ async function copyMessage(): Promise<void> {
 
 <template>
   <div class="message-row" :class="[`message-row--${message.role}`, { 'message-row--thinking': isThinking }]">
-  <AssistantAvatar v-if="message.role === 'assistant'" class="message-row__avatar" :state="avatarState" />
-  <UserAvatar v-else class="message-row__avatar" :user="user" />
-  <button v-if="isThinking" class="assistant-thinking" type="button" title="查看本次处理过程" aria-label="查看本次处理过程" @click="emit('openProcessing', message)">
+  <AssistantAvatar v-if="message.role === 'assistant' && !reportMode" class="message-row__avatar" :state="avatarState" />
+  <UserAvatar v-else-if="message.role === 'user'" class="message-row__avatar" :user="user" />
+  <button v-if="isThinking && !reportMode" class="assistant-thinking" type="button" title="查看本次处理过程" aria-label="查看本次处理过程" @click="emit('openProcessing', message)">
     <span role="status" aria-label="助手正在处理请求" aria-live="polite">助手</span>
     <ThinkingOrb :state="thinkingOrbState" :size="20" />
     <span role="status" aria-live="polite">{{ thinkingLabel }}</span>
     <span v-if="processingDuration" class="message__duration" :title="processingDuration.title">{{ processingDuration.label }}</span>
   </button>
   <article
-    v-if="!isThinking"
+    v-if="!isThinking || reportMode"
     class="message"
     :aria-label="message.role === 'user' ? '用户消息' : '助手回答'"
     :class="[`message--${message.role}`, { 'message--business': usesBusinessRenderer }]"
   >
     <header v-if="message.role === 'assistant'" class="message__meta">
+      <img v-if="reportMode" :src="brandSealUrl" alt="" width="20" height="20" />
       <span>DHE 助手</span>
-      <span v-if="message.executionProgress && processingDuration" class="message__duration" :title="processingDuration.title">{{ processingDuration.label }}</span>
-      <span v-if="message.status === 'error'" :class="locallyStopped ? 'message__stopped-label' : 'message__error-label'">{{ locallyStopped ? '已停止' : '处理失败' }}</span>
+      <time v-if="reportMode && messageTimestamp" :datetime="message.createdAt">{{ messageTimestamp }}</time>
+      <span v-if="!reportMode && message.executionProgress && processingDuration" class="message__duration" :title="processingDuration.title">{{ processingDuration.label }}</span>
+      <span v-if="message.status === 'error'" :class="locallyStopped ? 'message__stopped-label' : 'message__error-label'">{{ locallyStopped ? '已停止' : deliveryFailureLabel ?? '处理失败' }}</span>
       <span v-else-if="progressFailure">{{ message.executionProgress?.status === 'cancelled' ? '已取消' : '处理未完成' }}</span>
       <span v-else-if="isProcessing">正在生成</span>
     </header>
     <MessageAttachments v-if="message.role === 'user' && sessionId && message.attachmentRefs?.length"
       :session-id="sessionId" :refs="message.attachmentRefs" :items="attachments ?? []" />
 
-    <button v-if="message.role === 'assistant' && processingDuration && !message.executionProgress"
+    <button v-if="message.role === 'assistant' && !message.officeSkillRun && (reportMode || processingDuration) && !message.executionProgress"
       type="button" class="message__processing" @click="emit('openProcessing', message)">
         <ThinkingOrb v-if="isProcessing" :state="thinkingOrbState" :size="20" />
-      <span>查看处理过程</span><span class="message__duration" :title="processingDuration.title">{{ processingDuration.label }}</span>
+        <Check v-else-if="reportMode && completedSuccessfully" :size="15" aria-hidden="true" />
+      <span>{{ reportMode ? processingLabel : '查看处理过程' }}</span><span v-if="processingDuration" class="message__duration" :title="processingDuration.title">{{ processingDuration.label }}</span>
     </button>
 
     <ExecutionTaskProgress
@@ -240,19 +264,35 @@ async function copyMessage(): Promise<void> {
         :activity="isProcessing ? thinkingOrbState : undefined"
     />
 
+    <SkillRunPanel v-if="message.officeSkillRun && sessionId === message.officeSkillRun.session_id"
+      :key="message.officeSkillRun.run_id" :run-id="message.officeSkillRun.run_id" :session-id="message.officeSkillRun.session_id" />
     <AnswerViewRenderer
-      v-if="rendersAnswerView && message.answerView"
+      v-else-if="rendersAnswerView && message.answerView && !message.deliveryDraft"
       ref="answerRenderer"
       :view-model="message.answerView"
-      :artifact-interrupted="locallyStopped"
+      :artifact-interrupted="message.status === 'error' || (reportMode && message.status !== 'complete')"
+      :report-mode="reportMode"
       compact-sources
       external-sources
       @open-source="emit('openCitationSource', { citation: $event, message })"
     />
 
+    <DeliveryDraftRenderer
+      v-else-if="message.deliveryDraft"
+      ref="draftRenderer"
+      :draft="message.deliveryDraft"
+      :interrupted="message.status === 'error'"
+      :receiving="message.status === 'streaming'"
+      :final-view="message.answerView"
+      :active="active"
+      @revealing="draftRevealing = $event"
+      @text-revealed="emit('textRevealed')"
+      @open-source="emit('openCitationSource', { citation: $event, message })"
+    />
     <BusinessMessageRenderer
       v-else-if="usesBusinessRenderer && message.business && message.status !== 'streaming'"
       :payload="message.business"
+      :report-mode="reportMode"
       @prompt="emit('businessPrompt', $event)"
     />
 
@@ -287,23 +327,23 @@ async function copyMessage(): Promise<void> {
         </template>
       </section>
     <p
-      v-if="!hasRenderableContent && !rendersAnswerView && !usesBusinessRenderer && !message.table && message.status !== 'streaming'"
+      v-if="!hasRenderableContent && !rendersAnswerView && !usesBusinessRenderer && !message.table && !message.deliveryDraft && !message.officeSkillRun && message.status !== 'streaming'"
       class="message__content message__content--muted"
     >
       暂无可展示文本。
     </p>
 
     <DynamicResultTable
-      v-if="message.table && !usesBusinessRenderer && !rendersAnswerView"
+      v-if="message.table && !usesBusinessRenderer && !rendersAnswerView && !message.deliveryDraft"
       :title="message.table.table_name || '结构化查询结果'"
       :columns="message.table.columns"
       :rows="message.table.rows"
-      :progressive="message.table.presentation?.progressive_reveal ?? false"
+      :progressive="!reportMode && (message.table.presentation?.progressive_reveal ?? false)"
       :row-batch-size="message.table.presentation?.row_batch_size ?? 4"
     />
 
     <p
-      v-if="message.status === 'error' && (rendersAnswerView || usesBusinessRenderer)"
+      v-if="message.status === 'error' && (rendersAnswerView || usesBusinessRenderer || message.deliveryDraft)"
       class="message__interruption"
       role="alert"
     >
@@ -327,8 +367,8 @@ async function copyMessage(): Promise<void> {
         </div>
       </div>
 
-    <AnswerFooter v-if="message.role === 'assistant' && message.status !== 'streaming' && !isRevealing" :message="message" :related-concepts="relatedConcepts"
-      :copy-text="message.answerView ? answerCopyText : undefined"
+    <AnswerFooter v-if="message.role === 'assistant' && !message.officeSkillRun && message.status !== 'streaming' && !isRevealing && !draftRevealing" :message="message" :session-id="sessionId" :related-concepts="relatedConcepts" :report-mode="reportMode"
+      :copy-text="message.answerView || message.deliveryDraft ? answerCopyText : undefined"
       @open-source="emit('openCitationSource', { citation: $event, message })"
       @preview-source="emit('previewCitationSource', { citation: $event, message })"
       @concept="emit('businessPrompt', $event)" @processing="emit('openProcessing', message)"
@@ -556,28 +596,7 @@ async function copyMessage(): Promise<void> {
   outline-offset: 2px;
 }
 
-@media (max-width: 900px) {
-  .message--user {
-    max-width: 94%;
-  }
 
-  .message--assistant {
-    min-width: 0;
-  }
-}
-
-@media (hover: none), (pointer: coarse) {
-  .message__actions {
-    opacity: 0.62;
-    pointer-events: auto;
-    transform: none;
-  }
-
-  .copy-action {
-    width: 44px;
-    min-height: 44px;
-  }
-}
 
 @media (prefers-reduced-motion: reduce) {
   .message__actions {

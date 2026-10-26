@@ -113,7 +113,7 @@ def build_advanced_pdf_parser(settings: Settings) -> AdvancedPdfParser | None:
     )
 
 
-def build_parser_router(settings: Settings) -> ParserRouter:
+def build_parser_router(settings: Settings, *, allow_csv: bool = False) -> ParserRouter:
     """Text-first default; the advanced PDF parser replaces PdfTextParser only
     when an OCR engine or table extractor is configured + installed. Known
     image inputs still select an AdvancedPdfParser fallback so missing OCR is
@@ -134,4 +134,4 @@ def build_parser_router(settings: Settings) -> ParserRouter:
     if settings.flags.markdown_structural_ingestion:
         parsers.append(MarkdownParser())
     parsers.append(TextParser())
-    return ParserRouter(parsers)
+    return ParserRouter(parsers, allow_csv=allow_csv)

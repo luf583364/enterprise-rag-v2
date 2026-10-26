@@ -28,6 +28,7 @@ from app.domain.network_policy.contracts import (
     ScopedEgressGrantV1,
     SourceAuthorizationV1,
     SourceVersionRefV1,
+    SkillPackageSourceV1,
     original_attachment_source_id,
 )
 from app.domain.network_policy.grant_selection import (
@@ -316,6 +317,9 @@ class NetworkSourceService:
         document_lineages: tuple[KnowledgeBaseEvidenceLineageV1, ...] = (),
         attachment_bindings: tuple[TemporaryAttachmentManifestBindingV1, ...] = (),
         conversation_sources: tuple[SourceAuthorizationV1, ...] = (),
+        synthetic_sources: tuple[SourceAuthorizationV1, ...] = (),
+        business_sources: tuple[SourceAuthorizationV1, ...] = (),
+        skill_sources: tuple[SkillPackageSourceV1, ...] = (),
     ) -> tuple[SourceAuthorizationV1, ...]:
         """Arguments come from pinned server evidence/turn context, never request JSON.
 
@@ -389,6 +393,36 @@ class NetworkSourceService:
                     "in_request_scope": fact.in_request_scope
                     and self.original_scope_contains(call, fact.source, None),
                 }
+            )
+        for fact in synthetic_sources:
+            if fact.source.kind != "synthetic_tool_observation" or fact.parents:
+                raise NetworkPolicyError("source_lineage_unresolved")
+            facts[_key(fact.source)] = fact.model_copy(
+                update={
+                    "in_request_scope": fact.in_request_scope
+                    and self.original_scope_contains(call, fact.source, None),
+                }
+            )
+        for fact in business_sources:
+            if fact.source.kind != "business_tool_observation" or fact.parents:
+                raise NetworkPolicyError("source_lineage_unresolved")
+            facts[_key(fact.source)] = fact.model_copy(update={
+                "in_request_scope": fact.in_request_scope
+                and self.original_scope_contains(call, fact.source, None),
+            })
+        for fact in skill_sources:
+            try:
+                fact = SkillPackageSourceV1.model_validate(fact.model_dump())
+            except ValueError:
+                raise NetworkPolicyError("source_lineage_unresolved") from None
+            if _key(fact.source) in facts and facts[_key(fact.source)] != _denied(fact.source):
+                raise NetworkPolicyError("source_lineage_unresolved")
+            facts[_key(fact.source)] = SourceAuthorizationV1(
+                source=fact.source,
+                in_request_scope=fact.in_request_scope
+                and self.original_scope_contains(call, fact.source, None),
+                currently_readable=fact.currently_readable,
+                lineage_resolved=fact.lineage_resolved,
             )
         # Missing parents remain absent: the domain policy recursively refuses
         # them instead of promoting a derived conversation turn to user text.

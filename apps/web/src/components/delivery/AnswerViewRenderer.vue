@@ -19,6 +19,7 @@ import { renderedAnswerText } from "@/utils/copyPlainText";
 import { formatDateTime24 } from "@/utils/dateTime";
 import { resolveDeliveryBlockComponent } from "./blockRegistry";
 import { citationPresentation } from "./citationPresentation";
+import { businessDisplayLabel } from "./businessDisplay";
 import type { SourceCitation } from "@/utils/citationSources";
 import type {
   AnswerBlockV1,
@@ -37,6 +38,8 @@ const props = withDefaults(
     compactSources?: boolean;
     externalSources?: boolean;
     artifactInterrupted?: boolean;
+    reportMode?: boolean;
+    resourcesOnly?: boolean;
   }>(),
   {
     viewModel: null,
@@ -49,7 +52,7 @@ const props = withDefaults(
 );
 const emit = defineEmits<{ action: [action: DeliveryActionV1]; openSource: [citation: SourceCitation] }>();
 const answerElement = ref<HTMLElement | null>(null);
-defineExpose({ copyText: () => renderedAnswerText(answerElement.value) });
+defineExpose({ copyText: () => renderedAnswerText(answerElement.value, props.viewModel?.citations ?? []) });
 
 const orderedBlocks = computed(() => {
   const blocks = [...(props.viewModel?.blocks ?? [])].sort((left, right) => left.order - right.order);
@@ -64,6 +67,7 @@ const inlineReportSummary = computed(() =>
     : null,
 );
 const bodyBlocks = computed(() => orderedBlocks.value.filter(block =>
+  (!props.resourcesOnly || ["artifact", "actions"].includes(block.kind)) &&
   (!props.externalSources || block.kind !== "citations") &&
   (!props.artifactInterrupted || !(block.kind === "artifact" && block.status === "pending" || block.kind === "actions" && block.actions.every(action => !action.enabled)))));
 const isAttachmentDocument = computed(
@@ -73,7 +77,7 @@ const isAttachmentDocument = computed(
     props.viewModel.citations.every((citation) => citation.source_type === "temporary_attachment"),
 );
 const showStatus = computed(
-  () => !isAttachmentDocument.value,
+  () => !isAttachmentDocument.value && !props.resourcesOnly,
 );
 const statusLabel = computed(() => {
   if (props.viewModel?.status === "partial") return "部分交付";
@@ -107,6 +111,10 @@ function renderableBlockKind(block: AnswerBlockV1 | AnswerBlockV2): unknown {
 }
 
 function documentBlockProps(block: AnswerBlockV1 | AnswerBlockV2) {
+  if (props.reportMode && !isAttachmentDocument.value) return {
+    reportMode: true,
+    interrupted: props.artifactInterrupted,
+  };
   const sourceProps = block.kind === "citations" ? {
     compact: props.compactSources, ...(props.viewModel ? citationPresentation(props.viewModel) : {}),
   } : {};
@@ -130,6 +138,8 @@ function documentBlockProps(block: AnswerBlockV1 | AnswerBlockV2) {
 }
 
 function isDisclosure(block: AnswerBlockV1 | AnswerBlockV2): boolean {
+  if (block.visibility === "details" && block.kind === "metric_grid") return true;
+  if (props.reportMode && block.visibility === "details" && ["summary", "key_findings", "data_table"].includes(block.kind)) return true;
   return isAttachmentDocument.value && (
     (block.kind === "summary" && block.label === "文件概览") ||
     (block.visibility === "details" && ["summary", "key_findings", "data_table"].includes(block.kind))
@@ -137,8 +147,9 @@ function isDisclosure(block: AnswerBlockV1 | AnswerBlockV2): boolean {
 }
 
 async function handleAction(action: DeliveryActionV1): Promise<void> {
+  if (props.artifactInterrupted || !action.enabled) return;
   emit("action", action);
-  if (!action.enabled || !action.target_artifact_id) return;
+  if (!action.target_artifact_id) return;
   const auth = useAuthStore();
   if (!auth.isAuthenticated) {
     actionStatus.value = "登录会话已失效，请重新登录后操作报告。";
@@ -229,7 +240,8 @@ async function waitForArtifact(
   <section
     ref="answerElement"
     class="answer-view"
-    :class="{ 'is-document': isAttachmentDocument }"
+    :data-resources-only="resourcesOnly ? '' : undefined"
+    :class="{ 'is-document': isAttachmentDocument, 'is-report': reportMode }"
     :aria-label="isAttachmentDocument ? '附件分析报告' : '结构化交付结果'"
   >
     <div v-if="state === 'loading'" class="renderer-state" role="status" aria-live="polite">
@@ -251,19 +263,19 @@ async function waitForArtifact(
     </div>
 
     <template v-else>
-      <header v-if="showStatus || (dataAsOf && !isAttachmentDocument)" class="view-meta">
+      <header v-if="showStatus" class="view-meta">
         <div>
-          <span v-if="showStatus" :class="`status-${viewModel.status}`">{{ statusLabel }}</span>
+          <span v-if="showStatus" data-copy-omit :class="`status-${viewModel.status}`">{{ statusLabel }}</span>
           <p v-if="dataAsOf">数据截止：{{ dataAsOf }}</p>
         </div>
       </header>
 
-      <aside v-if="viewModel.status === 'partial'" class="delivery-notice is-partial" role="status">
+      <aside v-if="!resourcesOnly && viewModel.status === 'partial'" class="delivery-notice is-partial" role="status">
         <ShieldAlert :size="17" />
         结果已生成；使用时请留意下方的数据范围与限制。
       </aside>
       <aside
-        v-else-if="viewModel.status === 'failed'"
+        v-else-if="!resourcesOnly && viewModel.status === 'failed'"
         class="delivery-notice is-failed"
         role="alert"
       >
@@ -272,7 +284,7 @@ async function waitForArtifact(
       </aside>
 
       <section
-        v-if="inlineReportSummary"
+        v-if="!resourcesOnly && inlineReportSummary"
         class="report-inline-summary"
         aria-label="报表核心指标"
       >
@@ -310,19 +322,20 @@ async function waitForArtifact(
         <component :is="isDisclosure(block) ? 'details' : 'div'"
           v-for="block in bodyBlocks" :key="block.block_id" class="delivery-section"
           :class="{ 'document-disclosure': isDisclosure(block), 'delivery-section--sources': compactSources && block.kind === 'citations' }">
-          <summary v-if="isDisclosure(block)">{{ block.label || "查看详情" }}</summary>
+          <summary v-if="isDisclosure(block)">{{ businessDisplayLabel(block.label, "查看详情") }}</summary>
           <component
             :is="resolveDeliveryBlockComponent(renderableBlockKind(block), viewModel.schema_version)"
             :block="block"
             :schema-version="viewModel.schema_version"
             :citations="viewModel.citations"
             v-bind="documentBlockProps(block)"
+            :interrupted="artifactInterrupted"
             @action="handleAction($event)"
             @open-source="emit('openSource', $event)"
           />
         </component>
       </div>
-      <footer v-if="isAttachmentDocument && (viewModel.status !== 'ready' || dataAsOf)" class="document-status" :role="viewModel.status === 'failed' ? 'alert' : 'status'">
+      <footer v-if="!resourcesOnly && isAttachmentDocument && (viewModel.status !== 'ready' || dataAsOf)" class="document-status" :role="viewModel.status === 'failed' ? 'alert' : 'status'">
         <span v-if="viewModel.status !== 'ready'" :class="`status-${viewModel.status}`">{{ statusLabel }}</span>
         <span v-if="viewModel.status === 'partial'">本次仅展示已核验内容。</span>
         <span v-if="dataAsOf">数据截止：{{ dataAsOf }}</span>
@@ -572,20 +585,6 @@ async function waitForArtifact(
   }
 }
 
-@media (max-width: 720px) {
-  .view-meta,
-  .view-meta > div {
-    align-items: flex-start;
-  }
-
-  .view-meta {
-    flex-direction: column;
-  }
-
-  .view-meta > div {
-    flex-wrap: wrap;
-  }
-}
 
 @media (prefers-reduced-motion: reduce) {
   .spinner {

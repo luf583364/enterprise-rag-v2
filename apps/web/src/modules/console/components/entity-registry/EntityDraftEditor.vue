@@ -502,7 +502,7 @@ textarea {
   border: 1px solid var(--console-border);
   border-radius: 8px;
   outline: 0;
-  background: #fff;
+  background: var(--c-surface);
   color: var(--console-text-primary);
 }
 textarea {
@@ -511,7 +511,7 @@ textarea {
 input:focus,
 textarea:focus {
   border-color: var(--console-primary);
-  box-shadow: 0 0 0 3px rgba(47, 109, 85, 0.1);
+  box-shadow: 0 0 0 3px rgba(var(--c-brand-rgb), 0.1);
 }
 input:disabled {
   background: var(--console-page-bg);
@@ -521,9 +521,9 @@ input:disabled {
   display: flex;
   gap: 11px;
   padding: 13px 14px;
-  border: 1px solid rgba(47, 109, 85, 0.16);
+  border: 1px solid rgba(var(--c-brand-rgb), 0.16);
   border-radius: 10px;
-  background: linear-gradient(120deg, var(--console-primary-soft), #fbfcf8);
+  background: linear-gradient(120deg, var(--console-primary-soft), var(--c-surface-soft));
   color: var(--console-primary-ink);
 }
 .automation-summary > svg {
@@ -550,7 +550,7 @@ input:disabled {
   padding: 12px 13px;
   border: 1px solid var(--console-border);
   border-radius: 9px;
-  background: #fff;
+  background: var(--c-surface);
   color: var(--console-text-secondary);
   text-align: left;
 }
@@ -626,7 +626,7 @@ input:disabled {
 .source-catalog-item em {
   padding: 2px 5px;
   color: var(--console-text-muted);
-  background: #f0eee7;
+  background: var(--c-surface-2);
   border-radius: 999px;
   font-style: normal;
 }
@@ -705,21 +705,12 @@ input:disabled {
 }
 .ghost {
   border: 1px solid var(--console-border);
-  background: #fff;
+  background: var(--c-surface);
   color: var(--console-text-secondary);
 }
 @media (prefers-reduced-motion: reduce) {
   .advanced-toggle svg {
     transition: none;
-  }
-}
-@media (max-width: 700px) {
-  .quick-fields,
-  .binding-row {
-    grid-template-columns: 1fr;
-  }
-  .remove {
-    width: 100%;
   }
 }
 </style>

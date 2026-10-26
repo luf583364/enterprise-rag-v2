@@ -3,13 +3,14 @@ import { computed, getCurrentInstance, nextTick, onBeforeUnmount, onMounted, ref
 import { RouterLink } from "vue-router";
 import { Check, ChevronDown, Search } from "@lucide/vue";
 import ProviderIcon from "@/components/ui/ProviderIcon.vue";
+import { modelDisplayName } from "@/utils/modelDisplayName";
 import type { AnswerModelOptionV1 } from "@shared/networkPolicy";
 
 const props = withDefaults(defineProps<{
   options: AnswerModelOptionV1[]; modelValue?: string | null; disabled?: boolean;
   fallbackLabel?: string; canConfigure?: boolean;
 }>(), { modelValue: null, fallbackLabel: "暂无可用模型", disabled: false, canConfigure: false });
-const emit = defineEmits<{ 'update:modelValue': [id: string] }>();
+const emit = defineEmits<{ 'update:modelValue': [id: string]; refresh: [] }>();
 const trigger = ref<HTMLButtonElement>();
 const menu = ref<HTMLElement>();
 const open = ref(false);
@@ -19,7 +20,7 @@ const position = ref<Record<string, string>>({});
 const id = `answer-model-menu-${getCurrentInstance()?.uid ?? 0}`;
 const selected = computed(() => props.options.find(item => item.model_entry_id === props.modelValue)
   ?? props.options.find(item => item.is_default));
-const filtered = computed(() => props.options.filter(item => `${item.display_name} ${item.model_id} ${item.provider_display_name ?? ''}`.toLocaleLowerCase().includes(query.value.toLocaleLowerCase().trim())));
+const filtered = computed(() => props.options.filter(item => `${modelDisplayName(item, item.provider_key)} ${item.model_id} ${item.provider_display_name ?? ''}`.toLocaleLowerCase().includes(query.value.toLocaleLowerCase().trim())));
 const groups = computed(() => {
   const result = new Map<string, { name: string; models: AnswerModelOptionV1[] }>();
   for (const item of filtered.value) {
@@ -45,6 +46,7 @@ async function toggle() {
   if (props.disabled || !props.options.length) return;
   if (open.value) { close(); return; }
   query.value = ""; open.value = true;
+  emit('refresh');
   await nextTick(); place();
   (menu.value?.querySelector('input') ?? menu.value?.querySelector<HTMLElement>('[aria-checked="true"]') ?? menu.value?.querySelector<HTMLElement>('[role="menuitemradio"]'))?.focus();
 }
@@ -65,7 +67,7 @@ function keydown(event: KeyboardEvent) {
 function outside(event: PointerEvent) {
   if (!menu.value?.contains(event.target as Node) && !trigger.value?.contains(event.target as Node)) close();
 }
-watch(() => [props.disabled, props.modelValue, props.options], () => close());
+watch(() => [props.disabled, props.modelValue], () => close());
 watch(() => props.disabled, disabled => {
   if (!disabled && restorePending.value) void nextTick(() => {
     if (document.activeElement === document.body) restoreFocus();
@@ -79,7 +81,7 @@ onBeforeUnmount(() => { document.removeEventListener('pointerdown', outside); wi
 <template>
   <button ref="trigger" class="answer-model-trigger" type="button" aria-label="回答模型" aria-haspopup="menu" :aria-expanded="open" :aria-controls="open ? id : undefined" :disabled="disabled || !options.length" @click="toggle" @keydown.down.prevent="!open && toggle()" @keydown.up.prevent="!open && toggle()">
     <ProviderIcon :provider-key="selected?.provider_key" :logo-asset-id="selected?.logo_asset_id" :size="20" />
-    <span>{{ selected?.display_name ?? fallbackLabel }}</span><ChevronDown :size="13" />
+    <span>{{ selected ? modelDisplayName(selected, selected.provider_key) : fallbackLabel }}</span><ChevronDown :size="13" />
   </button>
   <Teleport to="body">
     <div v-if="open" :id="id" ref="menu" class="answer-model-menu" :style="position" @keydown="keydown">
@@ -89,7 +91,7 @@ onBeforeUnmount(() => { document.removeEventListener('pointerdown', outside); wi
           <h3>{{ group.name }}</h3>
           <button v-for="item in group.models" :key="item.model_entry_id" type="button" role="menuitemradio" :aria-checked="selected?.model_entry_id === item.model_entry_id" @click="choose(item)">
             <ProviderIcon :provider-key="item.provider_key" :logo-asset-id="item.logo_asset_id" :size="26" />
-            <span class="model-info"><b>{{ item.display_name }}</b><small>{{ item.model_id }}</small></span>
+            <span class="model-info"><b>{{ modelDisplayName(item, item.provider_key) }}</b><small>{{ item.model_id }}</small></span>
             <small v-if="item.is_default" class="default-label">默认</small><Check v-if="selected?.model_entry_id === item.model_entry_id" :size="16" />
           </button>
         </section>
@@ -120,6 +122,4 @@ footer { display: flex; flex: none; align-items: center; justify-content: space-
 a { color: var(--c-brand-link); text-underline-offset: 3px; }
 button:focus-visible, input:focus-visible, a:focus-visible { outline: 2px solid var(--c-brand-link); outline-offset: 2px; }
 .no-model { padding: 12px 8px; }
-@media(max-width: 600px) { .answer-model-trigger { max-width: 158px; } }
-@media(max-width: 430px) { .answer-model-trigger { max-width: 100px; padding: 0 4px; gap: 4px; } }
 </style>

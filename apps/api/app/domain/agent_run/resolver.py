@@ -22,7 +22,7 @@ from app.domain.agent_run.understanding import (
     retain_unregistered_requirements,
     validate_shared_constraint_scope,
 )
-from app.domain.analytics.time_model import TimeRange, resolve_time_expression
+from app.domain.analytics.time_model import TimeRange, TimeResolution, resolve_time_expression
 from app.domain.db.slots import (
     DbQueryType,
     extract_order_identifiers,
@@ -31,6 +31,10 @@ from app.domain.db.slots import (
 )
 from app.domain.knowledge_base.snapshots import AuthorizedDocumentIdentityV1
 from app.domain.query_routing.goal_registry import GoalRegistry
+from app.domain.query_routing.intent_taxonomy import NAMED_FILE_REFERENCE_RE
+from app.domain.query_routing.lf_metric_intent import (
+    calendar_half_comparison_year, analytical_metric_status, select_lf_metric_intent,
+)
 
 
 class EntityReference(BaseModel):
@@ -521,6 +525,7 @@ def _document_condition_text(goal: GoalUnderstandingCandidateV2, query: str) -> 
     requirement = goal.requirement_span
     text = query[requirement.start : requirement.end]
     if goal.goal_type != "knowledge.question_answer" or goal.output_intent not in {
+        "answer",
         "summary",
         "comparison",
     }:
@@ -536,16 +541,33 @@ def _document_condition_text(goal: GoalUnderstandingCandidateV2, query: str) -> 
             or hashlib.sha256(subject.label.encode("utf-8")).hexdigest() != span.text_sha256
         ):
             raise MultiGoalUnderstandingError("REQUIREMENT_SPAN_MISMATCH")
+        literal_file = (
+            query[span.start - 1:span.start] == "《" and query[span.end:span.end + 1] == "》"
+            and NAMED_FILE_REFERENCE_RE.fullmatch(f"《{subject.label}》")
+        )
+        if goal.output_intent == "answer" and not literal_file:
+            continue
         if any(
             constraint.span is not None
             and constraint.span.start < span.end
             and span.start < constraint.span.end
+            and not (literal_file and constraint.kind == "version"
+                     and span.start <= constraint.span.start < constraint.span.end <= span.end)
             for constraint in goal.per_goal_constraints
         ):
             continue  # A named source cannot erase an explicit semantic condition.
         start, end = span.start - requirement.start, span.end - requirement.start
         characters[start:end] = " " * (end - start)
     return "".join(characters)
+
+
+def _has_resolved_comparison_basis(query: str, resolution: TimeResolution) -> bool:
+    return (
+        resolution.comparison_time_range is not None
+        or calendar_half_comparison_year(query) is not None
+        or "同比" in query
+        or "环比" in query
+    )
 
 
 class DeterministicResolver:
@@ -684,11 +706,7 @@ class DeterministicResolver:
             if candidate_identifiers and candidate_identifiers != {business_identifier}:
                 conflicts.append("BUSINESS_IDENTIFIER_CANDIDATE_OVERRIDDEN")
 
-        if (
-            time_resolution.comparison_time_range is not None
-            or "同比" in packet.effective_query
-            or "环比" in packet.effective_query
-        ):
+        if _has_resolved_comparison_basis(packet.effective_query, time_resolution):
             rule_hits.append("COMPARISON_BASIS_DETERMINISTIC")
             resolved_slot_refs.append(_slot_ref("comparison_basis", packet.effective_query))
 
@@ -781,6 +799,14 @@ class DeterministicResolver:
             missing: list[str] = []
             conflicts: list[str] = []
             slot_refs: list[str] = []
+            if goal.goal_type in {"business.descriptive_analysis", "business.comparison"}:
+                metric_status = analytical_metric_status(original)
+                if metric_status == "unconfirmed":
+                    missing.append("objective")
+                elif metric_status == "unapproved":
+                    slot_refs.append(_slot_ref("objective", original))
+                elif select_lf_metric_intent(original) is not None:
+                    slot_refs.append(_slot_ref("objective", original))
             entity_refs = tuple(self._entity_registry.resolve([original]))
             slots = extract_slots(condition_text)
             identifiers = extract_order_identifiers(condition_text)
@@ -864,16 +890,15 @@ class DeterministicResolver:
                         f"{effective_time.start.isoformat()}:{effective_time.end.isoformat()}",
                     )
                 )
-            if (
-                time.comparison_time_range is not None
-                or "同比" in condition_text
-                or "环比" in condition_text
-            ):
+            if _has_resolved_comparison_basis(condition_text, time):
                 slot_refs.append(_slot_ref("comparison_basis", original))
 
             version_intent = None
             if _VERSION_SIGNAL_RE.search(condition_text) or any(
                 item.kind == "version" for item in goal.per_goal_constraints
+                if item.span is None
+                or not span.start <= item.span.start < item.span.end <= span.end
+                or condition_text[item.span.start - span.start:item.span.end - span.start].strip()
             ):
                 # Catalog-backed effective-version selection belongs to a later
                 # boundary. A model claim of "latest" is not a resolved version.

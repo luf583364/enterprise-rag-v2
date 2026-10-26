@@ -69,7 +69,7 @@ function scoreText(item: EvidenceItem): string {
   flex-direction: column;
   width: min(520px, 94vw);
   height: 100vh;
-  background: #fff;
+  background: var(--c-surface);
   border-left: 1px solid var(--console-border);
   box-shadow: -20px 0 48px rgba(15, 23, 42, 0.16);
 }
@@ -101,7 +101,7 @@ header button {
   height: 32px;
   padding: 0 12px;
   color: var(--console-text-secondary);
-  background: #fff;
+  background: var(--c-surface);
   border: 1px solid var(--console-border-strong);
   border-radius: 8px;
 }
@@ -114,7 +114,7 @@ main {
 
 .summary {
   padding: 12px;
-  background: #f8fbff;
+  background: var(--c-info-soft);
   border: 1px solid var(--console-border);
   border-radius: 10px;
 }

@@ -9,6 +9,8 @@ export interface ChatSession {
   id: string;
   title: string;
   createdAt: string;
+  updatedAt?: string;
+  messageRevision?: number;
   type: SessionType;
   networkBinding?: SessionNetworkBindingV1 | null;
 }
@@ -142,11 +144,14 @@ export const useSessionsStore = defineStore("sessions", () => {
 
   /** Hydrate the local session list from the server once per app load. Silently
    * keeps the local-only defaults when the backend 501s or is unreachable. */
-  async function ensureHydrated(): Promise<boolean> {
+  async function ensureHydrated(startNewDialogue = false): Promise<boolean> {
     if (!auth.isAuthenticated) return false;
-    if (hydrationRequest) return hydrationRequest;
-    if (hydrationStarted) return true;
-    const request = hydrateSessionList();
+    if (hydrationRequest) {
+      const hydrated = await hydrationRequest;
+      if (!startNewDialogue || !hydrated) return hydrated;
+    }
+    if (hydrationStarted && !startNewDialogue) return true;
+    const request = hydrateSessionList(startNewDialogue);
     hydrationRequest = request;
     try {
       return await request;
@@ -155,7 +160,7 @@ export const useSessionsStore = defineStore("sessions", () => {
     }
   }
 
-  async function hydrateSessionList(): Promise<boolean> {
+  async function hydrateSessionList(startNewDialogue: boolean): Promise<boolean> {
     const revision = auth.identityRevision;
     hydrationStarted = true;
     isHydrating.value = true;
@@ -166,6 +171,9 @@ export const useSessionsStore = defineStore("sessions", () => {
       persistedSessionIds.clear();
       remote.forEach((session) => persistedSessionIds.add(session.session_id));
       const hydrated = remote.map(toChatSession);
+      if (startNewDialogue) {
+        hydrated.unshift(uniqueSession("dialogue", hydrated.filter(session => session.type === "dialogue").length + 1));
+      }
       for (const type of ["dialogue", "qa"] as SessionType[]) {
         if (!hydrated.some((session) => session.type === type)) {
           hydrated.push(type === "dialogue" ? uniqueSession(type, 1) : defaultSession(type));
@@ -174,7 +182,8 @@ export const useSessionsStore = defineStore("sessions", () => {
       sessions.value = hydrated;
       for (const type of ["dialogue", "qa"] as SessionType[]) {
         const newest =
-          sessionsByType(type).find((session) => isPersistedSession(session.id)) ??
+          (type === "dialogue" && startNewDialogue ? sessionsByType(type)[0] :
+            sessionsByType(type).find((session) => isPersistedSession(session.id))) ??
           sessionsByType(type)[0];
         if (newest) {
           activeSessionIds.value[type] = newest.id;
@@ -422,6 +431,8 @@ function toChatSession(dto: SessionDTO): ChatSession {
     id: dto.session_id,
     title: dto.title,
     createdAt: dto.created_at,
+    updatedAt: dto.updated_at,
+    messageRevision: dto.message_revision,
     type: dto.session_type,
     networkBinding: dto.network_binding,
   };

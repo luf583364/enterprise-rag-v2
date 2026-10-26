@@ -393,7 +393,9 @@ class AttachmentTargetedPrimaryRuntime:
             or analysis_directive_decision.route_plan_revision != route_plan.revision
             or analysis_directive_decision.directive_ref != analysis_directive.to_ref()
             or analysis_directive.analysis_kind != "grounded_answer"
-            or analysis_directive.goal_refs != (TEMPORARY_ATTACHMENT_TARGETED_GOAL,)
+            or len(route_plan.goals) != 1
+            or route_plan.goals[0].goal_type != TEMPORARY_ATTACHMENT_TARGETED_GOAL
+            or analysis_directive.goal_refs != (route_plan.goals[0].goal_id,)
             or tuple(sorted(analysis_directive.subject_refs)) != requested_refs
         ):
             raise AttachmentTargetedPrimaryError(
@@ -611,12 +613,9 @@ def _bundle_ref(bundle: GovernedEvidenceBundle) -> ArtifactRef:
 
 
 def _safe_reason_codes(exc: Exception) -> tuple[str, ...]:
-    code = getattr(exc, "code", None)
-    return (
-        (code,)
-        if isinstance(code, str) and code and len(code) <= 128 and code.replace("_", "").isalnum()
-        else ()
-    )
+    from app.application.attachment_semantic_failures import attachment_failure_reason_codes
+
+    return attachment_failure_reason_codes(exc)
 
 
 def _aware(value: datetime) -> datetime:

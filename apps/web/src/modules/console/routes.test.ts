@@ -16,6 +16,7 @@ describe("运行观测路由", () => {
 
   it("把真实治理页面放入系统治理二级导航", () => {
     for (const path of [
+      "data-services",
       "datasources",
       "knowledge-bases",
       "query-catalog",
@@ -40,6 +41,8 @@ describe("运行观测路由", () => {
   });
 
   it("把页面所需 Capability 写入路由 meta", () => {
+    expect(child("data-services")?.meta?.requiredAnyCapabilities).toEqual(["system.platform.manage"]);
+    expect(child("data-services")?.component).toBeTypeOf("function");
     expect(child("users")?.meta?.requiredAnyCapabilities).toEqual(["identity.user.read"]);
     expect(child("roles")?.meta?.requiredAnyCapabilities).toEqual(["system.platform.manage"]);
     expect(child("query-catalog")?.meta?.requiredAnyCapabilities).toEqual([

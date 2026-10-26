@@ -15,6 +15,8 @@ grants egress permission or changes the authoritative citation identity.
 Canonical event order on the wire:
   start → context? → route → retrieval? → (answer_delta* | table) → citations? →
   warning* → (error)? → done
+Adaptive analytics reuses V2 key_findings and metric_grid with sealed Claim/DataView
+bindings; no new SSE event or client-side calculation authority is introduced.
 Invariants the parser/tests enforce: start first, done last, no answer_delta
 after error, citations not interleaved into answer_delta.
 
@@ -43,6 +45,10 @@ from pydantic import BaseModel, Field, model_validator
 from app.domain.agent_run.answer_view_model import AnswerViewModelV1
 from app.domain.agent_run.answer_view_model_v2 import AnswerViewModelV2
 from app.domain.agent_run.task_progress_v2 import ExecutionTaskProgressV2
+from app.domain.agent_run.delivery_stream_v1 import DeliveryPayload
+from app.domain.skill_runtime.managed import ManagedSkillArtifactV1, SkillRunStatus
+from app.domain.skill_runtime.workbook import OfficeWorkbookSummaryV1
+from app.domain.skill_runtime.manifest import SkillPinV1
 from app.domain.query_routing.route_plan import SubjectChoiceViewV1
 
 AnswerViewModel: TypeAlias = Annotated[
@@ -60,8 +66,10 @@ class EventType(str, Enum):
     table = "table"
     citations = "citations"
     answer_view = "answer_view"
+    delivery_chunk = "delivery_chunk"
     report_summary = "report_summary"
     task_progress = "task_progress"
+    office_skill_run = "office_skill_run"
     warning = "warning"
     error = "error"
     done = "done"
@@ -260,11 +268,55 @@ class AnswerViewEvent(BaseModel):
     view_model: AnswerViewModel
 
 
+class DeliveryChunkEvent(BaseModel):
+    """Request-local draft projection; final answer_view remains authoritative."""
+
+    model_config = {"extra": "forbid"}
+    type: Literal[EventType.delivery_chunk] = EventType.delivery_chunk
+    schema_version: Literal["delivery-stream.v1"] = "delivery-stream.v1"
+    request_id: str = Field(min_length=1, max_length=256)
+    trace_id: str = Field(min_length=1, max_length=256)
+    view_model_id: str = Field(min_length=1, max_length=256)
+    sequence: int = Field(ge=1, le=4096)
+    payload: DeliveryPayload
+
+    @model_validator(mode="after")
+    def _same_request_trace(self):
+        if self.trace_id != self.request_id:
+            raise ValueError("delivery draft trace must equal request identity")
+        return self
+
+
 class TaskProgressEvent(BaseModel):
     """Opt-in V2 execution facts, after start and before done/error."""
 
     type: Literal[EventType.task_progress] = EventType.task_progress
     progress: ExecutionTaskProgressV2
+
+
+class OfficeSkillRunEventV1(BaseModel):
+    """Exact task identity and verified artifacts; never grants source access."""
+
+    type: Literal[EventType.office_skill_run] = EventType.office_skill_run
+    contract_version: Literal["office-skill-run.v1"] = "office-skill-run.v1"
+    request_id: str
+    run_id: str
+    session_id: str
+    status: SkillRunStatus
+    skill_pin: SkillPinV1
+    artifacts: tuple[ManagedSkillArtifactV1, ...] = ()
+    workbook_summary: OfficeWorkbookSummaryV1 | None = None
+    error_code: str | None = None
+
+    @model_validator(mode="after")
+    def _verified_only(self):
+        if self.status == "succeeded" and (not self.artifacts or self.error_code):
+            raise ValueError("successful office event requires verified artifacts")
+        if self.status != "succeeded" and self.artifacts:
+            raise ValueError("unverified office artifacts cannot be delivered")
+        if self.status != "succeeded" and self.workbook_summary is not None:
+            raise ValueError("unverified workbook summaries cannot be delivered")
+        return self
 
 
 class ReportSummaryEvent(BaseModel):

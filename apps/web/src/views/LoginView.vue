@@ -4,6 +4,7 @@ import { useRoute, useRouter } from "vue-router";
 import { ArrowRight, BarChart3, BookOpen, Eye, EyeOff, KeyRound, ShieldCheck, UserRound } from "@lucide/vue";
 
 import { useAuthStore } from "@/stores/auth";
+import { loginRedirectTarget } from "@/router/loginRedirect";
 import ThemePicker from "@/components/ui/ThemePicker.vue";
 import brandSealUrl from "@/assets/dhe-brand-seal-transparent.png";
 
@@ -19,16 +20,12 @@ async function submitLogin(): Promise<void> {
   if (!canSubmit.value) return;
   try {
     const user = await auth.login(username.value.trim(), password.value);
-    await router.push(user.must_change_password ? "/change-password" : redirectTarget());
+    await router.replace(user.must_change_password ? "/change-password" : loginRedirectTarget(route.query.redirect));
   } catch {
     // The store exposes a stable, non-enumerating error message.
   }
 }
 
-function redirectTarget(): string {
-  const target = route.query.redirect;
-  return typeof target === "string" && target.startsWith("/") && !target.startsWith("//") ? target : "/";
-}
 </script>
 
 <template>
@@ -96,13 +93,13 @@ function redirectTarget(): string {
  .login-background { position: absolute; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; }
  .login-background::before { content: ""; position: absolute; inset: -32%; background: var(--login-ambient, radial-gradient(circle at 23% 35%, rgba(130,184,158,.34), transparent 25%), radial-gradient(circle at 71% 18%, rgba(226,214,181,.34), transparent 23%), radial-gradient(circle at 38% 86%, rgba(181,213,196,.3), transparent 28%)); filter: blur(18px); animation: login-ambient-drift 18s ease-in-out infinite alternate; }
  .login-background::after { content: ""; position: absolute; inset: 0; background: radial-gradient(circle at 46% 50%, transparent 0 34%, rgba(248,246,240,.1) 63%, rgba(248,246,240,.48) 100%); }
- .ambient-grid { position: absolute; inset: -20%; opacity: .36; background-image: linear-gradient(rgba(47,109,85,.1) 1px, transparent 1px), linear-gradient(90deg, rgba(47,109,85,.1) 1px, transparent 1px); background-size: 72px 72px; transform: rotate(-12deg); mask-image: radial-gradient(ellipse at 30% 50%, black 0 22%, transparent 68%); animation: login-grid-drift 32s linear infinite; }
+ .ambient-grid { position: absolute; inset: -20%; opacity: .36; background-image: linear-gradient(rgba(var(--c-brand-rgb), .1) 1px, transparent 1px), linear-gradient(90deg, rgba(var(--c-brand-rgb), .1) 1px, transparent 1px); background-size: 72px 72px; transform: rotate(-12deg); mask-image: radial-gradient(ellipse at 30% 50%, black 0 22%, transparent 68%); animation: login-grid-drift 32s linear infinite; }
  .signal-lines { position: absolute; inset: 0; opacity: .65; }
- .signal-line { position: absolute; display: block; width: 68vw; height: 24vw; border: 1px solid rgba(47,109,85,.28); border-radius: 50%; filter: blur(.1px); transform: rotate(-22deg); animation: login-signal-drift 22s ease-in-out infinite alternate; }
+ .signal-line { position: absolute; display: block; width: 68vw; height: 24vw; border: 1px solid rgba(var(--c-brand-rgb), .28); border-radius: 50%; filter: blur(.1px); transform: rotate(-22deg); animation: login-signal-drift 22s ease-in-out infinite alternate; }
  .signal-line-one { top: -8vw; left: -17vw; }
  .signal-line-two { top: 18vw; left: -22vw; animation-delay: -7s; opacity: .65; }
  .signal-line-three { bottom: -13vw; left: -13vw; animation-delay: -13s; opacity: .48; }
- .signal-node { position: absolute; display: block; width: 7px; height: 7px; border-radius: 50%; background: rgba(47,109,85,.42); box-shadow: 0 0 0 5px rgba(47,109,85,.08), 0 0 18px rgba(47,109,85,.2); animation: login-node-pulse 5.5s ease-in-out infinite; }
+ .signal-node { position: absolute; display: block; width: 7px; height: 7px; border-radius: 50%; background: rgba(var(--c-brand-rgb), .42); box-shadow: 0 0 0 5px rgba(var(--c-brand-rgb), .08), 0 0 18px rgba(var(--c-brand-rgb), .2); animation: login-node-pulse 5.5s ease-in-out infinite; }
  .signal-node-one { top: 18%; left: 20%; }
  .signal-node-two { top: 34%; left: 39%; animation-delay: -2.2s; }
  .signal-node-three { bottom: 18%; left: 27%; animation-delay: -4s; }
@@ -136,9 +133,9 @@ form { display: grid; gap: 20px; } label { display: grid; gap: 9px; color: var(-
 .input-shell button:focus-visible { outline: var(--focus-outline); outline-offset: -2px; }
  .error { padding: 10px 12px; border-radius: 9px; background: var(--c-danger-bg); color: var(--c-danger); font-size: var(--text-label); }
  .submit { display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 56px; border: 0; border-radius: 12px; background: var(--c-brand); color: var(--c-on-brand, white); font-weight: var(--weight-semibold); cursor: pointer; }.submit:hover:not(:disabled) { background: var(--c-brand-hover); }.submit:disabled { opacity: .5; cursor: not-allowed; }
- .card-aura { position: absolute; top: 50%; right: 3%; width: min(38vw, 560px); aspect-ratio: 1; border: 1px solid rgba(47,109,85,.2); border-radius: 50%; box-shadow: 0 0 0 24px rgba(47,109,85,.045), 0 0 70px rgba(47,109,85,.12); opacity: .82; transform: translateY(-50%) rotate(-8deg); animation: login-card-orbit 26s linear infinite; }
- .card-aura::before { content: ""; position: absolute; inset: 12%; border: 1px solid rgba(47,109,85,.17); border-radius: 50%; transform: rotate(28deg); animation: login-card-orbit-reverse 20s linear infinite; }
- .card-aura::after { content: ""; position: absolute; top: 12%; left: 18%; width: 10px; height: 10px; border-radius: 50%; background: rgba(47,109,85,.45); box-shadow: 0 0 0 7px rgba(47,109,85,.08), 0 0 24px rgba(47,109,85,.22); animation: login-card-node 6s ease-in-out infinite; }
+ .card-aura { position: absolute; top: 50%; right: 3%; width: min(38vw, 560px); aspect-ratio: 1; border: 1px solid rgba(var(--c-brand-rgb), .2); border-radius: 50%; box-shadow: 0 0 0 24px rgba(var(--c-brand-rgb), .045), 0 0 70px rgba(var(--c-brand-rgb), .12); opacity: .82; transform: translateY(-50%) rotate(-8deg); animation: login-card-orbit 26s linear infinite; }
+ .card-aura::before { content: ""; position: absolute; inset: 12%; border: 1px solid rgba(var(--c-brand-rgb), .17); border-radius: 50%; transform: rotate(28deg); animation: login-card-orbit-reverse 20s linear infinite; }
+ .card-aura::after { content: ""; position: absolute; top: 12%; left: 18%; width: 10px; height: 10px; border-radius: 50%; background: rgba(var(--c-brand-rgb), .45); box-shadow: 0 0 0 7px rgba(var(--c-brand-rgb), .08), 0 0 24px rgba(var(--c-brand-rgb), .22); animation: login-card-node 6s ease-in-out infinite; }
  @keyframes login-ambient-drift { from { transform: translate3d(-2%, -1%, 0) scale(1); } to { transform: translate3d(3%, 2%, 0) scale(1.06); } }
  @keyframes login-grid-drift { from { transform: rotate(-12deg) translate3d(-2%, 0, 0); } to { transform: rotate(-12deg) translate3d(2%, 1%, 0); } }
  @keyframes login-signal-drift { from { transform: translate3d(-2%, 1%, 0) rotate(-22deg) scale(.98); } to { transform: translate3d(3%, -2%, 0) rotate(-20deg) scale(1.03); } }
@@ -148,5 +145,4 @@ form { display: grid; gap: 20px; } label { display: grid; gap: 9px; color: var(-
  @keyframes login-card-node { 0%, 100% { opacity: .28; transform: scale(.8); } 50% { opacity: .9; transform: scale(1.12); } }
  @media (prefers-reduced-motion: reduce) { .login-background::before, .ambient-grid, .signal-line, .signal-node, .card-aura, .card-aura::before, .card-aura::after { animation: none; }.login-background::before { transform: none; }.ambient-grid { transform: rotate(-12deg); }.signal-line { transform: rotate(-22deg); }.signal-node { opacity: .42; }.card-aura { transform: translateY(-50%) rotate(-8deg); } }
  @media (max-width: 1120px) { .login-shell { grid-template-columns: 1fr; width: min(600px, calc(100% - 48px)); gap: 36px; padding-top: 28px; }.auth-card { order: -1; }.brand-panel { padding: 0 16px; }.capabilities { display: none; } h1 { font-size: 34px; } h1 br { display: none; } }
- @media (max-width: 560px) { .login-masthead { min-height: 82px; margin-inline: 18px; }.brand-mark { width: 36px; height: 36px; }.brand-copy strong { font-size: 21px; }.brand-copy { font-size: var(--text-caption); }.brand-lockup { gap: 8px; }.login-shell { width: calc(100% - 32px); padding: 24px 0; }.brand-panel { gap: 14px; padding: 0 8px; } h1 { font-size: 28px; } h2 { font-size: 28px; }.auth-card { padding: 28px 22px 24px; border-radius: 18px; }.ambient-grid { opacity: .16; }.signal-lines { opacity: .34; }.card-aura { right: -46%; width: 92vw; opacity: .38; } }
 </style>

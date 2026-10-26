@@ -179,8 +179,30 @@ describe("chat D5 delivery view", () => {
       await vi.waitFor(() => expect(store.messages).toHaveLength(1));
       expect(store.messages[0].status).toBe(["refused", "failed"].includes(status) ? "error" : "complete");
       expect(store.messages[0].answerView?.status).toBe(status);
+      expect(store.messages[0].executionProgress).toBeFalsy();
+      const html = await renderToString(h(MessageBubble, { message: store.messages[0], reportMode: true }));
+      const processing = html.match(/<button[^>]*class="message__processing"[\s\S]*?<\/button>/)?.[0];
+      expect(processing).toContain({ ready: "回答已完成", partial: "部分交付", refused: "已拒绝", failed: "交付失败" }[status]);
+      expect(processing?.includes("<svg")).toBe(status === "ready");
     },
   );
+
+  it.each(["partial", "ready"] as const)("does not let a saved %s view mask an interrupted message", async status => {
+    mocks.listMessages.mockResolvedValueOnce([{ message_id: "saved-error", role: "assistant", content: "retained content",
+      delivery_status: "failed", error_code: "CLIENT_STREAM_INACTIVE", citations: [],
+      structured_result: { version: "message-structured-result.v2", answer_view_model: { ...answerView, status } },
+      request_id: "request-1", created_at: "2026-07-27T00:00:00Z" }]);
+    const store = useChatStore();
+    store.selectSession("saved-error");
+    await vi.waitFor(() => expect(store.messages).toHaveLength(1));
+    expect(store.messages[0].status).toBe("error");
+    const html = await renderToString(h(MessageBubble, { message: store.messages[0], reportMode: true }));
+    const processing = html.match(/<button[^>]*class="message__processing"[\s\S]*?<\/button>/)?.[0];
+    expect(processing).toContain("回答未完成");
+    expect(processing).not.toContain("部分交付");
+    expect(processing).not.toContain("回答已完成");
+    expect(processing).not.toContain("<svg");
+  });
 
   it("persists message-structured-result.v2 on the compatibility writer path", async () => {
     mocks.streamChat.mockImplementation(async (_request, options) => {

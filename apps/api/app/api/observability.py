@@ -365,10 +365,11 @@ def spans_for_request(
     recording; 404 is NOT used here (spans are optional enrichment, not the
     record of truth — that's the query log)."""
     sink = container.observability_sink
-    reader = getattr(sink, "read_spans", None)
+    reader = getattr(sink, "read_request_spans", None) or getattr(sink, "read_spans", None)
     if reader is None:
         return []
-    return [record.model_dump(mode="json") for record in reader(request_id)]
+    records = {(record.trace_id, record.span_id): record for record in reader(request_id)}
+    return [record.model_dump(mode="json") for record in sorted(records.values(), key=lambda r: r.start_ts)]
 
 
 @router.get("/export-health")

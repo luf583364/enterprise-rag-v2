@@ -2,25 +2,34 @@
 
 Protocols: https://docs.ollama.com/api/chat and
 https://developers.openai.com/api/reference/resources/chat ; GLM retains its
-documented chat/completions protocol and explicit thinking disable.
+documented chat/completions protocol and model-compatible thinking parameters.
 """
 
 from __future__ import annotations
 
 import json
+import math
 import time
 from collections.abc import Callable, Iterator
 from contextlib import closing
 
+from pydantic import ValidationError
+
 from app.domain.model_access.catalog import STRUCTURED_PURPOSES, provider_for
 from app.domain.model_access.contracts import ConnectionDraftV1, ModelEntryV1, PurposeBindingV1
+from app.domain.model_access.tool_turn import (
+    ToolChoiceV1,
+    ToolTurnRequestV1,
+    ToolTurnResponseV1,
+    canonical_tool_json,
+)
 from app.domain.network_policy.targets import DestinationPolicy
 from app.domain.retrieval.evidence import EvidencePack
 from app.domain.tokens.budget import resolve_generation_budget_limits
-from app.domain.tokens.estimator import estimate_messages_tokens
+from app.domain.tokens.estimator import estimate_messages_tokens, estimate_tokens
 from app.infrastructure.governed_http import GovernedHttpClient, ProviderRequestFailed
 from app.infrastructure.llm.attachment_semantic_completion import BoundedAnalysisCompletionRequest
-from app.infrastructure.llm.generator import LLMGenerationError
+from app.infrastructure.llm.generator import LLMGenerationError, _apply_chat_protocol
 
 
 class PublishedModelGenerator:
@@ -129,13 +138,12 @@ class PublishedModelGenerator:
         else:
             path = "/chat/completions"
             payload["max_tokens"] = output
-            if self.provider_id == "glm":
-                payload["thinking"] = {"type": "disabled"}
-            elif stream and self._connection.provider_key == "openai":
+            if stream and self._connection.provider_key == "openai":
                 payload["stream_options"] = {"include_usage": True}
             if structured:
                 payload["response_format"] = {"type": "json_object"}
                 payload["temperature"] = 0
+            _apply_chat_protocol(payload, self._connection.provider_key)
         if stream:
             headers["Accept"] = (
                 "application/x-ndjson" if self.provider_id == "ollama" else "text/event-stream"
@@ -336,3 +344,166 @@ class PublishedModelGenerator:
             validate_structured_content=False,
             timeout=request.timeout_ms / 1000,
         )
+
+    def office_binding_metadata(self) -> dict:
+        """Worker-visible immutable binding metadata, without recipient or secret."""
+        caps = self._model.capabilities
+        if (
+            self.provider_id not in {"glm", "openai_compatible"}
+            or caps.tool_calls is not True
+            or not caps.context_tokens
+            or not caps.max_output_tokens
+        ):
+            raise LLMGenerationError("MODEL_CAPABILITY_MISSING")
+        return {
+            "model": self._model.model_id,
+            "context_tokens": caps.context_tokens,
+            "max_output_tokens": min(
+                32768, caps.context_tokens, caps.max_output_tokens,
+                self._binding.max_output_tokens or caps.max_output_tokens
+            ),
+        }
+
+    def complete_tool_turn(
+        self,
+        request: ToolTurnRequestV1 | dict,
+        *,
+        timeout: float,
+        usage_sink: dict | None = None,
+    ) -> dict:
+        """One governed tool turn; the caller owns the bounded Agent loop.
+
+        Tool definitions and all prior messages are checked as the actual full
+        input on both authorization boundaries, including later tool results.
+        The execution host separately pins the permitted tool registry/profile.
+        """
+        metadata = self.office_binding_metadata()
+        try:
+            turn = ToolTurnRequestV1.model_validate(request)
+            if (
+                turn.model != metadata["model"]
+                or type(timeout) not in (int, float)
+                or not math.isfinite(timeout)
+                or timeout <= 0
+            ):
+                raise ValueError()
+            worker_payload = turn.model_dump(mode="json", exclude_none=True)
+            # A fresh projection prevents a mutable worker dict from changing
+            # after source authorization or introducing provider options.
+            prompt = canonical_tool_json(worker_payload)
+        except (ValidationError, ValueError, TypeError, RecursionError):
+            raise LLMGenerationError("MODEL_CONFIG_INVALID") from None
+        url, payload, headers, call_timeout, estimated = self._prepare(
+            prompt, min(turn.max_tokens or metadata["max_output_tokens"], metadata["max_output_tokens"]),
+            stream=False, structured=False, timeout=timeout
+        )
+        output_limit = payload["max_tokens"]
+        payload["messages"] = worker_payload["messages"]
+        for key in ("tools", "tool_choice", "temperature", "parallel_tool_calls"):
+            if key in worker_payload and worker_payload[key] != []:
+                payload[key] = worker_payload[key]
+        _apply_chat_protocol(payload, self._connection.provider_key)
+        if usage_sink is not None:
+            usage_sink.update(prompt_tokens_estimate=estimated, streaming=False)
+        try:
+            response = self._client.request_json(
+                self._destination,
+                url,
+                authorize=lambda: self._authorize(prompt),
+                payload=payload,
+                headers=headers,
+                timeout=call_timeout,
+                max_bytes=5_242_880,
+            )
+        except ProviderRequestFailed as exc:
+            raise LLMGenerationError(exc.code) from None
+        return self._tool_turn_response(response, turn, output_limit, usage_sink)
+
+    def _tool_turn_response(
+        self, response: dict, turn: ToolTurnRequestV1, output_limit: int, usage_sink: dict | None
+    ) -> dict:
+        # Only the public OpenAI response shape crosses back to the worker;
+        # provider diagnostics, reasoning internals and headers never do.
+        try:
+            if "error" in response:
+                raise ValueError()
+            choices = response["choices"]
+            if not isinstance(choices, list) or len(choices) != 1:
+                raise ValueError()
+            choice = choices[0]
+            message = choice["message"]
+            if message.get("refusal") or message.get("function_call"):
+                raise ValueError()
+            message = dict(message)
+            if message.get("tool_calls"):
+                calls = []
+                for index, call in enumerate(message["tool_calls"]):
+                    call = dict(call)
+                    # GLM also includes stream-style positions in nonstream tool calls.
+                    if "index" in call:
+                        position = call.pop("index")
+                        if type(position) is not int or position != index:
+                            raise ValueError()
+                    calls.append(call)
+                message["tool_calls"] = calls
+            projection = {key: response[key] for key in ("id", "object", "created", "model")}
+            projection["choices"] = [
+                {
+                    "index": choice["index"],
+                    "finish_reason": choice["finish_reason"],
+                    "message": {
+                        key: message[key]
+                        for key in ("role", "content", "tool_calls", "tool_call_id")
+                        if key in message
+                    },
+                }
+            ]
+            if response.get("usage") is not None:
+                projection["usage"] = {
+                    key: response["usage"][key]
+                    for key in ("prompt_tokens", "completion_tokens", "total_tokens")
+                }
+            result = ToolTurnResponseV1.model_validate(projection)
+            if result.model != self._model.model_id:
+                raise ValueError()
+            final = result.choices[0]
+            calls = final.message.tool_calls or []
+            declared = {tool.function.name for tool in turn.tools}
+            previous_ids = {call.id for item in turn.messages for call in item.tool_calls or ()}
+            if (
+                len({call.id for call in calls}) != len(calls)
+                or any(
+                    call.id in previous_ids or call.function.name not in declared for call in calls
+                )
+                or (calls and turn.tool_choice == "none")
+                or (calls and turn.parallel_tool_calls is False and len(calls) != 1)
+                or (turn.tool_choice == "required" and not calls)
+            ):
+                raise ValueError()
+            if isinstance(turn.tool_choice, ToolChoiceV1) and (
+                not calls
+                or any(call.function.name != turn.tool_choice.function.name for call in calls)
+            ):
+                raise ValueError()
+            if final.finish_reason not in {"stop", "tool_calls", "length"}:
+                raise ValueError()
+            if final.finish_reason != "length" and (final.finish_reason == "tool_calls") != bool(
+                calls
+            ):
+                raise ValueError()
+            text = final.message.content or ""
+            generated_estimate = estimate_tokens(text) + sum(
+                estimate_tokens(call.function.name) + estimate_tokens(call.function.arguments)
+                for call in calls
+            )
+        except (ValidationError, ValueError, KeyError, TypeError, AttributeError, RecursionError):
+            raise LLMGenerationError("MODEL_PROVIDER_REJECTED") from None
+        if (
+            final.finish_reason == "length"
+            or generated_estimate > output_limit
+            or (result.usage is not None and result.usage.completion_tokens > output_limit)
+        ):
+            raise LLMGenerationError("MODEL_OUTPUT_TRUNCATED")
+        safe_response = result.model_dump(mode="json", exclude_none=True)
+        self._observe(safe_response, usage_sink)
+        return safe_response

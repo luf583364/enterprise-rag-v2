@@ -388,6 +388,7 @@ _VIEWER_CAPABILITIES = frozenset(
     {
         "knowledge.query.execute",
         "knowledge.kb.read",
+        "network.external_model.use",
         "report.read",
         "report.export",
     }

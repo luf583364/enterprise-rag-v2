@@ -428,8 +428,8 @@ def test_async_job_routes_return_capability_and_safe_job_contract() -> None:
     finally:
         app.dependency_overrides.clear()
 
-    assert capability.json() == {"mode": "async_job_v1"}
-    assert sync_capability.json() == {"mode": "sync_v1"}
+    assert capability.json() == {"mode": "async_job_v1", "allow_csv": False}
+    assert sync_capability.json() == {"mode": "sync_v1", "allow_csv": False}
     assert created.status_code == 202
     assert created.json()["schema_version"] == "chat-attachment-job.v1"
     assert created.json()["attachment_ref"] is None

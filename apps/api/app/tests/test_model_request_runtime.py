@@ -1,7 +1,8 @@
 """Request-local source closures over real publication, policy and audit stores."""
 
 from dataclasses import replace
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
+from hashlib import sha256
 
 import pytest
 from sqlalchemy import select
@@ -10,7 +11,9 @@ from app.application.model_request_runtime import ModelCallSources, ModelRequest
 from app.application.network_policy_service import NetworkPolicyError
 from app.application.network_source_service import NetworkSourceService
 from app.domain.retrieval.evidence import EvidencePack
-from app.domain.network_policy.contracts import NetworkPreferenceV1
+from app.domain.network_policy.contracts import (
+    NetworkPreferenceV1, AnalyticsSummaryInputV1, SourceAuthorizationV1, SourceVersionRefV1,
+)
 from app.infrastructure.llm.model_runtime_scope import PurposeModelProxy, published_model_scope
 from app.infrastructure.persistence.tables import NetworkPolicyAuditRow
 from app.tests.test_model_access_generator import FakeClient, full_reply
@@ -141,6 +144,67 @@ def test_database_content_cannot_be_reclassified_as_the_current_user_query(confi
             "Synthetic input", EvidencePack(query="Synthetic input")
         )
     assert call_runtime.client.calls == []
+
+
+def _summary_runtime(h, *, client=None):
+    call_runtime = runtime(h, client=client)
+    prompt = "Instructions\nVerified monthly projection"
+    summary = AnalyticsSummaryInputV1(
+        source=SourceVersionRefV1(kind="analytics_summary", source_id="summary", version="a" * 64, content_hash="b" * 64),
+        snapshot_hash="a" * 64, scope_grant_hash="c" * 64, runtime_lineage_hash="d" * 64,
+        query_envelope_hash="e" * 64, prompt_hash=sha256(prompt.encode()).hexdigest(),
+        metric_ids=("sales_amount_total",), source_ids=("sales_lf_2024_2025",),
+        authorized_until=datetime.now(UTC) + timedelta(minutes=1),
+    )
+    h.accepted = ModelCallSources(
+        input_sources=(*h.accepted.input_sources, summary.source),
+        conversation_sources=(*h.accepted.conversation_sources, SourceAuthorizationV1(
+            source=summary.source, in_request_scope=True, currently_readable=True, lineage_resolved=True,
+        )),
+        analytics_summaries=(summary,),
+    )
+    call_runtime.sources.original_scope_contains = lambda _call, ref, _kb: ref in h.accepted.input_sources
+    return call_runtime, prompt
+
+
+def test_summary_actual_transport_and_mandatory_hash_audit(configured):
+    h = configured
+    call_runtime, prompt = _summary_runtime(h)
+    assert call_runtime.resolve("answer", None).generate(prompt, EvidencePack(query="q")) == "Synthetic answer"
+    assert len(call_runtime.client.calls) == 1
+    with h.sessions() as session:
+        records = session.scalars(select(NetworkPolicyAuditRow).where(
+            NetworkPolicyAuditRow.request_id == call_runtime.context.request_id,
+            NetworkPolicyAuditRow.operation.like("analytics_summary_%"),
+        )).all()
+        assert len(records) == 6
+        assert {row.operation for row in records} == {
+            "analytics_summary_scope", "analytics_summary_content", "analytics_summary_destination",
+        }
+        assert all(prompt not in str(row.__dict__) for row in records)
+
+
+def test_summary_audit_failure_prevents_provider_io_and_rolls_back_decision(configured, monkeypatch):
+    from sqlalchemy.exc import OperationalError
+
+    h = configured
+    call_runtime, prompt = _summary_runtime(h)
+    original = h.network_store._audit
+
+    def failing(*args, **kwargs):
+        if args[5] == "analytics_summary_content":
+            raise OperationalError("synthetic audit failure", None, None)
+        return original(*args, **kwargs)
+
+    monkeypatch.setattr(h.network_store, "_audit", failing)
+    with pytest.raises(NetworkPolicyError, match="required_audit_unavailable"):
+        call_runtime.resolve("answer", None).generate(prompt, EvidencePack(query="q"))
+    assert call_runtime.client.calls == []
+    with h.sessions() as session:
+        assert not session.scalars(select(NetworkPolicyAuditRow).where(
+            NetworkPolicyAuditRow.operation == "egress_decision",
+            NetworkPolicyAuditRow.request_id == call_runtime.context.request_id,
+        )).all()
 
 
 @pytest.mark.parametrize("change_at", ["prepare", "transport", "source_read"])

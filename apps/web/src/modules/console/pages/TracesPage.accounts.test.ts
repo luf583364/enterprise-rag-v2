@@ -17,6 +17,7 @@ type PageState = {
   search: { value: string };
   records: { value: QueryLogRecord[] };
   requestQueue: { value: QueryLogRecord[] };
+  requestScope: { value: "anomalies" | "all" };
 };
 async function settle() { for (let index = 0; index < 8; index++) await nextTick(); }
 async function renderPage(interact?: (state: PageState) => Promise<void>) {
@@ -66,6 +67,26 @@ beforeEach(() => {
 afterEach(() => { vi.unstubAllGlobals(); });
 
 describe("admin account question records", () => {
+  it("shows failure cause, stage and invocation without opening a details panel", async () => {
+    const failed = record("attachment-request", { refused: true, disposition: "reject",
+      terminal_stage: "analysis", authorization_outcome: "full", execution_invoked: true, retrieval_invoked: true,
+      reason_codes: ["ATTACHMENT_PRIMARY_ANALYSIS_FAILED", "MODEL_SOURCE_ATTACHMENT_BINDINGS_LIMIT_EXCEEDED"] });
+    api.getTraceQueries.mockResolvedValue([failed]);
+    api.getQueryDetail.mockResolvedValue({ query: failed, audit: [], conversation: null });
+    const html = await renderPage();
+    const visible = html.slice(html.indexOf('class="diagnostic-hero'), html.indexOf('class="panel span-panel'));
+    expect(visible).toContain("附件来源绑定数量超过允许上限");
+    expect(visible).toContain("分析 · 处理失败");
+    expect(visible).toContain("授权通过");
+    expect(visible).toContain("已调用（不代表成功）");
+    expect(visible).not.toContain("refused / clarify");
+  });
+  it("falls back to recorded total duration without inventing stage timings", async () => {
+    const html = await renderPage();
+    expect(html).toContain("已记录请求总耗时：42 ms");
+    expect(html).not.toContain('class="timeline"');
+    expect(html).toContain("不估算缺失阶段的状态或耗时");
+  });
   it("shows account ownership and complete persisted question and answer", async () => {
     const html = await renderPage();
     expect(html).toContain("涨三（zhangsan） · 人事部");
@@ -76,6 +97,7 @@ describe("admin account question records", () => {
 
   it("loads account-filtered records from the backend and can switch back", async () => {
     const html = await renderPage(async (state) => {
+      state.requestScope.value = "all";
       state.actorFilter.value = "hr-actor";
       await state.loadPage();
       expect(state.records.value.map(row => row.request_id)).toEqual(["hr-request"]);
@@ -87,6 +109,7 @@ describe("admin account question records", () => {
     expect(filteredCards[0]).toContain("报销流程是什么");
     expect(html).not.toContain("销售日报");
     const all = await renderPage(async (state) => {
+      state.requestScope.value = "all";
       state.actorFilter.value = "hr-actor";
       await state.loadPage();
       expect(state.records.value.map(row => row.request_id)).toEqual(["hr-request"]);
@@ -108,6 +131,7 @@ describe("admin account question records", () => {
       ["admin", admin, hr], ["销售日报", admin, hr],
     ] as const) {
       const html = await renderPage(async (state) => {
+        state.requestScope.value = "all";
         state.search.value = keyword;
         expect(state.requestQueue.value.map(row => row.request_id)).toEqual([expected.request_id]);
       });
@@ -131,7 +155,7 @@ describe("admin account question records", () => {
     expect(html).toContain("历史补录 · 耗时未知");
     expect(html).toContain("此记录未关联可读取的完整会话");
     expect(html).toContain("账号列表暂不可用");
-    expect(html).not.toContain("无检索命中");
+    expect(html.match(/<section class="diagnostic-hero[\s\S]*?<\/section>/)?.[0]).not.toContain("无检索命中");
     expect(html).not.toContain('class="request-row');
   });
 });

@@ -6,6 +6,9 @@ event sequence and maps internal results to public DTOs.
 """
 
 from __future__ import annotations
+
+from app.application.instruction_skill_chat import instruction_request_eligible
+from app.domain.skill_runtime.managed import ManagedSkillError
 from app.domain.network_policy.errors import EgressPolicyDenied
 from app.domain.knowledge_base.errors import KnowledgeBaseSnapshotError
 
@@ -285,14 +288,24 @@ async def _stream_text(text: str, *, chunk_size: int = 64) -> AsyncIterator[str]
         yield text[start : start + chunk_size]
 
 
-def _plain_chat_prompt(resolution: ContextResolution, history: list[Any], *, raw_query: str) -> str:
+def _plain_chat_prompt(
+    resolution: ContextResolution, history: list[Any], *, raw_query: str,
+    query_envelope: QueryEnvelope | None = None,
+    include_context_reference: bool = True,
+) -> str:
     turns: list[str] = []
+    if query_envelope is not None:
+        turns.append(
+            f"服务器固定的本次请求时间：{query_envelope.request_context.received_at.isoformat()}；"
+            f"用户时区：{query_envelope.query_input.timezone}。"
+            "涉及当前日期或年份时以此为准，不以训练日期或历史回答为准；此时间不代表业务资料已更新。"
+        )
     for turn in history:
         role = _turn_value(turn, "role") or "user"
         content = _turn_value(turn, "content")
         if content:
             turns.append(f"{role}: {content}")
-    if raw_query != resolution.standalone_query:
+    if include_context_reference and raw_query != resolution.standalone_query:
         turns.append(f"消歧参考（不能替代本轮要求）: {resolution.standalone_query}")
     turns.append(f"user: {raw_query}")
     return (
@@ -344,31 +357,53 @@ async def _generate_reply(
     raw_query: str | None = None,
     generator: Any | None = None,
     history: list[Any] | None = None,
+    query_envelope: QueryEnvelope | None = None,
+    instruction_context=None,
+    instruction_runtime=None,
 ) -> AsyncIterator[str]:
     """Plain LLM chat for the `chat` route: no retrieval, citations, or DB."""
 
-    query = resolution.standalone_query if raw_query is None else raw_query
-    prompt = _plain_chat_prompt(resolution, history or [], raw_query=query)
-    evidence = EvidencePack(query=query, items=[])
-    if generator is None:
-        text = (
-            f"当前普通智能对话模型未配置，已收到你的问题：{query}。"
-            "本次未调用知识库或数据库；请配置模型后获取完整回答。"
+    from app.domain.observability.sink import observe_stage
+    from app.domain.observability.operation_result_projection import stage_result
+
+    with observe_stage("operation.analysis") as observed:
+        stage = stage_result("analysis", "ready" if generator is not None else "partial", authority="legacy")
+        observed["operation_stage"] = stage.model_copy(update={"reason_codes": (
+            "PLAIN_CHAT_GENERATED" if generator is not None else "MODEL_NOT_CONFIGURED",
+        )}).model_dump_json()
+        query = resolution.standalone_query if raw_query is None else raw_query
+        prompt = _plain_chat_prompt(
+            resolution, [] if instruction_context is not None else (history or []),
+            raw_query=query, query_envelope=query_envelope,
+            include_context_reference=instruction_context is None,
         )
-        async for chunk in _stream_text(text, chunk_size=64):
+        if instruction_context is not None:
+            instruction_runtime.current_sources()
+            prompt += "\n\n" + instruction_context.render()
+        evidence = EvidencePack(query=query, items=[])
+        if generator is None:
+            text = (
+                f"当前普通智能对话模型未配置，已收到你的问题：{query}。"
+                "本次未调用知识库或数据库；请配置模型后获取完整回答。"
+            )
+            async for chunk in _stream_text(text, chunk_size=64):
+                yield chunk
+            return
+        stream_generate = getattr(generator, "stream_generate", None)
+        if callable(stream_generate):
+            chunks = await anyio.to_thread.run_sync(stream_generate, prompt, evidence)
+            async with aclosing(_answer_events_from_chunks(chunks)) as events:
+                async for event in events:
+                    yield event.content
+                if instruction_context is not None:
+                    instruction_runtime.current_sources()
+            return
+        text = await anyio.to_thread.run_sync(generator.generate, prompt, evidence)
+        if instruction_context is not None:
+            instruction_runtime.current_sources()
+        await anyio.lowlevel.checkpoint()
+        async for chunk in _stream_text(str(text), chunk_size=64):
             yield chunk
-        return
-    stream_generate = getattr(generator, "stream_generate", None)
-    if callable(stream_generate):
-        chunks = await anyio.to_thread.run_sync(stream_generate, prompt, evidence)
-        async with aclosing(_answer_events_from_chunks(chunks)) as events:
-            async for event in events:
-                yield event.content
-        return
-    text = await anyio.to_thread.run_sync(generator.generate, prompt, evidence)
-    await anyio.lowlevel.checkpoint()
-    async for chunk in _stream_text(str(text), chunk_size=64):
-        yield chunk
 
 
 async def run_chat_stream(
@@ -421,6 +456,10 @@ async def run_chat_stream(
     document_rag_primary_runtime: DocumentRagPrimaryRuntime | None = None,
     web_search_primary: Any | None = None,
     fixed_e0_chat_primary: Any | None = None,
+    office_skill_chat: Any | None = None,
+    office_model_runtime: Any | None = None,
+    office_model_sources: Any | None = None,
+    instruction_skill_runtime: Any | None = None,
     attachment_full_text_primary: Any | None = None,
     attachment_primary_dispatcher: Any | None = None,
     delivery_view_consumer: Callable[[AnswerViewModelV1 | AnswerViewModelV2], None] | None = None,
@@ -445,6 +484,9 @@ async def run_chat_stream(
         release_id = envelope_release_id
         root_span_id = query_envelope.request_context.root_span_id
     sink = observability_sink or NullSink()
+    if query_envelope is not None:
+        from app.domain.observability.operation_result_projection import record_runtime_versions
+        record_runtime_versions(sink, query_envelope)
     lineage = TraceLineageRecorder(
         sink,
         request_id=request_id,
@@ -520,6 +562,9 @@ async def run_chat_stream(
     shared_memory_span = _start_span() if shared_started is not None else None
     shared_packet: ContextPacket | None = None
     memory_comparison: MemoryPacketComparison | None = None
+    if request.skill_selection is not None:
+        from app.application.office_skill_chat import office_query_plan
+        query_plan_override = office_query_plan(request.message)
     if shared_context_enabled:
         context_agent = query_agent or ConversationQueryAgent(
             query_rewriter, resolver=resolve_context
@@ -584,7 +629,29 @@ async def run_chat_stream(
             )
             memory_comparison = compare_memory_packets(shared_packet, shadow_packet)
 
+    if request.skill_selection is not None:
+        if office_skill_chat is None or query_envelope is None or shared_packet is None:
+            yield StartEvent(request_id=request_id, session_id=request.session_id,
+                             timestamp=datetime.now(timezone.utc).isoformat())
+            yield ErrorEvent(code="skill_execution_unavailable", message="办公技能执行条件尚未就绪。")
+            yield DoneEvent(request_id=request_id, latency_ms=0)
+        else:
+            async for event in office_skill_chat.stream(
+                request, query_envelope, shared_packet,
+                model_runtime=office_model_runtime, model_sources=office_model_sources,
+            ):
+                yield event
+        return
+
     route_planning: RoutePlanningResult | None = None
+    if request.instruction_skill_selection is not None and (
+        instruction_skill_runtime is None or route_plan_service is None
+    ):
+        yield StartEvent(request_id=request_id, session_id=request.session_id,
+                         timestamp=datetime.now(timezone.utc).isoformat())
+        yield ErrorEvent(code="skill_instruction_unavailable", message="指令技能的授权或路由服务尚未就绪。")
+        yield DoneEvent(request_id=request_id, latency_ms=0)
+        return
     route_plan_failure_code: str | None = None
     route_plan_failure_detail: str | None = None
     route_plan_latency_ms = 0
@@ -615,6 +682,21 @@ async def run_chat_stream(
                 route_plan_failure_detail = f"ROUTE_PLAN_EXCEPTION_{type(exc).__name__.upper()}"
             finally:
                 route_plan_latency_ms = int((time.monotonic() - route_plan_started) * 1000)
+
+        if request.instruction_skill_selection is not None and (
+            route_planning is None or route_planning.plan.disposition != "proceed"
+            or {goal.goal_type for goal in route_planning.plan.goals} != {"conversation.social_reply"}
+        ):
+            async for event in _route_plan_terminal_events(
+                request=request, request_id=request_id, started=request_started,
+                disposition="reject", message="当前指令技能仅支持本次对话文本；此请求需要其他业务或资料能力。",
+                reason="INSTRUCTION_SKILL_ROUTE_UNSUPPORTED", sink=sink, badcase_store=badcase_store,
+                release_id=release_id, terminal_stage="routing", authorization_outcome="denied",
+                workspace_trace_id=str(request.routing_trace_id) if request.routing_trace_id else None,
+                omit_content_from_log=True,
+            ):
+                yield event
+            return
 
         # A configured RoutePlan service owns failures from its own build.
         # Preserve that terminal routing reason before consulting the sales
@@ -3430,18 +3512,32 @@ async def run_chat_stream(
             )
             query_log.observe(event)
             yield event
+            clock_started, clock_started_at = _start_span()
             current_time_reply = _current_time_direct_reply(
                 query=request.message,
                 query_envelope=query_envelope,
-            )
+            ) if request.instruction_skill_selection is None else None
             if current_time_reply is not None:
+                from app.domain.observability.sink import record_operation_stage
+                from app.domain.observability.operation_result_projection import stage_result
+                record_operation_stage(
+                    stage_result("analysis", "ready", authority="legacy").model_copy(
+                        update={"reason_codes": ("DETERMINISTIC_CLOCK_REPLY",)}),
+                    started_at=datetime.fromisoformat(clock_started_at),
+                    duration_ms=max(0, int((time.monotonic() - clock_started) * 1000)),
+                )
                 event = AnswerDeltaEvent(content=current_time_reply)
                 query_log.observe(event)
                 yield event
             else:
+                instruction_context = None
+                if instruction_skill_runtime is not None and instruction_request_eligible(request):
+                    instruction_context = await instruction_skill_runtime.prepare(request, generator)
                 async with aclosing(
                     _generate_reply(
-                        resolution, raw_query=request.message, generator=generator, history=memory
+                        resolution, raw_query=request.message, generator=generator, history=memory,
+                        query_envelope=query_envelope,
+                        instruction_context=instruction_context, instruction_runtime=instruction_skill_runtime,
                     )
                 ) as reply:
                     async for chunk in reply:
@@ -3569,6 +3665,12 @@ async def run_chat_stream(
             code=exc.code.lower(),
             message="授权知识资源暂时无法检索，请稍后重试。",
         )
+    except ManagedSkillError as exc:
+        query_log.refused = True
+        query_log.disposition = "reject"
+        query_log.terminal_stage = "execution"
+        query_log.reason_codes = list(dict.fromkeys((*query_log.reason_codes, exc.code.upper())))
+        yield ErrorEvent(code=exc.code, message="指令技能暂不可用，请检查使用范围、模型范围或重新选择当前版本。")
     except EgressPolicyDenied as exc:
         query_log.refused = True
         query_log.disposition = "reject"
@@ -4544,33 +4646,37 @@ def _goal_unexecuted_status_message(
         "analysis_only": "缺少已核验证据，无法分析",
         "delivery_only": "缺少已核验结果，无法交付",
     }
-    items = [(item.ordinal, explanations[item.disposition]) for item in compilation.decisions]
+    from app.domain.query_routing.lf_metric_intent import analytical_metric_status
+
+    goals = {item.goal_id: item for item in route.goals}
+    items = []
+    for item in compilation.decisions:
+        goal = goals[item.goal_id]
+        detail = explanations[item.disposition]
+        if (item.disposition == "unavailable"
+            and goal.goal_type in {"business.descriptive_analysis", "business.comparison"}
+            and analytical_metric_status(goal.standalone_query) == "unapproved"):
+            detail = "已保留所请求的指标，但其业务口径尚未批准；未替换指标，也未执行查询"
+        items.append((item.ordinal, detail))
     items.extend(
         (item.ordinal, unmapped_requirement_message(item.safe_reason_code))
         for item in route.unmapped_requirements
     )
-    return "本次请求没有可执行目标，逐项目标状态如下：\n" + "\n".join(
-        f"{ordinal}. {detail}。" for ordinal, detail in sorted(items)
+    delivery = (
+        "\n已保留交付要求：" + "、".join(route.delivery_intent.export_formats)
+        + "；本次未生成文件。"
+        if route.delivery_intent.export_formats else ""
     )
+    return "本次请求尚未执行，逐项目标状态如下：\n" + "\n".join(
+        f"{ordinal}. {detail}。" for ordinal, detail in sorted(items)
+    ) + delivery
 
 
 def _safe_attachment_failure_reason_codes(exc: Exception) -> tuple[str, ...]:
     """Return only stable, payload-free nested attachment failure codes."""
+    from app.application.attachment_semantic_failures import attachment_failure_reason_codes
 
-    candidates = [getattr(exc, "code", None)]
-    nested = getattr(exc, "reason_codes", ())
-    if isinstance(nested, (tuple, list)):
-        candidates.extend(nested)
-    return tuple(
-        dict.fromkeys(
-            value
-            for value in candidates
-            if isinstance(value, str)
-            and value
-            and len(value) <= 128
-            and value.replace("_", "").isalnum()
-        )
-    )
+    return attachment_failure_reason_codes(exc)
 
 
 @dataclass(frozen=True)
@@ -5819,7 +5925,9 @@ class ChatStreamError(Exception):
 
 
 async def chat_response_from_stream(events: AsyncIterator[BaseModel]) -> ChatResponse:
+    from app.schemas.events import OfficeSkillRunEventV1
     answer_parts: list[str] = []
+    office_skill_run = None
     citations = []
     table = None
     route = ""
@@ -5836,6 +5944,8 @@ async def chat_response_from_stream(events: AsyncIterator[BaseModel]) -> ChatRes
             table = event.model_dump(mode="json")
         elif isinstance(event, CitationsEvent):
             citations = event.items
+        elif isinstance(event, OfficeSkillRunEventV1):
+            office_skill_run = event
         elif isinstance(event, DoneEvent):
             request_id = event.request_id
         elif isinstance(event, ErrorEvent):
@@ -5844,6 +5954,7 @@ async def chat_response_from_stream(events: AsyncIterator[BaseModel]) -> ChatRes
         # Consume Done first so memory and diagnostic wrappers finish.
         raise ChatStreamError(error, request_id)
     return ChatResponse(
+        office_skill_run=office_skill_run,
         answer="".join(answer_parts),
         table=table,
         route=route,

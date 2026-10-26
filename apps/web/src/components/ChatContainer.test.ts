@@ -40,7 +40,9 @@ describe("ChatContainer", () => {
   it("opens a conversation and a switched message source at the latest message", () => {
     expect(source).toContain("onMounted(() => {");
     expect(source).toContain("void scrollToBottomIfNeeded(true);");
-    expect(source).toContain("() => props.messages,");
+    expect(source).toContain("() => props.sessionId,");
+    expect(source).toContain("nextCount > previousMessageCount && !readerPaused.value");
+    expect(source).toContain('selectionchange');
     expect(source).toContain("scrollContainer.scrollTo({ top: scrollContainer.scrollHeight, behavior });");
   });
 

@@ -14,7 +14,7 @@ from app.application.report_render_model_builder import (
 from app.domain.agent_run.analysis_output import merge_analysis_limitations
 from app.domain.agent_run.analysis_output_v2 import AnalysisOutputEnvelopeV2
 from app.domain.agent_run.delivery_v2 import DeliveryPlanV2
-from app.domain.agent_run.evidence_v2 import EvidenceCitationCatalogV2
+from app.domain.agent_run.evidence_v3 import CitationCatalog, revalidate_citation_catalog
 from app.domain.query_routing.hashing import canonical_sha256
 from app.domain.query_routing.analysis_directive_v2 import DimensionRefV2, MetricRefV2
 from app.domain.reporting.render_model import (
@@ -96,7 +96,7 @@ class ReportSnapshotV4RenderModelBuilder:
         snapshot: ReportSnapshotV4,
         *,
         analysis_outputs: tuple[AnalysisOutputEnvelopeV2, ...],
-        citation_catalogs: tuple[EvidenceCitationCatalogV2, ...],
+        citation_catalogs: tuple[CitationCatalog, ...],
         delivery_plans: tuple[DeliveryPlanV2, ...],
     ) -> ReportRenderModel:
         resolved = ReportSnapshotV4.model_validate(snapshot.model_dump())
@@ -232,7 +232,7 @@ def build_report_presentation_v4(
     metric_definition_versions: tuple[MetricRefV2, ...],
     dimension_definition_versions: tuple[DimensionRefV2, ...],
     analysis_outputs: tuple[AnalysisOutputEnvelopeV2, ...],
-    citation_catalogs: tuple[EvidenceCitationCatalogV2, ...],
+    citation_catalogs: tuple[CitationCatalog, ...],
     delivery_plans: tuple[DeliveryPlanV2, ...],
 ) -> ReportPresentationSnapshotV4:
     """Freeze the allowlisted presentation values after upstream closure verification."""
@@ -261,18 +261,18 @@ def _validate_closure(
     snapshot: ReportSnapshotV4,
     *,
     analysis_outputs: tuple[AnalysisOutputEnvelopeV2, ...],
-    citation_catalogs: tuple[EvidenceCitationCatalogV2, ...],
+    citation_catalogs: tuple[CitationCatalog, ...],
     delivery_plans: tuple[DeliveryPlanV2, ...],
 ) -> tuple[
     tuple[AnalysisOutputEnvelopeV2, ...],
-    tuple[EvidenceCitationCatalogV2, ...],
+    tuple[CitationCatalog, ...],
     tuple[DeliveryPlanV2, ...],
 ]:
     outputs = tuple(
         AnalysisOutputEnvelopeV2.model_validate(item.model_dump()) for item in analysis_outputs
     )
     catalogs = tuple(
-        EvidenceCitationCatalogV2.model_validate(item.model_dump()) for item in citation_catalogs
+        revalidate_citation_catalog(item) for item in citation_catalogs
     )
     plans = tuple(DeliveryPlanV2.model_validate(item.model_dump()) for item in delivery_plans)
     if not (len(outputs) == len(catalogs) == len(plans) == len(snapshot.analysis_output_refs)):
@@ -315,7 +315,9 @@ def _validate_closure(
         ):
             raise ValueError("ad hoc Report Snapshot v4 requires current V2 authorization")
         if (
-            plan.analysis_output_ref != output.to_ref()
+            output.verified_snapshot.evidence_bundle_ref != catalog.bundle_ref
+            or output.verified_snapshot.analysis_input.evidence != catalog.bundle
+            or plan.analysis_output_ref != output.to_ref()
             or plan.content_inventory.verified_snapshot_ref != snapshot_ref
             or plan.content_inventory.evidence_bundle_ref != catalog.bundle_ref
             or plan.locale != snapshot.effective_settings.locale
@@ -340,7 +342,7 @@ def _validate_closure(
 
 def _narratives(
     outputs: tuple[AnalysisOutputEnvelopeV2, ...],
-    catalogs: tuple[EvidenceCitationCatalogV2, ...],
+    catalogs: tuple[CitationCatalog, ...],
     plans: tuple[DeliveryPlanV2, ...],
     metric_ids: set[str],
 ) -> list[ReportNarrativeSnapshotV1]:
@@ -350,9 +352,10 @@ def _narratives(
         assert snapshot is not None
         evidence = {item.evidence_id: item for item in snapshot.analysis_input.evidence.items}
         citation_by_evidence = {item.evidence_id: item.citation_id for item in catalog.citations}
-        allowed_claims = set(plan.content_inventory.claim_ids)
+        allowed_claims = ({key for section in plan.sections for key in section.binding.claim_ids}
+                          if output.findings else set(plan.content_inventory.claim_ids))
         allowed_citations = set(plan.citation_ids)
-        for claim in snapshot.verified_claims:
+        for claim in (*snapshot.verified_claims, *output.findings):
             evidence_ids = tuple(item.evidence_id for item in claim.evidence_refs)
             claim_metrics = {
                 evidence[item].candidate.content.observation.metric_id
@@ -399,6 +402,9 @@ def _kpis(
             for view in output.verified_data_views
             if view.title_key == "analysis.report.primary"
         )
+        if not primary_views:
+            primary_views = tuple(view for view in output.verified_data_views
+                                  if view.title_key in {"analysis.summary." + key for key in metric_ids})
         for view in primary_views or output.verified_data_views:
             columns = {item.column_id: item for item in view.columns}
             for row in view.rows:
@@ -459,6 +465,8 @@ def _tables(
     result: list[RenderTable] = []
     for output in outputs:
         for view in output.verified_data_views:
+            if view.title_key.startswith("analysis.summary."):
+                continue
             columns = [item for item in view.columns if item.semantic_field_id in allowed_semantics]
             if not columns:
                 continue

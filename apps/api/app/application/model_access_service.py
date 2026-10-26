@@ -686,7 +686,7 @@ class ModelAccessService:
             **self._audit_args(actor, request_id),
         )
         try:
-            names = self.probe.discover(
+            discovered = self.probe.discover(
                 connection,
                 self.destination(connection),
                 secret,
@@ -695,18 +695,12 @@ class ModelAccessService:
             now = _now()
             entries = [
                 {
-                    "provider_key": connection["provider_key"],
-                    "model_id": name,
-                    "display_name": name[:120],
-                    "source": "discovered",
-                    "metadata": None,
-                    "account_listed": True,
+                    **entry.model_dump(mode="json"),
                     "last_seen_at": now,
-                    "needs_review": False,
                 }
-                for name in names or []
+                for entry in discovered or []
             ]
-            current_ids = set(names or [])
+            current_ids = {entry.model_id for entry in discovered or []}
             for old in previous["entries"]:
                 if old["model_id"] not in current_ids:
                     entries.append({**old, "account_listed": False, "needs_review": True})

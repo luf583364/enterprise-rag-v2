@@ -113,7 +113,7 @@ function listLabel(values: string[]): string {
 }
 
 .context-panel header p {
-  color: var(--c-brand);
+  color: var(--c-brand-link);
   font-size: var(--text-caption);
   font-weight: var(--weight-semibold);
   letter-spacing: 0.13em;

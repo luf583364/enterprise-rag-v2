@@ -92,8 +92,8 @@ try {
     if(reading.clipping.length) findings.push({id,type:'clipped labels',items:reading.clipping});
     if(route==='/dialogue' && !reading.body.every(item=>parseFloat(item.size)===16*scale)) findings.push({id,type:'chat body scale',items:reading.body});
   }
-  for(const width of [1680,390]) {
-    await page.setViewportSize({width,height:width===390?844:1050});
+  for(const width of [1680]) {
+    await page.setViewportSize({width,height:1050});
     for(const route of routes) await inspect(route,width);
   }
   await page.setViewportSize({width:1280,height:1000});

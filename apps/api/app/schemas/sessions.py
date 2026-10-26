@@ -12,6 +12,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 from app.domain.agent_run.answer_view_model import AnswerViewModelV1
 from app.domain.agent_run.answer_view_model_v2 import AnswerViewModelV2
 from app.domain.network_policy.contracts import NetworkPreferenceV1, SessionNetworkBindingV1
+from app.schemas.events import OfficeSkillRunEventV1
 
 SessionType = Literal["dialogue", "qa"]
 
@@ -89,6 +90,7 @@ class MessageStructuredResultV1DTO(BaseModel):
 
     version: Literal["message-structured-result.v1"]
     blocks: list[StructuredResultBlockDTO] = Field(default_factory=list, max_length=16)
+    office_skill_run: OfficeSkillRunEventV1 | None = None
 
 
 class AttachmentAnalysisRequestDTO(BaseModel):
@@ -102,6 +104,7 @@ class MessageStructuredResultV2DTO(BaseModel):
 
     version: Literal["message-structured-result.v2"]
     attachment_analysis_request: AttachmentAnalysisRequestDTO | None = None
+    office_skill_run: OfficeSkillRunEventV1 | None = None
     answer_view_model: Annotated[
         AnswerViewModelV1 | AnswerViewModelV2,
         Field(discriminator="schema_version"),

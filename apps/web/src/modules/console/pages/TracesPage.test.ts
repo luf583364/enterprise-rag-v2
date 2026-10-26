@@ -11,11 +11,11 @@ const source = readFileSync(fileURLToPath(new URL("./TracesPage.vue", import.met
 describe("TracesPage capability navigation", () => {
   it("restores the three current five-layer operations workspaces", () => {
     for (const label of [
-      "线上 Trace 诊断",
+      "请求诊断",
       "异常请求队列",
       "请求链路",
       "正在加载五层运行快照",
-      "Legacy QueryLog 推导视图",
+      "历史请求日志",
       "请求诊断",
       "执行链路对比",
       "答案质量复核",
@@ -50,7 +50,7 @@ describe("TracesPage capability navigation", () => {
     expect(source).toContain("selectedRecord.reason_codes.slice(1)");
     expect(source).toContain("其他 reason codes");
     expect(source).toContain("再次点击 +N 收起");
-    expect(source).toMatch(/\.evidence-panel\s*\{[^}]*overflow-x:\s*hidden/s);
+    expect(source).toContain('<details class="panel evidence-panel">');
     expect(source).toMatch(/\.reason-codes code\s*\{[^}]*text-overflow:\s*ellipsis/s);
     expect(source).toMatch(/\.reason-codes\s*\{[^}]*overflow:\s*visible/s);
     expect(source).toMatch(/\.reason-code-popover\s*\{[^}]*position:\s*absolute/s);
@@ -66,7 +66,7 @@ describe("TracesPage capability navigation", () => {
     expect(source).toContain("operation_snapshot_not_found");
     expect(source).toContain("operation_snapshot_unavailable");
     expect(source).toContain('snapshotState.value = "legacy"');
-    expect(source).toContain("Legacy QueryLog 推导视图");
+    expect(source).toContain("历史请求日志");
     expect(source).toContain("snapshotState === 'permission-denied'");
   });
 

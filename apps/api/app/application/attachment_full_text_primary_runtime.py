@@ -10,6 +10,7 @@ Answer View.
 from __future__ import annotations
 
 from app.application.execution_progress import observe_phase
+from app.application.attachment_semantic_failures import attachment_failure_reason_codes
 
 import asyncio
 from collections.abc import Callable
@@ -538,20 +539,7 @@ def _validate_execution_lineage(
 
 
 def _safe_reason_codes(exc: Exception) -> tuple[str, ...]:
-    candidates = [getattr(exc, "code", None)]
-    nested = getattr(exc, "reason_codes", ())
-    if isinstance(nested, (tuple, list)):
-        candidates.extend(nested)
-    return tuple(
-        dict.fromkeys(
-            value
-            for value in candidates
-            if isinstance(value, str)
-            and value
-            and len(value) <= 128
-            and value.replace("_", "").isalnum()
-        )
-    )
+    return attachment_failure_reason_codes(exc)
 
 
 def _aware(value: datetime) -> datetime:

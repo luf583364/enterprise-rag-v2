@@ -1,5 +1,9 @@
 """Deterministic Analysis of Evidence-owned active-Release catalog identities."""
 
+from app.domain.observability.sink import observe_result
+from app.domain.observability.operation_result_projection import goal_entry_analysis
+
+
 from datetime import datetime
 from typing import Literal
 
@@ -95,6 +99,7 @@ class GoalCatalogAnalysisBatchV2(GoalCatalogAnalysisBatchV1):
         return cls(**payload, content_hash=canonical_sha256(normalized))
 
 
+@observe_result("analysis.goal_catalog", goal_entry_analysis)
 def analyze_goal_catalog(
     evidence: GoalCatalogEvidenceBatchV1 | GoalCatalogEvidenceBatchV2,
     route: RoutePlanV3,

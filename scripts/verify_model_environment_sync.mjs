@@ -42,7 +42,7 @@ try {
   assert.equal(await cards.count(),1);
   assert.equal(await cards.getByRole('button').count(),0);
   await page.getByText('环境配置已识别',{exact:true}).waitFor();
-  for (const width of [1440,390]) {
+  for (const width of [1440]) {
     await page.setViewportSize({width,height:1000});
     await page.screenshot({path:path.join(output,'environment-'+width+'.png'),fullPage:true});
     const scroll=await page.evaluate(()=>({width:innerWidth,scroll:document.documentElement.scrollWidth}));
@@ -62,7 +62,7 @@ try {
   await page.getByText('草稿尚未发布',{exact:true}).waitFor();
   enabled=true; model=''; await reload(); assert.equal(await cards.count(),0);
   assert.deepEqual(errors,[]); assert.deepEqual(writes,[]);
-  console.log(JSON.stringify({checked:['desktop','mobile','reload','managed','failure','disabled','missing-key'],errors,writes,output}));
+  console.log(JSON.stringify({checked:['desktop','reload','managed','failure','disabled','missing-key'],errors,writes,output}));
 } finally { if(browser)await browser.close(); await server.close(); }
 `);
 try { await import(temporary.href); } finally { unlinkSync(temporary); }

@@ -30,6 +30,11 @@ from app.domain.network_policy.contracts import (
     SourceVersionRefV1,
     AnalyticsSummaryInputV1,
     AnalyticsSummaryPermitV1,
+    SyntheticPlanningInputV1,
+    SyntheticPlanningPermitV1,
+    BusinessPlanningPermitV1,
+    SkillPackageSourceV1,
+    SkillPackagePermitV1,
 )
 from app.domain.network_policy.targets import DestinationDenied
 from app.domain.retrieval.evidence import EvidencePack
@@ -70,6 +75,11 @@ class ModelCallSources(ModelAccessDTO):
     )
     conversation_sources: tuple[SourceAuthorizationV1, ...] = Field(default=(), max_length=1000)
     analytics_summaries: tuple[AnalyticsSummaryInputV1, ...] = Field(default=(), max_length=2)
+    synthetic_planning_inputs: tuple[SyntheticPlanningInputV1, ...] = Field(default=(), max_length=1)
+    synthetic_sources: tuple[SourceAuthorizationV1, ...] = Field(default=(), max_length=1)
+    business_planning_permits: tuple[BusinessPlanningPermitV1, ...] = Field(default=(), max_length=1)
+    business_sources: tuple[SourceAuthorizationV1, ...] = Field(default=(), max_length=1)
+    skill_sources: tuple[SkillPackageSourceV1, ...] = Field(default=(), max_length=32)
 
 
 TrustedModelSources = Callable[[str, EvidencePack | None], ModelCallSources]
@@ -148,6 +158,11 @@ class ModelRequestRuntime:
                 or current.document_lineages != trusted.document_lineages
                 or current.attachment_bindings != trusted.attachment_bindings
                 or current.analytics_summaries != trusted.analytics_summaries
+                or current.synthetic_planning_inputs != trusted.synthetic_planning_inputs
+                or current.synthetic_sources != trusted.synthetic_sources
+                or current.business_planning_permits != trusted.business_planning_permits
+                or current.business_sources != trusted.business_sources
+                or current.skill_sources != trusted.skill_sources
             ):
                 raise NetworkPolicyError("source_version_changed", 409)
             return self.sources.source_authorizations(
@@ -155,9 +170,14 @@ class ModelRequestRuntime:
                 document_lineages=current.document_lineages,
                 attachment_bindings=current.attachment_bindings,
                 conversation_sources=current.conversation_sources,
+                synthetic_sources=current.synthetic_sources,
+                **({"business_sources": current.business_sources} if current.business_sources else {}),
+                **({"skill_sources": current.skill_sources} if current.skill_sources else {}),
             )
 
         def authorize(prompt: str) -> None:
+            from app.domain.observability.sink import require_recording_available
+            require_recording_available()
             # Destination and source reads recur even after DNS resolution.
             # The adapter separately reserves output + safety against this
             # context window using the actual generate/complete call budget.
@@ -176,6 +196,18 @@ class ModelRequestRuntime:
                         summary=trusted.analytics_summaries[0], context=self.context,
                         binding=policy_binding,
                     ) if trusted.analytics_summaries else None
+                ),
+                synthetic_planning=(
+                    SyntheticPlanningPermitV1(
+                        input=trusted.synthetic_planning_inputs[0], context=self.context,
+                        binding=policy_binding,
+                    ) if trusted.synthetic_planning_inputs else None
+                ),
+                business_planning=(trusted.business_planning_permits[0] if trusted.business_planning_permits else None),
+                skill_packages=(
+                    SkillPackagePermitV1(sources=trusted.skill_sources, context=self.context,
+                                         binding=policy_binding)
+                    if trusted.skill_sources else None
                 ),
             )
             try:
@@ -196,6 +228,7 @@ class ModelRequestRuntime:
             except _MODEL_UNAVAILABLE:
                 raise NetworkPolicyError("purpose_model_unavailable", 503) from None
 
+        client = self.client or GovernedHttpClient(request_id=self.context.request_id)
         if purpose == "ocr":
             from app.infrastructure.ocr.model_access_engine import PublishedGlmOcrEngine
 
@@ -208,6 +241,8 @@ class ModelRequestRuntime:
                 raise NetworkPolicyError("egress_source_denied")
 
             def authorize_image(image: OcrImageInput) -> None:
+                from app.domain.observability.sink import require_recording_available
+                require_recording_available()
                 call = EgressCallV1(
                     call_id=uuid4().hex,
                     context=self.context,
@@ -240,7 +275,7 @@ class ModelRequestRuntime:
                 source=trusted.input_sources[0],
                 secret=secret,
                 authorize=authorize_image,
-                client=self.client,
+                client=client,
                 deadline=deadline,
             )
 
@@ -252,7 +287,7 @@ class ModelRequestRuntime:
                 destination,
                 secret=secret,
                 authorize=authorize,
-                client=self.client,
+                client=client,
                 deadline=deadline,
             )
         adapter = PublishedEmbeddingProvider if purpose == "embedding" else PublishedModelGenerator
@@ -263,5 +298,5 @@ class ModelRequestRuntime:
             destination,
             secret=secret,
             authorize=authorize,
-            client=self.client,
+            client=client,
         )

@@ -21,12 +21,15 @@ from app.domain.context.session_store import (
 from app.domain.network_policy.contracts import (
     AnswerMethod,
     EgressDecisionV1,
+    EgressCallV1,
     EgressGrantCreateV1,
     ScopedEgressGrantV1,
     SessionNetworkBindingV1,
     SourceVersionRefV1,
     TurnAdmissionV1,
     AnalyticsSummaryPermitV1,
+    SyntheticPlanningPermitV1,
+    AttachmentModelPreauthorizationRuleV1,
 )
 from app.infrastructure.persistence.db import SessionFactory
 from app.infrastructure.persistence.sqlite_session_message_store import _session_record
@@ -720,7 +723,28 @@ class SQLiteNetworkPolicyStore:
         request_id: str,
         trace_id: str,
         analytics_summary: AnalyticsSummaryPermitV1 | None = None,
+        synthetic_planning: SyntheticPlanningPermitV1 | None = None,
+        synthetic_planning_call: EgressCallV1 | None = None,
+        business_planning_call: EgressCallV1 | None = None,
+        attachment_approvals: tuple[tuple[SourceVersionRefV1, AttachmentModelPreauthorizationRuleV1], ...] = (),
+        attachment_call: EgressCallV1 | None = None,
     ) -> EgressDecisionV1:
+        if synthetic_planning is not None:
+            try:
+                synthetic_planning = SyntheticPlanningPermitV1.model_validate(
+                    synthetic_planning.model_dump()
+                )
+            except ValueError:
+                raise NetworkPolicyStoreError("network_request_invalid") from None
+        if synthetic_planning is not None and (
+            synthetic_planning_call is None
+            or synthetic_planning_call.synthetic_planning != synthetic_planning
+            or synthetic_planning_call.call_id != decision.call_id
+            or synthetic_planning_call.context.actor_id != actor_id
+            or synthetic_planning_call.context.request_id != request_id
+            or synthetic_planning_call.context.trace_id != trace_id
+        ):
+            raise NetworkPolicyStoreError("network_request_invalid")
         with self._sessions.begin() as session:
             state = self._ensure_state(session, scope)
             if state.revision != decision.policy_revision:
@@ -743,6 +767,34 @@ class SQLiteNetworkPolicyStore:
                 decision.policy_revision,
                 decision.reason_code,
             )
+            if attachment_approvals:
+                from app.domain.query_routing.hashing import canonical_sha256
+
+                call = attachment_call
+                if (call is None or call.call_id != decision.call_id
+                        or call.context.actor_id != actor_id or call.context.request_id != request_id
+                        or call.context.trace_id != trace_id or call.context.workspace_id != scope.workspace_id
+                        or call.context.data_profile_version != scope.data_profile_version):
+                    raise NetworkPolicyStoreError("network_request_invalid")
+                call_hash = sha256(call.call_id.encode()).hexdigest()
+                rules = {rule.model_dump_json(): rule for _, rule in attachment_approvals}
+                for _, rule in sorted(rules.items()):
+                    self._audit(
+                        session, scope, actor_id, request_id, trace_id, "attachment_policy",
+                        call_hash + ":" + sha256(rule.policy_id.encode()).hexdigest()
+                        + ":" + str(rule.revision) + ":" + canonical_sha256(rule),
+                        decision.policy_revision, decision.reason_code,
+                    )
+                for operation, value in (
+                    ("attachment_policy_sources", canonical_sha256([
+                        {"source": source.model_dump(mode="json"), "policy": canonical_sha256(rule)}
+                        for source, rule in attachment_approvals
+                    ])),
+                    ("attachment_policy_destination", canonical_sha256(call.binding)),
+                ):
+                    self._audit(session, scope, actor_id, request_id, trace_id,
+                                operation, call_hash + ":" + value,
+                                decision.policy_revision, decision.reason_code)
             if analytics_summary is not None:
                 from app.domain.query_routing.hashing import canonical_sha256
 
@@ -758,6 +810,59 @@ class SQLiteNetworkPolicyStore:
                         operation, call_hash + ":" + value, decision.policy_revision,
                         decision.reason_code,
                     )
+            if synthetic_planning is not None:
+                from app.domain.query_routing.hashing import canonical_sha256
+
+                projection = synthetic_planning.input
+                call = synthetic_planning_call
+                call_hash = sha256(decision.call_id.encode()).hexdigest()
+                proofs = (
+                    ("origin", projection.producer_ref_hash + ":" + projection.scenario_ref_hash),
+                    ("scope", projection.scope_grant_hash + ":" + projection.runtime_lineage_hash),
+                    ("request", projection.request_ref_hash + ":" + projection.planner_request_hash),
+                    ("content", projection.source.content_hash + ":" + projection.prompt_hash),
+                    ("actual_prompt", sha256(call.input_text.get_secret_value().encode()).hexdigest()),
+                    ("input_sources", canonical_sha256([
+                        source.model_dump(mode="json", round_trip=True) for source in call.input_sources
+                    ])),
+                    ("source", canonical_sha256(projection.source)),
+                    ("context", canonical_sha256(call.context)),
+                    ("destination", canonical_sha256(call.binding)),
+                    ("permit", canonical_sha256(synthetic_planning)),
+                    ("step", f"{projection.step_index}:{len(projection.result_ref_hashes)}:{decision.outcome}"),
+                    *(
+                        ("result", f"{projection.step_index}:{index}:{result_hash}:{observation_hash}")
+                        for index, (result_hash, observation_hash) in enumerate(zip(
+                            projection.result_ref_hashes, projection.observation_ref_hashes, strict=True,
+                        ))
+                    ),
+                )
+                for proof_kind, value in proofs:
+                    self._audit(
+                        session, scope, actor_id, request_id, trace_id,
+                        "synthetic_planning_" + proof_kind, call_hash + ":" + value,
+                        decision.policy_revision, decision.reason_code,
+                    )
+            if business_planning_call is not None:
+                from app.domain.query_routing.hashing import canonical_sha256
+
+                call = business_planning_call
+                if (call.call_id != decision.call_id or call.context.actor_id != actor_id
+                        or call.context.request_id != request_id or call.context.trace_id != trace_id
+                        or call.business_planning is None):
+                    raise NetworkPolicyStoreError("network_request_invalid")
+                # Only complete-identity hashes enter the existing audit transaction.
+                # No prompt/value/SQL/approval text or additional persistence system.
+                for kind, value in (
+                    ("input", canonical_sha256(call.business_planning.input)),
+                    ("approval", canonical_sha256(call.business_planning.approval)),
+                    ("destination", canonical_sha256(call.binding)),
+                    ("prompt", sha256(call.input_text.get_secret_value().encode()).hexdigest()),
+                ):
+                    self._audit(session, scope, actor_id, request_id, trace_id,
+                                "business_planning_" + kind,
+                                sha256(call.call_id.encode()).hexdigest() + ":" + value,
+                                decision.policy_revision, decision.reason_code)
             return decision
 
     def record_operation(

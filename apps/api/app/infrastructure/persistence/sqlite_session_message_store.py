@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import uuid
+from dataclasses import replace
 from datetime import UTC, datetime
 from typing import Any
 
@@ -25,7 +26,10 @@ from app.domain.context.session_store import (
     StoredConversationMessage,
     StoredConversationSession,
 )
-from app.domain.context.conversation_outcome import assistant_is_history_eligible
+from app.domain.context.conversation_outcome import (
+    assistant_delivery_failure_reason,
+    assistant_is_history_eligible,
+)
 from app.infrastructure.persistence.db import SessionFactory
 from app.infrastructure.persistence.tables import MessageRow, SessionRow
 from app.schemas.chat import ChatTurn
@@ -38,8 +42,9 @@ def _now_iso() -> str:
 class SqliteSessionMessageStore(SessionPersistenceStore):
     """One store with disjoint namespaces: actor-owned or legacy-unowned."""
 
-    def __init__(self, sessions: SessionFactory) -> None:
+    def __init__(self, sessions: SessionFactory, *, turn_lease_seconds: int = 300) -> None:
         self._sessions = sessions
+        self._turn_lease_seconds = turn_lease_seconds
 
     def list_sessions(
         self, *, actor_id: str | None, session_type: SessionType | None = None
@@ -107,7 +112,7 @@ class SqliteSessionMessageStore(SessionPersistenceStore):
         self, *, session_id: str, actor_id: str | None, limit: int
     ) -> list[StoredConversationMessage]:
         with self._sessions() as session:
-            _scoped_session(session, session_id=session_id, actor_id=actor_id)
+            session_row = _scoped_session(session, session_id=session_id, actor_id=actor_id)
             rows = session.scalars(
                 select(MessageRow)
                 .where(MessageRow.session_id == session_id)
@@ -119,7 +124,19 @@ class SqliteSessionMessageStore(SessionPersistenceStore):
                 )
                 .limit(limit)
             ).all()
-            return [_message_record(row) for row in rows]
+            expired = session_row.active_correlation_id is not None and _lease_expired(
+                session_row.active_started_at, now=_now_iso(),
+                lease_seconds=self._turn_lease_seconds,
+            )
+            messages = [_message_record(row) for row in rows]
+            # Reads project expiry; only the existing turn writer changes persisted state.
+            return [
+                replace(item, delivery_status="failed", error_code="turn_lease_expired")
+                if expired and item.delivery_status == "pending"
+                and item.idempotency_key == f"turn:{session_row.active_correlation_id}:user"
+                else item
+                for item in messages
+            ]
 
     def find_attachment_analysis(
         self, *, session_id: str, actor_id: str, reuse_key: str, correlation_id: str | None = None
@@ -169,7 +186,9 @@ class SqliteSessionMessageStore(SessionPersistenceStore):
             row = _scoped_session(session, session_id=session_id, actor_id=actor_id)
             return ConversationTurnState(
                 session_revision=row.message_revision,
-                active=row.active_correlation_id is not None,
+                active=row.active_correlation_id is not None and not _lease_expired(
+                    row.active_started_at, now=_now_iso(), lease_seconds=self._turn_lease_seconds,
+                ),
                 active_started_at=row.active_started_at,
             )
 
@@ -225,6 +244,7 @@ class SqliteSessionMessageStore(SessionPersistenceStore):
                     raise IdempotencyConflict("turn attachment payload conflict")
                 if (
                     existing.delivery_status != "failed"
+                    or existing.error_code == "turn_lease_expired"
                     or existing.ordinal != session_row.message_revision
                 ):
                     raise SessionTurnStateConflict("conversation turn already closed")
@@ -352,6 +372,12 @@ class SqliteSessionMessageStore(SessionPersistenceStore):
                 )
             if session_row.active_correlation_id != correlation:
                 raise SessionTurnStateConflict("caller does not own the active turn")
+            if _release_expired_turn(
+                session, session_row=session_row, now=_now_iso(),
+                lease_seconds=self._turn_lease_seconds,
+            ):
+                session.commit()
+                raise SessionTurnStateConflict("turn lease expired")
 
             user_row = _message_by_idempotency_key(
                 session,
@@ -381,6 +407,7 @@ class SqliteSessionMessageStore(SessionPersistenceStore):
                 session.rollback()
                 raise SessionTurnStateConflict("active turn completion lost")
             user_row.delivery_status = "complete"
+            failure_reason = assistant_delivery_failure_reason(structured_result)
             row = MessageRow(
                 message_id=uuid.uuid4().hex,
                 session_id=session_id,
@@ -392,8 +419,8 @@ class SqliteSessionMessageStore(SessionPersistenceStore):
                 ordinal=next_revision,
                 actor_id=actor_id,
                 idempotency_key=assistant_key,
-                delivery_status="complete",
-                error_code=None,
+                delivery_status="failed" if failure_reason is not None else "complete",
+                error_code=_safe_error_code(failure_reason) if failure_reason is not None else None,
                 created_at=now,
             )
             session.add(row)
@@ -706,18 +733,23 @@ def _context_messages(
 ) -> tuple[StoredConversationMessage, ...]:
     rows = session.scalars(
         select(MessageRow)
-        .where(
-            MessageRow.session_id == session_id,
-            (MessageRow.delivery_status.is_(None) | (MessageRow.delivery_status == "complete")),
-        )
+        .where(MessageRow.session_id == session_id)
         .order_by(MessageRow.ordinal.desc(), MessageRow.created_at.desc())
         .limit(max(8, limit * 4))
     ).all()
     rows.reverse()
     messages = tuple(_message_record(row) for row in rows)
-    excluded: set[str] = set()
+    # Keep failed rows in the bounded read until their entire round is excluded;
+    # filtering them in SQL would leave an orphaned, completed user request.
+    excluded = {
+        message.message_id for message in messages
+        if message.delivery_status not in {None, "complete"}
+    }
     for index, message in enumerate(messages):
-        if message.role != "assistant" or assistant_is_history_eligible(message.structured_result):
+        if message.role != "assistant" or (
+            message.delivery_status in {None, "complete"}
+            and assistant_is_history_eligible(message.structured_result)
+        ):
             continue
         excluded.add(message.message_id)
         if index > 0 and messages[index - 1].role == "user":
@@ -744,14 +776,28 @@ def _release_expired_turn(
     session_row: SessionRow,
     now: str,
     lease_seconds: int,
-) -> None:
+) -> bool:
     correlation = session_row.active_correlation_id
     if correlation is None or not _lease_expired(
         session_row.active_started_at,
         now=now,
         lease_seconds=lease_seconds,
     ):
-        return
+        return False
+    released = session.execute(
+        update(SessionRow)
+        .where(
+            SessionRow.session_id == session_row.session_id,
+            SessionRow.owner_actor_id == session_row.owner_actor_id,
+            SessionRow.message_revision == session_row.message_revision,
+            SessionRow.active_correlation_id == correlation,
+            SessionRow.active_started_at == session_row.active_started_at,
+        )
+        .values(active_correlation_id=None, active_started_at=None, updated_at=now)
+    )
+    if released.rowcount != 1:
+        session.refresh(session_row)
+        return False
     user_row = _message_by_idempotency_key(
         session,
         session_id=session_row.session_id,
@@ -760,9 +806,7 @@ def _release_expired_turn(
     if user_row is not None and user_row.delivery_status == "pending":
         user_row.delivery_status = "failed"
         user_row.error_code = "turn_lease_expired"
-    session_row.active_correlation_id = None
-    session_row.active_started_at = None
-    session_row.updated_at = now
+    return True
 
 
 def _lease_expired(started_at: str | None, *, now: str, lease_seconds: int) -> bool:
@@ -771,9 +815,9 @@ def _lease_expired(started_at: str | None, *, now: str, lease_seconds: int) -> b
     try:
         started = datetime.fromisoformat(started_at)
         current = datetime.fromisoformat(now)
-    except ValueError:
+        return (current - started).total_seconds() >= max(1, lease_seconds)
+    except (ValueError, TypeError):
         return True
-    return (current - started).total_seconds() >= max(1, lease_seconds)
 
 
 def _safe_error_code(value: str) -> str:
@@ -823,6 +867,12 @@ def _session_record(row: SessionRow) -> StoredConversationSession:
 
 
 def _message_record(row: MessageRow) -> StoredConversationMessage:
+    delivery_status, error_code = row.delivery_status, row.error_code
+    if row.role == "assistant" and delivery_status in {None, "complete"}:
+        # Read-only compatibility for pre-fix rows; never rewrite historical evidence.
+        failure_reason = assistant_delivery_failure_reason(row.structured_result_json)
+        if failure_reason is not None:
+            delivery_status, error_code = "failed", _safe_error_code(failure_reason)
     return StoredConversationMessage(
         message_id=row.message_id,
         session_id=row.session_id,
@@ -834,7 +884,7 @@ def _message_record(row: MessageRow) -> StoredConversationMessage:
         ordinal=row.ordinal,
         actor_id=row.actor_id,
         idempotency_key=row.idempotency_key,
-        delivery_status=row.delivery_status,
-        error_code=row.error_code,
+        delivery_status=delivery_status,
+        error_code=error_code,
         created_at=row.created_at,
     )

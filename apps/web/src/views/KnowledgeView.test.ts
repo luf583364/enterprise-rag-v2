@@ -35,8 +35,6 @@ describe("KnowledgeView truthful knowledge-space states", () => {
     expect(source).toContain("grid-template-columns: repeat(5, minmax(0, 1fr))");
     expect(source).toContain("grid-template-columns: repeat(4, minmax(0, 1fr))");
     expect(source).toContain("grid-template-columns: repeat(3, minmax(0, 1fr))");
-    expect(source).toContain("grid-template-columns: repeat(2, minmax(0, 1fr))");
-    expect(source).toContain("@media (max-width: 720px)");
     expect(source).toContain("outline: var(--focus-outline)");
     expect(source).not.toContain("--kb-green: #10735c");
     expect(source).not.toContain("translateY(-8px)");

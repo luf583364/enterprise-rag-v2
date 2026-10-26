@@ -1,0 +1,2809 @@
+[
+  {
+    "view": {
+      "view_model_id": "answer-view-64f6b7bed756fface445afec",
+      "delivery_plan_ref": {
+        "artifact_id": "delivery-plan-dc582edd3dae5253a2ca1292",
+        "revision": 1,
+        "artifact_hash": "52be4132d836e47246d6f510e5e0812c3bd8d182f205d0b20b40a1690a3ea445"
+      },
+      "request_id": "req-1",
+      "trace_id": "req-1",
+      "status": "ready",
+      "locale": "zh-CN",
+      "timezone": "Asia/Shanghai",
+      "data_as_of": "2026-07-22T09:00:03Z",
+      "blocks": [
+        {
+          "block_id": "answer-block-509b890fe9cd78f73268d44a",
+          "label": "摘要",
+          "order": 0,
+          "binding": {
+            "claim_ids": [
+              "claim-1"
+            ],
+            "data_view_ids": [
+              "metric-view"
+            ],
+            "comparison_matrix_ids": [],
+            "calculation_ids": [
+              "calculation-1",
+              "calculation-2"
+            ],
+            "limitation_ids": [],
+            "evidence_ids": [
+              "evidence-b10755f9db43aa8a94773540"
+            ]
+          },
+          "citation_ids": [
+            "citation-1"
+          ],
+          "visibility": "primary",
+          "kind": "summary",
+          "headline": null,
+          "body": "经验证的指标为 100 CNY。"
+        },
+        {
+          "block_id": "answer-block-139252474f3e17c70b6ba73c",
+          "label": "delivery.metrics",
+          "order": 1,
+          "binding": {
+            "claim_ids": [],
+            "data_view_ids": [
+              "metric-view"
+            ],
+            "comparison_matrix_ids": [],
+            "calculation_ids": [
+              "calculation-1",
+              "calculation-2"
+            ],
+            "limitation_ids": [],
+            "evidence_ids": [
+              "evidence-b10755f9db43aa8a94773540"
+            ]
+          },
+          "citation_ids": [
+            "citation-1"
+          ],
+          "visibility": "primary",
+          "kind": "metric_grid",
+          "items": [
+            {
+              "metric_id": "metric-5c79f0eb593a2caaac8ca21c",
+              "label": "field.value",
+              "value": 100,
+              "formatted_value": "100 CNY",
+              "unit": "CNY",
+              "trend": "unknown",
+              "comparison_text": null,
+              "claim_id": "claim-1",
+              "calculation_id": "calculation-1",
+              "evidence_ids": [
+                "evidence-b10755f9db43aa8a94773540"
+              ]
+            },
+            {
+              "metric_id": "metric-b262585ffa7969b0015e2549",
+              "label": "field.value",
+              "value": 120,
+              "formatted_value": "120 CNY",
+              "unit": "CNY",
+              "trend": "unknown",
+              "comparison_text": null,
+              "claim_id": "claim-1",
+              "calculation_id": "calculation-2",
+              "evidence_ids": [
+                "evidence-b10755f9db43aa8a94773540"
+              ]
+            }
+          ]
+        },
+        {
+          "block_id": "answer-block-caf3a62a4a8f79de05fff455",
+          "label": "delivery.metrics",
+          "order": 2,
+          "binding": {
+            "claim_ids": [],
+            "data_view_ids": [
+              "metric-view"
+            ],
+            "comparison_matrix_ids": [],
+            "calculation_ids": [
+              "calculation-1",
+              "calculation-2"
+            ],
+            "limitation_ids": [],
+            "evidence_ids": [
+              "evidence-b10755f9db43aa8a94773540"
+            ]
+          },
+          "citation_ids": [
+            "citation-1"
+          ],
+          "visibility": "primary",
+          "kind": "chart",
+          "chart_type": "bar",
+          "title": "delivery.metrics",
+          "unit": "CNY",
+          "categories": [
+            "2026-Q1",
+            "2026-Q2"
+          ],
+          "series": [
+            {
+              "series_id": "chart-series-2518df7c04a202f6133a8722",
+              "label": "field.value",
+              "values": [
+                100,
+                120
+              ],
+              "data_view_id": "metric-view",
+              "evidence_ids": [
+                "evidence-b10755f9db43aa8a94773540"
+              ]
+            }
+          ],
+          "accessible_summary": "图表数据与下方可访问表格完全一致。",
+          "accessible_table_block_id": "answer-block-2ba830794471acf118c5b58f"
+        },
+        {
+          "block_id": "answer-block-2ba830794471acf118c5b58f",
+          "label": "delivery.metrics",
+          "order": 3,
+          "binding": {
+            "claim_ids": [],
+            "data_view_ids": [
+              "metric-view"
+            ],
+            "comparison_matrix_ids": [],
+            "calculation_ids": [
+              "calculation-1",
+              "calculation-2"
+            ],
+            "limitation_ids": [],
+            "evidence_ids": [
+              "evidence-b10755f9db43aa8a94773540"
+            ]
+          },
+          "citation_ids": [
+            "citation-1"
+          ],
+          "visibility": "primary",
+          "kind": "data_table",
+          "data_view_id": "metric-view",
+          "columns": [
+            {
+              "column_id": "period",
+              "label": "field.period",
+              "value_type": "string",
+              "unit": null,
+              "width_hint": "wide"
+            },
+            {
+              "column_id": "value",
+              "label": "field.value",
+              "value_type": "currency",
+              "unit": "CNY",
+              "width_hint": "normal"
+            }
+          ],
+          "rows": [
+            {
+              "row_id": "metric-row-1",
+              "cells": [
+                {
+                  "column_id": "period",
+                  "value": "2026-Q1",
+                  "formatted_value": "2026-Q1",
+                  "status": "supported",
+                  "citation_ids": [
+                    "citation-1"
+                  ]
+                },
+                {
+                  "column_id": "value",
+                  "value": 100,
+                  "formatted_value": "100 CNY",
+                  "status": "supported",
+                  "citation_ids": [
+                    "citation-1"
+                  ]
+                }
+              ]
+            },
+            {
+              "row_id": "metric-row-2",
+              "cells": [
+                {
+                  "column_id": "period",
+                  "value": "2026-Q2",
+                  "formatted_value": "2026-Q2",
+                  "status": "supported",
+                  "citation_ids": [
+                    "citation-1"
+                  ]
+                },
+                {
+                  "column_id": "value",
+                  "value": 120,
+                  "formatted_value": "120 CNY",
+                  "status": "supported",
+                  "citation_ids": [
+                    "citation-1"
+                  ]
+                }
+              ]
+            }
+          ],
+          "row_count": 2,
+          "preview_row_count": 2,
+          "overflow": "horizontal_scroll",
+          "wrap_cells": true,
+          "sticky_header": true,
+          "artifact_id": null
+        },
+        {
+          "block_id": "answer-block-68d9c332e334d8730415203d",
+          "label": "引用来源",
+          "order": 4,
+          "binding": {
+            "claim_ids": [],
+            "data_view_ids": [],
+            "comparison_matrix_ids": [],
+            "calculation_ids": [],
+            "limitation_ids": [],
+            "evidence_ids": [
+              "evidence-b10755f9db43aa8a94773540"
+            ]
+          },
+          "citation_ids": [
+            "citation-1"
+          ],
+          "visibility": "details",
+          "kind": "citations",
+          "display": "capsules"
+        }
+      ],
+      "citations": [
+        {
+          "schema_version": "citation-item.v2",
+          "citation_id": "citation-1",
+          "evidence_id": "evidence-b10755f9db43aa8a94773540",
+          "source_type": "chunk",
+          "file_id": "file-1",
+          "file_name": "source.md",
+          "page": null,
+          "table_id": null,
+          "source_span": "lines:1-5",
+          "preview_text": "经治理的证据摘要。",
+          "score": null
+        }
+      ],
+      "artifacts": [],
+      "capabilities": [
+        {
+          "capability_id": "answer_view_v1",
+          "enabled": true,
+          "disabled_reason": null
+        }
+      ],
+      "reason_codes": [
+        "DELIVERY_PLAN_READY"
+      ],
+      "created_at": "2026-07-22T09:00:04Z",
+      "schema_version": "answer-view-model.v1",
+      "content_hash": "9ffbf36a25316b6b56b1d89344c444232c0532d3cb6ce83721dd9d77b919fe9a"
+    },
+    "chunks": [
+      {
+        "type": "delivery_chunk",
+        "schema_version": "delivery-stream.v1",
+        "request_id": "req-1",
+        "trace_id": "req-1",
+        "view_model_id": "answer-view-64f6b7bed756fface445afec",
+        "sequence": 1,
+        "payload": {
+          "operation": "begin",
+          "view_schema_version": "answer-view-model.v1",
+          "expected_content_hash": "9ffbf36a25316b6b56b1d89344c444232c0532d3cb6ce83721dd9d77b919fe9a",
+          "delivery_plan_ref": {
+            "artifact_id": "delivery-plan-dc582edd3dae5253a2ca1292",
+            "revision": 1,
+            "artifact_hash": "52be4132d836e47246d6f510e5e0812c3bd8d182f205d0b20b40a1690a3ea445"
+          },
+          "view_revision": null,
+          "locale": "zh-CN",
+          "timezone": "Asia/Shanghai",
+          "data_as_of": "2026-07-22T09:00:03Z",
+          "citations": [
+            {
+              "schema_version": "citation-item.v2",
+              "citation_id": "citation-1",
+              "evidence_id": "evidence-b10755f9db43aa8a94773540",
+              "source_type": "chunk",
+              "file_id": "file-1",
+              "file_name": "source.md",
+              "page": null,
+              "table_id": null,
+              "source_span": "lines:1-5",
+              "preview_text": "经治理的证据摘要。",
+              "score": null
+            }
+          ],
+          "blocks": [
+            {
+              "block_id": "answer-block-509b890fe9cd78f73268d44a",
+              "kind": "summary",
+              "order": 0,
+              "total_items": 16
+            },
+            {
+              "block_id": "answer-block-139252474f3e17c70b6ba73c",
+              "kind": "metric_grid",
+              "order": 1,
+              "total_items": 2
+            },
+            {
+              "block_id": "answer-block-caf3a62a4a8f79de05fff455",
+              "kind": "chart",
+              "order": 2,
+              "total_items": 2
+            },
+            {
+              "block_id": "answer-block-2ba830794471acf118c5b58f",
+              "kind": "data_table",
+              "order": 3,
+              "total_items": 2
+            },
+            {
+              "block_id": "answer-block-68d9c332e334d8730415203d",
+              "kind": "citations",
+              "order": 4,
+              "total_items": 1
+            }
+          ]
+        }
+      },
+      {
+        "type": "delivery_chunk",
+        "schema_version": "delivery-stream.v1",
+        "request_id": "req-1",
+        "trace_id": "req-1",
+        "view_model_id": "answer-view-64f6b7bed756fface445afec",
+        "sequence": 2,
+        "payload": {
+          "operation": "block_start",
+          "header": {
+            "block_id": "answer-block-509b890fe9cd78f73268d44a",
+            "label": "摘要",
+            "order": 0,
+            "binding": {
+              "claim_ids": [
+                "claim-1"
+              ],
+              "data_view_ids": [
+                "metric-view"
+              ],
+              "comparison_matrix_ids": [],
+              "calculation_ids": [
+                "calculation-1",
+                "calculation-2"
+              ],
+              "limitation_ids": [],
+              "evidence_ids": [
+                "evidence-b10755f9db43aa8a94773540"
+              ]
+            },
+            "citation_ids": [
+              "citation-1"
+            ],
+            "visibility": "primary",
+            "kind": "summary",
+            "headline": null
+          }
+        }
+      },
+      {
+        "type": "delivery_chunk",
+        "schema_version": "delivery-stream.v1",
+        "request_id": "req-1",
+        "trace_id": "req-1",
+        "view_model_id": "answer-view-64f6b7bed756fface445afec",
+        "sequence": 3,
+        "payload": {
+          "operation": "text",
+          "block_id": "answer-block-509b890fe9cd78f73268d44a",
+          "content": "经验证的指标为 100 CNY。"
+        }
+      },
+      {
+        "type": "delivery_chunk",
+        "schema_version": "delivery-stream.v1",
+        "request_id": "req-1",
+        "trace_id": "req-1",
+        "view_model_id": "answer-view-64f6b7bed756fface445afec",
+        "sequence": 4,
+        "payload": {
+          "operation": "block_end",
+          "block_id": "answer-block-509b890fe9cd78f73268d44a",
+          "received_items": 16,
+          "accessible_summary": null
+        }
+      },
+      {
+        "type": "delivery_chunk",
+        "schema_version": "delivery-stream.v1",
+        "request_id": "req-1",
+        "trace_id": "req-1",
+        "view_model_id": "answer-view-64f6b7bed756fface445afec",
+        "sequence": 5,
+        "payload": {
+          "operation": "block_start",
+          "header": {
+            "block_id": "answer-block-139252474f3e17c70b6ba73c",
+            "label": "delivery.metrics",
+            "order": 1,
+            "binding": {
+              "claim_ids": [],
+              "data_view_ids": [
+                "metric-view"
+              ],
+              "comparison_matrix_ids": [],
+              "calculation_ids": [
+                "calculation-1",
+                "calculation-2"
+              ],
+              "limitation_ids": [],
+              "evidence_ids": [
+                "evidence-b10755f9db43aa8a94773540"
+              ]
+            },
+            "citation_ids": [
+              "citation-1"
+            ],
+            "visibility": "primary",
+            "kind": "metric_grid",
+            "items": [
+              {
+                "metric_id": "metric-5c79f0eb593a2caaac8ca21c",
+                "label": "field.value",
+                "unit": "CNY"
+              },
+              {
+                "metric_id": "metric-b262585ffa7969b0015e2549",
+                "label": "field.value",
+                "unit": "CNY"
+              }
+            ]
+          }
+        }
+      },
+      {
+        "type": "delivery_chunk",
+        "schema_version": "delivery-stream.v1",
+        "request_id": "req-1",
+        "trace_id": "req-1",
+        "view_model_id": "answer-view-64f6b7bed756fface445afec",
+        "sequence": 6,
+        "payload": {
+          "operation": "metric",
+          "block_id": "answer-block-139252474f3e17c70b6ba73c",
+          "item": {
+            "metric_id": "metric-5c79f0eb593a2caaac8ca21c",
+            "label": "field.value",
+            "value": 100,
+            "formatted_value": "100 CNY",
+            "unit": "CNY",
+            "trend": "unknown",
+            "comparison_text": null,
+            "claim_id": "claim-1",
+            "calculation_id": "calculation-1",
+            "evidence_ids": [
+              "evidence-b10755f9db43aa8a94773540"
+            ]
+          }
+        }
+      },
+      {
+        "type": "delivery_chunk",
+        "schema_version": "delivery-stream.v1",
+        "request_id": "req-1",
+        "trace_id": "req-1",
+        "view_model_id": "answer-view-64f6b7bed756fface445afec",
+        "sequence": 7,
+        "payload": {
+          "operation": "metric",
+          "block_id": "answer-block-139252474f3e17c70b6ba73c",
+          "item": {
+            "metric_id": "metric-b262585ffa7969b0015e2549",
+            "label": "field.value",
+            "value": 120,
+            "formatted_value": "120 CNY",
+            "unit": "CNY",
+            "trend": "unknown",
+            "comparison_text": null,
+            "claim_id": "claim-1",
+            "calculation_id": "calculation-2",
+            "evidence_ids": [
+              "evidence-b10755f9db43aa8a94773540"
+            ]
+          }
+        }
+      },
+      {
+        "type": "delivery_chunk",
+        "schema_version": "delivery-stream.v1",
+        "request_id": "req-1",
+        "trace_id": "req-1",
+        "view_model_id": "answer-view-64f6b7bed756fface445afec",
+        "sequence": 8,
+        "payload": {
+          "operation": "block_end",
+          "block_id": "answer-block-139252474f3e17c70b6ba73c",
+          "received_items": 2,
+          "accessible_summary": null
+        }
+      },
+      {
+        "type": "delivery_chunk",
+        "schema_version": "delivery-stream.v1",
+        "request_id": "req-1",
+        "trace_id": "req-1",
+        "view_model_id": "answer-view-64f6b7bed756fface445afec",
+        "sequence": 9,
+        "payload": {
+          "operation": "block_start",
+          "header": {
+            "block_id": "answer-block-caf3a62a4a8f79de05fff455",
+            "label": "delivery.metrics",
+            "order": 2,
+            "binding": {
+              "claim_ids": [],
+              "data_view_ids": [
+                "metric-view"
+              ],
+              "comparison_matrix_ids": [],
+              "calculation_ids": [
+                "calculation-1",
+                "calculation-2"
+              ],
+              "limitation_ids": [],
+              "evidence_ids": [
+                "evidence-b10755f9db43aa8a94773540"
+              ]
+            },
+            "citation_ids": [
+              "citation-1"
+            ],
+            "visibility": "primary",
+            "kind": "chart",
+            "chart_type": "bar",
+            "title": "delivery.metrics",
+            "unit": "CNY",
+            "categories": [
+              "2026-Q1",
+              "2026-Q2"
+            ],
+            "series": [
+              {
+                "series_id": "chart-series-2518df7c04a202f6133a8722",
+                "label": "field.value",
+                "data_view_id": "metric-view",
+                "evidence_ids": [
+                  "evidence-b10755f9db43aa8a94773540"
+                ],
+                "value_type": null
+              }
+            ],
+            "accessible_table_block_id": "answer-block-2ba830794471acf118c5b58f"
+          }
+        }
+      },
+      {
+        "type": "delivery_chunk",
+        "schema_version": "delivery-stream.v1",
+        "request_id": "req-1",
+        "trace_id": "req-1",
+        "view_model_id": "answer-view-64f6b7bed756fface445afec",
+        "sequence": 10,
+        "payload": {
+          "operation": "chart_period",
+          "block_id": "answer-block-caf3a62a4a8f79de05fff455",
+          "index": 0,
+          "values": [
+            {
+              "series_id": "chart-series-2518df7c04a202f6133a8722",
+              "value": 100
+            }
+          ]
+        }
+      },
+      {
+        "type": "delivery_chunk",
+        "schema_version": "delivery-stream.v1",
+        "request_id": "req-1",
+        "trace_id": "req-1",
+        "view_model_id": "answer-view-64f6b7bed756fface445afec",
+        "sequence": 11,
+        "payload": {
+          "operation": "chart_period",
+          "block_id": "answer-block-caf3a62a4a8f79de05fff455",
+          "index": 1,
+          "values": [
+            {
+              "series_id": "chart-series-2518df7c04a202f6133a8722",
+              "value": 120
+            }
+          ]
+        }
+      },
+      {
+        "type": "delivery_chunk",
+        "schema_version": "delivery-stream.v1",
+        "request_id": "req-1",
+        "trace_id": "req-1",
+        "view_model_id": "answer-view-64f6b7bed756fface445afec",
+        "sequence": 12,
+        "payload": {
+          "operation": "block_end",
+          "block_id": "answer-block-caf3a62a4a8f79de05fff455",
+          "received_items": 2,
+          "accessible_summary": "图表数据与下方可访问表格完全一致。"
+        }
+      },
+      {
+        "type": "delivery_chunk",
+        "schema_version": "delivery-stream.v1",
+        "request_id": "req-1",
+        "trace_id": "req-1",
+        "view_model_id": "answer-view-64f6b7bed756fface445afec",
+        "sequence": 13,
+        "payload": {
+          "operation": "block_start",
+          "header": {
+            "block_id": "answer-block-2ba830794471acf118c5b58f",
+            "label": "delivery.metrics",
+            "order": 3,
+            "binding": {
+              "claim_ids": [],
+              "data_view_ids": [
+                "metric-view"
+              ],
+              "comparison_matrix_ids": [],
+              "calculation_ids": [
+                "calculation-1",
+                "calculation-2"
+              ],
+              "limitation_ids": [],
+              "evidence_ids": [
+                "evidence-b10755f9db43aa8a94773540"
+              ]
+            },
+            "citation_ids": [
+              "citation-1"
+            ],
+            "visibility": "primary",
+            "kind": "data_table",
+            "data_view_id": "metric-view",
+            "columns": [
+              {
+                "column_id": "period",
+                "label": "field.period",
+                "value_type": "string",
+                "unit": null,
+                "width_hint": "wide"
+              },
+              {
+                "column_id": "value",
+                "label": "field.value",
+                "value_type": "currency",
+                "unit": "CNY",
+                "width_hint": "normal"
+              }
+            ],
+            "row_count": 2,
+            "preview_row_count": 2,
+            "overflow": "horizontal_scroll",
+            "wrap_cells": true,
+            "sticky_header": true,
+            "artifact_id": null
+          }
+        }
+      },
+      {
+        "type": "delivery_chunk",
+        "schema_version": "delivery-stream.v1",
+        "request_id": "req-1",
+        "trace_id": "req-1",
+        "view_model_id": "answer-view-64f6b7bed756fface445afec",
+        "sequence": 14,
+        "payload": {
+          "operation": "row",
+          "block_id": "answer-block-2ba830794471acf118c5b58f",
+          "row": {
+            "row_id": "metric-row-1",
+            "cells": [
+              {
+                "column_id": "period",
+                "value": "2026-Q1",
+                "formatted_value": "2026-Q1",
+                "status": "supported",
+                "citation_ids": [
+                  "citation-1"
+                ]
+              },
+              {
+                "column_id": "value",
+                "value": 100,
+                "formatted_value": "100 CNY",
+                "status": "supported",
+                "citation_ids": [
+                  "citation-1"
+                ]
+              }
+            ]
+          }
+        }
+      },
+      {
+        "type": "delivery_chunk",
+        "schema_version": "delivery-stream.v1",
+        "request_id": "req-1",
+        "trace_id": "req-1",
+        "view_model_id": "answer-view-64f6b7bed756fface445afec",
+        "sequence": 15,
+        "payload": {
+          "operation": "row",
+          "block_id": "answer-block-2ba830794471acf118c5b58f",
+          "row": {
+            "row_id": "metric-row-2",
+            "cells": [
+              {
+                "column_id": "period",
+                "value": "2026-Q2",
+                "formatted_value": "2026-Q2",
+                "status": "supported",
+                "citation_ids": [
+                  "citation-1"
+                ]
+              },
+              {
+                "column_id": "value",
+                "value": 120,
+                "formatted_value": "120 CNY",
+                "status": "supported",
+                "citation_ids": [
+                  "citation-1"
+                ]
+              }
+            ]
+          }
+        }
+      },
+      {
+        "type": "delivery_chunk",
+        "schema_version": "delivery-stream.v1",
+        "request_id": "req-1",
+        "trace_id": "req-1",
+        "view_model_id": "answer-view-64f6b7bed756fface445afec",
+        "sequence": 16,
+        "payload": {
+          "operation": "block_end",
+          "block_id": "answer-block-2ba830794471acf118c5b58f",
+          "received_items": 2,
+          "accessible_summary": null
+        }
+      },
+      {
+        "type": "delivery_chunk",
+        "schema_version": "delivery-stream.v1",
+        "request_id": "req-1",
+        "trace_id": "req-1",
+        "view_model_id": "answer-view-64f6b7bed756fface445afec",
+        "sequence": 17,
+        "payload": {
+          "operation": "block_start",
+          "header": {
+            "block_id": "answer-block-68d9c332e334d8730415203d",
+            "label": "引用来源",
+            "order": 4,
+            "binding": {
+              "claim_ids": [],
+              "data_view_ids": [],
+              "comparison_matrix_ids": [],
+              "calculation_ids": [],
+              "limitation_ids": [],
+              "evidence_ids": [
+                "evidence-b10755f9db43aa8a94773540"
+              ]
+            },
+            "citation_ids": [
+              "citation-1"
+            ],
+            "visibility": "details",
+            "kind": "citations"
+          }
+        }
+      },
+      {
+        "type": "delivery_chunk",
+        "schema_version": "delivery-stream.v1",
+        "request_id": "req-1",
+        "trace_id": "req-1",
+        "view_model_id": "answer-view-64f6b7bed756fface445afec",
+        "sequence": 18,
+        "payload": {
+          "operation": "block",
+          "block": {
+            "block_id": "answer-block-68d9c332e334d8730415203d",
+            "label": "引用来源",
+            "order": 4,
+            "binding": {
+              "claim_ids": [],
+              "data_view_ids": [],
+              "comparison_matrix_ids": [],
+              "calculation_ids": [],
+              "limitation_ids": [],
+              "evidence_ids": [
+                "evidence-b10755f9db43aa8a94773540"
+              ]
+            },
+            "citation_ids": [
+              "citation-1"
+            ],
+            "visibility": "details",
+            "kind": "citations",
+            "display": "capsules"
+          }
+        }
+      },
+      {
+        "type": "delivery_chunk",
+        "schema_version": "delivery-stream.v1",
+        "request_id": "req-1",
+        "trace_id": "req-1",
+        "view_model_id": "answer-view-64f6b7bed756fface445afec",
+        "sequence": 19,
+        "payload": {
+          "operation": "block_end",
+          "block_id": "answer-block-68d9c332e334d8730415203d",
+          "received_items": 1,
+          "accessible_summary": null
+        }
+      }
+    ]
+  },
+  {
+    "view": {
+      "view_model_id": "answer-view-3845b03ae59636b0834ec8b2",
+      "revision": 1,
+      "delivery_plan_ref": {
+        "schema_version": "versioned-artifact-ref.v1",
+        "artifact_id": "delivery-plan-15c9693bcb7f7f880ae11fdd",
+        "artifact_schema_version": "delivery-plan.v2",
+        "revision": 1,
+        "artifact_hash": "4aae041331626f3e67f1cd7bbfd15310979bb9de61a1f33ed0ddec02d02fb506"
+      },
+      "request_id": "request:p0-sales-monthly",
+      "trace_id": "request:p0-sales-monthly",
+      "status": "partial",
+      "locale": "zh-CN",
+      "timezone": "Asia/Shanghai",
+      "data_as_of": "2026-08-21T11:55:00Z",
+      "blocks": [
+        {
+          "block_id": "delivery-section-bc6c59ee3eeaaf48c96a73d3",
+          "label": "analysis.p0_monthly_sales",
+          "order": 0,
+          "binding": {
+            "claim_ids": [],
+            "data_view_ids": [
+              "analysis-data-view-6e77d1a89bd10115065e8d54"
+            ],
+            "comparison_matrix_ids": [],
+            "calculation_ids": [],
+            "limitation_ids": [],
+            "evidence_ids": [
+              "pipeline:p0-sales-evidence:evidence:sales_order_count:2012-07",
+              "pipeline:p0-sales-evidence:evidence:sales_amount_total:2012-07",
+              "pipeline:p0-sales-evidence:evidence:sales_actual_payable_total:2012-07",
+              "pipeline:p0-sales-evidence:evidence:locked_sales_order_count:2012-07",
+              "pipeline:p0-sales-evidence:evidence:locked_sales_amount_total:2012-07",
+              "pipeline:p0-sales-evidence:evidence:locked_sales_actual_payable_total:2012-07",
+              "pipeline:p0-sales-evidence:evidence:sales_order_count:2012-08",
+              "pipeline:p0-sales-evidence:evidence:sales_amount_total:2012-08",
+              "pipeline:p0-sales-evidence:evidence:sales_actual_payable_total:2012-08",
+              "pipeline:p0-sales-evidence:evidence:locked_sales_order_count:2012-08",
+              "pipeline:p0-sales-evidence:evidence:locked_sales_amount_total:2012-08",
+              "pipeline:p0-sales-evidence:evidence:locked_sales_actual_payable_total:2012-08",
+              "pipeline:p0-sales-evidence:evidence:sales_order_count:2012-09",
+              "pipeline:p0-sales-evidence:evidence:sales_amount_total:2012-09",
+              "pipeline:p0-sales-evidence:evidence:sales_actual_payable_total:2012-09",
+              "pipeline:p0-sales-evidence:evidence:locked_sales_order_count:2012-09",
+              "pipeline:p0-sales-evidence:evidence:locked_sales_amount_total:2012-09",
+              "pipeline:p0-sales-evidence:evidence:locked_sales_actual_payable_total:2012-09"
+            ]
+          },
+          "citation_ids": [
+            "citation-pipeline:p0-sales-evidence:evidence:sales_order_count:2012-07",
+            "citation-pipeline:p0-sales-evidence:evidence:sales_amount_total:2012-07",
+            "citation-pipeline:p0-sales-evidence:evidence:sales_actual_payable_total:2012-07",
+            "citation-pipeline:p0-sales-evidence:evidence:locked_sales_order_count:2012-07",
+            "citation-pipeline:p0-sales-evidence:evidence:locked_sales_amount_total:2012-07",
+            "citation-pipeline:p0-sales-evidence:evidence:locked_sales_actual_payable_total:2012-07",
+            "citation-pipeline:p0-sales-evidence:evidence:sales_order_count:2012-08",
+            "citation-pipeline:p0-sales-evidence:evidence:sales_amount_total:2012-08",
+            "citation-pipeline:p0-sales-evidence:evidence:sales_actual_payable_total:2012-08",
+            "citation-pipeline:p0-sales-evidence:evidence:locked_sales_order_count:2012-08",
+            "citation-pipeline:p0-sales-evidence:evidence:locked_sales_amount_total:2012-08",
+            "citation-pipeline:p0-sales-evidence:evidence:locked_sales_actual_payable_total:2012-08",
+            "citation-pipeline:p0-sales-evidence:evidence:sales_order_count:2012-09",
+            "citation-pipeline:p0-sales-evidence:evidence:sales_amount_total:2012-09",
+            "citation-pipeline:p0-sales-evidence:evidence:sales_actual_payable_total:2012-09",
+            "citation-pipeline:p0-sales-evidence:evidence:locked_sales_order_count:2012-09",
+            "citation-pipeline:p0-sales-evidence:evidence:locked_sales_amount_total:2012-09",
+            "citation-pipeline:p0-sales-evidence:evidence:locked_sales_actual_payable_total:2012-09"
+          ],
+          "visibility": "primary",
+          "kind": "chart",
+          "chart_type": "line",
+          "title": "analysis.p0_monthly_sales",
+          "unit": null,
+          "categories": [
+            "2012-07",
+            "2012-08",
+            "2012-09"
+          ],
+          "series": [
+            {
+              "series_id": "chart-series-2a962141ba50c7c9d34b3a20",
+              "label": "metric.sales_order_count",
+              "values": [
+                "3",
+                "3",
+                "3"
+              ],
+              "data_view_id": "analysis-data-view-6e77d1a89bd10115065e8d54",
+              "evidence_ids": [
+                "pipeline:p0-sales-evidence:evidence:sales_order_count:2012-07",
+                "pipeline:p0-sales-evidence:evidence:sales_order_count:2012-08",
+                "pipeline:p0-sales-evidence:evidence:sales_order_count:2012-09"
+              ],
+              "value_type": "decimal"
+            },
+            {
+              "series_id": "chart-series-6386af1d6f859544502fc7f1",
+              "label": "metric.sales_amount_total",
+              "values": [
+                "120.50",
+                "120.50",
+                "120.50"
+              ],
+              "data_view_id": "analysis-data-view-6e77d1a89bd10115065e8d54",
+              "evidence_ids": [
+                "pipeline:p0-sales-evidence:evidence:sales_amount_total:2012-07",
+                "pipeline:p0-sales-evidence:evidence:sales_amount_total:2012-08",
+                "pipeline:p0-sales-evidence:evidence:sales_amount_total:2012-09"
+              ],
+              "value_type": "decimal"
+            },
+            {
+              "series_id": "chart-series-f563ae8a228adb40e6aee112",
+              "label": "metric.sales_actual_payable_total",
+              "values": [
+                "100.1234567890123456789",
+                "100.1234567890123456789",
+                "100.1234567890123456789"
+              ],
+              "data_view_id": "analysis-data-view-6e77d1a89bd10115065e8d54",
+              "evidence_ids": [
+                "pipeline:p0-sales-evidence:evidence:sales_actual_payable_total:2012-07",
+                "pipeline:p0-sales-evidence:evidence:sales_actual_payable_total:2012-08",
+                "pipeline:p0-sales-evidence:evidence:sales_actual_payable_total:2012-09"
+              ],
+              "value_type": "decimal"
+            },
+            {
+              "series_id": "chart-series-bb6335cf14942402977a7e93",
+              "label": "metric.locked_sales_order_count",
+              "values": [
+                "1",
+                "1",
+                "1"
+              ],
+              "data_view_id": "analysis-data-view-6e77d1a89bd10115065e8d54",
+              "evidence_ids": [
+                "pipeline:p0-sales-evidence:evidence:locked_sales_order_count:2012-07",
+                "pipeline:p0-sales-evidence:evidence:locked_sales_order_count:2012-08",
+                "pipeline:p0-sales-evidence:evidence:locked_sales_order_count:2012-09"
+              ],
+              "value_type": "decimal"
+            },
+            {
+              "series_id": "chart-series-45216deab9ec05b21b113c96",
+              "label": "metric.locked_sales_amount_total",
+              "values": [
+                "20.00",
+                "20.00",
+                "20.00"
+              ],
+              "data_view_id": "analysis-data-view-6e77d1a89bd10115065e8d54",
+              "evidence_ids": [
+                "pipeline:p0-sales-evidence:evidence:locked_sales_amount_total:2012-07",
+                "pipeline:p0-sales-evidence:evidence:locked_sales_amount_total:2012-08",
+                "pipeline:p0-sales-evidence:evidence:locked_sales_amount_total:2012-09"
+              ],
+              "value_type": "decimal"
+            },
+            {
+              "series_id": "chart-series-2affd572c19012e363846133",
+              "label": "metric.locked_sales_actual_payable_total",
+              "values": [
+                "18.00",
+                "18.00",
+                "18.00"
+              ],
+              "data_view_id": "analysis-data-view-6e77d1a89bd10115065e8d54",
+              "evidence_ids": [
+                "pipeline:p0-sales-evidence:evidence:locked_sales_actual_payable_total:2012-07",
+                "pipeline:p0-sales-evidence:evidence:locked_sales_actual_payable_total:2012-08",
+                "pipeline:p0-sales-evidence:evidence:locked_sales_actual_payable_total:2012-09"
+              ],
+              "value_type": "decimal"
+            }
+          ],
+          "accessible_summary": "图表数据与可访问表格一致。",
+          "accessible_table_block_id": "delivery-section-3a55ab8cd11c37163c705f3f"
+        },
+        {
+          "block_id": "delivery-section-3a55ab8cd11c37163c705f3f",
+          "label": "analysis.p0_monthly_sales",
+          "order": 1,
+          "binding": {
+            "claim_ids": [],
+            "data_view_ids": [
+              "analysis-data-view-6e77d1a89bd10115065e8d54"
+            ],
+            "comparison_matrix_ids": [],
+            "calculation_ids": [],
+            "limitation_ids": [],
+            "evidence_ids": [
+              "pipeline:p0-sales-evidence:evidence:sales_order_count:2012-07",
+              "pipeline:p0-sales-evidence:evidence:sales_amount_total:2012-07",
+              "pipeline:p0-sales-evidence:evidence:sales_actual_payable_total:2012-07",
+              "pipeline:p0-sales-evidence:evidence:locked_sales_order_count:2012-07",
+              "pipeline:p0-sales-evidence:evidence:locked_sales_amount_total:2012-07",
+              "pipeline:p0-sales-evidence:evidence:locked_sales_actual_payable_total:2012-07",
+              "pipeline:p0-sales-evidence:evidence:sales_order_count:2012-08",
+              "pipeline:p0-sales-evidence:evidence:sales_amount_total:2012-08",
+              "pipeline:p0-sales-evidence:evidence:sales_actual_payable_total:2012-08",
+              "pipeline:p0-sales-evidence:evidence:locked_sales_order_count:2012-08",
+              "pipeline:p0-sales-evidence:evidence:locked_sales_amount_total:2012-08",
+              "pipeline:p0-sales-evidence:evidence:locked_sales_actual_payable_total:2012-08",
+              "pipeline:p0-sales-evidence:evidence:sales_order_count:2012-09",
+              "pipeline:p0-sales-evidence:evidence:sales_amount_total:2012-09",
+              "pipeline:p0-sales-evidence:evidence:sales_actual_payable_total:2012-09",
+              "pipeline:p0-sales-evidence:evidence:locked_sales_order_count:2012-09",
+              "pipeline:p0-sales-evidence:evidence:locked_sales_amount_total:2012-09",
+              "pipeline:p0-sales-evidence:evidence:locked_sales_actual_payable_total:2012-09"
+            ]
+          },
+          "citation_ids": [
+            "citation-pipeline:p0-sales-evidence:evidence:sales_order_count:2012-07",
+            "citation-pipeline:p0-sales-evidence:evidence:sales_amount_total:2012-07",
+            "citation-pipeline:p0-sales-evidence:evidence:sales_actual_payable_total:2012-07",
+            "citation-pipeline:p0-sales-evidence:evidence:locked_sales_order_count:2012-07",
+            "citation-pipeline:p0-sales-evidence:evidence:locked_sales_amount_total:2012-07",
+            "citation-pipeline:p0-sales-evidence:evidence:locked_sales_actual_payable_total:2012-07",
+            "citation-pipeline:p0-sales-evidence:evidence:sales_order_count:2012-08",
+            "citation-pipeline:p0-sales-evidence:evidence:sales_amount_total:2012-08",
+            "citation-pipeline:p0-sales-evidence:evidence:sales_actual_payable_total:2012-08",
+            "citation-pipeline:p0-sales-evidence:evidence:locked_sales_order_count:2012-08",
+            "citation-pipeline:p0-sales-evidence:evidence:locked_sales_amount_total:2012-08",
+            "citation-pipeline:p0-sales-evidence:evidence:locked_sales_actual_payable_total:2012-08",
+            "citation-pipeline:p0-sales-evidence:evidence:sales_order_count:2012-09",
+            "citation-pipeline:p0-sales-evidence:evidence:sales_amount_total:2012-09",
+            "citation-pipeline:p0-sales-evidence:evidence:sales_actual_payable_total:2012-09",
+            "citation-pipeline:p0-sales-evidence:evidence:locked_sales_order_count:2012-09",
+            "citation-pipeline:p0-sales-evidence:evidence:locked_sales_amount_total:2012-09",
+            "citation-pipeline:p0-sales-evidence:evidence:locked_sales_actual_payable_total:2012-09"
+          ],
+          "visibility": "primary",
+          "kind": "data_table",
+          "data_view_id": "analysis-data-view-6e77d1a89bd10115065e8d54",
+          "columns": [
+            {
+              "column_id": "sales_month",
+              "label": "dimension.sales_month",
+              "value_type": "string",
+              "unit": null,
+              "width_hint": "normal"
+            },
+            {
+              "column_id": "sales_order_count",
+              "label": "metric.sales_order_count",
+              "value_type": "decimal",
+              "unit": "count",
+              "width_hint": "normal"
+            },
+            {
+              "column_id": "sales_amount_total",
+              "label": "metric.sales_amount_total",
+              "value_type": "decimal",
+              "unit": "UNCONFIRMED",
+              "width_hint": "normal"
+            },
+            {
+              "column_id": "sales_actual_payable_total",
+              "label": "metric.sales_actual_payable_total",
+              "value_type": "decimal",
+              "unit": "UNCONFIRMED",
+              "width_hint": "normal"
+            },
+            {
+              "column_id": "locked_sales_order_count",
+              "label": "metric.locked_sales_order_count",
+              "value_type": "decimal",
+              "unit": "count",
+              "width_hint": "normal"
+            },
+            {
+              "column_id": "locked_sales_amount_total",
+              "label": "metric.locked_sales_amount_total",
+              "value_type": "decimal",
+              "unit": "UNCONFIRMED",
+              "width_hint": "normal"
+            },
+            {
+              "column_id": "locked_sales_actual_payable_total",
+              "label": "metric.locked_sales_actual_payable_total",
+              "value_type": "decimal",
+              "unit": "UNCONFIRMED",
+              "width_hint": "normal"
+            }
+          ],
+          "rows": [
+            {
+              "row_id": "analysis-data-row-a9dc35fdd9d01d7872af3983",
+              "cells": [
+                {
+                  "column_id": "sales_month",
+                  "value": "2012-07",
+                  "formatted_value": "2012-07",
+                  "status": "supported",
+                  "citation_ids": [
+                    "citation-pipeline:p0-sales-evidence:evidence:sales_order_count:2012-07",
+                    "citation-pipeline:p0-sales-evidence:evidence:sales_amount_total:2012-07",
+                    "citation-pipeline:p0-sales-evidence:evidence:sales_actual_payable_total:2012-07",
+                    "citation-pipeline:p0-sales-evidence:evidence:locked_sales_order_count:2012-07",
+                    "citation-pipeline:p0-sales-evidence:evidence:locked_sales_amount_total:2012-07",
+                    "citation-pipeline:p0-sales-evidence:evidence:locked_sales_actual_payable_total:2012-07"
+                  ],
+                  "value_type": "string"
+                },
+                {
+                  "column_id": "sales_order_count",
+                  "value": "3",
+                  "formatted_value": "3 count",
+                  "status": "supported",
+                  "citation_ids": [
+                    "citation-pipeline:p0-sales-evidence:evidence:sales_order_count:2012-07"
+                  ],
+                  "value_type": "decimal"
+                },
+                {
+                  "column_id": "sales_amount_total",
+                  "value": "120.50",
+                  "formatted_value": "120.50 UNCONFIRMED",
+                  "status": "supported",
+                  "citation_ids": [
+                    "citation-pipeline:p0-sales-evidence:evidence:sales_amount_total:2012-07"
+                  ],
+                  "value_type": "decimal"
+                },
+                {
+                  "column_id": "sales_actual_payable_total",
+                  "value": "100.1234567890123456789",
+                  "formatted_value": "100.1234567890123456789 UNCONFIRMED",
+                  "status": "supported",
+                  "citation_ids": [
+                    "citation-pipeline:p0-sales-evidence:evidence:sales_actual_payable_total:2012-07"
+                  ],
+                  "value_type": "decimal"
+                },
+                {
+                  "column_id": "locked_sales_order_count",
+                  "value": "1",
+                  "formatted_value": "1 count",
+                  "status": "supported",
+                  "citation_ids": [
+                    "citation-pipeline:p0-sales-evidence:evidence:locked_sales_order_count:2012-07"
+                  ],
+                  "value_type": "decimal"
+                },
+                {
+                  "column_id": "locked_sales_amount_total",
+                  "value": "20.00",
+                  "formatted_value": "20.00 UNCONFIRMED",
+                  "status": "supported",
+                  "citation_ids": [
+                    "citation-pipeline:p0-sales-evidence:evidence:locked_sales_amount_total:2012-07"
+                  ],
+                  "value_type": "decimal"
+                },
+                {
+                  "column_id": "locked_sales_actual_payable_total",
+                  "value": "18.00",
+                  "formatted_value": "18.00 UNCONFIRMED",
+                  "status": "supported",
+                  "citation_ids": [
+                    "citation-pipeline:p0-sales-evidence:evidence:locked_sales_actual_payable_total:2012-07"
+                  ],
+                  "value_type": "decimal"
+                }
+              ]
+            },
+            {
+              "row_id": "analysis-data-row-c6f9b986f71443d6a2dbda0c",
+              "cells": [
+                {
+                  "column_id": "sales_month",
+                  "value": "2012-08",
+                  "formatted_value": "2012-08",
+                  "status": "supported",
+                  "citation_ids": [
+                    "citation-pipeline:p0-sales-evidence:evidence:sales_order_count:2012-08",
+                    "citation-pipeline:p0-sales-evidence:evidence:sales_amount_total:2012-08",
+                    "citation-pipeline:p0-sales-evidence:evidence:sales_actual_payable_total:2012-08",
+                    "citation-pipeline:p0-sales-evidence:evidence:locked_sales_order_count:2012-08",
+                    "citation-pipeline:p0-sales-evidence:evidence:locked_sales_amount_total:2012-08",
+                    "citation-pipeline:p0-sales-evidence:evidence:locked_sales_actual_payable_total:2012-08"
+                  ],
+                  "value_type": "string"
+                },
+                {
+                  "column_id": "sales_order_count",
+                  "value": "3",
+                  "formatted_value": "3 count",
+                  "status": "supported",
+                  "citation_ids": [
+                    "citation-pipeline:p0-sales-evidence:evidence:sales_order_count:2012-08"
+                  ],
+                  "value_type": "decimal"
+                },
+                {
+                  "column_id": "sales_amount_total",
+                  "value": "120.50",
+                  "formatted_value": "120.50 UNCONFIRMED",
+                  "status": "supported",
+                  "citation_ids": [
+                    "citation-pipeline:p0-sales-evidence:evidence:sales_amount_total:2012-08"
+                  ],
+                  "value_type": "decimal"
+                },
+                {
+                  "column_id": "sales_actual_payable_total",
+                  "value": "100.1234567890123456789",
+                  "formatted_value": "100.1234567890123456789 UNCONFIRMED",
+                  "status": "supported",
+                  "citation_ids": [
+                    "citation-pipeline:p0-sales-evidence:evidence:sales_actual_payable_total:2012-08"
+                  ],
+                  "value_type": "decimal"
+                },
+                {
+                  "column_id": "locked_sales_order_count",
+                  "value": "1",
+                  "formatted_value": "1 count",
+                  "status": "supported",
+                  "citation_ids": [
+                    "citation-pipeline:p0-sales-evidence:evidence:locked_sales_order_count:2012-08"
+                  ],
+                  "value_type": "decimal"
+                },
+                {
+                  "column_id": "locked_sales_amount_total",
+                  "value": "20.00",
+                  "formatted_value": "20.00 UNCONFIRMED",
+                  "status": "supported",
+                  "citation_ids": [
+                    "citation-pipeline:p0-sales-evidence:evidence:locked_sales_amount_total:2012-08"
+                  ],
+                  "value_type": "decimal"
+                },
+                {
+                  "column_id": "locked_sales_actual_payable_total",
+                  "value": "18.00",
+                  "formatted_value": "18.00 UNCONFIRMED",
+                  "status": "supported",
+                  "citation_ids": [
+                    "citation-pipeline:p0-sales-evidence:evidence:locked_sales_actual_payable_total:2012-08"
+                  ],
+                  "value_type": "decimal"
+                }
+              ]
+            },
+            {
+              "row_id": "analysis-data-row-edd2f3351c06d119bd1b91b6",
+              "cells": [
+                {
+                  "column_id": "sales_month",
+                  "value": "2012-09",
+                  "formatted_value": "2012-09",
+                  "status": "supported",
+                  "citation_ids": [
+                    "citation-pipeline:p0-sales-evidence:evidence:sales_order_count:2012-09",
+                    "citation-pipeline:p0-sales-evidence:evidence:sales_amount_total:2012-09",
+                    "citation-pipeline:p0-sales-evidence:evidence:sales_actual_payable_total:2012-09",
+                    "citation-pipeline:p0-sales-evidence:evidence:locked_sales_order_count:2012-09",
+                    "citation-pipeline:p0-sales-evidence:evidence:locked_sales_amount_total:2012-09",
+                    "citation-pipeline:p0-sales-evidence:evidence:locked_sales_actual_payable_total:2012-09"
+                  ],
+                  "value_type": "string"
+                },
+                {
+                  "column_id": "sales_order_count",
+                  "value": "3",
+                  "formatted_value": "3 count",
+                  "status": "supported",
+                  "citation_ids": [
+                    "citation-pipeline:p0-sales-evidence:evidence:sales_order_count:2012-09"
+                  ],
+                  "value_type": "decimal"
+                },
+                {
+                  "column_id": "sales_amount_total",
+                  "value": "120.50",
+                  "formatted_value": "120.50 UNCONFIRMED",
+                  "status": "supported",
+                  "citation_ids": [
+                    "citation-pipeline:p0-sales-evidence:evidence:sales_amount_total:2012-09"
+                  ],
+                  "value_type": "decimal"
+                },
+                {
+                  "column_id": "sales_actual_payable_total",
+                  "value": "100.1234567890123456789",
+                  "formatted_value": "100.1234567890123456789 UNCONFIRMED",
+                  "status": "supported",
+                  "citation_ids": [
+                    "citation-pipeline:p0-sales-evidence:evidence:sales_actual_payable_total:2012-09"
+                  ],
+                  "value_type": "decimal"
+                },
+                {
+                  "column_id": "locked_sales_order_count",
+                  "value": "1",
+                  "formatted_value": "1 count",
+                  "status": "supported",
+                  "citation_ids": [
+                    "citation-pipeline:p0-sales-evidence:evidence:locked_sales_order_count:2012-09"
+                  ],
+                  "value_type": "decimal"
+                },
+                {
+                  "column_id": "locked_sales_amount_total",
+                  "value": "20.00",
+                  "formatted_value": "20.00 UNCONFIRMED",
+                  "status": "supported",
+                  "citation_ids": [
+                    "citation-pipeline:p0-sales-evidence:evidence:locked_sales_amount_total:2012-09"
+                  ],
+                  "value_type": "decimal"
+                },
+                {
+                  "column_id": "locked_sales_actual_payable_total",
+                  "value": "18.00",
+                  "formatted_value": "18.00 UNCONFIRMED",
+                  "status": "supported",
+                  "citation_ids": [
+                    "citation-pipeline:p0-sales-evidence:evidence:locked_sales_actual_payable_total:2012-09"
+                  ],
+                  "value_type": "decimal"
+                }
+              ]
+            }
+          ],
+          "row_count": 3,
+          "preview_row_count": 3,
+          "overflow": "horizontal_scroll",
+          "wrap_cells": true,
+          "sticky_header": true,
+          "artifact_id": null
+        },
+        {
+          "block_id": "delivery-section-96034f0387c0770382b2261b",
+          "label": "delivery.limitations",
+          "order": 2,
+          "binding": {
+            "claim_ids": [],
+            "data_view_ids": [],
+            "comparison_matrix_ids": [],
+            "calculation_ids": [],
+            "limitation_ids": [
+              "analysis-limitation-1f09d41525561e886c1be022"
+            ],
+            "evidence_ids": [
+              "pipeline:p0-sales-evidence:evidence:locked_sales_actual_payable_total:2012-07",
+              "pipeline:p0-sales-evidence:evidence:locked_sales_actual_payable_total:2012-08",
+              "pipeline:p0-sales-evidence:evidence:locked_sales_actual_payable_total:2012-09",
+              "pipeline:p0-sales-evidence:evidence:locked_sales_amount_total:2012-07",
+              "pipeline:p0-sales-evidence:evidence:locked_sales_amount_total:2012-08",
+              "pipeline:p0-sales-evidence:evidence:locked_sales_amount_total:2012-09",
+              "pipeline:p0-sales-evidence:evidence:sales_actual_payable_total:2012-07",
+              "pipeline:p0-sales-evidence:evidence:sales_actual_payable_total:2012-08",
+              "pipeline:p0-sales-evidence:evidence:sales_actual_payable_total:2012-09",
+              "pipeline:p0-sales-evidence:evidence:sales_amount_total:2012-07",
+              "pipeline:p0-sales-evidence:evidence:sales_amount_total:2012-08",
+              "pipeline:p0-sales-evidence:evidence:sales_amount_total:2012-09"
+            ]
+          },
+          "citation_ids": [
+            "citation-pipeline:p0-sales-evidence:evidence:locked_sales_actual_payable_total:2012-07",
+            "citation-pipeline:p0-sales-evidence:evidence:locked_sales_actual_payable_total:2012-08",
+            "citation-pipeline:p0-sales-evidence:evidence:locked_sales_actual_payable_total:2012-09",
+            "citation-pipeline:p0-sales-evidence:evidence:locked_sales_amount_total:2012-07",
+            "citation-pipeline:p0-sales-evidence:evidence:locked_sales_amount_total:2012-08",
+            "citation-pipeline:p0-sales-evidence:evidence:locked_sales_amount_total:2012-09",
+            "citation-pipeline:p0-sales-evidence:evidence:sales_actual_payable_total:2012-07",
+            "citation-pipeline:p0-sales-evidence:evidence:sales_actual_payable_total:2012-08",
+            "citation-pipeline:p0-sales-evidence:evidence:sales_actual_payable_total:2012-09",
+            "citation-pipeline:p0-sales-evidence:evidence:sales_amount_total:2012-07",
+            "citation-pipeline:p0-sales-evidence:evidence:sales_amount_total:2012-08",
+            "citation-pipeline:p0-sales-evidence:evidence:sales_amount_total:2012-09"
+          ],
+          "visibility": "secondary",
+          "kind": "limitations",
+          "items": [
+            {
+              "limitation_id": "analysis-limitation-1f09d41525561e886c1be022",
+              "code": "SOURCE_CURRENCY_UNCONFIRMED",
+              "message": "SOURCE_CURRENCY_UNCONFIRMED",
+              "severity": "warning"
+            }
+          ]
+        },
+        {
+          "block_id": "delivery-section-57df0946bf195dc10756c919",
+          "label": "delivery.citations",
+          "order": 3,
+          "binding": {
+            "claim_ids": [],
+            "data_view_ids": [],
+            "comparison_matrix_ids": [],
+            "calculation_ids": [],
+            "limitation_ids": [],
+            "evidence_ids": [
+              "pipeline:p0-sales-evidence:evidence:sales_order_count:2012-07",
+              "pipeline:p0-sales-evidence:evidence:sales_order_count:2012-08",
+              "pipeline:p0-sales-evidence:evidence:sales_order_count:2012-09",
+              "pipeline:p0-sales-evidence:evidence:sales_amount_total:2012-07",
+              "pipeline:p0-sales-evidence:evidence:sales_amount_total:2012-08",
+              "pipeline:p0-sales-evidence:evidence:sales_amount_total:2012-09",
+              "pipeline:p0-sales-evidence:evidence:sales_actual_payable_total:2012-07",
+              "pipeline:p0-sales-evidence:evidence:sales_actual_payable_total:2012-08",
+              "pipeline:p0-sales-evidence:evidence:sales_actual_payable_total:2012-09",
+              "pipeline:p0-sales-evidence:evidence:locked_sales_order_count:2012-07",
+              "pipeline:p0-sales-evidence:evidence:locked_sales_order_count:2012-08",
+              "pipeline:p0-sales-evidence:evidence:locked_sales_order_count:2012-09",
+              "pipeline:p0-sales-evidence:evidence:locked_sales_amount_total:2012-07",
+              "pipeline:p0-sales-evidence:evidence:locked_sales_amount_total:2012-08",
+              "pipeline:p0-sales-evidence:evidence:locked_sales_amount_total:2012-09",
+              "pipeline:p0-sales-evidence:evidence:locked_sales_actual_payable_total:2012-07",
+              "pipeline:p0-sales-evidence:evidence:locked_sales_actual_payable_total:2012-08",
+              "pipeline:p0-sales-evidence:evidence:locked_sales_actual_payable_total:2012-09"
+            ]
+          },
+          "citation_ids": [
+            "citation-pipeline:p0-sales-evidence:evidence:sales_order_count:2012-07",
+            "citation-pipeline:p0-sales-evidence:evidence:sales_order_count:2012-08",
+            "citation-pipeline:p0-sales-evidence:evidence:sales_order_count:2012-09",
+            "citation-pipeline:p0-sales-evidence:evidence:sales_amount_total:2012-07",
+            "citation-pipeline:p0-sales-evidence:evidence:sales_amount_total:2012-08",
+            "citation-pipeline:p0-sales-evidence:evidence:sales_amount_total:2012-09",
+            "citation-pipeline:p0-sales-evidence:evidence:sales_actual_payable_total:2012-07",
+            "citation-pipeline:p0-sales-evidence:evidence:sales_actual_payable_total:2012-08",
+            "citation-pipeline:p0-sales-evidence:evidence:sales_actual_payable_total:2012-09",
+            "citation-pipeline:p0-sales-evidence:evidence:locked_sales_order_count:2012-07",
+            "citation-pipeline:p0-sales-evidence:evidence:locked_sales_order_count:2012-08",
+            "citation-pipeline:p0-sales-evidence:evidence:locked_sales_order_count:2012-09",
+            "citation-pipeline:p0-sales-evidence:evidence:locked_sales_amount_total:2012-07",
+            "citation-pipeline:p0-sales-evidence:evidence:locked_sales_amount_total:2012-08",
+            "citation-pipeline:p0-sales-evidence:evidence:locked_sales_amount_total:2012-09",
+            "citation-pipeline:p0-sales-evidence:evidence:locked_sales_actual_payable_total:2012-07",
+            "citation-pipeline:p0-sales-evidence:evidence:locked_sales_actual_payable_total:2012-08",
+            "citation-pipeline:p0-sales-evidence:evidence:locked_sales_actual_payable_total:2012-09"
+          ],
+          "visibility": "details",
+          "kind": "citations",
+          "display": "capsules"
+        }
+      ],
+      "citations": [
+        {
+          "schema_version": "evidence-safe-citation.v2",
+          "citation_id": "citation-pipeline:p0-sales-evidence:evidence:sales_order_count:2012-07",
+          "evidence_id": "pipeline:p0-sales-evidence:evidence:sales_order_count:2012-07",
+          "source_type": "analytics",
+          "source_label_key": "sales_order_analytics"
+        },
+        {
+          "schema_version": "evidence-safe-citation.v2",
+          "citation_id": "citation-pipeline:p0-sales-evidence:evidence:sales_order_count:2012-08",
+          "evidence_id": "pipeline:p0-sales-evidence:evidence:sales_order_count:2012-08",
+          "source_type": "analytics",
+          "source_label_key": "sales_order_analytics"
+        },
+        {
+          "schema_version": "evidence-safe-citation.v2",
+          "citation_id": "citation-pipeline:p0-sales-evidence:evidence:sales_order_count:2012-09",
+          "evidence_id": "pipeline:p0-sales-evidence:evidence:sales_order_count:2012-09",
+          "source_type": "analytics",
+          "source_label_key": "sales_order_analytics"
+        },
+        {
+          "schema_version": "evidence-safe-citation.v2",
+          "citation_id": "citation-pipeline:p0-sales-evidence:evidence:sales_amount_total:2012-07",
+          "evidence_id": "pipeline:p0-sales-evidence:evidence:sales_amount_total:2012-07",
+          "source_type": "analytics",
+          "source_label_key": "sales_order_analytics"
+        },
+        {
+          "schema_version": "evidence-safe-citation.v2",
+          "citation_id": "citation-pipeline:p0-sales-evidence:evidence:sales_amount_total:2012-08",
+          "evidence_id": "pipeline:p0-sales-evidence:evidence:sales_amount_total:2012-08",
+          "source_type": "analytics",
+          "source_label_key": "sales_order_analytics"
+        },
+        {
+          "schema_version": "evidence-safe-citation.v2",
+          "citation_id": "citation-pipeline:p0-sales-evidence:evidence:sales_amount_total:2012-09",
+          "evidence_id": "pipeline:p0-sales-evidence:evidence:sales_amount_total:2012-09",
+          "source_type": "analytics",
+          "source_label_key": "sales_order_analytics"
+        },
+        {
+          "schema_version": "evidence-safe-citation.v2",
+          "citation_id": "citation-pipeline:p0-sales-evidence:evidence:sales_actual_payable_total:2012-07",
+          "evidence_id": "pipeline:p0-sales-evidence:evidence:sales_actual_payable_total:2012-07",
+          "source_type": "analytics",
+          "source_label_key": "sales_order_analytics"
+        },
+        {
+          "schema_version": "evidence-safe-citation.v2",
+          "citation_id": "citation-pipeline:p0-sales-evidence:evidence:sales_actual_payable_total:2012-08",
+          "evidence_id": "pipeline:p0-sales-evidence:evidence:sales_actual_payable_total:2012-08",
+          "source_type": "analytics",
+          "source_label_key": "sales_order_analytics"
+        },
+        {
+          "schema_version": "evidence-safe-citation.v2",
+          "citation_id": "citation-pipeline:p0-sales-evidence:evidence:sales_actual_payable_total:2012-09",
+          "evidence_id": "pipeline:p0-sales-evidence:evidence:sales_actual_payable_total:2012-09",
+          "source_type": "analytics",
+          "source_label_key": "sales_order_analytics"
+        },
+        {
+          "schema_version": "evidence-safe-citation.v2",
+          "citation_id": "citation-pipeline:p0-sales-evidence:evidence:locked_sales_order_count:2012-07",
+          "evidence_id": "pipeline:p0-sales-evidence:evidence:locked_sales_order_count:2012-07",
+          "source_type": "analytics",
+          "source_label_key": "sales_order_analytics"
+        },
+        {
+          "schema_version": "evidence-safe-citation.v2",
+          "citation_id": "citation-pipeline:p0-sales-evidence:evidence:locked_sales_order_count:2012-08",
+          "evidence_id": "pipeline:p0-sales-evidence:evidence:locked_sales_order_count:2012-08",
+          "source_type": "analytics",
+          "source_label_key": "sales_order_analytics"
+        },
+        {
+          "schema_version": "evidence-safe-citation.v2",
+          "citation_id": "citation-pipeline:p0-sales-evidence:evidence:locked_sales_order_count:2012-09",
+          "evidence_id": "pipeline:p0-sales-evidence:evidence:locked_sales_order_count:2012-09",
+          "source_type": "analytics",
+          "source_label_key": "sales_order_analytics"
+        },
+        {
+          "schema_version": "evidence-safe-citation.v2",
+          "citation_id": "citation-pipeline:p0-sales-evidence:evidence:locked_sales_amount_total:2012-07",
+          "evidence_id": "pipeline:p0-sales-evidence:evidence:locked_sales_amount_total:2012-07",
+          "source_type": "analytics",
+          "source_label_key": "sales_order_analytics"
+        },
+        {
+          "schema_version": "evidence-safe-citation.v2",
+          "citation_id": "citation-pipeline:p0-sales-evidence:evidence:locked_sales_amount_total:2012-08",
+          "evidence_id": "pipeline:p0-sales-evidence:evidence:locked_sales_amount_total:2012-08",
+          "source_type": "analytics",
+          "source_label_key": "sales_order_analytics"
+        },
+        {
+          "schema_version": "evidence-safe-citation.v2",
+          "citation_id": "citation-pipeline:p0-sales-evidence:evidence:locked_sales_amount_total:2012-09",
+          "evidence_id": "pipeline:p0-sales-evidence:evidence:locked_sales_amount_total:2012-09",
+          "source_type": "analytics",
+          "source_label_key": "sales_order_analytics"
+        },
+        {
+          "schema_version": "evidence-safe-citation.v2",
+          "citation_id": "citation-pipeline:p0-sales-evidence:evidence:locked_sales_actual_payable_total:2012-07",
+          "evidence_id": "pipeline:p0-sales-evidence:evidence:locked_sales_actual_payable_total:2012-07",
+          "source_type": "analytics",
+          "source_label_key": "sales_order_analytics"
+        },
+        {
+          "schema_version": "evidence-safe-citation.v2",
+          "citation_id": "citation-pipeline:p0-sales-evidence:evidence:locked_sales_actual_payable_total:2012-08",
+          "evidence_id": "pipeline:p0-sales-evidence:evidence:locked_sales_actual_payable_total:2012-08",
+          "source_type": "analytics",
+          "source_label_key": "sales_order_analytics"
+        },
+        {
+          "schema_version": "evidence-safe-citation.v2",
+          "citation_id": "citation-pipeline:p0-sales-evidence:evidence:locked_sales_actual_payable_total:2012-09",
+          "evidence_id": "pipeline:p0-sales-evidence:evidence:locked_sales_actual_payable_total:2012-09",
+          "source_type": "analytics",
+          "source_label_key": "sales_order_analytics"
+        }
+      ],
+      "artifacts": [],
+      "report_summary": null,
+      "capabilities": [],
+      "reason_codes": [
+        "DELIVERY_PLAN_DEGRADED",
+        "DELIVERY_ANALYSIS_OUTPUT_LIMITED"
+      ],
+      "created_at": "2026-08-21T12:02:00Z",
+      "schema_version": "answer-view-model.v2",
+      "content_hash": "44a64207490ac91f8afea2e2dfc4aa18f99c42d242c05463b0050467cc9bfe93"
+    },
+    "chunks": [
+      {
+        "type": "delivery_chunk",
+        "schema_version": "delivery-stream.v1",
+        "request_id": "request:p0-sales-monthly",
+        "trace_id": "request:p0-sales-monthly",
+        "view_model_id": "answer-view-3845b03ae59636b0834ec8b2",
+        "sequence": 1,
+        "payload": {
+          "operation": "begin",
+          "view_schema_version": "answer-view-model.v2",
+          "expected_content_hash": "44a64207490ac91f8afea2e2dfc4aa18f99c42d242c05463b0050467cc9bfe93",
+          "delivery_plan_ref": {
+            "schema_version": "versioned-artifact-ref.v1",
+            "artifact_id": "delivery-plan-15c9693bcb7f7f880ae11fdd",
+            "artifact_schema_version": "delivery-plan.v2",
+            "revision": 1,
+            "artifact_hash": "4aae041331626f3e67f1cd7bbfd15310979bb9de61a1f33ed0ddec02d02fb506"
+          },
+          "view_revision": 1,
+          "locale": "zh-CN",
+          "timezone": "Asia/Shanghai",
+          "data_as_of": "2026-08-21T11:55:00Z",
+          "citations": [
+            {
+              "schema_version": "evidence-safe-citation.v2",
+              "citation_id": "citation-pipeline:p0-sales-evidence:evidence:sales_order_count:2012-07",
+              "evidence_id": "pipeline:p0-sales-evidence:evidence:sales_order_count:2012-07",
+              "source_type": "analytics",
+              "source_label_key": "sales_order_analytics"
+            },
+            {
+              "schema_version": "evidence-safe-citation.v2",
+              "citation_id": "citation-pipeline:p0-sales-evidence:evidence:sales_order_count:2012-08",
+              "evidence_id": "pipeline:p0-sales-evidence:evidence:sales_order_count:2012-08",
+              "source_type": "analytics",
+              "source_label_key": "sales_order_analytics"
+            },
+            {
+              "schema_version": "evidence-safe-citation.v2",
+              "citation_id": "citation-pipeline:p0-sales-evidence:evidence:sales_order_count:2012-09",
+              "evidence_id": "pipeline:p0-sales-evidence:evidence:sales_order_count:2012-09",
+              "source_type": "analytics",
+              "source_label_key": "sales_order_analytics"
+            },
+            {
+              "schema_version": "evidence-safe-citation.v2",
+              "citation_id": "citation-pipeline:p0-sales-evidence:evidence:sales_amount_total:2012-07",
+              "evidence_id": "pipeline:p0-sales-evidence:evidence:sales_amount_total:2012-07",
+              "source_type": "analytics",
+              "source_label_key": "sales_order_analytics"
+            },
+            {
+              "schema_version": "evidence-safe-citation.v2",
+              "citation_id": "citation-pipeline:p0-sales-evidence:evidence:sales_amount_total:2012-08",
+              "evidence_id": "pipeline:p0-sales-evidence:evidence:sales_amount_total:2012-08",
+              "source_type": "analytics",
+              "source_label_key": "sales_order_analytics"
+            },
+            {
+              "schema_version": "evidence-safe-citation.v2",
+              "citation_id": "citation-pipeline:p0-sales-evidence:evidence:sales_amount_total:2012-09",
+              "evidence_id": "pipeline:p0-sales-evidence:evidence:sales_amount_total:2012-09",
+              "source_type": "analytics",
+              "source_label_key": "sales_order_analytics"
+            },
+            {
+              "schema_version": "evidence-safe-citation.v2",
+              "citation_id": "citation-pipeline:p0-sales-evidence:evidence:sales_actual_payable_total:2012-07",
+              "evidence_id": "pipeline:p0-sales-evidence:evidence:sales_actual_payable_total:2012-07",
+              "source_type": "analytics",
+              "source_label_key": "sales_order_analytics"
+            },
+            {
+              "schema_version": "evidence-safe-citation.v2",
+              "citation_id": "citation-pipeline:p0-sales-evidence:evidence:sales_actual_payable_total:2012-08",
+              "evidence_id": "pipeline:p0-sales-evidence:evidence:sales_actual_payable_total:2012-08",
+              "source_type": "analytics",
+              "source_label_key": "sales_order_analytics"
+            },
+            {
+              "schema_version": "evidence-safe-citation.v2",
+              "citation_id": "citation-pipeline:p0-sales-evidence:evidence:sales_actual_payable_total:2012-09",
+              "evidence_id": "pipeline:p0-sales-evidence:evidence:sales_actual_payable_total:2012-09",
+              "source_type": "analytics",
+              "source_label_key": "sales_order_analytics"
+            },
+            {
+              "schema_version": "evidence-safe-citation.v2",
+              "citation_id": "citation-pipeline:p0-sales-evidence:evidence:locked_sales_order_count:2012-07",
+              "evidence_id": "pipeline:p0-sales-evidence:evidence:locked_sales_order_count:2012-07",
+              "source_type": "analytics",
+              "source_label_key": "sales_order_analytics"
+            },
+            {
+              "schema_version": "evidence-safe-citation.v2",
+              "citation_id": "citation-pipeline:p0-sales-evidence:evidence:locked_sales_order_count:2012-08",
+              "evidence_id": "pipeline:p0-sales-evidence:evidence:locked_sales_order_count:2012-08",
+              "source_type": "analytics",
+              "source_label_key": "sales_order_analytics"
+            },
+            {
+              "schema_version": "evidence-safe-citation.v2",
+              "citation_id": "citation-pipeline:p0-sales-evidence:evidence:locked_sales_order_count:2012-09",
+              "evidence_id": "pipeline:p0-sales-evidence:evidence:locked_sales_order_count:2012-09",
+              "source_type": "analytics",
+              "source_label_key": "sales_order_analytics"
+            },
+            {
+              "schema_version": "evidence-safe-citation.v2",
+              "citation_id": "citation-pipeline:p0-sales-evidence:evidence:locked_sales_amount_total:2012-07",
+              "evidence_id": "pipeline:p0-sales-evidence:evidence:locked_sales_amount_total:2012-07",
+              "source_type": "analytics",
+              "source_label_key": "sales_order_analytics"
+            },
+            {
+              "schema_version": "evidence-safe-citation.v2",
+              "citation_id": "citation-pipeline:p0-sales-evidence:evidence:locked_sales_amount_total:2012-08",
+              "evidence_id": "pipeline:p0-sales-evidence:evidence:locked_sales_amount_total:2012-08",
+              "source_type": "analytics",
+              "source_label_key": "sales_order_analytics"
+            },
+            {
+              "schema_version": "evidence-safe-citation.v2",
+              "citation_id": "citation-pipeline:p0-sales-evidence:evidence:locked_sales_amount_total:2012-09",
+              "evidence_id": "pipeline:p0-sales-evidence:evidence:locked_sales_amount_total:2012-09",
+              "source_type": "analytics",
+              "source_label_key": "sales_order_analytics"
+            },
+            {
+              "schema_version": "evidence-safe-citation.v2",
+              "citation_id": "citation-pipeline:p0-sales-evidence:evidence:locked_sales_actual_payable_total:2012-07",
+              "evidence_id": "pipeline:p0-sales-evidence:evidence:locked_sales_actual_payable_total:2012-07",
+              "source_type": "analytics",
+              "source_label_key": "sales_order_analytics"
+            },
+            {
+              "schema_version": "evidence-safe-citation.v2",
+              "citation_id": "citation-pipeline:p0-sales-evidence:evidence:locked_sales_actual_payable_total:2012-08",
+              "evidence_id": "pipeline:p0-sales-evidence:evidence:locked_sales_actual_payable_total:2012-08",
+              "source_type": "analytics",
+              "source_label_key": "sales_order_analytics"
+            },
+            {
+              "schema_version": "evidence-safe-citation.v2",
+              "citation_id": "citation-pipeline:p0-sales-evidence:evidence:locked_sales_actual_payable_total:2012-09",
+              "evidence_id": "pipeline:p0-sales-evidence:evidence:locked_sales_actual_payable_total:2012-09",
+              "source_type": "analytics",
+              "source_label_key": "sales_order_analytics"
+            }
+          ],
+          "blocks": [
+            {
+              "block_id": "delivery-section-bc6c59ee3eeaaf48c96a73d3",
+              "kind": "chart",
+              "order": 0,
+              "total_items": 3
+            },
+            {
+              "block_id": "delivery-section-3a55ab8cd11c37163c705f3f",
+              "kind": "data_table",
+              "order": 1,
+              "total_items": 3
+            },
+            {
+              "block_id": "delivery-section-96034f0387c0770382b2261b",
+              "kind": "limitations",
+              "order": 2,
+              "total_items": 1
+            },
+            {
+              "block_id": "delivery-section-57df0946bf195dc10756c919",
+              "kind": "citations",
+              "order": 3,
+              "total_items": 1
+            }
+          ]
+        }
+      },
+      {
+        "type": "delivery_chunk",
+        "schema_version": "delivery-stream.v1",
+        "request_id": "request:p0-sales-monthly",
+        "trace_id": "request:p0-sales-monthly",
+        "view_model_id": "answer-view-3845b03ae59636b0834ec8b2",
+        "sequence": 2,
+        "payload": {
+          "operation": "block_start",
+          "header": {
+            "block_id": "delivery-section-bc6c59ee3eeaaf48c96a73d3",
+            "label": "analysis.p0_monthly_sales",
+            "order": 0,
+            "binding": {
+              "claim_ids": [],
+              "data_view_ids": [
+                "analysis-data-view-6e77d1a89bd10115065e8d54"
+              ],
+              "comparison_matrix_ids": [],
+              "calculation_ids": [],
+              "limitation_ids": [],
+              "evidence_ids": [
+                "pipeline:p0-sales-evidence:evidence:sales_order_count:2012-07",
+                "pipeline:p0-sales-evidence:evidence:sales_amount_total:2012-07",
+                "pipeline:p0-sales-evidence:evidence:sales_actual_payable_total:2012-07",
+                "pipeline:p0-sales-evidence:evidence:locked_sales_order_count:2012-07",
+                "pipeline:p0-sales-evidence:evidence:locked_sales_amount_total:2012-07",
+                "pipeline:p0-sales-evidence:evidence:locked_sales_actual_payable_total:2012-07",
+                "pipeline:p0-sales-evidence:evidence:sales_order_count:2012-08",
+                "pipeline:p0-sales-evidence:evidence:sales_amount_total:2012-08",
+                "pipeline:p0-sales-evidence:evidence:sales_actual_payable_total:2012-08",
+                "pipeline:p0-sales-evidence:evidence:locked_sales_order_count:2012-08",
+                "pipeline:p0-sales-evidence:evidence:locked_sales_amount_total:2012-08",
+                "pipeline:p0-sales-evidence:evidence:locked_sales_actual_payable_total:2012-08",
+                "pipeline:p0-sales-evidence:evidence:sales_order_count:2012-09",
+                "pipeline:p0-sales-evidence:evidence:sales_amount_total:2012-09",
+                "pipeline:p0-sales-evidence:evidence:sales_actual_payable_total:2012-09",
+                "pipeline:p0-sales-evidence:evidence:locked_sales_order_count:2012-09",
+                "pipeline:p0-sales-evidence:evidence:locked_sales_amount_total:2012-09",
+                "pipeline:p0-sales-evidence:evidence:locked_sales_actual_payable_total:2012-09"
+              ]
+            },
+            "citation_ids": [
+              "citation-pipeline:p0-sales-evidence:evidence:sales_order_count:2012-07",
+              "citation-pipeline:p0-sales-evidence:evidence:sales_amount_total:2012-07",
+              "citation-pipeline:p0-sales-evidence:evidence:sales_actual_payable_total:2012-07",
+              "citation-pipeline:p0-sales-evidence:evidence:locked_sales_order_count:2012-07",
+              "citation-pipeline:p0-sales-evidence:evidence:locked_sales_amount_total:2012-07",
+              "citation-pipeline:p0-sales-evidence:evidence:locked_sales_actual_payable_total:2012-07",
+              "citation-pipeline:p0-sales-evidence:evidence:sales_order_count:2012-08",
+              "citation-pipeline:p0-sales-evidence:evidence:sales_amount_total:2012-08",
+              "citation-pipeline:p0-sales-evidence:evidence:sales_actual_payable_total:2012-08",
+              "citation-pipeline:p0-sales-evidence:evidence:locked_sales_order_count:2012-08",
+              "citation-pipeline:p0-sales-evidence:evidence:locked_sales_amount_total:2012-08",
+              "citation-pipeline:p0-sales-evidence:evidence:locked_sales_actual_payable_total:2012-08",
+              "citation-pipeline:p0-sales-evidence:evidence:sales_order_count:2012-09",
+              "citation-pipeline:p0-sales-evidence:evidence:sales_amount_total:2012-09",
+              "citation-pipeline:p0-sales-evidence:evidence:sales_actual_payable_total:2012-09",
+              "citation-pipeline:p0-sales-evidence:evidence:locked_sales_order_count:2012-09",
+              "citation-pipeline:p0-sales-evidence:evidence:locked_sales_amount_total:2012-09",
+              "citation-pipeline:p0-sales-evidence:evidence:locked_sales_actual_payable_total:2012-09"
+            ],
+            "visibility": "primary",
+            "kind": "chart",
+            "chart_type": "line",
+            "title": "analysis.p0_monthly_sales",
+            "unit": null,
+            "categories": [
+              "2012-07",
+              "2012-08",
+              "2012-09"
+            ],
+            "series": [
+              {
+                "series_id": "chart-series-2a962141ba50c7c9d34b3a20",
+                "label": "metric.sales_order_count",
+                "data_view_id": "analysis-data-view-6e77d1a89bd10115065e8d54",
+                "evidence_ids": [
+                  "pipeline:p0-sales-evidence:evidence:sales_order_count:2012-07",
+                  "pipeline:p0-sales-evidence:evidence:sales_order_count:2012-08",
+                  "pipeline:p0-sales-evidence:evidence:sales_order_count:2012-09"
+                ],
+                "value_type": "decimal"
+              },
+              {
+                "series_id": "chart-series-6386af1d6f859544502fc7f1",
+                "label": "metric.sales_amount_total",
+                "data_view_id": "analysis-data-view-6e77d1a89bd10115065e8d54",
+                "evidence_ids": [
+                  "pipeline:p0-sales-evidence:evidence:sales_amount_total:2012-07",
+                  "pipeline:p0-sales-evidence:evidence:sales_amount_total:2012-08",
+                  "pipeline:p0-sales-evidence:evidence:sales_amount_total:2012-09"
+                ],
+                "value_type": "decimal"
+              },
+              {
+                "series_id": "chart-series-f563ae8a228adb40e6aee112",
+                "label": "metric.sales_actual_payable_total",
+                "data_view_id": "analysis-data-view-6e77d1a89bd10115065e8d54",
+                "evidence_ids": [
+                  "pipeline:p0-sales-evidence:evidence:sales_actual_payable_total:2012-07",
+                  "pipeline:p0-sales-evidence:evidence:sales_actual_payable_total:2012-08",
+                  "pipeline:p0-sales-evidence:evidence:sales_actual_payable_total:2012-09"
+                ],
+                "value_type": "decimal"
+              },
+              {
+                "series_id": "chart-series-bb6335cf14942402977a7e93",
+                "label": "metric.locked_sales_order_count",
+                "data_view_id": "analysis-data-view-6e77d1a89bd10115065e8d54",
+                "evidence_ids": [
+                  "pipeline:p0-sales-evidence:evidence:locked_sales_order_count:2012-07",
+                  "pipeline:p0-sales-evidence:evidence:locked_sales_order_count:2012-08",
+                  "pipeline:p0-sales-evidence:evidence:locked_sales_order_count:2012-09"
+                ],
+                "value_type": "decimal"
+              },
+              {
+                "series_id": "chart-series-45216deab9ec05b21b113c96",
+                "label": "metric.locked_sales_amount_total",
+                "data_view_id": "analysis-data-view-6e77d1a89bd10115065e8d54",
+                "evidence_ids": [
+                  "pipeline:p0-sales-evidence:evidence:locked_sales_amount_total:2012-07",
+                  "pipeline:p0-sales-evidence:evidence:locked_sales_amount_total:2012-08",
+                  "pipeline:p0-sales-evidence:evidence:locked_sales_amount_total:2012-09"
+                ],
+                "value_type": "decimal"
+              },
+              {
+                "series_id": "chart-series-2affd572c19012e363846133",
+                "label": "metric.locked_sales_actual_payable_total",
+                "data_view_id": "analysis-data-view-6e77d1a89bd10115065e8d54",
+                "evidence_ids": [
+                  "pipeline:p0-sales-evidence:evidence:locked_sales_actual_payable_total:2012-07",
+                  "pipeline:p0-sales-evidence:evidence:locked_sales_actual_payable_total:2012-08",
+                  "pipeline:p0-sales-evidence:evidence:locked_sales_actual_payable_total:2012-09"
+                ],
+                "value_type": "decimal"
+              }
+            ],
+            "accessible_table_block_id": "delivery-section-3a55ab8cd11c37163c705f3f"
+          }
+        }
+      },
+      {
+        "type": "delivery_chunk",
+        "schema_version": "delivery-stream.v1",
+        "request_id": "request:p0-sales-monthly",
+        "trace_id": "request:p0-sales-monthly",
+        "view_model_id": "answer-view-3845b03ae59636b0834ec8b2",
+        "sequence": 3,
+        "payload": {
+          "operation": "chart_period",
+          "block_id": "delivery-section-bc6c59ee3eeaaf48c96a73d3",
+          "index": 0,
+          "values": [
+            {
+              "series_id": "chart-series-2a962141ba50c7c9d34b3a20",
+              "value": "3"
+            },
+            {
+              "series_id": "chart-series-6386af1d6f859544502fc7f1",
+              "value": "120.50"
+            },
+            {
+              "series_id": "chart-series-f563ae8a228adb40e6aee112",
+              "value": "100.1234567890123456789"
+            },
+            {
+              "series_id": "chart-series-bb6335cf14942402977a7e93",
+              "value": "1"
+            },
+            {
+              "series_id": "chart-series-45216deab9ec05b21b113c96",
+              "value": "20.00"
+            },
+            {
+              "series_id": "chart-series-2affd572c19012e363846133",
+              "value": "18.00"
+            }
+          ]
+        }
+      },
+      {
+        "type": "delivery_chunk",
+        "schema_version": "delivery-stream.v1",
+        "request_id": "request:p0-sales-monthly",
+        "trace_id": "request:p0-sales-monthly",
+        "view_model_id": "answer-view-3845b03ae59636b0834ec8b2",
+        "sequence": 4,
+        "payload": {
+          "operation": "chart_period",
+          "block_id": "delivery-section-bc6c59ee3eeaaf48c96a73d3",
+          "index": 1,
+          "values": [
+            {
+              "series_id": "chart-series-2a962141ba50c7c9d34b3a20",
+              "value": "3"
+            },
+            {
+              "series_id": "chart-series-6386af1d6f859544502fc7f1",
+              "value": "120.50"
+            },
+            {
+              "series_id": "chart-series-f563ae8a228adb40e6aee112",
+              "value": "100.1234567890123456789"
+            },
+            {
+              "series_id": "chart-series-bb6335cf14942402977a7e93",
+              "value": "1"
+            },
+            {
+              "series_id": "chart-series-45216deab9ec05b21b113c96",
+              "value": "20.00"
+            },
+            {
+              "series_id": "chart-series-2affd572c19012e363846133",
+              "value": "18.00"
+            }
+          ]
+        }
+      },
+      {
+        "type": "delivery_chunk",
+        "schema_version": "delivery-stream.v1",
+        "request_id": "request:p0-sales-monthly",
+        "trace_id": "request:p0-sales-monthly",
+        "view_model_id": "answer-view-3845b03ae59636b0834ec8b2",
+        "sequence": 5,
+        "payload": {
+          "operation": "chart_period",
+          "block_id": "delivery-section-bc6c59ee3eeaaf48c96a73d3",
+          "index": 2,
+          "values": [
+            {
+              "series_id": "chart-series-2a962141ba50c7c9d34b3a20",
+              "value": "3"
+            },
+            {
+              "series_id": "chart-series-6386af1d6f859544502fc7f1",
+              "value": "120.50"
+            },
+            {
+              "series_id": "chart-series-f563ae8a228adb40e6aee112",
+              "value": "100.1234567890123456789"
+            },
+            {
+              "series_id": "chart-series-bb6335cf14942402977a7e93",
+              "value": "1"
+            },
+            {
+              "series_id": "chart-series-45216deab9ec05b21b113c96",
+              "value": "20.00"
+            },
+            {
+              "series_id": "chart-series-2affd572c19012e363846133",
+              "value": "18.00"
+            }
+          ]
+        }
+      },
+      {
+        "type": "delivery_chunk",
+        "schema_version": "delivery-stream.v1",
+        "request_id": "request:p0-sales-monthly",
+        "trace_id": "request:p0-sales-monthly",
+        "view_model_id": "answer-view-3845b03ae59636b0834ec8b2",
+        "sequence": 6,
+        "payload": {
+          "operation": "block_end",
+          "block_id": "delivery-section-bc6c59ee3eeaaf48c96a73d3",
+          "received_items": 3,
+          "accessible_summary": "图表数据与可访问表格一致。"
+        }
+      },
+      {
+        "type": "delivery_chunk",
+        "schema_version": "delivery-stream.v1",
+        "request_id": "request:p0-sales-monthly",
+        "trace_id": "request:p0-sales-monthly",
+        "view_model_id": "answer-view-3845b03ae59636b0834ec8b2",
+        "sequence": 7,
+        "payload": {
+          "operation": "block_start",
+          "header": {
+            "block_id": "delivery-section-3a55ab8cd11c37163c705f3f",
+            "label": "analysis.p0_monthly_sales",
+            "order": 1,
+            "binding": {
+              "claim_ids": [],
+              "data_view_ids": [
+                "analysis-data-view-6e77d1a89bd10115065e8d54"
+              ],
+              "comparison_matrix_ids": [],
+              "calculation_ids": [],
+              "limitation_ids": [],
+              "evidence_ids": [
+                "pipeline:p0-sales-evidence:evidence:sales_order_count:2012-07",
+                "pipeline:p0-sales-evidence:evidence:sales_amount_total:2012-07",
+                "pipeline:p0-sales-evidence:evidence:sales_actual_payable_total:2012-07",
+                "pipeline:p0-sales-evidence:evidence:locked_sales_order_count:2012-07",
+                "pipeline:p0-sales-evidence:evidence:locked_sales_amount_total:2012-07",
+                "pipeline:p0-sales-evidence:evidence:locked_sales_actual_payable_total:2012-07",
+                "pipeline:p0-sales-evidence:evidence:sales_order_count:2012-08",
+                "pipeline:p0-sales-evidence:evidence:sales_amount_total:2012-08",
+                "pipeline:p0-sales-evidence:evidence:sales_actual_payable_total:2012-08",
+                "pipeline:p0-sales-evidence:evidence:locked_sales_order_count:2012-08",
+                "pipeline:p0-sales-evidence:evidence:locked_sales_amount_total:2012-08",
+                "pipeline:p0-sales-evidence:evidence:locked_sales_actual_payable_total:2012-08",
+                "pipeline:p0-sales-evidence:evidence:sales_order_count:2012-09",
+                "pipeline:p0-sales-evidence:evidence:sales_amount_total:2012-09",
+                "pipeline:p0-sales-evidence:evidence:sales_actual_payable_total:2012-09",
+                "pipeline:p0-sales-evidence:evidence:locked_sales_order_count:2012-09",
+                "pipeline:p0-sales-evidence:evidence:locked_sales_amount_total:2012-09",
+                "pipeline:p0-sales-evidence:evidence:locked_sales_actual_payable_total:2012-09"
+              ]
+            },
+            "citation_ids": [
+              "citation-pipeline:p0-sales-evidence:evidence:sales_order_count:2012-07",
+              "citation-pipeline:p0-sales-evidence:evidence:sales_amount_total:2012-07",
+              "citation-pipeline:p0-sales-evidence:evidence:sales_actual_payable_total:2012-07",
+              "citation-pipeline:p0-sales-evidence:evidence:locked_sales_order_count:2012-07",
+              "citation-pipeline:p0-sales-evidence:evidence:locked_sales_amount_total:2012-07",
+              "citation-pipeline:p0-sales-evidence:evidence:locked_sales_actual_payable_total:2012-07",
+              "citation-pipeline:p0-sales-evidence:evidence:sales_order_count:2012-08",
+              "citation-pipeline:p0-sales-evidence:evidence:sales_amount_total:2012-08",
+              "citation-pipeline:p0-sales-evidence:evidence:sales_actual_payable_total:2012-08",
+              "citation-pipeline:p0-sales-evidence:evidence:locked_sales_order_count:2012-08",
+              "citation-pipeline:p0-sales-evidence:evidence:locked_sales_amount_total:2012-08",
+              "citation-pipeline:p0-sales-evidence:evidence:locked_sales_actual_payable_total:2012-08",
+              "citation-pipeline:p0-sales-evidence:evidence:sales_order_count:2012-09",
+              "citation-pipeline:p0-sales-evidence:evidence:sales_amount_total:2012-09",
+              "citation-pipeline:p0-sales-evidence:evidence:sales_actual_payable_total:2012-09",
+              "citation-pipeline:p0-sales-evidence:evidence:locked_sales_order_count:2012-09",
+              "citation-pipeline:p0-sales-evidence:evidence:locked_sales_amount_total:2012-09",
+              "citation-pipeline:p0-sales-evidence:evidence:locked_sales_actual_payable_total:2012-09"
+            ],
+            "visibility": "primary",
+            "kind": "data_table",
+            "data_view_id": "analysis-data-view-6e77d1a89bd10115065e8d54",
+            "columns": [
+              {
+                "column_id": "sales_month",
+                "label": "dimension.sales_month",
+                "value_type": "string",
+                "unit": null,
+                "width_hint": "normal"
+              },
+              {
+                "column_id": "sales_order_count",
+                "label": "metric.sales_order_count",
+                "value_type": "decimal",
+                "unit": "count",
+                "width_hint": "normal"
+              },
+              {
+                "column_id": "sales_amount_total",
+                "label": "metric.sales_amount_total",
+                "value_type": "decimal",
+                "unit": "UNCONFIRMED",
+                "width_hint": "normal"
+              },
+              {
+                "column_id": "sales_actual_payable_total",
+                "label": "metric.sales_actual_payable_total",
+                "value_type": "decimal",
+                "unit": "UNCONFIRMED",
+                "width_hint": "normal"
+              },
+              {
+                "column_id": "locked_sales_order_count",
+                "label": "metric.locked_sales_order_count",
+                "value_type": "decimal",
+                "unit": "count",
+                "width_hint": "normal"
+              },
+              {
+                "column_id": "locked_sales_amount_total",
+                "label": "metric.locked_sales_amount_total",
+                "value_type": "decimal",
+                "unit": "UNCONFIRMED",
+                "width_hint": "normal"
+              },
+              {
+                "column_id": "locked_sales_actual_payable_total",
+                "label": "metric.locked_sales_actual_payable_total",
+                "value_type": "decimal",
+                "unit": "UNCONFIRMED",
+                "width_hint": "normal"
+              }
+            ],
+            "row_count": 3,
+            "preview_row_count": 3,
+            "overflow": "horizontal_scroll",
+            "wrap_cells": true,
+            "sticky_header": true,
+            "artifact_id": null
+          }
+        }
+      },
+      {
+        "type": "delivery_chunk",
+        "schema_version": "delivery-stream.v1",
+        "request_id": "request:p0-sales-monthly",
+        "trace_id": "request:p0-sales-monthly",
+        "view_model_id": "answer-view-3845b03ae59636b0834ec8b2",
+        "sequence": 8,
+        "payload": {
+          "operation": "row",
+          "block_id": "delivery-section-3a55ab8cd11c37163c705f3f",
+          "row": {
+            "row_id": "analysis-data-row-a9dc35fdd9d01d7872af3983",
+            "cells": [
+              {
+                "column_id": "sales_month",
+                "value": "2012-07",
+                "formatted_value": "2012-07",
+                "status": "supported",
+                "citation_ids": [
+                  "citation-pipeline:p0-sales-evidence:evidence:sales_order_count:2012-07",
+                  "citation-pipeline:p0-sales-evidence:evidence:sales_amount_total:2012-07",
+                  "citation-pipeline:p0-sales-evidence:evidence:sales_actual_payable_total:2012-07",
+                  "citation-pipeline:p0-sales-evidence:evidence:locked_sales_order_count:2012-07",
+                  "citation-pipeline:p0-sales-evidence:evidence:locked_sales_amount_total:2012-07",
+                  "citation-pipeline:p0-sales-evidence:evidence:locked_sales_actual_payable_total:2012-07"
+                ],
+                "value_type": "string"
+              },
+              {
+                "column_id": "sales_order_count",
+                "value": "3",
+                "formatted_value": "3 count",
+                "status": "supported",
+                "citation_ids": [
+                  "citation-pipeline:p0-sales-evidence:evidence:sales_order_count:2012-07"
+                ],
+                "value_type": "decimal"
+              },
+              {
+                "column_id": "sales_amount_total",
+                "value": "120.50",
+                "formatted_value": "120.50 UNCONFIRMED",
+                "status": "supported",
+                "citation_ids": [
+                  "citation-pipeline:p0-sales-evidence:evidence:sales_amount_total:2012-07"
+                ],
+                "value_type": "decimal"
+              },
+              {
+                "column_id": "sales_actual_payable_total",
+                "value": "100.1234567890123456789",
+                "formatted_value": "100.1234567890123456789 UNCONFIRMED",
+                "status": "supported",
+                "citation_ids": [
+                  "citation-pipeline:p0-sales-evidence:evidence:sales_actual_payable_total:2012-07"
+                ],
+                "value_type": "decimal"
+              },
+              {
+                "column_id": "locked_sales_order_count",
+                "value": "1",
+                "formatted_value": "1 count",
+                "status": "supported",
+                "citation_ids": [
+                  "citation-pipeline:p0-sales-evidence:evidence:locked_sales_order_count:2012-07"
+                ],
+                "value_type": "decimal"
+              },
+              {
+                "column_id": "locked_sales_amount_total",
+                "value": "20.00",
+                "formatted_value": "20.00 UNCONFIRMED",
+                "status": "supported",
+                "citation_ids": [
+                  "citation-pipeline:p0-sales-evidence:evidence:locked_sales_amount_total:2012-07"
+                ],
+                "value_type": "decimal"
+              },
+              {
+                "column_id": "locked_sales_actual_payable_total",
+                "value": "18.00",
+                "formatted_value": "18.00 UNCONFIRMED",
+                "status": "supported",
+                "citation_ids": [
+                  "citation-pipeline:p0-sales-evidence:evidence:locked_sales_actual_payable_total:2012-07"
+                ],
+                "value_type": "decimal"
+              }
+            ]
+          }
+        }
+      },
+      {
+        "type": "delivery_chunk",
+        "schema_version": "delivery-stream.v1",
+        "request_id": "request:p0-sales-monthly",
+        "trace_id": "request:p0-sales-monthly",
+        "view_model_id": "answer-view-3845b03ae59636b0834ec8b2",
+        "sequence": 9,
+        "payload": {
+          "operation": "row",
+          "block_id": "delivery-section-3a55ab8cd11c37163c705f3f",
+          "row": {
+            "row_id": "analysis-data-row-c6f9b986f71443d6a2dbda0c",
+            "cells": [
+              {
+                "column_id": "sales_month",
+                "value": "2012-08",
+                "formatted_value": "2012-08",
+                "status": "supported",
+                "citation_ids": [
+                  "citation-pipeline:p0-sales-evidence:evidence:sales_order_count:2012-08",
+                  "citation-pipeline:p0-sales-evidence:evidence:sales_amount_total:2012-08",
+                  "citation-pipeline:p0-sales-evidence:evidence:sales_actual_payable_total:2012-08",
+                  "citation-pipeline:p0-sales-evidence:evidence:locked_sales_order_count:2012-08",
+                  "citation-pipeline:p0-sales-evidence:evidence:locked_sales_amount_total:2012-08",
+                  "citation-pipeline:p0-sales-evidence:evidence:locked_sales_actual_payable_total:2012-08"
+                ],
+                "value_type": "string"
+              },
+              {
+                "column_id": "sales_order_count",
+                "value": "3",
+                "formatted_value": "3 count",
+                "status": "supported",
+                "citation_ids": [
+                  "citation-pipeline:p0-sales-evidence:evidence:sales_order_count:2012-08"
+                ],
+                "value_type": "decimal"
+              },
+              {
+                "column_id": "sales_amount_total",
+                "value": "120.50",
+                "formatted_value": "120.50 UNCONFIRMED",
+                "status": "supported",
+                "citation_ids": [
+                  "citation-pipeline:p0-sales-evidence:evidence:sales_amount_total:2012-08"
+                ],
+                "value_type": "decimal"
+              },
+              {
+                "column_id": "sales_actual_payable_total",
+                "value": "100.1234567890123456789",
+                "formatted_value": "100.1234567890123456789 UNCONFIRMED",
+                "status": "supported",
+                "citation_ids": [
+                  "citation-pipeline:p0-sales-evidence:evidence:sales_actual_payable_total:2012-08"
+                ],
+                "value_type": "decimal"
+              },
+              {
+                "column_id": "locked_sales_order_count",
+                "value": "1",
+                "formatted_value": "1 count",
+                "status": "supported",
+                "citation_ids": [
+                  "citation-pipeline:p0-sales-evidence:evidence:locked_sales_order_count:2012-08"
+                ],
+                "value_type": "decimal"
+              },
+              {
+                "column_id": "locked_sales_amount_total",
+                "value": "20.00",
+                "formatted_value": "20.00 UNCONFIRMED",
+                "status": "supported",
+                "citation_ids": [
+                  "citation-pipeline:p0-sales-evidence:evidence:locked_sales_amount_total:2012-08"
+                ],
+                "value_type": "decimal"
+              },
+              {
+                "column_id": "locked_sales_actual_payable_total",
+                "value": "18.00",
+                "formatted_value": "18.00 UNCONFIRMED",
+                "status": "supported",
+                "citation_ids": [
+                  "citation-pipeline:p0-sales-evidence:evidence:locked_sales_actual_payable_total:2012-08"
+                ],
+                "value_type": "decimal"
+              }
+            ]
+          }
+        }
+      },
+      {
+        "type": "delivery_chunk",
+        "schema_version": "delivery-stream.v1",
+        "request_id": "request:p0-sales-monthly",
+        "trace_id": "request:p0-sales-monthly",
+        "view_model_id": "answer-view-3845b03ae59636b0834ec8b2",
+        "sequence": 10,
+        "payload": {
+          "operation": "row",
+          "block_id": "delivery-section-3a55ab8cd11c37163c705f3f",
+          "row": {
+            "row_id": "analysis-data-row-edd2f3351c06d119bd1b91b6",
+            "cells": [
+              {
+                "column_id": "sales_month",
+                "value": "2012-09",
+                "formatted_value": "2012-09",
+                "status": "supported",
+                "citation_ids": [
+                  "citation-pipeline:p0-sales-evidence:evidence:sales_order_count:2012-09",
+                  "citation-pipeline:p0-sales-evidence:evidence:sales_amount_total:2012-09",
+                  "citation-pipeline:p0-sales-evidence:evidence:sales_actual_payable_total:2012-09",
+                  "citation-pipeline:p0-sales-evidence:evidence:locked_sales_order_count:2012-09",
+                  "citation-pipeline:p0-sales-evidence:evidence:locked_sales_amount_total:2012-09",
+                  "citation-pipeline:p0-sales-evidence:evidence:locked_sales_actual_payable_total:2012-09"
+                ],
+                "value_type": "string"
+              },
+              {
+                "column_id": "sales_order_count",
+                "value": "3",
+                "formatted_value": "3 count",
+                "status": "supported",
+                "citation_ids": [
+                  "citation-pipeline:p0-sales-evidence:evidence:sales_order_count:2012-09"
+                ],
+                "value_type": "decimal"
+              },
+              {
+                "column_id": "sales_amount_total",
+                "value": "120.50",
+                "formatted_value": "120.50 UNCONFIRMED",
+                "status": "supported",
+                "citation_ids": [
+                  "citation-pipeline:p0-sales-evidence:evidence:sales_amount_total:2012-09"
+                ],
+                "value_type": "decimal"
+              },
+              {
+                "column_id": "sales_actual_payable_total",
+                "value": "100.1234567890123456789",
+                "formatted_value": "100.1234567890123456789 UNCONFIRMED",
+                "status": "supported",
+                "citation_ids": [
+                  "citation-pipeline:p0-sales-evidence:evidence:sales_actual_payable_total:2012-09"
+                ],
+                "value_type": "decimal"
+              },
+              {
+                "column_id": "locked_sales_order_count",
+                "value": "1",
+                "formatted_value": "1 count",
+                "status": "supported",
+                "citation_ids": [
+                  "citation-pipeline:p0-sales-evidence:evidence:locked_sales_order_count:2012-09"
+                ],
+                "value_type": "decimal"
+              },
+              {
+                "column_id": "locked_sales_amount_total",
+                "value": "20.00",
+                "formatted_value": "20.00 UNCONFIRMED",
+                "status": "supported",
+                "citation_ids": [
+                  "citation-pipeline:p0-sales-evidence:evidence:locked_sales_amount_total:2012-09"
+                ],
+                "value_type": "decimal"
+              },
+              {
+                "column_id": "locked_sales_actual_payable_total",
+                "value": "18.00",
+                "formatted_value": "18.00 UNCONFIRMED",
+                "status": "supported",
+                "citation_ids": [
+                  "citation-pipeline:p0-sales-evidence:evidence:locked_sales_actual_payable_total:2012-09"
+                ],
+                "value_type": "decimal"
+              }
+            ]
+          }
+        }
+      },
+      {
+        "type": "delivery_chunk",
+        "schema_version": "delivery-stream.v1",
+        "request_id": "request:p0-sales-monthly",
+        "trace_id": "request:p0-sales-monthly",
+        "view_model_id": "answer-view-3845b03ae59636b0834ec8b2",
+        "sequence": 11,
+        "payload": {
+          "operation": "block_end",
+          "block_id": "delivery-section-3a55ab8cd11c37163c705f3f",
+          "received_items": 3,
+          "accessible_summary": null
+        }
+      },
+      {
+        "type": "delivery_chunk",
+        "schema_version": "delivery-stream.v1",
+        "request_id": "request:p0-sales-monthly",
+        "trace_id": "request:p0-sales-monthly",
+        "view_model_id": "answer-view-3845b03ae59636b0834ec8b2",
+        "sequence": 12,
+        "payload": {
+          "operation": "block_start",
+          "header": {
+            "block_id": "delivery-section-96034f0387c0770382b2261b",
+            "label": "delivery.limitations",
+            "order": 2,
+            "binding": {
+              "claim_ids": [],
+              "data_view_ids": [],
+              "comparison_matrix_ids": [],
+              "calculation_ids": [],
+              "limitation_ids": [
+                "analysis-limitation-1f09d41525561e886c1be022"
+              ],
+              "evidence_ids": [
+                "pipeline:p0-sales-evidence:evidence:locked_sales_actual_payable_total:2012-07",
+                "pipeline:p0-sales-evidence:evidence:locked_sales_actual_payable_total:2012-08",
+                "pipeline:p0-sales-evidence:evidence:locked_sales_actual_payable_total:2012-09",
+                "pipeline:p0-sales-evidence:evidence:locked_sales_amount_total:2012-07",
+                "pipeline:p0-sales-evidence:evidence:locked_sales_amount_total:2012-08",
+                "pipeline:p0-sales-evidence:evidence:locked_sales_amount_total:2012-09",
+                "pipeline:p0-sales-evidence:evidence:sales_actual_payable_total:2012-07",
+                "pipeline:p0-sales-evidence:evidence:sales_actual_payable_total:2012-08",
+                "pipeline:p0-sales-evidence:evidence:sales_actual_payable_total:2012-09",
+                "pipeline:p0-sales-evidence:evidence:sales_amount_total:2012-07",
+                "pipeline:p0-sales-evidence:evidence:sales_amount_total:2012-08",
+                "pipeline:p0-sales-evidence:evidence:sales_amount_total:2012-09"
+              ]
+            },
+            "citation_ids": [
+              "citation-pipeline:p0-sales-evidence:evidence:locked_sales_actual_payable_total:2012-07",
+              "citation-pipeline:p0-sales-evidence:evidence:locked_sales_actual_payable_total:2012-08",
+              "citation-pipeline:p0-sales-evidence:evidence:locked_sales_actual_payable_total:2012-09",
+              "citation-pipeline:p0-sales-evidence:evidence:locked_sales_amount_total:2012-07",
+              "citation-pipeline:p0-sales-evidence:evidence:locked_sales_amount_total:2012-08",
+              "citation-pipeline:p0-sales-evidence:evidence:locked_sales_amount_total:2012-09",
+              "citation-pipeline:p0-sales-evidence:evidence:sales_actual_payable_total:2012-07",
+              "citation-pipeline:p0-sales-evidence:evidence:sales_actual_payable_total:2012-08",
+              "citation-pipeline:p0-sales-evidence:evidence:sales_actual_payable_total:2012-09",
+              "citation-pipeline:p0-sales-evidence:evidence:sales_amount_total:2012-07",
+              "citation-pipeline:p0-sales-evidence:evidence:sales_amount_total:2012-08",
+              "citation-pipeline:p0-sales-evidence:evidence:sales_amount_total:2012-09"
+            ],
+            "visibility": "secondary",
+            "kind": "limitations"
+          }
+        }
+      },
+      {
+        "type": "delivery_chunk",
+        "schema_version": "delivery-stream.v1",
+        "request_id": "request:p0-sales-monthly",
+        "trace_id": "request:p0-sales-monthly",
+        "view_model_id": "answer-view-3845b03ae59636b0834ec8b2",
+        "sequence": 13,
+        "payload": {
+          "operation": "block",
+          "block": {
+            "block_id": "delivery-section-96034f0387c0770382b2261b",
+            "label": "delivery.limitations",
+            "order": 2,
+            "binding": {
+              "claim_ids": [],
+              "data_view_ids": [],
+              "comparison_matrix_ids": [],
+              "calculation_ids": [],
+              "limitation_ids": [
+                "analysis-limitation-1f09d41525561e886c1be022"
+              ],
+              "evidence_ids": [
+                "pipeline:p0-sales-evidence:evidence:locked_sales_actual_payable_total:2012-07",
+                "pipeline:p0-sales-evidence:evidence:locked_sales_actual_payable_total:2012-08",
+                "pipeline:p0-sales-evidence:evidence:locked_sales_actual_payable_total:2012-09",
+                "pipeline:p0-sales-evidence:evidence:locked_sales_amount_total:2012-07",
+                "pipeline:p0-sales-evidence:evidence:locked_sales_amount_total:2012-08",
+                "pipeline:p0-sales-evidence:evidence:locked_sales_amount_total:2012-09",
+                "pipeline:p0-sales-evidence:evidence:sales_actual_payable_total:2012-07",
+                "pipeline:p0-sales-evidence:evidence:sales_actual_payable_total:2012-08",
+                "pipeline:p0-sales-evidence:evidence:sales_actual_payable_total:2012-09",
+                "pipeline:p0-sales-evidence:evidence:sales_amount_total:2012-07",
+                "pipeline:p0-sales-evidence:evidence:sales_amount_total:2012-08",
+                "pipeline:p0-sales-evidence:evidence:sales_amount_total:2012-09"
+              ]
+            },
+            "citation_ids": [
+              "citation-pipeline:p0-sales-evidence:evidence:locked_sales_actual_payable_total:2012-07",
+              "citation-pipeline:p0-sales-evidence:evidence:locked_sales_actual_payable_total:2012-08",
+              "citation-pipeline:p0-sales-evidence:evidence:locked_sales_actual_payable_total:2012-09",
+              "citation-pipeline:p0-sales-evidence:evidence:locked_sales_amount_total:2012-07",
+              "citation-pipeline:p0-sales-evidence:evidence:locked_sales_amount_total:2012-08",
+              "citation-pipeline:p0-sales-evidence:evidence:locked_sales_amount_total:2012-09",
+              "citation-pipeline:p0-sales-evidence:evidence:sales_actual_payable_total:2012-07",
+              "citation-pipeline:p0-sales-evidence:evidence:sales_actual_payable_total:2012-08",
+              "citation-pipeline:p0-sales-evidence:evidence:sales_actual_payable_total:2012-09",
+              "citation-pipeline:p0-sales-evidence:evidence:sales_amount_total:2012-07",
+              "citation-pipeline:p0-sales-evidence:evidence:sales_amount_total:2012-08",
+              "citation-pipeline:p0-sales-evidence:evidence:sales_amount_total:2012-09"
+            ],
+            "visibility": "secondary",
+            "kind": "limitations",
+            "items": [
+              {
+                "limitation_id": "analysis-limitation-1f09d41525561e886c1be022",
+                "code": "SOURCE_CURRENCY_UNCONFIRMED",
+                "message": "SOURCE_CURRENCY_UNCONFIRMED",
+                "severity": "warning"
+              }
+            ]
+          }
+        }
+      },
+      {
+        "type": "delivery_chunk",
+        "schema_version": "delivery-stream.v1",
+        "request_id": "request:p0-sales-monthly",
+        "trace_id": "request:p0-sales-monthly",
+        "view_model_id": "answer-view-3845b03ae59636b0834ec8b2",
+        "sequence": 14,
+        "payload": {
+          "operation": "block_end",
+          "block_id": "delivery-section-96034f0387c0770382b2261b",
+          "received_items": 1,
+          "accessible_summary": null
+        }
+      },
+      {
+        "type": "delivery_chunk",
+        "schema_version": "delivery-stream.v1",
+        "request_id": "request:p0-sales-monthly",
+        "trace_id": "request:p0-sales-monthly",
+        "view_model_id": "answer-view-3845b03ae59636b0834ec8b2",
+        "sequence": 15,
+        "payload": {
+          "operation": "block_start",
+          "header": {
+            "block_id": "delivery-section-57df0946bf195dc10756c919",
+            "label": "delivery.citations",
+            "order": 3,
+            "binding": {
+              "claim_ids": [],
+              "data_view_ids": [],
+              "comparison_matrix_ids": [],
+              "calculation_ids": [],
+              "limitation_ids": [],
+              "evidence_ids": [
+                "pipeline:p0-sales-evidence:evidence:sales_order_count:2012-07",
+                "pipeline:p0-sales-evidence:evidence:sales_order_count:2012-08",
+                "pipeline:p0-sales-evidence:evidence:sales_order_count:2012-09",
+                "pipeline:p0-sales-evidence:evidence:sales_amount_total:2012-07",
+                "pipeline:p0-sales-evidence:evidence:sales_amount_total:2012-08",
+                "pipeline:p0-sales-evidence:evidence:sales_amount_total:2012-09",
+                "pipeline:p0-sales-evidence:evidence:sales_actual_payable_total:2012-07",
+                "pipeline:p0-sales-evidence:evidence:sales_actual_payable_total:2012-08",
+                "pipeline:p0-sales-evidence:evidence:sales_actual_payable_total:2012-09",
+                "pipeline:p0-sales-evidence:evidence:locked_sales_order_count:2012-07",
+                "pipeline:p0-sales-evidence:evidence:locked_sales_order_count:2012-08",
+                "pipeline:p0-sales-evidence:evidence:locked_sales_order_count:2012-09",
+                "pipeline:p0-sales-evidence:evidence:locked_sales_amount_total:2012-07",
+                "pipeline:p0-sales-evidence:evidence:locked_sales_amount_total:2012-08",
+                "pipeline:p0-sales-evidence:evidence:locked_sales_amount_total:2012-09",
+                "pipeline:p0-sales-evidence:evidence:locked_sales_actual_payable_total:2012-07",
+                "pipeline:p0-sales-evidence:evidence:locked_sales_actual_payable_total:2012-08",
+                "pipeline:p0-sales-evidence:evidence:locked_sales_actual_payable_total:2012-09"
+              ]
+            },
+            "citation_ids": [
+              "citation-pipeline:p0-sales-evidence:evidence:sales_order_count:2012-07",
+              "citation-pipeline:p0-sales-evidence:evidence:sales_order_count:2012-08",
+              "citation-pipeline:p0-sales-evidence:evidence:sales_order_count:2012-09",
+              "citation-pipeline:p0-sales-evidence:evidence:sales_amount_total:2012-07",
+              "citation-pipeline:p0-sales-evidence:evidence:sales_amount_total:2012-08",
+              "citation-pipeline:p0-sales-evidence:evidence:sales_amount_total:2012-09",
+              "citation-pipeline:p0-sales-evidence:evidence:sales_actual_payable_total:2012-07",
+              "citation-pipeline:p0-sales-evidence:evidence:sales_actual_payable_total:2012-08",
+              "citation-pipeline:p0-sales-evidence:evidence:sales_actual_payable_total:2012-09",
+              "citation-pipeline:p0-sales-evidence:evidence:locked_sales_order_count:2012-07",
+              "citation-pipeline:p0-sales-evidence:evidence:locked_sales_order_count:2012-08",
+              "citation-pipeline:p0-sales-evidence:evidence:locked_sales_order_count:2012-09",
+              "citation-pipeline:p0-sales-evidence:evidence:locked_sales_amount_total:2012-07",
+              "citation-pipeline:p0-sales-evidence:evidence:locked_sales_amount_total:2012-08",
+              "citation-pipeline:p0-sales-evidence:evidence:locked_sales_amount_total:2012-09",
+              "citation-pipeline:p0-sales-evidence:evidence:locked_sales_actual_payable_total:2012-07",
+              "citation-pipeline:p0-sales-evidence:evidence:locked_sales_actual_payable_total:2012-08",
+              "citation-pipeline:p0-sales-evidence:evidence:locked_sales_actual_payable_total:2012-09"
+            ],
+            "visibility": "details",
+            "kind": "citations"
+          }
+        }
+      },
+      {
+        "type": "delivery_chunk",
+        "schema_version": "delivery-stream.v1",
+        "request_id": "request:p0-sales-monthly",
+        "trace_id": "request:p0-sales-monthly",
+        "view_model_id": "answer-view-3845b03ae59636b0834ec8b2",
+        "sequence": 16,
+        "payload": {
+          "operation": "block",
+          "block": {
+            "block_id": "delivery-section-57df0946bf195dc10756c919",
+            "label": "delivery.citations",
+            "order": 3,
+            "binding": {
+              "claim_ids": [],
+              "data_view_ids": [],
+              "comparison_matrix_ids": [],
+              "calculation_ids": [],
+              "limitation_ids": [],
+              "evidence_ids": [
+                "pipeline:p0-sales-evidence:evidence:sales_order_count:2012-07",
+                "pipeline:p0-sales-evidence:evidence:sales_order_count:2012-08",
+                "pipeline:p0-sales-evidence:evidence:sales_order_count:2012-09",
+                "pipeline:p0-sales-evidence:evidence:sales_amount_total:2012-07",
+                "pipeline:p0-sales-evidence:evidence:sales_amount_total:2012-08",
+                "pipeline:p0-sales-evidence:evidence:sales_amount_total:2012-09",
+                "pipeline:p0-sales-evidence:evidence:sales_actual_payable_total:2012-07",
+                "pipeline:p0-sales-evidence:evidence:sales_actual_payable_total:2012-08",
+                "pipeline:p0-sales-evidence:evidence:sales_actual_payable_total:2012-09",
+                "pipeline:p0-sales-evidence:evidence:locked_sales_order_count:2012-07",
+                "pipeline:p0-sales-evidence:evidence:locked_sales_order_count:2012-08",
+                "pipeline:p0-sales-evidence:evidence:locked_sales_order_count:2012-09",
+                "pipeline:p0-sales-evidence:evidence:locked_sales_amount_total:2012-07",
+                "pipeline:p0-sales-evidence:evidence:locked_sales_amount_total:2012-08",
+                "pipeline:p0-sales-evidence:evidence:locked_sales_amount_total:2012-09",
+                "pipeline:p0-sales-evidence:evidence:locked_sales_actual_payable_total:2012-07",
+                "pipeline:p0-sales-evidence:evidence:locked_sales_actual_payable_total:2012-08",
+                "pipeline:p0-sales-evidence:evidence:locked_sales_actual_payable_total:2012-09"
+              ]
+            },
+            "citation_ids": [
+              "citation-pipeline:p0-sales-evidence:evidence:sales_order_count:2012-07",
+              "citation-pipeline:p0-sales-evidence:evidence:sales_order_count:2012-08",
+              "citation-pipeline:p0-sales-evidence:evidence:sales_order_count:2012-09",
+              "citation-pipeline:p0-sales-evidence:evidence:sales_amount_total:2012-07",
+              "citation-pipeline:p0-sales-evidence:evidence:sales_amount_total:2012-08",
+              "citation-pipeline:p0-sales-evidence:evidence:sales_amount_total:2012-09",
+              "citation-pipeline:p0-sales-evidence:evidence:sales_actual_payable_total:2012-07",
+              "citation-pipeline:p0-sales-evidence:evidence:sales_actual_payable_total:2012-08",
+              "citation-pipeline:p0-sales-evidence:evidence:sales_actual_payable_total:2012-09",
+              "citation-pipeline:p0-sales-evidence:evidence:locked_sales_order_count:2012-07",
+              "citation-pipeline:p0-sales-evidence:evidence:locked_sales_order_count:2012-08",
+              "citation-pipeline:p0-sales-evidence:evidence:locked_sales_order_count:2012-09",
+              "citation-pipeline:p0-sales-evidence:evidence:locked_sales_amount_total:2012-07",
+              "citation-pipeline:p0-sales-evidence:evidence:locked_sales_amount_total:2012-08",
+              "citation-pipeline:p0-sales-evidence:evidence:locked_sales_amount_total:2012-09",
+              "citation-pipeline:p0-sales-evidence:evidence:locked_sales_actual_payable_total:2012-07",
+              "citation-pipeline:p0-sales-evidence:evidence:locked_sales_actual_payable_total:2012-08",
+              "citation-pipeline:p0-sales-evidence:evidence:locked_sales_actual_payable_total:2012-09"
+            ],
+            "visibility": "details",
+            "kind": "citations",
+            "display": "capsules"
+          }
+        }
+      },
+      {
+        "type": "delivery_chunk",
+        "schema_version": "delivery-stream.v1",
+        "request_id": "request:p0-sales-monthly",
+        "trace_id": "request:p0-sales-monthly",
+        "view_model_id": "answer-view-3845b03ae59636b0834ec8b2",
+        "sequence": 17,
+        "payload": {
+          "operation": "block_end",
+          "block_id": "delivery-section-57df0946bf195dc10756c919",
+          "received_items": 1,
+          "accessible_summary": null
+        }
+      }
+    ]
+  }
+]

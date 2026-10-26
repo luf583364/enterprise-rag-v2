@@ -1,5 +1,9 @@
 """Deterministic Delivery of verified order records, with canonical DB citations."""
 
+from app.domain.observability.sink import observe_result
+from app.domain.observability.operation_result_projection import stage_result
+
+
 from datetime import datetime
 from typing import Literal
 
@@ -160,6 +164,7 @@ class GoalBusinessDeliveryProjectionV2(GoalBusinessDeliveryProjectionV1):
     analysis: GoalBusinessAnalysisBatchV2
 
 
+@observe_result("delivery.goal_business", lambda result: stage_result("delivery", result.outcome))
 def project_goal_business(
     analysis: GoalBusinessAnalysisBatchV1, grant: AuthorizedScopeGrantV3, *, projected_at: datetime
 ):

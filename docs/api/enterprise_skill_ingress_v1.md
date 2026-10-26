@@ -13,6 +13,11 @@ Existing runtime authority: `docs/api/enterprise_skill_runtime_v1.md`.
 标准包可带 scripts/references/assets；这些内容只封存供审核，不在运行时执行。
 正文只供审核，不自动注入路由、Analysis 或系统提示。
 
+2026-10-25 有界增量：符合受管 `instruction` profile 且已显式开放的文本包，可在原普通聊天
+Execution 加载点作为方法材料使用；摘要和正文均适用 skill_package 模型来源控制。
+这不适用于任意外部包、工具或插件，详见
+`docs/decisions/2026-10-25-managed-instruction-skills-v1.md`。
+
 `SkillPackageInspectionV1` (`enterprise-skill-package-inspection.v1`)：
 
 | 字段 | 合同 |

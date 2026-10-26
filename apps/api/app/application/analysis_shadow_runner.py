@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import logging
 from collections.abc import Callable
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 from time import monotonic_ns, perf_counter_ns
 
 from app.application.analysis_handoff_service import (
@@ -13,6 +13,8 @@ from app.application.analysis_handoff_service import (
 )
 from app.application.analysis_state_projector import project_analysis_state
 from app.application.analysis_strategy_selection import select_analysis_strategy
+from app.domain.observability.operation_result_projection import stage_result
+from app.domain.observability.sink import record_operation_stage
 from app.application.claim_verifier_v2 import ClaimVerifierV2
 from app.application.evidence_bundle_reader import EvidenceBundleReader
 from app.application.document_table_data_view_projector_v1 import (
@@ -114,9 +116,10 @@ class AnalysisShadowRunner:
         delivery_view_consumer: Callable[[AnswerViewModelV1], None] | None = None,
         server_catalog_consumer: ServerCatalogConsumerV1 | None = None,
     ) -> AnalysisShadowComparisonRecord:
+        started_at, started_ns = datetime.now(UTC), perf_counter_ns()
         stages: list[AnalysisShadowStageProjection] = []
         try:
-            return self._run(
+            result = self._run(
                 route_plan=route_plan,
                 evidence=evidence,
                 sufficiency=sufficiency,
@@ -150,7 +153,7 @@ class AnalysisShadowRunner:
                 stages[-1] = failed_projection
             else:
                 stages.append(failed_projection)
-            return self._terminal_record(
+            result = self._terminal_record(
                 route_plan=route_plan,
                 evidence=evidence,
                 sufficiency=sufficiency,
@@ -163,6 +166,18 @@ class AnalysisShadowRunner:
                 outcome="failed",
                 directive=analysis_directive,
             )
+
+        if delivery_view_consumer is not None:
+            # The same runner also powers passive shadow: only a primary consumer joins the snapshot.
+            output = result.shadow
+            record_operation_stage(stage_result("analysis", {
+                "verified_with_limitations": "partial", "budget_exceeded": "failed",
+            }.get(output.outcome, output.outcome), (
+                ("analysis.verified_claim_count", output.verified_claim_count),
+                ("analysis.rejected_claim_count", output.rejected_claim_count),
+                ("analysis.limitation_count", output.limitation_count),
+            )), started_at=started_at, duration_ms=max(0, (perf_counter_ns() - started_ns) // 1_000_000))
+        return result
 
     def _run(
         self,

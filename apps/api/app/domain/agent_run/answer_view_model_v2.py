@@ -61,8 +61,8 @@ from app.domain.agent_run.delivery_v2 import (
     DeliveryPlanRefV2,
     DeliveryPlanV2,
 )
+from app.domain.agent_run.evidence_v3 import CitationCatalog, revalidate_citation_catalog
 from app.domain.agent_run.evidence_v2 import (
-    EvidenceCitationCatalogV2,
     EvidenceSafeCitationV2,
 )
 from app.domain.agent_run.versioned_refs import VersionedArtifactRefV1
@@ -329,7 +329,7 @@ class AnswerViewModelV2(_AnswerViewModelPayloadV2):
         content_inventory: DeliveryContentInventoryV2,
         analysis_output: AnalysisOutputEnvelopeV2,
         verified_snapshot: VerifiedAnalysisSnapshotV3,
-        citation_catalog: EvidenceCitationCatalogV2,
+        citation_catalog: CitationCatalog,
         status: Literal["ready", "partial", "refused", "failed"],
         blocks: Iterable[AnswerBlockV2],
         reason_codes: Iterable[str],
@@ -341,6 +341,7 @@ class AnswerViewModelV2(_AnswerViewModelPayloadV2):
     ) -> "AnswerViewModelV2":
         """Derive immutable view lineage and citations from one sealed plan."""
 
+        citation_catalog = revalidate_citation_catalog(citation_catalog)
         resolved_blocks = tuple(blocks)
         resolved_artifacts = tuple(artifacts)
         resolved_capabilities = tuple(capabilities)
@@ -426,14 +427,14 @@ def _validate_blocks_against_plan(
     artifacts: tuple[ArtifactDescriptorV1, ...],
     snapshot: VerifiedAnalysisSnapshotV3,
     analysis_output: AnalysisOutputEnvelopeV2,
-    citation_catalog: EvidenceCitationCatalogV2,
+    citation_catalog: CitationCatalog,
 ) -> None:
     if len(blocks) != len(plan.sections):
         raise ValueError("Answer View blocks must map one-to-one to Delivery sections")
     artifact_ids = {item.artifact_id for item in artifacts}
     table_block_ids = {item.block_id for item in blocks if isinstance(item, DataTableBlockV1)}
     table_blocks = {item.block_id: item for item in blocks if isinstance(item, DataTableBlockV1)}
-    claims = {item.claim_id: item for item in snapshot.verified_claims}
+    claims = {item.claim_id: item for item in (*snapshot.verified_claims, *analysis_output.findings)}
     calculations = {item.calculation_id: item for item in snapshot.calculations}
     data_views = {item.data_view_id: item for item in analysis_output.verified_data_views}
     limitations = {item.limitation_id: item for item in analysis_output.limitations}
@@ -445,9 +446,14 @@ def _validate_blocks_against_plan(
         | {item.message for item in analysis_output.limitations}
         | set(_CONTROLLED_NARRATIVE_TEMPLATES)
     )
-    from app.domain.agent_run.analytics_explanation import output_narrative
+    from app.domain.agent_run.analytics_explanation import output_narrative, output_narrative_sections
 
     monthly_narrative = output_narrative(analysis_output)
+    monthly_sections = {
+        (label, body)
+        for concise in (False, True)
+        for label, body in output_narrative_sections(analysis_output, concise=concise)
+    }
     for block, section in zip(blocks, plan.sections, strict=True):
         if (
             block.block_id != section.section_id
@@ -461,7 +467,9 @@ def _validate_blocks_against_plan(
         if not set(block.citation_ids) <= set(plan.citation_ids):
             raise ValueError("Answer View block selects Citation outside Delivery plan")
         if isinstance(block, SummaryBlockV1):
-            if monthly_narrative is not None and block.body == monthly_narrative:
+            if (monthly_narrative is not None and block.body == monthly_narrative) or (
+                block.label == block.headline and (block.label, block.body) in monthly_sections
+            ):
                 expected_calculations = tuple(item.calculation_id for item in snapshot.calculations)
                 expected_evidence = tuple(dict.fromkeys(
                     key for item in snapshot.calculations for key in item.input_evidence_ids
@@ -597,6 +605,21 @@ def _validate_metric_item(
         claim_id = item.claim_id
         if claim_id is not None and claims[claim_id].calculation_ref != calculation_id:
             raise ValueError("metric Claim must resolve to the selected calculation")
+        if block.binding.data_view_ids:
+            sources = tuple(
+                (cell, column)
+                for view_id in block.binding.data_view_ids
+                for row in data_views[view_id].rows
+                for cell in row.cells
+                for column in data_views[view_id].columns
+                if cell.column_id == column.column_id and cell.calculation_id == calculation_id
+            )
+            if len(sources) != 1:
+                raise ValueError("calculated metric must resolve to one bound DataView cell")
+            cell, column = sources[0]
+            if (cell.status != "supported" or not _strict_value_equal(item.value, cell.value)
+                    or cell.evidence_ids != evidence_ids or column.unit != item.unit):
+                raise ValueError("calculated metric must preserve its DataView value and lineage")
     else:
         matches: list[tuple[object, DataValueType, str | None, tuple[str, ...]]] = []
         for data_view_id in block.binding.data_view_ids:

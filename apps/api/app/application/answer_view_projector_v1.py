@@ -128,6 +128,10 @@ class DeterministicAnswerViewProjectorV1:
                 )
                 if not selected and section.label_key.startswith("delivery.attachment_"):
                     body = "—"
+                    # This placeholder has no verified Claim. Its context binding
+                    # must not become a factual citation (nor publish unselected
+                    # coverage Evidence outside the Delivery plan's citation set).
+                    common["citation_ids"] = ()
                 if section.label_key in {
                     "delivery.attachment_conclusion",
                     "delivery.attachment_overview",

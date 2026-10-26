@@ -16,9 +16,13 @@ from __future__ import annotations
 
 from typing import Any
 
-from fastapi import APIRouter, Depends, HTTPException, Response
+from fastapi import APIRouter, Depends, HTTPException, Response, Request
 
 from app.api.auth import get_identity_service, require_admin, require_api_key, require_capability
+from app.api.auth import optional_authorization_context_or_api_key, require_trusted_origin
+from app.application.effective_capability_service import AuthorizationContext
+from app.application.operation_snapshot_service import OperationSnapshotNotFound
+from app.domain.observability.operation_diagnostic_export import OperationDiagnosticExportV1
 from app.application import governance_service, release_service
 from app.application.container import Container, get_container
 from app.application.identity_service import IdentityService
@@ -189,11 +193,39 @@ def datasources(app_config: AppConfig = Depends(get_app_config)) -> list[Datasou
 
 
 @router.post("/exports")
-def export_data(req: ExportRequest, container: Container = Depends(get_container)) -> Response:
+def export_data(
+    req: ExportRequest, request: Request, container: Container = Depends(get_container),
+    settings: Settings = Depends(get_settings),
+    actor: AuthorizationContext | None = Depends(optional_authorization_context_or_api_key),
+    identity: IdentityService = Depends(get_identity_service),
+) -> Response:
     """Bundle badcases/queries/audit into a downloadable artifact. Sanitized:
     answer previews only, no raw slot values (same rules as the JSONL sink) —
     inherited for free since the export sources are already-sanitized records
     (application/governance_service.py)."""
+    if req.kind == "operation_snapshot":
+        if not settings.flags.operation_snapshot_export_v1:
+            raise HTTPException(503, detail={"code": "diagnostic_export_disabled"})
+        if actor is None or actor.credential_kind != "auth_session" or not actor.has_capability("system.audit.read"):
+            raise HTTPException(403, detail={"code": "diagnostic_export_forbidden"})
+        require_trusted_origin(request, settings)
+        try:
+            snapshot = container.operation_snapshot_service.detail(req.request_id)
+            content = OperationDiagnosticExportV1.from_snapshot(snapshot).model_dump_json()
+            # IdentityService's convenience logger swallows failures; the durable store must not.
+            identity.store.record_activity(
+                user_id=actor.actor_id, username=actor.actor_username, actor_user_id=actor.actor_id,
+                action="diagnostic_export", module="observability", outcome="ok",
+                metadata={"request_id": req.request_id, "schema_version": "operation-diagnostic-export.v1"},
+            )
+        except OperationSnapshotNotFound:
+            raise HTTPException(404, detail={"code": "diagnostic_export_not_found"}) from None
+        except Exception:
+            raise HTTPException(503, detail={"code": "diagnostic_export_unavailable"}) from None
+        return Response(content=content, media_type="application/json", headers={
+            "Content-Disposition": 'attachment; filename="operation-diagnostic.json"',
+            "Cache-Control": "no-store", "Vary": "Cookie",
+        })
     content, media_type, filename = governance_service.build_export(
         req, badcase_store=container.badcase_store, observability_sink=container.observability_sink
     )

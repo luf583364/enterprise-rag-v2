@@ -13,7 +13,7 @@ from app.domain.agent_run.analysis_candidates import (
     analytics_fact_text,
     structural_analysis_strategy_ref_v2,
 )
-from app.domain.agent_run.analysis_input_v2 import AnalysisInputV2
+from app.domain.agent_run.analysis_input_v3 import AnalysisInput, revalidate_analysis_input
 from app.domain.agent_run.claims import (
     ClaimRejectionV2,
     EvidenceReferenceV2,
@@ -35,7 +35,7 @@ AnalysisVerificationOutcomeV3 = Literal[
 
 
 class AnalysisVerificationResultV3(ContractModel):
-    """Fact-only deterministic verification result for AnalysisInputV2."""
+    """Fact-only deterministic verification result for closed V2/V3 Analysis inputs."""
 
     schema_version: Literal[ANALYSIS_VERIFICATION_RESULT_V3_SCHEMA_VERSION] = (
         ANALYSIS_VERIFICATION_RESULT_V3_SCHEMA_VERSION
@@ -106,7 +106,7 @@ class AnalysisVerificationResultV3(ContractModel):
 
 
 def verify_analysis_facts_v3(
-    analysis_input: AnalysisInputV2,
+    analysis_input: AnalysisInput,
     candidates: AnalysisCandidateSetV2,
     *,
     revalidate: bool = True,
@@ -119,9 +119,7 @@ def verify_analysis_facts_v3(
     """
 
     if revalidate:
-        analysis_input = AnalysisInputV2.model_validate(
-            analysis_input.model_dump(mode="python", round_trip=True)
-        )
+        analysis_input = revalidate_analysis_input(analysis_input)
         candidates = AnalysisCandidateSetV2.model_validate(
             candidates.model_dump(mode="python", round_trip=True)
         )
@@ -252,7 +250,7 @@ def verify_analysis_facts_v3(
 
 
 def _validate_candidate_binding(
-    analysis_input: AnalysisInputV2,
+    analysis_input: AnalysisInput,
     candidates: AnalysisCandidateSetV2,
 ) -> None:
     if candidates.analysis_input_ref != analysis_input.to_ref():
@@ -264,7 +262,7 @@ def _validate_candidate_binding(
 def _verify_fact(
     fact: CandidateFactV2,
     evidence: dict[str, GovernedEvidenceItemV2],
-    analysis_input: AnalysisInputV2,
+    analysis_input: AnalysisInput,
     *,
     data_as_of: datetime,
 ) -> str | None:
@@ -347,7 +345,7 @@ def _verify_fact(
 
 
 def _build_result(
-    analysis_input: AnalysisInputV2,
+    analysis_input: AnalysisInput,
     candidates: AnalysisCandidateSetV2,
     *,
     outcome: AnalysisVerificationOutcomeV3,

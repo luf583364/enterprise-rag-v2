@@ -141,7 +141,7 @@ def test_public_configuration_mirrors_safe_flags_with_chinese_comments():
         (root / "apps/api/config/application.example.yaml").read_text(encoding="utf-8").splitlines()
     )
     mirror = yaml.safe_load("\n".join(yaml_lines))["feature_flags"]
-    for key in ("skill_package_ingress_v1", "aihot_read_v1"):
+    for key in ("skill_package_ingress_v1", "aihot_read_v1", "office_table_processing_v1"):
         assert FeatureFlags.model_fields[key].default is False
         env_name = "FF_V2_" + key.upper() + "=false"
         index = example_lines.index(env_name)

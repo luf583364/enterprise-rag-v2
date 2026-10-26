@@ -269,6 +269,34 @@ def _analysis_response() -> dict:
     return response
 
 
+def test_calendar_half_comparison_resolves_before_goals_are_constructed() -> None:
+    from app.domain.agent_run.resolver import DeterministicResolver
+    from app.domain.agent_run.understanding import UnderstandingCandidate
+
+    query = "对比2025年上半年和下半年的销售额。"
+    response = _analysis_response()
+    response["time_expression"] = "2025年"
+    response["goal_candidates"][0].update(
+        goal_type="business.comparison", standalone_query=query, time_expression="2025年"
+    )
+    candidate = UnderstandingCandidate.model_validate(response)
+    resolved = DeterministicResolver(reference_date=date(2025, 12, 31)).resolve(
+        candidate, _packet(query)
+    )
+    goals = _service(_Model(response))._build_goals(
+        request_id="half-year-comparison", candidate=candidate, resolved=resolved,
+        attachment_refs=(),
+    )
+
+    assert len(goals) == 1
+    assert not isinstance(goals[0], str)
+    assert goals[0].goal_type == "business.comparison"
+    assert any(ref.startswith("slot:comparison_basis:") for ref in goals[0].resolved_slot_refs)
+    assert resolved.time_range.start == date(2025, 1, 1)
+    assert resolved.time_range.end == date(2025, 12, 31)
+    assert resolved.comparison_time_range is None
+
+
 def test_report_goal_declares_only_the_governed_report_scope_blocker() -> None:
     goal_registry, _ = _registries()
 

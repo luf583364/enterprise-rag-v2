@@ -1525,9 +1525,8 @@ class RoutePlanService:
             for dependency in item.depends_on_candidate_ids
         ):
             raise MultiGoalRouteCompositionUnavailable("GOAL_BLOCKED_BY_UNMAPPED")
-        if any(item.goal_type == REPORT_REQUEST_GOAL_TYPE for item in candidate.goal_candidates):
-            if envelope.delivery_preference.mode != "report":
-                raise MultiGoalRouteCompositionUnavailable("DELIVERY_INTENT_MISMATCH")
+        from app.domain.agent_run.understanding import resolved_candidate_delivery
+        delivery_intent = resolved_candidate_delivery(candidate, envelope.delivery_preference, packet.effective_query)
 
         goals: list[GoalSpecV2] = []
         state_for_identity = pending_state or previous_pending_state
@@ -1658,7 +1657,7 @@ class RoutePlanService:
                 authorized_scope_grant_ref=grant.to_route_ref_v3(),
                 scope_outcome=grant.scope_outcome,
             ),
-            delivery_intent=envelope.delivery_preference,
+            delivery_intent=delivery_intent,
             policy_summary=PolicySummary(
                 semantic_confidence=candidate.confidence,
                 missing_requirements=(
@@ -1939,7 +1938,14 @@ class RoutePlanService:
                 ),
                 pending_route_state_ref=issued.state.pending_state_id,
                 missing_requirements=declared_missing_requirements,
-                safe_question=focus.safe_question,
+                safe_question=(
+                    "请确认要分析的指标，例如销售额或销售订单数；我会保留已经给出的时间和其他条件。"
+                    if focus.requirement == "objective"
+                    and issued.state.unresolved_goal_types
+                    and set(issued.state.unresolved_goal_types)
+                    <= {"business.descriptive_analysis", "business.comparison"}
+                    else focus.safe_question
+                ),
                 safe_options=(),
                 attempt=issued.state.attempt,
                 max_attempts=issued.state.max_attempts,

@@ -44,7 +44,7 @@ try {
   });
   const errors=[]; page.on('pageerror',e=>errors.push(e.message));
   mkdirSync(output,{recursive:true});
-  for(const width of [1440,390]) {
+  for(const width of [1440]) {
     await page.setViewportSize({width,height:700});
     await page.goto(`http://127.0.0.1:${port}/subject-choice-fixture`,{waitUntil:'networkidle'});
     const choices=page.getByRole('group',{name:'确认查询主体'});
@@ -63,6 +63,6 @@ try {
     assert.equal(await choices.getByRole('button').count(),0);
   }
   assert.deepEqual(errors,[]);
-  writeFileSync(path.join(output,'result.json'),JSON.stringify({kind:'synthetic-browser',widths:[1440,390],keyboard:true,all:true,disabled:true,expiry:true,errors},null,2));
+  writeFileSync(path.join(output,'result.json'),JSON.stringify({kind:'synthetic-browser',widths:[1440],keyboard:true,all:true,disabled:true,expiry:true,errors},null,2));
   console.log('Subject choices: keyboard, click, all, disabled, expiry and responsive checks passed.');
 } finally { await browser?.close(); await server.close(); }

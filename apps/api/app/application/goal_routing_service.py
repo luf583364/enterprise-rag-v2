@@ -48,6 +48,7 @@ from app.application.resource_authorization_runtime_service import (
 )
 from app.domain.query_routing.lf_metric_intent import (
     LfAnalyticsRequestRejected,
+    analytical_metric_status,
     select_lf_metric_intent,
     requests_lf_fixed_sales_monthly_report,
     report_response_mode,
@@ -384,6 +385,10 @@ class GoalRoutingService:
                 reason_codes=("GOAL_ROUTING_DISABLED",),
             )
 
+        if packet.query_plan.action == "clarify" and not packet.query_plan.router_required:
+            return GoalRoutingResult(status="clarify", handling_action="clarify",
+                                     missing_requirements=("objective",), reason_codes=("CLARIFY_QUERY_PLAN",))
+
         if self._multi_goal_route_entry_enabled and (
             has_historical_analysis_ref(envelope)
             or (
@@ -447,11 +452,7 @@ class GoalRoutingService:
             and envelope.delivery_preference.mode != "report"
         ):
             try:
-                projection_date, _ = _time_reference_date(
-                    envelope,
-                    candidate,
-                    source_reference_date=self._source_reference_date,
-                )
+                projection_date, _ = _time_reference_date(envelope)
                 lf_candidate = _single_lf_sales_v2_candidate(
                     candidate,
                     packet.effective_query,
@@ -465,7 +466,8 @@ class GoalRoutingService:
             if lf_candidate is not None:
                 _record_candidate(lineage, candidate)
                 candidate = lf_candidate
-                lf_subject_ref = select_lf_metric_intent(packet.effective_query).subject_ref
+                metric = select_lf_metric_intent(packet.effective_query)
+                lf_subject_ref = metric.subject_ref if metric is not None else None
                 fallback_reason = ("LF_SINGLE_GOAL_V2_VERIFIED",)
         if isinstance(candidate, UnderstandingCandidateV2):
             if self._multi_goal_route_entry_enabled:
@@ -512,7 +514,8 @@ class GoalRoutingService:
         preference_reason = (
             () if attachment_context_requested else tuple(filter(None, (preference.reason_code,)))
         )
-        if not attachment_context_requested and preference.constraint == "business_identifier":
+        if (not attachment_context_requested and preference.constraint == "business_identifier"
+                and "REQUIREMENT_EXPLANATION_ONLY" not in fallback_reason):
             if candidate.goal_candidates or not _has_unresolved_composite_intent(
                 packet.effective_query
             ):
@@ -591,11 +594,7 @@ class GoalRoutingService:
         }.intersection(fallback_reason):
             _record_candidate(lineage, candidate)
         try:
-            time_reference_date, timezone_reason = _time_reference_date(
-                envelope,
-                candidate,
-                source_reference_date=self._source_reference_date,
-            )
+            time_reference_date, timezone_reason = _time_reference_date(envelope)
         except _RequestTimezoneUnavailable:
             return GoalRoutingResult(
                 status="clarify",
@@ -719,6 +718,15 @@ class GoalRoutingService:
             preference_reason = (
                 *preference_reason,
                 "UNRESOLVED_KNOWLEDGE_TERM_PRESERVED",
+            )
+        if (
+            "LF_SINGLE_GOAL_V2_VERIFIED" in fallback_reason
+            and analytical_metric_status(packet.effective_query) == "unconfirmed"
+        ):
+            return GoalRoutingResult(
+                status="clarify", handling_action="clarify", candidate=candidate,
+                resolved=resolved, reason_codes=("GOAL_REQUIREMENT_UNRESOLVED",),
+                missing_requirements=("objective",),
             )
         goal_build = self._build_goals(
             request_id=envelope.request_context.request_id,
@@ -1344,7 +1352,7 @@ class GoalRoutingService:
                 original_text = prior_time_text
             original_time = resolve_time_expression(
                 original_text,
-                reference_date=self._source_reference_date,
+                reference_date=_time_reference_date(envelope)[0],
                 compact_same_year_ranges=self._compact_date_range_enabled,
                 relative_periods=self._relative_time_enabled,
             )
@@ -1368,7 +1376,7 @@ class GoalRoutingService:
                 changes["entity_refs"] = ()
         if slot_kind == "entity" and parsed.entity_refs:
             changes["entity_refs"] = parsed.entity_refs
-        elif refs and slot_kind in {"business_identifier", "time_scope", "comparison_basis"}:
+        elif refs and slot_kind in {"business_identifier", "time_scope", "comparison_basis", "objective"}:
             changes["resolved_slot_refs"] = (
                 tuple(
                     ref
@@ -1502,11 +1510,7 @@ class GoalRoutingService:
                 reason_codes=("PER_GOAL_ATTACHMENT_BINDING_UNAVAILABLE",),
             )
         try:
-            reference_date, _ = _time_reference_date(
-                envelope,
-                candidate,
-                source_reference_date=self._source_reference_date,
-            )
+            reference_date, _ = _time_reference_date(envelope)
             registry = self._registry_for_envelope(envelope)
             entity_registry = (
                 self._scope_registry_provider.entity_resolver(registry)
@@ -1892,6 +1896,11 @@ class GoalRoutingService:
         | GoalRoutingResult
     ):
         """Prepare semantic candidates; execution IDs never enter this boundary."""
+        from app.domain.query_routing.intent_taxonomy import requests_requirement_explanation
+
+        if requests_requirement_explanation(packet.effective_query):
+            return (_conversation_candidate(packet.effective_query),
+                    ("REQUIREMENT_EXPLANATION_ONLY",), None, False, None)
         if has_historical_analysis_ref(envelope) and not (
             self._governed_standard_reports_v1_enabled
         ):
@@ -2207,7 +2216,7 @@ def _single_lf_sales_v2_candidate(
     relative_time: bool = False,
     include_logistics: bool = False,
 ) -> UnderstandingCandidate | None:
-    """Project only a complete, approved LF metric into its existing native path."""
+    """Keep single-metric requests and their missing-metric clarification on one path."""
     if (
         candidate.workspace_candidate != "business"
         or len(candidate.goal_candidates) != 1
@@ -2244,7 +2253,9 @@ def _single_lf_sales_v2_candidate(
         metric = select_lf_metric_intent(query)
     except LfAnalyticsRequestRejected:
         return None
-    if metric is None or (metric.subject_ref != "sales_order" and not include_logistics):
+    if (metric is None and analytical_metric_status(query) != "unconfirmed") or (
+        metric is not None and metric.subject_ref != "sales_order" and not include_logistics
+    ):
         return None
     time_values = tuple(
         filter(
@@ -3015,20 +3026,8 @@ def _time_scope(resolved: ResolvedUnderstanding) -> str | None:
 
 def _time_reference_date(
     envelope: QueryEnvelope,
-    candidate: UnderstandingCandidate | UnderstandingCandidateV2,
-    *,
-    source_reference_date: date,
 ) -> tuple[date, str | None]:
-    """Choose the governed clock for the selected semantic domain.
-
-    Business analytics remains relative to the source cutoff. Knowledge
-    documents such as daily notes are relative to the request timestamp in the
-    user's declared timezone; using a business-data cutoff here made "昨天"
-    drift several days behind the actual request.
-    """
-
-    if candidate.workspace_candidate != "knowledge":
-        return source_reference_date, None
+    """Resolve user calendar intent from ingress time; data cutoff only limits evidence."""
     request_timezone, reason_code = _request_timezone(envelope.query_input.timezone)
     local_date = envelope.request_context.received_at.astimezone(request_timezone).date()
     return local_date, reason_code

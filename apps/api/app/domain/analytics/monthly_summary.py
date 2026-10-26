@@ -15,12 +15,41 @@ class MonthlyStatistic:
 
 PREFIX = "monthly_summary."
 SALES_METRICS = frozenset({"sales_order_count", "sales_amount_total", "sales_actual_payable_total"})
+HALF_PREFIX = "calendar_half."
+
+
+def calendar_half_statistics(points, *, unit: str | None) -> tuple[MonthlyStatistic, ...]:
+    """Same-year calendar halves only; zero and negative baselines have no growth rate."""
+    precision = _monthly_precision(points)
+    if len(points) != 12 or points[0][0].month != 1:
+        raise ValueError("calendar half comparison requires twelve complete calendar months")
+    with localcontext() as context:
+        context.prec = precision
+        first = sum((value for _, value in points[:6]), Decimal(0))
+        second = sum((value for _, value in points[6:]), Decimal(0))
+        result = [
+            MonthlyStatistic(HALF_PREFIX + "baseline", first, unit),
+            MonthlyStatistic(HALF_PREFIX + "current", second, unit),
+            MonthlyStatistic(HALF_PREFIX + "difference", second - first, unit),
+        ]
+        if first > 0:
+            result.append(MonthlyStatistic(
+                HALF_PREFIX + "rate", ((second - first) / first * 100).quantize(
+                    Decimal("0.0001"), rounding=ROUND_HALF_UP), "percent",
+            ))
+        return tuple(result)
 
 
 def monthly_statistics(
     points: tuple[tuple[date, Decimal], ...], *, unit: str | None
 ) -> tuple[MonthlyStatistic, ...]:
     """Inputs must be complete consecutive months; ties select the earliest month."""
+    with localcontext() as context:
+        context.prec = _monthly_precision(points)
+        return _calculate(points, unit)
+
+
+def _monthly_precision(points) -> int:
     if not points or any(
         not isinstance(value, Decimal) or not value.is_finite() for _, value in points
     ):
@@ -30,16 +59,8 @@ def monthly_statistics(
         range(indices[0], indices[0] + len(points))
     ):
         raise ValueError("monthly summary requires ordered consecutive full months")
-    # Preserve large exact source decimals and enough precision for ratio rounding.
-    with localcontext() as context:
-        context.prec = max(
-            50,
-            max(
-                len(value.as_tuple().digits) + abs(value.as_tuple().exponent) for _, value in points
-            )
-            + 16,
-        )
-        return _calculate(points, unit)
+    return max(50, max(len(value.as_tuple().digits) + abs(value.as_tuple().exponent)
+                       for _, value in points) + 16)
 
 
 def _calculate(points, unit):

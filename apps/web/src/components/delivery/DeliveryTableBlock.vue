@@ -5,7 +5,7 @@ import DynamicResultTable from "@/components/DynamicResultTable.vue";
 import { businessDisplayLabel, businessDisplayValue } from "./businessDisplay";
 import type { AnswerBlockV1, DataTableBlockV1, DataTableCellV1 } from "@shared/answer-view-model";
 
-const props = defineProps<{ block: AnswerBlockV1; documentMode?: boolean; findingStart?: number }>();
+const props = defineProps<{ block: AnswerBlockV1; documentMode?: boolean; findingStart?: number; reportMode?: boolean; receiving?: boolean }>();
 const tableBlock = computed(() =>
   props.block.kind === "data_table" ? (props.block as DataTableBlockV1) : null,
 );
@@ -46,10 +46,10 @@ function displayCell(cell?: DataTableCellV1): string {
       :layout="documentMode && columns.length <= 3 ? 'document' : 'data'"
       :columns="columns"
       :rows="rows"
-      :progressive="tableBlock.preview_row_count > 20"
+      :progressive="!reportMode && tableBlock.preview_row_count > 20"
       :row-batch-size="4"
     />
-    <p v-if="tableBlock.row_count > tableBlock.rows.length" class="table-note">
+    <p v-if="!receiving && tableBlock.row_count > tableBlock.rows.length" class="table-note">
       当前展示 {{ tableBlock.rows.length }} /
       {{ tableBlock.row_count }} 行，完整结果请通过受治理制品查看。
     </p>

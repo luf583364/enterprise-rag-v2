@@ -302,8 +302,8 @@ def test_migration_preserves_roles_roundtrips_empty_and_refuses_history_loss(tmp
         roles = connection.execute(
             text("SELECT * FROM role_capabilities ORDER BY role_id, capability_key")
         ).all()
-    command.upgrade(config, "head")
-    init_db(engine)
+    # Check this migration before later revisions intentionally change role grants.
+    command.upgrade(config, "20260914_0044")
     with engine.connect() as connection:
         assert (
             connection.execute(
@@ -311,6 +311,8 @@ def test_migration_preserves_roles_roundtrips_empty_and_refuses_history_loss(tmp
             ).all()
             == roles
         )
+    command.upgrade(config, "head")
+    init_db(engine)
     command.downgrade(config, "20260911_0043")
     command.upgrade(config, "head")
     sessions = make_session_factory(engine)

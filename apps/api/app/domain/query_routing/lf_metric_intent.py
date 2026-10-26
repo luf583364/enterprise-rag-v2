@@ -6,6 +6,8 @@ from dataclasses import dataclass
 import re
 from typing import Literal
 
+from app.domain.db.slots import extract_order_identifiers
+
 
 class LfAnalyticsRequestRejected(ValueError):
     def __init__(self, code: str = "LF_ANALYTICS_METRIC_NOT_APPROVED") -> None:
@@ -56,11 +58,9 @@ _COMPARISON_TERMS = (
     "比较",
     "相比",
     "环比",
-    "变化",
     "增幅",
     "增长率",
     "compare",
-    "change",
 )
 _ANALYTICS_ACTION_TERMS = (
     "统计",
@@ -84,14 +84,9 @@ _ANALYTICS_ACTION_TERMS = (
     "summarize",
 )
 _LOOKUP_PROJECTION_TERMS = (
-    "查询",
-    "查找",
     "记录",
     "明细",
     "详情",
-    "输出",
-    "列出",
-    "lookup",
     "record",
     "detail",
 )
@@ -180,6 +175,25 @@ def report_response_mode(query: str) -> Literal["report_only", "analysis_and_rep
     )
 
 
+def analytical_metric_status(query: str) -> Literal["unconfirmed", "unapproved"] | None:
+    """Status of an analytical request; this never substitutes a business metric."""
+    normalized = "".join(query.split())
+    if re.search(r"(?:指标|统计口径)(?:尚未|还未|没有|未)(?:确认|确定|选定)", query):
+        return "unconfirmed"
+    if any(term in normalized for term in _BLOCKED):
+        return "unapproved"
+    if not any(alias in normalized for aliases, _ in _APPROVED for alias in aliases):
+        return "unconfirmed"
+    return None
+
+
+def is_metric_only_reply(query: str) -> bool:
+    # Only a bare catalog label is deterministic; richer replies retain semantic planning.
+    return query.strip(" \t\r\n。！？!?，,") in {
+        alias for aliases, _ in _APPROVED for alias in aliases
+    }
+
+
 def select_lf_metric_intent(query: str) -> LfMetricIntent | None:
     normalized = "".join(query.split()).lower()
     if not normalized:
@@ -189,8 +203,9 @@ def select_lf_metric_intent(query: str) -> LfMetricIntent | None:
     # aggregate-metric request.  Let semantic routing keep it on the lookup or
     # explicitly selected knowledge path unless the user separately asks for
     # an analytical operation.
-    if any(term in normalized for term in _LOOKUP_PROJECTION_TERMS) and not any(
-        term in normalized for term in _ANALYTICS_ACTION_TERMS
+    if extract_order_identifiers(query) or (
+        any(term in normalized for term in _LOOKUP_PROJECTION_TERMS)
+        and not any(term in normalized for term in _ANALYTICS_ACTION_TERMS)
     ):
         return None
     if any(term in normalized for term in _BLOCKED):
@@ -205,7 +220,8 @@ def select_lf_metric_intent(query: str) -> LfMetricIntent | None:
     metric_id = matches[0]
     is_sales = metric_id.startswith("sales_")
     trend = any(term in normalized for term in ("趋势", "按月", "月度"))
-    comparison_requested = is_lf_two_month_comparison_request(normalized)
+    comparison_requested = (is_lf_two_month_comparison_request(normalized)
+                            or calendar_half_comparison_year(normalized) is not None)
     return LfMetricIntent(
         metric_id=metric_id,
         subject_ref="sales_order" if is_sales else "logistics_shipment",
@@ -217,6 +233,29 @@ def select_lf_metric_intent(query: str) -> LfMetricIntent | None:
 def is_lf_two_month_comparison_request(query: str) -> bool:
     normalized = "".join(query.split()).lower()
     return any(term in normalized for term in _COMPARISON_TERMS)
+
+
+def calendar_half_comparison_year(query: str) -> int | None:
+    """Only an explicit same-year H1/H2 pair; never infer a missing year."""
+    text = "".join(query.split()).lower()
+    years = set(re.findall(r"(?<!\d)((?:19|20)\d{2})(?!\d)年?", text))
+    if len(years) == 1 and "上半年" in text and "下半年" in text:
+        return int(next(iter(years)))
+    return None
+
+
+def lf_chat_output_shapes(query: str) -> tuple[str, ...]:
+    """Presentation intent only; never changes the metric, time or data scope."""
+    text = "".join(query.split()).lower()
+    if any(term in text for term in ("一句话", "简短回答", "只要总额", "只看总额", "只要总数")):
+        return ("answer",)
+    analysis = any(term in text for term in (
+        "分析", "情况", "表现", "怎么样", "趋势", "按月", "月度", "为什么", "原因",
+        "对比", "比较", "环比", "变化", "同比", "分布", "占比",
+    ))
+    table = analysis or any(term in text for term in ("表格", "明细", "列表"))
+    chart = analysis and not any(term in text for term in ("不要图", "不用图", "不需要图"))
+    return ("answer",) + (("table",) if table else ()) + (("chart",) if chart else ())
 
 
 def requests_lf_fixed_sales_monthly_report(query: str) -> bool:

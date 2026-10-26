@@ -33,11 +33,12 @@ describe("ConsoleLayout scroll ownership", () => {
       appShellSource.indexOf('<Transition name="navigation-submenu">'),
       appShellSource.indexOf("</Transition>", appShellSource.indexOf('<Transition name="navigation-submenu">')),
     );
-    expect(submenuSource).toContain('<ConsoleIcon :name="child.icon" :size="17" />');
+    expect(submenuSource).toContain(':name="child.icon" :size="17"');
+    expect(submenuSource).toContain(':playing="clickedNavigationIcon === child.id"');
     expect(submenuSource).toContain("<RouterLink");
     expect(submenuSource).toContain('v-for="child in item.children"');
     expect(submenuSource).toContain(':to="child.to"');
-    expect(submenuSource).toContain('@click="onNavigationClick"');
+    expect(submenuSource).toContain('@click="onNavigationClick(child.id)"');
   });
 
   it("keeps the matching console navigation group open after child-route navigation", () => {

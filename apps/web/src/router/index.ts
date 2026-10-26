@@ -2,6 +2,8 @@ import { createRouter, createWebHistory } from "vue-router";
 
 import { consoleRoutes } from "@/modules/console/routes";
 import { useAuthStore } from "@/stores/auth";
+import { useSessionsStore } from "@/stores/sessions";
+import { loginRedirectTarget } from "./loginRedirect";
 import type { CapabilityKey } from "@/types/identity";
 
 export const router = createRouter({
@@ -57,13 +59,22 @@ router.beforeEach(async (to) => {
 
   if (to.name === "login") {
     if (!auth.isAuthenticated) return true;
-    return auth.user?.must_change_password ? "/change-password" : "/";
+    return auth.user?.must_change_password ? "/change-password" : loginRedirectTarget(to.query.redirect);
   }
   if (!auth.isAuthenticated) {
     return { path: "/login", query: { redirect: to.fullPath } };
   }
   if (auth.user?.must_change_password && to.name !== "change-password") {
     return "/change-password";
+  }
+  if (to.name === "dialogue" && to.query.new === "1") {
+    // Prepare the welcome session before mounting; consume the intent so refresh restores history normally.
+    const identityRevision = auth.identityRevision;
+    await useSessionsStore().ensureHydrated(true);
+    if (!auth.isAuthenticated || identityRevision !== auth.identityRevision) return "/login";
+    const query = { ...to.query };
+    delete query.new;
+    return { path: to.path, query, hash: to.hash, replace: true };
   }
   const requiredAnyCapabilities = to.meta.requiredAnyCapabilities as
     | CapabilityKey[]

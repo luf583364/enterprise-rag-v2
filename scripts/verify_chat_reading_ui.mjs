@@ -79,7 +79,7 @@ try {
   await page.evaluate(async()=>{const {useColorTheme}=await import('/src/composables/useColorTheme.ts');useColorTheme().setColorTheme('original');});
   checks.push('All four themes reveal the shared workspace gradient through the dialogue layers');
   const table = page.locator('.chat-scroll .result-table').first();
-  for(const width of [1440,1680,1920,390,320]) {
+  for(const width of [1440,1680,1920]) {
     await page.setViewportSize({width,height:width<600?960:1050});
     const toggle=page.locator('.directory-toggle');
     if(width<1100 && await toggle.getAttribute('aria-expanded')==='true')await toggle.click();
@@ -113,7 +113,7 @@ try {
       assert(previous+sizes.width>=sizes.total-1,'Reached the final column');
       await table.getByRole('button',{name:'返回首列',exact:true}).click();
     }
-    if([1680,390].includes(width))await page.screenshot({path:path.join(output,'reading-'+width+'.png')});
+    if([1680].includes(width))await page.screenshot({path:path.join(output,'reading-'+width+'.png')});
     checks.push(width+'px: bounded layout and continuous table access');
   }
   await page.setViewportSize({width:1680,height:1050});

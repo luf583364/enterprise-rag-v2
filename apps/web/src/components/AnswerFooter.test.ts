@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { readFileSync } from "node:fs";
 import { h } from "vue";
 import { renderToString } from "vue/server-renderer";
 import AnswerFooter from "./AnswerFooter.vue";
@@ -6,6 +7,8 @@ import MessageBubble from "./MessageBubble.vue";
 import { footerCitations, selectBlockCitations } from "./delivery/citationPresentation";
 import type { AnswerViewModel } from "@shared/answer-view-model";
 import type { ChatMessage } from "@/stores/chat";
+import type { DeliveryChunkEvent } from "@shared/delivery-stream";
+import { applyDeliveryChunk, type DeliveryDraft } from "@/utils/deliveryStream";
 
 const citations: ChatMessage["citations"] = [
   { citation_id: "a", source_type: "chunk", file_name: "资料甲.pdf" },
@@ -41,6 +44,21 @@ describe("unified answer Footer", () => {
     const streaming = await renderToString(h(AnswerFooter, { message: { ...message, status: "streaming" } }));
     expect(streaming).not.toContain("answer-footer");
     expect(streaming).not.toContain("资料甲");
+  });
+
+  it.each(["begin", "metric", "row", "chart_period"])("only enables copying received facts after stopping at %s", async operation => {
+    const [{ chunks }] = JSON.parse(readFileSync(new URL("../utils/__fixtures__/delivery-stream-v1.json", import.meta.url), "utf8")) as { chunks: DeliveryChunkEvent[] }[];
+    let deliveryDraft: DeliveryDraft | null = null;
+    for (const chunk of chunks) {
+      deliveryDraft = applyDeliveryChunk(deliveryDraft, chunk, chunk.request_id);
+      if (chunk.payload.operation === operation) break;
+    }
+    const html = await renderToString(h(AnswerFooter, { message: {
+      ...message, content: "", status: "error", deliveryDraft,
+    }, copyText: () => "已接收内容（未完成）" }));
+    const button = html.match(/<button\b[^>]*aria-label="复制助手回答"[^>]*>/)?.[0];
+    expect(button).toBeDefined();
+    expect(button?.includes("disabled")).toBe(operation === "begin");
   });
 
   it("does not extend source scope, remap objects, or duplicate citations across blocks", () => {

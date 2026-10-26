@@ -1,0 +1,438 @@
+﻿ M .env.example
+ M apps/api/app/api/chat.py
+ M apps/api/app/api/chat_model_runtime.py
+ M apps/api/app/api/console.py
+ M apps/api/app/api/sessions.py
+ M apps/api/app/application/analysis_directive_service.py
+ M apps/api/app/application/analytics_explanation.py
+ M apps/api/app/application/analytics_summary_scope.py
+ M apps/api/app/application/chat_service.py
+ M apps/api/app/application/container.py
+ M apps/api/app/application/current_orchestration_runtime.py
+ M apps/api/app/application/delivery_view_stream_v1.py
+ M apps/api/app/application/governance_service.py
+ M apps/api/app/application/governed_ad_hoc_report_coordinator.py
+ M apps/api/app/application/governed_analytics_chat_primary.py
+ M apps/api/app/application/governed_analytics_execution_v2.py
+ M apps/api/app/application/governed_analytics_five_layer_nodes_v4.py
+ M apps/api/app/application/governed_sales_analysis.py
+ M apps/api/app/application/governed_sales_artifact_codecs.py
+ M apps/api/app/application/governed_sales_delivery.py
+ M apps/api/app/application/model_request_runtime.py
+ M apps/api/app/application/network_policy_service.py
+ M apps/api/app/application/network_source_service.py
+ M apps/api/app/application/orchestration_runtime.py
+ M apps/api/app/application/plan_executor.py
+ M apps/api/app/application/report_render_service.py
+ M apps/api/app/application/report_snapshot_v4_export.py
+ M apps/api/app/application/report_snapshot_v4_projection.py
+ M apps/api/app/application/server_memory_service.py
+ M apps/api/app/application/sse.py
+ M apps/api/app/application/structural_analysis_strategy.py
+ M apps/api/app/core/config.py
+ M apps/api/app/domain/agent_run/analysis_input_v2.py
+ M apps/api/app/domain/agent_run/analysis_output_v2.py
+ M apps/api/app/domain/agent_run/analysis_verification_v3.py
+ M apps/api/app/domain/agent_run/analytics_explanation.py
+ M apps/api/app/domain/agent_run/answer_view_model_v2.py
+ M apps/api/app/domain/agent_run/budget.py
+ M apps/api/app/domain/agent_run/claims_v3.py
+ M apps/api/app/domain/agent_run/delivery_v2.py
+ M apps/api/app/domain/agent_run/evidence_v2.py
+ M apps/api/app/domain/agent_run/monthly_delivery_narrative.py
+ M apps/api/app/domain/agent_run/resolver.py
+ M apps/api/app/domain/agent_run/state_v3.py
+ M apps/api/app/domain/agent_run/state_v4.py
+ M apps/api/app/domain/analytics/monthly_summary.py
+ M apps/api/app/domain/analytics/time_model.py
+ M apps/api/app/domain/authorization/capabilities.py
+ M apps/api/app/domain/evidence/document_content_policy.py
+ M apps/api/app/domain/model_access/catalog.py
+ M apps/api/app/domain/model_access/contracts.py
+ M apps/api/app/domain/network_policy/contracts.py
+ M apps/api/app/domain/network_policy/policy.py
+ M apps/api/app/domain/query_routing/analysis_directive_v2.py
+ M apps/api/app/domain/query_routing/intent_taxonomy.py
+ M apps/api/app/domain/query_routing/lf_metric_intent.py
+ M apps/api/app/domain/reporting/historical_analysis.py
+ M apps/api/app/domain/reporting/snapshot_v2.py
+ M apps/api/app/domain/reporting/snapshot_v4.py
+ M apps/api/app/infrastructure/llm/model_access_probe.py
+ M apps/api/app/infrastructure/persistence/db.py
+ M apps/api/app/infrastructure/persistence/sqlite_badcase.py
+ M apps/api/app/infrastructure/persistence/sqlite_network_policy_store.py
+ M apps/api/app/infrastructure/persistence/sqlite_session_message_store.py
+ M apps/api/app/infrastructure/persistence/tables.py
+ M apps/api/app/main.py
+ M apps/api/app/schemas/chat.py
+ M apps/api/app/schemas/console.py
+ M apps/api/app/schemas/events.py
+ M apps/api/app/tests/_configuration_surface_fixtures.py
+ M apps/api/app/tests/test_analysis_directive_v2.py
+ M apps/api/app/tests/test_analytics_explanation.py
+ M apps/api/app/tests/test_analytics_summary_egress.py
+ M apps/api/app/tests/test_chat_model_sources.py
+ M apps/api/app/tests/test_current_time_direct_answer_v1.py
+ M apps/api/app/tests/test_execution_budget_controller.py
+ M apps/api/app/tests/test_formal_rbac_migration.py
+ M apps/api/app/tests/test_goal_routing_service.py
+ M apps/api/app/tests/test_governed_sales_artifact_codecs.py
+ M apps/api/app/tests/test_historical_analysis_artifacts.py
+ M apps/api/app/tests/test_http_process_crash_recovery.py
+ M apps/api/app/tests/test_knowledge_undated_content.py
+ M apps/api/app/tests/test_lf_analytics_request.py
+ M apps/api/app/tests/test_model_access_config.py
+ M apps/api/app/tests/test_model_access_contract.py
+ M apps/api/app/tests/test_model_access_probe.py
+ M apps/api/app/tests/test_model_request_runtime.py
+ M apps/api/app/tests/test_network_mode_context.py
+ M apps/api/app/tests/test_network_session_api.py
+ M apps/api/app/tests/test_role_management_api.py
+ M apps/api/app/tests/test_sales_bi_monthly_summary.py
+ M apps/api/app/tests/test_server_memory_primary.py
+ M apps/api/app/tests/test_understanding_resolver.py
+ M apps/api/config/application.example.yaml
+ M apps/web/e2e/batch4_manual.mjs
+ M apps/web/e2e/chat.spec.ts
+ M apps/web/e2e/foreign-trade.spec.ts
+ M apps/web/e2e/frontend_validation_manual.mjs
+ M apps/web/e2e/model-access.spec.ts
+ M apps/web/e2e/role-archive.spec.ts
+ M apps/web/e2e/route-motion.spec.ts
+ M apps/web/e2e/sales-bi.spec.ts
+ M apps/web/e2e/user-role-assignments.spec.ts
+ M apps/web/src/api/business.ts
+ M apps/web/src/api/chat.test.ts
+ M apps/web/src/api/chat.ts
+ M apps/web/src/api/sessions.ts
+ M apps/web/src/assets/providers/THIRD_PARTY_NOTICES.txt
+ D apps/web/src/assets/providers/doubao.svg
+ D apps/web/src/assets/providers/glm.svg
+ D apps/web/src/assets/providers/jina.svg
+ M apps/web/src/assets/providers/ollama.svg
+ M apps/web/src/assets/providers/openrouter.svg
+ D apps/web/src/assets/providers/qwen.svg
+ M apps/web/src/components/AnswerFooter.test.ts
+ M apps/web/src/components/AnswerFooter.vue
+ M apps/web/src/components/AppShell.vue
+ M apps/web/src/components/ChatContainer.test.ts
+ M apps/web/src/components/ChatContainer.vue
+ M apps/web/src/components/DynamicResultTable.vue
+ M apps/web/src/components/EvidenceDrawer.vue
+ M apps/web/src/components/ExecutionTaskProgress.vue
+ M apps/web/src/components/KnowledgeBaseAccessControl.vue
+ M apps/web/src/components/MessageBubble.test.ts
+ M apps/web/src/components/MessageBubble.vue
+ M apps/web/src/components/SessionRail.test.ts
+ M apps/web/src/components/SessionRail.vue
+ M apps/web/src/components/StreamingOutputToggle.vue
+ M apps/web/src/components/TracePanel.vue
+ M apps/web/src/components/WorkspaceIdentityActions.vue
+ M apps/web/src/components/business/AnalysisContextPanel.vue
+ M apps/web/src/components/business/AnalysisEvidenceTrace.vue
+ M apps/web/src/components/business/AnalysisMessageCard.vue
+ M apps/web/src/components/business/AnalyticsClarification.vue
+ M apps/web/src/components/business/AnalyticsEmptyState.vue
+ M apps/web/src/components/business/AnalyticsErrorState.vue
+ M apps/web/src/components/business/BusinessMessageRenderer.vue
+ M apps/web/src/components/business/ReportInsightCard.vue
+ M apps/web/src/components/business/ReportPreviewDrawer.vue
+ M apps/web/src/components/chat-home/ChatEvidencePanel.vue
+ M apps/web/src/components/chat-home/SafeMarkdownContent.vue
+ M apps/web/src/components/delivery/AnswerViewRenderer.test.ts
+ M apps/web/src/components/delivery/AnswerViewRenderer.vue
+ M apps/web/src/components/delivery/DeliveryBlocks.test.ts
+ M apps/web/src/components/delivery/DeliveryChartBlock.vue
+ M apps/web/src/components/delivery/DeliveryMetricGridBlock.vue
+ M apps/web/src/components/delivery/DeliveryNarrativeBlock.vue
+ M apps/web/src/components/delivery/DeliveryResourceBlock.vue
+ M apps/web/src/components/delivery/DeliveryTableBlock.vue
+ M apps/web/src/components/delivery/LogisticsBiDashboard.vue
+ M apps/web/src/components/delivery/SalesBiDashboard.vue
+ M apps/web/src/components/delivery/SalesBiMonthlyDetail.vue
+ M apps/web/src/components/delivery/SalesMonthRangePicker.vue
+ M apps/web/src/components/delivery/blockRegistry.test.ts
+ M apps/web/src/components/delivery/blockRegistry.ts
+ M apps/web/src/components/delivery/businessDisplay.test.ts
+ M apps/web/src/components/delivery/businessDisplay.ts
+ M apps/web/src/components/dialogue/AnswerModelPicker.vue
+ M apps/web/src/components/dialogue/DialogueComposer.vue
+ M apps/web/src/components/dialogue/SessionAttachmentDrawer.vue
+ M apps/web/src/components/ui/ProfileTagEditor.vue
+ M apps/web/src/components/ui/ProviderIcon.test.ts
+ M apps/web/src/components/ui/ProviderIcon.vue
+ M apps/web/src/components/ui/ThemePicker.test.ts
+ M apps/web/src/components/ui/ThemePicker.vue
+ M apps/web/src/composables/useColorTheme.test.ts
+ M apps/web/src/composables/useColorTheme.ts
+ M apps/web/src/composables/useStreamingText.test.ts
+ M apps/web/src/composables/useStreamingText.ts
+ M apps/web/src/modules/console/api/index.ts
+ M apps/web/src/modules/console/components/ChartPanel.vue
+ M apps/web/src/modules/console/components/ConsoleIcon.test.ts
+ M apps/web/src/modules/console/components/ConsoleIcon.vue
+ M apps/web/src/modules/console/components/ConsolePageHeader.vue
+ M apps/web/src/modules/console/components/ConsoleRefreshButton.vue
+ M apps/web/src/modules/console/components/ContextBudgetTracePanel.vue
+ M apps/web/src/modules/console/components/EvidenceDrawer.vue
+ M apps/web/src/modules/console/components/MetricCard.vue
+ M apps/web/src/modules/console/components/ModelConnectionDrawer.test.ts
+ M apps/web/src/modules/console/components/ModelConnectionDrawer.vue
+ M apps/web/src/modules/console/components/authorization/CapabilityCatalogPicker.vue
+ M apps/web/src/modules/console/components/authorization/RoleBadgeList.vue
+ M apps/web/src/modules/console/components/authorization/UserRoleAssignmentsDialog.vue
+ M apps/web/src/modules/console/components/authorization/capabilityDisplay.ts
+ M apps/web/src/modules/console/components/entity-registry/EntityBatchImportDialog.vue
+ M apps/web/src/modules/console/components/entity-registry/EntityDraftEditor.vue
+ M apps/web/src/modules/console/components/operations/AnswerQualityReviewPanel.vue
+ M apps/web/src/modules/console/components/operations/ExecutionComparisonPanel.vue
+ M apps/web/src/modules/console/components/operations/OperationSnapshotPanel.vue
+ M apps/web/src/modules/console/components/operations/OperationStageRail.vue
+ M apps/web/src/modules/console/components/overview/OverviewDashboardView.vue
+ M apps/web/src/modules/console/components/overview/OverviewTrendChart.vue
+ M apps/web/src/modules/console/components/overview/RouteWaffle.vue
+ M apps/web/src/modules/console/layout/ConsoleLayout.test.ts
+ M apps/web/src/modules/console/layout/ConsoleSidebar.vue
+ M apps/web/src/modules/console/nav.test.ts
+ M apps/web/src/modules/console/pages/AuthorizationOperationsPage.test.ts
+ M apps/web/src/modules/console/pages/AuthorizationOperationsPage.vue
+ M apps/web/src/modules/console/pages/BadCasesPage.vue
+ M apps/web/src/modules/console/pages/DataDictionaryPage.test.ts
+ M apps/web/src/modules/console/pages/DataDictionaryPage.vue
+ M apps/web/src/modules/console/pages/DatasourcesPage.vue
+ M apps/web/src/modules/console/pages/ExportsPage.vue
+ M apps/web/src/modules/console/pages/KnowledgeBasesPage.vue
+ M apps/web/src/modules/console/pages/ModelConfigPage.test.ts
+ M apps/web/src/modules/console/pages/ModelConfigPage.vue
+ M apps/web/src/modules/console/pages/PoliciesPage.vue
+ M apps/web/src/modules/console/pages/ProfileCenterPage.vue
+ M apps/web/src/modules/console/pages/QueryCatalogPage.vue
+ M apps/web/src/modules/console/pages/ReportNotificationsPage.vue
+ M apps/web/src/modules/console/pages/ReportSchedulesPage.vue
+ M apps/web/src/modules/console/pages/RoleManagementPage.superadmin.test.ts
+ M apps/web/src/modules/console/pages/RoleManagementPage.test.ts
+ M apps/web/src/modules/console/pages/RoleManagementPage.vue
+ M apps/web/src/modules/console/pages/TracesPage.vue
+ M apps/web/src/modules/console/pages/UserManagementPage.vue
+ M apps/web/src/modules/console/routes.test.ts
+ M apps/web/src/modules/console/routes.ts
+ M apps/web/src/modules/console/styles/console.css
+ M apps/web/src/modules/console/styles/console.test.ts
+ M apps/web/src/navigation/registry.ts
+ M apps/web/src/router/index.ts
+ M apps/web/src/router/startupRoute.test.ts
+ M apps/web/src/stores/chat.ts
+ M apps/web/src/stores/dialogue.ts
+ M apps/web/src/stores/sessions.test.ts
+ M apps/web/src/stores/sessions.ts
+ M apps/web/src/styles/floatingDrawer.css
+ M apps/web/src/styles/themes.css
+ M apps/web/src/styles/tokens.css
+ M apps/web/src/types/events.ts
+ M apps/web/src/utils/citationSources.ts
+ M apps/web/src/utils/copyPlainText.ts
+ M apps/web/src/utils/dialoguePersonalization.test.ts
+ M apps/web/src/utils/dialoguePersonalization.ts
+ M apps/web/src/utils/sseParser.ts
+ M apps/web/src/views/BusinessView.vue
+ M apps/web/src/views/ChangePasswordView.vue
+ M apps/web/src/views/DialogueView.lifecycle.test.ts
+ M apps/web/src/views/DialogueView.vue
+ M apps/web/src/views/ForeignTradeView.vue
+ M apps/web/src/views/HomeView.test.ts
+ M apps/web/src/views/HomeView.vue
+ M apps/web/src/views/KnowledgeView.test.ts
+ M apps/web/src/views/KnowledgeView.vue
+ M apps/web/src/views/LoginView.test.ts
+ M apps/web/src/views/LoginView.vue
+ M apps/web/src/views/MyAttachmentsView.vue
+ M apps/web/src/views/SalesBiView.vue
+ M docs/api/analysis_output_envelope_v2.md
+ M docs/api/authorization_api_v1.md
+ M docs/api/model_access_v1.md
+ M docs/api/network_policy_v1.md
+ M docs/architecture/system_operating_guide.md
+ M docs/decisions/2026-10-12-knowledge-undated-content-v1.md
+ M docs/decisions/2026-10-20-monthly-chat-explanation.md
+ M docs/learning/engineering-memory.md
+ M docs/learning/troubleshooting-playbook.md
+ M docs/plans/2026-10-16-typography-and-model-cards.md
+ M docs/plans/2026-10-19-enterprise-agent-integrated-execution-plan.md
+ M packages/shared-types/src/analysis-directive.ts
+ M packages/shared-types/src/analysis-output.ts
+ M packages/shared-types/src/analyticsExplanation.ts
+ M packages/shared-types/src/chat.ts
+ M packages/shared-types/src/events.ts
+ M packages/shared-types/src/index.ts
+ M packages/shared-types/src/modelAccess.ts
+ M packages/shared-types/src/networkPolicy.ts
+ M packages/shared-types/src/operation-snapshot.ts
+ M scripts/verify_attachment_catalog_visual.mjs
+ M scripts/verify_attachment_document_visual.mjs
+ M scripts/verify_calendar_picker_visual.mjs
+ M scripts/verify_chat_avatars_visual.mjs
+ M scripts/verify_chat_progress_ui.mjs
+ M scripts/verify_chat_reading_ui.mjs
+ M scripts/verify_chat_skill_shortcuts.mjs
+ M scripts/verify_chat_stream_burst.mjs
+ M scripts/verify_compact_citations.mjs
+ M scripts/verify_dialogue_welcome.mjs
+ M scripts/verify_execution_progress_visual.mjs
+ M scripts/verify_model_environment_sync.mjs
+ M scripts/verify_model_provider_directory_20261016.mjs
+ M scripts/verify_overview_charts.mjs
+ M scripts/verify_session_attachment_drawer.mjs
+ M scripts/verify_sidebar_navigation.mjs
+ M scripts/verify_source_capsules_visual.mjs
+ M scripts/verify_subject_clarification_visual.mjs
+ M scripts/verify_theme_suite.mjs
+ M scripts/verify_thinking_orb.mjs
+ M scripts/verify_typography_20261016.mjs
+ M scripts/verify_ui_alignment.mjs
+ M tests/evaluation/test_knowledge_base_release_snapshot_acceptance_v1.py
+?? .aoci/
+?? .audit/
+?? .t/
+?? .taste-skill/
+?? apps/api/alembic/versions/20261022_0057_knowledge_reader_model_use.py
+?? apps/api/alembic/versions/20261022_0058_message_feedback.py
+?? apps/api/app/api/data_service_hub.py
+?? apps/api/app/application/business_planning_inputs.py
+?? apps/api/app/application/data_service_hub_catalog.py
+?? apps/api/app/application/delivery_incremental_stream_v1.py
+?? apps/api/app/application/dynamic_analysis_execution_loop.py
+?? apps/api/app/application/execution_loop_artifact_codecs.py
+?? apps/api/app/application/execution_loop_budget.py
+?? apps/api/app/application/execution_loop_evidence.py
+?? apps/api/app/application/execution_loop_evidence_pipeline.py
+?? apps/api/app/application/execution_planning_model_sources.py
+?? apps/api/app/application/synthetic_planning_producer.py
+?? apps/api/app/domain/agent_run/analysis_input_v3.py
+?? apps/api/app/domain/agent_run/delivery_stream_v1.py
+?? apps/api/app/domain/agent_run/evidence_v3.py
+?? apps/api/app/domain/agent_run/execution_loop.py
+?? apps/api/app/domain/agent_run/execution_loop_evidence.py
+?? apps/api/app/domain/observability/message_feedback.py
+?? apps/api/app/domain/observability/operation_diagnostic_export.py
+?? apps/api/app/infrastructure/llm/dynamic_analysis_step_planner.py
+?? apps/api/app/schemas/data_service_hub.py
+?? apps/api/app/tests/test_adaptive_report_plan.py
+?? apps/api/app/tests/test_agent_run_loop_handoff_v4.py
+?? apps/api/app/tests/test_analysis_input_contract_v3.py
+?? apps/api/app/tests/test_analysis_loop_snapshot_compat_v3.py
+?? apps/api/app/tests/test_analysis_planning_model_purpose.py
+?? apps/api/app/tests/test_business_planning_config.py
+?? apps/api/app/tests/test_business_planning_inputs.py
+?? apps/api/app/tests/test_business_planning_model_runtime.py
+?? apps/api/app/tests/test_business_planning_policy.py
+?? apps/api/app/tests/test_business_planning_trace_export.py
+?? apps/api/app/tests/test_chat_primary_loop_history_catalog.py
+?? apps/api/app/tests/test_data_service_hub.py
+?? apps/api/app/tests/test_delivery_incremental_stream_v1.py
+?? apps/api/app/tests/test_document_content_policy.py
+?? apps/api/app/tests/test_dynamic_adaptive_delivery_shapes.py
+?? apps/api/app/tests/test_dynamic_analysis_execution_config.py
+?? apps/api/app/tests/test_dynamic_analysis_execution_loop.py
+?? apps/api/app/tests/test_dynamic_analysis_model_loop.py
+?? apps/api/app/tests/test_dynamic_analysis_planner_wait.py
+?? apps/api/app/tests/test_dynamic_analysis_step_planner.py
+?? apps/api/app/tests/test_dynamic_analytics_chat_integration.py
+?? apps/api/app/tests/test_dynamic_analytics_chat_wiring.py
+?? apps/api/app/tests/test_dynamic_analytics_container_wiring.py
+?? apps/api/app/tests/test_evidence_bundle_contract_v3.py
+?? apps/api/app/tests/test_execution_loop_budget.py
+?? apps/api/app/tests/test_execution_loop_contract_v1.py
+?? apps/api/app/tests/test_execution_loop_delivery_compat_v3.py
+?? apps/api/app/tests/test_execution_loop_evidence_pipeline_v3.py
+?? apps/api/app/tests/test_execution_loop_evidence_v1.py
+?? apps/api/app/tests/test_execution_loop_runtime_handoff_v3.py
+?? apps/api/app/tests/test_execution_planning_chat_boundary.py
+?? apps/api/app/tests/test_execution_planning_model_runtime.py
+?? apps/api/app/tests/test_execution_planning_model_sources.py
+?? apps/api/app/tests/test_execution_planning_request_binding.py
+?? apps/api/app/tests/test_feedback_diagnostic_config.py
+?? apps/api/app/tests/test_governed_analytics_dynamic_execution_node_v4.py
+?? apps/api/app/tests/test_governed_analytics_loop_handoff_v4.py
+?? apps/api/app/tests/test_governed_query_candidate_v1.py
+?? apps/api/app/tests/test_historical_analysis_loop_compat_v1.py
+?? apps/api/app/tests/test_knowledge_reader_model_use_migration.py
+?? apps/api/app/tests/test_message_feedback_v1.py
+?? apps/api/app/tests/test_model_access_search_probe.py
+?? apps/api/app/tests/test_operation_diagnostic_export_v1.py
+?? apps/api/app/tests/test_plan_executor_loop_budget.py
+?? apps/api/app/tests/test_plan_executor_node_contexts.py
+?? apps/api/app/tests/test_synthetic_planning_audit.py
+?? apps/api/app/tests/test_synthetic_planning_egress_v1.py
+?? apps/api/app/tests/test_synthetic_planning_producer.py
+?? apps/web/e2e/authorization-operations.mjs
+?? apps/web/e2e/data-services-catalog.mjs
+?? apps/web/e2e/data-services-preview.mjs
+?? apps/web/e2e/login-entry.mjs
+?? apps/web/e2e/profile-center.mjs
+?? apps/web/e2e/provider-icons-preview.mjs
+?? apps/web/e2e/report-center.mjs
+?? apps/web/e2e/role-management.spec.ts
+?? apps/web/e2e/user-management.mjs
+?? apps/web/src/assets/providers/doubao.png
+?? apps/web/src/assets/providers/glm.png
+?? apps/web/src/assets/providers/jina.png
+?? apps/web/src/assets/providers/qwen.png
+?? apps/web/src/components/delivery/DeliveryDraftRenderer.vue
+?? apps/web/src/components/ui/NavigationIcon.vue
+?? apps/web/src/modules/console/api/dataServiceHub.ts
+?? apps/web/src/modules/console/components/DataServiceCatalog.vue
+?? apps/web/src/modules/console/components/DataServiceDetails.vue
+?? apps/web/src/modules/console/components/DataServiceMappings.vue
+?? apps/web/src/modules/console/components/DataServiceRelationshipExample.test.ts
+?? apps/web/src/modules/console/components/DataServiceRelationshipExample.vue
+?? apps/web/src/modules/console/components/ModelFields.vue
+?? apps/web/src/modules/console/components/ModelSettingsPanel.vue
+?? apps/web/src/modules/console/components/authorization/RoleCapabilityList.test.ts
+?? apps/web/src/modules/console/components/authorization/RoleCapabilityList.vue
+?? apps/web/src/modules/console/data/
+?? apps/web/src/modules/console/pages/DataServicesPage.test.ts
+?? apps/web/src/modules/console/pages/DataServicesPage.vue
+?? apps/web/src/modules/console/pages/RoleManagementPage.runtime.test.ts
+?? apps/web/src/modules/console/styles/dataServices.css
+?? apps/web/src/router/loginRedirect.test.ts
+?? apps/web/src/router/loginRedirect.ts
+?? apps/web/src/styles/agentConversation.css
+?? apps/web/src/utils/__fixtures__/
+?? apps/web/src/utils/deliveryStream.test.ts
+?? apps/web/src/utils/deliveryStream.ts
+?? apps/web/src/utils/modelDisplayName.test.ts
+?? apps/web/src/utils/modelDisplayName.ts
+?? apps/web/src/utils/sessionHistory.test.ts
+?? apps/web/src/utils/sessionHistory.ts
+?? docs/api/delivery_stream_v1.md
+?? docs/api/execution_loop_v1.md
+?? docs/decisions/2026-10-20-agent-structured-stream-proposal-v1.md
+?? docs/decisions/2026-10-21-adaptive-analysis-delivery-v1.md
+?? docs/decisions/2026-10-21-adaptive-historical-report-plan-compatibility-proposal.md
+?? docs/decisions/2026-10-21-analysis-chat-composition.md
+?? docs/decisions/2026-10-21-analysis-planning-synthetic-input-proposal.md
+?? docs/decisions/2026-10-21-dynamic-analysis-agent-v1.md
+?? docs/decisions/2026-10-21-execution-loop-evidence-compatibility-proposal.md
+?? docs/decisions/2026-10-22-knowledge-reader-cloud-dialogue.md
+?? docs/learning/daily/2026-10-21.md
+?? docs/learning/daily/2026-10-22.md
+?? docs/plans/2026-10-22-enterprise-skills-v1/
+?? docs/plans/2026-10-22-model-connection-two-step-flow.md
+?? docs/plans/2026-10-22-sidebar-icon-motion.md
+?? docs/reference/
+?? docs/reports/2026-10-22-knowledge-reader-dialogue.md
+?? docs/reports/2026-10-22-role-management-ui.md
+?? packages/shared-types/src/dataServiceHub.ts
+?? packages/shared-types/src/delivery-stream.ts
+?? packages/shared-types/src/execution-loop.ts
+?? packages/shared-types/src/message-feedback.ts
+?? scripts/fixtures/theme-consistency-api.mjs
+?? scripts/maintenance/verify_monthly_model_explanation.py
+?? scripts/verify_adaptive_analysis_delivery.mjs
+?? scripts/verify_adaptive_analysis_live.mjs
+?? scripts/verify_agent_output_runtime.mjs
+?? scripts/verify_agent_ui_handoff.mjs
+?? scripts/verify_agent_ui_live.mjs
+?? scripts/verify_agent_ui_stream.mjs
+?? scripts/verify_role_management_runtime.mjs
+?? scripts/verify_theme_consistency.mjs

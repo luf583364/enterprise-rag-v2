@@ -131,3 +131,185 @@
   --panel-shadow-soft: 0 9px 26px rgba(50, 48, 73, 0.065);
   --focus-outline: 2px solid #41476f;
 }
+
+
+:root[data-color-theme="celadon"] {
+  --c-bg: #f5f6f2;
+  --c-surface: #fdfdf9;
+  --c-surface-2: #eff2ee;
+  --c-brand: #547d73;
+  --c-on-brand: #ffffff;
+  --c-brand-hover: #466c63;
+  --c-brand-deep: #334e46;
+  --c-brand-soft: #e9efeb;
+  --c-brand-link: #41665c;
+  --c-interactive-hover: #e2eae4;
+  --c-interactive-border: #82988c;
+  --c-border: #dbe1d9;
+  --c-border-strong: #a6b2a8;
+  --c-text: #303638;
+  --c-text-sub: #5d6568;
+  --c-text-muted: #5f6568;
+  --c-brand-rgb: 84, 125, 115;
+  --c-ambient-sage: rgba(84, 125, 115, 0.055);
+  --c-ambient-gold: rgba(232, 217, 181, 0.06);
+}
+
+:root[data-color-theme="dusk"] {
+  --c-bg: #f5f5f5;
+  --c-surface: #fdfcf9;
+  --c-surface-2: #eff0f3;
+  --c-brand: #596a83;
+  --c-on-brand: #ffffff;
+  --c-brand-hover: #4b5b73;
+  --c-brand-deep: #354154;
+  --c-brand-soft: #e9ecf1;
+  --c-brand-link: #4b5c75;
+  --c-interactive-hover: #e1e6ed;
+  --c-interactive-border: #8a96a6;
+  --c-border: #dcdfe4;
+  --c-border-strong: #a9b0bc;
+  --c-text: #303638;
+  --c-text-sub: #5d6568;
+  --c-text-muted: #5f6568;
+  --c-brand-rgb: 89, 106, 131;
+  --c-ambient-sage: rgba(89, 106, 131, 0.055);
+  --c-ambient-gold: rgba(232, 180, 162, 0.06);
+}
+
+:root[data-color-theme="garnet"] {
+  --c-bg: #f7f4f1;
+  --c-surface: #fdfbf8;
+  --c-surface-2: #f3efed;
+  --c-brand: #91636b;
+  --c-on-brand: #ffffff;
+  --c-brand-hover: #7e535b;
+  --c-brand-deep: #573d43;
+  --c-brand-soft: #f1e8e7;
+  --c-brand-link: #7e535d;
+  --c-interactive-hover: #ebe1e1;
+  --c-interactive-border: #a18c8e;
+  --c-border: #e2dcda;
+  --c-border-strong: #b8a9a8;
+  --c-text: #303638;
+  --c-text-sub: #5d6568;
+  --c-text-muted: #5f6568;
+  --c-brand-rgb: 145, 99, 107;
+  --c-ambient-sage: rgba(145, 99, 107, 0.055);
+  --c-ambient-gold: rgba(243, 226, 209, 0.06);
+}
+
+:root[data-color-theme="pine"] {
+  --c-bg: #f5f5ef;
+  --c-surface: #fdfcf8;
+  --c-surface-2: #eff1eb;
+  --c-brand: #506c60;
+  --c-on-brand: #ffffff;
+  --c-brand-hover: #425c51;
+  --c-brand-deep: #34483e;
+  --c-brand-soft: #e9eee6;
+  --c-brand-link: #456355;
+  --c-interactive-hover: #e1e8dd;
+  --c-interactive-border: #8b9987;
+  --c-border: #dce0d5;
+  --c-border-strong: #a8b19e;
+  --c-text: #303638;
+  --c-text-sub: #5d6568;
+  --c-text-muted: #5f6568;
+  --c-brand-rgb: 80, 108, 96;
+  --c-ambient-sage: rgba(80, 108, 96, 0.055);
+  --c-ambient-gold: rgba(217, 164, 65, 0.06);
+}
+
+:root[data-color-theme="mist"] {
+  --c-bg: #f6f4f5;
+  --c-surface: #fdfbf9;
+  --c-surface-2: #f0edf2;
+  --c-brand: #786c94;
+  --c-on-brand: #ffffff;
+  --c-brand-hover: #665b80;
+  --c-brand-deep: #4b425f;
+  --c-brand-soft: #ede9f0;
+  --c-brand-link: #65587e;
+  --c-interactive-hover: #e5dfeb;
+  --c-interactive-border: #9b90aa;
+  --c-border: #e0dbe4;
+  --c-border-strong: #b3a8bf;
+  --c-text: #303638;
+  --c-text-sub: #5d6568;
+  --c-text-muted: #5f6568;
+  --c-brand-rgb: 120, 108, 148;
+  --c-ambient-sage: rgba(120, 108, 148, 0.055);
+  --c-ambient-gold: rgba(240, 231, 219, 0.06);
+}
+
+:root[data-color-theme="rose"] {
+  --c-bg: #f6f3f2;
+  --c-surface: #fdfbf9;
+  --c-surface-2: #f2eded;
+  --c-brand: #916b77;
+  --c-on-brand: #ffffff;
+  --c-brand-hover: #7e5a66;
+  --c-brand-deep: #3b454b;
+  --c-brand-soft: #f0e8eb;
+  --c-brand-link: #7c5965;
+  --c-interactive-hover: #e9e0e4;
+  --c-interactive-border: #a28e97;
+  --c-border: #e1dadd;
+  --c-border-strong: #b6a7ae;
+  --c-text: #303638;
+  --c-text-sub: #5d6568;
+  --c-text-muted: #5f6568;
+  --c-brand-rgb: 145, 107, 119;
+  --c-ambient-sage: rgba(145, 107, 119, 0.055);
+  --c-ambient-gold: rgba(49, 66, 77, 0.06);
+}
+
+:root[data-color-theme="butter"] {
+  --c-bg: #f7f5ee;
+  --c-surface: #fdfcf7;
+  --c-surface-2: #f1efe5;
+  --c-brand: #bda366;
+  --c-on-brand: #222e2b;
+  --c-brand-hover: #ad9357;
+  --c-brand-deep: #3b4b44;
+  --c-brand-soft: #f1ecda;
+  --c-brand-link: #4c645b;
+  --c-interactive-hover: #eae4cf;
+  --c-interactive-border: #9d9274;
+  --c-border: #e1ddce;
+  --c-border-strong: #b5ad96;
+  --c-text: #303638;
+  --c-text-sub: #5d6568;
+  --c-text-muted: #5f6568;
+  --c-brand-rgb: 189, 163, 102;
+  --c-ambient-sage: rgba(189, 163, 102, 0.055);
+  --c-ambient-gold: rgba(93, 126, 122, 0.06);
+}
+
+/* Reference swatches stay exact; UI roles use muted derivatives and near-neutral reading surfaces. */
+:root:is([data-color-theme="celadon"],
+  [data-color-theme="dusk"],
+  [data-color-theme="garnet"],
+  [data-color-theme="pine"],
+  [data-color-theme="mist"],
+  [data-color-theme="rose"],
+  [data-color-theme="butter"]) {
+  --c-surface-soft: var(--c-surface);
+  --c-surface-hover: var(--c-brand-soft);
+  --c-text-subtle: var(--c-text-muted);
+  --c-interactive-shadow-rgb: var(--c-brand-rgb);
+  --app-canvas:
+    radial-gradient(ellipse at 8% 18%, var(--c-ambient-sage), transparent 52%),
+    radial-gradient(ellipse at 91% 12%, var(--c-ambient-gold), transparent 48%),
+    linear-gradient(116deg, var(--c-bg), var(--c-surface) 58%, var(--c-bg));
+  --login-canvas: var(--app-canvas);
+  --workspace-ambient: radial-gradient(ellipse at 58% 84%, var(--c-surface), transparent 50%);
+  --login-ambient: var(--workspace-ambient);
+  --panel-border: 1px solid var(--c-border);
+  --panel-bg: color-mix(in srgb, var(--c-surface) 96%, transparent);
+  --panel-bg-soft: color-mix(in srgb, var(--c-surface-2) 85%, transparent);
+  --panel-shadow: 0 18px 46px rgba(var(--c-brand-rgb), 0.065);
+  --panel-shadow-soft: 0 9px 26px rgba(var(--c-brand-rgb), 0.045);
+  --focus-outline: 2px solid var(--c-brand-link);
+}

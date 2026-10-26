@@ -6,10 +6,16 @@ import { createTypewriter } from "@/utils/typewriter";
 export function useStreamingText(
   message: () => Pick<ChatMessage, "id" | "content" | "status">,
   enabled: () => boolean,
+  revealInitial = false,
 ) {
-  const text = ref(message().content);
-  let received = text.value;
+  const initial = message().content;
+  const animateInitial = revealInitial && enabled() && typeof window !== 'undefined'
+    && !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const text = ref(animateInitial ? '' : initial);
+  let received = initial;
   const writer = createTypewriter(chunk => { text.value += chunk; });
+  // A network burst can finish before Vue mounts the streamed summary.
+  if (animateInitial) writer.push(initial);
 
   watch(() => [message().id, message().content, message().status, enabled()] as const,
     ([id, content, status, allowed], [previousId, , previousStatus]) => {

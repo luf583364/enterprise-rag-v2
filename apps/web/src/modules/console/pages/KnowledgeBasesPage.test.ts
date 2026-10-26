@@ -41,7 +41,6 @@ describe("KnowledgeBasesPage live runtime", () => {
     expect(source).toContain('v-model="knowledgeBasePageSize"');
     expect(source).toContain('v-model="documentPageSize"');
     expect(source).toContain("{ value: 10, label: '10 条/页' }");
-    expect(source).toContain("align-items: stretch");
     expect(source).toContain("margin-top:auto");
     expect(source).toContain("历史数据（未记录创建人）");
     expect(source).not.toContain("未配置：当前知识库注册表没有用途字段");

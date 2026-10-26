@@ -60,8 +60,6 @@ const diagnostics = await evaluate(
   true,
 );
 
-await setViewport(cdp, 390, 844, 1);
-await capture(cdp, "dialogue-mobile.png");
 await setViewport(cdp, 1600, 1000, 1);
 
 await navigate(cdp, `${APP_URL}/qa`);
@@ -169,7 +167,7 @@ async function setViewport(cdp, width, height, deviceScaleFactor) {
     width,
     height,
     deviceScaleFactor,
-    mobile: width < 600,
+    mobile: false,
   });
   await wait(150);
 }

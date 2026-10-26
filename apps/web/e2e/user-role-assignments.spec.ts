@@ -94,14 +94,12 @@ test("personnel role manager revokes an archived assignment by stable key and re
   await dialog.getByLabel("操作原因").fill("撤销不再需要的分配");
   await expect(dialog).toContainText("角色定义保留");
   await page.screenshot({ path: info.outputPath("person-role-confirm.png") });
-  await page.setViewportSize({ width: 390, height: 844 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await expect(dialog.getByRole("button", { name: "确认移除" })).toBeInViewport();
   expect(await dialog.locator("h2").evaluate(el => {
     const rect = el.getBoundingClientRect();
     return el.contains(document.elementFromPoint(rect.left + 2, rect.top + rect.height / 2));
   })).toBe(true);
-  await page.screenshot({ path: info.outputPath("person-role-mobile.png") });
   await dialog.getByRole("button", { name: "确认移除" }).click();
   await expect(dialog.getByRole("row", { name: /old.custom/ })).toHaveCount(0);
   await dialog.getByRole("button", { name: "完成", exact: true }).click();

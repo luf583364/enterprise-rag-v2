@@ -13,6 +13,8 @@ Every start checks the local database against the current Alembic head.
 Pending upgrades are backed up and rehearsed before the live database changes.
 Healthy repository-owned API processes are reused; -RestartApi explicitly
 restarts them. Unidentified listeners are never stopped or reused.
+Verified frozen maintenance runtimes are reuse-only, including with -RestartApi;
+their restart, database upgrade, or failed-readiness recovery requires maintenance.
 
 .EXAMPLE
 .\start-dev.ps1
@@ -208,9 +210,43 @@ Write-LauncherEvent -State 'CHECKING_ENVIRONMENT' -Status 'success' `
 # Only exact repository-owned Python launch roots may be stopped. A bare port
 # listener is never sufficient proof of ownership.
 function Get-OwnedApiRoots {
-    $pattern = '^\s*"?' + [regex]::Escape($python) + '"?\s+-m\s+app\.main(?:\s+--no-reload)?\s*$'
-    return @(Get-CimInstance Win32_Process -Filter "Name='python.exe'" |
-        Where-Object { $_.CommandLine -match $pattern })
+    $cacheOption = '(?:\s+-X\s+(?:"pycache_prefix=(?<cache>[^"]+)"|pycache_prefix=(?<cache>[^\s"]+)))?'
+    $pattern = '^\s*"?' + [regex]::Escape($python) + '"?(?:\s+-B)?' + $cacheOption + '\s+-m\s+app\.main(?:\s+--no-reload)?\s*$'
+    foreach ($process in @(Get-CimInstance Win32_Process -Filter "Name='python.exe'")) {
+        if ($process.CommandLine -notmatch $pattern) { continue }
+        # Cache isolation changes Python startup flags, not ownership of this exact venv.
+        if ($Matches['cache']) {
+            $cache = $Matches['cache']
+            try { $resolved = [System.IO.Path]::GetFullPath($cache) } catch { continue }
+            if ($resolved -ne $cache -or -not $resolved.StartsWith($repositoryRoot + '\', [System.StringComparison]::OrdinalIgnoreCase)) { continue }
+        }
+        $process
+    }
+}
+
+# Frozen maintenance runtimes may be connected to, but never stopped/replaced by this launcher.
+function Get-ReusableReleaseApiRoots {
+    $artifacts = Join-Path $repositoryRoot 'artifacts'
+    $runtimePattern = '^' + [regex]::Escape($artifacts) + '\\[^\\]+\\runtime-[^\\]+\\venv\\Scripts\\python\.exe$'
+    foreach ($process in @(Get-CimInstance Win32_Process -Filter "Name='python.exe'")) {
+        if ($process.ExecutablePath -notmatch $runtimePattern) { continue }
+        $executable = [System.IO.Path]::GetFullPath($process.ExecutablePath)
+        if ($executable -ne $process.ExecutablePath) { continue }
+        $runtimeRoot = Split-Path (Split-Path (Split-Path $executable -Parent) -Parent) -Parent
+        $manifestPath = Join-Path $runtimeRoot 'runtime-manifest.json'
+        if (-not (Test-Path -LiteralPath $manifestPath -PathType Leaf)) { continue }
+        # Run labels vary; keep the cache inside one sibling directory of the verified runtime.
+        $cachePattern = [regex]::Escape((Split-Path $runtimeRoot -Parent)) + '\\[\w-]+\\empty-pycache'
+        $commandPattern = '^\s*"?' + [regex]::Escape($executable) + '"?(?:\s+-B)?(?:\s+-X\s+"?pycache_prefix=' + $cachePattern + '"?)?\s+-m\s+app\.main\s+--no-reload\s*$'
+        if ($process.CommandLine -notmatch $commandPattern) { continue }
+        try {
+            $manifest = Get-Content -LiteralPath $manifestPath -Raw -Encoding UTF8 | ConvertFrom-Json
+            $expectedHash = $manifest.files.'venv/Scripts/python.exe'
+            if ($manifest.runtime_sha256 -notmatch '^[a-f0-9]{64}$' -or $expectedHash -notmatch '^[a-f0-9]{64}$') { continue }
+            if ((Get-FileHash -LiteralPath $executable -Algorithm SHA256).Hash -ne $expectedHash) { continue }
+        } catch { continue }
+        $process
+    }
 }
 
 function Get-OwnedApiTreeIds {
@@ -268,9 +304,16 @@ try {
         } finally { Pop-Location }
     }
     $ownedRoots = @(Get-OwnedApiRoots)
-    Assert-OwnedApiListener -Roots $ownedRoots
+    $releaseRoots = @(Get-ReusableReleaseApiRoots)
+    $reuseReleaseApi = $releaseRoots.Count -gt 0
+    Assert-OwnedApiListener -Roots @($ownedRoots + $releaseRoots)
+    if ($reuseReleaseApi) {
+        Assert-OwnedApiListener -Roots $releaseRoots
+        if ($needsMigration) { throw 'A maintenance-managed API is running; database upgrades require the controlled maintenance procedure.' }
+        Write-Host 'Preserving the maintenance-managed API. Desktop startup will connect without restarting it.'
+    }
     $legacyReloaders = @($ownedRoots | Where-Object { $_.CommandLine -notmatch '--no-reload' })
-    if ($needsMigration -or $legacyReloaders.Count -gt 0 -or $RestartApi) {
+    if (-not $reuseReleaseApi -and ($needsMigration -or $legacyReloaders.Count -gt 0 -or $RestartApi)) {
         if ($ownedRoots.Count -gt 0) {
             Write-Host 'Stopping repository-owned API processes before database preparation...'
             Stop-OwnedApiTrees -Roots $ownedRoots
@@ -306,7 +349,7 @@ Write-LauncherEvent -State 'CHECKING_DATABASE' -Status 'success' `
     -Service 'database' -Metadata @{ skipped = [bool]$SkipMigrations }
 
 $apiAlreadyRunning = Test-LocalPortOpen -Port 5100
-$ownedRoots = @(Get-OwnedApiRoots)
+$ownedRoots = @(@(Get-OwnedApiRoots) + @(Get-ReusableReleaseApiRoots))
 if ($apiAlreadyRunning -or $ownedRoots.Count -gt 0) {
     if ($ownedRoots.Count -eq 0) {
         Write-LauncherEvent -State 'API_START_ERROR' -Status 'error' `
@@ -314,17 +357,17 @@ if ($apiAlreadyRunning -or $ownedRoots.Count -gt 0) {
         throw 'Refusing to reuse an unidentified listener on port 5100.'
     }
     Write-LauncherEvent -State 'STARTING_API' -Status 'success' `
-        -Message 'Reusing the repository-owned API process.' -Service 'api' `
-        -Metadata @{ reused = $true; created = $false }
+        -Message 'Reusing the verified repository API process.' -Service 'api' `
+        -Metadata @{ reused = $true; created = $false; maintenance_managed = $reuseReleaseApi }
     Write-LauncherEvent -State 'WAITING_FOR_API' -Status 'running' `
         -Message 'Waiting for API initialization and local model warmup.' -Service 'api'
     try {
         Wait-ForHttpEndpoint -Uri 'http://127.0.0.1:5100/readyz' -Name 'Backend' -TimeoutSeconds $ApiTimeoutSeconds
     } catch {
         Write-LauncherEvent -State 'API_TIMEOUT' -Status 'error' `
-            -Message 'The API did not become ready. Retry will restart the owned failed process.' `
+            -Message $(if ($reuseReleaseApi) { 'The maintenance-managed API is not ready. It was preserved; inspect its maintenance logs.' } else { 'The API did not become ready. Retry will restart the owned failed process.' }) `
             -Service 'api' -ErrorCode 'API_TIMEOUT'
-        Stop-OwnedApiTrees -Roots @(Get-OwnedApiRoots)
+        if (-not $reuseReleaseApi) { Stop-OwnedApiTrees -Roots @(Get-OwnedApiRoots) }
         throw
     }
     Write-LauncherEvent -State 'WAITING_FOR_API' -Status 'success' `

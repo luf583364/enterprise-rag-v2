@@ -1,5 +1,44 @@
 # Attachment Full-Text Analysis v1
 
+## Private Analysis map source groups (2026-10-26)
+
+The proposer map prompt presents each continuous context group as one selectable
+`G` source containing its original member texts and readable locations. Members
+do not expose separately selectable `E` IDs. Ungrouped sources retain `E` IDs.
+These are private prompt syntax, not new Evidence, citations, DTO fields or
+executable capabilities. Only an explicitly selected group expands through the
+current map's immutable membership mapping to original IDs. An unselected group
+never appends references, and group context does not verify a claim.
+
+The map's model-facing file table contains only private F IDs and display names;
+raw attachment IDs remain internal file keys for authorization and same-name
+file separation. For one trusted source with unchanged content and query,
+re-upload identities do not alter the complete proposer prompt. Reduce keeps
+private E references, while bounded repair consumes the untrusted candidate
+response rather than introducing a new source table. This removes nonsemantic
+identity variation; it neither promises stable model verdicts nor establishes
+the cause of a historical semantic refusal.
+
+Groups use trusted consecutive structural chunk ordinals within the same file,
+source/manifest version and table/page/heading scope. A context group is bounded
+by the actual current map input and the existing 256-reference limit. The parser's
+`chunk_target_tokens` remains source metadata, not a second context-group cutoff;
+complete map prompts still obey their original input budget. Unknown ordering keeps atomic references.
+The prompt retains each member's original text and readable locators; internal
+locator identity remains unchanged in governed Evidence and verification.
+
+Each map owns its exact membership mapping. Group names derive from the stable
+proposal-wide first-member E number and skip canonical-ID collisions. Unknown,
+cross-map, hidden-member, duplicate and overlapping references are rejected; expansion is
+validated against the existing 256-reference bound. Reduce and the independent
+verifier continue to use only the existing one-to-one E/canonical mapping.
+The existing canonical spelling remains accepted only for presented ungrouped
+singletons; both spellings of a hidden grouped member are rejected. Coverage
+remains successful actual map input, not selected groups. A broad group cannot
+authorize unsupported facts or audiences. All complete prompts still pass existing token/time/call budgets.
+No parser/chunk manifest, targeted retrieval, feature flag or formal contract
+changes are introduced by this private representation.
+
 ## Capability
 
 - Capability ID: `attachment_full_text_analysis.v1`
@@ -126,6 +165,22 @@ every governed chunk to a bounded map call, hierarchically reduces only
 unverified drafts, and emits conclusion, finding, and action candidates bound to
 original Evidence IDs. A separate semantic verifier independently checks every
 finding, conclusion, and action against its referenced governed Evidence.
+
+Processing coverage and semantic citation coverage are distinct. Each successful
+map records its actual server-supplied input IDs, never model-declared coverage.
+All admitted items must occur in successful map groups, and the final processed
+set must equal the original bundle. A failed or omitted group cannot be filled
+by exact-excerpt sentinels and reported as complete. Each map claim must cite
+nonempty, unique IDs strictly within that group's scope, but its claims need not
+collectively cite every input item: a title, table header or source without a
+relevant supported conclusion need not become a displayed fact. No missing ID
+is automatically attached to a claim. Reduce still preserves every support ID
+already used by its input semantic claims, while carrying the independently
+recorded processed-source set. Scope checks, exact Snapshot closure, independent
+claim verification and all budgets remain mandatory. Full processing coverage
+does not certify that every meaningful topic was correctly interpreted or fully
+presented; that remains a separate content acceptance question.
+
 The existing premise-bound interpretation mode first requires all factual
 premises to verify, then independently verifies the new candidate text; it is
 not an exemption for facts or numbers embedded in an interpretation. Premise
@@ -135,10 +190,48 @@ deadlines, obligations, and other new factual assertions are refused. All calls
 share the original verification deadline. Claims that do not fit that budget
 fail closed instead of reducing verdict labels without source text.
 
+The attachment verifier's private model response adapter validates the original
+reference list (at most 256 entries), ID types, verdict enum and strict keys
+before resolving every entry against the selected claim's exact Evidence scope.
+Repeated valid references, including alias/canonical spellings of the same ID,
+then normalize to one canonical reference in the existing unique decision DTO.
+Unknown references still fail the entire response, and an unsupported verdict
+never becomes supported. This format normalization adds no source or support
+weight and does not relax proposal duplicate/overlap checks or model budgets.
+
+Verification presents selected full-text Evidence in original structural order
+within each file when current chunk IDs provide unique trusted ordinals and
+source/manifest versions agree. It reuses the proposer's ordinal predicate;
+unknown, mixed-version, duplicate-order or retrieved inputs keep their existing
+stable order. The one-to-one alias restoration contract, selected/formal
+Evidence IDs, original content, Snapshot and citations remain unchanged.
+Private aliases and the prompt's claim reference list are assigned in that
+trusted selected-source order, before the model call and response restoration.
+The verifier's file table exposes only private F IDs and display names; raw
+attachment IDs remain internal keys, so same-name files still remain distinct.
+For the same single trusted source, selected content and claim, re-upload IDs
+therefore do not change prompt bytes or alias meaning. Unknown-order and
+multi-file ordering retain their existing fallback; this does not promise
+deterministic model verdicts or establish a cause for earlier semantic refusals.
+
 Every Evidence item also receives a deterministic, bounded exact-excerpt
 coverage sentinel. These internal facts keep the verified Snapshot closed over
 the complete admitted bundle without copying full chunks into the Analysis
-output budget. Delivery positively recognizes the semantic verifier reason,
+output budget. All interpretation candidates, including recommendations, bind each cited source to its
+existing exact fact when that fact preserves the entire same-source Evidence
+text; only sources without such complete facts use semantic-finding premises.
+This avoids inheriting a finding's redundant source declarations that its
+independent verifier later narrows. A truncated sentinel never grants support
+to the remainder of that source. Both the exact premise and the interpretation
+still pass the existing independent verifiers. This corrects the earlier local
+finding-only recommendation binding: a finding may omit or narrow an identity
+row without removing that complete original fact's support for another claim.
+Advice and its audience are independently checked; exact facts do not approve
+unsupported assertions. The generic premise contract, verifier, and budgets are
+unchanged. See `attachment_document_template_v2.md` for the
+current typed conclusion/overview slots and internal binding rules.
+
+Delivery positively recognizes the semantic verifier reason,
 hides exact coverage sentinels, and presents verified semantic claims in the
 reading order `Conclusion -> Core findings -> Recommended actions`, omitting
 sections without verified claims. The existing `overview` proposal role remains

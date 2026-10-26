@@ -60,6 +60,7 @@ class EvidenceAdmissionGate:
         if assessed_at.tzinfo is None or assessed_at.utcoffset() is None:
             raise EvidenceAdmissionError("EVIDENCE_ASSESSMENT_TIME_NOT_AWARE")
         validated = self._validate_processing(processing)
+        processing_hash = validated.result_hash
         items: list[GovernedEvidenceItem] = []
         decisions: list[EvidenceAdmissionDecision] = []
         audits: list[EvidenceAdmissionAuditRecord] = []
@@ -88,6 +89,7 @@ class EvidenceAdmissionGate:
                 outcome=outcome,
                 reasons=reasons,
                 assessed_at=assessed_at,
+                processing_hash=processing_hash,
             )
             decisions.append(decision)
             audits.append(audit)
@@ -108,7 +110,7 @@ class EvidenceAdmissionGate:
                     )
                 )
         return EvidenceAdmissionResult(
-            processing_result_hash=validated.result_hash,
+            processing_result_hash=processing_hash,
             batch_ref=validated.batch_ref,
             request_ref=validated.request_ref,
             plan_ref=validated.plan_ref,
@@ -187,13 +189,14 @@ class EvidenceAdmissionGate:
         provenance: ProvenanceAssessment,
         freshness: FreshnessAssessment,
         *,
+        processing_hash: str,
         outcome: AdmissionOutcome,
         reasons: tuple[str, ...],
         assessed_at: datetime,
     ) -> tuple[EvidenceAdmissionDecision, EvidenceAdmissionAuditRecord]:
         fingerprint = canonical_sha256(
             {
-                "processing_result_hash": processing.result_hash,
+                "processing_result_hash": processing_hash,
                 "candidate_hash": candidate.candidate_hash,
                 "policy_hash": self._policy.policy_hash,
                 "provenance_hash": provenance.assessment_hash,

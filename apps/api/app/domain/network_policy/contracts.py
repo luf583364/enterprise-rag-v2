@@ -1,5 +1,7 @@
 """Network Policy v1: client preference is separate from server-owned authority."""
 
+from __future__ import annotations
+
 from typing import Annotated, Literal, Self
 
 from pydantic import (
@@ -26,13 +28,57 @@ from app.domain.network_policy.targets import DestinationPolicy
 
 AnswerMethod = Literal["intranet", "cloud", "web_search"]
 EgressPurpose = PurposeId | Literal["web_search"]
-SourceKind = Literal["document", "attachment", "conversation_turn", "public_web", "database_record", "analytics_summary"]
+SourceKind = Literal["document", "attachment", "conversation_turn", "public_web", "database_record", "analytics_summary", "synthetic_tool_observation", "business_tool_observation", "skill_package"]
 ContentHash = Annotated[str, StringConstraints(pattern=r"^[a-f0-9]{64}$")]
 MAX_EGRESS_WIRE_BYTES = 5_242_880
 MAX_OCR_SOURCE_BYTES = 50 * 1024 * 1024
 # Preserve the existing Pillow decompression-bomb warning boundary.
 MAX_OCR_IMAGE_PIXELS = 89_478_485
 ORIGINAL_ATTACHMENT_SOURCE_PREFIX = "original:"
+AttachmentModelPurpose = Literal[
+    "answer", "attachment_analysis", "ocr", "query_understanding", "query_rewrite", "question_decompose", "embedding"
+]
+
+
+class AttachmentModelPreauthorizationRuleV1(ModelAccessDTO):
+    """Deployment approval, supplied only by typed server configuration."""
+
+    policy_id: ObjectId
+    revision: Revision
+    approval_ref: ObjectId
+    workspace_id: ObjectId
+    data_profile_version: ObjectId
+    destination_id: ObjectId
+    destination_revision: Revision
+    purposes: tuple[AttachmentModelPurpose, ...] = Field(min_length=1, max_length=7)
+
+    @field_validator("purposes")
+    @classmethod
+    def unique_purposes(cls, values):
+        if len(set(values)) != len(values):
+            raise ValueError("attachment policy purposes must be unique")
+        return tuple(sorted(values))
+
+    @field_validator("workspace_id", "data_profile_version", "destination_id")
+    @classmethod
+    def exact_scope(cls, value):
+        if "*" in value or value.strip() != value:
+            raise ValueError("attachment policy scope must be exact")
+        return value
+
+
+class AttachmentPreauthorizationRecipientV1(ModelAccessDTO):
+    destination_id: ObjectId
+    destination_revision: Revision
+    purposes: tuple[AttachmentModelPurpose, ...] = Field(min_length=1, max_length=7)
+
+
+class AttachmentModelPreauthorizationV1(ModelAccessDTO):
+    """Read-only preparation hint; never an authorization token."""
+
+    schema_version: Literal["attachment-model-preauthorization.v1"] = "attachment-model-preauthorization.v1"
+    policy_hash: ContentHash
+    recipients: tuple[AttachmentPreauthorizationRecipientV1, ...] = Field(min_length=1, max_length=100)
 
 
 def original_attachment_source_id(attachment_ref: str) -> str:
@@ -129,6 +175,26 @@ class SourceAuthorizationV1(ModelAccessDTO):
     parents: tuple[SourceVersionRefV1, ...] = Field(default=(), max_length=1000)
 
 
+class SkillPackageSourceV1(SourceAuthorizationV1):
+    """Fresh catalog authorization, never accepted from a chat request or package."""
+
+    model_use_scope: Literal["intranet_only", "configured_models"]
+    state_revision: Revision
+
+    @model_validator(mode="after")
+    def _package_source(self) -> "SkillPackageSourceV1":
+        if self.source.kind != "skill_package" or self.parents:
+            raise ValueError("skill package source must be a catalog-authorized root")
+        return self
+
+
+class SkillPackagePermitV1(ModelAccessDTO):
+    schema_version: Literal["skill-package-permit.v1"] = "skill-package-permit.v1"
+    sources: tuple[SkillPackageSourceV1, ...] = Field(min_length=1, max_length=32)
+    context: ResolvedNetworkContextV1
+    binding: PurposeDestinationBindingV1
+
+
 class TurnAdmissionV1(ModelAccessDTO):
     """Server record made after this turn's recipient disclosure was validated."""
 
@@ -137,7 +203,7 @@ class TurnAdmissionV1(ModelAccessDTO):
     session_id: ObjectId
     network_binding_revision: Revision
     recipient_set_hash: ContentHash
-    purposes: tuple[EgressPurpose, ...] = Field(max_length=14)
+    purposes: tuple[EgressPurpose, ...] = Field(max_length=15)
 
     @model_validator(mode="after")
     def conversation_source_only(self) -> Self:
@@ -213,6 +279,167 @@ class AnalyticsSummaryPermitV1(ModelAccessDTO):
     binding: PurposeDestinationBindingV1
 
 
+class _SyntheticPlanningPayloadV1(ModelAccessDTO):
+    schema_version: Literal["synthetic-planning-input.v1"] = "synthetic-planning-input.v1"
+    producer_ref_hash: ContentHash
+    scenario_ref_hash: ContentHash
+    request_ref_hash: ContentHash
+    scope_grant_hash: ContentHash
+    runtime_lineage_hash: ContentHash
+    request_id: ObjectId
+    trace_id: ObjectId
+    actor_id: ObjectId
+    workspace_id: ObjectId
+    data_profile_version: ObjectId
+    release_id: ObjectId
+    source_binding_version: ObjectId
+    authorization_revision: InitialRevision
+    grant_issued_at: AwareDatetime
+    grant_expires_at: AwareDatetime
+    grant_revalidate_at: AwareDatetime | None = None
+    planner_request_hash: ContentHash
+    step_index: Annotated[int, Field(strict=True, ge=1, le=64)]
+    result_ref_hashes: tuple[ContentHash, ...] = Field(default=(), max_length=64)
+    observation_ref_hashes: tuple[ContentHash, ...] = Field(default=(), max_length=64)
+    prompt_hash: ContentHash
+    authorized_until: AwareDatetime
+
+    @model_validator(mode="after")
+    def exact_artifact_shapes(self) -> Self:
+        # The producer resolves whole typed refs; hashes avoid a control-plane/runtime cycle.
+        if any(len(set(refs)) != len(refs) for refs in (self.result_ref_hashes, self.observation_ref_hashes)):
+            raise ValueError("synthetic planning requires unique complete-ref hashes")
+        if (
+            len(self.result_ref_hashes) != len(self.observation_ref_hashes)
+            or (self.step_index == 1) != (not self.result_ref_hashes)
+        ):
+            raise ValueError("only the initial planning step has no result/observation pairs")
+        if self.grant_issued_at >= self.grant_expires_at:
+            raise ValueError("synthetic planning grant timestamps must be ordered")
+        return self
+
+
+class SyntheticPlanningInputV1(_SyntheticPlanningPayloadV1):
+    """Exact synthetic projection identity; trusted producers prove its origin separately."""
+
+    source: SourceVersionRefV1
+
+    @classmethod
+    def create(cls, *, source_id: str, **values: object) -> Self:
+        # Query Routing imports network context while initializing its package.
+        from app.domain.query_routing.hashing import canonical_sha256
+
+        payload = _SyntheticPlanningPayloadV1.model_validate(values)
+        return cls(
+            **payload.model_dump(),
+            source=SourceVersionRefV1(
+                kind="synthetic_tool_observation",
+                source_id=source_id,
+                version=payload.planner_request_hash,
+                content_hash=canonical_sha256(payload),
+            ),
+        )
+
+    @property
+    def projection_hash(self) -> str:
+        from app.domain.query_routing.hashing import canonical_sha256
+
+        return canonical_sha256(self.model_dump(mode="json", exclude={"source"}, round_trip=True))
+
+    @model_validator(mode="after")
+    def exact_source_identity(self) -> Self:
+        if (
+            self.source.kind != "synthetic_tool_observation"
+            or self.source.version != self.planner_request_hash
+            or self.source.content_hash != self.projection_hash
+        ):
+            raise ValueError("synthetic planning source must bind the complete projection")
+        return self
+
+
+class SyntheticPlanningPermitV1(ModelAccessDTO):
+    schema_version: Literal["synthetic-planning-permit.v1"] = "synthetic-planning-permit.v1"
+    input: SyntheticPlanningInputV1
+    context: ResolvedNetworkContextV1
+    binding: PurposeDestinationBindingV1
+
+
+class BusinessPlanningApprovalV1(ModelAccessDTO):
+    """Server supplied, request-specific approval; never accepted from query JSON.
+
+    No production issuer is configured by the engineering implementation.
+    A fresh provider read must confirm this exact approval before every call.
+    """
+
+    schema_version: Literal["business-planning-approval.v1"] = "business-planning-approval.v1"
+    approval_id: ObjectId
+    revision: Revision
+    input_contract: Literal["business-planning-observation.v1"] = "business-planning-observation.v1"
+    context: ResolvedNetworkContextV1
+    binding: PurposeDestinationBindingV1
+    request_ref_hash: ContentHash
+    scope_grant_hash: ContentHash
+    runtime_lineage_hash: ContentHash
+    max_call_seconds: Annotated[int, Field(strict=True, ge=1, le=600)]
+    issued_at: AwareDatetime
+    expires_at: AwareDatetime
+
+    @model_validator(mode="after")
+    def local_planning_only(self) -> Self:
+        if (
+            self.context.answer_method != "intranet"
+            or self.binding.network_mode != "intranet"
+            or self.binding.purpose != "analysis_planning"
+            or self.binding.model_access_release_id != self.context.model_access_release_id
+            or self.issued_at >= self.expires_at
+        ):
+            raise ValueError("business planning approval requires an exact local planning binding")
+        return self
+
+
+class _BusinessPlanningInputPayloadV1(ModelAccessDTO):
+    """Hashes only; raw values and prompt text never enter audit metadata."""
+
+    schema_version: Literal["business-planning-input.v1"] = "business-planning-input.v1"
+    approval_hash: ContentHash
+    planner_request_hash: ContentHash
+    prompt_hash: ContentHash
+    authorized_until: AwareDatetime
+
+
+class BusinessPlanningInputV1(_BusinessPlanningInputPayloadV1):
+    source: SourceVersionRefV1
+
+    @classmethod
+    def create(cls, *, source_id: str, **fields: object) -> Self:
+        from app.domain.query_routing.hashing import canonical_sha256
+
+        payload = _BusinessPlanningInputPayloadV1.model_validate(fields)
+        return cls(**payload.model_dump(), source=SourceVersionRefV1(
+            kind="business_tool_observation", source_id=source_id,
+            version=payload.planner_request_hash, content_hash=canonical_sha256(payload),
+        ))
+
+    @model_validator(mode="after")
+    def exact_source(self) -> Self:
+        from app.domain.query_routing.hashing import canonical_sha256
+
+        expected = canonical_sha256(self.model_dump(mode="json", exclude={"source"}))
+        if (
+            self.source.kind != "business_tool_observation"
+            or self.source.version != self.planner_request_hash
+            or self.source.content_hash != expected
+        ):
+            raise ValueError("business planning source must bind its complete input")
+        return self
+
+
+class BusinessPlanningPermitV1(ModelAccessDTO):
+    schema_version: Literal["business-planning-permit.v1"] = "business-planning-permit.v1"
+    input: BusinessPlanningInputV1
+    approval: BusinessPlanningApprovalV1
+
+
 class EgressCallV1(ModelAccessDTO):
     call_id: ObjectId
     context: ResolvedNetworkContextV1
@@ -225,6 +452,9 @@ class EgressCallV1(ModelAccessDTO):
     deadline: AwareDatetime
     media: OcrPageMediaV1 | None = None
     analytics_summary: AnalyticsSummaryPermitV1 | None = None
+    synthetic_planning: SyntheticPlanningPermitV1 | None = None
+    business_planning: BusinessPlanningPermitV1 | None = None
+    skill_packages: SkillPackagePermitV1 | None = None
 
     @field_validator("input_text")
     @classmethod
@@ -246,6 +476,7 @@ class NetworkPolicyFactsV1(ModelAccessDTO):
     disabled_connection_ids: tuple[ObjectId, ...] = Field(default=(), max_length=1000)
     sources: tuple[SourceAuthorizationV1, ...] = Field(max_length=1000)
     grants: tuple[ScopedEgressGrantV1, ...] = Field(default=(), max_length=1000)
+    attachment_preauthorizations: tuple[AttachmentModelPreauthorizationRuleV1, ...] = Field(default=(), max_length=100)
     turn_admissions: tuple[TurnAdmissionV1, ...] = Field(default=(), max_length=1000)
     original_purpose_authorized: bool
     audit_available: bool
@@ -265,7 +496,7 @@ class NetworkRecipientV1(ModelAccessDTO):
     destination_revision: Revision
     display_name: Annotated[str, StringConstraints(min_length=1, max_length=120)]
     service_host: Annotated[str, StringConstraints(min_length=1, max_length=253)]
-    purposes: tuple[EgressPurpose, ...] = Field(max_length=14)
+    purposes: tuple[EgressPurpose, ...] = Field(max_length=15)
 
 
 class NetworkModelSummaryV1(ModelAccessDTO):
@@ -292,7 +523,7 @@ class AnswerMethodAvailabilityV1(ModelAccessDTO):
     available: bool
     reason_code: ObjectId | None = None
     recipients: tuple[NetworkRecipientV1, ...] = Field(default=(), max_length=100)
-    model_summary: tuple[NetworkModelSummaryV1, ...] = Field(default=(), max_length=13)
+    model_summary: tuple[NetworkModelSummaryV1, ...] = Field(default=(), max_length=14)
     answer_model_options: tuple[AnswerModelOptionV1, ...] = Field(default=(), max_length=1000)
 
 
@@ -302,3 +533,4 @@ class NetworkAvailabilityV1(ModelAccessDTO):
     default_answer_method: AnswerMethod | None = None
     methods: tuple[AnswerMethodAvailabilityV1, ...] = Field(max_length=3)
     network_binding_revision: Revision | None = None
+    attachment_preauthorization: AttachmentModelPreauthorizationV1 | None = None

@@ -19,20 +19,32 @@ const binding: ContentBindingV1 = {
 };
 
 describe("delivery blocks", () => {
-  it("keeps detailed monthly statistics expandable without losing values or showing unknown trends", async () => {
+  it("shows four core cards and discloses supplementary and quarterly facts without changing their precision", async () => {
+    const ids = ['sales_amount_total', 'monthly_summary.mean', 'monthly_summary.peak', 'monthly_summary.low', 'monthly_summary.latest_change', 'monthly_summary.quarter.2025-Q1', 'monthly_summary.quarter.2025-Q2', 'monthly_summary.quarter_change.2025-Q2'];
     const block: AnswerBlockV1 = {
       block_id: "monthly", kind: "metric_grid", order: 1, binding, citation_ids: [],
-      visibility: "primary", items: Array.from({ length: 6 }, (_, index) => ({
-        metric_id: `monthly_summary.${index}`, label: `统计 ${index}`,
-        value: index, formatted_value: `${index}.0100 CNY`, trend: "unknown" as const,
+      visibility: "primary", items: ids.map((metric_id, index) => ({
+        metric_id, label: `统计 ${index}`, unit: 'CNY',
+        value: `${index}00000000.0100`, formatted_value: `${index}00000000.0100 CNY`, trend: "unknown" as const,
         evidence_ids: ["source"], calculation_id: `calculation-${index}`,
       })),
     };
+    const before = JSON.stringify(block);
     const html = await renderToString(h(DeliveryMetricGridBlock, { block, schemaVersion: "answer-view-model.v2" }));
-    expect(html).toContain("查看其余 2 项统计");
-    expect(html).toContain("5.0100 元");
-    expect(html).not.toContain("无趋势");
+    expect(html).toContain('核心指标概览');
+    expect(html).toContain('class="metric-overview"');
+    expect(html).toContain('季度合计与已核验变化率');
+    expect(html).toContain('2025-Q2');
+    expect(html).toContain('data-copy-value="500,000,000.0100 元"');
+    expect(html).toContain('>5.00 亿元<');
+    expect(html.match(/<details/g)).toHaveLength(2);
     expect(html).not.toMatch(/<details[^>]*\bopen\b/);
+    expect(html).not.toContain("无趋势");
+    expect(JSON.stringify(block)).toBe(before);
+    const partial = { ...block, items: block.items.slice(0, 1) };
+    const waiting = await renderToString(h(DeliveryMetricGridBlock, { block: partial, schemaVersion: 'answer-view-model.v2', pendingItems: block.items, receiving: true }));
+    expect(waiting).toContain('待接收');
+    expect(waiting).not.toContain('>5.00 亿元<');
   });
   it("localizes logistics table units while preserving protected states and evidence", async () => {
     const block: AnswerBlockV1 = {
@@ -336,7 +348,9 @@ describe("delivery blocks", () => {
     };
     const html = await renderToString(h(DeliveryNarrativeBlock, { block, documentMode: true }));
     expect(html).toContain(">办理步骤：</strong>");
-    expect(html).toContain("\n先核对编号和配件。\n发现异常时记录部位，不得遗漏。");
+    expect(html).toContain("先核对编号和配件。\n发现异常时记录部位，不得遗漏。");
+    expect(html.replace(/<!--.*?-->/g, '')).toMatch(/class="finding-prose"[^>]*>先核对编号/);
+    expect(block.items[0].text).toBe(text);
     expect(html).toContain("&lt;script&gt;");
     expect(html).not.toContain("<script>");
   });

@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import hashlib
+import json
 from collections.abc import AsyncIterator, Callable
 from dataclasses import dataclass
 from typing import Literal
@@ -25,6 +27,7 @@ from app.schemas.events import (
     CitationsEvent,
     DoneEvent,
     ErrorEvent,
+    OfficeSkillRunEventV1,
     RouteEvent,
     StartEvent,
     TableEvent,
@@ -100,6 +103,14 @@ class ServerMemoryService:
             raise ServerMemoryRequestInvalid(
                 "primary memory requires client_correlation_id and expected_session_revision"
             )
+        binding = request.model_dump(mode="json", exclude={
+            "history", "stream", "expected_session_revision", "client_correlation_id",
+            "routing_trace_id", "execution_progress_version", "report_delivery_progress_version",
+            "delivery_stream_version",
+        })
+        binding_digest = hashlib.sha256(
+            json.dumps(binding, sort_keys=True, separators=(",", ":")).encode("utf-8")
+        ).hexdigest()
         started = self._sessions.begin_turn(
             request.session_id,
             correlation_id=correlation,
@@ -109,6 +120,7 @@ class ServerMemoryService:
             lease_seconds=self._settings.session_memory_turn_lease_seconds,
             history_limit=self._settings.session_memory_max_turns,
             structured_result={
+                "_request_binding_digest": binding_digest,
                 "version": "message-structured-result.v1",
                 "blocks": [
                     {
@@ -118,9 +130,7 @@ class ServerMemoryService:
                         },
                     }
                 ],
-            }
-            if request.attachment_refs
-            else None,
+            } if request.attachment_refs else {"_request_binding_digest": binding_digest},
         )
         return PreparedServerMemory(
             mode="primary",
@@ -155,6 +165,7 @@ class ServerMemoryService:
         citations: list[dict] | None = None
         structured_blocks: list[dict] = []
         answer_view_model: dict | None = None
+        office_skill_run: dict | None = None
         conversation_outcome: ConversationOutcomeStatus | None = None
         conversation_reason_codes: tuple[str, ...] = ()
         request_id: str | None = None
@@ -186,6 +197,10 @@ class ServerMemoryService:
                 elif isinstance(event, AnswerViewEvent):
                     answer_view_model = event.view_model.model_dump(mode="json")
                     conversation_reason_codes = tuple(event.view_model.reason_codes)
+                elif isinstance(event, OfficeSkillRunEventV1):
+                    if event.session_id != prepared.request.session_id or event.request_id != request_id:
+                        raise ValueError("office task history binding mismatch")
+                    office_skill_run = event.model_dump(mode="json")
                 elif isinstance(event, ErrorEvent):
                     self._fail(prepared, error_code=event.code)
                     closed = True
@@ -214,6 +229,10 @@ class ServerMemoryService:
                                 "blocks": structured_blocks,
                             }
                         answer = "".join(answer_parts)
+                        if office_skill_run is not None:
+                            structured_result = {"version": "message-structured-result.v1",
+                                                 "blocks": structured_blocks,
+                                                 "office_skill_run": office_skill_run}
                         if model_sources is not None:
                             structured_result = {
                                 **(structured_result or {}),

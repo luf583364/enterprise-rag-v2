@@ -19,9 +19,9 @@ from app.domain.agent_run.claims_v3 import (
     VERIFIED_ANALYSIS_SNAPSHOT_V3_SCHEMA_VERSION,
     VerifiedAnalysisSnapshotV3,
 )
-from app.domain.agent_run.evidence_v2 import (
-    EVIDENCE_CITATION_CATALOG_V2_SCHEMA_VERSION,
-    EvidenceCitationCatalogV2,
+from app.domain.agent_run.evidence_v3 import (
+    CitationCatalog,
+    revalidate_citation_catalog,
 )
 from app.domain.agent_run.execution_result import RequestRef
 from app.domain.agent_run.delivery_v2 import DeliveryPlanV2
@@ -82,13 +82,19 @@ class _ReportSnapshotPayloadV2(ContractModel):
             != VERIFIED_ANALYSIS_SNAPSHOT_V3_SCHEMA_VERSION
         ):
             raise ValueError("Report Snapshot requires a Verified Analysis Snapshot v3 ref")
-        if self.analysis_input_ref.artifact_schema_version != "analysis-input.v2":
-            raise ValueError("Report Snapshot requires an Analysis Input v2 ref")
-        if (
-            self.citation_catalog_ref.artifact_schema_version
-            != EVIDENCE_CITATION_CATALOG_V2_SCHEMA_VERSION
-        ):
-            raise ValueError("Report Snapshot requires an Evidence Citation Catalog v2 ref")
+        input_version = self.analysis_input_ref.artifact_schema_version
+        if input_version not in {"analysis-input.v2", "analysis-input.v3"}:
+            raise ValueError("Report Snapshot requires an Analysis Input v2 ref or v3 ref")
+        expected_catalog = (
+            "evidence-citation-catalog.v2"
+            if input_version == "analysis-input.v2"
+            else "evidence-citation-catalog.v3"
+        )
+        if self.citation_catalog_ref.artifact_schema_version != expected_catalog:
+            raise ValueError(
+                "Report Snapshot requires an Evidence Citation Catalog v2 ref "
+                "or v3 ref matching Analysis Input"
+            )
         if self.request_ref.request_id != self.answer_view.request_id:
             raise ValueError("Report Snapshot request lineage mismatch")
         if self.request_ref.trace_id != self.answer_view.trace_id:
@@ -121,7 +127,7 @@ class ReportSnapshotV2(_ReportSnapshotPayloadV2):
         delivery_plan: DeliveryPlanV2,
         analysis_output: AnalysisOutputEnvelopeV2,
         verified_analysis_snapshot: VerifiedAnalysisSnapshotV3,
-        citation_catalog: EvidenceCitationCatalogV2,
+        citation_catalog: CitationCatalog,
         analysis_directive: AnalysisDirectiveV2,
         frozen_at: datetime,
         revision: int = 1,
@@ -134,7 +140,7 @@ class ReportSnapshotV2(_ReportSnapshotPayloadV2):
         resolved_snapshot = VerifiedAnalysisSnapshotV3.model_validate(
             verified_analysis_snapshot.model_dump()
         )
-        resolved_catalog = EvidenceCitationCatalogV2.model_validate(citation_catalog.model_dump())
+        resolved_catalog = revalidate_citation_catalog(citation_catalog)
         resolved_directive = AnalysisDirectiveV2.model_validate(analysis_directive.model_dump())
 
         if resolved_answer.delivery_plan_ref != resolved_plan.to_ref():
@@ -237,7 +243,7 @@ class ReportSnapshotV2(_ReportSnapshotPayloadV2):
         delivery_plan: DeliveryPlanV2,
         analysis_output: AnalysisOutputEnvelopeV2,
         verified_analysis_snapshot: VerifiedAnalysisSnapshotV3,
-        citation_catalog: EvidenceCitationCatalogV2,
+        citation_catalog: CitationCatalog,
         analysis_directive: AnalysisDirectiveV2,
         frozen_at: datetime,
         revision: int = 1,

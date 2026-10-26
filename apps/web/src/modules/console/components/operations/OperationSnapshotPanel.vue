@@ -116,9 +116,9 @@ function formatTime(value: string): string {
   <article class="snapshot" aria-live="polite">
     <header class="snapshot-header">
       <div>
-        <span class="eyebrow">OPERATION SNAPSHOT V1</span>
+        <span class="eyebrow">运行诊断</span>
         <h4>五层运行快照</h4>
-        <p>{{ snapshot.requestId }}</p>
+        <p class="snapshot-time">诊断汇总时间 · {{ formatTime(snapshot.generatedAt) }}</p>
       </div>
       <StatusBadge :tone="overallTone(snapshot.overallStatus)">
         {{ overallStatusLabels[snapshot.overallStatus] }}
@@ -126,102 +126,110 @@ function formatTime(value: string): string {
     </header>
 
     <p v-if="snapshot.overallStatus === 'partial'" class="partial-note" role="status">
-      部分数据：仅展示已记录且通过治理白名单的运行事实，缺失阶段不会由前端估算。
+      此请求包含兼容执行路径或部分采集信息；请分别查看阶段结果与采集详情。
     </p>
+    <OperationStageRail :key="snapshot.requestId" :stages="snapshot.stages" />
 
-    <dl class="runtime-meta">
-      <div>
-        <dt>生成时间</dt>
-        <dd>{{ formatTime(snapshot.generatedAt) }}</dd>
+    <section class="metrics-section" aria-label="运行指标">
+      <div class="section-heading">
+        <h5>运行指标</h5>
+        <span>{{ visibleStageMetrics.length }} 项</span>
       </div>
-      <div>
-        <dt>Release</dt>
-        <dd>{{ snapshot.runtime.releaseId || "未记录" }}</dd>
-      </div>
-      <div>
-        <dt>能力注册表</dt>
-        <dd>{{ snapshot.runtime.capabilityRegistryVersion || "未记录" }}</dd>
-      </div>
-      <div>
-        <dt>数据配置</dt>
-        <dd>{{ snapshot.runtime.dataProfileVersion || "未记录" }}</dd>
-      </div>
-    </dl>
-
-    <OperationStageRail :stages="snapshot.stages" />
-
-    <div class="snapshot-details">
-      <section aria-labelledby="snapshot-metrics-title">
-        <div class="section-heading">
-          <h5 id="snapshot-metrics-title">运行指标</h5>
-          <span>{{ visibleStageMetrics.length }} 项</span>
+      <div v-if="visibleStageMetrics.length" class="metric-grid">
+        <div v-for="metric in visibleStageMetrics" :key="metric.key">
+          <span>{{ metric.label }}</span
+          ><strong>{{ metricValue(metric.value, metric.unit) }}</strong>
         </div>
-        <div v-if="visibleStageMetrics.length" class="metric-grid">
-          <div v-for="metric in visibleStageMetrics" :key="metric.key">
-            <span>{{ metric.label }}</span>
-            <strong>{{ metricValue(metric.value, metric.unit) }}</strong>
+      </div>
+      <p v-else class="empty-note">该请求未采集阶段计数，不代表请求没有执行。</p>
+    </section>
+
+    <details class="technical-details" :key="snapshot.requestId">
+      <summary>版本与采集详情 <span>运行版本 · 数据来源 · 审计摘要</span></summary>
+      <p class="request-id">请求 ID · {{ snapshot.requestId }}</p>
+      <p class="empty-note detail-note">
+        按请求发生时保存的记录汇总。缺失信息不由前端估算，不适用的阶段不表示执行失败。
+      </p>
+      <dl class="runtime-meta">
+        <div>
+          <dt>Release</dt>
+          <dd>{{ snapshot.runtime.releaseId || "未记录" }}</dd>
+        </div>
+        <div>
+          <dt>能力注册表</dt>
+          <dd>{{ snapshot.runtime.capabilityRegistryVersion || "未记录" }}</dd>
+        </div>
+        <div>
+          <dt>数据配置</dt>
+          <dd>{{ snapshot.runtime.dataProfileVersion || "未记录" }}</dd>
+        </div>
+      </dl>
+      <div class="snapshot-details">
+        <section aria-labelledby="snapshot-availability-title">
+          <div class="section-heading">
+            <h5 id="snapshot-availability-title">数据可用性</h5>
+            <span>{{ snapshot.availability.length }} 个来源</span>
           </div>
-        </div>
-        <p v-else class="empty-note">当前快照没有可展示的白名单指标。</p>
-      </section>
+          <ul class="availability-list">
+            <li v-for="source in snapshot.availability" :key="source.sourceKind">
+              <span>{{ sourceLabels[source.sourceKind] }}</span>
+              <StatusBadge :tone="availabilityTone(source.status)">
+                {{ availabilityLabels[source.status] }}
+              </StatusBadge>
+              <code :title="source.reasonCodes.join(', ')">
+                {{ source.reasonCodes[0] || "无附加原因" }}
+              </code>
+            </li>
+          </ul>
+        </section>
+      </div>
 
-      <section aria-labelledby="snapshot-availability-title">
-        <div class="section-heading">
-          <h5 id="snapshot-availability-title">数据可用性</h5>
-          <span>{{ snapshot.availability.length }} 个来源</span>
-        </div>
-        <ul class="availability-list">
-          <li v-for="source in snapshot.availability" :key="source.sourceKind">
-            <span>{{ sourceLabels[source.sourceKind] }}</span>
-            <StatusBadge :tone="availabilityTone(source.status)">
-              {{ availabilityLabels[source.status] }}
-            </StatusBadge>
-            <code :title="source.reasonCodes.join(', ')">
-              {{ source.reasonCodes[0] || "无附加原因" }}
-            </code>
-          </li>
-        </ul>
-      </section>
-    </div>
-
-    <footer class="audit-summary" aria-label="审计摘要">
-      <strong>审计摘要</strong>
-      <span>记录 {{ snapshot.auditSummary.recordCount }}</span>
-      <span>允许 {{ snapshot.auditSummary.allowedCount }}</span>
-      <span>拒绝 {{ snapshot.auditSummary.deniedCount }}</span>
-      <span>失败 {{ snapshot.auditSummary.failedCount }}</span>
-    </footer>
+      <footer class="audit-summary" aria-label="审计摘要">
+        <strong>审计摘要</strong>
+        <template
+          v-if="
+            snapshot.availability.some(
+              (source) => source.sourceKind === 'audit' && source.status === 'available',
+            )
+          "
+        >
+          <span>记录 {{ snapshot.auditSummary.recordCount }}</span>
+          <span>允许 {{ snapshot.auditSummary.allowedCount }}</span>
+          <span>拒绝 {{ snapshot.auditSummary.deniedCount }}</span>
+          <span>失败 {{ snapshot.auditSummary.failedCount }}</span>
+        </template>
+        <span v-else>未读取到对应的业务数据访问审计，不能据此判断全部审计正常。</span>
+      </footer>
+    </details>
   </article>
 </template>
 
 <style scoped>
 .snapshot {
-  display: grid;
-  gap: 13px;
+  container-type: inline-size;
   min-width: 0;
-  padding: 14px;
-  margin-bottom: 14px;
-  background: #fbfaf5;
+  padding: 24px;
+  margin-bottom: 16px;
+  background: var(--console-card-bg);
   border: 1px solid var(--console-border);
-  border-radius: 11px;
+  border-radius: 12px;
+  font-family: var(--font-sans);
 }
-
 .snapshot-header,
-.section-heading,
-.audit-summary {
+.section-heading {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   justify-content: space-between;
-  gap: 10px;
+  gap: 16px;
 }
-
+.snapshot-header {
+  margin-bottom: 20px;
+  flex-wrap: wrap;
+}
 .eyebrow {
-  color: var(--console-primary-ink);
+  color: var(--console-text-muted);
   font-size: var(--text-caption);
-  font-weight: var(--weight-semibold);
-  letter-spacing: 0.12em;
 }
-
 h4,
 h5,
 p,
@@ -229,180 +237,149 @@ dl,
 dd {
   margin: 0;
 }
-
 h4 {
-  margin-top: 2px;
+  margin: 4px 0 8px;
+  color: var(--console-text-primary);
   font-size: var(--text-chat);
 }
-
-.snapshot-header p {
-  margin-top: 3px;
-  overflow: hidden;
+.snapshot-time {
+  color: var(--console-text-muted);
+  font-size: var(--text-caption);
+}
+.partial-note {
+  margin-bottom: 18px;
+  padding-left: 10px;
+  border-left: 2px solid var(--console-warning);
+  color: var(--console-text-secondary);
+  font-size: var(--text-caption);
+  line-height: 1.6;
+}
+.metrics-section {
+  margin: 22px 0;
+}
+.section-heading {
+  margin-bottom: 12px;
+}
+h5 {
+  font-size: var(--text-label);
+}
+.section-heading span,
+.empty-note {
+  font-size: var(--text-caption);
+  color: var(--console-text-muted);
+  line-height: 1.6;
+}
+.metric-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px 32px;
+}
+.metric-grid div {
+  display: flex;
+  align-items: baseline;
+  gap: 14px;
+}
+.metric-grid span {
+  color: var(--console-text-secondary);
+  font-size: var(--text-caption);
+}
+.metric-grid strong {
+  font-size: var(--text-chat);
+  color: var(--console-primary-ink);
+  font-variant-numeric: tabular-nums;
+}
+.technical-details {
+  border-top: 1px solid var(--console-border);
+}
+summary {
+  padding: 16px 0 0;
+  cursor: pointer;
+  color: var(--console-text-primary);
+  font-size: var(--text-label);
+}
+summary span {
+  margin-left: 14px;
+  color: var(--console-text-muted);
+  font-size: var(--text-caption);
+}
+summary:focus-visible {
+  outline: 2px solid var(--console-primary-ink);
+  outline-offset: 4px;
+}
+.detail-note {
+  margin: 8px 0 16px;
+}
+.request-id {
+  margin-top: 18px;
   color: var(--console-text-muted);
   font-family: var(--font-mono);
   font-size: var(--text-caption);
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
-
-.partial-note {
-  padding: 8px 10px;
-  color: var(--console-warning);
-  background: var(--console-warning-soft);
-  border-radius: 7px;
-  font-size: var(--text-caption);
-}
-
 .runtime-meta {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 7px;
+  gap: 12px;
+  padding-bottom: 18px;
 }
-
 .runtime-meta div {
-  min-width: 0;
-  padding: 8px 9px;
-  background: var(--console-card-bg);
-  border: 1px solid var(--console-border);
-  border-radius: 7px;
+  display: grid;
+  grid-template-columns: 100px minmax(0, 1fr);
+  gap: 16px;
 }
-
 dt {
   color: var(--console-text-muted);
   font-size: var(--text-caption);
 }
-
 dd {
-  margin-top: 3px;
-  overflow: hidden;
-  color: var(--console-text-primary);
-  font-family: var(--font-mono);
-  font-size: var(--text-caption);
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.snapshot-details {
-  display: grid;
-  grid-template-columns: minmax(0, 1.1fr) minmax(240px, 0.9fr);
-  gap: 10px;
-}
-
-.snapshot-details > section {
-  min-width: 0;
-  padding: 10px;
-  background: var(--console-card-bg);
-  border: 1px solid var(--console-border);
-  border-radius: 8px;
-}
-
-.section-heading {
-  align-items: center;
-  margin-bottom: 8px;
-}
-
-.section-heading h5 {
-  font-size: var(--text-caption);
-}
-
-.section-heading span {
-  color: var(--console-text-muted);
-  font-size: var(--text-caption);
-}
-
-.metric-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 6px;
-}
-
-.metric-grid div {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 7px;
-  min-width: 0;
-  padding: 6px 7px;
-  background: var(--console-neutral-soft);
-  border-radius: 6px;
-}
-
-.metric-grid span,
-.availability-list span,
-.audit-summary span {
   color: var(--console-text-secondary);
-  font-size: var(--text-caption);
-}
-
-.metric-grid strong {
-  color: var(--console-primary-ink);
-  font-size: var(--text-caption);
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-
-.availability-list {
-  display: grid;
-  gap: 6px;
-  max-height: 118px;
-  margin: 0;
-  padding: 0;
-  overflow-y: auto;
-  list-style: none;
-}
-
-.availability-list li {
-  display: grid;
-  grid-template-columns: minmax(90px, 1fr) auto;
-  gap: 4px 8px;
-  align-items: center;
-}
-
-.availability-list code {
-  grid-column: 1 / -1;
-  overflow: hidden;
-  color: var(--console-text-muted);
   font-family: var(--font-mono);
   font-size: var(--text-caption);
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
-
-.empty-note {
-  color: var(--console-text-muted);
-  font-size: var(--text-caption);
-}
-
-.audit-summary {
-  justify-content: flex-start;
-  padding-top: 9px;
+.snapshot-details {
+  padding: 18px 0;
   border-top: 1px solid var(--console-border);
 }
-
-.audit-summary strong {
-  margin-right: auto;
+.availability-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px 24px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.availability-list li {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 6px;
   font-size: var(--text-caption);
 }
-
-@media (max-width: 900px) {
-  .runtime-meta,
-  .snapshot-details {
-    grid-template-columns: 1fr 1fr;
-  }
-
-  .snapshot-details {
-    grid-template-columns: 1fr;
-  }
+.availability-list code {
+  grid-column: 1/-1;
+  font-size: var(--text-caption);
+  color: var(--console-text-muted);
+  overflow-wrap: anywhere;
 }
-
-@media (max-width: 600px) {
-  .runtime-meta,
-  .metric-grid {
-    grid-template-columns: 1fr;
+.audit-summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding-top: 16px;
+  border-top: 1px solid var(--console-border);
+  font-size: var(--text-caption);
+  color: var(--console-text-secondary);
+  line-height: 1.6;
+}
+.audit-summary strong {
+  color: var(--console-text-primary);
+}
+@container (max-width:620px) {
+  summary span {
+    display: none;
   }
-
-  .audit-summary {
-    flex-wrap: wrap;
+  .availability-list {
+    grid-template-columns: 1fr;
   }
 }
 </style>

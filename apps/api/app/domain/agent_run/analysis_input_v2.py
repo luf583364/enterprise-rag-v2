@@ -206,16 +206,13 @@ class _AnalysisInputPayloadV2(ContractModel):
         if query_dimensions != directive_dimensions:
             raise ValueError("Analysis dimension closure mismatch")
         for coverage in self.evidence.requirement_coverage:
-            spec = next(
-                (
-                    item
-                    for item in self.evidence.query_specs
-                    if item.to_ref() == coverage.source_query_ref
-                ),
-                None,
-            )
-            if spec is None or coverage.data_quality_gate_ref != spec.data_quality_gate_ref:
-                raise ValueError("Analysis data quality gate closure mismatch")
+            for source_ref in _coverage_source_query_refs(coverage):
+                spec = next(
+                    (item for item in self.evidence.query_specs if item.to_ref() == source_ref),
+                    None,
+                )
+                if spec is None or coverage.data_quality_gate_ref != spec.data_quality_gate_ref:
+                    raise ValueError("Analysis data quality gate closure mismatch")
             coverage_dimensions = {
                 (item.dimension_id, item.definition_version)
                 for item in coverage.required_dimension_refs
@@ -417,6 +414,14 @@ class AnalysisInputV2(_AnalysisInputPayloadV2):
         return next(iter(watermarks))
 
 
+def _coverage_source_query_refs(coverage: object) -> tuple[VersionedArtifactRefV1, ...]:
+    if coverage.schema_version == "requirement-coverage.v2":
+        return (coverage.source_query_ref,)
+    if coverage.schema_version == "requirement-coverage.v3":
+        return coverage.source_query_refs
+    raise ValueError("unknown Analysis coverage schema")
+
+
 def _upstream_limitation_codes(
     bundle: GovernedEvidenceBundleV2,
     decision: EvidenceSufficiencyDecisionV2,
@@ -425,7 +430,9 @@ def _upstream_limitation_codes(
     for coverage in bundle.requirement_coverage:
         if coverage.status != "covered":
             codes.update(coverage.reason_codes)
-    for item in bundle.items:
+    source_items = (bundle.original_items if bundle.schema_version == "governed-evidence-bundle.v3"
+                    else bundle.items)
+    for item in source_items:
         codes.update(item.candidate.warning_codes)
         codes.update(item.candidate.limitation_codes)
         codes.update(item.admission_limitation_codes)

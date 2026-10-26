@@ -305,7 +305,21 @@ def _reporting_period(
             for item in evidence.items
         }
     if len(windows) != 1:
-        raise GovernedAdHocReportError("AD_HOC_REPORT_PERIOD_UNAVAILABLE")
+        anchors = tuple(item for item in output.verified_snapshot.calculations
+                        if item.calculation_kind == "period_sum")
+        if len(anchors) != 1 or not any(
+            view.title_key == "analysis.summary." + anchors[0].formula_id
+            and view.source_calculation_ids == (anchors[0].calculation_id,)
+            for view in output.verified_data_views
+        ):
+            raise GovernedAdHocReportError("AD_HOC_REPORT_PERIOD_UNAVAILABLE")
+        # The aggregate's sealed monthly coverage supplies the reporting window, never a new query.
+        items = {item.evidence_id: item for item in evidence.items}
+        observations = tuple(items[key].candidate.content.observation for key in anchors[0].input_evidence_ids)
+        windows = {(
+            _as_local(min(item.period_start for item in observations), timezone),
+            _as_local(max(item.period_end for item in observations) + timedelta(days=1), timezone),
+        )}
     start, end = windows.pop()
     granularity = _granularity(start, end)
     if output.data_as_of is None or output.data_as_of < end:
@@ -333,10 +347,7 @@ def _granularity(start: datetime, end: datetime) -> Literal["day", "week", "mont
         return "day"
     if start.weekday() == 0 and end == start + timedelta(days=7):
         return "week"
-    next_month = date(
-        start.year + (start.month == 12), 1 if start.month == 12 else start.month + 1, 1
-    )
-    if start.day == 1 and end.date() == next_month and end.timetz() == start.timetz():
+    if start.day == 1 and end.day == 1 and end > start and end.timetz() == start.timetz():
         return "month"
     raise GovernedAdHocReportError("AD_HOC_REPORT_PERIOD_UNAVAILABLE")
 
@@ -395,6 +406,9 @@ def _answer_view(
         output,
         delivery_request=request,
         citation_catalog=artifact.citation_catalog,
+        compose_chat=plan.surface == "chat" and any(
+            section.label_key == "一句话结论" for section in plan.sections
+        ),
     )
     if sections != plan.sections:
         raise GovernedAdHocReportError("AD_HOC_DELIVERY_PROJECTION_CHANGED")

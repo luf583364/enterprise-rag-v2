@@ -1,0 +1,70 @@
+{
+  "archive_sha256": "b34c5071592afd61c94f41de64eaf05a8f1efd13bd7ce370c0c62980e4f03cd6",
+  "target": "E:\\TraeWorkStation\\enterprise-rag-v2\\docs\\reference\\agent-ui-handoff-20261020",
+  "files": [
+    {
+      "name": "agent-ui-handoff/IMPLEMENTATION_PROMPT.md",
+      "bytes": 40558
+    },
+    {
+      "name": "agent-ui-handoff/README.md",
+      "bytes": 2473
+    },
+    {
+      "name": "agent-ui-handoff/START_PROMPT.txt",
+      "bytes": 961
+    },
+    {
+      "name": "agent-ui-handoff/reference/index.html",
+      "bytes": 41643
+    },
+    {
+      "name": "agent-ui-handoff/reference/preview.js",
+      "bytes": 13406
+    },
+    {
+      "name": "agent-ui-handoff/reference/server.py",
+      "bytes": 5223
+    },
+    {
+      "name": "agent-ui-handoff/reference/test_server.py",
+      "bytes": 4528
+    },
+    {
+      "name": "agent-ui-handoff/reference/verify.cjs",
+      "bytes": 7969
+    },
+    {
+      "name": "agent-ui-handoff/reference/brand.png",
+      "bytes": 621247
+    },
+    {
+      "name": "agent-ui-handoff/reference/desktop.png",
+      "bytes": 175760
+    },
+    {
+      "name": "agent-ui-handoff/reference/mobile.png",
+      "bytes": 103607
+    },
+    {
+      "name": "agent-ui-handoff/reference/metrics-streaming.png",
+      "bytes": 109011
+    },
+    {
+      "name": "agent-ui-handoff/reference/chart-streaming.png",
+      "bytes": 173166
+    },
+    {
+      "name": "agent-ui-handoff/reference/evidence.png",
+      "bytes": 242421
+    },
+    {
+      "name": "agent-ui-handoff/reference/working.png",
+      "bytes": 98676
+    },
+    {
+      "name": "agent-ui-handoff/reference/streaming.png",
+      "bytes": 96647
+    }
+  ]
+}

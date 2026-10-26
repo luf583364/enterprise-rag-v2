@@ -18,6 +18,7 @@ from app.domain.identity.models import IdentityPrincipal
 from app.domain.knowledge_base.access_grants import GrantStatus, GrantSubjectType, ResourceType
 from app.schemas.data_platform import SalesDataQueryResponseV1, LogisticsDataQueryResponseV1
 from app.domain.db.catalog import LF_LOGISTICS_SOURCE_ID
+from app.domain.observability.sink import NullSink
 from app.schemas.data_query_rules import DataQueryRuleResponse
 from app.tests.test_answer_view_model_contract_v2 import _answer
 from app.tests.test_data_query_rule_service import stack, actor
@@ -80,7 +81,10 @@ def client(*, flag=True, authenticate=True, logistics=False):
         data_query_rule_service=rules,
         controlled_data_query_service=Queries(),
         data_query_audit=lambda **_: None,
-        runtime_snapshot_provider=SimpleNamespace(freeze=lambda _: object()),
+        runtime_snapshot_provider=SimpleNamespace(
+            freeze=lambda _: SimpleNamespace(release_id="test-release")
+        ),
+        observability_sink=NullSink(),
     )
     app = FastAPI()
     app.include_router(router)
@@ -176,10 +180,15 @@ def test_query_failure_logs_location_without_exception_payload(caplog):
         raise exc
 
     container.controlled_data_query_service.query = fail
-    response = api.post("/api/data/logistics/query", json={
-        "rule_id": rule.rule_id, "definition_hash": rule.definition_hash,
-        "period_start": "2025-01-01", "period_end_exclusive": "2026-01-01",
-    })
+    response = api.post(
+        "/api/data/logistics/query",
+        json={
+            "rule_id": rule.rule_id,
+            "definition_hash": rule.definition_hash,
+            "period_start": "2025-01-01",
+            "period_end_exclusive": "2026-01-01",
+        },
+    )
     assert response.status_code == 503
     assert response.json() == {"detail": "data_query_unavailable"}
     assert "shipment_count" in caplog.text and "RuntimeError" in caplog.text

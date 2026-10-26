@@ -122,7 +122,7 @@ const SafeMath = defineAsyncComponent(() => import("./SafeMath.vue"));
 }
 
 .safe-markdown li::marker {
-  color: var(--c-brand);
+  color: var(--c-brand-link);
   font-weight: var(--weight-semibold);
 }
 
@@ -144,14 +144,4 @@ const SafeMath = defineAsyncComponent(() => import("./SafeMath.vue"));
 .safe-markdown__code { min-width: 0; max-width: 100%; margin: 0; padding: 12px; overflow: auto; background: var(--c-surface-2); border-radius: var(--r-md); }
 .safe-markdown__code > code { border: 0; padding: 0; background: transparent; }
 
-@media (max-width: 720px) {
-  .safe-markdown {
-    font-size: var(--text-chat);
-    line-height: var(--leading-reading);
-  }
-
-  .safe-markdown h2 {
-    font-size: 17px;
-  }
-}
 </style>

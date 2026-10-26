@@ -242,10 +242,4 @@ h2 { font-size: var(--text-body); } h3 { margin-bottom: var(--sp-3); font-size: 
 .sales-month-range__actions { display: flex; flex-wrap: wrap; gap: var(--sp-2); margin-left: auto; }
 .sales-month-range__confirm { background: var(--c-brand); border-color: var(--c-brand); color: var(--c-on-brand); }
 .sales-month-range__confirm:hover:not(:disabled) { background: var(--c-brand-hover); }
-@media (max-width: 540px) {
-  .sales-month-range__year-label { display: none; }
-  .sales-month-range__years { grid-template-columns: 1fr; }
-  .sales-month-range__years section + section { border-left: 0; padding-left: 0; padding-top: var(--sp-3); border-top: 1px solid var(--c-border); }
-  .sales-month-range__header, .sales-month-range__body, .sales-month-range__footer { padding: var(--sp-3); }
-}
 </style>

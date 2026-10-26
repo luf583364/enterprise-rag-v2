@@ -7,7 +7,7 @@ from app.application.report_snapshot_v3_projection import ReportSnapshotV3Render
 from app.application.report_snapshot_v4_projection import ReportSnapshotV4RenderModelBuilder
 from app.domain.agent_run.analysis_output_v2 import AnalysisOutputEnvelopeV2
 from app.domain.agent_run.delivery_v2 import DeliveryPlanV2
-from app.domain.agent_run.evidence_v2 import EvidenceCitationCatalogV2
+from app.domain.agent_run.evidence_v3 import CitationCatalog
 from app.domain.reporting.render_model import (
     PreviewDetailModel,
     PreviewExecutiveSummaryModel,
@@ -35,7 +35,7 @@ class ReportRenderService:
         snapshot: ReportSnapshot | ReportSnapshotV3 | ReportSnapshotV4,
         *,
         analysis_outputs: tuple[AnalysisOutputEnvelopeV2, ...] = (),
-        citation_catalogs: tuple[EvidenceCitationCatalogV2, ...] = (),
+        citation_catalogs: tuple[CitationCatalog, ...] = (),
         delivery_plans: tuple[DeliveryPlanV2, ...] = (),
     ) -> ReportRenderModel:
         if isinstance(snapshot, ReportSnapshotV4):
@@ -54,7 +54,7 @@ class ReportRenderService:
         snapshot: ReportSnapshot | ReportSnapshotV3 | ReportSnapshotV4,
         *,
         analysis_outputs: tuple[AnalysisOutputEnvelopeV2, ...] = (),
-        citation_catalogs: tuple[EvidenceCitationCatalogV2, ...] = (),
+        citation_catalogs: tuple[CitationCatalog, ...] = (),
         delivery_plans: tuple[DeliveryPlanV2, ...] = (),
     ) -> ReportPreviewModel:
         model = (

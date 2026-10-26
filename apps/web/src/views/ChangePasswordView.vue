@@ -69,5 +69,4 @@ input { width: 100%; min-width: 0; border: 0; outline: 0; background: transparen
 .primary:hover:not(:disabled) { background: var(--c-brand-hover); }
 .primary:disabled { opacity: .45; }
 .secondary { border: 1px solid var(--c-border-strong); background: transparent; color: var(--c-text-sub); }
-@media (max-width: 560px) { .password-card { padding: 24px; } }
 </style>

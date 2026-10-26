@@ -377,22 +377,4 @@ tbody tr:last-child td {
   background: color-mix(in srgb, var(--c-surface-2) 35%, var(--c-surface-soft));
 }
 
-@media (max-width: 720px) {
-  th,
-  td {
-    min-width: 112px;
-    max-width: 280px;
-    padding: 8px 9px;
-    font-size: var(--text-caption);
-  }
-
-  .result-table--document th,
-  .result-table--document td {
-    padding: var(--sp-3);
-    font-size: var(--text-body);
-  }
-}
-@media (pointer: coarse) {
-  .result-table__actions button, .result-table__navigation button { min-height: 44px; min-width: 44px; }
-}
 </style>

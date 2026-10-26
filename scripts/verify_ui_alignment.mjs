@@ -102,8 +102,8 @@ try {
     await page.screenshot({path:path.join(output,name+'.png')});
     observations.push({route,state,...geometry});
   }
-  for(const width of `+(phase==='after'?'[1440,1680,1920,390]':'[1680,390]')+String.raw`){
-    await page.setViewportSize({width,height:width===390?960:1050});
+  for(const width of `+(phase==='after'?'[1440,1680,1920]':'[1680]')+String.raw`){
+    await page.setViewportSize({width,height:1050});
     for(const route of routes){
       await page.evaluate(async route=>{await window.themeTest.router.push(route);},route);
       if(route.includes('/knowledge?kb=')){

@@ -106,6 +106,16 @@ describe("palette token contract", () => {
     expect(paletteTokens).not.toContain("@keyframes");
   });
 
+  it("keeps status text readable on status badges and separates text from pale brand fills", () => {
+    for (const status of ["success", "warning", "danger", "info"]) {
+      expect(contrast(token(originalTokens, `--c-${status}`)!, token(originalTokens, `--c-${status}-soft`)!)).toBeGreaterThanOrEqual(4.5);
+    }
+    for (const { id } of COLOR_THEMES) {
+      const overrides = paletteTokens.match(new RegExp(`:root\\[data-color-theme="${id}"\\]\\s*\\{([^}]+)\\}`))?.[1] ?? "";
+      expect(contrast(token(overrides, "--c-brand-link") ?? token(originalTokens, "--c-brand-link")!, token(overrides, "--c-brand-soft") ?? token(originalTokens, "--c-brand-soft")!)).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+
   it.each(COLOR_THEMES)("keeps $id primary action text above AA contrast", ({ id }) => {
     const overrides = paletteTokens.match(new RegExp(`:root\\[data-color-theme="${id}"\\]\\s*\\{([^}]+)\\}`))?.[1] ?? "";
     const foreground = token(overrides, "--c-on-brand") ?? token(originalTokens, "--c-on-brand")!;
@@ -118,7 +128,7 @@ describe("palette token contract", () => {
   it.each(COLOR_THEMES.filter((theme) => theme.id !== "original"))("keeps new $id text readable on its warm surfaces", ({ id }) => {
     const overrides = paletteTokens.match(new RegExp(`:root\\[data-color-theme="${id}"\\]\\s*\\{([^}]+)\\}`))![1];
     for (const role of ["--c-text", "--c-text-sub", "--c-text-muted", "--c-brand-link"]) {
-      for (const surface of ["--c-bg", "--c-surface", "--c-surface-2"]) {
+      for (const surface of ["--c-bg", "--c-surface", "--c-surface-2", "--c-brand-soft", "--c-interactive-hover"]) {
         expect(contrast(token(overrides, role)!, token(overrides, surface)!)).toBeGreaterThanOrEqual(4.5);
       }
     }
@@ -129,6 +139,13 @@ describe("palette token contract", () => {
     expect(token(overrides, "--c-interactive-hover")).toBeTruthy();
     expect(token(overrides, "--c-interactive-border")).toBeTruthy();
     expect(contrast(token(overrides, "--c-interactive-border")!, token(overrides, "--c-bg")!)).toBeGreaterThanOrEqual(2);
+  });
+
+  it.each(COLOR_THEMES.filter((theme) => theme.id !== "original"))("keeps $id selected menu text legible and canvas tint synchronized", ({ id }) => {
+    const overrides = paletteTokens.match(new RegExp(`:root\\[data-color-theme="${id}"\\]\\s*\\{([^}]+)\\}`))![1];
+    expect(contrast(token(overrides, "--c-brand-deep")!, token(overrides, "--c-brand-soft")!)).toBeGreaterThanOrEqual(4.5);
+    const rgb = token(overrides, "--c-brand")!.slice(1).match(/../g)!.map(channel => Number.parseInt(channel, 16));
+    expect(overrides.match(/--c-brand-rgb:\s*([^;]+)/)?.[1].split(",").map(Number)).toEqual(rgb);
   });
 });
 

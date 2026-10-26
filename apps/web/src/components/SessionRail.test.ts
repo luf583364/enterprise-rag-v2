@@ -1,8 +1,21 @@
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
+import { createSSRApp } from "vue";
+import { renderToString } from "vue/server-renderer";
+import SessionRail from "./SessionRail.vue";
 
 describe("SessionRail", () => {
+  it("opts into grouped history while keeping the existing ungrouped caller behavior", async () => {
+    const props = { sessions: [{ id: "history", title: "Existing conversation", type: "dialogue" as const, createdAt: new Date().toISOString() }],
+      activeSessionId: "history", actionsLocked: false, navigationLocked: false, unreadSessionIds: [], title: "对话", description: "" };
+    const grouped = await renderToString(createSSRApp(SessionRail, { ...props, groupByDate: true }));
+    const existing = await renderToString(createSSRApp(SessionRail, props));
+    expect(grouped).toMatch(/class="session-group-title"[^>]*>今天/);
+    expect(grouped).toContain('aria-current="true"');
+    expect(existing).not.toContain('class="session-group-title"');
+    expect(existing).toContain("Existing conversation");
+  });
   it("keeps session navigation separate from actions and renders the unread dot", () => {
     const source = readFileSync(
       fileURLToPath(new URL("./SessionRail.vue", import.meta.url)),

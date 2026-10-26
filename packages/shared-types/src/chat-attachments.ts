@@ -8,6 +8,8 @@ export interface ChatMessageAttachmentsBlockV1 {
 
 export interface ChatAttachmentCapabilityV1 {
   mode: ChatAttachmentCapabilityMode;
+  /** Older servers omit this; clients must treat omission as false. */
+  allow_csv?: boolean;
 }
 
 export type ChatAttachmentJobStatus = "queued" | "processing" | "ready" | "failed";

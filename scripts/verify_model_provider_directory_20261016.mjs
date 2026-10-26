@@ -47,38 +47,36 @@ try {
   page.on('pageerror', error=>errors.push(error.message));
   mkdirSync(output,{recursive:true});
   await page.goto(origin+'/__theme-suite?route=/admin/model-config');
-  await page.locator('.provider-row').first().waitFor();
+  page.on('dialog', dialog=>dialog.accept());
+  await page.locator('.model-table').first().waitFor();
   for(const width of [1280,1600,1920,2560]) {
     await page.setViewportSize({width,height:1050}); await page.waitForTimeout(150);
     const geometry=await page.evaluate(()=>{
       const box=selector=>{const r=document.querySelector(selector).getBoundingClientRect();return {x:r.x,y:r.y,width:r.width,height:r.height};};
       return {width:innerWidth,scroll:document.documentElement.scrollWidth,purpose:box('.purpose-panel'),service:box('.service-panel'),
-        columns:getComputedStyle(document.querySelector('.provider-grid')).gridTemplateColumns.split(' ').length,
-        row:box('.provider-row'),rows:document.querySelectorAll('.provider-row').length,
+        row:box('.service-heading'),rows:document.querySelectorAll('.model-table').length,
         brokenImages:[...document.querySelectorAll('.provider-icon img')].filter(el=>!el.complete||el.naturalWidth===0).length};
     });
     assert(geometry.scroll<=width+1,JSON.stringify(geometry));
     assert(geometry.purpose.height<=90,JSON.stringify(geometry));
-    assert(geometry.row.height<=80,JSON.stringify(geometry));
-    assert.equal(geometry.rows,12); assert.equal(geometry.brokenImages,0);
-    assert(geometry.columns>=2&&geometry.columns<=3,JSON.stringify(geometry));
+    assert(geometry.row.height<=180,JSON.stringify(geometry));
+    assert.equal(geometry.rows,1); assert.equal(geometry.brokenImages,0);
+    assert.equal(await page.locator('.provider-row').count(),0);
     await page.screenshot({path:path.join(output,'directory-'+width+'.png')}); observations.push(geometry);
   }
-  const search=page.getByRole('textbox',{name:'搜索模型服务'});
-  await search.fill('deepseek'); assert.equal(await page.locator('.provider-row').count(),1);
-  const opener=page.getByRole('button',{name:'配置 DeepSeek',exact:true}); await opener.click();
+  const opener=page.getByRole('button',{name:'添加模型服务',exact:true}); await opener.click();
+  await page.getByRole('combobox',{name:'供应商',exact:true}).click();
+  assert.equal(await page.getByRole('option').count(),directory.length);
+  await page.getByRole('option',{name:'DeepSeek',exact:true}).click();
   assert.equal(await page.getByRole('combobox',{name:'供应商',exact:true}).textContent().then(text=>text.trim()),'DeepSeek');
-  assert.equal(await page.getByLabel('模型 ID 1',{exact:true}).inputValue(),'');
+  assert.equal(await page.getByLabel('模型 ID',{exact:true}).count(),0);
   assert.equal(writes.length,0);
   await page.getByLabel('API Key',{exact:true}).fill('synthetic-unsaved');
   await page.keyboard.press('Escape');
-  assert.equal(await page.getByRole('region',{name:'添加模型连接'}).count(),0);
+  assert.equal(await page.getByRole('dialog',{name:'添加模型服务'}).count(),0);
   assert(await opener.evaluate(el=>el===document.activeElement));
-  await search.fill('unknown'); assert.equal(await page.locator('.provider-row').count(),0);
-  assert(await page.getByRole('status').last().isVisible());
-  await search.fill('');
   await page.evaluate(()=>{window.themeTest.auth.accessContext.capabilities=['model_access.read'];});
-  assert.equal(await page.getByRole('button',{name:'配置 DeepSeek',exact:true}).isDisabled(),true);
+  assert.equal(await opener.isDisabled(),true);
   assert.equal(writes.length,0); assert.deepEqual(errors,[]);
   writeFileSync(path.join(output,'observations.json'),JSON.stringify({observations,errors,writes},null,2));
   console.log(JSON.stringify({screens:observations.length,errors,writes,output}));

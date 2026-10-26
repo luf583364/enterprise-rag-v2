@@ -96,7 +96,7 @@ p { margin: 0; color: var(--console-text-secondary); }
 .request-strip .mono { overflow: visible; overflow-wrap: anywhere; white-space: normal; }
 .comparison-table { overflow: hidden; border: 1px solid var(--console-border); border-radius: 12px; }
 .comparison-head, .comparison-row { display: grid; grid-template-columns: 1.35fr 1fr 1fr 1fr .8fr 1.15fr; gap: 12px; align-items: center; padding: 13px 16px; }
-.comparison-head { color: var(--console-text-muted); background: #fbfaf5; font-size: var(--text-caption); font-weight: var(--weight-semibold); }
+.comparison-head { color: var(--console-text-muted); background: var(--c-surface-2); font-size: var(--text-caption); font-weight: var(--weight-semibold); }
 .comparison-row { min-height: 66px; border-top: 1px solid var(--console-border); font-size: var(--text-label); }
 .comparison-row.match { box-shadow: inset 4px 0 var(--console-success); }
 .comparison-row.warning, .comparison-row.missing { box-shadow: inset 4px 0 var(--console-warning); }

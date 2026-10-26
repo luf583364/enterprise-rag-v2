@@ -1,10 +1,14 @@
 <script setup lang="ts">
-import { computed } from "vue";
+import { computed, watch } from "vue";
+import { ChartNoAxesCombined, ClipboardCheck, Lightbulb, TriangleAlert } from "@lucide/vue";
+import { useStreamingText } from "@/composables/useStreamingText";
 
 import SafeInlineText from "@/components/chat-home/SafeInlineText.vue";
 import SafeMarkdownContent from "@/components/chat-home/SafeMarkdownContent.vue";
 import { parseInlineMarkdown } from "@/utils/safeMarkdown";
 import { businessDisplayLabel } from "./businessDisplay";
+import { selectBlockCitations } from "./citationPresentation";
+import { citationSourceTitle, type SourceCitation } from "@/utils/citationSources";
 
 import type {
   AnswerBlockV1,
@@ -14,12 +18,29 @@ import type {
   SummaryBlockV1,
 } from "@shared/answer-view-model";
 
-const props = defineProps<{ block: AnswerBlockV1; documentMode?: boolean; findingStart?: number; continuation?: boolean; actionGroup?: boolean }>();
+const props = defineProps<{ block: AnswerBlockV1; documentMode?: boolean; findingStart?: number; continuation?: boolean; actionGroup?: boolean; reportMode?: boolean; citations?: SourceCitation[]; streaming?: boolean; revealText?: boolean }>();
+const emit = defineEmits<{ openSource: [citation: SourceCitation]; revealing: [value: boolean]; textRevealed: [] }>();
+function citationsFor(ids: string[]): SourceCitation[] {
+  return ids.length ? selectBlockCitations(props.citations ?? [], ids) : [];
+}
 const hasOutline = (text: string) => /(?:^|\n)\s*(?:[-*+] |\d+[.)] )/.test(text);
 
 const summary = computed(() =>
   props.block.kind === "summary" ? (props.block as SummaryBlockV1) : null,
 );
+const summaryPresentation = computed(() => {
+  const title = summary.value?.headline;
+  if (title === "一句话结论") return { tone: "conclusion", icon: Lightbulb };
+  if (title === "核心发现") return { tone: "findings", icon: ChartNoAxesCombined };
+  if (title === "业务提醒") return { tone: "notice", icon: TriangleAlert };
+  if (title === "建议行动") return { tone: "actions", icon: ClipboardCheck };
+  return { tone: "narrative", icon: ChartNoAxesCombined };
+});
+const { text: summaryText, isRevealing } = useStreamingText(() => ({
+  id: props.block.block_id, content: summary.value?.body ?? "", status: props.streaming ? "streaming" : "complete",
+}), () => Boolean(props.revealText), true);
+watch(isRevealing, value => emit("revealing", value), { immediate: true });
+watch(summaryText, () => emit("textRevealed"), { flush: "post" });
 const findings = computed(() =>
   props.block.kind === "key_findings" ? (props.block as KeyFindingsBlockV1) : null,
 );
@@ -111,15 +132,18 @@ const hasVisibleContent = computed(
       'is-refusal': refusal,
       'is-document': documentMode,
       'is-conclusion': isConclusion,
+      'is-report': reportMode,
+      [`summary-tone--${summaryPresentation.tone}`]: summary,
     }"
     :aria-labelledby="continuation ? undefined : `${block.block_id}-title`"
   >
     <template v-if="summary">
       <p v-if="!documentMode" class="eyebrow">结构化分析</p>
-      <h2 :id="`${block.block_id}-title`">{{ summary.headline || block.label || "摘要" }}</h2>
+      <h2 :id="`${block.block_id}-title`"><component :is="summaryPresentation.icon" v-if="reportMode" :size="19" aria-hidden="true" />{{ summary.headline || block.label || "摘要" }}</h2>
       <div class="summary-copy" :class="{ 'is-conclusion-copy': isConclusion }">
-        <SafeMarkdownContent v-if="documentMode && hasOutline(summary.body)" :content="summary.body" :allow-tables="false" />
+        <SafeMarkdownContent v-if="reportMode || revealText || documentMode && hasOutline(summary.body)" :content="summaryText" :streaming="streaming || isRevealing" :allow-tables="false" />
         <SafeInlineText v-else :text="summary.body" />
+        <button v-if="reportMode && citationsFor(block.citation_ids).length" type="button" class="inline-evidence" :aria-label="`查看摘要的 ${citationsFor(block.citation_ids).length} 项依据`" @click="emit('openSource', citationsFor(block.citation_ids)[0])">查看 {{ citationsFor(block.citation_ids).length }} 项依据</button>
       </div>
     </template>
 
@@ -139,10 +163,8 @@ const hasVisibleContent = computed(
             <summary v-if="item.collapsible">{{ item.lead }}<span>查看条款</span></summary>
             <strong v-else-if="item.lead" v-text="item.lead" />
             <SafeMarkdownContent v-if="documentMode && hasOutline(item.body)" :content="item.body" :allow-tables="false" />
-            <SafeInlineText
-              v-else
-              :text="item.body"
-            />
+            <span v-else class="finding-prose"><SafeInlineText :text="documentMode ? item.body.replace(/^(?:\r?\n)+|(?:\r?\n)+$/g, '') : item.body" /></span>
+            <template v-if="reportMode"><button v-for="citation in citationsFor(item.citation_ids)" :key="citation.citation_id" type="button" class="inline-evidence" :aria-label="`查看依据：${citationSourceTitle(citation)}`" @click.stop="emit('openSource', citation)">依据</button></template>
           </component>
         </li>
       </component>
@@ -220,7 +242,7 @@ header > span {
 
 .eyebrow {
   margin: 0 0 5px;
-  color: var(--c-brand);
+  color: var(--c-brand-link);
   font-size: var(--text-caption);
   font-weight: var(--weight-regular);
 }
@@ -252,6 +274,20 @@ h2 {
 .summary-copy.is-conclusion-copy {
   font-weight: var(--weight-semibold);
 }
+.is-report > h2 { display: flex; align-items: center; gap: 9px; }
+.is-report > h2 svg { flex: none; color: var(--c-brand-link); }
+.is-report.summary-tone--conclusion,
+.is-report.summary-tone--notice,
+.is-report.summary-tone--actions { padding: 18px 20px; border-radius: var(--r-lg); }
+.is-report.summary-tone--conclusion { background: var(--c-brand-soft); }
+.is-report.summary-tone--notice { background: var(--c-warning-soft); }
+.is-report.summary-tone--actions { background: var(--c-info-soft); }
+.is-report.summary-tone--notice > h2 svg { color: var(--c-warning); }
+.is-report.summary-tone--actions > h2 svg { color: var(--c-info); }
+.is-report .summary-copy { white-space: normal; }
+.is-report.summary-tone--findings .summary-copy { counter-reset: finding; }
+.is-report.summary-tone--findings :deep(.safe-markdown > p) { position: relative; padding-left: 31px; counter-increment: finding; }
+.is-report.summary-tone--findings :deep(.safe-markdown > p::before) { content: counter(finding); position: absolute; left: 0; top: 3px; display: grid; place-items: center; width: 21px; height: 21px; border-radius: 50%; background: var(--c-brand); color: var(--c-on-brand); font-size: 11px; font-weight: var(--weight-semibold); }
 
 .finding-list,
 .limitation-list,
@@ -291,7 +327,7 @@ h2 {
 }
 
 .limitation-list li {
-  border-left: 3px solid var(--c-info);
+  border-left: 1px solid var(--c-info);
   padding: 4px 0 4px 12px;
 }
 
@@ -354,7 +390,6 @@ h2 {
 .is-document .finding-list.is-grouped { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; }
 .is-document .finding-list.is-grouped > li + li { margin-top: 0; }
 .is-document h3 { margin: 12px 0; font-size: var(--text-body); }
-@media (max-width: 720px) { .is-document .finding-list.is-grouped { grid-template-columns: 1fr; } }
 
 .is-document .finding-list,
 .is-document .limitation-list,

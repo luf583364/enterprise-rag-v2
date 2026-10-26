@@ -34,8 +34,9 @@ from app.application.goal_document_admission_context import (
 )
 from app.application.execution_control_context import ExecutionScopeViolation
 from app.domain.agent_run.goal_continuation import GoalContinuationStore, GoalExecutionBatchV2
-from app.application.plan_executor import PlanExecutor
-from app.domain.agent_run.budget import ExecutionCancellation
+from app.application.plan_executor import PlanExecutor, _require_node_contexts
+from app.domain.agent_run.budget import BudgetExceededError, ExecutionCancellation
+from app.domain.agent_run.execution_loop import ExecutionLoopBudgetPortV1
 from app.domain.agent_run.execution_plan import ExecutionPlan
 from app.domain.agent_run.execution_result import ExecutionResultBatch
 from app.domain.agent_run.execution_result_v2 import (
@@ -432,6 +433,8 @@ class CurrentOrchestrationRuntime:
         runtime_lineage_ref: RuntimeLineageRefV1,
         *,
         cancellation: ExecutionCancellation | None = None,
+        loop_budget: ExecutionLoopBudgetPortV1 | None = None,
+        node_contexts: Mapping[str, ToolExecutionContextV2] | None = None,
     ) -> ExecutionResultBatchV2:
         """Run native V2 tools with a schema/hash-isolated replay namespace."""
 
@@ -439,12 +442,17 @@ class CurrentOrchestrationRuntime:
             raise TypeError("execute_v2 requires ToolExecutionContextV2")
         if options.expected_plan_revision != plan.revision:
             raise ExecutionResultValidationError("STALE_PLAN_REVISION")
+        contexts = _require_node_contexts(
+            plan, node_contexts, context=context, node_inputs=node_inputs,
+            runtime_lineage_ref=runtime_lineage_ref, at=_aware(self._clock()),
+        )
         closure_hash = _v2_closure_hash(
             plan,
             context,
             options,
             node_inputs,
             runtime_lineage_ref,
+            node_contexts=contexts,
         )
         replay_key = options.idempotency_key
         lock = self._locks_v2.setdefault(replay_key, anyio.Lock())
@@ -455,6 +463,18 @@ class CurrentOrchestrationRuntime:
             if cached is not None:
                 if cached.closure_hash != closure_hash:
                     raise ExecutionResultValidationError("IDEMPOTENCY_CONFLICT")
+                _require_node_contexts(
+                    plan, contexts, context=context, node_inputs=node_inputs,
+                    runtime_lineage_ref=runtime_lineage_ref, at=now,
+                )
+                if loop_budget is not None:
+                    for node in plan.nodes:
+                        context.assert_node_authorized(node, at=now)
+                    if loop_budget.remaining_elapsed_ms() <= 0:
+                        raise BudgetExceededError(
+                            loop_budget.snapshot().execution.reason_code
+                            or "ELAPSED_BUDGET_EXHAUSTED",
+                        )
                 return _validate_v2_batch(
                     cached.batch,
                     context=context,
@@ -470,6 +490,8 @@ class CurrentOrchestrationRuntime:
                 execution_round=options.execution_round,
                 superstep=options.superstep,
                 cancellation=cancellation,
+                **({"loop_budget": loop_budget} if loop_budget is not None else {}),
+                **({"node_contexts": contexts} if contexts is not None else {}),
             )
             validated = _validate_v2_batch(
                 batch,
@@ -559,6 +581,8 @@ def _v2_closure_hash(
     options: ExecutionRunOptions,
     node_inputs: Mapping[str, ContractModel],
     runtime_lineage_ref: RuntimeLineageRefV1,
+    *,
+    node_contexts: Mapping[str, ToolExecutionContextV2] | None = None,
 ) -> str:
     input_closure = {}
     for node_id, value in sorted(node_inputs.items()):
@@ -581,6 +605,9 @@ def _v2_closure_hash(
             "plan_hash": canonical_sha256(plan),
             "context_hash": canonical_sha256(context),
             "node_inputs": input_closure,
+            **({"node_contexts": {
+                node_id: canonical_sha256(value) for node_id, value in sorted(node_contexts.items())
+            }} if node_contexts is not None else {}),
         }
     )
 

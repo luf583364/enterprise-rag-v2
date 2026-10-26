@@ -3,7 +3,8 @@
 from __future__ import annotations
 
 from datetime import datetime
-from app.domain.observability.sink import observe_stage
+from app.domain.observability.sink import observe_stage, observe_result
+from app.domain.observability.operation_result_projection import goal_evidence
 
 from pydantic import ValidationError
 
@@ -161,7 +162,7 @@ class EvidenceAssembler:
         return processing
 
     @staticmethod
-    @observe_stage("chat.goal_evidence_governance")
+    @observe_result("chat.goal_evidence_governance", goal_evidence)
     def assemble_goal_governance(
         processing: GoalDocumentProcessingV1,
         admission: GoalDocumentAdmissionResultV1,

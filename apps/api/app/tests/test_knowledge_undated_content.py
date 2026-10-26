@@ -6,6 +6,7 @@ from app.application.goal_document_admission_context import allows_undated_conte
 from app.core.config import FeatureFlags
 from app.tests.test_multi_goal_runtime_handoff import _handoff_runtime
 from app.domain.query_routing.goal_registry import GoalDefinition, GoalRegistry
+from app.domain.evidence.freshness import DOCUMENT_CONTENT_DATE_UNREVIEWED
 
 
 @pytest.mark.anyio
@@ -86,3 +87,52 @@ async def test_undated_content_runtime_switch_and_temporal_exclusions(tmp_path, 
 def test_undated_content_default_off(monkeypatch):
     monkeypatch.delenv("FF_V2_KNOWLEDGE_UNDATED_CONTENT_V1", raising=False)
     assert FeatureFlags(_env_file=None).knowledge_undated_content_v1 is False
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize("enabled", [True, False])
+async def test_semantic_policy_content_reaches_execution_with_an_unknown_date(
+    tmp_path, monkeypatch, enabled
+):
+    from app.tests import test_multi_goal_runtime_handoff as fixture
+
+    registry = GoalRegistry(
+        registry_version="test-v1",
+        goals=(
+            GoalDefinition(goal_type="business.descriptive_analysis", domain="business"),
+            GoalDefinition(
+                goal_type="knowledge.question_answer",
+                domain="knowledge",
+                allowed_evidence_kinds=("governed_document",),
+                required_evidence_kinds=("governed_document",),
+            ),
+        ),
+    )
+    monkeypatch.setattr(fixture, "_GOAL_REGISTRY", registry)
+    monkeypatch.setattr("app.tests.test_multi_goal_route_entry_v1._GOAL_REGISTRY", registry)
+    original_runtime = fixture._runtime
+
+    def content_runtime(*args, **kwargs):
+        result = original_runtime(*args, **kwargs)
+        result[2].response["goal_candidates"][0]["document_answer_purpose"] = "document_content"
+        return result
+
+    monkeypatch.setattr(fixture, "_runtime", content_runtime)
+    handoff, runtime, retrieval, _ = _handoff_runtime(tmp_path)
+    assert handoff.route.goals[0].document_answer_purpose == "document_content"
+    runtime._knowledge_undated_content_v1 = enabled
+    outcome = await runtime.execute_goal_handoff(handoff, max_calls=2, max_elapsed_ms=20_000)
+    assert retrieval.calls
+    first_goal = tuple(
+        item
+        for item in outcome.admission_context.items
+        if item.goal_id == handoff.route.goals[0].goal_id
+    )
+    assert first_goal
+    assert all(
+        item.freshness.status == "unknown" and item.freshness.data_as_of is None
+        for item in first_goal
+    )
+    assert {item.freshness.reason_code for item in first_goal} == {
+        DOCUMENT_CONTENT_DATE_UNREVIEWED if enabled else "DOCUMENT_BUSINESS_DATE_UNKNOWN"
+    }

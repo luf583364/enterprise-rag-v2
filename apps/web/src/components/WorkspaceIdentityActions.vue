@@ -167,19 +167,4 @@ button {
   outline-offset: 2px;
 }
 
-@media (max-width: 760px) {
-  .identity-actions {
-    padding-left: 10px;
-  }
-
-  .account-copy,
-  .logout-icon {
-    display: none;
-  }
-
-  .account-button {
-    min-height: 36px;
-    padding-right: 4px;
-  }
-}
 </style>

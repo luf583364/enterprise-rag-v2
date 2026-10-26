@@ -57,18 +57,21 @@ _MIME_BY_SUFFIX = {
     ".xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
     ".txt": "text/plain",
     ".md": "text/markdown",
+    ".csv": "text/csv",
 }
 _ALLOWED_MIME_BY_SUFFIX = {
     suffix: {canonical, "application/octet-stream"} for suffix, canonical in _MIME_BY_SUFFIX.items()
 }
 _ALLOWED_MIME_BY_SUFFIX[".txt"].add("text/plain")
 _ALLOWED_MIME_BY_SUFFIX[".md"].update({"text/plain", "text/x-markdown", "application/x-markdown"})
+_ALLOWED_MIME_BY_SUFFIX[".csv"].update({"text/plain", "application/vnd.ms-excel"})
 
 
 class ChatAttachmentService:
-    def __init__(self, *, store: ChatAttachmentStore, parser_router: ParserRouter) -> None:
+    def __init__(self, *, store: ChatAttachmentStore, parser_router: ParserRouter, allow_csv: bool = False) -> None:
         self._store = store
         self._parsers = parser_router
+        self._allow_csv = allow_csv
 
     def save_original(
         self,
@@ -79,7 +82,7 @@ class ChatAttachmentService:
         content_type: str | None,
         data: bytes,
     ) -> ChatAttachmentRecord:
-        safe_name, suffix, canonical_type = _validate_upload(file_name, content_type, data)
+        safe_name, suffix, canonical_type = _validate_upload(file_name, content_type, data, allow_csv=self._allow_csv)
         if not callable(getattr(self._store, "save_original", None)):
             raise ChatAttachmentRejected(
                 "ATTACHMENT_ORIGINAL_STORAGE_UNAVAILABLE",
@@ -154,7 +157,7 @@ class ChatAttachmentService:
     ) -> ChatAttachmentRecord:
         if on_stage is not None:
             on_stage("validating")
-        safe_name, suffix, canonical_type = _validate_upload(file_name, content_type, data)
+        safe_name, suffix, canonical_type = _validate_upload(file_name, content_type, data, allow_csv=self._allow_csv)
         record = _uploaded_record or _upload_record(
             actor_id,
             session_id,
@@ -373,6 +376,7 @@ def _validate_upload(
     file_name: str | None,
     content_type: str | None,
     data: bytes,
+    *, allow_csv: bool = False,
 ) -> tuple[str, str, str]:
     name = str(file_name or "").strip()
     if (
@@ -388,7 +392,7 @@ def _validate_upload(
             status_code=400,
         )
     suffix = Path(name).suffix.lower()
-    if suffix not in _MIME_BY_SUFFIX:
+    if suffix not in _MIME_BY_SUFFIX or (suffix == ".csv" and not allow_csv):
         raise ChatAttachmentRejected(
             "ATTACHMENT_TYPE_UNSUPPORTED",
             "attachment file type is unsupported",
@@ -433,8 +437,13 @@ def _validate_signature(suffix: str, data: bytes) -> None:
                 valid = "[Content_Types].xml" in names and required in names
         except (OSError, zipfile.BadZipFile):
             valid = False
-    elif suffix in {".txt", ".md"}:
+    elif suffix in {".txt", ".md", ".csv"}:
         valid = b"\x00" not in data[:8192]
+        if suffix == ".csv":
+            try:
+                data.decode("utf-8-sig")
+            except UnicodeDecodeError:
+                valid = False
     if not valid:
         raise ChatAttachmentRejected(
             "ATTACHMENT_SIGNATURE_INVALID",

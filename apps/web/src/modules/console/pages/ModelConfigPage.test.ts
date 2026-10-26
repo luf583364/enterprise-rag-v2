@@ -19,6 +19,7 @@ const initial: ModelAccessDraftV1 = {
   purpose_bindings: [], search_service: null, validation_state: "draft", updated_at: "2026-09-14T00:00:00Z",
 };
 interface State {
+  purposes: { id: ModelPurposeId; label: string; kind: string }[];
   draft: Ref<ModelAccessDraftV1 | undefined>; state: Ref<ModelAccessStateV1 | undefined>; active: Ref<ModelAccessReleaseV1 | undefined>;
   canRead: Ref<boolean>; canManage: Ref<boolean>; canPublish: Ref<boolean>;
   drawerOpen: Ref<boolean>; error: Ref<string>; message: Ref<string>; reason: Ref<string>; pendingBindings: Ref<boolean>;
@@ -27,18 +28,22 @@ interface State {
   environment: Ref<import("@shared/modelAccess").EnvironmentModelConfigurationV1 | undefined>;
   environmentError: Ref<string>; environmentNotice: Ref<string>; configurationStatus: Ref<string>;
   availability: Ref<NetworkAvailabilityV1 | null | undefined>; availabilityError: Ref<string>;
+  availabilityLoading: Ref<boolean>;
   refreshAvailability(): Promise<void>;
   modelProviders: Ref<{ adapter_ids: string[] }[]>;
   modelConnections: Ref<ModelAccessDraftV1["connections"]>;
   visibleConnections: Ref<ModelAccessDraftV1["connections"]>;
-  availableProviders: Ref<{ provider_key: string }[]>;
   providerSearch: Ref<string>;
-  load(): Promise<void>; saveConnection(value: ConnectionWriteV1): Promise<void>; saveBindings(): Promise<void>;
+  load(): Promise<void>; saveConnection(value: ConnectionWriteV1, testedModels?: (string | null)[], activation?: { defaultModelId: string }): Promise<void>; saveBindings(): Promise<void>;
+  reloadDestinations(): Promise<void>;
+  destinations: Ref<import("@/api/modelAccess").ModelDestination[]>;
   assign(purpose: ModelPurposeId, mode: ModelNetworkMode, model: string): void;
   setDefaultModel(mode: ModelNetworkMode, model: string): void;
   statusOf(connection: ModelAccessDraftV1["connections"][number]): string;
   modelOptions(kind: string, mode: ModelNetworkMode): {value: string; label: string}[];
   publish(): Promise<void>;
+  searchTests: Ref<Record<string, { failed: boolean; text: string }>>;
+  testSearchConnection(connection: ModelAccessDraftV1["connections"][number]): Promise<void>;
 }
 const scopes: ReturnType<typeof effectScope>[] = [];
 function setup() { const scope = effectScope(); scopes.push(scope); return scope.run(() => (Page as unknown as { setup(props: object, ctx: object): State }).setup({}, { expose: vi.fn() }))!; }
@@ -56,6 +61,113 @@ beforeEach(() => {
 afterEach(() => scopes.splice(0).forEach(scope => scope.stop()));
 
 describe("model access configuration behavior", () => {
+  it("refreshes addresses without replacing the draft or closing the unsaved connection", async () => {
+    const page = setup(); await page.load();
+    page.drawerOpen.value = true;
+    const original = page.draft.value;
+    const updated = [{ destination_id: "deepseek-official", destination_revision: 1, display_name: "DeepSeek", network_mode: "connected" as const, base_url: "https://api.deepseek.com" }];
+    vi.mocked(modelAccessApi.destinations).mockResolvedValue(updated);
+    await page.reloadDestinations();
+    expect(page.destinations.value).toEqual(updated);
+    expect(page.draft.value).toBe(original);
+    expect(page.drawerOpen.value).toBe(true);
+    expect(modelAccessApi.save).not.toHaveBeenCalled();
+    expect(modelAccessApi.publish).not.toHaveBeenCalled();
+  });
+  it("tests only the saved search connection and separates failure from publication", async () => {
+    const page = setup(); await settle();
+    const connection = { ...initial.connections[0], service_kind: "search" as const, adapter_id: "so_browser", provider_key: "so" };
+    vi.mocked(modelAccessApi.test).mockResolvedValue({ status: "passed" } as Awaited<ReturnType<typeof modelAccessApi.test>>);
+    await page.testSearchConnection(connection);
+    expect(modelAccessApi.test).toHaveBeenCalledWith({ connection_id: connection.connection_id, connection_revision: connection.revision });
+    expect(page.searchTests.value[connection.connection_id]).toMatchObject({ failed: false, text: expect.stringContaining("本次连接测试通过") });
+    vi.mocked(modelAccessApi.test).mockResolvedValue({ status: "failed", error_code: "SEARCH_VERIFICATION_REQUIRED" } as Awaited<ReturnType<typeof modelAccessApi.test>>);
+    await page.testSearchConnection(connection);
+    expect(page.searchTests.value[connection.connection_id]).toEqual({ failed: true, text: "搜索站点要求验证，本次测试未通过。" });
+    vi.mocked(modelAccessApi.test).mockRejectedValue(new IdentityApiError("denied", 403));
+    await page.testSearchConnection(connection);
+    expect(page.searchTests.value[connection.connection_id].text).toContain("没有执行此操作的权限");
+    expect(modelAccessApi.save).not.toHaveBeenCalled();
+    expect(modelAccessApi.publish).not.toHaveBeenCalled();
+    expect(page.pendingBindings.value).toBe(false);
+    page.state.value!.disabled_connection_ids = [connection.connection_id];
+    await page.testSearchConnection(connection);
+    auth.capabilities = ["model_access.read"]; await nextTick();
+    await page.testSearchConnection(connection);
+    expect(modelAccessApi.test).toHaveBeenCalledTimes(3);
+  });
+
+  it("discards search test results after identity changes", async () => {
+    const page = setup(); await settle();
+    let finish!: (value: Awaited<ReturnType<typeof modelAccessApi.test>>) => void;
+    vi.mocked(modelAccessApi.test).mockReturnValue(new Promise(resolve => { finish = resolve; }));
+    const request = page.testSearchConnection({ ...initial.connections[0], service_kind: "search" });
+    auth.identityRevision += 1; await settle();
+    finish({ status: "passed" } as Awaited<ReturnType<typeof modelAccessApi.test>>);
+    await request;
+    expect(page.searchTests.value).toEqual({});
+  });
+  it.each(["passed", "validation_failed", "test_failed"])("saving and enabling a connection handles %s without duplicate answer probes", async outcome => {
+    const page = setup(); await settle();
+    const release: ModelAccessReleaseV1 = { ...structuredClone(initial), release_id: "release-old", created_at: initial.updated_at, created_by: "owner", source_draft_revision: initial.revision, change_reason: "existing" };
+    page.state.value!.active_release_id = release.release_id;
+    page.active.value = release;
+    page.bindings.value = [
+      { purpose_id: "answer", network_mode: "connected", model_entry_id: "model-1", timeout_seconds: 60 },
+      { purpose_id: "analysis_planning", network_mode: "connected", model_entry_id: "model-1", timeout_seconds: 30 },
+    ];
+    vi.mocked(modelAccessApi.save).mockImplementation(async input => ({
+      ...structuredClone(initial), revision: input.expected_revision + 1,
+      purpose_bindings: input.purpose_bindings.map(binding => ({ ...binding, model_revision: 1, required_capabilities: [] })),
+    }));
+    vi.mocked(modelAccessApi.validate).mockResolvedValue({ draft_revision: 4, status: outcome === "validation_failed" ? "validation_failed" : "ready", issues: outcome === "validation_failed" ? [{ code: "MODEL_NOT_CONFIGURED", field_path: "purpose_bindings" }] : [] });
+    vi.mocked(modelAccessApi.test).mockResolvedValue({ status: outcome === "test_failed" ? "failed" : "passed" } as Awaited<ReturnType<typeof modelAccessApi.test>>);
+    vi.mocked(modelAccessApi.publish).mockResolvedValue({ release, state: { activation_revision: 1, active_release_id: release.release_id, disabled_connection_ids: [] } });
+    await page.saveConnection({ connection_id: "conn-1", input: initial.connections[0], credential: { action: "retain" }, models: initial.models }, ["test-model"], { defaultModelId: "test-model" });
+    expect(modelAccessApi.save).toHaveBeenCalledTimes(2);
+    const assignments = vi.mocked(modelAccessApi.save).mock.calls[1][0].purpose_bindings;
+    expect(assignments.find(item => item.purpose_id === "analysis_planning")).toEqual({ purpose_id: "analysis_planning", network_mode: "connected", model_entry_id: "model-1", timeout_seconds: 30 });
+    if (outcome === "passed") {
+      expect(modelAccessApi.publish).toHaveBeenCalledOnce();
+      expect(modelAccessApi.test).toHaveBeenCalledTimes(2);
+      expect(vi.mocked(modelAccessApi.test).mock.calls.map(([input]) => input.purpose_id)).toEqual(["answer", "query_understanding"]);
+    } else {
+      expect(modelAccessApi.publish).not.toHaveBeenCalled();
+      expect(page.error.value).not.toBe("");
+      expect(page.draft.value?.revision).toBe(4);
+      if (outcome === "validation_failed") expect(modelAccessApi.test).not.toHaveBeenCalled();
+    }
+  });
+
+  it("does not combine activation with existing unpublished changes or missing publish permission", async () => {
+    const page = setup(); await settle();
+    const connection: ConnectionWriteV1 = { connection_id: "conn-1", input: initial.connections[0], credential: { action: "retain" }, models: initial.models };
+    await page.saveConnection(connection, ["test-model"], { defaultModelId: "test-model" });
+    expect(page.error.value).toContain("已有未发布修改");
+    auth.capabilities = ["model_access.read", "model_access.manage"];
+    await page.saveConnection(connection, ["test-model"], { defaultModelId: "test-model" });
+    expect(page.error.value).toContain("发布权限");
+    expect(modelAccessApi.save).not.toHaveBeenCalled();
+    expect(modelAccessApi.test).not.toHaveBeenCalled();
+    expect(modelAccessApi.publish).not.toHaveBeenCalled();
+  });
+
+  it("names the failed saved model and retains the published release", async () => {
+    const page = setup(); await settle();
+    const saved = structuredClone(initial);
+    saved.revision = 3;
+    saved.models[0].model_id = "glm-5.3";
+    vi.mocked(modelAccessApi.save).mockResolvedValue(saved);
+    vi.mocked(modelAccessApi.test).mockResolvedValue({ status: "failed", error_code: "MODEL_PROVIDER_REJECTED" } as Awaited<ReturnType<typeof modelAccessApi.test>>);
+    await page.saveConnection({ connection_id: "conn-1", input: initial.connections[0], credential: { action: "retain" }, models: saved.models }, ["glm-5.3", "glm-5.2"]);
+    expect(page.error.value).toContain("模型 glm-5.3");
+    expect(page.error.value).toContain("MODEL_PROVIDER_REJECTED");
+    expect(page.error.value).toContain("未发布本次修改");
+    expect(page.draft.value?.revision).toBe(3);
+    expect(modelAccessApi.test).toHaveBeenCalledTimes(1);
+    expect(modelAccessApi.publish).not.toHaveBeenCalled();
+  });
+
   it("automatically shows environment models without inserting them in the editable draft", async () => {
     vi.mocked(modelAccessApi.environment).mockResolvedValue({
       schema_version: "environment-models.v1", enabled: true, runtime_mode: "compatibility",
@@ -104,16 +216,15 @@ describe("model access configuration behavior", () => {
     const state = setup(); await state.load();
     state.draft.value!.connections.push({ ...state.draft.value!.connections[0], connection_id: "second-connection" });
     expect(state.visibleConnections.value).toHaveLength(2);
-    expect(state.availableProviders.value.map(item => item.provider_key)).toEqual(["deepseek"]);
+    expect(state.modelProviders.value).toHaveLength(2);
     state.providerSearch.value = "  DEEPSEEK  ";
     expect(state.visibleConnections.value).toHaveLength(0);
-    expect(state.availableProviders.value.map(item => item.provider_key)).toEqual(["deepseek"]);
     state.providerSearch.value = "兼容服务";
     expect(state.visibleConnections.value).toHaveLength(2);
     state.providerSearch.value = "COMPATIBLE";
     expect(state.visibleConnections.value).toHaveLength(2);
     state.providerSearch.value = "unknown";
-    expect(state.availableProviders.value).toHaveLength(0);
+    expect(state.visibleConnections.value).toHaveLength(0);
     expect(modelAccessApi.save).not.toHaveBeenCalled();
     expect(modelAccessApi.test).not.toHaveBeenCalled();
   });
@@ -131,7 +242,7 @@ describe("model access configuration behavior", () => {
     const edits = JSON.stringify(page.bindings.value);
     vi.mocked(fetchNetworkAvailability).mockRejectedValue(new Error("private provider detail"));
     await page.refreshAvailability();
-    expect(page.availability.value).toBeUndefined();
+    expect(page.availability.value).toEqual(eligible);
     expect(page.availabilityError.value).toContain("配置与草稿已保留");
     expect(page.availabilityError.value).not.toContain("private provider detail");
     expect(page.pendingBindings.value).toBe(true);
@@ -139,6 +250,22 @@ describe("model access configuration behavior", () => {
     expect(modelAccessApi.save).not.toHaveBeenCalled();
     expect(modelAccessApi.test).not.toHaveBeenCalled();
     expect(modelAccessApi.publish).not.toHaveBeenCalled();
+  });
+  it("keeps the previous result during refresh and ignores a superseded response", async () => {
+    const page = setup(); await settle();
+    const previous: NetworkAvailabilityV1 = { contract_version: "model-access.v1", availability_revision: "previous", methods: [] };
+    page.availability.value = previous;
+    let finish!: (value: NetworkAvailabilityV1 | null) => void;
+    vi.mocked(fetchNetworkAvailability).mockReturnValueOnce(new Promise(resolve => { finish = resolve; }));
+    const pending = page.refreshAvailability();
+    expect(page.availability.value).toEqual(previous);
+    expect(page.availabilityLoading.value).toBe(true);
+    const latest = { ...previous, availability_revision: "latest" };
+    vi.mocked(fetchNetworkAvailability).mockResolvedValueOnce(latest);
+    await page.refreshAvailability();
+    finish(previous); await pending;
+    expect(page.availability.value).toEqual(latest);
+    expect(page.availabilityLoading.value).toBe(false);
   });
   it("discards availability responses from a previous identity", async () => {
     let finish!: (value: NetworkAvailabilityV1 | null) => void;
@@ -235,6 +362,47 @@ describe("model access configuration behavior", () => {
     page.setDefaultModel("intranet", "model-1");
     expect(assigned("answer", "intranet")).toBe("local-model");
   });
+  it("offers analysis planning as a separate explicit assignment", async () => {
+    const page = setup(); await settle();
+    expect(page.purposes.find(item => item.id === "analysis_planning")).toMatchObject({ kind: "chat", label: "分析规划" });
+    expect(page.bindings.value.some(item => item.purpose_id === "analysis_planning")).toBe(false);
+    page.assign("analysis_planning", "connected", "model-1");
+    expect(page.bindings.value).toEqual([{ purpose_id: "analysis_planning", network_mode: "connected", model_entry_id: "model-1", timeout_seconds: 60 }]);
+    expect(modelAccessApi.save).not.toHaveBeenCalled();
+    expect(modelAccessApi.test).not.toHaveBeenCalled();
+    expect(modelAccessApi.publish).not.toHaveBeenCalled();
+  });
+  it.each([undefined, "old-default", "explicit-planner"])("never inherits, changes or clears planning through the default chat model (%s)", async planningModel => {
+    const page = setup(); await settle();
+    page.assign("answer", "connected", "old-default");
+    page.assign("embedding", "connected", "vector-model");
+    page.assign("analysis_planning", "intranet", "local-planner");
+    if (planningModel) page.assign("analysis_planning", "connected", planningModel);
+    const planningBefore = page.bindings.value.filter(item => item.purpose_id === "analysis_planning").map(item => ({ ...item }));
+    page.setDefaultModel("connected", "model-1");
+    expect(page.bindings.value.find(item => item.purpose_id === "answer" && item.network_mode === "connected")?.model_entry_id).toBe("model-1");
+    expect(page.bindings.value.filter(item => item.purpose_id === "analysis_planning")).toEqual(planningBefore);
+    page.setDefaultModel("connected", "");
+    expect(page.bindings.value.filter(item => item.purpose_id === "analysis_planning")).toEqual(planningBefore);
+    expect(page.bindings.value.find(item => item.purpose_id === "embedding")?.model_entry_id).toBe("vector-model");
+    expect(modelAccessApi.save).not.toHaveBeenCalled(); expect(modelAccessApi.publish).not.toHaveBeenCalled();
+  });
+  it("checks the explicitly assigned planner with the structured protocol only on publish", async () => {
+    const page = setup(); await settle();
+    page.assign("analysis_planning", "connected", "model-1");
+    const saved = { ...structuredClone(initial), revision: 3, purpose_bindings: page.bindings.value.map(item => ({ ...item, model_revision: 1, required_capabilities: ["structured_output" as const] })) };
+    vi.mocked(modelAccessApi.save).mockResolvedValue(saved);
+    vi.mocked(modelAccessApi.validate).mockResolvedValue({ draft_revision: 3, status: "ready", issues: [] });
+    vi.mocked(modelAccessApi.test).mockResolvedValue({ status: "passed" } as Awaited<ReturnType<typeof modelAccessApi.test>>);
+    vi.mocked(modelAccessApi.publish).mockResolvedValue({ release: { ...saved, release_id: "release-1", created_at: "2026-10-21T00:00:00Z", created_by: "owner", source_draft_revision: 3, change_reason: "显式分配规划模型" }, state: { activation_revision: 1, active_release_id: "release-1", disabled_connection_ids: [] } });
+    expect(modelAccessApi.save).not.toHaveBeenCalled(); expect(modelAccessApi.test).not.toHaveBeenCalled();
+    expect(modelAccessApi.publish).not.toHaveBeenCalled();
+    await page.publish();
+    expect(vi.mocked(modelAccessApi.save).mock.calls[0][0].purpose_bindings).toEqual([{ purpose_id: "analysis_planning", network_mode: "connected", model_entry_id: "model-1", timeout_seconds: 60 }]);
+    expect(modelAccessApi.test).toHaveBeenCalledOnce();
+    expect(modelAccessApi.test).toHaveBeenCalledWith(expect.objectContaining({ purpose_id: "query_understanding", model_id: "test-model" }));
+    expect(modelAccessApi.publish).toHaveBeenCalledOnce();
+  });
   it("saves, checks and enables from one explicit action using saved credentials", async () => {
     const page = setup(); await settle(); page.setDefaultModel("connected", "model-1");
     const saved = { ...structuredClone(initial), revision: 3, purpose_bindings: page.bindings.value.map(item => ({ ...item, model_revision: 1, required_capabilities: [] })) };
@@ -270,6 +438,30 @@ describe("model access configuration behavior", () => {
     vi.mocked(modelAccessApi.test).mockResolvedValue({ status: "failed" } as Awaited<ReturnType<typeof modelAccessApi.test>>);
     await page.publish(); expect(modelAccessApi.publish).not.toHaveBeenCalled();
     expect(page.error.value).toContain("回答生成测试失败");
+  });
+  it.each([
+    ["egress_destination_denied", "模型服务地址未通过安全校验，请检查服务地址、DNS 解析及代理设置。"],
+    ["network_permission_denied", "当前账号没有执行此操作的权限。"],
+  ])("distinguishes %s and clears stale connection progress", async (code, message) => {
+    const page = setup(); await settle(); page.assign("answer", "connected", "model-1");
+    vi.mocked(modelAccessApi.save).mockResolvedValue({ ...structuredClone(initial), purpose_bindings: page.bindings.value.map(item => ({ ...item, model_revision: 1, required_capabilities: [] })) });
+    vi.mocked(modelAccessApi.validate).mockResolvedValue({ draft_revision: 2, status: "ready", issues: [] });
+    vi.mocked(modelAccessApi.test).mockRejectedValue(new IdentityApiError("denied", 403, code));
+    await page.publish();
+    expect(page.error.value).toBe(message);
+    expect(page.message.value).toBe("");
+    expect(page.draft.value?.purpose_bindings).toHaveLength(1);
+    expect(modelAccessApi.publish).not.toHaveBeenCalled();
+  });
+  it("reports an OCR timeout without publishing or leaving stale progress", async () => {
+    const page = setup(); await settle(); page.assign("ocr", "connected", "model-1");
+    vi.mocked(modelAccessApi.save).mockResolvedValue({ ...structuredClone(initial), purpose_bindings: page.bindings.value.map(item => ({ ...item, model_revision: 1, required_capabilities: [] })) });
+    vi.mocked(modelAccessApi.validate).mockResolvedValue({ draft_revision: 2, status: "ready", issues: [] });
+    vi.mocked(modelAccessApi.test).mockResolvedValue({ status: "failed", error_code: "MODEL_PROVIDER_TIMEOUT" } as Awaited<ReturnType<typeof modelAccessApi.test>>);
+    await page.publish();
+    expect(page.error.value).toBe("文字识别测试超时，服务未在测试时限内响应，请稍后重试。");
+    expect(page.message.value).toBe("");
+    expect(modelAccessApi.publish).not.toHaveBeenCalled();
   });
   it("explains missing assignments instead of leaving enablement as a dead button", async () => {
     const page = setup(); await settle();
