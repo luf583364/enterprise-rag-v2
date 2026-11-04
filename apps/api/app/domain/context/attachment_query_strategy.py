@@ -10,7 +10,7 @@ from typing import Literal
 AttachmentQueryStrategy = Literal["full_text", "targeted"]
 
 _FULL_TEXT_RE = re.compile(
-    "(?:全文|整份|完整|总体|概览|概括|总结|审查|风险|核心发现|行动建议|"
+    "(?:全文|整份|完整|总体|概览|概括|总结|审查|风险|核心发现|行动建议|比较|对比|贡献|汇总|合计|前提|"
     "whole\\s+(?:document|workbook|file)|summari[sz]e|review|risks?)",
     flags=re.IGNORECASE,
 )

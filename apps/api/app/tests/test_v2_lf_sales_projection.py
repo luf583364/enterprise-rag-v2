@@ -89,6 +89,21 @@ def test_logistics_v2_projection_uses_logistics_scope_and_the_same_rule_guard(qu
     assert "LF_SINGLE_GOAL_V2_VERIFIED" in result.reason_codes
 
 
+@pytest.mark.parametrize("query,metric", [
+    ("查询2025年每个月的销售订单数，逐月列出结果。", "sales_order_count"),
+    ("查询2025年每个月的实际出库配送吨数，并说明单位。", "delivery_quantity_total"),
+])
+def test_monthly_list_keeps_the_approved_metric_path_and_authorization(query, metric):
+    payload = _candidate(query)
+    payload["goal_candidates"][0]["output_intent"] = "list"
+    checked = []
+    routing = _routing(payload, logistics=True, guard=lambda envelope, rules: checked.append(rules))
+    result = routing.route(packet=_packet(query), envelope=_envelope(query))
+    assert result.status == "proceed"
+    assert "LF_SINGLE_GOAL_V2_VERIFIED" in result.reason_codes
+    assert checked == [(metric,)]
+
+
 @pytest.mark.parametrize("time_shape", ["none", "slots", "per_goal"])
 def test_v2_natural_language_single_metric_uses_real_route_plan_and_shared_lf_primary(
     monkeypatch, time_shape

@@ -25,7 +25,8 @@ class WorkbookStructureExecutor:
             source = by_ref[selection.source_id]
             if record.created_at != source.source_version or sha256(raw).hexdigest() != source.content_sha256:
                 raise OfficeSkillError("OFFICE_STRUCTURE_SOURCE_CHANGED")
-            text = await asyncio.to_thread(project_workbook_source, raw, source_ref=selection.source_id, selection=selection)
+            text = await asyncio.to_thread(project_workbook_source, raw, source_ref=selection.source_id,
+                                           selection=selection, structure_only=True)
             table = WorkbookTableV1.model_validate(json.loads(text)["table"])
             result.append(WorkbookStructureV1(source_id=selection.source_id, source_version=source.source_version,
                 content_sha256=source.content_sha256, selection=selection, columns=table.columns))

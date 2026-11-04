@@ -28,8 +28,15 @@ python scripts/foreign_trade/preprocess.py --data-root E:/TraeWorkStation/DateRe
   历史版本保留；需要回退时用对应历史 `dashboard.json` 的 SHA256 和目录名恢复指针。
 
 分类器、桥接器或聚合实现变化都会形成新快照版本。原始文件内容哈希在处理前后核对；
-版本未改变时复用同一已生成版本。重新采集后需再次运行预处理。
+版本未改变时，在分类前校验并复用同一已生成版本；版本目录中的 `integrity.json`
+保存 `dashboard.json` 和 `records.jsonl` 的 SHA256，复用与发布均核对。
+已有版本损坏时拒绝发布，不通过重算受损文件摘要将其当成正确结果。
+重新采集后需再次运行预处理。
 页面“刷新快照”只读最新已完成版本，不会触发采集或重新清洗。
+
+2026-11-02：源端刷新及销售/物流快照方案见
+`docs/plans/2026-11-02-data-refresh-snapshots.md`；该方案的在线接线尚未完成，
+上述按钮行为仍是当前实现。
 
 ## 规则维护和验证
 

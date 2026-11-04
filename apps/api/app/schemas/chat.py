@@ -38,7 +38,11 @@ class ChatTurn(BaseModel):
     content: str
 
 
+from app.domain.model_access.reasoning import ReasoningEffort
+
+
 class ChatRequest(BaseModel):
+    reasoning_effort: ReasoningEffort | None = None
     network_contract_version: Literal["network-policy.v1"] | None = None
     answer_method: AnswerMethod | None = None
     expected_network_binding_revision: int | None = Field(default=None, strict=True, ge=0)
@@ -71,6 +75,7 @@ class ChatRequest(BaseModel):
     execution_progress_version: Literal["execution-task-progress.v2"] | None = None
     report_delivery_progress_version: Literal["report-delivery-progress.v1"] | None = None
     delivery_stream_version: Literal["delivery-stream.v1"] | None = None
+    verified_section_stream_version: Literal["verified-section-stream.v1"] | None = None
     expected_session_revision: int | None = Field(default=None, ge=0)
     clarification_resume: PendingRouteResume | None = None
 

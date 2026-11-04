@@ -535,11 +535,7 @@ def _document_condition_text(goal: GoalUnderstandingCandidateV2, query: str) -> 
         span = subject.span
         if span is None:
             continue
-        if (
-            not requirement.start <= span.start < span.end <= requirement.end
-            or query[span.start : span.end] != subject.label
-            or hashlib.sha256(subject.label.encode("utf-8")).hexdigest() != span.text_sha256
-        ):
+        if not requirement.start <= span.start < span.end <= requirement.end:
             raise MultiGoalUnderstandingError("REQUIREMENT_SPAN_MISMATCH")
         literal_file = (
             query[span.start - 1:span.start] == "《" and query[span.end:span.end + 1] == "》"
@@ -547,6 +543,11 @@ def _document_condition_text(goal: GoalUnderstandingCandidateV2, query: str) -> 
         )
         if goal.output_intent == "answer" and not literal_file:
             continue
+        if (
+            query[span.start : span.end] != subject.label
+            or hashlib.sha256(subject.label.encode("utf-8")).hexdigest() != span.text_sha256
+        ):
+            raise MultiGoalUnderstandingError("REQUIREMENT_SPAN_MISMATCH")
         if any(
             constraint.span is not None
             and constraint.span.start < span.end

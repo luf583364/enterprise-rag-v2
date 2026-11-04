@@ -16,6 +16,7 @@ from app.application.analysis_strategy_selection import select_analysis_strategy
 from app.domain.observability.operation_result_projection import stage_result
 from app.domain.observability.sink import record_operation_stage
 from app.application.claim_verifier_v2 import ClaimVerifierV2
+from app.application.verified_section_delivery import verified_section_consumer, SectionCatalogGuard
 from app.application.evidence_bundle_reader import EvidenceBundleReader
 from app.application.document_table_data_view_projector_v1 import (
     DocumentTableDataViewProjectorV1,
@@ -115,6 +116,7 @@ class AnalysisShadowRunner:
         timezone: str = "Asia/Shanghai",
         delivery_view_consumer: Callable[[AnswerViewModelV1], None] | None = None,
         server_catalog_consumer: ServerCatalogConsumerV1 | None = None,
+        section_catalog_guard: SectionCatalogGuard | None = None,
     ) -> AnalysisShadowComparisonRecord:
         started_at, started_ns = datetime.now(UTC), perf_counter_ns()
         stages: list[AnalysisShadowStageProjection] = []
@@ -133,6 +135,7 @@ class AnalysisShadowRunner:
                 stages=stages,
                 delivery_view_consumer=delivery_view_consumer,
                 server_catalog_consumer=server_catalog_consumer,
+                section_catalog_guard=section_catalog_guard,
             )
         except Exception as exc:
             failed_stage = {
@@ -195,6 +198,7 @@ class AnalysisShadowRunner:
         stages: list[AnalysisShadowStageProjection],
         delivery_view_consumer: Callable[[AnswerViewModelV1], None] | None,
         server_catalog_consumer: ServerCatalogConsumerV1 | None,
+        section_catalog_guard: SectionCatalogGuard | None,
     ) -> AnalysisShadowComparisonRecord:
         reader = EvidenceBundleReader(evidence)
         resolution, elapsed = _timed(
@@ -367,7 +371,11 @@ class AnalysisShadowRunner:
             )
         )
         verification, elapsed = _timed(
-            lambda: verifier.verify(analysis_input, candidates, deadline_ns=deadline_ns)
+            lambda: verifier.verify(
+                analysis_input, candidates, deadline_ns=deadline_ns,
+                section_consumer=verified_section_consumer(analysis_input, catalog_guard=section_catalog_guard)
+                if section_catalog_guard is not None else None,
+            )
         )
         verification_status = {
             "verified": "completed",

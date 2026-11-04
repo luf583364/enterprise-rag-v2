@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import time
 from collections.abc import Callable, Iterable
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from contextvars import copy_context
 
 from app.domain.network_policy.errors import EgressPolicyDenied
@@ -12,6 +12,7 @@ from app.domain.network_policy.errors import EgressPolicyDenied
 from app.domain.agent_run.analysis import AnalysisInputV1
 from app.domain.agent_run.analysis_input_v2 import AnalysisInputV2
 from app.domain.agent_run.analysis_candidates import (
+    ATTACHMENT_SEMANTIC_ANSWER_UNAVAILABLE,
     AnalysisCandidateSetV1,
     AnalysisCandidateSetV2,
     CandidateCalculationV1,
@@ -24,7 +25,9 @@ from app.domain.agent_run.analysis_strategy_ports import (
     GoalQueryScopedSemanticVerifierPort,
     CalculationVerifierPort,
     SemanticEntailmentVerifierPort,
+    RequestCoverageVerifierPort,
 )
+from app.domain.agent_run.attachment_request_coverage import AttachmentRequestCoverageV1
 from app.domain.agent_run.knowledge_goal_query_binding import KnowledgeGoalQueryBindingV1
 from app.domain.agent_run.analysis_verification import (
     AnalysisVerificationResultV2,
@@ -40,6 +43,7 @@ from app.domain.agent_run.claims import (
     EvidenceReferenceV2,
     VerifiedClaimV2,
 )
+from app.domain.agent_run.verified_section import VerifiedAnalysisSectionV1, VerifiedSectionConsumer
 from app.domain.agent_run.evidence import GovernedEvidenceBundle, GovernedEvidenceItem
 from app.domain.agent_run.execution_result import ArtifactRef
 from app.domain.agent_run.execution_result import Freshness, TemporalScope
@@ -64,6 +68,7 @@ SEMANTIC_VERIFICATION_INCOMPLETE_REASONS = frozenset(
         "ATTACHMENT_SEMANTIC_VERIFIER_TIMEOUT",
         "ATTACHMENT_SEMANTIC_VERIFIER_PROVIDER_UNAVAILABLE",
         "ATTACHMENT_SEMANTIC_VERIFIER_RESPONSE_EMPTY",
+        "ATTACHMENT_SEMANTIC_VERIFIER_RESPONSE_INCOMPLETE",
         "ATTACHMENT_SEMANTIC_VERIFIER_RESPONSE_INVALID",
         "ATTACHMENT_SEMANTIC_VERIFIER_OUTPUT_BUDGET_EXCEEDED",
         "ATTACHMENT_SEMANTIC_VERIFICATION_BUDGET_EXCEEDED",
@@ -114,6 +119,8 @@ class ClaimVerifierV2:
         candidates: AnalysisCandidateSetV1,
         *,
         deadline_ns: int | None = None,
+        section_consumer: VerifiedSectionConsumer | None = None,
+        require_request_coverage: bool = False,
     ) -> AnalysisVerificationResultV2:
         _validate_candidate_binding(analysis_input, candidates)
         if candidates.outcome == "budget_exceeded":
@@ -147,6 +154,26 @@ class ClaimVerifierV2:
                     reason_codes=("ANALYSIS_SEMANTIC_VERIFIER_UNAVAILABLE",),
                 )
 
+        request_coverage = None
+        if require_request_coverage:
+            failure = 'ATTACHMENT_REQUEST_COVERAGE_UNAVAILABLE'
+            try:
+                remaining = (None if deadline_ns is None else max(0, (deadline_ns-self._clock())//1_000_000))
+                if isinstance(semantic_verifier, RequestCoverageVerifierPort):
+                    request_coverage = semantic_verifier.review_request_coverage(
+                        analysis_input, candidates, timeout_ms=remaining)
+                    if (request_coverage.analysis_input_hash != analysis_input.analysis_input_hash
+                            or request_coverage.candidate_set_hash != candidates.candidate_set_hash):
+                        raise ValueError('coverage authority mismatch')
+                else:
+                    raise TypeError('coverage review is unavailable')
+            except EgressPolicyDenied:
+                raise
+            except Exception:
+                request_coverage = AttachmentRequestCoverageV1(
+                    analysis_input_hash=analysis_input.analysis_input_hash,
+                    candidate_set_hash=candidates.candidate_set_hash, failure_code=failure)
+
         evidence = {item.evidence_id: item for item in analysis_input.evidence.items}
         matrices, matrix_rejections = _verify_matrices(candidates, evidence)
         calculations, calculation_rejections = self._verify_calculations(
@@ -172,7 +199,7 @@ class ClaimVerifierV2:
                 pending_semantic_claims.append(claim)
                 continue
             independent_claims.append(claim)
-        for claim, (accepted, reason_code, refs) in self._verify_claim_group(
+        for claim, (accepted, reason_code, refs, unsupported_summary) in self._verify_claim_group(
             independent_claims,
             evidence,
             analysis_input.evidence,
@@ -180,6 +207,7 @@ class ClaimVerifierV2:
             calculation_ids=calculation_ids,
             deadline_ns=deadline_ns,
             semantic_verifier=semantic_verifier,
+            completion_order=section_consumer is not None,
         ):
             if accepted:
                 verified.append(
@@ -189,9 +217,23 @@ class ClaimVerifierV2:
                         reason_code=reason_code,
                     )
                 )
+                if section_consumer is not None and claim.statement_kind == "fact":
+                    section_consumer(VerifiedAnalysisSectionV1(
+                        analysis_input_ref=ArtifactRef(
+                            artifact_id=analysis_input.analysis_input_id,
+                            revision=1,
+                            artifact_hash=analysis_input.analysis_input_hash,
+                        ),
+                        claim=verified[-1],
+                    ))
             else:
-                rejected.append(_rejection(claim, reason_code))
+                rejected.append(_rejection(claim, reason_code, unsupported_summary))
 
+        # Transport completion order must not change the final snapshot or its hash.
+        candidate_order = {claim.claim_id: index for index, claim in enumerate(candidates.claims)}
+        verified.sort(key=lambda claim: candidate_order[claim.claim_id])
+        rejected_claim_order = {claim.claim_id: index for index, claim in enumerate(independent_claims)}
+        rejected.sort(key=lambda claim: rejected_claim_order.get(claim.claim_id, -1))
         verified_by_id = {claim.claim_id: claim for claim in verified}
         while pending_semantic_claims:
             deferred: list[CandidateClaimV1] = []
@@ -220,7 +262,7 @@ class ClaimVerifierV2:
                         update={"evidence_ids": tuple(sorted(premise_evidence_ids))}
                     )
                 eligible.append(claim)
-            for claim, (accepted, reason_code, refs) in self._verify_claim_group(
+            for claim, (accepted, reason_code, refs, unsupported_summary) in self._verify_claim_group(
                 eligible,
                 evidence,
                 analysis_input.evidence,
@@ -238,7 +280,7 @@ class ClaimVerifierV2:
                     verified.append(verified_claim)
                     verified_by_id[verified_claim.claim_id] = verified_claim
                 else:
-                    rejected.append(_rejection(claim, reason_code))
+                    rejected.append(_rejection(claim, reason_code, unsupported_summary))
                 progress = True
             if not progress:
                 rejected.extend(
@@ -262,6 +304,24 @@ class ClaimVerifierV2:
             if evidence_id in evidence
         )
         limitations = list(candidates.limitations)
+        if request_coverage is not None:
+            limitations.extend(request_coverage.limitations({claim.claim_id for claim in verified}))
+        # Exact source premises close the Evidence bundle, but do not answer a
+        # semantic request when every proposed interpretation/finding was rejected.
+        # Decide this before sealing Verification; Delivery consumes the decision.
+        # Both attachment semantic producers create exact claims only as server
+        # coverage premises in _candidate_claims; models cannot propose them.
+        # Structural/targeted excerpt strategies have a different strategy kind.
+        semantic_ids = {claim.claim_id for claim in candidates.claims
+                        if claim.verification_mode in {"semantic_entailment", "premise_bound_interpretation"}}
+        exact_ids = {claim.claim_id for claim in candidates.claims
+                     if claim.verification_mode == "exact_excerpt"}
+        if (candidates.strategy_ref.strategy_kind == "model_proposed_attachment_semantics"
+                and semantic_ids
+                and semantic_ids <= {claim.claim_id for claim in rejected}
+                and verified and {claim.claim_id for claim in verified} <= exact_ids
+                and not matrices and not calculations):
+            limitations.append(ATTACHMENT_SEMANTIC_ANSWER_UNAVAILABLE)
         if "KNOWLEDGE_DOCUMENT_INVENTORY_FACETS" in analysis_input.directive.reason_codes:
             covered_dimensions = {claim.dimension_id for claim in verified}
             limitations.extend(
@@ -314,8 +374,10 @@ class ClaimVerifierV2:
             calculations=calculations if has_output else (),
             evidence_refs=evidence_refs if has_output else (),
             limitations=tuple(limitations) if has_output else (),
-            reason_codes=(*reasons, *incomplete_reasons),
+            reason_codes=tuple(dict.fromkeys((*reasons, *incomplete_reasons,
+                *((request_coverage.failure_code,) if request_coverage and request_coverage.failure_code else ())))),
             data_as_of=data_as_of if has_output else None,
+            request_coverage=request_coverage,
         )
 
     def _verify_claim_group(
@@ -328,7 +390,8 @@ class ClaimVerifierV2:
         calculation_ids: set[str],
         deadline_ns: int | None,
         semantic_verifier: SemanticEntailmentVerifierPort | None,
-    ) -> Iterable[tuple[CandidateClaimV1, tuple[bool, str, tuple[EvidenceReferenceV2, ...]]]]:
+        completion_order: bool = False,
+    ) -> Iterable[tuple[CandidateClaimV1, tuple[bool, str, tuple[EvidenceReferenceV2, ...], str | None]]]:
         """Check one dependency-ready group without changing its output order.
 
         Every worker goes through the existing scope checks and reads the same
@@ -410,26 +473,31 @@ class ClaimVerifierV2:
                 tasks = tuple(
                     executor.submit(copy_context().run, verify, claim) for claim in claims
                 )
-                yield from zip(claims, (task.result() for task in tasks), strict=True)
+                if completion_order:
+                    by_task = dict(zip(tasks, claims, strict=True))
+                    for task in as_completed(tasks):
+                        yield by_task[task], task.result()
+                else:
+                    yield from zip(claims, (task.result() for task in tasks), strict=True)
 
     @staticmethod
     def _semantic_decision_result(
         claim: CandidateClaimV1,
         evidence: dict[str, GovernedEvidenceItem],
         decision: SemanticVerificationDecisionV1,
-    ) -> tuple[bool, str, tuple[EvidenceReferenceV2, ...]]:
+    ) -> tuple[bool, str, tuple[EvidenceReferenceV2, ...], str | None]:
         referenced = tuple(
             evidence[evidence_id] for evidence_id in claim.evidence_ids if evidence_id in evidence
         )
         if len(referenced) != len(claim.evidence_ids):
-            return False, "ANALYSIS_EVIDENCE_REFERENCE_MISSING", ()
+            return False, "ANALYSIS_EVIDENCE_REFERENCE_MISSING", (), None
         if decision.outcome == "supported" and not decision.evidence_ids:
-            return False, "ANALYSIS_SEMANTIC_VERIFIER_EMPTY_SUPPORT", ()
+            return False, "ANALYSIS_SEMANTIC_VERIFIER_EMPTY_SUPPORT", (), None
         if not set(decision.evidence_ids) <= set(claim.evidence_ids) or (
             decision.outcome == "supported"
             and set(decision.evidence_ids) != set(claim.evidence_ids)
         ):
-            return False, "ANALYSIS_SEMANTIC_VERIFIER_SCOPE_MISMATCH", ()
+            return False, "ANALYSIS_SEMANTIC_VERIFIER_SCOPE_MISMATCH", (), None
         approved_refs = tuple(
             _evidence_ref(evidence[evidence_id]) for evidence_id in sorted(decision.evidence_ids)
         )
@@ -437,6 +505,7 @@ class ClaimVerifierV2:
             decision.outcome == "supported",
             decision.reason_code,
             approved_refs if decision.outcome == "supported" else (),
+            decision.unsupported_summary,
         )
 
     def verify_v2(
@@ -458,12 +527,12 @@ class ClaimVerifierV2:
         calculation_ids: set[str],
         deadline_ns: int | None,
         semantic_verifier: SemanticEntailmentVerifierPort | None,
-    ) -> tuple[bool, str, tuple[EvidenceReferenceV2, ...]]:
+    ) -> tuple[bool, str, tuple[EvidenceReferenceV2, ...], str | None]:
         referenced = tuple(
             evidence[evidence_id] for evidence_id in claim.evidence_ids if evidence_id in evidence
         )
         if len(referenced) != len(claim.evidence_ids):
-            return False, "ANALYSIS_EVIDENCE_REFERENCE_MISSING", ()
+            return False, "ANALYSIS_EVIDENCE_REFERENCE_MISSING", (), None
         refs = tuple(_evidence_ref(item) for item in referenced)
         if claim.verification_mode == "exact_scalar":
             supported = any(_exact_scalar_supported(claim, item) for item in referenced)
@@ -475,6 +544,7 @@ class ClaimVerifierV2:
                     else "ANALYSIS_SCALAR_OR_SCOPE_NOT_BACKED"
                 ),
                 refs if supported else (),
+                None,
             )
         if claim.verification_mode == "exact_excerpt":
             supported = any(_exact_excerpt_supported(claim, item) for item in referenced)
@@ -486,16 +556,18 @@ class ClaimVerifierV2:
                     else "ANALYSIS_EXCERPT_OR_SCOPE_NOT_BACKED"
                 ),
                 refs if supported else (),
+                None,
             )
         if claim.verification_mode == "comparison_cell":
             matrix = matrix_by_id.get(claim.comparison_matrix_ref or "")
             if matrix is None:
-                return False, "ANALYSIS_COMPARISON_MATRIX_NOT_VERIFIED", ()
+                return False, "ANALYSIS_COMPARISON_MATRIX_NOT_VERIFIED", (), None
             matrix_ids = {evidence_id for cell in matrix.cells for evidence_id in cell.evidence_ids}
             return (
                 True,
                 "ANALYSIS_COMPARISON_MATRIX_VERIFIED",
                 tuple(_evidence_ref(evidence[item_id]) for item_id in sorted(matrix_ids)),
+                None,
             )
         if claim.verification_mode == "registered_calculation":
             supported = claim.calculation_ref in calculation_ids
@@ -507,17 +579,18 @@ class ClaimVerifierV2:
                     else "ANALYSIS_CALCULATION_NOT_VERIFIED"
                 ),
                 refs if supported else (),
+                None,
             )
         if claim.verification_mode in {"semantic_entailment", "premise_bound_interpretation"}:
             if semantic_verifier is None:
-                return False, "ANALYSIS_SEMANTIC_VERIFIER_UNAVAILABLE", ()
+                return False, "ANALYSIS_SEMANTIC_VERIFIER_UNAVAILABLE", (), None
             try:
                 if deadline_ns is None:
                     decision = semantic_verifier.verify(claim, bundle)
                 else:
                     remaining_ms = max(0, (deadline_ns - self._clock()) // 1_000_000)
                     if remaining_ms < 1:
-                        return False, "ATTACHMENT_SEMANTIC_VERIFICATION_BUDGET_EXCEEDED", ()
+                        return False, "ATTACHMENT_SEMANTIC_VERIFICATION_BUDGET_EXCEEDED", (), None
                     decision = semantic_verifier.verify(
                         claim,
                         bundle,
@@ -526,11 +599,11 @@ class ClaimVerifierV2:
             except EgressPolicyDenied:
                 raise
             except Exception:
-                return False, "ANALYSIS_SEMANTIC_VERIFIER_UNAVAILABLE", ()
+                return False, "ANALYSIS_SEMANTIC_VERIFIER_UNAVAILABLE", (), None
             if decision.outcome == "supported" and not decision.evidence_ids:
-                return False, "ANALYSIS_SEMANTIC_VERIFIER_EMPTY_SUPPORT", ()
+                return False, "ANALYSIS_SEMANTIC_VERIFIER_EMPTY_SUPPORT", (), None
             if not set(decision.evidence_ids) <= set(claim.evidence_ids):
-                return False, "ANALYSIS_SEMANTIC_VERIFIER_SCOPE_MISMATCH", ()
+                return False, "ANALYSIS_SEMANTIC_VERIFIER_SCOPE_MISMATCH", (), None
             approved_refs = tuple(
                 _evidence_ref(evidence[evidence_id])
                 for evidence_id in sorted(decision.evidence_ids)
@@ -539,8 +612,9 @@ class ClaimVerifierV2:
                 decision.outcome == "supported",
                 decision.reason_code,
                 approved_refs if decision.outcome == "supported" else (),
+                decision.unsupported_summary,
             )
-        return False, "ANALYSIS_VERIFICATION_MODE_UNSUPPORTED", ()
+        return False, "ANALYSIS_VERIFICATION_MODE_UNSUPPORTED", (), None
 
     def _verify_calculations(
         self,
@@ -831,13 +905,14 @@ def _verified_claim(
     )
 
 
-def _rejection(claim: CandidateClaimV1, reason_code: str) -> ClaimRejectionV2:
+def _rejection(claim: CandidateClaimV1, reason_code: str, unsupported_summary: str | None = None) -> ClaimRejectionV2:
     return ClaimRejectionV2(
         claim_id=claim.claim_id,
         statement_kind=claim.statement_kind,
         text=claim.text,
         reason_code=reason_code,
         evidence_ids=claim.evidence_ids,
+        unsupported_summary=(unsupported_summary if reason_code == 'ATTACHMENT_SEMANTIC_NOT_ENTAILED' else None),
     )
 
 
@@ -906,6 +981,7 @@ def _build_result(
     limitations: tuple[str, ...] = (),
     reason_codes: tuple[str, ...],
     data_as_of=None,
+    request_coverage: AttachmentRequestCoverageV1 | None = None,
 ) -> AnalysisVerificationResultV2:
     fingerprint = canonical_sha256(
         {
@@ -919,6 +995,7 @@ def _build_result(
             "limitations": limitations,
             "reason_codes": reason_codes,
             "data_as_of": data_as_of.isoformat() if data_as_of is not None else None,
+            **({'request_coverage': request_coverage.model_dump(mode='json')} if request_coverage else {}),
         }
     )
     return AnalysisVerificationResultV2(
@@ -944,4 +1021,5 @@ def _build_result(
         limitations=limitations,
         reason_codes=reason_codes,
         data_as_of=data_as_of,
+        request_coverage=request_coverage,
     )

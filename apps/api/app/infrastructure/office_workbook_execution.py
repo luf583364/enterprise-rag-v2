@@ -15,16 +15,19 @@ from app.domain.skill_runtime.workbook import (
     WorkbookCellV1, WorkbookRowV1, WorkbookTableV1, WorkbookProjectionV1,
     WorkbookRowRefV1, WorkbookMatchV1, WorkbookChangeV1, WorkbookIssueV1,
     WORKBOOK_ISSUE_COLUMNS, WORKBOOK_ISSUE_SHEET,
+    require_preservation_only_formulas,
 )
 from app.infrastructure.office_table_files import MAX_BYTES, MAX_OUTPUT_CELLS, TableArea, read_csv_table, read_xlsx_table
 from app.infrastructure.office_table_operations import SourceRow, Table, TableResult, concat_tables, left_enrich, reconcile_tables
 from app.infrastructure.storage.office_artifacts import inspect_office_bytes
 
 
-def project_workbook_source(data: bytes, *, source_ref: str, selection) -> str:
+def project_workbook_source(data: bytes, *, source_ref: str, selection, plan=None, structure_only=False) -> str:
     area = TableArea(selection.header_row, selection.first_row, selection.last_row,
                      selection.first_column, selection.last_column)
     if selection.source_id != source_ref:
+        raise ValueError("workbook_source_selection_mismatch")
+    if plan is not None and selection not in plan.inputs:
         raise ValueError("workbook_source_selection_mismatch")
     if selection.csv_options is not None:
         if selection.sheet != "CSV":
@@ -33,14 +36,19 @@ def project_workbook_source(data: bytes, *, source_ref: str, selection) -> str:
         selected = read_csv_table(data, source_ref=source_ref, area=area, encoding=options.encoding,
             delimiter={"comma": ",", "semicolon": ";", "tab": "\t"}[options.delimiter])
     else:
-        selected = read_xlsx_table(data, source_ref=source_ref, sheet=selection.sheet, area=area)
+        selected = read_xlsx_table(data, source_ref=source_ref, sheet=selection.sheet, area=area,
+            structure_only=structure_only,
+            preserve_formulas=plan is not None and plan.output_mode == "baseline_copy" and selection.role == "baseline")
     rows = tuple(WorkbookRowV1(row_number=selection.first_row + i,
         physical_row_number=row.row_number if selection.csv_options else None,
-        cells=tuple(WorkbookCellV1.from_value(row.values[c], fmt)
+        cells=tuple(WorkbookCellV1(type="formula_expression", value=row.values[c], number_format=fmt)
+                    if (row.row_number, c) in selected.formula_cells else WorkbookCellV1.from_value(row.values[c], fmt)
                     for c, fmt in zip(selected.table.columns, selected.number_formats[i], strict=True)))
         for i, row in enumerate(selected.table.rows))
     table = WorkbookTableV1(sheet=selection.sheet, columns=selected.table.columns,
                             first_column=selection.first_column, rows=rows)
+    if plan is not None:
+        require_preservation_only_formulas(plan, source_ref, table)
     return canonical_json({"selection_sha256": selection.selection_sha256, "table": table.model_dump(mode="json")})
 
 
@@ -71,8 +79,11 @@ def _row_ref(row):
 
 
 def expected_workbook(plan, projections):
+    for projection in projections:
+        require_preservation_only_formulas(plan, projection.source_id, projection.table)
     tables = {p.source_id: Table(p.table.columns, tuple(SourceRow(
-        {c: v.python_value() for c, v in zip(p.table.columns, r.cells, strict=True)},
+        {c: v.value if v.type == "formula_expression" else v.python_value()
+         for c, v in zip(p.table.columns, r.cells, strict=True)},
         p.source_id, p.table.sheet, r.row_number) for r in p.table.rows)) for p in projections}
     if plan.operation == "concat":
         result = concat_tables([tables[i.source_id] for i in plan.inputs], mappings=[

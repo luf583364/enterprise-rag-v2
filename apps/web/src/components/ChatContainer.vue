@@ -123,6 +123,9 @@ function updateScrollState(): void {
   if (!el) return;
   const distance = el.scrollHeight - el.clientHeight - el.scrollTop;
   const movedDown = el.scrollTop > lastScrollTop;
+  // Touch and scrollbar movement may not produce wheel/key events. Even a
+  // small upward movement means the reader, not the stream, owns this position.
+  if (el.scrollTop < lastScrollTop) readerPaused.value = true;
   lastScrollTop = el.scrollTop;
   const selection = window.getSelection();
   const selecting = Boolean(selection?.toString() && selection.anchorNode && el.contains(selection.anchorNode));
@@ -198,7 +201,7 @@ watch(
     props.messages
       .map((message) => {
         const citationLength = Array.isArray(message.citations) ? message.citations.length : 0;
-        return `${message.id}:${message.status}:${message.content.length}:${citationLength}:${message.table?.rows.length ?? 0}:${message.answerView?.content_hash ?? ''}:${message.deliveryDraft?.sequence ?? 0}:${message.executionProgress?.sequence ?? 0}`;
+        return `${message.id}:${message.status}:${message.content.length}:${citationLength}:${message.table?.rows.length ?? 0}:${message.answerView?.content_hash ?? ''}:${message.deliveryDraft?.sequence ?? 0}:${message.verifiedSections?.length ?? 0}:${message.executionProgress?.sequence ?? 0}`;
       })
       .join("|"),
   async () => {
@@ -261,6 +264,7 @@ function scrollToBottom(behavior: ScrollBehavior = "smooth"): void {
           :active="message.id === activeAssistantId"
           :report-mode="reportMode"
           @text-revealed="scrollToBottomIfNeeded()"
+          @reading-interaction="pauseFollowing()"
           :subject-choice="subjectChoice?.messageId === message.id ? subjectChoice : null"
           :submitting="submitting"
               :clarification="pendingClarification?.messageId === message.id ? pendingClarification : null"

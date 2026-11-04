@@ -12,6 +12,7 @@ from typing import Literal
 from app.application.analysis_handoff_service import AnalysisHandoffServiceV2
 from app.application.analysis_output_adapter_v1 import AnalysisOutputAdapterV1
 from app.application.claim_verifier_v2 import ClaimVerifierV2
+from app.domain.agent_run.verified_section import VerifiedSectionConsumerFactory
 from app.application.structural_analysis_strategy import StructuralAnalysisStrategy
 from app.application.verified_snapshot_builder_v2 import VerifiedSnapshotBuilderV2
 from app.domain.agent_run.analysis_candidates import AnalysisCandidateSetV1
@@ -36,6 +37,14 @@ from app.domain.query_routing.hashing import canonical_sha256
 logger = logging.getLogger(__name__)
 
 
+def attachment_verification_deadline(started_ns, analysis_input, produced_at, *, published_limits):
+    # Keep the real authorization expiry; legacy completion also has its own
+    # configured Analysis time allowance.
+    scope_ns = int((analysis_input.scope_grant_ref.expires_at - produced_at).total_seconds() * 1e9)
+    return started_ns + (scope_ns if published_limits else
+                         min(scope_ns, analysis_input.budget.max_duration_ms * 1_000_000))
+
+
 @dataclass(frozen=True)
 class AttachmentFullTextAnalysisRunResult:
     outcome: Literal["verified", "not_ready", "refused"]
@@ -56,6 +65,8 @@ class AttachmentFullTextAnalysisCoordinator:
         snapshot_builder: VerifiedSnapshotBuilderV2 | None = None,
         output_adapter: AnalysisOutputAdapterV1 | None = None,
         monotonic_clock_ns: Callable[[], int] = time.monotonic_ns,
+        section_consumer_factory: VerifiedSectionConsumerFactory | None = None,
+        published_verification_limits: bool = False,
     ) -> None:
         self._handoff_service = handoff_service or AnalysisHandoffServiceV2()
         self._strategy = strategy or StructuralAnalysisStrategy()
@@ -63,12 +74,15 @@ class AttachmentFullTextAnalysisCoordinator:
         self._snapshot_builder = snapshot_builder or VerifiedSnapshotBuilderV2()
         self._output_adapter = output_adapter or AnalysisOutputAdapterV1()
         self._clock = monotonic_clock_ns
+        self._section_consumer_factory = section_consumer_factory
+        self._published_verification_limits = published_verification_limits
 
     def analyze(
         self,
         request: AnalysisHandoffRequestV2,
         *,
         produced_at: datetime,
+        strategy: AnalysisStrategyPort | None = None,
     ) -> AttachmentFullTextAnalysisRunResult:
         started_ns = self._clock()
         attachment_refs = _validate_attachment_request(request)
@@ -89,20 +103,27 @@ class AttachmentFullTextAnalysisCoordinator:
             )
 
         analysis_input = handoff.analysis_input
+        strategy = strategy or self._strategy
         document_proposal = (
-            self._strategy.propose_document(analysis_input)
-            if isinstance(self._strategy, AttachmentDocumentStrategyPort)
+            strategy.propose_document(analysis_input)
+            if isinstance(strategy, AttachmentDocumentStrategyPort)
             else None
         )
         candidates = (
             document_proposal.candidates
             if document_proposal
-            else self._strategy.propose(analysis_input)
+            else strategy.propose(analysis_input)
         )
         verification = self._verifier.verify(
             analysis_input,
             candidates,
-            deadline_ns=(started_ns + analysis_input.budget.max_duration_ms * 1_000_000),
+            require_request_coverage=(
+                candidates.strategy_ref.strategy_kind == "model_proposed_attachment_semantics"
+            ),
+            deadline_ns=attachment_verification_deadline(
+                started_ns, analysis_input, produced_at, published_limits=self._published_verification_limits,
+            ),
+            section_consumer=self._section_consumer_factory(analysis_input) if self._section_consumer_factory else None,
         )
         if verification.rejected_claims:
             logger.warning(
@@ -246,6 +267,7 @@ def _build_artifact(
         candidate_set_ref=candidate_set_ref,
         verification_result_ref=verification_result_ref,
         snapshot_result=snapshot_result,
+        request_coverage=verification.request_coverage,
         analysis_output=analysis_output,
         attachment_refs=attachment_refs,
         created_at=created_at,

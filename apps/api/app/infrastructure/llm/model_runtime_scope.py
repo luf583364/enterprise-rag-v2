@@ -261,6 +261,9 @@ class PurposeModelProxy:
         with observe_stage("model.completion", purpose=self.purpose, operation="complete"):
             return self._resolve(None).complete(request)
 
+    def verification_limits(self) -> tuple[int, int, int]:
+        return self._resolve(None).verification_limits()
+
 
 @dataclass(frozen=True)
 class PurposeEmbeddingProxy:

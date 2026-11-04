@@ -12,7 +12,8 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 from app.domain.agent_run.answer_view_model import AnswerViewModelV1
 from app.domain.agent_run.answer_view_model_v2 import AnswerViewModelV2
 from app.domain.network_policy.contracts import NetworkPreferenceV1, SessionNetworkBindingV1
-from app.schemas.events import OfficeSkillRunEventV1
+from app.schemas.events import AgentFilesEvent, OfficeSkillRunEventV1
+from app.domain.agent_run.task_progress_v2 import ExecutionTaskProgressV2
 
 SessionType = Literal["dialogue", "qa"]
 
@@ -86,11 +87,13 @@ class StructuredResultBlockDTO(BaseModel):
 
 
 class MessageStructuredResultV1DTO(BaseModel):
+    execution_progress: ExecutionTaskProgressV2 | None = None
     model_config = ConfigDict(extra="forbid")
 
     version: Literal["message-structured-result.v1"]
     blocks: list[StructuredResultBlockDTO] = Field(default_factory=list, max_length=16)
     office_skill_run: OfficeSkillRunEventV1 | None = None
+    agent_files: AgentFilesEvent | None = None
 
 
 class AttachmentAnalysisRequestDTO(BaseModel):
@@ -100,11 +103,13 @@ class AttachmentAnalysisRequestDTO(BaseModel):
 
 
 class MessageStructuredResultV2DTO(BaseModel):
+    execution_progress: ExecutionTaskProgressV2 | None = None
     model_config = ConfigDict(extra="forbid")
 
     version: Literal["message-structured-result.v2"]
     attachment_analysis_request: AttachmentAnalysisRequestDTO | None = None
     office_skill_run: OfficeSkillRunEventV1 | None = None
+    agent_files: AgentFilesEvent | None = None
     answer_view_model: Annotated[
         AnswerViewModelV1 | AnswerViewModelV2,
         Field(discriminator="schema_version"),

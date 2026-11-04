@@ -25,6 +25,7 @@ ANALYSIS_CANDIDATE_SET_SCHEMA_VERSION = "analysis-candidate-set.v1"
 ANALYSIS_CANDIDATE_FACT_V2_SCHEMA_VERSION = "analysis-candidate-fact.v2"
 ANALYSIS_BUDGET_USAGE_V2_SCHEMA_VERSION = "analysis-budget-usage.v2"
 ANALYSIS_CANDIDATE_SET_V2_SCHEMA_VERSION = "analysis-candidate-set.v2"
+ATTACHMENT_SEMANTIC_ANSWER_UNAVAILABLE = "ATTACHMENT_SEMANTIC_ANSWER_UNAVAILABLE"
 
 CandidateVerificationMode = Literal[
     "exact_scalar",

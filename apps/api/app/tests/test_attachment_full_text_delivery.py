@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+from app.tests.test_attachment_semantic_entailment_verifier import ChecklistCompletion
 from datetime import timedelta
 
 import pytest
@@ -30,6 +31,7 @@ from app.domain.evidence.candidates import DocumentSupportContent
 from app.tests._evidence_ingress_fixtures import NOW
 from app.tests.test_attachment_full_text_analysis import (
     _QueueCompletion,
+    _CoverageQueueCompletion,
     _request,
     _two_chunk_request,
 )
@@ -221,12 +223,9 @@ def test_semantic_attachment_delivery_hides_exact_coverage_claims() -> None:
         ]
     }
     proposal = _QueueCompletion(json.dumps(map_claims))
-    verification = _QueueCompletion(
-        json.dumps({"outcome": "supported", "evidence_ids": [first_id]}),
-        json.dumps({"outcome": "supported", "evidence_ids": [second_id]}),
-        json.dumps({"outcome": "supported", "evidence_ids": [first_id, second_id]}),
-        json.dumps({"outcome": "supported", "evidence_ids": [second_id]}),
-    )
+    verification = _CoverageQueueCompletion(*[
+        json.dumps({"outcome": "supported", "evidence_scope": "supplied_group"}) for _ in range(4)
+    ])
     analysis = AttachmentFullTextAnalysisCoordinator(
         strategy=AttachmentSemanticAnalysisStrategy(proposal),
         verifier=ClaimVerifierV2(
@@ -295,7 +294,8 @@ def test_attachment_delivery_rejects_non_attachment_evidence() -> None:
     assert result.answer_view is None
 
 
-def test_attachment_delivery_rejects_unreferenced_bundle_evidence() -> None:
+@pytest.mark.parametrize('tamper_selected_evidence,declare_partial', [(False, True), (True, True), (False, False)])
+def test_attachment_delivery_allows_unused_bundle_items_but_requires_selected_hashes(tamper_selected_evidence, declare_partial) -> None:
     evidence, analysis = _case()
     original_item = evidence.items[0]
     extra_candidate = original_item.candidate.model_copy(
@@ -307,7 +307,11 @@ def test_attachment_delivery_rejects_unreferenced_bundle_evidence() -> None:
             "candidate": extra_candidate,
         }
     )
-    expanded_evidence = evidence.model_copy(update={"items": (*evidence.items, extra_item)})
+    selected = original_item
+    if tamper_selected_evidence:
+        selected = original_item.model_copy(update={'candidate': original_item.candidate.model_copy(
+            update={'content': original_item.candidate.content.model_copy(update={'text': 'changed source text'})})})
+    expanded_evidence = evidence.model_copy(update={"items": (selected, extra_item)})
     expanded_bundle_ref = ArtifactRef(
         artifact_id=expanded_evidence.bundle_id,
         revision=expanded_evidence.revision,
@@ -320,6 +324,8 @@ def test_attachment_delivery_rejects_unreferenced_bundle_evidence() -> None:
         mode="python",
         exclude={"schema_version", "content_hash", "evidence_bundle_ref"},
     )
+    if declare_partial:
+        snapshot_values['limitations'] = (*snapshot_values['limitations'], 'ATTACHMENT_SELECTED_RANGE_ONLY')
     expanded_snapshot = VerifiedAnalysisSnapshotV2.create(
         **snapshot_values,
         evidence_bundle_ref=expanded_bundle_ref,
@@ -334,6 +340,10 @@ def test_attachment_delivery_rejects_unreferenced_bundle_evidence() -> None:
             "verified_snapshot_hash",
         },
     )
+    if declare_partial:
+        output_values['limitations'] = (*output_values['limitations'], {
+            'limitation_id': 'selected-source-range', 'code': 'ATTACHMENT_SELECTED_RANGE_ONLY',
+            'message': '仅核对已选择的原文范围，未覆盖其余部分。', 'severity': 'warning'})
     expanded_output = AnalysisOutputEnvelopeV1.create(
         **output_values,
         verified_snapshot_ref=ArtifactRef(
@@ -360,9 +370,15 @@ def test_attachment_delivery_rejects_unreferenced_bundle_evidence() -> None:
         observed_at=NOW + timedelta(seconds=4),
     )
 
-    assert result.outcome == "refused"
-    assert result.failure_code == "ATTACHMENT_DELIVERY_EVIDENCE_REFERENCE_MISMATCH"
-    assert result.citation_catalog is None
+    if tamper_selected_evidence or not declare_partial:
+        assert result.outcome == "refused"
+        assert result.failure_code == "ATTACHMENT_DELIVERY_EVIDENCE_REFERENCE_MISMATCH"
+        assert result.citation_catalog is None
+    else:
+        assert result.answer_view is not None
+        assert result.failure_code is None
+        assert all('unreferenced-attachment-evidence' not in block.binding.evidence_ids
+                   for block in result.answer_view.blocks if hasattr(block, 'binding'))
 
 
 def test_attachment_delivery_returns_stable_catalog_failures() -> None:
@@ -403,3 +419,51 @@ def test_attachment_delivery_requires_active_scope_grant() -> None:
     assert result.outcome == "refused"
     assert result.failure_code == "ATTACHMENT_DELIVERY_SCOPE_GRANT_INACTIVE"
     assert result.citation_catalog is None
+
+
+def test_exact_original_sections_survive_semantic_timeout_without_claiming_full_delivery():
+    from app.application.answer_view_projector_v1 import DeterministicAnswerViewProjectorV1
+    from app.application.attachment_draft_strategy import AttachmentDraftStrategy
+    from app.application.attachment_semantic_entailment_verifier import BatchAttachmentSemanticEntailmentVerifier
+    from app.domain.agent_run.attachment_analysis_draft import AttachmentAnalysisDraftV1
+    from app.domain.agent_run.attachment_document_template import (
+        ATTACHMENT_EXACT_OVERVIEW_TITLE, ATTACHMENT_EXACT_QUOTE_TITLE,
+    )
+
+    request = _request()
+    item = request.evidence.items[0].candidate.content
+    source = {"source_refs": [item.attachment_ref], "source_chunk_ids": [item.chunk_id]}
+    quote = item.text
+    draft = AttachmentAnalysisDraftV1.model_validate({"claims": [
+        {**source, "document": {"slot": "conclusion", "body": "Interpretation pending verification."}},
+        {**source, "document": {"slot": "overview", "title": ATTACHMENT_EXACT_OVERVIEW_TITLE,
+                               "items": [{"text": quote}]}},
+        {**source, "document": {"slot": "finding", "title": ATTACHMENT_EXACT_QUOTE_TITLE, "body": quote}},
+    ]})
+    model_requests = []
+
+    class Timeout:
+        def complete(self, request):
+            model_requests.append(request)
+            raise RuntimeError("MODEL_PROVIDER_TIMEOUT")
+
+    analysis = AttachmentFullTextAnalysisCoordinator(verifier=ClaimVerifierV2(
+        semantic_verifier=BatchAttachmentSemanticEntailmentVerifier(Timeout(), repair_protocol=True),
+    )).analyze(request, produced_at=NOW + timedelta(seconds=3), strategy=AttachmentDraftStrategy(draft))
+    assert len(model_requests) == 2
+    assert '"task":"request_coverage"' in model_requests[0].prompt
+    assert '"slot":"conclusion"' in model_requests[1].prompt
+    assert '"task":"request_coverage"' not in model_requests[1].prompt
+    assert analysis.artifact.request_coverage.failure_code is not None
+    delivered = AttachmentFullTextDeliveryCoordinator(
+        projector=DeterministicAnswerViewProjectorV1(attachment_document_template_enabled=True),
+    ).deliver(request.evidence, analysis.artifact, locale="zh-CN", timezone="Asia/Shanghai",
+              observed_at=NOW + timedelta(seconds=4))
+    assert delivered.outcome == "delivered_with_limitations"
+    assert delivered.answer_view.status == "partial"
+    visible = delivered.answer_view.model_dump_json()
+    assert quote in visible
+    assert ATTACHMENT_EXACT_QUOTE_TITLE in visible
+    assert ATTACHMENT_EXACT_OVERVIEW_TITLE in visible
+    assert "Interpretation pending verification." not in visible
+    assert delivered.answer_view.citations

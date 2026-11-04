@@ -43,6 +43,7 @@ const props = withDefaults(
     answerMethod?: AnswerMethod | null;
     answerMethods?: AnswerMethodAvailabilityV1[];
     answerModelId?: string | null;
+    reasoningEffort?: import("@shared/modelAccess").ReasoningEffort | null;
     answerModels?: AnswerModelOptionV1[];
     canConfigureModels?: boolean;
     networkBusy?: boolean;
@@ -101,6 +102,7 @@ const emit = defineEmits<{
   retryAttachment: [attachmentId: string];
   answerMethod: [method: AnswerMethod];
   answerModel: [modelEntryId: string];
+  reasoningEffort: [value: import("@shared/modelAccess").ReasoningEffort | null];
   refreshNetwork: [];
   refreshModels: [];
   loadSkills: [];
@@ -639,6 +641,7 @@ function fileType(name: string): string {
           <span v-if="!networkVisible && !busy" class="keyboard-hint"><kbd>Enter</kbd> 发送 / <kbd>Shift + Enter</kbd> 换行</span>
           <AnswerModelPicker
             v-if="networkVisible" :options="answerModels" :model-value="answerModelId"
+            :reasoning-effort="reasoningEffort" @update:reasoning-effort="emit('reasoningEffort', $event)"
             :fallback-label="fallbackModelLabel" :disabled="networkBusy || disabled || busy"
             :can-configure="canConfigureModels" @update:model-value="emit('answerModel', $event)"
             @refresh="emit('refreshModels')"

@@ -22,6 +22,12 @@ from app.domain.agent_run.attachment_document_proposal import (
     verified_attachment_record_views,
 )
 from app.domain.agent_run.analysis_verification import SemanticVerificationDecisionV1
+from app.domain.agent_run.attachment_document_template import AttachmentDocumentContentV2
+from app.domain.agent_run.attachment_request_coverage import (
+    AttachmentRequestCoverageV1,
+    AttachmentRequirementCoverageV1,
+    request_coverage_units,
+)
 from app.tests._analysis_v2_fixtures import attachment_input
 from app.tests._evidence_ingress_fixtures import NOW
 from app.tests.test_attachment_full_text_analysis import _request
@@ -148,17 +154,40 @@ class Verifier:
         )
 
 
-def document_result(*, reject_records=False, reject_step=None):
+class _DocumentResultVerifier(Verifier):
+    def review_request_coverage(self, analysis_input, candidates, *, timeout_ms=None):
+        # This fixture scripts coverage only for its complete, fixed document;
+        # the shared truth-only Verifier must still expose a missing port elsewhere.
+        assert analysis_input.directive.resolved_query == _request().directive.resolved_query
+        expected = {
+            (AttachmentDocumentContentV2.model_validate(item['document']).claim_text
+             if item.get('document') else AttachmentRecordSetV1.model_validate(item['record_set']).claim_text)
+            for item in json.loads(proposal_response(analysis_input.evidence.items[0].evidence_id))['claims']
+        }
+        visible = tuple(claim for claim in candidates.claims
+                        if claim.verification_mode in {'semantic_entailment', 'premise_bound_interpretation'})
+        assert {claim.text for claim in visible} == expected
+        return AttachmentRequestCoverageV1(
+            analysis_input_hash=analysis_input.analysis_input_hash,
+            candidate_set_hash=candidates.candidate_set_hash,
+            items=tuple(AttachmentRequirementCoverageV1(
+                requirement_id=key, requirement=text, status='answered',
+                claim_ids=tuple(claim.claim_id for claim in visible))
+                for key, text in request_coverage_units(analysis_input.directive)),
+        )
+
+
+def document_result(*, reject_records=False, reject_step=None, projector_template=True):
     request = _request()
     completion = QueueCompletion(proposal_response(request.evidence.items[0].evidence_id))
-    verifier = Verifier(reject_records, reject_step)
+    verifier = _DocumentResultVerifier(reject_records, reject_step)
     result = AttachmentFullTextAnalysisCoordinator(
         strategy=AttachmentSemanticAnalysisStrategy(completion, document_template_enabled=True),
         verifier=ClaimVerifierV2(semantic_verifier=verifier),
     ).analyze(request, produced_at=NOW + timedelta(seconds=3))
     assert result.artifact is not None
     delivery = AttachmentFullTextDeliveryCoordinator(
-        projector=DeterministicAnswerViewProjectorV1(attachment_document_template_enabled=True),
+        projector=DeterministicAnswerViewProjectorV1(attachment_document_template_enabled=projector_template),
     ).deliver(
         request.evidence,
         result.artifact,
@@ -172,6 +201,10 @@ def document_result(*, reject_records=False, reject_step=None):
 
 def test_verified_record_table_and_grouped_outline_preserve_all_values_and_order():
     result, view, verifier = document_result()
+    assert view.status == 'ready'
+    assert result.artifact.request_coverage.failure_code is None
+    assert not result.artifact.request_coverage.missing(
+        {claim.claim_id for claim in result.artifact.snapshot_result.snapshot.verified_claims})
     records = AttachmentRecordSetV1.model_validate(RECORDS)
     assert records.claim_text in verifier.claims
     assert len(result.analysis_output.verified_data_views) == 1
@@ -187,13 +220,13 @@ def test_verified_record_table_and_grouped_outline_preserve_all_values_and_order
         "核心发现",
         "各类请假证明要求",
         "核心发现",
-        "员工端",
+        "补充建议 · 员工端",
     ]
     assert "- 满1年不满10年：5天" in view.blocks[2].items[0].text
     assert "  - 满1年不满10年：2个月以上" in view.blocks[3].items[0].text
     assert "\n\n（法定休假日及休息日不计入）" in view.blocks[2].items[0].text
     assert view.blocks[7].items[0].text == "建议提前安排休假。"
-    assert view.blocks[8].label == "HR端"
+    assert view.blocks[8].label == "补充建议 · HR端"
     assert records.claim_text not in attachment_compatibility_text(view)
 
 
@@ -307,7 +340,7 @@ def test_compatibility_text_keeps_one_core_heading_and_prompts_at_end():
     assert "4. **各类请假证明要求**" in text
     assert "5. 考勤异常认定" in text
     assert text.index("各类请假证明要求") < text.index("行动建议")
-    assert "**员工端**" in text and "**HR端**" in text
+    assert "**补充建议 · 员工端**" in text and "**补充建议 · HR端**" in text
 
 
 def test_document_prompt_keeps_premise_linking_server_owned():
@@ -324,9 +357,9 @@ def test_document_prompt_keeps_premise_linking_server_owned():
 
 def test_one_rejected_hr_step_does_not_delete_other_steps_or_audiences():
     _, view, verifier = document_result(reject_step="建议建立材料核验台账。")
-    hr = next(block for block in view.blocks if block.label == "HR端")
+    hr = next(block for block in view.blocks if block.label == "补充建议 · HR端")
     assert [item.text for item in hr.items] == ["建议提醒员工申请休假。"]
-    assert next(block for block in view.blocks if block.label == "员工端").items
+    assert next(block for block in view.blocks if block.label == "补充建议 · 员工端").items
     assert "建议建立材料核验台账。" not in attachment_compatibility_text(view)
     assert view.status == "partial"
     assert len([text for text in verifier.claims if '"slot":"recommendation"' in text]) == 4

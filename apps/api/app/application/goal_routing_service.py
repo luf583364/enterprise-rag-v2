@@ -378,7 +378,22 @@ class GoalRoutingService:
         packet: ContextPacket,
         envelope: QueryEnvelope,
         lineage: TraceLineageRecorder | None = None,
+        attachment_capability: bool = False,
+        attachment_candidate_verification: bool = False,
     ) -> GoalRoutingResult | MultiGoalRoutingCandidateV1:
+        if attachment_candidate_verification and (
+                not attachment_capability or not self._attachment_full_text_analysis_enabled):
+            return GoalRoutingResult(status='reject', handling_action='unsupported',
+                reason_codes=('ATTACHMENT_CANDIDATE_VERIFICATION_UNAVAILABLE',))
+        if attachment_capability:
+            slots = extract_slots(envelope.query_input.raw_query)
+            if (not envelope.requested_resources.attachment_refs
+                    or envelope.requested_resources.knowledge_base_ids
+                    or envelope.requested_resources.document_ids
+                    or slots.order_number or slots.express_no or slots.driver_name
+                    or isinstance(envelope, QueryEnvelopeV3) and envelope.network_context.answer_method == 'web_search'):
+                return GoalRoutingResult(status='reject',handling_action='unsupported',
+                                         reason_codes=('ATTACHMENT_CAPABILITY_SCOPE_INVALID',))
         if not self._goal_routing_enabled:
             return GoalRoutingResult(
                 status="disabled",
@@ -421,7 +436,9 @@ class GoalRoutingService:
             envelope=envelope,
         )
         try:
-            prepared = self._prepare_candidate(packet, envelope, preference, lineage=lineage)
+            prepared = self._prepare_candidate(packet, envelope, preference, lineage=lineage,
+                                               attachment_capability=attachment_capability,
+                                               attachment_candidate_verification=attachment_candidate_verification)
         except MultiGoalUnderstandingError as exc:
             if not self._multi_goal_route_entry_enabled:
                 raise
@@ -1885,6 +1902,8 @@ class GoalRoutingService:
         preference: RoutingPreferenceDecision,
         *,
         lineage: TraceLineageRecorder | None = None,
+        attachment_capability: bool = False,
+        attachment_candidate_verification: bool = False,
     ) -> (
         tuple[
             UnderstandingCandidate,
@@ -1926,7 +1945,7 @@ class GoalRoutingService:
             # generation.
             lf_selection = None
             fixed_sales_report = None
-            if self._multi_goal_route_entry_enabled:
+            if self._multi_goal_route_entry_enabled and not attachment_capability:
                 candidate = self._single_attachment_v2_candidate(packet, envelope, lineage)
                 if isinstance(candidate, GoalRoutingResult):
                     return candidate
@@ -1934,11 +1953,12 @@ class GoalRoutingService:
                 candidate = _attachment_analysis_candidate(
                     envelope.query_input.raw_query,
                     full_text_analysis_enabled=self._attachment_full_text_analysis_enabled,
-                    targeted_retrieval_enabled=self._attachment_targeted_retrieval_enabled,
+                    targeted_retrieval_enabled=(self._attachment_targeted_retrieval_enabled
+                                                and not attachment_candidate_verification),
                 )
             fallback_reason = (
                 ("ATTACHMENT_SINGLE_GOAL_V2_VERIFIED",)
-                if self._multi_goal_route_entry_enabled
+                if self._multi_goal_route_entry_enabled and not attachment_capability
                 else ("ATTACHMENT_TARGETED_RETRIEVAL_ROUTED",)
                 if candidate.task_candidate == TEMPORARY_ATTACHMENT_TARGETED_GOAL
                 else ("ATTACHMENT_FULL_TEXT_ANALYSIS_ROUTED",)
@@ -2242,7 +2262,7 @@ def _single_lf_sales_v2_candidate(
         or goal.entity_mentions
         or any(item.slot_type != "time_scope" for item in goal.slot_candidates)
         or goal.document_answer_purpose is not None
-        or goal.output_intent not in {"answer", "summary"}
+        or goal.output_intent not in {"answer", "summary", "list"}
         or query[: goal.requirement_span.start].strip()
         or query[goal.requirement_span.end :].strip()
         or any((slots.order_number, slots.express_no, slots.brand_number, slots.driver_name))

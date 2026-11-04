@@ -137,7 +137,7 @@ class OfficeWorkbookPlanV1(ContractModel):
 
 
 class WorkbookCellV1(ContractModel):
-    type: Literal["none", "bool", "int", "float", "str", "date", "datetime", "time"]
+    type: Literal["none", "bool", "int", "float", "str", "date", "datetime", "time", "formula_expression"]
     value: StrictBool | StrictInt | StrictFloat | StrictStr | None
     number_format: str = Field(default="General", max_length=1024)
 
@@ -147,11 +147,13 @@ class WorkbookCellV1(ContractModel):
         if isinstance(data, dict):
             kind, value = data.get("type"), data.get("value")
             expected = {"none": type(None), "bool": bool, "int": int, "float": float,
-                        "str": str, "date": str, "datetime": str, "time": str}.get(kind)
+                        "str": str, "date": str, "datetime": str, "time": str, "formula_expression": str}.get(kind)
             if expected is None or type(value) is not expected:
                 raise ValueError("workbook_cell_type_mismatch")
             if kind == "float" and not isfinite(value):
                 raise ValueError("workbook_cell_nonfinite")
+            if kind == "formula_expression" and not value.startswith("="):
+                raise ValueError("workbook_formula_expression_invalid")
             if kind in {"date", "datetime", "time"}:
                 parsed = {"date": date, "datetime": datetime, "time": time}[kind].fromisoformat(value)
                 if parsed.isoformat() != value:
@@ -168,6 +170,8 @@ class WorkbookCellV1(ContractModel):
                    number_format=number_format)
 
     def python_value(self):
+        if self.type == "formula_expression":
+            raise ValueError("workbook_formula_has_no_verified_value")
         if self.type in {"date", "datetime", "time"}:
             return {"date": date, "datetime": datetime, "time": time}[self.type].fromisoformat(self.value)
         return self.value
@@ -206,6 +210,20 @@ class WorkbookProjectionV1(ContractModel):
     @property
     def projection_sha256(self) -> str:
         return canonical_sha256(self.model_dump(mode="json"))
+
+
+def require_preservation_only_formulas(plan, source_id, table):
+    """One scope rule for Execution and independent Analysis; never a calculation input."""
+    formula_columns = {name for row in table.rows for name, cell in zip(table.columns, row.cells, strict=True)
+                       if cell.type == "formula_expression"}
+    if not formula_columns:
+        return
+    baseline = next((item for item in plan.inputs if item.role == "baseline"), None)
+    if plan.output_mode != "baseline_copy" or baseline is None or baseline.source_id != source_id:
+        raise ValueError("workbook_formula_preservation_scope_invalid")
+    value_columns = {key.baseline_column for key in plan.keys} | {column.output_column for column in plan.columns}
+    if formula_columns & value_columns:
+        raise ValueError("workbook_formula_operation_requires_verified_values")
 
 
 class OfficeWorkbookInputBindingV1(ContractModel):

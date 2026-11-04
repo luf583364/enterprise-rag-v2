@@ -651,6 +651,15 @@ def test_full_text_manifest_chunks_all_content_and_preserves_locator() -> None:
     assert different_target.chunks[0].chunk_id != chunks.chunks[0].chunk_id
 
 
+def test_attachment_table_keeps_empty_cell_positions_and_original_row_numbers():
+    document=SimpleNamespace(file_name='missing.csv',content_type='text/csv',blocks=[],tables=[
+        SimpleNamespace(context=None,table_id='table',page=None,
+            raw_matrix=[['','Owner'],['Task','Alice'],['Later',''],['','']],rows=[])])
+    manifest=project_attachment_manifest(document,attachment_ref='att_test',source_truncated=False)
+    assert [s.text for s in manifest.segments]==[' | Owner','Task | Alice','Later | ']
+    assert [s.locator.row_start for s in manifest.segments]==[1,2,3]
+
+
 def test_chat_attachment_runtime_requires_owned_sqlite_query_ingress() -> None:
     flags = FeatureFlags(
         _env_file=None,

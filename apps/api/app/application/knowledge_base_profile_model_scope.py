@@ -29,6 +29,7 @@ from app.domain.knowledge_base.releases import (
     KnowledgeBaseProfileVersion,
     KnowledgeBaseRelease,
     ProfileIndexMember,
+    ProfileIndexFirstReleaseSource,
 )
 from app.domain.model_access.embedding_snapshots import ModelAccessEmbeddingSnapshotBindingV1
 from app.domain.network_policy.contracts import (
@@ -82,7 +83,7 @@ class ProfileIndexKnowledgeBaseTaskV1:
     kb_id: str
     profile_version_id: str
     profile_hash: str
-    active_release_id: str
+    active_release_id: str | None
     row_version: int
     content_version_id: str
     content_manifest_hash: str
@@ -247,19 +248,24 @@ class _ProfileIndexEgressGuard:
         kb = self._registry.get(task.kb_id)
         if (
             not isinstance(kb, KnowledgeBase)
+            or kb.emergency_disabled
             or kb.active_release_id != task.active_release_id
             or kb.row_version != task.row_version
         ):
             return False
-        release = self._versions.get_release(task.kb_id, task.active_release_id)
+        if task.active_release_id is not None:
+            release = self._versions.get_release(task.kb_id, task.active_release_id)
+            if (
+                not isinstance(release, KnowledgeBaseRelease)
+                or release.status != "ready"
+                or release.profile_version_id != task.profile_version_id
+                or release.content_version_id != task.content_version_id
+            ):
+                return False
         profile = self._versions.get_profile_version(task.kb_id, task.profile_version_id)
         content = self._versions.get_content_version(task.kb_id, task.content_version_id)
         if (
-            not isinstance(release, KnowledgeBaseRelease)
-            or release.status != "ready"
-            or release.profile_version_id != task.profile_version_id
-            or release.content_version_id != task.content_version_id
-            or not isinstance(profile, KnowledgeBaseProfileVersion)
+            not isinstance(profile, KnowledgeBaseProfileVersion)
             or profile.profile_hash != task.profile_hash
             or not isinstance(content, KnowledgeBaseContentVersion)
             or content.status != "ready"
@@ -348,8 +354,14 @@ class FrozenSnapshotProfileIndexBuilderFactory:
         network_mode: Literal["intranet", "connected"],
         members: tuple[ProfileIndexMember, ...],
         authorization: KnowledgeBaseProfileIndexAuthorizationBinding,
+        first_release_source: ProfileIndexFirstReleaseSource | None = None,
     ) -> FrozenProfileIndexBuildRuntime:
         snapshot = self._snapshots.resolve(model_access_snapshot_id, network_mode)
+        if first_release_source is not None and members != (ProfileIndexMember(
+            kb_id=first_release_source.kb_id,
+            profile_version_id=first_release_source.profile_version_id,
+        ),):
+            raise EgressPolicyDenied("source_version_changed")
         profiles: list[KnowledgeBaseProfileVersion] = []
         tasks: list[ProfileIndexKnowledgeBaseTaskV1] = []
         for member in members:
@@ -357,20 +369,32 @@ class FrozenSnapshotProfileIndexBuilderFactory:
             profile = self._versions.get_profile_version(member.kb_id, member.profile_version_id)
             if (
                 not isinstance(kb, KnowledgeBase)
-                or kb.active_release_id is None
+                or kb.emergency_disabled
                 or not isinstance(profile, KnowledgeBaseProfileVersion)
                 or profile.profile_version_id != member.profile_version_id
             ):
                 raise EgressPolicyDenied("source_version_changed")
-            release = self._versions.get_release(member.kb_id, kb.active_release_id)
-            if (
-                not isinstance(release, KnowledgeBaseRelease)
-                or release.status != "ready"
-                or release.profile_version_id != member.profile_version_id
-            ):
-                raise EgressPolicyDenied("source_version_changed")
-            content = self._versions.get_content_version(member.kb_id, release.content_version_id)
+            if first_release_source is not None:
+                if (kb.active_release_id is not None
+                        or kb.row_version != first_release_source.expected_row_version
+                        or profile.profile_hash != first_release_source.profile_hash):
+                    raise EgressPolicyDenied("source_version_changed")
+                content_version_id = first_release_source.content_version_id
+            else:
+                if kb.active_release_id is None:
+                    raise EgressPolicyDenied("source_version_changed")
+                release = self._versions.get_release(member.kb_id, kb.active_release_id)
+                if (
+                    not isinstance(release, KnowledgeBaseRelease)
+                    or release.status != "ready"
+                    or release.profile_version_id != member.profile_version_id
+                ):
+                    raise EgressPolicyDenied("source_version_changed")
+                content_version_id = release.content_version_id
+            content = self._versions.get_content_version(member.kb_id, content_version_id)
             if not isinstance(content, KnowledgeBaseContentVersion) or content.status != "ready":
+                raise EgressPolicyDenied("source_version_changed")
+            if first_release_source is not None and content.manifest_hash != first_release_source.content_manifest_hash:
                 raise EgressPolicyDenied("source_version_changed")
             profiles.append(profile)
             tasks.append(

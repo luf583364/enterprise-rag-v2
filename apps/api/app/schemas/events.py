@@ -6,8 +6,8 @@ change to this contract must update, in the same PR: packages/shared-types/ +
 apps/web/src/types/events.ts + apps/web/src/utils/sseParser.ts + the regression
 cases (iron law #10 — no silent contract change).
 
-Temporary-attachment Citations are emitted only inside AnswerViewModelV1 as
-CitationItemV2.  Legacy CitationsEvent remains backward compatible and also
+Temporary-attachment Citations use CitationItemV2 inside AnswerViewModelV1 or
+negotiated verified sections. Legacy CitationsEvent remains backward compatible and also
 accepts governed public-web references.
 Network Policy v1 preferences are versioned HTTP ingress fields; no SSE event
 grants egress permission or changes the authoritative citation identity.
@@ -30,6 +30,10 @@ negotiates `execution-task-progress.v2`, governed native primaries may emit
 `task_progress` snapshots after start and before error/done, including before
 context/route. Unnegotiated requests keep their existing event order. See
 docs/api/execution_task_progress_v2.md; snapshots never replace answer delivery.
+
+Negotiated `verified_section` events carry independently verified facts before
+the final answer; see docs/api/verified_section_stream_v1.md. They never replace
+the final result, permission checks, or authoritative citation identities.
 """
 
 from __future__ import annotations
@@ -40,12 +44,13 @@ from enum import Enum
 from typing import Annotated, Any, Literal, TypeAlias
 from urllib.parse import urlsplit
 
-from pydantic import BaseModel, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from app.domain.agent_run.answer_view_model import AnswerViewModelV1
 from app.domain.agent_run.answer_view_model_v2 import AnswerViewModelV2
 from app.domain.agent_run.task_progress_v2 import ExecutionTaskProgressV2
 from app.domain.agent_run.delivery_stream_v1 import DeliveryPayload
+from app.domain.agent_run.verified_section import VerifiedSectionViewV1
 from app.domain.skill_runtime.managed import ManagedSkillArtifactV1, SkillRunStatus
 from app.domain.skill_runtime.workbook import OfficeWorkbookSummaryV1
 from app.domain.skill_runtime.manifest import SkillPinV1
@@ -67,9 +72,11 @@ class EventType(str, Enum):
     citations = "citations"
     answer_view = "answer_view"
     delivery_chunk = "delivery_chunk"
+    verified_section = "verified_section"
     report_summary = "report_summary"
     task_progress = "task_progress"
     office_skill_run = "office_skill_run"
+    agent_files = "agent_files"
     warning = "warning"
     error = "error"
     done = "done"
@@ -317,6 +324,48 @@ class OfficeSkillRunEventV1(BaseModel):
         if self.status != "succeeded" and self.workbook_summary is not None:
             raise ValueError("unverified workbook summaries cannot be delivered")
         return self
+
+
+class AgentFileItem(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    artifact_id: str = Field(pattern=r"^[A-Za-z0-9_-]{1,128}$")
+    filename: str = Field(min_length=1, max_length=255, pattern=r"^[^\\/:\x00-\x1f]+$")
+    url: str
+    sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
+
+    @model_validator(mode="after")
+    def _filename(self):
+        if not self.filename.strip() or self.filename in {".", ".."}:
+            raise ValueError("invalid agent filename")
+        return self
+
+
+class AgentFilesEvent(BaseModel):
+    """Server-registered downloads bound to one run; no facts or access grants."""
+
+    model_config = ConfigDict(extra="forbid")
+    type: Literal[EventType.agent_files] = EventType.agent_files
+    run_id: str = Field(pattern=r"^[A-Za-z0-9_-]{1,128}$")
+    session_id: str = Field(pattern=r"^[A-Za-z0-9_-]{1,128}$")
+    files: tuple[AgentFileItem, ...] = Field(min_length=1, max_length=16)
+
+    @model_validator(mode="after")
+    def _bound_paths(self):
+        if len({item.artifact_id for item in self.files}) != len(self.files):
+            raise ValueError("duplicate agent artifact")
+        if any(item.url != f"/api/chat/agent-runs/{self.run_id}/files/{item.artifact_id}" for item in self.files):
+            raise ValueError("agent download path does not match run and artifact")
+        return self
+
+
+class VerifiedSectionEvent(BaseModel):
+    type: Literal[EventType.verified_section] = EventType.verified_section
+    schema_version: Literal["verified-section-stream.v1"] = "verified-section-stream.v1"
+    request_id: str
+    trace_id: str
+    sequence: int = Field(ge=1, le=128)
+    section: VerifiedSectionViewV1
 
 
 class ReportSummaryEvent(BaseModel):

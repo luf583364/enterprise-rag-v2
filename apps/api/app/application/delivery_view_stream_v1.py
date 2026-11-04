@@ -10,7 +10,7 @@ from collections.abc import AsyncIterator
 
 from pydantic import BaseModel
 
-from app.schemas.events import AnswerViewEvent, AnswerViewModel, DoneEvent, ErrorEvent, WarningEvent
+from app.schemas.events import AnswerViewEvent, AnswerViewModel, DoneEvent, ErrorEvent, WarningEvent, VerifiedSectionEvent
 from app.application.delivery_incremental_stream_v1 import delivery_chunks
 
 
@@ -47,6 +47,7 @@ class DeliveryViewCollectorV1:
     ) -> AsyncIterator[BaseModel]:
         done: DoneEvent | None = None
         failed = False
+        sections_delivered = False
         async for event in events:
             if done is not None:
                 raise RuntimeError("SSE invariant violated: event emitted after done")
@@ -55,6 +56,8 @@ class DeliveryViewCollectorV1:
                 continue
             if isinstance(event, ErrorEvent):
                 failed = True
+            if isinstance(event, VerifiedSectionEvent):
+                sections_delivered = True
             yield event
         if failed:
             if done is not None:
@@ -68,7 +71,7 @@ class DeliveryViewCollectorV1:
         if done is None:
             return
         if self._view_model is not None and self._conflict_reason is None:
-            if self._incremental:
+            if self._incremental and not sections_delivered:
                 try:
                     chunks = tuple(delivery_chunks(self._view_model))
                 except ValueError as exc:

@@ -565,6 +565,7 @@ onBeforeUnmount(() => {
   overflow-x: hidden;
   overflow-y: auto;
   display: grid;
+  grid-auto-rows: max-content;
   align-content: start;
   gap: 8px;
 }

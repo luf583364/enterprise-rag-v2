@@ -42,6 +42,21 @@ _TEXT_LABELS = {
     "formula",
     "figure_caption",
     "table_caption",
+    # GLM-OCR's layout text/formula labels also carry recognized content.
+    # Keeping only generic "text" silently drops fields on mixed-layout pages.
+    "abstract",
+    "algorithm",
+    "content",
+    "doc_title",
+    "figure_title",
+    "paragraph_title",
+    "reference_content",
+    "vertical_text",
+    "vision_footnote",
+    "seal",
+    "formula_number",
+    "display_formula",
+    "inline_formula",
 }
 
 JsonTransport = Callable[[str, dict[str, str], dict[str, Any], float], dict[str, Any]]

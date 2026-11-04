@@ -42,7 +42,7 @@ from app.domain.tokens.estimator import estimate_tokens
 
 
 _PROPOSAL_TRANSPORT_REASONS = {
-    "MODEL_PROVIDER_REJECTED": "ATTACHMENT_SEMANTIC_PROPOSAL_RESPONSE_INVALID",
+    "MODEL_PROVIDER_REJECTED": "ATTACHMENT_SEMANTIC_PROPOSAL_PROVIDER_REJECTED",
     "MODEL_OUTPUT_TRUNCATED": "ATTACHMENT_SEMANTIC_PROPOSAL_OUTPUT_BUDGET_EXCEEDED",
     "MODEL_STREAM_INCOMPLETE": "ATTACHMENT_SEMANTIC_PROPOSAL_RESPONSE_INCOMPLETE",
     "MODEL_RESPONSE_TOO_LARGE": "ATTACHMENT_SEMANTIC_PROPOSAL_OUTPUT_BUDGET_EXCEEDED",
@@ -92,8 +92,8 @@ class _ProposedClaim(ContractModel):
             }[self.document.slot]
             if self.role != expected or self.record_set is not None:
                 raise ValueError("document slot must match the candidate role")
-        if self.record_set is not None and self.role != "finding":
-            raise ValueError("only factual findings may contain attachment records")
+        if self.record_set is not None and self.role not in {"finding", "action"}:
+            raise ValueError("only findings or proposed actions may contain attachment records")
         if len(self.evidence_ids) != len(set(self.evidence_ids)):
             raise ValueError("semantic proposal Evidence IDs must be unique")
         return self
@@ -772,12 +772,14 @@ _CLAIM_REFERENCE_RULES = (
     "cite support for every factual assertion too. A title is not a proxy for the body. "
     "For multiple periods cite each relevant segment plus any header defining frequency or units. "
     "Shared topics do not imply shared classification, responsibilities or completion status; "
-    "preserve row-level differences in any synthesis. Cite the source of any named audience; "
+    "preserve row-level differences in any synthesis. Cite the source of any actual named owner; "
     "do not infer an owner from the topic. Select necessary support, not all IDs indiscriminately. "
     "For advice, propose an evidence-grounded next check or identify a condition still requiring "
     "confirmation; a named role does not acquire new configuration, approval or business-rule "
     "decision authority merely by existing in the source. Do not promise unverified outcomes; "
-    "omit an action when no supported appropriate actor is available instead of inventing one. "
+    "For ordinary supplementary advice, a generic user, reader or document organizer may be "
+    "the recipient without asserting a source-assigned owner or authority. Omit an action "
+    "requiring an unsupported assigned actor instead of inventing one. "
     "Summaries may synthesize observed patterns, but workload or severity ratings require "
     "an evidenced basis; if assessment criteria are missing, state that the rating remains unverified. "
     "Generic reference example: a title, a header defining checks per period, a quarter "
@@ -809,7 +811,8 @@ _DOCUMENT_RECORD_RULES = (
     "records or steps, preserve those details within the existing schema and budget. "
     "Preserve the source's status and modality: requirements or plans are not implemented "
     "features, and assigned responsibilities are not completed work. Do not assess maturity "
-    "or implementation completion without supporting evidence. "
+    "or implementation completion without supporting evidence; assess these only when the user asks. "
+    "Do not add unrelated maturity/completion disclaimers to ordinary document summaries. "
     "items is an array of {text,children}; children is a string array for nested "
     "subcases. Plain items may be strings. Only overview/finding may use note for caveats. "
     "Omit children when there are no nested subcases. "
@@ -828,15 +831,21 @@ _DOCUMENT_RECORD_RULES = (
     "use one finding with record_set={title,columns,rows} instead of document; "
     "preserve every category as a row and all three fields. Numeric tiers remain "
     "finding items. recommendation: role action, ONE actionable step in body, "
-    "document.audience is REQUIRED and nonempty: use only an actual evidence-supported person or role, "
+    "document.audience is REQUIRED and nonempty: use an evidence-supported actual person or role, "
+    "or a generic advice recipient such as 用户、读者、文件整理者 without asserting an assignment, "
     "never omit it; omit title/note/items, "
     "body has no newlines. Use at most four distinct audiences. "
     "Propose separate claims for separate steps; never pack an audience's steps "
-    "into one claim. For ordinary analysis usually propose zero to two targeted steps, only when useful and "
-    "supported; explicit requests for complete steps may use the existing twelve-action "
-    "ceiling. Avoid repeating the same advice. Advice is a proposed improvement, "
+    "into one claim. Choose the number of useful supported steps for the user's request within "
+    "the existing twelve-action ceiling; do not impose a two-step summary limit. "
+    "Methods or actions explicitly stated in the source belong in factual finding claims, "
+    "clearly attributed to the source, not in recommendation claims. "
+    "Avoid repeating the same advice. Advice is a proposed improvement, "
     "not an existing source rule. "
-    "Do not invent mandates, system automation, deadlines or exception categories. "
+    "Do not invent existing mandates, system automation, policy deadlines or exception categories. "
+    "Clearly marked supplementary advice may propose relevant practice frequency, completion "
+    "criteria or measurable checks; do not present these as source facts, established commitments "
+    "or mandatory policy thresholds. "
     "When source tables contain errors or ambiguous values, state the limitation; "
     "do not derive workload totals or completion levels from those values. "
     "Do not output premise_finding_indices; the server binds selected sources to complete "
@@ -975,7 +984,7 @@ def _map_prompt(
         "separately selectable IDs; do not invent E IDs for them. Ungrouped sources use E IDs. "
         "A conclusion or overview must select the groups containing every fact it states; "
         "selecting all groups is not required. Group context does not prove every member "
-        "supports a claim. Actions must also select the source of their audience and factual "
+        "supports a claim. Actions must also select the source of any actual assigned owner and factual "
         "conditions. All claims remain independently verified against selected original sources. "
         f"{_CLAIM_REFERENCE_RULES}"
         f"{_PROPOSAL_LIMIT_RULE + _REPORT_CONTENT_RULES if not document_template else ''}"
@@ -1199,9 +1208,11 @@ def _candidate_claims(
     proposed: tuple[_ProposedClaim, ...],
     *,
     evidence_by_id: dict[str, GovernedEvidenceItem],
+    complete_source_premises: bool = False,
 ) -> tuple[tuple[CandidateClaimV1, ...], bool]:
     coverage_claims = tuple(
-        _exact_coverage_claim(analysis_input, evidence_by_id[evidence_id])
+        _exact_coverage_claim(analysis_input, evidence_by_id[evidence_id],
+                              complete_source=complete_source_premises)
         for evidence_id in sorted(evidence_by_id)
     )
     unique: dict[str, _ProposedClaim] = {}
@@ -1279,6 +1290,8 @@ def _candidate_claims(
 def _exact_coverage_claim(
     analysis_input: AnalysisInputV1,
     item: GovernedEvidenceItem,
+    *,
+    complete_source: bool = False,
 ) -> CandidateClaimV1:
     content = item.candidate.content
     if not isinstance(content, AttachmentChunkSupportContentV1):
@@ -1300,7 +1313,10 @@ def _exact_coverage_claim(
     # This exact Claim is an internal bundle-closure sentinel.  Semantic output
     # is produced separately below, so retaining the whole chunk here would
     # duplicate the source into the Analysis output budget for no user value.
-    coverage_excerpt = content.text[:_COVERAGE_EXCERPT_MAX_CHARS]
+    # Request-local drafts may contain only recommendations. They need complete
+    # exact premises, not a truncated closure sentinel that authorizes only a
+    # source prefix. They still undergo exact verification and the draft budget.
+    coverage_excerpt = content.text if complete_source else content.text[:_COVERAGE_EXCERPT_MAX_CHARS]
     return CandidateClaimV1(
         claim_id=f"attachment-exact-coverage-{fingerprint[:24]}",
         statement_kind="fact",

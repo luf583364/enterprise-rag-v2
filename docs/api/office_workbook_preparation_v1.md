@@ -14,6 +14,8 @@ Query Routing仅将本次要求交给原 `query_understanding` 用途；不发�
 
 含糊“合并”返回plan=null，不默认拼接。文件重名、列名无法精确对应、覆盖规则缺失或仍有语义问题时返回澄清；不自动相似匹配。只支持已有 integration/copy 合同，未声明含义不靠样例特判填入。
 
+2026-10-27 修复：模型的 keys/columns/clarifications 必须为数组，缺失时为空数组；普通同类纵向拼接不创建虚假的来源映射。完整单 JSON 对象允许一个可选 Markdown 围栏；多对象、额外正文、重复键、非有限值和无效 DTO 仍拒绝，不做宽松抽取或自动补字段。结构检查与数据运算分离，表头检查不因数据行中的公式失败；执行前仍按 [copy 适用范围](../decisions/2026-10-23-office-copy-and-semantic-verification-increments.md) 检查公式是否仅原样保留，不允许公式充当未经核验的匹配/写入值。
+
 ## 确认与预算
 
 员工现有 `skill_selection` 加可选 `workbook_proposal_ref/revision`，管理员现有 trial 加可选 `workbookProposalRef/Revision`，同时保留完整已确认的 workbook_plan。服务端要求候选身份、技能pin、计划、当前要求hash、模型release、data profile、实际来源版本/hash均一致；再次执行原授权检查。不接受客户端“已经核验”。

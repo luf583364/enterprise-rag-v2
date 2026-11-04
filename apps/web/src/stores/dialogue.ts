@@ -1,5 +1,7 @@
+import type { ReasoningEffort } from "@shared/modelAccess";
 import { defineStore } from "pinia";
 import { applyDeliveryChunk } from "@/utils/deliveryStream";
+import { appendVerifiedSection } from "@/utils/verifiedSections";
 import { computed, ref, shallowRef, watch } from "vue";
 import { runBusinessTurn } from "@/api/business";
 import type { OfficeSkillSelectionV1, InstructionSkillSelectionV1 } from "@shared/chat";
@@ -17,6 +19,8 @@ import type {
 } from "@/types/sessions";
 import {
   answerViewFromStructuredResult,
+  agentFilesFromStructuredResult,
+  executionProgressFromStructuredResult,
   attachmentRefsFromStructuredResult,
   structuredResultFromMessage,
   tableFromStructuredResult,
@@ -44,6 +48,7 @@ type DialogueRun = {
   answerStarted: boolean;
   clientMessageWritesAllowed: boolean;
   reportRequested?: boolean;
+  agentRunId?: string;
 };
 
 export type QueuedDialogueMessage = {
@@ -58,11 +63,14 @@ export const useDialogueStore = defineStore("dialogue", () => {
   const auth = useAuthStore();
   const sessions = useSessionsStore();
   const sessionId = ref(DEFAULT_DIALOGUE_SESSION_ID);
+  const reasoningEffort = ref<ReasoningEffort | null>(null);
   const networkAvailability = ref<NetworkAvailabilityV1 | null>(null);
   const networkState = ref<"unknown" | "loading" | "ready" | "off" | "error">("unknown");
   const networkError = ref("");
   const networkChanging = ref(false);
+  const defaultModelSyncSession = ref<string | null>(null);
   const networkBinding = computed(() => sessions.sessions.find(item => item.id === sessionId.value)?.networkBinding ?? null);
+  watch(() => [sessionId.value, auth.identityRevision, networkBinding.value?.answer_model_entry_id, networkBinding.value?.answer_method], () => { reasoningEffort.value = null; });
   const networkBlocked = computed(() => networkChanging.value ||
     ["loading", "error"].includes(networkState.value) ||
     (networkState.value === "ready" && (!networkBinding.value ||
@@ -77,6 +85,8 @@ export const useDialogueStore = defineStore("dialogue", () => {
   });
   const historyLoadErrorsBySession = ref<Record<string, string | undefined>>({});
   const submissionErrorsBySession = ref<Record<string, string | undefined>>({});
+  const resumableAgentRuns = ref<Record<string, string | undefined>>({});
+  const resumingAgent = ref(false);
   const activeRuns = shallowRef<Record<string, DialogueRun>>({});
   const isStreaming = computed(() => activeRuns.value[sessionId.value]?.phase === "streaming");
   const runningSessionIds = computed(() => Object.keys(activeRuns.value));
@@ -127,9 +137,15 @@ export const useDialogueStore = defineStore("dialogue", () => {
   const unreadSessionIds = ref<string[]>([]);
   const trace = computed(() => traceForSession(sessionId.value));
   const inputLocked = computed(() => Boolean(activeRuns.value[sessionId.value] || recoveringPendingTasks.value[sessionId.value]));
+  watch([inputLocked, sessionId], ([locked, target]) => {
+    if (locked || defaultModelSyncSession.value !== target) return;
+    defaultModelSyncSession.value = null;
+    void syncDefaultAnswerModel();
+  });
   const messages = computed(() => currentMessages());
   const historyLoadError = computed(() => historyLoadErrorsBySession.value[sessionId.value] ?? null);
   const submissionError = computed(() => submissionErrorsBySession.value[sessionId.value] ?? null);
+  const canResumeAgent = computed(() => Boolean(resumableAgentRuns.value[sessionId.value]));
   const latestBusinessPayload = computed<BusinessMessagePayload | null>(() => {
     const assistant = [...messages.value]
       .reverse()
@@ -145,6 +161,7 @@ export const useDialogueStore = defineStore("dialogue", () => {
     networkState.value = "unknown";
     networkError.value = "";
     networkChanging.value = false;
+    defaultModelSyncSession.value = null;
     availabilityRequest += 1;
     preparedAvailabilityKey = null;
     availabilityLoading = null;
@@ -152,6 +169,7 @@ export const useDialogueStore = defineStore("dialogue", () => {
     tracesBySession.value = { [DEFAULT_DIALOGUE_SESSION_ID]: emptyTrace(DEFAULT_DIALOGUE_SESSION_ID) };
     historyLoadErrorsBySession.value = {};
     submissionErrorsBySession.value = {};
+    resumableAgentRuns.value = {};
     pendingClarificationsBySession.value = {};
     pendingTasksBySession.value = {};
     pendingTaskErrors.value = {};
@@ -169,6 +187,7 @@ export const useDialogueStore = defineStore("dialogue", () => {
     markSessionRead(targetSessionId);
     void hydrateMessages(targetSessionId).then(async () => {
       await loadPendingTask(targetSessionId);
+      await restoreAgentTask(targetSessionId);
       void restoreReportTask(targetSessionId);
     });
     return true;
@@ -231,6 +250,25 @@ export const useDialogueStore = defineStore("dialogue", () => {
     const method = networkBinding.value?.answer_method;
     if (!method || networkBinding.value?.answer_model_entry_id === modelEntryId) return false;
     return applyAnswerMethod(method, false, modelEntryId);
+  }
+
+  async function syncDefaultAnswerModel(): Promise<boolean> {
+    if (!networkBinding.value) return true;
+    if (inputLocked.value) {
+      defaultModelSyncSession.value = sessionId.value;
+      return true;
+    }
+    const identity = auth.identityRevision, target = sessionId.value;
+    await loadNetworkAvailability();
+    if (identity !== auth.identityRevision || target !== sessionId.value) return false;
+    const binding = networkBinding.value;
+    if (!binding || networkState.value !== "ready") return false;
+    const model = networkAvailability.value?.methods.find(item =>
+      item.answer_method === binding.answer_method && item.available,
+    )?.answer_model_options?.find(item => item.is_default);
+    if (!model) return false;
+    if (binding.answer_model_entry_id === model.model_entry_id) return true;
+    return changeAnswerModel(model.model_entry_id);
   }
 
   async function createConversation(method: AnswerMethod): Promise<boolean> {
@@ -571,10 +609,12 @@ export const useDialogueStore = defineStore("dialogue", () => {
         skillSelection,
         instructionSkillSelection,
         networkBinding: boundNetwork,
+        reasoningEffort: reasoningEffort.value,
       },
       {
         apiKey: auth.normalizedApiKey,
         signal: controller.signal,
+        onRun: (runId) => { if (isCurrent()) run.agentRunId = runId; },
         onStatus: (status) => { if (isCurrent()) updatePendingStatus(status, run); },
         onAnswerDelta: (content) => { if (isCurrent()) receiveAnswerDelta(content, run); },
         onChatEvent: (event) => { if (isCurrent()) applyChatEvent(event, run); },
@@ -820,6 +860,11 @@ export const useDialogueStore = defineStore("dialogue", () => {
     if (!run) return;
     const requestId = activeAssistant(run)?.requestId;
     const revision = auth.identityRevision;
+    if (cancelReport && run.agentRunId) {
+      void fetch(`/api/chat/agent-runs/${encodeURIComponent(run.agentRunId)}/cancel`, { method: "POST" })
+        .then(response => { if (!response.ok) throw new Error("cancel_unconfirmed"); })
+        .catch(() => { if (revision === auth.identityRevision && activeAssistant(run)) activeAssistant(run)!.content += "\n后台取消尚未确认，请刷新查看任务状态。"; });
+    }
     if (cancelReport && requestId && run.reportRequested) {
       void cancelReportInteraction(requestId, { headers: auth.normalizedApiKey ? { "X-API-Key": auth.normalizedApiKey } : undefined }).catch(() => {
         if (revision === auth.identityRevision && activeAssistant(run)) activeAssistant(run)!.content += "\n任务取消尚未确认，可在报告中心检查状态。";
@@ -839,6 +884,71 @@ export const useDialogueStore = defineStore("dialogue", () => {
         assistant.business.citations = assistant.citations;
       }
       sealAssistant("error", run);
+    }
+  }
+
+  async function resumeAgentTask(): Promise<void> {
+    const target = sessionId.value, runId = resumableAgentRuns.value[target], revision = auth.identityRevision;
+    if (!runId || resumingAgent.value) return;
+    resumingAgent.value = true;
+    try {
+      const response = await fetch(`/api/chat/agent-runs/${encodeURIComponent(runId)}/resume`, {method:"POST"});
+      if (revision !== auth.identityRevision) return;
+      if (!response.ok) throw new Error("resume_unavailable");
+      delete resumableAgentRuns.value[target];
+      delete submissionErrorsBySession.value[target];
+      await restoreAgentTask(target, true);
+    } catch {
+      if (revision === auth.identityRevision) submissionErrorsBySession.value[target] = "原任务暂时不能继续；请检查权限和有效期。已完成的操作仍保留。";
+    } finally {resumingAgent.value = false;}
+  }
+
+  async function restoreAgentTask(target: string, observeOnly = false): Promise<void> {
+    if (!auth.isAuthenticated || activeRuns.value[target] || !sessions.isPersistedSession(target)) return;
+    const revision = auth.identityRevision;
+    let restoring = false;
+    try {
+      const response = await fetch(`/api/chat/agent-runs?session_id=${encodeURIComponent(target)}`);
+      if (!response.ok) return;
+      const tasks: {run_id:string; request_id:string|null; status:string; created_at:number; deadline:number|null; model_calls:number}[] = await response.json();
+      if (revision !== auth.identityRevision || activeRuns.value[target]) return;
+      const task = tasks.at(-1);
+      if (!task) return;
+      const current = messagesBySession.value[target];
+      let assistant = current.find(m => m.role === "assistant" && m.requestId === task.request_id);
+      if (assistant?.status === "complete" && task.status === "completed") return;
+      restoring = true;
+      if (!observeOnly && ["interrupted", "failed"].includes(task.status) && (task.deadline === null || task.deadline * 1000 > Date.now())) {
+        resumableAgentRuns.value[target] = task.run_id;
+        submissionErrorsBySession.value[target] = "任务尚未完成，已完成的操作仍保留，可在原任务上继续。";
+        return;
+      }
+      if (!assistant) {
+        assistant = {id:newMessageId("assistant"),role:"assistant",content:"",citations:[],
+          createdAt:new Date(task.created_at * 1000).toISOString(),status:"streaming"};
+        current.push(assistant);
+      }
+      assistant.content = "";
+      assistant.status = "streaming";
+      assistant.executionProgress = undefined;
+      tracesBySession.value[target] = emptyTrace(target);
+      const run: DialogueRun = {sessionId:target,controller:new AbortController(),phase:"streaming",
+        assistantId:assistant.id,answerStarted:false,clientMessageWritesAllowed:false,agentRunId:task.run_id};
+      activeRuns.value = {...activeRuns.value,[target]:run};
+      const currentRun = () => revision === auth.identityRevision && activeRuns.value[target] === run && !run.controller.signal.aborted;
+      try {
+        const result = await runBusinessTurn({message:"",sessionId:target,history:[]}, {
+          observeRunId:task.run_id,signal:run.controller.signal,
+          onAnswerDelta:content=>{if(currentRun()) receiveAnswerDelta(content,run);},
+          onChatEvent:event=>{if(currentRun()) applyChatEvent(event,run);},
+        });
+        if (!currentRun()) return;
+        finalizeTrace(result,run);
+        patchAssistant({content:result.text,requestId:result.diagnostics.request_id,business:result,citations:result.citations??[]},run);
+        sealAssistant(result.status === "failed" || result.status === "permission_denied" ? "error" : "complete",run);
+      } finally {releaseRejectedSubmission(run);}
+    } catch {
+      if (restoring && revision === auth.identityRevision) submissionErrorsBySession.value[target] = "任务状态暂时无法恢复，请刷新重试。";
     }
   }
 
@@ -995,6 +1105,7 @@ export const useDialogueStore = defineStore("dialogue", () => {
     const runTrace = activeTrace(run);
     if (assistant) {
       assistant.status = status;
+      assistant.verifiedSections = undefined;
       assistant.activity = undefined;
       assistant.traceSnapshot = cloneTrace(runTrace);
       if (!assistant.content && status === "complete" && !assistant.officeSkillRun) {
@@ -1082,6 +1193,12 @@ export const useDialogueStore = defineStore("dialogue", () => {
   function applyChatEvent(event: ChatEvent, run: DialogueRun): void {
     const runTrace = activeTrace(run);
     switch (event.type) {
+      case "agent_files":
+        if (event.session_id !== run.sessionId || event.run_id !== run.agentRunId) {
+          throw new Error("Agent download run binding mismatch");
+        }
+        patchAssistant({ agentFiles: event }, run);
+        break;
       case "office_skill_run":
         if (event.session_id === run.sessionId && event.request_id === activeAssistant(run)?.requestId) {
           patchAssistant({ officeSkillRun: event, activity: undefined }, run);
@@ -1126,11 +1243,17 @@ export const useDialogueStore = defineStore("dialogue", () => {
       case "report_summary":
         if (event.type === "report_summary" && event.view_model.request_id !== activeAssistant(run)?.requestId) break;
         if (event.type === "report_summary") run.reportRequested = true;
-        patchAssistant({ answerView: event.view_model, activity: undefined }, run);
+        patchAssistant({ answerView: event.view_model, verifiedSections: undefined, activity: undefined }, run);
         if (event.type === "answer_view" && ["failed", "refused"].includes(event.view_model.status)) {
           sealAssistant("error", run);
         }
         break;
+      case "verified_section": {
+        const assistant = activeAssistant(run);
+        if (run.phase !== "streaming" || assistant?.status !== "streaming" || event.request_id !== assistant.requestId) break;
+        patchAssistant({ verifiedSections: appendVerifiedSection(assistant.verifiedSections ?? [], event, assistant.requestId), activity: undefined }, run);
+        break;
+      }
       case "delivery_chunk": {
         const assistant = activeAssistant(run);
         if (run.phase !== "streaming" || assistant?.status !== "streaming" || event.request_id !== assistant.requestId) break;
@@ -1196,6 +1319,9 @@ export const useDialogueStore = defineStore("dialogue", () => {
     messagesBySession,
     historyLoadError,
     submissionError,
+    canResumeAgent,
+    resumingAgent,
+    resumeAgentTask,
     latestBusinessPayload,
     trace,
     unreadSessionIds,
@@ -1222,6 +1348,7 @@ export const useDialogueStore = defineStore("dialogue", () => {
     selectSession,
     retryHistoryLoad,
     clearSubmissionError,
+    reasoningEffort,
     sendMessage,
     networkAvailability,
     networkBinding,
@@ -1233,6 +1360,8 @@ export const useDialogueStore = defineStore("dialogue", () => {
     prepareNetworkAvailability,
     changeAnswerMethod,
     changeAnswerModel,
+    syncDefaultAnswerModel,
+    defaultModelSyncSession,
     createConversation,
     abortStream,
     deleteSessionData,
@@ -1315,6 +1444,8 @@ function toChatMessage(dto: MessageDTO): ChatMessage {
     status: chatMessageStatus(dto.delivery_status, answerView?.status),
     citations: dto.citations ?? [],
     answerView,
+    executionProgress: executionProgressFromStructuredResult(dto.structured_result, dto.request_id),
+    agentFiles: dto.role === "assistant" ? agentFilesFromStructuredResult(dto.structured_result, dto.session_id) : undefined,
     officeSkillRun: dto.role === "assistant" && officeRun?.type === "office_skill_run" &&
       officeRun.contract_version === "office-skill-run.v1" && officeRun.session_id === dto.session_id &&
       officeRun.request_id === dto.request_id && typeof officeRun.run_id === "string" ? officeRun : undefined,

@@ -1,13 +1,14 @@
 // SSE event contract — FROZEN 2026-06-26. Canonical source; keep in lockstep
 // with apps/api/app/schemas/events.py (iron law #10: no silent contract change).
 // Event name decided: `answer_delta` (not `delta`).
-// Temporary-attachment Citations live only in AnswerViewModelV1.citations.
+// Temporary-attachment Citations live in final views or negotiated verified sections.
 // Legacy CitationsEvent also supports governed public-web links.
 // AnswerViewModelV2 may carry one ReportSnapshotV4-bound inline KPI summary.
 import type { AnswerViewModel } from "./answer-view-model";
+import type { CitationItemV2, KeyFindingItemV1 } from "./answer-view-model";
 import type { DeliveryChunkEvent } from "./delivery-stream";
-import type { OfficeSkillRunEventV1 } from "./chat";
-export type { OfficeSkillRunEventV1 } from "./chat";
+import type { AgentFilesEvent, OfficeSkillRunEventV1 } from "./chat";
+export type { AgentFilesEvent, OfficeSkillRunEventV1 } from "./chat";
 export type { DeliveryChunkEvent } from "./delivery-stream";
 
 export type EventType =
@@ -20,9 +21,11 @@ export type EventType =
   | "citations"
   | "answer_view"
   | "delivery_chunk"
+  | "verified_section"
   | "report_summary"
   | "task_progress"
   | "office_skill_run"
+  | "agent_files"
   | "warning"
   | "error"
   | "done";
@@ -169,12 +172,44 @@ export interface ExecutionTaskProgressV2 {
   plan_revision: number;
   phase: "planning" | "execution" | "evidence" | "analysis" | "delivery";
   status: "running" | "completed" | "limited" | "refused" | "failed" | "cancelled";
+  started_at?: string | null;
+  elapsed_ms?: number | null;
+  operations?: ExecutionOperationProgressV2[];
   nodes: {
     node_id: string;
     ordinal: number;
     status: "pending" | "running" | "completed" | "failed" | "cancelled" | "blocked";
   }[];
 }
+export interface ExecutionOperationProgressV2 {
+  operation_id: string;
+  ordinal: number;
+  kind: "read" | "query" | "analyze" | "verify" | "write";
+  status: "pending" | "running" | "completed" | "failed" | "cancelled" | "blocked";
+  label: string;
+  detail?: string | null;
+  source_ref?: string | null;
+  source_name?: string | null;
+  started_at?: string | null;
+  finished_at?: string | null;
+  elapsed_ms?: number | null;
+  reason_code?: string | null;
+}
+export interface VerifiedSectionEvent {
+  type: "verified_section";
+  schema_version: "verified-section-stream.v1";
+  request_id: string;
+  trace_id: string;
+  sequence: number;
+  section: {
+    schema_version: "verified-section-view.v1";
+    section_id: string;
+    analysis_input_ref: { artifact_id: string; revision: number; artifact_hash: string };
+    finding: KeyFindingItemV1;
+    citations: CitationItemV2[];
+  };
+}
+
 export interface TaskProgressEvent {
   type: "task_progress";
   progress: ExecutionTaskProgressV2;
@@ -205,9 +240,11 @@ export type ChatEvent =
   | CitationsEvent
   | AnswerViewEvent
   | DeliveryChunkEvent
+  | VerifiedSectionEvent
   | ReportSummaryEvent
   | TaskProgressEvent
   | OfficeSkillRunEventV1
+  | AgentFilesEvent
   | WarningEvent
   | ErrorEvent
   | DoneEvent;

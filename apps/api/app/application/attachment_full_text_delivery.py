@@ -18,6 +18,7 @@ from app.application.delivery_planner_v1 import (
 from app.application.evidence_citation_catalog_v1 import EvidenceCitationCatalogBuilderV1
 from app.domain.agent_run.answer_view_model import AnswerViewModelV1
 from app.domain.agent_run.attachment_document_template import ATTACHMENT_TEMPLATE_VERSION
+from app.domain.agent_run.attachment_analysis_draft import ATTACHMENT_SELECTED_RANGE_ONLY
 from app.domain.agent_run.attachment_full_text_analysis import (
     AttachmentFullTextVerifiedAnalysisV1,
 )
@@ -53,6 +54,7 @@ AttachmentFullTextDeliveryFailureCode = Literal[
     "ATTACHMENT_DELIVERY_PLAN_REJECTED",
     "ATTACHMENT_DELIVERY_PROJECTION_FAILED",
     "ATTACHMENT_DELIVERY_LIMITATION_NOT_VISIBLE",
+    "ATTACHMENT_DELIVERY_REQUIREMENT_NOT_PRESENTED",
 ]
 
 
@@ -234,6 +236,21 @@ class AttachmentFullTextDeliveryCoordinator:
             )
             return _refused("ATTACHMENT_DELIVERY_PROJECTION_FAILED")
 
+        if resolved_analysis.request_coverage is not None:
+            verified_ids = {claim.claim_id for claim in snapshot.verified_claims}
+            presented_ids = {
+                claim_id for block in answer_view.blocks
+                if block.kind in {"summary", "key_findings", "data_table"}
+                for claim_id in block.binding.claim_ids
+            }
+            if any(
+                item.status in {"answered", "uncertain"}
+                and set(item.claim_ids) <= verified_ids
+                and not set(item.claim_ids) <= presented_ids
+                for item in resolved_analysis.request_coverage.items
+            ):
+                return _refused("ATTACHMENT_DELIVERY_REQUIREMENT_NOT_PRESENTED")
+
         material_limitations = tuple(
             item for item in output.limitations if not is_non_material_attachment_limitation(item)
         )
@@ -340,7 +357,13 @@ def _validate_inputs(
 
     bundle_items = {item.evidence_id: item for item in evidence.items}
     snapshot_refs = {reference.evidence_id: reference for reference in snapshot.evidence_refs}
-    if set(snapshot_refs) != set(bundle_items) or any(
+    if (set(snapshot_refs) < set(bundle_items)
+            and (ATTACHMENT_SELECTED_RANGE_ONLY not in snapshot.limitations
+                 or not any(item.code == ATTACHMENT_SELECTED_RANGE_ONLY for item in output.limitations))):
+        return 'ATTACHMENT_DELIVERY_EVIDENCE_REFERENCE_MISMATCH'
+    # A verified answer may cite a bounded selection of this same governed
+    # bundle. Keep identity/hash/requirement closure for every selected item.
+    if not snapshot_refs or not set(snapshot_refs) <= set(bundle_items) or any(
         (item := bundle_items.get(reference.evidence_id)) is None
         or item.evidence_hash != reference.evidence_hash
         or item.candidate.requirement_binding.requirement_id != reference.requirement_id

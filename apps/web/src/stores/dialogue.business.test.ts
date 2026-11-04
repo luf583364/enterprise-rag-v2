@@ -103,6 +103,57 @@ describe("dialogue business result isolation", () => {
     expect(runBusinessTurn.mock.calls[1][0].instructionSkillSelection).toBeUndefined();
   });
 
+  it.each([
+    { status: "interrupted", modelCalls: 1, unlimited: false },
+    { status: "interrupted", modelCalls: 18, unlimited: false },
+    { status: "failed", modelCalls: 18, unlimited: false },
+    { status: "interrupted", modelCalls: 18, unlimited: true },
+    { status: "failed", modelCalls: 18, unlimited: true },
+  ])("resumes the original task and only observes its existing stream: $status / $modelCalls calls / unlimited=$unlimited", async ({ status, modelCalls, unlimited }) => {
+    authenticate();
+    listSessions.mockResolvedValueOnce([{ session_id:"agent-session",session_type:"dialogue",title:"Agent",created_at:"2026-11-02T00:00:00Z" }]);
+    const task = {run_id:"original-run",request_id:"original-request",status,created_at:Date.now()/1000,deadline:unlimited ? null : Date.now()/1000+60,model_calls:modelCalls};
+    const fetcher = vi.spyOn(globalThis,"fetch").mockImplementation(async input => {
+      if (String(input).endsWith("/resume")) { task.status="running"; return new Response(JSON.stringify(task)); }
+      return new Response(JSON.stringify([task]));
+    });
+    await useSessionsStore().ensureHydrated();
+    const store = useDialogueStore();store.selectSession("agent-session");
+    await vi.waitFor(()=>expect(store.canResumeAgent).toBe(true));
+    await store.resumeAgentTask();
+    expect(fetcher).toHaveBeenCalledWith("/api/chat/agent-runs/original-run/resume", {method:"POST"});
+    expect(runBusinessTurn).toHaveBeenCalledWith(expect.anything(),expect.objectContaining({observeRunId:"original-run"}));
+    expect(store.canResumeAgent).toBe(false);
+  });
+
+  it.each(["expired", "cancelled", "cancelled-unlimited"])("does not resume an %s agent task even with recorded model calls", async condition => {
+    authenticate();
+    listSessions.mockResolvedValueOnce([{ session_id:"agent-session",session_type:"dialogue",title:"Agent",created_at:"2026-11-02T00:00:00Z" }]);
+    const task = { run_id:"original-run",request_id:"original-request",
+      status:condition.startsWith("cancelled") ? "cancelled" : "failed",created_at:Date.now()/1000,
+      deadline:condition === "cancelled-unlimited" ? null : Date.now()/1000 + (condition === "expired" ? -60 : 60),model_calls:18 };
+    const fetcher = vi.spyOn(globalThis,"fetch").mockImplementation(async () => new Response(JSON.stringify([task])));
+    await useSessionsStore().ensureHydrated();
+    const store = useDialogueStore();store.selectSession("agent-session");
+    await vi.waitFor(()=>expect(runBusinessTurn).toHaveBeenCalledWith(expect.anything(),expect.objectContaining({observeRunId:"original-run"})));
+    expect(store.canResumeAgent).toBe(false);
+    await store.resumeAgentTask();
+    expect(fetcher.mock.calls.some(([url])=>String(url).endsWith("/resume"))).toBe(false);
+  });
+
+  it("sends cancellation to the server task instead of only aborting observation", async () => {
+    const fetcher = vi.spyOn(globalThis,"fetch").mockResolvedValue(new Response("{}"));
+    let finish!: (value:BusinessMessagePayload)=>void;
+    runBusinessTurn.mockImplementationOnce((_request,options)=>{
+      options.onRun("cancel-run"); return new Promise(resolve=>{finish=resolve;});
+    });
+    const store=useDialogueStore(), pending=store.sendMessage("run");
+    await vi.waitFor(()=>expect(runBusinessTurn).toHaveBeenCalledTimes(1));
+    store.abortStream();
+    expect(fetcher).toHaveBeenCalledWith("/api/chat/agent-runs/cancel-run/cancel",{method:"POST"});
+    finish(payload(store.sessionId));await pending;
+  });
+
   it("binds skill events to the submitting session and does not carry the selection to the next turn", async () => {
     const store = useDialogueStore();
     const event = officeRun(store.sessionId, `${store.sessionId}-request`);

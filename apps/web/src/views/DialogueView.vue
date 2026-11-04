@@ -825,7 +825,7 @@ async function pollAttachmentJob(
   initial: ChatAttachmentJobV1,
   controller: AbortController,
   isCurrent: () => boolean,
-): Promise<void> {
+): Promise<ChatAttachmentJobV1 | undefined> {
   let job = initial;
   let networkFailures = 0;
   while (isCurrent() && !controller.signal.aborted) {
@@ -854,7 +854,7 @@ async function pollAttachmentJob(
       current.status = "ready";
       current.canRefreshJob = false;
       current.canReprocess = false;
-      return;
+      return job;
     }
     if (job.status === "failed") {
       current.status = "error";
@@ -863,7 +863,7 @@ async function pollAttachmentJob(
         : chatAttachmentJobError(job.error_code);
       current.canRefreshJob = false;
       current.canReprocess = Boolean(current.originalRef);
-      return;
+      return job;
     }
     current.status = "processing";
     current.jobStage = job.stage;
@@ -932,23 +932,33 @@ async function processOriginalAttachment(
   isCurrent: () => boolean,
 ): Promise<void> {
   if (!current.originalRef || !current.sessionId || current.networkBindingRevision === undefined || !isCurrent()) return;
-  current.status = "processing";
-  current.canReprocess = false;
   current.canRefreshJob = false;
-  current.error = undefined;
   try {
-    await ensureOriginalAttachmentGrants(current.originalRef, ["ocr"], controller.signal);
-    if (!isCurrent() || controller.signal.aborted) return;
-    const job = await processChatAttachmentOriginal(current.originalRef, {
-      schema_version: "chat-attachment-process.v1",
-      session_id: current.sessionId,
-      client_correlation_id: `attachment-process-${crypto.randomUUID()}`,
-      expected_network_binding_revision: current.networkBindingRevision,
-    }, { apiKey: auth.normalizedApiKey, signal: controller.signal });
-    if (!isCurrent() || controller.signal.aborted) return;
-    current.jobId = job.job_id;
-    current.jobStage = job.stage;
-    await pollAttachmentJob(current.sessionId, current.id, job, controller, isCurrent);
+    for (let attempt = 0; attempt < 2; attempt += 1) {
+      if (!isCurrent() || controller.signal.aborted) return;
+      current.status = "processing";
+      current.canReprocess = false;
+      current.error = undefined;
+      const job = await processChatAttachmentOriginal(current.originalRef, {
+        schema_version: "chat-attachment-process.v1",
+        session_id: current.sessionId,
+        client_correlation_id: `attachment-process-${crypto.randomUUID()}`,
+        expected_network_binding_revision: current.networkBindingRevision,
+      }, { apiKey: auth.normalizedApiKey, signal: controller.signal });
+      if (!isCurrent() || controller.signal.aborted) return;
+      current.jobId = job.job_id;
+      current.jobStage = job.stage;
+      const terminal = await pollAttachmentJob(current.sessionId, current.id, job, controller, isCurrent);
+      if (!isCurrent() || controller.signal.aborted || attempt !== 0 || terminal?.status !== "failed"
+        || terminal.error_code !== "ATTACHMENT_SOURCE_AUTHORIZATION_REQUIRED"
+        || !auth.hasCapability("network.egress_grant.manage")) return;
+      // The backend parser, not the extension or UI, establishes that OCR was
+      // actually attempted. Keep the existing exact-version/purpose grant checks.
+      current.status = "processing";
+      current.canReprocess = false;
+      current.error = undefined;
+      await ensureOriginalAttachmentGrants(current.originalRef, ["ocr"], controller.signal);
+    }
   } catch (error) {
     if (!isCurrent() || controller.signal.aborted) return;
     current.status = "error";
@@ -1143,9 +1153,10 @@ async function resumePendingTask(): Promise<void> {
         aria-live="assertive"
       >
         <div>
-          <strong>本次消息未发送</strong>
+          <strong>{{ dialogue.canResumeAgent ? "任务尚未完成" : "本次消息未发送" }}</strong>
           <p>{{ submissionError }}</p>
         </div>
+        <button v-if="dialogue.canResumeAgent" type="button" :disabled="dialogue.resumingAgent" @click="dialogue.resumeAgentTask">{{ dialogue.resumingAgent ? "正在继续" : "继续原任务" }}</button>
         <button type="button" @click="dialogue.clearSubmissionError">知道了</button>
       </div>
       <PendingTaskNotice :task="dialogue.pendingTaskReady ? null : dialogue.pendingTask" :error="dialogue.pendingTaskError"
@@ -1202,6 +1213,7 @@ async function resumePendingTask(): Promise<void> {
           :answer-methods="dialogue.networkAvailability?.methods ?? []"
           :answer-model-id="dialogue.networkBinding?.answer_model_entry_id"
           :answer-models="answerModelOptions"
+          :reasoning-effort="dialogue.reasoningEffort" @reasoning-effort="dialogue.reasoningEffort = $event"
           :network-busy="dialogue.inputLocked || dialogue.networkChanging || dialogue.networkState === 'loading' || attachmentPreparationBusy"
           :network-error="composerNetworkError"
           :busy="dialogue.inputLocked"

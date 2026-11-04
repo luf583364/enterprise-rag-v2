@@ -55,6 +55,13 @@ watch(collapsed, (value) => {
 });
 
 const isAuthRoute = computed(() => route.meta.layout === "auth");
+watch(
+  [() => auth.initialized, () => auth.isAuthenticated, isAuthRoute],
+  ([initialized, authenticated, authOnly]) => {
+    if (initialized && !authenticated && !authOnly) void router.replace("/login");
+  },
+  { immediate: true, flush: "sync" },
+);
 const isConsoleRoute = computed(() => route.path.startsWith("/admin"));
 const isRefinedLayout = computed(() => route.name === "dialogue" || isConsoleRoute.value);
 const displayUserName = computed(() => auth.user?.display_name || auth.user?.username || "未登录");
@@ -218,18 +225,21 @@ async function openReportNotifications(): Promise<void> {
 
 watch(
   [() => auth.identityRevision, () => auth.hasCapability("report.read")],
-  async ([, canReadReports]) => {
+  async ([identityRevision, canReadReports], _previous, onCleanup) => {
+    let current = true;
+    onCleanup(() => { current = false; });
+    reportNotificationUnread.value = 0;
     if (!canReadReports) {
-      reportNotificationUnread.value = 0;
       return;
     }
     try {
-      reportNotificationUnread.value = (await listReportNotifications()).unread_count;
+      const result = await listReportNotifications();
+      if (current && identityRevision === auth.identityRevision) reportNotificationUnread.value = result.unread_count;
     } catch {
-      reportNotificationUnread.value = 0;
+      if (current) reportNotificationUnread.value = 0;
     }
   },
-  { immediate: true },
+  { immediate: true, flush: "sync" },
 );
 
 function isNavigationActive(item: PrimaryNavigationItem): boolean {
@@ -238,7 +248,7 @@ function isNavigationActive(item: PrimaryNavigationItem): boolean {
 
 async function signOut(): Promise<void> {
   await auth.logout();
-  await router.replace("/login");
+  if (!auth.isAuthenticated) await router.replace("/login");
 }
 </script>
 
@@ -252,7 +262,8 @@ async function signOut(): Promise<void> {
   </main>
 
   <div
-    v-else
+    v-else-if="auth.isAuthenticated"
+    :key="auth.identityRevision"
     class="app-shell"
     :class="{
       'sidebar-collapsed': collapsed,

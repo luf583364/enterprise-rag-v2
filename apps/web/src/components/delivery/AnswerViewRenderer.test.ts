@@ -5,6 +5,7 @@ import { renderToString } from "vue/server-renderer";
 import { describe, expect, it } from "vitest";
 
 import AnswerViewRenderer from "./AnswerViewRenderer.vue";
+import { answerViewFromStructuredResult, structuredResultFromMessage } from "@/utils/messageStructuredResult";
 import type {
   AnswerBlockV1,
   AnswerBlockV2,
@@ -204,6 +205,68 @@ function attachmentView(status: AnswerViewModelV1["status"] = "ready"): AnswerVi
 }
 
 describe("attachment document reading", () => {
+  it("keeps the Delivery-selected unavailable answer visible while incidental limits stay folded", async () => {
+    const model = view("partial", [{
+      kind: "limitations", block_id: "answer-unavailable", label: "限制说明", order: 0,
+      binding: { ...binding, limitation_ids: ["unavailable"] }, citation_ids: [], visibility: "primary",
+      items: [{ limitation_id: "unavailable", code: "ATTACHMENT_SEMANTIC_ANSWER_UNAVAILABLE",
+        message: "当前已核验材料不足以回答该问题。", severity: "warning" }],
+    }, {
+      kind: "limitations", block_id: "incidental", label: "限制说明", order: 1,
+      binding: { ...binding, limitation_ids: ["range", "as-of"] }, citation_ids: [], visibility: "secondary",
+      items: [
+        { limitation_id: "range", code: "ATTACHMENT_SELECTED_RANGE_ONLY", message: "仅核对已选择范围。", severity: "warning" },
+        { limitation_id: "as-of", code: "ANALYSIS_DATA_AS_OF_UNKNOWN", message: "资料截至时间未知。", severity: "warning" },
+      ],
+    }]);
+    const restored = answerViewFromStructuredResult(JSON.parse(JSON.stringify(
+      structuredResultFromMessage({ answerView: model }),
+    )));
+    for (const viewModel of [model, restored]) {
+      const html = await renderToString(h(AnswerViewRenderer, { viewModel, reportMode: true }));
+      const defaultVisible = html.replace(/<details\b[^>]*>[\s\S]*?<\/details>/g, "");
+      expect(defaultVisible).toContain("当前已核验材料不足以回答该问题。");
+      expect(defaultVisible).not.toContain("仅核对已选择范围。");
+      expect(html).toContain("仅核对已选择范围。");
+      expect(html).not.toMatch(/<details[^>]*\sopen(?:\s|>)/);
+    }
+  });
+
+  it.each(["primary", "details"] as const)("preserves %s overview visibility after history restoration", async (visibility) => {
+    const model = attachmentView();
+    const overview = model.blocks.find(block => block.block_id === "overview")!;
+    overview.visibility = visibility;
+    const restored = answerViewFromStructuredResult(JSON.parse(JSON.stringify(
+      structuredResultFromMessage({ answerView: model }),
+    )));
+    for (const viewModel of [model, restored]) {
+      const html = await renderToString(h(AnswerViewRenderer, { viewModel, reportMode: true }));
+      expect(html).toContain("本文件包括年休假天数及申请流程。");
+      const overviewDisclosure = /<details[^>]*><summary[^>]*>文件概览<\/summary>/;
+      if (visibility === "details") expect(html).toMatch(overviewDisclosure);
+      else expect(html).not.toMatch(overviewDisclosure);
+    }
+  });
+
+  it("keeps per-finding source buttons when the persisted attachment view is restored", async () => {
+    const model = attachmentView();
+    const findings = model.blocks.find(block => block.kind === "key_findings");
+    if (!findings || findings.kind !== "key_findings") throw new Error("missing findings");
+    model.citations = [1, 2].map(index => ({ ...model.citations[0],
+      citation_id: `citation-${index}`, evidence_id: `evidence-${index}`,
+      file_id: "same-attachment", source_span: `paragraph-${index}`,
+    }));
+    findings.items.forEach((item, index) => { item.citation_ids = [`citation-${index + 1}`]; });
+    findings.citation_ids = model.citations.map(citation => citation.citation_id);
+    const restored = JSON.parse(JSON.stringify(model));
+    const html = await renderToString(h(AnswerViewRenderer, {
+      viewModel: restored, compactSources: true, externalSources: true,
+    }));
+    expect(html.match(/class="inline-evidence"/g)).toHaveLength(2);
+    expect(restored.citations).toEqual(model.citations);
+    expect(restored.blocks).toEqual(model.blocks);
+  });
+
   it("groups independently verified recommendation steps by their typed block label", async () => {
     const model = attachmentView("partial");
     const actions = model.blocks.find((block) => block.kind === "key_findings");
@@ -255,8 +318,7 @@ describe("attachment document reading", () => {
     const html = await renderToString(h(AnswerViewRenderer, { viewModel: model }));
 
     expect(html).toContain("is-document");
-    expect(html).toMatch(/<details[^>]*class="delivery-section document-disclosure"[^>]*><summary[^>]*>文件概览/);
-    expect(html).not.toMatch(/<details[^>]*open[^>]*class="delivery-section document-disclosure"/);
+    expect(html).not.toMatch(/<details[^>]*><summary[^>]*>文件概览/);
     for (const hidden of ["已验证交付", "结构化分析", "分析要点", "2 项", "1 项", "1 条"]) {
       expect(html.replace(/<[^>]*>/g, "")).not.toContain(hidden);
     }

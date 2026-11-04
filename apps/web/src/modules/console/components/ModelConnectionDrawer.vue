@@ -50,6 +50,7 @@ const value = ref<ConnectionWrite>({
   models: props.models.map(model => ({
     model_entry_id: model.model_entry_id, model_id: model.model_id, display_name: model.display_name,
     model_kind: model.model_kind, capabilities: { ...model.capabilities },
+    reasoning_effort: model.reasoning_effort ?? null,
     metadata_provenance: { source: model.metadata_provenance.source, source_ref: model.metadata_provenance.source_ref ?? null },
   })),
 });
@@ -70,6 +71,12 @@ const provider = computed(() => props.providers.find(item => item.provider_key =
 const officialOrigins: Record<string, string> = {
   "https://api.deepseek.com": "deepseek", "https://open.bigmodel.cn": "glm",
   "https://api.moonshot.cn": "moonshot",
+  "https://dashscope.aliyuncs.com": "qwen",
+  "https://ark.cn-beijing.volces.com": "doubao",
+  "https://api.minimax.cn": "minimax",
+  "https://api.siliconflow.cn": "siliconflow",
+  "https://generativelanguage.googleapis.com": "gemini",
+  "https://openrouter.ai": "openrouter", "https://api.jina.ai": "jina",
   "https://api.openai.com": "openai", "https://www.bing.com": "bing",
   "https://www.so.com": "so", "https://api.search.brave.com": "brave",
 };
@@ -298,6 +305,7 @@ function changeModelId(model: ModelWrite, event: Event) {
   const previousName = catalogModelName(model.model_id);
   const useCatalogName = !model.display_name.trim() || model.display_name === model.model_id || model.display_name === previousName;
   model.model_id = (event.target as HTMLInputElement).value;
+  model.reasoning_effort = null;
   if (useCatalogName) model.display_name = catalogModelName(model.model_id);
   model.capabilities = {};
   model.metadata_provenance = { source: "admin_confirmed" };
@@ -385,7 +393,7 @@ function selectVisible() { for (const candidate of candidates.value) addModel(ca
             <label class="wide">获准接收方<AppSelect :model-value="value.input.destination_id" :options="availableDestinations.map(item => ({ value: item.destination_id, label: item.display_name }))" aria-label="获准接收方" @update:model-value="chooseDestination" /></label>
             <div v-if="!destination" class="notice wide" role="status"><p>{{ destinationHint }}</p><button type="button" class="text-button" :disabled="busy || saving" @click="emit('refresh-destinations')">重新读取地址</button></div>
             <label v-if="provider && provider.adapter_ids.length !== 1" class="wide">接入协议<AppSelect v-model="value.input.adapter_id" :options="provider.adapter_ids.map(id => ({ value: id, label: id }))" aria-label="接入协议" /></label>
-            <label class="wide">服务地址<input v-model="value.input.base_url" aria-label="服务地址" maxlength="2048" type="url" placeholder="选择接收方后自动填写"><small>须匹配所选接收方的获准地址。</small></label>
+            <label class="wide">服务地址<input v-model="value.input.base_url" aria-label="服务地址" maxlength="2048" type="url" placeholder="选择供应商后自动填写已登记地址"><small>使用与所选供应商、地区对应的 API Key；自定义服务需选择已登记地址。</small></label>
             <label class="wide">连接名称<input v-model="value.input.display_name" aria-label="连接名称" maxlength="80" placeholder="默认使用供应商名称"><small>根据所选供应商自动填写，可改成便于区分的名称；留空时使用供应商名称。</small></label>
             <label v-if="value.input.provider_key === 'custom'" class="wide">自定义服务图标（选填）<input type="file" accept="image/png,image/jpeg,image/webp" aria-label="连接图标" :disabled="busy || saving" @change="uploadLogo"><small>仅用于区分自建服务，不影响模型调用。不上传则使用默认图标。PNG / JPEG / WebP，最大 256 KiB、1024 像素。</small></label>
           </div>

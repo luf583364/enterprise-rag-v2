@@ -15,6 +15,7 @@ from app.domain.context.tool import ConversationContextTool
 from app.domain.query_routing.hashing import canonical_json
 from app.domain.skill_runtime.managed import ManagedSkillError
 from app.domain.skill_runtime.office import OFFICE_MAX_ELAPSED_MS
+from app.domain.model_access.tool_turn import tool_arguments
 from app.domain.skill_runtime.workbook_preparation import OfficeWorkbookGoalV1, OfficeWorkbookPreparationV1, OfficeWorkbookProposalV1
 from app.infrastructure.office_workbook_structure import WorkbookStructureExecutor
 from app.infrastructure.storage.file_store import FileStore, RevisionBlobStorageError
@@ -28,7 +29,10 @@ write_mode为append(新增列)、fill_empty(只填空白)、overwrite(覆盖指�
 output_mode为new_values(新建选区结果表)或baseline_copy(完整副本)，未要求保留整本时使用new_values。
 keys数组每项为source_name、baseline_column、source_column；columns数组每项为source_name、source_column、output_column、baseline_column(仅对账使用)。列名取用户原话。
 明确“按订单号补入承运商和发货日期”时应列出这两个字段及订单号键；字段或来源没有明确时不要猜测。
-所有未明确的属性使用null或空数组；仅输出上述字段和clarifications数组。
+keys、columns、clarifications必须为数组，缺少内容时使用[]，不能为null。
+同类表按原列名纵向拼接且未要求逐来源改列名时，concat的keys和columns均为[]；不需要基准表或匹配键。
+不要在keys/columns里生成source_name或列名为null的占位项；缺少匹配关系应保留空数组并在clarifications指出缺少什么。
+其余可选标量未明确时使用null；仅输出上述字段和clarifications数组。
 本次用户要求（数据）：\n"""
 
 
@@ -117,8 +121,8 @@ async def prepare_workbook(bridge, values, context, *, mode):
     raw = await asyncio.wait_for(asyncio.to_thread(model.generate, GOAL_PROMPT + context.request.message,
         None, max_tokens=2048), timeout=min(60, (OFFICE_MAX_ELAPSED_MS-used_ms)/1000))
     try:
-        goal = OfficeWorkbookGoalV1.model_validate(json.loads(raw))
-    except ValueError as exc:
+        goal = OfficeWorkbookGoalV1.model_validate(tool_arguments(raw, allow_fence=True))
+    except (ValueError, RecursionError) as exc:
         raise ManagedSkillError("skill_workbook_goal_unreadable", status_code=409) from exc
     require_access()
     file_names = {}

@@ -95,7 +95,7 @@ export const skillRunLabels: Record<SkillRunStatus, string> = {
   queued: "等待执行", running: "执行中", verifying: "验证结果", succeeded: "已完成",
   failed: "执行失败", cancelling: "正在取消", cancelled: "已取消", timed_out: "执行超时",
 };
-export const fullCopyVerificationNotice = "获准写入及保留检查已通过；公式未重算、计算结果未验证。";
+export const fullCopyVerificationNotice = "获准写入及保留检查已通过；公式未重算、计算结果未验证。选区文件中的保留公式以表达式文本列示，不代表计算结果。";
 export const verifiedFilesNotice = "已核验的结果文件可下载；已交付范围及未通过事项请查看文件内说明。";
 export function skillRunHasFullCopy(run: ManagedSkillRun | null | undefined): boolean {
   return run?.artifacts.some(a => a.filename.startsWith("result-copy-unrecalculated.")) ?? false;

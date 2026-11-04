@@ -12,6 +12,8 @@ from app.application.analysis_handoff_service import AnalysisHandoffServiceV2
 from app.application.analysis_output_adapter_v1 import AnalysisOutputAdapterV1
 from app.application.attachment_targeted_analysis_strategy import AttachmentTargetedAnalysisStrategy
 from app.application.claim_verifier_v2 import ClaimVerifierV2
+from app.application.attachment_full_text_analysis import attachment_verification_deadline
+from app.domain.agent_run.verified_section import VerifiedSectionConsumerFactory
 from app.application.verified_snapshot_builder_v2 import VerifiedSnapshotBuilderV2
 from app.domain.agent_run.analysis_candidates import AnalysisCandidateSetV1
 from app.domain.agent_run.analysis_handoff import AnalysisHandoffRequestV2
@@ -52,6 +54,8 @@ class AttachmentTargetedAnalysisCoordinator:
         snapshot_builder: VerifiedSnapshotBuilderV2 | None = None,
         output_adapter: AnalysisOutputAdapterV1 | None = None,
         monotonic_clock_ns: Callable[[], int] = time.monotonic_ns,
+        section_consumer_factory: VerifiedSectionConsumerFactory | None = None,
+        published_verification_limits: bool = False,
     ) -> None:
         self._handoff_service = handoff_service or AnalysisHandoffServiceV2()
         self._strategy = strategy or AttachmentTargetedAnalysisStrategy()
@@ -59,6 +63,8 @@ class AttachmentTargetedAnalysisCoordinator:
         self._snapshot_builder = snapshot_builder or VerifiedSnapshotBuilderV2()
         self._output_adapter = output_adapter or AnalysisOutputAdapterV1()
         self._clock = monotonic_clock_ns
+        self._section_consumer_factory = section_consumer_factory
+        self._published_verification_limits = published_verification_limits
 
     def analyze(
         self,
@@ -90,7 +96,10 @@ class AttachmentTargetedAnalysisCoordinator:
         verification = self._verifier.verify(
             analysis_input,
             candidates,
-            deadline_ns=(started_ns + analysis_input.budget.max_duration_ms * 1_000_000),
+            deadline_ns=attachment_verification_deadline(
+                started_ns, analysis_input, produced_at, published_limits=self._published_verification_limits,
+            ),
+            section_consumer=self._section_consumer_factory(analysis_input) if self._section_consumer_factory else None,
         )
         snapshot_result = self._snapshot_builder.build(analysis_input, verification)
         analysis_output = self._output_adapter.adapt(

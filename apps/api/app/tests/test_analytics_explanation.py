@@ -420,6 +420,10 @@ def test_owner_stop_interrupts_analysis_wait_without_persisting_candidate(monthl
     ("统计2025年销售额，给我表格", ("answer", "table")),
     ("分析2025年销售额，但不要图表", ("answer", "table")),
     ("分析全年销售额，只要一句话", ("answer",)),
+    ("查询2025年每个月的实际应付金额，并说明金额单位及数据局限。", ("answer", "table")),
+    ("查询2025年每个月的实际出库运单数量。", ("answer", "table")),
+    ("请逐月列出销售订单数", ("answer", "table")),
+    ("给出2025年各月配送吨数，不要图", ("answer", "table")),
 ])
 def test_chat_presentation_intent_selects_existing_shapes(query, shapes):
     from app.domain.query_routing.lf_metric_intent import lf_chat_output_shapes

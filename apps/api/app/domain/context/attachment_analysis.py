@@ -121,9 +121,10 @@ def project_attachment_manifest(
         sheet_name = table.context.sheet_name if table.context is not None else None
         rows = table.raw_matrix or [list(row.cells.values()) for row in table.rows]
         for row_index, row in enumerate(rows, start=1):
-            text = " | ".join(str(cell).strip() for cell in row).strip(" |")
-            if not text:
+            cells = ["" if cell is None else str(cell).strip() for cell in row]
+            if not any(cells):
                 continue
+            text = " | ".join(cells)
             segments.append(
                 AttachmentSegmentV1(
                     segment_id=f"table:{table.table_id}:row:{row_index}",

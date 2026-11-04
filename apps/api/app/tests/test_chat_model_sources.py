@@ -226,6 +226,364 @@ def test_explicit_attachment_request_isolates_attachment_derived_history(chat):
     assert selected.input_sources == (model_sources.user_source,)
 
 
+@pytest.mark.parametrize('query', ['把上面的行动建议整理成一个 Excel 行动清单',
+    '回到上面对《视频总结.docx》的完整分析，把其中的可执行原文方法和补充建议一并整理成 Excel 行动清单。'])
+def test_inherited_attachment_preserves_verified_answer_for_output_transform(chat, query):
+    h = chat
+    binding = h.attachments.resolve(
+        actor_id=h.actor.actor_id,
+        session_id=h.context.conversation_session_id,
+        attachment_refs=("att-1",),
+    ).manifest_bindings[0]
+    first = collector(h)
+    saved = first.completed_sources("A grounded synthetic answer")
+    saved["sources"]["input_sources"].append(
+        h.sources.attachment_source(binding).model_dump(mode="json")
+    )
+    saved["sources"]["attachment_bindings"].append(binding.model_dump(mode="json"))
+    prepared = replace(
+        complete(h, first, metadata=saved, text=query),
+        inherited_attachment_refs=("att-1",),
+    )
+    selected = collector(h, prepared, attachments=(binding,))
+    def no_model_history_selection(_):
+        raise AssertionError('owned attachment continuation must not call query_rewrite preflight')
+    history = selected.select_history(SimpleNamespace(requires_history=no_model_history_selection))
+    assert [item.role for item in history] == ["user", "assistant"]
+    assert history[-1].content == "A grounded synthetic answer"
+    assert h.sources.attachment_source(binding) in selected.base.input_sources
+
+
+@pytest.mark.parametrize("query,needs_history,retained", [
+    ("把上面的表格增加完成标准，其余内容保留", True, True),
+    ("A standalone question", False, False),
+    ("不要读取文件，只解释核对步骤", True, False),
+])
+def test_generated_file_manifest_follows_the_same_selected_history(chat, query, needs_history, retained):
+    from app.schemas.events import AgentFilesEvent
+    first = collector(chat)
+    prepared = complete(chat, first, text=query)
+    event = AgentFilesEvent(run_id="old-run", session_id=prepared.request.session_id, files=[dict(
+        artifact_id="analysis", filename="analysis.xlsx", sha256="a" * 64,
+        url="/api/chat/agent-runs/old-run/files/analysis")])
+    previous = prepared.history_messages[-1]
+    prepared = replace(prepared, history_messages=(*prepared.history_messages[:-1], replace(previous,
+        structured_result={**previous.structured_result, "agent_files": event.model_dump(mode="json")})))
+    selected = collector(chat, prepared)
+    assert selected.latest_generated_files == event
+    selected.select_history(SimpleNamespace(requires_history=lambda _: needs_history))
+    assert selected.latest_generated_files == (event if retained else None)
+
+
+@pytest.mark.parametrize("kind", ["missing", "foreign_session", "invalid_url"])
+def test_generated_file_history_rejects_invalid_binding_and_accepts_legacy_absence(chat, kind):
+    first = collector(chat)
+    prepared = complete(chat, first)
+    if kind == "missing":
+        assert collector(chat, prepared).latest_generated_files is None
+        return
+    previous = prepared.history_messages[-1]
+    event = dict(type="agent_files", run_id="old-run", session_id=prepared.request.session_id,
+        files=[dict(artifact_id="analysis", filename="analysis.xlsx", sha256="a" * 64,
+                    url="/api/chat/agent-runs/old-run/files/analysis")])
+    if kind == "foreign_session": event["session_id"] = "foreign"
+    else: event["files"][0]["url"] = "/api/chat/agent-runs/other/files/analysis"
+    prepared = replace(prepared, history_messages=(*prepared.history_messages[:-1], replace(previous,
+        structured_result={**previous.structured_result, "agent_files": event})))
+    with pytest.raises(NetworkPolicyError):
+        collector(chat, prepared)
+
+
+@pytest.mark.parametrize("query,status,new_file,expected", [
+    ("把上面的行动建议整理成 Excel", "complete", False, None),
+    ("把上面的表格增加完成标准，其余内容保留", "complete", True, "new-run"),
+    ("把上面的行动建议整理成 Excel", "failed", False, "old-run"),
+    ("把上面的行动建议整理成 Excel", "pending", False, "old-run"),
+    ("A standalone question", "complete", False, "old-run"),
+    ("回到上面对《视频总结.docx》的完整分析，把行动整理成 Excel", "complete", False, None),
+    ("根据文档上面对项目的完整分析计算成本", "complete", False, "old-run"),
+])
+def test_relative_generated_base_stops_at_latest_completed_answer(chat, query, status, new_file, expected):
+    from app.schemas.events import AgentFilesEvent
+
+    first = collector(chat)
+    second = complete(chat, first, text="Analyze again")
+    second_sources = collector(chat, second)
+    content = "A newer analysis with supplementary recommendations, without a file."
+    chat.messages.complete_turn(
+        chat.context.conversation_session_id, correlation_id=second.correlation_id,
+        content=content, citations=None, request_id=chat.context.request_id,
+        expected_revision=second.user_revision,
+        structured_result={NETWORK_MESSAGE_SOURCES_KEY: second_sources.completed_sources(content)},
+    )
+    prepared = prepare(chat, query, "correlation-3")
+
+    def event(run):
+        return AgentFilesEvent(run_id=run, session_id=prepared.request.session_id, files=[dict(
+            artifact_id="analysis", filename="analysis.xlsx", sha256="a" * 64,
+            url=f"/api/chat/agent-runs/{run}/files/analysis")]).model_dump(mode="json")
+
+    history = list(prepared.history_messages)
+    assistants = [i for i, m in enumerate(history) if m.role == "assistant"]
+    old_index, new_index = assistants
+    old, latest = history[old_index], history[new_index]
+    history[old_index] = replace(old, structured_result={**old.structured_result, "agent_files": event("old-run")})
+    history[new_index] = replace(latest, delivery_status=status, structured_result={
+        **latest.structured_result, **({"agent_files": event("new-run")} if new_file else {})})
+    prepared = replace(prepared, history_messages=tuple(history))
+    selected = collector(chat, prepared)
+    actual = selected.latest_generated_files
+    assert (actual.run_id if actual else None) == expected
+    assert selected.safe_history[-1].content == content
+    assert history[old_index].structured_result["agent_files"] == event("old-run")
+
+
+@pytest.mark.parametrize("scenario", ["self_contained", "sticky", "later_failed_user", "no_target", "non_relative", "new_file", "named_output", "spatial_reference"])
+def test_relative_history_uses_completed_answer_source_closure(chat, scenario):
+    from app.schemas.events import AgentFilesEvent
+
+    first = collector(chat)
+    second = complete(chat, first, text="A self-contained new analysis")
+    second_sources = collector(chat, second)
+    second_sources.select_history(SimpleNamespace(requires_history=lambda _: scenario == "sticky"))
+    content = "New completed analysis and its recommendations."
+    metadata = {NETWORK_MESSAGE_SOURCES_KEY: second_sources.completed_sources(content)}
+    event = AgentFilesEvent(run_id="new-run", session_id=second.request.session_id, files=[dict(
+        artifact_id="analysis", filename="analysis.xlsx", sha256="b" * 64,
+        url="/api/chat/agent-runs/new-run/files/analysis")])
+    if scenario == "new_file":
+        metadata["agent_files"] = event.model_dump(mode="json")
+    chat.messages.complete_turn(
+        chat.context.conversation_session_id, correlation_id=second.correlation_id,
+        content=content, citations=None, request_id=chat.context.request_id,
+        expected_revision=second.user_revision, structured_result=metadata,
+    )
+    query = "A separate question" if scenario == "non_relative" else "把上面的行动建议整理成 Excel"
+    if scenario == "named_output":
+        query = "回到上面对《视频总结.docx》的完整分析，把原文方法和补充建议整理成 Excel"
+    elif scenario == "spatial_reference":
+        query = "根据文档上面对项目的完整分析计算成本"
+    prepared = prepare(chat, query, "correlation-3")
+    history = prepared.history_messages
+    if scenario == "later_failed_user":
+        constraint = replace(second.user_message, message_id="later-failed-user", content="Keep the new confidentiality condition.",
+            ordinal=history[-1].ordinal + 1, delivery_status="failed", idempotency_key="failed-constraint")
+        history = (*history, constraint)
+    elif scenario == "no_target":
+        history = tuple(m for m in history if m.role == "user")
+    prepared = replace(prepared, history_messages=history)
+    selected = collector(chat, prepared)
+    expected = history if scenario in {"sticky", "non_relative", "no_target", "spatial_reference"} else history[2:]
+    assert [(m.role, m.content) for m in selected.safe_history] == [(m.role, m.content) for m in expected]
+    ids = {item.source_id for item in selected.base.input_sources if item.kind == "conversation_turn"}
+    assert ids == {m.message_id for m in (*expected, prepared.user_message)}
+    assert selected.latest_generated_files == (event if scenario == "new_file" else None)
+    # The projection does not remove old messages from the owned store.
+    assert len(prepared.history_messages) >= 2
+    assert prepared.history_messages == history
+
+
+def _recommendation_target(h, *, query="把上面的行动建议整理成清单"):
+    from app.domain.agent_run.answer_view_model import AnswerViewModelV1, KeyFindingsBlockV1, FindingItemV1
+    from app.tests.test_answer_view_model_contract_v1 import _view
+
+    first = collector(h)
+    view = _view()
+    body = "建议按当前条件逐项核对；不保证结果。"
+    content = "给读者的补充建议：" + body + "\n给复核者的补充建议：" + body + "\n原文事实。"
+    block = KeyFindingsBlockV1(block_id="recommendations", order=0,
+        binding=view.blocks[0].binding, citation_ids=view.blocks[0].citation_ids,
+        items=tuple(FindingItemV1(finding_id=f"finding-{i}", claim_id="claim-1",
+            text=text, statement_kind=kind, citation_ids=("citation-1", "citation-2"),
+            evidence_ids=("evidence-1", "evidence-2"))
+            for i, (text, kind) in enumerate([(body, "recommendation"), (body, "recommendation"),
+                                             ("原文事实。", "fact"), ("原文事实。", "fact"),
+                                             ("未展示的事实。", "fact"), ("原文事实。", "inference"),
+                                             ("未展示的建议。", "recommendation")])) )
+    view = AnswerViewModelV1.create(**view.model_dump(exclude={"blocks"}), blocks=(block,))
+    h.messages.complete_turn(h.context.conversation_session_id, correlation_id=h.prepared.correlation_id,
+        content=content, citations=None, request_id=h.context.request_id,
+        expected_revision=h.prepared.user_revision, structured_result={
+            NETWORK_MESSAGE_SOURCES_KEY: first.completed_sources(content),
+            "answer_view_model": view.model_dump(mode="json")})
+    return prepare(h, query, "correlation-2"), body
+
+
+@pytest.mark.parametrize("query,kind", [
+    ("回到上面对《样例.docx》的完整分析，把行动整理成 Excel 表格", "analysis"),
+    ("把上面的完整文档分析做成清单", "analysis"),
+    ("把上面的 Excel 工作簿按日期排序", "workbook"),
+    ("根据刚才筛选后的表格，写给同事一段提示。", "workbook"),
+    ("结合上面的分析和之前讨论的内容", "analysis"),
+    ("把上面的表格与前面的分析对照", None),
+    ("把上面的行动建议整理成 Excel 行动清单", None),
+    ("根据文档上面对项目的完整分析计算成本", None),
+])
+def test_previous_output_kind_uses_only_the_referenced_object(query, kind):
+    from app.domain.context.resolver import previous_output_kind
+
+    assert previous_output_kind(query) == kind
+
+
+@pytest.mark.parametrize("target_kind", ["analysis", "workbook"])
+def test_explicit_previous_output_selects_the_compatible_delivery_and_its_source_closure(chat, target_kind):
+    from app.schemas.events import AgentFilesEvent
+
+    second, body = _recommendation_target(chat, query="Generate another result")
+    earlier = second.history_messages[-1]
+    second_sources = collector(chat, second)
+    second_sources.select_history(SimpleNamespace(requires_history=lambda _: False))
+    newer_content = "Newer independent result: " + body
+    chat.messages.complete_turn(
+        chat.context.conversation_session_id, correlation_id=second.correlation_id,
+        content=newer_content, citations=None, request_id=chat.context.request_id,
+        expected_revision=second.user_revision,
+        structured_result={NETWORK_MESSAGE_SOURCES_KEY: second_sources.completed_sources(newer_content)},
+    )
+    query = ("回到上面对《样例.docx》的完整分析，把行动整理成 Excel"
+             if target_kind == "analysis" else "按上面的工作簿核对这些行")
+    prepared = prepare(chat, query, "correlation-3")
+    old_user, old_answer, newer_user, newer_answer = prepared.history_messages
+    event = AgentFilesEvent(run_id="workbook-run", session_id=prepared.request.session_id, files=[dict(
+        artifact_id="table", filename="table.xlsx", sha256="a" * 64,
+        url="/api/chat/agent-runs/workbook-run/files/table")])
+    if target_kind == "analysis":
+        newer_answer = replace(newer_answer, structured_result={**newer_answer.structured_result,
+            "agent_files": event.model_dump(mode="json")})
+    else:
+        old_answer = replace(old_answer, structured_result={**old_answer.structured_result,
+            "agent_files": event.model_dump(mode="json")})
+        newer_answer = replace(newer_answer, structured_result={**newer_answer.structured_result,
+            "answer_view_model": earlier.structured_result["answer_view_model"]})
+    selected = collector(chat, replace(prepared, history_messages=(old_user, old_answer, newer_user, newer_answer)))
+    assert selected.transformation_target_turn is selected.safe_history[1]
+    assert selected.transformation_target_turn.content == old_answer.content
+    assert selected.safe_history[-1].content == newer_user.content
+    assert selected.latest_generated_files == (event if target_kind == "workbook" else None)
+    assert selected.transformation_recommendations == ((body, body) if target_kind == "analysis" else ())
+    assert message_source(newer_answer) not in selected.base.input_sources
+    assert message_source(old_answer) in selected.base.input_sources
+    selected.select_history(SimpleNamespace(requires_history=lambda _: False))
+    assert selected.transformation_target_turn is None and selected.latest_generated_files is None
+
+
+def test_transformation_recommendations_copy_only_displayed_bodies_without_dedup(chat):
+    prepared, body = _recommendation_target(chat)
+    selected = collector(chat, prepared)
+    assert selected.transformation_recommendations == (body, body)
+    assert selected.transformation_source_findings == ("原文事实。", "原文事实。")
+    assert [(t.role, t.content) for t in selected.safe_history] == [
+        (t.role, t.content) for t in prepared.history_messages]
+    before = selected.base
+    assert selected.select_history(SimpleNamespace(requires_history=lambda _: True)) == selected.safe_history
+    assert selected.base == before
+    with pytest.raises(AttributeError):
+        selected.transformation_recommendations = ()
+    with pytest.raises(AttributeError):
+        selected.transformation_source_findings = ()
+    selected.safe_history = [turn for turn in selected.safe_history if turn.role == "user"]
+    assert selected.safe_history and selected.transformation_recommendations == ()
+    assert selected.transformation_source_findings == ()
+    selected = collector(chat, prepared)
+    selected.select_history(SimpleNamespace(requires_history=lambda _: False))
+    assert selected.safe_history == [] and selected.transformation_recommendations == ()
+    assert selected.transformation_source_findings == ()
+
+
+def test_transformation_excerpts_share_target_identity_and_clear_on_user_only_selection(chat):
+    prepared, body = _recommendation_target(chat)
+    selected = collector(chat, prepared)
+    target = selected.safe_history[-1]
+    selected.safe_history[-1] = target.model_copy()
+    assert selected.transformation_recommendations == ()
+    assert selected.transformation_source_findings == ()
+    selected = collector(chat, prepared)
+    selected._current_query = "先不要读取文件，不生成文件，只解释处理方案"
+    selected.select_history(SimpleNamespace(requires_history=lambda _: True))
+    assert selected.safe_history and all(turn.role == "user" for turn in selected.safe_history)
+    assert selected.transformation_recommendations == ()
+    assert selected.transformation_source_findings == ()
+
+
+@pytest.mark.parametrize("scenario", ["missing", "unknown", "hash_tampered", "newer_without_view", "file", "non_relative",
+                                     "explicit_attachment", "explicit_resource", "explicit_unbound_attachment"])
+def test_transformation_recommendations_keep_existing_history_and_source_boundaries(chat, scenario):
+    from app.schemas.events import AgentFilesEvent
+    prepared, _ = _recommendation_target(chat, query="Separate question" if scenario == "non_relative"
+                                         else "把上面的行动建议整理成清单")
+    previous = prepared.history_messages[-1]
+    metadata = dict(previous.structured_result)
+    if scenario == "missing": metadata.pop("answer_view_model")
+    elif scenario == "unknown": metadata["answer_view_model"] = {"schema_version": "future-view.v9"}
+    elif scenario == "hash_tampered": metadata["answer_view_model"]["content_hash"] = "0" * 64
+    elif scenario == "file":
+        metadata["agent_files"] = AgentFilesEvent(run_id="existing", session_id=prepared.request.session_id,
+            files=[dict(artifact_id="analysis", filename="analysis.xlsx", sha256="a"*64,
+                        url="/api/chat/agent-runs/existing/files/analysis")]).model_dump(mode="json")
+    prepared = replace(prepared, history_messages=(*prepared.history_messages[:-1], replace(previous, structured_result=metadata)))
+    if scenario == "newer_without_view":
+        newer = replace(previous, message_id="newer-answer", ordinal=previous.ordinal+1,
+            structured_result={NETWORK_MESSAGE_SOURCES_KEY: metadata[NETWORK_MESSAGE_SOURCES_KEY]})
+        prepared = replace(prepared, history_messages=(*prepared.history_messages, newer))
+    if scenario == "explicit_resource":
+        prepared = replace(prepared, request=prepared.request.model_copy(update={"resource_ids": ["new-document"]}))
+    elif scenario == "explicit_unbound_attachment":
+        prepared = replace(prepared, request=prepared.request.model_copy(update={"attachment_refs": ["new-attachment"]}))
+    attachments = ()
+    if scenario == "explicit_attachment":
+        attachments = chat.attachments.resolve(actor_id=chat.actor.actor_id,
+            session_id=chat.context.conversation_session_id, attachment_refs=("att-1",)).manifest_bindings
+    selected = collector(chat, prepared, attachments=attachments)
+    assert selected.transformation_recommendations == ()
+    assert selected.transformation_source_findings == ()
+    assert bool(selected.safe_history) == (scenario != "explicit_attachment")
+
+
+@pytest.mark.parametrize("changed", ["actor", "recipient", "content_hash"])
+def test_transformation_recommendations_never_restore_excluded_or_unowned_history(chat, changed):
+    prepared, _ = _recommendation_target(chat)
+    previous = prepared.history_messages[-1]
+    metadata = dict(previous.structured_result)
+    saved = metadata[NETWORK_MESSAGE_SOURCES_KEY]
+    if changed == "actor": saved["context"]["actor_id"] = "other-actor"
+    elif changed == "recipient": saved["context"]["recipient_set_hash"] = "a"*64
+    else: saved["content_hash"] = "b"*64
+    prepared = replace(prepared, history_messages=(*prepared.history_messages[:-1], replace(previous, structured_result=metadata)))
+    if changed == "recipient":
+        selected = collector(chat, prepared)
+        assert selected.safe_history == [] and selected.transformation_recommendations == ()
+        assert selected.transformation_source_findings == ()
+    else:
+        with pytest.raises(NetworkPolicyError): collector(chat, prepared)
+
+
+def test_transformation_recommendations_accepts_hash_checked_v2_view(chat):
+    from app.domain.agent_run.answer_view_model import KeyFindingsBlockV1, FindingItemV1
+    from app.domain.agent_run.answer_view_model_v2 import AnswerViewModelV2
+    from app.domain.query_routing.hashing import canonical_sha256
+    from app.tests.test_answer_view_model_contract_v2 import _answer
+    prepared, body = _recommendation_target(chat)
+    view = _answer()[-1]
+    citation = view.citations[0]
+    binding = view.blocks[0].binding.model_copy(update={"evidence_ids": (citation.evidence_id,)})
+    block = KeyFindingsBlockV1(block_id="v2-rec", order=0, binding=binding,
+        citation_ids=(citation.citation_id,), items=(FindingItemV1(finding_id="v2-finding",
+            text=body, statement_kind="recommendation", claim_id=binding.claim_ids[0],
+            citation_ids=(citation.citation_id,), evidence_ids=(citation.evidence_id,)),
+            FindingItemV1(finding_id="v2-source-finding", text="原文事实。", statement_kind="fact",
+                claim_id=binding.claim_ids[0], citation_ids=(citation.citation_id,),
+                evidence_ids=(citation.evidence_id,))))
+    payload = view.model_copy(update={"blocks": (block,)}).model_dump(mode="json", exclude={"content_hash", "schema_version"})
+    view = AnswerViewModelV2.model_validate({**payload, "schema_version": "answer-view-model.v2",
+                                           "content_hash": canonical_sha256(payload)})
+    previous = prepared.history_messages[-1]
+    prepared = replace(prepared, history_messages=(*prepared.history_messages[:-1], replace(previous,
+        structured_result={**previous.structured_result, "answer_view_model": view.model_dump(mode="json")})))
+    selected = collector(chat, prepared)
+    assert selected.transformation_recommendations == (body,)
+    assert selected.transformation_source_findings == ("原文事实。",)
+
+
 def attachment_evidence(h, count=1, *, changed_last_manifest=False):
     resolved = h.attachments.resolve(
         actor_id=h.actor.actor_id,
@@ -405,7 +763,8 @@ def test_independent_input_excludes_old_text_and_revoked_sources_together(chat, 
     assert saved.sources.document_lineages == ()
 
 
-@pytest.mark.parametrize("query", ["Follow up", "把刚才的结果解释一下", "刚才的数字正确吗？"])
+@pytest.mark.parametrize("query", ["Follow up", "把刚才的结果解释一下", "刚才的数字正确吗？",
+    "不要读取文件，只解释上面回答的方法。", "先不要查询，只改写前面的回答。"])
 def test_dependent_input_keeps_revoked_history_denied(chat, query):
     h = chat
     first = collector(h)
@@ -426,7 +785,9 @@ def test_dependent_input_keeps_revoked_history_denied(chat, query):
 
 
 @pytest.mark.parametrize("chat", ["看看2025年7月销售额"], indirect=True)
-@pytest.mark.parametrize("query", ["改成2024年，月份不变", "不要查询，只告诉我你理解的需求"])
+@pytest.mark.parametrize("query", ["改成2024年，月份不变", "不要查询，只告诉我你理解的需求",
+    "先不要读取文件，不生成文件，也不要查询数据；只解释接下来怎样核对表格内容，简短说明即可。",
+    "无需检索，只说明处理方案。", "暂时别执行，仅告诉我核对的方法。"])
 def test_user_condition_edits_exclude_answer_text_and_provenance_together(chat, query):
     h = chat
     first = collector(h)
@@ -748,9 +1109,11 @@ def test_refused_completed_turn_does_not_reuse_its_text_or_document_lineage(chat
     prepared = prepare(chat, "Independent next question", "correlation-refused-next")
     selected = collector(chat, prepared)
 
-    assert prepared.history_messages == ()
-    assert selected.safe_history == []
-    assert selected.base.input_sources == (selected.user_source,)
+    assert [item.role for item in prepared.history_messages] == ["user"]
+    assert [item.role for item in selected.safe_history] == ["user"]
+    assert selected.base.input_sources == (
+        message_source(prepared.history_messages[0]), selected.user_source,
+    )
     assert selected.base.document_lineages == ()
 
 

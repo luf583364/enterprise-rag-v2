@@ -4,10 +4,13 @@ from __future__ import annotations
 
 import asyncio
 import logging
+from collections import deque
+from threading import Lock
 from collections.abc import AsyncIterator, Awaitable, Callable
 from contextvars import ContextVar
 from dataclasses import dataclass
 from typing import Generic, Literal, TypeVar
+from app.domain.agent_run.verified_section import PendingSectionDelivery
 
 from app.domain.agent_run.execution_plan import ExecutionPlan
 from app.domain.agent_run.answer_view_model_v2 import AnswerViewModelV2
@@ -38,6 +41,27 @@ class ExecutionProgress:
         self._node_ids: dict[str, str] = {}
         self.retrieval_invoked = False
         self.report_summary: ReportSummaryReadyV1 | None = None
+        self.sections_enabled = False
+        self.section_sequence = 0
+        self._sections: deque[PendingSectionDelivery] = deque()
+        self._sections_lock = Lock()
+        self._section_count = 0
+
+    def add_section(self, section: PendingSectionDelivery) -> None:
+        with self._sections_lock:
+            if not self.sections_enabled or self.snapshot.status != "running":
+                return
+            if self._section_count >= 128:
+                return  # Bounded preview; the complete result still uses the final delivery path.
+            self._sections.append(section)
+            self._section_count += 1
+        self._changed()
+
+    def drain_sections(self):
+        with self._sections_lock:
+            sections = tuple(self._sections)
+            self._sections.clear()
+        return sections
 
     def update(self, **changes: object) -> None:
         if self.snapshot.status != "running":
@@ -126,6 +150,11 @@ def observe_phase(request_id: str, phase: ProgressPhase) -> None:
             _logger.warning("Execution progress phase unavailable")
 
 
+def current_section_observer(request_id: str) -> ExecutionProgress | None:
+    observer = _observer.get()
+    return observer if observer is not None and observer.sections_enabled and observer.snapshot.request_id == request_id else None
+
+
 @dataclass(frozen=True)
 class ObservedResult(Generic[_T]):
     value: _T | None
@@ -136,6 +165,12 @@ class ObservedResult(Generic[_T]):
 @dataclass(frozen=True)
 class ReportSummaryReadyV1:
     view_model: AnswerViewModelV2
+
+
+@dataclass(frozen=True)
+class VerifiedSectionReadyV1:
+    pending: PendingSectionDelivery
+    sequence: int
 
 
 class ProgressiveReportObserverV1:
@@ -166,7 +201,8 @@ async def stream_execution_progress(
     continue_on_disconnect: bool = False,
     heartbeat_seconds: float = 10.0,
     progress: ExecutionProgress | None = None,
-) -> AsyncIterator[ExecutionTaskProgressV2 | ReportSummaryReadyV1 | ObservedResult[_T]]:
+    sections_enabled: bool = False,
+) -> AsyncIterator[ExecutionTaskProgressV2 | ReportSummaryReadyV1 | VerifiedSectionReadyV1 | ObservedResult[_T]]:
     """Coalesce intermediate snapshots in one slot; never block the executor.
 
     The caller seals completion only after its existing delivery consumer accepts
@@ -186,6 +222,7 @@ async def stream_execution_progress(
     ):
         raise ValueError("progress continuation must belong to the same running request")
     observer = progress or ExecutionProgress(request_id, notify)
+    observer.sections_enabled = sections_enabled
     if progress is not None:
         observer._changed = notify
         observer.update()
@@ -219,6 +256,11 @@ async def stream_execution_progress(
                 # without exposing drafts or inventing execution facts.
                 observer.update()
             changed.clear()
+            pending_sections = observer.drain_sections()
+            if observer.snapshot.status == "running":
+                for section in pending_sections:
+                    observer.section_sequence += 1
+                    yield VerifiedSectionReadyV1(section, observer.section_sequence)
             if observer.report_summary is not None and not summary_delivered:
                 summary_delivered = True
                 yield observer.report_summary
@@ -234,6 +276,8 @@ async def stream_execution_progress(
                     yield ObservedResult(value, observer)
                 return
     finally:
+        observer.sections_enabled = False
+        observer.drain_sections()
         if continue_on_disconnect and not worker.done():
             detached = worker
             _detached_workers.add(detached)

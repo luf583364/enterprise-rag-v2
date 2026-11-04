@@ -50,6 +50,7 @@ class SelectedTable:
     input_sha256: str
     # One format per data row/column, preserving display-only leading zero formats.
     number_formats: tuple[tuple[str, ...], ...]
+    formula_cells: frozenset[tuple[int, str]] = frozenset()
 
 
 def _input(data: bytes, source_ref: str) -> None:
@@ -66,7 +67,8 @@ def _headers(values) -> tuple[str, ...]:
 
 
 def read_xlsx_table(data: bytes, *, source_ref: str, sheet: str, area: TableArea,
-                    include_hidden: bool = False) -> SelectedTable:
+                    include_hidden: bool = False, structure_only: bool = False,
+                    preserve_formulas: bool = False) -> SelectedTable:
     _input(data, source_ref)
     # Reuse the shared ZIP/XML/active-content/formula and workbook shape gate.
     inspect_office_bytes(data, "xlsx")
@@ -98,15 +100,18 @@ def read_xlsx_table(data: bytes, *, source_ref: str, sheet: str, area: TableArea
         if any(c.data_type in {"f", "e"} for c in header):
             raise ValueError("table_header_formula_or_error")
         columns = _headers(c.value for c in header)
-        rows, formats = [], []
+        rows, formats, formulas = [], [], set()
+        if structure_only:
+            return SelectedTable(Table(columns, ()), sha256(data).hexdigest(), ())
         for cells in ws.iter_rows(min_row=area.first_row, max_row=area.last_row,
                                   min_col=area.first_column, max_col=area.last_column):
-            if any(c.data_type in {"f", "e"} for c in cells):
+            if any(c.data_type == "e" or (c.data_type == "f" and not preserve_formulas) for c in cells):
                 # Never substitute a possibly stale formula cache for verified values.
                 raise ValueError("table_formula_or_error_requires_verification")
+            formulas.update((c.row, name) for name, c in zip(columns, cells, strict=True) if c.data_type == "f")
             rows.append(SourceRow(dict(zip(columns, (c.value for c in cells))), source_ref, sheet, cells[0].row))
             formats.append(tuple(c.number_format for c in cells))
-        return SelectedTable(Table(columns, tuple(rows)), sha256(data).hexdigest(), tuple(formats))
+        return SelectedTable(Table(columns, tuple(rows)), sha256(data).hexdigest(), tuple(formats), frozenset(formulas))
     finally:
         book.close()
 

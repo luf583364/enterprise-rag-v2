@@ -19,6 +19,8 @@ from app.domain.model_access.embedding_snapshots import (
     ModelAccessEmbeddingSnapshotBindingV1,
 )
 
+from app.domain.model_access.reasoning import ReasoningEffort, reasoning_levels
+
 ObjectId = Annotated[str, StringConstraints(min_length=1, max_length=256)]
 AssetId = Annotated[
     str, StringConstraints(min_length=1, max_length=128, pattern=r"^[A-Za-z0-9_-]+$")
@@ -192,6 +194,7 @@ class MetadataProvenanceV1(MetadataProvenanceWriteV1):
 
 
 class ModelEntryWriteV1(ModelAccessDTO):
+    reasoning_effort: ReasoningEffort | None = None
     model_entry_id: ObjectId | None = None
     model_id: ObjectId
     display_name: DisplayName
@@ -201,6 +204,7 @@ class ModelEntryWriteV1(ModelAccessDTO):
 
 
 class ModelEntryV1(ModelAccessDTO):
+    reasoning_effort: ReasoningEffort | None = None
     model_entry_id: ObjectId
     revision: Revision
     connection_id: ObjectId
@@ -214,6 +218,13 @@ class ModelEntryV1(ModelAccessDTO):
 
 
 class CatalogEntryV1(ModelAccessDTO):
+    reasoning_levels: tuple[ReasoningEffort, ...] = ()
+
+    @model_validator(mode="after")
+    def supported_reasoning(self) -> Self:
+        object.__setattr__(self, "reasoning_levels", reasoning_levels(self.provider_key, self.model_id))
+        return self
+
     provider_key: ObjectId
     model_id: ObjectId
     display_name: DisplayName

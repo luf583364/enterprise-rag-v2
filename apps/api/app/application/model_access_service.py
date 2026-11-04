@@ -462,12 +462,19 @@ class ModelAccessService:
                 if model_entry_id in model_ids:
                     raise ModelAccessError("MODEL_CONFIG_INVALID")
                 model_ids.add(model_entry_id)
+                from app.domain.model_access.reasoning import validate_reasoning
+                try:
+                    validate_reasoning(connection["provider_key"], model.model_id, model.reasoning_effort)
+                    if model.model_kind != "chat" and model.reasoning_effort is not None:
+                        raise ValueError()
+                except ValueError:
+                    raise ModelAccessError("MODEL_REASONING_UNSUPPORTED") from None
                 item = model.model_dump(mode="json")
                 unchanged = (
                     existing
                     and all(
                         existing.get(key) == item[key]
-                        for key in ("model_id", "display_name", "model_kind", "capabilities")
+                        for key in ("model_id", "display_name", "model_kind", "capabilities", "reasoning_effort")
                     )
                     and existing["metadata_provenance"].get("source_ref")
                     == model.metadata_provenance.source_ref

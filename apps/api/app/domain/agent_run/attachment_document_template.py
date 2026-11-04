@@ -14,6 +14,8 @@ from pydantic import Field, ValidationError, field_validator, model_validator
 from app.domain.query_routing.query_envelope import ContractModel
 
 ATTACHMENT_TEMPLATE_VERSION = "attachment-document.v2"
+ATTACHMENT_EXACT_QUOTE_TITLE = "原文摘录"
+ATTACHMENT_EXACT_OVERVIEW_TITLE = "已读原文提要"
 
 
 class AttachmentOutlineItemV2(ContractModel):
@@ -36,7 +38,8 @@ class AttachmentDocumentContentV2(ContractModel):
     body: str = Field(default="", max_length=1200)
     items: tuple[AttachmentOutlineItemV2, ...] = Field(default=(), max_length=16)
     note: str = Field(default="", max_length=1200)
-    audience: str = Field(default="", max_length=40)
+    audience: str = Field(default="", max_length=40,
+        description='Only for slot=recommendation. For conclusion, overview and finding omit this field or use an empty string; do not add a reader/audience to those slots.')
 
     @field_validator("items", mode="before")
     @classmethod

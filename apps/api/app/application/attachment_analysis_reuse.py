@@ -2,6 +2,7 @@
 
 from app.domain.agent_run.answer_view_model import AnswerViewModelV1
 from app.domain.agent_run.attachment_document_template import ATTACHMENT_TEMPLATE_VERSION
+from app.domain.agent_run.attachment_request_coverage import ATTACHMENT_REQUEST_COVERAGE_VERSION
 from app.domain.context.chat_attachment import ChatAttachmentStore
 from app.domain.context.session_store import StoredConversationMessage
 from app.domain.query_routing.hashing import canonical_sha256
@@ -29,6 +30,7 @@ def attachment_reuse_key(envelope: QueryEnvelope, attachments: ChatAttachmentSto
     return canonical_sha256(
         {
             "template": ATTACHMENT_TEMPLATE_VERSION,
+            "request_coverage": ATTACHMENT_REQUEST_COVERAGE_VERSION,
             "actor": envelope.actor_context.model_dump(mode="json"),
             "session": envelope.conversation_context.conversation_session_id,
             "query": envelope.query_input.model_dump(mode="json"),

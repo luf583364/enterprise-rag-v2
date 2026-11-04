@@ -39,6 +39,7 @@ from app.application.answer_service import (
     AuthorizedResourceRetrievalError,
 )
 from app.application.attachment_primary_dispatcher import AttachmentPrimaryDispatcherError
+from app.domain.agent_run.attachment_analysis_draft import AttachmentAnalysisDraftV1, AttachmentDraftReviewV1
 from app.application.attachment_semantic_failures import attachment_failure_message
 from app.application.authorized_resource_routing_service import (
     AuthorizedResourceRoutingError,
@@ -54,6 +55,7 @@ from app.application.execution_progress import (
     ExecutionProgress,
     ObservedResult,
     ReportSummaryReadyV1,
+    VerifiedSectionReadyV1,
     observe_phase,
     stream_execution_progress,
 )
@@ -114,6 +116,7 @@ from app.application.goal_analysis_handoff import (
     build_goal_analysis_request_v5,
 )
 from app.application.goal_document_analysis import analyze_goal_documents
+from app.application.goal_verified_section_delivery import goal_verified_section_consumer
 from app.application.goal_delivery_projection import (
     build_goal_delivery_request,
     build_goal_delivery_request_v2,
@@ -451,6 +454,7 @@ async def run_chat_stream(
     goal_report_actor: Any | None = None,
     goal_knowledge_strategy: KnowledgeQuestionAnswerStrategy | None = None,
     goal_knowledge_verifier: KnowledgeSemanticEntailmentVerifier | None = None,
+    goal_section_access_revalidator: Callable[..., None] | None = None,
     goal_analysis_budget: AnalysisBudget | None = None,
     goal_fact_partial_delivery_enabled: bool = False,
     document_rag_primary_runtime: DocumentRagPrimaryRuntime | None = None,
@@ -469,7 +473,14 @@ async def run_chat_stream(
     governed_record_lookup_primary: Any | None = None,
     governed_knowledge_record_primary: Any | None = None,
     governed_database_required: bool = False,
+    attachment_capability: bool = False,
+    attachment_analysis_draft: AttachmentAnalysisDraftV1 | None = None,
+    attachment_draft_review_consumer: Callable[[AttachmentDraftReviewV1], None] | None = None,
 ) -> AsyncIterator[BaseModel]:
+    if attachment_analysis_draft is not None and not (
+        attachment_capability and query_envelope is not None and route_plan_service is not None
+    ):
+        raise ValueError("ATTACHMENT_DRAFT_GOVERNED_ROUTE_REQUIRED")
     request_started = time.monotonic()
     envelope_request_id = (
         query_envelope.request_context.request_id if query_envelope is not None else None
@@ -668,8 +679,20 @@ async def run_chat_stream(
                         envelope=query_envelope,
                         continuation=request.clarification_resume,
                         lineage=lineage,
+                        **({'attachment_capability': True} if attachment_capability else {}),
+                        **({'attachment_candidate_verification': True}
+                           if attachment_analysis_draft is not None else {}),
                     )
                 )
+                if (attachment_analysis_draft is not None and route_planning.status == "planned"
+                        and _attachment_primary_goal(route_planning) != "knowledge.attachment_full_text_analysis"):
+                    raise AttachmentPrimaryDispatcherError(
+                        "ATTACHMENT_DRAFT_FULL_TEXT_ROUTE_REQUIRED", terminal_stage="routing"
+                    )
+            except AttachmentPrimaryDispatcherError as exc:
+                route_planning = None
+                route_plan_failure_code = exc.code
+                route_plan_failure_detail = exc.code
             except EgressPolicyDenied:
                 raise
             except Exception as exc:
@@ -1566,6 +1589,8 @@ async def run_chat_stream(
                                     analysis_request,
                                     goal_knowledge_strategy,
                                     goal_knowledge_verifier,
+                                    section_consumer=goal_verified_section_consumer(
+                                        analysis_request, outcome.knowledge_scopes, goal_section_access_revalidator),
                                     subject_clarification_v1=route_plan_service.subject_clarification_enabled,
                                     fact_partial_delivery_v1=fact_partial,
                                     record_range_lookup_v1=getattr(
@@ -2295,6 +2320,10 @@ async def run_chat_stream(
                             route_plan=route_planning.plan,
                             grant=route_planning.grant,
                             session_id=request.session_id,
+                            **({'analysis_draft': attachment_analysis_draft}
+                               if attachment_analysis_draft is not None else {}),
+                            **({'attachment_draft_review_consumer': attachment_draft_review_consumer}
+                               if attachment_analysis_draft is not None and attachment_draft_review_consumer is not None else {}),
                         )
 
                     run_primary = partial(
@@ -2320,6 +2349,10 @@ async def run_chat_stream(
                         route_plan=route_planning.plan,
                         grant=route_planning.grant,
                         session_id=request.session_id,
+                        **({'analysis_draft': attachment_analysis_draft}
+                           if attachment_analysis_draft is not None else {}),
+                        **({'attachment_draft_review_consumer': attachment_draft_review_consumer}
+                           if attachment_analysis_draft is not None and attachment_draft_review_consumer is not None else {}),
                     )
                 async with aclosing(
                     _primary_progress_events(run_primary, request, request_id)
@@ -3595,7 +3628,13 @@ async def run_chat_stream(
         query_log.reason_codes = list(dict.fromkeys((*query_log.reason_codes, *exc.reason_codes)))
         yield ErrorEvent(
             code=exc.code.lower(),
-            message="联网搜索未能通过当前请求的治理校验，请稍后重试或检查联网配置。",
+            message=(
+                "当前检索结果不足以确认，未找到可核对的可靠官方证据。"
+                if exc.code == "WEB_SEARCH_ANSWER_UNCONFIRMED"
+                else "联网回答服务暂时不可用，本次回答尚未完成，请稍后重试。"
+                if exc.code == "WEB_SEARCH_ANSWER_PROVIDER_UNAVAILABLE"
+                else "联网搜索未能通过当前请求的治理校验，请稍后重试或检查联网配置。"
+            ),
         )
     except GovernedRecordLookupPrimaryError as exc:
         query_log.refused = True
@@ -4444,11 +4483,20 @@ async def _primary_progress_events(
             request_id=request_id,
             continue_on_disconnect=continue_on_disconnect,
             progress=progress,
+            sections_enabled=(request.stream and request.verified_section_stream_version == "verified-section-stream.v1"
+                              and get_settings().flags.verified_section_sse_v1),
         )
     ) as stream:
         async for update in stream:
             if isinstance(update, ObservedResult):
                 yield update
+            elif isinstance(update, VerifiedSectionReadyV1):
+                from app.schemas.events import VerifiedSectionEvent
+                view = update.pending.deliver()
+                yield VerifiedSectionEvent(
+                    request_id=request_id, trace_id=update.pending.trace_id,
+                    sequence=update.sequence, section=view,
+                )
             elif isinstance(update, ReportSummaryReadyV1):
                 if request.report_delivery_progress_version == "report-delivery-progress.v1":
                     yield ReportSummaryEvent(view_model=update.view_model)

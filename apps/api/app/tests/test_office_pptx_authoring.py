@@ -17,6 +17,9 @@ def test_pptx_uses_official_runtime_and_one_length_conversion_without_losing_sou
     assert "paginate rather than clipping or dropping text" in prompt
     assert "fact blocks copy one entire source line verbatim" in prompt
     assert "Copy IDs, text_sha256 and locator programmatically" in prompt
+    assert "actual slide count equals the requested count" in prompt
+    assert "Put document_heading in the first content slide" in prompt
+    assert "not to every line in every source" in prompt
 
 
 def test_pptx_layout_instruction_does_not_change_other_office_formats():

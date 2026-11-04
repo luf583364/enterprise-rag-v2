@@ -140,10 +140,8 @@ function documentBlockProps(block: AnswerBlockV1 | AnswerBlockV2) {
 function isDisclosure(block: AnswerBlockV1 | AnswerBlockV2): boolean {
   if (block.visibility === "details" && block.kind === "metric_grid") return true;
   if (props.reportMode && block.visibility === "details" && ["summary", "key_findings", "data_table"].includes(block.kind)) return true;
-  return isAttachmentDocument.value && (
-    (block.kind === "summary" && block.label === "文件概览") ||
-    (block.visibility === "details" && ["summary", "key_findings", "data_table"].includes(block.kind))
-  );
+  return isAttachmentDocument.value && block.visibility === "details"
+    && ["summary", "key_findings", "data_table"].includes(block.kind);
 }
 
 async function handleAction(action: DeliveryActionV1): Promise<void> {

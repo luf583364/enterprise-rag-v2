@@ -253,7 +253,9 @@ def lf_chat_output_shapes(query: str) -> tuple[str, ...]:
         "分析", "情况", "表现", "怎么样", "趋势", "按月", "月度", "为什么", "原因",
         "对比", "比较", "环比", "变化", "同比", "分布", "占比",
     ))
-    table = analysis or any(term in text for term in ("表格", "明细", "列表"))
+    table = analysis or any(term in text for term in (
+        "表格", "明细", "列表", "每月", "每个月", "逐月", "各月",
+    ))
     chart = analysis and not any(term in text for term in ("不要图", "不用图", "不需要图"))
     return ("answer",) + (("table",) if table else ()) + (("chart",) if chart else ())
 

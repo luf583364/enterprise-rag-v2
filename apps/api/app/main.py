@@ -51,6 +51,7 @@ from app.api.sessions import router as sessions_router
 from app.api.skill_catalog import router as skill_catalog_router
 from app.api.skill_catalog import chat_router as chat_skill_shortcuts_router
 from app.api.managed_skills import router as managed_skills_router, chat_router as managed_skills_chat_router
+from app.api.bounded_agent import router as bounded_agent_router
 from app.api.workspace_routing import router as workspace_routing_router
 from app.core.config import get_settings
 from app.core.logging import setup_logging
@@ -166,6 +167,7 @@ def create_app(*, start_background_workers: bool = False) -> FastAPI:
     app.include_router(roles_router)
     app.include_router(departments_router)
     app.include_router(chat_router)
+    app.include_router(bounded_agent_router)
     app.include_router(chat_attachments_router)
     app.include_router(chat_attachment_originals_router)
     app.include_router(chat_attachment_assets_router)

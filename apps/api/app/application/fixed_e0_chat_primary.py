@@ -7,6 +7,8 @@ loop, nor a second capability graph.
 
 from __future__ import annotations
 
+from app.application.verified_section_delivery import verified_section_access
+
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Protocol
@@ -222,20 +224,9 @@ class FixedE0ChatPrimary:
             evidence_requirements=_FIXED_E0_EVIDENCE_REQUIREMENTS,
             created_at=now,
         )
-        try:
-            result = await self._runtime.run_to_delivery(
-                packet=packet,
-                query_envelope_ref=ArtifactRef(
-                    artifact_id=query_envelope.request_context.request_id,
-                    revision=1,
-                    artifact_hash=canonical_sha256(query_envelope),
-                ),
-            )
-        except FixedE0PrimaryRuntimeError as exc:
-            raise FixedE0ChatPrimaryError(exc.code) from exc
-        if knowledge_scope is not None:
-            await anyio.to_thread.run_sync(
-                lambda: self._access_revalidator.revalidate_snapshot_access(
+        def require_delivery_access():
+            if knowledge_scope is not None:
+                self._access_revalidator.revalidate_snapshot_access(
                     stage="delivery",
                     scope_grant=grant,
                     auth_session_id=knowledge_scope.auth_session_id,
@@ -255,7 +246,32 @@ class FixedE0ChatPrimary:
                         )
                     ),
                 )
-            )
+
+        def require_section_access(view, catalog):
+            selected = {item.kb_id: item for item in knowledge_scope.sources}
+            for citation in view.citations:
+                lineage = catalog.entry_for_evidence(citation.evidence_id).knowledge_base_lineage
+                if lineage is None or lineage.kb_id not in selected:
+                    raise PermissionError("verified section knowledge lineage is outside selected scope")
+                binding = selected[lineage.kb_id]
+                if binding.document_ids and lineage.document_id not in binding.document_ids:
+                    raise PermissionError("verified section document is outside selected scope")
+            require_delivery_access()
+
+        try:
+            with verified_section_access(require_section_access if knowledge_scope is not None else None):
+                result = await self._runtime.run_to_delivery(
+                    packet=packet,
+                    query_envelope_ref=ArtifactRef(
+                        artifact_id=query_envelope.request_context.request_id,
+                        revision=1,
+                        artifact_hash=canonical_sha256(query_envelope),
+                    ),
+                )
+        except FixedE0PrimaryRuntimeError as exc:
+            raise FixedE0ChatPrimaryError(exc.code) from exc
+        if knowledge_scope is not None:
+            await anyio.to_thread.run_sync(require_delivery_access)
         return FixedE0ChatPrimaryResult(
             view_model=result.delivery_artifact.answer_view,
             citations=result.delivery_artifact.answer_view.citations,

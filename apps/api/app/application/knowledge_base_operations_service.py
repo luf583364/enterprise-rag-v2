@@ -57,6 +57,7 @@ from app.domain.knowledge_base.releases import (
     KnowledgeBaseWorkflowAuthorizationBinding,
     KnowledgeBaseWorkflowExpectedState,
     ProfileIndexMember,
+    ProfileIndexFirstReleaseSource,
     ReleaseCredentialKind,
 )
 from app.domain.query_routing.query_envelope import ContractId, ContractModel, NonEmptyStr
@@ -565,6 +566,7 @@ class ProfileIndexCandidateBuilderFactory(Protocol):
         network_mode: Literal["intranet", "connected"],
         members: tuple[ProfileIndexMember, ...],
         authorization: KnowledgeBaseProfileIndexAuthorizationBinding,
+        first_release_source: ProfileIndexFirstReleaseSource | None = None,
     ) -> ProfileIndexBuildRuntime: ...
 
 
@@ -1348,6 +1350,14 @@ class KnowledgeBaseOperationsService:
                 role=role,
                 credential_kind=credential_kind,
                 auth_session_id=auth_session_id,
+                first_release_source=ProfileIndexFirstReleaseSource(
+                    kb_id=request.kb_id,
+                    profile_version_id=profile_version.profile_version_id,
+                    profile_hash=profile_version.profile_hash,
+                    content_version_id=content_version.content_version_id,
+                    content_manifest_hash=content_version.manifest_hash,
+                    expected_row_version=request.expected_row_version,
+                ),
             )
             profile_version_id = profile_version.profile_version_id
             profile_index_version_id = profile_index.profile_index_version_id
@@ -1714,6 +1724,7 @@ class KnowledgeBaseOperationsService:
         role: object,
         credential_kind: ReleaseCredentialKind,
         auth_session_id: str | None,
+        first_release_source: ProfileIndexFirstReleaseSource | None = None,
     ) -> KnowledgeBaseProfileIndexVersion:
         builder = self._profile_index_builder
         builder_factory = self._profile_index_builder_factory
@@ -1767,6 +1778,7 @@ class KnowledgeBaseOperationsService:
                     network_mode=request.network_mode,
                     members=request.members,
                     authorization=authorization,
+                    **({"first_release_source": first_release_source} if first_release_source is not None else {}),
                 )
                 builder = runtime.builder
                 fingerprint = runtime.embedding_fingerprint

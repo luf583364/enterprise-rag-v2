@@ -48,15 +48,19 @@ export interface StructuredResultBlockDTO {
 }
 
 export interface MessageStructuredResultV1DTO {
+  execution_progress?: import("@shared/events").ExecutionTaskProgressV2 | null;
   version: "message-structured-result.v1";
   blocks: StructuredResultBlockDTO[];
   office_skill_run?: import("@shared/chat").OfficeSkillRunEventV1 | null;
+  agent_files?: import("@shared/chat").AgentFilesEvent | null;
 }
 
 export interface MessageStructuredResultV2DTO {
+  execution_progress?: import("@shared/events").ExecutionTaskProgressV2 | null;
   version: "message-structured-result.v2";
   answer_view_model: AnswerViewModel;
   office_skill_run?: import("@shared/chat").OfficeSkillRunEventV1 | null;
+  agent_files?: import("@shared/chat").AgentFilesEvent | null;
   attachment_analysis_request?: { message: string; attachment_refs: string[] } | null;
 }
 

@@ -1,5 +1,6 @@
 """Generic counterexamples for per-claim references; no user document fixtures."""
 import json
+from app.tests.test_attachment_semantic_entailment_verifier import checklist_response, _quote_text
 
 import pytest
 
@@ -33,7 +34,8 @@ def test_each_candidate_stage_explains_the_same_reference_boundary(typed, stage)
         assert "Do not expand references during schema repair" in prompt
     if typed:
         assert "e.g. evidence-supported 员工端 or HR端" not in prompt
-        assert "actual evidence-supported person or role" in prompt
+        assert "evidence-supported actual person or role" in prompt
+        assert "without asserting an assignment" in prompt
         assert "errors or ambiguous values" in prompt
         assert "summarize themes; do not enumerate every row" in prompt
         assert "complete checklist or item-by-item review is explicitly requested" in prompt
@@ -63,14 +65,14 @@ def test_title_does_not_implicitly_supply_uncited_periods_or_header(slot, comple
     class InspectActualVerifierInput:
         def complete(self, request):
             data = json.loads(request.prompt.split("VERIFICATION_DATA_START\n")[1].split("\nVERIFICATION_DATA_END")[0])
-            supplied = [item["text"] for item in data["evidence"]]
+            supplied = [_quote_text(item) for item in data["evidence"]]
             # The real verifier must neither append the unselected same-file rows,
             # nor strip the unsupported factual assertion from the candidate.
             assert supplied == [item.candidate.content.text for item in selected]
-            assert data["claim"]["text"] == text
+            assert json.dumps(data["claim"]["content"],ensure_ascii=False,sort_keys=True,separators=(",",":")) == text
             supported = set(rows[1:]) <= set(supplied)
-            return json.dumps({"outcome": "supported" if supported else "unsupported",
-                "evidence_ids": [item["evidence_id"] for item in data["evidence"]] if supported else []})
+            return checklist_response(json.dumps({"outcome": "supported" if supported else "unsupported",
+                "evidence_scope": "supplied_group"}), request)
 
     result = AttachmentSemanticEntailmentVerifier(InspectActualVerifierInput()).verify(
         claim, analysis_input.evidence.model_copy(update={"items": items}),
@@ -92,12 +94,12 @@ def test_existing_recipient_does_not_authorize_new_decision_rights_or_guarantees
     class InspectIndependentRejection:
         def complete(self, request):
             data = json.loads(request.prompt.split("VERIFICATION_DATA_START\n")[1].split("\nVERIFICATION_DATA_END")[0])
-            assert json.loads(data["claim"]["text"])["body"] == body
-            assert json.loads(data["claim"]["text"])["audience"] == "Warehouse clerk"
-            assert [item["text"] for item in data["evidence"]] == [source]
+            assert data["claim"]["content"]["body"] == body
+            assert data["claim"]["content"]["audience"] == "Warehouse clerk"
+            assert [_quote_text(item) for item in data["evidence"]] == [source]
             # This fake supplies the independent decision, not a production
             # keyword rule or a claim that a real model has passed this case.
-            return '{"outcome":"unsupported","evidence_ids":[]}'
+            return checklist_response('{"outcome":"unsupported","evidence_ids":[]}', request)
 
     result = AttachmentSemanticEntailmentVerifier(InspectIndependentRejection()).verify(claim, analysis_input.evidence)
     assert result.outcome == "unsupported"

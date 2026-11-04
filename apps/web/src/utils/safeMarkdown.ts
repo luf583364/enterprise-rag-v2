@@ -27,6 +27,7 @@ const RULE_RE = /^\s{0,3}([-*_])(?:\s*\1){2,}\s*$/;
 const MATH_START_RE = /^\s*(\$\$|\\\[)/;
 const FENCE_RE = /^\s{0,3}(`{3,}|~{3,})/;
 const REPORT_ARTIFACT_LINK_RE = /^\/api\/reports\/goal-artifacts\/goal-report-[0-9a-f]{32}\/(?:preview|export\?format=html)$/;
+const AGENT_ARTIFACT_LINK_RE = /^\/api\/chat\/agent-runs\/[0-9a-f]{64}\/files\/(?:extracted|query-[0-9a-f]{24})$/;
 
 export function parseSafeMarkdown(content: string, streaming = false): SafeMarkdownBlock[] {
   const lines = String(content || "").split(/\r?\n/);
@@ -187,7 +188,7 @@ export function parseInlineMarkdown(content: string): InlineToken[] {
     } else {
       const labelEnd = value.indexOf("](");
       const href = value.slice(labelEnd + 2, -1);
-      tokens.push(REPORT_ARTIFACT_LINK_RE.test(href)
+      tokens.push((REPORT_ARTIFACT_LINK_RE.test(href) || AGENT_ARTIFACT_LINK_RE.test(href))
         ? { type: "link", content: value.slice(1, labelEnd), href }
         : { type: "text", content: value });
     }

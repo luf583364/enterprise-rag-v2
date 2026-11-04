@@ -1,5 +1,6 @@
 """Map-only source groups retain atomic governed Evidence and verification."""
 import json
+from app.tests.test_attachment_semantic_entailment_verifier import checklist_response, _quote_text
 import hashlib
 
 import pytest
@@ -329,9 +330,9 @@ def test_reduction_and_verification_receive_only_atomic_original_evidence():
     class Verify:
         def complete(self, request):
             data = json.loads(request.prompt.split("VERIFICATION_DATA_START\n")[1].split("\nVERIFICATION_DATA_END")[0])
-            assert [e["text"] for e in data["evidence"]] == [item.candidate.content.text for item in items]
+            assert [_quote_text(e) for e in data["evidence"]] == [item.candidate.content.text for item in items]
             assert "G1" not in data["claim"]["evidence_ids"]
-            return json.dumps({"outcome":"supported", "evidence_ids":["E1","E2","E3","E4"]})
+            return checklist_response(json.dumps({"outcome":"supported", "evidence_scope":"supplied_group"}), request)
 
     verified = AttachmentSemanticEntailmentVerifier(Verify()).verify(fact, source.evidence)
     assert verified.evidence_ids == tuple(sorted(item.evidence_id for item in items))
@@ -381,13 +382,13 @@ def test_explicit_group_keeps_audience_context_for_independent_action_verificati
         def complete(self, request):
             data = json.loads(request.prompt.split("VERIFICATION_DATA_START\n")[1].split("\nVERIFICATION_DATA_END")[0])
             self.calls.append(data)
-            assert [item["text"] for item in data["evidence"]] == list(texts)
+            assert [_quote_text(item) for item in data["evidence"]] == list(texts)
             if data["claim"]["statement_kind"] == "fact":
-                # The actual finding does not need the identity row.
-                return json.dumps({"outcome": "supported", "evidence_ids": ["E2"]})
+                # Private alignment may cite the relevant row; formal support still binds the selected group.
+                return checklist_response(json.dumps({"outcome": "supported", "evidence_ids": ["E2"]}), request)
             assert data["claim"]["text"] == action_text
-            return json.dumps({"outcome": "supported" if valid_action else "unsupported",
-                "evidence_ids": ["E1", "E2"] if valid_action else []})
+            return checklist_response(json.dumps({"outcome": "supported" if valid_action else "unsupported",
+                "evidence_scope": "supplied_group"}), request)
 
     candidates = AttachmentSemanticAnalysisStrategy(Propose()).propose(source)
     action = next(claim for claim in candidates.claims if claim.statement_kind == "recommendation")

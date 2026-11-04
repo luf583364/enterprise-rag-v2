@@ -8,9 +8,11 @@ from typing import TypeVar
 
 from pydantic import BaseModel, Field, ValidationError
 
+from app.application.attachment_followup import delivered_output_view, typed_output_target
 from app.application.model_evidence_scope import current_model_evidence, ModelEvidence
 from app.application.analytics_summary_scope import current_analytics_summary
 from app.domain.agent_run.evidence_v2 import GovernedEvidenceBundleV2
+from app.domain.agent_run.answer_view_model import KeyFindingsBlockV1
 from app.application.model_request_runtime import ModelCallSources
 from app.application.network_policy_service import NetworkPolicyError
 from app.application.network_source_service import NetworkSourceService
@@ -18,7 +20,9 @@ from app.application.server_memory_service import PreparedServerMemory
 from app.domain.context.session_store import StoredConversationMessage
 from app.domain.context.chat_attachment import ChatAttachmentNotFound
 from app.domain.context.query_plan import HistorySelectionUnavailable, QueryPlan
-from app.domain.context.resolver import _condition_edit, _replacement_query, resolve_context
+from app.domain.context.resolver import (
+    _condition_edit, _replacement_query, previous_output_kind, references_previous_output, resolve_context,
+)
 from app.domain.query_routing.intent_taxonomy import requests_requirement_explanation
 from app.domain.context.temporary_attachment_scope import TemporaryAttachmentManifestBindingV1
 from app.domain.model_access.contracts import ModelAccessDTO
@@ -30,7 +34,7 @@ from app.domain.network_policy.contracts import (
 from app.domain.retrieval.evidence import EvidencePack
 from app.domain.skill_runtime.office import OfficeSkillInvocationV1
 from app.schemas.chat import ChatTurn
-from app.schemas.events import TableEvent
+from app.schemas.events import AgentFilesEvent, TableEvent
 
 
 NETWORK_MESSAGE_SOURCES_KEY = "_network_model_sources"
@@ -71,6 +75,16 @@ def _merge(*groups: ModelCallSources) -> ModelCallSources:
     return ModelCallSources(**values)
 
 
+def _generated_files(raw, session_id: str) -> AgentFilesEvent:
+    try:
+        event = AgentFilesEvent.model_validate(raw)
+    except ValidationError:
+        raise NetworkPolicyError("source_lineage_unresolved") from None
+    if event.session_id != session_id:
+        raise NetworkPolicyError("network_context_changed", 409)
+    return event
+
+
 class ChatModelSources:
     def __init__(
         self,
@@ -98,6 +112,7 @@ class ChatModelSources:
             raise NetworkPolicyError("network_context_required", 409)
         self.context, self.sources, self.require_owned = context, sources, require_owned
         self._current_query = prepared.request.message
+        self._inherited_attachments = bool(prepared.inherited_attachment_refs)
         self.instruction_sources: Callable | None = None
         self.query_plan_override: QueryPlan | None = None
         self._attachment_bindings = attachments
@@ -150,11 +165,73 @@ class ChatModelSources:
                 excluded_summaries.add(message.message_id)
         # An explicit file analysis is self-contained. Reusing prior chat turns
         # here can add unrelated old-file provenance to the new model call.
-        history = () if attachments or self.office else tuple(
+        history = () if (attachments and not self._inherited_attachments) or self.office else tuple(
             message for message in history_messages[history_start:]
             if message.message_id not in excluded_summaries
         )
+        relative = references_previous_output(self._current_query)
+        may_transform = not (
+            (prepared.request.attachment_refs and not self._inherited_attachments)
+            or prepared.request.kb_id or prepared.request.collection_name or prepared.request.resource_ids
+            or prepared.request.resource_scope_mode in {"scoped", "all_authorized"}
+            or prepared.request.workspace_mode == "business"
+        )
+        kind = previous_output_kind(self._current_query) if relative and may_transform else None
+        completed = tuple((i, message) for i, message in enumerate(history)
+                          if message.role == "assistant" and message.delivery_status == "complete")
+        target = None
+        target_view = None
+        self.latest_generated_files: AgentFilesEvent | None = None
+        if kind is not None:
+            # Attachment recovery occurs before the network history closure.
+            # Never substitute a different object if that exact output is excluded.
+            try:
+                typed = typed_output_target(history_messages, kind)
+            except ValidationError:
+                raise NetworkPolicyError("source_lineage_unresolved") from None
+            if typed is not None:
+                message, delivery = typed
+                target = next((pair for pair in completed if pair[1] is message), None)
+                if target is None:
+                    history = tuple(item for item in history if item.role == "user")
+                    completed = ()
+                elif isinstance(delivery, AgentFilesEvent):
+                    if delivery.session_id != context.conversation_session_id:
+                        raise NetworkPolicyError("network_context_changed", 409)
+                    self.latest_generated_files = delivery
+                else:
+                    target_view = delivery
+        elif may_transform:
+            for i, message in reversed(completed):
+                files = (message.structured_result or {}).get("agent_files")
+                if files is not None:
+                    self.latest_generated_files = _generated_files(files, context.conversation_session_id)
+                elif relative:
+                    target_view = delivered_output_view(message)
+                else:
+                    continue  # Non-explicit follow-ups keep legacy generated-file discovery.
+                target = (i, message) if relative else None
+                break
+        if relative:
+            # Legacy prose can still be visible without becoming a typed target.
+            fallback = next((pair for pair in reversed(completed) if kind != "analysis"
+                             or (pair[1].structured_result or {}).get("agent_files") is None), None)
+            anchor = target or fallback
+            if anchor is not None:
+                # Reuse the validated source closure of the answer being transformed.
+                # Later messages may add constraints even when their turn failed.
+                target_index, anchor_message = anchor
+                dependencies = {source.source_id for source in
+                    saved_by_message[anchor_message.message_id].sources.input_sources
+                    if source.kind == "conversation_turn"}
+                history = tuple(message for i, message in enumerate(history)
+                    if i == target_index or message.message_id in dependencies
+                    or (i > target_index and (kind is None or message.role == "user")))
+            elif kind == "analysis":
+                history = tuple(message for message in history if message.role == "user")
         self.safe_history = [ChatTurn(role=item.role, content=item.content) for item in history]
+        self._transformation_target_turn = next((turn for message, turn in zip(history, self.safe_history, strict=True)
+                                                  if target is not None and message is target[1]), None)
         messages = (*history, prepared.user_message)
         roots, facts, inherited = [], [], []
         for message in messages:
@@ -191,6 +268,13 @@ class ChatModelSources:
             input_sources=user_roots,
             conversation_sources=tuple(fact for fact in facts if fact.source in user_roots),
         )
+        # Keep only displayed excerpts and retain repeats. The target's full
+        # answer supplies audience and qualifications; excerpts are not Evidence.
+        findings = tuple(item for block in (target_view.blocks if target_view is not None else ())
+                         if isinstance(block, KeyFindingsBlockV1) for item in block.items
+                         if target is not None and item.text in target[1].content)
+        self._transformation_recommendations = tuple(item.text for item in findings if item.statement_kind == "recommendation")
+        self._transformation_source_findings = tuple(item.text for item in findings if item.statement_kind == "fact")
         self.observed = self.base
         self.user_source = message_source(prepared.user_message)
         if self.office:
@@ -215,6 +299,21 @@ class ChatModelSources:
                 attachment_bindings=attachments,
                 conversation_sources=self.base.conversation_sources,
             )
+
+    @property
+    def transformation_target_turn(self) -> ChatTurn | None:
+        """Selected delivered output, only while the exact turn stays in owned history."""
+        return next((turn for turn in self.safe_history if turn is self._transformation_target_turn), None)
+
+    @property
+    def transformation_recommendations(self) -> tuple[str, ...]:
+        """Displayed body excerpts from the selected answer, never source evidence."""
+        return self._transformation_recommendations if self.transformation_target_turn is not None else ()
+
+    @property
+    def transformation_source_findings(self) -> tuple[str, ...]:
+        """Displayed fact excerpts, not action classifications or new evidence."""
+        return self._transformation_source_findings if self.transformation_target_turn is not None else ()
 
     def require_office_inputs(self, invocation: OfficeSkillInvocationV1) -> None:
         """Bind every Agent input to this request's immutable source closure."""
@@ -293,6 +392,20 @@ class ChatModelSources:
         if seen != set(bindings) or not invocation.sources:
             raise NetworkPolicyError("source_lineage_unresolved")
 
+    def bind_agent_attachment(self, attachment_ref: str) -> None:
+        """Carry the owned manifest provenance into subsequent tool-turn inputs."""
+        self.require_owned()
+        binding = next((b for b in self._attachment_bindings if b.attachment_ref == attachment_ref), None)
+        if binding is None or binding.source_truncated:
+            raise NetworkPolicyError("source_lineage_unresolved")
+        selected = ModelCallSources(
+            input_sources=(self.sources.attachment_source(binding),),
+            attachment_bindings=(binding,),
+        )
+        with self._lock:
+            self.base = _merge(self.base, selected)
+            self.observed = _merge(self.observed, selected)
+
     def select_history(
         self,
         rewriter: object | None,
@@ -319,6 +432,8 @@ class ChatModelSources:
             needs_history = (
                 False
                 if self.query_plan_override is not None or not self.safe_history
+                else True
+                if self._inherited_attachments
                 else planner(self._current_query)
                 if callable(planner)
                 else True
@@ -333,13 +448,19 @@ class ChatModelSources:
         standalone = not needs_history
         if standalone:
             self.safe_history = []
+            self.latest_generated_files = None
+            self._transformation_recommendations = ()
+            self._transformation_source_findings = ()
             self.base = self.observed = current
-        elif requests_requirement_explanation(self._current_query) or (
+        elif not self._inherited_attachments and not references_previous_output(self._current_query) and (requests_requirement_explanation(self._current_query) or (
             (_condition_edit(self._current_query, None)[0] or _replacement_query(self._current_query, None)[0])
             and resolve_context(self._current_query, self.safe_history).inherited_context is not None
-        ):
+        )):
             # Task edits need user conditions, not prior answer facts and their restricted sources.
             self.safe_history = [turn for turn in self.safe_history if turn.role == "user"]
+            self.latest_generated_files = None
+            self._transformation_recommendations = ()
+            self._transformation_source_findings = ()
             self.base = self.observed = self._user_history_sources
         logger.info(
             "chat history selection request_id=%s outcome=%s history_turns=%s",

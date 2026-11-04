@@ -7,6 +7,7 @@ from app.domain.skill_runtime.workbook import (
     workbook_issue_explanation,
     OfficeWorkbookBindingV1, OfficeWorkbookInspectionV1, OfficeWorkbookPlanV1,
     WorkbookCellV1, WorkbookProjectionV1, WORKBOOK_ISSUE_COLUMNS, WORKBOOK_ISSUE_SHEET,
+    require_preservation_only_formulas,
 )
 
 
@@ -51,6 +52,10 @@ def verify_workbook(plan: OfficeWorkbookPlanV1, binding: OfficeWorkbookBindingV1
     rows, columns = {}, {}
     for selected in plan.inputs:
         p, b = projected[selected.source_id], bound[selected.source_id]
+        try:
+            require_preservation_only_formulas(plan, p.source_id, p.table)
+        except ValueError as exc:
+            raise WorkbookVerificationError(str(exc)) from exc
         _require((p.source_ref, p.source_version, p.content_sha256, p.selection_sha256, p.projection_sha256)
                  == (b.source_ref, b.source_version, b.content_sha256, b.selection_sha256, b.projection_sha256)
                  and p.selection_sha256 == selected.selection_sha256, "WORKBOOK_SOURCE_BINDING_MISMATCH")
@@ -88,6 +93,8 @@ def verify_workbook(plan: OfficeWorkbookPlanV1, binding: OfficeWorkbookBindingV1
 
     def output_scalar(cell):
         # XLSX blank encoding alone loses empty-string identity; matching still uses strict scalar().
+        if cell.type == "formula_expression":
+            return "str", cell.value  # Explicit expression text; no cached or computed value.
         return ("none", None) if empty(cell) else scalar(cell)
 
     def issue_signature(code, side, refs, fields=(), related=None):

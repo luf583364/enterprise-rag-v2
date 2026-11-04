@@ -243,7 +243,7 @@ Block -> Claim/DataView -> Evidence ID -> Citation ID -> Source locator
 
 `temporary_attachment` 只扩展 `source_type`，并使用现有 `file_id` 定位槽承载附件引用。Frontend 必须依据 source type 展示为“上传附件”，不得将其解释为知识库文件。未增加默认 null 字段，因此旧 AnswerView JSON/hash 保持不变。
 
-`public_web` 复用 `file_name=title`、`source_span=url`、`preview_text=snippet/受限正文预览`。执行结果必须把搜索排名保留到 Evidence；直接联网问答只交付排名最高的可用证据，避免内部 Evidence ID 重排改变回答重点。Frontend 只能把它展示为公开网页来源；`PUBLIC_WEB_SNIPPET_ONLY` 等 limitation 必须原样保留，不能把搜索摘要标成网页原文。
+`public_web` 复用 `file_name=title`、`source_span=url`、`preview_text=snippet/受限正文预览`。执行结果必须把搜索排名保留到 Evidence；直接联网问答由 Analysis 按当前问题选取相关的证据原文要点，不能把搜索第一条固定当作答案（2026-10-27 修复）。每个要点须通过原有 `exact_excerpt` 核验；标题与 URL 仍仅由 Evidence 的单一引用目录提供。无相关可靠证据明确无法确认，不回退无关片段。Frontend 只能把它展示为公开网页来源；`PUBLIC_WEB_SNIPPET_ONLY` 等 limitation 必须原样保留，不能把搜索摘要标成网页原文。
 
 ## 6. ArtifactDescriptorV1
 

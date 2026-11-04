@@ -6,6 +6,7 @@ from datetime import date, datetime
 import re
 
 from app.application.delivery_planner_v1 import attachment_summary_parts
+from app.domain.agent_run.analysis_candidates import ATTACHMENT_SEMANTIC_ANSWER_UNAVAILABLE
 from app.domain.agent_run.attachment_document_template import (
     ATTACHMENT_TEMPLATE_VERSION,
     document_content,
@@ -167,6 +168,29 @@ class DeterministicAnswerViewProjectorV1:
                 if not isinstance(options, KeyFindingsOptionsV1):
                     raise ValueError("key findings section options mismatch")
                 selected = _bound_claims(section.binding.claim_ids, claims)[: options.max_items]
+                if (
+                    self._attachment_document_template_enabled
+                    and plan.surface == "chat"
+                    and selected
+                    and all(claim.statement_kind == "recommendation" for claim in selected)
+                    and all(
+                        (content := document_content(claim.text)) is not None
+                        and content.slot == "recommendation" and claim.evidence_refs
+                        for claim in selected
+                    )
+                    and all(
+                        catalog_by_evidence[reference.evidence_id].source_type == "temporary_attachment"
+                        for claim in selected for reference in claim.evidence_refs
+                    )
+                ):
+                    # Preserve the verified source category in both typed UI and
+                    # text-only history, independently of the candidate wording.
+                    category = "补充建议" if plan.locale.startswith("zh") else "Supplementary recommendations"
+                    audience = common["label"]
+                    common["label"] = (
+                        category if audience == _label("delivery.attachment_actions", plan.locale)
+                        else f"{category} · {audience}"
+                    )
                 blocks.append(
                     KeyFindingsBlockV1(
                         **common,
@@ -257,7 +281,11 @@ class DeterministicAnswerViewProjectorV1:
                             )
                             for item in selected
                         ),
-                        visibility="secondary",
+                        visibility=(
+                            "primary" if len(selected) == 1
+                            and selected[0].code == ATTACHMENT_SEMANTIC_ANSWER_UNAVAILABLE
+                            else "secondary"
+                        ),
                     )
                 )
             elif section.kind == "citations":

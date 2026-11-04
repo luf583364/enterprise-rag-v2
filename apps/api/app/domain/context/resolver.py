@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+from typing import Literal
 
 from app.domain.analytics.time_model import contains_relative_period_expression
 from app.domain.query_routing.lf_metric_intent import analytical_metric_status, is_metric_only_reply
@@ -89,6 +90,39 @@ _STYLE_FOLLOWUP_RE = re.compile(
     r"(?:简单点|说简单点|通俗一点|简短一点)(?:吧|呢|呗)?)[。！？?]*$"
 )
 _REFERENCE_FOLLOWUP_RE = re.compile(r"(?:该|此|这个|上述)(?:订单|产品|记录|对象|方案|标准)")
+_OUTPUT_REFERENCE_ANCHOR = r"(?:上面|上述|前面|前述|刚才|上一轮|前一轮)"
+_OUTPUT_REFERENCE_KIND = r"内容|回答|结果|结论|建议|行动建议|分析|文档分析|清单|表格|工作簿|excel|xlsx|输出"
+_OUTPUT_REFERENCE_MODIFIER = r"(?:(?:完整|详细|全面|简要|简短|总体|整体|具体|综合|(?:筛选|生成|更新)后?)(?:的)?)?"
+_OUTPUT_REFERENCE_RE = re.compile(
+    rf"{_OUTPUT_REFERENCE_ANCHOR}(?:的)?[ \t]*{_OUTPUT_REFERENCE_MODIFIER}(?P<direct_kind>{_OUTPUT_REFERENCE_KIND})"
+    # Named output references need an explicit conversational action. A bounded
+    # object stays in this sentence; dots inside names (e.g. file extensions)
+    # do not count as sentence stops. Spatial 'document/interface above' is not
+    # a dialogue reference and does not acquire historical source authority.
+    rf"|(?:^|[。！？!?；;，,：:\n])[ \t]*(?:请(?:你)?[ \t]*)?(?:先|再)?"
+    rf"(?:回到|把|将|根据)[ \t]*{_OUTPUT_REFERENCE_ANCHOR}(?:的)?"
+    r"(?:对|针对|关于)(?:[^。！？!?；;\r\n.]|(?<=\w)\.(?=[A-Za-z0-9])){1,160}?的"
+    rf"{_OUTPUT_REFERENCE_MODIFIER}(?P<named_kind>{_OUTPUT_REFERENCE_KIND})"
+    r"|(?:其余|其他)(?:列|格式|条件|要求|内容|部分|和|与|及|、|的){0,8}(?:保留|不变)",
+    re.IGNORECASE,
+)
+
+
+def references_previous_output(query: str) -> bool:
+    """Recognize explicit output references without choosing a tool or source."""
+    return bool(_OUTPUT_REFERENCE_RE.search(query))
+
+
+def previous_output_kind(query: str) -> Literal["analysis", "workbook"] | None:
+    kinds = {(match.group("direct_kind") or match.group("named_kind") or "").lower()
+             for match in _OUTPUT_REFERENCE_RE.finditer(query)}
+    analysis = bool(kinds & {"分析", "文档分析", "回答"})
+    workbook = bool(kinds & {"表格", "工作簿", "excel", "xlsx"})
+    if analysis == workbook:
+        return None
+    return "analysis" if analysis else "workbook"
+
+
 _INTRO_TOPIC_RE = re.compile(
     r"^(?:请)?(?:简单|简要|简短|详细)?(?:介绍|说明|概述|讲讲|说说)"
     r"(?:一下|下)?(?P<topic>.+?)[。！？?]*$"
@@ -248,7 +282,9 @@ def resolve_context(query: str, history: list[ChatTurn]) -> ContextResolution:
             inherited_context={"previous_query": last_substantive_user_turn},
         )
 
-    if last_substantive_user_turn and _REFERENCE_FOLLOWUP_RE.search(query):
+    if last_substantive_user_turn and (
+        _REFERENCE_FOLLOWUP_RE.search(query) or references_previous_output(query)
+    ):
         return ContextResolution(
             dialogue_act="follow_up",
             standalone_query=f"{last_substantive_user_turn}；{query}",

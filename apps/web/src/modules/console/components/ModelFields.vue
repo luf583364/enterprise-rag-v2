@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { reasoningLabels } from "@shared/modelAccess";
 import AppSelect from "@/components/ui/AppSelect.vue";
 import type { CatalogEntryV1, ModelEntryWriteV1 } from "@shared/modelAccess";
 defineProps<{ defaults?: CatalogEntryV1; loadingDefaults?: boolean }>();
@@ -15,6 +16,10 @@ function positive(event: Event) { const value = Number((event.target as HTMLInpu
     <label>模型名称<input v-model="model.display_name" aria-label="模型名称" maxlength="120" placeholder="默认使用目录名称或模型 ID"></label>
     <label>模型 ID<input :value="model.model_id" aria-label="模型 ID" maxlength="256" required @input="emit('changeId', $event)"></label>
     <label>模型类型<AppSelect v-model="model.model_kind" :options="kinds" aria-label="模型类型" /></label>
+    <label v-if="model.model_kind === 'chat'">默认推理等级
+      <AppSelect :model-value="model.reasoning_effort ?? ''" :options="[{ value: '', label: '沿用系统策略' }, ...(defaults?.reasoning_levels ?? []).map(level => ({ value: level, label: reasoningLabels[level] }))]" aria-label="默认推理等级" @update:model-value="model.reasoning_effort = ($event || null) as ModelEntryWriteV1['reasoning_effort']" />
+      <small>{{ defaults?.reasoning_levels?.length ? '发布后作为该模型默认值，聊天可单独调整。更高等级可能更慢、消耗更多额度。' : '暂未确认此模型支持的推理等级，保留原调用策略。' }}</small>
+    </label>
     <h3>能力与上限</h3>
     <div v-if="defaults" class="defaults">
       <p>已提供目录建议，可一键填入模型类型、已知能力和依据；这会替换下方当前设置。</p>

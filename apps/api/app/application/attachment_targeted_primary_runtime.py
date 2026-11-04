@@ -9,6 +9,7 @@ The full-text attachment facade remains independent.
 from __future__ import annotations
 
 from app.application.execution_progress import observe_phase
+from app.application.verified_section_delivery import verified_section_consumer
 
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -207,7 +208,7 @@ class AttachmentTargetedPrimaryRuntime:
                 decision=execution.final_decision,
                 observed_at=observed_at,
             )
-            analysis_result = (self.analysis or AttachmentTargetedAnalysisCoordinator()).analyze(
+            analysis_result = (self.analysis or AttachmentTargetedAnalysisCoordinator(section_consumer_factory=verified_section_consumer)).analyze(
                 handoff,
                 produced_at=observed_at,
             )

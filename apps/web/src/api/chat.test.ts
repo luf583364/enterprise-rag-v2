@@ -5,6 +5,36 @@ import type { ChatEvent } from "@/types/events";
 import type { OfficeSkillRunEventV1 } from "@shared/chat";
 
 describe("chat api", () => {
+  it.each(["run-1", "other-run", null])("binds file delivery to response run identity (%s)", async runId => {
+    const manifest = { type: "agent_files", run_id: "run-1", session_id: "session-1",
+      files: [{ artifact_id: "file-1", filename: "actions.xlsx", sha256: "a".repeat(64),
+        url: "/api/chat/agent-runs/run-1/files/file-1" }] };
+    const body = [{ type: "start", request_id: "request-1", session_id: "session-1", timestamp: "now" },
+      manifest, { type: "done", request_id: "request-1", latency_ms: 1 }]
+      .map(event => `event: ${event.type}\ndata: ${JSON.stringify(event)}\n\n`).join("");
+    const headers = new Headers({ "Content-Type": "text/event-stream" });
+    if (runId) headers.set("X-Agent-Run-ID", runId);
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(body, { headers })));
+    const events: ChatEvent[] = [];
+    const result = streamChat({ message: "export", session_id: "session-1" }, { onEvent: event => events.push(event) });
+    if (runId === "run-1") {
+      await result;
+      expect(events.find(event => event.type === "agent_files")).toEqual(manifest);
+    } else {
+      await expect(result).rejects.toMatchObject({ code: "sse_contract_invalid" });
+      expect(events.some(event => event.type === "agent_files")).toBe(false);
+    }
+  });
+
+  it("observes an owned task without submitting another message and exposes its run identity", async () => {
+    const onRun = vi.fn(), fetcher = vi.fn(async () => new Response(
+      'event: start\ndata: {"type":"start","request_id":"original"}\n\nevent: done\ndata: {"type":"done","request_id":"original","latency_ms":1}\n\n',
+      {headers:{"Content-Type":"text/event-stream","X-Agent-Run-ID":"owned-run"}}));
+    vi.stubGlobal("fetch", fetcher);
+    await streamChat({message:"",session_id:"owned-session"}, {observeRunId:"owned-run",onRun,onEvent:()=>{}});
+    expect(fetcher).toHaveBeenCalledWith("/api/chat/agent-runs/owned-run/events", expect.objectContaining({method:"GET",body:undefined}));
+    expect(onRun).toHaveBeenCalledWith("owned-run");
+  });
   afterEach(() => {
     vi.useRealTimers();
     vi.unstubAllGlobals();

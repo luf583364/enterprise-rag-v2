@@ -89,7 +89,11 @@ export interface MetadataProvenanceV1 extends MetadataProvenanceWriteV1 {
   catalog_version?: string | null;
 }
 
+export type ReasoningEffort = "none" | "low" | "high" | "max";
+export const reasoningLabels: Record<ReasoningEffort, string> = { none: "关闭", low: "轻量 Low", high: "增强 High", max: "深度 Max" };
+
 export interface ModelEntryWriteV1 {
+  reasoning_effort?: ReasoningEffort | null;
   model_entry_id?: string | null;
   model_id: string;
   display_name: string;
@@ -99,6 +103,7 @@ export interface ModelEntryWriteV1 {
 }
 
 export interface ModelEntryV1 {
+  reasoning_effort?: ReasoningEffort | null;
   model_entry_id: string;
   revision: number;
   connection_id: string;
@@ -112,6 +117,7 @@ export interface ModelEntryV1 {
 }
 
 export interface CatalogEntryV1 {
+  reasoning_levels?: ReasoningEffort[];
   provider_key: string;
   model_id: string;
   display_name: string;

@@ -7,6 +7,8 @@ uses ``OrchestrationRuntime`` as the only path to ``PlanExecutor``.
 
 from __future__ import annotations
 
+from app.domain.agent_run.verified_section import VerifiedSectionConsumerFactory
+
 import logging
 import anyio
 from collections.abc import Callable
@@ -130,8 +132,10 @@ class BatchFirstDocumentAnalysis:
         knowledge_strategy: AnalysisStrategyPort | None = None,
         verifier: ClaimVerifierV2 | None = None,
         budget: AnalysisBudget | None = None,
+        section_consumer_factory: VerifiedSectionConsumerFactory | None = None,
     ) -> None:
         self._resolver = RoutePlanAnalysisDirectiveResolver()
+        self._section_consumer_factory = section_consumer_factory
         self._handoff = AnalysisHandoffServiceV2()
         self._strategy = strategy or StructuralAnalysisStrategy()
         self._knowledge_strategy = knowledge_strategy
@@ -199,6 +203,7 @@ class BatchFirstDocumentAnalysis:
             handoff.analysis_input,
             candidates,
             deadline_ns=deadline_ns,
+            section_consumer=self._section_consumer_factory(handoff.analysis_input) if self._section_consumer_factory else None,
         )
         if strategy is self._knowledge_strategy and verification.outcome in {
             "refused",

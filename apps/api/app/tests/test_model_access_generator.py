@@ -71,6 +71,28 @@ class FakeClient:
             self.closed = True
 
 
+@pytest.mark.parametrize("operation,binding_cap", [
+    ("verification_reduce", 2048), ("verification_repair", 2048),
+    ("verification_reduce", 8192),
+    ("proposal_map", 2048), ("verification_reduce", 300),
+])
+def test_pro_attachment_verification_keeps_published_limits_without_forced_thinking(operation, binding_cap):
+    client = FakeClient({"choices": [{"finish_reason": "stop", "message": {
+        "content": "{}", "reasoning_content": "must not be returned",
+    }}]})
+    model = adapter("openai_compatible", client=client, purpose="attachment_analysis",
+                    model_id="deepseek-v4-pro", provider_key="deepseek",
+                    model_output_cap=8000, binding_output_cap=binding_cap)
+    _, published_output, published_timeout_ms = model.verification_limits()
+    assert published_timeout_ms == 60_000
+    request_output = 512 if operation == "proposal_map" else published_output
+    assert model.complete(AttachmentSemanticCompletionRequest(operation, "JSON", request_output, 1000)) == "{}"
+    wire = client.calls[0][1]["payload"]
+    assert wire["thinking"] == {"type": "disabled"}
+    assert wire["max_tokens"] == min(request_output, binding_cap)
+    assert "reasoning_content" not in wire["messages"][0]
+
+
 def adapter(
     adapter_id="glm",
     *,
@@ -82,6 +104,8 @@ def adapter(
     secret=lambda: "synthetic-secret",
     model_id="configured-model",
     provider_key=None,
+    model_output_cap=1000,
+    binding_output_cap=300,
 ):
     destination = destination or DestinationPolicy(
         destination_id="destination-1",
@@ -114,7 +138,7 @@ def adapter(
         model_kind="chat",
         capabilities={
             "context_tokens": 16000,
-            "max_output_tokens": 1000,
+            "max_output_tokens": model_output_cap,
             "streaming": streaming,
             "structured_output": True,
         },
@@ -128,7 +152,7 @@ def adapter(
         model_entry_id=model.model_entry_id,
         model_revision=model.revision,
         timeout_seconds=60,
-        max_output_tokens=300,
+        max_output_tokens=binding_output_cap,
     )
     return PublishedModelGenerator(
         connection, model, binding, destination, secret=secret, authorize=authorize, client=client
@@ -148,6 +172,46 @@ def full_reply(adapter_id="glm", text="Synthetic answer", reason="stop"):
         "choices": [{"message": {"content": text}, "finish_reason": reason}],
         "usage": {"prompt_tokens": 20, "completion_tokens": 10},
     }
+
+
+@pytest.mark.parametrize("model_id", ["deepseek-flash", "deepseek-v4-pro"])
+@pytest.mark.parametrize("method", ["complete", "generate"])
+def test_deepseek_structured_calls_reserve_small_budget_for_json(model_id, method):
+    client = FakeClient(full_reply(text='{"ok":true}'))
+    model = adapter("openai_compatible", client=client, provider_key="deepseek",
+                    model_id=model_id, purpose="attachment_analysis")
+    if method == "complete":
+        model.complete(AttachmentSemanticCompletionRequest("proposal_map", "Return JSON", 64, 1000))
+    else:
+        model.generate("Return JSON", EVIDENCE, max_tokens=64)
+    payload = client.calls[0][1]["payload"]
+    assert payload["thinking"] == {"type": "disabled"}
+    assert payload["max_tokens"] == 64
+    assert payload["response_format"] == {"type": "json_object"}
+
+
+@pytest.mark.parametrize("provider,model_id,purpose", [
+    ("deepseek", "deepseek-flash", "answer"),
+    ("deepseek", "unknown", "attachment_analysis"),
+    ("openai", "deepseek-flash", "attachment_analysis"),
+])
+def test_deepseek_structured_protocol_does_not_change_other_calls(provider, model_id, purpose):
+    client = FakeClient(full_reply(text='{"ok":true}'))
+    model = adapter("openai_compatible", client=client, provider_key=provider,
+                    model_id=model_id, purpose=purpose)
+    model.generate("Return JSON", EVIDENCE, max_tokens=64)
+    assert "thinking" not in client.calls[0][1]["payload"]
+
+
+@pytest.mark.parametrize("text,reason,code", [
+    ("", "length", "MODEL_OUTPUT_TRUNCATED"),
+    ("   ", "length", "MODEL_OUTPUT_TRUNCATED"),
+    ("   ", "stop", "MODEL_STREAM_INCOMPLETE"),
+])
+def test_empty_structured_response_preserves_provider_finish_reason(text, reason, code):
+    model = adapter(client=FakeClient(full_reply(text=text, reason=reason)), purpose="attachment_analysis")
+    with pytest.raises(LLMGenerationError, match=code):
+        model.complete(AttachmentSemanticCompletionRequest("proposal_map", "Return JSON", 64, 1000))
 
 
 @pytest.mark.parametrize("model_id", ["glm-5.3", "glm-5.2", "glm-5.1", "future-model"])

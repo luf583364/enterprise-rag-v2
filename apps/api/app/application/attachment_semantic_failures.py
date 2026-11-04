@@ -52,7 +52,7 @@ def attachment_semantic_failure_reason(
         candidate = code if isinstance(code, str) else str(current).strip()
         if candidate == "egress_source_denied":
             return "ATTACHMENT_SOURCE_EGRESS_DENIED"
-        if candidate == "MODEL_PROVIDER_TIMEOUT":
+        if isinstance(current, TimeoutError) or candidate == "MODEL_PROVIDER_TIMEOUT":
             return timeout_reason
         if typed_reasons and candidate in typed_reasons:
             matched = typed_reasons[candidate]
@@ -68,8 +68,14 @@ def attachment_failure_message(reason_codes: tuple[str, ...]) -> str:
             "请由具有外发许可管理权限的管理员，为此文件配置当前接收服务的“附件分析”用途许可后重试。"
         )
     operations = ("PROPOSAL", "PROPOSAL_RETRY", "PROPOSAL_REPAIR", "VERIFIER")
+    if any(f"ATTACHMENT_SEMANTIC_{op}_RESPONSE_INCOMPLETE" in reason_codes for op in operations):
+        return "附件分析模型未返回完整正文，本次未生成可交付的分析结果。请重试；若仍失败，请查看处理详情。"
+    if any(f"ATTACHMENT_SEMANTIC_{op}_OUTPUT_BUDGET_EXCEEDED" in reason_codes for op in operations):
+        return "附件分析模型达到输出长度上限，结果未完成。本次未生成可交付的分析结果，请查看处理详情。"
     if any(f"ATTACHMENT_SEMANTIC_{op}_TIMEOUT" in reason_codes for op in operations):
         return "附件分析模型响应超时，本次未生成可交付的分析结果。请稍后重试。"
+    if any(f"ATTACHMENT_SEMANTIC_{op}_PROVIDER_REJECTED" in reason_codes for op in operations):
+        return "模型服务拒绝了附件分析请求，尚未获得可核验的回答。请查看处理详情。"
     if any(f"ATTACHMENT_SEMANTIC_{op}_RESPONSE_INVALID" in reason_codes for op in operations):
         return "附件分析模型返回的格式不符合要求，本次未生成可交付的分析结果。请重试。"
     return "附件分析未能完成，本次未生成可交付的分析结果，请查看处理详情。"

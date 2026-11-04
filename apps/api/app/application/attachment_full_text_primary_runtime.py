@@ -10,7 +10,11 @@ Answer View.
 from __future__ import annotations
 
 from app.application.execution_progress import observe_phase
+from app.application.verified_section_delivery import verified_section_consumer
 from app.application.attachment_semantic_failures import attachment_failure_reason_codes
+from app.application.attachment_draft_strategy import AttachmentDraftStrategy
+from app.domain.agent_run.attachment_analysis_draft import AttachmentAnalysisDraftV1, AttachmentDraftReviewV1
+from app.application.attachment_draft_review import attachment_draft_review
 
 import asyncio
 from collections.abc import Callable
@@ -145,7 +149,7 @@ class AttachmentFullTextPrimaryRuntime:
         self._execution_compiler = execution_compiler
         self._execution_evidence = execution_evidence
         self._execution_evidence_factory = execution_evidence_factory
-        self._analysis = analysis or AttachmentFullTextAnalysisCoordinator()
+        self._analysis = analysis or AttachmentFullTextAnalysisCoordinator(section_consumer_factory=verified_section_consumer)
         self._delivery = delivery or AttachmentFullTextDeliveryCoordinator()
         self._directives = directive_service or AnalysisDirectiveService()
         self._analysis_budget = analysis_budget
@@ -161,6 +165,8 @@ class AttachmentFullTextPrimaryRuntime:
         session_id: str | None = None,
         analysis_directive: AnalysisDirective | None = None,
         analysis_directive_decision: AnalysisDirectiveDecision | None = None,
+        analysis_draft: AttachmentAnalysisDraftV1 | None = None,
+        attachment_draft_review_consumer: Callable[[AttachmentDraftReviewV1], None] | None = None,
     ) -> AttachmentFullTextPrimaryResult:
         """Run exactly one authorized attachment chain or fail before Delivery.
 
@@ -276,6 +282,8 @@ class AttachmentFullTextPrimaryRuntime:
                     self._analysis.analyze,
                     handoff,
                     produced_at=observed_at,
+                    **({'strategy': AttachmentDraftStrategy(analysis_draft)}
+                       if analysis_draft is not None else {}),
                 )
         except Exception as exc:
             raise AttachmentFullTextPrimaryError(
@@ -343,6 +351,16 @@ class AttachmentFullTextPrimaryRuntime:
                 execution_invoked=True,
                 retrieval_invoked=True,
             )
+        if analysis_draft is not None and attachment_draft_review_consumer is not None:
+            try:
+                review = attachment_draft_review(analysis_draft, analysis_result.artifact, evidence)
+                if review is not None:
+                    attachment_draft_review_consumer(review)
+            except Exception as exc:
+                raise AttachmentFullTextPrimaryError(
+                    'ATTACHMENT_DRAFT_REVIEW_FAILED', terminal_stage='analysis',
+                    execution_invoked=True, retrieval_invoked=True,
+                ) from exc
         return AttachmentFullTextPrimaryResult(
             outcome=delivery_result.outcome,
             view_model=view,

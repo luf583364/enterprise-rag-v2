@@ -15,6 +15,8 @@ export interface StreamChatOptions {
   apiKey?: string;
   signal?: AbortSignal;
   onEvent: (event: ChatEvent) => void;
+  observeRunId?: string;
+  onRun?: (runId: string) => void;
 }
 
 export interface StreamChatResult {
@@ -54,20 +56,22 @@ export async function streamChat(
   try {
     signal.throwIfAborted();
     armTimeout();
-    const response = await fetch("/api/chat", {
-      method: "POST",
+    const response = await fetch(options.observeRunId ? `/api/chat/agent-runs/${encodeURIComponent(options.observeRunId)}/events` : "/api/chat", {
+      method: options.observeRunId ? "GET" : "POST",
       headers: {
         Accept: "text/event-stream",
         "Content-Type": "application/json",
         ...(options.apiKey ? { "X-API-Key": options.apiKey } : {}),
       },
-      body: JSON.stringify({ ...request, stream: true }),
+      body: options.observeRunId ? undefined : JSON.stringify({ ...request, stream: true }),
       signal,
     });
 
     if (!response.ok) {
       throw new ChatApiError(await response.text(), response.status);
     }
+    const runId = response.headers.get("X-Agent-Run-ID");
+    if (runId) options.onRun?.(runId);
     if (isJsonResponse(response)) {
       emitJsonChatResponse(request, (await response.json()) as ChatResponse, options.onEvent);
       return { status: response.status };
@@ -93,6 +97,10 @@ export async function streamChat(
         signal.throwIfAborted();
         if (event.type === "office_skill_run" && event.session_id !== (request.session_id ?? "default")) {
           throw new SseContractError("Office task session identity changed");
+        }
+        if (event.type === "agent_files" && (event.session_id !== request.session_id ||
+            event.run_id !== (options.observeRunId ?? runId))) {
+          throw new SseContractError("Agent download run identity changed");
         }
         options.onEvent(event);
         if (event.type === "done") {

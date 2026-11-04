@@ -110,6 +110,25 @@ def test_request_id_clock_and_transcript_revision_do_not_change_analysis_identit
     assert attachment_reuse_key(first, Attachments()) == attachment_reuse_key(second, Attachments())
 
 
+def test_coverage_contract_change_invalidates_existing_answer_reuse(monkeypatch):
+    import app.application.attachment_analysis_reuse as reuse
+
+    scope, store = envelope(), Attachments()
+    current_key = attachment_reuse_key(scope, store)
+    original_hash = reuse.canonical_sha256
+    old_payload = {}
+
+    def pre_coverage_key(value):
+        if isinstance(value, dict) and 'request_coverage' in value:
+            value = {key: item for key, item in value.items() if key != 'request_coverage'}
+            old_payload.update(value)
+        return original_hash(value)
+
+    monkeypatch.setattr(reuse, 'canonical_sha256', pre_coverage_key)
+    assert attachment_reuse_key(scope, store) != current_key
+    assert old_payload['query'] == scope.query_input.model_dump(mode='json')
+
+
 @pytest.mark.parametrize("audit_failure", [None, "noop", "write_failure"])
 def test_api_reuses_after_restart_refreshes_on_demand_and_rechecks_ownership(
     tmp_path,

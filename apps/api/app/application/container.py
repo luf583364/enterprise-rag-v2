@@ -17,6 +17,7 @@ from uuid import uuid4
 from pydantic import SecretStr
 
 from app.application.answer_service import AnswerService
+from app.application.verified_section_delivery import verified_section_consumer
 from app.application.business_service import BusinessService, resolve_source_reference_date
 from app.application.conversation_title_service import ConversationTitleService
 from app.application.db_service import DbService
@@ -2079,6 +2080,9 @@ class Container:
         self.web_search_primary_factory = None
         if settings.flags.web_search_v1:
             from app.application.web_search_primary import WebSearchPrimary
+            from app.application.web_search_answer_analysis import WebSearchAnswerAnalysis
+            from app.infrastructure.web_search.answer_completion import PublishedWebAnswerCompletion
+            from app.domain.agent_run.analysis import AnalysisBudget
 
             def build_web_search_primary(*, network, network_context):
                 snapshot = network.models.load(network_context.model_access_release_id)
@@ -2103,6 +2107,9 @@ class Container:
                     provider = BingBrowserSearchProvider()
                 else:
                     raise RuntimeError("web search adapter is unavailable")
+                _, answer_model, answer_binding = snapshot.model_binding(
+                    "answer", "web_search", network_context.answer_model_entry_id,
+                )
                 return WebSearchPrimary(
                     registry=self.agent_run_registry,
                     evidence_assembler=self.evidence_ingress,
@@ -2112,6 +2119,15 @@ class Container:
                     enabled=lambda: get_settings().flags.web_search_v1,
                     runtime_data_profile_id=str(
                         app_config.analytics.get("source_profile") or "smoke"
+                    ),
+                    analysis_factory=lambda evidence: WebSearchAnswerAnalysis(
+                        PublishedWebAnswerCompletion(network, network_context, evidence)
+                    ),
+                    analysis_budget=AnalysisBudget(
+                        max_claims=10, max_comparison_cells=1,
+                        max_output_tokens=min(2048, answer_binding.max_output_tokens or 2048,
+                                              answer_model.capabilities.max_output_tokens or 2048),
+                        max_duration_ms=answer_binding.timeout_seconds * 1000,
                     ),
                 )
 
@@ -2155,6 +2171,7 @@ class Container:
                 max_semantic_concurrency=3,
             )
             knowledge_analysis = BatchFirstDocumentAnalysis(
+                section_consumer_factory=verified_section_consumer,
                 knowledge_strategy=knowledge_strategy,
                 verifier=knowledge_verifier,
                 budget=self.goal_analysis_budget,
@@ -2229,7 +2246,7 @@ class Container:
                 AttachmentSemanticAnalysisStrategy,
             )
             from app.application.attachment_semantic_entailment_verifier import (
-                AttachmentSemanticEntailmentVerifier,
+                BatchAttachmentSemanticEntailmentVerifier,
             )
             from app.application.claim_verifier_v2 import ClaimVerifierV2
             from app.application.current_orchestration_runtime import CurrentOrchestrationRuntime
@@ -2250,6 +2267,10 @@ class Container:
                 raise RuntimeError(
                     "attachment full-text Analysis requires a dedicated GLM completion provider"
                 )
+            published_verification_limits = settings.flags.network_modes_v1
+            verification_limits = {
+                "max_input_tokens": None, "max_output_tokens": None, "max_duration_ms": None,
+            } if published_verification_limits else {}
 
             def attachment_execution_evidence(runtime_ref):
                 return ExecutionEvidenceOrchestrator(
@@ -2276,12 +2297,16 @@ class Container:
                     ),
                 ),
                 analysis=AttachmentFullTextAnalysisCoordinator(
+                    section_consumer_factory=verified_section_consumer,
+                    published_verification_limits=published_verification_limits,
                     strategy=AttachmentSemanticAnalysisStrategy(
                         completion,
                         document_template_enabled=settings.flags.attachment_document_template_v1,
                     ),
                     verifier=ClaimVerifierV2(
-                        semantic_verifier=AttachmentSemanticEntailmentVerifier(completion),
+                        semantic_verifier=BatchAttachmentSemanticEntailmentVerifier(
+                            completion, repair_protocol=True, **verification_limits,
+                        ),
                         max_semantic_concurrency=4,
                     ),
                 ),
@@ -2333,9 +2358,14 @@ class Container:
                     execution_compiler=self.temporary_attachment_targeted_plan_compiler,
                     execution_evidence_factory=targeted_attachment_execution_evidence,
                     analysis=AttachmentTargetedAnalysisCoordinator(
+                        section_consumer_factory=verified_section_consumer,
+                        published_verification_limits=published_verification_limits,
                         strategy=AttachmentTargetedAnalysisStrategy(completion),
                         verifier=ClaimVerifierV2(
-                            semantic_verifier=AttachmentSemanticEntailmentVerifier(completion)
+                            semantic_verifier=BatchAttachmentSemanticEntailmentVerifier(
+                                completion, repair_protocol=True, max_concurrency=1,
+                                **verification_limits,
+                            )
                         ),
                     ),
                 )

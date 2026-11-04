@@ -123,6 +123,13 @@ class SessionMessageService:
             structured_result=structured_result,
         )
 
+    def _renew_agent_turn_lease(self, session_id: str, *, correlation_id: str) -> bool:
+        return self._store.renew_turn_lease(
+            session_id=session_id,
+            actor_id=self._require_owned_actor(),
+            correlation_id=correlation_id,
+        )
+
     def complete_turn(
         self,
         session_id: str,
@@ -152,6 +159,7 @@ class SessionMessageService:
         *,
         correlation_id: str,
         error_code: str,
+        execution_progress: dict | None = None,
     ) -> bool:
         actor_id = self._require_owned_actor()
         return self._store.fail_turn(
@@ -159,6 +167,7 @@ class SessionMessageService:
             actor_id=actor_id,
             correlation_id=correlation_id,
             error_code=error_code,
+            execution_progress=execution_progress,
         )
 
     def append_message(

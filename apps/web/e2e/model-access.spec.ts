@@ -66,6 +66,38 @@ async function select(page: Page, label: string, option: string) {
   await page.getByRole("combobox", { name: label, exact: true }).click();
   await page.getByRole("option", { name: option, exact: true }).click();
 }
+
+for (const failSave of [false, true]) {
+  test(`default selection persists on reload and reports save failures (${failSave})`, async ({ page }, testInfo) => {
+    const seed = existingConfiguration();
+    seed.models.push({ ...seed.models[0], model_entry_id: "alternate-chat", model_id: "alternate-chat", display_name: "新默认模型" });
+    const { writes, probes, operations } = await setup(page, failSave, seed, true);
+    await select(page, "默认文字模型 云端问答", "新默认模型 · alternate-chat");
+    if (failSave) {
+      await expect(page.getByRole("alert")).toContainText("当前输入已保留");
+      await expect(page.locator(".default-model-field")).toContainText("有未保存的修改");
+      await expect(page.getByRole("combobox", { name: "默认文字模型 云端问答" })).toContainText("新默认模型");
+    } else {
+      await expect(page.getByText("默认对话模型已保存，刷新后会保留；发布后新会话生效。", { exact: true })).toBeVisible();
+      expect(operations).toEqual(["save"]);
+      expect(writes[0].purpose_bindings.find(binding => binding.purpose_id === "analysis_planning")?.model_entry_id).toBe("saved-chat");
+      await page.reload();
+      await expect(page.getByRole("combobox", { name: "默认文字模型 云端问答" })).toContainText("新默认模型");
+      await expect(page.locator(".default-model-field")).toContainText("草稿已保存，待发布生效。");
+      expect(probes).toHaveLength(0);
+      await page.getByRole("button", { name: "发布配置", exact: true }).click();
+      await expect(page.getByText("新配置已发布；网络服务开放后，新会话将使用该版本。", { exact: true })).toBeVisible();
+      await page.reload();
+      await expect(page.getByRole("combobox", { name: "默认文字模型 云端问答" })).toContainText("新默认模型");
+      await expect(page.locator(".default-model-field")).toContainText("当前配置已发布。");
+    }
+    for (const width of [1600]) {
+      await page.setViewportSize({ width, height: 1000 });
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+      await page.screenshot({ path: testInfo.outputPath(`default-${width}.png`) });
+    }
+  });
+}
 async function fillConnection(page: Page) {
   await page.getByRole("button", { name: "添加模型服务", exact: true }).first().click();
   await select(page, "供应商", "测试兼容服务");
@@ -73,6 +105,55 @@ async function fillConnection(page: Page) {
   await page.getByRole("button", { name: "下一步：选择模型", exact: true }).click();
   await fillSelectedModel(page, 1, "synthetic-model");
 }
+
+test("publishing a default synchronizes the current conversation name and provider icon", async ({ page }, testInfo) => {
+  const seed = existingConfiguration();
+  seed.connections[0].provider_key = "glm";
+  seed.models.push({ ...seed.models[0], model_entry_id: "new-model", model_id: "deepseek-flash", display_name: "DeepSeek Flash", connection_id: "deepseek-connection" });
+  seed.connections.push({ ...seed.connections[0], connection_id: "deepseek-connection", provider_key: "deepseek", display_name: "DeepSeek" });
+  const { writes, operations } = await setup(page, false, seed, true);
+  const binding = { session_id: "current-chat", actor_id: "model-e2e", workspace_id: "test", data_profile_version: "test", answer_method: "cloud", answer_model_entry_id: "saved-chat", recipient_set_hash: "a".repeat(64), revision: 1, created_at: seed.updated_at };
+  const remote = { session_id: "current-chat", session_type: "dialogue", title: "当前对话", message_revision: 0, created_at: seed.updated_at, updated_at: seed.updated_at, network_binding: binding };
+  await page.route("**/api/sessions**", async route => {
+    const path = new URL(route.request().url()).pathname;
+    if (path.endsWith("/network-binding")) {
+      const input = route.request().postDataJSON();
+      binding.answer_model_entry_id = input.network_preference.answer_model_entry_id;
+      binding.revision += 1;
+      return route.fulfill({ json: remote });
+    }
+    return route.fulfill({ json: path.endsWith("/messages") ? [] : path === "/api/sessions" ? [remote] : {} });
+  });
+  await page.route("**/api/model-access/v1/availability**", route => route.fulfill({ json: {
+    contract_version: "model-access.v1", availability_revision: "published", default_answer_method: "cloud", methods: ["cloud", "intranet", "web_search"].map(answer_method => ({
+      answer_method, available: answer_method === "cloud", recipients: [], model_summary: [],
+      answer_model_options: answer_method === "cloud" ? [
+        { model_entry_id: "saved-chat", model_id: "glm-5.1", display_name: "GLM-5.1", provider_key: "glm", is_default: !operations.includes("publish") },
+        { model_entry_id: "new-model", model_id: "deepseek-flash", display_name: "DeepSeek Flash", provider_key: "deepseek", is_default: operations.includes("publish") },
+      ] : [],
+    })),
+  } }));
+  await page.evaluate(async remote => {
+    // Use the running application's stores; only transport is replaced by the synthetic API above.
+    const { useSessionsStore } = await import(/* @vite-ignore */ "/src/stores/sessions.ts");
+    const { useDialogueStore } = await import(/* @vite-ignore */ "/src/stores/dialogue.ts");
+    const sessions = useSessionsStore(), dialogue = useDialogueStore();
+    sessions.sessions.push({ id: remote.session_id, type: "dialogue", title: remote.title, createdAt: remote.created_at, networkBinding: remote.network_binding });
+    sessions.selectSession(remote.session_id, false);
+    dialogue.sessionId = remote.session_id;
+  }, remote);
+  await select(page, "默认文字模型 云端问答", "DeepSeek Flash · deepseek-flash");
+  await expect(page.getByText("默认对话模型已保存，刷新后会保留；发布后新会话生效。", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "发布配置", exact: true }).click();
+  await expect(page.getByText(/当前会话已同步默认模型/)).toBeVisible();
+  expect(writes).toHaveLength(1);
+  expect(binding.answer_model_entry_id).toBe("new-model");
+  await page.getByRole("link", { name: "智能对话", exact: true }).click();
+  const picker = page.getByRole("button", { name: "回答模型", exact: true });
+  await expect(picker).toContainText("DeepSeek Flash");
+  await expect(picker.locator("img")).toHaveAttribute("src", /deepseek/);
+  await page.screenshot({ path: testInfo.outputPath("current-default-icon.png") });
+});
 async function openProvider(page: Page, provider: string) {
   await page.getByRole("button", { name: "添加模型服务", exact: true }).click();
   await select(page, "供应商", provider);
@@ -516,6 +597,28 @@ function existingConfiguration(): ModelAccessDraftV1 {
     { purpose_id: "analysis_planning", network_mode: "connected", model_entry_id: "saved-chat", model_revision: 1, required_capabilities: [], timeout_seconds: 120, max_output_tokens: 2048 },
   ], validation_state: "ready", updated_at: connection.updated_at };
 }
+
+test("reasoning default is editable and saved without publishing", async ({ page }, testInfo) => {
+  const seed = existingConfiguration();
+  seed.models[0].reasoning_effort = "low";
+  const { writes, operations } = await setup(page, false, seed, true);
+  await page.route("**/api/model-access/v1/catalog?**", route => route.fulfill({ json: {
+    catalog_version: "reasoning", refresh_state: "unsupported", entries: [{
+      provider_key: "test-provider", model_id: seed.models[0].model_id, display_name: seed.models[0].display_name,
+      source: "builtin", account_listed: false, needs_review: false, metadata: seed.models[0].capabilities, reasoning_levels: ["low", "high", "max"],
+    }],
+  } }));
+  await page.getByRole("button", { name: "编辑 合成对话模型", exact: true }).click();
+  const selector = page.getByRole("combobox", { name: "默认推理等级", exact: true });
+  await expect(selector).toContainText("轻量 Low");
+  await selector.click();
+  await page.getByRole("option", { name: "深度 Max", exact: true }).click();
+  await page.screenshot({ path: testInfo.outputPath("reasoning-default.png") });
+  await page.getByRole("dialog", { name: "编辑模型", exact: true }).getByRole("button", { name: "保存修改", exact: true }).click();
+  await expect.poll(() => writes.length).toBe(1);
+  expect(writes[0].connections[0].models[0].reasoning_effort).toBe("max");
+  expect(operations).toEqual(["save"]);
+});
 
 test("existing model edits preserve identity, hidden parameters, key references, bindings and list position", async ({ page }, testInfo) => {
   const seed = existingConfiguration();

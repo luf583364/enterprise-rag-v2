@@ -94,6 +94,7 @@ export async function freezeAnalysisReport(
 }
 
 export interface BusinessTurnRequest {
+  reasoningEffort?: import("@shared/modelAccess").ReasoningEffort | null;
   message: string;
   sessionId: string;
   history: ChatTurn[];
@@ -112,6 +113,8 @@ export interface BusinessTurnRequest {
 }
 
 export interface BusinessTurnOptions {
+  observeRunId?: string;
+  onRun?: (runId: string) => void;
   apiKey?: string;
   signal?: AbortSignal;
   onStatus?: (status: BusinessExecutionStatus) => void;
@@ -151,6 +154,7 @@ async function runChatTurn(
     const { status } = await streamChat(
       {
         message: request.message,
+        ...(request.reasoningEffort != null ? { reasoning_effort: request.reasoningEffort } : {}),
         session_id: request.sessionId,
         history: request.history,
         stream: true,
@@ -158,6 +162,7 @@ async function runChatTurn(
         execution_progress_version: "execution-task-progress.v2",
         report_delivery_progress_version: "report-delivery-progress.v1",
         delivery_stream_version: "delivery-stream.v1",
+        verified_section_stream_version: "verified-section-stream.v1",
         client_correlation_id: request.clientCorrelationId,
         expected_session_revision: request.expectedSessionRevision,
         attachment_refs: request.attachmentRefs ?? [],
@@ -176,6 +181,8 @@ async function runChatTurn(
       {
         apiKey: options.apiKey,
         signal: options.signal,
+        observeRunId: options.observeRunId,
+        onRun: options.onRun,
         onEvent: (event) => {
           events.push(event);
           options.onChatEvent?.(event);

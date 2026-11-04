@@ -200,6 +200,28 @@ async def test_terminal_requirement_has_no_facts_and_independent_goal_is_deliver
     analyzed = analyze_goal_documents(
         request, KnowledgeQuestionAnswerStrategy(Completion()), Verifier()
     )
+    # Same admitted Goal chain, now publishing only complete independent results.
+    from types import SimpleNamespace
+    from app.application.execution_progress import stream_execution_progress, VerifiedSectionReadyV1, ObservedResult
+    from app.application.goal_verified_section_delivery import goal_verified_section_consumer
+    monkeypatch.setattr("app.application.goal_verified_section_delivery.datetime", SimpleNamespace(now=lambda _: NOW + timedelta(seconds=4)))
+    access_checks, sections = [], []
+    async def analyze_with_sections():
+        return analyze_goal_documents(
+            request, KnowledgeQuestionAnswerStrategy(Completion()), Verifier(),
+            section_consumer=goal_verified_section_consumer(request, outcome.knowledge_scopes, lambda **kw: access_checks.append(kw)),
+        )
+    async for update in stream_execution_progress(analyze_with_sections, request_id=request.request_id, sections_enabled=True):
+        if isinstance(update, VerifiedSectionReadyV1):
+            sections.append(update.pending.deliver())
+        elif isinstance(update, ObservedResult):
+            assert update.error is None
+            assert [(item.outcome, item.verified_claims) for item in update.value.entries] == [
+                (item.outcome, item.verified_claims) for item in analyzed.entries
+            ]
+    assert len(sections) == len(access_checks) == 1
+    assert sections[0].citations[0].citation_id == view.items[0].citation.citation_id
+    assert access_checks[0]["stage"] == "delivery"
     assert type(analyzed) is GoalAnalysisBatchV2
     assert [(item.ordinal, item.outcome) for item in analyzed.entries] == [
         (1, "unsupported"),

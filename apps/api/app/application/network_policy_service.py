@@ -140,8 +140,11 @@ class NetworkPolicyService:
                     continue
             except (PurposeModelUnavailable, DestinationDenied, ModelAccessSecretUnavailable, ModelAccessStoreError):
                 continue
+            from app.domain.model_access.reasoning import reasoning_levels
             result.append(
                 AnswerModelOptionV1(
+                    reasoning_levels=reasoning_levels(connection.provider_key, model.model_id),
+                    reasoning_effort=model.reasoning_effort,
                     model_entry_id=model.model_entry_id,
                     display_name=model.display_name,
                     model_id=model.model_id,

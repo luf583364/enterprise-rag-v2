@@ -94,6 +94,7 @@ class ModelRequestRuntime:
     trusted_sources: TrustedModelSources
     client: GovernedHttpClient | None = None
     task_deadline: datetime | None = None
+    reasoning_effort: str | None = None
     snapshot: PublishedModelSnapshot = field(init=False)
     embedding_cache: RequestEmbeddingCache = field(
         default_factory=RequestEmbeddingCache,
@@ -290,6 +291,13 @@ class ModelRequestRuntime:
                 client=client,
                 deadline=deadline,
             )
+        if purpose == "answer" and self.reasoning_effort is not None:
+            from app.domain.model_access.reasoning import validate_reasoning
+            try:
+                validate_reasoning(connection.provider_key, model.model_id, self.reasoning_effort)
+            except ValueError:
+                raise NetworkPolicyError("model_reasoning_unsupported", 422) from None
+            model = model.model_copy(update={"reasoning_effort": self.reasoning_effort})
         adapter = PublishedEmbeddingProvider if purpose == "embedding" else PublishedModelGenerator
         return adapter(
             connection,

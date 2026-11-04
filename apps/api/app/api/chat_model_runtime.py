@@ -183,6 +183,7 @@ def prepare_chat_models(
         network,
         source_service,
         trusted_sources,
+        reasoning_effort=prepared.request.reasoning_effort,
     )
     network.store.record_turn_admission(
         NetworkPolicyScope(context.workspace_id, context.data_profile_version),

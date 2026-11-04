@@ -161,6 +161,16 @@ def test_required_dimensions_cannot_be_declared_complete_by_model(request_case):
     assert len(completion.requests) == 2
 
 
+def test_coverage_checks_facts_without_requiring_delivery_citation_markup(request_case):
+    def coverage(request):
+        assert 'server-side evidence-reference validation' in request.prompt
+        assert 'their absence from CLAIMS text is not a missing factual aspect' in request.prompt
+        return respond()(request)
+    completion=Completion(respond(),respond(),coverage)
+    result=analyze(request_case,completion,quality_v1=True)
+    assert result.outcome=='verified' and result.verified_claims
+
+
 @pytest.mark.parametrize("output", ["not-json", '{"outcome":"complete","claim_ids":["foreign"]}'])
 def test_invalid_coverage_is_operational_failure_without_facts(request_case, output):
     completion = Completion(respond(), respond(), output)

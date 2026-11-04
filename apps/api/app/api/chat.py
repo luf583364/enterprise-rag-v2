@@ -9,6 +9,7 @@ import uuid
 import logging
 from functools import partial
 from datetime import UTC, datetime
+from dataclasses import replace
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request, status
 from pydantic import BaseModel, ValidationError
@@ -29,12 +30,14 @@ from app.application.business_service import (
     BusinessService,
 )
 from app.application.chat_attachment_service import attach_context_to_message
+from app.application.attachment_followup import inherited_attachment_refs
 from app.application.attachment_analysis_reuse import (
     attachment_reuse_key,
     replay_attachment_message,
     reusable_attachment_view,
 )
 from app.application.attachment_delivery_access import (
+    revalidate_verified_sections,
     AttachmentDeliveryAccess,
     AttachmentDeliveryAccessDenied,
     revalidate_attachment_replay,
@@ -133,6 +136,17 @@ async def chat(
     principal: IdentityPrincipal | None = Depends(resolve_chat_memory_principal),
     http_request: Request = None,
 ) -> ChatResponse:
+    if (settings.flags.bounded_chat_agent_v1 and request.stream
+            and request.skill_selection is None and request.instruction_skill_selection is None):
+        from app.application.bounded_agent_online import submit
+        from app.api.bounded_agent import knowledge_scope
+        return await submit(request, principal, container, settings, get_identity_service(settings),
+            partial(_chat, request=request, role=role, container=container, settings=settings,
+                    principal=principal, http_request=http_request),knowledge=lambda actor:knowledge_scope(settings,actor))
+    return await _chat(request, role, container, settings, principal, http_request)
+
+
+async def _chat(request, role, container, settings, principal, http_request):
     network_fields = {
         "network_contract_version",
         "answer_method",
@@ -335,6 +349,7 @@ async def chat(
     )
     reuse_key = None
     attachment_delivery_access = None
+    prepared = None
     try:
         if attachment_full_text_requested and query_envelope is not None:
             attachment_delivery_access = AttachmentDeliveryAccess(
@@ -434,7 +449,31 @@ async def chat(
                     return chat_event_stream(replay_events)
                 return await _buffer_chat_response(replay_events)
         prepared = memory.prepare(request) if memory is not None else None
+        if (
+            prepared is not None and query_envelope is not None
+            and settings.flags.chat_attachment_full_text_analysis_v1
+        ):
+            restored_refs = inherited_attachment_refs(prepared)
+            if restored_refs:
+                request = request.model_copy(update={"attachment_refs": list(restored_refs)})
+                prepared = replace(prepared, request=prepared.request.model_copy(
+                    update={"attachment_refs": list(restored_refs)}
+                ), inherited_attachment_refs=restored_refs)
+                query_envelope = query_envelope.model_copy(update={
+                    "requested_resources": query_envelope.requested_resources.model_copy(update={
+                        "selection_mode": "scoped", "attachment_refs": restored_refs,
+                    }),
+                })
+                attachment_full_text_requested = True
+                attachment_delivery_access = AttachmentDeliveryAccess(
+                    envelope=query_envelope, principal=principal,
+                    identity=get_identity_service(settings), sessions=owned_sessions,
+                    attachments=container.chat_attachment_store,
+                    sink=container.observability_sink,
+                )
     except AttachmentDeliveryAccessDenied as exc:
+        if memory is not None and prepared is not None:
+            memory._fail(prepared, error_code=exc.code)
         raise HTTPException(
             status_code=404 if exc.code == "ATTACHMENT_DELIVERY_SOURCE_UNAVAILABLE" else 403,
             detail={"code": exc.code.lower()},
@@ -689,6 +728,7 @@ async def chat(
         ),
         goal_knowledge_strategy=getattr(container, "goal_knowledge_strategy", None),
         goal_knowledge_verifier=getattr(container, "goal_knowledge_verifier", None),
+        goal_section_access_revalidator=getattr(getattr(container, "retrieval_service", None), "revalidate_snapshot_access", None),
         goal_analysis_budget=getattr(container, "goal_analysis_budget", None),
         goal_fact_partial_delivery_enabled=settings.flags.goal_fact_partial_delivery_v1,
         document_rag_primary_runtime=getattr(
@@ -729,6 +769,21 @@ async def chat(
     )
     from app.application.model_runtime_stream import chat_history_stream
 
+    if settings.flags.bounded_chat_agent_v1:
+        from app.application.bounded_agent_online import CURRENT_RUN
+        active_run = CURRENT_RUN.get()
+        if active_run is not None:
+            from app.api.bounded_agent import build_agent
+            agent = build_agent(active_run, effective_request, principal, container, settings, model_sources)
+            legacy_events = create_events
+
+            async def create_events(candidate_request, **extras):
+                async for event in agent.stream(candidate_request, runtime=model_runtime, sources=model_sources,
+                        query_envelope=query_envelope,
+                        legacy=legacy_events, request_id_override=request_id_override,
+                        verified_view_consumer=consume_delivery_view if delivery_view is not None else None, **extras):
+                    yield event
+
     prepare_subject_reply = getattr(
         getattr(container, "route_plan_service", None), "prepare_subject_reply", None
     )
@@ -763,6 +818,8 @@ async def chat(
                 else container.release_id
             ),
         )
+    if settings.flags.verified_section_sse_v1 and request.verified_section_stream_version is not None:
+        events = revalidate_verified_sections(events, access=attachment_delivery_access, request_id=request_id_override)
     if delivery_view is not None and (
         settings.flags.delivery_view_sse_v1 or attachment_full_text_requested
     ):

@@ -64,7 +64,8 @@ OFFICE_HEADINGS = frozenset(
         "原始材料摘录",
     }
 )
-OFFICE_UNKNOWN_VALUES = frozenset({"待确认", "负责人：待确认", "完成时间：待确认", "日期：待确认"})
+OFFICE_UNKNOWN_VALUES = frozenset({"待确认", "负责人：待确认", "完成时间：待确认", "日期：待确认", "预算：待确认",
+    "负责人：未提供", "完成时间：未提供", "日期：未提供", "预算：未提供"})
 OFFICE_MEDIA_TYPES = {
     "docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
     "pptx": "application/vnd.openxmlformats-officedocument.presentationml.presentation",

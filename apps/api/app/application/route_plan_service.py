@@ -368,6 +368,8 @@ class RoutePlanService:
         envelope: QueryEnvelope,
         continuation: PendingRouteResume | None = None,
         lineage: TraceLineageRecorder | None = None,
+        attachment_capability: bool = False,
+        attachment_candidate_verification: bool = False,
     ) -> RoutePlanningResult:
         now = self._clock()
         if (
@@ -572,7 +574,9 @@ class RoutePlanService:
                 status="failed",
                 reason_codes=("PENDING_ROUTE_STATE_UNAVAILABLE",),
             )
-        routed = self._goal_routing.route(packet=packet, envelope=envelope, lineage=lineage)
+        routed = self._goal_routing.route(packet=packet, envelope=envelope, lineage=lineage,
+            **({'attachment_capability': True} if attachment_capability else {}),
+            **({'attachment_candidate_verification': True} if attachment_candidate_verification else {}))
         if isinstance(routed, MultiGoalRoutingCandidateV1):
             if previous is not None:
                 return RoutePlanningResult(

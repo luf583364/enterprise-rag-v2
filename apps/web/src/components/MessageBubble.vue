@@ -15,6 +15,7 @@ import SkillRunPanel from "@/components/dialogue/SkillRunPanel.vue";
 import type { ChatAttachmentItem } from "@/types/chatAttachments";
 import AnswerViewRenderer from "@/components/delivery/AnswerViewRenderer.vue";
 import DeliveryDraftRenderer from "@/components/delivery/DeliveryDraftRenderer.vue";
+import VerifiedSectionsRenderer from "@/components/delivery/VerifiedSectionsRenderer.vue";
 import type { ChatMessage } from "@/stores/chat";
 import type { SourceCitation as CitationItem } from "@/utils/citationSources";
 import { copyPlainText } from "@/utils/copyPlainText";
@@ -53,6 +54,7 @@ const emit = defineEmits<{
   reanalyzeAttachment: [message: ChatMessage];
   subjectChoice: [payload: { pendingId: string; optionId: string }];
   focusComposer: [];
+  readingInteraction: [];
   textRevealed: [];
 }>();
 
@@ -96,6 +98,7 @@ const progressFailure = computed(() => !awaitingClarification.value
 const isThinking = computed(
   () =>
     isProcessing.value &&
+    !props.message.executionProgress &&
     !hasRenderableContent.value &&
     !props.message.table &&
     !props.message.answerView,
@@ -240,10 +243,8 @@ async function copyMessage(): Promise<void> {
       <img v-if="reportMode" :src="brandSealUrl" alt="" width="20" height="20" />
       <span>DHE 助手</span>
       <time v-if="reportMode && messageTimestamp" :datetime="message.createdAt">{{ messageTimestamp }}</time>
-      <span v-if="!reportMode && message.executionProgress && processingDuration" class="message__duration" :title="processingDuration.title">{{ processingDuration.label }}</span>
-      <span v-if="message.status === 'error'" :class="locallyStopped ? 'message__stopped-label' : 'message__error-label'">{{ locallyStopped ? '已停止' : deliveryFailureLabel ?? '处理失败' }}</span>
-      <span v-else-if="progressFailure">{{ message.executionProgress?.status === 'cancelled' ? '已取消' : '处理未完成' }}</span>
-      <span v-else-if="isProcessing">正在生成</span>
+      <span v-if="!message.executionProgress && message.status === 'error'" :class="locallyStopped ? 'message__stopped-label' : 'message__error-label'">{{ locallyStopped ? '已停止' : deliveryFailureLabel ?? '处理失败' }}</span>
+      <span v-else-if="!message.executionProgress && isProcessing">正在生成</span>
     </header>
     <MessageAttachments v-if="message.role === 'user' && sessionId && message.attachmentRefs?.length"
       :session-id="sessionId" :refs="message.attachmentRefs" :items="attachments ?? []" />
@@ -256,11 +257,14 @@ async function copyMessage(): Promise<void> {
     </button>
 
     <ExecutionTaskProgress
-      v-if="message.executionProgress"
+      v-if="message.role === 'assistant' && message.executionProgress"
       compact
       :progress="message.executionProgress"
-      :interrupted="message.status === 'error'"
+      :session-id="sessionId"
+      @reading-interaction="emit('readingInteraction')"
+      :interrupted="message.status === 'error' || (!isProcessing && !awaitingClarification && message.executionProgress.status === 'running')"
       :awaiting-input="awaitingClarification"
+      :fallback-elapsed-ms="message.traceSnapshot?.latencyMs"
         :activity="isProcessing ? thinkingOrbState : undefined"
     />
 
@@ -289,6 +293,11 @@ async function copyMessage(): Promise<void> {
       @text-revealed="emit('textRevealed')"
       @open-source="emit('openCitationSource', { citation: $event, message })"
     />
+    <VerifiedSectionsRenderer
+      v-else-if="message.status === 'streaming' && message.verifiedSections?.length"
+      :sections="message.verifiedSections"
+      @open-source="emit('openCitationSource', { citation: $event, message })"
+    />
     <BusinessMessageRenderer
       v-else-if="usesBusinessRenderer && message.business && message.status !== 'streaming'"
       :payload="message.business"
@@ -297,6 +306,12 @@ async function copyMessage(): Promise<void> {
     />
 
     <SafeMarkdownContent v-else-if="hasRenderableContent" :content="visibleContent" :streaming="message.status === 'streaming' || isRevealing" />
+    <ul v-if="message.role === 'assistant' && message.agentFiles && sessionId === message.agentFiles.session_id"
+      class="message__downloads" aria-label="生成的文件">
+      <li v-for="file in message.agentFiles.files" :key="file.artifact_id">
+        <a :href="file.url" :download="file.filename">下载 {{ file.filename }}</a>
+      </li>
+    </ul>
       <section v-if="clarification || subjectChoice" class="clarification-card" aria-label="补充查询条件">
         <strong>{{ choiceExpired ? '本次补充已过期' : '还需要一点信息' }}</strong>
         <details v-if="message.traceSnapshot?.context?.standalone_query" class="clarification-question">
@@ -407,6 +422,13 @@ async function copyMessage(): Promise<void> {
       </button>
     </footer>
   </article>
+  </div>
+  <div v-if="message.role === 'user' && message.status === 'error' && message.executionProgress" class="message-row message-row--assistant">
+    <AssistantAvatar v-if="!reportMode" class="message-row__avatar" state="default" />
+    <article class="message message--assistant" aria-label="未完成的处理记录">
+      <header class="message__meta"><span>DHE 助手</span></header>
+      <ExecutionTaskProgress :progress="message.executionProgress" :session-id="sessionId" :interrupted="message.executionProgress.status === 'running'" @reading-interaction="emit('readingInteraction')" />
+    </article>
   </div>
 </template>
 
@@ -603,4 +625,7 @@ async function copyMessage(): Promise<void> {
     transition: none;
   }
 }
+.message__downloads { list-style: none; padding: 0; margin: 12px 0; }
+.message__downloads a { display: inline-block; padding: 6px 0; color: var(--c-brand-link); overflow-wrap: anywhere; }
+.message__downloads a:focus-visible { outline: var(--focus-outline); outline-offset: 4px; }
 </style>

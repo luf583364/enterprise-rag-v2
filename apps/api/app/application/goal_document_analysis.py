@@ -85,6 +85,7 @@ def analyze_goal_documents(
     quality_v1: bool = False,
     document_synthesis_v1: bool = False,
     check_active: Callable[[], None] | None = None,
+    section_consumer: Callable[[GoalAnalysisResultV1], None] | None = None,
 ) -> GoalAnalysisBatchV1 | GoalAnalysisBatchV2:
     """Produce verified per-Goal Claims without Delivery or a second orchestrator."""
     request = require_goal_analysis_request(request)
@@ -197,6 +198,8 @@ def analyze_goal_documents(
                     check_active=check_active,
                 )
             )
+        if section_consumer is not None:
+            section_consumer(results[-1])
     return _batch(
         request,
         tuple(sorted((*results, *terminal), key=lambda item: item.ordinal)),

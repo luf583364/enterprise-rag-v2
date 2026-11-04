@@ -1,10 +1,13 @@
 // Frontend re-export of the canonical SSE contract.
 // report_summary carries one verified V2 view with a pending artifact before final delivery.
 // task_progress is opt-in execution-task-progress.v2; it never supplies answer facts.
+// Optional operations and measured elapsed time survive history as one complete snapshot.
 // office_skill_run binds an explicit task/pin; only succeeded events expose verified artifact IDs.
+// agent_files lists server-registered downloads bound to one run and conversation.
 // Its optional workbook_summary contains verified counts; unresolved_count is issue count, not row count.
 // Canonical source: packages/shared-types/src/events.ts (via @shared alias).
 // delivery_chunk is delivery-stream.v1: request-local draft, never persisted as final AnswerView.
+// verified_section publishes independent verified facts before full analysis completes; final view replaces them.
 // Do not redefine event shapes here — import them, so the contract stays single-source.
 export type * from "@shared/events";
 export type * from "@shared/chat";

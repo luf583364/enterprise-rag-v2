@@ -269,6 +269,9 @@ def test_order_range_request_year_cannot_fill_a_sibling_analytics_month():
         ("business.order.lookup", "列出牌号 Y40 的销售明细及数量、销售总额"),
         ("knowledge.question_answer", "解释员工请假制度并注明资料来源"),
         ("conversation.social_reply", "解释牛顿第二定律并举例"),
+        ("conversation.social_reply", "谢谢。接下来我上传一份文件，你能根据文件内容回答并说明不确定的地方吗？"),
+        ("conversation.social_reply", "先别查数据，只讨论怎么分析销售情况。"),
+        ("conversation.social_reply", "暂时不执行，先解释你能怎样整理附件。"),
         ("business.descriptive_analysis", "统计年度销售额"),
     ],
 )

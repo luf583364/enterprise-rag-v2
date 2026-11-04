@@ -76,3 +76,43 @@ async def test_invalid_generation_reference_remains_review_required_without_veri
     with pytest.raises(OfficeSkillError, match="OFFICE_MEETING_REVIEW_REQUIRED"):
         await prepare_meeting(request(sources=(source("没有已确认事项。"),)).invocation, turn)
     assert len(calls) == 1
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize("verdict", ["entailed", "unknown", "contradicted"])
+async def test_compact_review_keeps_offsets_verdicts_and_host_identity(verdict):
+    from app.infrastructure.office_meeting_execution import check_meeting_candidate
+    from app.tests.test_office_meeting_verification import fixture
+    from app.application.office_meeting_verification import verify_meeting
+    import json
+    sources, candidate, original = fixture()
+    invocation = request(sources=sources).invocation
+    captured = []
+
+    async def turn(instruction, payload):
+        captured.append(payload)
+        return {"checked_scope": "all_sources", "coverage_verdict": "entailed", "no_items_verdict": "unknown",
+                "items": [{"item_id": "item-1", "fields": {name: verdict if name == "owner" else "entailed"
+                    for name in ("task", "owner", "deadline", "kind", "decision_state")}}]}
+
+    check = await check_meeting_candidate(invocation, candidate, turn)
+    assert check.candidate_sha256 == original.candidate_sha256
+    assert check.source_bundle_sha256 == original.source_bundle_sha256
+    assert check.checked_scope == original.checked_scope
+    span = captured[0]["candidate"]["items"][0]["task"]["spans"][0]
+    assert sources[span["source_index"]].text.splitlines()[span["line"] - 1][span["start"]:span["end"]] == "核对库存"
+    assert len(json.dumps(captured[0]["candidate"])) < len(candidate.model_dump_json())
+    result = verify_meeting(candidate, check, sources)
+    assert bool(result["verified"]) == (verdict == "entailed")
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize("mutation", [{"checked_scope": []}, {"coverage_verdict": "pass"}, {"verifier_pin": "invented"}])
+async def test_compact_review_cannot_override_scope_or_verifier_identity(mutation):
+    from app.infrastructure.office_meeting_execution import check_meeting_candidate
+    from app.tests.test_office_meeting_verification import fixture
+    sources, candidate, _ = fixture()
+    async def turn(*_):
+        return {"checked_scope": "all_sources", "coverage_verdict": "entailed", "no_items_verdict": "unknown", "items": [], **mutation}
+    with pytest.raises(ValueError):
+        await check_meeting_candidate(request(sources=sources).invocation, candidate, turn)

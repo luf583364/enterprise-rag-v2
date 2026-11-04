@@ -1225,6 +1225,81 @@ async function mockGovernedAnswerModelBinding(
   return writes;
 }
 
+test("reasoning selection is sent with the next chat request", async ({ page }, testInfo) => {
+  await mockAuthenticatedUser(page);
+  const writes = await mockGovernedAnswerModelBinding(page, [
+    { model_entry_id: "model-a", display_name: "DeepSeek", model_id: "deepseek-flash", is_default: true,
+      reasoning_levels: ["none", "low", "high", "max"], reasoning_effort: "low" },
+  ]);
+  let submitted: Record<string, unknown> | undefined;
+  await page.route("**/api/sessions/*/memory-capability", route => route.fulfill({ json: {
+    session_id: "session-e2e", enabled: true, mode: "primary", session_revision: 0, turn_state: "ready",
+    client_history_required: false, client_message_writes_allowed: false, expected_revision_required: true,
+  } }));
+  await page.route("**/api/chat", async route => {
+    submitted = route.request().postDataJSON();
+    await route.fulfill({ status: 503, json: { detail: "Synthetic transport capture" } });
+  });
+  await page.goto("/dialogue");
+  await expect.poll(() => writes.length).toBe(1);
+  await page.getByRole("button", { name: "回答模型", exact: true }).click();
+  const selector = page.getByRole("menuitem", { name: /推理等级/ });
+  await expect(selector).toContainText("轻量 Low");
+  await selector.click();
+  await page.getByRole("menuitemradio", { name: "深度 Max", exact: true }).click();
+  await expect(selector).toContainText("深度 Max");
+  await page.screenshot({ path: testInfo.outputPath("reasoning-picker.png") });
+  await page.keyboard.press("Escape");
+  await page.getByLabel("输入对话问题", { exact: true }).fill("Synthetic reasoning selection");
+  await page.getByRole("button", { name: "发送消息", exact: true }).click();
+  await expect.poll(() => submitted?.reasoning_effort).toBe("max");
+});
+
+for (const width of [1440, 390]) {
+  test(`compact model and reasoning menu stays within the viewport at ${width}px`, async ({ page }, testInfo) => {
+    await page.setViewportSize({ width, height: 900 });
+    await mockAuthenticatedUser(page);
+    const writes = await mockGovernedAnswerModelBinding(page, [
+      { model_entry_id: 'deepseek', model_id: 'deepseek-flash', display_name: 'DeepSeek V4.1 Flash · 1017', provider_key: 'deepseek', provider_display_name: 'DeepSeek', is_default: true, reasoning_levels: ['none', 'low', 'high', 'max'], reasoning_effort: 'high' },
+      ...['5.1', '5.3', '5.2', '5'].map(version => ({ model_entry_id: `glm-${version}`, model_id: `glm-${version}`, display_name: `GLM-${version}`, provider_key: 'glm', provider_display_name: '智谱 AI', is_default: false, reasoning_levels: [] })),
+    ]);
+    await page.goto('/dialogue');
+    await expect.poll(() => writes.length).toBe(1);
+    const picker = page.getByRole('button', { name: '回答模型', exact: true });
+    await picker.click();
+    const menu = page.locator('.answer-model-menu');
+    await expect(page.getByRole('menuitem')).toHaveCount(2);
+    await expect(page.getByRole('menuitemradio')).toHaveCount(0);
+    const bounds = await menu.boundingBox();
+    expect(bounds!.height).toBeLessThan(160);
+    expect(bounds!.x).toBeGreaterThanOrEqual(0);
+    expect(bounds!.x + bounds!.width).toBeLessThanOrEqual(width);
+    expect(bounds!.y).toBeGreaterThanOrEqual(0);
+    await page.screenshot({ path: testInfo.outputPath('compact-summary.png') });
+    await page.getByRole('menuitem', { name: /推理等级/ }).click();
+    await expect(page.getByRole('menuitemradio', { name: /默认/ })).toHaveAttribute('aria-checked', 'true');
+    await page.screenshot({ path: testInfo.outputPath('compact-reasoning.png') });
+    await page.getByRole('menuitemradio', { name: '深度 Max', exact: true }).click();
+    await expect(picker).toContainText('Max');
+    await expect(page.getByRole('menuitem', { name: /推理等级/ })).toBeFocused();
+    await page.getByRole('menuitem', { name: /推理等级/ }).click();
+    await page.getByRole('menuitemradio', { name: /默认/ }).click();
+    await expect(picker).toContainText('High');
+    await page.getByRole('menuitem', { name: /模型 DeepSeek/ }).click();
+    await expect(page.getByRole('textbox', { name: '搜索模型' })).toBeFocused();
+    await page.screenshot({ path: testInfo.outputPath('compact-models.png') });
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('menuitem', { name: /模型 DeepSeek/ })).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(picker).toBeFocused();
+    await expect(menu).toHaveCount(0);
+    await picker.click();
+    await page.locator('.app-topbar').click({ position: { x: 5, y: 5 } });
+    await expect(menu).toHaveCount(0);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+  });
+}
+
 test("shared dropdown renders governed answer models and supports keyboard selection", async ({ page }) => {
   await mockAuthenticatedUser(page);
   const writes = await mockGovernedAnswerModelBinding(page, [
@@ -1236,6 +1311,8 @@ test("shared dropdown renders governed answer models and supports keyboard selec
   const modelPicker = page.getByRole("button", { name: "回答模型", exact: true });
   await expect(modelPicker).toHaveText(/Model A/);
   await modelPicker.click();
+  await expect(page.getByRole('menuitem', { name: /推理等级/ })).toHaveCount(0);
+  await page.getByRole('menuitem', { name: /模型 Model A/ }).click();
   const selectedOption = page.getByRole("menuitemradio", { name: /Model A/ });
   await expect(selectedOption).toHaveAttribute("aria-checked", "true");
   await expect(selectedOption.locator("svg").first()).toBeVisible();
@@ -1254,7 +1331,7 @@ test("answer method stays independent and a single published model remains visib
   ]);
   await page.goto("/dialogue");
   await expect.poll(() => writes.length).toBe(1);
-  await expect(page.getByTitle("新建业务对话")).toBeEnabled();
+  await expect(page.getByRole('button', { name: '新建对话', exact: true })).toBeEnabled();
   const composer = page.locator(".dialogue-composer");
   const methodPicker = composer.locator(".answer-method-picker > summary");
   await expect(composer.getByRole("button", { name: "截图", exact: true })).toHaveCount(0);
@@ -1300,6 +1377,7 @@ test("model menu searches and returns focus without exposing administration", as
   const picker = page.getByRole('button', { name: '回答模型', exact: true });
   await expect(picker.locator('img')).toHaveCount(0); // Missing uploaded image uses the neutral fallback.
   await picker.click();
+  await page.getByRole('menuitem', { name: /模型 测试模型 0/ }).click();
   await expect(page.getByRole('textbox', { name: '搜索模型' })).toBeFocused();
   await page.getByRole('textbox', { name: '搜索模型' }).fill('不存在的型号');
   await expect(page.getByText('没有匹配的模型', { exact: true })).toBeVisible();
@@ -1328,7 +1406,7 @@ test("model menu Tab navigation reaches the authorized settings link", async ({ 
   const picker = page.getByRole('button', { name: '回答模型', exact: true });
   await expect(picker).toBeEnabled();
   await picker.click();
-  await expect(page.getByRole('menuitemradio')).toBeFocused();
+  await expect(page.getByRole('menuitem', { name: /模型 唯一模型/ })).toBeFocused();
   await page.keyboard.press('Tab');
   await expect(page.getByRole('link', { name: '管理模型' })).toBeFocused();
   await page.keyboard.press('Escape');

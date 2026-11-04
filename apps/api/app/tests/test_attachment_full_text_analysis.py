@@ -273,7 +273,29 @@ class _QueueCompletion:
         response = self.responses.pop(0)
         if isinstance(response, Exception):
             raise response
+        if request.operation == "verification_reduce":
+            from app.tests.test_attachment_semantic_entailment_verifier import checklist_response
+            return checklist_response(response, request)
         return response
+
+
+class _CoverageQueueCompletion(_QueueCompletion):
+    """Complete synthetic summary fixture; coverage does not consume truth recipes."""
+
+    def complete(self, request):
+        if 'VERIFICATION_DATA_START\n' in request.prompt:
+            data = json.loads(request.prompt.split('VERIFICATION_DATA_START\n', 1)[1]
+                              .split('\nVERIFICATION_DATA_END', 1)[0])
+            if data.get('task') == 'request_coverage':
+                self.requests.append(request)
+                assert data['request_units'] and data['candidates']
+                assert all(item['content'] for item in data['candidates'])
+                return json.dumps({'units': [
+                    {'id': unit['id'], 'status': 'answered',
+                     'claims': [item['id'] for item in data['candidates']]}
+                    for unit in data['request_units']
+                ]})
+        return super().complete(request)
 
 
 def test_attachment_analysis_reuses_standard_verified_analysis_chain() -> None:
@@ -420,10 +442,10 @@ def test_real_semantic_components_preserve_full_bundle_closure() -> None:
         ]
     }
     proposal_completion = _QueueCompletion(json.dumps(map_claims))
-    verification_completion = _QueueCompletion(
-        json.dumps({"outcome": "supported", "evidence_ids": [first_id]}),
-        json.dumps({"outcome": "supported", "evidence_ids": [second_id]}),
-        json.dumps({"outcome": "supported", "evidence_ids": [first_id, second_id]}),
+    verification_completion = _CoverageQueueCompletion(
+        json.dumps({"outcome": "supported", "evidence_scope": "supplied_group"}),
+        json.dumps({"outcome": "supported", "evidence_scope": "supplied_group"}),
+        json.dumps({"outcome": "supported", "evidence_scope": "supplied_group"}),
     )
 
     result = AttachmentFullTextAnalysisCoordinator(
@@ -456,6 +478,7 @@ def test_real_semantic_components_preserve_full_bundle_closure() -> None:
     }
     assert [item.operation for item in proposal_completion.requests] == ["proposal_map"]
     assert [item.operation for item in verification_completion.requests] == [
+        "verification_reduce",  # Separately metered whole-request coverage.
         "verification_reduce",
         "verification_reduce",
         "verification_reduce",

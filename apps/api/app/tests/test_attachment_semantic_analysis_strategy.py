@@ -540,6 +540,17 @@ def test_report_quality_rules_apply_to_map_and_reduce_with_bounded_details() -> 
     assert "Do not add missing conclusions or actions" in repair
 
 
+def test_document_proposal_supports_supplementary_advice_without_inventing_assignments() -> None:
+    for prompt in (_map_prompt("补充可执行建议", (), document_template=True),
+                   _reduce_prompt("补充可执行建议", (), document_template=True)):
+        assert "generic advice recipient such as 用户、读者、文件整理者" in prompt
+        assert "without asserting an assignment" in prompt
+        assert "Clearly marked supplementary advice may propose relevant practice frequency" in prompt
+        assert "not present these as source facts, established commitments" in prompt
+        assert "do not infer an owner from the topic" in prompt
+        assert "at most 12 action claims" in prompt
+
+
 def test_strategy_fails_closed_for_provider_malformed_and_scope_outputs() -> None:
     analysis_input = attachment_input()
     missing_id = "evidence-outside-authorized-bundle"
@@ -573,7 +584,7 @@ def test_strategy_preserves_safe_published_model_failure_categories() -> None:
     for provider_reason, expected in (
         ("MODEL_PROVIDER_TIMEOUT", "ATTACHMENT_SEMANTIC_PROPOSAL_TIMEOUT"),
         ("MODEL_OUTPUT_TRUNCATED", "ATTACHMENT_SEMANTIC_PROPOSAL_OUTPUT_BUDGET_EXCEEDED"),
-        ("MODEL_PROVIDER_REJECTED", "ATTACHMENT_SEMANTIC_PROPOSAL_RESPONSE_INVALID"),
+        ("MODEL_PROVIDER_REJECTED", "ATTACHMENT_SEMANTIC_PROPOSAL_PROVIDER_REJECTED"),
     ):
         result = AttachmentSemanticAnalysisStrategy(
             QueueCompletion(RuntimeError(provider_reason))

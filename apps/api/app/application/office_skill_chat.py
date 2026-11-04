@@ -189,7 +189,7 @@ class OfficeSkillChat:
                 if selection is None or {i.source_id for i in workbook_plan.inputs} != set(request.attachment_refs):
                     raise ManagedSkillError("skill_workbook_scope_invalid", status_code=403)
                 try:
-                    text = project_workbook_source(original, source_ref=ref, selection=selection)
+                    text = project_workbook_source(original, source_ref=ref, selection=selection, plan=workbook_plan)
                 except ValueError as exc:
                     raise ManagedSkillError("skill_workbook_input_invalid", status_code=409) from exc
                 if len(text) > OFFICE_MAX_SOURCE_CHARS:

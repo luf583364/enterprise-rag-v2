@@ -506,7 +506,12 @@ class NetworkModelSummaryV1(ModelAccessDTO):
     model_kind: ModelKind
 
 
+from app.domain.model_access.reasoning import ReasoningEffort
+
+
 class AnswerModelOptionV1(ModelAccessDTO):
+    reasoning_levels: tuple[ReasoningEffort, ...] = ()
+    reasoning_effort: ReasoningEffort | None = None
     model_entry_id: ObjectId
     display_name: Annotated[str, StringConstraints(min_length=1, max_length=120)]
     model_id: ObjectId

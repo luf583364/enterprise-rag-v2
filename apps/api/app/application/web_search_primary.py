@@ -7,6 +7,8 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from time import monotonic_ns
 
+import anyio
+
 from app.application.agent_tools import ToolExecutionContext
 from app.application.analysis_directive_service import AnalysisDirectiveService
 from app.application.analysis_handoff_service import AnalysisHandoffServiceV2
@@ -23,14 +25,14 @@ from app.application.execution_control_context import build_execution_control_co
 from app.application.execution_evidence_orchestrator import ExecutionEvidenceOrchestrator
 from app.application.orchestration_runtime import ExecutionRunOptions
 from app.application.plan_executor import PlanExecutor
-from app.application.structural_analysis_strategy import StructuralAnalysisStrategy
 from app.application.verified_snapshot_builder_v2 import VerifiedSnapshotBuilderV2
 from app.application.web_search_execution_plan_compiler import (
     WEB_SEARCH_CAPABILITY_ID,
     WebSearchExecutionPlanCompiler,
 )
 from app.application.web_search_tool import WebSearchExecutionTool
-from app.domain.agent_run.analysis import AnalysisBudget
+from app.domain.agent_run.analysis import AnalysisBudget, AnalysisInputV1
+from app.domain.agent_run.analysis_strategy_ports import AnalysisStrategyPort
 from app.domain.agent_run.analysis_handoff import AnalysisHandoffRequestV2
 from app.domain.agent_run.answer_view_model import AnswerViewModelV1, CitationItemV2
 from app.domain.agent_run.delivery_v1 import DeliveryPlanRequestV1, DeliveryRequestV1
@@ -105,6 +107,8 @@ class WebSearchPrimary:
         network_context: ResolvedNetworkContextV1,
         enabled: Callable[[], bool],
         runtime_data_profile_id: str,
+        analysis_factory: Callable[[AnalysisInputV1], AnalysisStrategyPort] | None = None,
+        analysis_budget: AnalysisBudget = _ANALYSIS_BUDGET,
         clock: Callable[[], datetime] = lambda: datetime.now(UTC),
     ) -> None:
         self._registry = registry
@@ -115,6 +119,8 @@ class WebSearchPrimary:
         self._enabled = enabled
         self._runtime_data_profile_id = runtime_data_profile_id
         self._clock = clock
+        self._analysis_factory = analysis_factory
+        self._analysis_budget = analysis_budget
 
     async def run(
         self,
@@ -252,7 +258,7 @@ class WebSearchPrimary:
                 sufficiency_decision=execution.final_decision,
                 directive_decision=directive_decision,
                 directive=directive,
-                budget=_ANALYSIS_BUDGET,
+                budget=self._analysis_budget,
                 limitations=EvidenceBundleReader(evidence).limitation_codes(),
                 handoff_at=now,
             )
@@ -264,11 +270,25 @@ class WebSearchPrimary:
                 terminal_stage="analysis",
                 execution_invoked=True,
             )
-        candidates = StructuralAnalysisStrategy().propose(handoff.analysis_input)
+        if self._analysis_factory is None:
+            raise WebSearchPrimaryError(
+                "WEB_SEARCH_ANSWER_PROVIDER_UNAVAILABLE",
+                terminal_stage="analysis", execution_invoked=True,
+            )
+        deadline_ns = monotonic_ns() + self._analysis_budget.max_duration_ms * 1_000_000
+        # Selection is model work in Analysis, followed by the existing exact-support verifier.
+        candidates = await anyio.to_thread.run_sync(
+            lambda: self._analysis_factory(handoff.analysis_input).propose(handoff.analysis_input)
+        )
+        if not candidates.claims:
+            raise WebSearchPrimaryError(
+                candidates.reason_codes[0], reason_codes=candidates.reason_codes,
+                terminal_stage="analysis", execution_invoked=True,
+            )
         verification = ClaimVerifierV2().verify(
             handoff.analysis_input,
             candidates,
-            deadline_ns=monotonic_ns() + _ANALYSIS_BUDGET.max_duration_ms * 1_000_000,
+            deadline_ns=deadline_ns,
         )
         snapshot_result = VerifiedSnapshotBuilderV2().build(
             handoff.analysis_input,

@@ -16,8 +16,49 @@ from app.infrastructure.ocr.glm_ocr_engine import (
     GlmOcrEngine,
     GlmOcrError,
     _html_table_to_matrix,
+    _normalize_response,
     _post_json,
 )
+
+
+@pytest.mark.parametrize(
+    "label",
+    [
+        "abstract", "algorithm", "content", "doc_title", "figure_title",
+        "paragraph_title", "reference_content", "vertical_text", "vision_footnote",
+        "seal", "formula_number", "display_formula", "inline_formula",
+    ],
+)
+def test_mixed_layout_preserves_provider_text_and_formula_labels(label):
+    result = _normalize_response(
+        {
+            "md_results": "Project details\nOwner: Example; budget: 420",
+            "layout_details": [[
+                {"label": "text", "content": "Project details"},
+                {"label": label, "content": "Owner: Example; budget: 420"},
+            ]],
+        },
+        requested_start_page=3,
+    )
+
+    assert result[0].page == 3
+    assert result[0].text == "Project details\nOwner: Example; budget: 420"
+
+
+def test_mixed_layout_keeps_tables_structured_and_image_links_out_of_text():
+    result = _normalize_response(
+        {"layout_details": [[
+            {"label": "doc_title", "content": "Totals"},
+            {"label": "text", "content": "Approved"},
+            {"label": "image", "content": "https://example.test/private-image.png"},
+            {"label": "chart", "content": "https://example.test/private-chart.png"},
+            {"label": "table", "content": "<table><tr><td>420</td></tr></table>"},
+        ]]},
+        requested_start_page=1,
+    )
+
+    assert result[0].text == "Totals\nApproved"
+    assert result[0].tables[0].raw_matrix == [["420"]]
 
 
 def test_html_table_preserves_cells_and_merge_spans():

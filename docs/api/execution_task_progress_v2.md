@@ -26,10 +26,12 @@
 | `phase` | `planning/execution/evidence/analysis/delivery` | 当前实际处理阶段 |
 | `status` | `running/completed/limited/refused/failed/cancelled` | 运行中或不可逆终态 |
 | `nodes` | 最多 128 个节点 | 已通过执行校验的计划节点，初始为空 |
+| `started_at` / `elapsed_ms` | 可选 UTC 时间 / 非负整数毫秒 | 真实请求起点及当前已用时；终态固定，不从步骤数推算 |
+| `operations` | 可选，最多 128 项，默认空 | 2026-11-02 增补的真实操作完整快照；与旧 DAG nodes 分离 |
 
 节点字段只有 `node_id`、`ordinal`、`status`。`node_id` 为形如 `step-0123456789abcdef` 的不透明投影标识，不能用于读取数据；`ordinal` 从 1 连续编号；状态为 `pending/running/completed/failed/cancelled/blocked`。节点标识不能重复。有节点时必须有 AgentRun 且 revision > 0。
 
-载荷不含原始 Tool 名、资料标识、路径、正文、SQL、参数、token、异常详情、推理过程或第二份引用。UI 只显示阶段和“步骤 N”。当前每请求只观察一条执行计划谱系，身份由 request/run 与 revision 约束；未发布多计划身份、动态修订持久化或 replay 合同，不能把该载荷当作这些能力已实现。
+旧 nodes 仍只显示阶段和“步骤 N”。新增 operations 包含 `operation_id`（`op-` 加 16 位十六进制）、连续 `ordinal`、`kind=read/query/analyze/verify/write`、既有节点状态、`label`（最多160字）、可选 `detail`（最多500字）、已授权 `source_ref/source_name`、`started_at/finished_at/elapsed_ms` 和安全 `reason_code`。detail 是处理目的、范围、补查原因或结果简述，不能作为已验证业务事实；不含原始参数、SQL、路径、响应 JSON、异常栈或模型原始推理。当前每请求身份由 request/run 与 revision 约束；操作存在不代表新增多计划编排或数据权限。
 
 ## 产生事实与生命周期
 
@@ -41,7 +43,11 @@
 6. 观察器使用 ContextVar 隔离请求，以一个最新快照与通知事件合并中间更新；慢消费者可跳过中间序号，不无限累积队列。观察异常不能改变业务结果；授权、预算和审计仍遵循原强制控制。
 7. 关闭进度流时取消并等待其单个异步工作任务结束。同步模型/驱动已在工作线程中开始的调用不能强杀，继续受原超时约束；停止等待不代表远端模型物理停止。断连后终态不保证可送达，前端显示停止更新，不虚构服务器取消回执。
 
-前端按发起账号、会话、请求和运行身份处理事件，只接受递增 sequence、非回退 revision，忽略终态后的更新。切换会话、退出、重发、取消沿现有身份代次与 AbortController 处理。进度仅保存在当前消息内存，不写历史消息存储；刷新页面不恢复进度，也不自动重跑请求。
+前端按发起账号、会话、请求和运行身份处理事件，只接受递增 sequence、非回退 revision，忽略终态后的更新。切换会话、退出、重发、取消沿现有身份代次与 AbortController 处理。
+
+2026-11-02 起，最后完整快照可持久为 `structured_result.execution_progress`（v1/v2均兼容）。成功保存在助手消息；失败/取消合并到原失败用户消息的元数据，保留附件与请求绑定，不制造失败助手事实。外层取消终态可单调补写同一失败关联键的快照，禁止跨request/run、序号倒退及终态被运行中覆盖。历史DTO与UI按同一消息request_id核对后恢复；旧消息缺此字段仍正常。刷新/重连只观察已有运行，不据此重做操作。
+
+UI使用助手下方的次级动作、真实耗时与展开箭头，无独立卡片背景/边框/圆角/阴影、时间线或徽章。展开后显示单色线图标和普通操作记录；技术代码与来源标识折叠。默认收起，当前操作展开后可查看摘要，手动开合按request保存于当前浏览器会话，后续快照不强行重开；终态时间冻结。无实际耗时的旧记录不补造时间，只有状态的旧节点不推断具体工具名。
 
 ## 配置与验证
 

@@ -30,7 +30,7 @@ from app.domain.query_routing.intent_taxonomy import (
 
 # Describes semantic outcomes only; registry membership still decides availability.
 GOAL_DESCRIPTIONS = {
-    "conversation.social_reply": "不依赖企业私有资料的普通回答，包括公开知识、文学默写、翻译、写作及概念讲解。解释、举例不自动构成业务分析。",
+    "conversation.social_reply": "不依赖企业私有资料的普通回答，包括致谢、上传前交流、能力说明、讨论思路、公开知识、文学默写、翻译、写作及概念讲解。对未来上传或执行的能力询问可先自然回应，等待资料；不是立即执行该任务。解释、举例不自动构成业务分析。",
     "knowledge.question_answer": "依据企业资料回答事实、归纳全文或比较文档内容/条款；归纳/比较用output_intent表达，subjects绑定文档原名，内容焦点写objective；来源名和报告标题不等于订单或生成报告。",
     "business.order.lookup": "查询已有业务订单/销售记录及其字段；多个字段、总额列不等于统计分析。",
     "business.descriptive_analysis": "对业务数据做汇总、统计或趋势分析；与列出现有明细记录区分。",
@@ -162,6 +162,7 @@ def task_prompt(query: str, history: str, goal_types: tuple[str, ...]) -> str:
         "不能把省略条件的追加语句拆成孤立目标而丢掉已有条件。只有确实独立的任务才拆分。"
         "多主体的同一事实查询可用一个目标，subjects保留每个主体。主体简称有歧义时标记needs_identity_confirmation。"
         "普通回答目标的subjects/constraints留空，作品名、公开概念和用户提供的句子保留在需求原文中，不是待核验的企业主体。"
+        "‘只讨论、先别查、不执行’约束当前动作：仍需解释或讨论时保留普通回答，不创建被禁止的执行目标；仅取消既有任务才标记取消。"
         "没有能力、取消或不确定的需求goal_type=null并填写unmapped_reason，不能降成普通问答。"
         "所有span只给当前输入Unicode字符区间[start,end)，不填写text_sha256，哈希由服务器生成；全部片段与共享条件必须覆盖全部文字；"
         "仅有一个需求时，requirement.span须覆盖当前完整输入，包括客户拆分、交付格式、操作限制及句末标点；"

@@ -53,6 +53,8 @@ api:
 attachment_model_preauth_rules: []
 
 feature_flags:
+  # 有界聊天工具循环：依赖受控模型、会话及既有只读查询和附件授权；关闭恢复原聊天路径，保留任务记录。
+  bounded_chat_agent_v1: false
   # 主体澄清续问；依赖多目标执行、pending 加密存储、主题匹配与语义核验；不扩大权限；关闭恢复原拒绝。本文件仅镜像，实际由根 .env 控制。
   subject_clarification_v1: false
   # 逐主体交付已核验事实并列明事实缺口；依赖主体澄清及既有 Evidence 准入，不扩大资料权限；关闭恢复原合同与整体拒绝。
@@ -200,6 +202,8 @@ feature_flags:
   delivery_view_sse_v1: false
   # 已验证交付逐项 SSE；依赖最终视图 SSE，不扩大数据访问；关闭恢复完整交付，安全默认关闭。
   delivery_incremental_sse_v1: false
+  # 分段核验交付，依赖执行进度与交付视图；保留权限/证据校验，关闭恢复完整交付。
+  verified_section_sse_v1: false
   # 文档 RAG 五层主链接管；依赖可信路由、AnalysisDirective 与 Delivery ViewModel，不依赖 Shadow/比较存储/结构化 SSE；只复用一次已授权检索结果，安全模板默认关闭。
   document_rag_primary_v1: false
   # QR-06 可信请求信封；依赖认证会话和运行版本，只冻结安全引用且不访问客户库；关闭后使用旧入口。

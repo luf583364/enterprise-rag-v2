@@ -143,7 +143,7 @@ const hasVisibleContent = computed(
       <div class="summary-copy" :class="{ 'is-conclusion-copy': isConclusion }">
         <SafeMarkdownContent v-if="reportMode || revealText || documentMode && hasOutline(summary.body)" :content="summaryText" :streaming="streaming || isRevealing" :allow-tables="false" />
         <SafeInlineText v-else :text="summary.body" />
-        <button v-if="reportMode && citationsFor(block.citation_ids).length" type="button" class="inline-evidence" :aria-label="`查看摘要的 ${citationsFor(block.citation_ids).length} 项依据`" @click="emit('openSource', citationsFor(block.citation_ids)[0])">查看 {{ citationsFor(block.citation_ids).length }} 项依据</button>
+        <button v-if="(reportMode || documentMode) && citationsFor(block.citation_ids).length" type="button" class="inline-evidence" :aria-label="`查看摘要的 ${citationsFor(block.citation_ids).length} 项依据`" @click="emit('openSource', citationsFor(block.citation_ids)[0])">查看 {{ citationsFor(block.citation_ids).length }} 项依据</button>
       </div>
     </template>
 
@@ -164,7 +164,7 @@ const hasVisibleContent = computed(
             <strong v-else-if="item.lead" v-text="item.lead" />
             <SafeMarkdownContent v-if="documentMode && hasOutline(item.body)" :content="item.body" :allow-tables="false" />
             <span v-else class="finding-prose"><SafeInlineText :text="documentMode ? item.body.replace(/^(?:\r?\n)+|(?:\r?\n)+$/g, '') : item.body" /></span>
-            <template v-if="reportMode"><button v-for="citation in citationsFor(item.citation_ids)" :key="citation.citation_id" type="button" class="inline-evidence" :aria-label="`查看依据：${citationSourceTitle(citation)}`" @click.stop="emit('openSource', citation)">依据</button></template>
+            <template v-if="reportMode || documentMode"><button v-for="citation in citationsFor(item.citation_ids)" :key="citation.citation_id" type="button" class="inline-evidence" :aria-label="`查看依据：${citationSourceTitle(citation)}`" @click.stop="emit('openSource', citation)">依据</button></template>
           </component>
         </li>
       </component>

@@ -145,7 +145,7 @@ def test_primary_persists_attachment_refs_on_user_turn_and_checks_retry_identity
     }
     assert len(stored.structured_result["_request_binding_digest"]) == 64
     assert _to_message_dto(stored).model_dump()["structured_result"] == {
-        **expected, "office_skill_run": None,
+        **expected, "office_skill_run": None, "agent_files": None, "execution_progress": None,
     }
     memory._fail(prepared, error_code="test-retry")
     with pytest.raises(IdempotencyConflict):
@@ -386,7 +386,8 @@ def test_route_terminal_status_is_preserved_for_history(
         "reason_codes": [reason],
     }
     if outcome == "refused":
-        assert service.context_history("session-1") == []
+        assert [(turn.role, turn.content) for turn in service.context_history("session-1")] == [
+            ("user", "blocked question")]
     else:
         assert messages[-1].delivery_status == "complete"
         assert len(service.context_history("session-1")) == 2
@@ -414,7 +415,8 @@ def test_failed_turn_is_explicit_and_same_correlation_can_retry_without_duplicat
     failed = service.list_messages("session-1")[0]
     assert failed.delivery_status == "failed"
     assert failed.error_code == "generation_failed"
-    assert service.context_history("session-1") == []
+    assert [(turn.role, turn.content) for turn in service.context_history("session-1")] == [
+        ("user", "介绍 T300")]
 
     retried = service.begin_turn(
         "session-1",
@@ -426,6 +428,7 @@ def test_failed_turn_is_explicit_and_same_correlation_can_retry_without_duplicat
     )
 
     assert retried.idempotent_retry is True
+    assert retried.context_history == []
     assert retried.session_revision == 1
     assert len(service.list_messages("session-1")) == 1
     service.complete_turn(
@@ -437,6 +440,48 @@ def test_failed_turn_is_explicit_and_same_correlation_can_retry_without_duplicat
         expected_revision=1,
     )
     assert service.current_revision("session-1") == 2
+
+
+def test_agent_lease_renews_only_the_matching_owned_turn_and_allows_late_completion(
+    tmp_path, monkeypatch
+):
+    from app.domain.context.session_store import SessionNotFound
+
+    started = datetime(2026, 1, 1, tzinfo=UTC)
+    now = started
+    monkeypatch.setattr(
+        "app.infrastructure.persistence.sqlite_session_message_store._now_iso",
+        lambda: now.isoformat(),
+    )
+    service = _service(tmp_path)
+    service.create_session(session_type="dialogue", title="Agent", session_id="session-1")
+    service.begin_turn(
+        "session-1", correlation_id="agent", role="user", content="question",
+        expected_revision=0, lease_seconds=300,
+    )
+    now = started + timedelta(seconds=240)
+    other_actor = SessionMessageService(service._store, owned_mode=True, actor_id="actor-b")
+    with pytest.raises(SessionNotFound):
+        other_actor._renew_agent_turn_lease("session-1", correlation_id="agent")
+    assert not service._renew_agent_turn_lease("session-1", correlation_id="other")
+    assert service.turn_state("session-1").active_started_at == started.isoformat()
+    assert service._renew_agent_turn_lease("session-1", correlation_id="agent")
+    assert service.current_revision("session-1") == 1
+
+    now = started + timedelta(seconds=301)
+    assert service.turn_state("session-1").active
+    with pytest.raises(SessionTurnInProgress):
+        service.begin_turn(
+            "session-1", correlation_id="other", role="user", content="another question",
+            expected_revision=1, lease_seconds=300,
+        )
+    completed = service.complete_turn(
+        "session-1", correlation_id="agent", content="answer", citations=None,
+        request_id="request", expected_revision=1,
+    )
+    assert completed.session_revision == 2
+    assert not service._renew_agent_turn_lease("session-1", correlation_id="agent")
+    assert not service.turn_state("session-1").active
 
 
 def test_expired_turn_reads_fail_without_writes_and_late_completion_is_rejected(
@@ -456,6 +501,7 @@ def test_expired_turn_reads_fail_without_writes_and_late_completion_is_rejected(
         lambda: "2100-01-01T00:00:00+00:00",
     )
     assert not service.turn_state("session-1").active
+    assert not service._renew_agent_turn_lease("session-1", correlation_id="old")
     message = service.list_messages("session-1")[0]
     assert (message.delivery_status, message.error_code) == ("failed", "turn_lease_expired")
     with service._store._sessions() as db:

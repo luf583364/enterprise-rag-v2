@@ -2,6 +2,7 @@
 
 import asyncio
 import json
+from app.tests.test_attachment_semantic_entailment_verifier import ChecklistCompletion
 from types import SimpleNamespace
 
 from app.application.attachment_full_text_analysis import AttachmentFullTextAnalysisCoordinator
@@ -47,14 +48,14 @@ class _SemanticAnalysis:
                 ("action", "Review the recorded decision."),
             )
         ]
-        support = json.dumps({"outcome": "supported", "evidence_ids": [evidence_id]})
+        support = json.dumps({"outcome": "supported", "evidence_scope": "supplied_group"})
         return AttachmentFullTextAnalysisCoordinator(
             strategy=AttachmentSemanticAnalysisStrategy(
                 _QueueCompletion(json.dumps({"claims": claims}))
             ),
             verifier=ClaimVerifierV2(
                 semantic_verifier=AttachmentSemanticEntailmentVerifier(
-                    _QueueCompletion(support, support, support)
+                    ChecklistCompletion(support, support, support)
                 )
             ),
         ).analyze(handoff, produced_at=produced_at)

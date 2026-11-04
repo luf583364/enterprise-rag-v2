@@ -57,6 +57,7 @@ export function networkReason(code?: string | null): string {
   const reasons: Record<string, string> = {
     network_permission_denied: "当前账号未获准使用此方式",
     purpose_model_unavailable: "所需模型尚未配置或暂时不可用",
+    model_reasoning_unsupported: "当前模型不支持所选推理等级，请重新选择",
     web_search_unavailable: "联网搜索尚未开放",
     network_modes_unavailable: "回答方式暂未开放",
     network_availability_changed: "可用方式已更新，请重新选择",

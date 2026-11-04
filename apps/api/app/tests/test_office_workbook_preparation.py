@@ -110,6 +110,28 @@ async def test_semantic_question_prevents_executable_plan():
     assert result.delivery.plan is None and result.delivery.missing_slots == ("clarification",)
 
 
+@pytest.mark.anyio
+@pytest.mark.parametrize("fenced", [False, True])
+async def test_concat_json_has_no_fake_source_mapping_and_reaches_bound_proposal(fenced):
+    from app.domain.model_access.tool_turn import tool_arguments
+    wire = '{"operation":"concat","baseline_name":null,"write_mode":null,"output_mode":"new_values","keys":[],"columns":[],"clarifications":[]}'
+    if fenced:
+        wire = "```json\n" + wire + "\n```"
+    req, raw = preparation_request(OfficeWorkbookGoalV1.model_validate(tool_arguments(wire, allow_fence=True)))
+    result = await prepare_result(req, raw)
+    assert result.delivery is not None and result.delivery.missing_slots == ()
+    assert result.delivery.plan.operation == "concat"
+    assert result.delivery.plan.keys == () and result.delivery.plan.columns == ()
+
+
+@pytest.mark.parametrize("raw", ['{"operation":"concat","operation":"enrich"}', '[]',
+    'prefix {"operation":"concat"}', '```json\n{}\n```\ntext', '{"x":NaN}', '{} {}'])
+def test_workbook_goal_format_tolerance_does_not_accept_ambiguous_or_extra_json(raw):
+    from app.domain.model_access.tool_turn import tool_arguments
+    with pytest.raises(ValueError):
+        tool_arguments(raw, allow_fence=True)
+
+
 def test_preparation_flags_are_default_off_and_configuration_mirrors_are_complete():
     from pathlib import Path
     import yaml

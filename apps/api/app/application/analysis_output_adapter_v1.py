@@ -16,10 +16,16 @@ from app.domain.agent_run.execution_result import ArtifactRef
 from app.domain.query_routing.hashing import canonical_sha256
 from app.domain.query_routing.knowledge_inventory import INVENTORY_MISSING_PREFIX
 from app.domain.db.result_status import DB_RECORD_SOURCE_TIMESTAMP_UNKNOWN
+from app.domain.agent_run.attachment_analysis_draft import ATTACHMENT_SELECTED_RANGE_ONLY
+from app.domain.agent_run.analysis_candidates import ATTACHMENT_SEMANTIC_ANSWER_UNAVAILABLE
 
 DB_RECORD_FRESHNESS_LIMITATION_MESSAGE = "来源未提供数据更新时间；以下为本次查询返回的记录。"
 
 _LIMITATION_MESSAGES = {
+    'ATTACHMENT_REQUEST_COVERAGE_UNAVAILABLE': '本次未能完成请求覆盖核对，以下内容不能视为已完整回答全部要求。',
+    'ATTACHMENT_REQUEST_COVERAGE_INCOMPLETE': '本次仅交付已核验的部分内容，尚未完成的请求列在下方。',
+    ATTACHMENT_SEMANTIC_ANSWER_UNAVAILABLE: "当前已核验材料不足以回答该问题。",
+    ATTACHMENT_SELECTED_RANGE_ONLY: '仅核对已选择的原文范围，未覆盖其余部分。',
     DB_RECORD_SOURCE_TIMESTAMP_UNKNOWN: DB_RECORD_FRESHNESS_LIMITATION_MESSAGE,
     "RESULT_TRUNCATED": "结果已按当前查询的返回行数上限截断，仅展示本次允许交付的记录。",
     "KNOWLEDGE_SOURCE_UNAVAILABLE": "知识源暂时不可用，暂时无法生成可靠回答。",

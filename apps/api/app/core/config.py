@@ -36,6 +36,7 @@ class FeatureFlags(BaseSettings):
     )
 
     chat_api: bool = False
+    bounded_chat_agent_v1: bool = False
     # Owner-approved content-only answers; dates stay unknown and explicitly limited.
     knowledge_undated_content_v1: bool = False
     knowledge_content_topic_match_v1: bool = False
@@ -345,6 +346,7 @@ class FeatureFlags(BaseSettings):
     delivery_view_sse_v1: bool = False
     # Delivery-only item streaming of verified views; off retains one final view.
     delivery_incremental_sse_v1: bool = False
+    verified_section_sse_v1: bool = False
     # First-batch document RAG Primary cutover. It reuses one authorized
     # retrieval result, then requires governed Evidence, Analysis and Delivery
     # before user-visible output. It does not depend on Shadow comparison or
@@ -719,6 +721,8 @@ class FeatureFlags(BaseSettings):
                 raise ValueError(
                     "FF_V2_GOVERNED_STANDARD_REPORTS_V1=true requires " + ",".join(missing)
                 )
+        if self.verified_section_sse_v1 and not (self.execution_progress_sse_v1 and self.delivery_view_sse_v1):
+            raise ValueError("FF_V2_VERIFIED_SECTION_SSE_V1 requires execution progress and delivery view SSE")
         if self.delivery_incremental_sse_v1 and not self.delivery_view_sse_v1:
             raise ValueError(
                 "FF_V2_DELIVERY_INCREMENTAL_SSE_V1 requires FF_V2_DELIVERY_VIEW_SSE_V1"

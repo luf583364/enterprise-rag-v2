@@ -173,6 +173,8 @@ OCR 每次调用只携带一页 `EgressCallV1.media: OcrPageMediaV1`：`source` 
 
 搜索供应商只提供候选资料。Evidence 适配器生成现有 Evidence/Citation 身份并评估充分性，Analysis 生成并验证结论，Delivery 展示原有引用及部分失败。网页正文抓取也检查 HTTPS、DNS/实际目标 IP、重定向和下载上限，禁止私网、loopback、link-local、metadata 及认证页面；供应商密钥从不转发至结果 URL。首个具体协议在候选 model-access 合同中列出，管理员决定真实接收方。
 
+2026-10-27：现有联网问答的 Analysis 使用 `AnalysisStrategyPort` 接入问题相关原文选取。`WebAnswerCompletionRequest` 为内部有界 JSON 选取协议（`operation=web_answer_selection`、prompt、timeout_ms、max_output_tokens），复用已发布 `answer` 用途，不注册第二个联网工具或模型链。输入仅当前已治理 public-web Evidence 和当前问题；出站公开来源绑定该 bundle 与问题的哈希，实际模型目的地和请求上下文仍逐边界复核。输出仅原证据 ID 与连续原文，程序核对来源 URL 主机、完整原文支持以及原有 ClaimScope；标题、链接仍出自 Evidence。一次调用，无自动修复重试或二次模型核验；空选择为 `WEB_SEARCH_ANSWER_UNCONFIRMED`，供应商/授权失败不得装成无证据。该修复复用现有三个开关与既定预算，不改变 DTO/SSE；尚未实现本节所述可选公开正文读取。
+
 ## 7. 可用性、错误与前端同步
 
 `GET /api/model-access/v1/availability?session_id=…` 返回 `contract_version: model-access.v1, availability_revision, default_answer_method|null, methods[]`。每项包含 `answer_method, available, reason_code|null, recipients[{destination_id, destination_revision, display_name, service_host, purposes[]}], model_summary[], answer_model_options[]`；模型选项列出当前发布中通过回答能力、用途预算、目的地/网络模式、凭据与当前账号检查的 chat 模型，不再要求与默认回答模型属于同一连接；供应商和 logo 来自每个选项自己的连接。草稿、停用、失效或专用 OCR/Embedding/Rerank 模型不进入回答选择器。已存在会话另返回 `network_binding_revision`，当前回答方式的 `recipients/model_summary` 按该会话选择的模型生成；未选模型及其他回答方式按默认绑定生成。地址仅返回不带凭据和路径参数的展示主机，选项也不返回密钥或连接地址。此读取不触发供应商调用；发送前仍重新验证，目录状态不能充当许可。前端打开选择器重新读取本接口，保留当前选择；旧 revision 仍拒绝，不自动重发。

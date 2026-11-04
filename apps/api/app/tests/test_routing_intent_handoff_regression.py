@@ -15,6 +15,8 @@ from app.tests.test_semantic_task_context import Generator, proposal, runtime
     "我准备看2025年第二季度PP销量，先不要查询，只告诉我你理解的需求。",
     "先不要查询订单RD00000000，只复述你理解的需求。",
     "先不要检索报销制度，只解释你对查找差旅报销材料这个需求的理解。",
+    "先不要读取文件，不生成文件，也不要查询数据；只解释接下来怎样核对表格内容，简短说明即可。",
+    "无需检索，只说明处理方案。", "暂时别执行，仅告诉我核对的方法。",
 ])
 @pytest.mark.parametrize("operational", [False, True])
 def test_explanation_is_zero_business_goal_even_with_available_capability(query, operational):
@@ -32,6 +34,8 @@ def test_explanation_is_zero_business_goal_even_with_available_capability(query,
     "不要只解释，请直接查询2025年销售额。", "不要查物流，只查销售。",
     "不要导出Excel，只展示结果。", "改写这句话：“先不要查询，只解释需求。”",
     "解释这段引用文字：\"不要查询\"。",
+    "不生成文件，只解释合同付款条款。", "不要读取附件，只说明核对方法，同时查询销售额。",
+    "改写这句话：‘不要读取文件，只解释核对方法。’",
 ])
 def test_negative_scope_is_not_a_global_execution_ban(query):
     assert not requests_requirement_explanation(query)
