@@ -2,6 +2,7 @@
 
 import asyncio
 from datetime import UTC, datetime
+import errno
 from hashlib import sha256
 from io import BytesIO
 import json
@@ -20,6 +21,7 @@ from app.application.orchestration.office_skill_runtime import (
     verify_office_evidence,
 )
 from app.domain.agent_run.budget import ExecutionCancellation
+from app.infrastructure import office_document_executor
 from app.infrastructure.office_document_executor import (
     OfficeDocumentError,
     OfficeDocumentExecutor,
@@ -252,6 +254,17 @@ async def test_actual_process_tree_is_terminated(mode, tmp_path):
     assert not list(operations.workspace_root.iterdir())
     if mode == "timeout":
         assert cancellation.reason_code == "TOOL_TIMEOUT"
+
+
+def test_process_identity_handles_exit_during_proc_stat_read(monkeypatch):
+    def read_stat(path):
+        assert path.as_posix() == "/proc/123/stat"
+        raise ProcessLookupError(errno.ESRCH, "No such process")
+
+    monkeypatch.setattr(office_document_executor, "os", SimpleNamespace(name="posix"))
+    monkeypatch.setattr(Path, "read_text", read_stat)
+
+    assert _process_identity(123) is None
 
 
 @pytest.mark.anyio

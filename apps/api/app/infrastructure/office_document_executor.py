@@ -302,7 +302,8 @@ def _process_identity(pid: int) -> str | None:
     if os.name != "nt":
         try:
             return Path(f"/proc/{pid}/stat").read_text().rsplit(") ", 1)[1].split()[19]
-        except FileNotFoundError:
+        except (FileNotFoundError, ProcessLookupError):
+            # Linux can return ESRCH if the process exits during the stat read.
             return None
     import ctypes
     from ctypes import wintypes
