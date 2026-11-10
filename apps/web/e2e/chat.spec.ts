@@ -214,6 +214,7 @@ test("conversation directory keeps fixed dimensions and scrolls its questions in
   await expect(page.locator(".directory-toggle")).toBeFocused();
   await page.locator(".directory-toggle").click();
   await expect(directory).toBeVisible();
+  await page.setViewportSize({ width: 580, height: 900 });
   const close = directory.getByRole("button", { name: "收起对话目录" });
   const closeBounds = await close.boundingBox();
   expect(closeBounds!.width).toBeGreaterThanOrEqual(44);
@@ -425,7 +426,8 @@ test("screenshots and pasted images remain on the user message after transcript 
     structured_result: { version: "message-structured-result.v1", blocks: [{ kind: "attachments", payload: { attachment_refs: refs } }] },
     request_id: "request-A", delivery_status: "complete", created_at: "2026-10-16T00:00:00Z" }];
   await page.reload();
-  await page.getByText("会话 A", { exact: true }).first().click();
+  await page.getByRole("button", { name: "历史记录", exact: true }).click();
+  await page.getByLabel("会话列表", { exact: true }).getByText("会话 A", { exact: true }).click();
   await expect(thumbnails).toHaveCount(2);
   await page.getByRole("button", { name: "预览图片 截图-1.png", exact: true }).click();
   await expect(page.getByRole("dialog", { name: "图片预览" })).toBeVisible();
@@ -435,7 +437,8 @@ test("screenshots and pasted images remain on the user message after transcript 
   await page.screenshot({ path: testInfo.outputPath("screenshots-restored.png") });
   denyContent = true;
   await page.reload();
-  await page.getByText("会话 A", { exact: true }).first().click();
+  await page.getByRole("button", { name: "历史记录", exact: true }).click();
+  await page.getByLabel("会话列表", { exact: true }).getByText("会话 A", { exact: true }).click();
   await expect(page.getByText("不可用", { exact: true })).toHaveCount(2);
   await expect(thumbnails).toHaveCount(0);
   await page.getByText("会话 B", { exact: true }).first().click();
@@ -681,13 +684,11 @@ test("an untitled network conversation summarizes its first question and retains
     } else if (created) await route.fulfill({ json: [session] });
     else await route.fallback();
   });
-  await page.route("**/api/sessions/C/title-suggestion", async route => {
+  await page.route("**/api/sessions/C/generated-title?*", async route => {
+    expect(route.request().method()).toBe("POST");
+    expect(new URL(route.request().url()).searchParams.get("expected_title")).toBe(session.title);
     questions.push(route.request().postDataJSON().first_message);
-    await route.fulfill({ json: { title: "东华能源概况", source: "model" } });
-  });
-  await page.route("**/api/sessions/C", async route => {
-    expect(route.request().method()).toBe("PATCH");
-    session.title = route.request().postDataJSON().title;
+    session.title = "东华能源概况";
     await route.fulfill({ json: session });
   });
   await page.goto("/dialogue");
@@ -707,6 +708,7 @@ test("an untitled network conversation summarizes its first question and retains
   expect(questions).toEqual(["介绍一下东华能源"]);
   await expect.poll(() => session.title).toBe("东华能源概况");
   await page.reload();
+  await page.getByRole("button", { name: "历史记录", exact: true }).click();
   await expect(titles.filter({ hasText: "东华能源概况" })).toHaveCount(1);
   expect(questions).toHaveLength(1);
 });
@@ -732,7 +734,8 @@ test("thinking motion continues in the progress row and stops at a terminal outc
   const frame = () => orb.evaluate(el => (el as HTMLCanvasElement).toDataURL());
   const firstFrame = await frame();
   await expect.poll(frame).not.toBe(firstFrame);
-  await expect(page.locator(".message--assistant .message__duration")).toContainText(/\d+ 秒/);
+  const duration = page.locator(".execution-progress__time");
+  await expect(duration).toContainText(/已用时 \d+(?:\.\d+)? 秒/);
   for (const width of [1440]) {
     await page.setViewportSize({ width, height: 900 });
     await expect.poll(async () => (await page.locator(".message--assistant").boundingBox())!.width).toBeGreaterThan(200);
@@ -749,10 +752,8 @@ test("thinking motion continues in the progress row and stops at a terminal outc
     progressDialogueTestStream(id: string, sequence: number, status: "running" | "failed"): void;
   }).progressDialogueTestStream("A", 2, "failed"));
   await expect(page.locator(".thinking-orb")).toHaveCount(0);
-  await expect(page.getByText("本次处理未完成", { exact: true })).toBeVisible();
-  await expect(page.locator(".message__meta")).not.toContainText("正在生成");
-  await expect(page.locator(".message__failure-help")).toContainText("详细说明尚未返回");
-  const duration = page.locator(".message--assistant .message__duration");
+  await expect(page.getByText("处理未完成", { exact: true })).toBeVisible();
+  await expect(page.locator(".message--assistant .message__failure-help")).toHaveCount(0);
   const frozenDuration = await duration.innerText();
   await page.waitForTimeout(1200);
   expect(await duration.innerText()).toBe(frozenDuration);
@@ -764,7 +765,7 @@ test("thinking motion continues in the progress row and stops at a terminal outc
     emit("A", { type: "done", request_id: "request-A", latency_ms: 13000 });
   });
   await expect(page.locator(".message__failure-help")).toContainText("业务分析接口校验未通过");
-  await expect(page.locator(".message__meta")).toContainText("处理失败");
+  await expect(page.locator(".execution-progress").getByRole("status")).toHaveText("处理未完成");
   await expect(page.getByRole("button", { name: "停止回答", exact: true })).toHaveCount(0);
   await expect(page.locator(".message--assistant")).toContainText("接口一致性校验未通过");
   await page.setViewportSize({ width: 1440, height: 900 });
@@ -983,7 +984,7 @@ test("paced SSE keeps the message footer stable between chunks and only emphasiz
       await new Promise(resolve => setTimeout(resolve, 120));
     }
     emit("A", { type: "task_progress", progress: { ...progress, sequence: 2, status: "completed" } });
-    for (let i = 0; i < 150 && !el.querySelector(".execution-progress")?.textContent?.includes("回答已核验"); i++) {
+    for (let i = 0; i < 150 && el.querySelector(".execution-progress [role=status]")?.textContent !== "已完成"; i++) {
       await new Promise(resolve => setTimeout(resolve, 20));
     }
     await new Promise(requestAnimationFrame);
@@ -991,7 +992,7 @@ test("paced SSE keeps the message footer stable between chunks and only emphasiz
     return frames;
   });
   await testInfo.attach("paced-sse-message-frames", { body: JSON.stringify(samples), contentType: "application/json" });
-  await expect(page.locator(".execution-progress")).toContainText("回答已核验");
+  await expect(page.locator(".execution-progress").getByRole("status")).toHaveText("已完成");
   expect(Math.max(...samples.slice(1).map((frame, i) => samples[i].height - frame.height))).toBeLessThan(1);
   await page.evaluate(() => {
     const api = window as unknown as { emitDialogueTestEvent(id: string, event: object): void; finishDialogueTestStream(id: string): void };
@@ -1395,8 +1396,8 @@ test("new and historical conversations share the selected theme canvas", async (
   const rail = page.getByLabel("会话列表", { exact: true });
   const selectSession = async (id: string) => rail.locator(".session-item").filter({ hasText: `会话 ${id}` }).locator(".session-main").click();
   const canvas = () => page.locator(".main-panel").evaluate(element => {
-    const { backgroundColor, backgroundImage } = getComputedStyle(element);
-    return { backgroundColor, backgroundImage };
+    const style = getComputedStyle(element);
+    return { backgroundColor: style.backgroundColor, backgroundImage: style.backgroundImage, accent: style.getPropertyValue("--c-brand").trim() };
   });
   const backgrounds: Awaited<ReturnType<typeof canvas>>[] = [];
   for (const [index, theme] of ["original", "slate", "apricot", "violet", "celadon"].entries()) {
@@ -1408,7 +1409,7 @@ test("new and historical conversations share the selected theme canvas", async (
     await expect(main).toHaveCSS("background-image", "none");
     const welcomeCanvas = await canvas();
     expect(welcomeCanvas.backgroundColor).toMatch(/^rgb/);
-    expect(welcomeCanvas.backgroundImage).toContain("gradient(");
+    expect(welcomeCanvas.backgroundImage).toBe("none");
     backgrounds.push(welcomeCanvas);
     await page.screenshot({ path: testInfo.outputPath(`welcome-${theme}.png`) });
     await selectSession("B");
@@ -1418,7 +1419,8 @@ test("new and historical conversations share the selected theme canvas", async (
     await selectSession("A");
     await expect(main).toHaveClass(/is-welcome/);
   }
-  expect(new Set(backgrounds.map(background => background.backgroundColor)).size).toBe(backgrounds.length);
+  expect(new Set(backgrounds.map(background => background.backgroundColor)).size).toBe(1);
+  expect(new Set(backgrounds.map(background => background.accent)).size).toBe(backgrounds.length);
   await page.locator("#dialogue-header-start").getByRole("button").click();
   await page.getByRole('button', { name: '历史记录', exact: true }).click();
 
@@ -1872,7 +1874,8 @@ test("five-layer comparison keeps the selected request and long identifier reada
   });
 
   await page.goto("/admin/traces");
-  await page.getByRole("button", { name: /执行链路对比/ }).click();
+  await page.locator(".technical-details > summary").click();
+  await page.locator(".record-check > summary").click();
   const card = page.locator(".review-card");
   const requestId = card.locator(".request-strip .mono");
   await expect(requestId).toHaveText(longRequestId);

@@ -99,8 +99,7 @@ for (const failSave of [false, true]) {
   });
 }
 async function fillConnection(page: Page) {
-  await page.getByRole("button", { name: "添加模型服务", exact: true }).first().click();
-  await select(page, "供应商", "测试兼容服务");
+  await openProvider(page, "测试兼容服务");
   await page.getByLabel("API Key", { exact: true }).fill("synthetic-not-a-secret");
   await page.getByRole("button", { name: "下一步：选择模型", exact: true }).click();
   await fillSelectedModel(page, 1, "synthetic-model");
@@ -157,6 +156,7 @@ test("publishing a default synchronizes the current conversation name and provid
 async function openProvider(page: Page, provider: string) {
   await page.getByRole("button", { name: "添加模型服务", exact: true }).click();
   await select(page, "供应商", provider);
+  await select(page, "获准接收方", "合成测试接收方");
 }
 
 async function fillSelectedModel(page: Page, index: number, id: string) {
@@ -258,7 +258,11 @@ test("two-step drawer preserves edits, traps keyboard focus and keeps actions vi
   await select(page, "供应商", "测试兼容服务");
   const dialog = page.getByRole("dialog", { name: "添加模型服务" });
   await expect(page.getByRole("button", { name: "仅保存并测试", exact: true })).toHaveCount(0);
-  await page.getByRole("button", { name: "下一步：选择模型", exact: true }).click();
+  const next = page.getByRole("button", { name: "下一步：选择模型", exact: true });
+  await expect(next).toBeDisabled();
+  expect(probes).toHaveLength(0);
+  await select(page, "获准接收方", "合成测试接收方");
+  await next.click();
   await expect(dialog.getByRole("alert")).toContainText("密钥");
   await page.getByLabel("API Key", { exact: true }).fill("synthetic-not-a-secret");
   await expect(dialog.getByRole("alert")).toHaveCount(0);
@@ -513,7 +517,7 @@ test("admission refresh preserves visible results with an explicit stale notice,
   await page.getByRole("button", { name: "刷新状态", exact: true }).click();
   await expect(panel.getByRole("status")).toHaveText("正在更新，以下为上次检查结果。");
   await expect(panel.locator("dl > div")).toHaveCount(3);
-  await expect(page.getByRole("button", { name: "刷新中…", exact: true })).toBeDisabled();
+  await expect(page.getByRole("button", { name: "刷新中", exact: true })).toBeDisabled();
   finish();
   await expect(panel.getByRole("status")).toContainText("以下为上次检查结果。");
   await expect(page.getByRole("button", { name: "刷新状态", exact: true })).toBeEnabled();
@@ -690,7 +694,8 @@ test("manual entries survive catalogue refresh and wizard details never stack di
   await expect(page.getByRole("button", { name: "无需密钥", exact: true })).toHaveCount(0);
   await page.getByLabel("API Key", { exact: true }).fill("synthetic-key");
   const initialBounds = await page.getByRole("dialog").boundingBox();
-  expect(initialBounds!.width).toBeLessThanOrEqual(640); expect(initialBounds!.height).toBeLessThan(700);
+  expect(initialBounds!.width).toBeLessThanOrEqual(640);
+  expect(initialBounds!.y + initialBounds!.height).toBeLessThanOrEqual(1050);
   await page.screenshot({ path: testInfo.outputPath("add-connection.png") });
   await page.getByRole("button", { name: "下一步：选择模型", exact: true }).click();
   await page.getByRole("button", { name: "手动添加模型", exact: true }).click();

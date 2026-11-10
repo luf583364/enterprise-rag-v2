@@ -282,7 +282,7 @@ test("each secondary menu has its own distinct one-shot icon and repeatable feed
     await expect.poll(() => glyph.evaluate(el => el.getAnimations({ subtree: true }).filter(animation => animation.playState === "running").length)).toBe(0);
     await page.locator(".sidebar").screenshot({ path: testInfo.outputPath(`submenu-${group}.png`) });
   }
-  expect(checked).toBe(13);
+  expect(checked).toBe(14);
 });
 
 test("secondary icons keep immediate selection without animation under reduced motion", async ({ page }, testInfo) => {

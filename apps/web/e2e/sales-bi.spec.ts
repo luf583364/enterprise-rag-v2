@@ -165,7 +165,8 @@ test("logistics overview presents two exact metrics, monthly charts and tables w
   await expect(page.getByLabel("物流月度明细", { exact: true })).toContainText("5812 票");
   await expect(page.getByLabel("物流月度明细", { exact: true })).not.toContainText("count");
   await expect(page.locator(".logistics-kpi canvas")).toHaveCount(0);
-  await shipmentDetail.getByRole("button", { name: "展开" }).click();
+  await shipmentDetail.locator(".result-table__head").hover();
+  await shipmentDetail.getByRole("button", { name: "展开表格", exact: true }).click();
   await expect(page.getByRole("dialog")).toContainText("5812 票");
   await page.keyboard.press("Escape");
   expect(inputs).toHaveLength(2);
@@ -388,7 +389,7 @@ test("sales BI summary follows desktop tokens, keeps exact details and queries c
   await page.screenshot({ path: testInfo.outputPath("sales-bi-summary-full.png"), fullPage: true });
   const original = await hero.evaluate(element => getComputedStyle(element).backgroundColor);
   await page.getByRole("button", { name: /^选择配色，当前：/ }).click();
-  await page.getByRole("menuitemradio", { name: /^木紫米白/ }).click();
+  await page.getByRole("dialog", { name: "选择配色" }).getByRole("button", { name: /^木紫米白/ }).click();
   await expect.poll(() => hero.evaluate(element => getComputedStyle(element).backgroundColor)).not.toBe(original);
   await page.screenshot({ path: testInfo.outputPath("sales-bi-summary-violet.png"), fullPage: true });
   const disclosure = page.locator(".bi-details > summary"); await disclosure.focus(); await page.keyboard.press("Enter");
