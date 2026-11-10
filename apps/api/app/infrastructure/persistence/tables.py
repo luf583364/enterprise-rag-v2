@@ -8,6 +8,7 @@ specification dicts) are stored as JSON columns; the queryable D5 keys
 
 from __future__ import annotations
 
+from datetime import datetime
 from typing import Any
 
 from sqlalchemy import (
@@ -198,6 +199,25 @@ class BadCaseRow(Base):
     metadata_json: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict)
     created_at: Mapped[str] = mapped_column(String(64), default="")
     promoted_at: Mapped[str | None] = mapped_column(String(64), nullable=True)
+
+
+class MessageFeedbackRow(Base):
+    __tablename__ = "message_feedback"
+    __table_args__ = (
+        UniqueConstraint("actor_id", "message_id", name="uq_feedback_actor_message"),
+        CheckConstraint("revision >= 1", name="ck_feedback_revision"),
+        CheckConstraint("value IN ('like', 'dislike', 'withdrawn')", name="ck_feedback_value"),
+    )
+    feedback_id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    actor_id: Mapped[str] = mapped_column(String(64), ForeignKey("users.user_id", ondelete="CASCADE"))
+    message_id: Mapped[str] = mapped_column(String(64), ForeignKey("chat_messages.message_id", ondelete="CASCADE"))
+    case_id: Mapped[str | None] = mapped_column(String(64), ForeignKey("bad_cases.case_id", ondelete="SET NULL"), nullable=True)
+    revision: Mapped[int] = mapped_column(Integer)
+    value: Mapped[str] = mapped_column(String(16))
+    reason: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    correction: Mapped[str] = mapped_column(Text, default="")
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    text_expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
 
 
 class SessionRow(Base):
@@ -1589,6 +1609,17 @@ class EntityRegistryDraftRow(Base):
     draft_json: Mapped[dict[str, Any]] = mapped_column(JSON)
     created_at: Mapped[str] = mapped_column(String(64), index=True)
     updated_at: Mapped[str] = mapped_column(String(64), index=True)
+
+
+class EntityRegistryAssociationDraftRow(Base):
+    """Association drafts published atomically with the existing entity registry."""
+
+    __tablename__ = "entity_registry_association_drafts"
+    association_id: Mapped[str] = mapped_column(String(80), primary_key=True)
+    revision: Mapped[int] = mapped_column(Integer)
+    definition_json: Mapped[dict[str, Any]] = mapped_column(JSON)
+    updated_at: Mapped[str] = mapped_column(String(64))
+    updated_by: Mapped[str] = mapped_column(String(128))
 
 
 class EntityRegistryReleaseRow(Base):

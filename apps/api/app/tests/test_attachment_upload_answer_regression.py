@@ -2,23 +2,24 @@
 
 import asyncio
 import json
+from app.tests.test_attachment_semantic_entailment_verifier import ChecklistCompletion
 from types import SimpleNamespace
 
-from app.application.attachment_full_text_analysis import AttachmentFullTextAnalysisCoordinator
-from app.application.attachment_primary_dispatcher import (
+from app.application.analysis.attachment_full_text_analysis import AttachmentFullTextAnalysisCoordinator
+from app.application.orchestration.attachment_primary_dispatcher import (
     AttachmentFullTextPrimaryProfile,
     AttachmentPrimaryDispatcher,
 )
-from app.application.attachment_semantic_analysis_strategy import AttachmentSemanticAnalysisStrategy
-from app.application.attachment_semantic_entailment_verifier import (
+from app.application.analysis.attachment_semantic_analysis_strategy import AttachmentSemanticAnalysisStrategy
+from app.application.analysis.attachment_semantic_entailment_verifier import (
     AttachmentSemanticEntailmentVerifier,
 )
-from app.application.chat_attachment_service import ChatAttachmentService
-from app.application.chat_service import RETRIEVAL_PROGRESS_TEXT, run_chat_stream
-from app.application.claim_verifier_v2 import ClaimVerifierV2
-from app.application.delivery_view_stream_v1 import DeliveryViewCollectorV1
-from app.application.route_plan_service import RoutePlanningResult
-from app.application.server_memory_service import ServerMemoryService
+from app.application.conversation.chat_attachment_service import ChatAttachmentService
+from app.application.conversation.chat_service import RETRIEVAL_PROGRESS_TEXT, run_chat_stream
+from app.application.analysis.claim_verifier_v2 import ClaimVerifierV2
+from app.application.delivery.delivery_view_stream_v1 import DeliveryViewCollectorV1
+from app.application.query_routing.route_plan_service import RoutePlanningResult
+from app.application.conversation.server_memory_service import ServerMemoryService
 from app.core.config import get_settings
 from app.domain.ingestion.parsers.router import ParserRouter
 from app.infrastructure.storage.chat_attachment_store import FileChatAttachmentStore
@@ -47,14 +48,14 @@ class _SemanticAnalysis:
                 ("action", "Review the recorded decision."),
             )
         ]
-        support = json.dumps({"outcome": "supported", "evidence_ids": [evidence_id]})
+        support = json.dumps({"outcome": "supported", "evidence_scope": "supplied_group"})
         return AttachmentFullTextAnalysisCoordinator(
             strategy=AttachmentSemanticAnalysisStrategy(
                 _QueueCompletion(json.dumps({"claims": claims}))
             ),
             verifier=ClaimVerifierV2(
                 semantic_verifier=AttachmentSemanticEntailmentVerifier(
-                    _QueueCompletion(support, support, support)
+                    ChecklistCompletion(support, support, support)
                 )
             ),
         ).analyze(handoff, produced_at=produced_at)
@@ -73,11 +74,11 @@ def test_uploaded_text_with_semantic_summary_reaches_sse_and_history(tmp_path, m
     # Routing is the adjacent fake; downstream scope/hash/lineage checks stay real.
     packet = _packet()
     monkeypatch.setattr(
-        "app.application.chat_service.ConversationContextTool.build_packet",
+        "app.application.conversation.chat_service.ConversationContextTool.build_packet",
         lambda *_args, **_kwargs: packet,
     )
     monkeypatch.setattr(
-        "app.application.chat_attachment_service.uuid4",
+        "app.application.conversation.chat_attachment_service.uuid4",
         lambda: SimpleNamespace(hex=ATTACHMENT_REF[4:]),
     )
     sessions = _service(tmp_path, actor_id="user-1", owned_mode=True)

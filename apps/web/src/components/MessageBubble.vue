@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, defineAsyncComponent, onBeforeUnmount, ref, watch } from "vue";
 import { Check, Copy } from "@lucide/vue";
+import brandSealUrl from "@/assets/dhe-brand-seal-sidebar.png";
 
 import AnswerFooter from "@/components/AnswerFooter.vue";
 import ExecutionTaskProgress from "@/components/ExecutionTaskProgress.vue";
@@ -10,8 +11,12 @@ import ThinkingOrb from "@/components/ThinkingOrb.vue";
 import DynamicResultTable from "@/components/DynamicResultTable.vue";
 import SafeMarkdownContent from "@/components/chat-home/SafeMarkdownContent.vue";
 import MessageAttachments from "@/components/dialogue/MessageAttachments.vue";
+import SkillRunPanel from "@/components/dialogue/SkillRunPanel.vue";
 import type { ChatAttachmentItem } from "@/types/chatAttachments";
 import AnswerViewRenderer from "@/components/delivery/AnswerViewRenderer.vue";
+import { attachmentReadingTitle } from "@/components/delivery/attachmentReading";
+import DeliveryDraftRenderer from "@/components/delivery/DeliveryDraftRenderer.vue";
+import VerifiedSectionsRenderer from "@/components/delivery/VerifiedSectionsRenderer.vue";
 import type { ChatMessage } from "@/stores/chat";
 import type { SourceCitation as CitationItem } from "@/utils/citationSources";
 import { copyPlainText } from "@/utils/copyPlainText";
@@ -32,6 +37,7 @@ const props = defineProps<{
   attachments?: ChatAttachmentItem[];
   user?: Pick<IdentityUser, "display_name" | "username"> | null;
   active?: boolean;
+  reportMode?: boolean;
   relatedConcepts?: { label: string; prompt: string }[];
   subjectChoice?: (NonNullable<RouteClarification["subject_choice"]> & {
     pendingId: string; expiresAt: string;
@@ -49,6 +55,7 @@ const emit = defineEmits<{
   reanalyzeAttachment: [message: ChatMessage];
   subjectChoice: [payload: { pendingId: string; optionId: string }];
   focusComposer: [];
+  readingInteraction: [];
   textRevealed: [];
 }>();
 
@@ -60,9 +67,17 @@ watch(visibleContent, () => { if (props.active) emit("textRevealed"); }, { flush
 
 const copyState = ref<"idle" | "copied" | "error">("idle");
 const answerRenderer = ref<InstanceType<typeof AnswerViewRenderer> | null>(null);
+const draftRenderer = ref<InstanceType<typeof DeliveryDraftRenderer> | null>(null);
+const draftRevealing = ref(false);
+const useFinalReading = computed(() => props.message.status === "complete" && Boolean(attachmentReadingTitle(props.message.answerView)));
 
 function answerCopyText(): string {
-  return answerRenderer.value?.copyText() ?? "";
+  const text = [answerRenderer.value?.copyText() ?? draftRenderer.value?.copyText() ?? "",
+    props.message.shipmentFollowup].filter(Boolean).join("\n\n");
+  if (props.message.status !== "error") return text;
+  const status = props.message.answerView?.status;
+  return status ? `${text}\n\n${{ ready: "结果已完成，但连接已中断。", partial: "部分交付，请注意结果中的限制。", failed: "交付失败。", refused: "当前请求已拒绝。" }[status]}`
+    : `${text}\n\n本次回答未完成，内容可能不完整。`;
 }
 let copyResetTimer: ReturnType<typeof setTimeout> | null = null;
 const choiceExpired = ref(false);
@@ -84,11 +99,10 @@ const awaitingClarification = computed(() => props.message.traceSnapshot?.route?
 const isProcessing = computed(() => props.active && props.message.role === "assistant"
   && props.message.status === "streaming" && !awaitingClarification.value
   && (!props.message.executionProgress || props.message.executionProgress.status === "running"));
-const progressFailure = computed(() => !awaitingClarification.value
-  && ["failed", "refused", "cancelled"].includes(props.message.executionProgress?.status ?? ""));
 const isThinking = computed(
   () =>
     isProcessing.value &&
+    !props.message.executionProgress &&
     !hasRenderableContent.value &&
     !props.message.table &&
     !props.message.answerView,
@@ -168,15 +182,28 @@ const usesBusinessRenderer = computed(
 // bypassing the verified headings, limitations, citations, and table rules.
 const rendersAnswerView = computed(() => Boolean(props.message.answerView) && !isRevealing.value);
 const locallyStopped = computed(() => props.message.business?.diagnostics.error_code === CLIENT_STREAM_STOPPED);
+const deliveryFailureLabel = computed(() => props.message.answerView?.status === "refused" ? "已拒绝"
+  : props.message.answerView?.status === "failed" ? "交付失败" : null);
+const processingLabel = computed(() => {
+  if (locallyStopped.value) return "输出已停止";
+  if (props.message.answerView) return { ready: "回答已完成", partial: "部分交付", refused: "已拒绝", failed: "交付失败" }[props.message.answerView.status];
+  if (props.message.status === "error") return deliveryFailureLabel.value ?? "回答未完成";
+  if (awaitingClarification.value) return "等待补充条件";
+  if (isProcessing.value) return thinkingLabel.value;
+  if (deliveryFailureLabel.value) return deliveryFailureLabel.value;
+  return props.message.status === "complete" ? "回答已完成" : "状态待确认";
+});
+const completedSuccessfully = computed(() => props.message.status === "complete"
+  && !locallyStopped.value && !awaitingClarification.value
+  && (!props.message.answerView || props.message.answerView.status === "ready"));
 const recovery = computed(() => {
   const message = props.message;
   if (locallyStopped.value || message.role !== "assistant"
     || (usesBusinessRenderer.value && !rendersAnswerView.value)) return null;
-  if (message.status === "streaming") return progressFailure.value ? {
-    title: "任务已结束，正在接收处理说明",
-    hint: "服务器已报告任务终止，详细说明尚未返回。可查看处理详情；请勿重复发送。",
-  } : null;
+  if (message.status === "streaming" || isRevealing.value || (draftRevealing.value && !useFinalReading.value)) return null;
   const status = message.business?.status;
+  if (status === "no_data" && message.status === "complete"
+    && (message.answerView?.citations ?? message.citations).some((item) => item.source_type === "db_row")) return null;
   if (message.status !== "error" && !["no_data", "capability_not_ready", "source_binding_not_ready",
     "source_unavailable", "permission_denied", "failed"].includes(status ?? "")) return null;
   const route = message.traceSnapshot?.route;
@@ -201,62 +228,98 @@ async function copyMessage(): Promise<void> {
 
 <template>
   <div class="message-row" :class="[`message-row--${message.role}`, { 'message-row--thinking': isThinking }]">
-  <AssistantAvatar v-if="message.role === 'assistant'" class="message-row__avatar" :state="avatarState" />
-  <UserAvatar v-else class="message-row__avatar" :user="user" />
-  <button v-if="isThinking" class="assistant-thinking" type="button" title="查看本次处理过程" aria-label="查看本次处理过程" @click="emit('openProcessing', message)">
+  <AssistantAvatar v-if="message.role === 'assistant' && !reportMode" class="message-row__avatar" :state="avatarState" />
+  <UserAvatar v-else-if="message.role === 'user'" class="message-row__avatar" :user="user" />
+  <button v-if="isThinking && !reportMode" class="assistant-thinking" type="button" title="查看本次处理过程" aria-label="查看本次处理过程" @click="emit('openProcessing', message)">
     <span role="status" aria-label="助手正在处理请求" aria-live="polite">助手</span>
     <ThinkingOrb :state="thinkingOrbState" :size="20" />
     <span role="status" aria-live="polite">{{ thinkingLabel }}</span>
     <span v-if="processingDuration" class="message__duration" :title="processingDuration.title">{{ processingDuration.label }}</span>
   </button>
   <article
-    v-if="!isThinking"
+    v-if="!isThinking || reportMode"
     class="message"
     :aria-label="message.role === 'user' ? '用户消息' : '助手回答'"
     :class="[`message--${message.role}`, { 'message--business': usesBusinessRenderer }]"
   >
     <header v-if="message.role === 'assistant'" class="message__meta">
+      <img v-if="reportMode" :src="brandSealUrl" alt="" width="20" height="20" />
       <span>DHE 助手</span>
-      <span v-if="message.executionProgress && processingDuration" class="message__duration" :title="processingDuration.title">{{ processingDuration.label }}</span>
-      <span v-if="message.status === 'error'" :class="locallyStopped ? 'message__stopped-label' : 'message__error-label'">{{ locallyStopped ? '已停止' : '处理失败' }}</span>
-      <span v-else-if="progressFailure">{{ message.executionProgress?.status === 'cancelled' ? '已取消' : '处理未完成' }}</span>
-      <span v-else-if="isProcessing">正在生成</span>
+      <time v-if="reportMode && messageTimestamp" :datetime="message.createdAt">{{ messageTimestamp }}</time>
+      <span v-if="!message.executionProgress && message.status === 'error'" :class="locallyStopped ? 'message__stopped-label' : 'message__error-label'">{{ locallyStopped ? '已停止' : deliveryFailureLabel ?? '处理失败' }}</span>
+      <span v-else-if="!message.executionProgress && isProcessing">正在生成</span>
     </header>
     <MessageAttachments v-if="message.role === 'user' && sessionId && message.attachmentRefs?.length"
       :session-id="sessionId" :refs="message.attachmentRefs" :items="attachments ?? []" />
 
-    <button v-if="message.role === 'assistant' && processingDuration && !message.executionProgress"
+    <button v-if="message.role === 'assistant' && !message.officeSkillRun && (reportMode || processingDuration) && !message.executionProgress"
       type="button" class="message__processing" @click="emit('openProcessing', message)">
         <ThinkingOrb v-if="isProcessing" :state="thinkingOrbState" :size="20" />
-      <span>查看处理过程</span><span class="message__duration" :title="processingDuration.title">{{ processingDuration.label }}</span>
+        <Check v-else-if="reportMode && completedSuccessfully" :size="15" aria-hidden="true" />
+      <span>{{ reportMode ? processingLabel : '查看处理过程' }}</span><span v-if="processingDuration" class="message__duration" :title="processingDuration.title">{{ processingDuration.label }}</span>
     </button>
 
     <ExecutionTaskProgress
-      v-if="message.executionProgress"
+      v-if="message.role === 'assistant' && message.executionProgress"
       compact
       :progress="message.executionProgress"
-      :interrupted="message.status === 'error'"
+      :result-status="message.answerView?.status"
+      :session-id="sessionId"
+      @reading-interaction="emit('readingInteraction')"
+      :interrupted="message.status === 'error' || (!isProcessing && !awaitingClarification && message.executionProgress.status === 'running')"
       :awaiting-input="awaitingClarification"
-        :activity="isProcessing ? thinkingOrbState : undefined"
+      :fallback-elapsed-ms="isProcessing ? observedElapsedMs : message.traceSnapshot?.latencyMs ?? observedElapsedMs"
+      :activity="isProcessing ? thinkingOrbState : undefined"
     />
 
+    <SkillRunPanel v-if="message.officeSkillRun && sessionId === message.officeSkillRun.session_id"
+      :key="message.officeSkillRun.run_id" :run-id="message.officeSkillRun.run_id" :session-id="message.officeSkillRun.session_id" />
     <AnswerViewRenderer
-      v-if="rendersAnswerView && message.answerView"
+      v-else-if="rendersAnswerView && message.answerView && (!message.deliveryDraft || useFinalReading)"
       ref="answerRenderer"
       :view-model="message.answerView"
-      :artifact-interrupted="locallyStopped"
+      :artifact-interrupted="message.status === 'error' || (reportMode && message.status !== 'complete')"
+      :report-mode="reportMode"
+      :external-status="Boolean(message.executionProgress) || reportMode"
       compact-sources
       external-sources
       @open-source="emit('openCitationSource', { citation: $event, message })"
     />
 
+    <DeliveryDraftRenderer
+      v-else-if="message.deliveryDraft"
+      ref="draftRenderer"
+      :draft="message.deliveryDraft"
+      :interrupted="message.status === 'error'"
+      :receiving="message.status === 'streaming'"
+      :final-view="message.answerView"
+      :active="active"
+      @revealing="draftRevealing = $event"
+      @text-revealed="emit('textRevealed')"
+      @open-source="emit('openCitationSource', { citation: $event, message })"
+    />
+    <VerifiedSectionsRenderer
+      v-else-if="message.status === 'streaming' && message.verifiedSections?.length"
+      :sections="message.verifiedSections"
+      :active="isProcessing"
+      @text-revealed="emit('textRevealed')"
+      @open-source="emit('openCitationSource', { citation: $event, message })"
+    />
     <BusinessMessageRenderer
       v-else-if="usesBusinessRenderer && message.business && message.status !== 'streaming'"
       :payload="message.business"
+      :report-mode="reportMode"
       @prompt="emit('businessPrompt', $event)"
     />
 
     <SafeMarkdownContent v-else-if="hasRenderableContent" :content="visibleContent" :streaming="message.status === 'streaming' || isRevealing" />
+    <SafeMarkdownContent v-if="rendersAnswerView && message.shipmentFollowup" :content="message.shipmentFollowup" />
+    <ul v-if="message.role === 'assistant' && message.agentFiles && sessionId === message.agentFiles.session_id"
+      class="message__downloads" aria-label="生成的文件">
+      <li v-for="file in message.agentFiles.files" :key="file.artifact_id">
+        <a :href="file.url" :download="file.filename">下载 {{ file.filename }}</a>
+      </li>
+    </ul>
       <section v-if="clarification || subjectChoice" class="clarification-card" aria-label="补充查询条件">
         <strong>{{ choiceExpired ? '本次补充已过期' : '还需要一点信息' }}</strong>
         <details v-if="message.traceSnapshot?.context?.standalone_query" class="clarification-question">
@@ -287,27 +350,27 @@ async function copyMessage(): Promise<void> {
         </template>
       </section>
     <p
-      v-if="!hasRenderableContent && !rendersAnswerView && !usesBusinessRenderer && !message.table && message.status !== 'streaming'"
+      v-if="!hasRenderableContent && !rendersAnswerView && !usesBusinessRenderer && !message.table && !message.deliveryDraft && !message.officeSkillRun && message.status !== 'streaming'"
       class="message__content message__content--muted"
     >
       暂无可展示文本。
     </p>
 
     <DynamicResultTable
-      v-if="message.table && !usesBusinessRenderer && !rendersAnswerView"
+      v-if="message.table && !usesBusinessRenderer && !rendersAnswerView && !message.deliveryDraft"
       :title="message.table.table_name || '结构化查询结果'"
       :columns="message.table.columns"
       :rows="message.table.rows"
-      :progressive="message.table.presentation?.progressive_reveal ?? false"
+      :progressive="!reportMode && (message.table.presentation?.progressive_reveal ?? false)"
       :row-batch-size="message.table.presentation?.row_batch_size ?? 4"
     />
 
     <p
-      v-if="message.status === 'error' && (rendersAnswerView || usesBusinessRenderer)"
+      v-if="message.status === 'error' && !deliveryFailureLabel && (rendersAnswerView || usesBusinessRenderer || message.deliveryDraft)"
       class="message__interruption"
       role="alert"
     >
-      本次回答未完成，当前展示内容可能不完整，请重试。
+      {{ message.answerView ? '连接已中断；已接收的结果已保留，结果状态以上方标识为准。' : '本次回答未完成，当前展示内容可能不完整，请重试。' }}
     </p>
       <div
         v-if="message.role === 'user' && (message.status === 'error' || (message.status === 'streaming' && !submitting))"
@@ -319,16 +382,14 @@ async function copyMessage(): Promise<void> {
         </div>
       </div>
       <div v-if="recovery" class="message__failure-help" role="status">
-        <div>
-          <strong>{{ recovery.title }}</strong><p>{{ recovery.hint }}</p>
-        </div>
-        <div class="recovery-actions">
+        <strong>{{ recovery.title }}</strong>
+        <p>{{ recovery.hint }}
           <button type="button" @click="emit('openProcessing', message)">查看处理详情</button>
-        </div>
+        </p>
       </div>
 
-    <AnswerFooter v-if="message.role === 'assistant' && message.status !== 'streaming' && !isRevealing" :message="message" :related-concepts="relatedConcepts"
-      :copy-text="message.answerView ? answerCopyText : undefined"
+    <AnswerFooter v-if="message.role === 'assistant' && !message.officeSkillRun && message.status !== 'streaming' && !isRevealing && (useFinalReading || !draftRevealing)" :message="message" :session-id="sessionId" :related-concepts="relatedConcepts" :report-mode="reportMode"
+      :copy-text="message.answerView || message.deliveryDraft ? answerCopyText : undefined"
       @open-source="emit('openCitationSource', { citation: $event, message })"
       @preview-source="emit('previewCitationSource', { citation: $event, message })"
       @concept="emit('businessPrompt', $event)" @processing="emit('openProcessing', message)"
@@ -336,7 +397,6 @@ async function copyMessage(): Promise<void> {
     <footer
       v-else-if="canCopy || messageTimestamp"
       class="message__actions"
-      :class="{ 'is-visible': copyState !== 'idle' }"
     >
       <p class="sr-only" role="status" aria-live="polite">
         {{ copyState === "copied" ? "内容已复制" : copyState === "error" ? "复制失败" : "" }}
@@ -368,6 +428,13 @@ async function copyMessage(): Promise<void> {
     </footer>
   </article>
   </div>
+  <div v-if="message.role === 'user' && message.status === 'error' && message.executionProgress" class="message-row message-row--assistant">
+    <AssistantAvatar v-if="!reportMode" class="message-row__avatar" state="default" />
+    <article class="message message--assistant" aria-label="未完成的处理记录">
+      <header class="message__meta"><span>DHE 助手</span></header>
+      <ExecutionTaskProgress :progress="message.executionProgress" :session-id="sessionId" :interrupted="message.executionProgress.status === 'running'" @reading-interaction="emit('readingInteraction')" />
+    </article>
+  </div>
 </template>
 
 <style scoped>
@@ -379,8 +446,8 @@ async function copyMessage(): Promise<void> {
 .message-row__progress { grid-column: 2; margin: 0; }
 .assistant-thinking-note { color: var(--c-text-sub); font-size: var(--text-caption); line-height: 1.6; }
 .message-row--assistant.message-row--thinking > .message-row__avatar { margin-top: 0; }
-.subject-choices { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--c-border); }
-.subject-choices button { margin: 0 8px 8px 0; padding: 7px 12px; max-width: 100%; overflow-wrap: anywhere; border: 1px solid var(--c-border); border-radius: 16px; background: var(--c-surface); color: var(--c-brand-link); font: inherit; cursor: pointer; }
+.subject-choices { margin-top: 14px; padding-top: 12px; border-top: var(--border-width) solid var(--c-border); }
+.subject-choices button { margin: 0 8px 8px 0; padding: 7px 12px; max-width: 100%; overflow-wrap: anywhere; border: var(--border-width) solid var(--c-border); border-radius: 16px; background: var(--c-surface); color: var(--c-brand-link); font: inherit; cursor: pointer; }
 .subject-choices button:hover { border-color: var(--c-brand-link); }
 .subject-choices button:focus-visible { outline: var(--focus-outline); outline-offset: 3px; }
 .subject-choices button:disabled { opacity: .5; cursor: wait; }
@@ -393,19 +460,18 @@ async function copyMessage(): Promise<void> {
   background: var(--c-danger-bg);
 }
 
-.message__failure-help { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--c-border); color: var(--c-text-sub); font-size: var(--text-label); }
-.message__failure-help button { border: 0; background: transparent; padding: 6px 0; color: var(--c-brand-link); font-size: var(--text-label); font-weight: var(--weight-semibold); cursor: pointer; }
+.message__failure-help { margin-top: 12px; padding-top: 12px; border-top: var(--border-width) solid var(--c-border); color: var(--c-text-sub); font-size: var(--text-label); }
+.message__failure-help button { border: 0; background: transparent; padding: 0; margin-inline-start: 0.75em; color: var(--c-brand-link); font: inherit; font-weight: var(--weight-semibold); cursor: pointer; }
 .message__failure-help strong { color: var(--c-text); }
 .message__failure-help p { margin: 6px 0; line-height: 1.65; }
 .message__failure-help span { font-size: var(--text-caption); }
-.recovery-actions { display: flex; flex-wrap: wrap; gap: 16px; }
 .message__stopped-label { color: var(--c-text-sub); }
-.clarification-card { display: grid; gap: 8px; margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--c-border); font-size: var(--text-body); overflow-wrap: anywhere; }
+.clarification-card { display: grid; gap: 8px; margin-top: 14px; padding-top: 12px; border-top: var(--border-width) solid var(--c-border); font-size: var(--text-body); overflow-wrap: anywhere; }
 .clarification-card p { margin: 0; color: var(--c-text-sub); line-height: 1.65; }
 .clarification-question summary { cursor: pointer; color: var(--c-text-sub); }
 .clarification-question p { margin-top: 8px; white-space: pre-wrap; }
-.clarification-card > button { justify-self: start; padding: 8px 12px; border: 1px solid var(--c-border); border-radius: 7px; background: var(--c-surface-2); color: var(--c-text); font: inherit; cursor: pointer; }
-.clarification-card button:disabled,.recovery-actions button:disabled { opacity: .5; cursor: not-allowed; }
+.clarification-card > button { justify-self: start; padding: 8px 12px; border: var(--border-width) solid var(--c-border); border-radius: 7px; background: var(--c-surface-2); color: var(--c-text); font: inherit; cursor: pointer; }
+.clarification-card button:disabled { opacity: .5; cursor: not-allowed; }
 .clarification-card button:focus-visible,.clarification-question summary:focus-visible { outline: var(--focus-outline); outline-offset: 3px; }
 
 .assistant-thinking {
@@ -443,7 +509,7 @@ async function copyMessage(): Promise<void> {
 .message--user :deep(.safe-markdown) {
   gap: 8px;
   border-radius: 16px 16px 5px 16px;
-  background: var(--c-copper-soft);
+  background: var(--c-brand-soft);
   padding: 12px 17px;
   font-size: var(--text-chat);
   line-height: var(--leading-reading);
@@ -499,12 +565,7 @@ async function copyMessage(): Promise<void> {
   justify-content: flex-end;
   min-height: 24px;
   margin-top: 4px;
-  opacity: 0.65;
-  pointer-events: auto;
-  transform: none;
-  transition:
-    opacity 120ms ease-out,
-    transform 120ms ease-out;
+  transition: opacity var(--motion-fast) ease;
 }
 
 .message__timestamp {
@@ -512,14 +573,6 @@ async function copyMessage(): Promise<void> {
   font-size: var(--text-caption);
   line-height: 24px;
   white-space: nowrap;
-}
-
-.message:hover .message__actions,
-.message:focus-within .message__actions,
-.message__actions.is-visible {
-  opacity: 1;
-  pointer-events: auto;
-  transform: translateY(0);
 }
 
 .copy-action {
@@ -556,27 +609,14 @@ async function copyMessage(): Promise<void> {
   outline-offset: 2px;
 }
 
-@media (max-width: 900px) {
-  .message--user {
-    max-width: 94%;
-  }
-
-  .message--assistant {
-    min-width: 0;
-  }
-}
-
-@media (hover: none), (pointer: coarse) {
-  .message__actions {
-    opacity: 0.62;
-    pointer-events: auto;
-    transform: none;
-  }
-
-  .copy-action {
-    width: 44px;
-    min-height: 44px;
-  }
+@media (hover: hover) and (pointer: fine) {
+  .message__actions,
+  .message :deep(.answer-footer__right) { opacity: 0; pointer-events: none; }
+  .message:hover .message__actions,
+  .message:has(:focus-visible) .message__actions,
+  .message:hover :deep(.answer-footer__right),
+  .message:has(:focus-visible) :deep(.answer-footer__right),
+  .message :deep(.answer-footer__right:has([aria-expanded="true"])) { opacity: 1; pointer-events: auto; }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -584,4 +624,7 @@ async function copyMessage(): Promise<void> {
     transition: none;
   }
 }
+.message__downloads { list-style: none; padding: 0; margin: 12px 0; }
+.message__downloads a { display: inline-block; padding: 6px 0; color: var(--c-brand-link); overflow-wrap: anywhere; }
+.message__downloads a:focus-visible { outline: var(--focus-outline); outline-offset: 4px; }
 </style>

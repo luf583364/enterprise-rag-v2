@@ -12,10 +12,10 @@
   box-sizing: border-box;
   min-height: 0;
   overflow: hidden;
-  border: 1px solid var(--c-border);
-  border-radius: 20px;
-  background: #f7f5ef;
-  box-shadow: -16px 0 42px rgba(36, 35, 31, 0.16);
+  border: 0;
+  border-radius: var(--r-panel);
+  background: var(--c-surface);
+  box-shadow: var(--elevation-prominent);
   padding: 0;
 }
 
@@ -37,10 +37,10 @@
   width: 34px;
   height: 34px;
   cursor: pointer;
-  border: 1px solid rgba(31, 35, 32, 0.12);
-  border-radius: 8px;
-  background: #fffefa;
-  color: #3f423b;
+  border: var(--border-width) solid var(--c-border);
+  border-radius: var(--r-md);
+  background: var(--c-surface-soft);
+  color: var(--c-text);
   font-size: var(--text-chat);
   line-height: 1;
 }
@@ -50,10 +50,10 @@
   position: fixed;
   inset: 0;
   z-index: 1000;
-  background: rgba(20, 20, 17, 0.18);
+  background: var(--overlay-mask);
 }
 
-@media (max-width: 600px), (max-height: 600px) {
+@media (max-height: 600px) {
   .workspace-drawer {
     --drawer-content-padding: 10px;
     top: 16px;

@@ -5,7 +5,7 @@ from zoneinfo import ZoneInfo
 import pytest
 from pydantic import ValidationError
 
-from app.application.standard_sales_report_plan_compiler import compile_standard_sales_report_plan
+from app.application.execution.standard_sales_report_plan_compiler import compile_standard_sales_report_plan
 from app.domain.agent_run.understanding import DeliverableSpec
 from app.domain.agent_run.versioned_refs import VersionedArtifactRefV1
 from app.domain.query_routing.hashing import canonical_sha256
@@ -151,7 +151,7 @@ def test_network_report_execution_preserves_closure_and_rejects_scope_or_hash_ch
 
 
 def test_raw_period_and_explicit_delivery_negation_outrank_rewritten_context():
-    from app.application.report_request_resolver import ReportRequestResolver
+    from app.application.reporting.report_request_resolver import ReportRequestResolver
     from app.tests.test_goal_routing_service import _envelope
 
     resolver = ReportRequestResolver(sales_interaction_enabled=True)
@@ -169,9 +169,9 @@ def test_raw_period_and_explicit_delivery_negation_outrank_rewritten_context():
 def test_v2_exact_windows_reach_evidence_analysis_and_presentation(monkeypatch):
     from app.tests.test_governed_sales_evidence_pipeline import _standard_result
     from app.tests.test_governed_sales_analysis import _coordinator
-    from app.application.governed_standard_report_coordinator import _reporting_period
-    from app.application.report_snapshot_v4_projection import build_report_presentation_v4
-    from app.application.governed_sales_delivery import GovernedStandardDeliveryCoordinator
+    from app.application.reporting.governed_standard_report_coordinator import _reporting_period
+    from app.application.delivery.report_snapshot_v4_projection import build_report_presentation_v4
+    from app.application.delivery.governed_sales_delivery import GovernedStandardDeliveryCoordinator
     from app.domain.agent_run.delivery_v1 import DeliveryRequestV1
 
     compilation, plan = _compilation_v2(monkeypatch, "最近三天销售报表")
@@ -231,7 +231,7 @@ def test_v2_exact_windows_reach_evidence_analysis_and_presentation(monkeypatch):
 def test_report_interaction_jobs_reuse_store_preserve_owner_and_cancel_token(tmp_path: Path):
     from app.infrastructure.persistence.db import init_db, make_engine, make_session_factory
     from app.infrastructure.persistence.sqlite_report_store import SqliteReportStore
-    from app.application.report_service import ReportService
+    from app.application.reporting.report_service import ReportService
     from app.domain.agent_run.budget import ExecutionCancellation
 
     engine = make_engine(f"sqlite:///{tmp_path / 'tasks.db'}")
@@ -325,7 +325,7 @@ def test_verified_summary_does_not_publish_premature_downloads_or_report_only_pr
 ):
     from app.tests.test_report_snapshot_v4_projection import _v4
     from app.tests.test_governed_sales_delivery import _deliver
-    from app.application.governed_sales_delivery import build_report_answer_view
+    from app.application.delivery.governed_sales_delivery import build_report_answer_view
 
     report, output, catalog, plan = _v4()
     _, answer, _ = _deliver(output, catalog=catalog)
@@ -358,8 +358,8 @@ def test_summary_stream_precedes_slow_artifact_and_keeps_one_final_result():
     import asyncio
     from app.tests.test_report_snapshot_v4_projection import _v4
     from app.tests.test_governed_sales_delivery import _deliver
-    from app.application.governed_sales_delivery import build_report_answer_view
-    from app.application.execution_progress import (
+    from app.application.delivery.governed_sales_delivery import build_report_answer_view
+    from app.application.execution.execution_progress import (
         ProgressiveReportObserverV1,
         ReportSummaryReadyV1,
         ObservedResult,
@@ -439,9 +439,9 @@ def test_new_interaction_flag_defaults_off_and_configuration_mirrors_match(monke
 def test_progressive_summary_requires_explicit_client_version(monkeypatch, opt_in):
     import asyncio
     from types import SimpleNamespace
-    from app.application import chat_service
-    from app.application.execution_progress import ProgressiveReportObserverV1
-    from app.application.governed_sales_delivery import build_report_answer_view
+    from app.application.conversation import chat_service
+    from app.application.execution.execution_progress import ProgressiveReportObserverV1
+    from app.application.delivery.governed_sales_delivery import build_report_answer_view
     from app.schemas.chat import ChatRequest
     from app.tests.test_report_snapshot_v4_projection import _v4
     from app.tests.test_governed_sales_delivery import _deliver
@@ -511,8 +511,8 @@ def test_failed_artifact_retry_reuses_frozen_snapshot_without_execution_or_analy
     from app.tests.test_report_snapshot_v4_projection import _v4
     from app.tests.test_governed_sales_delivery import _deliver
     from app.tests._report_export_fixtures import export_context
-    from app.application.governed_sales_delivery import build_report_answer_view
-    from app.application.governed_standard_report_coordinator import (
+    from app.application.delivery.governed_sales_delivery import build_report_answer_view
+    from app.application.reporting.governed_standard_report_coordinator import (
         GovernedStandardReportCoordinator,
     )
     from app.domain.agent_run.budget import ExecutionCancellation
@@ -581,7 +581,7 @@ def test_report_period_selection_reaches_current_multi_goal_entry_without_asking
     enabled,
 ):
     from app.tests.test_goal_routing_service import _Model, _registries, _packet, _envelope, NOW
-    from app.application.goal_routing_service import GoalRoutingService
+    from app.application.query_routing.goal_routing_service import GoalRoutingService
     from app.domain.agent_run.understanding import SemanticUnderstanding
 
     model = _Model(RuntimeError("no semantic provider in this test"))

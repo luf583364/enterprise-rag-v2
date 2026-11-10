@@ -8,18 +8,18 @@ from types import SimpleNamespace
 import pytest
 from pydantic import ValidationError
 
-from app.application.analysis_directive_service import AnalysisDirectiveService
-from app.application.authorized_scope_service import AuthorizedScopeService
-from app.application.controlled_data_query_service import (
+from app.application.query_routing.analysis_directive_service import AnalysisDirectiveService
+from app.application.access.authorized_scope_service import AuthorizedScopeService
+from app.application.query_routing.controlled_data_query_service import (
     ControlledDataQueryConflict,
     ControlledDataQueryDenied,
     ControlledDataQueryService,
 )
-from app.application.effective_capability_service import AuthorizationContext
-from app.application.governed_analytics_chat_primary import GovernedAnalyticsChatPrimary
-from app.application.governed_sales_artifact_codecs import governed_analytics_artifact_codecs
-from app.application.lf_analytics_request import select_lf_metric_request
-from app.application.resource_authorization_runtime_service import (
+from app.application.access.effective_capability_service import AuthorizationContext
+from app.application.orchestration.governed_analytics_chat_primary import GovernedAnalyticsChatPrimary
+from app.application.orchestration.governed_sales_artifact_codecs import governed_analytics_artifact_codecs
+from app.application.data_services.lf_analytics_request import select_lf_metric_request
+from app.application.access.resource_authorization_runtime_service import (
     ResourceAuthorizationRuntimeService,
 )
 from app.domain.agent_run.registry import AgentRunRegistry, RolePolicy, SourceRegistration
@@ -152,7 +152,7 @@ def test_typed_query_uses_existing_scope_validator_and_primary_without_memory_or
         raise AssertionError("structured query must not reparse natural language")
 
     monkeypatch.setattr(
-        "app.application.analysis_directive_service.select_lf_analytics_request", forbidden
+        "app.application.query_routing.analysis_directive_service.select_lf_analytics_request", forbidden
     )
 
     class Primary:
@@ -327,7 +327,7 @@ def test_new_ingress_codec_is_exact_and_old_state_schema_still_rejects_it():
 def test_structured_request_compiles_and_seals_real_artifacts_before_shared_runtime(
     monkeypatch, metric
 ):
-    from app.application.artifact_resolver import RequestScopedArtifactResolver
+    from app.application.orchestration.artifact_resolver import RequestScopedArtifactResolver
     from app.tests.test_governed_analytics_execution_v2 import _fixture
 
     selection = select_lf_metric_request(metric)
@@ -359,7 +359,7 @@ def test_structured_request_compiles_and_seals_real_artifacts_before_shared_runt
         clock=lambda: NOW,
     )
     monkeypatch.setattr(
-        "app.application.governed_analytics_chat_primary.select_lf_analytics_request",
+        "app.application.orchestration.governed_analytics_chat_primary.select_lf_analytics_request",
         lambda *args: pytest.fail("structured request must bypass text selector"),
     )
     with pytest.raises(RuntimeReached):
@@ -375,10 +375,10 @@ def test_structured_request_compiles_and_seals_real_artifacts_before_shared_runt
 
 def test_tool_rule_guard_blocks_before_database_and_revoked_result_after_database(monkeypatch):
     from datetime import date
-    from app.application.governed_analytics_execution_v2 import (
+    from app.application.execution.governed_analytics_execution_v2 import (
         compile_governed_lf_analytics_execution_v2,
     )
-    from app.application.governed_analytics_tool_v2 import (
+    from app.application.execution.governed_analytics_tool_v2 import (
         GovernedAnalyticsToolV2,
         GovernedAnalyticsToolError,
     )
@@ -486,7 +486,7 @@ def test_lf_preflight_timeout_is_explicit_and_does_not_enter_business_execution(
         return "late-closure"
 
     monkeypatch.setattr(
-        "app.application.governed_analytics_chat_primary.AgentExecutionBudget",
+        "app.application.orchestration.governed_analytics_chat_primary.AgentExecutionBudget",
         lambda: SimpleNamespace(max_elapsed_ms=5),
     )
     primary = GovernedAnalyticsChatPrimary(

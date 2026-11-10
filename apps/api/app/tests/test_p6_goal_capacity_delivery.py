@@ -5,15 +5,15 @@ from threading import BoundedSemaphore
 
 import pytest
 
-from app.application.current_orchestration_runtime import CurrentOrchestrationRuntime
-from app.application.db_service import DbService
-from app.application.goal_business_evidence import build_goal_business_evidence
-from app.application.goal_composite_delivery_projection import GoalCompositeDeliveryProjectionV1
-from app.application.goal_evidence_status import build_goal_evidence_status_batch
-from app.application.goal_execution_resolver import GoalExecutionResolver
-from app.application.multi_goal_route_plan_validator import MultiGoalRoutePlanValidator
-from app.application.plan_executor import PlanExecutor
-from app.application.route_plan_service import RoutePlanningResult
+from app.application.orchestration.current_orchestration_runtime import CurrentOrchestrationRuntime
+from app.application.data_services.db_service import DbService
+from app.application.evidence.goal_business_evidence import build_goal_business_evidence
+from app.application.delivery.goal_composite_delivery_projection import GoalCompositeDeliveryProjectionV1
+from app.application.evidence.goal_evidence_status import build_goal_evidence_status_batch
+from app.application.execution.goal_execution_resolver import GoalExecutionResolver
+from app.application.query_routing.multi_goal_route_plan_validator import MultiGoalRoutePlanValidator
+from app.application.execution.plan_executor import PlanExecutor
+from app.application.query_routing.route_plan_service import RoutePlanningResult
 from app.domain.agent_run.goal_business_analysis import analyze_goal_business
 from app.domain.agent_run.goal_business_delivery import project_goal_business
 from app.domain.agent_run.understanding import retain_unregistered_requirements
@@ -179,7 +179,7 @@ def test_capacity_chat_sse_keeps_requirements_and_goal_local_citations(
         def terminate_multi_goal_handoff(self, _handoff):
             raise AssertionError("bounded, authorized capacity case must not abort")
 
-    monkeypatch.setattr("app.application.chat_service.datetime", FixtureClock)
+    monkeypatch.setattr("app.application.conversation.chat_service.datetime", FixtureClock)
     runtime = CurrentOrchestrationRuntime(
         PlanExecutor((), goal_tools=(tool,), goal_execution_enabled=True, clock=lambda: NOW),
         goal_resolver=GoalExecutionResolver(

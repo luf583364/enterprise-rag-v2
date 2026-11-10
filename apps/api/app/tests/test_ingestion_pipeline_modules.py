@@ -4,14 +4,14 @@ from __future__ import annotations
 
 import pytest
 
-from app.application.ingestion_retrieval_verifier import (
+from app.application.ingestion.ingestion_retrieval_verifier import (
     PublishedDocumentNotRetrievable,
     RetrievalVerificationRequest,
     RetrievalVerifier,
 )
-from app.application.ingestion_index_publisher import IngestionIndexPublisher
-from app.application.ingestion_service import IngestionService
-from app.application.mapping_resolution_service import MappingResolutionService
+from app.application.ingestion.ingestion_index_publisher import IngestionIndexPublisher
+from app.application.ingestion.ingestion_service import IngestionService
+from app.application.data_services.mapping_resolution_service import MappingResolutionService
 from app.domain.ingestion.models import IngestionJob, IngestionStatus
 from app.domain.ingestion.normalization import DeterministicDocumentNormalizer
 from app.domain.ingestion.parsers.base import ParsedBlock, ParsedDocument, ParsedTable

@@ -15,8 +15,10 @@ from sqlalchemy import select, text
 from sqlalchemy.exc import IntegrityError
 
 from app.infrastructure.persistence.db import SessionFactory
+from app.domain.entity_registry.associations import AssociationDefinition, AssociationDraft
 from app.infrastructure.persistence.tables import (
     EntityRegistryAuditRow,
+    EntityRegistryAssociationDraftRow,
     EntityRegistryDraftRow,
     EntityRegistryReleaseRow,
     EntityRegistryRuntimePointerRow,
@@ -75,6 +77,33 @@ class SqliteEntityRegistryStore:
         with self._sessions() as session:
             row = session.get(EntityRegistryDraftRow, entity_id)
             return _draft(row) if row is not None else None
+
+    def list_associations(self) -> tuple[AssociationDraft, ...]:
+        with self._sessions() as session:
+            return tuple(AssociationDraft(
+                definition=AssociationDefinition.model_validate(row.definition_json),
+                revision=row.revision, updated_at=row.updated_at, updated_by=row.updated_by,
+            ) for row in session.scalars(select(EntityRegistryAssociationDraftRow).order_by(
+                EntityRegistryAssociationDraftRow.association_id)).all())
+
+    def save_association(self, definition: AssociationDefinition, *, expected_revision: int | None,
+                         actor_id: str, now: str) -> AssociationDraft:
+        with self._sessions() as session:
+            _begin_immediate(session)
+            row = session.get(EntityRegistryAssociationDraftRow, definition.association_id)
+            if (row.revision if row is not None else None) != expected_revision:
+                raise EntityRegistryStoreConflict("association draft revision conflict")
+            revision = expected_revision + 1 if expected_revision is not None else 1
+            if row is None:
+                row = EntityRegistryAssociationDraftRow(association_id=definition.association_id)
+                session.add(row)
+            row.revision, row.definition_json = revision, definition.model_dump(mode="json")
+            row.updated_at, row.updated_by = now, actor_id
+            _audit(session, action="association_saved", actor_id=actor_id, entity_id=None,
+                   release_id=None, detail_json={"association_id": definition.association_id,
+                   "revision": revision, "definition_hash": definition.content_hash}, created_at=now)
+            session.commit()
+            return AssociationDraft(definition=definition, revision=revision, updated_at=now, updated_by=actor_id)
 
     def list_drafts(self) -> list[StoredEntityRegistryDraft]:
         with self._sessions() as session:
@@ -168,12 +197,18 @@ class SqliteEntityRegistryStore:
         release: StoredEntityRegistryRelease,
         expected_draft_revisions: dict[str, int],
         expected_active_release_id: str | None,
+        expected_association_revisions: dict[str, int] | None = None,
     ) -> tuple[StoredEntityRegistryRelease, StoredEntityRegistryRuntimePointer]:
         """Insert one immutable release and move the pointer in one transaction."""
 
         with self._sessions() as session:
             _begin_immediate(session)
             _assert_draft_revisions(session, expected_draft_revisions)
+            if expected_association_revisions is not None:
+                actual = dict(session.execute(select(EntityRegistryAssociationDraftRow.association_id,
+                                                     EntityRegistryAssociationDraftRow.revision)).all())
+                if actual != expected_association_revisions:
+                    raise EntityRegistryStoreConflict("association draft revisions changed")
             pointer = session.get(EntityRegistryRuntimePointerRow, _POINTER_ID)
             current_release_id = pointer.active_release_id if pointer is not None else None
             if current_release_id != expected_active_release_id:
@@ -296,11 +331,10 @@ def _begin_immediate(session: Any) -> None:
 
 
 def _assert_draft_revisions(session: Any, expected: dict[str, int]) -> None:
-    for entity_id, revision in expected.items():
-        row = session.get(EntityRegistryDraftRow, entity_id)
-        if row is None or row.revision != revision:
-            session.rollback()
-            raise EntityRegistryStoreConflict("draft revision conflict")
+    actual = {row.entity_id: row.revision for row in session.scalars(select(EntityRegistryDraftRow)).all()}
+    if actual != expected:
+        session.rollback()
+        raise EntityRegistryStoreConflict("draft revision conflict")
 
 
 def _set_pointer(

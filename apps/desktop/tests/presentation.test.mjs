@@ -4,6 +4,7 @@ import test from "node:test";
 import { localizedLauncherMessage } from "../src/launcher/presentation.mjs";
 
 test("renders launcher messages from state and status instead of backend text", () => {
+  assert.match(localizedLauncherMessage({ state: "ENVIRONMENT_ERROR", status: "error", service: "api" }), /后端依赖/);
   assert.equal(
     localizedLauncherMessage({
       state: "WAITING_FOR_API",

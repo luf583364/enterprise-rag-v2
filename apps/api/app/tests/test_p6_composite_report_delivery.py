@@ -5,14 +5,14 @@ from datetime import datetime
 
 from app.core.config import FeatureFlags
 
-from app.application.goal_business_evidence import build_goal_business_evidence
-from app.application.goal_composite_delivery_projection import GoalCompositeDeliveryProjectionV1
-from app.application.goal_evidence_status import build_goal_evidence_status_batch
-from app.application.plan_executor import PlanExecutor
-from app.application.current_orchestration_runtime import CurrentOrchestrationRuntime
-from app.application.goal_execution_resolver import GoalExecutionResolver
-from app.application.multi_goal_route_plan_validator import MultiGoalRoutePlanValidator
-from app.application.route_plan_service import RoutePlanningResult
+from app.application.evidence.goal_business_evidence import build_goal_business_evidence
+from app.application.delivery.goal_composite_delivery_projection import GoalCompositeDeliveryProjectionV1
+from app.application.evidence.goal_evidence_status import build_goal_evidence_status_batch
+from app.application.execution.plan_executor import PlanExecutor
+from app.application.orchestration.current_orchestration_runtime import CurrentOrchestrationRuntime
+from app.application.execution.goal_execution_resolver import GoalExecutionResolver
+from app.application.query_routing.multi_goal_route_plan_validator import MultiGoalRoutePlanValidator
+from app.application.query_routing.route_plan_service import RoutePlanningResult
 from app.domain.agent_run.goal_business_analysis import analyze_goal_business
 from app.domain.agent_run.goal_business_delivery import project_goal_business
 from app.domain.agent_run.goal_execution_result import GoalExecutionBatchV1, GoalToolResultV1
@@ -181,7 +181,7 @@ def test_two_orders_and_dependent_report_chat_sse(monkeypatch, report_enabled, f
         def terminate_multi_goal_handoff(self, _handoff):
             return None
 
-    monkeypatch.setattr("app.application.chat_service.datetime", FixtureDateTime)
+    monkeypatch.setattr("app.application.conversation.chat_service.datetime", FixtureDateTime)
     runtime = CurrentOrchestrationRuntime(
         PlanExecutor((), goal_tools=(tool,), goal_execution_enabled=True, clock=lambda: NOW),
         goal_resolver=GoalExecutionResolver(

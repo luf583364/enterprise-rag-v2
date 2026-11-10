@@ -4,7 +4,7 @@ from unittest.mock import patch
 import pytest
 import yaml
 
-from app.application.container import Container, validate_query_routing_runtime_dependencies
+from app.application.bootstrap.container import Container, validate_query_routing_runtime_dependencies
 from app.core.config import FeatureFlags, Settings
 from app.tests._configuration_surface_fixtures import (
     environment_surfaces,
@@ -29,7 +29,7 @@ def test_authorized_resource_routing_flag_off_removes_runtime_seam() -> None:
         flags=FeatureFlags(_env_file=None, authorized_resource_routing=False),
     )
 
-    with patch("app.application.container.get_settings", return_value=settings):
+    with patch("app.application.bootstrap.container.get_settings", return_value=settings):
         container = Container()
 
     assert container.authorized_resource_routing_service is None

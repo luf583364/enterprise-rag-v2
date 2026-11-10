@@ -48,7 +48,7 @@ def test_unapproved_role_cannot_access_either_query(role):
 
 @pytest.mark.parametrize("role", ["analyst", "viewer"])
 def test_other_existing_roles_are_denied_before_database_execution(role):
-    from app.application.db_service import DbService
+    from app.application.data_services.db_service import DbService
     from app.tests.audit_fakes import RecordingAuditSink
     from app.tests.test_db_catalog_policy import _ExplodingExecutor
 

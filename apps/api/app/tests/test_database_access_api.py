@@ -7,8 +7,8 @@ from fastapi.testclient import TestClient
 
 from app.api.auth import get_identity_service, require_authenticated
 from app.api.database_access import get_database_access_admin_service, router
-from app.application.database_access_admin_service import DatabaseAccessAdminService
-from app.application.effective_capability_service import (
+from app.application.access.database_access_admin_service import DatabaseAccessAdminService
+from app.application.access.effective_capability_service import (
     AuthorizationContext,
     EffectiveCapabilityService,
 )

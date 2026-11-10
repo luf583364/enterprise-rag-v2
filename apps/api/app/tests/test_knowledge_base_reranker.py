@@ -5,7 +5,7 @@ from urllib.error import HTTPError
 
 import pytest
 
-from app.application.knowledge_base_reranker import (
+from app.application.knowledge_base.knowledge_base_reranker import (
     KnowledgeBaseRerankerError,
     StructuredKnowledgeBaseReranker,
 )

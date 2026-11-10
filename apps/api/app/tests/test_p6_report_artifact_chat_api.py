@@ -13,11 +13,11 @@ from app.api.reports import (
     get_goal_report_artifact,
     preview_goal_report_artifact,
 )
-from app.application.current_orchestration_runtime import CurrentOrchestrationRuntime
-from app.application.goal_execution_resolver import GoalExecutionResolver
-from app.application.multi_goal_route_plan_validator import MultiGoalRoutePlanValidator
-from app.application.plan_executor import PlanExecutor
-from app.application.route_plan_service import RoutePlanningResult
+from app.application.orchestration.current_orchestration_runtime import CurrentOrchestrationRuntime
+from app.application.execution.goal_execution_resolver import GoalExecutionResolver
+from app.application.query_routing.multi_goal_route_plan_validator import MultiGoalRoutePlanValidator
+from app.application.execution.plan_executor import PlanExecutor
+from app.application.query_routing.route_plan_service import RoutePlanningResult
 from app.domain.query_routing.route_plan_validator import RoutePlanValidator
 from app.schemas.chat import ChatRequest
 from app.schemas.events import CitationsEvent
@@ -59,7 +59,7 @@ def test_formal_chat_report_ready_requires_persisted_artifact(monkeypatch, tmp_p
         def terminate_multi_goal_handoff(self, _handoff):
             raise AssertionError("report failure must preserve independent verified orders")
 
-    monkeypatch.setattr("app.application.chat_service.datetime", Clock)
+    monkeypatch.setattr("app.application.conversation.chat_service.datetime", Clock)
     runtime = CurrentOrchestrationRuntime(
         PlanExecutor((), goal_tools=(tool,), goal_execution_enabled=True, clock=lambda: NOW),
         goal_resolver=GoalExecutionResolver(
@@ -169,10 +169,10 @@ def test_chat_exhausted_report_budget_preserves_each_remaining_report(monkeypatc
         def terminate_multi_goal_handoff(self, _handoff):
             raise AssertionError("report budget failure cannot discard independent order results")
 
-    monkeypatch.setattr("app.application.chat_service.datetime", Clock)
+    monkeypatch.setattr("app.application.conversation.chat_service.datetime", Clock)
     # Replace only Chat's presentation timer, not the original executor's deadline clock.
     monkeypatch.setattr(
-        "app.application.chat_service.time", SimpleNamespace(monotonic=lambda: elapsed.value)
+        "app.application.conversation.chat_service.time", SimpleNamespace(monotonic=lambda: elapsed.value)
     )
     runtime = CurrentOrchestrationRuntime(
         PlanExecutor((), goal_tools=(tool,), goal_execution_enabled=True, clock=lambda: NOW),

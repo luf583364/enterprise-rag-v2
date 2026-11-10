@@ -1,6 +1,6 @@
 import pytest
 
-from app.application.db_service import DbService
+from app.application.data_services.db_service import DbService
 from app.core.app_config import (
     AppConfig,
     DatabaseSlotConfig,

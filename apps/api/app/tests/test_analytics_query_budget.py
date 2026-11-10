@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from app.application.business_service import BusinessAnalyticsRequest, BusinessService
+from app.application.data_services.business_service import BusinessAnalyticsRequest, BusinessService
 from app.domain.analytics.planner import AnalysisType, AnalyticsQueryPlan
 from app.domain.analytics.query_budget import (
     QueryBudget,

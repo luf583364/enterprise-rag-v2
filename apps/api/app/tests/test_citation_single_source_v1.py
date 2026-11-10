@@ -6,7 +6,7 @@ from app.api.citations import (
     citation_items_from_document_excerpts,
     citation_items_from_evidence,
 )
-from app.application.tool_payload_adapters import evidence_pack_to_document_excerpts
+from app.application.execution.tool_payload_adapters import evidence_pack_to_document_excerpts
 from app.domain.evidence.citation_mapper import canonical_citations_from_evidence
 from app.domain.db.models import DbResultDTO
 from app.domain.retrieval.evidence import EvidenceItem, EvidencePack

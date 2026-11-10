@@ -8,8 +8,8 @@ from app.api.knowledge_bases import (
     require_readable_knowledge_base_actor,
     router,
 )
-from app.application.effective_capability_service import AuthorizationContext
-from app.application.readable_knowledge_base_service import (
+from app.application.access.effective_capability_service import AuthorizationContext
+from app.application.knowledge_base.readable_knowledge_base_service import (
     ReadableKnowledgeBase,
     ReadableKnowledgeBaseCatalog,
     ReadableKnowledgeBaseUnavailable,

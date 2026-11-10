@@ -8,7 +8,7 @@ from threading import Barrier
 import pytest
 from sqlalchemy import func, select
 
-from app.application.identity_service import IdentityService, InvalidCredentials
+from app.application.access.identity_service import IdentityService, InvalidCredentials
 from app.domain.identity import passwords
 from app.infrastructure.persistence.db import init_db, make_engine, make_session_factory
 from app.infrastructure.persistence.identity_store import IdentityStore

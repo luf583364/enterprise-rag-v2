@@ -1,9 +1,10 @@
 :root {
   color: #242621;
-  background: #f7f5ef;
+  background: #ffffff;
   font-family:
-    -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei",
-    "Hiragino Sans GB", "Helvetica Neue", sans-serif;
+    -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB",
+    "Microsoft YaHei UI", "Microsoft YaHei", "Noto Sans CJK SC",
+    "Helvetica Neue", Helvetica, Arial, sans-serif;
   font-synthesis: none;
   text-rendering: optimizeLegibility;
   --brand: #2f6d55;
@@ -24,12 +25,14 @@ html, body { min-width: 900px; min-height: 640px; margin: 0; }
 body {
   min-height: 100vh;
   overflow: auto;
-  background:
+}
+body.has-gradient {
+  background-image:
     radial-gradient(circle at 12% 20%, rgba(164, 203, 183, 0.34), transparent 31%),
     radial-gradient(circle at 88% 10%, rgba(220, 197, 155, 0.27), transparent 33%),
     linear-gradient(116deg, #e5f0e9 0%, #f7f4eb 48%, #eee5d8 100%);
 }
-body::before {
+body.has-gradient::before {
   position: fixed;
   inset: -15%;
   content: "";
@@ -72,8 +75,8 @@ body::before {
   letter-spacing: 0.11em;
 }
 h1, h2, p { margin: 0; }
+h1, h2 { font-weight: 600; }
 h1 {
-  font-family: "Songti SC", "STSong", serif;
   font-size: clamp(40px, 3.4vw, 54px);
   line-height: 1.12;
   letter-spacing: -0.03em;
@@ -111,7 +114,7 @@ h1 {
   backdrop-filter: blur(16px);
 }
 .status-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 24px; }
-h2 { margin-top: 5px; font-family: "Songti SC", "STSong", serif; font-size: 30px; }
+h2 { margin-top: 5px; font-size: 30px; }
 .status-badge, .service-status {
   display: inline-flex;
   align-items: center;
@@ -205,6 +208,19 @@ button.primary { border-color: var(--brand); background: var(--brand); color: wh
 button.primary:hover { background: #255a46; }
 button:focus-visible { outline: 2px solid rgba(47, 109, 85, 0.42); outline-offset: 2px; }
 button:disabled { cursor: wait; opacity: 0.58; }
+.background-toggle {
+  position: absolute;
+  z-index: 1;
+  inset: 16px 20px auto auto;
+  min-height: 34px;
+  border-color: #dfe3e8;
+  border-radius: 12px;
+  background: #fff;
+  color: var(--brand-deep);
+  font-weight: 600;
+}
+.background-toggle[aria-pressed="true"] { border-color: var(--brand); background: var(--brand-soft); }
+.background-toggle:focus-visible { outline: 2px solid var(--brand); outline-offset: -1px; }
 footer { padding-top: 2px; color: #8b897f; font-size: 11px; text-align: center; }
 
 @media (max-width: 1040px) {

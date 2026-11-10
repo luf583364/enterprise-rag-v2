@@ -2,8 +2,8 @@ from __future__ import annotations
 
 from datetime import timedelta
 
-from app.application.attachment_targeted_analysis import AttachmentTargetedAnalysisCoordinator
-from app.application.attachment_targeted_delivery import (
+from app.application.analysis.attachment_targeted_analysis import AttachmentTargetedAnalysisCoordinator
+from app.application.delivery.attachment_targeted_delivery import (
     ATTACHMENT_TARGETED_SCOPE_LIMITATION_MESSAGE,
     AttachmentTargetedDeliveryCoordinator,
 )

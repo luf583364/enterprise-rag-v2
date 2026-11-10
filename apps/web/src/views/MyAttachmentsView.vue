@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ConsoleRefreshButton from "@/modules/console/components/ConsoleRefreshButton.vue";
 import { nextTick, onBeforeUnmount, reactive, ref, watch } from "vue";
 import AppDatePicker from "@/components/ui/AppDatePicker.vue";
 import SourceEgressGrants from "@/components/SourceEgressGrants.vue";
@@ -246,7 +247,7 @@ onBeforeUnmount(invalidate);
     </form>
     <p v-if="notice" role="status" class="notice">{{ notice }}</p>
     <div v-if="error" role="alert" class="state error">
-      {{ error }} <button @click="load()">重试</button>
+      {{ error }} <ConsoleRefreshButton :loading="loading" label="重试" @refresh="load()" />
     </div>
     <p v-if="enabled === false" class="state">附件中心尚未启用，可返回对话管理当前会话的附件。</p>
     <p v-else-if="loading" role="status" class="state">正在加载附件…</p>
@@ -418,10 +419,9 @@ label {
   flex: 1;
   min-width: 180px;
 }
-input,
 button {
   font: inherit;
-  border: 1px solid var(--c-border-strong);
+  border: var(--border-width) solid var(--c-border-strong);
   border-radius: 6px;
   padding: 9px 12px;
   background: var(--c-surface);
@@ -435,7 +435,6 @@ button:disabled {
   cursor: default;
 }
 button:focus-visible,
-input:focus-visible,
 a:focus-visible {
   outline: var(--focus-outline);
   outline-offset: 3px;
@@ -462,7 +461,7 @@ th {
 th,
 td {
   padding: 17px 12px;
-  border-bottom: 1px solid var(--c-border);
+  border-bottom: var(--border-width) solid var(--c-border);
 }
 td strong {
   display: block;
@@ -525,7 +524,7 @@ small {
 }
 .preview {
   width: min(1000px, 90vw);
-  border: 1px solid var(--c-border-strong);
+  border: var(--border-width) solid var(--c-border-strong);
   background: var(--c-surface);
   color: var(--c-text);
   border-radius: 12px;
@@ -562,50 +561,5 @@ small {
   height: 1px;
   overflow: hidden;
   clip-path: inset(50%);
-}
-@media (max-width: 760px) {
-  .attachments-page {
-    padding: 20px 14px;
-  }
-  .page-heading {
-    align-items: start;
-  }
-  .filters label {
-    flex: 1;
-    min-width: 130px;
-  }
-  thead {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-  }
-  table,
-  tbody,
-  tr,
-  td {
-    display: block;
-  }
-  tr {
-    padding: 16px 10px;
-    border-bottom: 1px solid var(--c-border);
-  }
-  td {
-    padding: 6px 0;
-    border: 0;
-  }
-  td:nth-child(2)::before {
-    content: "来源会话：";
-    color: var(--c-text-sub);
-  }
-  td:nth-child(3)::before {
-    content: "上传时间：";
-    color: var(--c-text-sub);
-  }
-  .actions {
-    display: flex;
-    gap: 8px;
-  }
 }
 </style>

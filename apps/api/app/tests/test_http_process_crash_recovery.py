@@ -138,7 +138,7 @@ def _worker(directory: Path, phase: str) -> None:
     from app.api.auth import resolve_role
     from app.api.chat import resolve_chat_memory_principal
     from app.api.sessions import resolve_session_principal
-    from app.application.container import get_container
+    from app.application.bootstrap.container import get_container
     from app.infrastructure.persistence.db import init_db, make_engine, make_session_factory
     from app.infrastructure.persistence.sqlite_session_message_store import (
         SqliteSessionMessageStore,
@@ -148,7 +148,9 @@ def _worker(directory: Path, phase: str) -> None:
 
     engine = make_engine(f"sqlite:///{database.as_posix()}")
     init_db(engine)
-    store = SqliteSessionMessageStore(make_session_factory(engine))
+    store = SqliteSessionMessageStore(
+        make_session_factory(engine), turn_lease_seconds=_LEASE_SECONDS,
+    )
     calls = 0
 
     class SyntheticGenerator:
@@ -245,7 +247,7 @@ def _wait_json(path, process, timeout=20):
     return json.loads(path.read_text(encoding="utf-8"))
 
 
-def test_real_http_process_crash_reopens_pending_until_post_releases_expired_lease(
+def test_real_http_process_crash_reads_expiry_without_resubmitting(
     tmp_path, record_property
 ):
     directory = tmp_path.resolve(strict=True)
@@ -381,8 +383,11 @@ def test_real_http_process_crash_reopens_pending_until_post_releases_expired_lea
         waited = time.monotonic() - before_wait
         assert waited >= remaining - 0.02
         assert age() >= _LEASE_SECONDS
-        assert _http(base, "GET", messages_url)[1][0]["delivery_status"] == "pending"
-        assert _http(base, "GET", capability_url)[1]["turn_state"] == "in_progress"
+        expired_message = _http(base, "GET", messages_url)[1][0]
+        assert expired_message["delivery_status"] == "failed"
+        assert expired_message["error_code"] == "turn_lease_expired"
+        assert _http(base, "GET", capability_url)[1]["turn_state"] == "ready"
+        assert not (directory / "provider-reopened.json").exists()
         expired_age = age()
         assert _http(base, "POST", "/api/chat", replacement)[0] == 200
         status, messages = _http(base, "GET", messages_url)
@@ -405,12 +410,12 @@ def test_real_http_process_crash_reopens_pending_until_post_releases_expired_lea
         provider = _wait_json(directory / "provider-reopened.json", second)
         assert provider["calls"] == 1 and provider["denied_connects"] == 0
         assert not (directory / "denied-network.json").exists()
-        record_property("scope", "synthetic HTTP crash; expiry recovery requires next POST")
+        record_property("scope", "synthetic HTTP crash; GET projects expiry without execution")
         record_property("configured_test_lease_seconds", _LEASE_SECONDS)
         record_property("restart_before_expiry_age_seconds", round(restart_age, 3))
         record_property("actual_wait_seconds", round(waited, 3))
         record_property("actual_expired_lease_age_seconds", round(expired_age, 3))
-        record_property("get_after_expiry_still_pending", True)
+        record_property("get_after_expiry_still_pending", False)
         record_property("http_worker_pids", f"{first.pid},{second.pid}")
         record_property("real_cookie_authentication_verified", False)
         record_property("source_sha256", hashlib.sha256(_SOURCE.read_bytes()).hexdigest())

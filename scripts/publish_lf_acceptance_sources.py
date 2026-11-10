@@ -23,16 +23,16 @@ for path in (REPO_ROOT, API_ROOT):
     if str(path) not in sys.path:
         sys.path.insert(0, str(path))
 
-from app.application.analytics_data_profile_registry import (  # noqa: E402
+from app.application.data_services.analytics_data_profile_registry import (  # noqa: E402
     FileSystemAnalyticsDataProfileRegistry,
 )
-from app.application.analytics_data_quality_gate_registry import (  # noqa: E402
+from app.application.data_services.analytics_data_quality_gate_registry import (  # noqa: E402
     FileSystemAnalyticsDataQualityGateRegistry,
 )
-from app.application.analytics_source_binding_registry import (  # noqa: E402
+from app.application.data_services.analytics_source_binding_registry import (  # noqa: E402
     FileSystemAnalyticsSourceBindingRegistry,
 )
-from app.application.lf_acceptance_publication import (  # noqa: E402
+from app.application.data_services.lf_acceptance_publication import (  # noqa: E402
     LfLogisticsAggregateObservation,
     LfSalesAggregateObservation,
     build_lf_logistics_data_profile,

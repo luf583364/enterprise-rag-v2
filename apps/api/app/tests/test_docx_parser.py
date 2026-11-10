@@ -2,8 +2,8 @@ from pathlib import Path
 
 from docx import Document
 
-from app.application.ingestion_service import IngestionService
-from app.application.mapping_resolution_service import MappingResolutionService
+from app.application.ingestion.ingestion_service import IngestionService
+from app.application.data_services.mapping_resolution_service import MappingResolutionService
 from app.domain.ingestion.models import IngestionJob, IngestionStatus
 from app.domain.ingestion.parsers.docx_parser import DocxParserReal
 from app.domain.ingestion.parsers.router import ParserRouter

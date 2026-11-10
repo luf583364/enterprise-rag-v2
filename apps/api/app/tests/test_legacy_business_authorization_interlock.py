@@ -10,9 +10,9 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from app.api.chat import require_business_analytics, router
-from app.application.agent_tools import DescriptiveAnalyticsTool
-from app.application.business_service import BusinessAnalyticsRequest, BusinessService
-from app.application.container import get_container
+from app.application.execution.agent_tools import DescriptiveAnalyticsTool
+from app.application.data_services.business_service import BusinessAnalyticsRequest, BusinessService
+from app.application.bootstrap.container import get_container
 from app.core.flags import require_flag
 from app.domain.agent_run.execution_plan import ExecutionNode
 from app.domain.analytics.query_builder import AnalyticsAccessDenied

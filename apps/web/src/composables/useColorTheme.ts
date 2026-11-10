@@ -1,10 +1,17 @@
 import { readonly, ref } from "vue";
 
 export const COLOR_THEMES = [
-  { id: "original", name: "原始配色", description: "松绿与暖白", colors: ["#2f6d55", "#f7f5ef"] },
-  { id: "slate", name: "鲸灰流光", description: "鲸灰与流光白", colors: ["#475061", "#f2efe7"] },
-  { id: "apricot", name: "梅染乌蓝", description: "梅染与乌蓝", colors: ["#e4a268", "#626a73"] },
-  { id: "violet", name: "木紫米白", description: "木紫与米白", colors: ["#4b4e72", "#e9e5d9"] },
+  { id: "original", category: "classic", name: "原始配色", description: "松绿强调色", colors: ["#2f6d55", "#f7f8fa"] },
+  { id: "slate", category: "classic", name: "鲸灰流光", description: "石板灰强调色", colors: ["#3d4860", "#f7f8fa"] },
+  { id: "apricot", category: "classic", name: "梅染乌蓝", description: "杏橙强调色", colors: ["#d88742", "#f7f8fa"] },
+  { id: "violet", category: "classic", name: "木紫米白", description: "木紫强调色", colors: ["#41476f", "#f7f8fa"] },
+  { id: "celadon", category: "inspiration", name: "青瓷月桂", description: "青瓷绿强调色", colors: ["#226a5b", "#f7f8fa"] },
+  { id: "dusk", category: "inspiration", name: "暮山晚桃", description: "暮山蓝强调色", colors: ["#405781", "#f7f8fa"] },
+  { id: "garnet", category: "inspiration", name: "石榴奶杏", description: "石榴红强调色", colors: ["#933b53", "#f7f8fa"] },
+  { id: "pine", category: "inspiration", name: "松针琥珀", description: "松针绿强调色", colors: ["#35614c", "#f7f8fa"] },
+  { id: "mist", category: "inspiration", name: "雾霭燕麦", description: "雾霭紫强调色", colors: ["#634d89", "#f7f8fa"] },
+  { id: "rose", category: "inspiration", name: "豆沙墨青", description: "豆沙红强调色", colors: ["#894c61", "#f7f8fa"] },
+  { id: "butter", category: "inspiration", name: "酪黄远山", description: "酪黄强调色", colors: ["#d7b355", "#f7f8fa"] },
 ] as const;
 
 export type ColorThemeId = (typeof COLOR_THEMES)[number]["id"];

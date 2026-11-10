@@ -10,9 +10,9 @@ from fastapi.testclient import TestClient
 
 from app.api.auth import get_identity_service, require_authenticated
 from app.api.chat import require_business_analytics
-from app.application.business_service import BusinessAnalyticsRequest, BusinessService
-from app.application.container import get_container
-from app.application.effective_capability_service import (
+from app.application.data_services.business_service import BusinessAnalyticsRequest, BusinessService
+from app.application.bootstrap.container import get_container
+from app.application.access.effective_capability_service import (
     AuthorizationContext,
     CapabilityDenied,
 )

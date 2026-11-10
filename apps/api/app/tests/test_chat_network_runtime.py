@@ -9,12 +9,12 @@ import pytest
 
 from app.api import chat as api, chat_model_runtime
 from app.api.auth import require_authenticated, resolve_role
-from app.application.container import get_container
-from app.application.knowledge_scope_registry_provider import StaticScopeRegistryProvider
-from app.application.legacy_chat_ingress_adapter import LegacyChatIngressAdapter
-from app.application.model_runtime_stream import model_runtime_stream
-from app.application.network_source_service import NetworkSourceService
-from app.application.query_envelope_service import QueryEnvelopeService
+from app.application.bootstrap.container import get_container
+from app.application.knowledge_base.knowledge_scope_registry_provider import StaticScopeRegistryProvider
+from app.application.conversation.legacy_chat_ingress_adapter import LegacyChatIngressAdapter
+from app.application.model_access.model_runtime_stream import model_runtime_stream
+from app.application.access.network_source_service import NetworkSourceService
+from app.application.query_routing.query_envelope_service import QueryEnvelopeService
 from app.core.config import Settings, get_settings
 from app.domain.agent_run.registry import AgentRunRegistry
 from app.domain.context.rewriter import LlmQueryRewriter
@@ -148,6 +148,44 @@ def _payload(h, *, message="First public question", correlation="first", revisio
         "answer_method": "cloud",
         "expected_network_binding_revision": h.chat_session["network_binding"]["revision"],
     }
+
+
+def test_order_grade_progress_is_bound_to_the_owned_run_at_normal_chat_ingress(chat_harness, tmp_path, monkeypatch):
+    from app.api import bounded_agent
+    from app.application.orchestration import bounded_agent_online
+    from app.domain.agent_run.task_progress_v2 import ExecutionNodeProgressV2, ExecutionTaskProgressV2
+    from app.domain.query_routing.order_grade import ORDER_GRADE_REFERENCE, order_grade_identifiers
+    from app.schemas.events import RouteEvent, TaskProgressEvent
+
+    h = chat_harness
+    h.settings = h.settings.model_copy(update={"office_artifact_root": tmp_path / "office"})
+    flags = h.settings.flags.model_copy(update={"lf_order_grade_detail_v1": True, "bounded_chat_agent_v1": True})
+    monkeypatch.setattr(Settings, "flags", property(lambda _: flags))
+    monkeypatch.setattr(bounded_agent_online, "guard", lambda store, run, *_: store.read(run))
+    monkeypatch.setattr(bounded_agent, "build_agent", lambda *_: pytest.fail("exact grade must bypass model planning"))
+
+    async def pipeline(request, **kwargs):
+        request_id = kwargs["request_id_override"]
+        assert kwargs["query_plan_override"].rule_hit == ORDER_GRADE_REFERENCE
+        assert order_grade_identifiers(request.message, request.history) == ("RD0000000123",)
+        assert all(turn.role == "user" for turn in request.history)
+        yield StartEvent(request_id=request_id, session_id=request.session_id, timestamp=datetime.now(UTC).isoformat())
+        yield TaskProgressEvent(progress=ExecutionTaskProgressV2(
+            request_id=request_id, agent_run_id=request_id, sequence=2, plan_revision=1, phase="execution",
+            nodes=(ExecutionNodeProgressV2(node_id="step-0123456789abcdef", ordinal=1),),
+        ))
+        yield RouteEvent(route="db", reason="multi_goal_delivery_v1")
+        yield AnswerDeltaEvent(content="SYNTHETIC-GRADE")
+        yield DoneEvent(request_id=request_id, latency_ms=1)
+
+    monkeypatch.setattr(api, "run_chat_stream", pipeline)
+    for question, correlation, revision in [("订单 RD0000000123 的牌号是什么？", "one", 0), ("它是什么牌号的", "two", 2)]:
+        body = _payload(h, message=question, correlation=correlation, revision=revision, stream=True)
+        body["workspace_mode"] = "auto"
+        response = h.client.post("/api/chat", json=body)
+        assert response.status_code == 200 and "SYNTHETIC-GRADE" in response.text
+        assert response.headers["x-agent-run-id"] in response.text
+        assert "event: error" not in response.text
 
 
 @pytest.mark.parametrize("stream", [False, True])
@@ -384,7 +422,7 @@ def test_early_model_policy_denial_preserves_reason_and_actual_elapsed_time(
 ):
     clock = iter((10.0, 11.25))
     monkeypatch.setattr(
-        "app.application.model_runtime_stream.time", SimpleNamespace(monotonic=lambda: next(clock))
+        "app.application.model_access.model_runtime_stream.time", SimpleNamespace(monotonic=lambda: next(clock))
     )
 
     async def denied():
@@ -410,7 +448,7 @@ def test_early_model_policy_denial_preserves_reason_and_actual_elapsed_time(
 def test_success_latency_includes_history_selection_before_main_pipeline(monkeypatch):
     clock = iter((10.0, 12.5))
     monkeypatch.setattr(
-        "app.application.model_runtime_stream.time", SimpleNamespace(monotonic=lambda: next(clock))
+        "app.application.model_access.model_runtime_stream.time", SimpleNamespace(monotonic=lambda: next(clock))
     )
 
     async def events():

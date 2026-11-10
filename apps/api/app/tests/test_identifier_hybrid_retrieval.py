@@ -6,8 +6,8 @@ import anyio
 import pytest
 import yaml
 
-from app.application.chat_service import _decompose_if_multi
-from app.application.retrieval_service import RetrievalService
+from app.application.conversation.chat_service import _decompose_if_multi
+from app.application.knowledge_base.retrieval_service import RetrievalService
 from app.core.config import FeatureFlags
 from app.domain.query.classifier import classify_query
 from app.domain.retrieval.identifiers import extract_identifiers

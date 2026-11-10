@@ -2,6 +2,7 @@
 // FF_V2_CHAT_API, same surface as /api/chat. Every call is meant to be used
 // best-effort by the stores — callers decide how to fall back on failure.
 import type { RouteClarification } from "@/types/events";
+import type { MessageFeedbackState, MessageFeedbackWrite } from "@shared/message-feedback";
 import type { PendingTaskViewV1, RecoverPendingTaskRequestV1 } from "@/types/sessions";
 import type {
   AppendMessageRequest,
@@ -58,6 +59,10 @@ async function send<T>(
 }
 
 export const sessionsApi = {
+  feedback: (sessionId: string, messageId: string) =>
+    getJson<MessageFeedbackState>(`/api/sessions/${encodeURIComponent(sessionId)}/messages/${encodeURIComponent(messageId)}/feedback`),
+  saveFeedback: (sessionId: string, messageId: string, value: MessageFeedbackWrite) =>
+    send<MessageFeedbackState>(`/api/sessions/${encodeURIComponent(sessionId)}/messages/${encodeURIComponent(messageId)}/feedback`, "PUT", value),
   pendingTask: (sessionId: string) =>
     getJson<PendingTaskViewV1>(`/api/sessions/${encodeURIComponent(sessionId)}/pending-task`),
   recoverPendingTask: (sessionId: string, request: RecoverPendingTaskRequestV1) =>
@@ -88,6 +93,9 @@ export const sessionsApi = {
       req,
       apiKey,
     ),
+  generateTitle: (sessionId: string, firstMessage: string, expectedTitle: string, apiKey?: string) =>
+    send<SessionDTO>(`/api/sessions/${encodeURIComponent(sessionId)}/generated-title?expected_title=${encodeURIComponent(expectedTitle)}`,
+      "POST", { first_message: firstMessage }, apiKey),
   remove: (sessionId: string, apiKey?: string) =>
     send<void>(`/api/sessions/${sessionId}`, "DELETE", undefined, apiKey),
   listMessages: (sessionId: string, apiKey?: string) =>

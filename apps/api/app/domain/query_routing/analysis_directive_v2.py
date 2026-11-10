@@ -8,8 +8,9 @@ The directive remains an adjacent artifact and does not widen RoutePlan v1.
 from __future__ import annotations
 
 from typing import Literal
+from datetime import date
 
-from pydantic import Field, model_validator
+from pydantic import Field, model_serializer, model_validator
 
 from app.domain.agent_run.versioned_refs import VersionedArtifactRefV1
 from app.domain.analytics.semantic_refs import (
@@ -90,6 +91,7 @@ class AnalysisDirectiveV2(ContractModel):
         max_length=32,
     )
     comparison_basis: AnalysisComparisonBasisV2 | None = None
+    period_comparison: Literal["calendar_halves"] | None = None
     semantic_registry_version: NonEmptyStr
     requested_output_shapes: tuple[AnalysisOutputShape, ...] = Field(
         default=("answer",),
@@ -130,7 +132,22 @@ class AnalysisDirectiveV2(ContractModel):
                 raise ValueError("comparison Analysis requires at least one dimension ref")
         elif self.comparison_basis is not None:
             raise ValueError("only comparison Analysis may carry a comparison basis")
+        if self.period_comparison is not None:
+            try:
+                start, end = (date.fromisoformat(value) for value in (self.time_scope or "").split("/"))
+            except ValueError as exc:
+                raise ValueError("calendar halves require an explicit calendar-year scope") from exc
+            if (self.analysis_kind != "descriptive_analysis" or len(self.metric_refs) != 1
+                    or start != date(start.year, 1, 1) or end != date(start.year, 12, 31)):
+                raise ValueError("calendar halves require one metric and a complete calendar-year scope")
         return self
+
+    @model_serializer(mode="wrap")
+    def _preserve_legacy_directive(self, handler):
+        payload = handler(self)
+        if self.period_comparison is None:
+            payload.pop("period_comparison", None)
+        return payload
 
     @property
     def directive_hash(self) -> str:

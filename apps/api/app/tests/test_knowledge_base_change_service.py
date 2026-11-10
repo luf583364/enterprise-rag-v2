@@ -12,7 +12,7 @@ import pytest
 from sqlalchemy import delete, func, select
 from sqlalchemy.exc import OperationalError
 
-from app.application.knowledge_base_change_service import KnowledgeBaseChangeService
+from app.application.knowledge_base.knowledge_base_change_service import KnowledgeBaseChangeService
 from app.domain.ingestion.models import IngestionJob
 from app.domain.knowledge_base.change_jobs import ReplaceDocumentChange
 from app.domain.knowledge_base.errors import (

@@ -55,13 +55,12 @@ describe("RoleManagementPage", () => {
 
   it("gives role members a named action column and keeps revoke on one line", () => {
     expect(source).toContain('<table class="member-table">');
-    expect(source).toContain('<colgroup><col class="member-person-column"><col class="member-status-column"><col class="member-validity-column"><col class="member-reason-column"><col class="member-action-column"></colgroup>');
-    expect(source).toContain('<th scope="col">人员</th><th scope="col">分配状态</th><th scope="col">有效期</th><th scope="col">分配原因</th><th scope="col">操作</th>');
+    expect(source).toContain('<th scope="col">账号状态</th>');
+    expect(source).toContain('<th scope="col">分配状态</th><th scope="col">有效期</th><th scope="col">分配原因</th><th scope="col">操作</th>');
     expect(source).toContain('class="member-identity"');
     expect(source).toContain('table-layout: fixed');
     expect(source).toContain('class="member-table-scroll" tabindex="0" role="region"');
     expect(source).toContain('white-space: nowrap');
-    expect(source).toContain('min-width: 64px');
     expect(source).toContain("member.assignment.effective ? 'success' : 'neutral'");
   });
 
@@ -86,7 +85,7 @@ describe("RoleManagementPage", () => {
   });
 
   it("localizes capability labels while preserving English capability keys in API payloads", () => {
-    expect(source).toContain('capabilities: "权限能力"');
+    expect(source).toContain('tab === "capabilities" ? "权限能力" : "成员"');
     expect(source).toContain("权限能力目录");
     expect(source).toContain("新增权限能力");
     expect(source).toContain("displayCapabilityList(preview.added_capabilities)");
@@ -94,30 +93,20 @@ describe("RoleManagementPage", () => {
     expect(source).toContain("capability_keys: editor.capabilities");
   });
 
-  it("uses the compact grouped capability catalog for role viewing and creation", () => {
+  it("keeps the catalog for editing and renders only assigned capabilities in the read view", () => {
     expect(source.match(/<CapabilityCatalogPicker/g)).toHaveLength(2);
     expect(source).toContain('activeTab === \'capabilities\'');
     expect(source).toContain(':catalog="catalog"');
+    expect(source).toContain(':capabilities="roleCapabilities"');
+    expect(source).toContain('roleCapabilities.value = capabilityResponse.capabilities');
   });
 
-  it("keeps the desktop role frames stable while expanded capability content scrolls inside", () => {
-    expect(source).toContain("height: clamp(560px, calc(100dvh - 230px), 720px)");
-    expect(source).toContain("grid-template-rows: auto auto minmax(0, 1fr)");
-    expect(source).toContain(".capability-panel :deep(.catalog-picker)");
-    expect(source).toContain("scrollbar-gutter: stable");
-    expect(source).toContain("overscroll-behavior: contain");
-    expect(source).not.toContain("is-overview");
-  });
-
-  it("presents role details as a compact localized overview grid", () => {
-    expect(source).toContain('class="overview-summary"');
-    expect(source.match(/class="overview-item/g)).toHaveLength(7);
+  it("concentrates the real role fields in the summary and keeps two content tabs", () => {
+    expect(source).toContain('class="role-summary-copy"');
     expect(source).toContain('selectedRole.type === "BUILTIN" ? "内置角色" : "自定义角色"');
     expect(source).toContain('selectedRole.status === "ACTIVE" ? "已启用" : "已停用"');
-    expect(source).toContain("grid-template-columns: repeat(6, minmax(0, 1fr))");
     expect(source).toContain('class="role-version"');
-    expect(source).not.toContain("<dt>版本</dt>");
-    expect(source).toContain(".role-detail > .overview-grid { grid-template-columns: 1fr; align-content: start; }");
-    expect(source).not.toContain("<dl><dt>稳定 key</dt>");
+    expect(source).toContain("['capabilities','members']");
+    expect(source).not.toContain('class="overview-summary"');
   });
 });

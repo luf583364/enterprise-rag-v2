@@ -7,8 +7,8 @@ from pathlib import Path
 import pytest
 import yaml
 
-from app.application.business_service import BusinessAnalyticsRequest, BusinessService
-from app.application.report_service import ReportService
+from app.application.data_services.business_service import BusinessAnalyticsRequest, BusinessService
+from app.application.reporting.report_service import ReportService
 from app.core.config import FeatureFlags
 from app.domain.agent_run.resolver import DeterministicResolver
 from app.domain.agent_run.understanding import UnderstandingCandidate

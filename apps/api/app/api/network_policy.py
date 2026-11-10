@@ -9,12 +9,12 @@ from fastapi import HTTPException, Request
 
 from app.api.auth import get_identity_service
 from app.api.model_access import get_model_access_service
-from app.application.model_access_runtime import ModelAccessRuntime
-from app.application.model_purpose_requirements import required_model_publication_purposes
-from app.application.model_access_service import ModelAccessError
-from app.application.effective_capability_service import AuthorizationContext
-from app.application.network_policy_service import NetworkPolicyError, NetworkPolicyService
-from app.application.runtime_snapshot_provider import RuntimeSnapshotUnavailable
+from app.application.model_access.model_access_runtime import ModelAccessRuntime
+from app.application.model_access.model_purpose_requirements import required_model_publication_purposes
+from app.application.model_access.model_access_service import ModelAccessError
+from app.application.access.effective_capability_service import AuthorizationContext
+from app.application.access.network_policy_service import NetworkPolicyError, NetworkPolicyService
+from app.application.observability.runtime_snapshot_provider import RuntimeSnapshotUnavailable
 from app.core.config import Settings
 from app.core.app_config import get_app_config
 from app.domain.identity.models import IdentityPrincipal
@@ -24,7 +24,7 @@ from app.domain.query_routing.scope_registry_provider import ScopeRegistryContex
 from app.infrastructure.persistence.sqlite_network_policy_store import SQLiteNetworkPolicyStore
 
 if TYPE_CHECKING:
-    from app.application.container import Container
+    from app.application.bootstrap.container import Container
 
 
 def network_runtime(
@@ -60,6 +60,10 @@ def network_control_service(
         raise NetworkPolicyError("network_policy_unavailable", 503)
     admin = get_model_access_service(request, settings, container)
     identity = get_identity_service(settings)
+    # Configuration is a process snapshot; do not reparse .env for each model call.
+    attachment_rules = (
+        settings.attachment_model_preauth_rules if settings.flags.attachment_model_preauth_v1 else ()
+    )
 
     def current_actor(actor_id: str) -> AuthorizationContext:
         try:
@@ -78,5 +82,6 @@ def network_control_service(
         model_access_enabled=lambda: settings.flags.model_access_v1,
         web_search_enabled=lambda: settings.flags.web_search_v1,
         conversation_model_selection_enabled=lambda: settings.flags.conversation_model_selection,
+        attachment_preauthorizations=lambda: attachment_rules,
         required_purposes=required_model_publication_purposes(settings, get_app_config()),
     )

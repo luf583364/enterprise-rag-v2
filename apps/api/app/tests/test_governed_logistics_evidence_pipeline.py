@@ -5,7 +5,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from app.application import governed_logistics_evidence_pipeline as logistics
+from app.application.evidence import governed_logistics_evidence_pipeline as logistics
 from app.domain.agent_run.analysis import AnalysisBudget
 from app.tests.test_governed_sales_evidence_pipeline import LF_NOW, _standard_batch
 from app.tests.test_standard_logistics_report_plan_compiler import (

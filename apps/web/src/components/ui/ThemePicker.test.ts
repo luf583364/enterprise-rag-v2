@@ -14,16 +14,15 @@ describe("ThemePicker", () => {
     useColorTheme().setColorTheme(id);
     const html = await renderToString(h(ThemePicker));
     expect(html).toContain(`aria-label="选择配色，当前：${name}"`);
-    expect(html).toContain('aria-haspopup="menu"');
+    expect(html).toContain('aria-haspopup="dialog"');
     expect(html).toContain('aria-expanded="false"');
-    expect(html).not.toContain('role="menuitemradio"');
+    expect(html).not.toContain("<dialog");
   });
 
   it("uses one shared registry and labels choices beyond swatch color", () => {
     expect(source).toContain("useColorTheme()");
-    expect(source).toContain('v-for="(theme, index) in themes"');
-    expect(source).toContain('role="menuitemradio"');
-    expect(source).toContain(':aria-checked="colorTheme === theme.id"');
+    expect(source).toContain('v-for="theme in filteredThemes"');
+    expect(source).toContain(':aria-pressed="colorTheme === theme.id"');
     expect(source).toContain("theme.description");
     expect(source).toContain("默认配色");
     expect(source).toContain("使用中");
@@ -31,14 +30,11 @@ describe("ThemePicker", () => {
   });
 
   it("supports keyboard traversal, native activation and focus-safe dismissal", () => {
-    for (const key of ["ArrowDown", "ArrowUp", "Home", "End", "Escape", "Tab"]) {
-      expect(source).toContain(`event.key === "${key}"`);
-    }
+    expect(source).toContain("showModal()");
+    expect(source).toContain('@cancel.prevent="closePicker"');
     expect(source).toContain('type="button"');
     expect(source).toContain("trigger.value?.focus()");
-    expect(source).toContain('document.addEventListener("pointerdown", onDocumentPointerDown)');
-    expect(source).toContain('document.removeEventListener("pointerdown", onDocumentPointerDown)');
-    expect(source).toContain('@focusout="onFocusOut"');
+    expect(source).toContain("onBeforeUnmount(() => dialog.value?.close())");
   });
 
 });

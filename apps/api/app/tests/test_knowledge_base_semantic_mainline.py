@@ -8,28 +8,28 @@ import time
 from typing import Any
 
 from app.api.citations import citation_items_from_evidence
-from app.application.answer_service import AnswerService
-from app.application.authorized_knowledge_base_snapshot_service import (
+from app.application.orchestration.answer_service import AnswerService
+from app.application.knowledge_base.authorized_knowledge_base_snapshot_service import (
     AuthorizedKnowledgeBaseRoutingMetadata,
     AuthorizedKnowledgeBaseSnapshotCapture,
 )
-from app.application.authorized_resource_routing_service import (
+from app.application.execution.authorized_resource_routing_service import (
     AuthorizedResourceRoutingService,
 )
-from app.application.chat_service import _retrieval_event_from_answer
-from app.application.knowledge_base_profile_index_artifact_store import (
+from app.application.conversation.chat_service import _retrieval_event_from_answer
+from app.application.knowledge_base.knowledge_base_profile_index_artifact_store import (
     FileSystemProfileIndexArtifactStore,
 )
-from app.application.knowledge_base_profile_index_builder import (
+from app.application.knowledge_base.knowledge_base_profile_index_builder import (
     KnowledgeBaseProfileIndexBuilder,
     ProfileIndexBuildRequest,
 )
-from app.application.knowledge_base_profile_semantic_index import (
+from app.application.knowledge_base.knowledge_base_profile_semantic_index import (
     FileSystemKnowledgeBaseProfileSemanticIndex,
 )
-from app.application.knowledge_base_semantic_selector import KnowledgeBaseSemanticSelector
-from app.application.knowledge_scope_registry_provider import StaticScopeRegistryProvider
-from app.application.route_plan_service import RoutePlanningResult
+from app.application.query_routing.knowledge_base_semantic_selector import KnowledgeBaseSemanticSelector
+from app.application.knowledge_base.knowledge_scope_registry_provider import StaticScopeRegistryProvider
+from app.application.query_routing.route_plan_service import RoutePlanningResult
 from app.domain.agent_run.registry import AgentRunRegistry
 from app.domain.agent_run.resource_selection import (
     AUTHORIZED_RESOURCE_SEMANTIC_SELECTOR_VERSION,

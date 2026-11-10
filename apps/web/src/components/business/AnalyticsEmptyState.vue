@@ -42,10 +42,10 @@ const icons = [Sparkles, BarChart3, LineChart, LineChart, LineChart, BarChart3];
   display: grid;
   justify-items: center;
   width: 100%;
-  border: 1px solid var(--c-border);
+  border: var(--border-width) solid var(--c-border);
   border-radius: 18px;
   background:
-    radial-gradient(circle at 50% 0%, rgba(var(--c-brand-rgb), 0.12), transparent 42%),
+
     var(--c-surface-soft);
   padding: clamp(28px, 5vw, 58px) clamp(18px, 4vw, 48px);
   text-align: center;
@@ -59,7 +59,7 @@ const icons = [Sparkles, BarChart3, LineChart, LineChart, LineChart, BarChart3];
   border-radius: 15px;
   background: var(--c-brand);
   color: var(--c-on-brand);
-  box-shadow: 0 12px 28px rgba(var(--c-brand-rgb), 0.2);
+
 }
 
 .empty-state__eyebrow {
@@ -95,7 +95,7 @@ h2 {
   align-items: center;
   gap: 10px;
   min-height: 48px;
-  border: 1px solid var(--c-border);
+  border: var(--border-width) solid var(--c-border);
   border-radius: 12px;
   background: color-mix(in srgb, var(--c-surface) 78%, transparent);
   color: var(--c-text);
@@ -112,12 +112,7 @@ h2 {
   border-color: rgba(var(--c-brand-rgb), 0.38);
   background: var(--c-surface);
   box-shadow: var(--panel-shadow-soft);
-  transform: translateY(-1px);
+
 }
 
-@media (max-width: 640px) {
-  .empty-state__questions {
-    grid-template-columns: 1fr;
-  }
-}
 </style>

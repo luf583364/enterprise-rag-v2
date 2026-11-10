@@ -37,6 +37,7 @@ The same feature boundary exposes a safe current-session file view:
 
 - `GET /api/chat/attachments?session_id={session_id}` returns safe metadata
   for the authenticated actor and that owned session, ordered newest first.
+- `GET /api/chat/attachments/{attachment_ref}/preview?session_id={session_id}` returns a JSON string with up to 16,000 characters of previously extracted text and a truncation notice if applicable. The same actor/session ownership checks apply. Clients display the excerpt as plain text and must discard it when the session or identity changes.
 - `GET /api/chat/attachments/{attachment_ref}/content?session_id={session_id}`
   returns only the original file bytes after the same actor/session check. It
   never returns extracted parser text or the analysis manifest.
@@ -49,6 +50,25 @@ session. Missing and ownership-mismatched attachment references deliberately
 share the same `404` response.
 
 ## Chat consumption
+
+### Current primary follow-up recovery (2026-10-27)
+
+With primary server memory and the existing full-text attachment capability enabled,
+an omitted `attachment_refs` list may be recovered from the immediately preceding
+completed attachment answer in the single actor-owned history snapshot. A file
+reference, an unambiguous named file, or a continuation resolved by existing context
+rules is required. Explicit source selection, a new topic, business/web/skill requests,
+and ambiguous singular references to multiple files do not inherit the selection.
+The current attachment, session, identity and external-send permissions are rechecked;
+historical possession does not grant present access. Recovery adds no history read
+and does not send the old answer or raw transcript as attachment context. The native
+attachment route remains behind its existing capability flag; the paragraph below
+describes the compatibility path when that native capability is not active.
+
+Persisted `answer_view_model.citations` and each block/item's `citation_ids` retain
+their original identities. Both streaming and restored attachment document views
+show those per-claim source controls; the footer may group spans from one file without
+replacing the individual relationships. Refresh does not run the model again.
 
 `POST /api/chat` accepts `attachment_refs: string[]`. The legacy ingress
 adapter carries the references through the untrusted QueryEnvelope boundary.

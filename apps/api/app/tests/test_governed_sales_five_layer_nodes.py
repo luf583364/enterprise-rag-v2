@@ -4,17 +4,17 @@ from datetime import date, timedelta
 
 import pytest
 
-from app.application.artifact_resolver import (
+from app.application.orchestration.artifact_resolver import (
     ArtifactAccessContextV3,
     ArtifactIntegrityError,
     RequestScopedArtifactResolver,
 )
-from app.application.execution_control_context import ExecutionControlContextV2
-from app.application.governed_monthly_sales_execution import (
+from app.application.execution.execution_control_context import ExecutionControlContextV2
+from app.application.execution.governed_monthly_sales_execution import (
     GovernedMonthlySalesExecutionInputV1,
 )
-from app.application.governed_sales_delivery import GovernedSalesDeliveryCoordinator
-from app.application.governed_sales_five_layer_nodes import (
+from app.application.delivery.governed_sales_delivery import GovernedSalesDeliveryCoordinator
+from app.application.orchestration.governed_sales_five_layer_nodes import (
     GovernedSalesAnalysisNode,
     GovernedSalesDeliveryNode,
     GovernedSalesEvidenceNode,
@@ -22,7 +22,7 @@ from app.application.governed_sales_five_layer_nodes import (
     GovernedSalesSeedIngress,
     _require_analysis_citation_closure,
 )
-from app.application.governed_sales_artifact_codecs import (
+from app.application.orchestration.governed_sales_artifact_codecs import (
     ANALYSIS_DIRECTIVE_ARTIFACT_KIND,
     ANALYSIS_DIRECTIVE_DECISION_ARTIFACT_KIND,
     CONTEXT_PACKET_ARTIFACT_KIND,
@@ -33,7 +33,7 @@ from app.application.governed_sales_artifact_codecs import (
     ROUTE_PLAN_ARTIFACT_KIND,
     governed_sales_artifact_codecs,
 )
-from app.application.governed_sales_runtime_artifacts import (
+from app.application.orchestration.governed_sales_runtime_artifacts import (
     GovernedP0SalesRuntimeArtifactBundleV1,
     build_p0_sales_analytics_catalog,
 )

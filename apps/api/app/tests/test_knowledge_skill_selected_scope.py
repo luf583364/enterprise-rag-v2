@@ -8,24 +8,24 @@ from types import SimpleNamespace
 
 import pytest
 
-from app.application.agent_tools import KnowledgeSearchTool, ToolExecutionContext
-from app.application.current_orchestration_runtime import CurrentOrchestrationRuntime
-from app.application.evidence_assembler import EvidenceAssembler
-from app.application.execution_control_context import (
+from app.application.execution.agent_tools import KnowledgeSearchTool, ToolExecutionContext
+from app.application.orchestration.current_orchestration_runtime import CurrentOrchestrationRuntime
+from app.application.evidence.evidence_assembler import EvidenceAssembler
+from app.application.execution.execution_control_context import (
     build_execution_control_context,
     ExecutionScopeViolation,
 )
-from app.application.fixed_e0_chat_primary import FixedE0ChatPrimary, FixedE0ChatPrimaryError
-from app.application.fixed_e0_primary_runtime import (
+from app.application.orchestration.fixed_e0_chat_primary import FixedE0ChatPrimary, FixedE0ChatPrimaryError
+from app.application.orchestration.fixed_e0_primary_runtime import (
     FixedE0PrimaryRuntime,
     FixedE0PrimaryRuntimeError,
 )
-from app.application.fixed_e0_skill_plan_compiler import (
+from app.application.execution.fixed_e0_skill_plan_compiler import (
     FixedE0SkillPlanCompiler,
     FixedE0SkillCompileError,
 )
-from app.application.plan_executor import PlanExecutor
-from app.application.skill_catalog_provider import get_builtin_skill_catalog_provider
+from app.application.execution.plan_executor import PlanExecutor
+from app.application.skills.skill_catalog_provider import get_builtin_skill_catalog_provider
 from app.core.config import FeatureFlags
 from app.domain.agent_run.execution_result import ArtifactRef
 from app.domain.evidence.decisions import default_admission_policy
@@ -433,9 +433,9 @@ def _cockpit(
         def now(cls, tz=None):
             return NOW
 
-    monkeypatch.setattr("app.application.fixed_e0_chat_primary.datetime", FrozenDateTime)
+    monkeypatch.setattr("app.application.orchestration.fixed_e0_chat_primary.datetime", FrozenDateTime)
     monkeypatch.setattr(
-        "app.application.fixed_e0_chat_primary.canonical_sha256",
+        "app.application.orchestration.fixed_e0_chat_primary.canonical_sha256",
         lambda item: "a" * 64 if item is envelope else canonical_sha256(item),
     )
     retrieval = retrieval or _Retrieval()

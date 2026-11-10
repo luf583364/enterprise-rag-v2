@@ -6,7 +6,7 @@ from decimal import Decimal
 import pytest
 from pydantic import ValidationError
 
-from app.application.governed_monthly_sales_execution import (
+from app.application.execution.governed_monthly_sales_execution import (
     GOVERNED_MONTHLY_SALES_EXECUTION_INPUT_V1_SCHEMA_VERSION,
     PARTIAL_PERIOD_DATA_AS_OF,
     GovernedMonthlySalesAggregateRowV1,

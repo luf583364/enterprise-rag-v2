@@ -9,21 +9,21 @@ from types import SimpleNamespace
 import pytest
 import yaml
 
-from app.application.authorized_scope_service import AuthorizedScopeService
-from app.application.database_query_access import DatabaseQueryAccessDenied
-from app.application.current_orchestration_runtime import CurrentOrchestrationRuntime
-from app.application.db_service import DbService
-from app.application.goal_business_lookup_tool import GoalBusinessLookupTool
-from app.application.goal_business_evidence import build_goal_business_evidence
-from app.application.goal_database_query_access import GoalDatabaseQueryAccessFactory
-from app.application.goal_execution_resolver import GoalExecutionResolver
-from app.application.execution_control_context import ExecutionScopeViolation
-from app.application.multi_goal_execution_context import GoalToolExecutionContext
-from app.application.multi_goal_execution_plan_compiler import MultiGoalExecutionPlanCompiler
-from app.application.multi_goal_route_handoff import MultiGoalRouteHandoffV1
-from app.application.multi_goal_route_plan_validator import MultiGoalRoutePlanValidator
-from app.application.plan_executor import PlanExecutor
-from app.application.route_plan_service import RoutePlanService
+from app.application.access.authorized_scope_service import AuthorizedScopeService
+from app.application.access.database_query_access import DatabaseQueryAccessDenied
+from app.application.orchestration.current_orchestration_runtime import CurrentOrchestrationRuntime
+from app.application.data_services.db_service import DbService
+from app.application.execution.goal_business_lookup_tool import GoalBusinessLookupTool
+from app.application.evidence.goal_business_evidence import build_goal_business_evidence
+from app.application.access.goal_database_query_access import GoalDatabaseQueryAccessFactory
+from app.application.execution.goal_execution_resolver import GoalExecutionResolver
+from app.application.execution.execution_control_context import ExecutionScopeViolation
+from app.application.execution.multi_goal_execution_context import GoalToolExecutionContext
+from app.application.execution.multi_goal_execution_plan_compiler import MultiGoalExecutionPlanCompiler
+from app.application.query_routing.multi_goal_route_handoff import MultiGoalRouteHandoffV1
+from app.application.query_routing.multi_goal_route_plan_validator import MultiGoalRoutePlanValidator
+from app.application.execution.plan_executor import PlanExecutor
+from app.application.query_routing.route_plan_service import RoutePlanService
 from app.core.app_config import DatabaseSlotConfig
 from app.core.config import FeatureFlags
 from app.domain.agent_run.budget import ExecutionCancellation
@@ -38,7 +38,7 @@ from app.domain.agent_run.goal_continuation import (
     GoalExecutionBatchV2,
     continuation_authority_hash,
 )
-from app.application.goal_continuation_service import capture_completed_goals, goal_semantics_hash
+from app.application.conversation.goal_continuation_service import capture_completed_goals, goal_semantics_hash
 from app.domain.agent_run.registry import AgentRunRegistry
 from app.domain.agent_run.resolver import DeterministicResolver
 from app.domain.db.catalog import build_query_catalog
@@ -60,7 +60,7 @@ from app.tests.test_route_plan_cutover import (
     _ForbiddenTool,
     _answer_text,
 )
-from app.application.route_plan_service import RoutePlanningResult
+from app.application.query_routing.route_plan_service import RoutePlanningResult
 from app.schemas.chat import ChatRequest
 from app.schemas.events import CitationsEvent
 from app.tests._configuration_surface_fixtures import configuration_surface_path
@@ -250,7 +250,7 @@ def _case(
         catalog=factory.catalog,
         observability_sink=sink,
     )
-    from app.application.goal_business_lookup_tool import GoalOrderRangeLookupTool
+    from app.application.execution.goal_business_lookup_tool import GoalOrderRangeLookupTool
 
     tool = (GoalOrderRangeLookupTool if range_query else GoalBusinessLookupTool)(
         service, access_factory=goal_factory, query_slots=BoundedSemaphore(2)
@@ -743,7 +743,7 @@ def test_order_chat_handoff_delivers_canonical_citations_or_skips_disabled_queri
         def now(cls, tz=None):
             return NOW if tz is not None else NOW.replace(tzinfo=None)
 
-    monkeypatch.setattr("app.application.chat_service.datetime", FixtureDateTime)
+    monkeypatch.setattr("app.application.conversation.chat_service.datetime", FixtureDateTime)
 
     class GoalRouteService(_FixedRoutePlanService):
         def terminate_multi_goal_handoff(self, _handoff):
@@ -813,7 +813,7 @@ def test_v2_order_chat_delivers_new_execution_and_refuses_old_success(monkeypatc
                 ),
             )
 
-    monkeypatch.setattr("app.application.chat_service.datetime", FixtureDateTime)
+    monkeypatch.setattr("app.application.conversation.chat_service.datetime", FixtureDateTime)
     runtime = ContinuationOutcomeRuntime(
         PlanExecutor((), goal_tools=(tool,), goal_execution_enabled=True, clock=lambda: NOW),
         goal_resolver=GoalExecutionResolver(

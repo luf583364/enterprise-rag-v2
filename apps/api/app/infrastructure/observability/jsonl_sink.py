@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import logging
 import os
 import threading
 from pathlib import Path
@@ -13,7 +14,8 @@ from app.domain.observability.span import SpanRecord
 
 
 class JsonlSink:
-    def __init__(self, log_dir: Path | str) -> None:
+    def __init__(self, log_dir: Path | str, *, durable: bool = False) -> None:
+        self.durable = durable
         self._log_dir = Path(log_dir)
         self._log_dir.mkdir(parents=True, exist_ok=True)
         self._lock = threading.Lock()
@@ -22,13 +24,13 @@ class JsonlSink:
         self._spans_path = self._log_dir / "spans.jsonl"
 
     def record_query(self, record: QueryLogRecord) -> None:
-        self._append(self._queries_path, record.model_dump(mode="json"))
+        self._append(self._queries_path, record.model_dump(mode="json"), durable=self.durable)
 
     def record_audit(self, record: AuditRecord) -> None:
         self._append(self._audit_path, record.model_dump(mode="json"), durable=True)
 
     def record_span(self, record: SpanRecord) -> None:
-        self._append(self._spans_path, record.model_dump(mode="json"))
+        self._append(self._spans_path, record.model_dump(mode="json"), durable=self.durable)
 
     def read_queries(
         self,
@@ -40,6 +42,8 @@ class JsonlSink:
         records = [
             QueryLogRecord.model_validate(item) for item in self._read_tail(self._queries_path)
         ]
+        # The final append replaces the pending anchor in read projections only.
+        records = list({record.request_id: record for record in records}.values())
         if since:
             records = [record for record in records if record.ts >= since]
         if actor_id is not None:
@@ -78,16 +82,30 @@ class JsonlSink:
 
     def read_spans(self, request_id: str | None = None, *, limit: int = 1000) -> list[SpanRecord]:
         records = [SpanRecord.model_validate(item) for item in self._read_tail(self._spans_path)]
+        records = list({(record.trace_id, record.span_id): record for record in records}.values())
         if request_id is not None:
             records = [record for record in records if record.trace_id == request_id]
         records.sort(key=lambda record: record.start_ts)
         return records[-_normalize_limit(limit) :]
 
+    def read_request_audit(self, request_id: str) -> list[AuditRecord]:
+        # Filter before limiting: unrelated newer requests cannot hide retained audit facts.
+        return [AuditRecord.model_validate(item) for item in self._read_tail(self._audit_path)
+                if item.get("request_id") == request_id]
+
+    def read_request_spans(self, request_id: str) -> list[SpanRecord]:
+        return [SpanRecord.model_validate(item) for item in self._read_tail(self._spans_path)
+                if item.get("trace_id") == request_id]
+
     def _append(self, path: Path, payload: dict[str, Any], *, durable: bool = False) -> None:
+        encoded = (json.dumps(payload, ensure_ascii=False, separators=(",", ":")) + "\n").encode("utf-8")
         with self._lock:
-            with path.open("a", encoding="utf-8", newline="\n") as handle:
-                handle.write(json.dumps(payload, ensure_ascii=False, separators=(",", ":")))
-                handle.write("\n")
+            with path.open("a+b") as handle:
+                if handle.tell():
+                    handle.seek(-1, os.SEEK_END)
+                    if handle.read(1) != b"\n":
+                        raise OSError("diagnostic log has an incomplete tail; repair required")
+                handle.write(encoded)
                 if durable:
                     handle.flush()
                     os.fsync(handle.fileno())
@@ -96,7 +114,13 @@ class JsonlSink:
         if not path.exists():
             return []
         items: list[dict[str, Any]] = []
-        for line in path.read_text(encoding="utf-8").splitlines():
+        with self._lock:
+            content = path.read_bytes()
+        if content and not content.endswith(b"\n"):
+            # A torn append must not hide earlier records or become an acknowledged outcome.
+            logging.getLogger(__name__).warning("Incomplete diagnostic tail in %s", path.name)
+            content = content[:content.rfind(b"\n") + 1]
+        for line in content.decode("utf-8").splitlines():
             if line.strip():
                 items.append(json.loads(line))
         return items

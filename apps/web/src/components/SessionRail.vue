@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
-import { LoaderCircle, MoreHorizontal, PanelLeftClose, PanelLeftOpen, Pencil, Plus, SlidersHorizontal, Trash2 } from "@lucide/vue";
+import { LoaderCircle, MoreHorizontal, PanelLeftClose, PanelLeftOpen, Pencil, Plus, Search, SlidersHorizontal, Trash2 } from "@lucide/vue";
 import type { ChatSession } from "@/stores/sessions";
+import { formatHistoryTime, groupSessionHistory } from "@/utils/sessionHistory";
 
 const props = withDefaults(
   defineProps<{
@@ -15,11 +16,13 @@ const props = withDefaults(
     description: string;
     createLabel?: string;
     collapsed?: boolean;
+    groupByDate?: boolean;
   }>(),
   {
     createLabel: "新建对话",
     runningSessionIds: () => [],
     collapsed: false,
+    groupByDate: false,
   },
 );
 
@@ -47,6 +50,16 @@ const sessionPreview = computed(
 );
 const unreadSessionIdSet = computed(() => new Set(props.unreadSessionIds));
 const runningSessionIdSet = computed(() => new Set(props.runningSessionIds));
+const search = ref("");
+const statusFilter = ref("全部");
+const filteredSessions = computed(() => props.sessions.filter(session =>
+  session.title.toLocaleLowerCase().includes(search.value.trim().toLocaleLowerCase()) &&
+  (statusFilter.value === "全部" || (statusFilter.value === "进行中"
+    ? runningSessionIdSet.value.has(session.id) : unreadSessionIdSet.value.has(session.id))),
+));
+const sessionGroups = computed(() => props.groupByDate ? groupSessionHistory(filteredSessions.value) :
+  [{ id: "all", label: "", sessions: filteredSessions.value }]);
+watch([search, statusFilter], () => { closeMenu(); closeSessionPreview(); });
 watch(() => props.collapsed, () => {
   closeMenu();
   closeControls();
@@ -245,11 +258,11 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <section ref="railRef" class="session-rail" :class="{ 'is-collapsed': collapsed }" aria-label="会话列表">
+  <section ref="railRef" class="session-rail" :class="{ 'is-collapsed': collapsed, 'is-grouped': groupByDate }" aria-label="会话列表">
     <div class="rail-head">
       <div v-show="!collapsed" class="rail-head-copy">
         <strong>{{ title }}</strong>
-        <span>{{ description }}</span>
+        <span v-if="description">{{ description }}</span>
       </div>
       <div class="rail-head-actions">
         <button
@@ -290,26 +303,33 @@ onBeforeUnmount(() => {
             <slot name="controls" />
           </div>
         </div>
-        <button
-          type="button"
-          class="rail-icon-button"
-          :disabled="actionsLocked"
-          :title="createLabel"
-          @click="emit('create')"
-        >
-          <Plus :size="16" />
-        </button>
       </div>
     </div>
 
-    <div v-show="!collapsed" class="session-list-heading">
+    <button type="button" class="rail-create" :class="{ 'rail-icon-button': collapsed }"
+      :disabled="actionsLocked" :title="createLabel" :aria-label="createLabel" @click="emit('create')">
+      <Plus :size="16" aria-hidden="true" /><span v-if="!collapsed">{{ createLabel }}</span>
+    </button>
+    <div v-show="!collapsed" class="rail-search field-shell">
+      <Search :size="16" aria-hidden="true" />
+      <input v-model="search" type="search" aria-label="搜索已加载的对话" placeholder="搜索已加载的对话" />
+    </div>
+    <div v-show="!collapsed" class="rail-filters" role="group" aria-label="对话状态筛选">
+      <button v-for="status in ['全部', '进行中', '未读']" :key="status" type="button"
+        :aria-pressed="statusFilter === status" @click="statusFilter = status">{{ status }}</button>
+    </div>
+
+    <div v-show="!collapsed && !groupByDate" class="session-list-heading">
       <span>对话历史</span>
       <small>{{ props.sessions.length }}</small>
     </div>
 
     <div v-show="!collapsed" id="session-history-list" class="session-list">
+      <p v-if="!filteredSessions.length" class="rail-empty" role="status">{{ sessions.length ? '没有匹配的对话，试试其他关键词或筛选。' : '暂无对话，开始一个新问题吧。' }}</p>
+      <template v-for="group in sessionGroups" :key="group.id">
+      <h3 v-if="group.label" class="session-group-title">{{ group.label }}</h3>
       <article
-        v-for="session in props.sessions"
+        v-for="session in group.sessions"
         :key="session.id"
         class="session-item"
         :class="{
@@ -323,6 +343,7 @@ onBeforeUnmount(() => {
           type="button"
           class="session-main"
           :disabled="navigationLocked && session.id !== activeSessionId"
+          :aria-current="session.id === activeSessionId ? 'true' : undefined"
           :aria-describedby="sessionPreview?.id === session.id ? 'session-detail-preview' : undefined"
           @focus="showSessionPreview(session, $event)"
           @blur="closeSessionPreview(session.id)"
@@ -338,7 +359,11 @@ onBeforeUnmount(() => {
               aria-label="有未读回答"
             />
           </span>
-          <small>{{ formatSessionTime(session) }}</small>
+          <small class="session-meta">
+            <time>{{ groupByDate ? formatHistoryTime(session) : formatSessionTime(session) }}</time>
+            <span v-if="runningSessionIdSet.has(session.id)" class="session-status">进行中</span>
+            <span v-else-if="unreadSessionIdSet.has(session.id)" class="session-status">未读</span>
+          </small>
         </button>
 
         <span v-if="runningSessionIdSet.has(session.id)" class="session-running" role="status" aria-label="正在处理" title="正在处理">
@@ -358,7 +383,9 @@ onBeforeUnmount(() => {
           </button>
         </div>
       </article>
+      </template>
     </div>
+    <p v-show="!collapsed" class="rail-footer">{{ filteredSessions.length }} 个对话 · {{ groupByDate ? '按时间分组' : '已加载记录' }}</p>
   </section>
 
   <Teleport to="body">
@@ -402,10 +429,12 @@ onBeforeUnmount(() => {
   flex-direction: column;
   gap: 12px;
   min-height: 0;
+  min-width: 0;
   width: 100%;
-  border-right: 1px solid var(--c-border);
+  overflow: hidden;
+  border-right: var(--border-width) solid var(--c-border);
   background: var(--c-surface);
-  padding: 14px 10px 12px;
+  padding: 20px 14px 12px;
 }
 
 .session-rail.is-collapsed {
@@ -425,10 +454,25 @@ onBeforeUnmount(() => {
 
 .rail-head {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   justify-content: space-between;
   gap: 10px;
 }
+
+.rail-create { display: flex; align-items: center; justify-content: center; gap: 8px; flex: none; min-height: 40px; width: 100%; border: 1px solid var(--c-brand); border-radius: 8px; background: var(--c-brand); color: var(--c-on-brand); font: inherit; font-size: var(--text-label); }
+.rail-create:disabled { opacity: .5; cursor: not-allowed; }
+.rail-create.rail-icon-button { width: 30px; height: 30px; min-height: 30px; padding: 0; }
+.rail-create span { white-space: nowrap; }
+.rail-search { display: flex; align-items: center; gap: 8px; min-width: 0; min-height: 38px; padding: 0 10px; color: var(--c-text-sub); }
+.rail-search svg { flex: none; }
+.rail-search input { min-width: 0; width: 100%; }
+.rail-create:focus-visible, .rail-filters button:focus-visible { outline: var(--focus-outline); outline-offset: 2px; }
+.rail-filters { display: flex; gap: 4px; }
+.rail-filters button { min-height: 32px; padding: 5px 9px; border: 0; border-radius: 6px; color: var(--c-text-sub); background: transparent; font: inherit; font-size: var(--text-caption); }
+.rail-filters button[aria-pressed="true"] { background: var(--c-brand-soft); color: var(--c-brand-link); }
+.rail-empty, .rail-footer { margin: 0; color: var(--c-text-sub); font-size: var(--text-caption); line-height: 1.7; }
+.rail-empty { padding: 16px 8px; }
+.rail-footer { border-top: var(--border-width) solid var(--c-border); padding-top: 12px; }
 
 .rail-head-copy {
   min-width: 0;
@@ -521,9 +565,20 @@ onBeforeUnmount(() => {
   overflow-x: hidden;
   overflow-y: auto;
   display: grid;
+  grid-auto-rows: max-content;
   align-content: start;
   gap: 8px;
 }
+
+.session-group-title { margin: 14px 8px 2px; color: var(--c-text-muted); font-size: var(--text-caption); font-weight: 500; }
+.session-group-title:first-child { margin-top: 2px; }
+.is-grouped .session-list { gap: 4px; }
+.is-grouped .session-item { min-height: 66px; border-radius: 8px; }
+.is-grouped .session-main { display: grid; gap: 6px; min-height: 64px; padding: 10px 30px 10px 10px; }
+.is-grouped .session-title-row { flex: 1; min-width: 0; }
+.is-grouped .session-title { font-size: var(--text-label); }
+.is-grouped .session-main small { flex: none; font-size: 11px; color: var(--c-text-muted); }
+.is-grouped .session-item.active, .is-grouped .session-item:hover { border-color: transparent; background: color-mix(in srgb, var(--c-brand-soft) 60%, var(--c-surface)); }
 
 .session-item {
   position: relative;
@@ -602,6 +657,9 @@ onBeforeUnmount(() => {
   font-size: var(--text-body);
   font-weight: var(--weight-semibold);
 }
+.is-grouped .session-title { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; white-space: normal; overflow-wrap: anywhere; line-height: 1.6; font-weight: var(--weight-medium); }
+.session-main .session-meta { display: flex; align-items: center; gap: 8px; min-height: 20px; }
+.session-status { display: inline-flex; align-items: center; min-height: 20px; padding: 0 5px; border-radius: 4px; color: var(--c-brand-link); background: var(--c-brand-soft); font-size: 11px; line-height: 1; }
 
 .session-unread-dot {
   flex: none;

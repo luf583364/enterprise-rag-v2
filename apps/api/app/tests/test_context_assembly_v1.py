@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 from pydantic import ValidationError
 
-from app.application.answer_service import AnswerService
+from app.application.orchestration.answer_service import AnswerService
 from app.core.config import FeatureFlags
 from app.domain.context.assembly import (
     AtomicContextBlockV1,

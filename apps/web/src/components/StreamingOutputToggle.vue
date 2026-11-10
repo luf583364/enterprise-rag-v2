@@ -33,7 +33,7 @@ const settings = useSettingsStore();
   gap: 6px;
   height: 30px;
   flex: none;
-  border: 1px solid var(--c-border);
+  border: var(--border-width) solid var(--c-border);
   border-radius: 8px;
   background: var(--c-surface-soft);
   color: var(--c-text-muted);
@@ -72,15 +72,4 @@ const settings = useSettingsStore();
   box-shadow: 0 0 0 3px var(--c-success-soft);
 }
 
-@media (max-width: 520px) {
-  .streaming-toggle .label {
-    display: none;
-  }
-
-  .streaming-toggle {
-    width: 34px;
-    justify-content: center;
-    padding: 0;
-  }
-}
 </style>

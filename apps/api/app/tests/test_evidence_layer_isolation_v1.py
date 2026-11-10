@@ -2,7 +2,7 @@ import ast
 import inspect
 from pathlib import Path
 
-from app.application.evidence_assembler import EvidenceAssembler
+from app.application.evidence.evidence_assembler import EvidenceAssembler
 from app.domain.evidence.decisions import default_admission_policy
 from app.domain.evidence.ingestion import EvidenceAdmissionGate
 from app.domain.evidence.normalizers import default_normalizer_registry
@@ -17,14 +17,14 @@ _FILES = (
     _ROOT / "domain" / "evidence" / "freshness.py",
     _ROOT / "domain" / "evidence" / "decisions.py",
     _ROOT / "domain" / "evidence" / "ingestion.py",
-    _ROOT / "application" / "evidence_assembler.py",
+    _ROOT / "application" / "evidence" / "evidence_assembler.py",
 )
 _FORBIDDEN_IMPORTS = (
-    "app.application.agent_tools",
-    "app.application.plan_executor",
-    "app.application.business_service",
-    "app.application.db_service",
-    "app.application.retrieval_service",
+    "app.application.execution.agent_tools",
+    "app.application.execution.plan_executor",
+    "app.application.data_services.business_service",
+    "app.application.data_services.db_service",
+    "app.application.knowledge_base.retrieval_service",
     "app.infrastructure",
     "app.domain.db",
     "app.domain.retrieval",

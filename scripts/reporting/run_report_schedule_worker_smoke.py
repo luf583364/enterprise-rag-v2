@@ -24,7 +24,7 @@ for path in (REPO_ROOT, API_ROOT):
     if str(path) not in sys.path:
         sys.path.insert(0, str(path))
 
-from app.application.report_schedule_worker import ReportScheduleWorker  # noqa: E402
+from app.application.reporting.report_schedule_worker import ReportScheduleWorker  # noqa: E402
 from app.tests.test_report_schedule_coordinator import (  # noqa: E402
     NOW,
     _Fixture as ScheduleFixture,

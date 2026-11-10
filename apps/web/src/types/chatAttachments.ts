@@ -28,6 +28,7 @@ export interface ChatAttachmentDraft {
   networkBindingRevision?: number;
   canReprocess?: boolean;
   attachmentRef?: string;
+  workbookSuggestions?: import("@/utils/workbookStructure").SheetSuggestion[];
   error?: string;
 }
 
@@ -48,4 +49,7 @@ export interface ChatAttachmentItem extends ChatAttachmentUploadResponse {
 export interface DialogueSubmitPayload {
   message: string;
   attachmentRefs: string[];
+  skillSelection?: import("@shared/chat").OfficeSkillSelectionV1;
+  instructionSkillSelection?: import("@shared/chat").InstructionSkillSelectionV1;
+  requestedAnalysisOutputRef?: import("@shared/chat").RequestedAnalysisOutputRefV2;
 }

@@ -14,7 +14,7 @@ from app.tests.test_data_query_rule_service import stack
 
 @pytest.mark.parametrize("stage", ["routing", "primary"])
 def test_shared_access_guard_records_the_actual_calling_stage(stage):
-    from app.application.data_platform_runtime import CurrentDataQueryRuleAccess
+    from app.application.data_services.data_platform_runtime import CurrentDataQueryRuleAccess
 
     now = datetime.now(UTC)
     actor = SimpleNamespace(actor_id="actor", auth_session_id="session", authorization_revision=3)

@@ -6,7 +6,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "apps/api"))
 
-from app.application.skill_package_inspection import inspect_skill_package
+from app.application.skills.skill_package_inspection import inspect_skill_package
 from app.core.config import get_settings
 from app.domain.skill_runtime.ingress import SkillIngressError
 

@@ -7,11 +7,11 @@ from pathlib import Path
 import pytest
 from sqlalchemy import func, select
 
-from app.application.index_rebuild_service import (
+from app.application.ingestion.index_rebuild_service import (
     FileSystemKnowledgeBaseCandidateIndexArtifactStore,
     KnowledgeBaseCandidateIndexBuilder,
 )
-from app.application.knowledge_base_release_builder import KnowledgeBaseReleaseBuilder
+from app.application.knowledge_base.knowledge_base_release_builder import KnowledgeBaseReleaseBuilder
 from app.domain.knowledge_base.errors import (
     KnowledgeBaseActivationAuthorizationDenied,
     KnowledgeBaseEmergencyDisabledError,

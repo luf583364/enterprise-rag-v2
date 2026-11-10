@@ -21,6 +21,8 @@ export interface QueryLogRecord extends Partial<QueryActorIdentityV1> {
   table_fact_hits: number;
   vector_hits: number;
   rerank_hits: number;
+  retrieved_count?: number;
+  context_selected_count?: number;
   context_rollout_mode?: string;
   context_selected_assembly?: string;
   context_rollout_bucket?: number;

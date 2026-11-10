@@ -18,7 +18,7 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO_ROOT / "apps" / "api"))
 
-from app.application.query_log_stream import answer_view_text  # noqa: E402
+from app.application.observability.query_log_stream import answer_view_text  # noqa: E402
 from app.domain.agent_run.answer_view_model import AnswerViewModelV1  # noqa: E402
 from app.domain.agent_run.answer_view_model_v2 import AnswerViewModelV2  # noqa: E402
 from app.domain.observability.models import QueryLogRecord  # noqa: E402

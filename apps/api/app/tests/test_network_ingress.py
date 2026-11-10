@@ -8,8 +8,8 @@ from fastapi import HTTPException
 from pydantic import ValidationError
 
 from app.api.chat import chat
-from app.application.legacy_chat_ingress_adapter import LegacyChatIngressAdapter
-from app.application.query_envelope_service import (
+from app.application.conversation.legacy_chat_ingress_adapter import LegacyChatIngressAdapter
+from app.application.query_routing.query_envelope_service import (
     QueryEnvelopeNetworkContextRequired,
     QueryEnvelopeService,
 )

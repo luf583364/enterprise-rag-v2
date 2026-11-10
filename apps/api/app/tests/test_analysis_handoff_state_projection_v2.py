@@ -1,7 +1,7 @@
 import pytest
 
-from app.application.analysis_handoff_service import AnalysisHandoffServiceV2
-from app.application.analysis_handoff_state_projector import (
+from app.application.analysis.analysis_handoff_service import AnalysisHandoffServiceV2
+from app.application.analysis.analysis_handoff_state_projector import (
     project_analysis_handoff_state_v2,
 )
 from app.tests.test_analysis_contract_v1 import _bundle, _decision

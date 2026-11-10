@@ -4,8 +4,8 @@ import asyncio
 
 import pytest
 
-from app.application.answer_service import AnswerStream
-from app.application.chat_service import _summary_export_answer, run_chat_stream
+from app.application.orchestration.answer_service import AnswerStream
+from app.application.conversation.chat_service import _summary_export_answer, run_chat_stream
 from app.domain.db.models import DbResultDTO
 from app.domain.generation.strategy import decide_answer_strategy
 from app.domain.query.classifier import QueryClass

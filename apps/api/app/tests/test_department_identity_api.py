@@ -2,8 +2,8 @@ from fastapi.testclient import TestClient
 
 from app.api.auth import get_identity_service
 from app.api.departments import get_department_membership_service
-from app.application.department_membership_service import DepartmentMembershipService
-from app.application.identity_service import IdentityService
+from app.application.access.department_membership_service import DepartmentMembershipService
+from app.application.access.identity_service import IdentityService
 from app.core.config import Settings, get_settings
 from app.domain.identity.models import UserRole
 from app.infrastructure.persistence.db import init_db, make_engine, make_session_factory

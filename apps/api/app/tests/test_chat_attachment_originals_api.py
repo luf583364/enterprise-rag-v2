@@ -14,10 +14,10 @@ from sqlalchemy.exc import OperationalError
 from app.api import attachment_model_runtime, chat_attachment_originals as api
 from app.api.auth import require_authenticated, require_authenticated_or_api_key
 from app.api.chat_attachments import router as attachments_router
-from app.application.chat_attachment_job_service import ChatAttachmentJobService
-from app.application.chat_attachment_service import ChatAttachmentService
-from app.application.container import get_container
-from app.application.network_policy_service import NetworkPolicyError
+from app.application.conversation.chat_attachment_job_service import ChatAttachmentJobService
+from app.application.conversation.chat_attachment_service import ChatAttachmentService
+from app.application.bootstrap.container import get_container
+from app.application.access.network_policy_service import NetworkPolicyError
 from app.core.config import FeatureFlags, get_settings
 from app.domain.identity.models import IdentityPrincipal, UserRole
 from app.domain.ingestion.parsers.text_parser import TextParser
@@ -266,7 +266,10 @@ def test_owned_bound_capability_selects_original_flow_and_never_falls_back(http)
     path = "/api/chat/attachments/capability"
     params = {"session_id": h.conversation.session_id}
     response = h.client.get(path, params=params)
-    assert response.status_code == 200 and response.json() == {"mode": "original_job_v1"}
+    assert response.status_code == 200 and response.json() == {"mode": "original_job_v1", "allow_csv": False}
+    h.flags.office_table_processing_v1 = True
+    assert h.client.get(path, params=params).json() == {"mode": "original_job_v1", "allow_csv": True}
+    h.flags.office_table_processing_v1 = False
     for flag in (
         "model_access_v1",
         "network_modes_v1",

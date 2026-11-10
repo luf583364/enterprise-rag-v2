@@ -4,8 +4,8 @@ import logging
 
 import pytest
 
-from app.application.goal_routing_service import MultiGoalRoutingCandidateV1
-from app.application.route_plan_service import RoutePlanService
+from app.application.query_routing.goal_routing_service import MultiGoalRoutingCandidateV1
+from app.application.query_routing.route_plan_service import RoutePlanService
 from app.domain.context.rewriter import LlmSemanticUnderstander, build_understanding_prompt
 from app.domain.query_routing.intent_taxonomy import QUERY_SOURCE_BOUNDARY_RULES
 from app.domain.query_routing.semantic_task_context import task_prompt
@@ -54,7 +54,7 @@ def test_general_candidate_reaches_the_existing_zero_tool_route(query, caplog):
     )
     service._multi_goal_route_entry_enabled = True
     service._semantic_task_context_enabled = True
-    with caplog.at_level(logging.INFO, logger="app.application.goal_routing_service"):
+    with caplog.at_level(logging.INFO, logger="app.application.query_routing.goal_routing_service"):
         result = service.route(
             packet=_packet(query), envelope=_envelope(query, workspace_preference="auto")
         )
@@ -102,7 +102,7 @@ def test_context_rewrite_is_observable_without_logging_the_query(caplog):
     )
     service._multi_goal_route_entry_enabled = True
     service._semantic_task_context_enabled = True
-    with caplog.at_level(logging.INFO, logger="app.application.goal_routing_service"):
+    with caplog.at_level(logging.INFO, logger="app.application.query_routing.goal_routing_service"):
         result = service.route(
             packet=_packet(query, effective_query=effective), envelope=_envelope(query)
         )

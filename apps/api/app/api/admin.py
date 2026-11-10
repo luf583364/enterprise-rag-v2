@@ -21,8 +21,8 @@ from fastapi import APIRouter, Depends, Header, HTTPException, Query, Response, 
 from fastapi.responses import StreamingResponse
 
 from app.api.auth import require_api_key
-from app.application.outbox_worker import drain
-from app.application.container import Container, get_container
+from app.application.observability.outbox_worker import drain
+from app.application.bootstrap.container import Container, get_container
 from app.core.flags import require_flag
 from app.domain.ingestion.models import IngestionJob, IngestionStatus
 from app.domain.knowledge_base.errors import KnowledgeBaseReleaseError

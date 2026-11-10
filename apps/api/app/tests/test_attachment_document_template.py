@@ -7,14 +7,14 @@ from pathlib import Path
 import pytest
 import yaml
 
-from app.application.attachment_full_text_analysis import AttachmentFullTextAnalysisCoordinator
-from app.application.attachment_full_text_delivery import AttachmentFullTextDeliveryCoordinator
-from app.application.attachment_semantic_analysis_strategy import AttachmentSemanticAnalysisStrategy
-from app.application.answer_view_projector_v1 import (
+from app.application.analysis.attachment_full_text_analysis import AttachmentFullTextAnalysisCoordinator
+from app.application.delivery.attachment_full_text_delivery import AttachmentFullTextDeliveryCoordinator
+from app.application.analysis.attachment_semantic_analysis_strategy import AttachmentSemanticAnalysisStrategy
+from app.application.delivery.answer_view_projector_v1 import (
     DeterministicAnswerViewProjectorV1,
     attachment_compatibility_text,
 )
-from app.application.claim_verifier_v2 import ClaimVerifierV2
+from app.application.analysis.claim_verifier_v2 import ClaimVerifierV2
 from app.core.config import FeatureFlags
 from app.domain.agent_run.attachment_document_proposal import (
     AttachmentRecordSetV1,
@@ -22,6 +22,12 @@ from app.domain.agent_run.attachment_document_proposal import (
     verified_attachment_record_views,
 )
 from app.domain.agent_run.analysis_verification import SemanticVerificationDecisionV1
+from app.domain.agent_run.attachment_document_template import AttachmentDocumentContentV2
+from app.domain.agent_run.attachment_request_coverage import (
+    AttachmentRequestCoverageV1,
+    AttachmentRequirementCoverageV1,
+    request_coverage_units,
+)
 from app.tests._analysis_v2_fixtures import attachment_input
 from app.tests._evidence_ingress_fixtures import NOW
 from app.tests.test_attachment_full_text_analysis import _request
@@ -148,17 +154,40 @@ class Verifier:
         )
 
 
-def document_result(*, reject_records=False, reject_step=None):
+class _DocumentResultVerifier(Verifier):
+    def review_request_coverage(self, analysis_input, candidates, *, timeout_ms=None):
+        # This fixture scripts coverage only for its complete, fixed document;
+        # the shared truth-only Verifier must still expose a missing port elsewhere.
+        assert analysis_input.directive.resolved_query == _request().directive.resolved_query
+        expected = {
+            (AttachmentDocumentContentV2.model_validate(item['document']).claim_text
+             if item.get('document') else AttachmentRecordSetV1.model_validate(item['record_set']).claim_text)
+            for item in json.loads(proposal_response(analysis_input.evidence.items[0].evidence_id))['claims']
+        }
+        visible = tuple(claim for claim in candidates.claims
+                        if claim.verification_mode in {'semantic_entailment', 'premise_bound_interpretation'})
+        assert {claim.text for claim in visible} == expected
+        return AttachmentRequestCoverageV1(
+            analysis_input_hash=analysis_input.analysis_input_hash,
+            candidate_set_hash=candidates.candidate_set_hash,
+            items=tuple(AttachmentRequirementCoverageV1(
+                requirement_id=key, requirement=text, status='answered',
+                claim_ids=tuple(claim.claim_id for claim in visible))
+                for key, text in request_coverage_units(analysis_input.directive)),
+        )
+
+
+def document_result(*, reject_records=False, reject_step=None, projector_template=True):
     request = _request()
     completion = QueueCompletion(proposal_response(request.evidence.items[0].evidence_id))
-    verifier = Verifier(reject_records, reject_step)
+    verifier = _DocumentResultVerifier(reject_records, reject_step)
     result = AttachmentFullTextAnalysisCoordinator(
         strategy=AttachmentSemanticAnalysisStrategy(completion, document_template_enabled=True),
         verifier=ClaimVerifierV2(semantic_verifier=verifier),
     ).analyze(request, produced_at=NOW + timedelta(seconds=3))
     assert result.artifact is not None
     delivery = AttachmentFullTextDeliveryCoordinator(
-        projector=DeterministicAnswerViewProjectorV1(attachment_document_template_enabled=True),
+        projector=DeterministicAnswerViewProjectorV1(attachment_document_template_enabled=projector_template),
     ).deliver(
         request.evidence,
         result.artifact,
@@ -172,6 +201,10 @@ def document_result(*, reject_records=False, reject_step=None):
 
 def test_verified_record_table_and_grouped_outline_preserve_all_values_and_order():
     result, view, verifier = document_result()
+    assert view.status == 'ready'
+    assert result.artifact.request_coverage.failure_code is None
+    assert not result.artifact.request_coverage.missing(
+        {claim.claim_id for claim in result.artifact.snapshot_result.snapshot.verified_claims})
     records = AttachmentRecordSetV1.model_validate(RECORDS)
     assert records.claim_text in verifier.claims
     assert len(result.analysis_output.verified_data_views) == 1
@@ -180,20 +213,20 @@ def test_verified_record_table_and_grouped_outline_preserve_all_values_and_order
     assert [[cell.value for cell in row.cells] for row in table.rows] == RECORDS["rows"]
     assert all(cell.citation_ids for row in table.rows for cell in row.cells)
     assert [b.label for b in view.blocks[:8]] == [
-        "结论",
-        "文件概览",
-        "核心发现",
-        "核心发现",
-        "核心发现",
+        None,
+        None,
+        None,
+        None,
+        None,
         "各类请假证明要求",
-        "核心发现",
-        "员工端",
+        None,
+        "补充建议 · 员工端",
     ]
     assert "- 满1年不满10年：5天" in view.blocks[2].items[0].text
     assert "  - 满1年不满10年：2个月以上" in view.blocks[3].items[0].text
     assert "\n\n（法定休假日及休息日不计入）" in view.blocks[2].items[0].text
     assert view.blocks[7].items[0].text == "建议提前安排休假。"
-    assert view.blocks[8].label == "HR端"
+    assert view.blocks[8].label == "补充建议 · HR端"
     assert records.claim_text not in attachment_compatibility_text(view)
 
 
@@ -303,11 +336,11 @@ def test_equal_table_values_in_two_attachments_keep_separate_claim_and_evidence_
 def test_compatibility_text_keeps_one_core_heading_and_prompts_at_end():
     _, view, _ = document_result()
     text = attachment_compatibility_text(view)
-    assert text.count("## 核心发现") == 1
-    assert "4. **各类请假证明要求**" in text
-    assert "5. 考勤异常认定" in text
-    assert text.index("各类请假证明要求") < text.index("行动建议")
-    assert "**员工端**" in text and "**HR端**" in text
+    assert "## 核心发现" not in text
+    assert "### 各类请假证明要求" in text
+    assert "考勤异常认定" in text
+    assert text.index("各类请假证明要求") < text.index("补充建议")
+    assert "## 补充建议 · 员工端" in text and "## 补充建议 · HR端" in text
 
 
 def test_document_prompt_keeps_premise_linking_server_owned():
@@ -324,9 +357,9 @@ def test_document_prompt_keeps_premise_linking_server_owned():
 
 def test_one_rejected_hr_step_does_not_delete_other_steps_or_audiences():
     _, view, verifier = document_result(reject_step="建议建立材料核验台账。")
-    hr = next(block for block in view.blocks if block.label == "HR端")
+    hr = next(block for block in view.blocks if block.label == "补充建议 · HR端")
     assert [item.text for item in hr.items] == ["建议提醒员工申请休假。"]
-    assert next(block for block in view.blocks if block.label == "员工端").items
+    assert next(block for block in view.blocks if block.label == "补充建议 · 员工端").items
     assert "建议建立材料核验台账。" not in attachment_compatibility_text(view)
     assert view.status == "partial"
     assert len([text for text in verifier.claims if '"slot":"recommendation"' in text]) == 4
@@ -358,7 +391,7 @@ def test_same_verified_analysis_has_identical_delivery_at_different_observation_
 
 
 def test_typed_template_rejects_grouped_steps_and_missing_summary_slots():
-    from app.application.attachment_semantic_analysis_strategy import _ProposalPayload
+    from app.application.analysis.attachment_semantic_analysis_strategy import _ProposalPayload
 
     payload = json.loads(proposal_response("evidence-a"))
     payload["claims"][-1]["document"]["body"] = "建议一\n建议二"
@@ -366,12 +399,11 @@ def test_typed_template_rejects_grouped_steps_and_missing_summary_slots():
         _ProposalPayload.model_validate(payload)
     payload = json.loads(proposal_response("evidence-a"))
     payload["claims"].pop(0)
-    with pytest.raises(ValueError, match="conclusion and overview"):
-        _ProposalPayload.model_validate(payload)
+    assert _ProposalPayload.model_validate(payload).claims
 
 
 def test_typed_prompts_share_server_derived_premises_and_closed_shapes():
-    from app.application.attachment_semantic_analysis_strategy import (
+    from app.application.analysis.attachment_semantic_analysis_strategy import (
         _map_prompt,
         _reduce_prompt,
         _repair_prompt,
@@ -383,9 +415,9 @@ def test_typed_prompts_share_server_derived_premises_and_closed_shapes():
         _reduce_prompt("summarize", (), document_template=True),
         _repair_prompt('{"claims":[]}', document_template=True),
     ):
-        assert "exactly one conclusion and exactly one overview" in prompt
+        assert "No slot is mandatory" in prompt
         assert "Do not output premise_finding_indices" in prompt
-        assert "server derives conservative premise links" in prompt
+        assert "server binds selected sources to complete exact facts" in prompt
         assert "at most four distinct audiences" in prompt
         assert "omit title/note/items" in prompt
         assert "EXACTLY ONE of document or record_set" in prompt
@@ -413,7 +445,14 @@ def test_interpretation_premises_are_derived_from_shared_evidence_not_model_indi
         for claim in proposal.candidates.claims
         if claim.statement_kind == "fact" and claim.verification_mode == "semantic_entailment"
     }
-    assert set(conclusion.premise_claim_ids) == finding_ids
+    complete_source_fact_ids = {
+        claim.claim_id
+        for claim in proposal.candidates.claims
+        if claim.verification_mode == "exact_excerpt"
+        and claim.text == analysis_input.evidence.items[0].candidate.content.text
+    }
+    assert complete_source_fact_ids
+    assert set(conclusion.premise_claim_ids) == complete_source_fact_ids
     assert proposal.records[0].claim_id in finding_ids
 
 
@@ -440,7 +479,7 @@ def test_model_premise_indices_are_ignored_without_repair(indices):
 
 def test_schema_diagnostics_do_not_echo_unknown_error_messages_or_extra_fields():
     from pydantic import ValidationError
-    from app.application.attachment_semantic_analysis_strategy import (
+    from app.application.analysis.attachment_semantic_analysis_strategy import (
         _ProposalPayload,
         _validation_signature,
         _repair_prompt,
@@ -459,7 +498,7 @@ def test_schema_diagnostics_do_not_echo_unknown_error_messages_or_extra_fields()
 
 
 def test_omitting_default_fields_preserves_typed_proposal_and_record_content():
-    from app.application.attachment_semantic_analysis_strategy import _ProposalPayload
+    from app.application.analysis.attachment_semantic_analysis_strategy import _ProposalPayload
 
     payload = json.loads(proposal_response("evidence-a"))
     original = _ProposalPayload.model_validate(payload)
@@ -487,7 +526,7 @@ def test_omitting_default_fields_preserves_typed_proposal_and_record_content():
 @pytest.mark.parametrize("body", ["", "a nonempty but redundant shell"])
 def test_record_and_document_mixed_shape_is_rejected_with_safe_diagnostics(body):
     from pydantic import ValidationError
-    from app.application.attachment_semantic_analysis_strategy import (
+    from app.application.analysis.attachment_semantic_analysis_strategy import (
         _ProposalPayload,
         _validation_signature,
     )

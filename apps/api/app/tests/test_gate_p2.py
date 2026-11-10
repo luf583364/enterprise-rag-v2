@@ -21,7 +21,7 @@ def _obs_env(monkeypatch: pytest.MonkeyPatch, *, authorized: bool = False) -> No
             require_badcase_manage,
             require_badcase_read,
         )
-        from app.application.effective_capability_service import AuthorizationContext
+        from app.application.access.effective_capability_service import AuthorizationContext
         from app.domain.authorization.capabilities import (
             AUDIT_READ_CAPABILITY,
             BADCASE_MANAGE_CAPABILITY,
@@ -72,7 +72,7 @@ def test_p2_1_query_detail(tmp_path, monkeypatch: pytest.MonkeyPatch) -> None:
     """Seed a JsonlSink temp dir with one QueryLogRecord + one AuditRecord
     sharing request_id; GET /queries/{request_id} returns {query: {...},
     audit: [...]} and 404s on an unknown id."""
-    from app.application.container import Container, get_container
+    from app.application.bootstrap.container import Container, get_container
     from app.domain.observability.models import AuditRecord, QueryLogRecord
     from app.infrastructure.observability.jsonl_sink import JsonlSink
 
@@ -121,7 +121,7 @@ def test_p2_2_bad_candidates(tmp_path, monkeypatch: pytest.MonkeyPatch) -> None:
     """Seed records: refused=True; doc route with zero hits; latency 6000ms;
     healthy one. Endpoint returns the first three each with candidate_reason
     in {refused, no_hits, slow}, healthy excluded."""
-    from app.application.container import Container, get_container
+    from app.application.bootstrap.container import Container, get_container
     from app.domain.observability.models import QueryLogRecord
     from app.infrastructure.observability.jsonl_sink import JsonlSink
 
@@ -184,7 +184,7 @@ def test_p2_2_bad_candidates(tmp_path, monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 def test_p2_2_bad_candidate_capture_to_queue(tmp_path, monkeypatch: pytest.MonkeyPatch) -> None:
-    from app.application.container import Container, get_container
+    from app.application.bootstrap.container import Container, get_container
     from app.core.config import Settings, get_settings
     from app.domain.observability.badcase import BadCaseStore
     from app.domain.observability.models import QueryLogRecord
@@ -274,7 +274,7 @@ def test_p2_2_bad_candidate_capture_to_queue(tmp_path, monkeypatch: pytest.Monke
 
 
 def test_p2_2_badcase_review_patch_and_terminal_status(monkeypatch: pytest.MonkeyPatch) -> None:
-    from app.application.container import Container, get_container
+    from app.application.bootstrap.container import Container, get_container
     from app.core.config import Settings, get_settings
     from app.domain.observability.badcase import BadCaseStore
 
@@ -326,7 +326,7 @@ def test_legacy_badcase_list_redacts_governed_review_metadata(
 ) -> None:
     from datetime import UTC, datetime
 
-    from app.application.container import Container, get_container
+    from app.application.bootstrap.container import Container, get_container
     from app.domain.observability.badcase import BadCaseStore
     from app.domain.observability.badcase_review_link import (
         BADCASE_REVIEW_METADATA_KEY,
@@ -373,7 +373,7 @@ def test_p2_4_reject_badcase(monkeypatch: pytest.MonkeyPatch) -> None:
     """capture → POST /badcases/{id}/reject (with key) → status=rejected,
     excluded from status=pending listing; promote on a rejected case 409s.
     Contract change checklist (domain model + web types + mock) done."""
-    from app.application.container import Container, get_container
+    from app.application.bootstrap.container import Container, get_container
     from app.core.config import Settings, get_settings
     from app.domain.observability.badcase import BadCaseStore
 

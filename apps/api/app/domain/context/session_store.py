@@ -148,6 +148,8 @@ class SessionPersistenceStore(SessionMessageStore, Protocol):
         self, *, actor_id: str | None, session_type: SessionType | None = None
     ) -> list[StoredConversationSession]: ...
 
+    def first_title_inputs(self, *, actor_id: str, session_ids: list[str]) -> dict[str, tuple[str, str | None]]: ...
+
     def create_session(
         self,
         *,
@@ -158,7 +160,7 @@ class SessionPersistenceStore(SessionMessageStore, Protocol):
     ) -> StoredConversationSession: ...
 
     def rename_session(
-        self, *, session_id: str, actor_id: str | None, title: str
+        self, *, session_id: str, actor_id: str | None, title: str, expected_title: str | None = None
     ) -> StoredConversationSession: ...
 
     def delete_session(self, *, session_id: str, actor_id: str | None) -> None: ...
@@ -201,6 +203,10 @@ class SessionPersistenceStore(SessionMessageStore, Protocol):
         structured_result: dict[str, Any] | None = None,
     ) -> StartedConversationTurn: ...
 
+    def renew_turn_lease(
+        self, *, session_id: str, actor_id: str, correlation_id: str
+    ) -> bool: ...
+
     def complete_turn(
         self,
         *,
@@ -221,6 +227,7 @@ class SessionPersistenceStore(SessionMessageStore, Protocol):
         actor_id: str,
         correlation_id: str,
         error_code: str,
+        execution_progress: dict[str, Any] | None = None,
     ) -> bool: ...
 
 

@@ -5,10 +5,10 @@ from types import SimpleNamespace
 
 import pytest
 
-from app.application.analysis_directive_service import AnalysisDirectiveService
-from app.application.chat_service import run_chat_stream
-from app.application.governed_record_lookup_primary import GovernedRecordLookupPrimaryError
-from app.application.route_plan_service import RoutePlanningResult
+from app.application.query_routing.analysis_directive_service import AnalysisDirectiveService
+from app.application.conversation.chat_service import run_chat_stream
+from app.application.orchestration.governed_record_lookup_primary import GovernedRecordLookupPrimaryError
+from app.application.query_routing.route_plan_service import RoutePlanningResult
 from app.schemas.chat import ChatRequest
 from app.schemas.events import AnswerDeltaEvent, CitationsEvent, DoneEvent, ErrorEvent
 from app.tests.test_governed_record_lookup_primary import ORDER, QUERY, _request, _runtime
@@ -89,12 +89,12 @@ class _CountedPrimary:
 
 @pytest.fixture(autouse=True)
 def _isolated_chat_flags(monkeypatch):
-    monkeypatch.setattr("app.application.chat_service._shared_context_tool_enabled", lambda: True)
+    monkeypatch.setattr("app.application.conversation.chat_service._shared_context_tool_enabled", lambda: True)
     monkeypatch.setattr(
-        "app.application.chat_service._conversation_memory_actions_enabled", lambda: True
+        "app.application.conversation.chat_service._conversation_memory_actions_enabled", lambda: True
     )
     monkeypatch.setattr(
-        "app.application.chat_service._sales_logistics_primary_interlock_required", lambda _: False
+        "app.application.conversation.chat_service._sales_logistics_primary_interlock_required", lambda _: False
     )
 
 

@@ -122,10 +122,10 @@ function cellText(value: unknown): string {
 
 <template>
   <section class="result-table" :class="{ 'result-table--document': layout === 'document' }" :aria-label="props.title || '结构化查询结果'" :aria-busy="isRevealing">
-    <header v-if="layout !== 'document'" class="result-table__head">
-      <strong>{{ props.title || '数据明细' }}</strong>
+    <header class="result-table__head">
+      <strong v-if="layout !== 'document'">{{ props.title || '数据明细' }}</strong>
       <div class="result-table__actions">
-        <span>{{ isRevealing ? `${visibleRowCount}/${props.rows.length}` : props.rows.length }} 行</span>
+        <span v-if="layout !== 'document'">{{ isRevealing ? `${visibleRowCount}/${props.rows.length}` : props.rows.length }} 行</span>
         <button v-if="expandable" type="button" aria-label="展开表格" @click="expandTable"><Maximize2 :size="14" aria-hidden="true" /><span>展开</span></button>
         <button type="button" aria-label="复制表格" :title="copyNotice || '复制表格'" :disabled="isRevealing || !props.rows.length" @click="copyTable"><Copy :size="14" aria-hidden="true" /><span>{{ copyNotice ? (copyNotice === '表格已复制' ? '已复制' : '重试复制') : '复制' }}</span></button>
       </div>
@@ -191,7 +191,7 @@ function cellText(value: unknown): string {
   width: 100%;
   min-width: 0;
   margin-top: 0.85rem;
-  border: 1px solid var(--c-border);
+  border: var(--border-width) solid var(--c-border);
   border-radius: var(--r-lg);
   background: var(--c-surface-soft);
   overflow: hidden;
@@ -202,7 +202,7 @@ function cellText(value: unknown): string {
   align-items: flex-start;
   justify-content: space-between;
   gap: 12px;
-  border-bottom: 1px solid var(--c-border);
+  border-bottom: var(--border-width) solid var(--c-border);
   background: var(--c-surface-soft);
   padding: 10px 12px;
 }
@@ -211,7 +211,7 @@ function cellText(value: unknown): string {
   min-width: 0;
   color: var(--c-text);
   font-size: var(--text-label);
-  font-weight: var(--weight-semibold);
+  font-weight: var(--weight-bold);
   line-height: 1.5;
   overflow-wrap: anywhere;
   white-space: normal;
@@ -223,13 +223,13 @@ function cellText(value: unknown): string {
   font-size: var(--text-caption);
   font-weight: var(--weight-regular);
 }
-.result-table__actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 10px; }
+.result-table__actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 10px; margin-left: auto; transition: opacity var(--motion-fast) ease; }
 .result-table__actions button, .result-table__navigation button, .result-table-dialog > header button { display: inline-flex; align-items: center; justify-content: center; gap: 5px; min-height: 28px; border: 0; border-radius: 5px; padding: 3px 5px; background: transparent; color: var(--c-text-sub); font: inherit; font-size: var(--text-caption); cursor: pointer; }
 .result-table__actions button:hover:not(:disabled), .result-table__navigation button:hover { background: var(--c-brand-soft); color: var(--c-brand-link); }
 .result-table__actions button:disabled { opacity: .45; cursor: default; }
 .result-table__actions button:focus-visible, .result-table__navigation button:focus-visible, .result-table-dialog > header button:focus-visible { outline: var(--focus-outline); outline-offset: 2px; }
-.result-table__navigation { display: flex; align-items: center; justify-content: space-between; gap: 8px; border-top: 1px solid var(--c-border); padding: 6px 10px; font-size: var(--text-caption); color: var(--c-text-sub); }
-.result-table-dialog { width: min(1400px, calc(100vw - 32px)); max-width: none; max-height: calc(100dvh - 48px); overflow: auto; border: 1px solid var(--c-border); border-radius: 12px; padding: 20px; background: var(--c-surface-soft); color: var(--c-text); }
+.result-table__navigation { display: flex; align-items: center; justify-content: space-between; gap: 8px; border-top: var(--border-width) solid var(--c-border); padding: 6px 10px; font-size: var(--text-caption); color: var(--c-text-sub); }
+.result-table-dialog { width: min(1400px, calc(100vw - 32px)); max-width: none; max-height: calc(100dvh - 48px); overflow: auto; border: var(--border-width) solid var(--c-border); border-radius: 12px; padding: 20px; background: var(--c-surface-soft); color: var(--c-text); }
 .result-table-dialog::backdrop { background: rgba(0, 0, 0, .32); }
 .result-table-dialog > header { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
 .result-table-dialog > header button { min-width: 36px; min-height: 36px; }
@@ -254,7 +254,7 @@ function cellText(value: unknown): string {
 }
 
 .result-table__scroll::-webkit-scrollbar-track {
-  border-top: 1px solid var(--c-border);
+  border-top: var(--border-width) solid var(--c-border);
   background: var(--c-surface-2);
 }
 
@@ -279,7 +279,7 @@ th,
 td {
   min-width: 112px;
   max-width: 360px;
-  border-bottom: 1px solid var(--c-border);
+  border-bottom: var(--border-width) solid var(--c-border);
   padding: 9px 11px;
   text-align: left;
   vertical-align: top;
@@ -293,7 +293,7 @@ th {
   z-index: 1;
   background: var(--c-surface-2);
   color: var(--c-text);
-  font-weight: var(--weight-semibold);
+  font-weight: var(--weight-bold);
   line-height: 1.45;
   white-space: normal;
 }
@@ -345,6 +345,12 @@ tbody tr:last-child td {
   border-radius: var(--r-md);
 }
 
+.result-table--document .result-table__head {
+  padding: 4px 8px;
+  border-bottom: 0;
+  background: transparent;
+}
+
 .result-table--document table {
   width: 100%;
   min-width: 520px;
@@ -364,35 +370,19 @@ tbody tr:last-child td {
   line-height: 1.75;
 }
 
-.result-table--document th {
-  font-weight: var(--weight-semibold);
-}
-
 .result-table--document td + td,
 .result-table--document th + th {
-  border-left: 1px solid var(--c-border);
+  border-left: var(--border-width) solid var(--c-border);
 }
 
 .result-table--document tbody tr:nth-child(even) {
   background: color-mix(in srgb, var(--c-surface-2) 35%, var(--c-surface-soft));
 }
 
-@media (max-width: 720px) {
-  th,
-  td {
-    min-width: 112px;
-    max-width: 280px;
-    padding: 8px 9px;
-    font-size: var(--text-caption);
-  }
+@media (hover: hover) and (pointer: fine) {
+  .result-table__actions { opacity: 0; pointer-events: none; }
+  .result-table:hover > .result-table__head > .result-table__actions,
+  .result-table:has(:focus-visible) > .result-table__head > .result-table__actions { opacity: 1; pointer-events: auto; }
+}
 
-  .result-table--document th,
-  .result-table--document td {
-    padding: var(--sp-3);
-    font-size: var(--text-body);
-  }
-}
-@media (pointer: coarse) {
-  .result-table__actions button, .result-table__navigation button { min-height: 44px; min-width: 44px; }
-}
 </style>

@@ -1,0 +1,44 @@
+.data-services-page.hub-workspace {
+  min-width: 0;
+  color: var(--console-text-primary);
+}
+.data-services-page .hub-catalog-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--sp-3);
+  margin-bottom: var(--console-section-gap);
+  color: var(--console-text-secondary);
+  font-size: var(--text-label);
+}
+.data-services-page .hub-catalog-meta p { margin: var(--sp-1) 0 0; }
+.data-services-page .hub-catalog-meta > button { flex: none; }
+.data-services-page .hub-panel { min-width: 0; border: var(--border-width) solid var(--console-border); border-radius: var(--console-card-radius); background: var(--console-card-bg); }
+.data-services-page .hub-panel-header { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; padding: 12px 16px; }
+.data-services-page .hub-panel-header h2 { display: flex; align-items: center; gap: 9px; margin: 0; font-size: var(--text-section); line-height: 1.4; font-weight: var(--weight-semibold); }
+.data-services-page .hub-panel-header h2 > svg { color: var(--console-primary-ink); flex: none; }
+.data-services-page .hub-panel-header p { margin: 5px 0 0; font-size: var(--text-caption); color: var(--console-text-secondary); }
+.data-services-page .hub-muted { color: var(--console-text-secondary); font-size: var(--text-caption); }
+.data-services-page .hub-panel-footer { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px; padding: 12px 16px; color: var(--console-text-secondary); font-size: var(--text-caption); border-top: var(--border-width) solid var(--console-border); }
+.data-services-page .hub-table-scroll { overflow-x: auto; }
+.data-services-page .hub-table { width: 100%; border-collapse: collapse; text-align: left; font-size: var(--text-label); }
+.data-services-page :where(.hub-table) :is(th, td) { padding: 12px 10px; line-height: 1.6; border-bottom: var(--border-width) solid var(--console-border); vertical-align: middle; }
+.data-services-page .hub-table th { font-weight: var(--weight-medium); }
+.data-services-page .hub-table thead { color: var(--console-text-secondary); background: var(--console-neutral-soft); }
+.data-services-page .hub-table tbody tr:last-child > * { border-bottom: 0; }
+.data-services-page .hub-table tbody tr:hover { background: var(--console-primary-soft); }
+.data-services-page .hub-text-button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 7px 0; min-height: 32px; border: 0; background: transparent; color: var(--console-primary-ink); font: inherit; font-size: var(--text-label); cursor: pointer; }
+.data-services-page .hub-text-button:hover { text-decoration: underline; text-underline-offset: 3px; }
+.data-services-page .hub-button { padding: 9px 12px; border: var(--border-width) solid var(--console-border); border-radius: var(--r-lg); color: var(--console-primary-ink); background: var(--console-card-bg); font: inherit; cursor: pointer; }
+.data-services-page .hub-search { display: flex; align-items: center; gap: 8px; padding: 0 12px; min-height: var(--console-control-height); color: var(--console-text-secondary); }
+.data-services-page .hub-search input { min-width: 0; width: 100%; }
+.data-services-page .hub-empty { display: grid; justify-items: center; gap: 12px; padding: 36px 18px; color: var(--console-text-secondary); text-align: center; }
+.data-services-page .hub-empty :is(h3, p) { margin: 0; }.data-services-page .hub-empty h3 { font-size: var(--text-body); color: var(--console-text-primary); }
+.data-services-page .hub-boundary-note { margin: 14px 0 0; font-size: var(--text-caption); line-height: 1.6; color: var(--console-text-secondary); }
+.data-services-page .hub-sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.data-services-page :is(button, [tabindex="0"]):focus-visible { outline: var(--focus-outline); outline-offset: 3px; }
+.data-services-page ::selection { color: var(--console-text-primary); background: var(--console-primary-soft); }
+
+
+.data-services-page .hub-table { font-variant-numeric: tabular-nums; }

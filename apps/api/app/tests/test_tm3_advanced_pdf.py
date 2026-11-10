@@ -3,7 +3,7 @@ from types import SimpleNamespace
 import fitz
 import pytest
 
-from app.application.mapping_resolution_service import MappingResolutionService
+from app.application.data_services.mapping_resolution_service import MappingResolutionService
 from app.core.config import Settings
 from app.domain.ingestion.parsers.advanced import (
     AdvancedPdfParser,

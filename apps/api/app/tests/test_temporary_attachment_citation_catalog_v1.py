@@ -3,7 +3,7 @@ from __future__ import annotations
 import pytest
 from pydantic import ValidationError
 
-from app.application.evidence_citation_catalog_v1 import EvidenceCitationCatalogBuilderV1
+from app.application.evidence.evidence_citation_catalog_v1 import EvidenceCitationCatalogBuilderV1
 from app.domain.agent_run.answer_view_model import CitationItemV2
 from app.domain.agent_run.delivery_v1 import CitationCatalogItemV1
 from app.schemas.events import CitationItem

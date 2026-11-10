@@ -6,16 +6,16 @@ from pathlib import Path
 import pytest
 import yaml
 
-from app.application.agent_tools import KnowledgeSearchTool
-from app.application.current_orchestration_runtime import CurrentOrchestrationRuntime
-from app.application.goal_execution_resolver import GoalExecutionResolver
-from app.application.goal_knowledge_search_tool import (
+from app.application.execution.agent_tools import KnowledgeSearchTool
+from app.application.orchestration.current_orchestration_runtime import CurrentOrchestrationRuntime
+from app.application.execution.goal_execution_resolver import GoalExecutionResolver
+from app.application.execution.goal_knowledge_search_tool import (
     GoalKnowledgeSearchTool,
     GoalKnowledgeCatalogTool,
 )
-from app.application.multi_goal_execution_context import BoundGoalDependency
-from app.application.multi_goal_route_plan_validator import MultiGoalRoutePlanValidator
-from app.application.plan_executor import PlanExecutor
+from app.application.execution.multi_goal_execution_context import BoundGoalDependency
+from app.application.query_routing.multi_goal_route_plan_validator import MultiGoalRoutePlanValidator
+from app.application.execution.plan_executor import PlanExecutor
 from app.domain.agent_run.goal_execution_result import GoalToolResponseV1
 from app.domain.agent_run.goal_execution_result import GoalResultRefV1, GoalToolResultV1
 from app.domain.query_routing.query_envelope import RequestedResources
@@ -68,7 +68,7 @@ def test_compiler_checks_actual_predecessor_payload_type(accepted, expected):
 
 @pytest.mark.anyio
 async def test_bound_tool_cannot_swap_the_published_input_contract():
-    from app.application.execution_control_context import ExecutionScopeViolation
+    from app.application.execution.execution_control_context import ExecutionScopeViolation
 
     published, bound = _KnowledgeTool(), _KnowledgeTool()
     published.dependency_input_types = ("document_catalog.v1",)
@@ -120,7 +120,7 @@ async def test_bound_dependency_rejects_payload_substitution():
     ],
 )
 async def test_dependency_revalidates_lineage_even_if_the_result_hash_was_recomputed(field, value):
-    from app.application.plan_executor import _GoalExecutionMode
+    from app.application.execution.plan_executor import _GoalExecutionMode
 
     tool = _KnowledgeTool()
     tool.supports_goal_dependencies = True
@@ -198,7 +198,7 @@ async def test_adaptive_recovery_keeps_original_stop_conditions(case):
     "selection", [{}, {"not-authorized-kb": "doc"}, {"kb-default": "wrong-doc"}]
 )
 async def test_invalid_document_selection_stops_before_embedding_or_backend_read(selection):
-    from app.application.execution_control_context import ExecutionScopeViolation
+    from app.application.execution.execution_control_context import ExecutionScopeViolation
     from app.domain.skill_runtime.knowledge_scope import KnowledgeSkillScopeV1
     from app.tests.test_fixed_e0_multi_kb_execution import _MultiRetrieval, _request_level
     from app.tests.test_fixed_e0_primary_contract import NOW as fixed_now

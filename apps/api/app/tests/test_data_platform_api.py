@@ -7,8 +7,8 @@ from fastapi.testclient import TestClient
 
 from app.api.auth import get_identity_service, require_authenticated
 from app.api.data_platform import router, query_actor, read_actor, manage_actor
-from app.application.container import get_container
-from app.application.data_platform_runtime import (
+from app.application.bootstrap.container import get_container
+from app.application.data_services.data_platform_runtime import (
     CurrentDataQueryRuleAccess,
     configure_data_platform,
 )
@@ -18,6 +18,7 @@ from app.domain.identity.models import IdentityPrincipal
 from app.domain.knowledge_base.access_grants import GrantStatus, GrantSubjectType, ResourceType
 from app.schemas.data_platform import SalesDataQueryResponseV1, LogisticsDataQueryResponseV1
 from app.domain.db.catalog import LF_LOGISTICS_SOURCE_ID
+from app.domain.observability.sink import NullSink
 from app.schemas.data_query_rules import DataQueryRuleResponse
 from app.tests.test_answer_view_model_contract_v2 import _answer
 from app.tests.test_data_query_rule_service import stack, actor
@@ -80,7 +81,10 @@ def client(*, flag=True, authenticate=True, logistics=False):
         data_query_rule_service=rules,
         controlled_data_query_service=Queries(),
         data_query_audit=lambda **_: None,
-        runtime_snapshot_provider=SimpleNamespace(freeze=lambda _: object()),
+        runtime_snapshot_provider=SimpleNamespace(
+            freeze=lambda _: SimpleNamespace(release_id="test-release")
+        ),
+        observability_sink=NullSink(),
     )
     app = FastAPI()
     app.include_router(router)

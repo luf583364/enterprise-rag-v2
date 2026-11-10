@@ -12,6 +12,8 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 from app.domain.agent_run.answer_view_model import AnswerViewModelV1
 from app.domain.agent_run.answer_view_model_v2 import AnswerViewModelV2
 from app.domain.network_policy.contracts import NetworkPreferenceV1, SessionNetworkBindingV1
+from app.schemas.events import AgentFilesEvent, OfficeSkillRunEventV1
+from app.domain.agent_run.task_progress_v2 import ExecutionTaskProgressV2
 
 SessionType = Literal["dialogue", "qa"]
 
@@ -20,6 +22,7 @@ class SessionDTO(BaseModel):
     session_id: str
     session_type: SessionType
     title: str = ""
+    display_title: str | None = None
     message_revision: int = 0
     created_at: str
     updated_at: str
@@ -85,10 +88,13 @@ class StructuredResultBlockDTO(BaseModel):
 
 
 class MessageStructuredResultV1DTO(BaseModel):
+    execution_progress: ExecutionTaskProgressV2 | None = None
     model_config = ConfigDict(extra="forbid")
 
     version: Literal["message-structured-result.v1"]
     blocks: list[StructuredResultBlockDTO] = Field(default_factory=list, max_length=16)
+    office_skill_run: OfficeSkillRunEventV1 | None = None
+    agent_files: AgentFilesEvent | None = None
 
 
 class AttachmentAnalysisRequestDTO(BaseModel):
@@ -98,10 +104,14 @@ class AttachmentAnalysisRequestDTO(BaseModel):
 
 
 class MessageStructuredResultV2DTO(BaseModel):
+    shipment_followup: str | None = Field(default=None, max_length=200000)
+    execution_progress: ExecutionTaskProgressV2 | None = None
     model_config = ConfigDict(extra="forbid")
 
     version: Literal["message-structured-result.v2"]
     attachment_analysis_request: AttachmentAnalysisRequestDTO | None = None
+    office_skill_run: OfficeSkillRunEventV1 | None = None
+    agent_files: AgentFilesEvent | None = None
     answer_view_model: Annotated[
         AnswerViewModelV1 | AnswerViewModelV2,
         Field(discriminator="schema_version"),
@@ -119,7 +129,7 @@ class MessageDTO(BaseModel):
     session_id: str
     role: Literal["user", "assistant"]
     content: str
-    citations: list[dict[str, Any]] | None = None  # CitationItem dicts (frozen shape)
+    citations: list[dict[str, Any]] | None = None  # Preserve canonical legacy or versioned citation objects.
     structured_result: MessageStructuredResultDTO | None = None
     request_id: str | None = None  # joins a message to its observability trace
     ordinal: int | None = None

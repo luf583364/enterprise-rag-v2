@@ -9,16 +9,16 @@ from sqlalchemy.exc import SQLAlchemyError
 from app.api.auth import get_identity_service, require_authenticated_or_api_key
 from app.api.network_grants import build_network_source_service
 from app.api.network_policy import network_control_service, network_runtime
-from app.application.chat_model_sources import (
+from app.application.model_access.chat_model_sources import (
     NETWORK_MESSAGE_SOURCES_KEY,
     StoredModelSourcesV1,
     message_source,
 )
-from app.application.conversation_title_service import ConversationTitleService
-from app.application.model_request_runtime import ModelCallSources, ModelRequestRuntime
-from app.application.model_access_runtime import PurposeModelUnavailable
-from app.application.network_policy_service import NetworkPolicyError
-from app.application.server_memory_service import effective_server_memory_mode
+from app.application.conversation.conversation_title_service import ConversationTitleService
+from app.application.model_access.model_request_runtime import ModelCallSources, ModelRequestRuntime
+from app.application.model_access.model_access_runtime import PurposeModelUnavailable
+from app.application.access.network_policy_service import NetworkPolicyError
+from app.application.conversation.server_memory_service import effective_server_memory_mode
 from app.domain.identity.models import UserStatus
 from app.domain.context.session_store import SessionNotFound
 from app.infrastructure.llm.model_runtime_scope import legacy_model_scope, published_model_scope

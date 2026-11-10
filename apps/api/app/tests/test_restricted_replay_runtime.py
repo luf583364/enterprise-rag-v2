@@ -6,8 +6,8 @@ from pathlib import Path
 
 from sqlalchemy import func, select
 
-from app.application.chat_service import run_chat_stream
-from app.application.replay_service import ReplayCaptureContext, ReplayCaptureService
+from app.application.conversation.chat_service import run_chat_stream
+from app.application.observability.replay_service import ReplayCaptureContext, ReplayCaptureService
 from app.core import config
 from app.domain.observability.replay import ReplayProjectionPolicy
 from app.infrastructure.persistence.db import init_db, make_engine, make_session_factory

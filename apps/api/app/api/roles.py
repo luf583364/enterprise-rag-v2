@@ -5,9 +5,9 @@ from __future__ import annotations
 from fastapi import APIRouter, Body, Depends, HTTPException, status
 
 from app.api.auth import get_identity_service, require_any_capability, require_capability
-from app.application.effective_capability_service import AuthorizationContext
-from app.application.identity_service import IdentityService
-from app.application.role_management_service import (
+from app.application.access.effective_capability_service import AuthorizationContext
+from app.application.access.identity_service import IdentityService
+from app.application.access.role_management_service import (
     ROLE_ASSIGN_CAPABILITY,
     ROLE_CONTROL_CAPABILITY,
     AuthorizationChangePreview,

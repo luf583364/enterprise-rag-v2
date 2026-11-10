@@ -7,7 +7,7 @@ from datetime import date
 
 import pytest
 
-from app.application.goal_routing_service import _taxonomy_candidate
+from app.application.query_routing.goal_routing_service import _taxonomy_candidate
 from app.domain.agent_run.models import AgentRunEnvelope, ContextPacket
 from app.domain.agent_run.resolver import DeterministicResolver, EntityReference
 from app.domain.agent_run.understanding import (

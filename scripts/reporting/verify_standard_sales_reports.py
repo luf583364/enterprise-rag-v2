@@ -20,14 +20,14 @@ for path in (REPO_ROOT, API_ROOT):
     if str(path) not in sys.path:
         sys.path.insert(0, str(path))
 
-from app.application.lf_runtime_closure import (  # noqa: E402
+from app.application.data_services.lf_runtime_closure import (  # noqa: E402
     LF_LOGISTICS_BINDING_REF,
     LF_LOGISTICS_PROFILE_REF,
     LF_SALES_BINDING_REF,
     LF_SALES_PROFILE_REF,
     lf_runtime_versions_for_query,
 )
-from app.application.release_service import list_releases  # noqa: E402
+from app.application.observability.release_service import list_releases  # noqa: E402
 from app.core.app_config import get_app_config  # noqa: E402
 from app.core.config import Settings  # noqa: E402
 from app.domain.query_routing.hashing import canonical_sha256  # noqa: E402

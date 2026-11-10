@@ -7,8 +7,8 @@ the retired migration comparison observer has no test fixture anymore.
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
-from app.application.goal_routing_service import GoalRoutingResult
-from app.application.route_clarification_service import RouteClarificationService
+from app.application.query_routing.goal_routing_service import GoalRoutingResult
+from app.application.query_routing.route_clarification_service import RouteClarificationService
 from app.domain.agent_run.models import AgentRunEnvelope, ContextPacket
 from app.domain.context.query_plan import QueryPlan
 from app.domain.query_routing.goal_registry import GoalRegistry

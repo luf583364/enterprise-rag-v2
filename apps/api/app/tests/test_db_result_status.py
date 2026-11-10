@@ -5,9 +5,9 @@ from types import SimpleNamespace
 
 import pytest
 
-from app.application.agent_tools import BusinessLookupTool
-from app.application.legacy_capability_projector import LegacyCapabilityProjector
-from app.application.plan_executor import PlanExecutor
+from app.application.execution.agent_tools import BusinessLookupTool
+from app.application.conversation.legacy_capability_projector import LegacyCapabilityProjector
+from app.application.execution.plan_executor import PlanExecutor
 from app.domain.agent_run.execution_plan import ExecutionNode
 from app.domain.db.models import DbResultDTO
 from app.domain.db.result_status import classify_db_result

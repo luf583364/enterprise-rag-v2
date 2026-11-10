@@ -10,7 +10,7 @@ from pydantic import Field, field_validator, model_validator
 
 from app.domain.agent_run.analysis_output_v2 import AnalysisOutputEnvelopeV2
 from app.domain.agent_run.delivery_v2 import DeliveryContentInventoryV2, DeliveryPlanV2
-from app.domain.agent_run.evidence_v2 import EvidenceCitationCatalogV2
+from app.domain.agent_run.evidence_v3 import CitationCatalog, revalidate_citation_catalog
 from app.domain.agent_run.governed_analytics_query_spec import (
     GovernedAnalyticsQuerySpecV1,
     GovernedAnalyticsQuerySpecV2,
@@ -99,10 +99,15 @@ class _HistoricalAnalysisArtifactPayloadV1(ContractModel):
     organization_id: ContractId
     owner_actor_id: ContractId
     analysis_output: AnalysisOutputEnvelopeV2
-    citation_catalog: EvidenceCitationCatalogV2
+    citation_catalog: CitationCatalog
     delivery_plan: DeliveryPlanV2
     frozen_scope: FrozenHistoricalAnalysisScopeV1
     stored_at: datetime
+
+    @field_validator("citation_catalog", mode="before")
+    @classmethod
+    def _revalidate_catalog(cls, value: object) -> object:
+        return revalidate_citation_catalog(value)
 
     @field_validator("stored_at")
     @classmethod

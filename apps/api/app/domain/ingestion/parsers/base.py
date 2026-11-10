@@ -84,6 +84,7 @@ class XlsxWorkbookDiagnostics(BaseModel):
 
 class ParsedTable(BaseModel):
     table_id: str
+    preceding_block_count: int | None = Field(default=None, ge=0)
     page: int | None = None
     caption: str | None = None
     # --- raw structural view (matrix-first parsers: openpyxl / OCR) ---

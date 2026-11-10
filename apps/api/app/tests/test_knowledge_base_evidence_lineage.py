@@ -5,30 +5,30 @@ from datetime import UTC, datetime, timedelta
 import pytest
 from pydantic import ValidationError
 
-from app.application.artifact_resolver import (
+from app.application.orchestration.artifact_resolver import (
     KnowledgeBaseSnapshotDocumentLineageInspection,
     ResolvedKnowledgeBaseRetrievalArtifacts,
 )
-from app.application.answer_service import merge_evidence_packs
-from app.application.chat_service import _merge_document_evidence
-from app.application.evidence_citation_catalog_v1 import (
+from app.application.orchestration.answer_service import merge_evidence_packs
+from app.application.conversation.chat_service import _merge_document_evidence
+from app.application.evidence.evidence_citation_catalog_v1 import (
     EvidenceCitationCatalogBuilderV1,
 )
-from app.application.knowledge_base_snapshot_artifact_resolver import (
+from app.application.knowledge_base.knowledge_base_snapshot_artifact_resolver import (
     DescriptorKnowledgeBaseSnapshotArtifactResolver,
 )
-from app.application.knowledge_base_evidence_membership import (
+from app.application.evidence.knowledge_base_evidence_membership import (
     ExactKnowledgeBaseEvidenceMembershipVerifier,
     KnowledgeBaseEvidenceMembershipDenied,
 )
-from app.application.retrieval_service import RetrievalService
-from app.application.tool_payload_adapters import evidence_pack_to_document_excerpts
-from app.application.evidence_assembler import EvidenceAssembler
-from app.application.execution_evidence_shadow import (
+from app.application.knowledge_base.retrieval_service import RetrievalService
+from app.application.execution.tool_payload_adapters import evidence_pack_to_document_excerpts
+from app.application.evidence.evidence_assembler import EvidenceAssembler
+from app.application.orchestration.execution_evidence_shadow import (
     ExecutionEvidenceShadow,
     capture_capability_result,
 )
-from app.application.knowledge_base_access_guard import KnowledgeBaseSourceBinding
+from app.application.access.knowledge_base_access_guard import KnowledgeBaseSourceBinding
 from app.domain.agent_run.execution_result import (
     DocumentExcerpt,
     DocumentExcerptsPayload,

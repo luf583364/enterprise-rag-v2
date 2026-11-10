@@ -4,7 +4,7 @@ from datetime import date, timedelta
 
 import pytest
 
-from app.application.legacy_execution_intent_adapter import (
+from app.application.conversation.legacy_execution_intent_adapter import (
     LegacyExecutionIntentAdapter,
     LegacyExecutionIntentDenied,
     legacy_route_for_goal_types,

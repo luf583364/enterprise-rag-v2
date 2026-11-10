@@ -3,11 +3,11 @@ from datetime import timedelta
 
 import pytest
 
-from app.application.evidence_assembler import EvidenceAssembler
-from app.application.execution_evidence_orchestrator import (
+from app.application.evidence.evidence_assembler import EvidenceAssembler
+from app.application.orchestration.execution_evidence_orchestrator import (
     ExecutionEvidenceOrchestrator,
 )
-from app.application.orchestration_runtime import ExecutionRunOptions
+from app.application.orchestration.orchestration_runtime import ExecutionRunOptions
 from app.domain.agent_run.evidence import EvidenceRequirementSpec
 from app.domain.agent_run.execution_plan import ExecutionNode, ExecutionPlan
 from app.domain.agent_run.execution_result import (

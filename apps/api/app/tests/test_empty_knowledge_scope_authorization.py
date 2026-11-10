@@ -2,7 +2,7 @@
 
 import pytest
 
-from app.application.authorized_scope_service import AuthorizedScopeService
+from app.application.access.authorized_scope_service import AuthorizedScopeService
 from app.domain.agent_run.registry import SourceRegistration
 from app.domain.query_routing.query_envelope import RequestedResources
 from app.tests.test_authorized_scope_grant import NOW, _envelope, _registry, _resolved

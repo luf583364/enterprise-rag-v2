@@ -11,7 +11,7 @@ from typing import Any
 
 from sqlalchemy.engine import make_url
 
-from app.application.knowledge_base_retention_service import (
+from app.application.knowledge_base.knowledge_base_retention_service import (
     KnowledgeBaseGcExecutionV1,
     KnowledgeBaseGcPlanV1,
     KnowledgeBaseRetentionError,

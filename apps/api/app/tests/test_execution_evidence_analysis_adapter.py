@@ -1,9 +1,9 @@
 from datetime import timedelta
 
-from app.application.execution_evidence_analysis_adapter import (
+from app.application.orchestration.execution_evidence_analysis_adapter import (
     ExecutionEvidenceAnalysisAdapter,
 )
-from app.application.execution_evidence_orchestrator import (
+from app.application.orchestration.execution_evidence_orchestrator import (
     ExecutionEvidenceRunResult,
 )
 from app.domain.agent_run.evidence import EvidenceRequirementSpec

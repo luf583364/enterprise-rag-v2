@@ -44,8 +44,8 @@ FROZEN_EVAL_SHA256 = "e2578d8388900728183de5442dee51d88c29921bccc63923b0476cca3e
 REQUIRED_ARTIFACTS = (
     "docs/api/query_envelope_v1.md",
     "docs/api/route_plan_v1.md",
-    "apps/api/app/application/route_plan_service.py",
-    "apps/api/app/application/legacy_execution_intent_adapter.py",
+    "apps/api/app/application/query_routing/route_plan_service.py",
+    "apps/api/app/application/conversation/legacy_execution_intent_adapter.py",
     "apps/api/alembic/versions/20260721_0016_pending_route_state.py",
     FROZEN_EVAL_PATH,
     "tests/evaluation/query_understanding_cases_v1.jsonl",

@@ -150,3 +150,9 @@ Batch 1 不修改：
 
 后续 Delivery 只能从 Verified Snapshot 和其 Evidence refs 构造现有输出。
 在 owner 批准 Primary 前，旧 `vas-v1` 与 Legacy 答案路径继续保留。
+
+## 可选拒绝摘要兼容补充（2026-11-02）
+
+`ClaimRejectionV2` 可携带 `unsupported_summary`。该字段保存同次核验回包预算内的完整缺口诊断，要求非空字符串。Snapshot 将诊断保存在拒绝元数据中。Analysis 只把 `ATTACHMENT_SEMANTIC_NOT_ENTAILED` 的合法诊断交给原候选修订路径。
+
+None 字段在所有序列化模式中省略，旧缺省对象的 canonical JSON/hash 保持不变；有值时摘要属于该新拒绝记录并纳入其正常 hash。共享此值对象的 V3 verification/snapshot 同样保持无值兼容；不修改 V3 的确定性完整性准入。前端、SSE、Evidence/Citation 身份和交付 DTO 不变。

@@ -6,7 +6,7 @@ from decimal import Decimal
 import pytest
 from pydantic import ValidationError
 
-from app.application.governed_sales_delivery import GovernedSalesDeliveryCoordinator
+from app.application.delivery.governed_sales_delivery import GovernedSalesDeliveryCoordinator
 from app.domain.agent_run.analysis_output_v2 import (
     P0_MONTHLY_SALES_TITLE_KEY,
     AnalysisOutputEnvelopeV2,

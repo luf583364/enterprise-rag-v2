@@ -80,8 +80,7 @@ function removeTerm(term: string): void {
       <small aria-live="polite">已添加 {{ modelValue.length }} / {{ maxItems }}</small>
     </div>
     <div
-      class="profile-tag-list"
-      :class="{ 'is-focused': draft.length > 0 }"
+      class="profile-tag-list field-shell"
       @click="inputRef?.focus()"
     >
       <button
@@ -147,18 +146,9 @@ function removeTerm(term: string): void {
   min-height: 48px;
   max-height: 144px;
   overflow-y: auto;
-  border: 1px solid var(--kb-border, var(--c-border));
-  border-radius: 8px;
-  background: var(--c-surface);
   padding: 8px;
   cursor: text;
   scrollbar-gutter: stable;
-}
-
-.profile-tag-list:focus-within,
-.profile-tag-list.is-focused {
-  border-color: var(--kb-border-strong, var(--c-border-strong));
-  box-shadow: 0 0 0 3px rgba(var(--c-brand-rgb), 0.08);
 }
 
 .profile-tag {
@@ -199,17 +189,6 @@ function removeTerm(term: string): void {
   flex: 1 1 180px;
   min-width: 140px;
   height: 30px;
-  border: 0;
-  outline: 0;
-  background: transparent;
-  color: var(--kb-text, var(--c-text));
-  padding: 0 4px;
-  font: inherit;
-  font-size: var(--text-caption);
-}
-
-.profile-tag-list input::placeholder {
-  color: var(--kb-muted, var(--c-text-muted));
 }
 
 .profile-tag-list input:disabled {
@@ -224,9 +203,4 @@ function removeTerm(term: string): void {
   line-height: 1.5;
 }
 
-@media (max-width: 720px) {
-  .profile-tag-list {
-    max-height: 176px;
-  }
-}
 </style>

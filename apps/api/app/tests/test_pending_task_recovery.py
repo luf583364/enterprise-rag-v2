@@ -9,8 +9,8 @@ from fastapi.testclient import TestClient
 from sqlalchemy import select, event
 from sqlalchemy.exc import SQLAlchemyError
 
-from app.application.query_envelope_service import QueryEnvelopeService
-from app.application.route_plan_service import RoutePlanningResult
+from app.application.query_routing.query_envelope_service import QueryEnvelopeService
+from app.application.query_routing.route_plan_service import RoutePlanningResult
 from app.domain.query_routing.pending_state import (
     PendingRouteStateConflict,
     PendingRouteStateUnavailable,
@@ -149,7 +149,7 @@ def test_audit_failure_rolls_back_the_credential_update():
 def test_document_recovery_preserves_existing_state_version_and_confirmed_identities(
     tmp_path, version
 ):
-    from app.application.route_clarification_service import RouteClarificationService
+    from app.application.query_routing.route_clarification_service import RouteClarificationService
     from app.tests.test_multi_goal_document_authorization import _case
     from app.tests.test_multi_goal_document_state_v5 import _v5
     from app.tests.test_multi_goal_original_context_store import _fixture
@@ -228,7 +228,7 @@ def test_subject_recovery_keeps_choices_and_original_intent(tmp_path, monkeypatc
 
 def test_recovery_flag_is_default_off_and_requires_existing_owned_routing():
     from app.core.config import FeatureFlags
-    from app.application.container import validate_query_routing_runtime_dependencies
+    from app.application.bootstrap.container import validate_query_routing_runtime_dependencies
     from app.tests._configuration_surface_fixtures import configuration_surface_path
     from pathlib import Path
     import yaml
@@ -256,9 +256,9 @@ def test_recovery_flag_is_default_off_and_requires_existing_owned_routing():
 def test_http_recovery_is_owned_no_store_and_rejects_cross_site_writes(monkeypatch, tmp_path):
     from app.api import sessions as routes
     from app.api.auth import require_authenticated
-    from app.application.container import get_container
+    from app.application.bootstrap.container import get_container
     from app.core.config import get_settings
-    from app.application.session_message_service import SessionMessageService
+    from app.application.conversation.session_message_service import SessionMessageService
     from app.infrastructure.persistence.sqlite_session_message_store import (
         SqliteSessionMessageStore,
     )

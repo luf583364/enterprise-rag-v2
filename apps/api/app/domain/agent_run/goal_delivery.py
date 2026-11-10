@@ -191,7 +191,7 @@ class GoalDeliveryProjectionV1(ContractModel):
             self.projected_at.tzinfo is None
             or self.projected_at.utcoffset() is None
             or tuple(entry.ordinal for entry in self.entries)
-            != tuple(range(1, len(self.entries) + 1))
+            != self._expected_ordinals()
             or len({entry.goal_id for entry in self.entries if entry.goal_id is not None})
             != sum(entry.goal_id is not None for entry in self.entries)
             or len({entry.requirement_id for entry in self.entries}) != len(self.entries)
@@ -206,6 +206,9 @@ class GoalDeliveryProjectionV1(ContractModel):
         ):
             raise ValueError("Goal Delivery projection is not closed")
         return self
+
+    def _expected_ordinals(self):
+        return tuple(range(1, len(self.entries) + 1))
 
 
 class GoalDeliveryEntryV2(GoalDeliveryEntryV1):

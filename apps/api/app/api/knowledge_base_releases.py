@@ -11,8 +11,8 @@ from app.api.auth import (
     get_authorization_context_or_api_key,
     require_authenticated_or_api_key,
 )
-from app.application.effective_capability_service import AuthorizationContext
-from app.application.knowledge_base_operations_service import (
+from app.application.access.effective_capability_service import AuthorizationContext
+from app.application.knowledge_base.knowledge_base_operations_service import (
     CreateKnowledgeBaseProfileDraftRequest,
     KnowledgeBaseCandidateIndexBuildOperationRequest,
     KnowledgeBaseFirstReleaseProfile,
@@ -30,8 +30,8 @@ from app.application.knowledge_base_operations_service import (
     KnowledgeBaseOperationsService,
     KnowledgeBaseReleaseValidationResult,
 )
-from app.application.index_rebuild_service import KnowledgeBaseCandidateIndexBuildResult
-from app.application.knowledge_base_profile_suggester import KnowledgeBaseProfileSuggestion
+from app.application.ingestion.index_rebuild_service import KnowledgeBaseCandidateIndexBuildResult
+from app.application.knowledge_base.knowledge_base_profile_suggester import KnowledgeBaseProfileSuggestion
 from app.domain.identity.models import IdentityPrincipal
 from app.domain.knowledge_base.errors import KnowledgeBaseOperationsError
 from app.domain.knowledge_base.releases import (

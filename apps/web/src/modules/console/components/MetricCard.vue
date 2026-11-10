@@ -43,7 +43,7 @@ const deltaClass = computed(() => (props.deltaUp ? "up" : "down"));
   gap: 10px;
   padding: 12px 14px;
   background: var(--console-card-bg);
-  border: 1px solid var(--console-border);
+  border: var(--border-width) solid var(--console-border);
   border-radius: var(--console-card-radius);
   overflow: hidden;
   transition:
@@ -57,7 +57,7 @@ const deltaClass = computed(() => (props.deltaUp ? "up" : "down"));
   content: "";
   position: absolute;
   inset: 0;
-  background: linear-gradient(135deg, rgba(47, 109, 85, 0.08), transparent 46%);
+  background: var(--c-surface-soft);
   opacity: 0;
   pointer-events: none;
   transition: opacity 0.2s ease;
@@ -65,8 +65,8 @@ const deltaClass = computed(() => (props.deltaUp ? "up" : "down"));
 
 .metric:hover {
   transform: translateY(-2px);
-  border-color: rgba(47, 109, 85, 0.3);
-  background: #fffefa;
+  border-color: rgba(var(--c-brand-rgb), 0.3);
+  background: var(--c-surface-soft);
   box-shadow: 0 9px 20px rgba(31, 31, 26, 0.07);
 }
 
@@ -85,10 +85,6 @@ const deltaClass = computed(() => (props.deltaUp ? "up" : "down"));
   transition: transform 0.2s ease, box-shadow 0.2s ease;
 }
 
-.metric:hover .ic {
-  transform: translateY(-1px);
-  box-shadow: 0 5px 12px rgba(31, 31, 26, 0.07);
-}
 
 .tone-blue .ic {
   color: var(--console-primary-ink);
@@ -137,10 +133,6 @@ const deltaClass = computed(() => (props.deltaUp ? "up" : "down"));
   transition: color 0.2s ease, transform 0.2s ease;
 }
 
-.metric:hover .value {
-  color: var(--console-primary-ink);
-  transform: none;
-}
 
 .delta {
   margin-top: 5px;

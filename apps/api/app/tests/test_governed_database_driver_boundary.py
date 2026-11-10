@@ -2,8 +2,8 @@ from unittest.mock import Mock
 
 import pytest
 
-from app.application.database_source_catalog import with_database_query_sources
-from app.application.db_service import DbService
+from app.application.data_services.database_source_catalog import with_database_query_sources
+from app.application.data_services.db_service import DbService
 from app.core.app_config import DatabaseSlotConfig
 from app.core.config import Settings
 from app.domain.agent_run.registry import AgentRunRegistry

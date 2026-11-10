@@ -7,7 +7,7 @@ from dataclasses import replace
 
 import pytest
 
-from app.application.authorized_knowledge_base_snapshot_service import (
+from app.application.knowledge_base.authorized_knowledge_base_snapshot_service import (
     AuthorizedKnowledgeBaseSnapshotService,
 )
 from app.domain.agent_run.resolver import (

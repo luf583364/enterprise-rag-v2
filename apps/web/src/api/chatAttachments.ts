@@ -311,6 +311,19 @@ export async function fetchChatAttachment(
   return response.blob();
 }
 
+export async function fetchChatAttachmentPreview(
+  sessionId: string, attachmentRef: string, apiKey?: string, signal?: AbortSignal,
+): Promise<string> {
+  const response = await fetch(
+    `/api/chat/attachments/${encodeURIComponent(attachmentRef)}/preview?session_id=${encodeURIComponent(sessionId)}`,
+    { headers: requestHeaders(apiKey), credentials: "include", signal },
+  );
+  if (!response.ok) throw new ChatAttachmentApiError(await readFetchError(response), response.status);
+  const text: unknown = await response.json();
+  if (typeof text !== "string") throw new Error("文档预览不可用");
+  return text;
+}
+
 export async function deleteChatAttachment(
   sessionId: string,
   attachmentRef: string,

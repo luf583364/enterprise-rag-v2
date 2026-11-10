@@ -94,12 +94,6 @@ try {
   assert(listRequests >= 7,'Reopened menus must refresh rather than reuse stale authorization');
   checks.push('Explicit empty/failure state and retry without static fallback');
 
-  await page.setViewportSize({width:390,height:844});
-  const box = await page.locator('.skill-menu').boundingBox();
-  assert(box && box.x >= 0 && box.x+box.width <= 391);
-  assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
-  await page.screenshot({path:path.join(output,'menu-mobile.png')});
-  checks.push('Mobile menu fits without horizontal overflow');
   assert.deepEqual(errors,[]); assert.deepEqual(writes,[]);
   const result = {checks,listRequests,pageErrors:errors,writes,modelCalls:0,toolCalls:0,source:'synthetic API fixtures'};
   writeFileSync(path.join(output,'result.json'),JSON.stringify(result,null,2));

@@ -7,8 +7,8 @@ from fastapi.testclient import TestClient
 
 from app.api.auth import get_authorization_context_or_api_key, require_authenticated_or_api_key
 from app.api.reports import require_report_export, require_report_read
-from app.application.container import get_container
-from app.application.report_render_service import ReportRenderService
+from app.application.bootstrap.container import get_container
+from app.application.reporting.report_render_service import ReportRenderService
 from app.domain.reporting.snapshot import (
     ReportNarrativeSnapshotV1,
     report_governance_snapshot,

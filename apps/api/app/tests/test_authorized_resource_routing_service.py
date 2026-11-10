@@ -3,16 +3,16 @@ from types import SimpleNamespace
 
 import pytest
 
-from app.application.authorized_resource_routing_service import (
+from app.application.execution.authorized_resource_routing_service import (
     AuthorizedResourceRoutingError,
     AuthorizedResourceRoutingService,
 )
-from app.application.authorized_knowledge_base_snapshot_service import (
+from app.application.knowledge_base.authorized_knowledge_base_snapshot_service import (
     AuthorizedKnowledgeBaseRoutingMetadata,
     AuthorizedKnowledgeBaseSnapshotCapture,
 )
-from app.application.knowledge_base_reranker import KnowledgeBaseRerankResult
-from app.application.knowledge_base_semantic_selector import (
+from app.application.knowledge_base.knowledge_base_reranker import KnowledgeBaseRerankResult
+from app.application.query_routing.knowledge_base_semantic_selector import (
     KnowledgeBaseSemanticSelectorError,
 )
 from app.domain.agent_run.resource_selection import (
@@ -24,8 +24,8 @@ from app.domain.knowledge_base.snapshots import (
     AuthorizedKnowledgeBaseCatalogSnapshot,
     KnowledgeBaseSnapshotRef,
 )
-from app.application.knowledge_scope_registry_provider import StaticScopeRegistryProvider
-from app.application.route_plan_service import RoutePlanningResult
+from app.application.knowledge_base.knowledge_scope_registry_provider import StaticScopeRegistryProvider
+from app.application.query_routing.route_plan_service import RoutePlanningResult
 from app.domain.agent_run.registry import AgentRunRegistry
 from app.domain.knowledge_base.registry import KnowledgeBase
 from app.domain.query_routing.hashing import canonical_sha256

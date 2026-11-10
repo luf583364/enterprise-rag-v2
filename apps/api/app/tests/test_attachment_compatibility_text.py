@@ -2,7 +2,7 @@
 
 import pytest
 
-from app.application.answer_view_projector_v1 import attachment_compatibility_text
+from app.application.delivery.answer_view_projector_v1 import attachment_compatibility_text
 from app.domain.agent_run.answer_view_model import (
     AnswerViewModelV1,
     FindingItemV1,

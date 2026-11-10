@@ -5,8 +5,8 @@ from __future__ import annotations
 from fastapi import APIRouter, BackgroundTasks, Depends
 
 from app.api.auth import require_session_capability
-from app.application.container import Container, get_container
-from app.application.effective_capability_service import AuthorizationContext
+from app.application.bootstrap.container import Container, get_container
+from app.application.access.effective_capability_service import AuthorizationContext
 from app.core.flags import require_flag
 from app.domain.authorization.capabilities import KNOWLEDGE_QUERY_CAPABILITY
 from app.schemas.workspace_routing import WorkspaceRouteRequest, WorkspaceRouteResponse

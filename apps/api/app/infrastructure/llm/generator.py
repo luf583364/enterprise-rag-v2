@@ -15,6 +15,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from app.domain.generation.generator import Generator
+from app.domain.model_access.reasoning import ReasoningEffort, apply_reasoning
 from app.domain.retrieval.evidence import EvidencePack
 
 logger = logging.getLogger(__name__)
@@ -531,11 +532,36 @@ def _iter_sse_json_payloads(response: Any) -> Iterator[dict[str, Any]]:
             yield payload
 
 
+def _apply_chat_protocol(
+    body: dict[str, Any], provider_key: str, *, reasoning_effort: ReasoningEffort | None = None
+) -> None:
+    # Explicit governed settings own precedence; legacy callers keep their defaults.
+    if reasoning_effort is not None:
+        apply_reasoning(body, provider_key, reasoning_effort)
+        return
+    if provider_key == "glm":
+        _apply_thinking(body, "disabled")
+    elif (provider_key == "deepseek"
+          and body.get("model") in {"deepseek-flash", "deepseek-v4-pro"}
+          and (body.get("response_format") == {"type": "json_object"} or body.get("tools"))):
+        # JSON reserves the output budget; our public tool history omits the
+        # reasoning_content required by DeepSeek thinking-mode continuation.
+        body["thinking"] = {"type": "disabled"}
+    elif provider_key == "moonshot" and body.get("model") == "kimi-k2.6":
+        # K2.6 reasoning shares the output budget; fixed sampling rejects temperature=0.
+        body["thinking"] = {"type": "disabled"}
+        body.pop("temperature", None)
+
+
 def _apply_thinking(body: dict[str, Any], thinking_type: str) -> None:
     """Toggle GLM thinking mode. Grounded answers set "disabled" so reasoning
     tokens don't silently consume max_tokens and truncate the visible answer."""
 
     normalized = (thinking_type or "").strip().lower()
+    # GLM-5.3 no longer accepts disabled; keep the requested output budget intact.
+    if normalized == "disabled" and body.get("model") == "glm-5.3":
+        normalized = "enabled"
+        body["reasoning_effort"] = "low"
     if normalized in {"disabled", "enabled"}:
         body["thinking"] = {"type": normalized}
 

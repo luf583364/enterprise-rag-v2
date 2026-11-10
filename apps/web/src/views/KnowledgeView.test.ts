@@ -35,8 +35,6 @@ describe("KnowledgeView truthful knowledge-space states", () => {
     expect(source).toContain("grid-template-columns: repeat(5, minmax(0, 1fr))");
     expect(source).toContain("grid-template-columns: repeat(4, minmax(0, 1fr))");
     expect(source).toContain("grid-template-columns: repeat(3, minmax(0, 1fr))");
-    expect(source).toContain("grid-template-columns: repeat(2, minmax(0, 1fr))");
-    expect(source).toContain("@media (max-width: 720px)");
     expect(source).toContain("outline: var(--focus-outline)");
     expect(source).not.toContain("--kb-green: #10735c");
     expect(source).not.toContain("translateY(-8px)");
@@ -110,9 +108,12 @@ describe("KnowledgeView truthful knowledge-space states", () => {
     expect(source).toContain("knowledgeBasePublishingApi.documents");
     expect(source).toContain("kb.retrievalStatusLabel");
     expect(source).toContain("kb.documentCount");
-    for (const label of ["读取中", "已生效", "待发布", "未发布", "状态未知"]) {
+    for (const label of ["读取中", "已发布", "已发布 · 待更新", "待发布", "未发布", "状态未知"]) {
       expect(source).toContain(label);
     }
+    expect(source).toContain("knowledgePublicationState(readiness, catalog)");
+    expect(source).toContain("releaseDocumentState(file)");
+    expect(source).toContain("catalog.duplicate_content_groups");
   });
 });
 

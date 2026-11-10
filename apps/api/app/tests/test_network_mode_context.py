@@ -9,10 +9,12 @@ from pydantic import SecretStr
 from sqlalchemy import event, select
 from sqlalchemy.exc import OperationalError
 
-from app.application.model_access_runtime import ModelAccessRuntime
-from app.application.network_policy_service import NetworkPolicyError, NetworkPolicyService
+from app.application.model_access.model_access_runtime import ModelAccessRuntime
+from app.application.access.network_policy_service import NetworkPolicyError, NetworkPolicyService
+from app.domain.authorization.capabilities import capabilities_for_roles
 from app.domain.identity.models import StoredSession
 from app.domain.network_policy.contracts import (
+    AttachmentModelPreauthorizationRuleV1,
     EgressCallV1,
     EgressGrantCreateV1,
     NetworkPreferenceV1,
@@ -39,6 +41,16 @@ from app.tests.test_model_access_api import (
 )
 
 harness = shared_harness
+
+
+def _attachment_rule(h, **changes):
+    recipient = next(method for method in _availability(h).methods if method.answer_method == "cloud").recipients[0]
+    return AttachmentModelPreauthorizationRuleV1.model_validate({
+        "policy_id": "synthetic-deployment", "revision": 1, "approval_ref": "synthetic-approval",
+        "workspace_id": h.scope.workspace_id, "data_profile_version": h.runtime.data_profile_version,
+        "destination_id": recipient.destination_id, "destination_revision": recipient.destination_revision,
+        "purposes": ("answer",), **changes,
+    })
 
 
 @pytest.fixture
@@ -181,6 +193,25 @@ def _send(h, call):
     decision = h.network.authorize_call(call)
     h.sent.append(call.call_id)
     return decision
+
+
+@pytest.mark.parametrize("role", ["viewer", "analyst"])
+def test_reader_model_use_does_not_grant_document_egress(configured, role):
+    h = configured
+    h.actor = h.current = replace(
+        h.actor, role_keys=(role,), capability_keys=capabilities_for_roles((role,))
+    )
+    context = _create(h)
+    assert _send(h, _call(h, context)).outcome == "allow"
+    source = _source("document", "authorized-knowledge-document")
+    h.source_facts = (
+        SourceAuthorizationV1(
+            source=source, in_request_scope=True, currently_readable=True, lineage_resolved=True
+        ),
+    )
+    with pytest.raises(NetworkPolicyError, match="egress_source_denied"):
+        _send(h, _call(h, context, source))
+    assert h.sent == ["synthetic-call"]
 
 
 def test_availability_discloses_auxiliary_recipients_and_uses_physical_model_profile(configured):
@@ -691,3 +722,88 @@ def test_revocation_between_fact_read_and_decision_audit_overrides_allow(configu
         )
         assert audit.outcome == "revision_conflict"
         assert audit.policy_revision == h.network_store.get_state(h.network_scope)["revision"]
+
+
+def test_attachment_policy_preparation_and_live_revocation(configured, monkeypatch):
+    h = configured
+    h.actor = h.current = replace(h.actor, capability_keys=frozenset(
+        key for key in h.actor.capability_keys if key != "network.egress_grant.manage"
+    ))
+    before = _availability(h)
+    rule = _attachment_rule(h)
+    h.network.attachment_preauthorizations = lambda: (rule,)
+    probes = len(h.probe.calls)
+    prepared = _availability(h)
+    assert prepared.attachment_preauthorization is not None
+    assert prepared.availability_revision != before.availability_revision
+    assert len(h.probe.calls) == probes and h.source_reads == 0
+    context = _create(h)
+    original = SourceVersionRefV1(kind="attachment", source_id="original:fixture-file",
+                                  version="sha256:" + "a" * 64, content_hash="a" * 64)
+    h.source_facts = (SourceAuthorizationV1(source=original, in_request_scope=True,
+                                           currently_readable=True, lineage_resolved=True),)
+    call = _call(h, context, original)
+    grant_reads = []
+    old_grants = h.network_store.list_grants
+
+    def count_grants(*args, **kwargs):
+        grant_reads.append(kwargs)
+        return old_grants(*args, **kwargs)
+
+    monkeypatch.setattr(h.network_store, "list_grants", count_grants)
+    assert _send(h, call).outcome == "allow"
+    assert not grant_reads
+    with h.sessions() as session:
+        operations = set(session.scalars(select(NetworkPolicyAuditRow.operation)))
+        assert {"attachment_policy", "attachment_policy_sources", "attachment_policy_destination"} <= operations
+    # The prepared browser hint is not authority for a later call.
+    h.original_allowed = False
+    with pytest.raises(NetworkPolicyError, match="network_permission_denied"):
+        _send(h, call.model_copy(update={"call_id": "revoked-purpose"}))
+    h.original_allowed = True
+    h.network.attachment_preauthorizations = lambda: ()
+    with pytest.raises(NetworkPolicyError, match="egress_source_denied"):
+        _send(h, call.model_copy(update={"call_id": "disabled-preauthorization"}))
+    assert h.sent == [call.call_id] and len(grant_reads) == 1
+
+
+def test_attachment_policy_hint_is_scope_filtered_and_order_stable(configured):
+    h = configured
+    first = _attachment_rule(h)
+    second = first.model_copy(update={"policy_id": "second-policy"})
+    h.network.attachment_preauthorizations = lambda: (first, second)
+    one = _availability(h)
+    h.network.attachment_preauthorizations = lambda: (second, first)
+    two = _availability(h)
+    assert one == two
+    h.network.attachment_preauthorizations = lambda: (first.model_copy(update={"workspace_id": "another"}),)
+    assert _availability(h).attachment_preauthorization is None
+    h.network.attachment_preauthorizations = lambda: (first.model_copy(update={"destination_revision": 999}),)
+    assert _availability(h).attachment_preauthorization is None
+    h.current = replace(h.actor, capability_keys=frozenset())
+    h.network.attachment_preauthorizations = lambda: (first,)
+    assert _availability(h).attachment_preauthorization is None
+
+
+def test_attachment_policy_hint_does_not_relabel_a_retained_session_recipient(configured):
+    h = configured
+    rule = _attachment_rule(h)
+    h.network.attachment_preauthorizations = lambda: (rule,)
+    _create(h)
+
+    def bound_availability():
+        return h.network.availability(h.actor, h.auth.session_id, h.runtime, h.conversation.session_id)
+
+    assert bound_availability().attachment_preauthorization is not None
+    payload = _write_back(h.draft)
+    payload["connections"][0]["input"]["base_url"] += "/another-recipient"
+    payload["connections"][0]["credential"] = {"action": "replace", "value": "synthetic-reentered-key"}
+    changed = _ok(h.client.put(PREFIX + "/draft", json=payload))
+    _ok(h.client.post(PREFIX + "/connection-tests", json=_saved_test(changed)))
+    _ok(_publish(h, changed, activation=1))
+    assert _availability(h).attachment_preauthorization is not None
+    assert bound_availability().network_binding_revision == h.binding.revision
+    assert bound_availability().attachment_preauthorization is None
+    with pytest.raises(NetworkPolicyError, match="network_context_changed"):
+        _resolve(h)
+    assert h.sent == []

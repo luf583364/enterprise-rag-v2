@@ -7,7 +7,7 @@ from datetime import date
 
 import pytest
 
-from app.application.route_clarification_service import _resolved_goal_states
+from app.application.query_routing.route_clarification_service import _resolved_goal_states
 from app.domain.agent_run.resolver import DeterministicResolver
 from app.domain.agent_run.understanding import (
     MultiGoalUnderstandingError,

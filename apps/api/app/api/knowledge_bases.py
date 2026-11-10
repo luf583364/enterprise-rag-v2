@@ -12,15 +12,15 @@ from app.api.auth import (
     require_authenticated_or_api_key,
     require_session_capability,
 )
-from app.application.effective_capability_service import AuthorizationContext
-from app.application.container import Container, get_container
-from app.application.identity_service import IdentityService
-from app.application.readable_knowledge_base_service import (
+from app.application.access.effective_capability_service import AuthorizationContext
+from app.application.bootstrap.container import Container, get_container
+from app.application.access.identity_service import IdentityService
+from app.application.knowledge_base.readable_knowledge_base_service import (
     ReadableKnowledgeBaseForbidden,
     ReadableKnowledgeBaseService,
     ReadableKnowledgeBaseUnavailable,
 )
-from app.application.resource_authorization_runtime_service import RuntimeAuthorizationMode
+from app.application.access.resource_authorization_runtime_service import RuntimeAuthorizationMode
 from app.core.config import Settings, get_settings
 from app.core.flags import require_flag
 from app.domain.knowledge_base.registry import DuplicateKnowledgeBase, KnowledgeBase

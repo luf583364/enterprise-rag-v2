@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from datetime import UTC, datetime
 
-from app.application.route_clarification_service import RouteClarificationService
+from app.application.query_routing.route_clarification_service import RouteClarificationService
 from app.domain.agent_run.models import AgentRunEnvelope, ContextPacket
 from app.domain.context.query_plan import QueryPlan
 from app.domain.query_routing.pending_state import PendingRouteResume

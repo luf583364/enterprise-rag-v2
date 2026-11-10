@@ -5,15 +5,15 @@ from types import SimpleNamespace
 
 import pytest
 
-from app.application.knowledge_base_operations_service import (
+from app.application.knowledge_base.knowledge_base_operations_service import (
     CreateKnowledgeBaseProfileDraftRequest,
     KnowledgeBaseCandidateIndexBuildOperationRequest,
     KnowledgeBaseOperationsService,
     KnowledgeBaseProfileVersionPublishRequest,
     KnowledgeBaseReleaseBuildOperationRequest,
 )
-from app.application.index_rebuild_service import KnowledgeBaseCandidateIndexBuildResult
-from app.application.effective_capability_service import AuthorizationContext
+from app.application.ingestion.index_rebuild_service import KnowledgeBaseCandidateIndexBuildResult
+from app.application.access.effective_capability_service import AuthorizationContext
 from app.domain.authorization.capabilities import capabilities_for_roles
 from app.domain.identity.models import UserStatus
 from app.domain.knowledge_base.documents import KnowledgeBaseContentVersion

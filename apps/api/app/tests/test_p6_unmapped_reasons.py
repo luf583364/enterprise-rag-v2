@@ -3,11 +3,11 @@
 import pytest
 from datetime import datetime
 
-from app.application.current_orchestration_runtime import CurrentOrchestrationRuntime
-from app.application.goal_execution_resolver import GoalExecutionResolver
-from app.application.multi_goal_route_plan_validator import MultiGoalRoutePlanValidator
-from app.application.plan_executor import PlanExecutor
-from app.application.route_plan_service import RoutePlanningResult
+from app.application.orchestration.current_orchestration_runtime import CurrentOrchestrationRuntime
+from app.application.execution.goal_execution_resolver import GoalExecutionResolver
+from app.application.query_routing.multi_goal_route_plan_validator import MultiGoalRoutePlanValidator
+from app.application.execution.plan_executor import PlanExecutor
+from app.application.query_routing.route_plan_service import RoutePlanningResult
 from app.domain.agent_run.understanding import retain_unregistered_requirements
 from app.domain.query_routing.route_plan_validator import RoutePlanValidator
 from app.schemas.chat import ChatRequest
@@ -31,7 +31,7 @@ def test_chat_preserves_cancelled_and_uncertain_unmapped_reasons(monkeypatch, en
         def now(cls, tz=None):
             return fixture.NOW if tz is not None else fixture.NOW.replace(tzinfo=None)
 
-    monkeypatch.setattr("app.application.chat_service.datetime", Clock)
+    monkeypatch.setattr("app.application.conversation.chat_service.datetime", Clock)
     original_context = fixture._query_context
 
     def context(_parts):

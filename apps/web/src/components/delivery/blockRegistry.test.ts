@@ -38,6 +38,7 @@ describe("delivery block registry", () => {
   it("keeps the analytics v2 renderer on its approved report-capable surface", () => {
     expect(ANALYTICS_V2_BLOCK_KINDS).toEqual([
       "summary",
+      "key_findings",
       "metric_grid",
       "data_table",
       "chart",

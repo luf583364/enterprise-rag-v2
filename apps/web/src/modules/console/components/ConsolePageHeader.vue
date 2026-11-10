@@ -60,9 +60,4 @@ h1 {
   justify-content: flex-end;
 }
 
-@media (max-width: 620px) {
-  .row { align-items: stretch; flex-direction: column; gap: 16px; }
-  .titles { flex: none; }
-  .actions { justify-content: flex-start; }
-}
 </style>

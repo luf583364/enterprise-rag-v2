@@ -4,8 +4,9 @@ import { renderToString } from "vue/server-renderer";
 import ProviderIcon from "./ProviderIcon.vue";
 
 describe("provider identity", () => {
-  it.each(["deepseek", "qwen", "doubao", "moonshot", "minimax", "siliconflow", "gemini", "openrouter", "jina"])("renders a bundled icon for the explicit %s provider", async providerKey => {
-    expect(await renderToString(createSSRApp(ProviderIcon, { providerKey }))).toContain(`${providerKey}.svg`);
+  it.each(["glm", "openai", "ollama", "deepseek", "qwen", "doubao", "moonshot", "minimax", "siliconflow", "gemini", "openrouter", "jina"])("renders a bundled icon for the explicit %s provider", async providerKey => {
+    const extension = ["glm", "qwen", "doubao", "jina"].includes(providerKey) ? "png" : "svg";
+    expect(await renderToString(createSSRApp(ProviderIcon, { providerKey }))).toContain(`${providerKey}.${extension}`);
   });
   it("prefers uploaded assets and uses separate authorized chat reads", async () => {
     const props = { providerKey: "glm", logoAssetId: "a".repeat(32) };
@@ -18,5 +19,11 @@ describe("provider identity", () => {
     const custom = await renderToString(createSSRApp(ProviderIcon, { providerKey: "custom-gpt-4", logoAssetId: "https://invalid/logo.svg" }));
     expect(custom).not.toContain("<img");
     expect(custom).toContain("<svg");
+  });
+  it("retains a legible built-in mark when an uploaded asset ID is invalid", async () => {
+    const html = await renderToString(createSSRApp(ProviderIcon, { providerKey: "openai", logoAssetId: "invalid" }));
+    expect(html).toContain("openai.svg");
+    expect(html).toContain("dark");
+    expect(html).not.toContain("logo-assets");
   });
 });

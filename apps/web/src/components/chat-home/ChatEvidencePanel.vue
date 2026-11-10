@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, watch } from "vue";
 
+import DriverContactView from "@/components/DriverContactView.vue";
 import AppIcon from "@/components/AppIcon.vue";
 import type { ChatMessage, TraceState } from "@/stores/chat";
 import type { RouteTerminalStage } from "@/types/events";
@@ -42,12 +43,18 @@ const ROUTE_LABELS: Record<NonNullable<TraceState["route"]>["route"], string> = 
 
 const now = ref(Date.now());
 let timer: ReturnType<typeof setInterval> | null = null;
-const citations = computed<CitationItem[]>(() => props.latestAssistant?.answerView?.citations ?? props.latestAssistant?.citations ?? []);
+const citations = computed<CitationItem[]>(() => props.latestAssistant?.answerView?.citations ?? props.latestAssistant?.deliveryDraft?.manifest.citations ?? props.latestAssistant?.citations ?? []);
+const legacyBusinessRoute = computed(() => props.trace.route?.route === "doc"
+  && props.trace.route.reason === "multi_goal_delivery_v1"
+  && props.latestAssistant?.status === "complete"
+  && props.latestAssistant.executionProgress?.nodes.length === 1
+  && citations.value.length > 0 && citations.value.every((item) => item.source_type === "db_row")
+  && retrievalTotal.value === 0 && !props.trace.retrieval?.resource_selection);
 const routeLabel = computed(() => {
   if (isRouteCancellation(props.trace.route)) return "任务已取消";
   const disposition = props.trace.route?.flags?.route_plan_disposition;
   if (disposition === "reject") return "请求已终止";
-  const route = props.trace.route?.route;
+  const route = legacyBusinessRoute.value ? "db" : props.trace.route?.route;
   return route ? ROUTE_LABELS[route] : "";
 });
 const fixedE0Primary = computed(() => props.trace.route?.flags?.fixed_e0_primary === true);
@@ -72,7 +79,7 @@ const retrievalTotal = computed(() => {
   );
 });
 const retrievalSummary = computed(() => {
-  if (!props.trace.retrieval) return "";
+  if (!props.trace.retrieval || legacyBusinessRoute.value || props.trace.route?.route === "db") return "";
   const parts = [
     `向量 ${props.trace.retrieval.vector_hits}`,
     `表事实 ${props.trace.retrieval.table_fact_hits}`,
@@ -526,6 +533,10 @@ function sourceMeta(item: CitationItem): string {
               </details>
             </div>
             <p v-else-if="group.items[0] && citationPreview(group.items[0])">{{ citationPreview(group.items[0]) }}</p>
+            <template v-for="citation in group.items" :key="`contact-${citation.citation_id}`">
+              <DriverContactView v-if="'shipment_number' in citation && citation.shipment_number"
+                :shipment-number="citation.shipment_number" />
+            </template>
             <a
               v-if="group.items[0] && citationWebUrl(group.items[0])"
               class="web-source-link"
@@ -542,7 +553,7 @@ function sourceMeta(item: CitationItem): string {
 </template>
 
 <style scoped>
-.technical-details { margin-top: 14px; border-top: 1px solid var(--c-border); padding-top: 12px; }
+.technical-details { margin-top: 14px; border-top: var(--border-width) solid var(--c-border); padding-top: 12px; }
 .technical-details > summary { color: var(--c-text-sub); font-size: var(--text-label); cursor: pointer; }
 .evidence-panel {
   display: flex;
@@ -555,7 +566,7 @@ function sourceMeta(item: CitationItem): string {
 }
 
 .evidence-card {
-  border: 1px solid var(--c-border);
+  border: var(--border-width) solid var(--c-border);
   border-radius: 18px;
   background: var(--panel-bg);
   box-shadow: var(--panel-shadow-soft);
@@ -720,7 +731,7 @@ function sourceMeta(item: CitationItem): string {
   display: inline-flex;
   align-items: center;
   min-height: 22px;
-  border: 1px solid var(--c-border);
+  border: var(--border-width) solid var(--c-border);
   border-radius: 999px;
   background: var(--c-brand-soft);
   color: var(--c-brand-link);
@@ -1021,7 +1032,7 @@ function sourceMeta(item: CitationItem): string {
 
 .citation-detail {
   margin: 0;
-  border: 1px solid var(--c-border);
+  border: var(--border-width) solid var(--c-border);
   border-radius: 10px;
   background: var(--c-surface-soft);
   padding: 9px 10px;
@@ -1032,7 +1043,7 @@ function sourceMeta(item: CitationItem): string {
 .source-detail-list .citation-excerpt { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; color: var(--c-text-sub); font-size: var(--text-caption); line-height: 1.65; }
 .citation-detail[open] .citation-excerpt, .citation-detail[open] .citation-expand-label { display: none; }
 .source-detail-list .citation-expand-label { color: var(--c-brand-link); margin-top: 6px; }
-.source-detail-list .citation-full-text { margin: 10px 0 0; padding-top: 10px; border-top: 1px solid var(--c-border); white-space: pre-wrap; overflow-wrap: anywhere; color: var(--c-text-sub); }
+.source-detail-list .citation-full-text { margin: 10px 0 0; padding-top: 10px; border-top: var(--border-width) solid var(--c-border); white-space: pre-wrap; overflow-wrap: anywhere; color: var(--c-text-sub); }
 .source-detail-list .citation-identity { overflow-wrap: anywhere; }
 
 .source-detail-list b,

@@ -6,7 +6,7 @@ from datetime import UTC, datetime, timedelta
 import pytest
 from pydantic import ValidationError
 
-from app.application.effective_capability_service import AuthorizationContext
+from app.application.access.effective_capability_service import AuthorizationContext
 from app.domain.identity.models import StoredSession, UserStatus
 from app.domain.network_policy.contracts import (
     EgressCallV1,

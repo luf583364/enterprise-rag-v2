@@ -5,17 +5,17 @@ from datetime import timedelta
 
 import pytest
 
-from app.application.attachment_full_text_analysis import (
+from app.application.analysis.attachment_full_text_analysis import (
     AttachmentFullTextAnalysisCoordinator,
 )
-from app.application.attachment_semantic_analysis_strategy import (
+from app.application.analysis.attachment_semantic_analysis_strategy import (
     AttachmentSemanticAnalysisStrategy,
 )
-from app.application.attachment_semantic_entailment_verifier import (
+from app.application.analysis.attachment_semantic_entailment_verifier import (
     AttachmentSemanticEntailmentVerifier,
 )
-from app.application.claim_verifier_v2 import ClaimVerifierV2
-from app.application.evidence_assembler import EvidenceAssembler
+from app.application.analysis.claim_verifier_v2 import ClaimVerifierV2
+from app.application.evidence.evidence_assembler import EvidenceAssembler
 from app.domain.agent_run.analysis import AnalysisBudget
 from app.domain.agent_run.analysis_candidates import (
     AnalysisBudgetUsageV1,
@@ -273,7 +273,40 @@ class _QueueCompletion:
         response = self.responses.pop(0)
         if isinstance(response, Exception):
             raise response
+        if request.operation == "verification_reduce":
+            from app.tests.test_attachment_semantic_entailment_verifier import checklist_response
+            return checklist_response(response, request)
         return response
+
+
+def _covered_response(data):
+    """A scripted complete receipt for these synthetic fixtures, not a quality judge."""
+    quotes = []
+    for candidate in data['candidates']:
+        content = candidate['content']
+        text = (content.get('body') or content.get('rows', [['']])[0][0]) if isinstance(content, dict) else content
+        quotes.append({'claim_id': candidate['id'], 'text': text})
+    comparisons = [{'aspect': aspect, 'outcome': 'matched' if aspect == 'operation' else 'not_applicable',
+                    'answer_quotes': quotes if aspect == 'operation' else [], 'reason': 'fixture'}
+                   for aspect in ('object', 'operation', 'time', 'output', 'condition')]
+    return json.dumps({'units':[{'id':unit['id'], 'completion':'answered', 'information_state':'determinate',
+        'claims':[c['id'] for c in data['candidates']], 'comparisons':comparisons}
+        for unit in data['request_units']]})
+
+
+class _CoverageQueueCompletion(_QueueCompletion):
+    """Complete synthetic summary fixture; coverage does not consume truth recipes."""
+
+    def complete(self, request):
+        if 'VERIFICATION_DATA_START\n' in request.prompt:
+            data = json.loads(request.prompt.split('VERIFICATION_DATA_START\n', 1)[1]
+                              .split('\nVERIFICATION_DATA_END', 1)[0])
+            if data.get('task') == 'request_coverage':
+                self.requests.append(request)
+                assert data['request_units'] and data['candidates']
+                assert all(item['content'] for item in data['candidates'])
+                return _covered_response(data)
+        return super().complete(request)
 
 
 def test_attachment_analysis_reuses_standard_verified_analysis_chain() -> None:
@@ -420,16 +453,16 @@ def test_real_semantic_components_preserve_full_bundle_closure() -> None:
         ]
     }
     proposal_completion = _QueueCompletion(json.dumps(map_claims))
-    verification_completion = _QueueCompletion(
-        json.dumps({"outcome": "supported", "evidence_ids": [first_id]}),
-        json.dumps({"outcome": "supported", "evidence_ids": [second_id]}),
-        json.dumps({"outcome": "supported", "evidence_ids": [first_id, second_id]}),
+    verification_completion = _CoverageQueueCompletion(
+        json.dumps({"outcome": "supported", "evidence_scope": "supplied_group"}),
+        json.dumps({"outcome": "supported", "evidence_scope": "supplied_group"}),
+        json.dumps({"outcome": "supported", "evidence_scope": "supplied_group"}),
     )
 
     result = AttachmentFullTextAnalysisCoordinator(
         strategy=AttachmentSemanticAnalysisStrategy(proposal_completion),
         verifier=ClaimVerifierV2(
-            semantic_verifier=AttachmentSemanticEntailmentVerifier(verification_completion)
+            semantic_verifier=AttachmentSemanticEntailmentVerifier(verification_completion, max_output_tokens=4096)
         ),
     ).analyze(request, produced_at=NOW + timedelta(seconds=3))
 
@@ -456,6 +489,7 @@ def test_real_semantic_components_preserve_full_bundle_closure() -> None:
     }
     assert [item.operation for item in proposal_completion.requests] == ["proposal_map"]
     assert [item.operation for item in verification_completion.requests] == [
+        "verification_reduce",  # Separately metered whole-request coverage.
         "verification_reduce",
         "verification_reduce",
         "verification_reduce",

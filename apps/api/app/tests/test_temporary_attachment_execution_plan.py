@@ -5,7 +5,7 @@ from datetime import UTC, datetime, timedelta
 import pytest
 from pydantic import ValidationError
 
-from app.application.temporary_attachment_execution_plan_compiler import (
+from app.application.execution.temporary_attachment_execution_plan_compiler import (
     AttachmentFullTextExecutionCompileError,
     AttachmentFullTextExecutionPlanCompiler,
 )

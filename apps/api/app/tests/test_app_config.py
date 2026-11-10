@@ -5,8 +5,8 @@ import yaml
 from app.core import app_config
 from app.core.app_config import get_app_config, load_app_config
 from app.core.config import FeatureFlags
-from app.application.database_source_catalog import database_query_source_bindings
-from app.application.db_service import DbService
+from app.application.data_services.database_source_catalog import database_query_source_bindings
+from app.application.data_services.db_service import DbService
 from app.domain.db.catalog import build_query_catalog
 from app.domain.observability.sink import NullSink
 from app.tests._configuration_surface_fixtures import application_config_surfaces

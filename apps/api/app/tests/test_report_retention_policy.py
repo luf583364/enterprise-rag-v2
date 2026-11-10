@@ -4,9 +4,9 @@ from datetime import timedelta
 
 import pytest
 
-from app.application.report_access_policy import ReportAccessDenied
-from app.application.report_artifact_scope_authorizer import ReportArtifactScopeAuthorizer
-from app.application.report_version_service import (
+from app.application.access.report_access_policy import ReportAccessDenied
+from app.application.access.report_artifact_scope_authorizer import ReportArtifactScopeAuthorizer
+from app.application.reporting.report_version_service import (
     OrganizationReportRetentionPolicyV1,
     ReportVersionService,
 )

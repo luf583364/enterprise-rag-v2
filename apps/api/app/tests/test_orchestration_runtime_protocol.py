@@ -4,14 +4,14 @@ from typing import get_type_hints
 import pytest
 from pydantic import ValidationError
 
-from app.application.current_orchestration_runtime import CurrentOrchestrationRuntime
-from app.application.agent_tools import ToolExecutionContext, ToolExecutionContextV2
-from app.application.orchestration_runtime import (
+from app.application.orchestration.current_orchestration_runtime import CurrentOrchestrationRuntime
+from app.application.execution.agent_tools import ToolExecutionContext, ToolExecutionContextV2
+from app.application.orchestration.orchestration_runtime import (
     ExecutionRunOptions,
     OrchestrationRuntime,
     OrchestrationRuntimeV2,
 )
-from app.application.plan_executor import PlanExecutor
+from app.application.execution.plan_executor import PlanExecutor
 from app.tests._execution_control_fixtures import NOW
 
 

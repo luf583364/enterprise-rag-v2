@@ -35,7 +35,7 @@ const iconFor = {
 
 <style scoped>
 .evidence-trace {
-  border: 1px solid var(--c-border);
+  border: var(--border-width) solid var(--c-border);
   border-radius: 12px;
   background: rgba(255, 255, 255, 0.55);
   padding: 11px 13px;
@@ -52,7 +52,7 @@ const iconFor = {
 }
 
 .evidence-trace summary b {
-  color: var(--c-brand);
+  color: var(--c-brand-link);
   font-size: var(--text-caption);
 }
 
@@ -68,7 +68,7 @@ const iconFor = {
   display: grid;
   grid-template-columns: 18px 1fr;
   gap: 8px;
-  color: var(--c-brand);
+  color: var(--c-brand-link);
 }
 
 .evidence-trace li[data-status="degraded"] {
@@ -98,7 +98,7 @@ const iconFor = {
 }
 
 .evidence-trace__limits {
-  border-top: 1px solid var(--c-border);
+  border-top: var(--border-width) solid var(--c-border);
   padding-top: 9px;
 }
 </style>

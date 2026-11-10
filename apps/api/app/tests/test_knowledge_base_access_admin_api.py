@@ -9,8 +9,8 @@ from fastapi.testclient import TestClient
 from app.api import identity as identity_api
 from app.api import knowledge_base_access as access_api
 from app.api.auth import get_identity_service
-from app.application.identity_service import IdentityService
-from app.application.knowledge_base_access_admin_service import (
+from app.application.access.identity_service import IdentityService
+from app.application.access.knowledge_base_access_admin_service import (
     KnowledgeBaseAccessAdminService,
 )
 from app.core.config import Settings, get_settings

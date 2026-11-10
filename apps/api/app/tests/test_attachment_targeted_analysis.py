@@ -5,10 +5,12 @@ from datetime import timedelta
 
 import pytest
 
-from app.application.attachment_targeted_analysis import AttachmentTargetedAnalysisCoordinator
-from app.application.attachment_targeted_analysis_strategy import AttachmentTargetedAnalysisStrategy
-from app.application.claim_verifier_v2 import ClaimVerifierV2
-from app.application.evidence_assembler import EvidenceAssembler
+from app.application.analysis.attachment_targeted_analysis import AttachmentTargetedAnalysisCoordinator
+from app.application.analysis.analysis_handoff_service import AnalysisHandoffServiceV2
+from app.application.analysis.attachment_targeted_analysis_strategy import AttachmentTargetedAnalysisStrategy
+from app.application.analysis.attachment_semantic_entailment_verifier import AttachmentSemanticEntailmentVerifier
+from app.application.analysis.claim_verifier_v2 import ClaimVerifierV2
+from app.application.evidence.evidence_assembler import EvidenceAssembler
 from app.domain.agent_run.analysis import AnalysisBudget
 from app.domain.agent_run.analysis_handoff import AnalysisHandoffRequestV2
 from app.domain.agent_run.analysis_strategy_ports import SemanticEntailmentVerifierPort
@@ -21,7 +23,6 @@ from app.domain.agent_run.execution_result import (
     SourceProvenance,
 )
 from app.domain.agent_run.sufficiency import EvidenceSufficiencyJudge, SufficiencyEvaluationContext
-from app.domain.context.temporary_attachment_scope import TEMPORARY_ATTACHMENT_TARGETED_GOAL
 from app.domain.evidence.decisions import default_admission_policy
 from app.domain.evidence.ingestion import EvidenceAdmissionGate
 from app.domain.evidence.normalizers import default_normalizer_registry
@@ -43,6 +44,9 @@ class _Completion:
 
     def complete(self, request) -> str:
         self.requests.append(request)
+        if request.operation == "verification_reduce":
+            from app.tests.test_attachment_semantic_entailment_verifier import checklist_response
+            return checklist_response(json.dumps(self._response), request)
         return json.dumps(self._response)
 
 
@@ -187,7 +191,7 @@ def _request(*, no_hit: bool = False) -> AnalysisHandoffRequestV2:
         directive_id="analysis-directive-attachment-targeted",
         analysis_kind="grounded_answer",
         resolved_query="第八条如何规定？",
-        goal_refs=(TEMPORARY_ATTACHMENT_TARGETED_GOAL,),
+        goal_refs=("goal-targeted-instance",),
         subject_refs=(ATTACHMENT_A, ATTACHMENT_B),
         requested_output_shapes=("answer",),
     )
@@ -275,6 +279,54 @@ def test_targeted_semantic_answer_is_strictly_bound_to_selected_evidence() -> No
     )
 
 
+@pytest.mark.parametrize("supported", (True, False))
+def test_targeted_answer_uses_real_attachment_verifier_and_preserves_refusal_reason(supported) -> None:
+    request = _request()
+    evidence_id = request.evidence.items[0].evidence_id
+    answer = _Completion({"claims": [{"text": "双方另行书面约定违约责任。", "evidence_ids": [evidence_id]}]})
+    check = _Completion({"outcome": "supported" if supported else "unsupported",
+                         "evidence_scope": "supplied_group"})
+    outcome = AttachmentTargetedAnalysisCoordinator(
+        strategy=AttachmentTargetedAnalysisStrategy(answer),
+        verifier=ClaimVerifierV2(semantic_verifier=AttachmentSemanticEntailmentVerifier(check)),
+    ).analyze(request, produced_at=NOW + timedelta(seconds=3))
+
+    assert len(check.requests) == 1
+    assert check.requests[0].operation == "verification_reduce"
+    if supported:
+        assert outcome.outcome == "verified"
+        snapshot = outcome.artifact.snapshot_result.snapshot
+        assert snapshot.verified_claims[0].scope.subject_refs == (ATTACHMENT_A,)
+        assert snapshot.verified_claims[0].evidence_refs[0].evidence_id == evidence_id
+    else:
+        assert outcome.outcome == "refused"
+        assert outcome.artifact is None
+        assert "ATTACHMENT_SEMANTIC_NOT_ENTAILED" in outcome.reason_codes
+
+
+@pytest.mark.parametrize("tamper", ("claim_source", "retrieval_universe", "foreign_evidence"))
+def test_targeted_semantic_verifier_rejects_scope_drift_before_completion(tamper) -> None:
+    analysis_input = AnalysisHandoffServiceV2().prepare(_request()).analysis_input
+    assert analysis_input is not None
+    evidence_id = analysis_input.evidence.items[0].evidence_id
+    candidate = AttachmentTargetedAnalysisStrategy(_Completion({"claims": [{
+        "text": "双方另行书面约定违约责任。", "evidence_ids": [evidence_id]}]})).propose(analysis_input).claims[0]
+    evidence = analysis_input.evidence
+    if tamper == "claim_source":
+        candidate = candidate.model_copy(update={"scope": candidate.scope.model_copy(update={"subject_refs": (ATTACHMENT_B,)})})
+    elif tamper == "retrieval_universe":
+        item = evidence.items[0]
+        evidence = evidence.model_copy(update={"items": (item.model_copy(update={"candidate":
+            item.candidate.model_copy(update={"subject_refs": (ATTACHMENT_A,)})}),)})
+    else:
+        candidate = candidate.model_copy(update={"evidence_ids": ("evidence-outside-bundle",)})
+    completion = _Completion({"outcome": "supported", "evidence_ids": [evidence_id]})
+    verdict = AttachmentSemanticEntailmentVerifier(completion).verify(candidate, evidence)
+    assert verdict.outcome == "unsupported"
+    assert verdict.reason_code == "ATTACHMENT_SEMANTIC_VERIFICATION_SCOPE_MISMATCH"
+    assert not completion.requests
+
+
 def test_targeted_analysis_uses_one_request_wide_deadline_for_semantic_verification() -> None:
     request = _request()
     evidence_id = request.evidence.items[0].evidence_id
@@ -304,6 +356,24 @@ def test_targeted_analysis_uses_one_request_wide_deadline_for_semantic_verificat
     assert semantic_verifier.timeouts == [13_750]
 
 
+@pytest.mark.parametrize("binding", ["directive", "plan"])
+def test_targeted_handoff_rejects_changed_directive_or_foreign_plan(binding: str) -> None:
+    request = _request()
+    values = request.model_dump(exclude={"schema_version", "content_hash"})
+    if binding == "directive":
+        values["directive"] = request.directive.model_copy(
+            update={"goal_refs": ("goal-foreign",)}
+        )
+        expected = "Routing Directive ref"
+    else:
+        values["directive_decision"] = request.directive_decision.model_copy(
+            update={"route_plan_id": "route-foreign"}
+        )
+        expected = "Evidence RoutePlan"
+    with pytest.raises(ValueError, match=expected):
+        AnalysisHandoffRequestV2.create(**values)
+
+
 def test_targeted_no_hit_is_a_refusal_not_a_negative_document_fact() -> None:
     request = _request(no_hit=True)
 
@@ -325,10 +395,11 @@ def test_targeted_no_hit_is_a_refusal_not_a_negative_document_fact() -> None:
     "update",
     (
         {"analysis_kind": "document_analysis"},
-        {"goal_refs": ("knowledge.attachment_full_text_analysis",)},
+        {"goal_refs": ()},
+        {"goal_refs": ("goal-targeted-instance", "goal-foreign")},
     ),
 )
-def test_targeted_analysis_rejects_full_text_or_non_target_goal(update: dict[str, object]) -> None:
+def test_targeted_analysis_rejects_wrong_kind_or_non_singleton_goal(update: dict[str, object]) -> None:
     request = _request()
     directive = request.directive.model_copy(update=update)
     changed = AnalysisHandoffRequestV2.create(

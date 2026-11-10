@@ -1,5 +1,6 @@
 /** Model Access v1. Read DTOs never contain credential values or references. */
 export type ModelPurposeId =
+  | "analysis_planning"
   | "answer" | "question_decompose" | "query_rewrite" | "conversation_title"
   | "query_understanding" | "workspace_intent" | "attachment_analysis"
   | "knowledge_analysis" | "knowledge_base_rerank" | "knowledge_base_profile"
@@ -88,7 +89,11 @@ export interface MetadataProvenanceV1 extends MetadataProvenanceWriteV1 {
   catalog_version?: string | null;
 }
 
+export type ReasoningEffort = "none" | "low" | "high" | "max";
+export const reasoningLabels: Record<ReasoningEffort, string> = { none: "关闭", low: "轻量 Low", high: "增强 High", max: "深度 Max" };
+
 export interface ModelEntryWriteV1 {
+  reasoning_effort?: ReasoningEffort | null;
   model_entry_id?: string | null;
   model_id: string;
   display_name: string;
@@ -98,6 +103,7 @@ export interface ModelEntryWriteV1 {
 }
 
 export interface ModelEntryV1 {
+  reasoning_effort?: ReasoningEffort | null;
   model_entry_id: string;
   revision: number;
   connection_id: string;
@@ -111,11 +117,14 @@ export interface ModelEntryV1 {
 }
 
 export interface CatalogEntryV1 {
+  reasoning_levels?: ReasoningEffort[];
   provider_key: string;
   model_id: string;
   display_name: string;
   source: "builtin" | "discovered" | "manual";
   metadata?: ModelCapabilitiesV1 | null;
+  model_kind?: ModelKind | null;
+  metadata_source_ref?: string | null;
   account_listed: boolean;
   last_seen_at?: string | null;
   needs_review: boolean;

@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from types import SimpleNamespace
 
-from app.application.document_table_data_view_projector_v1 import (
+from app.application.analysis.document_table_data_view_projector_v1 import (
     DocumentTableDataViewProjectorV1,
 )
 

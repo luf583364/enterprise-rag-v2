@@ -5,12 +5,26 @@ from types import SimpleNamespace
 
 import pytest
 
-from app.application.governed_sales_analysis import with_monthly_summary
+from app.application.analysis.governed_sales_analysis import with_monthly_summary
 from app.domain.analytics.monthly_summary import monthly_statistics
 from app.domain.agent_run.claims_v3 import VerifiedAnalysisSnapshotV3
 from app.domain.agent_run.analysis_output_v2 import AnalysisOutputEnvelopeV2
-from app.application.governed_sales_delivery import GovernedSalesDeliveryCoordinator
+from app.application.delivery.governed_sales_delivery import GovernedSalesDeliveryCoordinator
 from app.tests.test_governed_period_sum_downstream import _case
+
+
+@pytest.mark.parametrize("baseline,current,rate", [("0", "2", None), ("-1", "2", None), ("2", "1", "-50.0000")])
+def test_calendar_halves_preserve_zero_negative_and_signed_rates(baseline, current, rate):
+    from app.domain.analytics.monthly_summary import calendar_half_statistics
+
+    points = tuple((date(2024, month, 1), Decimal(baseline if month <= 6 else current))
+                   for month in range(1, 13))
+    values = {item.formula_id: item.value for item in calendar_half_statistics(points, unit="count")}
+    assert values["calendar_half.baseline"] == Decimal(baseline) * 6
+    assert values["calendar_half.current"] == Decimal(current) * 6
+    assert values.get("calendar_half.rate") == (Decimal(rate) if rate else None)
+    with pytest.raises(ValueError, match="twelve complete"):
+        calendar_half_statistics(points[:6], unit="count")
 
 
 VALUES = (
@@ -42,7 +56,7 @@ VALUES = (
     ],
 )
 def test_shared_analysis_node_only_requests_sales_summary(monkeypatch, enabled, structured, metric):
-    from app.application import governed_analytics_five_layer_nodes_v4 as nodes
+    from app.application.orchestration import governed_analytics_five_layer_nodes_v4 as nodes
 
     analysis_input = SimpleNamespace(
         handoff_at=1, directive=SimpleNamespace(metric_refs=[SimpleNamespace(metric_id=metric)])
@@ -182,6 +196,54 @@ def test_summary_round_trips_through_snapshot_delivery_and_answer_contracts():
     )
 
 
+def test_adaptive_metric_cards_bind_verified_data_views_without_recalculating():
+    from app.application.analysis.governed_sales_analysis import _build_calculation_metric_views
+    from app.domain.agent_run.answer_view_model_v2 import AnswerViewModelV2
+
+    source, original, catalog, request = _case()
+    snapshot = with_monthly_summary(source)
+    views = _build_calculation_metric_views(snapshot)
+    output = AnalysisOutputEnvelopeV2.create_from_verified_snapshot(
+        verified_snapshot=snapshot, analysis_output_id="adaptive-metrics",
+        outcome=original.outcome, limitations=original.limitations,
+        reason_codes=original.reason_codes, produced_at=original.produced_at,
+        verified_data_views=views,
+    )
+    assert len(views) == len(snapshot.calculations)
+    assert [view.rows[0].cells[0].value for view in views] == [
+        item.result_decimal for item in snapshot.calculations
+    ]
+    result, answer, _ = GovernedSalesDeliveryCoordinator(compose_chat=True).deliver(
+        output, delivery_request=request.model_copy(update={"surface": "chat"}),
+        citation_catalog=catalog, analysis_directive=snapshot.analysis_input.directive,
+        frozen_at=output.produced_at,
+    )
+    grids = [block for block in answer.blocks if block.kind == "metric_grid"]
+    assert len(grids[0].items) == 1  # The fixture requests a direct answer.
+    assert grids[0].label == "delivery.metrics.primary"
+    assert all(block.visibility == "details" for block in grids[1:])
+    assert not any(block.kind in {"chart", "data_table"} for block in answer.blocks)
+    assert all(block.binding.data_view_ids for block in grids)
+    broken = grids[0].model_copy(update={"binding": grids[0].binding.model_copy(
+        update={"data_view_ids": (views[-1].data_view_id,)}
+    )})
+    metric_index = next(index for index, item in enumerate(answer.blocks) if item.kind == "metric_grid")
+    altered_sections = tuple(item.model_copy(update={"binding": broken.binding})
+                             if index == metric_index else item
+                             for index, item in enumerate(result.plan.sections))
+    with pytest.raises(ValueError, match="DataView"):
+        AnswerViewModelV2.create_from_plan(
+            view_model_id="tampered-metric-view",
+            delivery_plan=result.plan.model_copy(update={"sections": altered_sections}),
+            content_inventory=result.plan.content_inventory, analysis_output=output,
+            verified_snapshot=snapshot, citation_catalog=catalog,
+            status=answer.status,
+            blocks=tuple(broken if index == metric_index else item
+                         for index, item in enumerate(answer.blocks)),
+            reason_codes=answer.reason_codes, created_at=answer.created_at,
+        )
+
+
 def test_twelve_month_evidence_runs_through_actual_analysis_and_delivery_with_rollback(monkeypatch):
     from app.tests.test_governed_evidence_pipeline_input_v2 import _compiled, _batch, _run
     from app.tests.test_governed_sales_analysis import _coordinator
@@ -261,7 +323,7 @@ def test_summary_fails_closed_on_tampered_result_unit_formula_or_evidence(change
     ],
 )
 def test_runtime_flag_only_extends_structured_bi_queries(monkeypatch, enabled, schema, expected):
-    from app.application import governed_analytics_five_layer_nodes_v4 as nodes
+    from app.application.orchestration import governed_analytics_five_layer_nodes_v4 as nodes
 
     source, *_ = _case()
     observed = []

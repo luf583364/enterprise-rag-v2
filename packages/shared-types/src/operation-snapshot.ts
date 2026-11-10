@@ -141,3 +141,19 @@ export interface OperationSnapshotV1 {
   availability: AvailabilityV1[];
   audit_summary: AuditSummaryV1;
 }
+
+export interface OperationDiagnosticExportV1 {
+  schema_version: "operation-diagnostic-export.v1";
+  request_id: string;
+  trace_id: string;
+  generated_at: string;
+  overall_status: OperationOverallStatus;
+  runtime: RuntimeVersionProjectionV1;
+  stages: Pick<OperationStageV1, "layer" | "status" | "duration_ms" | "reason_codes" | "metrics">[];
+  availability: AvailabilityV1[];
+}
+export interface OperationDiagnosticExportRequest {
+  kind: "operation_snapshot";
+  fmt: "json";
+  requestId: string;
+}

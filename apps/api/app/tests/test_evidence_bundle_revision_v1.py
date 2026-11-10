@@ -1,6 +1,6 @@
 from pydantic import ValidationError
 
-from app.application.evidence_assembler import EvidenceIngressError
+from app.application.evidence.evidence_assembler import EvidenceIngressError
 from app.domain.agent_run.evidence import EvidenceRequirementSpec
 from app.domain.agent_run.execution_result import AggregateMetric, AggregateMetricsPayload
 from app.tests._evidence_bundle_fixtures import admit, assembler

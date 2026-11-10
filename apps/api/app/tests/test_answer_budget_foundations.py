@@ -6,9 +6,9 @@ from fastapi.testclient import TestClient
 
 from app.api.auth import resolve_role
 from app.api.chat import resolve_chat_memory_principal
-from app.application.answer_service import AnswerService, AnswerStream
-from app.application.chat_service import run_chat_stream
-from app.application.container import Container, get_container
+from app.application.orchestration.answer_service import AnswerService, AnswerStream
+from app.application.conversation.chat_service import run_chat_stream
+from app.application.bootstrap.container import Container, get_container
 from app.core.flags import require_flag
 from app.domain.db.models import DbResultDTO
 from app.domain.identity.models import UserRole

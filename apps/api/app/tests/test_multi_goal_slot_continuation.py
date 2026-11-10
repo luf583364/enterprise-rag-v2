@@ -5,12 +5,12 @@ from datetime import timedelta
 import pytest
 from sqlalchemy import select
 
-from app.application.authorized_knowledge_base_snapshot_service import (
+from app.application.knowledge_base.authorized_knowledge_base_snapshot_service import (
     AuthorizedKnowledgeBaseSnapshotService,
 )
-from app.application.goal_routing_service import GoalRoutingService
-from app.application.route_clarification_service import RouteClarificationService
-from app.application.route_plan_service import RoutePlanService
+from app.application.query_routing.goal_routing_service import GoalRoutingService
+from app.application.query_routing.route_clarification_service import RouteClarificationService
+from app.application.query_routing.route_plan_service import RoutePlanService
 from app.domain.agent_run.understanding import SemanticUnderstanding
 from app.domain.query_routing.goal_registry import GoalRegistry
 from app.domain.query_routing.pending_state import PendingRouteResume

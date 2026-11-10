@@ -5,11 +5,11 @@ from datetime import timedelta
 import pytest
 from pydantic import ValidationError
 
-from app.application.analysis_handoff_service import AnalysisHandoffService
-from app.application.claim_verifier_v2 import ClaimVerifierV2
-from app.application.evidence_citation_catalog_v1 import EvidenceCitationCatalogBuilderV1
-from app.application.structural_analysis_strategy import StructuralAnalysisStrategy
-from app.application.structural_analysis_strategy import _public_web_excerpt
+from app.application.analysis.analysis_handoff_service import AnalysisHandoffService
+from app.application.analysis.claim_verifier_v2 import ClaimVerifierV2
+from app.application.evidence.evidence_citation_catalog_v1 import EvidenceCitationCatalogBuilderV1
+from app.application.analysis.structural_analysis_strategy import StructuralAnalysisStrategy
+from app.application.analysis.structural_analysis_strategy import _public_web_excerpt
 from app.domain.agent_run.analysis import AnalysisBudget, AnalysisDirective, AnalysisInputV1
 from app.domain.agent_run.analysis_candidates import AnalysisCandidateSetV1
 from app.domain.agent_run.analysis_handoff import AnalysisHandoffRequestV1

@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from app.application.evidence_assembler import EvidenceAssembler
+from app.application.evidence.evidence_assembler import EvidenceAssembler
 from app.domain.agent_run.execution_result import ToolResultEnvelope
 from app.domain.evidence.decisions import EvidenceAdmissionResult, default_admission_policy
 from app.domain.evidence.ingestion import EvidenceAdmissionGate

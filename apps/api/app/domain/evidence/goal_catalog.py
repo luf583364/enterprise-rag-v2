@@ -1,6 +1,8 @@
 """Evidence boundary for complete, active-Release Goal document catalogs."""
 
 from typing import Literal
+from app.domain.observability.sink import observe_result
+from app.domain.observability.operation_result_projection import goal_catalog_evidence
 
 from pydantic import Field, model_validator
 
@@ -121,6 +123,7 @@ class GoalCatalogEvidenceBatchV2(GoalCatalogEvidenceBatchV1):
         return cls(**payload, content_hash=canonical_sha256(normalized))
 
 
+@observe_result("evidence.goal_catalog", goal_catalog_evidence)
 def govern_goal_catalog(
     route: RoutePlanV3,
     grant: AuthorizedScopeGrantV3,

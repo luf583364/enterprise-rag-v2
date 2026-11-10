@@ -1,8 +1,8 @@
 from fastapi.testclient import TestClient
 
 from app.api.auth import _is_valid_api_key, resolve_role
-from app.application.container import Container, get_container
-from app.application.db_service import DbService
+from app.application.bootstrap.container import Container, get_container
+from app.application.data_services.db_service import DbService
 from app.core.app_config import AppConfig, GovernedQueryConfig, QueryCatalogItemConfig
 from app.core.config import Settings, get_settings
 from app.core.flags import require_flag

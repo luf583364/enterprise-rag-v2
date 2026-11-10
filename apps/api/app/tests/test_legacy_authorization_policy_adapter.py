@@ -1,7 +1,7 @@
 from __future__ import annotations
 
-from app.application.effective_capability_service import AuthorizationContext
-from app.application.legacy_authorization_policy_adapter import (
+from app.application.access.effective_capability_service import AuthorizationContext
+from app.application.access.legacy_authorization_policy_adapter import (
     AnalyticsDataPolicy,
     LEGACY_AUTHORIZATION_POLICY,
 )

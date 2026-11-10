@@ -2,7 +2,7 @@ import asyncio
 
 import pytest
 
-from app.application.sse import _with_initial_start
+from app.application.delivery.sse import _with_initial_start
 from app.schemas.events import DoneEvent, StartEvent
 
 

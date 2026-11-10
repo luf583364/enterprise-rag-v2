@@ -8,22 +8,22 @@ from pathlib import Path
 
 import pytest
 
-from app.application.attachment_full_text_primary_runtime import (
+from app.application.orchestration.attachment_full_text_primary_runtime import (
     AttachmentFullTextPrimaryError,
     AttachmentFullTextPrimaryRuntime,
     _safe_reason_codes,
 )
-from app.application.current_orchestration_runtime import CurrentOrchestrationRuntime
-from app.application.evidence_assembler import EvidenceAssembler
-from app.application.execution_evidence_orchestrator import ExecutionEvidenceOrchestrator
-from app.application.plan_executor import PlanExecutor
-from app.application.temporary_attachment_execution_plan_compiler import (
+from app.application.orchestration.current_orchestration_runtime import CurrentOrchestrationRuntime
+from app.application.evidence.evidence_assembler import EvidenceAssembler
+from app.application.orchestration.execution_evidence_orchestrator import ExecutionEvidenceOrchestrator
+from app.application.execution.plan_executor import PlanExecutor
+from app.application.execution.temporary_attachment_execution_plan_compiler import (
     AttachmentFullTextExecutionPlanCompiler,
 )
-from app.application.temporary_attachment_full_text_tool import (
+from app.application.execution.temporary_attachment_full_text_tool import (
     TemporaryAttachmentFullTextTool,
 )
-from app.application.temporary_attachment_scope_resolver import TemporaryAttachmentScopeResolver
+from app.application.query_routing.temporary_attachment_scope_resolver import TemporaryAttachmentScopeResolver
 from app.domain.agent_run.execution_result import RuntimeRef
 from app.domain.agent_run.models import AgentRunEnvelope, ContextPacket
 from app.domain.agent_run.plan_validator import PlanValidator
@@ -387,3 +387,85 @@ def test_primary_reason_projection_retains_nested_safe_analysis_diagnostics() ->
     assert error.terminal_stage == "analysis"
     assert error.execution_invoked is True
     assert error.retrieval_invoked is True
+
+
+@pytest.mark.parametrize("path", ["full", "targeted"])
+def test_validation_failure_reason_is_specific_and_payload_free(path):
+    from pydantic import ValidationError
+    from app.application.orchestration.attachment_targeted_primary_runtime import _safe_reason_codes as targeted
+
+    error = ValidationError.from_exception_data("ModelCallSources", [{
+        "type": "too_long", "loc": ("attachment_bindings",),
+        "input": ["PRIVATE_DOCUMENT_TEXT"],
+        "ctx": {"field_type": "Tuple", "max_length": 32, "actual_length": 61},
+    }])
+    codes = (_safe_reason_codes if path == "full" else targeted)(error)
+    assert "MODEL_SOURCE_ATTACHMENT_BINDINGS_LIMIT_EXCEEDED" in codes
+    assert "PRIVATE_DOCUMENT_TEXT" not in str(codes)
+
+
+def test_attachment_exception_survives_terminal_log_and_diagnostic_read(tmp_path):
+    from pydantic import ValidationError
+    from app.application.conversation.chat_service import (
+        _route_plan_terminal_events, _safe_attachment_failure_reason_codes,
+    )
+    from app.application.model_access.model_evidence_scope import model_evidence_observer
+    from app.application.observability.operation_snapshot_service import OperationSnapshotService
+    from app.infrastructure.observability.jsonl_sink import JsonlSink
+    from app.schemas.chat import ChatRequest
+
+    def reject_sources(_bundle):
+        raise ValidationError.from_exception_data("ModelCallSources", [{
+            "type": "too_long", "loc": ("attachment_bindings",),
+            "input": ["PRIVATE_WORKBOOK_BODY"],
+            "ctx": {"field_type": "Tuple", "max_length": 32, "actual_length": 61},
+        }])
+
+    sink = JsonlSink(tmp_path / "diagnostics")
+    route, grant = _route_and_grant()
+
+    async def run():
+        with model_evidence_observer(reject_sources), pytest.raises(AttachmentFullTextPrimaryError) as caught:
+            await _runtime(_store(tmp_path)).run(
+                query_envelope=_envelope(), context_packet=_packet(), route_plan=route, grant=grant,
+            )
+        error = caught.value
+        codes = _safe_attachment_failure_reason_codes(error)
+        events = [event async for event in _route_plan_terminal_events(
+            request=ChatRequest(message="Analyze synthetic attachment"), request_id="diagnostic-request",
+            started=time.monotonic(), disposition="reject", message="Analysis failed",
+            reason=error.code, additional_reason_codes=codes,
+            sink=sink, badcase_store=None, release_id="test-release", workspace_trace_id=None,
+            terminal_stage=error.terminal_stage, authorization_outcome="full",
+            execution_invoked=error.execution_invoked, retrieval_invoked=error.retrieval_invoked,
+        )]
+        assert events
+
+    asyncio.run(run())
+    stored = sink.read_queries()[0]
+    assert stored.execution_invoked and stored.retrieval_invoked
+    snapshot = OperationSnapshotService(query_reader=sink, span_reader=sink).detail("diagnostic-request")
+    assert snapshot.overall_status == "failed"
+    assert snapshot.stages[3].status == "failed"
+    assert "MODEL_SOURCE_ATTACHMENT_BINDINGS_LIMIT_EXCEEDED" in snapshot.stages[3].reason_codes
+    assert "PRIVATE_WORKBOOK_BODY" not in snapshot.model_dump_json()
+    assert "PRIVATE_WORKBOOK_BODY" not in stored.model_dump_json()
+    from app.tests.test_operation_snapshot_api_v1 import _client, _principal
+    from app.domain.identity.models import UserRole
+
+    service = OperationSnapshotService(query_reader=sink, span_reader=sink)
+    with _client(service, principal=_principal(UserRole.ADMIN)) as http:
+        response = http.get("/api/admin/operations/requests/diagnostic-request")
+        assert response.status_code == 200
+        assert response.json()["overall_status"] == "failed"
+        assert "MODEL_SOURCE_ATTACHMENT_BINDINGS_LIMIT_EXCEEDED" in response.json()["stages"][3]["reason_codes"]
+        assert "PRIVATE_WORKBOOK_BODY" not in response.text
+
+
+def test_safe_failure_projection_handles_unknown_timeout_and_cause_cycles():
+    from app.application.analysis.attachment_semantic_failures import attachment_failure_reason_codes
+
+    error = RuntimeError("SECRET_URL_AND_DOCUMENT_BODY")
+    error.__cause__ = error
+    assert attachment_failure_reason_codes(error) == ("ATTACHMENT_INTERNAL_ERROR",)
+    assert attachment_failure_reason_codes(TimeoutError("SECRET_PROVIDER_BODY")) == ("STEP_TIMEOUT",)

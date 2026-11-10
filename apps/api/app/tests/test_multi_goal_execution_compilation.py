@@ -5,8 +5,8 @@ from datetime import timedelta
 import pytest
 from pydantic import ValidationError
 
-from app.application.goal_execution_resolver import GoalExecutionResolver
-from app.application.multi_goal_route_plan_validator import MultiGoalRoutePlanValidator
+from app.application.execution.goal_execution_resolver import GoalExecutionResolver
+from app.application.query_routing.multi_goal_route_plan_validator import MultiGoalRoutePlanValidator
 from app.domain.agent_run.goal_execution_resolution import (
     ExecutionResolutionError,
     GoalExecutionResolutionV2,

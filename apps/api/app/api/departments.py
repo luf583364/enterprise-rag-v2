@@ -8,8 +8,8 @@ from pathlib import Path
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 
 from app.api.auth import require_session_capability
-from app.application.effective_capability_service import AuthorizationContext
-from app.application.department_membership_service import (
+from app.application.access.effective_capability_service import AuthorizationContext
+from app.application.access.department_membership_service import (
     DepartmentAdministrationForbidden,
     DepartmentMembershipService,
 )

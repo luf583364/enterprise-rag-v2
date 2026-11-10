@@ -48,7 +48,7 @@ const presentation = computed(() => {
   display: flex;
   align-items: flex-start;
   gap: 10px;
-  border: 1px solid var(--c-border);
+  border: var(--border-width) solid var(--c-border);
   border-radius: 12px;
   background: var(--c-surface-2);
   color: var(--c-text-sub);

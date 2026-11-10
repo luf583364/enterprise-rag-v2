@@ -42,8 +42,9 @@ def test_disabling_entry_and_pending_does_not_stop_retention_cleanup(monkeypatch
         stopped = asyncio.Event()
         store = object()
 
-        async def purge(value):
+        async def purge(value, *, feedback_store=None):
             assert value is store
+            assert feedback_store is None
             called.set()
             try:
                 await asyncio.Event().wait()

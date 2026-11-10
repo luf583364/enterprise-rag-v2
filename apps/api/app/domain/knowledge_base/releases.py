@@ -202,6 +202,25 @@ class ProfileIndexMember(ContractModel):
     profile_version_id: ContractId
 
 
+class ProfileIndexFirstReleaseSource(ContractModel):
+    """Server-owned source closure for the publish workflow's first ProfileIndex.
+
+    This is not a client request field. A first release has no active Release
+    from which an embedding source can be resolved, so the workflow passes its
+    already checked immutable candidate and optimistic head explicitly.
+    """
+
+    schema_version: Literal["profile-index-first-release-source.v1"] = (
+        "profile-index-first-release-source.v1"
+    )
+    kb_id: KnowledgeBaseId
+    profile_version_id: ContractId
+    profile_hash: str = Field(pattern=r"^[0-9a-f]{64}$")
+    content_version_id: ContractId
+    content_manifest_hash: str = Field(pattern=r"^[0-9a-f]{64}$")
+    expected_row_version: int = Field(ge=0)
+
+
 class KnowledgeBaseProfileIndexCandidate(ContractModel):
     """Unnumbered terminal candidate; the store assigns the global version atomically."""
 

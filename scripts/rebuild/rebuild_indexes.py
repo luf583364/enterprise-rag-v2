@@ -22,7 +22,7 @@ RAW_DOCUMENT_SUFFIXES = {".docx", ".pdf", ".xlsx"}
 
 def rebuild_indexes(source: Path, index_dir: Path, dry_run: bool) -> None:
     _ensure_api_import_path()
-    from app.application.mapping_resolution_service import MappingResolutionService
+    from app.application.data_services.mapping_resolution_service import MappingResolutionService
     from app.domain.ingestion.parsers.router import ParserRouter
     from app.domain.retrieval.chunker import chunk_document
     from app.domain.retrieval.quality import filter_low_quality

@@ -4,21 +4,21 @@ from types import SimpleNamespace
 import pytest
 from pydantic import ValidationError
 
-from app.application.answer_service import AnswerService, AuthorizedResourceRetrievalError
-from app.application.artifact_resolver import (
+from app.application.orchestration.answer_service import AnswerService, AuthorizedResourceRetrievalError
+from app.application.orchestration.artifact_resolver import (
     KnowledgeBaseSnapshotDocumentLineageInspection,
     ResolvedKnowledgeBaseRetrievalArtifacts,
     authorized_knowledge_base_snapshot_codec,
 )
-from app.application.index_rebuild_service import (
+from app.application.ingestion.index_rebuild_service import (
     FileSystemKnowledgeBaseCandidateIndexArtifactStore,
     default_knowledge_base_candidate_artifact_root,
 )
-from app.application.knowledge_base_snapshot_artifact_resolver import (
+from app.application.knowledge_base.knowledge_base_snapshot_artifact_resolver import (
     DescriptorKnowledgeBaseSnapshotArtifactResolver,
 )
-from app.application.retrieval_service import RetrievalService
-from app.application.chat_service import _record_knowledge_base_snapshot_lineage
+from app.application.knowledge_base.retrieval_service import RetrievalService
+from app.application.conversation.chat_service import _record_knowledge_base_snapshot_lineage
 from app.domain.agent_run.execution_result import ArtifactRef
 from app.domain.agent_run.state_v2 import AgentRunStatePatchV2
 from app.domain.knowledge_base.snapshots import (

@@ -8,7 +8,7 @@ from alembic import command
 from alembic.config import Config
 from sqlalchemy import inspect, select
 
-from app.application.route_clarification_service import RouteClarificationService
+from app.application.query_routing.route_clarification_service import RouteClarificationService
 from app.core.config import Settings
 from app.domain.query_routing.pending_state import (
     PendingRouteState,

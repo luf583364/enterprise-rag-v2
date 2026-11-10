@@ -6,7 +6,7 @@ from datetime import datetime
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-from app.application.department_membership_service import PrimaryDepartmentAssignment
+from app.application.access.department_membership_service import PrimaryDepartmentAssignment
 from app.domain.identity.departments import (
     Department,
     DepartmentReference,

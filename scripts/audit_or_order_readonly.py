@@ -723,7 +723,7 @@ def inspect_dimensions(cursor: oracledb.Cursor) -> dict[str, Any]:
 
 async def inspect_current_runtime() -> dict[str, Any]:
     sys.path.insert(0, str(REPO_ROOT / "apps" / "api"))
-    from app.application.business_service import (
+    from app.application.data_services.business_service import (
         BusinessAnalyticsRequest,
         BusinessService,
     )

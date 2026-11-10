@@ -6,18 +6,18 @@ from pathlib import Path
 import pytest
 from sqlalchemy import func, select
 
-from app.application.knowledge_base_operations_service import (
+from app.application.knowledge_base.knowledge_base_operations_service import (
     KnowledgeBaseOperationsService,
     KnowledgeBaseProfileIndexBuildOperationRequest,
     RegistryIdentityKnowledgeBaseReleaseAuthorizer,
 )
-from app.application.knowledge_base_profile_index_artifact_store import (
+from app.application.knowledge_base.knowledge_base_profile_index_artifact_store import (
     FileSystemProfileIndexArtifactStore,
 )
-from app.application.knowledge_base_profile_index_builder import (
+from app.application.knowledge_base.knowledge_base_profile_index_builder import (
     KnowledgeBaseProfileIndexBuilder,
 )
-from app.application.knowledge_base_release_validator import KnowledgeBaseReleaseValidator
+from app.application.knowledge_base.knowledge_base_release_validator import KnowledgeBaseReleaseValidator
 from app.domain.knowledge_base.errors import KnowledgeBaseOperationsError
 from app.domain.network_policy.errors import EgressPolicyDenied
 from app.domain.knowledge_base.index_registry import (
@@ -109,7 +109,7 @@ class _Publisher:
         profiles,
         semantic_records=None,
     ):
-        from app.application.knowledge_base_profile_index_builder import (
+        from app.application.knowledge_base.knowledge_base_profile_index_builder import (
             ProfileIndexArtifactMember,
             PublishedProfileIndexArtifact,
         )
@@ -182,7 +182,7 @@ def _build(
     members=None,
     embedding_provider=None,
 ):
-    from app.application.knowledge_base_profile_index_builder import (
+    from app.application.knowledge_base.knowledge_base_profile_index_builder import (
         KnowledgeBaseProfileIndexBuilder,
         ProfileIndexBuildRequest,
     )
@@ -344,7 +344,7 @@ def test_members_must_be_sorted_unique_and_retain_until_covers_ready_time() -> N
         _build(store, publisher, members=unsorted)
 
     with pytest.raises(ValueError, match="retain_until"):
-        from app.application.knowledge_base_profile_index_builder import (
+        from app.application.knowledge_base.knowledge_base_profile_index_builder import (
             KnowledgeBaseProfileIndexBuilder,
             ProfileIndexBuildRequest,
         )

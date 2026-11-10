@@ -8,12 +8,12 @@ from app.api.report_schedules import (
     require_report_schedule_manage,
     router,
 )
-from app.application.effective_capability_service import AuthorizationContext
-from app.application.report_artifact_scope_authorizer import (
+from app.application.access.effective_capability_service import AuthorizationContext
+from app.application.access.report_artifact_scope_authorizer import (
     ReportArtifactScopeAuthorizer,
 )
-from app.application.report_schedule_management import ReportScheduleManagementService
-from app.application.report_schedule_coordinator import ReportScheduleAdvanceResult
+from app.application.reporting.report_schedule_management import ReportScheduleManagementService
+from app.application.reporting.report_schedule_coordinator import ReportScheduleAdvanceResult
 from app.domain.agent_run.versioned_refs import VersionedArtifactRefV1
 from app.domain.identity.models import UserStatus
 from app.domain.reporting.definition_v1 import (

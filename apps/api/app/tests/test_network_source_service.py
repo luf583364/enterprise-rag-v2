@@ -7,9 +7,9 @@ import pytest
 from sqlalchemy import event, select
 from sqlalchemy.exc import OperationalError
 
-from app.application.network_policy_service import NetworkPolicyError
-from app.application.network_source_service import NetworkSourceService
-from app.application.temporary_attachment_scope_resolver import (
+from app.application.access.network_policy_service import NetworkPolicyError
+from app.application.access.network_source_service import NetworkSourceService
+from app.application.query_routing.temporary_attachment_scope_resolver import (
     TemporaryAttachmentScopeResolutionError,
     TemporaryAttachmentScopeResolver,
 )

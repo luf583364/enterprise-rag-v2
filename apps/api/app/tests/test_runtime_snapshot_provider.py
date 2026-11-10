@@ -2,11 +2,11 @@ from __future__ import annotations
 
 import pytest
 
-from app.application.runtime_snapshot_provider import (
+from app.application.observability.runtime_snapshot_provider import (
     RuntimeSnapshotProvider,
     RuntimeSnapshotUnavailable,
 )
-from app.application.knowledge_scope_registry_provider import (
+from app.application.knowledge_base.knowledge_scope_registry_provider import (
     ActiveKnowledgeScopeRegistryProvider,
 )
 from app.core.app_config import AppConfig

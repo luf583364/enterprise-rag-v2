@@ -5,9 +5,9 @@ from types import SimpleNamespace
 
 import pytest
 
-from app.application.artifact_resolver import ResolvedKnowledgeBaseRetrievalArtifacts
-from app.application.knowledge_base_access_guard import KnowledgeBaseSourceBinding
-from app.application.retrieval_service import RetrievalService
+from app.application.orchestration.artifact_resolver import ResolvedKnowledgeBaseRetrievalArtifacts
+from app.application.access.knowledge_base_access_guard import KnowledgeBaseSourceBinding
+from app.application.knowledge_base.retrieval_service import RetrievalService
 from app.domain.ingestion.parsers.base import MergedRange, ParsedTable
 from app.domain.knowledge_base.documents import ContentVersionManifestItem
 from app.domain.knowledge_base.errors import KnowledgeBaseSnapshotError

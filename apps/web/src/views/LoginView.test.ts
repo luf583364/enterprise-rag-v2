@@ -30,31 +30,22 @@ describe("LoginView", () => {
     expect(heading).toBe("让经营数据与企业知识，<br>在同一个工作台<em>协同。</em>");
   });
 
-  it("shares the palette picker and original capability icons without changing redirects", () => {
+  it("shares the palette picker and capability icons while preserving forced password change", () => {
     expect(source).toContain("<ThemePicker />");
     for (const icon of ["BarChart3", "BookOpen", "ShieldCheck"]) {
       expect(source).toContain(`<${icon} :size="24" aria-hidden="true" />`);
     }
-    expect(source).toContain('!target.startsWith("//")');
-    expect(source).toContain('user.must_change_password ? "/change-password" : redirectTarget()');
+    expect(source).toContain('user.must_change_password ? "/change-password" : loginRedirectTarget(route.query.redirect)');
+    expect(source).toContain("await router.replace(");
     expect(source).toContain("color: var(--c-on-brand, white)");
   });
 
-  it("preserves original login ornament positions and animation timing", () => {
-    for (const value of [
-      "login-ambient-drift 18s", "login-grid-drift 32s", "login-signal-drift 22s",
-      "login-node-pulse 5.5s", "login-card-orbit 26s", "login-card-orbit-reverse 20s",
-      "login-card-node 6s", "top: 18%; left: 20%", "top: 34%; left: 39%",
-      "bottom: 18%; left: 27%",
-    ]) expect(source).toContain(value);
+  it("defaults to white and restores decorative motion only in the alternate background", () => {
+    expect(source).toContain('const gradientBackground = ref(false)');
+    expect(source).toContain("background: var(--c-surface)");
+    expect(source).toContain(':aria-pressed="gradientBackground"');
+    expect(source).toContain('v-if="gradientBackground" class="login-background" aria-hidden="true"');
+    expect(source).toContain("@media (prefers-reduced-motion: reduce)");
+    expect(source).toContain("animation: none !important");
   });
-
-    it("adds a subtle motion background with an accessible reduced-motion fallback", () => {
-      expect(source).toContain('class="login-background" aria-hidden="true"');
-      expect(source).toContain("class=\"ambient-grid\"");
-      expect(source).toContain('class="card-aura"');
-      expect(source).toContain("login-card-orbit");
-      expect(source).toContain("@media (prefers-reduced-motion: reduce)");
-      expect(source).toContain("animation: none");
-    });
 });

@@ -4,8 +4,8 @@ import fitz
 from docx import Document
 from openpyxl import Workbook
 
-from app.application.ingestion_service import IngestionService
-from app.application.mapping_resolution_service import MappingResolutionService
+from app.application.ingestion.ingestion_service import IngestionService
+from app.application.data_services.mapping_resolution_service import MappingResolutionService
 from app.domain.ingestion.models import IngestionJob, IngestionStatus
 from app.domain.ingestion.parsers.pdf_parser import PdfTextParser, _extract_page_text
 from app.domain.ingestion.parsers.router import ParserRouter

@@ -2,9 +2,9 @@ from __future__ import annotations
 
 import pytest
 
-from app.application.goal_routing_service import GoalRoutingResult
-from app.application.route_clarification_service import clarification_focus
-from app.application.route_plan_service import RoutePlanService
+from app.application.query_routing.goal_routing_service import GoalRoutingResult
+from app.application.query_routing.route_clarification_service import clarification_focus
+from app.application.query_routing.route_plan_service import RoutePlanService
 from app.tests.test_route_plan_fixtures import (
     NOW,
     _FakeGoalRouting,

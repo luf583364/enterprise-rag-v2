@@ -5,10 +5,10 @@ from types import SimpleNamespace
 
 import pytest
 
-from app.application.authorized_knowledge_base_snapshot_service import (
+from app.application.knowledge_base.authorized_knowledge_base_snapshot_service import (
     AuthorizedKnowledgeBaseSnapshotService,
 )
-from app.application.goal_revision_full_text_evidence import build_goal_revision_full_text_evidence
+from app.application.evidence.goal_revision_full_text_evidence import build_goal_revision_full_text_evidence
 from app.domain.evidence.document_content_policy import allows_undated_full_revision
 from app.domain.evidence.freshness import DOCUMENT_CONTENT_DATE_UNREVIEWED
 from app.domain.evidence.goal_revision_full_text import (

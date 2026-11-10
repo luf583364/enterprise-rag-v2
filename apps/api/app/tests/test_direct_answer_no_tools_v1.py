@@ -4,10 +4,10 @@ import asyncio
 
 import pytest
 
-from app.application.chat_service import run_chat_stream
-from app.application.goal_routing_service import GoalRoutingResult
-from app.application.legacy_execution_intent_adapter import LegacyExecutionIntentAdapter
-from app.application.route_plan_service import RoutePlanService
+from app.application.conversation.chat_service import run_chat_stream
+from app.application.query_routing.goal_routing_service import GoalRoutingResult
+from app.application.conversation.legacy_execution_intent_adapter import LegacyExecutionIntentAdapter
+from app.application.query_routing.route_plan_service import RoutePlanService
 from app.domain.context.query_plan import QueryPlan
 from app.domain.query_routing.query_envelope import RequestedResources
 from app.domain.query_routing.route_plan import GoalSpec, ScopeIntent
@@ -85,9 +85,9 @@ class _ForbiddenDocumentRuntime:
     ],
 )
 def test_direct_answer_calls_only_the_plain_generator(monkeypatch, tmp_path, query: str) -> None:
-    monkeypatch.setattr("app.application.chat_service._shared_context_tool_enabled", lambda: True)
+    monkeypatch.setattr("app.application.conversation.chat_service._shared_context_tool_enabled", lambda: True)
     monkeypatch.setattr(
-        "app.application.chat_service._conversation_memory_actions_enabled",
+        "app.application.conversation.chat_service._conversation_memory_actions_enabled",
         lambda: True,
     )
     generator = _CountingGenerator()
@@ -203,9 +203,9 @@ class _InterruptedGenerator:
 
 
 def _enable_direct_context(monkeypatch):
-    monkeypatch.setattr("app.application.chat_service._shared_context_tool_enabled", lambda: True)
+    monkeypatch.setattr("app.application.conversation.chat_service._shared_context_tool_enabled", lambda: True)
     monkeypatch.setattr(
-        "app.application.chat_service._conversation_memory_actions_enabled",
+        "app.application.conversation.chat_service._conversation_memory_actions_enabled",
         lambda: True,
     )
 
@@ -296,7 +296,7 @@ def test_direct_generate_keeps_policy_denial_as_a_safe_error(monkeypatch, tmp_pa
 
 
 def test_direct_stream_failure_never_persists_a_complete_assistant(tmp_path, monkeypatch):
-    from app.application.server_memory_service import ServerMemoryService
+    from app.application.conversation.server_memory_service import ServerMemoryService
     from app.core.config import Settings
     from app.tests.test_server_memory_primary import _enable_memory_flags, _service
 

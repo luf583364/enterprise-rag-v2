@@ -3,7 +3,7 @@ from types import SimpleNamespace
 import pytest
 from pydantic import ValidationError
 
-from app.application.server_memory_service import ServerMemoryService
+from app.application.conversation.server_memory_service import ServerMemoryService
 from app.domain.agent_run.models import AgentRunEnvelope, ContextPacket
 from app.domain.context.query_plan import QueryPlan
 from app.domain.context.rag_adapter import RagConversationContextAdapter

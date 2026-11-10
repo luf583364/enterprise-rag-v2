@@ -38,38 +38,45 @@ from app.api.observability import router as observability_router
 from app.api.operations import router as operations_router
 from app.api.reports import router as reports_router
 from app.api.report_notifications import router as report_notifications_router
+from app.api.notifications import router as notifications_router
 from app.api.report_definitions import router as report_definitions_router
 from app.api.report_schedules import router as report_schedules_router
 from app.api.resource_authorization import router as resource_authorization_router
 from app.api.database_access import router as database_access_router
 from app.api.data_platform import router as data_platform_router
+from app.api.data_service_hub import router as data_service_hub_router
 from app.api.foreign_trade import router as foreign_trade_router
 from app.api.authorization_reviews import router as authorization_reviews_router
 from app.api.roles import router as roles_router
 from app.api.sessions import router as sessions_router
 from app.api.skill_catalog import router as skill_catalog_router
 from app.api.skill_catalog import chat_router as chat_skill_shortcuts_router
+from app.api.managed_skills import router as managed_skills_router, chat_router as managed_skills_chat_router
+from app.api.bounded_agent import router as bounded_agent_router
 from app.api.workspace_routing import router as workspace_routing_router
 from app.core.config import get_settings
 from app.core.logging import setup_logging
-from app.application.container import get_container
+from app.application.bootstrap.container import get_container
 from app.domain.retrieval.rerank import WarmableReranker
 
 
 _logger = logging.getLogger(__name__)
 
 
-async def _purge_pending_original_contexts(store, *, interval_seconds: int = 60) -> None:
+async def _purge_pending_original_contexts(store, *, feedback_store=None, interval_seconds: int = 60) -> None:
     """Bound encrypted continuation retention even when no new chat arrives."""
 
     while True:
         try:
-            await asyncio.to_thread(
-                store.purge_expired_original_contexts,
-                now=datetime.now(UTC),
-            )
+            if store is not None:
+                await asyncio.to_thread(store.purge_expired_original_contexts, now=datetime.now(UTC))
         except Exception:
             _logger.exception("pending original context purge failed")
+        if feedback_store is not None:
+            try:
+                await asyncio.to_thread(feedback_store.purge_expired_feedback, now=datetime.now(UTC))
+            except Exception:
+                _logger.error("feedback retention purge failed")
         await asyncio.sleep(interval_seconds)
 
 
@@ -82,6 +89,17 @@ def create_app(*, start_background_workers: bool = False) -> FastAPI:
     async def lifespan(_app: FastAPI):
         container_provider = _app.dependency_overrides.get(get_container, get_container)
         container = container_provider()
+        skill_runs = getattr(container, "managed_skill_run_service", None)
+        office_runtime = getattr(getattr(container, "office_skill_chat", None), "agent_runtime", None)
+        if skill_runs is not None:
+            try:
+                if office_runtime is not None:
+                    await asyncio.to_thread(office_runtime.cleanup_derivatives)
+                await skill_runs.recover_interrupted()
+            except Exception as exc:
+                container.office_skill_recovery_error = True
+                container.office_skill_chat.enabled = lambda: False
+                logging.getLogger(__name__).error("office recovery unavailable error_type=%s", type(exc).__name__)
         reranker = getattr(container, "live_reranker", None)
         if isinstance(reranker, WarmableReranker):
             await asyncio.to_thread(reranker.warmup)
@@ -102,11 +120,25 @@ def create_app(*, start_background_workers: bool = False) -> FastAPI:
 
             store = SqlitePendingRouteStore(container.state_sessions)
         # Turning off execution stops new work, not expiry cleanup of retained ciphertext.
-        if store is not None:
-            purge_task = asyncio.create_task(_purge_pending_original_contexts(store))
+        feedback_store = getattr(container, "badcase_store", None)
+        if not callable(getattr(feedback_store, "purge_expired_feedback", None)):
+            feedback_store = None
+        if store is not None or feedback_store is not None:
+            purge_task = asyncio.create_task(_purge_pending_original_contexts(store, feedback_store=feedback_store))
         try:
             yield
         finally:
+            try:
+                if skill_runs is not None:
+                    await skill_runs.shutdown()
+            except Exception as exc:
+                _logger.error("office shutdown unavailable error_type=%s", type(exc).__name__)
+            finally:
+                if office_runtime is not None:
+                    try:
+                        await asyncio.to_thread(office_runtime.cleanup_derivatives)
+                    except Exception as exc:
+                        _logger.error("office derivative cleanup unavailable error_type=%s", type(exc).__name__)
             if worker is not None:
                 await worker.stop()
             if task is not None:
@@ -136,6 +168,7 @@ def create_app(*, start_background_workers: bool = False) -> FastAPI:
     app.include_router(roles_router)
     app.include_router(departments_router)
     app.include_router(chat_router)
+    app.include_router(bounded_agent_router)
     app.include_router(chat_attachments_router)
     app.include_router(chat_attachment_originals_router)
     app.include_router(chat_attachment_assets_router)
@@ -146,6 +179,7 @@ def create_app(*, start_background_workers: bool = False) -> FastAPI:
     app.include_router(resource_authorization_router)
     app.include_router(database_access_router)
     app.include_router(data_platform_router)
+    app.include_router(data_service_hub_router)
     app.include_router(foreign_trade_router)
     app.include_router(effective_access_explain_router)
     app.include_router(authorization_reviews_router)
@@ -161,11 +195,14 @@ def create_app(*, start_background_workers: bool = False) -> FastAPI:
     app.include_router(report_schedules_router)
     app.include_router(report_definitions_router)
     app.include_router(report_notifications_router)
+    app.include_router(notifications_router)
     app.include_router(admin_router)
     app.include_router(console_router)
     app.include_router(console_runtime_router)
     app.include_router(skill_catalog_router)
     app.include_router(chat_skill_shortcuts_router)
+    app.include_router(managed_skills_router)
+    app.include_router(managed_skills_chat_router)
     return app
 
 

@@ -4,16 +4,29 @@ import { computed, defineAsyncComponent } from "vue";
 import DynamicResultTable from "@/components/DynamicResultTable.vue";
 import SafeInlineText from "@/components/chat-home/SafeInlineText.vue";
 import { businessDisplayLabel } from "@/components/delivery/businessDisplay";
-import { parseSafeMarkdown } from "@/utils/safeMarkdown";
+import { topicParagraphs, parseSafeMarkdown, type SafeMarkdownBlock } from "@/utils/safeMarkdown";
 
-const props = withDefaults(defineProps<{ content: string; allowTables?: boolean; streaming?: boolean }>(), { allowTables: true, streaming: false });
-const blocks = computed(() => parseSafeMarkdown(props.content, props.streaming));
+const props = withDefaults(defineProps<{ content: string; allowTables?: boolean; streaming?: boolean; topicLayout?: boolean; readingLayout?: boolean }>(), { allowTables: true, streaming: false });
+const blocks = computed(() => {
+  const parsed = parseSafeMarkdown(props.content, props.streaming);
+  if (!props.topicLayout) return parsed;
+  return parsed.flatMap<SafeMarkdownBlock>(block => block.type === "paragraph"
+    ? topicParagraphs(block.text).map(text => ({ ...block, text })) : [block]);
+});
 const SafeMath = defineAsyncComponent(() => import("./SafeMath.vue"));
+const sectionBlocks = computed(() => blocks.value.map(block => {
+  if (props.readingLayout && block.type === "list" && !block.ordered && block.items.length >= 4
+      && block.items.length % 2 === 0 && block.items.every((item, i) => item.depth === i % 2)) {
+    return { type: "pairs" as const, rows: block.items.filter((_, i) => i % 2 === 0)
+      .map((item, i) => ({ label: item.text, body: block.items[i * 2 + 1].text })) };
+  }
+  return block;
+}));
 </script>
 
 <template>
-  <div class="safe-markdown">
-    <template v-for="(block, index) in blocks" :key="`${block.type}-${index}`">
+  <div class="safe-markdown" :class="{ 'topic-prose': topicLayout }">
+    <template v-for="(block, index) in sectionBlocks" :key="`${block.type}-${index}`">
       <SafeMath v-if="block.type === 'math'" :text="block.text" :source="block.source" display />
       <pre v-else-if="block.type === 'code'" class="safe-markdown__code"><code>{{ block.text }}</code></pre>
       <h2 v-else-if="block.type === 'heading' && block.level === 2">
@@ -28,6 +41,12 @@ const SafeMath = defineAsyncComponent(() => import("./SafeMath.vue"));
       <blockquote v-else-if="block.type === 'blockquote'">
         <SafeInlineText :text="block.text" />
       </blockquote>
+      <dl v-else-if="block.type === 'pairs'" class="reading-pairs">
+        <div v-for="(row, i) in block.rows" :key="i">
+          <dt><SafeInlineText :text="row.label" /></dt>
+          <dd><SafeInlineText :text="row.body" /></dd>
+        </div>
+      </dl>
       <component :is="block.ordered ? 'ol' : 'ul'" v-else-if="block.type === 'list'">
         <li
           v-for="(item, itemIndex) in block.items"
@@ -81,6 +100,13 @@ const SafeMath = defineAsyncComponent(() => import("./SafeMath.vue"));
 .safe-markdown h2:first-child {
   margin-top: 0;
 }
+.reading-pairs { margin: 0; border-bottom: var(--border-width) solid var(--c-border); }
+.reading-pairs > div { display: grid; gap: .25rem; border-top: var(--border-width) solid var(--c-border); padding: .68rem 0; }
+.reading-pairs dt { color: var(--c-brand-deep); font-weight: var(--weight-semibold); }
+.reading-pairs dd { margin: 0; }
+@container (min-width: 680px) {
+  .reading-pairs > div { grid-template-columns: minmax(10rem, 1fr) minmax(0, 4fr); gap: 1.25rem; }
+}
 
 .safe-markdown h3 {
   margin-top: 5px;
@@ -100,7 +126,7 @@ const SafeMath = defineAsyncComponent(() => import("./SafeMath.vue"));
 }
 
 .safe-markdown :deep(code) {
-  border: 1px solid var(--c-border);
+  border: var(--border-width) solid var(--c-border);
   border-radius: 5px;
   background: var(--c-surface-2);
   padding: 1px 5px;
@@ -122,12 +148,12 @@ const SafeMath = defineAsyncComponent(() => import("./SafeMath.vue"));
 }
 
 .safe-markdown li::marker {
-  color: var(--c-brand);
+  color: var(--c-brand-link);
   font-weight: var(--weight-semibold);
 }
 
 .safe-markdown blockquote {
-  border-left: 1px solid var(--c-border-strong);
+  border-left: var(--border-width) solid var(--c-border-strong);
   border-radius: 0 var(--r-md) var(--r-md) 0;
   background: var(--c-copper-soft);
   padding: 10px 13px;
@@ -138,20 +164,10 @@ const SafeMath = defineAsyncComponent(() => import("./SafeMath.vue"));
   width: 100%;
   margin: 2px 0;
   border: 0;
-  border-top: 1px solid var(--c-border);
+  border-top: var(--border-width) solid var(--c-border);
 }
 
 .safe-markdown__code { min-width: 0; max-width: 100%; margin: 0; padding: 12px; overflow: auto; background: var(--c-surface-2); border-radius: var(--r-md); }
 .safe-markdown__code > code { border: 0; padding: 0; background: transparent; }
 
-@media (max-width: 720px) {
-  .safe-markdown {
-    font-size: var(--text-chat);
-    line-height: var(--leading-reading);
-  }
-
-  .safe-markdown h2 {
-    font-size: 17px;
-  }
-}
 </style>

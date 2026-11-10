@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import json
-from typing import Literal, Protocol, runtime_checkable
+from typing import Annotated, Literal, Protocol, runtime_checkable
 
 from pydantic import Field, model_validator
 
@@ -23,7 +23,8 @@ from app.domain.query_routing.query_envelope import ContractModel, ContractId, N
 class AttachmentRecordSetV1(ContractModel):
     title: NonEmptyStr
     columns: tuple[NonEmptyStr, ...] = Field(min_length=2, max_length=8)
-    rows: tuple[tuple[NonEmptyStr, ...], ...] = Field(min_length=1, max_length=32)
+    rows: tuple[tuple[NonEmptyStr, ...], ...] = Field(min_length=1)
+    supplementary_columns: tuple[Annotated[int, Field(strict=True, ge=0, le=7)], ...] = Field(default=(), max_length=8)
 
     @model_validator(mode="after")
     def _rectangular(self):
@@ -31,6 +32,12 @@ class AttachmentRecordSetV1(ContractModel):
             raise ValueError("attachment record columns must be unique")
         if any(len(row) != len(self.columns) for row in self.rows):
             raise ValueError("attachment records must be rectangular")
+        if (len(set(self.supplementary_columns)) != len(self.supplementary_columns)
+                or any(index >= len(self.columns) for index in self.supplementary_columns)):
+            raise ValueError('supplementary column indices must be unique and in range')
+        if any(not row[index].startswith('补充建议：') or not row[index][len('补充建议：'):].strip()
+               for row in self.rows for index in self.supplementary_columns):
+            raise ValueError('supplementary cells require an explicit advice prefix and nonempty content')
         if len(self.claim_text) > 16_000:
             raise ValueError("attachment record set exceeds Claim text budget")
         return self
@@ -39,7 +46,8 @@ class AttachmentRecordSetV1(ContractModel):
     def claim_text(self) -> str:
         # Verification sees the full field/value association, not disconnected cells.
         return json.dumps(
-            self.model_dump(), ensure_ascii=False, sort_keys=True, separators=(",", ":")
+            self.model_dump(exclude={'supplementary_columns'} if not self.supplementary_columns else set()),
+            ensure_ascii=False, sort_keys=True, separators=(",", ":")
         )
 
 
@@ -51,7 +59,7 @@ class AttachmentRecordCandidateV1(ContractModel):
 class AttachmentDocumentProposalV1(ContractModel):
     schema_version: Literal["attachment-document-proposal.v1"] = "attachment-document-proposal.v1"
     candidates: AnalysisCandidateSetV1
-    records: tuple[AttachmentRecordCandidateV1, ...] = Field(default_factory=tuple, max_length=8)
+    records: tuple[AttachmentRecordCandidateV1, ...] = ()
 
     @model_validator(mode="after")
     def _closed(self):
@@ -62,7 +70,9 @@ class AttachmentDocumentProposalV1(ContractModel):
             claim = claims.get(record.claim_id)
             if (
                 claim is None
-                or claim.statement_kind != "fact"
+                or claim.statement_kind not in {"fact", "recommendation"}
+                or (claim.statement_kind == "recommendation"
+                    and claim.verification_mode != "premise_bound_interpretation")
                 or claim.text != record.record_set.claim_text
             ):
                 raise ValueError(
@@ -134,7 +144,29 @@ def verified_attachment_record_views(
                 ),
             )
         )
-    return tuple(views)
+    grouped = {}
+    pages = {}
+    for view in views:
+        table = (view.title_key, tuple(column.label_key for column in view.columns),
+                 tuple(sorted(view.subject_refs)))
+        key = (table, pages.get(table, 0))
+        previous = grouped.get(key)
+        if previous is not None and len(previous.rows) + len(view.rows) > 32:
+            pages[table] = key[1] + 1
+            key = (table, pages[table])
+            previous = None
+        if previous is None:
+            grouped[key] = view
+            continue
+        values = previous.model_dump(exclude={"schema_version", "content_hash"})
+        values.update(
+            data_view_id=f"attachment-records-{canonical_sha256([previous.data_view_id, view.data_view_id])[:24]}",
+            subject_refs=tuple(dict.fromkeys((*previous.subject_refs, *view.subject_refs))),
+            rows=tuple(row.model_copy(update={"row_id": f"row-{index}"})
+                       for index, row in enumerate((*previous.rows, *view.rows))),
+        )
+        grouped[key] = VerifiedDataViewV1.create(**values)
+    return tuple(grouped.values())
 
 
 def attachment_record_from_view(view: VerifiedDataViewV1) -> AttachmentRecordSetV1 | None:

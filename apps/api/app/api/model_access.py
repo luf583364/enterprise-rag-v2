@@ -22,16 +22,16 @@ from app.api.auth import (
     require_authenticated,
     require_session_capability,
 )
-from app.application.container import Container, get_container
-from app.application.network_policy_service import NetworkPolicyError
-from app.application.model_purpose_requirements import required_model_publication_purposes
-from app.application.effective_capability_service import AuthorizationContext
-from app.application.model_access_service import (
+from app.application.bootstrap.container import Container, get_container
+from app.application.access.network_policy_service import NetworkPolicyError
+from app.application.model_access.model_purpose_requirements import required_model_publication_purposes
+from app.application.access.effective_capability_service import AuthorizationContext
+from app.application.model_access.model_access_service import (
     ModelAccessError,
     ModelAccessService,
     _public_snapshot,
 )
-from app.application.knowledge_base_operations_service import (
+from app.application.knowledge_base.knowledge_base_operations_service import (
     RegistryKnowledgeBaseOperationsAuthorizer,
 )
 from app.core.app_config import get_app_config
@@ -150,6 +150,7 @@ class ModelAccessRoute(APIRoute):
 def _error(request: Request, code: str, status: int) -> HTTPException:
     messages = {
         "MODEL_CONFIG_INVALID": "配置格式不正确，请检查输入。",
+        "MODEL_REASONING_UNSUPPORTED": "当前供应商或型号不支持所选推理等级，请重新选择。",
         "MODEL_SECRET_UNAVAILABLE": "服务端密钥配置不可用，请联系部署管理员。",
         "MODEL_TEST_REQUIRED": "配置尚未通过完整验证，请先测试对应型号和用途。",
         "MODEL_DRAFT_CONFLICT": "配置已被更新，请刷新后重试。",

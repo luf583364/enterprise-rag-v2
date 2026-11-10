@@ -15,11 +15,11 @@ from app.tests.test_multi_goal_scope_issuance import _query_context
 from app.tests.test_authorized_knowledge_base_snapshot import NOW
 from app.tests.test_multi_goal_slot_continuation import _reply
 from app.tests import test_multi_goal_route_entry_v1 as fixtures
-from app.application.evidence_assembler import EvidenceAssembler
+from app.application.evidence.evidence_assembler import EvidenceAssembler
 from app.domain.evidence.normalizers import default_normalizer_registry
 from app.domain.evidence.ingestion import EvidenceAdmissionGate
 from app.domain.evidence.decisions import default_admission_policy
-from app.application.subject_clarification_evidence import build_subject_clarification_evidence
+from app.application.evidence.subject_clarification_evidence import build_subject_clarification_evidence
 from app.tests.test_multi_goal_runtime_handoff import _handoff_runtime, _Retrieval
 
 
@@ -210,7 +210,7 @@ def test_flag_off_and_foreign_session_cannot_use_pending(tmp_path, monkeypatch):
 async def test_pending_reply_precedes_history_and_restores_goal_after_incomplete_reply(
     tmp_path, monkeypatch
 ):
-    from app.application.model_runtime_stream import chat_history_stream
+    from app.application.model_access.model_runtime_stream import chat_history_stream
     from app.domain.context.rewriter import LlmQueryRewriter
     from app.schemas.chat import ChatRequest
 
@@ -375,7 +375,7 @@ def test_invalid_subject_reply_does_not_invent_a_selection(raw, truncated):
 
 @pytest.mark.anyio
 async def test_subject_classifier_failure_is_distinct_and_terminal():
-    from app.application.model_runtime_stream import model_runtime_stream
+    from app.application.model_access.model_runtime_stream import model_runtime_stream
     from app.domain.context.query_plan import SubjectReplySelectionUnavailable
     from app.schemas.events import ErrorEvent, DoneEvent
 
@@ -614,10 +614,10 @@ async def test_authorized_options_all_and_manual_use_fresh_evidence(
         resumed.grant,
         built_at=NOW + timedelta(seconds=6),
     )
-    from app.application.goal_evidence_status import build_goal_evidence_status_batch
-    from app.application.goal_analysis_handoff import build_goal_analysis_request
-    from app.application.goal_document_analysis import analyze_goal_documents
-    from app.application.knowledge_semantic_analysis import (
+    from app.application.evidence.goal_evidence_status import build_goal_evidence_status_batch
+    from app.application.analysis.goal_analysis_handoff import build_goal_analysis_request
+    from app.application.analysis.goal_document_analysis import analyze_goal_documents
+    from app.application.analysis.knowledge_semantic_analysis import (
         KnowledgeQuestionAnswerStrategy,
         KnowledgeSemanticEntailmentVerifier,
     )
@@ -716,7 +716,7 @@ async def test_authorized_options_all_and_manual_use_fresh_evidence(
     assert [c.scope.subject_refs for c in claims] == [
         (s.subject_id,) for s in resumed.route.goals[0].subjects
     ]
-    from app.application.goal_delivery_projection import (
+    from app.application.delivery.goal_delivery_projection import (
         build_goal_delivery_request,
         project_goal_delivery,
         render_goal_delivery_text,
@@ -779,7 +779,7 @@ async def test_authorized_options_all_and_manual_use_fresh_evidence(
             request, unavailable, resumed.grant, requested_at=NOW + timedelta(seconds=7)
         )
     )
-    from app.application.goal_delivery_projection import render_goal_delivery_entry
+    from app.application.delivery.goal_delivery_projection import render_goal_delivery_entry
 
     assert refused.outcome == "refused"
     assert refused.citation_catalog == ()
@@ -953,10 +953,10 @@ def test_configuration_default_off_and_mirrors(monkeypatch):
 
 
 def test_chat_emits_resumable_clarification_instead_of_failure(tmp_path, monkeypatch):
-    import app.application.chat_service as chat_service
+    import app.application.conversation.chat_service as chat_service
     from app.tests.test_route_plan_cutover import _collect, _enable_shared_context, _answer_text
     from app.tests.test_multi_goal_runtime_handoff import _ForbiddenTool
-    from app.application.route_plan_service import RoutePlanningResult
+    from app.application.query_routing.route_plan_service import RoutePlanningResult
     from app.schemas.chat import ChatRequest
     from app.schemas.events import RouteEvent, DoneEvent, ErrorEvent
 
@@ -1033,12 +1033,12 @@ async def test_fact_partial_multiple_goals_share_admission_and_fail_closed(
     tmp_path, monkeypatch, blocked
 ):
     import json
-    from app.application.goal_analysis_handoff import build_goal_analysis_request
-    from app.application.goal_document_analysis import analyze_goal_documents
-    from app.application.goal_delivery_projection import build_goal_delivery_request
-    from app.application.goal_composite_delivery_projection import GoalCompositeDeliveryProjectionV2
-    from app.application.goal_evidence_status import build_goal_evidence_status_batch
-    from app.application.knowledge_semantic_analysis import (
+    from app.application.analysis.goal_analysis_handoff import build_goal_analysis_request
+    from app.application.analysis.goal_document_analysis import analyze_goal_documents
+    from app.application.delivery.goal_delivery_projection import build_goal_delivery_request
+    from app.application.delivery.goal_composite_delivery_projection import GoalCompositeDeliveryProjectionV2
+    from app.application.evidence.goal_evidence_status import build_goal_evidence_status_batch
+    from app.application.analysis.knowledge_semantic_analysis import (
         KnowledgeQuestionAnswerStrategy,
         KnowledgeSemanticEntailmentVerifier,
     )
@@ -1219,14 +1219,14 @@ async def test_fact_partial_multiple_goals_share_admission_and_fail_closed(
         )
 
     # Public transport keeps the frozen events and exposes only verified citations.
-    import app.application.chat_service as chat_service
+    import app.application.conversation.chat_service as chat_service
     from app.tests.test_route_plan_cutover import (
         _enable_shared_context,
         _FixedRoutePlanService,
         _answer_text,
         _CaptureSink,
     )
-    from app.application.route_plan_service import RoutePlanningResult
+    from app.application.query_routing.route_plan_service import RoutePlanningResult
     from app.schemas.chat import ChatRequest
     from app.schemas.events import CitationsEvent, ErrorEvent, DoneEvent
 

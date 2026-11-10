@@ -10,6 +10,10 @@ dependencies = [
     "anyio>=4.4",
     # Reviewed local version; macro graph only, no persistence or remote tracing.
     "langgraph==1.0.4",
+    "langchain==1.0.0",
+    "langgraph-checkpoint-sqlite==3.0.0",
+    # The 3.0.0 checkpoint saver calls Connection.is_alive(), removed in aiosqlite 0.22.
+    "aiosqlite>=0.20,<0.22",
     "uvicorn[standard]>=0.30",
     "pydantic>=2.7",
     "pydantic-settings>=2.3",
@@ -70,6 +74,7 @@ build-backend = "setuptools.build_meta"
 include = ["app*"]
 
 [tool.setuptools.package-data]
+"app.domain.retrieval" = ["business_terms.json"]
 "app.infrastructure.reporting" = [
     "templates/*/*.j2",
     "templates/*/*.css",

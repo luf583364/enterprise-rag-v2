@@ -6,7 +6,7 @@ from fastapi.testclient import TestClient
 
 from app.api.auth import get_authorization_context_or_api_key, require_authenticated_or_api_key
 from app.api.reports import require_report_export, require_report_read
-from app.application.container import get_container
+from app.application.bootstrap.container import get_container
 from app.domain.identity.models import UserRole
 from app.infrastructure.persistence.tables import ReportSnapshotRow
 from app.main import create_app

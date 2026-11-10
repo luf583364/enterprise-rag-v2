@@ -6,13 +6,13 @@ from types import SimpleNamespace
 
 import pytest
 
-from app.application.agent_tools import KnowledgeSearchTool, ToolExecutionContext
-from app.application.execution_control_context import build_execution_control_context
-from app.application.fixed_e0_skill_plan_compiler import FixedE0SkillPlanCompiler
-from app.application.fixed_e0_primary_runtime import FixedE0PrimaryRuntimeError
-from app.application.plan_executor import _to_canonical_result
+from app.application.execution.agent_tools import KnowledgeSearchTool, ToolExecutionContext
+from app.application.execution.execution_control_context import build_execution_control_context
+from app.application.execution.fixed_e0_skill_plan_compiler import FixedE0SkillPlanCompiler
+from app.application.orchestration.fixed_e0_primary_runtime import FixedE0PrimaryRuntimeError
+from app.application.execution.plan_executor import _to_canonical_result
 from app.domain.skill_runtime.fixed_e0_primary import FixedE0PrimaryContextPacketV1
-from app.application.skill_catalog_provider import get_builtin_skill_catalog_provider
+from app.application.skills.skill_catalog_provider import get_builtin_skill_catalog_provider
 from app.domain.retrieval.evidence import EvidencePack
 from app.domain.retrieval.request_context import RetrievalRequestContext, normalize_retrieval_query
 from app.tests.test_fixed_e0_primary_contract import NOW
@@ -243,7 +243,7 @@ def test_real_runtime_delivers_request_level_multi_kb_without_second_fusion(
             raise AssertionError("global ranking must not be fused again")
 
         monkeypatch.setattr(
-            "app.application.fixed_e0_primary_runtime.fuse_knowledge_candidates",
+            "app.application.orchestration.fixed_e0_primary_runtime.fuse_knowledge_candidates",
             _unexpected_fusion,
         )
     service = _MultiRetrieval(strategy=strategy)

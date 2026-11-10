@@ -26,6 +26,7 @@ from app.infrastructure.vector.base import (
     VectorRecord,
     VectorRecordArtifactInspection,
     VectorStore,
+    term_candidates,
 )
 from app.domain.retrieval.metadata_filter import matches_vector_metadata as _matches
 from app.domain.retrieval.identifiers import identifier_match_fraction
@@ -187,6 +188,11 @@ class InMemoryVectorStore(VectorStore):
             top_k=top_k,
             where=where,
         )
+
+    def query_terms(self, collection, query, terms, *, top_k, where):
+        records = (record for record in self._collections.get(collection, {}).values()
+                   if _matches(record.metadata, where))
+        return term_candidates(records, query, terms, top_k)
 
     def query_identifiers(
         self,

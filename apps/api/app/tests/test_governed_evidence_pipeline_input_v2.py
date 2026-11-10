@@ -5,13 +5,13 @@ from decimal import Decimal
 
 import pytest
 
-from app.application.governed_analytics_execution_v2 import (
+from app.application.execution.governed_analytics_execution_v2 import (
     FIXED_SALES_MONTHLY_REPORT_QUERY_IDS,
     combine_fixed_sales_monthly_report_execution_v2,
     compile_governed_lf_analytics_execution_v2,
 )
-from app.application.governed_analytics_tool_v2 import _map_rows_to_payload
-from app.application.governed_sales_evidence_pipeline import (
+from app.application.execution.governed_analytics_tool_v2 import _map_rows_to_payload
+from app.application.evidence.governed_sales_evidence_pipeline import (
     build_governed_sales_evidence_pipeline,
 )
 from app.domain.agent_run.analysis import AnalysisBudget

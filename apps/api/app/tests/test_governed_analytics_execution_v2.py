@@ -6,27 +6,27 @@ from zoneinfo import ZoneInfo
 
 import pytest
 
-import app.application.lf_runtime_closure as runtime_module
-from app.application.governed_analytics_execution_v2 import (
+import app.application.data_services.lf_runtime_closure as runtime_module
+from app.application.execution.governed_analytics_execution_v2 import (
     FIXED_SALES_MONTHLY_REPORT_QUERY_IDS,
     combine_fixed_sales_monthly_report_execution_v2,
     compile_governed_lf_analytics_execution_v2,
 )
-from app.application.standard_sales_report_plan_compiler import (
+from app.application.execution.standard_sales_report_plan_compiler import (
     SalesMetricCompilationSource,
     compile_standard_sales_report_plan,
 )
-from app.application.governed_analytics_tool_v2 import (
+from app.application.execution.governed_analytics_tool_v2 import (
     GovernedAnalyticsToolError,
     _map_rows_to_payload,
     _require_precise_time_support,
 )
-from app.application.execution_control_context import (
+from app.application.execution.execution_control_context import (
     bind_execution_plan_v2,
     build_execution_control_context_v2,
 )
 from app.domain.agent_run.execution_result import RequestRef
-from app.application.lf_runtime_closure import ResolvedLfRuntimeClosure
+from app.application.data_services.lf_runtime_closure import ResolvedLfRuntimeClosure
 from app.domain.agent_run.governed_analytics_policy import (
     ResolvedGovernedAnalyticsPoliciesV1,
 )

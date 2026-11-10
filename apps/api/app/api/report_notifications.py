@@ -8,11 +8,11 @@ from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import HTMLResponse
 
 from app.api.auth import require_session_capability
-from app.application.container import Container, get_container
-from app.application.effective_capability_service import AuthorizationContext
-from app.application.report_access_policy import ReportAccessDenied
-from app.application.report_artifact_scope_authorizer import ReportArtifactScopeDenied
-from app.application.report_in_app_delivery import ReportInAppDeliveryService
+from app.application.bootstrap.container import Container, get_container
+from app.application.access.effective_capability_service import AuthorizationContext
+from app.application.access.report_access_policy import ReportAccessDenied
+from app.application.access.report_artifact_scope_authorizer import ReportArtifactScopeDenied
+from app.application.delivery.report_in_app_delivery import ReportInAppDeliveryService
 from app.schemas.report_notifications import (
     ReportNotificationListV1,
     ReportNotificationOpenV1,

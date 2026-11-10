@@ -4,16 +4,16 @@ from datetime import timedelta
 
 import pytest
 
-from app.application.agent_tools import KnowledgeSearchTool
-from app.application.authorized_knowledge_base_snapshot_service import (
+from app.application.execution.agent_tools import KnowledgeSearchTool
+from app.application.knowledge_base.authorized_knowledge_base_snapshot_service import (
     AuthorizedKnowledgeBaseSnapshotService,
 )
-from app.application.current_orchestration_runtime import CurrentOrchestrationRuntime
-from app.application.evidence_assembler import EvidenceAssembler
-from app.application.goal_execution_resolver import GoalExecutionResolver
-from app.application.goal_knowledge_search_tool import GoalKnowledgeSearchTool
-from app.application.multi_goal_route_plan_validator import MultiGoalRoutePlanValidator
-from app.application.plan_executor import PlanExecutor
+from app.application.orchestration.current_orchestration_runtime import CurrentOrchestrationRuntime
+from app.application.evidence.evidence_assembler import EvidenceAssembler
+from app.application.execution.goal_execution_resolver import GoalExecutionResolver
+from app.application.execution.goal_knowledge_search_tool import GoalKnowledgeSearchTool
+from app.application.query_routing.multi_goal_route_plan_validator import MultiGoalRoutePlanValidator
+from app.application.execution.plan_executor import PlanExecutor
 from app.domain.knowledge_base.evidence_lineage import KnowledgeBaseEvidenceLineageV1
 from app.domain.query_routing.route_plan_validator import RoutePlanValidator
 from app.domain.retrieval.evidence import EvidencePack
@@ -34,7 +34,7 @@ def _record_runtime(
         from app.infrastructure.persistence.sqlite_pending_route_store import (
             SqlitePendingRouteStore,
         )
-        from app.application.route_clarification_service import RouteClarificationService
+        from app.application.query_routing.route_clarification_service import RouteClarificationService
         from app.tests.test_multi_goal_original_context_store import _Secrets
 
         engine = make_engine(f"sqlite:///{(tmp_path / 'record-continuation.db').as_posix()}")
@@ -85,7 +85,7 @@ def _record_runtime(
         def revalidate_snapshot_access(self, **kwargs):
             self.checks.append(kwargs)
             if denied:
-                from app.application.execution_control_context import ExecutionScopeViolation
+                from app.application.execution.execution_control_context import ExecutionScopeViolation
 
                 raise ExecutionScopeViolation("CURRENT_ACCESS_DENIED")
 
@@ -194,7 +194,7 @@ async def test_missing_order_date_reaches_safe_error_without_returning_rows():
 
 @pytest.mark.anyio
 async def test_revoked_access_never_returns_record_payload():
-    from app.application.execution_control_context import ExecutionScopeViolation
+    from app.application.execution.execution_control_context import ExecutionScopeViolation
 
     handoff, runtime, retrieval, _, _ = _record_runtime(denied=True)
     with pytest.raises(ExecutionScopeViolation):
@@ -204,14 +204,14 @@ async def test_revoked_access_never_returns_record_payload():
 
 @pytest.mark.anyio
 async def test_admitted_record_cells_and_row_citations_survive_analysis_and_delivery():
-    from app.application.goal_analysis_handoff import build_goal_analysis_request
-    from app.application.goal_document_analysis import analyze_goal_documents
-    from app.application.goal_delivery_projection import (
+    from app.application.analysis.goal_analysis_handoff import build_goal_analysis_request
+    from app.application.analysis.goal_document_analysis import analyze_goal_documents
+    from app.application.delivery.goal_delivery_projection import (
         build_goal_delivery_request,
         project_goal_delivery,
         render_goal_delivery_text,
     )
-    from app.application.goal_evidence_status import build_goal_evidence_status_batch
+    from app.application.evidence.goal_evidence_status import build_goal_evidence_status_batch
     from app.domain.agent_run.analysis import AnalysisBudget
     from app.domain.evidence.decisions import default_admission_policy
     from app.domain.evidence.ingestion import EvidenceAdmissionGate
@@ -314,8 +314,8 @@ async def test_admitted_record_cells_and_row_citations_survive_analysis_and_deli
 def test_chat_stream_preserves_seven_fields_and_clarification_context(
     monkeypatch, tmp_path, date_header, resume
 ):
-    import app.application.chat_service as chat_service
-    from app.application.route_plan_service import RoutePlanningResult
+    import app.application.conversation.chat_service as chat_service
+    from app.application.query_routing.route_plan_service import RoutePlanningResult
     from app.domain.agent_run.analysis import AnalysisBudget
     from app.domain.evidence.normalizers import default_normalizer_registry
     from app.domain.retrieval.evidence import EvidenceItem

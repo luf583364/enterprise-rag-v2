@@ -4,7 +4,7 @@ from datetime import timedelta
 
 import pytest
 
-from app.application.evidence_assembler import EvidenceAssembler
+from app.application.evidence.evidence_assembler import EvidenceAssembler
 from app.core.config import FeatureFlags
 from app.domain.evidence.goal_admission_context import GoalDocumentAdmissionContextV5
 from app.domain.evidence.normalizers import default_normalizer_registry

@@ -10,20 +10,20 @@ from types import SimpleNamespace
 import pytest
 import yaml
 
-from app.application.authorized_knowledge_base_snapshot_service import (
+from app.application.knowledge_base.authorized_knowledge_base_snapshot_service import (
     AuthorizedKnowledgeBaseSnapshotService,
 )
-from app.application.authorized_scope_service import (
+from app.application.access.authorized_scope_service import (
     AuthorizedScopeService,
     GoalDocumentAuthorizationDecisionV2,
     MultiGoalAuthorizationUnavailable,
 )
-from app.application.goal_routing_service import (
+from app.application.query_routing.goal_routing_service import (
     GoalRoutingService,
     MultiGoalRoutingCandidateV1,
 )
-from app.application.route_clarification_service import RouteClarificationService
-from app.application.route_plan_service import RoutePlanService
+from app.application.query_routing.route_clarification_service import RouteClarificationService
+from app.application.query_routing.route_plan_service import RoutePlanService
 from app.core.config import FeatureFlags
 from app.domain.agent_run.understanding import SemanticUnderstanding
 from app.domain.query_routing.pending_state import PendingRouteResume
@@ -266,7 +266,7 @@ def test_complete_multi_document_goal_uses_existing_v2_authorization(tmp_path) -
 
 
 def _ordinary_synthesis(tmp_path, intent, *, enabled=True, kb_wide=False):
-    from app.application.query_envelope_service import _ordinary_chat_requested_resources
+    from app.application.query_routing.query_envelope_service import _ordinary_chat_requested_resources
     from app.schemas.chat_ingress import ChatIngressRequest
     from app.tests.test_multi_goal_document_identity import _with_document_subjects
 

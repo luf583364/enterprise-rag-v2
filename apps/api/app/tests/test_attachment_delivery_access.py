@@ -6,7 +6,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from app.application.attachment_delivery_access import (
+from app.application.delivery.attachment_delivery_access import (
     AttachmentDeliveryAccess,
     AttachmentDeliveryAccessDenied,
     revalidate_attachment_replay,

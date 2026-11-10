@@ -61,9 +61,6 @@ try {
   await page.locator("summary").filter({hasText: "查看 2 个处理步骤"}).click();
   assert.equal(await page.getByText("回答已核验", {exact: true}).count(), 0);
   await page.screenshot({ path: path.join(root, "docs/reports/task6-execution-progress.desktop.png"), fullPage: true });
-  await page.setViewportSize({width: 390, height: 760});
-  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
-  await page.screenshot({ path: path.join(root, "docs/reports/task6-execution-progress.mobile.png"), fullPage: true });
   await page.evaluate(p => {
     window.fixture.event({type: "task_progress", progress: {...p, sequence: 5, status: "completed"}});
     window.fixture.event({type: "answer_delta", content: "这是合成验证回答。"});
@@ -83,7 +80,7 @@ try {
   }, progress);
   assert.equal(await page.getByLabel("任务处理进度").count(), 0);
   assert.deepEqual(errors, []);
-  console.log("Passed: verified completion, tool/answer separation, cancel, stale session, narrow viewport. Synthetic only.");
+  console.log("Passed: verified completion, tool/answer separation, cancel, stale session. Synthetic only.");
 } finally {
   if (browser) await browser.close();
   await server.close();

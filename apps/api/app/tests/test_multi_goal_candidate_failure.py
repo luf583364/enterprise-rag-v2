@@ -5,10 +5,10 @@ from types import SimpleNamespace
 
 import pytest
 
-from app.application.goal_routing_service import GoalRoutingResult
-from app.application.authorized_scope_service import MultiGoalAuthorizationUnavailable
-from app.application.legacy_execution_intent_adapter import LegacyExecutionIntentAdapter
-from app.application.route_plan_service import RoutePlanService
+from app.application.query_routing.goal_routing_service import GoalRoutingResult
+from app.application.access.authorized_scope_service import MultiGoalAuthorizationUnavailable
+from app.application.conversation.legacy_execution_intent_adapter import LegacyExecutionIntentAdapter
+from app.application.query_routing.route_plan_service import RoutePlanService
 from app.domain.agent_run.understanding import (
     DeliverableSpec,
     MultiGoalUnderstandingError,
@@ -125,7 +125,7 @@ def test_multi_goal_execution_failure_logs_only_type_and_frame_names(
     error,
     code,
 ):
-    from app.application.route_plan_service import RoutePlanningResult
+    from app.application.query_routing.route_plan_service import RoutePlanningResult
     from app.tests.test_multi_goal_runtime_handoff import _handoff_runtime
 
     _enable_shared_context(monkeypatch)
@@ -174,11 +174,11 @@ def test_default_multi_goal_grants_use_eligible_scope_but_explicit_and_rollback_
     unready,
 ):
     from dataclasses import replace
-    from app.application.eligible_knowledge_base_resolver import EligibleKnowledgeBaseResolver
+    from app.application.query_routing.eligible_knowledge_base_resolver import EligibleKnowledgeBaseResolver
     from app.domain.knowledge_base.registry import KnowledgeBaseClassificationStatus
     from app.tests.test_knowledge_base_eligibility import _Catalog, _Artifacts
     from app.tests.test_multi_goal_document_authorization import _registry_for_documents, _source
-    from app.application.authorized_knowledge_base_snapshot_service import (
+    from app.application.knowledge_base.authorized_knowledge_base_snapshot_service import (
         AuthorizedKnowledgeBaseSnapshotService,
     )
     from app.tests.test_multi_goal_scope_issuance import _GOAL_REGISTRY, _query_context, _resolved
@@ -281,7 +281,7 @@ def test_default_eligibility_empty_stale_or_broadened_results_fail_closed(
     code,
 ):
     from types import SimpleNamespace
-    from app.application.authorized_scope_service import MultiGoalAuthorizationUnavailable
+    from app.application.access.authorized_scope_service import MultiGoalAuthorizationUnavailable
     from app.tests.test_multi_goal_document_authorization import _registry_for_documents
     from app.tests.test_multi_goal_scope_issuance import _GOAL_REGISTRY, _query_context, _resolved
 

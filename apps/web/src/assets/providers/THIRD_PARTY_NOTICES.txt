@@ -74,3 +74,32 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+
+Official brand asset refresh (verified 2026-10-22)
+Brand names and marks remain the property of their respective owners.
+Use is limited to identifying the matching integration, not endorsement.
+
+- glm.png: BigModel official favicon, referenced by https://www.bigmodel.cn/
+  https://www.bigmodel.cn/static/images/favicon.png
+  Replaces the previous locally drawn GLM substitute.
+- qwen.png: Qwen official site icon, referenced by https://qwen.ai/
+  https://img.alicdn.com/imgextra/i4/O1CN01OXv3EM1FN8t9W4P79_!!6000000000474-2-tps-80-80.png
+- doubao.png: Current Doubao official app icon, referenced by https://www.doubao.com/
+  https://lf-flow-web-cdn.doubao.com/obj/flow-doubao/favicon/new-doubao/192x192.png
+  This identifies Doubao, not a separately invented Ark logo.
+- jina.png: Jina AI official site icon, referenced by https://jina.ai/
+  https://jina.ai/icons/favicon-128x128.png
+- ollama.svg: Original black vector from the official Ollama repository.
+  https://github.com/ollama/ollama/blob/main/docs/ollama-logo.svg
+  https://github.com/ollama/ollama/blob/main/LICENSE (MIT)
+- openrouter.svg: Official Ink glyph, geometry and color unchanged.
+  https://openrouter.ai/brand
+  https://openrouter.ai/brand/logos/transparent/glyph/svg/glyph-ink.svg
+
+Existing DeepSeek, Kimi, MiniMax, SiliconFlow and Gemini shapes were compared
+with their first-party sites. Keep their existing local vectors and attribution;
+normalize only the surrounding presentation. OpenAI uses the existing white
+Blossom on a neutral dark tile, following https://openai.com/brand/.
+
+All icons are bundled locally. Rendering a model list does not contact any
+provider website. Uploaded logos continue to use the existing authorized URLs.

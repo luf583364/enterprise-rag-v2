@@ -7,14 +7,14 @@ from pathlib import Path
 
 import pytest
 
-from app.application.analytics_data_profile_registry import (
+from app.application.data_services.analytics_data_profile_registry import (
     AnalyticsDataProfileRegistryError,
     FileSystemAnalyticsDataProfileRegistry,
 )
-from app.application.analytics_data_quality_gate_registry import (
+from app.application.data_services.analytics_data_quality_gate_registry import (
     FileSystemAnalyticsDataQualityGateRegistry,
 )
-from app.application.analytics_source_binding_registry import (
+from app.application.data_services.analytics_source_binding_registry import (
     FileSystemAnalyticsSourceBindingRegistry,
 )
 from app.domain.agent_run.versioned_refs import VersionedArtifactRefV1

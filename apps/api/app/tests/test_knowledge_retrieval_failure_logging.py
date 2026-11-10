@@ -5,8 +5,8 @@ import logging
 
 import pytest
 
-from app.application.execution_control_context import ExecutionScopeViolation
-from app.application.fixed_e0_primary_runtime import FixedE0PrimaryRuntimeError
+from app.application.execution.execution_control_context import ExecutionScopeViolation
+from app.application.orchestration.fixed_e0_primary_runtime import FixedE0PrimaryRuntimeError
 from app.core.logging import JsonFormatter
 from app.tests.test_knowledge_skill_selected_scope import (
     _Retrieval,
@@ -16,7 +16,7 @@ from app.tests.test_knowledge_skill_selected_scope import (
 )
 
 
-LOGGER_NAME = "app.application.fixed_e0_primary_runtime"
+LOGGER_NAME = "app.application.orchestration.fixed_e0_primary_runtime"
 PRIVATE_DETAIL = "private question / evidence body / credential=private-value"
 
 

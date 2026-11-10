@@ -8,7 +8,7 @@ from threading import Event
 import pytest
 from sqlalchemy import func, select
 
-from app.application.knowledge_base_release_service import (
+from app.application.knowledge_base.knowledge_base_release_service import (
     KnowledgeBaseReleaseActivationRequest,
     KnowledgeBaseReleaseService,
 )

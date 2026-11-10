@@ -162,7 +162,7 @@ class _Store:
 
 class _Inspector:
     def __init__(self) -> None:
-        from app.application.knowledge_base_release_validator import (
+        from app.application.knowledge_base.knowledge_base_release_validator import (
             DocumentIndexArtifactInspection,
             TableFactIndexArtifactInspection,
         )
@@ -201,7 +201,7 @@ class _Inspector:
 
 class _ProfileArtifactInspector:
     def __init__(self, store: _Store) -> None:
-        from app.application.knowledge_base_profile_index_builder import (
+        from app.application.knowledge_base.knowledge_base_profile_index_builder import (
             ProfileIndexArtifactMember,
             PublishedProfileIndexArtifact,
         )
@@ -249,7 +249,7 @@ def _validator(
     inspector: _Inspector,
     profile_inspector: _ProfileArtifactInspector | None = None,
 ):
-    from app.application.knowledge_base_release_validator import (
+    from app.application.knowledge_base.knowledge_base_release_validator import (
         KnowledgeBaseReleaseValidator,
     )
 
@@ -399,7 +399,7 @@ def test_validator_requires_exact_shared_profile_member_and_same_kb() -> None:
 
 
 def test_validator_reinspects_exact_profile_artifact_members() -> None:
-    from app.application.knowledge_base_profile_index_builder import (
+    from app.application.knowledge_base.knowledge_base_profile_index_builder import (
         ProfileIndexArtifactMember,
     )
 

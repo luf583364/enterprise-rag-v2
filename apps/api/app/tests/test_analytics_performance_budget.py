@@ -5,7 +5,7 @@ import math
 import time
 from pathlib import Path
 
-from app.application.business_service import BusinessAnalyticsRequest, BusinessService
+from app.application.data_services.business_service import BusinessAnalyticsRequest, BusinessService
 
 
 def test_lf_snapshot_analysis_and_detail_first_page_p95_under_local_target(

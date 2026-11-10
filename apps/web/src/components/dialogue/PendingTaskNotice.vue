@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ConsoleRefreshButton from "@/modules/console/components/ConsoleRefreshButton.vue";
 import type { PendingTaskSummaryV1 } from "@shared/pending-task";
 import { formatDateTime24 } from "@/utils/dateTime";
 
@@ -32,18 +33,18 @@ const slotLabels: Record<string, string> = {
       <button v-if="task && !error" type="button" :disabled="busy || disabled" @click="ready ? emit('focus') : emit('resume')">
         {{ busy ? '正在恢复…' : ready ? '填写补充条件' : '继续补充' }}
       </button>
-      <button v-if="error" type="button" :disabled="busy || disabled" @click="emit('refresh')">刷新状态</button>
+      <ConsoleRefreshButton v-if="error" :disabled="busy || disabled" :loading="busy" label="刷新状态" @refresh="emit('refresh')" />
     </div>
   </section>
 </template>
 
 <style scoped>
-.pending-task-notice { display: flex; align-items: center; justify-content: space-between; gap: 24px; margin: 12px auto; padding: 14px 18px; width: min(calc(100% - 40px), var(--chat-reading-width, 980px)); box-sizing: border-box; border: 1px solid var(--c-border); border-radius: 10px; background: var(--c-surface); color: var(--c-text); font-size: var(--text-body); }
+.pending-task-notice { display: flex; align-items: center; justify-content: space-between; gap: 24px; margin: 12px auto; padding: 14px 18px; width: min(calc(100% - 40px), var(--chat-reading-width, 980px)); box-sizing: border-box; border: var(--border-width) solid var(--c-border); border-radius: 10px; background: var(--c-surface); color: var(--c-text); font-size: var(--text-body); }
 .task-label { margin-left: 16px; color: var(--c-text-sub); }
 .pending-task-notice p { margin: 6px 0; line-height: 1.6; }
 .pending-task-notice small { color: var(--c-text-muted); }
 .pending-task-actions { flex-shrink: 0; }
-button { padding: 8px 12px; border: 1px solid var(--c-border); border-radius: 7px; background: var(--c-surface-2); color: var(--c-text); font: inherit; cursor: pointer; }
+button { padding: 8px 12px; border: var(--border-width) solid var(--c-border); border-radius: 7px; background: var(--c-surface-2); color: var(--c-text); font: inherit; cursor: pointer; }
 button:disabled { opacity: .5; cursor: not-allowed; }
 button:focus-visible { outline: var(--focus-outline); outline-offset: 3px; }
 </style>

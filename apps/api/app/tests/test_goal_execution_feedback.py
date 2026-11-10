@@ -4,11 +4,11 @@ from collections import Counter
 
 import pytest
 
-from app.application.goal_execution_resolver import GoalExecutionResolver
-from app.application.multi_goal_execution_context import GoalToolExecutionContext
-from app.application.multi_goal_execution_plan_compiler import MultiGoalExecutionPlanCompiler
-from app.application.multi_goal_route_plan_validator import MultiGoalRoutePlanValidator
-from app.application.plan_executor import PlanExecutor
+from app.application.execution.goal_execution_resolver import GoalExecutionResolver
+from app.application.execution.multi_goal_execution_context import GoalToolExecutionContext
+from app.application.execution.multi_goal_execution_plan_compiler import MultiGoalExecutionPlanCompiler
+from app.application.query_routing.multi_goal_route_plan_validator import MultiGoalRoutePlanValidator
+from app.application.execution.plan_executor import PlanExecutor
 from app.domain.agent_run.execution_result import DocumentExcerpt, DocumentExcerptsPayload
 from app.domain.agent_run.goal_execution_result import GoalToolResponseV1
 from app.domain.query_routing.route_plan_validator import RoutePlanValidator
@@ -188,8 +188,8 @@ async def test_empty_results_do_not_trigger_a_second_search():
 
 @pytest.mark.anyio
 async def test_persistent_failure_explains_the_service_problem_without_answer_payload():
-    from app.application.chat_service import _goal_terminal_status_message
-    from app.application.goal_evidence_status import build_goal_evidence_status_batch
+    from app.application.conversation.chat_service import _goal_terminal_status_message
+    from app.application.evidence.goal_evidence_status import build_goal_evidence_status_batch
 
     tool = _KnowledgeTool(error=RetrievalOperationalError("RETRIEVAL_TIMEOUT"), persistent=True)
     context = _context(tool)
@@ -233,7 +233,7 @@ async def test_cancellation_during_the_first_failure_never_retries():
 @pytest.mark.anyio
 async def test_expired_authorization_is_rechecked_before_recovery():
     from datetime import timedelta
-    from app.application.execution_control_context import ExecutionScopeViolation
+    from app.application.execution.execution_control_context import ExecutionScopeViolation
 
     clock = [NOW]
 
@@ -265,7 +265,7 @@ def test_only_an_explicit_dependency_contract_admits_a_dependent_tool(declared, 
 
 @pytest.mark.anyio
 async def test_bound_tool_cannot_change_its_published_dependency_contract():
-    from app.application.execution_control_context import ExecutionScopeViolation
+    from app.application.execution.execution_control_context import ExecutionScopeViolation
 
     published, bound = _KnowledgeTool(), _KnowledgeTool()
     bound.supports_goal_dependencies = True

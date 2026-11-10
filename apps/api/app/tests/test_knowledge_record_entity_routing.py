@@ -84,7 +84,7 @@ def test_disabled_composite_keeps_existing_entity_gate(monkeypatch):
 
 
 def _select_policy(monkeypatch):
-    from app.application.query_envelope_service import QueryEnvelopeService
+    from app.application.query_routing.query_envelope_service import QueryEnvelopeService
     from app.domain.query_routing.query_envelope import RequestedResources
 
     original = QueryEnvelopeService.build
@@ -150,8 +150,8 @@ def _registered_case(
     move_business=False,
     no_clause_anchor=False,
 ):
-    from app.application.goal_routing_service import GoalRoutingService
-    from app.application.query_envelope_service import QueryEnvelopeService
+    from app.application.query_routing.goal_routing_service import GoalRoutingService
+    from app.application.query_routing.query_envelope_service import QueryEnvelopeService
     from app.domain.agent_run.registry import EntityRegistration
 
     original_registries, original_model = routing._registries, routing._Model
@@ -253,7 +253,7 @@ def test_business_entity_is_preserved_only_for_db_and_not_silently_granted(monke
     assert routed.grant.authorized_entity_ids == ()
     # Exact SQL catalog grants do not implement an additional company filter.
     # The entity constraint must remain visible so the execution gate can deny it.
-    from app.application.goal_execution_resolver import GoalExecutionResolver
+    from app.application.execution.goal_execution_resolver import GoalExecutionResolver
     from app.domain.agent_run.goal_execution_resolution import ExecutionResolutionError
 
     envelope, _, validator, _, sql, *_ = rest

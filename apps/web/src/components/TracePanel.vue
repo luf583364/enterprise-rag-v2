@@ -63,8 +63,8 @@ const reasonCodes = computed(() => {
 
 <style scoped>
 .trace {
-  border-top: 1px solid #d8dde6;
-  background: #f5f7f9;
+  border-top: var(--border-width) solid var(--c-border);
+  background: var(--c-surface-2);
   padding: 1rem;
 }
 
@@ -80,13 +80,13 @@ dl {
 }
 
 dt {
-  color: #596579;
+  color: var(--c-text-sub);
   font-size: 0.72rem;
 }
 
 dd {
   margin: 0.1rem 0 0;
-  color: #172033;
+  color: var(--c-text);
   font-size: 0.82rem;
   overflow-wrap: anywhere;
 }

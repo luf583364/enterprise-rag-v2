@@ -9,20 +9,20 @@ from sqlalchemy import update
 
 from app.api.auth import get_identity_service, require_authenticated
 from app.api.reports import require_report_generate
-from app.application.container import get_container
-from app.application.current_historical_analysis_scope import (
+from app.application.bootstrap.container import get_container
+from app.application.access.current_historical_analysis_scope import (
     CurrentHistoricalAnalysisScopeRevalidator,
     HistoricalAnalysisReportArtifactScopeRevalidator,
 )
-from app.application.effective_capability_service import (
+from app.application.access.effective_capability_service import (
     AuthorizationContext,
     CapabilityDenied,
 )
-from app.application.governed_ad_hoc_report_coordinator import (
+from app.application.reporting.governed_ad_hoc_report_coordinator import (
     GovernedAdHocReportCoordinator,
 )
-from app.application.historical_analysis_access import HistoricalAnalysisAccessService
-from app.application.report_service import ReportService
+from app.application.access.historical_analysis_access import HistoricalAnalysisAccessService
+from app.application.reporting.report_service import ReportService
 from app.domain.agent_run.registry import (
     AgentRunRegistry,
     RolePolicy,
@@ -303,8 +303,7 @@ def test_on_demand_standard_v4_reads_frozen_closure_after_release_change_and_den
     )
 
 
-def test_ad_hoc_coordinator_uses_historical_closure_without_execution(tmp_path) -> None:
-    artifact = _artifact()
+def _generate_ad_hoc_report(artifact, tmp_path):
     store, sessions = _store(tmp_path)
     store.put(artifact)
     base = _envelope("把这个分析生成报表")
@@ -377,7 +376,12 @@ def test_ad_hoc_coordinator_uses_historical_closure_without_execution(tmp_path) 
         route_plan=plan,
         grant=grant,
     )
+    return generated
 
+
+def test_ad_hoc_coordinator_uses_historical_closure_without_execution(tmp_path) -> None:
+    artifact = _artifact()
+    generated = _generate_ad_hoc_report(artifact, tmp_path)
     assert generated.report_request_plan.request.authorized_analysis_output_ref
     assert generated.report_snapshot.report_family == "ad_hoc"
     assert generated.report_snapshot.analysis_output_refs[0].model_dump(

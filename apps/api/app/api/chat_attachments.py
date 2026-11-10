@@ -19,13 +19,13 @@ from fastapi import (
 )
 
 from app.api.auth import require_authenticated_or_api_key
-from app.application.chat_attachment_service import (
+from app.application.conversation.chat_attachment_service import (
     MAX_CHAT_ATTACHMENT_BYTES,
     ChatAttachmentService,
 )
-from app.application.chat_attachment_job_service import ChatAttachmentJobService
-from app.application.container import Container, get_container
-from app.application.session_message_service import SessionMessageService
+from app.application.conversation.chat_attachment_job_service import ChatAttachmentJobService
+from app.application.bootstrap.container import Container, get_container
+from app.application.conversation.session_message_service import SessionMessageService
 from app.core.config import Settings, get_settings
 from app.core.flags import require_flag
 from app.domain.context.chat_attachment import (
@@ -174,13 +174,13 @@ async def get_chat_attachment_capability(
             )
         ):
             raise HTTPException(503, detail={"code": "attachment_original_processing_unavailable"})
-        return ChatAttachmentCapabilityResponse(mode="original_job_v1")
+        return ChatAttachmentCapabilityResponse(mode="original_job_v1", allow_csv=flags.office_table_processing_v1)
     mode = (
         "async_job_v1"
         if getattr(container, "chat_attachment_job_service", None) is not None
         else "sync_v1"
     )
-    return ChatAttachmentCapabilityResponse(mode=mode)
+    return ChatAttachmentCapabilityResponse(mode=mode, allow_csv=flags.office_table_processing_v1)
 
 
 @router.post(
@@ -280,6 +280,26 @@ async def cancel_chat_attachment_job(
             detail={"code": "ATTACHMENT_JOB_CONFLICT", "message": str(exc)},
         ) from exc
     return _to_job_response(record)
+
+
+@router.get("/{attachment_ref}/preview", response_model=str)
+async def preview_chat_attachment(
+    attachment_ref: str,
+    response: Response,
+    session_id: str = Query(..., min_length=1, max_length=256),
+    container: Container = Depends(get_container),
+    principal: IdentityPrincipal = Depends(require_authenticated_or_api_key),
+) -> str:
+    _require_owned_session(container, actor_id=principal.user_id, session_id=session_id)
+    response.headers["Cache-Control"] = "private, no-store"
+    try:
+        return await anyio.to_thread.run_sync(
+            lambda: _attachment_service(container).preview_text(
+                attachment_ref, actor_id=principal.user_id, session_id=session_id,
+            )
+        )
+    except ChatAttachmentNotFound as exc:
+        raise HTTPException(status_code=404, detail="attachment not found") from exc
 
 
 @router.get("/{attachment_ref}/content")

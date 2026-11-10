@@ -8,26 +8,26 @@ from datetime import UTC, datetime
 
 import pytest
 
-from app.application.analysis_shadow_runner import AnalysisShadowRunner
-from app.application.analysis_strategy_selection import select_analysis_strategy
-from app.application.claim_verifier_v2 import ClaimVerifierV2
-from app.application.current_orchestration_runtime import CurrentOrchestrationRuntime
-from app.application.delivery_shadow_v1 import DeliveryShadowV1
-from app.application.document_rag_primary_runtime import document_compatibility_text
-from app.application.evidence_assembler import EvidenceAssembler
-from app.application.execution_evidence_shadow import capture_capability_result
-from app.application.fixed_e0_primary_runtime import (
+from app.application.analysis.analysis_shadow_runner import AnalysisShadowRunner
+from app.application.analysis.analysis_strategy_selection import select_analysis_strategy
+from app.application.analysis.claim_verifier_v2 import ClaimVerifierV2
+from app.application.orchestration.current_orchestration_runtime import CurrentOrchestrationRuntime
+from app.application.delivery.delivery_shadow_v1 import DeliveryShadowV1
+from app.application.orchestration.document_rag_primary_runtime import document_compatibility_text
+from app.application.evidence.evidence_assembler import EvidenceAssembler
+from app.application.orchestration.execution_evidence_shadow import capture_capability_result
+from app.application.orchestration.fixed_e0_primary_runtime import (
     BatchFirstDocumentAnalysis,
     FixedE0PrimaryRuntime,
     FixedE0PrimaryRuntimeError,
 )
-from app.application.knowledge_semantic_analysis import (
+from app.application.analysis.knowledge_semantic_analysis import (
     KnowledgeQuestionAnswerStrategy,
     KnowledgeSemanticEntailmentVerifier,
 )
-from app.application.plan_executor import PlanExecutor
-from app.application.structural_analysis_strategy import StructuralAnalysisStrategy
-from app.application.verified_snapshot_builder_v2 import VerifiedSnapshotBuilderV2
+from app.application.execution.plan_executor import PlanExecutor
+from app.application.analysis.structural_analysis_strategy import StructuralAnalysisStrategy
+from app.application.analysis.verified_snapshot_builder_v2 import VerifiedSnapshotBuilderV2
 from app.core.config import FeatureFlags
 from app.domain.agent_run.analysis import AnalysisDirective, AnalysisInputV1
 from app.domain.agent_run.evidence import EvidenceRequirementSpec
@@ -162,7 +162,7 @@ def answer(
 
 def test_repeat_requests_keep_model_inputs_and_source_choice_stable_without_reusing_evidence_ids():
     from dataclasses import replace
-    from app.application.knowledge_semantic_analysis import _legacy_knowledge_context
+    from app.application.analysis.knowledge_semantic_analysis import _legacy_knowledge_context
 
     value = knowledge_input(
         "Company A is based in Nanjing.",

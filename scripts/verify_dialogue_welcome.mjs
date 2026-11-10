@@ -37,10 +37,10 @@ try {
     d.messagesBySession[d.sessionId]=[];
     document.documentElement.dataset.colorTheme='apricot';
   });
-  await page.getByRole('heading',{name:'今天想解决什么问题？'}).waitFor();
+  await page.getByRole('heading',{level:1}).waitFor();
   const input=page.getByRole('combobox',{name:'输入对话问题'});
   assert.equal(await page.locator('.welcome-scope').count(),0);
-  assert(await page.locator('.welcome-logo').evaluate(el=>el.complete&&el.naturalWidth>0));
+  assert(await page.getByRole('heading', { name: '开始新的对话', exact: true }).isVisible());
   assert.equal(await page.locator('.eyebrow').count(),0);
   for(const width of [1440,1680,1920,390,320]){
     await page.setViewportSize({width,height:width<600?900:1050});
@@ -52,7 +52,7 @@ try {
         main:main.width,left:composer.left,mainLeft:main.left,mainRight:main.right,right:composer.right};
     });
     assert(geometry.total<=width+1,JSON.stringify(geometry));
-    assert(geometry.composer<=861&&geometry.composer>180,JSON.stringify(geometry));
+    assert(geometry.composer<=1041&&geometry.composer>180,JSON.stringify(geometry));
     assert(geometry.left>=geometry.mainLeft&&geometry.right<=geometry.mainRight,JSON.stringify(geometry));
     assert(Math.abs((geometry.left+geometry.right)/2-(geometry.mainLeft+geometry.mainRight)/2)<2,JSON.stringify(geometry));
     assert.equal(await input.isVisible(),true);
@@ -110,7 +110,7 @@ try {
   await page.keyboard.press('ArrowRight');
   await page.waitForFunction(()=>document.querySelector('.session-rail').getBoundingClientRect().width===196);
   await page.setViewportSize({width:390,height:500});
-  await page.getByRole('heading',{name:'今天想解决什么问题？'}).scrollIntoViewIfNeeded();
+  await page.getByRole('heading',{level:1}).scrollIntoViewIfNeeded();
   await page.screenshot({path:path.join(output,'welcome-short-screen.png'),fullPage:true});
   await input.fill('帮我整理这份资料');
   assert.equal(await page.getByRole('button',{name:'发送消息',exact:true}).isEnabled(),true);

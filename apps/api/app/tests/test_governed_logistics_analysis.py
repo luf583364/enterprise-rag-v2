@@ -3,14 +3,14 @@ from zoneinfo import ZoneInfo
 
 import pytest
 
-from app.application.governed_logistics_analysis import (
+from app.application.analysis.governed_logistics_analysis import (
     GovernedAggregateAnalysisCoordinator,
     GovernedLogisticsAnalysisCoordinator,
 )
-from app.application.governed_sales_analysis import GovernedSalesAnalysisCoordinator
-from app.application.governed_sales_delivery import GovernedStandardDeliveryCoordinator
-from app.application.report_snapshot_v4_export import ReportSnapshotV4ExportService
-from app.application.report_snapshot_v4_projection import build_report_presentation_v4
+from app.application.analysis.governed_sales_analysis import GovernedSalesAnalysisCoordinator
+from app.application.delivery.governed_sales_delivery import GovernedStandardDeliveryCoordinator
+from app.application.delivery.report_snapshot_v4_export import ReportSnapshotV4ExportService
+from app.application.delivery.report_snapshot_v4_projection import build_report_presentation_v4
 from app.domain.agent_run.analysis_output import merge_analysis_limitations
 from app.domain.agent_run.delivery_v1 import DeliveryRequestV1
 from app.domain.reporting.snapshot_v3 import CreatorProvenanceV3

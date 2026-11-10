@@ -61,6 +61,7 @@ export interface EntityRegistryRelease {
   content_sha256: string;
   entity_content_version: string;
   entities: EntityDraft[];
+  associations?: import("./associations").AssociationDraft[];
   published_at: string;
   published_by: string;
   change_summary: string;
@@ -95,6 +96,7 @@ export interface PublishEntityRegistryRequest {
   idempotency_key: string;
   expected_draft_revisions: Record<string, number>;
   expected_active_release_id: string | null;
+  expected_association_revisions?: Record<string, number>;
 }
 
 export interface ActivateEntityRegistryReleaseRequest {
@@ -109,6 +111,8 @@ export interface EntityRegistryPublicationPreview {
   added_entity_ids: string[];
   changed_entity_ids: string[];
   removed_entity_ids: string[];
+  changed_association_ids?: string[];
+  association_revisions?: Record<string, number>;
 }
 
 export interface EntityRegistryOverview {

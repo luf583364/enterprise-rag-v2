@@ -9,7 +9,7 @@ import pytest
 import yaml
 from pydantic import ValidationError
 
-from app.application.governed_analytics_chat_primary import (
+from app.application.orchestration.governed_analytics_chat_primary import (
     GovernedAnalyticsChatPrimary,
     GovernedAnalyticsChatPrimaryError,
     governed_report_ingress_decision,
@@ -190,7 +190,7 @@ def test_disabled_boundary_preserves_the_fixed_monthly_v3_write_path(monkeypatch
 
     monkeypatch.setattr(primary, "_run_fixed_sales_monthly_report", compatibility_v3)
     monkeypatch.setattr(
-        "app.application.governed_analytics_chat_primary.select_lf_fixed_sales_monthly_report",
+        "app.application.orchestration.governed_analytics_chat_primary.select_lf_fixed_sales_monthly_report",
         lambda _query: "fixed-v3-selection",
     )
 
@@ -272,7 +272,7 @@ def test_enabled_boundary_calls_the_shared_report_coordinator(monkeypatch) -> No
 
     primary.attach_standard_report_coordinator(_Coordinator())
     monkeypatch.setattr(
-        "app.application.governed_analytics_chat_primary._answer_with_report_artifact",
+        "app.application.orchestration.governed_analytics_chat_primary._answer_with_report_artifact",
         lambda **_kwargs: expected,
     )
     query_envelope = object()

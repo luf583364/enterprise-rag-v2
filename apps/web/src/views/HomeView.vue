@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ConsoleRefreshButton from "@/modules/console/components/ConsoleRefreshButton.vue";
 import { computed, onMounted, ref } from "vue";
 import { useRouter } from "vue-router";
 import {
@@ -350,17 +351,14 @@ function openDialogue(question = quickQuestion.value): void {
               <h2 id="new-analysis-title">开始新分析</h2>
               <span class="section-note">从一个问题开始</span>
             </div>
-            <form class="ask-panel" aria-label="快速提问" @submit.prevent="openDialogue()">
-              <label class="ask-field">
-                <span class="sr-only">输入问题</span>
-                <textarea
-                  v-model="quickQuestion"
-                  rows="2"
-                  :placeholder="dialogueGuide.placeholder"
-                  aria-label="输入问题"
-                  @keydown.enter.exact.prevent="openDialogue()"
-                />
-              </label>
+            <form class="ask-panel field-shell" aria-label="快速提问" @submit.prevent="openDialogue()">
+              <textarea
+                v-model="quickQuestion"
+                rows="2"
+                :placeholder="dialogueGuide.placeholder"
+                aria-label="输入问题"
+                @keydown.enter.exact.prevent="openDialogue()"
+              />
               <div class="ask-footer">
                 <button class="attachment-entry" type="button" @click="openDialogue()">
                   <Paperclip :size="17" aria-hidden="true" /><span>进入对话上传</span>
@@ -476,14 +474,7 @@ function openDialogue(question = quickQuestion.value): void {
               有 {{ accessibleKnowledgeUnavailableCount }} 个已授权知识库尚未发布或暂不可用。
             </p>
             <p v-else>如需访问企业知识，请联系管理员配置资源授权。</p>
-            <button
-              v-if="accessibleKnowledgeError"
-              class="text-link"
-              type="button"
-              @click="loadAccessibleKnowledgeBases"
-            >
-              重新加载
-            </button>
+            <ConsoleRefreshButton v-if="accessibleKnowledgeError" :loading="accessibleKnowledgeLoading" label="重新加载" @refresh="loadAccessibleKnowledgeBases" />
           </div>
           <div class="knowledge-footer">
             <span v-if="recentKbs.length">已展示 {{ recentKbs.length }} / {{ accessibleKnowledgeBases.length }} 个</span>
@@ -526,9 +517,7 @@ function openDialogue(question = quickQuestion.value): void {
           <span>{{
             overviewLoading ? "正在读取运行统计…" : overviewError || "运行统计暂不可用。"
           }}</span>
-          <button v-if="!overviewLoading" class="text-link" type="button" @click="loadOverview">
-            重新加载
-          </button>
+          <ConsoleRefreshButton v-if="!overviewLoading" :loading="overviewLoading" label="重新加载" @refresh="loadOverview" />
         </div>
       </section>
     </div>
@@ -629,39 +618,17 @@ function openDialogue(question = quickQuestion.value): void {
   font-size: var(--text-label);
 }
 .ask-panel {
-  border: 1px solid var(--c-border-strong);
-  border-top: 2px solid var(--c-brand);
-  border-radius: 22px;
-  background: var(--c-surface-soft);
   padding: 16px 18px 12px;
-  box-shadow: var(--panel-shadow-soft);
 }
-.ask-panel:focus-within {
-  border-color: var(--c-brand);
-  box-shadow: 0 0 0 3px rgba(var(--c-brand-rgb, 47, 109, 85), 0.1);
-}
-.ask-field {
-  display: block;
-  padding: 0 5px;
-}
-.ask-field textarea {
+.ask-panel > textarea {
+  --field-font-size: var(--text-chat);
+  line-height: var(--leading-reading);
   display: block;
   width: 100%;
   min-height: 72px;
   max-height: 240px;
   field-sizing: content;
   resize: vertical;
-  background: transparent;
-  border: 0;
-  color: var(--c-text);
-  font-family: var(--font-sans);
-  font-size: var(--text-chat);
-  line-height: 1.8;
-  outline: none;
-}
-.ask-field textarea::placeholder {
-  color: var(--c-text-sub);
-  opacity: 1;
 }
 .ask-footer {
   display: flex;
@@ -669,7 +636,7 @@ function openDialogue(question = quickQuestion.value): void {
   gap: 12px;
   padding-top: 12px;
   margin-top: 10px;
-  border-top: 1px solid var(--c-border);
+  border-top: var(--border-width) solid var(--c-border);
 }
 .attachment-entry,
 .text-link,
@@ -690,7 +657,7 @@ function openDialogue(question = quickQuestion.value): void {
 }
 .file-formats {
   padding-left: 12px;
-  border-left: 1px solid var(--c-border);
+  border-left: var(--border-width) solid var(--c-border);
   color: var(--c-text-sub);
   font-size: var(--text-caption);
 }
@@ -751,7 +718,7 @@ function openDialogue(question = quickQuestion.value): void {
   flex: 1;
   display: grid;
   grid-auto-rows: minmax(80px, 1fr);
-  border-block: 1px solid var(--c-border-strong);
+  border-block: var(--border-width) solid var(--c-border-strong);
 }
 .list-row {
   position: relative;
@@ -762,7 +729,7 @@ function openDialogue(question = quickQuestion.value): void {
   width: 100%;
   padding: 14px 18px;
   border: 0;
-  border-bottom: 1px solid var(--c-border);
+  border-bottom: var(--border-width) solid var(--c-border);
   background: transparent;
   color: var(--c-text);
   text-align: left;
@@ -832,7 +799,7 @@ function openDialogue(question = quickQuestion.value): void {
 }
 .work-meta time {
   padding-left: 16px;
-  border-left: 1px solid var(--c-border-strong);
+  border-left: var(--border-width) solid var(--c-border-strong);
 }
 .row-tail {
   display: flex;
@@ -869,7 +836,7 @@ time {
   grid-auto-columns: minmax(0, 1fr);
   margin-top: 26px;
   padding-block: 14px;
-  border-block: 1px solid var(--c-border);
+  border-block: var(--border-width) solid var(--c-border);
 }
 .feature-links button {
   display: grid;
@@ -879,7 +846,7 @@ time {
   min-width: 0;
   padding: 12px 22px;
   border: 0;
-  border-left: 1px solid var(--c-border);
+  border-left: var(--border-width) solid var(--c-border);
   background: transparent;
   color: var(--c-brand-link);
   text-align: left;
@@ -920,7 +887,7 @@ time {
 .knowledge-card {
   display: flex;
   flex-direction: column;
-  border-left: 1px solid var(--c-border-strong);
+  border-left: var(--border-width) solid var(--c-border-strong);
   padding-left: clamp(22px, 2.6vw, 38px);
   min-width: 0;
 }
@@ -951,7 +918,7 @@ time {
   padding: 16px 10px;
   margin-inline: -10px;
   border: 0;
-  border-bottom: 1px solid var(--c-border);
+  border-bottom: var(--border-width) solid var(--c-border);
   border-radius: 12px;
   outline: 1px solid transparent;
   text-align: left;
@@ -1124,7 +1091,7 @@ time {
   align-content: start;
   gap: 4px;
   padding-inline: clamp(14px, 1.5vw, 26px);
-  border-left: 1px solid var(--c-border);
+  border-left: var(--border-width) solid var(--c-border);
 }
 .kpi-card > span,
 .kpi-card small {
@@ -1214,82 +1181,6 @@ time {
   .kpi-card:first-child {
     border-left: 0;
     padding-left: 0;
-  }
-}
-@media (max-width: 940px) {
-  .home-workspace {
-    grid-template-columns: 1fr;
-  }
-  .knowledge-card {
-    border-left: 0;
-    border-top: 1px solid var(--c-border-strong);
-    padding: 24px 0 0;
-  }
-  .knowledge-list {
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
-    gap: 20px;
-  }
-  .kpi-grid {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-  .feature-links {
-    grid-auto-flow: row;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-@media (max-width: 580px) {
-  .home-content {
-    padding: 22px 18px 30px;
-  }
-  .welcome-heading {
-    gap: 12px;
-  }
-  .welcome-name {
-    font-size: var(--text-caption);
-  }
-  .welcome-block {
-    margin-bottom: 26px;
-  }
-  .section-head h2 {
-    font-size: 22px;
-  }
-  .ask-panel {
-    padding: 17px 14px 12px;
-    border-radius: 17px;
-  }
-  .ask-field textarea {
-    font-size: 15px;
-    min-height: 130px;
-  }
-  .ask-footer {
-    flex-wrap: wrap;
-    gap: 8px;
-  }
-  .attachment-entry {
-    font-size: var(--text-caption);
-  }
-  .send-btn {
-    padding: 10px 13px;
-    font-size: var(--text-label);
-    gap: 6px;
-  }
-  .list-row {
-    align-items: flex-start;
-    gap: 12px;
-    padding-left: 13px;
-  }
-  .row-tail {
-    align-self: center;
-  }
-  .row-tail > span,
-  .row-tail time {
-    display: none;
-  }
-  .row-copy strong {
-    font-size: 17px;
-  }
-  .kpi-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 </style>

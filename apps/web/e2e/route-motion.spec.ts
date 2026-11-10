@@ -14,6 +14,9 @@ const CAPABILITIES = [
   "system.entity_registry.read",
   "report.read",
   "report.export",
+  "report.schedule.manage",
+  "business.analytics.execute",
+  "model_access.read",
 ];
 
 interface RouteMotionSample {
@@ -192,6 +195,114 @@ test("route transitions never move or resize page modules", async ({ page }) => 
   await expect(page).toHaveURL(/\/$/);
   await assertStableMotion(page);
   expect(pageErrors).toEqual([]);
+});
+
+test("primary navigation plays semantic icon feedback once and repeats on another click", async ({ page }, testInfo) => {
+  await mockWorkspace(page);
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.setViewportSize({ width: 1600, height: 1000 });
+  await page.goto("/");
+  const knowledge = page.locator('a.menu-item[href="/knowledge"]');
+  await expect(knowledge.locator("path:nth-child(6)")).toHaveCSS("opacity", "0");
+  await knowledge.focus(); await page.keyboard.press("Enter");
+  await expect(knowledge).toHaveAttribute("aria-current", "page");
+  await expect.poll(() => knowledge.locator(".navigation-icon").evaluate(el => el.getAnimations({ subtree: true }).length)).toBeGreaterThan(0);
+  await expect(knowledge.locator("path:nth-child(6)")).toHaveCSS("opacity", "1");
+  await expect.poll(() => knowledge.locator(".navigation-icon").evaluate(el => el.getAnimations({ subtree: true }).filter(animation => animation.playState === "running").length)).toBe(0);
+  await knowledge.locator(".navigation-icon").evaluate(el => { el.setAttribute("data-before-replay", "true"); });
+  await knowledge.click();
+  await expect(knowledge.locator('[data-before-replay]')).toHaveCount(0);
+  await expect.poll(() => knowledge.locator(".navigation-icon").evaluate(el => el.getAnimations({ subtree: true }).length)).toBeGreaterThan(0);
+  await expect.poll(() => knowledge.locator(".navigation-icon").evaluate(el => el.getAnimations({ subtree: true }).filter(animation => animation.playState === "running").length)).toBe(0);
+  await expect(page.getByRole("heading", { name: "可访问知识库", exact: true })).toBeVisible();
+  await page.screenshot({ path: testInfo.outputPath("knowledge-selected.png") });
+
+  const icons = ["home", "dialogue", "sales-bi", "logistics-bi", "foreign-trade", "exports", "schedules", "notifications", "data-services", "operations", "organization", "platform"];
+  for (const icon of icons) {
+    const link = page.locator(`.menu-item:has(.navigation-icon--${icon})`);
+    await link.click();
+    const glyph = link.locator(".navigation-icon");
+    await expect.poll(() => glyph.evaluate(el => el.getAnimations({ subtree: true }).length)).toBeGreaterThan(0);
+    const geometry = await glyph.boundingBox();
+    expect(geometry?.width).toBe(18); expect(geometry?.height).toBe(18);
+    expect(await glyph.evaluate(el => el.getAnimations({ subtree: true }).every(animation => animation.effect?.getTiming().iterations === 1))).toBe(true);
+  }
+  await expect(knowledge.locator("path:nth-child(6)")).toHaveCSS("opacity", "0");
+});
+
+test("reduced motion retains selected book text without movement in the collapsed sidebar", async ({ page }, testInfo) => {
+  await mockWorkspace(page);
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/");
+  const knowledge = page.locator('a.menu-item[href="/knowledge"]');
+  await expect(page.locator(".sidebar")).toHaveClass(/collapsed/);
+  await knowledge.click();
+  await expect(knowledge).toHaveAttribute("aria-current", "page");
+  await expect(knowledge.locator("path:nth-child(6)")).toHaveCSS("opacity", "1");
+  const reducedAnimations = await knowledge.locator(".navigation-icon").evaluate(el => el.getAnimations({ subtree: true }).map(animation => ({
+    type: animation.constructor.name,
+    name: (animation as CSSAnimation).animationName,
+    property: (animation as CSSTransition).transitionProperty,
+    timing: animation.effect?.getTiming(),
+  })));
+  expect(reducedAnimations).toEqual([]);
+  await expect(page.getByRole("heading", { name: "可访问知识库", exact: true })).toBeVisible();
+  await page.screenshot({ path: testInfo.outputPath("knowledge-reduced-motion-mobile.png") });
+});
+
+test("each secondary menu has its own distinct one-shot icon and repeatable feedback", async ({ page }, testInfo) => {
+  await mockWorkspace(page);
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.setViewportSize({ width: 1600, height: 1100 });
+  await page.goto("/");
+  const primaryGlyphs = await page.locator(".menu-item .navigation-icon svg").evaluateAll(elements => elements.map(el => [...el.classList].find(name => /^lucide-.*-icon$/.test(name))));
+  let checked = 0;
+  for (const group of ["operations", "organization", "platform"]) {
+    await page.locator(`#navigation-trigger-${group}`).click();
+    const submenu = page.locator(`#navigation-${group}`);
+    const links = await submenu.locator(".submenu-item").all();
+    for (const link of links) {
+      const glyph = link.locator(".submenu-icon svg");
+      const identity = await glyph.evaluate(el => [...el.classList].find(name => /^lucide-.*-icon$/.test(name)));
+      expect(primaryGlyphs).not.toContain(identity);
+      await link.click();
+      await expect(link).toHaveAttribute("aria-current", "page");
+      await expect.poll(() => glyph.evaluate(el => el.getAnimations({ subtree: true }).length)).toBeGreaterThan(0);
+      expect(await glyph.evaluate(el => el.getAnimations({ subtree: true }).every(animation => animation.effect?.getTiming().iterations === 1))).toBe(true);
+      const size = await glyph.evaluate(el => ({ width: el.getAttribute("width"), height: el.getAttribute("height") }));
+      expect(size).toEqual({ width: "17", height: "17" });
+      checked += 1;
+    }
+    const last = links.at(-1)!;
+    const glyph = last.locator(".submenu-icon svg");
+    await glyph.evaluate(el => el.setAttribute("data-before-replay", "true"));
+    await last.focus(); await page.keyboard.press("Enter");
+    await expect(last.locator("[data-before-replay]")).toHaveCount(0);
+    await expect.poll(() => glyph.evaluate(el => el.getAnimations({ subtree: true }).filter(animation => animation.playState === "running").length)).toBe(0);
+    await page.locator(".sidebar").screenshot({ path: testInfo.outputPath(`submenu-${group}.png`) });
+  }
+  expect(checked).toBe(13);
+});
+
+test("secondary icons keep immediate selection without animation under reduced motion", async ({ page }, testInfo) => {
+  await mockWorkspace(page);
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.setViewportSize({ width: 1600, height: 1000 });
+  await page.goto("/");
+  await page.locator("#navigation-trigger-operations").click();
+  const overview = page.locator('#navigation-operations .submenu-item[href="/admin/overview"]');
+  await overview.focus(); await page.keyboard.press("Enter");
+  await expect(overview).toHaveAttribute("aria-current", "page");
+  await expect(overview.locator("svg.lucide-gauge")).toBeVisible();
+  expect(await overview.locator("svg").evaluate(el => el.getAnimations({ subtree: true }).length)).toBe(0);
+  await page.locator("#navigation-trigger-platform").click();
+  const skills = page.locator('#navigation-platform .submenu-item[href="/admin/managed-skills"]');
+  await skills.focus(); await page.keyboard.press("Enter");
+  await expect(skills).toHaveAttribute("aria-current", "page");
+  await expect(skills.locator("svg.lucide-puzzle")).toBeVisible();
+  expect(await skills.locator("svg").evaluate(el => el.getAnimations({ subtree: true }).length)).toBe(0);
+  await page.locator(".sidebar").screenshot({ path: testInfo.outputPath("skills-reduced-motion.png") });
 });
 
 declare global {

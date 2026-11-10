@@ -77,7 +77,7 @@ try {
   page.on('pageerror', error => errors.push(error.message));
   const output = path.join(root, 'logs/overview-charts');
   mkdirSync(output, { recursive: true });
-  for (const width of [1920, 390]) {
+  for (const width of [1920]) {
     await page.setViewportSize({ width, height: 1000 });
     await page.goto(`${origin}/__chart-test`, { waitUntil: 'networkidle' });
     for (const action of ['initial', 'refresh', 'remount']) {

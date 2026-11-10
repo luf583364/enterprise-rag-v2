@@ -4,9 +4,9 @@ from dataclasses import replace
 
 import pytest
 
-from app.application.agent_tools import ToolExecutionContext
-from app.application.database_query_access import DatabaseQueryAccessDenied
-from app.application.execution_control_context import (
+from app.application.execution.agent_tools import ToolExecutionContext
+from app.application.access.database_query_access import DatabaseQueryAccessDenied
+from app.application.execution.execution_control_context import (
     bind_execution_plan,
     build_execution_control_context,
     ExecutionScopeViolation,

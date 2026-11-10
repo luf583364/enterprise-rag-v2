@@ -47,8 +47,6 @@ test("admin trade dashboard shows candidate evidence, scoped search and responsi
   await expect(page.getByText(/这不代表全量数据中不存在该企业/)).toBeVisible();
   await page.getByRole("button", { name: /制品候选/ }).click();
   await expect(page.getByText("此范围没有可识别的采购方记录。")).toBeVisible();
-  await page.setViewportSize({ width: 390, height: 844 });
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
   blocked = true;
   await page.getByRole("button", { name: "刷新快照" }).click();
   await expect(page.getByRole("alert")).toContainText("外贸快照暂不可用");

@@ -4,8 +4,8 @@ from datetime import date
 
 import pytest
 
-from app.application.answer_service import AnswerService
-from app.application.retrieval_service import RetrievalService
+from app.application.orchestration.answer_service import AnswerService
+from app.application.knowledge_base.retrieval_service import RetrievalService
 from app.domain.db.models import DbResultDTO
 from app.domain.generation.grounded_prompt import build_grounded_prompt
 from app.domain.retrieval.planner import RetrievalPlanner
@@ -19,7 +19,7 @@ _COLLECTION = "kb_default"
 
 @pytest.mark.parametrize("raw", [False, True])
 def test_document_scope_filters_recall_before_rerank_and_preserves_top_k(raw):
-    from app.application.knowledge_base_access_guard import KnowledgeBaseSourceBinding
+    from app.application.access.knowledge_base_access_guard import KnowledgeBaseSourceBinding
     from app.domain.retrieval.evidence import EvidenceItem, EvidencePack
     from app.domain.knowledge_base.errors import KnowledgeBaseSnapshotError
 

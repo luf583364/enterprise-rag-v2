@@ -1,6 +1,6 @@
 from datetime import timedelta
 
-from app.application.analysis_handoff_service import AnalysisHandoffService
+from app.application.analysis.analysis_handoff_service import AnalysisHandoffService
 from app.domain.agent_run.analysis_handoff import AnalysisHandoffRequestV1
 from app.domain.agent_run.execution_result import ArtifactRef
 from app.domain.agent_run.sufficiency import (

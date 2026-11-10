@@ -2,8 +2,8 @@ from __future__ import annotations
 
 import json
 
-from app.application.analysis_handoff_service import AnalysisHandoffServiceV2
-from app.application.attachment_targeted_analysis_strategy import AttachmentTargetedAnalysisStrategy
+from app.application.analysis.analysis_handoff_service import AnalysisHandoffServiceV2
+from app.application.analysis.attachment_targeted_analysis_strategy import AttachmentTargetedAnalysisStrategy
 from app.tests.test_attachment_targeted_analysis import _request
 
 

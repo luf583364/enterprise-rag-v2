@@ -4,6 +4,25 @@ export interface DialoguePersonalizationInput {
   canUseAnalytics: boolean;
 }
 
+const dialogueStarters = [
+  { id: "knowledge", label: "查企业知识", prompt: "请查找关于【主题】的企业知识，概括要点并注明来源。",
+    description: "制度、流程与企业资料",
+    hint: "填写想了解的制度、流程或产品问题。" },
+  { id: "attachment", label: "阅读文件", prompt: "请阅读我上传的文件，整理核心内容和需要进一步确认的问题。",
+    description: "内容梳理与重点提取",
+    hint: "先上传一份资料，再补充希望如何处理。" },
+  { id: "analytics", label: "分析业务", prompt: "请分析【业务主题】在【时间范围】内的变化，说明数据来源与限制。",
+    description: "业务提问与变化分析",
+    hint: "补充业务主题和时间范围，再开始分析。" },
+] as const;
+
+export type DialogueStarter = (typeof dialogueStarters)[number];
+
+export function getDialogueStarters(input: Pick<DialoguePersonalizationInput, "canUseKnowledge" | "canUseAnalytics">): DialogueStarter[] {
+  return dialogueStarters.filter(item => item.id === "attachment" ||
+    (item.id === "knowledge" && input.canUseKnowledge) || (item.id === "analytics" && input.canUseAnalytics));
+}
+
 export interface DialoguePersonalization {
   railDescription: string;
   eyebrow: string;

@@ -37,48 +37,48 @@ for path in (REPO_ROOT, API_ROOT):
     if str(path) not in sys.path:
         sys.path.insert(0, str(path))
 
-from app.application.analytics_data_profile_registry import (  # noqa: E402
+from app.application.data_services.analytics_data_profile_registry import (  # noqa: E402
     FileSystemAnalyticsDataProfileRegistry,
 )
-from app.application.analytics_data_quality_gate_registry import (  # noqa: E402
+from app.application.data_services.analytics_data_quality_gate_registry import (  # noqa: E402
     FileSystemAnalyticsDataQualityGateRegistry,
 )
-from app.application.analytics_source_binding_registry import (  # noqa: E402
+from app.application.data_services.analytics_source_binding_registry import (  # noqa: E402
     FileSystemAnalyticsSourceBindingRegistry,
 )
-from app.application.claim_verifier_v2 import ClaimVerifierV2  # noqa: E402
-from app.application.current_orchestration_runtime import (  # noqa: E402
+from app.application.analysis.claim_verifier_v2 import ClaimVerifierV2  # noqa: E402
+from app.application.orchestration.current_orchestration_runtime import (  # noqa: E402
     CurrentOrchestrationRuntime,
 )
-from app.application.governed_analytics_chat_primary import (  # noqa: E402
+from app.application.orchestration.governed_analytics_chat_primary import (  # noqa: E402
     request_catalog_for_execution_input,
 )
-from app.application.governed_analytics_tool_v2 import GovernedAnalyticsToolV2  # noqa: E402
-from app.application.governed_logistics_analysis import (  # noqa: E402
+from app.application.execution.governed_analytics_tool_v2 import GovernedAnalyticsToolV2  # noqa: E402
+from app.application.analysis.governed_logistics_analysis import (  # noqa: E402
     GovernedLogisticsAnalysisCoordinator,
 )
-from app.application.governed_sales_analysis import (  # noqa: E402
+from app.application.analysis.governed_sales_analysis import (  # noqa: E402
     GovernedSalesAnalysisCoordinator,
 )
-from app.application.governed_sales_delivery import (  # noqa: E402
+from app.application.delivery.governed_sales_delivery import (  # noqa: E402
     GovernedStandardDeliveryCoordinator,
 )
-from app.application.governed_standard_report_coordinator import (  # noqa: E402
+from app.application.reporting.governed_standard_report_coordinator import (  # noqa: E402
     GovernedStandardReportCoordinator,
     GovernedStandardReportRuntimeInput,
     _metric_sources,
 )
-from app.application.lf_runtime_closure import (  # noqa: E402
+from app.application.data_services.lf_runtime_closure import (  # noqa: E402
     ExactLfRuntimeClosureProvider,
     LfOracleSchemaFingerprintPreflight,
 )
-from app.application.plan_executor import PlanExecutor  # noqa: E402
-from app.application.report_service import ReportService  # noqa: E402
-from app.application.report_snapshot_v4_export import (  # noqa: E402
+from app.application.execution.plan_executor import PlanExecutor  # noqa: E402
+from app.application.reporting.report_service import ReportService  # noqa: E402
+from app.application.delivery.report_snapshot_v4_export import (  # noqa: E402
     ReportSnapshotV4ExportService,
 )
-from app.application.structural_analysis_strategy import StructuralAnalysisStrategy  # noqa: E402
-from app.application.verified_snapshot_builder_v2 import VerifiedSnapshotBuilderV2  # noqa: E402
+from app.application.analysis.structural_analysis_strategy import StructuralAnalysisStrategy  # noqa: E402
+from app.application.analysis.verified_snapshot_builder_v2 import VerifiedSnapshotBuilderV2  # noqa: E402
 from app.core.app_config import get_app_config  # noqa: E402
 from app.core.config import Settings  # noqa: E402
 from app.domain.query_routing.hashing import canonical_sha256  # noqa: E402

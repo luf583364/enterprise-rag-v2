@@ -5,8 +5,8 @@ import json
 
 import pytest
 
-from app.application.goal_delivery_projection import render_goal_delivery_entry
-from app.application.knowledge_semantic_analysis import (
+from app.application.delivery.goal_delivery_projection import render_goal_delivery_entry
+from app.application.analysis.knowledge_semantic_analysis import (
     KnowledgeQuestionAnswerStrategy,
     _legacy_knowledge_context,
 )

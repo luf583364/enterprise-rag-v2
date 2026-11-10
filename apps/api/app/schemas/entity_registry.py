@@ -12,6 +12,7 @@ from typing import Annotated
 from pydantic import BaseModel, ConfigDict, Field
 
 from app.domain.entity_registry.models import EntityAlias, EntitySourceBinding
+from app.domain.entity_registry.associations import AssociationDefinition, AssociationDraft
 
 
 class _StrictWireModel(BaseModel):
@@ -44,6 +45,12 @@ class PublishEntityRegistryRequest(_StrictWireModel):
     idempotency_key: str = Field(min_length=1, max_length=128)
     expected_draft_revisions: dict[_EntityId, _Revision] = Field(max_length=5_000)
     expected_active_release_id: str | None = Field(min_length=1, max_length=128)
+    expected_association_revisions: dict[_EntityId, _Revision] = Field(default_factory=dict, max_length=5000)
+
+
+class SaveAssociationRequest(_StrictWireModel):
+    definition: AssociationDefinition
+    expected_revision: int | None = Field(default=None, ge=1)
 
 
 class ActivateEntityRegistryReleaseRequest(_StrictWireModel):
@@ -98,6 +105,7 @@ class EntityRegistryReleaseResponse(_StrictWireModel):
     content_sha256: str
     entity_content_version: str
     entities: tuple[EntityDraftResponse, ...]
+    associations: tuple[AssociationDraft, ...] = ()
     published_at: datetime
     published_by: str
     change_summary: str
@@ -117,6 +125,8 @@ class EntityRegistryPublicationPreviewResponse(_StrictWireModel):
     added_entity_ids: tuple[str, ...]
     changed_entity_ids: tuple[str, ...]
     removed_entity_ids: tuple[str, ...]
+    changed_association_ids: tuple[str, ...] = ()
+    association_revisions: dict[_EntityId, _Revision] = Field(default_factory=dict, max_length=5_000)
 
 
 class EntityRegistryOverviewResponse(_StrictWireModel):

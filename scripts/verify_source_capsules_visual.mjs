@@ -252,7 +252,7 @@ try {
         if(dark)style.setProperty(key,value);else style.removeProperty(key);
       }
     },theme);
-    for(const width of [1440,390,320]){
+    for(const width of [1440]){
       await page.setViewportSize({width,height:900});
       await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
       assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
@@ -260,19 +260,16 @@ try {
       if(theme==='original'||theme==='dark-host') await page.screenshot({path:path.join(output,`${theme}-${width}.png`),fullPage:true});
     }
   }
-  await page.setViewportSize({width:390,height:900});
+  await page.setViewportSize({width:1440,height:900});
   await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
-  const narrowCount=await row.locator('.source-capsule').count();assert.ok(narrowCount<=2);
-  await row.getByRole('button',{name:/展开其余/}).click();await assertFooter();
-  await row.getByRole('button',{name:/收起其余/}).click();await assertFooter();
   await page.evaluate(()=>window.fixture.edge(true));
   const edge=page.locator('main > div > .source-capsule-anchor').last();
   await edge.hover();await page.getByRole('tooltip').waitFor();
   const box=await page.getByRole('tooltip').boundingBox();
-  assert.ok(box.x>=8&&box.x+box.width<=390-8);assert.ok(box.y>=28);
+  assert.ok(box.x>=8&&box.x+box.width<=1440-8);assert.ok(box.y>=28);
   await page.emulateMedia({reducedMotion:'reduce'});
   assert.equal(await page.getByRole('tooltip').evaluate(el=>getComputedStyle(el).animationName),'none');
-  checks.push("Four existing palettes, simulated dark host, 1440/390/320px single row, responsive source folding, expanded left-only scroll, viewport-edge tooltip, reduced motion");
+  checks.push("Four existing palettes, simulated dark host, desktop single row, viewport-edge tooltip, reduced motion");
   assert.deepEqual(errors,[]);assert.deepEqual(unexpected,[]);
   writeFileSync(path.join(output,'visual-checks.json'),JSON.stringify({checks,size,errors,unexpected},null,2));
   console.log(checks.join('\n'));

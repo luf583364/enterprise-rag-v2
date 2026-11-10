@@ -11,12 +11,12 @@ from types import SimpleNamespace
 
 import pytest
 
-from app.application.index_rebuild_service import (
+from app.application.ingestion.index_rebuild_service import (
     CandidateIndexBuildError,
     FileSystemKnowledgeBaseCandidateIndexArtifactStore,
     KnowledgeBaseCandidateIndexBuilder,
 )
-from app.application.knowledge_base_model_task_scope import (
+from app.application.knowledge_base.knowledge_base_model_task_scope import (
     KnowledgeBaseDocumentModelTaskV1,
 )
 from app.domain.ingestion.models import IngestionStatus

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
+from app.domain.entity_registry.associations import AssociationDraft
 
 _MAX_ENTITIES = 5_000
 _MAX_ALIASES_PER_ENTITY = 64
@@ -47,6 +48,7 @@ class EntityRegistrySnapshot(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
     entities: tuple[EntityDraft, ...] = Field(max_length=_MAX_ENTITIES)
+    associations: tuple[AssociationDraft, ...] = Field(default=(), max_length=5000)
 
 
 class EntityRegistryValidationIssue(BaseModel):

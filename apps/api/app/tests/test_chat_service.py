@@ -1,12 +1,12 @@
 import asyncio
 from pathlib import Path
 
-from app.application.answer_service import (
+from app.application.orchestration.answer_service import (
     AnswerResult,
     AnswerStream,
     AuthorizedResourceRetrievalError,
 )
-from app.application.chat_service import (
+from app.application.conversation.chat_service import (
     ChatStreamError,
     chat_response_from_stream,
     run_chat,
@@ -135,7 +135,7 @@ def test_stream_error_event_is_followed_by_done(monkeypatch):
         raise RuntimeError("forced failure")
         yield ""  # pragma: no cover
 
-    monkeypatch.setattr("app.application.chat_service._generate_reply", fail_generation)
+    monkeypatch.setattr("app.application.conversation.chat_service._generate_reply", fail_generation)
     events = _collect(ChatRequest(message="complete question", stream=True))
 
     error_index = next(i for i, event in enumerate(events) if isinstance(event, ErrorEvent))
@@ -249,7 +249,7 @@ def test_chat_route_prompt_uses_latest_five_effective_rounds_only():
 
 
 def test_doc_route_resolves_context_with_windowed_history(monkeypatch):
-    from app.application import chat_service
+    from app.application.conversation import chat_service
 
     captured = []
     original_resolve_context = chat_service.resolve_context
@@ -543,16 +543,16 @@ def test_multi_question_produces_labeled_sections_and_merged_citations(monkeypat
     from types import SimpleNamespace
 
     from app.api.citations import citation_items_from_evidence
-    from app.application.legacy_execution_intent_adapter import LegacyExecutionIntentAdapter
+    from app.application.conversation.legacy_execution_intent_adapter import LegacyExecutionIntentAdapter
     from app.tests.test_route_plan_cutover import _planned_proceed
     from app.tests.test_route_plan_fixtures import NOW, _env, _validator
 
     monkeypatch.setattr(
-        "app.application.chat_service._shared_context_tool_enabled",
+        "app.application.conversation.chat_service._shared_context_tool_enabled",
         lambda: True,
     )
     monkeypatch.setattr(
-        "app.application.chat_service._conversation_memory_actions_enabled",
+        "app.application.conversation.chat_service._conversation_memory_actions_enabled",
         lambda: True,
     )
 

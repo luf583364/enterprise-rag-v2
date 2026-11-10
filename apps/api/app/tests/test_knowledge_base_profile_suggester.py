@@ -6,7 +6,7 @@ from hashlib import sha256
 
 import pytest
 
-from app.application.knowledge_base_profile_suggester import (
+from app.application.knowledge_base.knowledge_base_profile_suggester import (
     KnowledgeBaseProfileSuggester,
     VectorStoreProfileEvidenceReader,
 )
@@ -16,7 +16,7 @@ from app.domain.knowledge_base.documents import (
 )
 from app.infrastructure.vector.base import VectorRecord
 from app.domain.network_policy.errors import EgressPolicyDenied
-from app.application.model_profile_source_scope import current_model_profile_sources
+from app.application.model_access.model_profile_source_scope import current_model_profile_sources
 from app.infrastructure.llm.model_runtime_scope import PurposeModelProxy, published_model_scope
 
 NOW = datetime(2026, 8, 28, tzinfo=UTC)

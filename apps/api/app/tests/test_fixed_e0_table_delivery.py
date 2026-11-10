@@ -1,9 +1,9 @@
 """Canonical KB table rows must reach Delivery through the fixed-E0 path."""
 
-from app.application.analysis_directive_service import AnalysisDirectiveService
-from app.application.document_rag_primary_runtime import document_compatibility_text
-from app.application.fixed_e0_skill_plan_compiler import FixedE0SkillPlanCompiler
-from app.application.skill_catalog_provider import get_builtin_skill_catalog_provider
+from app.application.query_routing.analysis_directive_service import AnalysisDirectiveService
+from app.application.orchestration.document_rag_primary_runtime import document_compatibility_text
+from app.application.execution.fixed_e0_skill_plan_compiler import FixedE0SkillPlanCompiler
+from app.application.skills.skill_catalog_provider import get_builtin_skill_catalog_provider
 from app.domain.query_routing.hashing import canonical_sha256
 from app.domain.skill_runtime.fixed_e0_compile import KnowledgeSkillCompileRequestV2
 from app.domain.skill_runtime.fixed_e0_primary import FixedE0PrimaryContextPacketV1

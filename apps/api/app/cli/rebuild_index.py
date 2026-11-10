@@ -5,8 +5,8 @@ from __future__ import annotations
 import argparse
 import json
 
-from app.application.container import get_container
-from app.application.index_rebuild_service import IndexRebuildService
+from app.application.bootstrap.container import get_container
+from app.application.ingestion.index_rebuild_service import IndexRebuildService
 from app.core.config import get_settings
 
 

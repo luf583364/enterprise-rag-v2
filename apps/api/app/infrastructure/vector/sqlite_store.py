@@ -29,7 +29,7 @@ from __future__ import annotations
 import time
 from typing import Any
 
-from sqlalchemy import delete, func, select
+from sqlalchemy import delete, func, or_, select
 from sqlalchemy.exc import OperationalError
 
 from app.domain.retrieval.errors import RetrievalOperationalError
@@ -49,6 +49,7 @@ from app.infrastructure.vector.base import (
     VectorRecord,
     VectorRecordArtifactInspection,
     VectorStore,
+    term_candidates,
 )
 from app.domain.retrieval.identifiers import identifier_match_fraction
 from app.domain.retrieval.request_context import (
@@ -213,6 +214,18 @@ class SqliteVectorStore(VectorStore):
             )
         except EmbeddingError as exc:
             raise RetrievalOperationalError("RETRIEVAL_BACKEND_UNAVAILABLE") from exc
+        except OperationalError as exc:
+            raise RetrievalOperationalError("RETRIEVAL_READ_FAILURE") from exc
+
+    def query_terms(self, collection, query, terms, *, top_k, where):
+        statement = select(VectorRecordRow).where(VectorRecordRow.collection == collection,
+            or_(*(VectorRecordRow.text.contains(term, autoescape=True) for term in terms)))
+        statement = _scope_statement(statement, _where_kb_id(where))
+        try:
+            with self._sessions() as session:
+                records = (_to_record(row) for row in session.scalars(statement)
+                           if _matches(row.metadata_json or {}, where))
+                return term_candidates(records, query, terms, top_k)
         except OperationalError as exc:
             raise RetrievalOperationalError("RETRIEVAL_READ_FAILURE") from exc
 

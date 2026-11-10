@@ -49,7 +49,7 @@ def test_overview_contract_locked(monkeypatch: pytest.MonkeyPatch) -> None:
 def test_memory_default_keeps_container_working() -> None:
     """persistence_backend defaults to memory — container must build and the
     in-memory stores stay dict-like (the sqlite swap relies on this shape)."""
-    from app.application.container import Container
+    from app.application.bootstrap.container import Container
 
     container = Container()
     assert container.jobs == {} or hasattr(container.jobs, "get")
@@ -67,7 +67,7 @@ def test_p0_1_kb_and_vectors_survive_restart(tmp_path) -> None:
     over the same DB file (simulated restart) and assert: kb present,
     vector count == 2, query returns hits, badcase listed. This is the
     restart-survival contract — the whole point of P0-1."""
-    from app.application.container import make_state_session_factory
+    from app.application.bootstrap.container import make_state_session_factory
     from app.infrastructure.persistence.sqlite_badcase import SqliteBadCaseStore
     from app.infrastructure.persistence.sqlite_registry import (
         SqliteIngestionJobStore,
@@ -116,7 +116,7 @@ def test_p0_2_chat_route_uses_generator(monkeypatch: pytest.MonkeyPatch) -> None
     '[P1 placeholder]' stub. Uses a fake generator (no network)."""
     import asyncio
 
-    from app.application.chat_service import run_chat
+    from app.application.conversation.chat_service import run_chat
     from app.schemas.chat import ChatRequest
 
     class FakeGenerator:

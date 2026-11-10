@@ -7,7 +7,7 @@ from sqlalchemy import select
 
 from app.api.auth import get_authorization_context_or_api_key, require_authenticated_or_api_key
 from app.api.reports import require_report_export, require_report_read
-from app.application.container import get_container
+from app.application.bootstrap.container import get_container
 from app.domain.reporting.export_renderer import ExportFormat, ExportRenderer
 from app.infrastructure.persistence.tables import ExportArtifactRow
 from app.main import create_app

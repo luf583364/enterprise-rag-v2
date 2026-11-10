@@ -83,6 +83,7 @@ def test_v2_defaults_and_versioned_ref_hash_are_deterministic() -> None:
     assert directive.completeness_policy == "allow_limited"
     assert directive.derivation == "routing_deterministic"
     assert directive.comparison_basis is None
+    assert "period_comparison" not in directive.model_dump()
     assert directive.directive_hash == same.directive_hash == canonical_sha256(directive)
     assert isinstance(ref, AnalysisDirectiveRefV2)
     assert ref.schema_version == VERSIONED_ARTIFACT_REF_V1_SCHEMA_VERSION
@@ -90,6 +91,14 @@ def test_v2_defaults_and_versioned_ref_hash_are_deterministic() -> None:
     assert ref.artifact_id == directive.directive_id
     assert ref.revision == directive.revision
     assert ref.artifact_hash == directive.directive_hash
+
+
+def test_calendar_half_directive_is_optional_hash_compatible_and_window_bound():
+    directive = _directive(period_comparison="calendar_halves", time_scope="2025-01-01/2025-12-31")
+    assert AnalysisDirectiveV2.model_validate_json(directive.model_dump_json()) == directive
+    assert directive.period_comparison == "calendar_halves"
+    with pytest.raises(ValueError, match="complete calendar-year"):
+        _directive(period_comparison="calendar_halves")
 
 
 def test_decision_and_state_projection_close_over_exact_v2_refs() -> None:

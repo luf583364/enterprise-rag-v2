@@ -1,5 +1,9 @@
 """Deterministic Delivery of verified order records, with canonical DB citations."""
 
+from app.domain.observability.sink import observe_result
+from app.domain.observability.operation_result_projection import stage_result
+
+
 from datetime import datetime
 from typing import Literal
 
@@ -18,6 +22,10 @@ from app.domain.query_routing.hashing import canonical_sha256
 from app.domain.query_routing.query_envelope import ContractId, ContractModel
 from app.domain.query_routing.route_plan import AuthorizedScopeGrantRefV3
 from app.domain.query_routing.scope_grant import AuthorizedScopeGrantV3
+
+BUSINESS_FIELD_LABELS = {"order_num": "销售订单号", "order_day": "订单日期", "state_name": "登记状态",
+                         "express_num": "运单号", "product_name": "牌号", "month": "月份",
+                         "order_count": "订单数", "sales_tonnes": "销售数量（吨）"}
 
 
 def render_goal_business_entry(
@@ -66,22 +74,33 @@ def render_goal_business_entry(
         lines.append("- 订单总额包含该订单其它商品，并非所选产品金额；未按商品明细重复累计。")
         lines.append("- 销售数量单位及金额币种尚未确认。")
     elif entry.outcome == "empty":
-        lines.append("- 本次授权查询未返回订单记录。")
+        lines.append("- 本次授权查询范围内没有匹配记录。")
+    elif len(entry.payload.records) == 1 and not entry.trend_insights:
+        row, = entry.payload.records
+        for column in entry.payload.columns:
+            value = row.values[column]
+            lines.append(f"- {_safe_markdown(BUSINESS_FIELD_LABELS.get(column, column))}："
+                         + (_safe_markdown(str(value)) if value is not None
+                            else "未登记" if column == "product_name" else "未提供"))
+        lines.append(f"- 来源：【{numbers[entry.citations[0].citation_id]}】")
     else:
+        columns = entry.payload.columns[:4] if entry.trend_insights else entry.payload.columns
         lines += [
             "| "
-            + " | ".join(_safe_markdown(column) for column in entry.payload.columns)
+            + " | ".join(_safe_markdown(BUSINESS_FIELD_LABELS.get(column, column)) for column in columns)
             + " | 来源 |",
-            "| " + " | ".join("---" for _ in entry.payload.columns) + " | --- |",
+            "| " + " | ".join("---" for _ in columns) + " | --- |",
         ]
         for row, citation in zip(entry.payload.records, entry.citations, strict=True):
             cells = [
                 _safe_markdown(str(row.values[column]))
                 if row.values[column] is not None
-                else "未提供"
-                for column in entry.payload.columns
+                else "未登记" if column == "product_name" else "未提供"
+                for column in columns
             ]
             lines.append("| " + " | ".join(cells) + f" | 【{numbers[citation.citation_id]}】 |")
+    if entry.trend_insights:
+        lines += ["", *["- " + _safe_markdown(line) for line in entry.trend_insights]]
     if entry.payload is not None and entry.payload.missing_fields:
         fields = "、".join(
             _safe_markdown(
@@ -103,6 +122,33 @@ def _render_business(analysis: GoalBusinessAnalysisBatchV1) -> str:
     citations = tuple(citation for entry in analysis.entries for citation in entry.citations)
     numbers = {item.citation_id: index for index, item in enumerate(citations, start=1)}
     return "\n\n".join(render_goal_business_entry(entry, numbers) for entry in analysis.entries)
+
+
+def render_order_shipments(sales, shipments, numbers):
+    """Present the verified order grain. Only a successful logistics read can prove no match."""
+    if (sales is not None and sales.outcome != "ready") or shipments.outcome not in {"ready", "empty"}:
+        raise ValueError("LF_DETAIL_VERIFIED_PARENT_REQUIRED")
+    from app.domain.db.slots import extract_order_identifiers
+    order_cells = ({r.values["order_num"]: f"{_safe_markdown(r.values['order_num'])}【{numbers[c.citation_id]}】"
+                    for r, c in zip(sales.payload.records, sales.citations, strict=True)} if sales is not None else
+                   {key: _safe_markdown(key) for key in extract_order_identifiers(shipments.standalone_query)})
+    rows_by_order = {key: [] for key in order_cells}
+    if shipments.payload:
+        for row, citation in zip(shipments.payload.records, shipments.citations, strict=True):
+            order = row.values["order_num"]
+            if order not in rows_by_order:
+                raise ValueError("LF_DETAIL_RESULT_OUTSIDE_SELECTION")
+            rows_by_order[order].append((row, citation))
+    lines = [f"### {shipments.ordinal}. 订单与关联运单", "", "| 销售订单 | 关联运单 | 登记状态 |",
+             "| --- | --- | --- |"]
+    for key, cell in order_cells.items():
+        if not rows_by_order[key]:
+            lines.append(f"| {cell} | 本次可见范围内无匹配 | — |")
+        for row, link in rows_by_order[key]:
+            waybill = _safe_markdown(row.values["express_num"])
+            state = _safe_markdown(row.values["state_name"] or "未登记")
+            lines.append(f"| {cell} | {waybill}【{numbers[link.citation_id]}】 | {state} |")
+    return "\n".join(lines)
 
 
 class GoalBusinessDeliveryProjectionV1(ContractModel):
@@ -160,6 +206,7 @@ class GoalBusinessDeliveryProjectionV2(GoalBusinessDeliveryProjectionV1):
     analysis: GoalBusinessAnalysisBatchV2
 
 
+@observe_result("delivery.goal_business", lambda result: stage_result("delivery", result.outcome))
 def project_goal_business(
     analysis: GoalBusinessAnalysisBatchV1, grant: AuthorizedScopeGrantV3, *, projected_at: datetime
 ):

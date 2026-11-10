@@ -7,10 +7,10 @@ from pathlib import Path
 
 import pytest
 
-from app.application.analytics_data_profile_registry import (
+from app.application.data_services.analytics_data_profile_registry import (
     FileSystemAnalyticsDataProfileRegistry,
 )
-from app.application.governed_sales_runtime_artifacts import (
+from app.application.orchestration.governed_sales_runtime_artifacts import (
     GovernedP0SalesRuntimeArtifactProvider,
     GovernedSalesRuntimeArtifactError,
 )

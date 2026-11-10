@@ -26,7 +26,7 @@ try{
  const page=await browser.newPage({reducedMotion:'reduce'});const errors=[];page.on('pageerror',e=>errors.push(e.message));
  await page.route('**/*',route=>route.request().url().startsWith(origin+'/')&&!new URL(route.request().url()).pathname.startsWith('/api/')?route.continue():route.abort());
  mkdirSync(output,{recursive:true});
- for(const [width,height] of [[3840,2160],[1920,1080],[390,844],[900,500]]){
+ for(const [width,height] of [[3840,2160],[1920,1080],[1440,500]]){
   await page.setViewportSize({width,height});await page.goto(origin+'/__attachment-layout');
   await page.locator('#launch').click();const drawer=page.getByRole('dialog',{name:'会话附件'});await drawer.waitFor();
   const box=await drawer.boundingBox(),compact=width<=600||height<=600;
