@@ -27,6 +27,7 @@ from app.schemas.chat import ChatRequest
 from app.schemas.events import VerifiedSectionEvent, DoneEvent, ErrorEvent
 from app.tests._analysis_v2_fixtures import attachment_input
 from app.tests.test_claim_verifier_v2 import _candidate_set, _semantic_claim
+from app.tests._configuration_surface_fixtures import configuration_surface_path
 
 
 def _case(monkeypatch):
@@ -302,7 +303,7 @@ def test_new_flag_default_off_dependencies_and_mirrors():
         encoding="utf-8"
     )
     for filename in ("application.local.yaml", "application.example.yaml"):
-        assert "verified_section_sse_v1: false" in (root / "apps/api/config" / filename).read_text(
+        assert "verified_section_sse_v1: false" in configuration_surface_path(root, f"apps/api/config/{filename}").read_text(
             encoding="utf-8"
         )
 

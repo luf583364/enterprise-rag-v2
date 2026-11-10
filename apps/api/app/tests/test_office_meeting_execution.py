@@ -7,6 +7,7 @@ from app.domain.query_routing.hashing import canonical_sha256
 from app.infrastructure.office_meeting_execution import prepare_meeting
 from app.application.orchestration.office_skill_primary import OfficeSkillError
 from app.tests.test_office_skill_runtime import request, source
+from app.tests._configuration_surface_fixtures import configuration_surface_path
 
 
 @pytest.mark.parametrize("raw", ['{"items":[]}', '```json\n{"items":[]}\n```',
@@ -61,7 +62,7 @@ def test_structured_meeting_configuration_is_default_off_and_mirrored():
     assert FeatureFlags.model_fields["office_structured_meeting_v1"].default is False
     root = Path(__file__).resolve().parents[4]
     assert "FF_V2_OFFICE_STRUCTURED_MEETING_V1=false" in (root / ".env.example").read_text(encoding="utf-8")
-    assert "office_structured_meeting_v1: true" in (root / "apps/api/config/application.local.yaml").read_text(encoding="utf-8")
+    assert "office_structured_meeting_v1: true" in configuration_surface_path(root, "apps/api/config/application.local.yaml").read_text(encoding="utf-8")
     assert "office_structured_meeting_v1: false" in (root / "apps/api/config/application.example.yaml").read_text(encoding="utf-8")
 
 

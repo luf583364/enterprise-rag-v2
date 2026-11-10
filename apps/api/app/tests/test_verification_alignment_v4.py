@@ -9,6 +9,7 @@ from app.application.analysis.attachment_verification_alignment import (
     AlignmentPayload, AlignmentProtocolError, minimum_response, review_units, validate_alignment,
 )
 from app.application.analysis.attachment_semantic_prompt_ids import EvidencePromptScopeError
+from app.tests._retained_artifacts import retained_artifact
 
 
 def fixture(text='Inspect the pump in May and June.', kind='fact'):
@@ -120,10 +121,10 @@ def test_later_scope_fault_stops_repair_despite_earlier_structure_errors():
 
 def test_saved_r46_first_response_reports_missing_proofs_and_empty_quote_together():
     run=Path(__file__).resolve().parents[4]/'tests/dsh_comparison_runtime/seams52-fixed'
-    records=[json.loads(line) for line in (run/'R46_actual_added_future.jsonl').read_text(encoding='utf-8').splitlines()]
+    records=[json.loads(line) for line in retained_artifact((run/'R46_actual_added_future.jsonl')).read_text(encoding='utf-8').splitlines()]
     raw=next(row['raw_public_response'] for row in records if row.get('status')=='call_returned')
     rid=records[0]['request_id']
-    wire=next(json.loads(line) for line in (run/'model-wire.jsonl').read_text(encoding='utf-8').splitlines()
+    wire=next(json.loads(line) for line in retained_artifact((run/'model-wire.jsonl')).read_text(encoding='utf-8').splitlines()
               if json.loads(line)['request_id']==rid)
     prompt=wire['request']['messages'][-1]['content']
     data=json.loads(prompt.split('VERIFICATION_DATA_START\n')[1].split('\nVERIFICATION_DATA_END')[0])

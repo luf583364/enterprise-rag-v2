@@ -127,6 +127,7 @@ def test_summary_completion_retains_only_the_current_question_and_projection(mon
     collector._summary_egress_enabled = enabled
     collector._lock = Lock()
     collector.instruction_sources = None
+    collector.office = False
     collector.require_owned = lambda: None
     collector.user_source = source("conversation_turn", "question")
     collector.base = collector.observed = ModelCallSources(

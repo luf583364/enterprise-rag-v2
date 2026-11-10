@@ -20,6 +20,7 @@ from app.domain.agent_run.attachment_request_coverage import request_coverage_un
 from app.domain.network_policy.errors import EgressPolicyDenied
 from app.tests.test_attachment_execution_evidence_contract import _payload
 from app.tests.test_attachment_full_text_analysis import _request, NOW
+from app.tests._retained_artifacts import retained_artifact
 
 REF = 'att_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'
 SOURCE = '记录要求检查阀门。记录未记载本期检查结果。'
@@ -138,8 +139,8 @@ def test_partial_scope_match_overrides_overall_positive_and_drives_existing_revi
 
 def test_historical_raw_positive_receipt_is_not_a_v2_completion_or_semantic_rejection():
     from pathlib import Path
-    wire = json.loads((Path(__file__).resolve().parents[4] /
-        'tests/dsh_comparison_runtime/controlled-high-fixed/model-wire.jsonl').read_text(encoding='utf-8').splitlines()[0])
+    wire = json.loads(retained_artifact((Path(__file__).resolve().parents[4] /
+        'tests/dsh_comparison_runtime/controlled-high-fixed/model-wire.jsonl')).read_text(encoding='utf-8').splitlines()[0])
     raw = wire['response']['choices'][0]['message']['content']
     data = json.loads(wire['request']['messages'][0]['content'].split('VERIFICATION_DATA_START\n')[1].split('\nVERIFICATION_DATA_END')[0])
     proposal = AttachmentAnalysisDraftV1.model_validate({'claims':[
@@ -155,9 +156,10 @@ def test_frozen_checker_records_model_headline_separately_from_program_decision(
     from pathlib import Path
     root = Path(__file__).resolve().parents[4]
     monkeypatch.syspath_prepend(str(root/'tests/agent_acceptance'))
+    retained_artifact(root / 'tests/agent_acceptance/controlled_high_case_check.py')
     from controlled_high_case_check import check_case
     case_id = 'C01_missing_status_and_needed_information'
-    original = (root/f'tests/dsh_comparison_runtime/controlled-high-fixed/{case_id}.jsonl').read_text(encoding='utf-8')
+    original = retained_artifact((root/f'tests/dsh_comparison_runtime/controlled-high-fixed/{case_id}.jsonl')).read_text(encoding='utf-8')
     path = tmp_path/(case_id+'.jsonl')
     path.write_text(original, encoding='utf-8')
     assert check_case(tmp_path, case_id)[0] is False
@@ -175,7 +177,7 @@ def test_frozen_checker_records_model_headline_separately_from_program_decision(
 def test_controlled_v3_projection_of_seams49_preserves_missing_and_blank_optional_explanation(call_index):
     from pathlib import Path
     root = Path(__file__).resolve().parents[4]
-    wire = [json.loads(line) for line in (root/'tests/dsh_comparison_runtime/seams49-fixed/model-wire.jsonl')
+    wire = [json.loads(line) for line in retained_artifact(root / 'tests/dsh_comparison_runtime/seams49-fixed/model-wire.jsonl')
             .read_text(encoding='utf-8').splitlines()][call_index]
     data = json.loads(wire['request']['messages'][0]['content'].split('VERIFICATION_DATA_START\n')[1].split('\nVERIFICATION_DATA_END')[0])
     raw = json.loads(wire['response']['choices'][0]['message']['content'])
@@ -243,11 +245,10 @@ def test_quote_repair_locates_both_missing_anchors_without_echoing_invented_cont
 def test_real_seams51_invalid_quotes_remain_rejected_and_get_located_repair_feedback():
     from pathlib import Path
     root = Path(__file__).resolve().parents[4]
-    records = [json.loads(line) for line in (root /
-        'tests/dsh_comparison_runtime/seams51-fixed/C01_missing_status_and_needed_information.jsonl')
+    records = [json.loads(line) for line in retained_artifact(root / 'tests/dsh_comparison_runtime/seams51-fixed/C01_missing_status_and_needed_information.jsonl')
         .read_text(encoding='utf-8').splitlines()]
     replies = [row['raw_public_response'] for row in records if row['status'] == 'call_returned']
-    wire = next(json.loads(line) for line in (root/'tests/dsh_comparison_runtime/seams51-fixed/model-wire.jsonl')
+    wire = next(json.loads(line) for line in retained_artifact(root / 'tests/dsh_comparison_runtime/seams51-fixed/model-wire.jsonl')
         .read_text(encoding='utf-8').splitlines() if json.loads(line)['request_id'] == records[0]['request_id'])
     data = json.loads(wire['request']['messages'][0]['content'].split('VERIFICATION_DATA_START\n')[1]
         .split('\nVERIFICATION_DATA_END')[0])
@@ -504,7 +505,7 @@ async def test_removed_claim_reopens_coverage_and_delivers_scoped_unknown(tmp_pa
 def test_saved_c02_status_only_response_cannot_silently_supply_v3_certainty():
     from pathlib import Path
     root = Path(__file__).resolve().parents[4]
-    records = [json.loads(line) for line in (root/'tests/dsh_comparison_runtime/seams50-fixed/model-wire.jsonl')
+    records = [json.loads(line) for line in retained_artifact(root / 'tests/dsh_comparison_runtime/seams50-fixed/model-wire.jsonl')
                .read_text(encoding='utf-8').splitlines()]
     wire = records[1]
     data = json.loads(wire['request']['messages'][0]['content'].split('VERIFICATION_DATA_START\n')[1]

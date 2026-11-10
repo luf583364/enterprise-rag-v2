@@ -20,6 +20,7 @@ from app.tests.test_attachment_request_coverage_runtime import (
     handoff, draft, Completion, covered_comparisons,
 )
 from app.tests.test_attachment_semantic_entailment_verifier import _claim
+from app.tests._retained_artifacts import retained_artifact
 
 
 def task_data(request):
@@ -49,9 +50,9 @@ def test_saved_natural_turn_lossless_quotes_avoid_protocol_repair_without_accept
             lambda text, fields: (text,) if any(text in field for field in fields) else None)
 
     root = Path(__file__).resolve().parents[4]
-    state = json.loads((root / 'docs/reports/agent-comprehensive-20261102/evidence/'
-        'dsh-comparison-seams52-recheck-1-state.json').read_text(encoding='utf-8'))
-    wire = [json.loads(line) for line in (root / 'tests/dsh_comparison_runtime/model-wire.jsonl')
+    state = json.loads(retained_artifact((root / 'docs/reports/agent-comprehensive-20261102/evidence/'
+        'dsh-comparison-seams52-recheck-1-state.json')).read_text(encoding='utf-8'))
+    wire = [json.loads(line) for line in retained_artifact(root / 'tests/dsh_comparison_runtime/model-wire.jsonl')
         .read_text(encoding='utf-8').splitlines()
         if '40c69419-3e6b-46c5-9dae-3b206710e975' in line]
     assert len(wire) == 12 and wire[3].get('error')  # Two main calls, ten verifier transports.
@@ -415,11 +416,11 @@ async def test_local_negative_drives_real_revision_preserves_other_claims_and_de
 def test_saved_positive_without_parts_is_protocol_failure_not_semantic_fix(case):
     from app.tests.test_attachment_semantic_entailment_verifier import QueueCompletion
     run = Path(__file__).resolve().parents[4] / 'tests/dsh_comparison_runtime/seams51-repair'
-    records = [json.loads(x) for x in (run/(case+'.jsonl')).read_text(encoding='utf-8').splitlines()]
+    records = [json.loads(x) for x in retained_artifact((run/(case+'.jsonl'))).read_text(encoding='utf-8').splitlines()]
     raw = next(r['raw_public_response'] for r in records if r['status'] == 'call_returned')
     old = json.loads(raw)
     assert all(u['verdict'] == 'supported' and 'parts' not in u for u in old['units'])
-    wire = next(json.loads(x) for x in (run/'model-wire.jsonl').read_text(encoding='utf-8').splitlines()
+    wire = next(json.loads(x) for x in retained_artifact((run/'model-wire.jsonl')).read_text(encoding='utf-8').splitlines()
                 if json.loads(x)['request_id'] == records[0]['request_id'])
     payload = json.loads(wire['request']['messages'][-1]['content'].split('VERIFICATION_DATA_START\n',1)[1]
                          .split('\nVERIFICATION_DATA_END',1)[0])
@@ -445,9 +446,9 @@ def test_saved_positive_without_parts_is_protocol_failure_not_semantic_fix(case)
 @pytest.mark.parametrize('batch', [False, True])
 def test_saved_s04_relation_object_gets_actual_schema_on_existing_repair(batch):
     run = Path(__file__).resolve().parents[4] / 'tests/dsh_comparison_runtime/seams52-fixed'
-    rows = [json.loads(x) for x in (run/'S04_explicit_new_proposal.jsonl').read_text(encoding='utf-8').splitlines()]
+    rows = [json.loads(x) for x in retained_artifact((run/'S04_explicit_new_proposal.jsonl')).read_text(encoding='utf-8').splitlines()]
     original = json.loads(next(r['raw_public_response'] for r in rows if r['status']=='call_returned'))
-    wire = next(json.loads(x) for x in (run/'model-wire.jsonl').read_text(encoding='utf-8').splitlines()
+    wire = next(json.loads(x) for x in retained_artifact((run/'model-wire.jsonl')).read_text(encoding='utf-8').splitlines()
                 if json.loads(x)['request_id']==rows[0]['request_id'])
     frozen = json.loads(wire['request']['messages'][-1]['content'].split('VERIFICATION_DATA_START\n',1)[1]
                         .split('\nVERIFICATION_DATA_END',1)[0])

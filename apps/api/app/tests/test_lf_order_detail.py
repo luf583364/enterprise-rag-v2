@@ -9,6 +9,7 @@ from app.domain.db.lf_order_detail import (
     order_grade_query, order_shipments_query, read_detail_page,
 )
 from app.domain.db.sql_builder import require_catalog_compiled_query
+from app.tests._configuration_surface_fixtures import configuration_surface_path
 
 
 def test_detail_flags_default_off_and_require_existing_controls(monkeypatch):
@@ -25,7 +26,7 @@ def test_detail_flags_default_off_and_require_existing_controls(monkeypatch):
         with pytest.raises(ValidationError):
             FeatureFlags(_env_file=None, **{name: True})
         for path in ("apps/api/config/application.example.yaml", "apps/api/config/application.local.yaml"):
-            lines = (root / path).read_text(encoding="utf-8").splitlines()
+            lines = configuration_surface_path(root, path).read_text(encoding="utf-8").splitlines()
             assert name in yaml.safe_load("\n".join(lines))["feature_flags"]
             index = next(i for i, line in enumerate(lines) if line.strip().startswith(name + ":"))
             assert lines[index - 1].lstrip().startswith("#") and "依赖" in lines[index - 1]

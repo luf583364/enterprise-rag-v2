@@ -13,6 +13,7 @@ from app.infrastructure.office_workbook_structure import WorkbookStructureExecut
 from app.schemas.chat import ChatRequest, OfficeSkillSelectionV1
 from app.tests.test_office_sales_logistics_goal import sales_logistics_case
 from app.tests.test_office_skill_runtime import request
+from app.tests._configuration_surface_fixtures import configuration_surface_path
 
 
 def preparation_request(goal=None):
@@ -141,13 +142,13 @@ def test_preparation_flags_are_default_off_and_configuration_mirrors_are_complet
     for flag in flags:
         assert getattr(FeatureFlags(), flag) is False
         env_name = "FF_V2_"+flag.upper()
-        for path, expected in ((root/".env.example", "false"), (root/".env", "true")):
+        for path, expected in ((root/".env.example", "false"), (configuration_surface_path(root, ".env"), "true")):
             lines = path.read_text(encoding="utf-8-sig").splitlines()
             index = next(i for i, line in enumerate(lines) if line.startswith(env_name+"="))
             assert lines[index].split("=", 1)[1].strip() == expected
             assert lines[index-1].startswith("#")
         for name, expected in (("local", True), ("example", False)):
-            value = yaml.safe_load((root/f"apps/api/config/application.{name}.yaml").read_text(encoding="utf-8"))
+            value = yaml.safe_load(configuration_surface_path(root, f"apps/api/config/application.{name}.yaml").read_text(encoding="utf-8"))
             assert value["feature_flags"][flag] is expected
 
 

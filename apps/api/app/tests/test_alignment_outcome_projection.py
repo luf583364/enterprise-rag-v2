@@ -10,6 +10,7 @@ from app.application.analysis.attachment_verification_alignment import (
     review_units, validate_alignment,
 )
 from app.domain.agent_run.attachment_document_proposal import AttachmentRecordSetV1
+from app.tests._retained_artifacts import retained_artifact
 
 
 def decision(verdict='supported'):
@@ -22,12 +23,13 @@ def decision(verdict='supported'):
 @pytest.mark.parametrize('aggregate', [None, 'outcome', 'aggregate_outcome'])
 @pytest.mark.parametrize('verdict', ['supported', 'unsupported'])
 def test_server_derives_result_and_accepts_only_consistent_legacy_aggregate(aggregate, verdict):
-    raw = {'units': [decision(verdict)]}
+    units = review_units(None, 'An assigned relationship.', 'fact')
+    raw = (json.loads(minimum_response(units, 'fact')) if verdict == 'supported'
+           else {'units': [decision(verdict)]})
     if aggregate:
         raw[aggregate] = verdict
     before = copy.deepcopy(raw)
     parsed = AlignmentPayload.model_validate(raw)
-    units = review_units(None, 'An assigned relationship.', 'fact')
     summary = validate_alignment(parsed, units, {'Q1': ('E1', 'The source lists two matters.')}, 'fact')
     assert parsed.outcome == verdict and raw == before
     assert (summary is None) == (verdict == 'supported')
@@ -96,7 +98,7 @@ def test_fact_cannot_use_proposal_reason_even_with_a_real_quote():
 @pytest.mark.parametrize('wire_index', [4, 5, 6])
 def test_actual42_complete_aggregate_alias_is_protocol_compatible_not_semantic_proof(wire_index):
     evidence = Path(__file__).resolve().parents[4] / 'docs/reports/agent-comprehensive-20261102/evidence'
-    wire = json.loads((evidence / 'dsh-comparison-integrated42-1-model-wire.json').read_text(encoding='utf-8'))
+    wire = json.loads(retained_artifact((evidence / 'dsh-comparison-integrated42-1-model-wire.json')).read_text(encoding='utf-8'))
     call = wire[wire_index]
     raw = call['response']['choices'][0]['message']['content']
     payload = json.loads(raw)
@@ -109,7 +111,7 @@ def test_actual42_complete_aggregate_alias_is_protocol_compatible_not_semantic_p
 
 def test_actual42_false_positive_remains_a_semantic_counterexample_not_claimed_fixed():
     evidence = Path(__file__).resolve().parents[4] / 'docs/reports/agent-comprehensive-20261102/evidence'
-    wire = json.loads((evidence / 'dsh-comparison-integrated42-1-model-wire.json').read_text(encoding='utf-8'))
+    wire = json.loads(retained_artifact((evidence / 'dsh-comparison-integrated42-1-model-wire.json')).read_text(encoding='utf-8'))
     parsed = AlignmentPayload.model_validate(json.loads(wire[2]['response']['choices'][0]['message']['content']))
     # The model explicitly supported the disputed relation. Aggregate projection
     # alone cannot detect a semantic error inside an otherwise complete verdict.
@@ -120,7 +122,7 @@ def test_actual42_false_positive_remains_a_semantic_counterexample_not_claimed_f
 @pytest.mark.parametrize('wire_index', [3, 11])
 def test_actual46_fact_expansion_is_still_a_semantic_counterexample(wire_index):
     evidence = Path(__file__).resolve().parents[4] / 'docs/reports/agent-comprehensive-20261102/evidence'
-    wire = json.loads((evidence / 'dsh-comparison-integrated46-1-model-wire.json').read_text(encoding='utf-8'))
+    wire = json.loads(retained_artifact((evidence / 'dsh-comparison-integrated46-1-model-wire.json')).read_text(encoding='utf-8'))
     call = wire[wire_index]
     prompt = next(message['content'] for message in call['request']['messages']
                   if 'VERIFICATION_DATA_START\n' in message.get('content', ''))

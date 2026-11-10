@@ -6,6 +6,7 @@ from pydantic import ValidationError
 
 from app.core.config import FeatureFlags
 from app.tests._configuration_surface_fixtures import local_application_config
+from app.tests._configuration_surface_fixtures import configuration_surface_path
 
 ROOT = Path(__file__).resolve().parents[4]
 NAME = 'bounded_goal_selection_v1'
@@ -33,7 +34,7 @@ def test_audit_mirrors_and_chinese_comments_are_complete():
     assert lines[index].split('=', 1)[1].strip() == 'false'
     assert lines[index-1].startswith('#') and '原' in lines[index-1]
     for path in ('apps/api/config/application.example.yaml', 'apps/api/config/application.local.yaml'):
-        text = (ROOT/path).read_text(encoding='utf-8')
+        text = configuration_surface_path(ROOT, path).read_text(encoding='utf-8')
         flags = yaml.safe_load(text)['feature_flags']
         assert flags[NAME] is False
         rows = text.splitlines()

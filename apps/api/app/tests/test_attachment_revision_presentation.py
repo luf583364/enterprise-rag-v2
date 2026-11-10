@@ -16,11 +16,12 @@ from app.domain.query_routing.hashing import canonical_sha256
 from app.schemas.events import AnswerDeltaEvent, DoneEvent
 from app.tests.test_bounded_chat_agent import run_agent
 from app.tests.test_bounded_agent_verified_delivery import View
+from app.tests._retained_artifacts import retained_artifact
 
 
 def actual_41():
     path = Path(__file__).resolve().parents[4] / 'docs/reports/agent-comprehensive-20261102/evidence/dsh-comparison-integrated41-1-model-wire.json'
-    wire = json.loads(path.read_text(encoding='utf-8'))
+    wire = json.loads(retained_artifact(path).read_text(encoding='utf-8'))
     def args(index):
         return json.loads(wire[index]['response']['choices'][0]['message']['tool_calls'][0]['function']['arguments'])
     return args(2)['draft'], args(7)['revisions']

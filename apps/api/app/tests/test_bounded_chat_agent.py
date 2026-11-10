@@ -9,6 +9,8 @@ import pytest
 from app.application.orchestration.bounded_chat_agent import BoundedChatAgent
 from app.infrastructure.storage.bounded_agent_runs import AgentRunStore
 from app.schemas.chat import ChatRequest
+from app.tests._configuration_surface_fixtures import configuration_surface_path
+from app.tests._retained_artifacts import retained_artifact
 
 
 @pytest.fixture
@@ -359,7 +361,7 @@ def test_recorded_business_drafts_identify_actual_finding_limit_without_echoing_
     state_path = Path(__file__).resolve().parents[4] / (
         'tests/dsh_comparison_runtime/ws/data/bounded-chat-runs/'
         '7cac4ae6157c09ac67d3a95420b4b875f7dc5014746cb6badbe9fcfd1aeb3460/state.json')
-    recorded = json.loads(state_path.read_text(encoding='utf-8'))
+    recorded = json.loads(retained_artifact(state_path).read_text(encoding='utf-8'))
     drafts = [call['args']['draft'] for message in recorded['transcript']
               for call in message.get('tool_calls', [])
               if call['name'] == 'submit_attachment_analysis']
@@ -556,9 +558,9 @@ def test_flag_is_off_by_default_and_mirrored_without_enabling_shared_runtime(mon
     assert FeatureFlags(_env_file=None).bounded_chat_agent_v1 is False
     root=Path(__file__).resolve().parents[4]
     assert 'FF_V2_BOUNDED_CHAT_AGENT_V1=false' in (root/'.env.example').read_text(encoding='utf-8')
-    assert re.search(r'^FF_V2_BOUNDED_CHAT_AGENT_V1=(true|false)$',(root/'.env').read_text(encoding='utf-8'),re.MULTILINE)
+    assert re.search(r'^FF_V2_BOUNDED_CHAT_AGENT_V1=(true|false)$',configuration_surface_path(root, ".env").read_text(encoding='utf-8'),re.MULTILINE)
     assert yaml.safe_load((root/'apps/api/config/application.example.yaml').read_text(encoding='utf-8'))['feature_flags']['bounded_chat_agent_v1'] is False
-    assert isinstance(yaml.safe_load((root/'apps/api/config/application.local.yaml').read_text(encoding='utf-8'))['feature_flags']['bounded_chat_agent_v1'],bool)
+    assert isinstance(yaml.safe_load(configuration_surface_path(root, "apps/api/config/application.local.yaml").read_text(encoding='utf-8'))['feature_flags']['bounded_chat_agent_v1'],bool)
 
 
 @pytest.mark.anyio

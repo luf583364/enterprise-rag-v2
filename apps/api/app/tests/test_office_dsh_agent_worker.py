@@ -13,6 +13,7 @@ import threading
 import pytest
 
 from app.domain.model_access.tool_turn import ToolTurnRequestV1
+from app.tests._retained_artifacts import retained_artifact
 
 ROOT = Path(__file__).resolve().parents[4]
 SCRIPT = ROOT / "scripts/skills_v1_dsh_agent_worker.py"
@@ -67,7 +68,7 @@ def response():
 
 
 def test_sdk_profile_is_exact_and_sensitive_plugins_are_disabled():
-    text = (
+    text = retained_artifact(
         ROOT / "docs/reports/skills-v1-synthetic/installed-sdk/sdk-default-profile.yaml"
     ).read_text(encoding="utf-8")
     ids = re.findall(r"^- id: ([a-z0-9-]+)\s*$", text, re.MULTILINE)

@@ -11,6 +11,7 @@ import pytest
 from app.application.analysis.attachment_semantic_entailment_verifier import AttachmentSemanticEntailmentVerifier
 from app.domain.agent_run.attachment_document_template import AttachmentDocumentContentV2
 from app.tests.test_attachment_semantic_entailment_verifier import _claim
+from app.tests._retained_artifacts import retained_artifact
 
 
 EVIDENCE = Path(__file__).resolve().parents[4] / 'docs/reports/agent-comprehensive-20261102/evidence'
@@ -36,7 +37,7 @@ def assert_rejected(raw, *, text='A fact.', source_text='A fact.'):
 
 @pytest.mark.parametrize('check_index', [0, 1])
 def test_actual_integrated40_bare_positive_reply_is_protocol_rejected(check_index):
-    proof = json.loads((EVIDENCE / 'dsh-comparison-integrated40-1-independent-review.json').read_text(encoding='utf-8'))
+    proof = json.loads(retained_artifact((EVIDENCE / 'dsh-comparison-integrated40-1-independent-review.json')).read_text(encoding='utf-8'))
     check = proof['semantic_checks'][check_index]
     document = AttachmentDocumentContentV2.model_validate(check['candidate_content'])
     # Saved excerpt fixture is not claimed to reconstruct the entire original Evidence bundle.
@@ -45,7 +46,7 @@ def test_actual_integrated40_bare_positive_reply_is_protocol_rejected(check_inde
 
 @pytest.mark.parametrize('wire_index', [3, 22])
 def test_actual_integrated41_four_p_receipts_are_protocol_rejected(wire_index):
-    wire = json.loads((EVIDENCE / 'dsh-comparison-integrated41-1-model-wire.json').read_text(encoding='utf-8'))
+    wire = json.loads(retained_artifact((EVIDENCE / 'dsh-comparison-integrated41-1-model-wire.json')).read_text(encoding='utf-8'))
     call = wire[wire_index]
     raw = call['response']['choices'][0]['message']['content']
     assert json.loads(raw)['checks'] == ['PPPP', 'PPPP']
@@ -62,6 +63,7 @@ def test_actual_integrated41_four_p_receipts_are_protocol_rejected(wire_index):
     {'outcome': 'supported', 'evidence_ids': ['E1']},
     {'outcome': 'supported', 'evidence_ids': ['E1'], 'checks': ['PPPP']},
     {'outcome': 'supported', 'evidence_scope': 'supplied_group', 'checks': ['PPPP']},
+    {'outcome': 'supported', 'evidence_scope': 'supplied_group', 'checks': ['PPPP', 'PPPP']},
     {'outcome': 'unsupported', 'evidence_scope': 'supplied_group', 'unsupported_summary': 'Missing support.'},
     {'outcome': 'unsupported', 'evidence_ids': [], 'unsupported_summary': 'Missing support.'},
     {'outcome': 'unsupported', 'unsupported_summary': 'Missing support.'},

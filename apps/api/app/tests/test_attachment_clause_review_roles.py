@@ -11,6 +11,7 @@ from app.application.analysis.attachment_verification_alignment import (
 from app.domain.agent_run.attachment_document_template import AttachmentDocumentContentV2
 from app.domain.agent_run.attachment_document_proposal import AttachmentRecordSetV1
 from app.tests.test_attachment_semantic_entailment_verifier import _claim
+from app.tests._retained_artifacts import retained_artifact
 
 
 def test_candidate_comma_units_preserve_offsets_and_source_sentence_context():
@@ -73,7 +74,7 @@ def test_only_neutral_advice_labels_can_use_presentation_without_a_quote():
 @pytest.mark.parametrize('wire_index', [7, 8, 15, 16])
 def test_actual46_neutral_label_receipts_replay_without_changing_semantic_verdicts(wire_index):
     evidence = Path(__file__).resolve().parents[4] / 'docs/reports/agent-comprehensive-20261102/evidence'
-    wire = json.loads((evidence / 'dsh-comparison-integrated46-1-model-wire.json').read_text(encoding='utf-8'))
+    wire = json.loads(retained_artifact((evidence / 'dsh-comparison-integrated46-1-model-wire.json')).read_text(encoding='utf-8'))
     call = wire[wire_index]
     prompt = next(message['content'] for message in call['request']['messages']
                   if 'VERIFICATION_DATA_START\n' in message.get('content', ''))
@@ -124,7 +125,7 @@ def test_later_proposal_does_not_need_spurious_protocol_repair():
 
 def test_actual44_second_sentence_factual_rejection_still_reaches_revision():
     evidence = Path(__file__).resolve().parents[4] / 'docs/reports/agent-comprehensive-20261102/evidence'
-    wire = json.loads((evidence / 'dsh-comparison-integrated44-1-model-wire.json').read_text(encoding='utf-8'))
+    wire = json.loads(retained_artifact((evidence / 'dsh-comparison-integrated44-1-model-wire.json')).read_text(encoding='utf-8'))
     call = wire[7]
     prompt = next(message['content'] for message in call['request']['messages']
                   if 'VERIFICATION_DATA_START\n' in message.get('content', ''))
@@ -150,7 +151,7 @@ def test_actual44_second_sentence_factual_rejection_still_reaches_revision():
 @pytest.mark.parametrize('position', [0, 1, 4])
 def test_actual53_optional_second_clause_keeps_the_typed_advice_role(position):
     evidence = Path(__file__).resolve().parents[4] / 'docs/reports/agent-comprehensive-20261102/evidence'
-    proof = json.loads((evidence/'seams53-recommendation-role-first-deviation.json').read_text(encoding='utf-8'))
+    proof = json.loads(retained_artifact((evidence/'seams53-recommendation-role-first-deviation.json')).read_text(encoding='utf-8'))
     observed = proof['actual_observations'][position]
     prompt = observed['request']['messages'][0]['content']
     data = json.loads(prompt.split('VERIFICATION_DATA_START\n')[1].split('\nVERIFICATION_DATA_END')[0])

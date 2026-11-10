@@ -13,6 +13,7 @@ from app.application.analysis.attachment_verification_alignment import (
 )
 from app.domain.agent_run.attachment_document_template import AttachmentDocumentContentV2
 from app.tests.test_attachment_semantic_entailment_verifier import _claim
+from app.tests._retained_artifacts import retained_artifact
 
 
 def fixture(audience='Document editors'):
@@ -42,7 +43,7 @@ def test_recipient_role_uses_typed_position_not_a_word_list(audience):
 @pytest.mark.parametrize('wire_line', [1268, 1271, 1292])
 def test_saved_audience_negative_enters_protocol_repair_without_relabeling_it_supported(wire_line):
     evidence = Path(__file__).resolve().parents[4] / 'docs/reports/agent-comprehensive-20261102/evidence'
-    cases = json.loads((evidence/'seams54-audience-original-failures.json').read_text(encoding='utf8'))['cases']
+    cases = json.loads(retained_artifact((evidence/'seams54-audience-original-failures.json')).read_text(encoding='utf8'))['cases']
     case = next(c for c in cases if c['wire_line'] == wire_line)
     data, raw = case['input'], copy.deepcopy(case['raw_response'])
     document = AttachmentDocumentContentV2.model_validate(data['claim']['content'])

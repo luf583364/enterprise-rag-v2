@@ -10,6 +10,7 @@ from app.application.analysis.attachment_verification_alignment import ALIGNMENT
 from app.domain.agent_run.attachment_document_template import AttachmentDocumentContentV2
 from app.domain.agent_run.attachment_document_proposal import AttachmentRecordSetV1
 from app.tests.test_attachment_semantic_entailment_verifier import _claim
+from app.tests._retained_artifacts import retained_artifact
 
 
 def data(request):
@@ -333,7 +334,7 @@ def test_old_shapes_do_not_bypass_localized_unit_verification(raw):
 
 def test_actual_41_positive_response_shape_is_rejected_not_claimed_semantically_fixed():
     path=Path(__file__).resolve().parents[4]/'docs/reports/agent-comprehensive-20261102/evidence/dsh-comparison-integrated41-1-model-wire.json'
-    wire=json.loads(path.read_text(encoding='utf8'))
+    wire=json.loads(retained_artifact(path).read_text(encoding='utf8'))
     for i in (3,22):
         raw=wire[i]['response']['choices'][0]['message']['content']
         assert json.loads(raw)['checks']==['PPPP','PPPP']
@@ -475,7 +476,7 @@ def test_saved_s03_negative_children_supply_specific_existing_revision_feedback(
         pytest.skip('Requires retained S03 real response; controlled neighboring cases do not skip.')
     events = [json.loads(line) for line in event_path.read_text(encoding='utf-8').splitlines()]
     request_id = events[0]['request_id']
-    rows = [json.loads(line) for line in (folder/'model-wire.jsonl').read_text(encoding='utf-8').splitlines()
+    rows = [json.loads(line) for line in retained_artifact((folder/'model-wire.jsonl')).read_text(encoding='utf-8').splitlines()
             if request_id in line]
     row = rows[provider_index]
     saved_data = data(type('Saved', (), {'prompt': row['request']['messages'][0]['content']})())
@@ -553,7 +554,7 @@ def test_saved_h02_cross_unit_parts_remain_invalid_despite_child_gap_support():
     if not path.exists():
         pytest.skip('Requires retained H02 real response; generic fragment coverage rejection does not skip.')
     request_id = json.loads(path.read_text(encoding='utf-8').splitlines()[0])['request_id']
-    rows = [json.loads(line) for line in (folder/'model-wire.jsonl').read_text(encoding='utf-8').splitlines() if request_id in line]
+    rows = [json.loads(line) for line in retained_artifact((folder/'model-wire.jsonl')).read_text(encoding='utf-8').splitlines() if request_id in line]
     assert len(rows) == 2
     for row in rows:
         saved = data(type('Saved', (), {'prompt': row['request']['messages'][0]['content']})())
