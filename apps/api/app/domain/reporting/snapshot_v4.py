@@ -319,7 +319,10 @@ class _ReportSnapshotPayloadV4(ContractModel):
             ),
             (
                 self.citation_catalog_refs,
-                (EVIDENCE_CITATION_CATALOG_V2_SCHEMA_VERSION, EVIDENCE_CITATION_CATALOG_V3_SCHEMA_VERSION),
+                (
+                    EVIDENCE_CITATION_CATALOG_V2_SCHEMA_VERSION,
+                    EVIDENCE_CITATION_CATALOG_V3_SCHEMA_VERSION,
+                ),
                 "Citation",
             ),
             (self.delivery_plan_refs, DELIVERY_PLAN_V2, "Delivery"),

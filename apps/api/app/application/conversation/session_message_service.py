@@ -56,7 +56,9 @@ class SessionMessageService:
             return {}
         return self._store.first_title_inputs(actor_id=self._actor_id, session_ids=session_ids)
 
-    def rename_session(self, session_id: str, title: str, *, expected_title: str | None = None) -> StoredConversationSession:
+    def rename_session(
+        self, session_id: str, title: str, *, expected_title: str | None = None
+    ) -> StoredConversationSession:
         return self._store.rename_session(
             session_id=session_id,
             actor_id=self._actor_id,

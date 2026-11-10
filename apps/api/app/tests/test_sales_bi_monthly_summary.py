@@ -13,13 +13,19 @@ from app.application.delivery.governed_sales_delivery import GovernedSalesDelive
 from app.tests.test_governed_period_sum_downstream import _case
 
 
-@pytest.mark.parametrize("baseline,current,rate", [("0", "2", None), ("-1", "2", None), ("2", "1", "-50.0000")])
+@pytest.mark.parametrize(
+    "baseline,current,rate", [("0", "2", None), ("-1", "2", None), ("2", "1", "-50.0000")]
+)
 def test_calendar_halves_preserve_zero_negative_and_signed_rates(baseline, current, rate):
     from app.domain.analytics.monthly_summary import calendar_half_statistics
 
-    points = tuple((date(2024, month, 1), Decimal(baseline if month <= 6 else current))
-                   for month in range(1, 13))
-    values = {item.formula_id: item.value for item in calendar_half_statistics(points, unit="count")}
+    points = tuple(
+        (date(2024, month, 1), Decimal(baseline if month <= 6 else current))
+        for month in range(1, 13)
+    )
+    values = {
+        item.formula_id: item.value for item in calendar_half_statistics(points, unit="count")
+    }
     assert values["calendar_half.baseline"] == Decimal(baseline) * 6
     assert values["calendar_half.current"] == Decimal(current) * 6
     assert values.get("calendar_half.rate") == (Decimal(rate) if rate else None)
@@ -204,9 +210,12 @@ def test_adaptive_metric_cards_bind_verified_data_views_without_recalculating():
     snapshot = with_monthly_summary(source)
     views = _build_calculation_metric_views(snapshot)
     output = AnalysisOutputEnvelopeV2.create_from_verified_snapshot(
-        verified_snapshot=snapshot, analysis_output_id="adaptive-metrics",
-        outcome=original.outcome, limitations=original.limitations,
-        reason_codes=original.reason_codes, produced_at=original.produced_at,
+        verified_snapshot=snapshot,
+        analysis_output_id="adaptive-metrics",
+        outcome=original.outcome,
+        limitations=original.limitations,
+        reason_codes=original.reason_codes,
+        produced_at=original.produced_at,
         verified_data_views=views,
     )
     assert len(views) == len(snapshot.calculations)
@@ -214,8 +223,10 @@ def test_adaptive_metric_cards_bind_verified_data_views_without_recalculating():
         item.result_decimal for item in snapshot.calculations
     ]
     result, answer, _ = GovernedSalesDeliveryCoordinator(compose_chat=True).deliver(
-        output, delivery_request=request.model_copy(update={"surface": "chat"}),
-        citation_catalog=catalog, analysis_directive=snapshot.analysis_input.directive,
+        output,
+        delivery_request=request.model_copy(update={"surface": "chat"}),
+        citation_catalog=catalog,
+        analysis_directive=snapshot.analysis_input.directive,
         frozen_at=output.produced_at,
     )
     grids = [block for block in answer.blocks if block.kind == "metric_grid"]
@@ -224,23 +235,35 @@ def test_adaptive_metric_cards_bind_verified_data_views_without_recalculating():
     assert all(block.visibility == "details" for block in grids[1:])
     assert not any(block.kind in {"chart", "data_table"} for block in answer.blocks)
     assert all(block.binding.data_view_ids for block in grids)
-    broken = grids[0].model_copy(update={"binding": grids[0].binding.model_copy(
-        update={"data_view_ids": (views[-1].data_view_id,)}
-    )})
-    metric_index = next(index for index, item in enumerate(answer.blocks) if item.kind == "metric_grid")
-    altered_sections = tuple(item.model_copy(update={"binding": broken.binding})
-                             if index == metric_index else item
-                             for index, item in enumerate(result.plan.sections))
+    broken = grids[0].model_copy(
+        update={
+            "binding": grids[0].binding.model_copy(
+                update={"data_view_ids": (views[-1].data_view_id,)}
+            )
+        }
+    )
+    metric_index = next(
+        index for index, item in enumerate(answer.blocks) if item.kind == "metric_grid"
+    )
+    altered_sections = tuple(
+        item.model_copy(update={"binding": broken.binding}) if index == metric_index else item
+        for index, item in enumerate(result.plan.sections)
+    )
     with pytest.raises(ValueError, match="DataView"):
         AnswerViewModelV2.create_from_plan(
             view_model_id="tampered-metric-view",
             delivery_plan=result.plan.model_copy(update={"sections": altered_sections}),
-            content_inventory=result.plan.content_inventory, analysis_output=output,
-            verified_snapshot=snapshot, citation_catalog=catalog,
+            content_inventory=result.plan.content_inventory,
+            analysis_output=output,
+            verified_snapshot=snapshot,
+            citation_catalog=catalog,
             status=answer.status,
-            blocks=tuple(broken if index == metric_index else item
-                         for index, item in enumerate(answer.blocks)),
-            reason_codes=answer.reason_codes, created_at=answer.created_at,
+            blocks=tuple(
+                broken if index == metric_index else item
+                for index, item in enumerate(answer.blocks)
+            ),
+            reason_codes=answer.reason_codes,
+            created_at=answer.created_at,
         )
 
 

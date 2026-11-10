@@ -434,9 +434,12 @@ def _configure(monkeypatch, *, enabled: bool, progress_enabled: bool = False) ->
             )
         ),
     )
-    monkeypatch.setattr("app.application.conversation.chat_service._shared_context_tool_enabled", lambda: True)
     monkeypatch.setattr(
-        "app.application.conversation.chat_service._conversation_memory_actions_enabled", lambda: True
+        "app.application.conversation.chat_service._shared_context_tool_enabled", lambda: True
+    )
+    monkeypatch.setattr(
+        "app.application.conversation.chat_service._conversation_memory_actions_enabled",
+        lambda: True,
     )
 
 

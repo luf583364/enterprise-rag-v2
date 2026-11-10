@@ -10,7 +10,9 @@ from app.application.knowledge_base.knowledge_base_profile_index_artifact_store 
     FileSystemProfileIndexArtifactStore,
     ProfileIndexArtifactError,
 )
-from app.application.knowledge_base.knowledge_base_profile_index_builder import ProfileIndexSemanticRecord
+from app.application.knowledge_base.knowledge_base_profile_index_builder import (
+    ProfileIndexSemanticRecord,
+)
 from app.domain.knowledge_base.profile_routing import build_profile_routing_document
 from app.domain.knowledge_base.releases import KnowledgeBaseProfileVersion
 

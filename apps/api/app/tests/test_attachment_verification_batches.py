@@ -1,4 +1,5 @@
 """Batch source sharing must not merge scope or individual decisions."""
+
 import json
 
 import pytest
@@ -15,16 +16,18 @@ from app.application.analysis.attachment_verification_alignment import minimum_r
 
 
 def supported_units(payload):
-    return json.loads(minimum_response(payload['review_units'], 'fact'))['units']
+    return json.loads(minimum_response(payload["review_units"], "fact"))["units"]
 
 
-@pytest.mark.parametrize('batch', [False, True])
-@pytest.mark.parametrize('response', ['recovered', 'still_invalid', 'semantic_rejection'])
+@pytest.mark.parametrize("batch", [False, True])
+@pytest.mark.parametrize("response", ["recovered", "still_invalid", "semantic_rejection"])
 def test_alignment_repair_sends_only_the_fixed_protocol_error(batch, response):
-    source, alpha = _claim(text='Alpha is approved.', evidence_text='Alpha is approved. Beta is deferred.')
-    beta = alpha.model_copy(update={'claim_id': 'beta-claim', 'text': 'Beta is deferred.'})
+    source, alpha = _claim(
+        text="Alpha is approved.", evidence_text="Alpha is approved. Beta is deferred."
+    )
+    beta = alpha.model_copy(update={"claim_id": "beta-claim", "text": "Beta is deferred."})
     requests = []
-    model_text = 'Untrusted text supplied by the completion.'
+    model_text = "Untrusted text supplied by the completion."
 
     class Completion:
         def complete(self, request):
@@ -32,11 +35,18 @@ def test_alignment_repair_sends_only_the_fixed_protocol_error(batch, response):
             payload = data(request)
             units = supported_units(payload)
             assert len(units) == (2 if batch else 1)
-            if response == 'semantic_rejection':
-                units[0].update(verdict='unsupported', reason='insufficient', evidence=[], gap=model_text, parts=[], relations=[])
-            elif len(requests) == 1 or response == 'still_invalid':
+            if response == "semantic_rejection":
+                units[0].update(
+                    verdict="unsupported",
+                    reason="insufficient",
+                    evidence=[],
+                    gap=model_text,
+                    parts=[],
+                    relations=[],
+                )
+            elif len(requests) == 1 or response == "still_invalid":
                 units[0].update(evidence=[], gap=model_text)
-            return json.dumps({'units': units})
+            return json.dumps({"units": units})
 
     if batch:
         verifier = BatchAttachmentSemanticEntailmentVerifier(Completion(), repair_protocol=True)
@@ -45,25 +55,32 @@ def test_alignment_repair_sends_only_the_fixed_protocol_error(batch, response):
         verifier = AttachmentSemanticEntailmentVerifier(Completion(), repair_protocol=True)
         result = verifier.verify(alpha, source.evidence)
 
-    if response == 'semantic_rejection':
+    if response == "semantic_rejection":
         assert len(requests) == 1
-        assert result.reason_code == 'ATTACHMENT_SEMANTIC_NOT_ENTAILED'
+        assert result.reason_code == "ATTACHMENT_SEMANTIC_NOT_ENTAILED"
         assert result.unsupported_summary == model_text
     else:
-        assert [request.operation for request in requests] == ['verification_reduce', 'verification_repair']
-        assert 'every positive unit requires a selected quote' in requests[1].prompt
-        feedback = requests[1].prompt[len(requests[0].prompt):].split('PREVIOUS_RESPONSE_JSON', 1)[0]
+        assert [request.operation for request in requests] == [
+            "verification_reduce",
+            "verification_repair",
+        ]
+        assert "every positive unit requires a selected quote" in requests[1].prompt
+        feedback = (
+            requests[1].prompt[len(requests[0].prompt) :].split("PREVIOUS_RESPONSE_JSON", 1)[0]
+        )
         assert model_text not in feedback
         assert data(requests[0]) == data(requests[1])
-        if response == 'still_invalid':
-            assert result.reason_code == 'ATTACHMENT_SEMANTIC_VERIFIER_RESPONSE_INVALID'
+        if response == "still_invalid":
+            assert result.reason_code == "ATTACHMENT_SEMANTIC_VERIFIER_RESPONSE_INVALID"
             assert not result.evidence_ids
         else:
-            assert result.outcome == 'supported'
+            assert result.outcome == "supported"
 
 
 def test_shared_source_is_sent_once_with_independent_claim_results():
-    source, alpha = _claim(text="Alpha is approved.", evidence_text="Alpha is approved. Beta is deferred.")
+    source, alpha = _claim(
+        text="Alpha is approved.", evidence_text="Alpha is approved. Beta is deferred."
+    )
     beta = alpha.model_copy(update={"claim_id": "beta-claim", "text": "Beta is approved."})
     requests = []
 
@@ -77,8 +94,14 @@ def test_shared_source_is_sent_once_with_independent_claim_results():
             units = supported_units(payload)
             for decision, unit in zip(units, payload["review_units"], strict=True):
                 if unit["text"] != alpha.text:
-                    decision.update(evidence=[quote], verdict="unsupported", reason="contradiction",
-                                    gap="Beta is deferred.", parts=[], relations=[])
+                    decision.update(
+                        evidence=[quote],
+                        verdict="unsupported",
+                        reason="contradiction",
+                        gap="Beta is deferred.",
+                        parts=[],
+                        relations=[],
+                    )
             return json.dumps({"units": units})
 
     verifier = BatchAttachmentSemanticEntailmentVerifier(Completion(), repair_protocol=True)
@@ -104,7 +127,8 @@ def test_batch_refuses_to_borrow_evidence_from_another_claim():
             return json.dumps({"units": supported_units(payload)})
 
     result = BatchAttachmentSemanticEntailmentVerifier(Completion()).verify_many(
-        (bad, alpha), source.evidence,
+        (bad, alpha),
+        source.evidence,
     )
     assert len(requests) == 1
     assert result[0].reason_code == "ATTACHMENT_SEMANTIC_VERIFICATION_SCOPE_MISMATCH"
@@ -126,7 +150,10 @@ def test_no_extra_verifier_ceiling_over_the_published_binding():
             return json.dumps({"units": supported_units(payload)})
 
     verifier = BatchAttachmentSemanticEntailmentVerifier(
-        Completion(), max_input_tokens=None, max_output_tokens=None, max_duration_ms=None,
+        Completion(),
+        max_input_tokens=None,
+        max_output_tokens=None,
+        max_duration_ms=None,
     )
     decisions = verifier.verify_many((alpha, beta), source.evidence)
     assert all(decision.outcome == "supported" for decision in decisions)
@@ -135,7 +162,7 @@ def test_no_extra_verifier_ceiling_over_the_published_binding():
     assert 60_000 < requests[0].timeout_ms <= 75_000
 
 
-@pytest.mark.parametrize('thinking', [False, True])
+@pytest.mark.parametrize("thinking", [False, True])
 def test_batch_budget_grows_with_units_without_trimming_them(thinking):
     source, claim = _claim()
     calls = []
@@ -149,14 +176,18 @@ def test_batch_budget_grows_with_units_without_trimming_them(thinking):
 
         def complete(self, request):
             calls.append(request)
-            return json.dumps({'units': supported_units(data(request))})
+            return json.dumps({"units": supported_units(data(request))})
 
     verifier = BatchAttachmentSemanticEntailmentVerifier(
-        Completion(), max_input_tokens=None, max_output_tokens=None, max_duration_ms=None)
-    assert verifier.verify(claim, source.evidence).outcome == 'supported'
-    claims = tuple(claim.model_copy(update={'claim_id': f'claim-{i}'}) for i in range(15))
-    assert all(decision.outcome == 'supported' for decision in verifier.verify_many(claims, source.evidence))
-    assert len(calls) == 2 and len(data(calls[1])['review_units']) == 15
+        Completion(), max_input_tokens=None, max_output_tokens=None, max_duration_ms=None
+    )
+    assert verifier.verify(claim, source.evidence).outcome == "supported"
+    claims = tuple(claim.model_copy(update={"claim_id": f"claim-{i}"}) for i in range(15))
+    assert all(
+        decision.outcome == "supported"
+        for decision in verifier.verify_many(claims, source.evidence)
+    )
+    assert len(calls) == 2 and len(data(calls[1])["review_units"]) == 15
     small, large = (request.max_output_tokens for request in calls)
     if thinking:
         assert small == large == 12_000
@@ -164,90 +195,136 @@ def test_batch_budget_grows_with_units_without_trimming_them(thinking):
         assert small < large < 12_000
 
 
-@pytest.mark.parametrize('mode', ['context_too_small', 'truncated_then_recovered', 'long_diagnostic', 'task_budget'])
+@pytest.mark.parametrize(
+    "mode", ["context_too_small", "truncated_then_recovered", "long_diagnostic", "task_budget"]
+)
 def test_budget_distinguishes_context_rejection_truncation_and_semantic_gap(mode):
     from app.infrastructure.llm.generator import LLMGenerationError
 
     source, claim = _claim()
     calls = []
-    gap = '现有材料不能确认这个结论。' * 60
+    gap = "现有材料不能确认这个结论。" * 60
 
     class Completion:
         def verification_limits(self):
-            return (1500 if mode == 'context_too_small' else 24_000), 8192, 60_000
+            return (1500 if mode == "context_too_small" else 24_000), 8192, 60_000
 
         def verification_uses_shared_reasoning(self):
             return False
 
         def complete(self, request):
             calls.append(request)
-            if mode == 'truncated_then_recovered' and len(calls) == 1:
-                raise LLMGenerationError('MODEL_OUTPUT_TRUNCATED')
-            if mode == 'task_budget':
-                raise LLMGenerationError('MODEL_REQUEST_BUDGET_EXCEEDED')
+            if mode == "truncated_then_recovered" and len(calls) == 1:
+                raise LLMGenerationError("MODEL_OUTPUT_TRUNCATED")
+            if mode == "task_budget":
+                raise LLMGenerationError("MODEL_REQUEST_BUDGET_EXCEEDED")
             units = supported_units(data(request))
-            if mode == 'long_diagnostic':
-                units[0].update(verdict='unsupported', reason='insufficient', evidence=[],
-                                gap=gap, parts=[], relations=[])
-            return json.dumps({'units': units}, ensure_ascii=False)
+            if mode == "long_diagnostic":
+                units[0].update(
+                    verdict="unsupported",
+                    reason="insufficient",
+                    evidence=[],
+                    gap=gap,
+                    parts=[],
+                    relations=[],
+                )
+            return json.dumps({"units": units}, ensure_ascii=False)
 
-    verifier = AttachmentSemanticEntailmentVerifier(Completion(), max_input_tokens=None,
-        max_output_tokens=None, max_duration_ms=None, repair_protocol=True)
+    verifier = AttachmentSemanticEntailmentVerifier(
+        Completion(),
+        max_input_tokens=None,
+        max_output_tokens=None,
+        max_duration_ms=None,
+        repair_protocol=True,
+    )
     result = verifier.verify(claim, source.evidence)
-    if mode == 'context_too_small':
-        assert not calls and result.reason_code == 'ATTACHMENT_SEMANTIC_VERIFIER_INPUT_BUDGET_EXCEEDED'
-    elif mode == 'truncated_then_recovered':
-        assert result.outcome == 'supported'
-        assert [request.operation for request in calls] == ['verification_reduce', 'verification_repair']
+    if mode == "context_too_small":
+        assert (
+            not calls and result.reason_code == "ATTACHMENT_SEMANTIC_VERIFIER_INPUT_BUDGET_EXCEEDED"
+        )
+    elif mode == "truncated_then_recovered":
+        assert result.outcome == "supported"
+        assert [request.operation for request in calls] == [
+            "verification_reduce",
+            "verification_repair",
+        ]
         assert calls[0].max_output_tokens < calls[1].max_output_tokens < 8192
         assert data(calls[0]) == data(calls[1])
-    elif mode == 'long_diagnostic':
+    elif mode == "long_diagnostic":
         assert len(calls) == 1 and result.unsupported_summary == gap
     else:
-        assert len(calls) == 1 and result.reason_code == 'ATTACHMENT_SEMANTIC_VERIFICATION_BUDGET_EXCEEDED'
+        assert (
+            len(calls) == 1
+            and result.reason_code == "ATTACHMENT_SEMANTIC_VERIFICATION_BUDGET_EXCEEDED"
+        )
 
 
-@pytest.mark.parametrize('change', ['ids_only', 'source_version', 'authorization', 'denied', 'different_task', 'another_revision'])
+@pytest.mark.parametrize(
+    "change",
+    ["ids_only", "source_version", "authorization", "denied", "different_task", "another_revision"],
+)
 def test_revision_reuses_only_current_supported_receipts(change):
-    source, alpha = _claim(text='Alpha is approved.', evidence_text='Alpha is approved. Beta is deferred.')
-    beta = alpha.model_copy(update={'claim_id': 'beta', 'text': 'Beta is deferred.'})
+    source, alpha = _claim(
+        text="Alpha is approved.", evidence_text="Alpha is approved. Beta is deferred."
+    )
+    beta = alpha.model_copy(update={"claim_id": "beta", "text": "Beta is deferred."})
     calls = []
     denied = False
 
     class Completion:
         def verification_limits(self):
             if denied:
-                raise EgressPolicyDenied('egress_source_denied')
+                raise EgressPolicyDenied("egress_source_denied")
             return 24_000, 8_192, 60_000
 
         def complete(self, request):
             calls.append(request)
-            return json.dumps({'units': supported_units(data(request))})
+            return json.dumps({"units": supported_units(data(request))})
 
     verifier = BatchAttachmentSemanticEntailmentVerifier(
-        Completion(), max_input_tokens=None, max_output_tokens=None, max_duration_ms=None,
+        Completion(),
+        max_input_tokens=None,
+        max_output_tokens=None,
+        max_duration_ms=None,
     )
     receipts = set()
     with attachment_revision_verification(receipts, revised=False):
-        assert all(r.outcome == 'supported' for r in verifier.verify_many((alpha, beta), source.evidence))
+        assert all(
+            r.outcome == "supported" for r in verifier.verify_many((alpha, beta), source.evidence)
+        )
 
     evidence = source.evidence
     item = evidence.items[0]
     candidate = item.candidate
-    if change == 'source_version':
-        content = candidate.content.model_copy(update={'manifest_hash': 'a' * 64})
+    if change == "source_version":
+        content = candidate.content.model_copy(update={"manifest_hash": "a" * 64})
         assert content.manifest_hash != candidate.content.manifest_hash
-        candidate = candidate.model_copy(update={'content': content})
-    item = item.model_copy(update={'evidence_id': 'new-evidence', 'candidate': candidate})
-    evidence = evidence.model_copy(update={'items': (item,)})
-    if change == 'authorization':
-        evidence = evidence.model_copy(update={'scope_grant_ref': evidence.scope_grant_ref.model_copy(
-            update={'authorization_revision': evidence.scope_grant_ref.authorization_revision + 1})})
-    if change == 'different_task':
-        evidence = evidence.model_copy(update={'request_ref': evidence.request_ref.model_copy(
-            update={'request_id': 'different-request'})})
-    updated = tuple(claim.model_copy(update={'evidence_ids': ('new-evidence',)}) for claim in (alpha, beta))
-    denied = change == 'denied'
+        candidate = candidate.model_copy(update={"content": content})
+    item = item.model_copy(update={"evidence_id": "new-evidence", "candidate": candidate})
+    evidence = evidence.model_copy(update={"items": (item,)})
+    if change == "authorization":
+        evidence = evidence.model_copy(
+            update={
+                "scope_grant_ref": evidence.scope_grant_ref.model_copy(
+                    update={
+                        "authorization_revision": evidence.scope_grant_ref.authorization_revision
+                        + 1
+                    }
+                )
+            }
+        )
+    if change == "different_task":
+        evidence = evidence.model_copy(
+            update={
+                "request_ref": evidence.request_ref.model_copy(
+                    update={"request_id": "different-request"}
+                )
+            }
+        )
+    updated = tuple(
+        claim.model_copy(update={"evidence_ids": ("new-evidence",)}) for claim in (alpha, beta)
+    )
+    denied = change == "denied"
     with attachment_revision_verification(receipts, revised=True):
         if denied:
             with pytest.raises(EgressPolicyDenied):
@@ -255,12 +332,14 @@ def test_revision_reuses_only_current_supported_receipts(change):
             assert len(calls) == 1
             return
         results = verifier.verify_many(updated, evidence)
-    assert all(result.evidence_ids == ('new-evidence',) for result in results)
-    assert len(calls) == (1 if change in {'ids_only', 'another_revision'} else 2)
-    if change == 'another_revision':
-        gamma = updated[0].model_copy(update={'claim_id':'gamma', 'text':'Alpha was approved.'})
+    assert all(result.evidence_ids == ("new-evidence",) for result in results)
+    assert len(calls) == (1 if change in {"ids_only", "another_revision"} else 2)
+    if change == "another_revision":
+        gamma = updated[0].model_copy(update={"claim_id": "gamma", "text": "Alpha was approved."})
         with attachment_revision_verification(receipts, revised=True):
-            assert verifier.verify_many((gamma,), evidence)[0].outcome == 'supported'
+            assert verifier.verify_many((gamma,), evidence)[0].outcome == "supported"
             assert len(calls) == 2
-            assert all(r.outcome == 'supported' for r in verifier.verify_many((*updated, gamma), evidence))
+            assert all(
+                r.outcome == "supported" for r in verifier.verify_many((*updated, gamma), evidence)
+            )
         assert len(calls) == 2

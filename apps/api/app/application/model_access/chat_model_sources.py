@@ -8,7 +8,10 @@ from typing import TypeVar
 
 from pydantic import BaseModel, Field, ValidationError
 
-from app.application.query_routing.attachment_followup import delivered_output_view, typed_output_target
+from app.application.query_routing.attachment_followup import (
+    delivered_output_view,
+    typed_output_target,
+)
 from app.application.model_access.model_evidence_scope import current_model_evidence, ModelEvidence
 from app.application.analysis.analytics_summary_scope import current_analytics_summary
 from app.domain.agent_run.evidence_v2 import GovernedEvidenceBundleV2
@@ -21,8 +24,12 @@ from app.domain.context.session_store import StoredConversationMessage
 from app.domain.context.chat_attachment import ChatAttachmentNotFound
 from app.domain.context.query_plan import HistorySelectionUnavailable, QueryPlan
 from app.domain.context.resolver import (
-    _condition_edit, _replacement_query, has_independent_subject_after_cue,
-    previous_output_kind, references_previous_output, resolve_context,
+    _condition_edit,
+    _replacement_query,
+    has_independent_subject_after_cue,
+    previous_output_kind,
+    references_previous_output,
+    resolve_context,
 )
 from app.domain.query_routing.intent_taxonomy import requests_requirement_explanation
 from app.domain.query_routing.order_grade import ORDER_GRADE_REFERENCE, is_order_grade_request
@@ -72,9 +79,7 @@ def _unique_sources(items: Iterable[_Source]) -> tuple[_Source, ...]:
 def _merge(*groups: ModelCallSources) -> ModelCallSources:
     values = {}
     for name in ModelCallSources.model_fields:
-        values[name] = _unique_sources(
-            item for group in groups for item in getattr(group, name)
-        )
+        values[name] = _unique_sources(item for group in groups for item in getattr(group, name))
     return ModelCallSources(**values)
 
 
@@ -133,21 +138,39 @@ class ChatModelSources:
         saved_by_message = {}
         excluded_summaries = set()
         history_start = 0
-        history_messages = () if self.office or prepared.request.instruction_skill_selection else prepared.history_messages
+        history_messages = (
+            ()
+            if self.office or prepared.request.instruction_skill_selection
+            else prepared.history_messages
+        )
         self._order_grade_turn = (
-            order_grade_enabled and context.answer_method != "web_search"
-            and not (attachments or prepared.request.kb_id or prepared.request.collection_name
-                     or prepared.request.resource_ids or prepared.request.resource_scope_mode == "scoped"
-                     or prepared.request.requested_analysis_output_ref or prepared.request.instruction_skill_selection
-                     or prepared.request.clarification_resume or prepared.request.workspace_mode == "knowledge"
-                     or self.office)
+            order_grade_enabled
+            and context.answer_method != "web_search"
+            and not (
+                attachments
+                or prepared.request.kb_id
+                or prepared.request.collection_name
+                or prepared.request.resource_ids
+                or prepared.request.resource_scope_mode == "scoped"
+                or prepared.request.requested_analysis_output_ref
+                or prepared.request.instruction_skill_selection
+                or prepared.request.clarification_resume
+                or prepared.request.workspace_mode == "knowledge"
+                or self.office
+            )
             and is_order_grade_request(self._current_query, history_messages)
         )
         if self._order_grade_turn:
             # The selected object comes from an owned user turn, never from generated rows.
-            history_messages = () if extract_order_identifiers(self._current_query) else tuple(
-                item for item in history_messages if item.role == "user" and item.content.strip()
-            )[-1:]
+            history_messages = (
+                ()
+                if extract_order_identifiers(self._current_query)
+                else tuple(
+                    item
+                    for item in history_messages
+                    if item.role == "user" and item.content.strip()
+                )[-1:]
+            )
         for index, message in enumerate(history_messages):
             if message.role != "assistant":
                 continue
@@ -183,20 +206,30 @@ class ChatModelSources:
                 excluded_summaries.add(message.message_id)
         # An explicit file analysis is self-contained. Reusing prior chat turns
         # here can add unrelated old-file provenance to the new model call.
-        history = () if (attachments and not self._inherited_attachments) or self.office else tuple(
-            message for message in history_messages[history_start:]
-            if message.message_id not in excluded_summaries
+        history = (
+            ()
+            if (attachments and not self._inherited_attachments) or self.office
+            else tuple(
+                message
+                for message in history_messages[history_start:]
+                if message.message_id not in excluded_summaries
+            )
         )
         relative = references_previous_output(self._current_query)
         may_transform = not (
             (prepared.request.attachment_refs and not self._inherited_attachments)
-            or prepared.request.kb_id or prepared.request.collection_name or prepared.request.resource_ids
+            or prepared.request.kb_id
+            or prepared.request.collection_name
+            or prepared.request.resource_ids
             or prepared.request.resource_scope_mode in {"scoped", "all_authorized"}
             or prepared.request.workspace_mode == "business"
         )
         kind = previous_output_kind(self._current_query) if relative and may_transform else None
-        completed = tuple((i, message) for i, message in enumerate(history)
-                          if message.role == "assistant" and message.delivery_status == "complete")
+        completed = tuple(
+            (i, message)
+            for i, message in enumerate(history)
+            if message.role == "assistant" and message.delivery_status == "complete"
+        )
         target = None
         target_view = None
         self.latest_generated_files: AgentFilesEvent | None = None
@@ -223,7 +256,9 @@ class ChatModelSources:
             for i, message in reversed(completed):
                 files = (message.structured_result or {}).get("agent_files")
                 if files is not None:
-                    self.latest_generated_files = _generated_files(files, context.conversation_session_id)
+                    self.latest_generated_files = _generated_files(
+                        files, context.conversation_session_id
+                    )
                 elif relative:
                     target_view = delivered_output_view(message)
                 else:
@@ -232,24 +267,43 @@ class ChatModelSources:
                 break
         if relative:
             # Legacy prose can still be visible without becoming a typed target.
-            fallback = next((pair for pair in reversed(completed) if kind != "analysis"
-                             or (pair[1].structured_result or {}).get("agent_files") is None), None)
+            fallback = next(
+                (
+                    pair
+                    for pair in reversed(completed)
+                    if kind != "analysis"
+                    or (pair[1].structured_result or {}).get("agent_files") is None
+                ),
+                None,
+            )
             anchor = target or fallback
             if anchor is not None:
                 # Reuse the validated source closure of the answer being transformed.
                 # Later messages may add constraints even when their turn failed.
                 target_index, anchor_message = anchor
-                dependencies = {source.source_id for source in
-                    saved_by_message[anchor_message.message_id].sources.input_sources
-                    if source.kind == "conversation_turn"}
-                history = tuple(message for i, message in enumerate(history)
-                    if i == target_index or message.message_id in dependencies
-                    or (i > target_index and (kind is None or message.role == "user")))
+                dependencies = {
+                    source.source_id
+                    for source in saved_by_message[anchor_message.message_id].sources.input_sources
+                    if source.kind == "conversation_turn"
+                }
+                history = tuple(
+                    message
+                    for i, message in enumerate(history)
+                    if i == target_index
+                    or message.message_id in dependencies
+                    or (i > target_index and (kind is None or message.role == "user"))
+                )
             elif kind == "analysis":
                 history = tuple(message for message in history if message.role == "user")
         self.safe_history = [ChatTurn(role=item.role, content=item.content) for item in history]
-        self._transformation_target_turn = next((turn for message, turn in zip(history, self.safe_history, strict=True)
-                                                  if target is not None and message is target[1]), None)
+        self._transformation_target_turn = next(
+            (
+                turn
+                for message, turn in zip(history, self.safe_history, strict=True)
+                if target is not None and message is target[1]
+            ),
+            None,
+        )
         messages = (*history, prepared.user_message)
         roots, facts, inherited = [], [], []
         for message in messages:
@@ -281,37 +335,47 @@ class ChatModelSources:
             ),
             *inherited,
         )
-        user_roots = tuple(message_source(message) for message in messages if message.role == "user")
+        user_roots = tuple(
+            message_source(message) for message in messages if message.role == "user"
+        )
         self._user_history_sources = ModelCallSources(
             input_sources=user_roots,
             conversation_sources=tuple(fact for fact in facts if fact.source in user_roots),
         )
         # Keep only displayed excerpts and retain repeats. The target's full
         # answer supplies audience and qualifications; excerpts are not Evidence.
-        findings = tuple(item for block in (target_view.blocks if target_view is not None else ())
-                         if isinstance(block, KeyFindingsBlockV1) for item in block.items
-                         if target is not None and item.text in target[1].content)
-        self._transformation_recommendations = tuple(item.text for item in findings if item.statement_kind == "recommendation")
-        self._transformation_source_findings = tuple(item.text for item in findings if item.statement_kind == "fact")
+        findings = tuple(
+            item
+            for block in (target_view.blocks if target_view is not None else ())
+            if isinstance(block, KeyFindingsBlockV1)
+            for item in block.items
+            if target is not None and item.text in target[1].content
+        )
+        self._transformation_recommendations = tuple(
+            item.text for item in findings if item.statement_kind == "recommendation"
+        )
+        self._transformation_source_findings = tuple(
+            item.text for item in findings if item.statement_kind == "fact"
+        )
         self.observed = self.base
         self.user_source = message_source(prepared.user_message)
         if self.office:
-            if (
-                tuple(sorted(prepared.request.attachment_refs))
-                != tuple(sorted(item.attachment_ref for item in attachments))
-                or any(item.source_truncated for item in attachments)
-            ):
+            if tuple(sorted(prepared.request.attachment_refs)) != tuple(
+                sorted(item.attachment_ref for item in attachments)
+            ) or any(item.source_truncated for item in attachments):
                 raise NetworkPolicyError("source_lineage_unresolved")
             roots = [self.user_source]
             for binding in attachments:
-                roots.extend((
-                    self.sources.attachment_source(binding),
-                    self.sources.original_attachment_source(
-                        actor_id=context.actor_id,
-                        session_id=context.conversation_session_id,
-                        attachment_ref=binding.attachment_ref,
-                    ),
-                ))
+                roots.extend(
+                    (
+                        self.sources.attachment_source(binding),
+                        self.sources.original_attachment_source(
+                            actor_id=context.actor_id,
+                            session_id=context.conversation_session_id,
+                            attachment_ref=binding.attachment_ref,
+                        ),
+                    )
+                )
             self.base = self.observed = ModelCallSources(
                 input_sources=tuple(roots),
                 attachment_bindings=attachments,
@@ -321,17 +385,27 @@ class ChatModelSources:
     @property
     def transformation_target_turn(self) -> ChatTurn | None:
         """Selected delivered output, only while the exact turn stays in owned history."""
-        return next((turn for turn in self.safe_history if turn is self._transformation_target_turn), None)
+        return next(
+            (turn for turn in self.safe_history if turn is self._transformation_target_turn), None
+        )
 
     @property
     def transformation_recommendations(self) -> tuple[str, ...]:
         """Displayed body excerpts from the selected answer, never source evidence."""
-        return self._transformation_recommendations if self.transformation_target_turn is not None else ()
+        return (
+            self._transformation_recommendations
+            if self.transformation_target_turn is not None
+            else ()
+        )
 
     @property
     def transformation_source_findings(self) -> tuple[str, ...]:
         """Displayed fact excerpts, not action classifications or new evidence."""
-        return self._transformation_source_findings if self.transformation_target_turn is not None else ()
+        return (
+            self._transformation_source_findings
+            if self.transformation_target_turn is not None
+            else ()
+        )
 
     def require_office_inputs(self, invocation: OfficeSkillInvocationV1) -> None:
         """Bind every Agent input to this request's immutable source closure."""
@@ -340,26 +414,36 @@ class ChatModelSources:
             raise NetworkPolicyError("network_context_required", 409)
         selection = self._office_selection
         workbook_plan = invocation.workbook_plan
-        if (invocation.pin != selection.pin or invocation.title != selection.title
-                or invocation.output_format != selection.output_format
-                or workbook_plan != selection.workbook_plan):
+        if (
+            invocation.pin != selection.pin
+            or invocation.title != selection.title
+            or invocation.output_format != selection.output_format
+            or workbook_plan != selection.workbook_plan
+        ):
             raise NetworkPolicyError("source_version_changed", 409)
         bindings = {item.attachment_ref: item for item in self._attachment_bindings}
-        workbook_inputs = {item.source_id: item for item in workbook_plan.inputs} if workbook_plan else {}
+        workbook_inputs = (
+            {item.source_id: item for item in workbook_plan.inputs} if workbook_plan else {}
+        )
         if workbook_plan and set(workbook_inputs) != set(bindings):
             raise NetworkPolicyError("source_lineage_unresolved")
         seen = set()
         seen_current_text = False
         for source in invocation.sources:
-            if (source.actor_id != self.context.actor_id
-                    or source.session_id != self.context.conversation_session_id):
+            if (
+                source.actor_id != self.context.actor_id
+                or source.session_id != self.context.conversation_session_id
+            ):
                 raise NetworkPolicyError("source_not_readable")
             if source.source_kind == "verified_analysis":
                 raise NetworkPolicyError("skill_analysis_egress_unavailable", 409)
             if source.source_kind == "owned_text":
-                if (seen_current_text or source.text != self._current_query
-                        or source.text_sha256 != self.user_source.content_hash
-                        or source.content_sha256 != self.user_source.content_hash):
+                if (
+                    seen_current_text
+                    or source.text != self._current_query
+                    or source.text_sha256 != self.user_source.content_hash
+                    or source.content_sha256 != self.user_source.content_hash
+                ):
                     raise NetworkPolicyError("source_version_changed", 409)
                 seen_current_text = True
             elif source.source_kind == "owned_attachment":
@@ -369,9 +453,12 @@ class ChatModelSources:
                     session_id=self.context.conversation_session_id,
                     attachment_ref=source.attachment_ref,
                 )
-                if (binding is None or source.attachment_ref in seen
-                        or original.content_hash != source.content_sha256
-                        or original not in self.base.input_sources):
+                if (
+                    binding is None
+                    or source.attachment_ref in seen
+                    or original.content_hash != source.content_sha256
+                    or original not in self.base.input_sources
+                ):
                     raise NetworkPolicyError("source_version_changed", 409)
                 if workbook_plan:
                     from app.infrastructure.office_workbook_execution import project_workbook_source
@@ -381,26 +468,32 @@ class ChatModelSources:
                         raise NetworkPolicyError("source_not_readable")
                     try:
                         record, data = read_original(
-                            source.attachment_ref, self.context.actor_id,
+                            source.attachment_ref,
+                            self.context.actor_id,
                             self.context.conversation_session_id,
                         )
-                        if (record.attachment_ref != source.attachment_ref
-                                or record.actor_id != self.context.actor_id
-                                or record.session_id != self.context.conversation_session_id
-                                or record.size_bytes != len(data)
-                                or sha256(data).hexdigest() != original.content_hash
-                                or source.source_id != source.attachment_ref
-                                or source.source_version != record.created_at
-                                or source.locator != f"attachment:{source.attachment_ref}"):
+                        if (
+                            record.attachment_ref != source.attachment_ref
+                            or record.actor_id != self.context.actor_id
+                            or record.session_id != self.context.conversation_session_id
+                            or record.size_bytes != len(data)
+                            or sha256(data).hexdigest() != original.content_hash
+                            or source.source_id != source.attachment_ref
+                            or source.source_version != record.created_at
+                            or source.locator != f"attachment:{source.attachment_ref}"
+                        ):
                             raise NetworkPolicyError("source_version_changed", 409)
                         projected = project_workbook_source(
-                            data, source_ref=source.source_id,
+                            data,
+                            source_ref=source.source_id,
                             selection=workbook_inputs[source.source_id],
                         )
                     except (ChatAttachmentNotFound, OSError, ValueError):
                         raise NetworkPolicyError("source_version_changed", 409) from None
-                    if (source.text != projected
-                            or source.text_sha256 != sha256(projected.encode()).hexdigest()):
+                    if (
+                        source.text != projected
+                        or source.text_sha256 != sha256(projected.encode()).hexdigest()
+                    ):
                         raise NetworkPolicyError("source_version_changed", 409)
                 elif binding.content_hash != source.text_sha256:
                     raise NetworkPolicyError("source_version_changed", 409)
@@ -413,7 +506,9 @@ class ChatModelSources:
     def bind_agent_attachment(self, attachment_ref: str) -> None:
         """Carry the owned manifest provenance into subsequent tool-turn inputs."""
         self.require_owned()
-        binding = next((b for b in self._attachment_bindings if b.attachment_ref == attachment_ref), None)
+        binding = next(
+            (b for b in self._attachment_bindings if b.attachment_ref == attachment_ref), None
+        )
         if binding is None or binding.source_truncated:
             raise NetworkPolicyError("source_lineage_unresolved")
         selected = ModelCallSources(
@@ -435,13 +530,20 @@ class ChatModelSources:
         if self._order_grade_turn and prepare_subject_reply is None:
             self.require_owned()
             self.query_plan_override = QueryPlan(
-                raw_query=self._current_query, action="pass_through", relation_type="standalone",
-                history_scope="none", rule_hit=ORDER_GRADE_REFERENCE,
+                raw_query=self._current_query,
+                action="pass_through",
+                relation_type="standalone",
+                history_scope="none",
+                rule_hit=ORDER_GRADE_REFERENCE,
             )
             return self.safe_history
         planner = getattr(rewriter, "requires_history", None)
         independent_subject = has_independent_subject_after_cue(self._current_query)
-        if prepare_subject_reply is None and not independent_subject and (not self.safe_history or not callable(planner)):
+        if (
+            prepare_subject_reply is None
+            and not independent_subject
+            and (not self.safe_history or not callable(planner))
+        ):
             return self.safe_history
         previous = self.base
         current = ModelCallSources(
@@ -480,10 +582,21 @@ class ChatModelSources:
             self._transformation_recommendations = ()
             self._transformation_source_findings = ()
             self.base = self.observed = current
-        elif not self._inherited_attachments and not references_previous_output(self._current_query) and (requests_requirement_explanation(self._current_query) or (
-            (_condition_edit(self._current_query, None)[0] or _replacement_query(self._current_query, None)[0])
-            and resolve_context(self._current_query, self.safe_history).inherited_context is not None
-        )):
+        elif (
+            not self._inherited_attachments
+            and not references_previous_output(self._current_query)
+            and (
+                requests_requirement_explanation(self._current_query)
+                or (
+                    (
+                        _condition_edit(self._current_query, None)[0]
+                        or _replacement_query(self._current_query, None)[0]
+                    )
+                    and resolve_context(self._current_query, self.safe_history).inherited_context
+                    is not None
+                )
+            )
+        ):
             # Task edits need user conditions, not prior answer facts and their restricted sources.
             self.safe_history = [turn for turn in self.safe_history if turn.role == "user"]
             self.latest_generated_files = None
@@ -617,8 +730,11 @@ class ChatModelSources:
             selected = ModelCallSources(
                 input_sources=(self.user_source, *(item.source for item in facts)),
                 skill_sources=facts,
-                conversation_sources=tuple(item for item in self.base.conversation_sources
-                                           if item.source == self.user_source),
+                conversation_sources=tuple(
+                    item
+                    for item in self.base.conversation_sources
+                    if item.source == self.user_source
+                ),
             )
             with self._lock:
                 self.observed = _merge(self.observed, selected)

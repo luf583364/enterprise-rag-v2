@@ -18,11 +18,13 @@ from app.tests.test_managed_skill_catalog import actor
 
 
 PENDING_FLAGS = (
-    "managed_instruction_skills_v1", "office_trial_acceptance_v1",
+    "managed_instruction_skills_v1",
+    "office_trial_acceptance_v1",
     "office_natural_language_plan_v1",
 )
-PIN = dict(skill_id="office.table-processing", revision=1, skill_version="1.0.0",
-           content_hash="a" * 64)
+PIN = dict(
+    skill_id="office.table-processing", revision=1, skill_version="1.0.0", content_hash="a" * 64
+)
 
 
 @pytest.fixture
@@ -30,11 +32,22 @@ def disabled(monkeypatch):
     for name in PENDING_FLAGS:
         monkeypatch.setenv(f"FF_V2_{name.upper()}", "false")
     settings = SimpleNamespace(flags=FeatureFlags(_env_file=None))
-    blocked = {name: Mock(side_effect=AssertionError(f"unexpected {name}")) for name in (
-        "model", "original", "task", "structure", "store", "context", "actor",
-    )}
+    blocked = {
+        name: Mock(side_effect=AssertionError(f"unexpected {name}"))
+        for name in (
+            "model",
+            "original",
+            "task",
+            "structure",
+            "store",
+            "context",
+            "actor",
+        )
+    }
     bridge = SimpleNamespace(
-        enabled=lambda: True, settings=settings, current_actor=blocked["actor"],
+        enabled=lambda: True,
+        settings=settings,
+        current_actor=blocked["actor"],
         materialize=blocked["original"],
     )
     monkeypatch.setattr(planning, "WorkbookProposalStore", blocked["store"])
@@ -62,10 +75,13 @@ def test_legacy_request_stays_compatible_and_new_confirmation_fails_closed(disab
     selection = dict(pin=PIN, output_format="xlsx")
     if proposal:
         selection.update(workbook_proposal_ref="b" * 64, workbook_proposal_revision=1)
-    request = ChatRequest.model_validate(dict(
-        message="Use the confirmed table plan", session_id="owned-session",
-        skill_selection=selection,
-    ))
+    request = ChatRequest.model_validate(
+        dict(
+            message="Use the confirmed table plan",
+            session_id="owned-session",
+            skill_selection=selection,
+        )
+    )
     if proposal:
         with pytest.raises(ManagedSkillError, match="skill_workbook_preparation_disabled"):
             planning.confirm_workbook_proposal(bridge, request, object())
@@ -94,13 +110,29 @@ def test_disabled_prepare_http_rejects_before_context_model_original_and_task(di
     app.dependency_overrides[routes.optional_principal] = lambda: None
     app.dependency_overrides[routes._write] = lambda: principal
     app.dependency_overrides[routes.get_settings] = lambda: settings
-    app.dependency_overrides[routes.get_container] = lambda: SimpleNamespace(office_skill_chat=bridge)
-    request = PrepareWorkbookRequest.model_validate(dict(
-        skill_pin=PIN, session_id="owned-session", message="Join the selected tables",
-        selections=[dict(source_id=ref, role="source", sheet="Sheet1", header_row=1,
-                         first_row=2, last_row=3, first_column=1, last_column=2)
-                    for ref in ("source-a", "source-b")],
-    ))
+    app.dependency_overrides[routes.get_container] = lambda: SimpleNamespace(
+        office_skill_chat=bridge
+    )
+    request = PrepareWorkbookRequest.model_validate(
+        dict(
+            skill_pin=PIN,
+            session_id="owned-session",
+            message="Join the selected tables",
+            selections=[
+                dict(
+                    source_id=ref,
+                    role="source",
+                    sheet="Sheet1",
+                    header_row=1,
+                    first_row=2,
+                    last_row=3,
+                    first_column=1,
+                    last_column=2,
+                )
+                for ref in ("source-a", "source-b")
+            ],
+        )
+    )
     with TestClient(app) as client:
         response = client.post(f"{prefix}/prepare-workbook", json=request.model_dump(mode="json"))
     assert response.status_code == 404

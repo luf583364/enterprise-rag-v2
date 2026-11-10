@@ -33,20 +33,31 @@ CONNECTION = {
     "provider_key",
     ["deepseek", "qwen", "doubao", "moonshot", "minimax", "siliconflow", "gemini", "openrouter"],
 )
-def test_compatible_provider_directory_preserves_candidates_without_account_entitlements(provider_key):
+def test_compatible_provider_directory_preserves_candidates_without_account_entitlements(
+    provider_key,
+):
     provider = provider_for(provider_key)
     assert provider in PROVIDERS
     assert provider.adapter_ids == ("openai_compatible",)
-    assert provider.catalog_discovery == ("authenticated" if provider_key in {"deepseek", "moonshot"} else "unsupported")
+    assert provider.catalog_discovery == (
+        "authenticated" if provider_key in {"deepseek", "moonshot"} else "unsupported"
+    )
     entries = builtin_catalog(provider_key)["entries"]
     if provider_key == "deepseek":
         assert {entry["model_id"] for entry in entries} == {"deepseek-flash", "deepseek-v4-pro"}
-        assert all(entry["source"] == "builtin" and entry["needs_review"] and not entry["account_listed"] for entry in entries)
+        assert all(
+            entry["source"] == "builtin" and entry["needs_review"] and not entry["account_listed"]
+            for entry in entries
+        )
     elif provider_key == "moonshot":
         assert [entry["model_id"] for entry in entries] == ["kimi-k2.6"]
         assert entries[0]["metadata"]["context_tokens"] == 262144
         assert "max_output_tokens" not in entries[0]["metadata"]
-        assert entries[0]["source"] == "builtin" and entries[0]["needs_review"] and not entries[0]["account_listed"]
+        assert (
+            entries[0]["source"] == "builtin"
+            and entries[0]["needs_review"]
+            and not entries[0]["account_listed"]
+        )
     else:
         assert entries == []
 

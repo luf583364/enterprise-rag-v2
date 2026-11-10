@@ -1,4 +1,5 @@
 """Notification-center v1: metadata only, never a second business result."""
+
 from datetime import datetime
 from typing import Annotated, Literal
 
@@ -38,7 +39,9 @@ class NotificationList(BaseModel):
 
 class ReadNotifications(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    ids: list[Annotated[str, Field(min_length=1, max_length=320)]] = Field(min_length=1, max_length=200)
+    ids: list[Annotated[str, Field(min_length=1, max_length=320)]] = Field(
+        min_length=1, max_length=200
+    )
 
 
 class AnnouncementDetail(BaseModel):

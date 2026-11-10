@@ -12,7 +12,10 @@ from uuid import uuid4
 
 from app.application.execution.agent_tools import ToolExecutionContextV2
 from app.application.orchestration.dynamic_analysis_execution_loop import PreparedExecutionStepV1
-from app.application.execution.execution_control_context import bind_execution_plan_v2, build_execution_control_context_v2
+from app.application.execution.execution_control_context import (
+    bind_execution_plan_v2,
+    build_execution_control_context_v2,
+)
 
 from app.application.execution.governed_analytics_execution_input_v2 import (
     GovernedAnalyticsExecutionInputV2,
@@ -21,7 +24,9 @@ from app.application.execution.governed_analytics_execution_input_v2 import (
 from app.application.data_services.lf_runtime_closure import ResolvedLfRuntimeClosure
 from app.application.data_services.lf_analytics_request import select_lf_metric_request
 from app.domain.agent_run.execution_loop import (
-    GovernedQueryCandidateV1, ExecutionLoopAnchorV1, ExecutionStepProposalV1,
+    GovernedQueryCandidateV1,
+    ExecutionLoopAnchorV1,
+    ExecutionStepProposalV1,
 )
 from app.domain.agent_run.execution_plan import (
     ExecutionNode,
@@ -68,7 +73,10 @@ FIXED_SALES_MONTHLY_REPORT_QUERY_IDS = (
 
 
 def dynamic_analytics_query_eligible(
-    query_envelope_schema: str, query_id: str, *, is_report: bool = False,
+    query_envelope_schema: str,
+    query_id: str,
+    *,
+    is_report: bool = False,
 ) -> bool:
     """Limit the initial dynamic adapter to approved natural-language sales queries."""
     return (
@@ -569,82 +577,132 @@ def _require_period_bounds(
 
 
 def prepare_governed_analysis_step_v1(
-    proposal: ExecutionStepProposalV1, *, root_input: GovernedAnalyticsExecutionInputV2,
-    anchor: ExecutionLoopAnchorV1, catalog: QueryCatalog, closure: ResolvedLfRuntimeClosure,
+    proposal: ExecutionStepProposalV1,
+    *,
+    root_input: GovernedAnalyticsExecutionInputV2,
+    anchor: ExecutionLoopAnchorV1,
+    catalog: QueryCatalog,
+    closure: ResolvedLfRuntimeClosure,
     now: datetime,
 ) -> PreparedExecutionStepV1:
     """Compile only the current proposal through the original monthly compiler/control gates."""
     proposal = ExecutionStepProposalV1.model_validate(proposal.model_dump())
     if proposal.action != "execute" or len(proposal.queries) > anchor.execution_budget.max_calls:
         raise ValueError("step must contain a bounded current query set")
-    compiled = tuple(compile_governed_query_candidate_v1(
-        candidate=candidate, root_input=root_input, catalog=catalog, closure=closure,
-        execution_input_id="dynamic-input:" + uuid4().hex, now=now,
-    ) for candidate in proposal.queries)
+    compiled = tuple(
+        compile_governed_query_candidate_v1(
+            candidate=candidate,
+            root_input=root_input,
+            catalog=catalog,
+            closure=closure,
+            execution_input_id="dynamic-input:" + uuid4().hex,
+            now=now,
+        )
+        for candidate in proposal.queries
+    )
     inputs = tuple(source for source, _plan in compiled)
-    nodes = [plan.nodes[0].model_copy(update={"inputs": {
-        "execution_input_id": source.execution_input_id, "execution_input_hash": source.content_hash,
-    }}) for source, plan in compiled]
+    nodes = [
+        plan.nodes[0].model_copy(
+            update={
+                "inputs": {
+                    "execution_input_id": source.execution_input_id,
+                    "execution_input_hash": source.content_hash,
+                }
+            }
+        )
+        for source, plan in compiled
+    ]
     first = compiled[0][1]
-    identity = canonical_sha256({"step": proposal.to_ref().model_dump(mode="json"),
-                                 "inputs": [source.to_ref().model_dump(mode="json") for source in inputs]})
-    plan = validate_execution_plan_structure(ExecutionPlan(
-        execution_id="dynamic-plan:" + identity[:32], revision=1,
-        shape="single" if len(nodes) == 1 else "composite", nodes=nodes,
-        dependencies={node.node_id: [] for node in nodes},
-        approved_capabilities=first.approved_capabilities, source_binding_id=first.source_binding_id,
-        required_evidence_ids=sorted({value for _source, item in compiled for value in item.required_evidence_ids}),
-        requirement_types=first.requirement_types, max_calls=len(nodes),
-        max_elapsed_ms=max(item.max_elapsed_ms for _source, item in compiled),
-    ))
+    identity = canonical_sha256(
+        {
+            "step": proposal.to_ref().model_dump(mode="json"),
+            "inputs": [source.to_ref().model_dump(mode="json") for source in inputs],
+        }
+    )
+    plan = validate_execution_plan_structure(
+        ExecutionPlan(
+            execution_id="dynamic-plan:" + identity[:32],
+            revision=1,
+            shape="single" if len(nodes) == 1 else "composite",
+            nodes=nodes,
+            dependencies={node.node_id: [] for node in nodes},
+            approved_capabilities=first.approved_capabilities,
+            source_binding_id=first.source_binding_id,
+            required_evidence_ids=sorted(
+                {value for _source, item in compiled for value in item.required_evidence_ids}
+            ),
+            requirement_types=first.requirement_types,
+            max_calls=len(nodes),
+            max_elapsed_ms=max(item.max_elapsed_ms for _source, item in compiled),
+        )
+    )
     contexts = {}
     for node, source in zip(nodes, inputs, strict=True):
         authority = dict(
-            grant=source.scope_grant, query_spec=source.query_spec, data_profiles=(source.data_profile,),
-            source_bindings=(source.source_binding,), row_policies=source.row_policy_refs,
+            grant=source.scope_grant,
+            query_spec=source.query_spec,
+            data_profiles=(source.data_profile,),
+            source_bindings=(source.source_binding,),
+            row_policies=source.row_policy_refs,
             field_policies=source.field_policy_refs,
         )
         binding = bind_execution_plan_v2(
-            plan, binding_id="binding:" + source.execution_input_id,
-            request_ref=anchor.request_ref, runtime_ref=anchor.runtime_lineage_ref,
+            plan,
+            binding_id="binding:" + source.execution_input_id,
+            request_ref=anchor.request_ref,
+            runtime_ref=anchor.runtime_lineage_ref,
             route_plan_id=anchor.root_plan_ref.route_plan_id,
             route_plan_revision=anchor.root_plan_ref.route_plan_revision,
-            route_plan_hash=anchor.root_plan_ref.route_plan_hash, **authority,
+            route_plan_hash=anchor.root_plan_ref.route_plan_hash,
+            **authority,
         )
         control = build_execution_control_context_v2(
-            plan, context_id="control:" + source.execution_input_id, binding=binding, validated_at=now, **authority,
+            plan,
+            context_id="control:" + source.execution_input_id,
+            binding=binding,
+            validated_at=now,
+            **authority,
         )
         contexts[node.node_id] = ToolExecutionContextV2(
-            control=control, effective_query=root_input.analysis_directive.resolved_query,
-            source_ids=(source.query_spec.source_id,), entity_refs=source.resolved_policies.entity_ids,
+            control=control,
+            effective_query=root_input.analysis_directive.resolved_query,
+            source_ids=(source.query_spec.source_id,),
+            entity_refs=source.resolved_policies.entity_ids,
             period_start=source.query_spec.period_start,
             period_end=source.query_spec.period_end_exclusive - timedelta(days=1),
         )
     return PreparedExecutionStepV1(
-        plan=plan, context=contexts[nodes[0].node_id],
+        plan=plan,
+        context=contexts[nodes[0].node_id],
         node_inputs={node.node_id: source for node, source in zip(nodes, inputs, strict=True)},
         node_contexts=contexts,
     )
 
 
-
 def require_governed_analysis_step_v1(
-    prepared: PreparedExecutionStepV1, proposal: ExecutionStepProposalV1, *, anchor: ExecutionLoopAnchorV1,
+    prepared: PreparedExecutionStepV1,
+    proposal: ExecutionStepProposalV1,
+    *,
+    anchor: ExecutionLoopAnchorV1,
 ) -> tuple[str, ...]:
     """Revalidate the sales adapter output against its exact bounded logical calls."""
     if len(prepared.plan.nodes) != len(proposal.queries):
         raise ValueError("compiled sales step changed the current candidate count")
     fingerprints = []
     for node, candidate in zip(prepared.plan.nodes, proposal.queries, strict=True):
-        source = GovernedAnalyticsExecutionInputV2.model_validate(prepared.node_inputs[node.node_id].model_dump())
+        source = GovernedAnalyticsExecutionInputV2.model_validate(
+            prepared.node_inputs[node.node_id].model_dump()
+        )
         spec = source.query_spec
         if (
             node.tool_name != "descriptive_analytics"
             or source.scope_grant.to_execution_ref() != anchor.scope_grant_ref
             or source.runtime_lineage != anchor.runtime_lineage_ref
             or source.analysis_directive.to_ref().ref_hash != anchor.directive_ref.ref_hash
-            or spec.metric_refs != (candidate.metric_ref,) or spec.dimension_refs != (candidate.dimension_ref,)
-            or spec.period_start != candidate.period_start or spec.period_end_exclusive != candidate.period_end_exclusive
+            or spec.metric_refs != (candidate.metric_ref,)
+            or spec.dimension_refs != (candidate.dimension_ref,)
+            or spec.period_start != candidate.period_start
+            or spec.period_end_exclusive != candidate.period_end_exclusive
         ):
             raise ValueError("compiled query differs from the model's bounded candidate")
         fingerprints.append(governed_analytics_query_fingerprint_v1(source))

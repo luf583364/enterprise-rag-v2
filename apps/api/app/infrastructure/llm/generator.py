@@ -541,9 +541,11 @@ def _apply_chat_protocol(
         return
     if provider_key == "glm":
         _apply_thinking(body, "disabled")
-    elif (provider_key == "deepseek"
-          and body.get("model") in {"deepseek-flash", "deepseek-v4-pro"}
-          and (body.get("response_format") == {"type": "json_object"} or body.get("tools"))):
+    elif (
+        provider_key == "deepseek"
+        and body.get("model") in {"deepseek-flash", "deepseek-v4-pro"}
+        and (body.get("response_format") == {"type": "json_object"} or body.get("tools"))
+    ):
         # JSON reserves the output budget; our public tool history omits the
         # reasoning_content required by DeepSeek thinking-mode continuation.
         body["thinking"] = {"type": "disabled"}

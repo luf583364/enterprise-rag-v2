@@ -92,8 +92,12 @@ _STYLE_FOLLOWUP_RE = re.compile(
 )
 _REFERENCE_FOLLOWUP_RE = re.compile(r"(?:该|此|这个|上述)(?:订单|产品|记录|对象|方案|标准)")
 _OUTPUT_REFERENCE_ANCHOR = r"(?:上面|上述|前面|前述|刚才|上一轮|前一轮)"
-_OUTPUT_REFERENCE_KIND = r"内容|回答|结果|结论|建议|行动建议|分析|文档分析|清单|表格|工作簿|excel|xlsx|输出"
-_OUTPUT_REFERENCE_MODIFIER = r"(?:(?:完整|详细|全面|简要|简短|总体|整体|具体|综合|(?:筛选|生成|更新)后?)(?:的)?)?"
+_OUTPUT_REFERENCE_KIND = (
+    r"内容|回答|结果|结论|建议|行动建议|分析|文档分析|清单|表格|工作簿|excel|xlsx|输出"
+)
+_OUTPUT_REFERENCE_MODIFIER = (
+    r"(?:(?:完整|详细|全面|简要|简短|总体|整体|具体|综合|(?:筛选|生成|更新)后?)(?:的)?)?"
+)
 _OUTPUT_REFERENCE_RE = re.compile(
     rf"{_OUTPUT_REFERENCE_ANCHOR}(?:的)?[ \t]*{_OUTPUT_REFERENCE_MODIFIER}(?P<direct_kind>{_OUTPUT_REFERENCE_KIND})"
     # Named output references need an explicit conversational action. A bounded
@@ -115,8 +119,10 @@ def references_previous_output(query: str) -> bool:
 
 
 def previous_output_kind(query: str) -> Literal["analysis", "workbook"] | None:
-    kinds = {(match.group("direct_kind") or match.group("named_kind") or "").lower()
-             for match in _OUTPUT_REFERENCE_RE.finditer(query)}
+    kinds = {
+        (match.group("direct_kind") or match.group("named_kind") or "").lower()
+        for match in _OUTPUT_REFERENCE_RE.finditer(query)
+    }
     analysis = bool(kinds & {"分析", "文档分析", "回答"})
     workbook = bool(kinds & {"表格", "工作簿", "excel", "xlsx"})
     if analysis == workbook:
@@ -146,12 +152,15 @@ def has_independent_subject_after_cue(query: str) -> bool:
     cue = _CONTINUATION_CUE_RE.match(query.strip())
     if not cue or references_previous_output(query):
         return False
-    body = _REQUEST_LEAD_RE.sub("", query.strip()[cue.end():].lstrip("，,：: "), count=1)
+    body = _REQUEST_LEAD_RE.sub("", query.strip()[cue.end() :].lstrip("，,：: "), count=1)
     if _SUBJECTLESS_START_RE.match(body) or _REFERENCE_FOLLOWUP_RE.search(body):
         return False
     subject = _previous_subject(body)
-    return bool(subject and not _RELATIVE_SUBJECT_RE.search(subject)
-                and not re.search(r"刚才|上次|上面|上述|前面|这笔|那笔|这类|那类", subject))
+    return bool(
+        subject
+        and not _RELATIVE_SUBJECT_RE.search(subject)
+        and not re.search(r"刚才|上次|上面|上述|前面|这笔|那笔|这类|那类", subject)
+    )
 
 
 def resolve_context(query: str, history: list[ChatTurn]) -> ContextResolution:
@@ -350,7 +359,11 @@ def _last_substantive_user_message(history: list[ChatTurn]) -> str | None:
         feedback = _CORRECTION_PREFIX_RE.match(content)
         if feedback and not content[feedback.end() :].strip("：:，,。！？? "):
             continue
-        if previous and is_metric_only_reply(content) and analytical_metric_status(previous) == "unconfirmed":
+        if (
+            previous
+            and is_metric_only_reply(content)
+            and analytical_metric_status(previous) == "unconfirmed"
+        ):
             previous = previous.rstrip("。 ") + "；本次指标：" + content
             continue
         replaced, effective = _condition_edit(content, previous)
@@ -417,7 +430,9 @@ def _replacement_query(query: str, previous: str | None) -> tuple[bool, str | No
     if year:
         years = list(_YEAR_TERM_RE.finditer(previous))
         remaining = target[year.end() :].strip("的，, ")
-        preserve = re.fullmatch(r"(?:季度|月份|月|日期|日|其余(?:条件)?|其他(?:条件)?)(?:保持)?不变", remaining)
+        preserve = re.fullmatch(
+            r"(?:季度|月份|月|日期|日|其余(?:条件)?|其他(?:条件)?)(?:保持)?不变", remaining
+        )
         if len(years) != 1 or (remaining and remaining not in previous and not preserve):
             return True, None
         old = years[0]

@@ -1,4 +1,5 @@
 """Private, pure alignment for one Analysis verification call; never grants semantic truth."""
+
 from __future__ import annotations
 
 import json
@@ -13,13 +14,13 @@ from app.domain.agent_run.attachment_document_template import AttachmentDocument
 from app.domain.query_routing.query_envelope import ContractModel
 
 
-_CLAUSE_COMMA = '，'
+_CLAUSE_COMMA = "，"
 
 
 def segments(text: str, *, split_chinese_commas: bool = False):
     """Exact Python character offsets; no ASCII-dot split, stripping or dropped delimiter."""
     start = 0
-    delimiters = rf'[{_CLAUSE_COMMA if split_chinese_commas else ""}。；;\r\n]+'
+    delimiters = rf"[{_CLAUSE_COMMA if split_chinese_commas else ''}。；;\r\n]+"
     for match in re.finditer(delimiters, text):
         end = match.end()
         yield start, end, text[start:end]
@@ -30,62 +31,96 @@ def segments(text: str, *, split_chinese_commas: bool = False):
 
 def review_units(content, raw_text: str, statement_kind: str) -> list[dict]:
     fields = []
-    typed_recommendation = (isinstance(content, AttachmentDocumentContentV2)
-        and content.slot == 'recommendation' and statement_kind == 'recommendation')
-    def add(path, text, presentation=False, position='content'):
+    typed_recommendation = (
+        isinstance(content, AttachmentDocumentContentV2)
+        and content.slot == "recommendation"
+        and statement_kind == "recommendation"
+    )
+
+    def add(path, text, presentation=False, position="content"):
         if text:
             fields.append((path, text, presentation, position))
+
     if isinstance(content, AttachmentDocumentContentV2):
-        add('claim.content.title', content.title, True)
-        add('claim.content.body', content.body)
+        add("claim.content.title", content.title, True)
+        add("claim.content.body", content.body)
         for index, item in enumerate(content.items):
-            add(f'claim.content.items[{index}].text', item.text)
+            add(f"claim.content.items[{index}].text", item.text)
             for child, text in enumerate(item.children):
-                add(f'claim.content.items[{index}].children[{child}]', text)
-        add('claim.content.note', content.note)
-        add('claim.content.audience', content.audience, position='audience')
+                add(f"claim.content.items[{index}].children[{child}]", text)
+        add("claim.content.note", content.note)
+        add("claim.content.audience", content.audience, position="audience")
     elif isinstance(content, AttachmentRecordSetV1):
-        add('claim.content.title', content.title, True)
+        add("claim.content.title", content.title, True)
         for column, label in enumerate(content.columns):
-            add(f'claim.content.columns[{column}]', label, True)
+            add(f"claim.content.columns[{column}]", label, True)
         for row, cells in enumerate(content.rows):
             for column, text in enumerate(cells):
-                position = ('supplementary_advice' if column in content.supplementary_columns else
-                            'preserved_cell' if content.supplementary_columns else 'record_cell')
-                add(f'claim.content.rows[{row}][{column}]', text, position=position)
+                position = (
+                    "supplementary_advice"
+                    if column in content.supplementary_columns
+                    else "preserved_cell"
+                    if content.supplementary_columns
+                    else "record_cell"
+                )
+                add(f"claim.content.rows[{row}][{column}]", text, position=position)
     else:
-        add('claim.text', raw_text)
+        add("claim.text", raw_text)
     result = []
     for path, text, presentation, position in fields:
         # This is structural task metadata, not a classification inferred from
         # cell wording. Preserved cells can themselves contain prior advice.
-        role = ('source_fact' if statement_kind == 'fact' else
-                'supplementary_advice' if position == 'supplementary_advice' else
-                'preserved_content' if position == 'preserved_cell' else
-                'proposal_with_embedded_facts' if statement_kind == 'recommendation' else
-                'inference_with_embedded_facts')
+        role = (
+            "source_fact"
+            if statement_kind == "fact"
+            else "supplementary_advice"
+            if position == "supplementary_advice"
+            else "preserved_content"
+            if position == "preserved_cell"
+            else "proposal_with_embedded_facts"
+            if statement_kind == "recommendation"
+            else "inference_with_embedded_facts"
+        )
         # Candidate clauses get separate verdicts, while full canonical content
         # and row associations remain available. Source Q sentences stay whole.
         # The typed recipient is one bounded field; separating a qualification
         # from its target at a comma would lose that relationship. Its existing
         # parts receipt still covers each designation and factual qualification.
-        field_segments = ((0, len(text), text),) if typed_recommendation and position == 'audience' else segments(text, split_chinese_commas=True)
+        field_segments = (
+            ((0, len(text), text),)
+            if typed_recommendation and position == "audience"
+            else segments(text, split_chinese_commas=True)
+        )
         for start, end, part in field_segments:
             # Only standalone display labels carry no assertion about the source.
             neutral_label = typed_recommendation and (
-                path == 'claim.content.body' and end == len(text)
-                and part.strip().casefold() in {'（补充建议）', '(补充建议)', '(supplementary recommendation)'}
+                path == "claim.content.body"
+                and end == len(text)
+                and part.strip().casefold()
+                in {"（补充建议）", "(补充建议)", "(supplementary recommendation)"}
             )
-            result.append({'id': f'U{len(result)+1}', 'path': path, 'start': start, 'end': end,
-                           'text': part, 'presentation_allowed': presentation or neutral_label, 'position': position,
-                           'review_role': ('proposed_recipient_with_embedded_facts'
-                               if typed_recommendation and position == 'audience' else role),
-                           **({'neutral_label': True} if neutral_label else {})})
+            result.append(
+                {
+                    "id": f"U{len(result) + 1}",
+                    "path": path,
+                    "start": start,
+                    "end": end,
+                    "text": part,
+                    "presentation_allowed": presentation or neutral_label,
+                    "position": position,
+                    "review_role": (
+                        "proposed_recipient_with_embedded_facts"
+                        if typed_recommendation and position == "audience"
+                        else role
+                    ),
+                    **({"neutral_label": True} if neutral_label else {}),
+                }
+            )
     if typed_recommendation:
-        action_ids = [unit['id'] for unit in result if unit['path'] == 'claim.content.body']
+        action_ids = [unit["id"] for unit in result if unit["path"] == "claim.content.body"]
         for unit in result:
-            if unit['position'] == 'audience':
-                unit['proposed_action_unit_ids'] = action_ids
+            if unit["position"] == "audience":
+                unit["proposed_action_unit_ids"] = action_ids
     return result
 
 
@@ -95,8 +130,8 @@ def quote_bank(texts: dict[str, str]) -> tuple[dict[str, list[dict]], dict[str, 
     for evidence_id, text in texts.items():
         quotes = []
         for start, end, part in segments(text):
-            quote_id = f'Q{len(bank)+1}'
-            quotes.append({'id': quote_id, 'start': start, 'end': end, 'text': part})
+            quote_id = f"Q{len(bank) + 1}"
+            quotes.append({"id": quote_id, "start": start, "end": end, "text": part})
             bank[quote_id] = (evidence_id, part)
         by_evidence[evidence_id] = quotes
     return by_evidence, bank
@@ -104,41 +139,50 @@ def quote_bank(texts: dict[str, str]) -> tuple[dict[str, list[dict]], dict[str, 
 
 _Text = Annotated[str, Field(strict=True, min_length=1)]
 _FREQUENCY = {
-    'typical': re.compile(r'往往|通常|常常|经常|时常|\b(?:often|usually|frequently|typically)\b', re.I),
-    'occasional': re.compile(r'有时|偶尔|\b(?:sometimes|occasionally)\b', re.I),
-    'rare': re.compile(r'很少|极少|\b(?:rarely|seldom)\b', re.I),
+    "typical": re.compile(
+        r"往往|通常|常常|经常|时常|\b(?:often|usually|frequently|typically)\b", re.I
+    ),
+    "occasional": re.compile(r"有时|偶尔|\b(?:sometimes|occasionally)\b", re.I),
+    "rare": re.compile(r"很少|极少|\b(?:rarely|seldom)\b", re.I),
 }
 _RECORD_ABSENCE = re.compile(
-    r'无(?!法|从)[^。；，,|]{0,32}(?:登记|记录)'
-    r'|(?:尚未|未|没有)(?:见|发现|查到)?[^。；，,|]{0,16}(?:登记|记录)'
-    r'|\b(?:no|not)\s+[^.;,|]{0,48}\b(?:records?|recorded|registrations?|registered|logged)\b', re.I)
+    r"无(?!法|从)[^。；，,|]{0,32}(?:登记|记录)"
+    r"|(?:尚未|未|没有)(?:见|发现|查到)?[^。；，,|]{0,16}(?:登记|记录)"
+    r"|\b(?:no|not)\s+[^.;,|]{0,48}\b(?:records?|recorded|registrations?|registered|logged)\b",
+    re.I,
+)
 _EXPLICIT_EMPTY_RECORD_VALUE = re.compile(
-    r'(?:^|[:：|])\s*(?:无|未填写|none)\s*(?=$|[|。；;])', re.I)
+    r"(?:^|[:：|])\s*(?:无|未填写|none)\s*(?=$|[|。；;])", re.I
+)
 _RECORD_ABSENCE_WORDS = re.compile(
-    r'^(?:无|尚未|未|没有)(?:见|发现|查到)?|登记|记录'
-    r'|\b(?:no|not|records?|recorded|registrations?|registered|logged)\b', re.I)
+    r"^(?:无|尚未|未|没有)(?:见|发现|查到)?|登记|记录"
+    r"|\b(?:no|not|records?|recorded|registrations?|registered|logged)\b",
+    re.I,
+)
 
 
 def _unsupported_record_absence(unit: dict, quotes: list[str]) -> str | None:
-    text = unit['text'].strip()
-    if unit.get('position') != 'record_cell' or not _RECORD_ABSENCE.match(text):
+    text = unit["text"].strip()
+    if unit.get("position") != "record_cell" or not _RECORD_ABSENCE.match(text):
         return None
-    topic = _RECORD_ABSENCE_WORDS.sub('', text).strip(' 的。；，,.;').casefold()
+    topic = _RECORD_ABSENCE_WORDS.sub("", text).strip(" 的。；，,.;").casefold()
     for quote in quotes:
         # A negative remark about a different field cannot support this one.
-        if topic in quote.casefold() and (_RECORD_ABSENCE.search(quote) or _EXPLICIT_EMPTY_RECORD_VALUE.search(quote)):
+        if topic in quote.casefold() and (
+            _RECORD_ABSENCE.search(quote) or _EXPLICIT_EMPTY_RECORD_VALUE.search(quote)
+        ):
             return None
-        if quote.lstrip().startswith('|') and _EXPLICIT_EMPTY_RECORD_VALUE.search(quote):
+        if quote.lstrip().startswith("|") and _EXPLICIT_EMPTY_RECORD_VALUE.search(quote):
             return None  # The semantic receipt still checks the row and column association.
-    return '所选引文未明确该字段没有登记记录。请保留原文明确的状态与时点，并说明哪些信息无法确认。'
+    return "所选引文未明确该字段没有登记记录。请保留原文明确的状态与时点，并说明哪些信息无法确认。"
 
 
 def _same_local_fact(candidate: str, source: str) -> bool:
     # Two anchors: a shared subject prefix and a distinct shared predicate fragment.
     def tokens(text):
         for pattern in _FREQUENCY.values():
-            text = pattern.sub('', text)
-        return re.findall(r'[a-z]+|[\u4e00-\u9fff]', text.casefold().replace('的', ''))
+            text = pattern.sub("", text)
+        return re.findall(r"[a-z]+|[\u4e00-\u9fff]", text.casefold().replace("的", ""))
 
     left, right = tokens(candidate), tokens(source)
     size = 0
@@ -146,68 +190,98 @@ def _same_local_fact(candidate: str, source: str) -> bool:
         if a != b:
             break
         size += 1
-    if size >= 4 and all('\u4e00' <= value <= '\u9fff' for value in left[:4]):
+    if size >= 4 and all("\u4e00" <= value <= "\u9fff" for value in left[:4]):
         if left == right:
             return size >= 6
-        left_pairs = set(zip(left[size:], left[size+1:]))
-        right_pairs = set(zip(right[size:], right[size+1:]))
+        left_pairs = set(zip(left[size:], left[size + 1 :]))
+        right_pairs = set(zip(right[size:], right[size + 1 :]))
         return bool(left_pairs & right_pairs)
-    return (size >= 2 and all(word.isascii() for word in left[:2])
-            and (left == right and size >= 3
-                 or any(len(word) >= 4 for word in set(left[size:]) & set(right[size:]))))
+    return (
+        size >= 2
+        and all(word.isascii() for word in left[:2])
+        and (
+            left == right
+            and size >= 3
+            or any(len(word) >= 4 for word in set(left[size:]) & set(right[size:]))
+        )
+    )
 
 
 def _lost_frequency(unit: dict, previous: dict | None, quote: str) -> str | None:
-    text = unit['text']
-    matches = [clause for _, _, clause in segments(quote, split_chinese_commas=True)
-               if _same_local_fact(text, clause)]
+    text = unit["text"]
+    matches = [
+        clause
+        for _, _, clause in segments(quote, split_chinese_commas=True)
+        if _same_local_fact(text, clause)
+    ]
     if len(matches) != 1:
         return None  # Scope is ambiguous; leave it to semantic review.
-    if previous and previous['path'] == unit['path'] and previous['end'] == unit['start']:
-        prefix = previous['text'].strip(' ，,').removesuffix('情况下').strip()
+    if previous and previous["path"] == unit["path"] and previous["end"] == unit["start"]:
+        prefix = previous["text"].strip(" ，,").removesuffix("情况下").strip()
         if any(pattern.fullmatch(prefix) for pattern in _FREQUENCY.values()):
-            text = prefix + ' ' + text
+            text = prefix + " " + text
     for pattern in _FREQUENCY.values():
         marker = pattern.search(matches[0])
         if marker and not pattern.search(text):
-            return f'该表述未保留引文的频率限定“{marker.group()}”；请保留同等限定，或引用相应原文。'
+            return f"该表述未保留引文的频率限定“{marker.group()}”；请保留同等限定，或引用相应原文。"
     return None
 
 
-ALIGNMENT_PROTOCOL_VERSION = 'attachment-alignment.v5.4'
-RELATION_ASPECTS = frozenset({'action_object', 'time_scope', 'polarity_condition'})
+ALIGNMENT_PROTOCOL_VERSION = "attachment-alignment.v5.4"
+RELATION_ASPECTS = frozenset({"action_object", "time_scope", "polarity_condition"})
 
 
 class _Assessment(ContractModel):
-    verdict: Literal['supported', 'unsupported', 'uncertain']
-    reason: Literal['source_support', 'justified_inference', 'proposal', 'presentation',
-                    'contradiction', 'insufficient', 'uncertain', 'irrelevant_proposal']
+    verdict: Literal["supported", "unsupported", "uncertain"]
+    reason: Literal[
+        "source_support",
+        "justified_inference",
+        "proposal",
+        "presentation",
+        "contradiction",
+        "insufficient",
+        "uncertain",
+        "irrelevant_proposal",
+    ]
     evidence: tuple[_Text, ...] = Field(max_length=256)
     fact_fragment: Annotated[str, Field(strict=True, min_length=1, max_length=1200)] | None = None
     gap: _Text | None = None
 
-    @model_validator(mode='before')
+    @model_validator(mode="before")
     @classmethod
     def _uncertain_gap(cls, value):
         # An explicitly uncertain decision with a specific insufficiency is a
         # negative semantic finding. It still needs every original scope/quote check.
-        if (isinstance(value, dict) and value.get('verdict') == 'uncertain'
-                and value.get('reason') == 'insufficient' and isinstance(value.get('gap'), str)
-                and value['gap'].strip()):
-            return {**value, 'reason': 'uncertain'}
+        if (
+            isinstance(value, dict)
+            and value.get("verdict") == "uncertain"
+            and value.get("reason") == "insufficient"
+            and isinstance(value.get("gap"), str)
+            and value["gap"].strip()
+        ):
+            return {**value, "reason": "uncertain"}
         return value
 
 
 class _PartDecision(_Assessment):
     fragment: _Text
-    part_role: Literal['proposed_recipient', 'asserted_fact'] | None = None
+    part_role: Literal["proposed_recipient", "asserted_fact"] | None = None
 
 
 class _RelationDecision(_Assessment):
-    relation: Literal['action_object', 'time_scope', 'polarity_condition']
-    verdict: Literal['supported', 'unsupported', 'uncertain', 'not_applicable']
-    reason: Literal['source_support', 'justified_inference', 'proposal', 'presentation',
-                    'contradiction', 'insufficient', 'uncertain', 'irrelevant_proposal', 'not_applicable']
+    relation: Literal["action_object", "time_scope", "polarity_condition"]
+    verdict: Literal["supported", "unsupported", "uncertain", "not_applicable"]
+    reason: Literal[
+        "source_support",
+        "justified_inference",
+        "proposal",
+        "presentation",
+        "contradiction",
+        "insufficient",
+        "uncertain",
+        "irrelevant_proposal",
+        "not_applicable",
+    ]
 
 
 class _UnitDecision(_Assessment):
@@ -217,39 +291,50 @@ class _UnitDecision(_Assessment):
 
     @property
     def effective_supported(self):
-        return (self.verdict == 'supported'
-                and all(part.verdict == 'supported' for part in self.parts)
-                and all(relation.verdict in {'supported', 'not_applicable'} for relation in self.relations))
+        return (
+            self.verdict == "supported"
+            and all(part.verdict == "supported" for part in self.parts)
+            and all(
+                relation.verdict in {"supported", "not_applicable"} for relation in self.relations
+            )
+        )
 
 
 class AlignmentPayload(ContractModel):
     # Aggregate is a server projection, not a second independent model verdict.
     # Existing explicit aggregates remain accepted only when they agree below.
-    outcome: Literal['supported', 'unsupported'] | None = None
+    outcome: Literal["supported", "unsupported"] | None = None
     units: tuple[_UnitDecision, ...] = Field(min_length=1)
 
-    @model_validator(mode='before')
+    @model_validator(mode="before")
     @classmethod
     def _legacy_aggregate(cls, value):
         if isinstance(value, dict):
-            if 'aggregate_outcome' in value:
-                if 'outcome' in value:
-                    raise ValueError('only one explicit aggregate is allowed')
-                value = {**value, 'outcome': value['aggregate_outcome']}
-                del value['aggregate_outcome']
-            if 'outcome' in value and value['outcome'] is None:
-                raise ValueError('an explicit aggregate cannot be null')
+            if "aggregate_outcome" in value:
+                if "outcome" in value:
+                    raise ValueError("only one explicit aggregate is allowed")
+                value = {**value, "outcome": value["aggregate_outcome"]}
+                del value["aggregate_outcome"]
+            if "outcome" in value and value["outcome"] is None:
+                raise ValueError("an explicit aggregate cannot be null")
         return value
 
-    @model_validator(mode='after')
+    @model_validator(mode="after")
     def _derive_aggregate(self):
-        derived = ('supported' if all(unit.effective_supported for unit in self.units)
-                   else 'unsupported')
-        if self.outcome is not None and self.outcome != derived and not (
-                self.outcome == 'supported' and all(unit.verdict == 'supported' for unit in self.units)
-                and derived == 'unsupported'):
-            raise ValueError('aggregate outcome contradicts individual unit verdicts')
-        object.__setattr__(self, 'outcome', derived)
+        derived = (
+            "supported" if all(unit.effective_supported for unit in self.units) else "unsupported"
+        )
+        if (
+            self.outcome is not None
+            and self.outcome != derived
+            and not (
+                self.outcome == "supported"
+                and all(unit.verdict == "supported" for unit in self.units)
+                and derived == "unsupported"
+            )
+        ):
+            raise ValueError("aggregate outcome contradicts individual unit verdicts")
+        object.__setattr__(self, "outcome", derived)
         return self
 
 
@@ -257,171 +342,282 @@ class AlignmentProtocolError(ValueError):
     """A fixed server validation message safe to pass to protocol repair."""
 
 
-def validate_alignment(payload: AlignmentPayload, units: list[dict], bank: dict[str, tuple[str, str]],
-                       statement_kind: str) -> str | None:
+def validate_alignment(
+    payload: AlignmentPayload,
+    units: list[dict],
+    bank: dict[str, tuple[str, str]],
+    statement_kind: str,
+) -> str | None:
     """Validate receipt structure, then check a directly aligned frequency boundary."""
-    expected = {unit['id']: unit for unit in units}
+    expected = {unit["id"]: unit for unit in units}
     # Scope faults never enter protocol repair, even alongside malformed proofs.
     for decision in payload.units:
         for assessment in (decision, *decision.parts, *decision.relations):
             if any(quote_id not in bank for quote_id in assessment.evidence):
-                raise EvidencePromptScopeError('quote outside the supplied Evidence group')
+                raise EvidencePromptScopeError("quote outside the supplied Evidence group")
     protocol_errors = []
     ids = [decision.id for decision in payload.units]
     if len(ids) != len(set(ids)) or set(ids) != set(expected):
-        protocol_errors.append('unit decisions must cover each server-selected unit exactly once')
+        protocol_errors.append("unit decisions must cover each server-selected unit exactly once")
     failures = []
     scope_gap = None
-    predecessors = {current['id']: prior for prior, current in zip(units, units[1:])}
-    successors = {prior['id']: current for prior, current in zip(units, units[1:])}
+    predecessors = {current["id"]: prior for prior, current in zip(units, units[1:])}
+    successors = {prior["id"]: current for prior, current in zip(units, units[1:])}
     assessments = []
     for decision in payload.units:
         unit = expected.get(decision.id)
         if unit is None:
             continue
-        recipient = unit.get('review_role') == 'proposed_recipient_with_embedded_facts'
-        if recipient or decision.verdict == 'supported' or decision.parts or decision.relations:
-            fragments = ''.join(part.fragment for part in decision.parts)
+        recipient = unit.get("review_role") == "proposed_recipient_with_embedded_facts"
+        if recipient or decision.verdict == "supported" or decision.parts or decision.relations:
+            fragments = "".join(part.fragment for part in decision.parts)
             following = successors.get(decision.id)
             # Only an actual inter-clause separator may be absent from the receipt;
             # canonical text/offsets stay intact and every substantive part is still checked.
-            boundary_only = (bool(fragments) and unit['text'].endswith(_CLAUSE_COMMA)
-                and fragments == unit['text'][:-1] and following is not None
-                and following['path'] == unit['path'] and following['start'] == unit['end'])
-            if not decision.parts or fragments != unit['text'] and not boundary_only:
-                protocol_errors.append(f"units[{decision.id}].parts must cover its exact text in order without gaps or overlap")
-            if (len(decision.relations) != len(RELATION_ASPECTS)
-                    or {item.relation for item in decision.relations} != RELATION_ASPECTS):
-                protocol_errors.append(f"units[{decision.id}].relations must assess every relation exactly once")
+            boundary_only = (
+                bool(fragments)
+                and unit["text"].endswith(_CLAUSE_COMMA)
+                and fragments == unit["text"][:-1]
+                and following is not None
+                and following["path"] == unit["path"]
+                and following["start"] == unit["end"]
+            )
+            if not decision.parts or fragments != unit["text"] and not boundary_only:
+                protocol_errors.append(
+                    f"units[{decision.id}].parts must cover its exact text in order without gaps or overlap"
+                )
+            if (
+                len(decision.relations) != len(RELATION_ASPECTS)
+                or {item.relation for item in decision.relations} != RELATION_ASPECTS
+            ):
+                protocol_errors.append(
+                    f"units[{decision.id}].relations must assess every relation exactly once"
+                )
         if recipient:
             # A proposed recipient is not an assertion that the source named
             # that role. Preserve fact checks within the same existing proof.
             if not decision.parts or any(part.part_role is None for part in decision.parts):
-                protocol_errors.append(f"units[{decision.id}] ({unit['path']}): recipient parts require part_role "
+                protocol_errors.append(
+                    f"units[{decision.id}] ({unit['path']}): recipient parts require part_role "
                     "proposed_recipient or asserted_fact; evaluate fit to proposed_action_unit_ids, "
-                    "not whether the source names the proposed recipient")
-            if decision.parts and not any(part.part_role == 'proposed_recipient' for part in decision.parts):
-                protocol_errors.append(f"units[{decision.id}].parts: a typed audience needs a proposed_recipient part")
-            negative_facts = [part for part in decision.parts
-                if part.part_role == 'asserted_fact' and part.verdict != 'supported']
-            if decision.verdict == 'supported' and decision.reason != 'proposal':
-                protocol_errors.append(f"units[{decision.id}]: a supported typed audience uses proposal, with any asserted facts checked in parts")
-            if decision.verdict != 'supported' and decision.reason not in {'irrelevant_proposal', 'uncertain'} and not negative_facts:
-                protocol_errors.append(f"units[{decision.id}]: rejecting a recipient as a source fact requires "
-                    "an actual negative asserted_fact part; absence of a proposed role from the source is not a factual gap")
+                    "not whether the source names the proposed recipient"
+                )
+            if decision.parts and not any(
+                part.part_role == "proposed_recipient" for part in decision.parts
+            ):
+                protocol_errors.append(
+                    f"units[{decision.id}].parts: a typed audience needs a proposed_recipient part"
+                )
+            negative_facts = [
+                part
+                for part in decision.parts
+                if part.part_role == "asserted_fact" and part.verdict != "supported"
+            ]
+            if decision.verdict == "supported" and decision.reason != "proposal":
+                protocol_errors.append(
+                    f"units[{decision.id}]: a supported typed audience uses proposal, with any asserted facts checked in parts"
+                )
+            if (
+                decision.verdict != "supported"
+                and decision.reason not in {"irrelevant_proposal", "uncertain"}
+                and not negative_facts
+            ):
+                protocol_errors.append(
+                    f"units[{decision.id}]: rejecting a recipient as a source fact requires "
+                    "an actual negative asserted_fact part; absence of a proposed role from the source is not a factual gap"
+                )
             for relation in decision.relations:
-                if relation.relation == 'action_object' and not (
-                        (relation.verdict == 'supported' and relation.reason == 'proposal')
-                        or (relation.verdict == 'unsupported' and relation.reason == 'irrelevant_proposal')
-                        or (relation.verdict == 'uncertain' and relation.reason == 'uncertain')):
-                    protocol_errors.append(f"units[{decision.id}].relations[action_object]: assess recipient fit "
-                        "to proposed_action_unit_ids as proposal, irrelevant_proposal or uncertain; not source-name presence")
+                if relation.relation == "action_object" and not (
+                    (relation.verdict == "supported" and relation.reason == "proposal")
+                    or (
+                        relation.verdict == "unsupported"
+                        and relation.reason == "irrelevant_proposal"
+                    )
+                    or (relation.verdict == "uncertain" and relation.reason == "uncertain")
+                ):
+                    protocol_errors.append(
+                        f"units[{decision.id}].relations[action_object]: assess recipient fit "
+                        "to proposed_action_unit_ids as proposal, irrelevant_proposal or uncertain; not source-name presence"
+                    )
         elif any(part.part_role is not None for part in decision.parts):
-            protocol_errors.append(f"units[{decision.id}].parts: recipient part_role is only valid for a typed recommendation audience")
+            protocol_errors.append(
+                f"units[{decision.id}].parts: recipient part_role is only valid for a typed recommendation audience"
+            )
         assessments.append((decision, unit, None))
-        assessments.extend((part, {**unit, 'text': part.fragment}, f"{decision.id}.parts[{index}]")
-                           for index, part in enumerate(decision.parts))
+        assessments.extend(
+            (part, {**unit, "text": part.fragment}, f"{decision.id}.parts[{index}]")
+            for index, part in enumerate(decision.parts)
+        )
         for relation in decision.relations:
             location = f"{decision.id}.relations[{relation.relation}]"
-            if relation.verdict == 'not_applicable':
-                if relation.reason != 'not_applicable' or not relation.gap or not relation.gap.strip() or relation.evidence:
-                    protocol_errors.append(f'{location}: not_applicable needs a reason and no source assertion')
+            if relation.verdict == "not_applicable":
+                if (
+                    relation.reason != "not_applicable"
+                    or not relation.gap
+                    or not relation.gap.strip()
+                    or relation.evidence
+                ):
+                    protocol_errors.append(
+                        f"{location}: not_applicable needs a reason and no source assertion"
+                    )
                 if relation.fact_fragment:
-                    protocol_errors.append(f'{location}: not_applicable cannot assert a fact fragment')
+                    protocol_errors.append(
+                        f"{location}: not_applicable cannot assert a fact fragment"
+                    )
             else:
                 assessments.append((relation, unit, location))
     for decision, unit, location in assessments:
         errors = []
-        if isinstance(decision, _PartDecision) and unit.get('review_role') == 'proposed_recipient_with_embedded_facts':
-            if decision.part_role == 'proposed_recipient' and decision.reason not in {
-                    'proposal', 'irrelevant_proposal', 'uncertain'}:
-                errors.append('a proposed_recipient part is checked for applicability, not as a source fact')
-            if decision.part_role == 'asserted_fact' and (
-                    decision.reason in {'proposal', 'presentation', 'irrelevant_proposal'}
-                    or decision.verdict == 'supported' and decision.reason != 'source_support'):
-                errors.append('an asserted_fact part cannot bypass factual verification as a proposed recipient')
+        if (
+            isinstance(decision, _PartDecision)
+            and unit.get("review_role") == "proposed_recipient_with_embedded_facts"
+        ):
+            if decision.part_role == "proposed_recipient" and decision.reason not in {
+                "proposal",
+                "irrelevant_proposal",
+                "uncertain",
+            }:
+                errors.append(
+                    "a proposed_recipient part is checked for applicability, not as a source fact"
+                )
+            if decision.part_role == "asserted_fact" and (
+                decision.reason in {"proposal", "presentation", "irrelevant_proposal"}
+                or decision.verdict == "supported"
+                and decision.reason != "source_support"
+            ):
+                errors.append(
+                    "an asserted_fact part cannot bypass factual verification as a proposed recipient"
+                )
         if len(set(decision.evidence)) != len(decision.evidence):
-            errors.append('duplicate quote references')
+            errors.append("duplicate quote references")
         for quote_id in decision.evidence:
             if not bank[quote_id][1].strip():
-                errors.append('quoted source must be nonempty text')
+                errors.append("quoted source must be nonempty text")
         if decision.fact_fragment is not None and (
-            not decision.fact_fragment.strip() or decision.fact_fragment not in unit['text']
+            not decision.fact_fragment.strip() or decision.fact_fragment not in unit["text"]
         ):
-            errors.append('fact_fragment must be an exact nonempty substring of its unit')
-        if decision.verdict == 'supported':
-            if not decision.evidence and not (unit.get('neutral_label') and decision.reason == 'presentation'):
-                errors.append('evidence: every positive unit requires a selected quote for support or relevant premise')
+            errors.append("fact_fragment must be an exact nonempty substring of its unit")
+        if decision.verdict == "supported":
+            if not decision.evidence and not (
+                unit.get("neutral_label") and decision.reason == "presentation"
+            ):
+                errors.append(
+                    "evidence: every positive unit requires a selected quote for support or relevant premise"
+                )
             if decision.gap is not None:
-                errors.append('positive unit cannot carry a rejection gap')
-            if decision.reason == 'presentation':
-                if not unit['presentation_allowed']:
-                    errors.append('body, item, audience and cell text cannot bypass review as presentation')
-            elif decision.reason == 'proposal':
-                if statement_kind != 'recommendation':
-                    errors.append('only recommendations may be accepted as new proposals')
-            elif decision.reason in {'source_support', 'justified_inference'}:
-                if decision.reason == 'justified_inference' and statement_kind == 'fact':
-                    errors.append('a factual candidate cannot be reclassified as inference')
-                if (location is None and scope_gap is None and statement_kind == 'fact' and decision.reason == 'source_support'
-                        and not unit['presentation_allowed']):
+                errors.append("positive unit cannot carry a rejection gap")
+            if decision.reason == "presentation":
+                if not unit["presentation_allowed"]:
+                    errors.append(
+                        "body, item, audience and cell text cannot bypass review as presentation"
+                    )
+            elif decision.reason == "proposal":
+                if statement_kind != "recommendation":
+                    errors.append("only recommendations may be accepted as new proposals")
+            elif decision.reason in {"source_support", "justified_inference"}:
+                if decision.reason == "justified_inference" and statement_kind == "fact":
+                    errors.append("a factual candidate cannot be reclassified as inference")
+                if (
+                    location is None
+                    and scope_gap is None
+                    and statement_kind == "fact"
+                    and decision.reason == "source_support"
+                    and not unit["presentation_allowed"]
+                ):
                     quotes = [bank[quote_id][1] for quote_id in decision.evidence]
                     scope_gap = _unsupported_record_absence(unit, quotes)
                     if scope_gap is None and len(quotes) == 1:
-                        scope_gap = _lost_frequency(unit, predecessors.get(unit['id']), quotes[0])
+                        scope_gap = _lost_frequency(unit, predecessors.get(unit["id"]), quotes[0])
             else:
-                errors.append('positive verdict conflicts with its reason')
+                errors.append("positive verdict conflicts with its reason")
         else:
             # A unit need not repeat a matching child's specific rejection.
             # Every child still undergoes all structural, scope and gap checks.
-            child_gap = (isinstance(decision, _UnitDecision) and decision.gap is None
-                and any(child.verdict == decision.verdict and child.reason == decision.reason
-                        and child.gap is not None and child.gap.strip()
-                        for child in (*decision.parts, *decision.relations)))
+            child_gap = (
+                isinstance(decision, _UnitDecision)
+                and decision.gap is None
+                and any(
+                    child.verdict == decision.verdict
+                    and child.reason == decision.reason
+                    and child.gap is not None
+                    and child.gap.strip()
+                    for child in (*decision.parts, *decision.relations)
+                )
+            )
             if (decision.gap is None or not decision.gap.strip()) and not child_gap:
-                errors.append('a negative unit requires a specific gap or mismatch')
-            if decision.verdict == 'uncertain':
-                if decision.reason != 'uncertain':
-                    errors.append('uncertain verdict requires uncertain reason')
-            elif decision.reason not in {'contradiction', 'insufficient', 'irrelevant_proposal'}:
-                errors.append('negative verdict conflicts with its reason')
-            if decision.reason == 'contradiction' and not decision.evidence:
-                errors.append('contradiction requires a selected source quote')
-            if decision.reason == 'irrelevant_proposal' and statement_kind != 'recommendation':
-                errors.append('only recommendations can be irrelevant proposals')
-            recipient_designation = unit.get('review_role') == 'proposed_recipient_with_embedded_facts' and (
-                isinstance(decision, _PartDecision) and decision.part_role == 'proposed_recipient'
-                or isinstance(decision, _RelationDecision) and decision.relation == 'action_object'
-                or isinstance(decision, _UnitDecision) and decision.reason == 'uncertain')
-            if (statement_kind == 'recommendation' and decision.reason != 'irrelevant_proposal'
-                    and not recipient_designation and not decision.fact_fragment):
-                errors.append('rejecting embedded facts in advice requires an exact fact_fragment')
+                errors.append("a negative unit requires a specific gap or mismatch")
+            if decision.verdict == "uncertain":
+                if decision.reason != "uncertain":
+                    errors.append("uncertain verdict requires uncertain reason")
+            elif decision.reason not in {"contradiction", "insufficient", "irrelevant_proposal"}:
+                errors.append("negative verdict conflicts with its reason")
+            if decision.reason == "contradiction" and not decision.evidence:
+                errors.append("contradiction requires a selected source quote")
+            if decision.reason == "irrelevant_proposal" and statement_kind != "recommendation":
+                errors.append("only recommendations can be irrelevant proposals")
+            recipient_designation = unit.get(
+                "review_role"
+            ) == "proposed_recipient_with_embedded_facts" and (
+                isinstance(decision, _PartDecision)
+                and decision.part_role == "proposed_recipient"
+                or isinstance(decision, _RelationDecision)
+                and decision.relation == "action_object"
+                or isinstance(decision, _UnitDecision)
+                and decision.reason == "uncertain"
+            )
+            if (
+                statement_kind == "recommendation"
+                and decision.reason != "irrelevant_proposal"
+                and not recipient_designation
+                and not decision.fact_fragment
+            ):
+                errors.append("rejecting embedded facts in advice requires an exact fact_fragment")
             if decision.gap:
-                failures.append(f'{location}: {decision.gap}' if location else decision.gap)
+                failures.append(f"{location}: {decision.gap}" if location else decision.gap)
         where = location or f"units[{decision.id}] ({unit['path']})"
-        protocol_errors.extend(f'{where}: {error}' for error in errors)
+        protocol_errors.extend(f"{where}: {error}" for error in errors)
     if protocol_errors:
-        raise AlignmentProtocolError('\n'.join(dict.fromkeys(protocol_errors)))
-    if (payload.outcome == 'supported') != (not failures):
-        raise AlignmentProtocolError('aggregate outcome contradicts individual unit verdicts')
+        raise AlignmentProtocolError("\n".join(dict.fromkeys(protocol_errors)))
+    if (payload.outcome == "supported") != (not failures):
+        raise AlignmentProtocolError("aggregate outcome contradicts individual unit verdicts")
     # Each gap is already bounded by the completion budget. Preserve complete,
     # distinct feedback instead of cutting a condition or dropping later gaps.
-    return '\n'.join(dict.fromkeys(gap.strip() for gap in [*failures, scope_gap] if gap)) or None
+    return "\n".join(dict.fromkeys(gap.strip() for gap in [*failures, scope_gap] if gap)) or None
 
 
 def minimum_response(units: list[dict], statement_kind: str) -> str:
     """A lower-bound protocol size, not a promise that the actual output fits."""
     values = []
     for unit in units:
-        reason = ('presentation' if unit['presentation_allowed'] else
-                  'proposal' if statement_kind == 'recommendation' else 'source_support')
-        assessment = {'evidence': ['Q1'], 'reason': reason, 'verdict': 'supported'}
-        values.append({'id': unit['id'], **assessment,
-            'parts': [{'fragment': unit['text'], **assessment,
-                **({'part_role': 'proposed_recipient'}
-                   if unit.get('review_role') == 'proposed_recipient_with_embedded_facts' else {})}],
-            'relations': [{'relation': relation, **assessment} for relation in sorted(RELATION_ASPECTS)]})
-    return json.dumps({'units': values}, separators=(',', ':'))
+        reason = (
+            "presentation"
+            if unit["presentation_allowed"]
+            else "proposal"
+            if statement_kind == "recommendation"
+            else "source_support"
+        )
+        assessment = {"evidence": ["Q1"], "reason": reason, "verdict": "supported"}
+        values.append(
+            {
+                "id": unit["id"],
+                **assessment,
+                "parts": [
+                    {
+                        "fragment": unit["text"],
+                        **assessment,
+                        **(
+                            {"part_role": "proposed_recipient"}
+                            if unit.get("review_role") == "proposed_recipient_with_embedded_facts"
+                            else {}
+                        ),
+                    }
+                ],
+                "relations": [
+                    {"relation": relation, **assessment} for relation in sorted(RELATION_ASPECTS)
+                ],
+            }
+        )
+    return json.dumps({"units": values}, separators=(",", ":"))
 
 
 AUDIENCE_INSTRUCTIONS = (

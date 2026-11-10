@@ -21,7 +21,9 @@ from app.application.orchestration.current_orchestration_runtime import CurrentO
 from app.application.query_routing.multi_goal_route_handoff import MultiGoalRouteHandoffV1
 from app.application.execution.multi_goal_execution_context import GoalToolBinding
 from app.application.execution.goal_execution_resolver import GoalExecutionResolver
-from app.application.query_routing.multi_goal_route_plan_validator import MultiGoalRoutePlanValidator
+from app.application.query_routing.multi_goal_route_plan_validator import (
+    MultiGoalRoutePlanValidator,
+)
 from app.domain.query_routing.route_plan_validator import RoutePlanValidator
 from app.domain.agent_run.budget import ExecutionCancellation
 from app.domain.agent_run.goal_continuation import (

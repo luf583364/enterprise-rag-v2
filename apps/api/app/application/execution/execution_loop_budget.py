@@ -42,11 +42,13 @@ class ExecutionLoopBudgetV1:
         now_ms = monotonic_ms or (lambda: int(monotonic() * 1000))
         started_at_ms = now_ms() - (now - anchor.started_at) // timedelta(milliseconds=1)
         self._execution = ExecutionBudgetController(
-            anchor.execution_budget, now_ms=now_ms, started_at_ms=started_at_ms,
+            anchor.execution_budget,
+            now_ms=now_ms,
+            started_at_ms=started_at_ms,
         )
-        self._deadline_elapsed_ms = (
-            anchor.deadline_at - anchor.started_at
-        ) // timedelta(milliseconds=1)
+        self._deadline_elapsed_ms = (anchor.deadline_at - anchor.started_at) // timedelta(
+            milliseconds=1
+        )
         self._model_limit = anchor.max_model_steps
         self._replan_limit = anchor.max_evidence_replans
         self._models_used = 0
@@ -63,7 +65,9 @@ class ExecutionLoopBudgetV1:
         with self._lock:
             self._refresh_unlocked()
 
-    def require_anchor(self, anchor: ExecutionLoopAnchorV1, cancellation: ExecutionCancellation) -> None:
+    def require_anchor(
+        self, anchor: ExecutionLoopAnchorV1, cancellation: ExecutionCancellation
+    ) -> None:
         if anchor.to_ref() != self._anchor_ref or cancellation is not self._cancellation:
             raise ValueError("loop budget belongs to another anchor or cancellation token")
 

@@ -1,4 +1,5 @@
 """Approved, bounded natural-language preparation; a proposal grants no execution access."""
+
 from typing import Literal
 
 from pydantic import AwareDatetime, Field

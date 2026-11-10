@@ -27,7 +27,9 @@ def _history() -> list[ChatTurn]:
     ]
 
 
-@pytest.mark.parametrize("query", ["那你告诉我，公司的请假制度是什么样的", "另外，样本公司的退货政策是什么？"])
+@pytest.mark.parametrize(
+    "query", ["那你告诉我，公司的请假制度是什么样的", "另外，样本公司的退货政策是什么？"]
+)
 def test_conversational_connector_keeps_a_new_subject_independent(query):
     old = [ChatTurn(role="user", content="它是什么牌号的")]
     planner = _Planner(AssertionError("explicit subject should not call the rewrite model"))

@@ -15,8 +15,14 @@ from app.tests.test_governed_http import policy
 
 @pytest.fixture
 def transport(monkeypatch):
-    state = SimpleNamespace(stage=None, error=TimeoutError, clock=100.0, status=200,
-                            body=[b'{"ok":true}', b""], connects=0)
+    state = SimpleNamespace(
+        stage=None,
+        error=TimeoutError,
+        clock=100.0,
+        status=200,
+        body=[b'{"ok":true}', b""],
+        connects=0,
+    )
 
     def fail(stage):
         if state.stage == stage:
@@ -65,28 +71,45 @@ def transport(monkeypatch):
     monkeypatch.setattr(http, "_resolve", resolve)
     monkeypatch.setattr(http, "_PinnedHTTPSConnection", Connection)
     monkeypatch.setattr(http.time, "monotonic", lambda: state.clock)
-    monkeypatch.setattr(http, "Timer", lambda *_: SimpleNamespace(
-        daemon=False, start=lambda: None, cancel=lambda: None,
-    ))
+    monkeypatch.setattr(
+        http,
+        "Timer",
+        lambda *_: SimpleNamespace(
+            daemon=False,
+            start=lambda: None,
+            cancel=lambda: None,
+        ),
+    )
     return state
 
 
 def send(*, stream=False, authorize=lambda: None):
     client = http.GovernedHttpClient(request_id="synthetic-request-42")
     args = (policy(), "https://models.example.test/v1/private-path?private-query=1")
-    kwargs = dict(authorize=authorize, payload={"text": "private attachment content"},
-                  headers={"Authorization": "Bearer private-key"})
+    kwargs = dict(
+        authorize=authorize,
+        payload={"text": "private attachment content"},
+        headers={"Authorization": "Bearer private-key"},
+    )
     if stream:
         return list(client.stream_json(*args, protocol="sse", **kwargs))
     return client.request_json(*args, **kwargs)
 
 
 @pytest.mark.parametrize("stage", ["dns", "connect", "send", "headers", "body"])
-@pytest.mark.parametrize("error,code", [
-    (TimeoutError, "MODEL_PROVIDER_TIMEOUT"), (OSError, "MODEL_PROVIDER_REJECTED"),
-])
+@pytest.mark.parametrize(
+    "error,code",
+    [
+        (TimeoutError, "MODEL_PROVIDER_TIMEOUT"),
+        (OSError, "MODEL_PROVIDER_REJECTED"),
+    ],
+)
 def test_transport_failures_log_phase_timing_bytes_without_content(
-    transport, caplog, stage, error, code,
+    transport,
+    caplog,
+    stage,
+    error,
+    code,
 ):
     transport.stage, transport.error = stage, error
     transport.body = [b"private response bytes"]
@@ -135,7 +158,9 @@ def test_http_status_and_incomplete_stream_keep_existing_failure_semantics(trans
 
 @pytest.mark.parametrize("denied_check", [1, 2])
 def test_authorization_denials_are_not_relabelled_or_logged_as_transport_failure(
-    transport, caplog, denied_check,
+    transport,
+    caplog,
+    denied_check,
 ):
     checks = 0
 

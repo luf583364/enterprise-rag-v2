@@ -1,15 +1,27 @@
 """Deterministic transformation checks only; these do not establish file or Agent acceptance."""
+
 from copy import deepcopy
 from datetime import date
 
 import pytest
 
-from app.infrastructure.office_table_operations import SourceRow, Table, concat_tables, left_enrich, reconcile_tables
+from app.infrastructure.office_table_operations import (
+    SourceRow,
+    Table,
+    concat_tables,
+    left_enrich,
+    reconcile_tables,
+)
 
 
 def table(columns, rows, ref="input"):
-    return Table(tuple(columns), tuple(SourceRow(dict(zip(columns, values)), ref, "Sheet1", i + 2)
-                                      for i, values in enumerate(rows)))
+    return Table(
+        tuple(columns),
+        tuple(
+            SourceRow(dict(zip(columns, values)), ref, "Sheet1", i + 2)
+            for i, values in enumerate(rows)
+        ),
+    )
 
 
 def test_concat_preserves_records_types_column_union_and_origin():
@@ -23,7 +35,11 @@ def test_concat_preserves_records_types_column_union_and_origin():
     assert result.table.rows[0].values == {"编号": "001", "金额": 0, "日期": None}
     assert result.table.rows[1].values["金额"] is False
     assert result.table.rows[2].values == {"编号": 1, "金额": None, "日期": date(2026, 10, 23)}
-    assert (result.table.rows[2].source_ref, result.table.rows[2].sheet, result.table.rows[2].row_number) == ("b", "Sheet1", 2)
+    assert (
+        result.table.rows[2].source_ref,
+        result.table.rows[2].sheet,
+        result.table.rows[2].row_number,
+    ) == ("b", "Sheet1", 2)
     assert (a, b) == before
 
 
@@ -63,30 +79,55 @@ def test_composite_keys_are_exact_and_type_sensitive():
     assert len(result.matches) == 11
 
 
-@pytest.mark.parametrize("mode,expected", [("append", [None, "", 0, False, "old"]),
-                                          ("fill_empty", [7, 7, 0, False, "old"]),
-                                          ("overwrite", [7, 7, 7, 7, 7])])
+@pytest.mark.parametrize(
+    "mode,expected",
+    [
+        ("append", [None, "", 0, False, "old"]),
+        ("fill_empty", [7, 7, 0, False, "old"]),
+        ("overwrite", [7, 7, 7, 7, 7]),
+    ],
+)
 def test_existing_values_require_explicit_write_mode(mode, expected):
     base = table(["id", "value"], [[i, v] for i, v in enumerate([None, "", 0, False, "old"])])
     source = table(["key", "data", "extra"], [[i, 7, "new"] for i in range(5)], "source")
     before = deepcopy((base, source))
-    result = left_enrich(base, source, keys={"id": "key"}, mapping={"data": "value", "extra": "added"}, mode=mode)
+    result = left_enrich(
+        base, source, keys={"id": "key"}, mapping={"data": "value", "extra": "added"}, mode=mode
+    )
     assert [r.values["value"] for r in result.table.rows] == expected
     assert [r.values["added"] for r in result.table.rows] == ["new"] * 5
     if mode == "append":
         conflicts = [i for i in result.issues if i.code == "existing_column_preserved"]
         assert len(conflicts) == 5 and conflicts[0].rows[1].values["data"] == 7
-        assert result.table.rows[2].values["value"] == 0 and result.table.rows[3].values["value"] is False
+        assert (
+            result.table.rows[2].values["value"] == 0
+            and result.table.rows[3].values["value"] is False
+        )
     assert (base, source) == before
     assert len(result.matches) == 5
 
 
 def test_reconcile_retains_left_and_traces_differences_without_pairing_duplicates():
-    left = table(["id", "v"], [["same", 3], ["diff", 4], ["type", 1], ["dup", 2], ["dup", 3], ["L", 0], [None, 9]], "left")
-    right = table(["key", "value"], [["same", 3], ["diff", 5], ["type", True], ["dup", 7], ["R", 0], ["", 9]], "right")
+    left = table(
+        ["id", "v"],
+        [["same", 3], ["diff", 4], ["type", 1], ["dup", 2], ["dup", 3], ["L", 0], [None, 9]],
+        "left",
+    )
+    right = table(
+        ["key", "value"],
+        [["same", 3], ["diff", 5], ["type", True], ["dup", 7], ["R", 0], ["", 9]],
+        "right",
+    )
     result = reconcile_tables(left, right, keys={"id": "key"}, mapping={"v": "value"})
     assert result.table == left and result.table is not left
-    assert {i.code for i in result.issues} == {"duplicate_key", "empty_key", "left_only", "right_only", "value_difference", "type_mismatch"}
+    assert {i.code for i in result.issues} == {
+        "duplicate_key",
+        "empty_key",
+        "left_only",
+        "right_only",
+        "value_difference",
+        "type_mismatch",
+    }
     differences = [i for i in result.issues if i.code in ("type_mismatch", "value_difference")]
     assert len(differences) == 2
     assert all(i.fields == ("v", "value") for i in differences)
@@ -100,7 +141,12 @@ def test_reconcile_key_type_mismatch_does_not_coerce_or_invent_matches():
     left = table(["id", "v"], [["001", 1]])
     right = table(["id", "v"], [[1, 1]])
     result = reconcile_tables(left, right, keys={"id": "id"}, mapping={"v": "v"})
-    assert [i.code for i in result.issues] == ["left_only", "key_type_mismatch", "right_only", "key_type_mismatch"]
+    assert [i.code for i in result.issues] == [
+        "left_only",
+        "key_type_mismatch",
+        "right_only",
+        "key_type_mismatch",
+    ]
     assert not result.matches
 
 
@@ -167,5 +213,6 @@ def test_frozen_key_baseline_requires_same_rows_in_same_order():
     reordered = Table(baseline.columns, tuple(reversed(baseline.rows)))
     source = table(["id", "value"], [["a", 1]], "source")
     with pytest.raises(ValueError, match="key_baseline_identity_mismatch"):
-        left_enrich(reordered, source, keys={"id": "id"}, mapping={"value": "added"},
-                    key_baseline=baseline)
+        left_enrich(
+            reordered, source, keys={"id": "id"}, mapping={"value": "added"}, key_baseline=baseline
+        )

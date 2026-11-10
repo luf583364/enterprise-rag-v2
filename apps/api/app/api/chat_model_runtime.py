@@ -3,7 +3,9 @@
 from app.api.network_grants import build_network_source_service
 from app.application.model_access.chat_model_sources import ChatModelSources
 from app.application.analysis.analytics_summary_scope import current_analytics_summary
-from app.application.execution.execution_planning_model_sources import current_execution_planning_scope
+from app.application.execution.execution_planning_model_sources import (
+    current_execution_planning_scope,
+)
 from app.application.model_access.model_request_runtime import ModelRequestRuntime
 from app.application.access.network_policy_service import NetworkPolicyError, NetworkPolicyService
 from app.application.observability.runtime_snapshot_provider import _source_binding_version
@@ -61,21 +63,31 @@ def prepare_chat_models(
             scoped = current_execution_planning_scope()
             guard = getattr(container, "data_query_model_access", None)
             if (
-                not settings.flags.dynamic_analysis_execution_v1 or scoped is None or guard is None
-                or (source.kind == "business_tool_observation" and not settings.flags.business_planning_inputs_v1)
+                not settings.flags.dynamic_analysis_execution_v1
+                or scoped is None
+                or guard is None
+                or (
+                    source.kind == "business_tool_observation"
+                    and not settings.flags.business_planning_inputs_v1
+                )
                 or not scoped.require_call(call, source)
             ):
                 return False
             current_registry = container.scope_registry_provider.snapshot(
                 ScopeRegistryContext(
-                    actor_id=actor.actor_id, role=actor.role,
+                    actor_id=actor.actor_id,
+                    role=actor.role,
                     workspace_preference=envelope.workspace_preference,
                     authorization_revision=actor.authorization_revision,
-                    auth_session_id=actor.auth_session_id, identity_version=actor.identity_version,
+                    auth_session_id=actor.auth_session_id,
+                    identity_version=actor.identity_version,
                     primary_department_id=actor.primary_department_id,
                 )
             )
-            if _source_binding_version(container.scope_registry_provider, current_registry) != context.source_binding_version:
+            if (
+                _source_binding_version(container.scope_registry_provider, current_registry)
+                != context.source_binding_version
+            ):
                 raise NetworkPolicyError("network_context_changed", 409)
             try:
                 guard(envelope, scoped.metric_ids, stage="analysis_planning_egress")
@@ -180,7 +192,11 @@ def prepare_chat_models(
         if not settings.flags.dynamic_analysis_execution_v1 or scoped is None:
             raise NetworkPolicyError("egress_source_denied")
         from app.application.execution.business_planning_inputs import BusinessPlanningModelScope
-        if type(scoped) is BusinessPlanningModelScope and not settings.flags.business_planning_inputs_v1:
+
+        if (
+            type(scoped) is BusinessPlanningModelScope
+            and not settings.flags.business_planning_inputs_v1
+        ):
             raise NetworkPolicyError("egress_source_denied")
         require_owned()
         return scoped.for_model(purpose, evidence)

@@ -21,7 +21,10 @@ from app.application.query_routing.multi_goal_route_handoff import MultiGoalRout
 from app.domain.agent_run.goal_execution_plan import GoalExecutionPlanCompilationV1
 from app.domain.agent_run.goal_execution_result import GoalExecutionBatchV1
 from app.domain.agent_run.goal_selection import (
-    GoalExecutionSelectionBatchV1, GoalSelectionRequestV1, GoalSelectionResultV1, SelectionCoverageContextV1,
+    GoalExecutionSelectionBatchV1,
+    GoalSelectionRequestV1,
+    GoalSelectionResultV1,
+    SelectionCoverageContextV1,
 )
 from app.domain.agent_run.goal_execution_result import GoalToolResultV1
 from app.domain.agent_run.goal_continuation import (
@@ -72,8 +75,9 @@ class GoalExecutionOutcomeV1:
 class GoalOrchestrationRuntime(Protocol):
     def release(self, agent_run_id: str) -> None: ...
 
-    def compile_goal_handoff(self, handoff: MultiGoalRouteHandoffV1, *, max_calls: int,
-                            max_elapsed_ms: int) -> GoalExecutionPlanCompilationV1: ...
+    def compile_goal_handoff(
+        self, handoff: MultiGoalRouteHandoffV1, *, max_calls: int, max_elapsed_ms: int
+    ) -> GoalExecutionPlanCompilationV1: ...
 
     async def execute_goal_handoff(
         self,

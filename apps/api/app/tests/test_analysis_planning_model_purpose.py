@@ -8,7 +8,10 @@ from typing import get_args
 import pytest
 from pydantic import TypeAdapter, ValidationError
 
-from app.application.model_access.model_access_runtime import PublishedModelSnapshot, PurposeModelUnavailable
+from app.application.model_access.model_access_runtime import (
+    PublishedModelSnapshot,
+    PurposeModelUnavailable,
+)
 from app.application.model_access.model_purpose_requirements import (
     required_model_publication_purposes,
     required_model_purposes,

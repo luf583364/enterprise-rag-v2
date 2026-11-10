@@ -598,11 +598,21 @@ class KnowledgeQuestionAnswerStrategy:
         try:
             question = analysis_input.question
             items = analysis_input.items
-            logger.info("knowledge analysis input request_id=%s evidence=%s", analysis_input.request_id,
-                        [(item.evidence_id, item.candidate.content.file_id,
-                          item.candidate.content.knowledge_base_lineage.chunk_id
-                          if item.candidate.content.knowledge_base_lineage else None)
-                         for item in items if isinstance(item.candidate.content, DocumentSupportContent)])
+            logger.info(
+                "knowledge analysis input request_id=%s evidence=%s",
+                analysis_input.request_id,
+                [
+                    (
+                        item.evidence_id,
+                        item.candidate.content.file_id,
+                        item.candidate.content.knowledge_base_lineage.chunk_id
+                        if item.candidate.content.knowledge_base_lineage
+                        else None,
+                    )
+                    for item in items
+                    if isinstance(item.candidate.content, DocumentSupportContent)
+                ],
+            )
             references = _ModelReferences(items, analysis_input.subject_labels)
             if not items:
                 raise _Failure("KNOWLEDGE_SEMANTIC_EVIDENCE_UNAVAILABLE")

@@ -16,7 +16,9 @@ from app.application.execution.execution_planning_model_sources import (
     require_execution_planning_request_binding,
 )
 from app.application.execution.execution_loop_budget import ExecutionLoopBudgetV1
-from app.application.execution.governed_analytics_execution_v2 import prepare_governed_analysis_step_v1
+from app.application.execution.governed_analytics_execution_v2 import (
+    prepare_governed_analysis_step_v1,
+)
 from app.application.access.network_policy_service import NetworkPolicyError
 from app.application.orchestration.orchestration_runtime import ExecutionRunOptions
 from app.application.execution.synthetic_planning_producer import BuiltinSyntheticSalesProducer

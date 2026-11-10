@@ -2,7 +2,11 @@
 
 from dataclasses import replace
 
-from app.tests.test_model_request_runtime import configured, harness, runtime
+from app.tests.test_model_request_runtime import (
+    configured as configured,
+    harness as harness,
+    runtime,
+)
 
 
 def test_default_transport_keeps_request_id_and_does_not_replace_injected_client(configured):

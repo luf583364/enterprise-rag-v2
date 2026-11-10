@@ -1,4 +1,5 @@
 """Owner-reviewed copy.v1 internal checks; no client-supplied authorization."""
+
 from datetime import datetime
 from typing import Literal
 
@@ -36,6 +37,7 @@ class CopyRequirementV1(ContractModel):
     @property
     def change_set_sha256(self):
         from app.domain.query_routing.hashing import canonical_sha256
+
         return canonical_sha256([w.model_dump(mode="json") for w in self.writes])
 
 
@@ -54,7 +56,11 @@ class CopyDeliveryBindingV1(ContractModel):
 
     @model_validator(mode="after")
     def _time_bound(self):
-        if self.checked_at.tzinfo is None or self.expires_at.tzinfo is None or self.expires_at <= self.checked_at:
+        if (
+            self.checked_at.tzinfo is None
+            or self.expires_at.tzinfo is None
+            or self.expires_at <= self.checked_at
+        ):
             raise ValueError("copy_permission_time_invalid")
         return self
 
@@ -85,7 +91,11 @@ class CopyRegionV1(ContractModel):
         if self.first_row > self.last_row or self.first_column > self.last_column:
             raise ValueError("copy_region_invalid")
         for c in self.excluded_writes:
-            if c.sheet != self.sheet or not self.first_row <= c.row <= self.last_row or not self.first_column <= c.column <= self.last_column:
+            if (
+                c.sheet != self.sheet
+                or not self.first_row <= c.row <= self.last_row
+                or not self.first_column <= c.column <= self.last_column
+            ):
                 raise ValueError("copy_exclusion_outside_region")
         return self
 
@@ -125,15 +135,23 @@ class CopyCheckV1(ContractModel):
         part_clears = [c.key for p in self.package_parts for c in p.cache_clears]
         if any(len(v) != len(set(v)) for v in (writes, excluded, part_writes, clears, part_clears)):
             raise ValueError("copy_duplicate_coverage")
-        if set(writes) != set(excluded) or set(writes) != set(part_writes) or set(clears) != set(part_clears):
+        if (
+            set(writes) != set(excluded)
+            or set(writes) != set(part_writes)
+            or set(clears) != set(part_clears)
+        ):
             raise ValueError("copy_coverage_mismatch")
-        if self.status == "no_changes" and (self.writes or self.cache_changes or self.original_sha256 != self.candidate_sha256):
+        if self.status == "no_changes" and (
+            self.writes or self.cache_changes or self.original_sha256 != self.candidate_sha256
+        ):
             raise ValueError("copy_no_changes_mismatch")
         for i, region in enumerate(self.regions):
             for previous in self.regions[:i]:
                 if region.sheet == previous.sheet and not (
-                    region.last_row < previous.first_row or previous.last_row < region.first_row
-                    or region.last_column < previous.first_column or previous.last_column < region.first_column
+                    region.last_row < previous.first_row
+                    or previous.last_row < region.first_row
+                    or region.last_column < previous.first_column
+                    or previous.last_column < region.first_column
                 ):
                     raise ValueError("copy_regions_overlap")
         return self

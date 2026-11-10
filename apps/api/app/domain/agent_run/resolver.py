@@ -33,7 +33,9 @@ from app.domain.knowledge_base.snapshots import AuthorizedDocumentIdentityV1
 from app.domain.query_routing.goal_registry import GoalRegistry
 from app.domain.query_routing.intent_taxonomy import NAMED_FILE_REFERENCE_RE
 from app.domain.query_routing.lf_metric_intent import (
-    calendar_half_comparison_year, analytical_metric_status, select_lf_metric_intent,
+    calendar_half_comparison_year,
+    analytical_metric_status,
+    select_lf_metric_intent,
 )
 
 
@@ -538,7 +540,8 @@ def _document_condition_text(goal: GoalUnderstandingCandidateV2, query: str) -> 
         if not requirement.start <= span.start < span.end <= requirement.end:
             raise MultiGoalUnderstandingError("REQUIREMENT_SPAN_MISMATCH")
         literal_file = (
-            query[span.start - 1:span.start] == "《" and query[span.end:span.end + 1] == "》"
+            query[span.start - 1 : span.start] == "《"
+            and query[span.end : span.end + 1] == "》"
             and NAMED_FILE_REFERENCE_RE.fullmatch(f"《{subject.label}》")
         )
         if goal.output_intent == "answer" and not literal_file:
@@ -552,8 +555,11 @@ def _document_condition_text(goal: GoalUnderstandingCandidateV2, query: str) -> 
             constraint.span is not None
             and constraint.span.start < span.end
             and span.start < constraint.span.end
-            and not (literal_file and constraint.kind == "version"
-                     and span.start <= constraint.span.start < constraint.span.end <= span.end)
+            and not (
+                literal_file
+                and constraint.kind == "version"
+                and span.start <= constraint.span.start < constraint.span.end <= span.end
+            )
             for constraint in goal.per_goal_constraints
         ):
             continue  # A named source cannot erase an explicit semantic condition.
@@ -814,10 +820,18 @@ class DeterministicResolver:
             identifier = (
                 slots.order_number or slots.express_no or slots.brand_number or slots.driver_name
             )
-            from app.domain.db.lf_order_detail import DETAIL_GOAL_RULES, DETAIL_SOURCES, ORDER_GRADE_GOAL, PRODUCT_TREND_GOAL, resolve_detail_buyer
+            from app.domain.db.lf_order_detail import (
+                DETAIL_GOAL_RULES,
+                DETAIL_SOURCES,
+                ORDER_GRADE_GOAL,
+                PRODUCT_TREND_GOAL,
+                resolve_detail_buyer,
+            )
+
             detail_rule = DETAIL_GOAL_RULES.get(goal.goal_type)
             if goal.goal_type == PRODUCT_TREND_GOAL and not goal.depends_on_candidate_ids:
                 from app.domain.db.slots import extract_brand_identifiers
+
                 products = extract_brand_identifiers(condition_text)
                 identifier = products[0] if len(products) == 1 else None
                 if not identifier:
@@ -825,14 +839,27 @@ class DeterministicResolver:
                 if len(products) > 1:
                     conflicts.append("AMBIGUOUS_BUSINESS_IDENTIFIER")
             if goal.goal_type == ORDER_GRADE_GOAL:
-                from app.domain.query_routing.order_grade import ORDER_GRADE_REFERENCE, order_grade_identifiers
+                from app.domain.query_routing.order_grade import (
+                    ORDER_GRADE_REFERENCE,
+                    order_grade_identifiers,
+                )
 
-                history = packet.recent_window if (
-                    packet.query_plan.rule_hit == ORDER_GRADE_REFERENCE and original == packet.envelope.raw_query
-                ) else ()
-                identifiers = order_grade_identifiers(original, history) if (
-                    original == packet.envelope.raw_query[span.start:span.end] and not goal.depends_on_candidate_ids
-                ) else ()
+                history = (
+                    packet.recent_window
+                    if (
+                        packet.query_plan.rule_hit == ORDER_GRADE_REFERENCE
+                        and original == packet.envelope.raw_query
+                    )
+                    else ()
+                )
+                identifiers = (
+                    order_grade_identifiers(original, history)
+                    if (
+                        original == packet.envelope.raw_query[span.start : span.end]
+                        and not goal.depends_on_candidate_ids
+                    )
+                    else ()
+                )
                 identifier = identifiers[0] if len(identifiers) == 1 else None
             if goal.goal_type == "business.order.lookup":
                 identifier = (
@@ -916,10 +943,11 @@ class DeterministicResolver:
 
             version_intent = None
             if _VERSION_SIGNAL_RE.search(condition_text) or any(
-                item.kind == "version" for item in goal.per_goal_constraints
+                item.kind == "version"
+                for item in goal.per_goal_constraints
                 if item.span is None
                 or not span.start <= item.span.start < item.span.end <= span.end
-                or condition_text[item.span.start - span.start:item.span.end - span.start].strip()
+                or condition_text[item.span.start - span.start : item.span.end - span.start].strip()
             ):
                 # Catalog-backed effective-version selection belongs to a later
                 # boundary. A model claim of "latest" is not a resolved version.
@@ -934,15 +962,22 @@ class DeterministicResolver:
                     slot_refs.append(_slot_ref("detail_buyer", buyer))
                 else:
                     missing.append("entity")
-            if goal.goal_type == "business.order_shipments" and not identifiers and not goal.depends_on_candidate_ids:
+            if (
+                goal.goal_type == "business.order_shipments"
+                and not identifiers
+                and not goal.depends_on_candidate_ids
+            ):
                 missing.append("business_identifier")
             results.append(
                 ResolvedGoalV1(
                     candidate_id=goal.candidate_id,
                     entity_refs=entity_refs,
                     source_binding=(
-                        SourceBindingReference(binding_id=DETAIL_SOURCES[detail_rule], status="enabled")
-                        if detail_rule else self._source_binding_registry.resolve(candidate.workspace_candidate)
+                        SourceBindingReference(
+                            binding_id=DETAIL_SOURCES[detail_rule], status="enabled"
+                        )
+                        if detail_rule
+                        else self._source_binding_registry.resolve(candidate.workspace_candidate)
                         if definition.domain == "business"
                         else None
                     ),

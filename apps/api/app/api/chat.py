@@ -137,23 +137,46 @@ async def chat(
     principal: IdentityPrincipal | None = Depends(resolve_chat_memory_principal),
     http_request: Request = None,
 ) -> ChatResponse:
-    if (settings.flags.bounded_chat_agent_v1 and request.stream
-            and not (settings.flags.attachment_shipment_continuation_v1 and request.clarification_resume)
-            and request.skill_selection is None and request.instruction_skill_selection is None):
+    if (
+        settings.flags.bounded_chat_agent_v1
+        and request.stream
+        and not (
+            settings.flags.attachment_shipment_continuation_v1 and request.clarification_resume
+        )
+        and request.skill_selection is None
+        and request.instruction_skill_selection is None
+    ):
         from app.application.orchestration.bounded_agent_online import submit
         from app.api.bounded_agent import knowledge_scope
-        return await submit(request, principal, container, settings, get_identity_service(settings),
-            partial(_chat, request=request, role=role, container=container, settings=settings,
-                    principal=principal, http_request=http_request),knowledge=lambda actor:knowledge_scope(settings,actor))
+
+        return await submit(
+            request,
+            principal,
+            container,
+            settings,
+            get_identity_service(settings),
+            partial(
+                _chat,
+                request=request,
+                role=role,
+                container=container,
+                settings=settings,
+                principal=principal,
+                http_request=http_request,
+            ),
+            knowledge=lambda actor: knowledge_scope(settings, actor),
+        )
     return await _chat(request, role, container, settings, principal, http_request)
 
 
 def _restore_knowledge_envelope(current, original):
     # The resume endpoint checks the current session revision. The original
     # context packet and its grant still bind the pre-interruption revision.
-    conversation = current.conversation_context.model_copy(update={
-        "message_store_revision": original.conversation_context.message_store_revision,
-    })
+    conversation = current.conversation_context.model_copy(
+        update={
+            "message_store_revision": original.conversation_context.message_store_revision,
+        }
+    )
     if current.model_copy(update={"conversation_context": conversation}) != original:
         raise HTTPException(409, detail={"code": "agent_knowledge_resume_context_changed"})
     return original
@@ -176,16 +199,21 @@ async def _chat(request, role, container, settings, principal, http_request):
     office_requested = request.skill_selection is not None
     instruction_requested = request.instruction_skill_selection is not None
     if instruction_requested and not (
-        settings.flags.managed_skills_v1 and settings.flags.managed_instruction_skills_v1
-        and query_envelope_enabled and settings.flags.network_modes_v1
+        settings.flags.managed_skills_v1
+        and settings.flags.managed_instruction_skills_v1
+        and query_envelope_enabled
+        and settings.flags.network_modes_v1
     ):
         raise HTTPException(503, detail={"code": "skill_instruction_disabled"})
-    if office_requested and not (settings.flags.managed_skills_v1
-                                and settings.flags.office_skill_execution_v1
-                                and query_envelope_enabled):
+    if office_requested and not (
+        settings.flags.managed_skills_v1
+        and settings.flags.office_skill_execution_v1
+        and query_envelope_enabled
+    ):
         raise HTTPException(503, detail={"code": "skill_execution_unavailable"})
     attachment_full_text_requested = bool(
-        request.attachment_refs and settings.flags.chat_attachment_full_text_analysis_v1
+        request.attachment_refs
+        and settings.flags.chat_attachment_full_text_analysis_v1
         and not office_requested
     )
     if request.attachment_refs and not query_envelope_enabled:
@@ -233,7 +261,9 @@ async def _chat(request, role, container, settings, principal, http_request):
                 if run.get("resume") and run.get("knowledge_parent"):
                     handoff, _ = read_knowledge_parent(run["knowledge_parent"])
                     resumed_knowledge_envelope = handoff.envelope
-        original_context = resumed_knowledge_envelope.request_context if resumed_knowledge_envelope else None
+        original_context = (
+            resumed_knowledge_envelope.request_context if resumed_knowledge_envelope else None
+        )
         request_id_override = original_context.request_id if original_context else str(uuid.uuid4())
         root_span_id = original_context.root_span_id if original_context else new_span_id()
         try:
@@ -466,9 +496,13 @@ async def _chat(request, role, container, settings, principal, http_request):
                 )
                 if recording_required:
                     replay_log = QueryLogStream(
-                        container.observability_sink, request=request, principal=principal,
-                        release_id=container.release_id, request_id=request_id_override,
-                        required=True, reused_request_id=cached.request_id,
+                        container.observability_sink,
+                        request=request,
+                        principal=principal,
+                        release_id=container.release_id,
+                        request_id=request_id_override,
+                        required=True,
+                        reused_request_id=cached.request_id,
                     )
                     replay_events = replay_log.wrap_stream(replay_events, progress_text="")
                 if _should_stream_response(request.stream, settings):
@@ -476,30 +510,44 @@ async def _chat(request, role, container, settings, principal, http_request):
                 return await _buffer_chat_response(replay_events)
         prepared = memory.prepare(request) if memory is not None else None
         if (
-            prepared is not None and query_envelope is not None
+            prepared is not None
+            and query_envelope is not None
             and settings.flags.chat_attachment_full_text_analysis_v1
         ):
             restored_refs = inherited_attachment_refs(prepared)
             if restored_refs:
                 request = request.model_copy(update={"attachment_refs": list(restored_refs)})
-                prepared = replace(prepared, request=prepared.request.model_copy(
-                    update={"attachment_refs": list(restored_refs)}
-                ), inherited_attachment_refs=restored_refs)
-                query_envelope = query_envelope.model_copy(update={
-                    "requested_resources": query_envelope.requested_resources.model_copy(update={
-                        "selection_mode": "scoped", "attachment_refs": restored_refs,
-                    }),
-                })
+                prepared = replace(
+                    prepared,
+                    request=prepared.request.model_copy(
+                        update={"attachment_refs": list(restored_refs)}
+                    ),
+                    inherited_attachment_refs=restored_refs,
+                )
+                query_envelope = query_envelope.model_copy(
+                    update={
+                        "requested_resources": query_envelope.requested_resources.model_copy(
+                            update={
+                                "selection_mode": "scoped",
+                                "attachment_refs": restored_refs,
+                            }
+                        ),
+                    }
+                )
                 attachment_full_text_requested = True
                 attachment_delivery_access = AttachmentDeliveryAccess(
-                    envelope=query_envelope, principal=principal,
-                    identity=get_identity_service(settings), sessions=owned_sessions,
+                    envelope=query_envelope,
+                    principal=principal,
+                    identity=get_identity_service(settings),
+                    sessions=owned_sessions,
                     attachments=container.chat_attachment_store,
                     sink=container.observability_sink,
                 )
         if resumed_knowledge_envelope is not None:
             try:
-                query_envelope = _restore_knowledge_envelope(query_envelope, resumed_knowledge_envelope)
+                query_envelope = _restore_knowledge_envelope(
+                    query_envelope, resumed_knowledge_envelope
+                )
             except HTTPException:
                 if memory is not None and prepared is not None:
                     memory._fail(prepared, error_code="agent_knowledge_resume_context_changed")
@@ -541,7 +589,9 @@ async def _chat(request, role, container, settings, principal, http_request):
         ) from exc
 
     effective_request = prepared.request if prepared is not None else request
-    if (office_requested or instruction_requested) and not isinstance(query_envelope, QueryEnvelopeV3):
+    if (office_requested or instruction_requested) and not isinstance(
+        query_envelope, QueryEnvelopeV3
+    ):
         if memory is not None and prepared is not None:
             memory._fail(prepared, error_code="network_context_required")
         raise HTTPException(409, detail={"code": "network_context_required"})
@@ -647,20 +697,30 @@ async def _chat(request, role, container, settings, principal, http_request):
         return delivered_view
 
     instruction_runtime = None
-    if (settings.flags.managed_instruction_skills_v1 and settings.flags.managed_skills_v1
-        and model_sources is not None and principal is not None
-        and getattr(container, "managed_skill_catalog_service", None) is not None):
+    if (
+        settings.flags.managed_instruction_skills_v1
+        and settings.flags.managed_skills_v1
+        and model_sources is not None
+        and principal is not None
+        and getattr(container, "managed_skill_catalog_service", None) is not None
+    ):
         from app.application.conversation.instruction_skill_chat import InstructionSkillChat
+
         instruction_runtime = InstructionSkillChat(
-            container.managed_skill_catalog_service, authorization_context, model_sources,
-            enabled=lambda: get_settings().flags.managed_instruction_skills_v1
-                            and get_settings().flags.managed_skills_v1,
+            container.managed_skill_catalog_service,
+            authorization_context,
+            model_sources,
+            enabled=lambda: (
+                get_settings().flags.managed_instruction_skills_v1
+                and get_settings().flags.managed_skills_v1
+            ),
         )
 
     detail_rules_read = {}
 
     def pin_detail_receipts(pins):
         from app.application.orchestration.bounded_agent_online import CURRENT_RUN
+
         active = CURRENT_RUN.get()
         if active:
             store, run_id = active
@@ -774,7 +834,9 @@ async def _chat(request, role, container, settings, principal, http_request):
         ),
         goal_knowledge_strategy=getattr(container, "goal_knowledge_strategy", None),
         goal_knowledge_verifier=getattr(container, "goal_knowledge_verifier", None),
-        goal_section_access_revalidator=getattr(getattr(container, "retrieval_service", None), "revalidate_snapshot_access", None),
+        goal_section_access_revalidator=getattr(
+            getattr(container, "retrieval_service", None), "revalidate_snapshot_access", None
+        ),
         goal_analysis_budget=getattr(container, "goal_analysis_budget", None),
         goal_fact_partial_delivery_enabled=settings.flags.goal_fact_partial_delivery_v1,
         document_rag_primary_runtime=getattr(
@@ -817,10 +879,12 @@ async def _chat(request, role, container, settings, principal, http_request):
 
     if settings.flags.bounded_chat_agent_v1:
         from app.application.orchestration.bounded_agent_online import CURRENT_RUN
+
         active_run = CURRENT_RUN.get()
         if active_run is not None:
             from app.api.bounded_agent import build_agent
             from app.domain.query_routing.order_grade import ORDER_GRADE_REFERENCE
+
             legacy_events = create_events
 
             async def create_events(candidate_request, **extras):
@@ -828,23 +892,41 @@ async def _chat(request, role, container, settings, principal, http_request):
                 if plan is not None and plan.rule_hit == ORDER_GRADE_REFERENCE:
                     async with aclosing(legacy_events(candidate_request, **extras)) as direct:
                         async for event in direct:
-                            if (isinstance(event, TaskProgressEvent)
-                                    and request_id_override is not None
-                                    and event.progress.agent_run_id == request_id_override):
+                            if (
+                                isinstance(event, TaskProgressEvent)
+                                and request_id_override is not None
+                                and event.progress.agent_run_id == request_id_override
+                            ):
                                 # The Goal executor uses the request ID; chat history stores the owning run ID.
-                                event = TaskProgressEvent(progress=event.progress.model_copy(
-                                    update={"agent_run_id": active_run[1]}))
+                                event = TaskProgressEvent(
+                                    progress=event.progress.model_copy(
+                                        update={"agent_run_id": active_run[1]}
+                                    )
+                                )
                             yield event
                     return
-                agent = build_agent(active_run, effective_request, principal, container, settings, model_sources)
+                agent = build_agent(
+                    active_run, effective_request, principal, container, settings, model_sources
+                )
                 try:
-                    async for event in agent.stream(candidate_request, runtime=model_runtime, sources=model_sources,
-                            query_envelope=query_envelope,
-                            legacy=legacy_events, request_id_override=request_id_override,
-                            verified_view_consumer=consume_delivery_view if delivery_view is not None else None, **extras):
+                    async for event in agent.stream(
+                        candidate_request,
+                        runtime=model_runtime,
+                        sources=model_sources,
+                        query_envelope=query_envelope,
+                        legacy=legacy_events,
+                        request_id_override=request_id_override,
+                        verified_view_consumer=consume_delivery_view
+                        if delivery_view is not None
+                        else None,
+                        **extras,
+                    ):
                         yield event
                 finally:
-                    if settings.flags.bounded_goal_selection_v1 and container.goal_orchestration_runtime is not None:
+                    if (
+                        settings.flags.bounded_goal_selection_v1
+                        and container.goal_orchestration_runtime is not None
+                    ):
                         container.goal_orchestration_runtime.release(request_id_override)
 
     prepare_subject_reply = getattr(
@@ -881,8 +963,13 @@ async def _chat(request, role, container, settings, principal, http_request):
                 else container.release_id
             ),
         )
-    if settings.flags.verified_section_sse_v1 and request.verified_section_stream_version is not None:
-        events = revalidate_verified_sections(events, access=attachment_delivery_access, request_id=request_id_override)
+    if (
+        settings.flags.verified_section_sse_v1
+        and request.verified_section_stream_version is not None
+    ):
+        events = revalidate_verified_sections(
+            events, access=attachment_delivery_access, request_id=request_id_override
+        )
     if delivery_view is not None and (
         settings.flags.delivery_view_sse_v1 or attachment_full_text_requested
     ):

@@ -518,7 +518,8 @@ class VerifiedAnalysisSnapshotPayloadV3(ContractModel):
                 )
             self._validate_period_sum(calculation)
         summary_calculations = tuple(
-            item for item in self.calculations
+            item
+            for item in self.calculations
             if item.formula_id.startswith((MONTHLY_SUMMARY_PREFIX, HALF_PREFIX))
         )
         if summary_calculations:
@@ -837,7 +838,8 @@ class VerifiedAnalysisSnapshotPayloadV3(ContractModel):
         same_source_query = baseline.source_query_ref == current.source_query_ref
         if isinstance(self.analysis_input, AnalysisInputV3):
             coverage = tuple(
-                item for item in self.analysis_input.evidence.requirement_coverage
+                item
+                for item in self.analysis_input.evidence.requirement_coverage
                 if item.metric_id == baseline.metric_id
             )
             if (
@@ -897,7 +899,8 @@ class VerifiedAnalysisSnapshotPayloadV3(ContractModel):
             return (requirement.source_query_ref,)
         # BundleV3 already proved this ordered group has one exact governed source.
         expected = tuple(
-            spec.to_ref() for spec in self.analysis_input.evidence.query_specs
+            spec.to_ref()
+            for spec in self.analysis_input.evidence.query_specs
             if requirement.metric_id in spec.metric_ids
         )
         if requirement.source_query_refs != expected:

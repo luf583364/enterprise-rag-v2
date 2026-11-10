@@ -357,10 +357,12 @@ class FrozenSnapshotProfileIndexBuilderFactory:
         first_release_source: ProfileIndexFirstReleaseSource | None = None,
     ) -> FrozenProfileIndexBuildRuntime:
         snapshot = self._snapshots.resolve(model_access_snapshot_id, network_mode)
-        if first_release_source is not None and members != (ProfileIndexMember(
-            kb_id=first_release_source.kb_id,
-            profile_version_id=first_release_source.profile_version_id,
-        ),):
+        if first_release_source is not None and members != (
+            ProfileIndexMember(
+                kb_id=first_release_source.kb_id,
+                profile_version_id=first_release_source.profile_version_id,
+            ),
+        ):
             raise EgressPolicyDenied("source_version_changed")
         profiles: list[KnowledgeBaseProfileVersion] = []
         tasks: list[ProfileIndexKnowledgeBaseTaskV1] = []
@@ -375,9 +377,11 @@ class FrozenSnapshotProfileIndexBuilderFactory:
             ):
                 raise EgressPolicyDenied("source_version_changed")
             if first_release_source is not None:
-                if (kb.active_release_id is not None
-                        or kb.row_version != first_release_source.expected_row_version
-                        or profile.profile_hash != first_release_source.profile_hash):
+                if (
+                    kb.active_release_id is not None
+                    or kb.row_version != first_release_source.expected_row_version
+                    or profile.profile_hash != first_release_source.profile_hash
+                ):
                     raise EgressPolicyDenied("source_version_changed")
                 content_version_id = first_release_source.content_version_id
             else:
@@ -394,7 +398,10 @@ class FrozenSnapshotProfileIndexBuilderFactory:
             content = self._versions.get_content_version(member.kb_id, content_version_id)
             if not isinstance(content, KnowledgeBaseContentVersion) or content.status != "ready":
                 raise EgressPolicyDenied("source_version_changed")
-            if first_release_source is not None and content.manifest_hash != first_release_source.content_manifest_hash:
+            if (
+                first_release_source is not None
+                and content.manifest_hash != first_release_source.content_manifest_hash
+            ):
                 raise EgressPolicyDenied("source_version_changed")
             profiles.append(profile)
             tasks.append(

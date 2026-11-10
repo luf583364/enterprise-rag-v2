@@ -66,9 +66,14 @@ def _read_model(value, *, acceptance_enabled: bool = False) -> ManagedSkillRead:
     return ManagedSkillRead(
         skill=skill,
         versions=tuple(
-            ManagedSkillVersionRead(version=version, state=state,
+            ManagedSkillVersionRead(
+                version=version,
+                state=state,
                 acceptance_required=acceptance_enabled and version.adapter_kind != "instruction",
-                required_acceptance_cases=required_trial_cases(version.adapter_kind) if acceptance_enabled else ())
+                required_acceptance_cases=required_trial_cases(version.adapter_kind)
+                if acceptance_enabled
+                else (),
+            )
             for version, state in versions
         ),
         grants=grants,
@@ -91,7 +96,10 @@ def list_skills(
     response.headers["Cache-Control"] = "no-store"
     return _call(
         lambda: ManagedSkillsRead(
-            entries=tuple(_read_model(value, acceptance_enabled=service._acceptance_enabled()) for value in service.list_admin(actor))
+            entries=tuple(
+                _read_model(value, acceptance_enabled=service._acceptance_enabled())
+                for value in service.list_admin(actor)
+            )
         )
     )
 
@@ -172,10 +180,13 @@ def check_skill(
     )
 
 
-@router.post("/prepare-workbook", response_model=OfficeWorkbookProposalV1, dependencies=[Depends(_write)])
+@router.post(
+    "/prepare-workbook", response_model=OfficeWorkbookProposalV1, dependencies=[Depends(_write)]
+)
 @chat_router.post("/prepare-workbook", response_model=OfficeWorkbookProposalV1)
 async def prepare_workbook_plan(
-    request: PrepareWorkbookRequest, http_request: Request,
+    request: PrepareWorkbookRequest,
+    http_request: Request,
     principal: IdentityPrincipal | None = Depends(optional_principal),
     actor: AuthorizationContext = Depends(get_authorization_context),
     settings: Settings = Depends(get_settings),
@@ -184,16 +195,29 @@ async def prepare_workbook_plan(
     from app.api.office_trial_runtime import prepare_office_trial_context
     from app.application.query_routing.office_workbook_planning import prepare_workbook
     from app.schemas.chat import ChatRequest
+
     bridge = getattr(container, "office_skill_chat", None)
     if bridge is None or not settings.flags.office_natural_language_plan_v1:
         raise HTTPException(404, detail={"code": "skill_workbook_preparation_disabled"})
-    chat = ChatRequest(message=request.message, session_id=request.session_id,
-        attachment_refs=[item.source_id for item in request.selections], workspace_mode="auto", stream=False)
+    chat = ChatRequest(
+        message=request.message,
+        session_id=request.session_id,
+        attachment_refs=[item.source_id for item in request.selections],
+        workspace_mode="auto",
+        stream=False,
+    )
     mode = "trial" if http_request.url.path.startswith("/api/admin/") else "employee"
     try:
-        async with prepare_office_trial_context(chat, http_request=http_request, settings=settings, container=container,
-            principal=principal, actor=actor, idempotency_key=sha256(request.model_dump_json().encode()).hexdigest(),
-            preparation_only=True) as context:
+        async with prepare_office_trial_context(
+            chat,
+            http_request=http_request,
+            settings=settings,
+            container=container,
+            principal=principal,
+            actor=actor,
+            idempotency_key=sha256(request.model_dump_json().encode()).hexdigest(),
+            preparation_only=True,
+        ) as context:
             return await prepare_workbook(bridge, request, context, mode=mode)
     except ManagedSkillError as exc:
         raise HTTPException(exc.status_code, detail={"code": exc.code}) from exc
@@ -203,13 +227,19 @@ async def prepare_workbook_plan(
         raise HTTPException(504, detail={"code": "skill_workbook_preparation_timeout"}) from None
 
 
-@router.post("/review-trial", response_model=ManagedSkillVersionStateV1, dependencies=[Depends(_write)])
+@router.post(
+    "/review-trial", response_model=ManagedSkillVersionStateV1, dependencies=[Depends(_write)]
+)
 def review_skill_trial(
     request: ReviewSkillTrialRequest,
     actor: AuthorizationContext = Depends(get_authorization_context),
     service: ManagedSkillCatalogService = Depends(get_managed_skill_service),
 ):
-    return _call(lambda: service.review_trial(actor, request.skill_pin, **request.model_dump(exclude={"skill_pin"})))
+    return _call(
+        lambda: service.review_trial(
+            actor, request.skill_pin, **request.model_dump(exclude={"skill_pin"})
+        )
+    )
 
 
 @router.post("/publish", response_model=ManagedSkillV1, dependencies=[Depends(_write)])
@@ -243,13 +273,19 @@ async def trial_skill(
 
     def request_context(chat_request):
         return prepare_office_trial_context(
-            chat_request, http_request=http_request, settings=settings, container=container,
-            principal=principal, actor=actor, idempotency_key=request.idempotency_key,
+            chat_request,
+            http_request=http_request,
+            settings=settings,
+            container=container,
+            principal=principal,
+            actor=actor,
+            idempotency_key=request.idempotency_key,
         )
 
     try:
         return await service.trial(
-            actor, request.skill_pin,
+            actor,
+            request.skill_pin,
             {**request.model_dump(exclude={"skill_pin"}), "_request_context": request_context},
         )
     except ManagedSkillError as exc:
@@ -264,7 +300,11 @@ def skill_detail(
     actor: AuthorizationContext = Depends(get_authorization_context),
     service: ManagedSkillCatalogService = Depends(get_managed_skill_service),
 ):
-    return _call(lambda: _read_model(service.detail(actor, skill_id), acceptance_enabled=service._acceptance_enabled()))
+    return _call(
+        lambda: _read_model(
+            service.detail(actor, skill_id), acceptance_enabled=service._acceptance_enabled()
+        )
+    )
 
 
 @router.post("/{skill_id}/disable", response_model=ManagedSkillV1, dependencies=[Depends(_write)])
@@ -347,7 +387,8 @@ async def cancel_run(
 
 @chat_router.get("/runs/{run_id}/artifacts/{artifact_id}")
 async def download_skill_artifact(
-    run_id: str, artifact_id: str,
+    run_id: str,
+    artifact_id: str,
     session_id: str = Query(alias="sessionId", min_length=1, max_length=128),
     actor: AuthorizationContext = Depends(get_authorization_context),
     container: Container = Depends(get_container),
@@ -364,14 +405,24 @@ async def download_skill_artifact(
         from app.application.delivery.office_skill_delivery import derive_office_artifact
         from app.infrastructure.office_document_executor import OfficeDocumentError
         from app.application.orchestration.office_skill_primary import OfficeSkillError
+
         try:
-            artifact = await derive_office_artifact(container.office_skill_chat, actor,
-                run_id, session_id, artifact_id, output)
+            artifact = await derive_office_artifact(
+                container.office_skill_chat, actor, run_id, session_id, artifact_id, output
+            )
         except (ManagedSkillError, OfficeDocumentError, OfficeSkillError) as exc:
-            raise HTTPException(getattr(exc, "status_code", 409), detail={"code": exc.code}) from exc
+            raise HTTPException(
+                getattr(exc, "status_code", 409), detail={"code": exc.code}
+            ) from exc
         filename, media_type, data = artifact.name, artifact.media_type, artifact.data
         missing_fonts = artifact.missing_fonts
-    return Response(content=data, media_type=media_type,
-        headers={"Cache-Control": "no-store", "X-Content-Type-Options": "nosniff",
-                 "X-Office-Missing-Fonts": quote(", ".join(missing_fonts)),
-                 "Content-Disposition": f"attachment; filename*=UTF-8''{quote(filename)}"})
+    return Response(
+        content=data,
+        media_type=media_type,
+        headers={
+            "Cache-Control": "no-store",
+            "X-Content-Type-Options": "nosniff",
+            "X-Office-Missing-Fonts": quote(", ".join(missing_fonts)),
+            "Content-Disposition": f"attachment; filename*=UTF-8''{quote(filename)}",
+        },
+    )

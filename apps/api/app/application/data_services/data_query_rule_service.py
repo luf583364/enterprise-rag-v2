@@ -14,13 +14,25 @@ from app.schemas.data_query_rules import DataQueryRuleDefinition, DataQueryRuleR
 
 
 def _authorized(rule, authorization) -> bool:
-    if rule.source_id not in authorization.database_source_ids() or rule.rule_id not in authorization.data_query_rule_ids():
+    if (
+        rule.source_id not in authorization.database_source_ids()
+        or rule.rule_id not in authorization.data_query_rule_ids()
+    ):
         return False
     if rule.rule_id not in PROTECTED_DETAIL_RULES:
         return True
-    required = {(ResourceType.DATABASE_SOURCE, rule.source_id), (ResourceType.DATA_QUERY_RULE, rule.rule_id)}
-    protected = {(item.resource_type, item.resource_id) for item in authorization.authorized_resources
-                 if any(source.source_kind == ResourceGrantSourceKind.SUPER_ADMIN_ROLE for source in item.sources)}
+    required = {
+        (ResourceType.DATABASE_SOURCE, rule.source_id),
+        (ResourceType.DATA_QUERY_RULE, rule.rule_id),
+    }
+    protected = {
+        (item.resource_type, item.resource_id)
+        for item in authorization.authorized_resources
+        if any(
+            source.source_kind == ResourceGrantSourceKind.SUPER_ADMIN_ROLE
+            for source in item.sources
+        )
+    }
     return required <= protected
 
 
@@ -53,8 +65,7 @@ class DataQueryRuleService:
         return tuple(
             self._response(rule, authorization)
             for rule in self._rules.values()
-            if management
-            or _authorized(rule, authorization)
+            if management or _authorized(rule, authorization)
         )
 
     @property

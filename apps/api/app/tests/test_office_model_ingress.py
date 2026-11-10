@@ -14,13 +14,19 @@ from app.domain.skill_runtime.managed import ManagedSkillRunV1
 from app.schemas.chat import ChatRequest, OfficeSkillSelectionV1
 from app.schemas.events import AnswerDeltaEvent, DoneEvent, StartEvent
 from app.tests.test_chat_network_runtime import (
-    chat_harness as shared_chat_harness, configured as shared_configured,
-    harness as shared_harness, routed as shared_routed, _payload,
+    chat_harness as shared_chat_harness,
+    configured as shared_configured,
+    harness as shared_harness,
+    routed as shared_routed,
+    _payload,
 )
 from app.tests.test_office_skill_runtime import request as office_request
 
 chat_harness, configured, harness, routed = (
-    shared_chat_harness, shared_configured, shared_harness, shared_routed,
+    shared_chat_harness,
+    shared_configured,
+    shared_harness,
+    shared_routed,
 )
 
 
@@ -34,7 +40,8 @@ def test_employee_http_gets_request_bound_runtime_without_history_llm(chat_harne
     monkeypatch.setenv("FF_V2_MANAGED_SKILLS_V1", "true")
     monkeypatch.setenv("FF_V2_OFFICE_SKILL_EXECUTION_V1", "true")
     h.container.query_rewriter = SimpleNamespace(
-        requires_history=lambda *_: pytest.fail("Office cannot select history using an LLM"))
+        requires_history=lambda *_: pytest.fail("Office cannot select history using an LLM")
+    )
     seen = []
 
     async def pipeline(request, **kwargs):
@@ -44,15 +51,22 @@ def test_employee_http_gets_request_bound_runtime_without_history_llm(chat_harne
         assert kwargs["query_plan_override"].history_scope == "none"
         assert runtime.context == kwargs["query_envelope"].network_context
         seen.append(runtime.context.request_id)
-        answer = runtime.resolve("answer", None).generate(request.message, EvidencePack(query=request.message))
-        yield StartEvent(request_id=runtime.context.request_id, session_id=request.session_id,
-                         timestamp=datetime.now(UTC).isoformat())
+        answer = runtime.resolve("answer", None).generate(
+            request.message, EvidencePack(query=request.message)
+        )
+        yield StartEvent(
+            request_id=runtime.context.request_id,
+            session_id=request.session_id,
+            timestamp=datetime.now(UTC).isoformat(),
+        )
         yield AnswerDeltaEvent(content=answer)
         yield DoneEvent(request_id=runtime.context.request_id, latency_ms=0)
 
     monkeypatch.setattr(chat_api, "run_chat_stream", pipeline)
     payload = _payload(h, message="Synthetic Office task", correlation="office", revision=2)
-    response = h.client.post("/api/chat", json=payload | {"skill_selection": selection().model_dump()})
+    response = h.client.post(
+        "/api/chat", json=payload | {"skill_selection": selection().model_dump()}
+    )
     assert response.status_code == 200 and "Synthetic answer" in response.text, response.text
     assert len(seen) == 1 and len(h.provider.calls) == 2
     prompt = h.provider.calls[-1][1]["payload"]["messages"][0]["content"]
@@ -66,14 +80,22 @@ def trial_http(chat_harness, monkeypatch):
     app.include_router(skills_api.router)
     app.dependency_overrides[skills_api._write] = lambda: h.actor
     app.dependency_overrides[skills_api.get_authorization_context] = lambda: h.actor
-    app.dependency_overrides[skills_api.optional_principal] = app.dependency_overrides[require_authenticated]
-    monkeypatch.setattr(office_trial_runtime, "network_control_service", lambda *args, **kwargs: h.network)
+    app.dependency_overrides[skills_api.optional_principal] = app.dependency_overrides[
+        require_authenticated
+    ]
+    monkeypatch.setattr(
+        office_trial_runtime, "network_control_service", lambda *args, **kwargs: h.network
+    )
     h.trials = []
     h.fail_trial = False
 
     async def trial(actor, pin, values):
-        request = ChatRequest(message=values["message"], session_id=values["session_id"],
-            workspace_mode="auto", skill_selection=OfficeSkillSelectionV1(pin=pin))
+        request = ChatRequest(
+            message=values["message"],
+            session_id=values["session_id"],
+            workspace_mode="auto",
+            skill_selection=OfficeSkillSelectionV1(pin=pin),
+        )
         async with values["_request_context"](request) as context:
             assert context.model_sources.office
             if h.fail_trial:
@@ -81,47 +103,71 @@ def trial_http(chat_harness, monkeypatch):
             model = context.model_runtime.resolve("answer", None)
             assert model.generate(request.message, EvidencePack(query=request.message))
             now = datetime.now(UTC)
-            context.run = ManagedSkillRunV1(run_id="synthetic-run", actor_id=actor.actor_id,
+            context.run = ManagedSkillRunV1(
+                run_id="synthetic-run",
+                actor_id=actor.actor_id,
                 workspace_id=context.envelope.network_context.workspace_id,
-                session_id=request.session_id, skill_pin=pin, idempotency_key=values["idempotency_key"],
-                payload_hash="a" * 64, mode="trial", trace_id=context.envelope.request_context.trace_id,
-                input_ref="b" * 64, created_at=now, updated_at=now)
+                session_id=request.session_id,
+                skill_pin=pin,
+                idempotency_key=values["idempotency_key"],
+                payload_hash="a" * 64,
+                mode="trial",
+                trace_id=context.envelope.request_context.trace_id,
+                input_ref="b" * 64,
+                created_at=now,
+                updated_at=now,
+            )
             h.trials.append(context)
             return context.run
 
-    app.dependency_overrides[skills_api.get_managed_skill_service] = lambda: SimpleNamespace(trial=trial)
+    app.dependency_overrides[skills_api.get_managed_skill_service] = lambda: SimpleNamespace(
+        trial=trial
+    )
     return h
 
 
 def trial_payload(h, **changes):
-    return {"skillPin": selection().pin.model_dump(), "sessionId": h.chat_session["session_id"],
-            "message": "Synthetic trial input", "idempotencyKey": "trial-1", **changes}
+    return {
+        "skillPin": selection().pin.model_dump(),
+        "sessionId": h.chat_session["session_id"],
+        "message": "Synthetic trial input",
+        "idempotencyKey": "trial-1",
+        **changes,
+    }
 
 
 def test_trial_http_uses_current_session_binding_and_releases_single_memory_turn(trial_http):
     h = trial_http
     response = h.client.post("/api/admin/managed-skills/trial", json=trial_payload(h))
     assert response.status_code == 200, response.text
-    sessions = SessionMessageService(h.container.session_message_store,
-                                    owned_mode=True, actor_id=h.actor.actor_id)
+    sessions = SessionMessageService(
+        h.container.session_message_store, owned_mode=True, actor_id=h.actor.actor_id
+    )
     messages = sessions.list_messages(h.chat_session["session_id"])
     assert len(messages) == 2 and messages[0].delivery_status == "complete"
     assert messages[1].structured_result["office_skill_run"]["run_id"] == "synthetic-run"
     assert len(h.provider.calls) == 1
     assert h.trials[0].model_runtime.context.auth_session_id == h.auth.session_id
     h.auth = replace(h.auth, revoked_at=datetime.now(UTC))
-    denied = h.client.post("/api/admin/managed-skills/trial",
-                          json=trial_payload(h, idempotencyKey="revoked"))
+    denied = h.client.post(
+        "/api/admin/managed-skills/trial", json=trial_payload(h, idempotencyKey="revoked")
+    )
     assert denied.status_code == 403 and len(h.provider.calls) == 1
 
 
 def test_trial_without_real_network_binding_is_denied_before_model_or_memory(trial_http):
     h = trial_http
-    sessions = SessionMessageService(h.container.session_message_store,
-                                    owned_mode=True, actor_id=h.actor.actor_id)
+    sessions = SessionMessageService(
+        h.container.session_message_store, owned_mode=True, actor_id=h.actor.actor_id
+    )
     sessions.create_session(session_type="dialogue", title="No binding", session_id="unbound")
-    response = h.client.post("/api/admin/managed-skills/trial", json=trial_payload(h, sessionId="unbound"))
-    assert response.status_code == 409 and response.json()["detail"]["code"] == "network_context_required"
+    response = h.client.post(
+        "/api/admin/managed-skills/trial", json=trial_payload(h, sessionId="unbound")
+    )
+    assert (
+        response.status_code == 409
+        and response.json()["detail"]["code"] == "network_context_required"
+    )
     assert not sessions.list_messages("unbound") and not h.provider.calls
 
 
@@ -131,18 +177,26 @@ def test_trial_failure_releases_the_owned_memory_lease(trial_http):
     with pytest.raises(RuntimeError, match="synthetic trial preparation failure"):
         h.client.post("/api/admin/managed-skills/trial", json=trial_payload(h))
     h.fail_trial = False
-    response = h.client.post("/api/admin/managed-skills/trial",
-                            json=trial_payload(h, idempotencyKey="retry"))
+    response = h.client.post(
+        "/api/admin/managed-skills/trial", json=trial_payload(h, idempotencyKey="retry")
+    )
     assert response.status_code == 200, response.text
     assert len(h.provider.calls) == 1
 
 
 def test_trial_does_not_replace_an_active_owned_memory_turn(trial_http):
     h = trial_http
-    sessions = SessionMessageService(h.container.session_message_store,
-                                    owned_mode=True, actor_id=h.actor.actor_id)
-    sessions.begin_turn(h.chat_session["session_id"], correlation_id="other-active",
-                        role="user", content="other task", expected_revision=0, lease_seconds=60)
+    sessions = SessionMessageService(
+        h.container.session_message_store, owned_mode=True, actor_id=h.actor.actor_id
+    )
+    sessions.begin_turn(
+        h.chat_session["session_id"],
+        correlation_id="other-active",
+        role="user",
+        content="other task",
+        expected_revision=0,
+        lease_seconds=60,
+    )
     response = h.client.post("/api/admin/managed-skills/trial", json=trial_payload(h))
     assert response.status_code == 409
     assert response.json()["detail"]["code"] == "session_turn_in_progress"

@@ -13,7 +13,9 @@ from app.application.knowledge_base.authorized_knowledge_base_snapshot_service i
 )
 from app.application.access.authorized_scope_service import AuthorizedScopeService
 from app.application.orchestration.current_orchestration_runtime import CurrentOrchestrationRuntime
-from app.application.evidence.goal_document_admission_context import build_goal_document_admission_context
+from app.application.evidence.goal_document_admission_context import (
+    build_goal_document_admission_context,
+)
 from app.application.execution.execution_control_context import ExecutionScopeViolation
 from app.domain.agent_run.goal_execution_resolution import ExecutionResolutionError
 from app.domain.agent_run.budget import ExecutionCancellation
@@ -27,7 +29,9 @@ from app.application.execution.multi_goal_execution_context import (
     GoalToolExecutionContext,
 )
 from app.application.query_routing.multi_goal_route_handoff import MultiGoalRouteHandoffV1
-from app.application.query_routing.multi_goal_route_plan_validator import MultiGoalRoutePlanValidator
+from app.application.query_routing.multi_goal_route_plan_validator import (
+    MultiGoalRoutePlanValidator,
+)
 from app.application.execution.plan_executor import PlanExecutor
 from app.domain.knowledge_base.evidence_lineage import KnowledgeBaseEvidenceLineageV1
 from app.domain.knowledge_base.business_date_review import DocumentTopicReviewV1

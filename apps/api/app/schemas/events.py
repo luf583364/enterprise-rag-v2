@@ -267,13 +267,17 @@ class TableEvent(BaseModel):
 
 
 def _citation_version(value):
-    return value.get('schema_version', 'legacy') if isinstance(value, dict) else getattr(value, 'schema_version', 'legacy')
+    return (
+        value.get("schema_version", "legacy")
+        if isinstance(value, dict)
+        else getattr(value, "schema_version", "legacy")
+    )
 
 
 WireCitation: TypeAlias = Annotated[
-    Annotated[CitationItem, Tag('legacy')]
-    | Annotated[CitationItemV2, Tag('citation-item.v2')]
-    | Annotated[EvidenceSafeCitationV2, Tag('evidence-safe-citation.v2')],
+    Annotated[CitationItem, Tag("legacy")]
+    | Annotated[CitationItemV2, Tag("citation-item.v2")]
+    | Annotated[EvidenceSafeCitationV2, Tag("evidence-safe-citation.v2")],
     Discriminator(_citation_version),
 ]
 
@@ -369,7 +373,10 @@ class AgentFilesEvent(BaseModel):
     def _bound_paths(self):
         if len({item.artifact_id for item in self.files}) != len(self.files):
             raise ValueError("duplicate agent artifact")
-        if any(item.url != f"/api/chat/agent-runs/{self.run_id}/files/{item.artifact_id}" for item in self.files):
+        if any(
+            item.url != f"/api/chat/agent-runs/{self.run_id}/files/{item.artifact_id}"
+            for item in self.files
+        ):
             raise ValueError("agent download path does not match run and artifact")
         return self
 
@@ -428,5 +435,7 @@ def sse(event: BaseModel) -> str:
     """Serialize a pydantic event model into an SSE block (`event:`/`data:` + blank line)."""
     etype = getattr(event, "type")
     etype = etype.value if isinstance(etype, EventType) else str(etype)
-    data = json.dumps(event.model_dump(mode="json", exclude_none=isinstance(event, DoneEvent)), ensure_ascii=False)
+    data = json.dumps(
+        event.model_dump(mode="json", exclude_none=isinstance(event, DoneEvent)), ensure_ascii=False
+    )
     return f"event: {etype}\ndata: {data}\n\n"

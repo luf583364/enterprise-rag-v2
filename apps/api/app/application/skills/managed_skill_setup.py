@@ -9,7 +9,8 @@ from app.application.skills.managed_skill_catalog_service import ManagedSkillCat
 from app.application.skills.managed_skill_run_service import ManagedSkillRunService
 from app.application.conversation.office_skill_chat import OfficeSkillChat
 from app.application.conversation.server_memory_service import (
-    ServerMemoryConfigurationError, effective_server_memory_mode,
+    ServerMemoryConfigurationError,
+    effective_server_memory_mode,
 )
 from app.core.config import get_settings
 from app.infrastructure.office_dsh_executor import DshOfficeRuntime
@@ -25,11 +26,20 @@ def instruction_runtime_health(container, settings) -> tuple[str, ...]:
     """Installation readiness uses the same dependencies as instruction chat."""
     if not settings.flags.managed_instruction_skills_v1:
         return ("skill_instruction_disabled",)
-    if container.session_message_store is None or container.resource_authorization_runtime_mode != "enforce":
+    if (
+        container.session_message_store is None
+        or container.resource_authorization_runtime_mode != "enforce"
+    ):
         return ("skill_authorization_unavailable",)
     reasons = [
         f"skill_instruction_{name}_required"
-        for name in ("chat_api", "model_access_v1", "query_envelope_v1", "network_modes_v1", "shared_context_tool")
+        for name in (
+            "chat_api",
+            "model_access_v1",
+            "query_envelope_v1",
+            "network_modes_v1",
+            "shared_context_tool",
+        )
         if not getattr(settings.flags, name, False)
     ]
     try:
@@ -98,7 +108,11 @@ def configure_managed_skills(container, settings, app_config):
             or container.resource_authorization_runtime_mode != "enforce"
         ):
             return ("skill_authorization_unavailable",)
-        return () if agent_runtime.resolved_resources(version) == version.resource_hashes else ("skill_office_resources_unavailable",)
+        return (
+            ()
+            if agent_runtime.resolved_resources(version) == version.resource_hashes
+            else ("skill_office_resources_unavailable",)
+        )
 
     catalog = ManagedSkillCatalogService(
         store,
@@ -113,7 +127,9 @@ def configure_managed_skills(container, settings, app_config):
         official_resources=resources,
         official_skill_files=lambda: agent_runtime.official_skill_files() if resources() else (),
         resolve_version_resources=agent_runtime.resolved_resources,
-        instruction_enabled=lambda: getattr(get_settings().flags, "managed_instruction_skills_v1", False),
+        instruction_enabled=lambda: getattr(
+            get_settings().flags, "managed_instruction_skills_v1", False
+        ),
         acceptance_enabled=lambda: get_settings().flags.office_trial_acceptance_v1,
     )
     bridge = OfficeSkillChat(

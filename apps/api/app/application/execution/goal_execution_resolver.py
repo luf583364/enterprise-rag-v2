@@ -17,8 +17,12 @@ from app.application.access.authorized_scope_service import (
     GoalDocumentAuthorizationDecisionV2,
     GoalDocumentSubjectFinalAuthorizationV1,
 )
-from app.application.query_routing.multi_goal_route_plan_validator import MultiGoalRoutePlanValidator
-from app.application.query_routing.route_clarification_service import MultiGoalClarificationTransition
+from app.application.query_routing.multi_goal_route_plan_validator import (
+    MultiGoalRoutePlanValidator,
+)
+from app.application.query_routing.route_clarification_service import (
+    MultiGoalClarificationTransition,
+)
 from app.domain.query_routing.hashing import canonical_sha256
 from app.domain.query_routing.continuation_route_plan import RoutePlanV4, RoutePlanV5
 from app.domain.query_routing.original_goal_context import OriginalGoalRoutingContextV1
@@ -187,9 +191,11 @@ class GoalExecutionResolver:
                 and extract_slots(goal.standalone_query).is_record_range
             )
             from app.domain.db.lf_order_detail import DETAIL_GOAL_RULES
+
             required = (
-                frozenset({DETAIL_GOAL_RULES[goal.goal_type]}) if goal.goal_type in DETAIL_GOAL_RULES else
-                frozenset({"business_order_range_lookup"})
+                frozenset({DETAIL_GOAL_RULES[goal.goal_type]})
+                if goal.goal_type in DETAIL_GOAL_RULES
+                else frozenset({"business_order_range_lookup"})
                 if database_range
                 else frozenset({"knowledge_search"})
                 if file_record and self._record_range_lookup_enabled

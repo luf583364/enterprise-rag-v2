@@ -3,6 +3,7 @@
 The caller owns authorization and version binding. These helpers neither grant
 access nor certify business correctness. Copy/edit preservation is not implemented.
 """
+
 from __future__ import annotations
 
 import csv
@@ -37,10 +38,18 @@ class TableArea:
     last_column: int
 
     def __post_init__(self):
-        values = (self.header_row, self.first_row, self.last_row, self.first_column, self.last_column)
-        if (any(type(v) is not int for v in values)
-                or not 1 <= self.header_row < self.first_row <= self.last_row <= MAX_ROWS
-                or not 1 <= self.first_column <= self.last_column <= MAX_COLUMNS):
+        values = (
+            self.header_row,
+            self.first_row,
+            self.last_row,
+            self.first_column,
+            self.last_column,
+        )
+        if (
+            any(type(v) is not int for v in values)
+            or not 1 <= self.header_row < self.first_row <= self.last_row <= MAX_ROWS
+            or not 1 <= self.first_column <= self.last_column <= MAX_COLUMNS
+        ):
             raise ValueError("table_area_invalid")
 
 
@@ -60,15 +69,23 @@ def _input(data: bytes, source_ref: str) -> None:
 
 def _headers(values) -> tuple[str, ...]:
     columns = tuple(values)
-    if (any(not isinstance(v, str) or not v.strip() for v in columns)
-            or len(set(columns)) != len(columns)):
+    if any(not isinstance(v, str) or not v.strip() for v in columns) or len(set(columns)) != len(
+        columns
+    ):
         raise ValueError("table_headers_ambiguous")
     return columns
 
 
-def read_xlsx_table(data: bytes, *, source_ref: str, sheet: str, area: TableArea,
-                    include_hidden: bool = False, structure_only: bool = False,
-                    preserve_formulas: bool = False) -> SelectedTable:
+def read_xlsx_table(
+    data: bytes,
+    *,
+    source_ref: str,
+    sheet: str,
+    area: TableArea,
+    include_hidden: bool = False,
+    structure_only: bool = False,
+    preserve_formulas: bool = False,
+) -> SelectedTable:
     _input(data, source_ref)
     # Reuse the shared ZIP/XML/active-content/formula and workbook shape gate.
     inspect_office_bytes(data, "xlsx")
@@ -81,43 +98,82 @@ def read_xlsx_table(data: bytes, *, source_ref: str, sheet: str, area: TableArea
             raise ValueError("table_area_outside_sheet")
         if not include_hidden and (
             ws.sheet_state != "visible"
-            or any(ws.row_dimensions[r].hidden for r in (area.header_row, *range(area.first_row, area.last_row + 1)))
-            or any(d.hidden and (d.min or 1) <= area.last_column and (d.max or 1) >= area.first_column
-                   for d in ws.column_dimensions.values())
+            or any(
+                ws.row_dimensions[r].hidden
+                for r in (area.header_row, *range(area.first_row, area.last_row + 1))
+            )
+            or any(
+                d.hidden and (d.min or 1) <= area.last_column and (d.max or 1) >= area.first_column
+                for d in ws.column_dimensions.values()
+            )
         ):
             raise ValueError("table_hidden_selection_requires_confirmation")
         for merged in ws.merged_cells.ranges:
-            if (merged.min_row <= area.last_row and merged.max_row >= area.header_row
-                    and merged.min_col <= area.last_column and merged.max_col >= area.first_column):
+            if (
+                merged.min_row <= area.last_row
+                and merged.max_row >= area.header_row
+                and merged.min_col <= area.last_column
+                and merged.max_col >= area.first_column
+            ):
                 raise ValueError("table_merged_selection_unsupported")
         for table in ws.tables.values():
             from openpyxl.utils.cell import range_boundaries
+
             left, top, right, bottom = range_boundaries(table.ref)
-            if (table.totalsRowCount and area.first_row <= bottom <= area.last_row
-                    and left <= area.last_column and right >= area.first_column):
+            if (
+                table.totalsRowCount
+                and area.first_row <= bottom <= area.last_row
+                and left <= area.last_column
+                and right >= area.first_column
+            ):
                 raise ValueError("table_totals_selection_requires_exclusion")
-        header = [ws.cell(area.header_row, c) for c in range(area.first_column, area.last_column + 1)]
+        header = [
+            ws.cell(area.header_row, c) for c in range(area.first_column, area.last_column + 1)
+        ]
         if any(c.data_type in {"f", "e"} for c in header):
             raise ValueError("table_header_formula_or_error")
         columns = _headers(c.value for c in header)
         rows, formats, formulas = [], [], set()
         if structure_only:
             return SelectedTable(Table(columns, ()), sha256(data).hexdigest(), ())
-        for cells in ws.iter_rows(min_row=area.first_row, max_row=area.last_row,
-                                  min_col=area.first_column, max_col=area.last_column):
-            if any(c.data_type == "e" or (c.data_type == "f" and not preserve_formulas) for c in cells):
+        for cells in ws.iter_rows(
+            min_row=area.first_row,
+            max_row=area.last_row,
+            min_col=area.first_column,
+            max_col=area.last_column,
+        ):
+            if any(
+                c.data_type == "e" or (c.data_type == "f" and not preserve_formulas) for c in cells
+            ):
                 # Never substitute a possibly stale formula cache for verified values.
                 raise ValueError("table_formula_or_error_requires_verification")
-            formulas.update((c.row, name) for name, c in zip(columns, cells, strict=True) if c.data_type == "f")
-            rows.append(SourceRow(dict(zip(columns, (c.value for c in cells))), source_ref, sheet, cells[0].row))
+            formulas.update(
+                (c.row, name) for name, c in zip(columns, cells, strict=True) if c.data_type == "f"
+            )
+            rows.append(
+                SourceRow(
+                    dict(zip(columns, (c.value for c in cells))), source_ref, sheet, cells[0].row
+                )
+            )
             formats.append(tuple(c.number_format for c in cells))
-        return SelectedTable(Table(columns, tuple(rows)), sha256(data).hexdigest(), tuple(formats), frozenset(formulas))
+        return SelectedTable(
+            Table(columns, tuple(rows)),
+            sha256(data).hexdigest(),
+            tuple(formats),
+            frozenset(formulas),
+        )
     finally:
         book.close()
 
 
-def read_csv_table(data: bytes, *, source_ref: str, area: TableArea,
-                   encoding: str = "utf-8-sig", delimiter: str = ",") -> SelectedTable:
+def read_csv_table(
+    data: bytes,
+    *,
+    source_ref: str,
+    area: TableArea,
+    encoding: str = "utf-8-sig",
+    delimiter: str = ",",
+) -> SelectedTable:
     _input(data, source_ref)
     if encoding not in {"utf-8", "utf-8-sig", "gb18030"} or delimiter not in {",", ";", "\t"}:
         raise ValueError("table_csv_dialect_unsupported")
@@ -141,28 +197,33 @@ def read_csv_table(data: bytes, *, source_ref: str, area: TableArea,
     header = records[area.header_row - 1]
     if area.last_column > len(header):
         raise ValueError("table_area_outside_sheet")
-    columns = _headers(header[area.first_column - 1:area.last_column])
+    columns = _headers(header[area.first_column - 1 : area.last_column])
     rows = []
     for index in range(area.first_row - 1, area.last_row):
         if len(records[index]) != len(header):
             raise ValueError("table_csv_ragged_record")
-        values = records[index][area.first_column - 1:area.last_column]
+        values = records[index][area.first_column - 1 : area.last_column]
         rows.append(SourceRow(dict(zip(columns, values)), source_ref, "CSV", starts[index]))
     formats = tuple(tuple("@" for _ in columns) for _ in rows)
     return SelectedTable(Table(columns, tuple(rows)), sha256(data).hexdigest(), formats)
 
 
-def write_table_candidate(tables: Mapping[str, Table], *,
-                          number_formats: Mapping[tuple[str, int, str], str] | None = None) -> bytes:
+def write_table_candidate(
+    tables: Mapping[str, Table], *, number_formats: Mapping[tuple[str, int, str], str] | None = None
+) -> bytes:
     """New values-only XLSX + baseline/original row locations, not full cell lineage.
 
     This is mode A, not a replacement for a baseline workbook copy. Its bytes
     remain unverified until the task's Evidence/Analysis checks have succeeded.
     Enrichment callers must also export TableResult.matches/changes and issues.
     """
-    if (not tables or len(tables) > 31 or "来源明细" in tables
-            or len({name.casefold() for name in tables}) != len(tables)
-            or sum(len(t.rows) for t in tables.values()) + 1 > MAX_ROWS):
+    if (
+        not tables
+        or len(tables) > 31
+        or "来源明细" in tables
+        or len({name.casefold() for name in tables}) != len(tables)
+        or sum(len(t.rows) for t in tables.values()) + 1 > MAX_ROWS
+    ):
         raise ValueError("table_output_budget_or_names_invalid")
     cells, text_bytes = 0, 0
     for name, table in tables.items():
@@ -197,7 +258,9 @@ def write_table_candidate(tables: Mapping[str, Table], *,
                         ws.cell(row_number, column).number_format = fmt
                 lineage.append((name, row_number, row.source_ref, row.sheet, row.row_number))
         provenance = book.create_sheet("来源明细")
-        _write_row(provenance, 1, ("结果工作表", "结果行", "基准或原记录引用", "原记录工作表", "原记录行"))
+        _write_row(
+            provenance, 1, ("结果工作表", "结果行", "基准或原记录引用", "原记录工作表", "原记录行")
+        )
         for index, values in enumerate(lineage, 2):
             _write_row(provenance, index, values)
         for ws in book.worksheets:
@@ -243,9 +306,14 @@ def write_table_candidate(tables: Mapping[str, Table], *,
 
 def _write_row(sheet, row_number: int, values) -> None:
     for index, value in enumerate(values, 1):
-        if (value is not None and type(value) not in (str, bool, int, float, date, datetime, time)
-                or type(value) is float and not isfinite(value)
-                or isinstance(value, str) and len(value) > 32767):
+        if (
+            value is not None
+            and type(value) not in (str, bool, int, float, date, datetime, time)
+            or type(value) is float
+            and not isfinite(value)
+            or isinstance(value, str)
+            and len(value) > 32767
+        ):
             raise ValueError("table_output_value_unsupported")
         cell = sheet.cell(row_number, index, value)
         if isinstance(value, str):

@@ -5,7 +5,9 @@ from zoneinfo import ZoneInfo
 import pytest
 from pydantic import ValidationError
 
-from app.application.execution.standard_sales_report_plan_compiler import compile_standard_sales_report_plan
+from app.application.execution.standard_sales_report_plan_compiler import (
+    compile_standard_sales_report_plan,
+)
 from app.domain.agent_run.understanding import DeliverableSpec
 from app.domain.agent_run.versioned_refs import VersionedArtifactRefV1
 from app.domain.query_routing.hashing import canonical_sha256

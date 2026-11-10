@@ -8,28 +8,39 @@ from types import SimpleNamespace
 import pytest
 
 from app.application.orchestration.artifact_resolver import (
-    ArtifactAccessContextV3, ArtifactResolverError, RequestScopedArtifactResolver,
+    ArtifactAccessContextV3,
+    ArtifactResolverError,
+    RequestScopedArtifactResolver,
 )
 from app.application.orchestration.current_orchestration_runtime import CurrentOrchestrationRuntime
 from app.application.orchestration.dynamic_analysis_execution_loop import (
     DynamicAnalysisExecutionLoopV1,
 )
 from app.application.execution.governed_analytics_execution_v2 import (
-    prepare_governed_analysis_step_v1, require_governed_analysis_step_v1,
+    prepare_governed_analysis_step_v1,
+    require_governed_analysis_step_v1,
 )
 from app.application.execution.execution_loop_budget import ExecutionLoopBudgetV1
-from app.application.orchestration.governed_sales_artifact_codecs import governed_analytics_artifact_codecs
+from app.application.orchestration.governed_sales_artifact_codecs import (
+    governed_analytics_artifact_codecs,
+)
 from app.application.execution.plan_executor import PlanExecutor
 from app.application.execution.synthetic_planning_producer import (
-    BuiltinSyntheticSalesProducer, synthetic_planning_artifact_codecs,
+    BuiltinSyntheticSalesProducer,
+    synthetic_planning_artifact_codecs,
 )
 from app.domain.agent_run.budget import ExecutionCancellation
 from app.domain.agent_run.execution_loop import (
-    ExecutionLoopAnchorV1, ExecutionLoopReceiptV1, ExecutionPlanningErrorV1,
-    ExecutionStepProposalV1, require_step_batch,
+    ExecutionLoopAnchorV1,
+    ExecutionLoopReceiptV1,
+    ExecutionPlanningErrorV1,
+    ExecutionStepProposalV1,
+    require_step_batch,
 )
 from app.domain.agent_run.execution_result_v2 import (
-    ExecutionResultBatchV2, ToolResultEnvelopeV2, describe_inline_payload_v2,
+    ExecutionResultBatchV2,
+    ToolResultEnvelopeV2,
+    describe_inline_payload_v2,
 )
 from app.tests.test_governed_query_candidate_v1 import _candidate, _root
 from app.tests.test_synthetic_planning_producer import _harness
@@ -49,7 +60,12 @@ class _RecordingProducer:
         self.calls.append(typed_input)
         self.events.append(("execute", len(self.calls), typed_input.query_spec.period_start))
         result = await self.producer.execute_v2(
-            node, context, typed_input, lineage, cancellation, **options,
+            node,
+            context,
+            typed_input,
+            lineage,
+            cancellation,
+            **options,
         )
         self.raw_results.append(result)
         self.ticks[0] += 5
@@ -68,36 +84,63 @@ def _setup(monkeypatch, *, scenario="steady", **anchor_updates):
         clock=h.clock,
     )
     access = ArtifactAccessContextV3(
-        request_ref=h.anchor.request_ref, scope_grant_ref=h.anchor.scope_grant_ref,
-        runtime_lineage_ref=h.anchor.runtime_lineage_ref, stage="execution",
+        request_ref=h.anchor.request_ref,
+        scope_grant_ref=h.anchor.scope_grant_ref,
+        runtime_lineage_ref=h.anchor.runtime_lineage_ref,
+        stage="execution",
     )
     artifacts = resolver.bind_v3(access)
     producer = BuiltinSyntheticSalesProducer(artifacts, h.anchor, scenario=scenario, clock=h.clock)
     ticks, events = [100000], []
     budget = ExecutionLoopBudgetV1(
-        h.anchor, cancellation=h.cancellation, clock=h.clock, monotonic_ms=lambda: ticks[0],
+        h.anchor,
+        cancellation=h.cancellation,
+        clock=h.clock,
+        monotonic_ms=lambda: ticks[0],
     )
     tool = _RecordingProducer(producer, ticks, events)
     executor = PlanExecutor(
-        [], tools_v2=[tool], clock=h.clock, monotonic_ms=lambda: ticks[0],
+        [],
+        tools_v2=[tool],
+        clock=h.clock,
+        monotonic_ms=lambda: ticks[0],
     )
     return SimpleNamespace(
-        h=h, producer=producer, artifacts=artifacts, resolver=resolver, access=access,
-        budget=budget, tool=tool, executor=executor,
-        runtime=CurrentOrchestrationRuntime(executor, clock=h.clock), ticks=ticks, events=events,
-        catalog=catalog, closure=closure, compiled=[], observations=[],
+        h=h,
+        producer=producer,
+        artifacts=artifacts,
+        resolver=resolver,
+        access=access,
+        budget=budget,
+        tool=tool,
+        executor=executor,
+        runtime=CurrentOrchestrationRuntime(executor, clock=h.clock),
+        ticks=ticks,
+        events=events,
+        catalog=catalog,
+        closure=closure,
+        compiled=[],
+        observations=[],
     )
 
 
 def _proposal(env, request, *, action="execute", month=10):
     end = date(2026, 1, 1) if month == 12 else date(2025, month + 1, 1)
     return ExecutionStepProposalV1(
-        artifact_id=f"stub-proposal:{request.step_index}", step_index=request.step_index,
-        action=action, observation_refs=tuple(item.to_ref() for item in request.observations),
-        queries=(_candidate(
-            env.h.root_input, candidate_id=f"stub-query:{request.step_index}",
-            period_start=date(2025, month, 1), period_end_exclusive=end,
-        ),) if action == "execute" else (),
+        artifact_id=f"stub-proposal:{request.step_index}",
+        step_index=request.step_index,
+        action=action,
+        observation_refs=tuple(item.to_ref() for item in request.observations),
+        queries=(
+            _candidate(
+                env.h.root_input,
+                candidate_id=f"stub-query:{request.step_index}",
+                period_start=date(2025, month, 1),
+                period_end_exclusive=end,
+            ),
+        )
+        if action == "execute"
+        else (),
         missing_slots=("time_scope",) if action == "clarify" else (),
     )
 
@@ -127,8 +170,12 @@ class ObservationDrivenPlannerStub:
 
 def _compile_step(env, proposal):
     prepared = prepare_governed_analysis_step_v1(
-        proposal, root_input=env.h.root_input, anchor=env.h.anchor,
-        catalog=env.catalog, closure=env.closure, now=env.h.clock(),
+        proposal,
+        root_input=env.h.root_input,
+        anchor=env.h.anchor,
+        catalog=env.catalog,
+        closure=env.closure,
+        now=env.h.clock(),
     )
     env.compiled.append(prepared)
     env.events.append(("compile", proposal.step_index))
@@ -144,14 +191,25 @@ def _loop(env, *, planner=None, authorize=None, compile_step=None, observe=None,
         env.events.append(("observe", step_index))
         return observation
 
-    loop = DynamicAnalysisExecutionLoopV1(**({
-        "anchor": env.h.anchor, "artifacts": env.artifacts, "planner": planner,
-        "budget": env.budget, "runtime": env.runtime,
-        "compile_step": compile_step or (lambda proposal: _compile_step(env, proposal)),
-        "validate_step": lambda step, proposal: require_governed_analysis_step_v1(step, proposal, anchor=env.h.anchor),
-        "observe": observe or observed, "authorize": authorize or (lambda: None),
-        "catalog_entry_refs": (env.h.root_input.query_spec.query_catalog_ref,),
-    } | updates))
+    loop = DynamicAnalysisExecutionLoopV1(
+        **(
+            {
+                "anchor": env.h.anchor,
+                "artifacts": env.artifacts,
+                "planner": planner,
+                "budget": env.budget,
+                "runtime": env.runtime,
+                "compile_step": compile_step or (lambda proposal: _compile_step(env, proposal)),
+                "validate_step": lambda step, proposal: require_governed_analysis_step_v1(
+                    step, proposal, anchor=env.h.anchor
+                ),
+                "observe": observe or observed,
+                "authorize": authorize or (lambda: None),
+                "catalog_entry_refs": (env.h.root_input.query_spec.query_catalog_ref,),
+            }
+            | updates
+        )
+    )
     return loop, planner
 
 
@@ -162,17 +220,24 @@ def _run(loop, env):
 def _child_batch(env, step):
     evidence = env.resolver.bind_v3(env.access.model_copy(update={"stage": "evidence"}))
     return evidence.resolve(
-        step.batch_ref, expected_kind="execution-result-batch.v2",
+        step.batch_ref,
+        expected_kind="execution-result-batch.v2",
         expected_type=ExecutionResultBatchV2,
     )
 
 
 def _native_batch(env):
     h = env.h
-    return asyncio.run(env.executor.execute_v2(
-        h.plan, h.context, {h.plan.nodes[0].node_id: h.child_input},
-        h.anchor.runtime_lineage_ref, cancellation=h.cancellation, loop_budget=env.budget,
-    ))
+    return asyncio.run(
+        env.executor.execute_v2(
+            h.plan,
+            h.context,
+            {h.plan.nodes[0].node_id: h.child_input},
+            h.anchor.runtime_lineage_ref,
+            cancellation=h.cancellation,
+            loop_budget=env.budget,
+        )
+    )
 
 
 def test_actual_synthetic_result_passes_native_scheduler_without_loosening_validation(monkeypatch):
@@ -202,15 +267,25 @@ def test_execute_observe_next_actual_query_and_finish_preserve_native_child_rece
     assert receipt.stop_reason == "completed" and len(receipt.steps) == 2
     assert receipt.budget.execution.total_calls == 2 and receipt.budget.model_steps_used == 3
     assert [entry[:2] for entry in env.events] == [
-        ("plan", 1), ("compile", 1), ("execute", 1), ("observe", 1),
-        ("plan", 2), ("compile", 2), ("execute", 2), ("observe", 2), ("plan", 3),
+        ("plan", 1),
+        ("compile", 1),
+        ("execute", 1),
+        ("observe", 1),
+        ("plan", 2),
+        ("compile", 2),
+        ("execute", 2),
+        ("observe", 2),
+        ("plan", 3),
     ]
     assert planner.requests[1].observations == (env.observations[0],)
     assert planner.requests[2].observations == tuple(env.observations)
     assert receipt.anchor.root_plan_ref == env.h.anchor.root_plan_ref
     previous = None
     for step, prepared, observation in zip(
-        receipt.steps, env.compiled, env.observations, strict=True,
+        receipt.steps,
+        env.compiled,
+        env.observations,
+        strict=True,
     ):
         batch = _child_batch(env, step)
         require_step_batch(step, batch, previous_budget=previous)
@@ -220,7 +295,8 @@ def test_execute_observe_next_actual_query_and_finish_preserve_native_child_rece
         assert step.plan_ref != receipt.anchor.root_plan_ref
         previous = step.budget
     restored = env.artifacts.resolve(
-        outcome.receipt_ref, expected_kind="execution-loop-receipt.v1",
+        outcome.receipt_ref,
+        expected_kind="execution-loop-receipt.v1",
         expected_type=ExecutionLoopReceiptV1,
     )
     assert restored == receipt
@@ -228,7 +304,9 @@ def test_execute_observe_next_actual_query_and_finish_preserve_native_child_rece
 
 @pytest.mark.parametrize("scenario,second_month", [("steady", 11), ("drop", 9)])
 def test_different_first_results_change_second_real_query_with_a_planner_stub(
-    monkeypatch, scenario, second_month,
+    monkeypatch,
+    scenario,
+    second_month,
 ):
     env = _setup(monkeypatch, scenario=scenario)
     loop, planner = _loop(env)
@@ -240,13 +318,18 @@ def test_different_first_results_change_second_real_query_with_a_planner_stub(
     assert observed.points[0].value_decimal == first.payload.observations[0].value_decimal
 
 
-@pytest.mark.parametrize("action,reason", [
-    ("finish", "completed"), ("clarify", "clarification_required"),
-])
+@pytest.mark.parametrize(
+    "action,reason",
+    [
+        ("finish", "completed"),
+        ("clarify", "clarification_required"),
+    ],
+)
 def test_explicit_stop_actions_never_compile_or_dispatch(monkeypatch, action, reason):
     env = _setup(monkeypatch)
     planner = ObservationDrivenPlannerStub(
-        env, lambda request, _token: _proposal(env, request, action=action),
+        env,
+        lambda request, _token: _proposal(env, request, action=action),
     )
     outcome = _run(_loop(env, planner=planner)[0], env)
     assert outcome.receipt.stop_reason == reason and outcome.receipt.steps == ()
@@ -260,9 +343,11 @@ def test_same_physical_query_reuses_original_batch_and_stops_without_progress(mo
     def same_query(request, _token):
         proposal = _proposal(env, request)
         if request.step_index == 2:
-            proposal = proposal.model_copy(update={"queries": (
-                proposal.queries[0].model_copy(update={"operation": "aggregate"}),
-            )})
+            proposal = proposal.model_copy(
+                update={
+                    "queries": (proposal.queries[0].model_copy(update={"operation": "aggregate"}),)
+                }
+            )
         return proposal
 
     loop, _ = _loop(env, planner=ObservationDrivenPlannerStub(env, same_query))
@@ -301,7 +386,10 @@ def test_expired_root_clock_stops_before_any_planner_or_tool(monkeypatch):
 
 @pytest.mark.parametrize("check_number,models,tools", [(1, 0, 0), (2, 1, 0), (3, 1, 1)])
 def test_authorization_revocation_is_rechecked_before_planning_and_dispatch(
-    monkeypatch, check_number, models, tools,
+    monkeypatch,
+    check_number,
+    models,
+    tools,
 ):
     env = _setup(monkeypatch)
     checks = []
@@ -348,14 +436,27 @@ def test_bad_proposal_is_rejected_before_a_new_tool_call(monkeypatch, kind):
         if kind == "wrong-step":
             return proposal.model_copy(update={"step_index": 2})
         if kind == "out-of-scope":
-            return proposal.model_copy(update={"queries": (_candidate(
-                env.h.root_input, period_start=date(2024, 10, 1),
-                period_end_exclusive=date(2024, 11, 1),
-            ),)})
+            return proposal.model_copy(
+                update={
+                    "queries": (
+                        _candidate(
+                            env.h.root_input,
+                            period_start=date(2024, 10, 1),
+                            period_end_exclusive=date(2024, 11, 1),
+                        ),
+                    )
+                }
+            )
         if request.step_index == 2:
-            return proposal.model_copy(update={"observation_refs": (
-                request.observations[0].to_ref().model_copy(update={"artifact_hash": "f" * 64}),
-            )})
+            return proposal.model_copy(
+                update={
+                    "observation_refs": (
+                        request.observations[0]
+                        .to_ref()
+                        .model_copy(update={"artifact_hash": "f" * 64}),
+                    )
+                }
+            )
         return proposal
 
     outcome = _run(_loop(env, planner=ObservationDrivenPlannerStub(env, invalid))[0], env)
@@ -380,17 +481,29 @@ def test_compiler_cannot_change_original_request_scope_runtime_or_plan(monkeypat
     def wrong(proposal):
         prepared = _compile_step(env, proposal)
         if part == "plan":
-            return replace(prepared, plan=prepared.plan.model_copy(update={"execution_id": "other"}))
+            return replace(
+                prepared, plan=prepared.plan.model_copy(update={"execution_id": "other"})
+            )
         binding = prepared.context.control.binding
         if part == "request":
-            changes = {"request_ref": binding.request_ref.model_copy(update={"agent_run_id": "other"})}
+            changes = {
+                "request_ref": binding.request_ref.model_copy(update={"agent_run_id": "other"})
+            }
         elif part == "grant":
-            changes = {"scope_grant_ref": binding.scope_grant_ref.model_copy(update={"grant_id": "other"})}
+            changes = {
+                "scope_grant_ref": binding.scope_grant_ref.model_copy(update={"grant_id": "other"})
+            }
         else:
-            changes = {"runtime_ref": binding.runtime_ref.model_copy(update={"release_id": "other"})}
-        context = prepared.context.model_copy(update={"control": prepared.context.control.model_copy(
-            update={"binding": binding.model_copy(update=changes)},
-        )})
+            changes = {
+                "runtime_ref": binding.runtime_ref.model_copy(update={"release_id": "other"})
+            }
+        context = prepared.context.model_copy(
+            update={
+                "control": prepared.context.control.model_copy(
+                    update={"binding": binding.model_copy(update=changes)},
+                )
+            }
+        )
         return replace(prepared, context=context)
 
     outcome = _run(_loop(env, compile_step=wrong)[0], env)
@@ -402,9 +515,13 @@ def test_observer_cannot_substitute_another_result_ref(monkeypatch):
 
     def wrong(result, *, step_index):
         observation = env.producer.observe_scheduled_result(result, step_index=step_index)
-        return observation.model_copy(update={"result_ref": result.to_ref().model_copy(
-            update={"artifact_hash": "f" * 64},
-        )})
+        return observation.model_copy(
+            update={
+                "result_ref": result.to_ref().model_copy(
+                    update={"artifact_hash": "f" * 64},
+                )
+            }
+        )
 
     with pytest.raises(ValueError):
         _run(_loop(env, observe=wrong)[0], env)
@@ -415,14 +532,20 @@ def test_observer_cannot_substitute_another_result_ref(monkeypatch):
 def test_a_loop_refuses_another_run_budget_or_cancellation_and_any_spent_budget(monkeypatch, part):
     env = _setup(monkeypatch)
     if part == "anchor":
-        different = ExecutionLoopAnchorV1.model_validate(env.h.anchor.model_dump() | {
-            "artifact_id": "foreign-anchor", "request_ref": env.h.anchor.request_ref.model_copy(
-                update={"agent_run_id": "foreign-run"},
-            ),
-        })
+        different = ExecutionLoopAnchorV1.model_validate(
+            env.h.anchor.model_dump()
+            | {
+                "artifact_id": "foreign-anchor",
+                "request_ref": env.h.anchor.request_ref.model_copy(
+                    update={"agent_run_id": "foreign-run"},
+                ),
+            }
+        )
         budget = ExecutionLoopBudgetV1(
-            different, cancellation=env.h.cancellation,
-            clock=env.h.clock, monotonic_ms=lambda: env.ticks[0],
+            different,
+            cancellation=env.h.cancellation,
+            clock=env.h.clock,
+            monotonic_ms=lambda: env.ticks[0],
         )
         loop, _ = _loop(env, budget=budget)
         token = env.h.cancellation
@@ -439,7 +562,8 @@ def test_a_loop_refuses_another_run_budget_or_cancellation_and_any_spent_budget(
 def test_the_same_loop_instance_cannot_run_again(monkeypatch):
     env = _setup(monkeypatch)
     planner = ObservationDrivenPlannerStub(
-        env, lambda request, _token: _proposal(env, request, action="finish"),
+        env,
+        lambda request, _token: _proposal(env, request, action="finish"),
     )
     loop, _ = _loop(env, planner=planner)
     assert _run(loop, env).receipt.stop_reason == "completed"
@@ -456,8 +580,12 @@ def test_two_current_queries_share_one_real_plan_batch_then_supply_both_observat
             assert len(request.observations) == 2
             return _proposal(env, request, action="finish")
         september = _proposal(env, request, month=9).queries[0]
-        october = _proposal(env, request, month=10).queries[0].model_copy(
-            update={"candidate_id": "stub-query:october"},
+        october = (
+            _proposal(env, request, month=10)
+            .queries[0]
+            .model_copy(
+                update={"candidate_id": "stub-query:october"},
+            )
         )
         return _proposal(env, request).model_copy(update={"queries": (september, october)})
 
@@ -482,10 +610,18 @@ def test_two_current_queries_share_one_real_plan_batch_then_supply_both_observat
     require_step_batch(step, batch)
 
 
-@pytest.mark.parametrize("part", [
-    "payload", "provenance", "policy", "superstep",
-    "retry_count", "timed_out", "cancellation_observed",
-])
+@pytest.mark.parametrize(
+    "part",
+    [
+        "payload",
+        "provenance",
+        "policy",
+        "superstep",
+        "retry_count",
+        "timed_out",
+        "cancellation_observed",
+    ],
+)
 def test_native_admission_rejects_well_formed_non_timing_changes(monkeypatch, part):
     env = _setup(monkeypatch)
     actual = _native_batch(env).results[0]
@@ -504,9 +640,11 @@ def test_native_admission_rejects_well_formed_non_timing_changes(monkeypatch, pa
     elif part == "superstep":
         changes["node_ref"] = actual.node_ref.model_copy(update={"superstep": 1})
     else:
-        changes["execution_metrics"] = actual.execution_metrics.model_copy(update={
-            part: 1 if part == "retry_count" else True,
-        })
+        changes["execution_metrics"] = actual.execution_metrics.model_copy(
+            update={
+                part: 1 if part == "retry_count" else True,
+            }
+        )
     # The envelope is internally valid; the producer's issued-result proof must reject it.
     forged = ToolResultEnvelopeV2.model_validate(actual.model_dump() | changes)
     with pytest.raises(ValueError):
@@ -526,5 +664,7 @@ def test_raw_pre_scheduler_ref_cannot_replace_the_admitted_canonical_result(monk
         env.producer.observe(raw.to_ref(), step_index=1)
     with pytest.raises(ArtifactResolverError):
         env.artifacts.resolve(
-            raw.to_ref(), expected_kind="tool-result.v2", expected_type=ToolResultEnvelopeV2,
+            raw.to_ref(),
+            expected_kind="tool-result.v2",
+            expected_type=ToolResultEnvelopeV2,
         )

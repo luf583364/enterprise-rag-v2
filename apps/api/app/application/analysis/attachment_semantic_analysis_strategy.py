@@ -13,11 +13,15 @@ from pydantic import Field, ValidationError, model_validator
 
 from app.application.analysis.attachment_semantic_failures import attachment_semantic_failure_reason
 from app.application.analysis.attachment_semantic_prompt_ids import (
-    EvidencePromptIds, EvidencePromptScopeError,
+    EvidencePromptIds,
+    EvidencePromptScopeError,
     structural_chunk_ordinal as _structural_chunk_ordinal,
 )
 from app.domain.agent_run.analysis import AnalysisInputV1
-from app.domain.agent_run.attachment_document_template import AttachmentDocumentContentV2, DSH_ANSWER_GUIDANCE
+from app.domain.agent_run.attachment_document_template import (
+    AttachmentDocumentContentV2,
+    DSH_ANSWER_GUIDANCE,
+)
 from app.domain.agent_run.attachment_document_proposal import (
     AttachmentRecordSetV1,
     AttachmentRecordCandidateV1,
@@ -238,7 +242,9 @@ class AttachmentSemanticAnalysisStrategy:
                 )
                 output_tokens_used += used
                 allowed = {item.evidence_id for item in group}
-                payload = _restore_prompt_ids(payload, prompt_ids, allowed, citation_groups=citation_groups)
+                payload = _restore_prompt_ids(
+                    payload, prompt_ids, allowed, citation_groups=citation_groups
+                )
                 _validate_claim_evidence(payload.claims, allowed, require_all=False)
                 drafts.append(
                     _Draft(
@@ -604,7 +610,9 @@ class AttachmentSemanticAnalysisStrategy:
 
     def _parse_payload(self, decoded) -> _ProposalPayload:
         payload = _ProposalPayload.model_validate(decoded)
-        if self._document_template_enabled and any(not item.document and not item.record_set for item in payload.claims):
+        if self._document_template_enabled and any(
+            not item.document and not item.record_set for item in payload.claims
+        ):
             # No silent fallback to the historical prompt-shaped narrative.
             raise ValueError("attachment document template requires typed narrative slots")
         if (
@@ -738,7 +746,10 @@ def _group_map_items(
             raise _BudgetExceeded("one attachment Evidence item exceeds the input budget")
         groups.append(tuple(current))
         current = [item]
-        if estimate_tokens(_map_prompt(query, tuple(current), prompt_ids=prompt_ids)) > token_budget:
+        if (
+            estimate_tokens(_map_prompt(query, tuple(current), prompt_ids=prompt_ids))
+            > token_budget
+        ):
             raise _BudgetExceeded("one attachment Evidence item exceeds the input budget")
     if current:
         groups.append(tuple(current))
@@ -759,7 +770,10 @@ def _group_drafts(
             raise _BudgetExceeded("one semantic draft exceeds the reduce input budget")
         groups.append(tuple(current))
         current = [draft]
-        if estimate_tokens(_reduce_prompt(query, tuple(current), prompt_ids=prompt_ids)) > token_budget:
+        if (
+            estimate_tokens(_reduce_prompt(query, tuple(current), prompt_ids=prompt_ids))
+            > token_budget
+        ):
             raise _BudgetExceeded("one semantic draft exceeds the reduce input budget")
     if current:
         groups.append(tuple(current))
@@ -910,11 +924,21 @@ def _map_citation_groups(items: tuple, prompt_ids: EvidencePromptIds) -> dict[st
     for item in items:
         content = item.candidate.content
         ordinal = _structural_chunk_ordinal(content)
-        key = (content.attachment_ref, content.source_content_hash, content.manifest_hash,
-            content.chunk_manifest_hash, content.chunk_target_tokens, content.sheet_name,
-            content.table_id, content.page, content.heading_path)
+        key = (
+            content.attachment_ref,
+            content.source_content_hash,
+            content.manifest_hash,
+            content.chunk_manifest_hash,
+            content.chunk_target_tokens,
+            content.sheet_name,
+            content.table_id,
+            content.page,
+            content.heading_path,
+        )
         if pending and (
-            ordinal is None or previous_ordinal is None or ordinal != previous_ordinal + 1
+            ordinal is None
+            or previous_ordinal is None
+            or ordinal != previous_ordinal + 1
             or key != previous_key
             or len(pending) >= 256
         ):
@@ -927,43 +951,59 @@ def _map_citation_groups(items: tuple, prompt_ids: EvidencePromptIds) -> dict[st
 
 
 def _map_prompt(
-    query: str, items: tuple, *, document_template: bool = False,
+    query: str,
+    items: tuple,
+    *,
+    document_template: bool = False,
     prompt_ids: EvidencePromptIds | None = None,
     citation_groups: dict[str, tuple[str, ...]] | None = None,
 ) -> str:
     prompt_ids = prompt_ids or EvidencePromptIds(item.evidence_id for item in items)
-    citation_groups = _map_citation_groups(items, prompt_ids) if citation_groups is None else citation_groups
+    citation_groups = (
+        _map_citation_groups(items, prompt_ids) if citation_groups is None else citation_groups
+    )
     source_keys = dict.fromkeys(
         (item.candidate.content.attachment_ref, item.candidate.content.file_name) for item in items
     )
     file_ids = {key: f"F{index}" for index, key in enumerate(source_keys, start=1)}
-    files = [
-        {"file_id": file_id, "file_name": key[1]}
-        for key, file_id in file_ids.items()
-    ]
+    files = [{"file_id": file_id, "file_name": key[1]} for key, file_id in file_ids.items()]
     atomic_rows = {
-        item.evidence_id:
-        {
-            "file_id": file_ids[(
-                item.candidate.content.attachment_ref, item.candidate.content.file_name,
-            )],
+        item.evidence_id: {
+            "file_id": file_ids[
+                (
+                    item.candidate.content.attachment_ref,
+                    item.candidate.content.file_name,
+                )
+            ],
             "text": item.candidate.content.text,
             "locator": {
-                key: value for key in ("page", "heading_path", "sheet_name", "row_start", "row_end")
+                key: value
+                for key in ("page", "heading_path", "sheet_name", "row_start", "row_end")
                 if (value := getattr(item.candidate.content, key)) not in (None, ())
             },
         }
         for item in items
     }
-    group_by_member = {member: alias for alias, members in citation_groups.items() for member in members}
+    group_by_member = {
+        member: alias for alias, members in citation_groups.items() for member in members
+    }
     evidence = []
     for item in items:
         alias = group_by_member.get(item.evidence_id)
         if alias is None:
-            evidence.append({"evidence_id": prompt_ids.encode(item.evidence_id), **atomic_rows[item.evidence_id]})
+            evidence.append(
+                {
+                    "evidence_id": prompt_ids.encode(item.evidence_id),
+                    **atomic_rows[item.evidence_id],
+                }
+            )
         elif citation_groups[alias][0] == item.evidence_id:
-            evidence.append({"evidence_id": alias,
-                "members": [atomic_rows[member] for member in citation_groups[alias]]})
+            evidence.append(
+                {
+                    "evidence_id": alias,
+                    "members": [atomic_rows[member] for member in citation_groups[alias]],
+                }
+            )
     data = json.dumps(
         {"query": query, "files": files, "evidence": evidence},
         ensure_ascii=False,
@@ -978,8 +1018,8 @@ def _map_prompt(
         "The object has key claims. Each claim has role overview|finding|action, "
         f"{'text, ' if not document_template else ''}and a "
         "non-empty evidence_ids array containing only supplied IDs. These are unverified "
-    "candidates, not final answers. Use the requested format or the applicable default reading order. "
-    "Analyze every supplied Evidence item, but cite only IDs "
+        "candidates, not final answers. Use the requested format or the applicable default reading order. "
+        "Analyze every supplied Evidence item, but cite only IDs "
         "that actually support each claim; a heading or unused source need not be cited. "
         "Do not attach unrelated IDs merely to claim complete coverage. "
         "Selectable source IDs are exactly the evidence_id values presented in evidence. "
@@ -998,7 +1038,10 @@ def _map_prompt(
 
 
 def _reduce_prompt(
-    query: str, drafts: tuple[_Draft, ...], *, document_template: bool = False,
+    query: str,
+    drafts: tuple[_Draft, ...],
+    *,
+    document_template: bool = False,
     prompt_ids: EvidencePromptIds | None = None,
 ) -> str:
     prompt_ids = prompt_ids or EvidencePromptIds(
@@ -1007,8 +1050,10 @@ def _reduce_prompt(
     payload = [
         {
             "claims": [
-                {**claim.model_dump(mode="json", exclude_none=True),
-                 "evidence_ids": [prompt_ids.encode(value) for value in claim.evidence_ids]}
+                {
+                    **claim.model_dump(mode="json", exclude_none=True),
+                    "evidence_ids": [prompt_ids.encode(value) for value in claim.evidence_ids],
+                }
                 for claim in draft.claims
             ],
             "covered_evidence_ids": [
@@ -1030,8 +1075,8 @@ def _reduce_prompt(
         "object with key claims. Each claim has role overview|finding|action, "
         f"{'text, ' if not document_template else ''}and a "
         "non-empty evidence_ids array drawn only from the draft claims. Preserve support IDs; "
-    "do not mark anything verified. Preserve the requested or default content order. "
-    "Collectively preserve every Evidence ID present in the drafts. "
+        "do not mark anything verified. Preserve the requested or default content order. "
+        "Collectively preserve every Evidence ID present in the drafts. "
         f"{_CLAIM_REFERENCE_RULES}"
         f"{_PROPOSAL_LIMIT_RULE + _REPORT_CONTENT_RULES if not document_template else ''}"
         f"{_DOCUMENT_RECORD_RULES if document_template else 'Return no Markdown or extra keys.'}\n"
@@ -1157,8 +1202,11 @@ def _safe_validation_error_type(value: object) -> str:
 
 
 def _restore_prompt_ids(
-    payload: _ProposalPayload, prompt_ids: EvidencePromptIds, allowed: set[str],
-    *, citation_groups: dict[str, tuple[str, ...]] | None = None,
+    payload: _ProposalPayload,
+    prompt_ids: EvidencePromptIds,
+    allowed: set[str],
+    *,
+    citation_groups: dict[str, tuple[str, ...]] | None = None,
 ) -> _ProposalPayload:
     presented = None
     if citation_groups is not None:
@@ -1166,7 +1214,9 @@ def _restore_prompt_ids(
         singletons = allowed - grouped
         # Preserve the existing canonical spelling for presented singletons;
         # neither spelling of a hidden grouped member is selectable.
-        presented = set(citation_groups) | singletons | {prompt_ids.encode(eid) for eid in singletons}
+        presented = (
+            set(citation_groups) | singletons | {prompt_ids.encode(eid) for eid in singletons}
+        )
 
     def restore(values: tuple[str, ...]) -> tuple[str, ...]:
         expanded: list[str] = []
@@ -1184,9 +1234,12 @@ def _restore_prompt_ids(
 
     try:
         claims = tuple(
-            _ProposedClaim.model_validate({
-                **claim.model_dump(), "evidence_ids": restore(claim.evidence_ids),
-            })
+            _ProposedClaim.model_validate(
+                {
+                    **claim.model_dump(),
+                    "evidence_ids": restore(claim.evidence_ids),
+                }
+            )
             for claim in payload.claims
         )
     except EvidencePromptScopeError as exc:
@@ -1197,7 +1250,10 @@ def _restore_prompt_ids(
 
 
 def _validate_claim_evidence(
-    claims: tuple[_ProposedClaim, ...], allowed: set[str], *, require_all: bool = True,
+    claims: tuple[_ProposedClaim, ...],
+    allowed: set[str],
+    *,
+    require_all: bool = True,
 ) -> None:
     referenced = {evidence_id for claim in claims for evidence_id in claim.evidence_ids}
     if not referenced <= allowed:
@@ -1216,8 +1272,9 @@ def _candidate_claims(
     complete_source_premises: bool = False,
 ) -> tuple[tuple[CandidateClaimV1, ...], bool]:
     coverage_claims = tuple(
-        _exact_coverage_claim(analysis_input, evidence_by_id[evidence_id],
-                              complete_source=complete_source_premises)
+        _exact_coverage_claim(
+            analysis_input, evidence_by_id[evidence_id], complete_source=complete_source_premises
+        )
         for evidence_id in sorted(evidence_by_id)
     )
     unique: dict[str, _ProposedClaim] = {}
@@ -1269,8 +1326,7 @@ def _candidate_claims(
             # a whole paragraph; those sources still need semantic findings.
             complete_ids = semantic_source_ids & set(complete_source_facts)
             exact_premise_ids = tuple(
-                complete_source_facts[evidence_id].claim_id
-                for evidence_id in sorted(complete_ids)
+                complete_source_facts[evidence_id].claim_id for evidence_id in sorted(complete_ids)
             )
             semantic_source_ids -= complete_ids
         premise_ids = exact_premise_ids + tuple(
@@ -1289,10 +1345,14 @@ def _candidate_claims(
                 premise_ids=premise_ids,
             )
         )
-    proposal_order = {(item.verification_text, tuple(sorted(item.evidence_ids))): index
-                      for index, item in enumerate(ordered)}
-    presented = sorted((*facts, *interpretations),
-                       key=lambda claim: proposal_order[(claim.text, tuple(sorted(claim.evidence_ids)))])
+    proposal_order = {
+        (item.verification_text, tuple(sorted(item.evidence_ids))): index
+        for index, item in enumerate(ordered)
+    }
+    presented = sorted(
+        (*facts, *interpretations),
+        key=lambda claim: proposal_order[(claim.text, tuple(sorted(claim.evidence_ids)))],
+    )
     return tuple((*coverage_claims, *presented)), dropped
 
 
@@ -1325,7 +1385,9 @@ def _exact_coverage_claim(
     # Request-local drafts may contain only recommendations. They need complete
     # exact premises, not a truncated closure sentinel that authorizes only a
     # source prefix. They still undergo exact verification and the draft budget.
-    coverage_excerpt = content.text if complete_source else content.text[:_COVERAGE_EXCERPT_MAX_CHARS]
+    coverage_excerpt = (
+        content.text if complete_source else content.text[:_COVERAGE_EXCERPT_MAX_CHARS]
+    )
     return CandidateClaimV1(
         claim_id=f"attachment-exact-coverage-{fingerprint[:24]}",
         statement_kind="fact",

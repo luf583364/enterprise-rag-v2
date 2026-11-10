@@ -84,8 +84,11 @@ def observe_stage(name: str, **attributes: str | int | bool):
     started_at, started = datetime.now(UTC), time.monotonic()
     sink, trace_id, release_id = binding
     pending = SpanRecord(
-        trace_id=trace_id, release_id=release_id, name="operation.started",
-        start_ts=started_at.isoformat(), end_ts=started_at.isoformat(),
+        trace_id=trace_id,
+        release_id=release_id,
+        name="operation.started",
+        start_ts=started_at.isoformat(),
+        end_ts=started_at.isoformat(),
         attributes={**attributes, "operation_pending": True, "stage_name": name},
     )
     if getattr(sink, "required", False):
@@ -98,8 +101,11 @@ def observe_stage(name: str, **attributes: str | int | bool):
         # Keep a boundary's classification of this exception, not a prior success reason.
         if attributes.get("error_type") != type(exc).__name__ or not attributes.get("reason_code"):
             attributes["reason_code"] = (
-                "STEP_CANCELLED" if isinstance(exc, GeneratorExit) or type(exc).__name__ == "CancelledError"
-                else "STEP_TIMEOUT" if isinstance(exc, TimeoutError) else "STEP_FAILED"
+                "STEP_CANCELLED"
+                if isinstance(exc, GeneratorExit) or type(exc).__name__ == "CancelledError"
+                else "STEP_TIMEOUT"
+                if isinstance(exc, TimeoutError)
+                else "STEP_FAILED"
             )
         raise
     finally:
@@ -133,23 +139,35 @@ def record_operation_stage(stage, *, started_at: datetime, duration_ms: int) -> 
     sink, trace_id, release_id = binding
     try:
         from app.domain.observability.operation_snapshot import OperationStageV1
+
         stage = OperationStageV1.model_validate(stage.model_dump(mode="json"))
         ended = datetime.now(UTC)
-        sink.record_span(SpanRecord(
-            trace_id=trace_id, release_id=release_id, name=f"operation.{stage.layer}",
-            start_ts=started_at.isoformat(),
-            end_ts=ended.isoformat(), duration_ms=duration_ms,
-            attributes={"operation_stage": stage.model_dump_json()},
-        ))
+        sink.record_span(
+            SpanRecord(
+                trace_id=trace_id,
+                release_id=release_id,
+                name=f"operation.{stage.layer}",
+                start_ts=started_at.isoformat(),
+                end_ts=ended.isoformat(),
+                duration_ms=duration_ms,
+                attributes={"operation_stage": stage.model_dump_json()},
+            )
+        )
     except DiagnosticPersistenceError:
         raise
     except Exception:
         if getattr(sink, "required", False):
-            sink.record_span(SpanRecord(
-                trace_id=trace_id, release_id=release_id, name="operation.projection_rejected",
-                start_ts=started_at.isoformat(), end_ts=datetime.now(UTC).isoformat(),
-                status="error", attributes={"projection_rejected": True},
-            ))
+            sink.record_span(
+                SpanRecord(
+                    trace_id=trace_id,
+                    release_id=release_id,
+                    name="operation.projection_rejected",
+                    start_ts=started_at.isoformat(),
+                    end_ts=datetime.now(UTC).isoformat(),
+                    status="error",
+                    attributes={"projection_rejected": True},
+                )
+            )
 
 
 def observe_result(name, project):
@@ -158,6 +176,7 @@ def observe_result(name, project):
     Projectors return OperationStageV1, never the business result payload.
     Optional observation preserves the result; required recording rejects a failed projection.
     """
+
     def decorate(function):
         def retain(attributes, result):
             from app.domain.observability.operation_snapshot import OperationStageV1
@@ -171,12 +190,14 @@ def observe_result(name, project):
                 attributes["projection_rejected"] = True
 
         if inspect.iscoroutinefunction(function):
+
             @wraps(function)
             async def asynchronous(*args, **kwargs):
                 with observe_stage(name) as attributes:
                     result = await function(*args, **kwargs)
                     retain(attributes, result)
                     return result
+
             return asynchronous
 
         @wraps(function)
@@ -185,7 +206,9 @@ def observe_result(name, project):
                 result = function(*args, **kwargs)
                 retain(attributes, result)
                 return result
+
         return synchronous
+
     return decorate
 
 

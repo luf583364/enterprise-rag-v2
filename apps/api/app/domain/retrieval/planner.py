@@ -225,17 +225,24 @@ class RetrievalPlanner:
             if terms:
                 lexical_started = time.monotonic()
                 lexical_hits = self._vector.query_terms(
-                    resolved_index_binding.collection, query, terms, where=where,
+                    resolved_index_binding.collection,
+                    query,
+                    terms,
+                    where=where,
                     top_k=min(2, max(1, top_k // 2)),
                 )
                 extra = self._available_records(lexical_hits, kb_id, strict_identity=pinned)
                 # Keep dense candidates from the original question alongside exact terminology.
                 by_id = {hit.record.id: hit for hit in scored}
                 matched_ids = {hit.record.id for hit in extra}
-                scored = ([by_id.get(hit.record.id, hit) for hit in extra]
-                          + [hit for hit in scored if hit.record.id not in matched_ids])[:top_k]
+                scored = (
+                    [by_id.get(hit.record.id, hit) for hit in extra]
+                    + [hit for hit in scored if hit.record.id not in matched_ids]
+                )[:top_k]
                 lexical_latency_ms += max(0, int((time.monotonic() - lexical_started) * 1000))
-        if metadata_filter and any(not matches_vector_metadata(hit.record.metadata, where) for hit in scored):
+        if metadata_filter and any(
+            not matches_vector_metadata(hit.record.metadata, where) for hit in scored
+        ):
             raise ValueError("retrieval result violates requested metadata scope")
         if pinned:
             allowed_chunk_ids = set(document_chunk_ids or ())
@@ -479,8 +486,11 @@ def _validated_metadata_filter(value: dict[str, object] | None) -> dict[str, obj
     unknown = set(value) - _ALLOWED_METADATA_FILTERS
     if unknown:
         raise ValueError(f"unsupported retrieval metadata filters: {sorted(unknown)}")
-    if "source_span_in" in value and (not isinstance(value["source_span_in"], (list, tuple))
-            or not value["source_span_in"] or any(not isinstance(s, str) or not s.strip() for s in value["source_span_in"])):
+    if "source_span_in" in value and (
+        not isinstance(value["source_span_in"], (list, tuple))
+        or not value["source_span_in"]
+        or any(not isinstance(s, str) or not s.strip() for s in value["source_span_in"])
+    ):
         raise ValueError("invalid source span selection")
     return {key: item for key, item in value.items() if item is not None}
 

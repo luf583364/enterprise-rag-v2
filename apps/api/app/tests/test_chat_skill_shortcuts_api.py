@@ -10,7 +10,9 @@ from app.api.auth import get_authorization_context
 from app.api.knowledge_bases import get_readable_knowledge_base_service
 from app.api.skill_catalog import chat_router
 from app.application.access.effective_capability_service import AuthorizationContext
-from app.application.knowledge_base.readable_knowledge_base_service import ReadableKnowledgeBaseUnavailable
+from app.application.knowledge_base.readable_knowledge_base_service import (
+    ReadableKnowledgeBaseUnavailable,
+)
 from app.core.config import FeatureFlags, get_settings
 from app.domain.identity.models import UserStatus
 from app.tests._configuration_surface_fixtures import (

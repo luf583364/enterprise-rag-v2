@@ -156,7 +156,8 @@ def test_execution_cancellation_callback_failure_does_not_block_other_callbacks(
 def test_explicit_start_keeps_elapsed_before_controller_construction() -> None:
     controller = ExecutionBudgetController(
         AgentExecutionBudget(max_calls=1, max_elapsed_ms=1000),
-        now_ms=lambda: 1000, started_at_ms=700,
+        now_ms=lambda: 1000,
+        started_at_ms=700,
     )
     assert controller.snapshot().elapsed_ms == 300
     controller.reserve("knowledge_search")
@@ -167,13 +168,15 @@ def test_explicit_start_rejects_future_or_non_integer_origins(started_at) -> Non
     with pytest.raises(ValueError):
         ExecutionBudgetController(
             AgentExecutionBudget(max_calls=1, max_elapsed_ms=1000),
-            now_ms=lambda: 1000, started_at_ms=started_at,
+            now_ms=lambda: 1000,
+            started_at_ms=started_at,
         )
 
 
 def test_public_limit_is_terminal_and_first_reason_wins() -> None:
     controller = ExecutionBudgetController(
-        AgentExecutionBudget(max_calls=1, max_elapsed_ms=1000), now_ms=lambda: 1000,
+        AgentExecutionBudget(max_calls=1, max_elapsed_ms=1000),
+        now_ms=lambda: 1000,
     )
     original = controller.limit("MODEL_STEP_LIMIT_EXHAUSTED")
     assert original.state == "limited"
@@ -185,7 +188,8 @@ def test_public_limit_is_terminal_and_first_reason_wins() -> None:
 
 def test_public_limit_preserves_cancellation_and_rejects_blank_reason() -> None:
     controller = ExecutionBudgetController(
-        AgentExecutionBudget(max_calls=1, max_elapsed_ms=1000), now_ms=lambda: 1000,
+        AgentExecutionBudget(max_calls=1, max_elapsed_ms=1000),
+        now_ms=lambda: 1000,
     )
     with pytest.raises(ValueError):
         controller.limit("  ")
@@ -198,7 +202,8 @@ def test_public_limit_preserves_cancellation_and_rejects_blank_reason() -> None:
 def test_expired_explicit_start_refuses_dispatch_and_keeps_actual_elapsed() -> None:
     controller = ExecutionBudgetController(
         AgentExecutionBudget(max_calls=1, max_elapsed_ms=1000),
-        now_ms=lambda: 2000, started_at_ms=700,
+        now_ms=lambda: 2000,
+        started_at_ms=700,
     )
     with pytest.raises(BudgetExceededError):
         controller.reserve("knowledge_search")

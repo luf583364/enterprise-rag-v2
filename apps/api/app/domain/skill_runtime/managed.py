@@ -46,7 +46,9 @@ class ManagedSkillV1(ContractModel):
 
 
 class ManagedSkillVersionV1(ContractModel):
-    schema_version: Literal["managed-skill-version.v1", "managed-skill-version.v2"] = "managed-skill-version.v1"
+    schema_version: Literal["managed-skill-version.v1", "managed-skill-version.v2"] = (
+        "managed-skill-version.v1"
+    )
     skill_pin: SkillPinV1
     display_name: str = Field(min_length=1, max_length=128)
     description: str = Field(min_length=1, max_length=1024)
@@ -63,7 +65,8 @@ class ManagedSkillVersionV1(ContractModel):
     @classmethod
     def build(cls, *, skill_id: str, revision: int, skill_version: str, **values: object):
         values["schema_version"] = (
-            "managed-skill-version.v2" if values.get("adapter_kind") == "instruction"
+            "managed-skill-version.v2"
+            if values.get("adapter_kind") == "instruction"
             else "managed-skill-version.v1"
         )
         pin = SkillPinV1(
@@ -98,7 +101,9 @@ class ManagedSkillVersionV1(ContractModel):
                 or any(c not in "0123456789abcdef" for c in digest)
             ):
                 raise ValueError("resource hash must be an exact SHA256")
-        if (self.adapter_kind == "instruction") != (self.schema_version == "managed-skill-version.v2"):
+        if (self.adapter_kind == "instruction") != (
+            self.schema_version == "managed-skill-version.v2"
+        ):
             raise ValueError("instruction skills require the v2 version contract")
         if self.adapter_kind == "instruction" and (
             self.sdk_version is not None or self.runtime_version is not None or self.resource_hashes
@@ -125,7 +130,13 @@ class SkillTrialReviewV1(ContractModel):
     run_payload_hash: str = Field(pattern=r"^[0-9a-f]{64}$")
     plan_sha256: str | None = Field(default=None, pattern=r"^[0-9a-f]{64}$")
     artifacts_sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
-    case_kind: Literal["document", "concat:new_values", "enrich:new_values", "reconcile:new_values", "enrich:baseline_copy"]
+    case_kind: Literal[
+        "document",
+        "concat:new_values",
+        "enrich:new_values",
+        "reconcile:new_values",
+        "enrich:baseline_copy",
+    ]
     case_id: str = Field(min_length=1, max_length=128)
     expected_result: str = Field(min_length=1, max_length=2000)
     decision: Literal["accepted", "rejected"]
@@ -138,7 +149,12 @@ def required_trial_cases(adapter_kind: str) -> tuple[str, ...]:
     if adapter_kind == "instruction":
         return ()
     if adapter_kind == "table_processing":
-        return ("concat:new_values", "enrich:new_values", "reconcile:new_values", "enrich:baseline_copy")
+        return (
+            "concat:new_values",
+            "enrich:new_values",
+            "reconcile:new_values",
+            "enrich:baseline_copy",
+        )
     return ("document",)
 
 

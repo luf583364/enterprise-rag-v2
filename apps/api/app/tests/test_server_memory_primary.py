@@ -94,13 +94,23 @@ def test_mixed_attachment_history_retains_the_outstanding_shipment_notice(tmp_pa
     _enable_memory_flags(monkeypatch)
     from app.schemas.events import AnswerViewEvent, WarningEvent
     from app.tests.test_bounded_query_delivery import governed_view
+
     service = _service(tmp_path)
     service.create_session(session_type="qa", title="QA", session_id="session-1")
-    memory = ServerMemoryService(service, Settings(server_session_memory_mode="primary", _env_file=None))
-    prepared = memory.prepare(ChatRequest(message="总结附件并查运单", session_id="session-1",
-        client_correlation_id="mixed-history", expected_session_revision=0))
+    memory = ServerMemoryService(
+        service, Settings(server_session_memory_mode="primary", _env_file=None)
+    )
+    prepared = memory.prepare(
+        ChatRequest(
+            message="总结附件并查运单",
+            session_id="session-1",
+            client_correlation_id="mixed-history",
+            expected_session_revision=0,
+        )
+    )
     view = governed_view()
     note = "请补充要查运单的销售订单号（RD 开头）。"
+
     async def source():
         yield StartEvent(request_id=view.request_id, session_id="session-1", timestamp="now")
         yield AnswerViewEvent(view_model=view)
@@ -108,9 +118,18 @@ def test_mixed_attachment_history_retains_the_outstanding_shipment_notice(tmp_pa
         yield WarningEvent(code="MIXED_TASK_ORDER_REQUIRED", message=note)
         yield AnswerDeltaEvent(content="\n\n" + note)
         yield DoneEvent(request_id=view.request_id, latency_ms=1)
+
     async def collect():
-        return [e async for e in memory.wrap_stream(source(), prepared, retrieval_progress_text="progress",
-                                                    attachment_reuse_key="same-attachment")]
+        return [
+            e
+            async for e in memory.wrap_stream(
+                source(),
+                prepared,
+                retrieval_progress_text="progress",
+                attachment_reuse_key="same-attachment",
+            )
+        ]
+
     asyncio.run(collect())
     saved = service.list_messages("session-1")[-1]
     assert saved.structured_result["shipment_followup"] == note
@@ -118,12 +137,20 @@ def test_mixed_attachment_history_retains_the_outstanding_shipment_notice(tmp_pa
     assert note in saved.content and "已核验摘要" in saved.content
 
 
-@pytest.mark.parametrize("change", [
-    {"kb_id": "another-kb"}, {"resource_ids": ["another-resource"]},
-    {"workspace_mode": "auto"}, {"answer_method": "cloud"},
-    {"expected_network_binding_revision": 7}, {"delivery_preference": "report"},
-])
-def test_failed_retry_rejects_changed_request_binding_after_store_reopen(tmp_path, monkeypatch, change):
+@pytest.mark.parametrize(
+    "change",
+    [
+        {"kb_id": "another-kb"},
+        {"resource_ids": ["another-resource"]},
+        {"workspace_mode": "auto"},
+        {"answer_method": "cloud"},
+        {"expected_network_binding_revision": 7},
+        {"delivery_preference": "report"},
+    ],
+)
+def test_failed_retry_rejects_changed_request_binding_after_store_reopen(
+    tmp_path, monkeypatch, change
+):
     from app.domain.context.session_store import IdempotencyConflict
 
     _enable_memory_flags(monkeypatch)
@@ -132,7 +159,9 @@ def test_failed_retry_rejects_changed_request_binding_after_store_reopen(tmp_pat
     settings = Settings(server_session_memory_mode="primary", _env_file=None)
     memory = ServerMemoryService(service, settings)
     request = ChatRequest(
-        session_id="session-1", message="question", client_correlation_id="retry",
+        session_id="session-1",
+        message="question",
+        client_correlation_id="retry",
         expected_session_revision=0,
     )
     prepared = memory.prepare(request)
@@ -173,7 +202,10 @@ def test_primary_persists_attachment_refs_on_user_turn_and_checks_retry_identity
     }
     assert len(stored.structured_result["_request_binding_digest"]) == 64
     assert _to_message_dto(stored).model_dump()["structured_result"] == {
-        **expected, "office_skill_run": None, "agent_files": None, "execution_progress": None,
+        **expected,
+        "office_skill_run": None,
+        "agent_files": None,
+        "execution_progress": None,
     }
     memory._fail(prepared, error_code="test-retry")
     with pytest.raises(IdempotencyConflict):
@@ -415,7 +447,8 @@ def test_route_terminal_status_is_preserved_for_history(
     }
     if outcome == "refused":
         assert [(turn.role, turn.content) for turn in service.context_history("session-1")] == [
-            ("user", "blocked question")]
+            ("user", "blocked question")
+        ]
     else:
         assert messages[-1].delivery_status == "complete"
         assert len(service.context_history("session-1")) == 2
@@ -444,7 +477,8 @@ def test_failed_turn_is_explicit_and_same_correlation_can_retry_without_duplicat
     assert failed.delivery_status == "failed"
     assert failed.error_code == "generation_failed"
     assert [(turn.role, turn.content) for turn in service.context_history("session-1")] == [
-        ("user", "介绍 T300")]
+        ("user", "介绍 T300")
+    ]
 
     retried = service.begin_turn(
         "session-1",
@@ -484,8 +518,12 @@ def test_agent_lease_renews_only_the_matching_owned_turn_and_allows_late_complet
     service = _service(tmp_path)
     service.create_session(session_type="dialogue", title="Agent", session_id="session-1")
     service.begin_turn(
-        "session-1", correlation_id="agent", role="user", content="question",
-        expected_revision=0, lease_seconds=300,
+        "session-1",
+        correlation_id="agent",
+        role="user",
+        content="question",
+        expected_revision=0,
+        lease_seconds=300,
     )
     now = started + timedelta(seconds=240)
     other_actor = SessionMessageService(service._store, owned_mode=True, actor_id="actor-b")
@@ -500,12 +538,20 @@ def test_agent_lease_renews_only_the_matching_owned_turn_and_allows_late_complet
     assert service.turn_state("session-1").active
     with pytest.raises(SessionTurnInProgress):
         service.begin_turn(
-            "session-1", correlation_id="other", role="user", content="another question",
-            expected_revision=1, lease_seconds=300,
+            "session-1",
+            correlation_id="other",
+            role="user",
+            content="another question",
+            expected_revision=1,
+            lease_seconds=300,
         )
     completed = service.complete_turn(
-        "session-1", correlation_id="agent", content="answer", citations=None,
-        request_id="request", expected_revision=1,
+        "session-1",
+        correlation_id="agent",
+        content="answer",
+        citations=None,
+        request_id="request",
+        expected_revision=1,
     )
     assert completed.session_revision == 2
     assert not service._renew_agent_turn_lease("session-1", correlation_id="agent")
@@ -521,8 +567,12 @@ def test_expired_turn_reads_fail_without_writes_and_late_completion_is_rejected(
     service = _service(tmp_path)
     service.create_session(session_type="qa", title="QA", session_id="session-1")
     service.begin_turn(
-        "session-1", correlation_id="old", role="user", content="question",
-        expected_revision=0, lease_seconds=300,
+        "session-1",
+        correlation_id="old",
+        role="user",
+        content="question",
+        expected_revision=0,
+        lease_seconds=300,
     )
     monkeypatch.setattr(
         "app.infrastructure.persistence.sqlite_session_message_store._now_iso",
@@ -536,19 +586,31 @@ def test_expired_turn_reads_fail_without_writes_and_late_completion_is_rejected(
         assert db.get(SessionRow, "session-1").active_correlation_id == "old"
     with pytest.raises(SessionTurnStateConflict):
         service.complete_turn(
-            "session-1", correlation_id="old", content="late answer", citations=None,
-            request_id="late", expected_revision=1,
+            "session-1",
+            correlation_id="old",
+            content="late answer",
+            citations=None,
+            request_id="late",
+            expected_revision=1,
         )
     assert len(service.list_messages("session-1")) == 1
     assert service.current_revision("session-1") == 1
     with pytest.raises(SessionTurnStateConflict):
         service.begin_turn(
-            "session-1", correlation_id="old", role="user", content="question",
-            expected_revision=1, lease_seconds=300,
+            "session-1",
+            correlation_id="old",
+            role="user",
+            content="question",
+            expected_revision=1,
+            lease_seconds=300,
         )
     service.begin_turn(
-        "session-1", correlation_id="new", role="user", content="question",
-        expected_revision=1, lease_seconds=300,
+        "session-1",
+        correlation_id="new",
+        role="user",
+        content="question",
+        expected_revision=1,
+        lease_seconds=300,
     )
     assert not service.fail_turn("session-1", correlation_id="old", error_code="late")
     assert service.turn_state("session-1").active

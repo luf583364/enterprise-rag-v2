@@ -1,4 +1,5 @@
 """Real password login, HTTP multipart parsing and owned originals; no Agent claims."""
+
 from io import BytesIO
 from types import SimpleNamespace
 
@@ -20,7 +21,9 @@ from app.domain.identity.passwords import hash_password
 from app.domain.ingestion.parsers.router import ParserRouter
 from app.infrastructure.persistence.db import init_db, make_engine, make_session_factory
 from app.infrastructure.persistence.identity_store import IdentityStore
-from app.infrastructure.persistence.sqlite_chat_attachment_catalog import SqliteChatAttachmentCatalog
+from app.infrastructure.persistence.sqlite_chat_attachment_catalog import (
+    SqliteChatAttachmentCatalog,
+)
 from app.infrastructure.persistence.sqlite_session_message_store import SqliteSessionMessageStore
 from app.infrastructure.storage.catalog_chat_attachment_store import CatalogChatAttachmentStore
 
@@ -33,15 +36,29 @@ def test_employee_password_login_upload_parse_and_owned_version(tmp_path, suffix
     init_db(engine)
     sessions = make_session_factory(engine)
     service = IdentityService(IdentityStore(sessions))
-    user = service.store.create_user(username="employee", display_name="合成员工",
-        password_hash=hash_password("Synthetic-upload-only-2026"), role=UserRole.ANALYST,
-        email=None, department=None, must_change_password=False, created_by=None)
+    user = service.store.create_user(
+        username="employee",
+        display_name="合成员工",
+        password_hash=hash_password("Synthetic-upload-only-2026"),
+        role=UserRole.ANALYST,
+        email=None,
+        department=None,
+        must_change_password=False,
+        created_by=None,
+    )
     message_store = SqliteSessionMessageStore(sessions)
     SessionMessageService(message_store, owned_mode=True, actor_id=user.user_id).create_session(
-        session_type="dialogue", title="合成上传验收", session_id="upload-session")
-    store = CatalogChatAttachmentStore(SqliteChatAttachmentCatalog(sessions), tmp_path / "attachments")
-    container = SimpleNamespace(session_message_store=message_store,
-        chat_attachment_service=ChatAttachmentService(store=store, parser_router=ParserRouter(allow_csv=True), allow_csv=True))
+        session_type="dialogue", title="合成上传验收", session_id="upload-session"
+    )
+    store = CatalogChatAttachmentStore(
+        SqliteChatAttachmentCatalog(sessions), tmp_path / "attachments"
+    )
+    container = SimpleNamespace(
+        session_message_store=message_store,
+        chat_attachment_service=ChatAttachmentService(
+            store=store, parser_router=ParserRouter(allow_csv=True), allow_csv=True
+        ),
+    )
     settings = Settings(_env_file=None, app_env="test", auth_cookie_secure=False)
     app = FastAPI()
     app.include_router(identity.router)
@@ -62,17 +79,28 @@ def test_employee_password_login_upload_parse_and_owned_version(tmp_path, suffix
         data = output.getvalue()
         mime = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
     with TestClient(app, headers={"Origin": "http://testserver"}) as client:
-        upload = lambda session: client.post("/api/chat/attachments", data={"session_id": session},
-            files={"file": (f"合成.{suffix}", data, mime)})
+
+        def upload(session):
+            return client.post(
+                "/api/chat/attachments",
+                data={"session_id": session},
+                files={"file": (f"合成.{suffix}", data, mime)},
+            )
+
         assert upload("upload-session").status_code == 401
-        login = client.post("/api/auth/login", json={"username": "employee", "password": "Synthetic-upload-only-2026"})
+        login = client.post(
+            "/api/auth/login",
+            json={"username": "employee", "password": "Synthetic-upload-only-2026"},
+        )
         assert login.status_code == 200
         assert "httponly" in login.headers["set-cookie"].lower()
         assert upload("other-session").status_code == 404
         response = upload("upload-session")
         assert response.status_code == 201, response.text
         ref = response.json()["attachment_ref"]
-        record, original = store.read_owned_original(ref, actor_id=user.user_id, session_id="upload-session")
+        record, original = store.read_owned_original(
+            ref, actor_id=user.user_id, session_id="upload-session"
+        )
         assert original == data
         assert record.size_bytes == len(data)
         assert not record.content_truncated

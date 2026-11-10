@@ -239,7 +239,8 @@ def test_two_attachment_scope_preserves_user_order_and_distinct_original_hashes(
     routed = build_office_route(**args)
     assert routed.grant.attachment_refs == ("att-a", "att-z")
     assert routed.route_plan.scope.scope_intent.requested_resource_refs.attachment_refs == (
-        "att-z", "att-a"
+        "att-z",
+        "att-a",
     )
     assert routed.invocation.sources == (old, new)
     assert len(args["require_authorized_inputs"].calls) == 2
@@ -250,10 +251,24 @@ def workbook_inputs():
     from app.domain.skill_runtime.workbook import OfficeWorkbookPlanV1
     from app.infrastructure.office_workbook_execution import bind_workbook, project_workbook_source
 
-    plan = OfficeWorkbookPlanV1.model_validate({"operation": "concat", "inputs": [
-        {"source_id": ref, "role": role, "sheet": "Data", "header_row": 1,
-         "first_row": 2, "last_row": 2, "first_column": 1, "last_column": 1}
-        for ref, role in (("att-a", "baseline"), ("att-b", "source"))]})
+    plan = OfficeWorkbookPlanV1.model_validate(
+        {
+            "operation": "concat",
+            "inputs": [
+                {
+                    "source_id": ref,
+                    "role": role,
+                    "sheet": "Data",
+                    "header_row": 1,
+                    "first_row": 2,
+                    "last_row": 2,
+                    "first_column": 1,
+                    "last_column": 1,
+                }
+                for ref, role in (("att-a", "baseline"), ("att-b", "source"))
+            ],
+        }
+    )
     originals = {}
     for selection in plan.inputs:
         book = Workbook()
@@ -266,14 +281,27 @@ def workbook_inputs():
         originals[selection.source_id] = output.getvalue()
 
     def materialize():
-        return tuple(source(project_workbook_source(originals[item.source_id], source_ref=item.source_id,
-            selection=item), source_id=item.source_id, kind="owned_attachment").model_copy(update={
-                "content_sha256": sha256(originals[item.source_id]).hexdigest()}) for item in plan.inputs)
+        return tuple(
+            source(
+                project_workbook_source(
+                    originals[item.source_id], source_ref=item.source_id, selection=item
+                ),
+                source_id=item.source_id,
+                kind="owned_attachment",
+            ).model_copy(update={"content_sha256": sha256(originals[item.source_id]).hexdigest()})
+            for item in plan.inputs
+        )
 
     sources = materialize()
     args, registry, manifests, _ = inputs(sources=sources)
-    invocation = args["invocation"].model_copy(update={"kind": "table_processing", "output_format": "xlsx",
-        "workbook_plan": plan, "workbook_binding": bind_workbook(plan, sources)})
+    invocation = args["invocation"].model_copy(
+        update={
+            "kind": "table_processing",
+            "output_format": "xlsx",
+            "workbook_plan": plan,
+            "workbook_binding": bind_workbook(plan, sources),
+        }
+    )
     args["invocation"] = invocation
     authority = CurrentAuthority(invocation)
 
@@ -285,8 +313,9 @@ def workbook_inputs():
     args["require_authorized_inputs"] = require_current
     for item in plan.inputs:
         # The full owned manifest is deliberately different from the selected projection.
-        manifests._manifests[item.source_id] = _entry(item.source_id,
-            actor_id="user-1", session_id="session-1", content_hash="b" * 64)
+        manifests._manifests[item.source_id] = _entry(
+            item.source_id, actor_id="user-1", session_id="session-1", content_hash="b" * 64
+        )
     return args, registry, manifests, authority, originals
 
 
@@ -299,16 +328,32 @@ def test_workbook_issuer_preserves_manifest_scope_and_calls_current_original_aut
     assert manifests.calls == [("att-a", "user-1", "session-1"), ("att-b", "user-1", "session-1")]
 
 
-@pytest.mark.parametrize("field,value", [
-    ("source_ref", "att-other"), ("source_version", "changed"), ("content_sha256", "f" * 64),
-    ("selection_sha256", "f" * 64), ("projection_sha256", "f" * 64),
-])
+@pytest.mark.parametrize(
+    "field,value",
+    [
+        ("source_ref", "att-other"),
+        ("source_version", "changed"),
+        ("content_sha256", "f" * 64),
+        ("selection_sha256", "f" * 64),
+        ("projection_sha256", "f" * 64),
+    ],
+)
 def test_workbook_issuer_rejects_forged_input_binding(field, value):
     args, _, _, authority, _ = workbook_inputs()
     invocation = args["invocation"]
     binding = invocation.workbook_binding
-    args["invocation"] = invocation.model_copy(update={"workbook_binding": binding.model_copy(update={
-        "inputs": (binding.inputs[0].model_copy(update={field: value}), binding.inputs[1])})})
+    args["invocation"] = invocation.model_copy(
+        update={
+            "workbook_binding": binding.model_copy(
+                update={
+                    "inputs": (
+                        binding.inputs[0].model_copy(update={field: value}),
+                        binding.inputs[1],
+                    )
+                }
+            )
+        }
+    )
     with pytest.raises(OfficeSkillError, match="OFFICE_ATTACHMENT_VERSION_MISMATCH"):
         build_office_route(**args)
     assert not authority.calls
@@ -322,32 +367,57 @@ def test_workbook_issuer_rejects_projection_or_selection_identity_drift(case):
         first = invocation.sources[0]
         text = first.text.replace('"001"', '"999"')
         assert text != first.text
-        first = first.model_copy(update={"text": text, "text_sha256": sha256(text.encode()).hexdigest()})
+        first = first.model_copy(
+            update={"text": text, "text_sha256": sha256(text.encode()).hexdigest()}
+        )
         invocation = invocation.model_copy(update={"sources": (first, invocation.sources[1])})
     elif case == "duplicate_binding":
-        binding = invocation.workbook_binding.model_copy(update={
-            "inputs": (invocation.workbook_binding.inputs[0],) * 2})
+        binding = invocation.workbook_binding.model_copy(
+            update={"inputs": (invocation.workbook_binding.inputs[0],) * 2}
+        )
         invocation = invocation.model_copy(update={"workbook_binding": binding})
     else:
-        plan = invocation.workbook_plan.model_copy(update={"inputs": (*invocation.workbook_plan.inputs,
-            invocation.workbook_plan.inputs[0].model_copy(update={"source_id": "att-unrequested"}))})
-        invocation = invocation.model_copy(update={"workbook_plan": plan,
-            "workbook_binding": invocation.workbook_binding.model_copy(update={"plan_sha256": plan.content_hash})})
+        plan = invocation.workbook_plan.model_copy(
+            update={
+                "inputs": (
+                    *invocation.workbook_plan.inputs,
+                    invocation.workbook_plan.inputs[0].model_copy(
+                        update={"source_id": "att-unrequested"}
+                    ),
+                )
+            }
+        )
+        invocation = invocation.model_copy(
+            update={
+                "workbook_plan": plan,
+                "workbook_binding": invocation.workbook_binding.model_copy(
+                    update={"plan_sha256": plan.content_hash}
+                ),
+            }
+        )
     args["invocation"] = invocation
     with pytest.raises(OfficeSkillError, match="OFFICE_ATTACHMENT_(VERSION|SCOPE)_MISMATCH"):
         build_office_route(**args)
     assert not authority.calls
 
 
-@pytest.mark.parametrize("case", ["owner", "truncated", "unrequested", "revoked", "original_changed"])
+@pytest.mark.parametrize(
+    "case", ["owner", "truncated", "unrequested", "revoked", "original_changed"]
+)
 def test_workbook_issuer_still_requires_owned_scope_and_current_original(case):
     args, _, manifests, authority, originals = workbook_inputs()
     if case in {"owner", "truncated"}:
-        manifests._manifests["att-a"] = _entry("att-a", actor_id="other" if case == "owner" else "user-1",
-            session_id="session-1", content_hash="b" * 64, source_truncated=case == "truncated")
+        manifests._manifests["att-a"] = _entry(
+            "att-a",
+            actor_id="other" if case == "owner" else "user-1",
+            session_id="session-1",
+            content_hash="b" * 64,
+            source_truncated=case == "truncated",
+        )
     elif case == "unrequested":
-        args["envelope"] = args["envelope"].model_copy(update={
-            "requested_resources": RequestedResources(attachment_refs=("att-a",))})
+        args["envelope"] = args["envelope"].model_copy(
+            update={"requested_resources": RequestedResources(attachment_refs=("att-a",))}
+        )
     elif case == "revoked":
         authority.revoked = True
     else:
@@ -358,7 +428,9 @@ def test_workbook_issuer_still_requires_owned_scope_and_current_original(case):
     assert bool(authority.calls) == (case in {"revoked", "original_changed"})
 
 
-@pytest.mark.parametrize("case", ["original_changed", "text_changed", "missing", "extra", "duplicate"])
+@pytest.mark.parametrize(
+    "case", ["original_changed", "text_changed", "missing", "extra", "duplicate"]
+)
 def test_attachment_scope_fix_still_rejects_changed_input_or_selection(case):
     old = source(source_id="att-z", kind="owned_attachment").model_copy(
         update={"content_sha256": "c" * 64}
@@ -366,12 +438,16 @@ def test_attachment_scope_fix_still_rejects_changed_input_or_selection(case):
     new = source(source_id="att-a", kind="owned_attachment")
     args, _, manifests, _ = inputs(sources=(old, new), kind="policy_comparison")
     if case == "original_changed":
-        args["invocation"] = args["invocation"].model_copy(update={
-            "sources": (old.model_copy(update={"content_sha256": "d" * 64}), new),
-        })
+        args["invocation"] = args["invocation"].model_copy(
+            update={
+                "sources": (old.model_copy(update={"content_sha256": "d" * 64}), new),
+            }
+        )
     elif case == "text_changed":
         manifests._manifests["att-z"] = _entry(
-            "att-z", actor_id=old.actor_id, session_id=old.session_id,
+            "att-z",
+            actor_id=old.actor_id,
+            session_id=old.session_id,
             content_hash=old.content_sha256,
         )
     else:
@@ -380,9 +456,11 @@ def test_attachment_scope_fix_still_rejects_changed_input_or_selection(case):
             "extra": ("att-z", "att-a", "att-other"),
             "duplicate": ("att-z", "att-a", "att-a"),
         }[case]
-        args["envelope"] = args["envelope"].model_copy(update={
-            "requested_resources": RequestedResources(attachment_refs=refs),
-        })
+        args["envelope"] = args["envelope"].model_copy(
+            update={
+                "requested_resources": RequestedResources(attachment_refs=refs),
+            }
+        )
     code = {
         "original_changed": "OFFICE_PUBLICATION_OR_SOURCE_REVOKED",
         "text_changed": "OFFICE_ATTACHMENT_VERSION_MISMATCH",

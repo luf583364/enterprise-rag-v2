@@ -56,15 +56,42 @@ class SqliteSessionMessageStore(SessionPersistenceStore):
             rows = session.scalars(stmt.order_by(SessionRow.updated_at.desc())).all()
             return [_session_record(row) for row in rows]
 
-    def first_title_inputs(self, *, actor_id: str, session_ids: list[str]) -> dict[str, tuple[str, str | None]]:
-        first_id = (select(MessageRow.message_id).where(MessageRow.session_id == SessionRow.session_id,
-            MessageRow.actor_id == actor_id, MessageRow.role == "user").order_by(MessageRow.ordinal.is_(None),
-            MessageRow.ordinal, MessageRow.created_at, MessageRow.message_id).limit(1).correlate(SessionRow).scalar_subquery())
+    def first_title_inputs(
+        self, *, actor_id: str, session_ids: list[str]
+    ) -> dict[str, tuple[str, str | None]]:
+        first_id = (
+            select(MessageRow.message_id)
+            .where(
+                MessageRow.session_id == SessionRow.session_id,
+                MessageRow.actor_id == actor_id,
+                MessageRow.role == "user",
+            )
+            .order_by(
+                MessageRow.ordinal.is_(None),
+                MessageRow.ordinal,
+                MessageRow.created_at,
+                MessageRow.message_id,
+            )
+            .limit(1)
+            .correlate(SessionRow)
+            .scalar_subquery()
+        )
         with self._sessions() as session:
-            rows = session.execute(select(SessionRow.session_id, func.substr(MessageRow.content, 1, 2000),
-                MessageRow.structured_result_json).select_from(SessionRow).join(MessageRow, MessageRow.message_id == first_id)
-                .where(SessionRow.session_id.in_(session_ids), SessionRow.owner_actor_id == actor_id,
-                       SessionRow.session_type == "dialogue", SessionRow.title == "")).all()
+            rows = session.execute(
+                select(
+                    SessionRow.session_id,
+                    func.substr(MessageRow.content, 1, 2000),
+                    MessageRow.structured_result_json,
+                )
+                .select_from(SessionRow)
+                .join(MessageRow, MessageRow.message_id == first_id)
+                .where(
+                    SessionRow.session_id.in_(session_ids),
+                    SessionRow.owner_actor_id == actor_id,
+                    SessionRow.session_type == "dialogue",
+                    SessionRow.title == "",
+                )
+            ).all()
             inputs = {}
             refs = {}
             for sid, question, structured in rows:
@@ -76,9 +103,15 @@ class SqliteSessionMessageStore(SessionPersistenceStore):
                             refs[(sid, ids[0])] = question
             if refs:
                 catalog = ChatAttachmentCatalogRow
-                for sid, ref, name in session.execute(select(catalog.source_session_id, catalog.attachment_ref,
-                    catalog.file_name).where(catalog.actor_id == actor_id, catalog.state == "ready",
-                    catalog.attachment_ref.in_([ref for _, ref in refs]))):
+                for sid, ref, name in session.execute(
+                    select(
+                        catalog.source_session_id, catalog.attachment_ref, catalog.file_name
+                    ).where(
+                        catalog.actor_id == actor_id,
+                        catalog.state == "ready",
+                        catalog.attachment_ref.in_([ref for _, ref in refs]),
+                    )
+                ):
                     if (sid, ref) in refs:
                         inputs[sid] = (refs[(sid, ref)], name)
             return inputs
@@ -111,13 +144,25 @@ class SqliteSessionMessageStore(SessionPersistenceStore):
             return _session_record(row)
 
     def rename_session(
-        self, *, session_id: str, actor_id: str | None, title: str, expected_title: str | None = None
+        self,
+        *,
+        session_id: str,
+        actor_id: str | None,
+        title: str,
+        expected_title: str | None = None,
     ) -> StoredConversationSession:
         with self._sessions() as session:
             if expected_title is not None:
                 # A manual rename from any tab takes precedence over a late model result.
-                session.execute(update(SessionRow).where(SessionRow.session_id == session_id,
-                    _owner_predicate(actor_id), SessionRow.title == expected_title).values(title=title))
+                session.execute(
+                    update(SessionRow)
+                    .where(
+                        SessionRow.session_id == session_id,
+                        _owner_predicate(actor_id),
+                        SessionRow.title == expected_title,
+                    )
+                    .values(title=title)
+                )
                 session.commit()
                 row = _scoped_session(session, session_id=session_id, actor_id=actor_id)
                 return _session_record(row)
@@ -159,14 +204,16 @@ class SqliteSessionMessageStore(SessionPersistenceStore):
                 .limit(limit)
             ).all()
             expired = session_row.active_correlation_id is not None and _lease_expired(
-                session_row.active_started_at, now=_now_iso(),
+                session_row.active_started_at,
+                now=_now_iso(),
                 lease_seconds=self._turn_lease_seconds,
             )
             messages = [_message_record(row) for row in rows]
             # Reads project expiry; only the existing turn writer changes persisted state.
             return [
                 replace(item, delivery_status="failed", error_code="turn_lease_expired")
-                if expired and item.delivery_status == "pending"
+                if expired
+                and item.delivery_status == "pending"
                 and item.idempotency_key == f"turn:{session_row.active_correlation_id}:user"
                 else item
                 for item in messages
@@ -220,8 +267,11 @@ class SqliteSessionMessageStore(SessionPersistenceStore):
             row = _scoped_session(session, session_id=session_id, actor_id=actor_id)
             return ConversationTurnState(
                 session_revision=row.message_revision,
-                active=row.active_correlation_id is not None and not _lease_expired(
-                    row.active_started_at, now=_now_iso(), lease_seconds=self._turn_lease_seconds,
+                active=row.active_correlation_id is not None
+                and not _lease_expired(
+                    row.active_started_at,
+                    now=_now_iso(),
+                    lease_seconds=self._turn_lease_seconds,
                 ),
                 active_started_at=row.active_started_at,
             )
@@ -269,7 +319,9 @@ class SqliteSessionMessageStore(SessionPersistenceStore):
                 key=user_key,
             )
             history_messages = _context_messages(
-                session, session_id=session_id, limit=history_limit,
+                session,
+                session_id=session_id,
+                limit=history_limit,
                 exclude_message_id=existing.message_id if existing is not None else None,
             )
             history = [ChatTurn(role=item.role, content=item.content) for item in history_messages]
@@ -277,9 +329,12 @@ class SqliteSessionMessageStore(SessionPersistenceStore):
                 _validate_turn_user(existing, actor_id=actor_id, content=content)
                 original_metadata = dict(existing.structured_result_json or {})
                 had_progress = original_metadata.pop("execution_progress", None) is not None
-                if (had_progress and "version" not in (structured_result or {})
-                        and original_metadata.get("version") == "message-structured-result.v1"
-                        and original_metadata.get("blocks") == []):
+                if (
+                    had_progress
+                    and "version" not in (structured_result or {})
+                    and original_metadata.get("version") == "message-structured-result.v1"
+                    and original_metadata.get("blocks") == []
+                ):
                     original_metadata.pop("version")
                     original_metadata.pop("blocks")
                 if original_metadata != (structured_result or {}):
@@ -377,9 +432,7 @@ class SqliteSessionMessageStore(SessionPersistenceStore):
                 history_messages=history_messages,
             )
 
-    def renew_turn_lease(
-        self, *, session_id: str, actor_id: str, correlation_id: str
-    ) -> bool:
+    def renew_turn_lease(self, *, session_id: str, actor_id: str, correlation_id: str) -> bool:
         correlation = _correlation(correlation_id)
         with self._sessions() as session:
             row = _scoped_session(session, session_id=session_id, actor_id=actor_id)
@@ -443,7 +496,9 @@ class SqliteSessionMessageStore(SessionPersistenceStore):
             if session_row.active_correlation_id != correlation:
                 raise SessionTurnStateConflict("caller does not own the active turn")
             if _release_expired_turn(
-                session, session_row=session_row, now=_now_iso(),
+                session,
+                session_row=session_row,
+                now=_now_iso(),
                 lease_seconds=self._turn_lease_seconds,
             ):
                 session.commit()
@@ -531,9 +586,14 @@ class SqliteSessionMessageStore(SessionPersistenceStore):
             )
             if failed.rowcount != 1:
                 if execution_progress is not None:
-                    user_row = _message_by_idempotency_key(session, session_id=session_id,
-                        key=f"turn:{correlation}:user")
-                    if user_row is not None and user_row.actor_id == actor_id and user_row.delivery_status == "failed":
+                    user_row = _message_by_idempotency_key(
+                        session, session_id=session_id, key=f"turn:{correlation}:user"
+                    )
+                    if (
+                        user_row is not None
+                        and user_row.actor_id == actor_id
+                        and user_row.delivery_status == "failed"
+                    ):
                         _store_failed_progress(user_row, execution_progress)
                         session.commit()
                         return False
@@ -821,10 +881,14 @@ def _context_messages(
     messages = tuple(_message_record(row) for row in rows)
     # Failed delivery does not invalidate user requirements; failed assistant facts remain excluded.
     eligible = tuple(
-        message for message in messages
-        if message.message_id != exclude_message_id and (
-            message.role == "user" and message.delivery_status in {None, "complete", "failed"}
-            or message.role == "assistant" and message.delivery_status in {None, "complete"}
+        message
+        for message in messages
+        if message.message_id != exclude_message_id
+        and (
+            message.role == "user"
+            and message.delivery_status in {None, "complete", "failed"}
+            or message.role == "assistant"
+            and message.delivery_status in {None, "complete"}
             and assistant_is_history_eligible(message.structured_result)
         )
     )
@@ -897,11 +961,18 @@ def _store_failed_progress(row: MessageRow, value: dict[str, Any]) -> None:
     from app.domain.agent_run.task_progress_v2 import ExecutionTaskProgressV2
 
     progress = ExecutionTaskProgressV2.model_validate(value)
-    stored = {"version": "message-structured-result.v1", "blocks": [], **(row.structured_result_json or {})}
+    stored = {
+        "version": "message-structured-result.v1",
+        "blocks": [],
+        **(row.structured_result_json or {}),
+    }
     previous = stored.get("execution_progress")
     if previous is not None:
         previous = ExecutionTaskProgressV2.model_validate(previous)
-        if (previous.request_id != progress.request_id or previous.agent_run_id != progress.agent_run_id):
+        if (
+            previous.request_id != progress.request_id
+            or previous.agent_run_id != progress.agent_run_id
+        ):
             raise SessionTurnStateConflict("failed progress identity changed")
         if progress.sequence <= previous.sequence or previous.status != "running":
             return

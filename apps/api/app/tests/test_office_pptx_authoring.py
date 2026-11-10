@@ -5,7 +5,9 @@ from app.tests.test_office_skill_runtime import request
 
 
 def test_pptx_uses_official_runtime_and_one_length_conversion_without_losing_sources():
-    invocation = request(kind="source_report").invocation.model_copy(update={"output_format": "pptx"})
+    invocation = request(kind="source_report").invocation.model_copy(
+        update={"output_format": "pptx"}
+    )
     prompt = authoring_prompt(invocation, materialized=True)
     assert "immediately call load_workspace_dependencies" in prompt
     assert "Do not call glob/read tools for task chunks" in prompt
@@ -24,5 +26,7 @@ def test_pptx_uses_official_runtime_and_one_length_conversion_without_losing_sou
 
 def test_pptx_layout_instruction_does_not_change_other_office_formats():
     for output_format in ("docx", "xlsx"):
-        invocation = request(kind="source_report").invocation.model_copy(update={"output_format": output_format})
+        invocation = request(kind="source_report").invocation.model_copy(
+            update={"output_format": output_format}
+        )
         assert "plain floating-point inches" not in authoring_prompt(invocation, materialized=True)

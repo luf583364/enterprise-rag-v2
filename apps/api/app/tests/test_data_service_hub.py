@@ -21,7 +21,10 @@ from app.application.data_services.data_service_hub_catalog import (
     project_rules,
     project_trade,
 )
-from app.application.access.effective_capability_service import AuthorizationContext, CapabilityDenied
+from app.application.access.effective_capability_service import (
+    AuthorizationContext,
+    CapabilityDenied,
+)
 from app.core.config import FeatureFlags
 from app.domain.db.catalog import LF_SALES_SOURCE_ID
 from app.domain.identity.models import IdentityPrincipal, UserRole, UserStatus
@@ -278,8 +281,10 @@ def test_partition_issues_preserve_authority_and_distinguish_faults_without_deta
         Mock(side_effect=HTTPException(503, "foreign_trade_not_preprocessed")),
     )
     result = build_catalog(
-        readers, Mock(side_effect=CatalogSourceError(reason="CATALOG_NOT_WIRED")),
-        lambda: None, reader_authorities=("queries", "knowledge", "foreign_trade"),
+        readers,
+        Mock(side_effect=CatalogSourceError(reason="CATALOG_NOT_WIRED")),
+        lambda: None,
+        reader_authorities=("queries", "knowledge", "foreign_trade"),
     )
     assert [(issue.authority, issue.reason_code) for issue in result.issues] == [
         ("knowledge", "CATALOG_READ_FORBIDDEN"),

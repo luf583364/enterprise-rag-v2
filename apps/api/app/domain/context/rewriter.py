@@ -715,7 +715,9 @@ class LlmSemanticUnderstander:
             from pydantic import ValidationError
 
             history = _history_text(memory)
-            prompt = task_prompt(query, history, semantic_goals, attachment_context=attachment_context)
+            prompt = task_prompt(
+                query, history, semantic_goals, attachment_context=attachment_context
+            )
             for attempt in range(2):
                 raw = str(self._generator.generate(prompt, EvidencePack(query=query, items=[])))
                 with observe_stage(
@@ -734,7 +736,11 @@ class LlmSemanticUnderstander:
                         issues = []
                         if isinstance(exc, ValidationError):
                             for error in exc.errors(include_input=False, include_context=True)[:8]:
-                                issue = {"loc": list(error["loc"]), "type": error["type"], "message": error["msg"]}
+                                issue = {
+                                    "loc": list(error["loc"]),
+                                    "type": error["type"],
+                                    "message": error["msg"],
+                                }
                                 if error["type"] == "literal_error":
                                     issue["expected"] = error["ctx"]["expected"]
                                 issues.append(issue)
@@ -749,8 +755,10 @@ class LlmSemanticUnderstander:
                                         f"若只有一个需求，span应为start=0,end={len(query)}。"
                                     )
                                 elif exc.code == "AMBIGUOUS_REQUIREMENT_SPANS":
-                                    issues[0].update(loc=["requirements", "span"],
-                                        message="需求片段不能重叠；原文每个位置归属一个需求，共享条件使用shared_constraints。")
+                                    issues[0].update(
+                                        loc=["requirements", "span"],
+                                        message="需求片段不能重叠；原文每个位置归属一个需求，共享条件使用shared_constraints。",
+                                    )
                         diagnosis["reason_code"] = "SEMANTIC_TASK_CANDIDATE_INVALID"
                         diagnosis["schema_issues"] = "|".join(
                             str(

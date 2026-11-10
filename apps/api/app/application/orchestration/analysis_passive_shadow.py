@@ -109,7 +109,8 @@ class AnalysisPassiveShadow:
         def consume_server_catalog(
             view: AnswerViewModelV1,
             catalog: ServerCitationCatalogV1,
-            *, record_final: bool = True,
+            *,
+            record_final: bool = True,
         ) -> AnswerViewModelV1:
             if grant is None:
                 raise AnalysisPrimaryUnavailable(("ANALYSIS_PRIMARY_SCOPE_MISSING",))
@@ -186,8 +187,11 @@ class AnalysisPassiveShadow:
                 if self._require_knowledge_base_access_guard or guarded_context_supplied
                 else None
             ),
-            section_catalog_guard=(partial(consume_server_catalog, record_final=False)
-                if self._require_knowledge_base_access_guard or guarded_context_supplied else None),
+            section_catalog_guard=(
+                partial(consume_server_catalog, record_final=False)
+                if self._require_knowledge_base_access_guard or guarded_context_supplied
+                else None
+            ),
         )
         if len(views) != 1:
             raise AnalysisPrimaryUnavailable(

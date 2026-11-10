@@ -1,4 +1,5 @@
 """Query Routing semantic preparation and immutable proposal binding for Office ingress."""
+
 import asyncio
 import json
 from dataclasses import replace
@@ -16,7 +17,11 @@ from app.domain.query_routing.hashing import canonical_json
 from app.domain.skill_runtime.managed import ManagedSkillError
 from app.domain.skill_runtime.office import OFFICE_MAX_ELAPSED_MS
 from app.domain.model_access.tool_turn import tool_arguments
-from app.domain.skill_runtime.workbook_preparation import OfficeWorkbookGoalV1, OfficeWorkbookPreparationV1, OfficeWorkbookProposalV1
+from app.domain.skill_runtime.workbook_preparation import (
+    OfficeWorkbookGoalV1,
+    OfficeWorkbookPreparationV1,
+    OfficeWorkbookProposalV1,
+)
 from app.infrastructure.office_workbook_structure import WorkbookStructureExecutor
 from app.infrastructure.storage.file_store import FileStore, RevisionBlobStorageError
 
@@ -46,16 +51,27 @@ class WorkbookProposalStore:
 
     def save(self, proposal):
         data = canonical_json(proposal.model_dump(mode="json", exclude={"proposal_id"})).encode()
-        blob = self.files.save_revision_blob(self.scope(proposal.workspace_id, proposal.actor_id, proposal.session_id), data)
+        blob = self.files.save_revision_blob(
+            self.scope(proposal.workspace_id, proposal.actor_id, proposal.session_id), data
+        )
         if blob.content_hash != proposal.proposal_id:
             raise ManagedSkillError("skill_workbook_proposal_changed", status_code=409)
 
     def load(self, ref, *, workspace_id, actor_id, session_id):
         try:
-            raw = self.files.read_revision_blob(self.scope(workspace_id, actor_id, session_id),
-                f"sha256/{ref[:2]}/{ref}", expected_content_hash=ref)
-            result = OfficeWorkbookProposalV1.model_validate({**json.loads(raw), "proposal_id": ref})
-            if (result.actor_id, result.workspace_id, result.session_id) != (actor_id, workspace_id, session_id):
+            raw = self.files.read_revision_blob(
+                self.scope(workspace_id, actor_id, session_id),
+                f"sha256/{ref[:2]}/{ref}",
+                expected_content_hash=ref,
+            )
+            result = OfficeWorkbookProposalV1.model_validate(
+                {**json.loads(raw), "proposal_id": ref}
+            )
+            if (result.actor_id, result.workspace_id, result.session_id) != (
+                actor_id,
+                workspace_id,
+                session_id,
+            ):
                 raise ValueError("identity mismatch")
             if result.content_hash != ref or result.expires_at <= datetime.now(UTC):
                 raise ValueError("expired or changed")
@@ -73,14 +89,20 @@ async def prepare_workbook(bridge, values, context, *, mode):
     actor = bridge.current_actor(context.envelope)
     pin = values.skill_pin
     version, state = bridge.catalog.store.get_version(pin.skill_id, pin.revision)
-    if version.skill_pin != pin or version.adapter_kind != "table_processing" or state.compatibility != "ready":
+    if (
+        version.skill_pin != pin
+        or version.adapter_kind != "table_processing"
+        or state.compatibility != "ready"
+    ):
         raise ManagedSkillError("skill_not_available", status_code=409)
 
     def require_access(*_):
         current = bridge.current_actor(context.envelope)
         if not bridge.settings.flags.office_natural_language_plan_v1:
             raise ManagedSkillError("skill_workbook_preparation_disabled", status_code=404)
-        current_version, current_state = bridge.catalog.store.get_version(pin.skill_id, pin.revision)
+        current_version, current_state = bridge.catalog.store.get_version(
+            pin.skill_id, pin.revision
+        )
         if current_version.skill_pin != pin or current_state.status == "disabled":
             raise ManagedSkillError("skill_not_available", status_code=404)
         if mode == "trial":
@@ -97,9 +119,20 @@ async def prepare_workbook(bridge, values, context, *, mode):
         raise ManagedSkillError("skill_workbook_scope_invalid", status_code=403)
     require_access()
     store = WorkbookProposalStore(bridge.settings.office_artifact_root / "plan_proposals")
-    previous = store.load(values.previous_proposal_ref, workspace_id=bridge.settings.canonical_organization_id,
-        actor_id=actor.actor_id, session_id=context.request.session_id) if values.previous_proposal_ref else None
-    if previous and (previous.skill_pin != pin or previous.release_id != context.envelope.runtime_snapshot.release_id):
+    previous = (
+        store.load(
+            values.previous_proposal_ref,
+            workspace_id=bridge.settings.canonical_organization_id,
+            actor_id=actor.actor_id,
+            session_id=context.request.session_id,
+        )
+        if values.previous_proposal_ref
+        else None
+    )
+    if previous and (
+        previous.skill_pin != pin
+        or previous.release_id != context.envelope.runtime_snapshot.release_id
+    ):
         raise ManagedSkillError("skill_workbook_proposal_changed", status_code=409)
     used_calls = previous.model_calls_used if previous else 0
     used_ms = previous.elapsed_ms if previous else 0
@@ -111,15 +144,28 @@ async def prepare_workbook(bridge, values, context, *, mode):
         if purpose != "query_understanding" or evidence is not None:
             raise ManagedSkillError("skill_workbook_model_purpose_denied", status_code=403)
         source = context.model_sources.user_source
-        return ModelCallSources(input_sources=(source,), conversation_sources=tuple(
-            fact for fact in context.model_sources.base.conversation_sources if fact.source == source))
+        return ModelCallSources(
+            input_sources=(source,),
+            conversation_sources=tuple(
+                fact
+                for fact in context.model_sources.base.conversation_sources
+                if fact.source == source
+            ),
+        )
 
     # Do not send workbook headers, selected values, or prior conversation to the semantic model.
-    runtime = replace(context.model_runtime, trusted_sources=owned_text_only,
-        task_deadline=datetime.now(UTC)+timedelta(milliseconds=OFFICE_MAX_ELAPSED_MS-used_ms))
+    runtime = replace(
+        context.model_runtime,
+        trusted_sources=owned_text_only,
+        task_deadline=datetime.now(UTC) + timedelta(milliseconds=OFFICE_MAX_ELAPSED_MS - used_ms),
+    )
     model = runtime.resolve("query_understanding", None)
-    raw = await asyncio.wait_for(asyncio.to_thread(model.generate, GOAL_PROMPT + context.request.message,
-        None, max_tokens=2048), timeout=min(60, (OFFICE_MAX_ELAPSED_MS-used_ms)/1000))
+    raw = await asyncio.wait_for(
+        asyncio.to_thread(
+            model.generate, GOAL_PROMPT + context.request.message, None, max_tokens=2048
+        ),
+        timeout=min(60, (OFFICE_MAX_ELAPSED_MS - used_ms) / 1000),
+    )
     try:
         goal = OfficeWorkbookGoalV1.model_validate(tool_arguments(raw, allow_fence=True))
     except (ValueError, RecursionError) as exc:
@@ -127,24 +173,56 @@ async def prepare_workbook(bridge, values, context, *, mode):
     require_access()
     file_names = {}
     for ref in refs:
-        record, _ = bridge.container.chat_attachment_store.read_owned_original(ref, actor_id=actor.actor_id, session_id=context.request.session_id)
+        record, _ = bridge.container.chat_attachment_store.read_owned_original(
+            ref, actor_id=actor.actor_id, session_id=context.request.session_id
+        )
         file_names[ref] = record.file_name
-    invocation = OfficeWorkbookPreparationV1(pin=pin, publication_revision=bridge.catalog.store.get_skill(pin.skill_id).revision,
-        sources=sources, selections=values.selections, goal=goal, instruction_sha256=sha256(context.request.message.encode()).hexdigest(),
-        file_names=file_names, elapsed_ms=used_ms+int((monotonic()-started)*1000), model_calls_used=used_calls+1)
-    packet = ConversationContextTool().build_packet(envelope=AgentRunEnvelope(request_id=context.envelope.request_context.request_id,
-        session_id=context.request.session_id, workspace_mode=context.request.workspace_mode,
-        raw_query=context.request.message, release_id=context.envelope.runtime_snapshot.release_id),
-        full_history=[], query_plan=office_query_plan(context.request.message))
-    compiled = build_office_route(envelope=context.envelope, packet=packet, invocation=invocation,
-        scope_service=bridge.scope, resource_authorization=bridge.container.resource_authorization_runtime_service,
-        goal_registry=bridge.container.goal_registry, require_authorized_inputs=require_access,
-        workspace_id=bridge.settings.canonical_organization_id, runtime_data_profile_id=bridge.runtime_data_profile_id,
-        policy_snapshot_version=context.envelope.runtime_snapshot.configuration_version, enabled=bridge.enabled())
-    compiled = compiled.model_copy(update={"max_elapsed_ms": OFFICE_MAX_ELAPSED_MS-invocation.elapsed_ms})
-    executor = WorkbookStructureExecutor(lambda ref: bridge.container.chat_attachment_store.read_owned_original(
-        ref, actor_id=actor.actor_id, session_id=context.request.session_id))
-    result = await OfficeSkillPrimary(executor, require_access=require_access, enabled=bridge.enabled).run(compiled, cancellation=ExecutionCancellation())
+    invocation = OfficeWorkbookPreparationV1(
+        pin=pin,
+        publication_revision=bridge.catalog.store.get_skill(pin.skill_id).revision,
+        sources=sources,
+        selections=values.selections,
+        goal=goal,
+        instruction_sha256=sha256(context.request.message.encode()).hexdigest(),
+        file_names=file_names,
+        elapsed_ms=used_ms + int((monotonic() - started) * 1000),
+        model_calls_used=used_calls + 1,
+    )
+    packet = ConversationContextTool().build_packet(
+        envelope=AgentRunEnvelope(
+            request_id=context.envelope.request_context.request_id,
+            session_id=context.request.session_id,
+            workspace_mode=context.request.workspace_mode,
+            raw_query=context.request.message,
+            release_id=context.envelope.runtime_snapshot.release_id,
+        ),
+        full_history=[],
+        query_plan=office_query_plan(context.request.message),
+    )
+    compiled = build_office_route(
+        envelope=context.envelope,
+        packet=packet,
+        invocation=invocation,
+        scope_service=bridge.scope,
+        resource_authorization=bridge.container.resource_authorization_runtime_service,
+        goal_registry=bridge.container.goal_registry,
+        require_authorized_inputs=require_access,
+        workspace_id=bridge.settings.canonical_organization_id,
+        runtime_data_profile_id=bridge.runtime_data_profile_id,
+        policy_snapshot_version=context.envelope.runtime_snapshot.configuration_version,
+        enabled=bridge.enabled(),
+    )
+    compiled = compiled.model_copy(
+        update={"max_elapsed_ms": OFFICE_MAX_ELAPSED_MS - invocation.elapsed_ms}
+    )
+    executor = WorkbookStructureExecutor(
+        lambda ref: bridge.container.chat_attachment_store.read_owned_original(
+            ref, actor_id=actor.actor_id, session_id=context.request.session_id
+        )
+    )
+    result = await OfficeSkillPrimary(
+        executor, require_access=require_access, enabled=bridge.enabled
+    ).run(compiled, cancellation=ExecutionCancellation())
     if not isinstance(result.delivery, OfficeWorkbookProposalV1):
         raise ManagedSkillError("skill_workbook_preparation_failed", status_code=409)
     require_access()
@@ -163,21 +241,32 @@ def confirm_workbook_proposal(bridge, request, envelope):
         raise ManagedSkillError("skill_workbook_preparation_disabled", status_code=404)
     actor = bridge.current_actor(envelope)
     proposal = WorkbookProposalStore(bridge.settings.office_artifact_root / "plan_proposals").load(
-        selection.workbook_proposal_ref, workspace_id=bridge.settings.canonical_organization_id,
-        actor_id=actor.actor_id, session_id=request.session_id)
-    if (proposal.revision != selection.workbook_proposal_revision or proposal.skill_pin != selection.pin
-        or proposal.plan is None or proposal.plan != selection.workbook_plan
+        selection.workbook_proposal_ref,
+        workspace_id=bridge.settings.canonical_organization_id,
+        actor_id=actor.actor_id,
+        session_id=request.session_id,
+    )
+    if (
+        proposal.revision != selection.workbook_proposal_revision
+        or proposal.skill_pin != selection.pin
+        or proposal.plan is None
+        or proposal.plan != selection.workbook_plan
         or proposal.instruction_sha256 != sha256(request.message.encode()).hexdigest()
         or proposal.release_id != envelope.runtime_snapshot.release_id
-        or proposal.runtime_data_profile_id != bridge.runtime_data_profile_id):
+        or proposal.runtime_data_profile_id != bridge.runtime_data_profile_id
+    ):
         raise ManagedSkillError("skill_workbook_proposal_changed", status_code=409)
     if set(request.attachment_refs) != {item.source_id for item in proposal.structures}:
         raise ManagedSkillError("skill_workbook_scope_invalid", status_code=403)
     for item in proposal.structures:
-        record, raw = bridge.container.chat_attachment_store.read_owned_original(item.source_id,
-            actor_id=actor.actor_id, session_id=request.session_id)
-        if record.created_at != item.source_version or sha256(raw).hexdigest() != item.content_sha256:
+        record, raw = bridge.container.chat_attachment_store.read_owned_original(
+            item.source_id, actor_id=actor.actor_id, session_id=request.session_id
+        )
+        if (
+            record.created_at != item.source_version
+            or sha256(raw).hexdigest() != item.content_sha256
+        ):
             raise ManagedSkillError("skill_input_changed", status_code=409)
-    if proposal.model_calls_used >= 16 or proposal.elapsed_ms >= OFFICE_MAX_ELAPSED_MS-100:
+    if proposal.model_calls_used >= 16 or proposal.elapsed_ms >= OFFICE_MAX_ELAPSED_MS - 100:
         raise ManagedSkillError("skill_workbook_preparation_budget", status_code=409)
     return proposal

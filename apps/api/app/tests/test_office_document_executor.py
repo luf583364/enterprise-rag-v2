@@ -15,7 +15,10 @@ from openpyxl import Workbook, load_workbook
 from PIL import Image
 
 from app.application.orchestration.office_skill_primary import compile_office_request
-from app.application.orchestration.office_skill_runtime import admit_office_candidate, verify_office_evidence
+from app.application.orchestration.office_skill_runtime import (
+    admit_office_candidate,
+    verify_office_evidence,
+)
 from app.domain.agent_run.budget import ExecutionCancellation
 from app.infrastructure.office_document_executor import (
     OfficeDocumentError,
@@ -178,7 +181,10 @@ def test_operation_formula_gate_preserves_error_and_safe_formula_without_native_
 
     workbook = Workbook()
     workbook.active["A1"] = 1
-    for formula, accepted in [("=SUM(A1:A1)", True), ('=WEBSERVICE("https://example.invalid")', False)]:
+    for formula, accepted in [
+        ("=SUM(A1:A1)", True),
+        ('=WEBSERVICE("https://example.invalid")', False),
+    ]:
         workbook.active["A2"] = formula
         content = BytesIO()
         workbook.save(content)

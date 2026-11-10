@@ -55,7 +55,10 @@ from app.application.execution.governed_sales_execution_plan import (
 from app.application.orchestration.governed_sales_runtime_artifacts import (
     GovernedP0SalesRuntimeArtifactBundleV1,
 )
-from app.application.orchestration.orchestration_runtime import ExecutionRunOptions, OrchestrationRuntimeV2
+from app.application.orchestration.orchestration_runtime import (
+    ExecutionRunOptions,
+    OrchestrationRuntimeV2,
+)
 from app.domain.agent_run.analysis import AnalysisBudget
 from app.domain.agent_run.analysis_input_v2 import AnalysisInputV2
 from app.domain.agent_run.analysis_output_v2 import AnalysisOutputEnvelopeV2

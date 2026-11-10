@@ -89,10 +89,27 @@ def test_preprocessing_reconciles_and_preserves_missing_identity():
 
 def test_refresh_reuses_verified_version_without_classifying_again(tmp_path, monkeypatch, capsys):
     source = tmp_path / "soho_pp_all_records.json"
-    source.write_text(json.dumps([dict(id="1", data_source="IMP_AMERICA_BL_SEA", date="2026-10-01 00:00:00", prod_desc="PP RESIN", hs_code="390210")]), encoding="utf-8")
+    source.write_text(
+        json.dumps(
+            [
+                dict(
+                    id="1",
+                    data_source="IMP_AMERICA_BL_SEA",
+                    date="2026-10-01 00:00:00",
+                    prod_desc="PP RESIN",
+                    hs_code="390210",
+                )
+            ]
+        ),
+        encoding="utf-8",
+    )
     preprocess["run"](tmp_path)
     first = read_foreign_trade_snapshot(tmp_path)
-    monkeypatch.setitem(preprocess["run"].__globals__, "array_items", lambda _: pytest.fail("unchanged input must not be classified again"))
+    monkeypatch.setitem(
+        preprocess["run"].__globals__,
+        "array_items",
+        lambda _: pytest.fail("unchanged input must not be classified again"),
+    )
     preprocess["run"](tmp_path)
     assert read_foreign_trade_snapshot(tmp_path) == first
     assert '"reused": true' in capsys.readouterr().out

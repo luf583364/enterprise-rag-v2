@@ -17,8 +17,15 @@ from app.application.delivery.delivery_planner_v1 import (
 )
 from app.application.evidence.evidence_citation_catalog_v1 import EvidenceCitationCatalogBuilderV1
 from app.domain.agent_run.answer_view_model import AnswerViewModelV1
-from app.domain.agent_run.attachment_document_template import ATTACHMENT_TEMPLATE_VERSION, ATTACHMENT_OUTPUT_POLICY_VERSION, ATTACHMENT_OUTPUT_POLICY_REVISION
-from app.domain.agent_run.attachment_analysis_draft import ATTACHMENT_CITATION_SCOPE_INFO, ATTACHMENT_SELECTED_RANGE_ONLY
+from app.domain.agent_run.attachment_document_template import (
+    ATTACHMENT_TEMPLATE_VERSION,
+    ATTACHMENT_OUTPUT_POLICY_VERSION,
+    ATTACHMENT_OUTPUT_POLICY_REVISION,
+)
+from app.domain.agent_run.attachment_analysis_draft import (
+    ATTACHMENT_CITATION_SCOPE_INFO,
+    ATTACHMENT_SELECTED_RANGE_ONLY,
+)
 from app.domain.agent_run.attachment_request_coverage import citation_scope_is_informational
 from app.domain.agent_run.attachment_full_text_analysis import (
     AttachmentFullTextVerifiedAnalysisV1,
@@ -45,8 +52,12 @@ _logger = logging.getLogger(__name__)
 
 
 def presented_attachment_claim_ids(view) -> set[str]:
-    return {claim_id for block in view.blocks if block.kind in {"summary", "key_findings", "data_table"}
-            for claim_id in block.binding.claim_ids}
+    return {
+        claim_id
+        for block in view.blocks
+        if block.kind in {"summary", "key_findings", "data_table"}
+        for claim_id in block.binding.claim_ids
+    }
 
 
 AttachmentFullTextDeliveryFailureCode = Literal[
@@ -231,19 +242,53 @@ class AttachmentFullTextDeliveryCoordinator:
             # Pydantic messages/inputs and arbitrary exception text may contain
             # document bodies. Record only bounded structural diagnostics.
             issues = (
-                tuple((item["type"], tuple(
-                    part if isinstance(part, int) else (
-                        part if part in {"blocks", "items", "text", "body", "citations", "citation_ids",
-                                         "evidence_ids", "binding", "claim_ids", "reason_codes", "label",
-                                         "preview_text", "content_hash", "order", "status"} else "field"
-                    ) for part in item["loc"]
-                )) for item in exc.errors(include_url=False, include_context=False, include_input=False)[:8])
-                if isinstance(exc, ValidationError) else ()
+                tuple(
+                    (
+                        item["type"],
+                        tuple(
+                            part
+                            if isinstance(part, int)
+                            else (
+                                part
+                                if part
+                                in {
+                                    "blocks",
+                                    "items",
+                                    "text",
+                                    "body",
+                                    "citations",
+                                    "citation_ids",
+                                    "evidence_ids",
+                                    "binding",
+                                    "claim_ids",
+                                    "reason_codes",
+                                    "label",
+                                    "preview_text",
+                                    "content_hash",
+                                    "order",
+                                    "status",
+                                }
+                                else "field"
+                            )
+                            for part in item["loc"]
+                        ),
+                    )
+                    for item in exc.errors(
+                        include_url=False, include_context=False, include_input=False
+                    )[:8]
+                )
+                if isinstance(exc, ValidationError)
+                else ()
             )
-            frames = tuple((frame.name, frame.lineno) for frame in traceback.extract_tb(exc.__traceback__)[-6:])
+            frames = tuple(
+                (frame.name, frame.lineno) for frame in traceback.extract_tb(exc.__traceback__)[-6:]
+            )
             _logger.error(
                 "attachment Delivery projection failed request_id=%s exception_type=%s issues=%s frames=%s",
-                output.request_ref.request_id, type(exc).__name__, issues, frames,
+                output.request_ref.request_id,
+                type(exc).__name__,
+                issues,
+                frames,
             )
             return _refused("ATTACHMENT_DELIVERY_PROJECTION_FAILED")
 
@@ -253,13 +298,26 @@ class AttachmentFullTextDeliveryCoordinator:
             if any(
                 item.responds
                 and set(item.claim_ids) <= verified_ids
-                and (not set(item.claim_ids) <= presented_ids or any(
-                    ''.join(quote.text.split()) not in ''.join(''.join(text.split())
-                        for block in answer_view.blocks if quote.claim_id in block.binding.claim_ids
-                        for text in _presented_answer_texts(block, quote.claim_id))
-                    for quote in (
-                        *(q for comparison in item.comparisons for q in comparison.answer_quotes),
-                        *(q for q in (item.uncertainty, item.resolution) if q is not None))))
+                and (
+                    not set(item.claim_ids) <= presented_ids
+                    or any(
+                        "".join(quote.text.split())
+                        not in "".join(
+                            "".join(text.split())
+                            for block in answer_view.blocks
+                            if quote.claim_id in block.binding.claim_ids
+                            for text in _presented_answer_texts(block, quote.claim_id)
+                        )
+                        for quote in (
+                            *(
+                                q
+                                for comparison in item.comparisons
+                                for q in comparison.answer_quotes
+                            ),
+                            *(q for q in (item.uncertainty, item.resolution) if q is not None),
+                        )
+                    )
+                )
                 for item in resolved_analysis.request_coverage.items
             ):
                 return _refused("ATTACHMENT_DELIVERY_REQUIREMENT_NOT_PRESENTED")
@@ -375,19 +433,29 @@ def _validate_inputs(
     if set(snapshot_refs) < set(bundle_items):
         scope_code = ATTACHMENT_SELECTED_RANGE_ONLY
         if ATTACHMENT_CITATION_SCOPE_INFO in snapshot.limitations:
-            if not citation_scope_is_informational(evidence, analysis.request_coverage,
-                    {claim.claim_id for claim in snapshot.verified_claims}, snapshot.rejected_claims):
-                return 'ATTACHMENT_DELIVERY_EVIDENCE_REFERENCE_MISMATCH'
+            if not citation_scope_is_informational(
+                evidence,
+                analysis.request_coverage,
+                {claim.claim_id for claim in snapshot.verified_claims},
+                snapshot.rejected_claims,
+            ):
+                return "ATTACHMENT_DELIVERY_EVIDENCE_REFERENCE_MISMATCH"
             scope_code = ATTACHMENT_CITATION_SCOPE_INFO
-        if scope_code not in snapshot.limitations or not any(item.code == scope_code for item in output.limitations):
-            return 'ATTACHMENT_DELIVERY_EVIDENCE_REFERENCE_MISMATCH'
+        if scope_code not in snapshot.limitations or not any(
+            item.code == scope_code for item in output.limitations
+        ):
+            return "ATTACHMENT_DELIVERY_EVIDENCE_REFERENCE_MISMATCH"
     # A verified answer may cite a bounded selection of this same governed
     # bundle. Keep identity/hash/requirement closure for every selected item.
-    if not snapshot_refs or not set(snapshot_refs) <= set(bundle_items) or any(
-        (item := bundle_items.get(reference.evidence_id)) is None
-        or item.evidence_hash != reference.evidence_hash
-        or item.candidate.requirement_binding.requirement_id != reference.requirement_id
-        for reference in snapshot.evidence_refs
+    if (
+        not snapshot_refs
+        or not set(snapshot_refs) <= set(bundle_items)
+        or any(
+            (item := bundle_items.get(reference.evidence_id)) is None
+            or item.evidence_hash != reference.evidence_hash
+            or item.candidate.requirement_binding.requirement_id != reference.requirement_id
+            for reference in snapshot.evidence_refs
+        )
     ):
         return "ATTACHMENT_DELIVERY_EVIDENCE_REFERENCE_MISMATCH"
     return None
@@ -411,13 +479,17 @@ def _catalog_is_closed(
 
 
 def _presented_answer_texts(block, claim_id: str) -> tuple[str, ...]:
-    if block.kind == 'summary':
+    if block.kind == "summary":
         return (block.body,)
-    if block.kind == 'key_findings':
+    if block.kind == "key_findings":
         return tuple(item.text for item in block.items if item.claim_id == claim_id)
-    if block.kind == 'data_table':
-        return tuple(cell.formatted_value for row in block.rows for cell in row.cells
-                     if cell.formatted_value is not None)
+    if block.kind == "data_table":
+        return tuple(
+            cell.formatted_value
+            for row in block.rows
+            for cell in row.cells
+            if cell.formatted_value is not None
+        )
     return ()
 
 

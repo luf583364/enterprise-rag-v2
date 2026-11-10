@@ -51,7 +51,10 @@ from app.api.roles import router as roles_router
 from app.api.sessions import router as sessions_router
 from app.api.skill_catalog import router as skill_catalog_router
 from app.api.skill_catalog import chat_router as chat_skill_shortcuts_router
-from app.api.managed_skills import router as managed_skills_router, chat_router as managed_skills_chat_router
+from app.api.managed_skills import (
+    router as managed_skills_router,
+    chat_router as managed_skills_chat_router,
+)
 from app.api.bounded_agent import router as bounded_agent_router
 from app.api.workspace_routing import router as workspace_routing_router
 from app.core.config import get_settings
@@ -63,18 +66,24 @@ from app.domain.retrieval.rerank import WarmableReranker
 _logger = logging.getLogger(__name__)
 
 
-async def _purge_pending_original_contexts(store, *, feedback_store=None, interval_seconds: int = 60) -> None:
+async def _purge_pending_original_contexts(
+    store, *, feedback_store=None, interval_seconds: int = 60
+) -> None:
     """Bound encrypted continuation retention even when no new chat arrives."""
 
     while True:
         try:
             if store is not None:
-                await asyncio.to_thread(store.purge_expired_original_contexts, now=datetime.now(UTC))
+                await asyncio.to_thread(
+                    store.purge_expired_original_contexts, now=datetime.now(UTC)
+                )
         except Exception:
             _logger.exception("pending original context purge failed")
         if feedback_store is not None:
             try:
-                await asyncio.to_thread(feedback_store.purge_expired_feedback, now=datetime.now(UTC))
+                await asyncio.to_thread(
+                    feedback_store.purge_expired_feedback, now=datetime.now(UTC)
+                )
             except Exception:
                 _logger.error("feedback retention purge failed")
         await asyncio.sleep(interval_seconds)
@@ -90,7 +99,9 @@ def create_app(*, start_background_workers: bool = False) -> FastAPI:
         container_provider = _app.dependency_overrides.get(get_container, get_container)
         container = container_provider()
         skill_runs = getattr(container, "managed_skill_run_service", None)
-        office_runtime = getattr(getattr(container, "office_skill_chat", None), "agent_runtime", None)
+        office_runtime = getattr(
+            getattr(container, "office_skill_chat", None), "agent_runtime", None
+        )
         if skill_runs is not None:
             try:
                 if office_runtime is not None:
@@ -99,7 +110,9 @@ def create_app(*, start_background_workers: bool = False) -> FastAPI:
             except Exception as exc:
                 container.office_skill_recovery_error = True
                 container.office_skill_chat.enabled = lambda: False
-                logging.getLogger(__name__).error("office recovery unavailable error_type=%s", type(exc).__name__)
+                logging.getLogger(__name__).error(
+                    "office recovery unavailable error_type=%s", type(exc).__name__
+                )
         reranker = getattr(container, "live_reranker", None)
         if isinstance(reranker, WarmableReranker):
             await asyncio.to_thread(reranker.warmup)
@@ -124,7 +137,9 @@ def create_app(*, start_background_workers: bool = False) -> FastAPI:
         if not callable(getattr(feedback_store, "purge_expired_feedback", None)):
             feedback_store = None
         if store is not None or feedback_store is not None:
-            purge_task = asyncio.create_task(_purge_pending_original_contexts(store, feedback_store=feedback_store))
+            purge_task = asyncio.create_task(
+                _purge_pending_original_contexts(store, feedback_store=feedback_store)
+            )
         try:
             yield
         finally:
@@ -138,7 +153,10 @@ def create_app(*, start_background_workers: bool = False) -> FastAPI:
                     try:
                         await asyncio.to_thread(office_runtime.cleanup_derivatives)
                     except Exception as exc:
-                        _logger.error("office derivative cleanup unavailable error_type=%s", type(exc).__name__)
+                        _logger.error(
+                            "office derivative cleanup unavailable error_type=%s",
+                            type(exc).__name__,
+                        )
             if worker is not None:
                 await worker.stop()
             if task is not None:

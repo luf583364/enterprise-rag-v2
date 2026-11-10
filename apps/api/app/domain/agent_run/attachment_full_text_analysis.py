@@ -59,12 +59,18 @@ class AttachmentFullTextVerifiedAnalysisV1(ContractModel):
         snapshot = self.snapshot_result.snapshot
         if self.request_coverage is not None:
             coverage = self.request_coverage
-            if (coverage.analysis_input_hash != self.analysis_input_ref.artifact_hash
-                    or coverage.candidate_set_hash != self.candidate_set_ref.artifact_hash):
+            if (
+                coverage.analysis_input_hash != self.analysis_input_ref.artifact_hash
+                or coverage.candidate_set_hash != self.candidate_set_ref.artifact_hash
+            ):
                 raise ValueError("attachment request coverage lineage mismatch")
-            known = {item.claim_id for item in (*snapshot.verified_claims, *snapshot.rejected_claims)}
+            known = {
+                item.claim_id for item in (*snapshot.verified_claims, *snapshot.rejected_claims)
+            }
             if any(not set(item.claim_ids) <= known for item in coverage.items):
-                raise ValueError("attachment request coverage references undeclared snapshot claims")
+                raise ValueError(
+                    "attachment request coverage references undeclared snapshot claims"
+                )
         expected_snapshot_ref = ArtifactRef(
             artifact_id=snapshot.verified_snapshot_id,
             revision=1,

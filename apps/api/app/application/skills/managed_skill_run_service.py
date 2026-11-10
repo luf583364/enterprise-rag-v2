@@ -19,7 +19,10 @@ from typing import Literal
 
 from app.application.access.effective_capability_service import AuthorizationContext
 from app.application.skills.managed_skill_catalog_service import ManagedSkillCatalogService
-from app.application.orchestration.office_skill_primary import OfficePrimaryRequestV1, OfficeSkillPrimary
+from app.application.orchestration.office_skill_primary import (
+    OfficePrimaryRequestV1,
+    OfficeSkillPrimary,
+)
 from app.domain.agent_run.budget import ExecutionCancellation
 from app.domain.query_routing.hashing import canonical_json, canonical_sha256
 from app.domain.skill_runtime.managed import (
@@ -33,7 +36,9 @@ from app.domain.skill_runtime.office import OFFICE_MEDIA_TYPES, OfficeDeliveryV1
 from app.infrastructure.persistence.sqlite_managed_skill_store import SqliteManagedSkillStore
 from app.infrastructure.storage.file_store import FileStore
 from app.infrastructure.storage.office_artifacts import (
-    OfficeArtifactRejected, OfficeArtifactStore, inspect_office_bytes,
+    OfficeArtifactRejected,
+    OfficeArtifactStore,
+    inspect_office_bytes,
 )
 
 
@@ -224,7 +229,13 @@ class ManagedSkillRunService:
                 metadata.append(
                     ManagedSkillArtifactV1(
                         artifact_id=item.artifact_id,
-                        filename=(f"result-copy-unrecalculated.{item.format}" if item.artifact_id == delivery.artifacts[0].artifact_id else f"result-selection.{item.format}") if "OFFICE_WORKBOOK_COPY_UNRECALCULATED" in delivery.limitation_codes else f"result.{item.format}",
+                        filename=(
+                            f"result-copy-unrecalculated.{item.format}"
+                            if item.artifact_id == delivery.artifacts[0].artifact_id
+                            else f"result-selection.{item.format}"
+                        )
+                        if "OFFICE_WORKBOOK_COPY_UNRECALCULATED" in delivery.limitation_codes
+                        else f"result.{item.format}",
                         media_type=item.media_type,
                         size_bytes=item.byte_size,
                         sha256=item.sha256,
@@ -236,8 +247,12 @@ class ManagedSkillRunService:
             if cancellation.is_cancelled:
                 self._finish_cancel(record.run_id, cancellation)
             else:
-                self._transition(record.run_id, "succeeded", artifacts=tuple(metadata),
-                                 workbook_summary=delivery.workbook_summary)
+                self._transition(
+                    record.run_id,
+                    "succeeded",
+                    artifacts=tuple(metadata),
+                    workbook_summary=delivery.workbook_summary,
+                )
         except asyncio.CancelledError:
             cancellation.cancel("OWNER_CANCELLED")
             if worker is not None and not worker.done():
@@ -365,8 +380,13 @@ class ManagedSkillRunService:
         return OfficeWorkbookPlanV1.model_validate(plan) if plan else None
 
     def download(
-        self, actor: AuthorizationContext, run_id: str, session_id: str, artifact_id: str,
-        *, derivative: bool = False,
+        self,
+        actor: AuthorizationContext,
+        run_id: str,
+        session_id: str,
+        artifact_id: str,
+        *,
+        derivative: bool = False,
     ) -> tuple[ManagedSkillArtifactV1, bytes]:
         if not self._enabled():
             raise ManagedSkillError("managed_skills_disabled", status_code=404)
@@ -381,7 +401,9 @@ class ManagedSkillRunService:
         if derivative:
             plan = snapshot.get("invocation", {}).get("workbook_plan") or {}
             full_copy = plan.get("output_mode") == "baseline_copy" and (
-                metadata.artifact_id == run.artifacts[0].artifact_id or metadata.sha256 == run.artifacts[0].sha256)
+                metadata.artifact_id == run.artifacts[0].artifact_id
+                or metadata.sha256 == run.artifacts[0].sha256
+            )
             if full_copy or metadata.filename.startswith("result-copy-unrecalculated."):
                 # Native render/conversion could evaluate formulas outside the frozen selected scope.
                 raise ManagedSkillError("skill_copy_preview_unavailable", status_code=409)
@@ -389,7 +411,11 @@ class ManagedSkillRunService:
         if len(data) != metadata.size_bytes:
             raise ManagedSkillError("skill_artifact_size_mismatch")
         output_format = next(
-            (kind for kind, media_type in OFFICE_MEDIA_TYPES.items() if media_type == metadata.media_type),
+            (
+                kind
+                for kind, media_type in OFFICE_MEDIA_TYPES.items()
+                if media_type == metadata.media_type
+            ),
             None,
         )
         if output_format is None:

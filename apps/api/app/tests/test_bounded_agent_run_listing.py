@@ -1,4 +1,5 @@
 """List available tasks without granting access to invalid historical tasks."""
+
 from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
 
@@ -20,8 +21,12 @@ def listing(tmp_path, monkeypatch):
     principal = SimpleNamespace(user_id="owner", session_id="auth")
 
     def create(actor, session, correlation):
-        request = ChatRequest(message="private input", session_id=session,
-                              client_correlation_id=correlation, expected_session_revision=0)
+        request = ChatRequest(
+            message="private input",
+            session_id=session,
+            client_correlation_id=correlation,
+            expected_session_revision=0,
+        )
         state, _ = store.bind(actor, request, 300)
         return store.update(state["run_id"], status="completed")
 
@@ -36,8 +41,11 @@ def listing(tmp_path, monkeypatch):
         return 0
 
     identities = SimpleNamespace(
-        store=SimpleNamespace(get_session=lambda _: SimpleNamespace(
-            revoked_at=None, expires_at=datetime.now(UTC) + timedelta(hours=1))),
+        store=SimpleNamespace(
+            get_session=lambda _: SimpleNamespace(
+                revoked_at=None, expires_at=datetime.now(UTC) + timedelta(hours=1)
+            )
+        ),
         authorization=SimpleNamespace(resolve=lambda _: SimpleNamespace()),
     )
     container = SimpleNamespace()
@@ -53,14 +61,26 @@ def listing(tmp_path, monkeypatch):
     app.dependency_overrides[api.require_authenticated] = lambda: principal
     app.dependency_overrides[api.router.dependencies[0].dependency] = lambda: None
     with TestClient(app) as client:
-        yield SimpleNamespace(client=client, store=store, old=old, current=current,
-                              container=container, identities=identities,
-                              foreign_actor=foreign_actor, foreign_session=foreign_session)
+        yield SimpleNamespace(
+            client=client,
+            store=store,
+            old=old,
+            current=current,
+            container=container,
+            identities=identities,
+            foreign_actor=foreign_actor,
+            foreign_session=foreign_session,
+        )
 
 
-@pytest.mark.parametrize("failure,status", [
-    ("revoked_rule", 403), ("removed_attachment", 404), ("changed_rule", 409),
-])
+@pytest.mark.parametrize(
+    "failure,status",
+    [
+        ("revoked_rule", 403),
+        ("removed_attachment", 404),
+        ("changed_rule", 409),
+    ],
+)
 def test_inaccessible_old_task_does_not_hide_current_task(listing, failure, status):
     h = listing
     if failure == "removed_attachment":
@@ -86,8 +106,12 @@ def test_inaccessible_old_task_does_not_hide_current_task(listing, failure, stat
     assert not {"payload", "sources", "rules", "transcript", "files"} & response.json()[0].keys()
 
     # Listing filters the inaccessible task; its protected operations still refuse access.
-    for method, suffix in [("GET", ""), ("GET", "/events"), ("POST", "/resume"),
-                           ("GET", "/files/missing")]:
+    for method, suffix in [
+        ("GET", ""),
+        ("GET", "/events"),
+        ("POST", "/resume"),
+        ("GET", "/files/missing"),
+    ]:
         denied = h.client.request(method, f"{api.router.prefix}/{h.old['run_id']}{suffix}")
         assert denied.status_code == status
 
@@ -97,13 +121,17 @@ def test_task_list_preserves_user_and_session_isolation(listing):
     response = h.client.get(api.router.prefix, params={"session_id": "owned"})
     assert response.status_code == 200
     assert [item["run_id"] for item in response.json()] == [h.old["run_id"], h.current["run_id"]]
-    assert h.client.get(api.router.prefix, params={"session_id": "other-session"}).status_code == 404
+    assert (
+        h.client.get(api.router.prefix, params={"session_id": "other-session"}).status_code == 404
+    )
     for state in (h.foreign_actor, h.foreign_session):
         assert h.client.get(f"{api.router.prefix}/{state['run_id']}").status_code == 404
 
 
 @pytest.mark.parametrize("status", [401, 500])
-def test_task_listing_does_not_suppress_authentication_or_internal_errors(listing, monkeypatch, status):
+def test_task_listing_does_not_suppress_authentication_or_internal_errors(
+    listing, monkeypatch, status
+):
     def unavailable(*args):
         raise HTTPException(status, "unexpected_failure")
 

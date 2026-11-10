@@ -9,8 +9,12 @@ import anyio
 
 from app.application.execution.agent_tools import BusinessLookupTool, ToolExecutionContext
 from app.application.analysis.analysis_shadow_runner import AnalysisShadowRunner
-from app.application.analysis.analysis_output_adapter_v1 import DB_RECORD_FRESHNESS_LIMITATION_MESSAGE
-from app.application.analysis.business_record_data_view_projector import BusinessRecordDataViewProjector
+from app.application.analysis.analysis_output_adapter_v1 import (
+    DB_RECORD_FRESHNESS_LIMITATION_MESSAGE,
+)
+from app.application.analysis.business_record_data_view_projector import (
+    BusinessRecordDataViewProjector,
+)
 from app.application.orchestration.current_orchestration_runtime import CurrentOrchestrationRuntime
 from app.application.access.database_query_access import (
     AuthorizedDatabaseQueryService,
@@ -23,7 +27,9 @@ from app.application.execution.execution_control_context import (
     bind_execution_plan,
     build_execution_control_context,
 )
-from app.application.orchestration.execution_evidence_orchestrator import ExecutionEvidenceOrchestrator
+from app.application.orchestration.execution_evidence_orchestrator import (
+    ExecutionEvidenceOrchestrator,
+)
 from app.application.conversation.legacy_capability_projector import LegacyCapabilityProjection
 from app.application.orchestration.orchestration_runtime import ExecutionRunOptions
 from app.application.execution.plan_executor import PlanExecutor

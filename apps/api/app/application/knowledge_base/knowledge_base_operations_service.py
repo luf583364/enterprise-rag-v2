@@ -16,8 +16,12 @@ from app.application.ingestion.index_rebuild_service import (
     KnowledgeBaseCandidateIndexArtifactReader,
     KnowledgeBaseCandidateIndexBuildResult,
 )
-from app.application.knowledge_base.knowledge_base_profile_index_builder import ProfileIndexBuildRequest
-from app.application.knowledge_base.knowledge_base_profile_suggester import KnowledgeBaseProfileSuggestion
+from app.application.knowledge_base.knowledge_base_profile_index_builder import (
+    ProfileIndexBuildRequest,
+)
+from app.application.knowledge_base.knowledge_base_profile_suggester import (
+    KnowledgeBaseProfileSuggestion,
+)
 from app.domain.knowledge_base.change_jobs import (
     KnowledgeBaseChangeJob,
     KnowledgeBaseChangeJobLease,
@@ -270,8 +274,11 @@ class KnowledgeBaseDocumentCatalog(ContractModel):
     document_count: int = Field(ge=0, le=1_000)
     chunk_count: int | None = Field(default=None, ge=0)
     documents: tuple[KnowledgeBaseDocumentCatalogItem, ...]
-    duplicate_content_groups: tuple[Annotated[tuple[ContractId, ...], Field(min_length=2)], ...] = Field(
-        default=(), max_length=500,
+    duplicate_content_groups: tuple[Annotated[tuple[ContractId, ...], Field(min_length=2)], ...] = (
+        Field(
+            default=(),
+            max_length=500,
+        )
     )
 
 
@@ -1788,7 +1795,11 @@ class KnowledgeBaseOperationsService:
                     network_mode=request.network_mode,
                     members=request.members,
                     authorization=authorization,
-                    **({"first_release_source": first_release_source} if first_release_source is not None else {}),
+                    **(
+                        {"first_release_source": first_release_source}
+                        if first_release_source is not None
+                        else {}
+                    ),
                 )
                 builder = runtime.builder
                 fingerprint = runtime.embedding_fingerprint

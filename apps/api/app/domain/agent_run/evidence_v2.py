@@ -934,7 +934,8 @@ def _require_sufficiency_decision_shape(decision) -> None:
 
 
 def _require_citation_bijection(
-    items: tuple[GovernedEvidenceItemV2, ...], citations: tuple[EvidenceSafeCitationV2, ...],
+    items: tuple[GovernedEvidenceItemV2, ...],
+    citations: tuple[EvidenceSafeCitationV2, ...],
 ) -> None:
     _assert_unique((item.citation_id for item in citations), "citation ids")
     _assert_unique((item.evidence_id for item in citations), "citation Evidence ids")

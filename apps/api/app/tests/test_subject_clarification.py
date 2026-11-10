@@ -19,7 +19,9 @@ from app.application.evidence.evidence_assembler import EvidenceAssembler
 from app.domain.evidence.normalizers import default_normalizer_registry
 from app.domain.evidence.ingestion import EvidenceAdmissionGate
 from app.domain.evidence.decisions import default_admission_policy
-from app.application.evidence.subject_clarification_evidence import build_subject_clarification_evidence
+from app.application.evidence.subject_clarification_evidence import (
+    build_subject_clarification_evidence,
+)
 from app.tests.test_multi_goal_runtime_handoff import _handoff_runtime, _Retrieval
 
 
@@ -1036,7 +1038,9 @@ async def test_fact_partial_multiple_goals_share_admission_and_fail_closed(
     from app.application.analysis.goal_analysis_handoff import build_goal_analysis_request
     from app.application.analysis.goal_document_analysis import analyze_goal_documents
     from app.application.delivery.goal_delivery_projection import build_goal_delivery_request
-    from app.application.delivery.goal_composite_delivery_projection import GoalCompositeDeliveryProjectionV2
+    from app.application.delivery.goal_composite_delivery_projection import (
+        GoalCompositeDeliveryProjectionV2,
+    )
     from app.application.evidence.goal_evidence_status import build_goal_evidence_status_batch
     from app.application.analysis.knowledge_semantic_analysis import (
         KnowledgeQuestionAnswerStrategy,

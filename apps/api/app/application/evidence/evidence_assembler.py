@@ -51,7 +51,10 @@ from app.domain.query_routing.route_plan import RoutePlanV3
 from app.domain.agent_run.goal_execution_plan import GoalExecutionPlanCompilationV1
 from app.domain.agent_run.goal_execution_result import GoalExecutionBatchV1
 from app.domain.entity_registry.relations import ResultRelationV1, select_result_relation
-from app.domain.agent_run.goal_selection import SelectionCoverageContextV1, GoalExecutionSelectionBatchV1
+from app.domain.agent_run.goal_selection import (
+    SelectionCoverageContextV1,
+    GoalExecutionSelectionBatchV1,
+)
 from app.domain.agent_run.goal_continuation import (
     GoalContinuationCheckpointV1,
     GoalExecutionBatchV2,
@@ -142,7 +145,11 @@ class EvidenceAssembler:
         elif continuation_checkpoint is not None or continuation_context is not None:
             raise EvidenceIngressError("GOAL_EVIDENCE_UNEXPECTED_CONTINUATION_PROOF")
         processing = _normalize_goal_documents(
-            batch, compilation=compilation, grant=grant, scopes=scopes, assessed_at=assessed_at,
+            batch,
+            compilation=compilation,
+            grant=grant,
+            scopes=scopes,
+            assessed_at=assessed_at,
             selection_context=selection_context,
         )
         if admission_context is not None:
@@ -454,9 +461,7 @@ class EvidenceAssembler:
     ) -> GoalDocumentEvidenceViewV7:
         from app.application.evidence.goal_evidence_status import build_goal_evidence_status_batch
 
-        catalog = type(product_evidence).model_validate(
-            product_evidence.model_dump(mode="json")
-        )
+        catalog = type(product_evidence).model_validate(product_evidence.model_dump(mode="json"))
         status = build_goal_evidence_status_batch(
             route,
             compilation,
@@ -508,7 +513,9 @@ class EvidenceAssembler:
                 raise EvidenceIngressError("GOAL_PRODUCT_DEPENDENCY_CARDINALITY_UNSUPPORTED")
             parent = nodes[by_goal[goal.depends_on_goal_ids[0]]]
             consumer = nodes[by_goal[goal.goal_id]]
-            relation = select_result_relation(result_relations, parent.capability_id, consumer.capability_id)
+            relation = select_result_relation(
+                result_relations, parent.capability_id, consumer.capability_id
+            )
             if consumer.inputs.get(f"relation:{parent.node_id}") != relation.content_hash:
                 raise EvidenceIngressError("RELATION_VERSION_CHANGED")
             relations[goal.goal_id] = relation

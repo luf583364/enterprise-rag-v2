@@ -105,7 +105,11 @@ def test_p1_2_sessions_roundtrip(tmp_path, monkeypatch: pytest.MonkeyPatch) -> N
 
     config.get_settings.cache_clear()
 
-    from app.application.bootstrap.container import Container, get_container, make_state_session_factory
+    from app.application.bootstrap.container import (
+        Container,
+        get_container,
+        make_state_session_factory,
+    )
     from app.core.flags import require_flag
     from app.infrastructure.persistence.tables import MessageRow, SessionRow
 

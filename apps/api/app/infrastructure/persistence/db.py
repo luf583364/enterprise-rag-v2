@@ -65,6 +65,7 @@ def init_db(engine: Engine) -> None:
 
     # Keep the pre-notification schema usable while the new capability is off.
     from app.core.config import get_settings
+
     flags = get_settings().flags
     notification_enabled = flags.notification_center_v1
     accepted_revisions = {_REQUIRED_ALEMBIC_REVISION}

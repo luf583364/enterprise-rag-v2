@@ -25,7 +25,9 @@ from app.application.orchestration.governed_analytics_five_layer_nodes_v4 import
     GovernedAnalyticsExecutionNodeV4,
 )
 from app.application.execution.governed_analytics_tool_v2 import GovernedAnalyticsToolV2
-from app.application.orchestration.governed_sales_artifact_codecs import governed_analytics_artifact_codecs
+from app.application.orchestration.governed_sales_artifact_codecs import (
+    governed_analytics_artifact_codecs,
+)
 from app.application.delivery.governed_sales_delivery import GovernedSalesDeliveryCoordinator
 from app.application.analysis.analytics_explanation import AnalyticsExplanationService
 from app.tests.test_analytics_explanation import Completion

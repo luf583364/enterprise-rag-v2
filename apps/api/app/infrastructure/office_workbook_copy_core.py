@@ -1,4 +1,5 @@
 """Unwired copy.v1 experiment: verify candidate bytes, never authorize or publish."""
+
 from copy import deepcopy
 from dataclasses import dataclass
 from hashlib import sha256
@@ -22,6 +23,7 @@ class _SafeXML(ET.TreeBuilder):
 def validate_copy_bytes(data):
     from pathlib import PurePosixPath
     from openpyxl.utils.cell import coordinate_to_tuple
+
     if not data or len(data) > MAX_BYTES:
         raise ValueError("copy_budget_exceeded")
     with ZipFile(BytesIO(data)) as archive:
@@ -33,7 +35,12 @@ def validate_copy_bytes(data):
         total_cells = 0
         for info in entries:
             path = PurePosixPath(info.filename)
-            if path.is_absolute() or ".." in path.parts or "\\" in info.filename or info.flag_bits & 1:
+            if (
+                path.is_absolute()
+                or ".." in path.parts
+                or "\\" in info.filename
+                or info.flag_bits & 1
+            ):
                 raise ValueError("copy_package_path_rejected")
             if not info.filename.endswith((".xml", ".rels")):
                 raise ValueError("copy_complex_feature_unsupported")
@@ -55,20 +62,35 @@ def validate_copy_bytes(data):
 def apply_workbook_copy(original, *, original_sha256, changes, cache_clears=()):
     """Fixed scalar writes only. Invoked in the isolated fixed worker, never Agent."""
     from math import isfinite
+
     validate_copy_bytes(original)
     if sha256(original).hexdigest() != original_sha256:
         raise ValueError("copy_original_version_changed")
     if not changes:
-        return original, check_workbook_copy(original, original, original_sha256=original_sha256,
-                                             changes=(), cache_clears=cache_clears)
+        return original, check_workbook_copy(
+            original,
+            original,
+            original_sha256=original_sha256,
+            changes=(),
+            cache_clears=cache_clears,
+        )
     book = load_workbook(BytesIO(original), data_only=False, keep_links=False)
     try:
         part_names = {}
         with ZipFile(BytesIO(original)) as archive:
-            rels = {r.attrib["Id"]: r.attrib["Target"] for r in ET.fromstring(archive.read("xl/_rels/workbook.xml.rels"))}
+            rels = {
+                r.attrib["Id"]: r.attrib["Target"]
+                for r in ET.fromstring(archive.read("xl/_rels/workbook.xml.rels"))
+            }
             for sheet in ET.fromstring(archive.read("xl/workbook.xml")).find(NS + "sheets"):
-                target = rels[sheet.attrib["{http://schemas.openxmlformats.org/officeDocument/2006/relationships}id"]]
-                part_names[target.lstrip("/") if target.startswith("/") else "xl/" + target] = sheet.attrib["name"]
+                target = rels[
+                    sheet.attrib[
+                        "{http://schemas.openxmlformats.org/officeDocument/2006/relationships}id"
+                    ]
+                ]
+                part_names[target.lstrip("/") if target.startswith("/") else "xl/" + target] = (
+                    sheet.attrib["name"]
+                )
             output = BytesIO()
             with ZipFile(output, "w") as target:
                 for info in archive.infolist():
@@ -84,10 +106,15 @@ def apply_workbook_copy(original, *, original_sha256, changes, cache_clears=()):
                             if cell is None:
                                 raise ValueError("copy_new_cell_unsupported")
                             old = book[sheet][change.coordinate]
-                            if old.data_type in {"f", "e"} or (type(old.value), old.value) != (type(change.before), change.before):
+                            if old.data_type in {"f", "e"} or (type(old.value), old.value) != (
+                                type(change.before),
+                                change.before,
+                            ):
                                 raise ValueError("copy_old_value_mismatch")
                             value = change.after
-                            if type(value) not in (str, int, float, bool, type(None)) or (type(value) is float and not isfinite(value)):
+                            if type(value) not in (str, int, float, bool, type(None)) or (
+                                type(value) is float and not isfinite(value)
+                            ):
                                 raise ValueError("copy_scalar_type_unsupported")
                             if isinstance(value, str) and len(value) > 32767:
                                 raise ValueError("copy_scalar_text_too_long")
@@ -97,16 +124,25 @@ def apply_workbook_copy(original, *, original_sha256, changes, cache_clears=()):
                             cell.attrib.pop("t", None)
                             if type(value) is str:
                                 cell.set("t", "inlineStr")
-                                ET.SubElement(ET.SubElement(cell, NS + "is"), NS + "t", {"{http://www.w3.org/XML/1998/namespace}space": "preserve"}).text = value
+                                ET.SubElement(
+                                    ET.SubElement(cell, NS + "is"),
+                                    NS + "t",
+                                    {"{http://www.w3.org/XML/1998/namespace}space": "preserve"},
+                                ).text = value
                             elif value is not None:
                                 cell.set("t", "b" if type(value) is bool else "n")
-                                ET.SubElement(cell, NS + "v").text = str(int(value)) if type(value) is bool else str(value)
+                                ET.SubElement(cell, NS + "v").text = (
+                                    str(int(value)) if type(value) is bool else str(value)
+                                )
                         for clear in clears:
                             cell = cells.get(clear.coordinate)
                             if cell is None or cell.find(NS + "f") is None:
                                 raise ValueError("copy_cache_clear_mismatch")
                             cached = cell.find(NS + "v")
-                            if cached is None or ET.tostring(cached, encoding="unicode") != clear.before_xml:
+                            if (
+                                cached is None
+                                or ET.tostring(cached, encoding="unicode") != clear.before_xml
+                            ):
                                 raise ValueError("copy_cache_clear_mismatch")
                             cell.remove(cached)
                         data = ET.tostring(root)
@@ -114,8 +150,13 @@ def apply_workbook_copy(original, *, original_sha256, changes, cache_clears=()):
     finally:
         book.close()
     candidate = output.getvalue()
-    return candidate, check_workbook_copy(original, candidate, original_sha256=original_sha256,
-                                          changes=changes, cache_clears=cache_clears)
+    return candidate, check_workbook_copy(
+        original,
+        candidate,
+        original_sha256=original_sha256,
+        changes=changes,
+        cache_clears=cache_clears,
+    )
 
 
 @dataclass(frozen=True)
@@ -133,8 +174,14 @@ class CopyCacheClear:
     before_xml: str
 
 
-def check_workbook_copy(original: bytes, candidate: bytes, *, original_sha256: str,
-                        changes: tuple[CopyCellChange, ...], cache_clears: tuple[CopyCacheClear, ...] = ()) -> dict:
+def check_workbook_copy(
+    original: bytes,
+    candidate: bytes,
+    *,
+    original_sha256: str,
+    changes: tuple[CopyCellChange, ...],
+    cache_clears: tuple[CopyCacheClear, ...] = (),
+) -> dict:
     """Caller must independently authorize full-file delivery and approve changes.
 
     This deliberately strict subset verifies existing cells and package parts;
@@ -178,25 +225,51 @@ def check_workbook_copy(original: bytes, candidate: bytes, *, original_sha256: s
         if left.namelist() != right.namelist():
             raise ValueError("copy_package_structure_changed")
         names = left.namelist()
-        if any(token in name for name in names for token in
-               ("drawings/", "charts/", "pivot", "externalLinks/", "vba", "embeddings/", "slicer")):
+        if any(
+            token in name
+            for name in names
+            for token in (
+                "drawings/",
+                "charts/",
+                "pivot",
+                "externalLinks/",
+                "vba",
+                "embeddings/",
+                "slicer",
+            )
+        ):
             raise ValueError("copy_complex_feature_unsupported")
         # Resolve sheet part names from workbook relationships, never assume sheet1.
-        rels = {r.attrib["Id"]: r.attrib["Target"] for r in ET.fromstring(left.read("xl/_rels/workbook.xml.rels"))}
+        rels = {
+            r.attrib["Id"]: r.attrib["Target"]
+            for r in ET.fromstring(left.read("xl/_rels/workbook.xml.rels"))
+        }
         sheets = ET.fromstring(left.read("xl/workbook.xml")).find(NS + "sheets")
         part_sheets = {}
         for sheet in sheets:
-            target = rels[sheet.attrib["{http://schemas.openxmlformats.org/officeDocument/2006/relationships}id"]]
-            part_sheets[target.lstrip("/") if target.startswith("/") else "xl/" + target] = sheet.attrib["name"]
+            target = rels[
+                sheet.attrib[
+                    "{http://schemas.openxmlformats.org/officeDocument/2006/relationships}id"
+                ]
+            ]
+            part_sheets[target.lstrip("/") if target.startswith("/") else "xl/" + target] = (
+                sheet.attrib["name"]
+            )
         seen, cleared = set(), []
         for name in names:
-            part_record = {"name": name, "before_sha256": sha256(left.read(name)).hexdigest(),
-                           "after_sha256": sha256(right.read(name)).hexdigest(),
-                           "business_writes": [], "cache_clears": []}
+            part_record = {
+                "name": name,
+                "before_sha256": sha256(left.read(name)).hexdigest(),
+                "after_sha256": sha256(right.read(name)).hexdigest(),
+                "business_writes": [],
+                "cache_clears": [],
+            }
             if name not in part_sheets:
                 if left.read(name) != right.read(name):
                     raise ValueError("copy_unmodified_package_part_changed")
-                parts.append({**part_record, "unchanged_structure_sha256": part_record["before_sha256"]})
+                parts.append(
+                    {**part_record, "unchanged_structure_sha256": part_record["before_sha256"]}
+                )
                 continue
             a, b = ET.fromstring(left.read(name)), ET.fromstring(right.read(name))
             if any(a.iter(NS + "extLst")) or any(a.iter(NS + "mergeCell")):
@@ -212,19 +285,31 @@ def check_workbook_copy(original: bytes, candidate: bytes, *, original_sha256: s
                     if key in clears:
                         old = original_cells.get(key[1])
                         cached = old.find(NS + "v") if old is not None else None
-                        if (cached is None or ET.tostring(cached, encoding="unicode") != clears[key].before_xml
-                                or cell.find(NS + "v") is not None):
+                        if (
+                            cached is None
+                            or ET.tostring(cached, encoding="unicode") != clears[key].before_xml
+                            or cell.find(NS + "v") is not None
+                        ):
                             raise ValueError("copy_cache_clear_mismatch")
                         old.remove(cached)
-                        cleared.append({"sheet": key[0], "coordinate": key[1], "part": name,
-                            "reason": "dependent_values_changed", "before_xml": clears[key].before_xml,
-                            "after_xml": None})
+                        cleared.append(
+                            {
+                                "sheet": key[0],
+                                "coordinate": key[1],
+                                "part": name,
+                                "reason": "dependent_values_changed",
+                                "before_xml": clears[key].before_xml,
+                                "after_xml": None,
+                            }
+                        )
                 if key in allowed:
                     old = original_cells.get(key[1])
                     if old is None:
                         raise ValueError("copy_new_cell_unsupported")
                     # Keep style/address and all non-value metadata independently checked.
-                    if {k:v for k,v in old.attrib.items() if k != "t"} != {k:v for k,v in cell.attrib.items() if k != "t"}:
+                    if {k: v for k, v in old.attrib.items() if k != "t"} != {
+                        k: v for k, v in cell.attrib.items() if k != "t"
+                    }:
                         raise ValueError("copy_style_changed")
                     if [ET.tostring(n) for n in old if n.tag not in {NS + "v", NS + "is"}] != [
                         ET.tostring(n) for n in cell if n.tag not in {NS + "v", NS + "is"}
@@ -239,35 +324,74 @@ def check_workbook_copy(original: bytes, candidate: bytes, *, original_sha256: s
                 raise ValueError("copy_unmodified_region_changed")
             from openpyxl.utils.cell import coordinate_to_tuple
             import json
+
             def coordinate(address):
                 row, column = coordinate_to_tuple(address)
                 return {"sheet": part_sheets[name], "row": row, "column": column}
+
             exclusions = [coordinate(c.coordinate) for c in changes if c.sheet == part_sheets[name]]
-            unchanged = [c for c in a.iter(NS + "c") if (part_sheets[name], c.attrib["r"]) not in allowed]
+            unchanged = [
+                c for c in a.iter(NS + "c") if (part_sheets[name], c.attrib["r"]) not in allowed
+            ]
+
             def checksum(kind):
                 values = []
                 for c in unchanged:
-                    if kind == "types": value = c.attrib.get("t", "n")
-                    elif kind == "styles": value = c.attrib.get("s", "0")
+                    if kind == "types":
+                        value = c.attrib.get("t", "n")
+                    elif kind == "styles":
+                        value = c.attrib.get("s", "0")
                     else:
                         tags = {NS + "f"} if kind == "formulas" else {NS + "v", NS + "is"}
                         value = [ET.tostring(n, encoding="unicode") for n in c if n.tag in tags]
                     values.append((c.attrib["r"], value))
-                return sha256(json.dumps(values, ensure_ascii=False, separators=(",", ":")).encode()).hexdigest()
+                return sha256(
+                    json.dumps(values, ensure_ascii=False, separators=(",", ":")).encode()
+                ).hexdigest()
+
             positions = [coordinate_to_tuple(c.attrib["r"]) for c in a.iter(NS + "c")]
-            regions.append({"sheet":part_sheets[name],"first_row":1,"first_column":1,
-                "last_row":max((p[0] for p in positions),default=1),"last_column":max((p[1] for p in positions),default=1),
-                "excluded_writes":exclusions,"materialized_cell_count":len(positions),
-                **{"unchanged_"+k+"_sha256":checksum(k) for k in ("values","types","formulas","styles")}})
-            parts.append({**part_record, "business_writes": exclusions,
-                "cache_clears": [coordinate(c.coordinate) for c in cache_clears if c.sheet == part_sheets[name]],
-                "unchanged_structure_sha256":sha256(ET.tostring(a)).hexdigest()})
+            regions.append(
+                {
+                    "sheet": part_sheets[name],
+                    "first_row": 1,
+                    "first_column": 1,
+                    "last_row": max((p[0] for p in positions), default=1),
+                    "last_column": max((p[1] for p in positions), default=1),
+                    "excluded_writes": exclusions,
+                    "materialized_cell_count": len(positions),
+                    **{
+                        "unchanged_" + k + "_sha256": checksum(k)
+                        for k in ("values", "types", "formulas", "styles")
+                    },
+                }
+            )
+            parts.append(
+                {
+                    **part_record,
+                    "business_writes": exclusions,
+                    "cache_clears": [
+                        coordinate(c.coordinate)
+                        for c in cache_clears
+                        if c.sheet == part_sheets[name]
+                    ],
+                    "unchanged_structure_sha256": sha256(ET.tostring(a)).hexdigest(),
+                }
+            )
         if seen != set(allowed):
             raise ValueError("copy_changes_not_covered")
         if {(c["sheet"], c["coordinate"]) for c in cleared} != set(clears):
             raise ValueError("copy_cache_changes_not_covered")
-    return {"candidate_sha256": sha256(candidate).hexdigest(), "changed_cells": len(changes),
-            "formula_count": formulas, "cache_state": ("invalidated" if changes else "preserved_unaffected") if formulas else "not_applicable",
-            "cache_changes": cleared, "status": "checked" if changes else "no_changes",
-            "regions": regions, "package_parts": parts,
-            "recalculated": False, "verification": "candidate_copy_structure_checked"}
+    return {
+        "candidate_sha256": sha256(candidate).hexdigest(),
+        "changed_cells": len(changes),
+        "formula_count": formulas,
+        "cache_state": ("invalidated" if changes else "preserved_unaffected")
+        if formulas
+        else "not_applicable",
+        "cache_changes": cleared,
+        "status": "checked" if changes else "no_changes",
+        "regions": regions,
+        "package_parts": parts,
+        "recalculated": False,
+        "verification": "candidate_copy_structure_checked",
+    }

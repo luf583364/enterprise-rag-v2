@@ -106,15 +106,24 @@ def _publish_second_provider(h):
     from app.domain.network_policy.targets import DestinationPolicy
     from app.tests.test_model_access_api import PREFIX, SECRET, _ok, _publish, _write_back
 
-    policy = DestinationPolicy(destination_id="second-provider", destination_revision=1,
-        display_name="Synthetic DeepSeek", network_mode="connected", base_url="https://api.deepseek.com")
+    policy = DestinationPolicy(
+        destination_id="second-provider",
+        destination_revision=1,
+        display_name="Synthetic DeepSeek",
+        network_mode="connected",
+        base_url="https://api.deepseek.com",
+    )
     h.service.destinations[policy.destination_id] = policy
     h.models.destinations = tuple(h.service.destinations.values())
     payload = _write_back(h.draft)
     second = deepcopy(payload["connections"][0])
     second.pop("connection_id")
-    second["input"].update(provider_key="deepseek", display_name="Synthetic DeepSeek",
-        base_url=policy.base_url, destination_id=policy.destination_id)
+    second["input"].update(
+        provider_key="deepseek",
+        display_name="Synthetic DeepSeek",
+        base_url=policy.base_url,
+        destination_id=policy.destination_id,
+    )
     second["credential"] = {"action": "replace", "value": SECRET}
     second["models"][0].pop("model_entry_id")
     second["models"][0].update(model_id="deepseek-flash", display_name="Synthetic Flash")
@@ -122,12 +131,27 @@ def _publish_second_provider(h):
     draft = _ok(h.client.put(PREFIX + "/draft", json=payload))
     alternate = next(m for m in draft["models"] if m["model_id"] == "deepseek-flash")
     before = h.client.get(PREFIX + "/availability").json()
-    assert all(o["model_id"] != "deepseek-flash" for m in before["methods"] for o in m["answer_model_options"])
+    assert all(
+        o["model_id"] != "deepseek-flash"
+        for m in before["methods"]
+        for o in m["answer_model_options"]
+    )
     for connection in draft["connections"]:
-        model = next(m for m in draft["models"] if m["connection_id"] == connection["connection_id"])
-        _ok(h.client.post(PREFIX + "/connection-tests", json={"schema_version":"model-access.v1",
-            "connection_id": connection["connection_id"], "connection_revision": connection["revision"],
-            "model_id": model["model_id"], "purpose_id":"answer"}))
+        model = next(
+            m for m in draft["models"] if m["connection_id"] == connection["connection_id"]
+        )
+        _ok(
+            h.client.post(
+                PREFIX + "/connection-tests",
+                json={
+                    "schema_version": "model-access.v1",
+                    "connection_id": connection["connection_id"],
+                    "connection_revision": connection["revision"],
+                    "model_id": model["model_id"],
+                    "purpose_id": "answer",
+                },
+            )
+        )
     _ok(_publish(h, draft, activation=1))
     return alternate
 
@@ -135,24 +159,52 @@ def _publish_second_provider(h):
 def test_published_cross_provider_selection_and_disclosure(routed):
     h = routed
     alternate = _publish_second_provider(h)
-    h.actor = h.current = replace(h.actor, capability_keys=frozenset({"network.external_model.use"}))
+    h.actor = h.current = replace(
+        h.actor, capability_keys=frozenset({"network.external_model.use"})
+    )
     before = len(h.probe.calls)
     available = h.client.get("/api/model-access/v1/availability").json()
     cloud = next(m for m in available["methods"] if m["answer_method"] == "cloud")
     assert {(m["model_id"], m["provider_key"]) for m in cloud["answer_model_options"]} == {
-        ("synthetic-model", "openai"), ("deepseek-flash", "deepseek")}
-    assert next(m for m in cloud["answer_model_options"] if m["is_default"])["model_id"] == "synthetic-model"
-    created = h.client.post("/api/sessions", json={"session_type":"dialogue", "network_preference": {
-        **_preference(h), "answer_model_entry_id": alternate["model_entry_id"]}})
+        ("synthetic-model", "openai"),
+        ("deepseek-flash", "deepseek"),
+    }
+    assert (
+        next(m for m in cloud["answer_model_options"] if m["is_default"])["model_id"]
+        == "synthetic-model"
+    )
+    created = h.client.post(
+        "/api/sessions",
+        json={
+            "session_type": "dialogue",
+            "network_preference": {
+                **_preference(h),
+                "answer_model_entry_id": alternate["model_entry_id"],
+            },
+        },
+    )
     assert created.status_code == 201, created.text
     binding = created.json()["network_binding"]
-    actual = h.client.get("/api/model-access/v1/availability", params={"session_id":binding["session_id"]}).json()
+    actual = h.client.get(
+        "/api/model-access/v1/availability", params={"session_id": binding["session_id"]}
+    ).json()
     method = next(m for m in actual["methods"] if m["answer_method"] == "cloud")
     assert [r["destination_id"] for r in method["recipients"]] == ["second-provider"]
-    assert next(m for m in method["model_summary"] if m["purpose_id"] == "answer")["model_id"] == "deepseek-flash"
-    resolved = h.network.resolve_context(h.actor, h.auth.session_id, h.runtime,
-        session_id=binding["session_id"], request_id="cross-provider", trace_id="cross-provider",
-        contract_version="network-policy.v1", answer_method="cloud", expected_binding_revision=binding["revision"])
+    assert (
+        next(m for m in method["model_summary"] if m["purpose_id"] == "answer")["model_id"]
+        == "deepseek-flash"
+    )
+    resolved = h.network.resolve_context(
+        h.actor,
+        h.auth.session_id,
+        h.runtime,
+        session_id=binding["session_id"],
+        request_id="cross-provider",
+        trace_id="cross-provider",
+        contract_version="network-policy.v1",
+        answer_method="cloud",
+        expected_binding_revision=binding["revision"],
+    )
     snapshot = h.models.load(resolved.model_access_release_id)
     selected = snapshot.policy_bindings("cloud", resolved.answer_model_entry_id)[0]
     assert selected.destination_id == "second-provider"
@@ -161,46 +213,99 @@ def test_published_cross_provider_selection_and_disclosure(routed):
     assert len(h.probe.calls) == before
 
 
-@pytest.mark.parametrize("failure", ["disabled", "credential", "destination", "capacity", "kind", "mode", "permission"])
+@pytest.mark.parametrize(
+    "failure", ["disabled", "credential", "destination", "capacity", "kind", "mode", "permission"]
+)
 def test_unavailable_cross_provider_cannot_be_selected(routed, monkeypatch, failure):
     from app.application.model_access.model_access_runtime import PurposeModelUnavailable
     from app.tests.test_model_access_api import PREFIX, _ok
+
     h = routed
     alternate = _publish_second_provider(h)
     snapshot = h.models.freeze()
     if failure == "disabled":
-        _ok(h.client.post(PREFIX + f"/connections/{alternate['connection_id']}/disable", json={
-            "schema_version":"model-access.v1", "expected_activation_revision":2, "reason":"Synthetic disabled"}))
+        _ok(
+            h.client.post(
+                PREFIX + f"/connections/{alternate['connection_id']}/disable",
+                json={
+                    "schema_version": "model-access.v1",
+                    "expected_activation_revision": 2,
+                    "reason": "Synthetic disabled",
+                },
+            )
+        )
     elif failure == "credential":
         original = h.models.secret
+
         def secret(snap, connection):
             if connection.connection_id == alternate["connection_id"]:
                 raise PurposeModelUnavailable()
             return original(snap, connection)
+
         monkeypatch.setattr(h.models, "secret", secret)
     elif failure == "destination":
-        h.models.destinations = tuple(p for p in h.models.destinations if p.destination_id != "second-provider")
+        h.models.destinations = tuple(
+            p for p in h.models.destinations if p.destination_id != "second-provider"
+        )
     elif failure in {"capacity", "kind", "mode"}:
-        models = tuple(m.model_copy(update={"capabilities":m.capabilities.model_copy(update={"context_tokens":None})})
-            if failure == "capacity" and m.model_entry_id == alternate["model_entry_id"] else
-            m.model_copy(update={"model_kind":"ocr"}) if failure == "kind" and m.model_entry_id == alternate["model_entry_id"] else m
-            for m in snapshot.release.models)
+        models = tuple(
+            m.model_copy(
+                update={"capabilities": m.capabilities.model_copy(update={"context_tokens": None})}
+            )
+            if failure == "capacity" and m.model_entry_id == alternate["model_entry_id"]
+            else m.model_copy(update={"model_kind": "ocr"})
+            if failure == "kind" and m.model_entry_id == alternate["model_entry_id"]
+            else m
+            for m in snapshot.release.models
+        )
         if failure == "mode":
-            snapshot = replace(snapshot, release=snapshot.release.model_copy(update={"purpose_bindings":tuple(
-                b.model_copy(update={"network_mode":"intranet"}) for b in snapshot.release.purpose_bindings)}))
-            h.models.destinations = tuple(p.model_copy(update={"network_mode":"intranet"}) if p.destination_id == "approved-model" else p
-                for p in h.models.destinations)
+            snapshot = replace(
+                snapshot,
+                release=snapshot.release.model_copy(
+                    update={
+                        "purpose_bindings": tuple(
+                            b.model_copy(update={"network_mode": "intranet"})
+                            for b in snapshot.release.purpose_bindings
+                        )
+                    }
+                ),
+            )
+            h.models.destinations = tuple(
+                p.model_copy(update={"network_mode": "intranet"})
+                if p.destination_id == "approved-model"
+                else p
+                for p in h.models.destinations
+            )
             options = h.network._answer_model_options(snapshot, "intranet", h.actor)
             assert [o.model_id for o in options] == ["synthetic-model"]
             return
-        monkeypatch.setattr(h.models, "freeze", lambda: replace(snapshot, release=snapshot.release.model_copy(update={"models":models})))
+        monkeypatch.setattr(
+            h.models,
+            "freeze",
+            lambda: replace(
+                snapshot, release=snapshot.release.model_copy(update={"models": models})
+            ),
+        )
     else:
         h.actor = h.current = replace(h.actor, capability_keys=frozenset())
     available = h.client.get(PREFIX + "/availability").json()
-    assert all(o["model_entry_id"] != alternate["model_entry_id"] for m in available["methods"] for o in m["answer_model_options"])
-    created = h.client.post("/api/sessions", json={"session_type":"dialogue", "network_preference": {
-        "contract_version":"network-policy.v1", "answer_method":"cloud", "answer_model_entry_id":alternate["model_entry_id"],
-        "expected_availability_revision":available["availability_revision"]}})
+    assert all(
+        o["model_entry_id"] != alternate["model_entry_id"]
+        for m in available["methods"]
+        for o in m["answer_model_options"]
+    )
+    created = h.client.post(
+        "/api/sessions",
+        json={
+            "session_type": "dialogue",
+            "network_preference": {
+                "contract_version": "network-policy.v1",
+                "answer_method": "cloud",
+                "answer_model_entry_id": alternate["model_entry_id"],
+                "expected_availability_revision": available["availability_revision"],
+            },
+        },
+    )
     assert created.status_code in {403, 503}
     assert _count(h, SessionRow) == 0
 
@@ -208,30 +313,55 @@ def test_unavailable_cross_provider_cannot_be_selected(routed, monkeypatch, fail
 def test_cross_provider_switch_does_not_reuse_old_turn_admission(routed):
     from app.application.access.network_policy_service import NetworkPolicyError
     from app.tests.test_network_mode_context import _admit, _call
+
     h = routed
     alternate = _publish_second_provider(h)
-    created = h.client.post("/api/sessions", json={"session_type":"dialogue", "network_preference":_preference(h)})
+    created = h.client.post(
+        "/api/sessions", json={"session_type": "dialogue", "network_preference": _preference(h)}
+    )
     assert created.status_code == 201
     binding = created.json()["network_binding"]
+
     def resolve(current):
-        return h.network.resolve_context(h.actor, h.auth.session_id, h.runtime,
-            session_id=current["session_id"], request_id="cross-turn", trace_id="cross-turn",
-            contract_version="network-policy.v1", answer_method="cloud", expected_binding_revision=current["revision"])
+        return h.network.resolve_context(
+            h.actor,
+            h.auth.session_id,
+            h.runtime,
+            session_id=current["session_id"],
+            request_id="cross-turn",
+            trace_id="cross-turn",
+            contract_version="network-policy.v1",
+            answer_method="cloud",
+            expected_binding_revision=current["revision"],
+        )
+
     old_context = resolve(binding)
     old_source = _admit(h, old_context)
     assert h.network.authorize_call(_call(h, old_context, old_source)).outcome == "allow"
-    availability = h.client.get("/api/model-access/v1/availability", params={"session_id":binding["session_id"]}).json()
-    updated = h.client.put(f"/api/sessions/{binding['session_id']}/network-binding", json={
-        "expected_binding_revision":binding["revision"], "network_preference": {
-        "contract_version":"network-policy.v1", "answer_method":"cloud",
-        "answer_model_entry_id":alternate["model_entry_id"],
-        "expected_availability_revision":availability["availability_revision"]}})
+    availability = h.client.get(
+        "/api/model-access/v1/availability", params={"session_id": binding["session_id"]}
+    ).json()
+    updated = h.client.put(
+        f"/api/sessions/{binding['session_id']}/network-binding",
+        json={
+            "expected_binding_revision": binding["revision"],
+            "network_preference": {
+                "contract_version": "network-policy.v1",
+                "answer_method": "cloud",
+                "answer_model_entry_id": alternate["model_entry_id"],
+                "expected_availability_revision": availability["availability_revision"],
+            },
+        },
+    )
     assert updated.status_code == 200, updated.text
     current = updated.json()["network_binding"]
     assert current["recipient_set_hash"] != binding["recipient_set_hash"]
     context = resolve(current)
-    call = _call(h, context, old_source).model_copy(update={
-        "binding":h.models.freeze().policy_bindings("cloud", alternate["model_entry_id"])[0]})
+    call = _call(h, context, old_source).model_copy(
+        update={
+            "binding": h.models.freeze().policy_bindings("cloud", alternate["model_entry_id"])[0]
+        }
+    )
     with pytest.raises(NetworkPolicyError):
         h.network.authorize_call(call)
 

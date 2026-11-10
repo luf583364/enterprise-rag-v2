@@ -1,12 +1,19 @@
 """Exercise the registered detail statements with synthetic LF tables only."""
+
 from datetime import date
 import sqlite3
 
 import pytest
 
 from app.domain.db.lf_order_detail import (
-    GRADE_DETAIL, PAGE_SIZE, customer_orders_query, detail_catalog, enabled_detail_rules,
-    order_grade_query, order_shipments_query, read_detail_page,
+    GRADE_DETAIL,
+    PAGE_SIZE,
+    customer_orders_query,
+    detail_catalog,
+    enabled_detail_rules,
+    order_grade_query,
+    order_shipments_query,
+    read_detail_page,
 )
 from app.domain.db.sql_builder import require_catalog_compiled_query
 from app.tests._configuration_surface_fixtures import configuration_surface_path
@@ -18,14 +25,23 @@ def test_detail_flags_default_off_and_require_existing_controls(monkeypatch):
     from pydantic import ValidationError
     from app.core.config import FeatureFlags
     from app.tests._configuration_surface_fixtures import local_application_config
+
     root = Path(__file__).resolve().parents[4]
-    for name in ("lf_order_shipment_detail_v1", "lf_order_grade_detail_v1", "attachment_shipment_continuation_v1", "product_linkage_v1"):
+    for name in (
+        "lf_order_shipment_detail_v1",
+        "lf_order_grade_detail_v1",
+        "attachment_shipment_continuation_v1",
+        "product_linkage_v1",
+    ):
         env = "FF_V2_" + name.upper()
         monkeypatch.delenv(env, raising=False)
         assert not getattr(FeatureFlags(_env_file=None), name)
         with pytest.raises(ValidationError):
             FeatureFlags(_env_file=None, **{name: True})
-        for path in ("apps/api/config/application.example.yaml", "apps/api/config/application.local.yaml"):
+        for path in (
+            "apps/api/config/application.example.yaml",
+            "apps/api/config/application.local.yaml",
+        ):
             lines = configuration_surface_path(root, path).read_text(encoding="utf-8").splitlines()
             assert name in yaml.safe_load("\n".join(lines))["feature_flags"]
             index = next(i for i, line in enumerate(lines) if line.strip().startswith(name + ":"))
@@ -34,14 +50,24 @@ def test_detail_flags_default_off_and_require_existing_controls(monkeypatch):
         index = next(i for i, line in enumerate(lines) if line.startswith(env + "="))
         assert lines[index].endswith("=false") and lines[index - 1].startswith("#")
     values = local_application_config(root)["feature_flags"]
-    values.update(lf_order_shipment_detail_v1=True, lf_order_grade_detail_v1=True, attachment_shipment_continuation_v1=True, product_linkage_v1=True)
+    values.update(
+        lf_order_shipment_detail_v1=True,
+        lf_order_grade_detail_v1=True,
+        attachment_shipment_continuation_v1=True,
+        product_linkage_v1=True,
+    )
     flags = FeatureFlags(_env_file=None, **values)
     assert flags.attachment_shipment_continuation_v1
     assert GRADE_DETAIL in enabled_detail_rules(flags)
-    assert GRADE_DETAIL not in enabled_detail_rules(flags.model_copy(update={"lf_order_grade_detail_v1": False}))
+    assert GRADE_DETAIL not in enabled_detail_rules(
+        flags.model_copy(update={"lf_order_grade_detail_v1": False})
+    )
     from app.domain.db.lf_order_detail import PRODUCT_TREND
+
     assert PRODUCT_TREND in enabled_detail_rules(flags)
-    assert PRODUCT_TREND not in enabled_detail_rules(flags.model_copy(update={"product_linkage_v1": False}))
+    assert PRODUCT_TREND not in enabled_detail_rules(
+        flags.model_copy(update={"product_linkage_v1": False})
+    )
 
 
 @pytest.fixture
@@ -75,12 +101,16 @@ def read(db, query):
     catalog = detail_catalog()
     require_catalog_compiled_query(query, catalog)
     # SQLite uses LIMIT for the same ordered page. Everything else is the compiled catalog SQL.
-    sql = query.sql.replace("%s", "?").replace(f") WHERE ROWNUM<={PAGE_SIZE + 1}", f") LIMIT {PAGE_SIZE + 1}")
+    sql = query.sql.replace("%s", "?").replace(
+        f") WHERE ROWNUM<={PAGE_SIZE + 1}", f") LIMIT {PAGE_SIZE + 1}"
+    )
     return read_detail_page(db.execute(sql, query.params).fetchall(), width=len(query.columns))
 
 
 def orders(buyer="测试买方", **kwargs):
-    return customer_orders_query(detail_catalog(), buyer, date(2025, 6, 1), date(2025, 7, 1), **kwargs)
+    return customer_orders_query(
+        detail_catalog(), buyer, date(2025, 6, 1), date(2025, 7, 1), **kwargs
+    )
 
 
 def test_detail_preserves_registered_states_and_uses_only_selected_order_keys(facts):
@@ -96,8 +126,10 @@ def test_detail_preserves_registered_states_and_uses_only_selected_order_keys(fa
 
 
 def test_keyset_paging_does_not_treat_a_full_page_as_all_orders(facts):
-    facts.executemany("INSERT INTO DISSUSER.LF_CESHI VALUES (?,'2025-06-07','合同','登记','多单',1,1)",
-                      [(f"test-{n:03}",) for n in range(PAGE_SIZE + 1)])
+    facts.executemany(
+        "INSERT INTO DISSUSER.LF_CESHI VALUES (?,'2025-06-07','合同','登记','多单',1,1)",
+        [(f"test-{n:03}",) for n in range(PAGE_SIZE + 1)],
+    )
     first = read(facts, orders("多单"))
     assert len(first.rows) == PAGE_SIZE and first.next_key == first.rows[-1][0]
     second = read(facts, orders("多单", after=first.next_key))
@@ -108,7 +140,9 @@ def test_conflicting_keys_do_not_become_empty_results(facts):
     facts.execute("INSERT INTO EXPUSER.LF_CESHI VALUES ('WB01','C',1,NULL,NULL,NULL,'未出库')")
     with pytest.raises(ValueError, match="QUALITY_UNVERIFIED"):
         read(facts, order_shipments_query(detail_catalog(), ("A",)))
-    facts.execute("INSERT INTO DISSUSER.LF_CESHI VALUES ('A','2025-07-01','合同','登记','另一买方',100,90)")
+    facts.execute(
+        "INSERT INTO DISSUSER.LF_CESHI VALUES ('A','2025-07-01','合同','登记','另一买方',100,90)"
+    )
     with pytest.raises(ValueError, match="QUALITY_UNVERIFIED"):
         read(facts, orders())
 

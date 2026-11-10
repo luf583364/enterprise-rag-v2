@@ -50,7 +50,11 @@ class GoalBusinessAnalysisEntryV1(ContractModel):
     def has_known_gaps(self) -> bool:
         """Available records do not imply complete requested fields or rows."""
         return bool(self.payload is not None and self.payload.missing_fields) or (
-            bool({"RESULT_TRUNCATED", "LF_ORDER_GRADE_UNREGISTERED"}.intersection(self.limitation_codes))
+            bool(
+                {"RESULT_TRUNCATED", "LF_ORDER_GRADE_UNREGISTERED"}.intersection(
+                    self.limitation_codes
+                )
+            )
         )
 
     @model_validator(mode="after")
@@ -177,7 +181,8 @@ def analyze_goal_business(
         goal = goals.get(entry.goal_id)
         if (
             goal is None
-            or goal.goal_type != "business.order.lookup" and goal.goal_type not in DETAIL_GOAL_RULES
+            or goal.goal_type != "business.order.lookup"
+            and goal.goal_type not in DETAIL_GOAL_RULES
             or (goal.ordinal, goal.requirement_id) != (entry.ordinal, entry.requirement_id)
         ):
             raise ValueError("GOAL_BUSINESS_ANALYSIS_GOAL_MISMATCH")

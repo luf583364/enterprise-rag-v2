@@ -66,18 +66,26 @@ def requested_export_formats(query: str) -> tuple[str, ...]:
     return tuple(formats)
 
 
-def resolved_candidate_delivery(candidate: UnderstandingCandidateV2, preference: DeliveryPreference,
-                                query: str) -> DeliveryPreference:
+def resolved_candidate_delivery(
+    candidate: UnderstandingCandidateV2, preference: DeliveryPreference, query: str
+) -> DeliveryPreference:
     """Bind candidate delivery to verified request text; this grants no execution capability."""
     formats = tuple(candidate.deliverable_spec.export_formats)
     if not set(formats).issubset({*requested_export_formats(query), *preference.export_formats}):
         raise MultiGoalUnderstandingError("DELIVERY_INTENT_SOURCE_MISMATCH")
     report = any(g.goal_type == "delivery.report_request" for g in candidate.goal_candidates)
-    mode = "report" if report else (candidate.desired_output if preference.mode == "answer" else preference.mode)
+    mode = (
+        "report"
+        if report
+        else (candidate.desired_output if preference.mode == "answer" else preference.mode)
+    )
     if mode == "report" and not report:
         mode = "analysis" if candidate.desired_output == "analysis" else "answer"
-    return DeliveryPreference(mode=mode, stream=preference.stream,
-                              export_formats=tuple(dict.fromkeys((*preference.export_formats, *formats))))
+    return DeliveryPreference(
+        mode=mode,
+        stream=preference.stream,
+        export_formats=tuple(dict.fromkeys((*preference.export_formats, *formats))),
+    )
 
 
 class SlotCandidate(BaseModel):

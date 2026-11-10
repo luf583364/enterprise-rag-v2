@@ -17,7 +17,10 @@ from app.domain.agent_run.execution_result import (
 )
 from app.domain.agent_run.goal_execution_plan import GoalExecutionPlanCompilationV1
 from app.domain.agent_run.goal_execution_result import GoalExecutionBatchV1
-from app.domain.agent_run.goal_selection import SelectionCoverageContextV1, GoalExecutionSelectionBatchV1
+from app.domain.agent_run.goal_selection import (
+    SelectionCoverageContextV1,
+    GoalExecutionSelectionBatchV1,
+)
 from app.domain.evidence.goal_selection_coverage import require_selection_coverage
 from app.domain.agent_run.goal_continuation import (
     GoalContinuationCheckpointV2,
@@ -162,8 +165,14 @@ def build_goal_document_admission_context(
     """No client input or synthetic membership; continuation requires original proof."""
     grant, route, envelope = handoff.grant, handoff.route, handoff.envelope
     if selection_context is not None:
-        require_selection_coverage(route, grant, selection_context, compilation=compilation,
-                                   batch=batch, assessed_at=assessed_at)
+        require_selection_coverage(
+            route,
+            grant,
+            selection_context,
+            compilation=compilation,
+            batch=batch,
+            assessed_at=assessed_at,
+        )
     content_subject_matches = []
     continued = type(batch) is GoalExecutionBatchV2
     if continued:

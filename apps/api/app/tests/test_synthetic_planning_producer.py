@@ -70,13 +70,17 @@ def _harness(
         revalidate_after=revalidate_after,
     )
     catalog, _closure, root_input = values
-    child_input, plan = _compile(values, _candidate(
-        root_input,
-        period_start=period_start or date(year, 10, 1),
-        period_end_exclusive=period_end_exclusive or date(year, 11, 1),
-    ))
+    child_input, plan = _compile(
+        values,
+        _candidate(
+            root_input,
+            period_start=period_start or date(year, 10, 1),
+            period_end_exclusive=period_end_exclusive or date(year, 11, 1),
+        ),
+    )
     root_plan = _single_node_plan(
-        execution_input=root_input, route_plan_ref=root_input.route_plan_ref,
+        execution_input=root_input,
+        route_plan_ref=root_input.route_plan_ref,
         item=catalog.resolve_analytics(query_id),
     )
     request_ref = RequestRef(
@@ -86,63 +90,96 @@ def _harness(
         workspace=root_input.scope_grant.workspace,
         agent_run_id="run:synthetic-producer",
         query_envelope_hash=root_input.query_envelope_ref.artifact_hash,
-        context_packet_id="context:synthetic-producer", context_packet_revision=1,
+        context_packet_id="context:synthetic-producer",
+        context_packet_revision=1,
     )
     clock = Clock(root_input.scope_grant.issued_at + timedelta(seconds=1))
 
     def control_for(typed, selected_plan):
         authority = dict(
-            grant=typed.scope_grant, query_spec=typed.query_spec,
-            data_profiles=(typed.data_profile,), source_bindings=(typed.source_binding,),
-            row_policies=typed.row_policy_refs, field_policies=typed.field_policy_refs,
+            grant=typed.scope_grant,
+            query_spec=typed.query_spec,
+            data_profiles=(typed.data_profile,),
+            source_bindings=(typed.source_binding,),
+            row_policies=typed.row_policy_refs,
+            field_policies=typed.field_policy_refs,
         )
         binding = bind_execution_plan_v2(
-            selected_plan, binding_id=f"binding:{typed.execution_input_id}",
-            request_ref=request_ref, runtime_ref=typed.runtime_lineage,
+            selected_plan,
+            binding_id=f"binding:{typed.execution_input_id}",
+            request_ref=request_ref,
+            runtime_ref=typed.runtime_lineage,
             route_plan_id=typed.route_plan_ref.artifact_id,
             route_plan_revision=typed.route_plan_ref.revision,
-            route_plan_hash=typed.route_plan_ref.artifact_hash, **authority,
+            route_plan_hash=typed.route_plan_ref.artifact_hash,
+            **authority,
         )
         return build_execution_control_context_v2(
-            selected_plan, context_id=f"control:{typed.execution_input_id}",
-            binding=binding, validated_at=clock(), **authority,
+            selected_plan,
+            context_id=f"control:{typed.execution_input_id}",
+            binding=binding,
+            validated_at=clock(),
+            **authority,
         )
 
     root_control = control_for(root_input, root_plan)
     control = control_for(child_input, plan)
     anchor = ExecutionLoopAnchorV1(
-        artifact_id="anchor:synthetic-producer", request_ref=request_ref,
+        artifact_id="anchor:synthetic-producer",
+        request_ref=request_ref,
         root_plan_ref=root_control.binding.plan_ref,
         directive_ref=root_input.analysis_directive.to_ref(),
         scope_grant_ref=root_input.scope_grant.to_execution_ref(),
         runtime_lineage_ref=root_input.runtime_lineage,
         execution_budget=dict(max_calls=3, max_elapsed_ms=15000),
-        max_model_steps=3, max_parallel_tools=2, max_evidence_replans=1,
-        started_at=clock(), deadline_at=clock() + timedelta(seconds=15),
+        max_model_steps=3,
+        max_parallel_tools=2,
+        max_evidence_replans=1,
+        started_at=clock(),
+        deadline_at=clock() + timedelta(seconds=15),
     )
     resolver = RequestScopedArtifactResolver(synthetic_planning_artifact_codecs(), clock=clock)
-    artifacts = resolver.bind_v3(ArtifactAccessContextV3(
-        request_ref=request_ref, scope_grant_ref=anchor.scope_grant_ref,
-        runtime_lineage_ref=anchor.runtime_lineage_ref, stage="execution",
-    ))
+    artifacts = resolver.bind_v3(
+        ArtifactAccessContextV3(
+            request_ref=request_ref,
+            scope_grant_ref=anchor.scope_grant_ref,
+            runtime_lineage_ref=anchor.runtime_lineage_ref,
+            stage="execution",
+        )
+    )
     producer = BuiltinSyntheticSalesProducer(artifacts, anchor, scenario=scenario, clock=clock)
     return SimpleNamespace(
-        root_input=root_input, child_input=child_input, root_plan=root_plan, plan=plan,
-        root_control=root_control, control=control, anchor=anchor, producer=producer,
-        artifacts=artifacts, resolver=resolver, clock=clock, cancellation=ExecutionCancellation(),
+        root_input=root_input,
+        child_input=child_input,
+        root_plan=root_plan,
+        plan=plan,
+        root_control=root_control,
+        control=control,
+        anchor=anchor,
+        producer=producer,
+        artifacts=artifacts,
+        resolver=resolver,
+        clock=clock,
+        cancellation=ExecutionCancellation(),
         context=ToolExecutionContextV2(
-            control=control, effective_query="synthetic mechanism verification",
-            source_ids=(child_input.query_spec.source_id,), entity_refs=control.binding.authorized_entity_ids,
+            control=control,
+            effective_query="synthetic mechanism verification",
+            source_ids=(child_input.query_spec.source_id,),
+            entity_refs=control.binding.authorized_entity_ids,
         ),
     )
 
 
 def _execute(harness, *, step=1, **updates):
     values = dict(
-        node=harness.plan.nodes[0], context=harness.context,
-        typed_input=harness.child_input, runtime_lineage_ref=harness.anchor.runtime_lineage_ref,
-        cancellation=harness.cancellation, idempotency_key=f"synthetic-step:{step}",
-        execution_round=1, superstep=step - 1,
+        node=harness.plan.nodes[0],
+        context=harness.context,
+        typed_input=harness.child_input,
+        runtime_lineage_ref=harness.anchor.runtime_lineage_ref,
+        cancellation=harness.cancellation,
+        idempotency_key=f"synthetic-step:{step}",
+        execution_round=1,
+        superstep=step - 1,
     )
     return asyncio.run(harness.producer.execute_v2(**(values | updates)))
 
@@ -151,15 +188,21 @@ def _request(harness, *, observations=()):
     step = max(item.step_index for item in observations) + 1 if observations else 1
     calls = len(observations)
     return ExecutionPlannerRequestV1(
-        anchor_ref=harness.producer.anchor_ref, directive_ref=harness.anchor.directive_ref,
-        catalog_entry_refs=(harness.root_input.query_spec.query_catalog_ref,), step_index=step,
+        anchor_ref=harness.producer.anchor_ref,
+        directive_ref=harness.anchor.directive_ref,
+        catalog_entry_refs=(harness.root_input.query_spec.query_catalog_ref,),
+        step_index=step,
         observations=observations,
         budget=dict(
             execution=dict(
-                total_calls=calls, calls_by_tool={"descriptive_analytics": calls} if calls else {},
-                elapsed_ms=1, state="active", reason_code=None,
+                total_calls=calls,
+                calls_by_tool={"descriptive_analytics": calls} if calls else {},
+                elapsed_ms=1,
+                state="active",
+                reason_code=None,
             ),
-            model_steps_used=step - 1, evidence_replans_used=0,
+            model_steps_used=step - 1,
+            evidence_replans_used=0,
         ),
     )
 
@@ -170,7 +213,9 @@ def test_actual_execution_artifact_and_observation_round_trip(monkeypatch, query
     result = _execute(h)
     observation = h.producer.observe(result.to_ref(), step_index=1)
     resolved = h.artifacts.resolve(
-        result.to_ref(), expected_kind="tool-result.v2", expected_type=ToolResultEnvelopeV2,
+        result.to_ref(),
+        expected_kind="tool-result.v2",
+        expected_type=ToolResultEnvelopeV2,
     )
     assert result == resolved and result.status == observation.status == "ok"
     assert observation.data_origin == "synthetic" and observation.result_ref == result.to_ref()
@@ -185,7 +230,9 @@ def test_actual_execution_artifact_and_observation_round_trip(monkeypatch, query
     assert tuple(point.value_decimal for point in observation.points) == tuple(
         row.value_decimal for row in result.payload.observations
     )
-    assert all(point.metric_ref == h.child_input.query_spec.metric_refs[0] for point in observation.points)
+    assert all(
+        point.metric_ref == h.child_input.query_spec.metric_refs[0] for point in observation.points
+    )
     h.producer.require_observation(observation)
     h.producer.require_request(h.root_input, _request(h, observations=(observation,)))
 
@@ -197,7 +244,9 @@ def test_steady_and_drop_have_different_actual_amount_results(monkeypatch):
     drop_obs = drop.producer.observe(second.to_ref(), step_index=1)
     assert steady_obs.points[0].metric_ref == drop_obs.points[0].metric_ref
     assert drop_obs.points[0].value_decimal < steady_obs.points[0].value_decimal
-    assert first.payload.observations[0].value_decimal != second.payload.observations[0].value_decimal
+    assert (
+        first.payload.observations[0].value_decimal != second.payload.observations[0].value_decimal
+    )
     assert steady.producer.scenario_ref != drop.producer.scenario_ref
 
 
@@ -205,12 +254,17 @@ def test_only_a_prior_producer_execution_can_supply_a_synthetic_result(monkeypat
     h = _harness(monkeypatch)
     other = SimpleNamespace(**vars(h))
     other.producer = BuiltinSyntheticSalesProducer(
-        h.artifacts, h.anchor, scenario="drop", clock=h.clock,
+        h.artifacts,
+        h.anchor,
+        scenario="drop",
+        clock=h.clock,
     )
     result = _execute(other)
     other.producer.observe(result.to_ref(), step_index=1)
     # The ref is resolvable in this exact run; a synthetic label still grants nothing.
-    h.artifacts.resolve(result.to_ref(), expected_kind="tool-result.v2", expected_type=ToolResultEnvelopeV2)
+    h.artifacts.resolve(
+        result.to_ref(), expected_kind="tool-result.v2", expected_type=ToolResultEnvelopeV2
+    )
     with pytest.raises(ValueError, match="not issued"):
         h.producer.observe(result.to_ref(), step_index=1)
     forged = result.model_copy(update={"tool_call_id": "forged:synthetic-result"})
@@ -219,10 +273,15 @@ def test_only_a_prior_producer_execution_can_supply_a_synthetic_result(monkeypat
         other.producer.observe(forged_ref, step_index=1)
 
 
-@pytest.mark.parametrize("field,value", [
-    ("artifact_hash", "f" * 64), ("revision", 2),
-    ("artifact_schema_version", "tool-result.v1"), ("artifact_id", "missing-result"),
-])
+@pytest.mark.parametrize(
+    "field,value",
+    [
+        ("artifact_hash", "f" * 64),
+        ("revision", 2),
+        ("artifact_schema_version", "tool-result.v1"),
+        ("artifact_id", "missing-result"),
+    ],
+)
 def test_result_ref_tampering_and_wrong_step_are_rejected(monkeypatch, field, value):
     h = _harness(monkeypatch)
     result = _execute(h)
@@ -239,10 +298,14 @@ def test_even_stored_observation_tampering_cannot_become_producer_proof(monkeypa
     observation = h.producer.observe(result.to_ref(), step_index=1)
     values = observation.model_dump(exclude={"artifact_id"})
     if change == "point":
-        point = observation.points[0].model_copy(update={"value_decimal": observation.points[0].value_decimal + 1})
+        point = observation.points[0].model_copy(
+            update={"value_decimal": observation.points[0].value_decimal + 1}
+        )
         values["points"] = (point,)
     elif change == "metric":
-        metric = observation.points[0].metric_ref.model_copy(update={"metric_id": "sales_order_count"})
+        metric = observation.points[0].metric_ref.model_copy(
+            update={"metric_id": "sales_order_count"}
+        )
         values["points"] = (observation.points[0].model_copy(update={"metric_ref": metric}),)
     elif change == "step":
         values["step_index"] = 2
@@ -273,7 +336,8 @@ def test_dataset_proof_substitution_is_rejected(monkeypatch):
     result = _execute(h)
     observation = h.producer.observe(result.to_ref(), step_index=1)
     dataset = h.artifacts.resolve(
-        h.producer.scenario_ref, expected_kind="synthetic-query-dataset.v1",
+        h.producer.scenario_ref,
+        expected_kind="synthetic-query-dataset.v1",
         expected_type=SyntheticSalesDatasetV1,
     )
     forged = dataset.model_copy(update={"artifact_id": "forged-dataset", "scenario": "drop"})
@@ -295,7 +359,9 @@ def test_execution_cannot_escape_current_control_or_original_run(monkeypatch, ch
         spec = h.child_input.query_spec.model_copy(update={"metric_refs": ()})
         updates["typed_input"] = h.child_input.model_copy(update={"query_spec": spec})
     elif change == "runtime":
-        updates["runtime_lineage_ref"] = h.anchor.runtime_lineage_ref.model_copy(update={"release_id": "other"})
+        updates["runtime_lineage_ref"] = h.anchor.runtime_lineage_ref.model_copy(
+            update={"release_id": "other"}
+        )
     else:
         updates["node"] = h.plan.nodes[0].model_copy(update={"tool_name": "business_lookup"})
     with pytest.raises((ValueError, PermissionError)):
@@ -379,7 +445,9 @@ def test_planner_request_refs_cannot_be_substituted(monkeypatch, field):
     selected = getattr(request, field)
     replacement = selected[0] if isinstance(selected, tuple) else selected
     replacement = replacement.model_copy(update={"artifact_hash": "f" * 64})
-    request = request.model_copy(update={field: (replacement,) if isinstance(selected, tuple) else replacement})
+    request = request.model_copy(
+        update={field: (replacement,) if isinstance(selected, tuple) else replacement}
+    )
     with pytest.raises((ValueError, ArtifactResolverError)):
         h.producer.require_request(h.root_input, request)
 

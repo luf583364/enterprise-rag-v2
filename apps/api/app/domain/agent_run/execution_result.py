@@ -17,7 +17,10 @@ from app.domain.query_routing.query_envelope import ContractId, ContractModel, N
 from app.domain.knowledge_base.evidence_lineage import KnowledgeBaseEvidenceLineageV1
 from app.domain.knowledge_base.snapshots import AuthorizedDocumentIdentityV1
 from app.domain.agent_run.knowledge_revision_full_text import KnowledgeRevisionFullTextPayloadV1
-from app.domain.skill_runtime.office import OfficeCandidatePayloadV1, OfficeWorkbookCandidatePayloadV1
+from app.domain.skill_runtime.office import (
+    OfficeCandidatePayloadV1,
+    OfficeWorkbookCandidatePayloadV1,
+)
 from app.domain.skill_runtime.workbook_preparation import OfficeWorkbookStructurePayloadV1
 
 TOOL_RESULT_SCHEMA_VERSION = "tool-result.v1"

@@ -16,7 +16,9 @@ from mcp.server.fastmcp.exceptions import ToolError
 from mcp.types import ToolAnnotations
 from pydantic import Field, TypeAdapter, ValidationError
 
-from app.application.knowledge_base.knowledge_base_operations_service import KnowledgeBaseDocumentCatalog
+from app.application.knowledge_base.knowledge_base_operations_service import (
+    KnowledgeBaseDocumentCatalog,
+)
 from app.core.config import Settings, deployment_api_key_configured, get_settings
 from app.domain.knowledge_base.registry import KnowledgeBase
 from app.schemas.knowledge_base_releases import KnowledgeBaseChangeJobResponse

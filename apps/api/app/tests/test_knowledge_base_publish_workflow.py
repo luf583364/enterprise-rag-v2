@@ -28,7 +28,9 @@ from app.application.knowledge_base.knowledge_base_operations_service import (
     PublishDocumentTopicsV1,
     KnowledgeBaseReleaseValidationResult,
 )
-from app.application.knowledge_base.knowledge_base_profile_suggester import KnowledgeBaseProfileSuggestion
+from app.application.knowledge_base.knowledge_base_profile_suggester import (
+    KnowledgeBaseProfileSuggestion,
+)
 from app.domain.knowledge_base.baseline import BaselineImportItemV1, BaselineImportPlanV1
 from app.domain.authorization.capabilities import capabilities_for_roles
 from app.domain.identity.models import UserStatus

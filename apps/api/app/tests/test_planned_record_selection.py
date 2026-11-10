@@ -47,12 +47,18 @@ async def test_only_predecessor_order_ids_enter_synthetic_logistics_adapter(
         output_type = "business_records.v1"
         supports_goal_dependencies = True
         dependency_input_types = ("business_records.v1",)
-        result_relations = (relation(
-            relation_id="test.sales.shipments", entity_namespace="test.sales.order",
-            source_capability=capability_id, target_capability=capability_id,
-            source_fields=("id",), target_fields=("id",), source_grain=("id",),
-            target_grain=("waybill",),
-        ),)
+        result_relations = (
+            relation(
+                relation_id="test.sales.shipments",
+                entity_namespace="test.sales.order",
+                source_capability=capability_id,
+                target_capability=capability_id,
+                source_fields=("id",),
+                target_fields=("id",),
+                source_grain=("id",),
+                target_grain=("waybill",),
+            ),
+        )
 
         async def execute_goal(self, invocation, dependencies, cancellation):
             versions = {"fixture": "fixture-v1"}

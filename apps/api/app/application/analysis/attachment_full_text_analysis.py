@@ -41,8 +41,11 @@ def attachment_verification_deadline(started_ns, analysis_input, produced_at, *,
     # Keep the real authorization expiry; legacy completion also has its own
     # configured Analysis time allowance.
     scope_ns = int((analysis_input.scope_grant_ref.expires_at - produced_at).total_seconds() * 1e9)
-    return started_ns + (scope_ns if published_limits else
-                         min(scope_ns, analysis_input.budget.max_duration_ms * 1_000_000))
+    return started_ns + (
+        scope_ns
+        if published_limits
+        else min(scope_ns, analysis_input.budget.max_duration_ms * 1_000_000)
+    )
 
 
 @dataclass(frozen=True)
@@ -110,9 +113,7 @@ class AttachmentFullTextAnalysisCoordinator:
             else None
         )
         candidates = (
-            document_proposal.candidates
-            if document_proposal
-            else strategy.propose(analysis_input)
+            document_proposal.candidates if document_proposal else strategy.propose(analysis_input)
         )
         verification = self._verifier.verify(
             analysis_input,
@@ -122,9 +123,14 @@ class AttachmentFullTextAnalysisCoordinator:
                 candidates.strategy_ref.strategy_kind == "model_proposed_attachment_semantics"
             ),
             deadline_ns=attachment_verification_deadline(
-                started_ns, analysis_input, produced_at, published_limits=self._published_verification_limits,
+                started_ns,
+                analysis_input,
+                produced_at,
+                published_limits=self._published_verification_limits,
             ),
-            section_consumer=self._section_consumer_factory(analysis_input) if self._section_consumer_factory else None,
+            section_consumer=self._section_consumer_factory(analysis_input)
+            if self._section_consumer_factory
+            else None,
         )
         if verification.rejected_claims:
             logger.warning(

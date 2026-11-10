@@ -5,7 +5,9 @@ from typing import Callable
 
 from app.application.access.authorized_scope_service import AuthorizedScopeService
 from app.application.access.effective_capability_service import AuthorizationContext
-from app.application.orchestration.governed_analytics_chat_primary import GovernedAnalyticsChatPrimary
+from app.application.orchestration.governed_analytics_chat_primary import (
+    GovernedAnalyticsChatPrimary,
+)
 from app.application.data_services.lf_analytics_request import select_lf_metric_request
 from app.application.query_routing.query_envelope_service import QueryEnvelopeService
 from app.application.access.resource_authorization_runtime_service import (

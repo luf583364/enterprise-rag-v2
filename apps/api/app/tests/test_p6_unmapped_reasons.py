@@ -5,7 +5,9 @@ from datetime import datetime
 
 from app.application.orchestration.current_orchestration_runtime import CurrentOrchestrationRuntime
 from app.application.execution.goal_execution_resolver import GoalExecutionResolver
-from app.application.query_routing.multi_goal_route_plan_validator import MultiGoalRoutePlanValidator
+from app.application.query_routing.multi_goal_route_plan_validator import (
+    MultiGoalRoutePlanValidator,
+)
 from app.application.execution.plan_executor import PlanExecutor
 from app.application.query_routing.route_plan_service import RoutePlanningResult
 from app.domain.agent_run.understanding import retain_unregistered_requirements

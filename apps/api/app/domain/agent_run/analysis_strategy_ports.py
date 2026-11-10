@@ -76,8 +76,11 @@ class RequestCoverageVerifierPort(Protocol):
     """Review completeness against the same approved request, without changing its plan."""
 
     def review_request_coverage(
-        self, analysis_input: AnalysisInputV1, candidates: AnalysisCandidateSetV1,
-        *, timeout_ms: int | None = None,
+        self,
+        analysis_input: AnalysisInputV1,
+        candidates: AnalysisCandidateSetV1,
+        *,
+        timeout_ms: int | None = None,
     ) -> AttachmentRequestCoverageV1: ...
 
 

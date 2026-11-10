@@ -110,6 +110,7 @@ class MeetingItemCheckV1(ContractModel):
 
 class MeetingSemanticCheckV1(ContractModel):
     """Created only by the controlled verifier, never accepted from Agent sidecars."""
+
     schema_version: Literal["meeting-semantic-check.v1"] = "meeting-semantic-check.v1"
     candidate_sha256: Digest
     source_bundle_sha256: Digest

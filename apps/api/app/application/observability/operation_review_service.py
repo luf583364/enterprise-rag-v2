@@ -199,8 +199,7 @@ def _quality_review(
             detail=(
                 "请求处理失败，未形成可交付回答"
                 if snapshot.overall_status == "failed"
-                else
-                "请求已拒绝或需要澄清"
+                else "请求已拒绝或需要澄清"
                 if query.refused
                 else ("已记录回答摘要" if query.answer_preview.strip() else "未记录回答摘要")
             ),

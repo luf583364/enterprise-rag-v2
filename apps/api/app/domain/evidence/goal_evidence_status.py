@@ -93,8 +93,7 @@ class GoalEvidenceStatusBatchV1(ContractModel):
         )
         if (
             self.request_id != self.trace_id
-            or tuple(item.ordinal for item in self.entries)
-            != self._expected_ordinals()
+            or tuple(item.ordinal for item in self.entries) != self._expected_ordinals()
             or len({item.requirement_id for item in self.entries}) != len(self.entries)
             or len({item.goal_id for item in self.entries if item.goal_id is not None})
             != sum(item.goal_id is not None for item in self.entries)
@@ -119,7 +118,10 @@ class GoalEvidenceStatusBatchV2(GoalEvidenceStatusBatchV1):
     @classmethod
     def build(cls, **values):
         payload = {"schema_version": cls.model_fields["schema_version"].default, **values}
-        return cls(**payload, content_hash=canonical_sha256(cls.model_construct(**payload).model_dump(mode="json")))
+        return cls(
+            **payload,
+            content_hash=canonical_sha256(cls.model_construct(**payload).model_dump(mode="json")),
+        )
 
     def _expected_ordinals(self):
         return tuple(sorted({entry.ordinal for entry in self.entries}))
@@ -127,10 +129,12 @@ class GoalEvidenceStatusBatchV2(GoalEvidenceStatusBatchV1):
     @model_validator(mode="after")
     def _selection_is_closed(self):
         context = self.selection_context
-        if (self.route_hash != context.parent_route_ref.artifact_hash
-                or self.grant_hash != context.parent_grant_ref.artifact_hash
-                or self.compilation_hash != context.parent_compilation_ref.artifact_hash
-                or {(item.goal_id, item.requirement_id) for item in self.entries}
-                != {(ref.goal_id, ref.requirement_id) for ref in context.requirement_refs}):
+        if (
+            self.route_hash != context.parent_route_ref.artifact_hash
+            or self.grant_hash != context.parent_grant_ref.artifact_hash
+            or self.compilation_hash != context.parent_compilation_ref.artifact_hash
+            or {(item.goal_id, item.requirement_id) for item in self.entries}
+            != {(ref.goal_id, ref.requirement_id) for ref in context.requirement_refs}
+        ):
             raise ValueError("GOAL_SELECTION_STATUS_COVERAGE_MISMATCH")
         return self

@@ -24,8 +24,11 @@ from app.domain.context.attachment_analysis import AttachmentAnalysisManifestV1
 from app.domain.context.chat_attachment import ChatAttachmentNotFound
 from app.domain.skill_runtime.managed import ManagedSkillError
 from app.domain.skill_runtime.office import (
-    OFFICE_MAX_SOURCES, OFFICE_MAX_SOURCE_CHARS, OFFICE_MAX_TOTAL_SOURCE_CHARS,
-    OfficeSkillInvocationV1, OfficeSourceV1,
+    OFFICE_MAX_SOURCES,
+    OFFICE_MAX_SOURCE_CHARS,
+    OFFICE_MAX_TOTAL_SOURCE_CHARS,
+    OfficeSkillInvocationV1,
+    OfficeSourceV1,
 )
 from app.schemas.chat import ChatRequest, OfficeSkillSelectionV1
 from app.schemas.events import (
@@ -134,8 +137,11 @@ class OfficeSkillChat:
         self.sessions(actor.actor_id).current_revision(request.session_id)
         has_material = bool(request.attachment_refs or request.requested_analysis_output_ref)
         include_text = bool(request.message.strip()) and (include_current_text or not has_material)
-        if (len(request.attachment_refs) + bool(request.requested_analysis_output_ref) + include_text
-                > OFFICE_MAX_SOURCES or (include_text and len(request.message) > OFFICE_MAX_SOURCE_CHARS)):
+        if len(request.attachment_refs) + bool(
+            request.requested_analysis_output_ref
+        ) + include_text > OFFICE_MAX_SOURCES or (
+            include_text and len(request.message) > OFFICE_MAX_SOURCE_CHARS
+        ):
             raise ManagedSkillError("skill_input_limit_exceeded")
         sources = []
         if request.requested_analysis_output_ref is not None:
@@ -178,20 +184,33 @@ class OfficeSkillChat:
             text = "\n".join(segment.text for segment in manifest.segments)
             if len(text) > OFFICE_MAX_SOURCE_CHARS:
                 raise ManagedSkillError("skill_input_limit_exceeded")
-            if (record.content_truncated or manifest.source_truncated or not text.strip()
-                    or manifest.attachment_ref != ref
-                    or sha256(text.encode()).hexdigest() != manifest.content_hash):
+            if (
+                record.content_truncated
+                or manifest.source_truncated
+                or not text.strip()
+                or manifest.attachment_ref != ref
+                or sha256(text.encode()).hexdigest() != manifest.content_hash
+            ):
                 raise ManagedSkillError("skill_attachment_incomplete", status_code=409)
-            workbook_plan = request.skill_selection.workbook_plan if request.skill_selection else None
+            workbook_plan = (
+                request.skill_selection.workbook_plan if request.skill_selection else None
+            )
             if workbook_plan is not None:
                 from app.infrastructure.office_workbook_execution import project_workbook_source
+
                 selection = next((i for i in workbook_plan.inputs if i.source_id == ref), None)
-                if selection is None or {i.source_id for i in workbook_plan.inputs} != set(request.attachment_refs):
+                if selection is None or {i.source_id for i in workbook_plan.inputs} != set(
+                    request.attachment_refs
+                ):
                     raise ManagedSkillError("skill_workbook_scope_invalid", status_code=403)
                 try:
-                    text = project_workbook_source(original, source_ref=ref, selection=selection, plan=workbook_plan)
+                    text = project_workbook_source(
+                        original, source_ref=ref, selection=selection, plan=workbook_plan
+                    )
                 except ValueError as exc:
-                    raise ManagedSkillError("skill_workbook_input_invalid", status_code=409) from exc
+                    raise ManagedSkillError(
+                        "skill_workbook_input_invalid", status_code=409
+                    ) from exc
                 if len(text) > OFFICE_MAX_SOURCE_CHARS:
                     raise ManagedSkillError("skill_input_limit_exceeded")
             sources.append(
@@ -224,7 +243,10 @@ class OfficeSkillChat:
                     locator="user-input",
                 )
             )
-        if not sources or sum(len(source.text) for source in sources) > OFFICE_MAX_TOTAL_SOURCE_CHARS:
+        if (
+            not sources
+            or sum(len(source.text) for source in sources) > OFFICE_MAX_TOTAL_SOURCE_CHARS
+        ):
             raise ManagedSkillError("skill_input_limit_exceeded")
         return tuple(sources)
 
@@ -233,23 +255,43 @@ class OfficeSkillChat:
         invocation = OfficeSkillInvocationV1.model_validate(snapshot["invocation"])
         # Existing persisted runs predate current-message inclusion alongside files.
         include_text = any(source.source_kind == "owned_text" for source in invocation.sources)
-        if self.materialize(actor, request, include_current_text=include_text) != invocation.sources:
+        if (
+            self.materialize(actor, request, include_current_text=include_text)
+            != invocation.sources
+        ):
             raise ManagedSkillError("skill_input_changed", status_code=403)
         if invocation.workbook_plan is not None:
             from app.infrastructure.office_workbook_execution import bind_workbook
-            if bind_workbook(invocation.workbook_plan, invocation.sources) != invocation.workbook_binding:
+
+            if (
+                bind_workbook(invocation.workbook_plan, invocation.sources)
+                != invocation.workbook_binding
+            ):
                 raise ManagedSkillError("skill_input_changed", status_code=403)
 
-    async def start(self, request, envelope, packet, *, mode="employee", idempotency_key=None,
-                    model_runtime: ModelRequestRuntime | None = None,
-                    model_sources: ChatModelSources | None = None):
+    async def start(
+        self,
+        request,
+        envelope,
+        packet,
+        *,
+        mode="employee",
+        idempotency_key=None,
+        model_runtime: ModelRequestRuntime | None = None,
+        model_sources: ChatModelSources | None = None,
+    ):
         if not self.enabled() or request.skill_selection is None:
             raise ManagedSkillError("skill_execution_unavailable", status_code=503)
         if request.kb_id or request.resource_ids:
             raise ManagedSkillError("skill_input_scope_unsupported")
-        if (not isinstance(envelope, QueryEnvelopeV3) or model_runtime is None
-                or model_sources is None or model_runtime.context != envelope.network_context
-                or model_sources.context != envelope.network_context or not model_sources.office):
+        if (
+            not isinstance(envelope, QueryEnvelopeV3)
+            or model_runtime is None
+            or model_sources is None
+            or model_runtime.context != envelope.network_context
+            or model_sources.context != envelope.network_context
+            or not model_sources.office
+        ):
             raise ManagedSkillError("network_context_required", status_code=409)
         if request.requested_analysis_output_ref is not None:
             raise ManagedSkillError("skill_analysis_egress_unavailable", status_code=409)
@@ -273,6 +315,7 @@ class OfficeSkillChat:
         skill = self.catalog.store.get_skill(pin.skill_id)
         workbook_plan = request.skill_selection.workbook_plan
         from app.application.query_routing.office_workbook_planning import confirm_workbook_proposal
+
         proposal = confirm_workbook_proposal(self, request, envelope)
         if version.adapter_kind == "table_processing":
             if not getattr(self.settings.flags, "office_table_processing_v1", False):
@@ -291,12 +334,18 @@ class OfficeSkillChat:
                 raise ManagedSkillError("skill_workbook_copy_disabled", status_code=409)
             baseline = next(i for i in workbook_plan.inputs if i.role == "baseline")
             record, _ = self.container.chat_attachment_store.read_owned_original(
-                baseline.source_id, actor_id=actor.actor_id, session_id=request.session_id)
+                baseline.source_id, actor_id=actor.actor_id, session_id=request.session_id
+            )
             if not record.file_name.lower().endswith(".xlsx"):
                 raise ManagedSkillError("skill_workbook_copy_xlsx_required", status_code=409)
         workbook_binding = None
         if workbook_plan is not None:
-            from app.infrastructure.office_workbook_execution import bind_workbook, workbook_projections, expected_workbook
+            from app.infrastructure.office_workbook_execution import (
+                bind_workbook,
+                workbook_projections,
+                expected_workbook,
+            )
+
             try:
                 workbook_binding = bind_workbook(workbook_plan, sources)
                 # Invalid mappings must fail before task creation or model calls.
@@ -311,15 +360,22 @@ class OfficeSkillChat:
             title=request.skill_selection.title,
             sources=sources,
             parameters={"verification": "structured_meeting.v1"}
-            if version.adapter_kind == "meeting_minutes" and getattr(self.settings.flags, "office_structured_meeting_v1", False) else {},
+            if version.adapter_kind == "meeting_minutes"
+            and getattr(self.settings.flags, "office_structured_meeting_v1", False)
+            else {},
             workbook_plan=workbook_plan,
             workbook_binding=workbook_binding,
         )
         if proposal is not None:
-            invocation = invocation.model_copy(update={"parameters": {
-                **invocation.parameters, "preparation_model_calls": str(proposal.model_calls_used),
-                "preparation_elapsed_ms": str(proposal.elapsed_ms),
-            }})
+            invocation = invocation.model_copy(
+                update={
+                    "parameters": {
+                        **invocation.parameters,
+                        "preparation_model_calls": str(proposal.model_calls_used),
+                        "preparation_elapsed_ms": str(proposal.elapsed_ms),
+                    }
+                }
+            )
         model_sources.require_office_inputs(invocation)
         snapshot = {
             "request": request.model_dump(
@@ -338,16 +394,25 @@ class OfficeSkillChat:
 
         def require_access(*_):
             from app.domain.observability.sink import require_recording_available
+
             require_recording_available()
             current = self.current_actor(envelope)
             if not self.enabled():
                 raise ManagedSkillError("skill_execution_unavailable", status_code=503)
-            if invocation.workbook_plan is not None and not self.settings.flags.office_table_processing_v1:
+            if (
+                invocation.workbook_plan is not None
+                and not self.settings.flags.office_table_processing_v1
+            ):
                 raise ManagedSkillError("skill_table_processing_disabled", status_code=503)
-            if (invocation.workbook_plan is not None and invocation.workbook_plan.output_mode == "baseline_copy"
-                    and not getattr(self.settings.flags, "office_workbook_copy_v1", False)):
+            if (
+                invocation.workbook_plan is not None
+                and invocation.workbook_plan.output_mode == "baseline_copy"
+                and not getattr(self.settings.flags, "office_workbook_copy_v1", False)
+            ):
                 raise ManagedSkillError("skill_workbook_copy_disabled", status_code=503)
-            if invocation.parameters.get("verification") == "structured_meeting.v1" and not getattr(self.settings.flags, "office_structured_meeting_v1", False):
+            if invocation.parameters.get("verification") == "structured_meeting.v1" and not getattr(
+                self.settings.flags, "office_structured_meeting_v1", False
+            ):
                 raise ManagedSkillError("skill_execution_unavailable", status_code=503)
             if mode == "trial":
                 self.catalog._actor(current, "system.platform.manage")
@@ -378,7 +443,10 @@ class OfficeSkillChat:
         )
         if proposal is not None:
             from app.domain.skill_runtime.office import OFFICE_MAX_ELAPSED_MS
-            compiled = compiled.model_copy(update={"max_elapsed_ms": OFFICE_MAX_ELAPSED_MS - proposal.elapsed_ms})
+
+            compiled = compiled.model_copy(
+                update={"max_elapsed_ms": OFFICE_MAX_ELAPSED_MS - proposal.elapsed_ms}
+            )
 
         def model_factory(current_invocation):
             if current_invocation != invocation:
@@ -401,11 +469,15 @@ class OfficeSkillChat:
             def copy_source_reader(source_ref):
                 require_access()
                 selected = next(i for i in invocation.workbook_plan.inputs if i.role == "baseline")
-                if invocation.workbook_plan.output_mode != "baseline_copy" or selected.source_id != source_ref:
+                if (
+                    invocation.workbook_plan.output_mode != "baseline_copy"
+                    or selected.source_id != source_ref
+                ):
                     raise ManagedSkillError("skill_workbook_scope_invalid", status_code=403)
                 # Existing owner-scoped whole-original read also governs whole-copy delivery.
-                return self.container.chat_attachment_store.read_owned_original(source_ref,
-                    actor_id=actor.actor_id, session_id=request.session_id)[1]
+                return self.container.chat_attachment_store.read_owned_original(
+                    source_ref, actor_id=actor.actor_id, session_id=request.session_id
+                )[1]
 
             executor = DshOfficeExecutor(
                 runtime=self.agent_runtime,
@@ -415,8 +487,12 @@ class OfficeSkillChat:
                 model_factory=model_factory,
                 require_access=require_access,
                 on_verifying=on_verifying,
-                **({"copy_source_reader": copy_source_reader} if invocation.workbook_plan is not None
-                   and invocation.workbook_plan.output_mode == "baseline_copy" else {}),
+                **(
+                    {"copy_source_reader": copy_source_reader}
+                    if invocation.workbook_plan is not None
+                    and invocation.workbook_plan.output_mode == "baseline_copy"
+                    else {}
+                ),
             )
             return OfficeSkillPrimary(executor, require_access=require_access, enabled=self.enabled)
 
@@ -439,8 +515,9 @@ class OfficeSkillChat:
             timestamp=datetime.now(UTC).isoformat(),
         )
         try:
-            record = await self.start(request, envelope, packet,
-                                      model_runtime=model_runtime, model_sources=model_sources)
+            record = await self.start(
+                request, envelope, packet, model_runtime=model_runtime, model_sources=model_sources
+            )
             yield OfficeSkillRunEventV1(
                 request_id=request_id,
                 run_id=record.run_id,
@@ -475,7 +552,9 @@ class OfficeSkillChat:
             requested_analysis_output_ref=reference,
             delivery_preference="report" if reference else "answer",
             skill_selection=OfficeSkillSelectionV1(
-                pin=version.skill_pin, output_format=formats[0], title=version.display_name,
+                pin=version.skill_pin,
+                output_format=formats[0],
+                title=version.display_name,
                 workbook_plan=values.get("workbook_plan"),
                 workbook_proposal_ref=values.get("workbook_proposal_ref"),
                 workbook_proposal_revision=values.get("workbook_proposal_revision"),
@@ -497,8 +576,12 @@ class OfficeSkillChat:
                 query_plan=office_query_plan(request.message),
             )
             context.run = await self.start(
-                context.request, envelope, packet, mode="trial",
+                context.request,
+                envelope,
+                packet,
+                mode="trial",
                 idempotency_key=values["idempotency_key"],
-                model_runtime=context.model_runtime, model_sources=context.model_sources,
+                model_runtime=context.model_runtime,
+                model_sources=context.model_sources,
             )
             return context.run

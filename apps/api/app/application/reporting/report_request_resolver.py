@@ -43,6 +43,7 @@ def report_request_version_error(envelope: QueryEnvelope) -> str | None:
         return AD_HOC_REPORT_VERSION_UNSUPPORTED
     return None
 
+
 _CN_DATE_RE = re.compile(r"(?P<year>\d{4})年(?P<month>\d{1,2})月(?P<day>\d{1,2})日")
 _ISO_DATE_RE = re.compile(r"(?<!\d)(?P<year>\d{4})-(?P<month>\d{1,2})-(?P<day>\d{1,2})(?!\d)")
 _CN_MONTH_RE = re.compile(r"(?P<year>\d{4})年(?P<month>\d{1,2})月")

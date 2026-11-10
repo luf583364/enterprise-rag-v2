@@ -10,13 +10,17 @@ from app.application.knowledge_base.authorized_knowledge_base_snapshot_service i
 )
 from app.application.access.authorized_scope_service import AuthorizedScopeService
 from app.application.orchestration.current_orchestration_runtime import CurrentOrchestrationRuntime
-from app.application.delivery.goal_composite_delivery_projection import GoalCompositeDeliveryProjectionV1
+from app.application.delivery.goal_composite_delivery_projection import (
+    GoalCompositeDeliveryProjectionV1,
+)
 from app.application.evidence.goal_evidence_status import build_goal_evidence_status_batch
 from app.application.execution.goal_execution_resolver import GoalExecutionResolver
 from app.application.execution.goal_knowledge_search_tool import GoalKnowledgeCatalogTool
 from app.application.execution.agent_tools import KnowledgeSearchTool
 from app.application.query_routing.multi_goal_route_handoff import MultiGoalRouteHandoffV1
-from app.application.query_routing.multi_goal_route_plan_validator import MultiGoalRoutePlanValidator
+from app.application.query_routing.multi_goal_route_plan_validator import (
+    MultiGoalRoutePlanValidator,
+)
 from app.application.execution.plan_executor import PlanExecutor
 from app.application.query_routing.route_plan_service import RoutePlanService
 from app.domain.agent_run.goal_catalog_analysis import analyze_goal_catalog

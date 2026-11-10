@@ -13,16 +13,20 @@ from app.tests.test_execution_loop_contract_v1 import NOW, _anchor
 
 def _case(*, age_ms=0, deadline_ms=15000, **updates):
     anchor = ExecutionLoopAnchorV1.model_validate(
-        _anchor().model_dump() | {
+        _anchor().model_dump()
+        | {
             "deadline_at": NOW + timedelta(milliseconds=deadline_ms),
-        } | updates
+        }
+        | updates
     )
     monotonic = [100000]
     wall_clock = [NOW + timedelta(milliseconds=age_ms)]
     cancellation = ExecutionCancellation()
     budget = ExecutionLoopBudgetV1(
-        anchor, cancellation=cancellation,
-        clock=lambda: wall_clock[0], monotonic_ms=lambda: monotonic[0],
+        anchor,
+        cancellation=cancellation,
+        clock=lambda: wall_clock[0],
+        monotonic_ms=lambda: monotonic[0],
     )
     return budget, cancellation, monotonic, wall_clock
 
@@ -61,14 +65,20 @@ def test_original_per_tool_limit_is_preserved_without_a_second_counter():
 
 
 def test_mutating_the_callers_anchor_cannot_widen_the_bound_tool_budget():
-    anchor = _anchor().model_copy(update={
-        "execution_budget": _anchor().execution_budget.model_copy(update={
-            "max_calls_by_tool": {"descriptive_analytics": 1},
-        }),
-    })
+    anchor = _anchor().model_copy(
+        update={
+            "execution_budget": _anchor().execution_budget.model_copy(
+                update={
+                    "max_calls_by_tool": {"descriptive_analytics": 1},
+                }
+            ),
+        }
+    )
     budget = ExecutionLoopBudgetV1(
-        anchor, cancellation=ExecutionCancellation(),
-        clock=lambda: NOW, monotonic_ms=lambda: 100,
+        anchor,
+        cancellation=ExecutionCancellation(),
+        clock=lambda: NOW,
+        monotonic_ms=lambda: 100,
     )
     anchor.execution_budget.max_calls_by_tool["descriptive_analytics"] = 3
     budget.execution.reserve("descriptive_analytics")
@@ -96,8 +106,9 @@ def test_elapsed_time_uses_monotonic_clock_after_anchor_binding():
     assert budget.remaining_elapsed_ms() == 14000
 
 
-@pytest.mark.parametrize("method", ["remaining_elapsed_ms", "snapshot", "reserve_model_step",
-                                      "reserve_evidence_replan"])
+@pytest.mark.parametrize(
+    "method", ["remaining_elapsed_ms", "snapshot", "reserve_model_step", "reserve_evidence_replan"]
+)
 def test_shorter_absolute_deadline_closes_every_wrapper_entry(method):
     budget, _, monotonic, _ = _case(deadline_ms=1000)
     monotonic[0] += 1000
@@ -181,8 +192,11 @@ def test_cancellation_immediately_closes_the_exposed_controller_and_all_reservat
     cancellation.cancel("OWNER_CANCELLED")
     assert budget.execution.snapshot().state == "cancelled"
     assert budget.execution.snapshot().reason_code == "OWNER_CANCELLED"
-    for call in (budget.reserve_model_step, budget.reserve_evidence_replan,
-                 lambda: budget.execution.reserve("descriptive_analytics")):
+    for call in (
+        budget.reserve_model_step,
+        budget.reserve_evidence_replan,
+        lambda: budget.execution.reserve("descriptive_analytics"),
+    ):
         with pytest.raises(BudgetExceededError):
             call()
     assert budget.remaining_elapsed_ms() == 0
@@ -194,7 +208,10 @@ def test_already_cancelled_token_binds_terminal_controller():
     token = ExecutionCancellation()
     token.cancel("OWNER_CANCELLED")
     budget = ExecutionLoopBudgetV1(
-        _anchor(), cancellation=token, clock=lambda: NOW, monotonic_ms=lambda: 100,
+        _anchor(),
+        cancellation=token,
+        clock=lambda: NOW,
+        monotonic_ms=lambda: 100,
     )
     assert budget.snapshot().execution.state == "cancelled"
     assert budget.remaining_elapsed_ms() == 0
@@ -217,8 +234,10 @@ def test_copied_invalid_anchor_is_revalidated():
     forged = _anchor().model_copy(update={"max_model_steps": 0})
     with pytest.raises(ValueError):
         ExecutionLoopBudgetV1(
-            forged, cancellation=ExecutionCancellation(),
-            clock=lambda: NOW, monotonic_ms=lambda: 100,
+            forged,
+            cancellation=ExecutionCancellation(),
+            clock=lambda: NOW,
+            monotonic_ms=lambda: 100,
         )
 
 
@@ -226,6 +245,8 @@ def test_copied_invalid_anchor_is_revalidated():
 def test_naive_clock_or_future_anchor_is_rejected(now):
     with pytest.raises(ValueError):
         ExecutionLoopBudgetV1(
-            _anchor(), cancellation=ExecutionCancellation(),
-            clock=lambda: now, monotonic_ms=lambda: 100,
+            _anchor(),
+            cancellation=ExecutionCancellation(),
+            clock=lambda: now,
+            monotonic_ms=lambda: 100,
         )

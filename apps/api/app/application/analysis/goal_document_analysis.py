@@ -1,7 +1,7 @@
 """Request-scoped knowledge Analysis for the new Goal path."""
 
 import time
-from app.domain.observability.sink import observe_stage, observe_result
+from app.domain.observability.sink import observe_result
 from app.domain.observability.operation_result_projection import goal_analysis
 from app.domain.evidence.freshness import (
     DOCUMENT_CONTENT_DATE_UNREVIEWED,
@@ -123,7 +123,10 @@ def analyze_goal_documents(
         if type(request) is GoalAnalysisRequestV6:
             original_goals = sorted(request.route_plan.goals, key=lambda goal: goal.ordinal)
             allocations = split_goal_analysis_budget(request.budget, len(original_goals))
-            by_goal = {goal.goal_id: budget for goal, budget in zip(original_goals, allocations, strict=True)}
+            by_goal = {
+                goal.goal_id: budget
+                for goal, budget in zip(original_goals, allocations, strict=True)
+            }
             budgets = tuple(by_goal[entry.goal.goal_id] for entry in ready_entries)
         else:
             budgets = split_goal_analysis_budget(request.budget, len(ready_entries))
@@ -632,7 +635,9 @@ def _rejection(claim: CandidateClaimV1, reason: str) -> ClaimRejectionV2:
 
 
 def _result_entry(request, entry, budget, candidate_hash, **values) -> GoalAnalysisResultV1:
-    status = next(item for item in request.status_batch.entries if item.goal_id == entry.goal.goal_id)
+    status = next(
+        item for item in request.status_batch.entries if item.goal_id == entry.goal.goal_id
+    )
     return GoalAnalysisResultV1(
         ordinal=entry.goal.ordinal,
         goal_id=entry.goal.goal_id,
@@ -671,7 +676,9 @@ def _terminal_entry(
 
 
 def _budget_failed_entry(request, entry) -> GoalAnalysisResultV1:
-    status = next(item for item in request.status_batch.entries if item.goal_id == entry.goal.goal_id)
+    status = next(
+        item for item in request.status_batch.entries if item.goal_id == entry.goal.goal_id
+    )
     return GoalAnalysisResultV1(
         ordinal=entry.goal.ordinal,
         goal_id=entry.goal.goal_id,
@@ -774,7 +781,11 @@ def _batch(request, entries, *, elapsed_ms, fact_partial_delivery_v1=False) -> G
         outcome=outcome,
         entries=entries,
         elapsed_ms=elapsed_ms,
-        **({"selection_context": request.selection_context} if batch_type is GoalAnalysisBatchV4 else {}),
+        **(
+            {"selection_context": request.selection_context}
+            if batch_type is GoalAnalysisBatchV4
+            else {}
+        ),
     )
 
 

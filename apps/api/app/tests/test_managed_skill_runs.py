@@ -153,10 +153,18 @@ async def test_verified_workbook_summary_survives_history_reload(harness):
     from app.infrastructure.persistence.sqlite_managed_skill_store import SqliteManagedSkillStore
 
     h = harness
-    summary = OfficeWorkbookSummaryV1(input_rows=7, output_rows=3, matched_count=2,
-                                     changed_count=2, unresolved_count=1)
-    queued = await start(h, primary=factory(h, modify=lambda value: value.model_copy(update={
-        "workbook_summary": summary, "verification": "verified_workbook_operations"})))
+    summary = OfficeWorkbookSummaryV1(
+        input_rows=7, output_rows=3, matched_count=2, changed_count=2, unresolved_count=1
+    )
+    queued = await start(
+        h,
+        primary=factory(
+            h,
+            modify=lambda value: value.model_copy(
+                update={"workbook_summary": summary, "verification": "verified_workbook_operations"}
+            ),
+        ),
+    )
     completed = await h.service.wait(queued.run_id)
     assert completed.status == "succeeded"
     reopened = SqliteManagedSkillStore(h.store._sessions)
@@ -164,15 +172,38 @@ async def test_verified_workbook_summary_survives_history_reload(harness):
 
 
 @pytest.mark.anyio
-@pytest.mark.parametrize("reason,state_reason,status,public_code", [
-    ("OFFICE_MODEL_CALL_BUDGET_EXCEEDED", "OFFICE_MODEL_CALL_BUDGET_EXCEEDED", "failed", "skill_run_budget_exceeded"),
-    ("TOOL_TIMEOUT", "TOOL_TIMEOUT", "timed_out", "skill_run_timeout"),
-    ("OFFICE_MODEL_PROVIDER_TIMEOUT", "OFFICE_MODEL_PROVIDER_TIMEOUT", "timed_out", "skill_run_timeout"),
-    ("OFFICE_MEETING_REVIEW_REQUIRED", "OFFICE_MEETING_REVIEW_REQUIRED", "failed", "skill_meeting_review_required"),
-    ("OFFICE_FACT_NOT_VERIFIABLE", "TOOL_EXECUTION_FAILED", "failed", "skill_primary_refused"),
-])
-async def test_actual_primary_failure_reason_is_safely_persisted(harness, reason, state_reason, status, public_code):
-    from app.application.orchestration.office_skill_primary import OfficeSkillError, OfficeSkillPrimary
+@pytest.mark.parametrize(
+    "reason,state_reason,status,public_code",
+    [
+        (
+            "OFFICE_MODEL_CALL_BUDGET_EXCEEDED",
+            "OFFICE_MODEL_CALL_BUDGET_EXCEEDED",
+            "failed",
+            "skill_run_budget_exceeded",
+        ),
+        ("TOOL_TIMEOUT", "TOOL_TIMEOUT", "timed_out", "skill_run_timeout"),
+        (
+            "OFFICE_MODEL_PROVIDER_TIMEOUT",
+            "OFFICE_MODEL_PROVIDER_TIMEOUT",
+            "timed_out",
+            "skill_run_timeout",
+        ),
+        (
+            "OFFICE_MEETING_REVIEW_REQUIRED",
+            "OFFICE_MEETING_REVIEW_REQUIRED",
+            "failed",
+            "skill_meeting_review_required",
+        ),
+        ("OFFICE_FACT_NOT_VERIFIABLE", "TOOL_EXECUTION_FAILED", "failed", "skill_primary_refused"),
+    ],
+)
+async def test_actual_primary_failure_reason_is_safely_persisted(
+    harness, reason, state_reason, status, public_code
+):
+    from app.application.orchestration.office_skill_primary import (
+        OfficeSkillError,
+        OfficeSkillPrimary,
+    )
 
     class FailingExecutor:
         async def execute(self, invocation, *, binding, cancellation):
@@ -189,9 +220,14 @@ async def test_actual_primary_failure_reason_is_safely_persisted(harness, reason
             return result
 
     h = harness
-    queued = await start(h, primary=lambda _: ObservedPrimary(
-        FailingExecutor(), require_access=lambda *_: None, enabled=lambda: True,
-    ))
+    queued = await start(
+        h,
+        primary=lambda _: ObservedPrimary(
+            FailingExecutor(),
+            require_access=lambda *_: None,
+            enabled=lambda: True,
+        ),
+    )
     completed = await h.service.wait(queued.run_id)
     assert observed[0].delivery is None
     assert state_reason in observed[0].state.reason_codes
@@ -232,8 +268,12 @@ async def test_success_is_persisted_scoped_and_download_rechecks_sources(harness
 
 
 @pytest.mark.anyio
-@pytest.mark.parametrize("formula,allowed", [("=SUM(1,2)", True), ('=WEBSERVICE("https://example.invalid")', False)])
-async def test_historical_workbook_download_rechecks_actual_formula_bytes(harness, monkeypatch, formula, allowed):
+@pytest.mark.parametrize(
+    "formula,allowed", [("=SUM(1,2)", True), ('=WEBSERVICE("https://example.invalid")', False)]
+)
+async def test_historical_workbook_download_rechecks_actual_formula_bytes(
+    harness, monkeypatch, formula, allowed
+):
     from openpyxl import Workbook
     from app.domain.skill_runtime.office import OFFICE_MEDIA_TYPES, OfficeArtifactCandidateV1
 
@@ -250,9 +290,13 @@ async def test_historical_workbook_download_rechecks_actual_formula_bytes(harnes
         blob = h.artifacts._blobs.save_revision_blob(h.artifacts._scope(**scope), data)
         text = h.req.invocation.sources[0].text
         return OfficeArtifactCandidateV1(
-            artifact_id=f"office-{blob.content_hash}", format="xlsx",
-            media_type=OFFICE_MEDIA_TYPES["xlsx"], byte_size=len(data), sha256=blob.content_hash,
-            extracted_text=text, extracted_text_sha256=sha256(text.encode()).hexdigest(),
+            artifact_id=f"office-{blob.content_hash}",
+            format="xlsx",
+            media_type=OFFICE_MEDIA_TYPES["xlsx"],
+            byte_size=len(data),
+            sha256=blob.content_hash,
+            extracted_text=text,
+            extracted_text_sha256=sha256(text.encode()).hexdigest(),
         )
 
     monkeypatch.setattr(h.artifacts, "stage", historical_stage)
@@ -261,7 +305,10 @@ async def test_historical_workbook_download_rechecks_actual_formula_bytes(harnes
     assert completed.status == "succeeded"
     item = completed.artifacts[0]
     if allowed:
-        assert h.service.download(h.actor, completed.run_id, h.req.session_id, item.artifact_id)[1] == data
+        assert (
+            h.service.download(h.actor, completed.run_id, h.req.session_id, item.artifact_id)[1]
+            == data
+        )
     else:
         with pytest.raises(ManagedSkillError, match="office_formula_not_allowed"):
             h.service.download(h.actor, completed.run_id, h.req.session_id, item.artifact_id)

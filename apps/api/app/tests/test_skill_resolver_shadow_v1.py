@@ -179,9 +179,9 @@ def test_shadow_flag_is_synchronized_and_safe_default_off() -> None:
 
 
 def test_shadow_module_has_no_tool_data_model_or_scheduler_access() -> None:
-    source = (Path(__file__).parents[1] / "application" / "skills" / "skill_resolver_shadow.py").read_text(
-        encoding="utf-8"
-    )
+    source = (
+        Path(__file__).parents[1] / "application" / "skills" / "skill_resolver_shadow.py"
+    ).read_text(encoding="utf-8")
     forbidden = (
         "PlanExecutor",
         "CurrentOrchestrationRuntime",

@@ -13,7 +13,9 @@ from app.application.analysis.knowledge_semantic_analysis import (
     KnowledgeQuestionAnswerStrategy,
     KnowledgeSemanticEntailmentVerifier,
 )
-from app.application.query_routing.multi_goal_route_plan_validator import MultiGoalRoutePlanValidator
+from app.application.query_routing.multi_goal_route_plan_validator import (
+    MultiGoalRoutePlanValidator,
+)
 from app.application.execution.plan_executor import PlanExecutor
 from app.application.query_routing.route_plan_service import RoutePlanningResult
 from app.domain.agent_run.analysis import AnalysisBudget
@@ -267,8 +269,12 @@ def test_company_questions_use_one_knowledge_goal_and_verified_delivery(
     assert not runtime._goal_replay
 
 
-@pytest.mark.parametrize(("has_process", "allow_partial"), [(False, True), (True, True), (False, False)])
-def test_one_policy_goal_with_two_answer_requirements(tmp_path, monkeypatch, has_process, allow_partial):
+@pytest.mark.parametrize(
+    ("has_process", "allow_partial"), [(False, True), (True, True), (False, False)]
+)
+def test_one_policy_goal_with_two_answer_requirements(
+    tmp_path, monkeypatch, has_process, allow_partial
+):
     import app.application.conversation.chat_service as chat
 
     query = "公司的年假有几天？具体怎么申请？"
@@ -278,25 +284,38 @@ def test_one_policy_goal_with_two_answer_requirements(tmp_path, monkeypatch, has
     handoff, runtime, retrieval = _setup(tmp_path, monkeypatch, query, source)
     monkeypatch.setattr(_FixedRoutePlanService, "subject_clarification_enabled", True)
     settings = chat.get_settings()
-    monkeypatch.setattr(chat, "get_settings", lambda: SimpleNamespace(
-        flags=settings.flags.model_copy(update={"goal_analysis_quality_v1": True})))
+    monkeypatch.setattr(
+        chat,
+        "get_settings",
+        lambda: SimpleNamespace(
+            flags=settings.flags.model_copy(update={"goal_analysis_quality_v1": True})
+        ),
+    )
 
     class PolicyCompletion(_Completion):
         def complete(self, request):
             if "ANSWER_COVERAGE" in request.prompt:
                 payload = json.loads(request.prompt.rsplit("\n", 1)[-1])
                 assert payload["USER_QUESTION"] == query
-                return json.dumps({"outcome": "complete" if has_process else "incomplete",
-                                   "claim_ids": [c["claim_id"] for c in payload["CLAIMS"]]})
+                return json.dumps(
+                    {
+                        "outcome": "complete" if has_process else "incomplete",
+                        "claim_ids": [c["claim_id"] for c in payload["CLAIMS"]],
+                    }
+                )
             return super().complete(request)
 
-    events = _chat(handoff, runtime, PolicyCompletion(source), goal_fact_partial_delivery_enabled=allow_partial)
+    events = _chat(
+        handoff, runtime, PolicyCompletion(source), goal_fact_partial_delivery_enabled=allow_partial
+    )
     text = _answer_text(events)
     assert len(handoff.route.goals) == retrieval.attempts == 1
     assert (days in text) == (has_process or allow_partial)
     assert (process in text) == has_process
     assert ("部分回答" in text) == (not has_process and allow_partial)
-    assert any(event.items for event in events if isinstance(event, CitationsEvent)) == (has_process or allow_partial)
+    assert any(event.items for event in events if isinstance(event, CitationsEvent)) == (
+        has_process or allow_partial
+    )
 
 
 def test_persistent_retrieval_failure_stops_before_answer_generation(tmp_path, monkeypatch):

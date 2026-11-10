@@ -123,45 +123,93 @@ def build_goal_business_evidence(
         if node.tool_name in PROTECTED_DETAIL_RULES:
             if lf_detail_execution is None:
                 raise ValueError("LF_DETAIL_UNAVAILABLE")
-            versions = lf_detail_execution.current_versions(context, handoff, node, "detail_evidence")
+            versions = lf_detail_execution.current_versions(
+                context, handoff, node, "detail_evidence"
+            )
             if result.source_versions != versions:
                 raise ValueError("LF_DETAIL_SOURCE_CHANGED")
             item = lf_detail_execution.catalog.resolve(node.tool_name)
             payload = result.typed_payload
-            if payload is not None and (not isinstance(payload, BusinessRecordsPayload)
-                    or payload.columns != item.result_fields[:-1]):
+            if payload is not None and (
+                not isinstance(payload, BusinessRecordsPayload)
+                or payload.columns != item.result_fields[:-1]
+            ):
                 raise ValueError("LF_DETAIL_FIELD_POLICY_MISMATCH")
             relation_proofs = []
             for parent in node.depends_on:
                 parent_result = next(r for r in batch.results if r.node_id == parent)
-                if (not isinstance(parent_result.typed_payload, BusinessRecordsPayload)
-                        or parent_result.source_versions != lf_detail_execution.current_versions(
-                            context, handoff, nodes[parent], "detail_dependency_evidence")):
+                if not isinstance(
+                    parent_result.typed_payload, BusinessRecordsPayload
+                ) or parent_result.source_versions != lf_detail_execution.current_versions(
+                    context, handoff, nodes[parent], "detail_dependency_evidence"
+                ):
                     raise ValueError("LF_DETAIL_DEPENDENCY_INVALID")
-                from app.domain.entity_registry.relations import ResultRelationProofV1, select_result_relation, verify_relation_result
-                relation = select_result_relation(lf_detail_execution.result_relations, nodes[parent].capability_id, node.capability_id)
+                from app.domain.entity_registry.relations import (
+                    ResultRelationProofV1,
+                    select_result_relation,
+                    verify_relation_result,
+                )
+
+                relation = select_result_relation(
+                    lf_detail_execution.result_relations,
+                    nodes[parent].capability_id,
+                    node.capability_id,
+                )
                 if node.inputs.get(f"relation:{parent}") != relation.content_hash:
                     raise ValueError("RELATION_VERSION_CHANGED")
-                links = (verify_relation_result(relation, parent_result.typed_payload, payload) if payload else
-                         tuple((row.record_id, ()) for row in parent_result.typed_payload.records))
-                relation_proofs.append(ResultRelationProofV1(relation=relation,
-                    source_goal_id=parent_result.goal_id, source_result_hash=parent_result.content_hash,
-                    record_links=links))
+                links = (
+                    verify_relation_result(relation, parent_result.typed_payload, payload)
+                    if payload
+                    else tuple((row.record_id, ()) for row in parent_result.typed_payload.records)
+                )
+                relation_proofs.append(
+                    ResultRelationProofV1(
+                        relation=relation,
+                        source_goal_id=parent_result.goal_id,
+                        source_result_hash=parent_result.content_hash,
+                        record_links=links,
+                    )
+                )
             records = () if payload is None else payload.records
-            entries.append(GoalBusinessEvidenceEntryV1(
-                ordinal=goal.ordinal, goal_id=goal.goal_id, requirement_id=goal.requirement_id,
-                node_id=node.node_id, result_hash=result.content_hash, node_scope_hash=scope.content_hash,
-                query_id=item.id, db_slot=item.db_slot, catalog_hash=versions["definition"],
-                outcome="ready" if payload else "empty", payload=payload,
-                relation_proofs=tuple(relation_proofs),
-                limitation_codes=("LF_ORDER_GRADE_UNREGISTERED",) if node.tool_name == GRADE_DETAIL
-                and any(row.values["product_name"] is None for row in records) else (),
-                evidence_ids=tuple("order-evidence:" + canonical_sha256({
-                    "goal": goal.goal_id, "result": result.content_hash, "record": row.model_dump(mode="json"),
-                })[:32] for row in records),
-                citations=tuple(canonical_citations_from_business_records(
-                    payload, citation_namespace="goal:" + canonical_sha256(goal.goal_id)[:16])) if records else (),
-            ))
+            entries.append(
+                GoalBusinessEvidenceEntryV1(
+                    ordinal=goal.ordinal,
+                    goal_id=goal.goal_id,
+                    requirement_id=goal.requirement_id,
+                    node_id=node.node_id,
+                    result_hash=result.content_hash,
+                    node_scope_hash=scope.content_hash,
+                    query_id=item.id,
+                    db_slot=item.db_slot,
+                    catalog_hash=versions["definition"],
+                    outcome="ready" if payload else "empty",
+                    payload=payload,
+                    relation_proofs=tuple(relation_proofs),
+                    limitation_codes=("LF_ORDER_GRADE_UNREGISTERED",)
+                    if node.tool_name == GRADE_DETAIL
+                    and any(row.values["product_name"] is None for row in records)
+                    else (),
+                    evidence_ids=tuple(
+                        "order-evidence:"
+                        + canonical_sha256(
+                            {
+                                "goal": goal.goal_id,
+                                "result": result.content_hash,
+                                "record": row.model_dump(mode="json"),
+                            }
+                        )[:32]
+                        for row in records
+                    ),
+                    citations=tuple(
+                        canonical_citations_from_business_records(
+                            payload,
+                            citation_namespace="goal:" + canonical_sha256(goal.goal_id)[:16],
+                        )
+                    )
+                    if records
+                    else (),
+                )
+            )
             continue
         access = access_factory.bind(context=context, handoff=handoff, node=node)
         if result.source_versions != access.source_versions:

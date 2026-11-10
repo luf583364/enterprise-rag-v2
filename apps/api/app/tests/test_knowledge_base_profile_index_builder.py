@@ -17,7 +17,9 @@ from app.application.knowledge_base.knowledge_base_profile_index_artifact_store 
 from app.application.knowledge_base.knowledge_base_profile_index_builder import (
     KnowledgeBaseProfileIndexBuilder,
 )
-from app.application.knowledge_base.knowledge_base_release_validator import KnowledgeBaseReleaseValidator
+from app.application.knowledge_base.knowledge_base_release_validator import (
+    KnowledgeBaseReleaseValidator,
+)
 from app.domain.knowledge_base.errors import KnowledgeBaseOperationsError
 from app.domain.network_policy.errors import EgressPolicyDenied
 from app.domain.knowledge_base.index_registry import (

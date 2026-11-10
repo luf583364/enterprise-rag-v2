@@ -1,8 +1,11 @@
 """Deterministic Delivery projection for verified Goal Analysis results."""
 
 from datetime import datetime
-from app.domain.agent_run.goal_product_analysis_request import GoalAnalysisRequestV7, GoalDeliveryRequestV6
-from app.domain.observability.sink import observe_stage, observe_result
+from app.domain.agent_run.goal_product_analysis_request import (
+    GoalAnalysisRequestV7,
+    GoalDeliveryRequestV6,
+)
+from app.domain.observability.sink import observe_result
 from app.domain.observability.operation_result_projection import goal_delivery
 
 from app.domain.agent_run.goal_analysis_request import (
@@ -36,13 +39,20 @@ from app.domain.agent_run.goal_catalog_analysis_request import (
     GoalDeliveryRequestV4,
 )
 from app.domain.agent_run.goal_selection_analysis import (
-    GoalAnalysisRequestV6, GoalAnalysisBatchV4, GoalDeliveryRequestV5, GoalDeliveryProjectionV4,
+    GoalAnalysisRequestV6,
+    GoalAnalysisBatchV4,
+    GoalDeliveryRequestV5,
+    GoalDeliveryProjectionV4,
 )
 
 
 def build_goal_delivery_request_v6(analysis_request, analysis_batch, grant, *, requested_at):
-    analysis_request = GoalAnalysisRequestV6.model_validate(analysis_request.model_dump(mode="json"))
-    return _build_goal_delivery_request(analysis_request, analysis_batch, grant, requested_at=requested_at)
+    analysis_request = GoalAnalysisRequestV6.model_validate(
+        analysis_request.model_dump(mode="json")
+    )
+    return _build_goal_delivery_request(
+        analysis_request, analysis_batch, grant, requested_at=requested_at
+    )
 
 
 def build_goal_delivery_request(
@@ -119,6 +129,7 @@ def build_goal_delivery_request_v5(
         analysis_request, analysis_batch, grant, requested_at=requested_at
     )
 
+
 def build_goal_delivery_request_v7(
     analysis_request: GoalAnalysisRequestV7,
     analysis_batch: GoalAnalysisBatchV2,
@@ -132,7 +143,6 @@ def build_goal_delivery_request_v7(
     return _build_goal_delivery_request(
         analysis_request, analysis_batch, grant, requested_at=requested_at
     )
-
 
 
 def _build_goal_delivery_request(
@@ -297,7 +307,11 @@ def _build_goal_delivery_request(
         analysis_batch=analysis_batch,
         citation_catalog=catalog,
         requested_at=requested_at,
-        **({"analysis_request": analysis_request} if request_type in {GoalDeliveryRequestV4, GoalDeliveryRequestV5, GoalDeliveryRequestV6} else {}),
+        **(
+            {"analysis_request": analysis_request}
+            if request_type in {GoalDeliveryRequestV4, GoalDeliveryRequestV5, GoalDeliveryRequestV6}
+            else {}
+        ),
     )
 
 
@@ -327,8 +341,9 @@ def project_goal_delivery(
     if type(request) is GoalDeliveryRequestV5:
         context = request.analysis_batch.selection_context
         dependency_ids = {ref.source_goal_id for ref in context.dependency_result_refs}
-        catalog_dependencies = {entry.goal_id: tuple(dependency_ids)
-                                for entry in request.analysis_batch.entries}
+        catalog_dependencies = {
+            entry.goal_id: tuple(dependency_ids) for entry in request.analysis_batch.entries
+        }
 
     def outcome(goal_id: str) -> str:
         if goal_id in resolved:
@@ -461,8 +476,11 @@ def project_goal_delivery(
         citation_catalog=tuple(by_citation[item] for item in used_ids),
         projected_at=request.requested_at,
         reason_codes=(f"GOAL_DELIVERY_{overall.upper()}",),
-        **({"selection_context": request.analysis_batch.selection_context}
-           if projection_type is GoalDeliveryProjectionV4 else {}),
+        **(
+            {"selection_context": request.analysis_batch.selection_context}
+            if projection_type is GoalDeliveryProjectionV4
+            else {}
+        ),
     )
 
 

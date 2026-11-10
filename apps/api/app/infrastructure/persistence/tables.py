@@ -209,9 +209,15 @@ class MessageFeedbackRow(Base):
         CheckConstraint("value IN ('like', 'dislike', 'withdrawn')", name="ck_feedback_value"),
     )
     feedback_id: Mapped[str] = mapped_column(String(64), primary_key=True)
-    actor_id: Mapped[str] = mapped_column(String(64), ForeignKey("users.user_id", ondelete="CASCADE"))
-    message_id: Mapped[str] = mapped_column(String(64), ForeignKey("chat_messages.message_id", ondelete="CASCADE"))
-    case_id: Mapped[str | None] = mapped_column(String(64), ForeignKey("bad_cases.case_id", ondelete="SET NULL"), nullable=True)
+    actor_id: Mapped[str] = mapped_column(
+        String(64), ForeignKey("users.user_id", ondelete="CASCADE")
+    )
+    message_id: Mapped[str] = mapped_column(
+        String(64), ForeignKey("chat_messages.message_id", ondelete="CASCADE")
+    )
+    case_id: Mapped[str | None] = mapped_column(
+        String(64), ForeignKey("bad_cases.case_id", ondelete="SET NULL"), nullable=True
+    )
     revision: Mapped[int] = mapped_column(Integer)
     value: Mapped[str] = mapped_column(String(16))
     reason: Mapped[str | None] = mapped_column(String(32), nullable=True)

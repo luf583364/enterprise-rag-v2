@@ -97,8 +97,13 @@ def test_deepseek_public_tool_protocol_disables_thinking_each_turn(model_id, pha
     response["model"] = model_id
     response["choices"][0]["message"]["reasoning_content"] = "private reasoning"
     seen = []
-    generator, client = model(adapter_id="openai_compatible", provider_key="deepseek",
-                              model_id=model_id, response=response, authorize=seen.append)
+    generator, client = model(
+        adapter_id="openai_compatible",
+        provider_key="deepseek",
+        model_id=model_id,
+        response=response,
+        authorize=seen.append,
+    )
     result = generator.complete_tool_turn(value, timeout=1)
     payload = client.calls[0][1]["payload"]
     assert payload["thinking"] == {"type": "disabled"}
@@ -111,12 +116,15 @@ def test_deepseek_public_tool_protocol_disables_thinking_each_turn(model_id, pha
     assert "reasoning_content" not in result["choices"][0]["message"]
 
 
-@pytest.mark.parametrize("provider,model_id,has_tools", [
-    ("deepseek", "deepseek-flash", False),
-    ("deepseek", "deepseek-v4-pro", False),
-    ("deepseek", "unknown", True),
-    ("openai", "deepseek-flash", True),
-])
+@pytest.mark.parametrize(
+    "provider,model_id,has_tools",
+    [
+        ("deepseek", "deepseek-flash", False),
+        ("deepseek", "deepseek-v4-pro", False),
+        ("deepseek", "unknown", True),
+        ("openai", "deepseek-flash", True),
+    ],
+)
 def test_deepseek_tool_mode_does_not_change_other_protocols(provider, model_id, has_tools):
     value = request()
     value["model"] = model_id
@@ -125,8 +133,9 @@ def test_deepseek_tool_mode_does_not_change_other_protocols(provider, model_id, 
         value.pop("tool_choice")
     response = reply(tool=False)
     response["model"] = model_id
-    generator, client = model(adapter_id="openai_compatible", provider_key=provider,
-                              model_id=model_id, response=response)
+    generator, client = model(
+        adapter_id="openai_compatible", provider_key=provider, model_id=model_id, response=response
+    )
     generator.complete_tool_turn(value, timeout=1)
     assert "thinking" not in client.calls[0][1]["payload"]
 
@@ -178,7 +187,10 @@ def test_glm_53_tool_turn_uses_same_protocol_and_keeps_budget_and_reasoning_priv
     value = request()
     value["model"] = "glm-5.3"
     result = generator.complete_tool_turn(value, timeout=1)
-    assert result["choices"][0]["message"]["tool_calls"] == response["choices"][0]["message"]["tool_calls"]
+    assert (
+        result["choices"][0]["message"]["tool_calls"]
+        == response["choices"][0]["message"]["tool_calls"]
+    )
     assert "reasoning_content" not in result["choices"][0]["message"]
     payload = client.calls[0][1]["payload"]
     assert payload["thinking"] == {"type": "enabled"}
@@ -366,11 +378,16 @@ def test_binding_metadata_has_no_secret_or_recipient_and_output_cap_is_effective
 
 def test_large_published_model_stays_within_office_worker_output_budget():
     generator, client = model()
-    generator._model = generator._model.model_copy(update={
-        "capabilities": generator._model.capabilities.model_copy(update={
-            "context_tokens": 204800, "max_output_tokens": 131072,
-        }),
-    })
+    generator._model = generator._model.model_copy(
+        update={
+            "capabilities": generator._model.capabilities.model_copy(
+                update={
+                    "context_tokens": 204800,
+                    "max_output_tokens": 131072,
+                }
+            ),
+        }
+    )
     generator._binding = generator._binding.model_copy(update={"max_output_tokens": 131072})
     assert generator.office_binding_metadata()["max_output_tokens"] == 32768
     generator.complete_tool_turn(request() | {"max_tokens": 100000}, timeout=1)
@@ -420,7 +437,8 @@ def test_nonstream_glm_tool_positions_are_validated_and_not_exposed_to_worker():
     generator, _ = model(response=response)
     result = generator.complete_tool_turn(request() | {"parallel_tool_calls": True}, timeout=1)
     assert [call["id"] for call in result["choices"][0]["message"]["tool_calls"]] == [
-        calls[0]["id"], "call-2",
+        calls[0]["id"],
+        "call-2",
     ]
     assert all("index" not in call for call in result["choices"][0]["message"]["tool_calls"])
     assert calls[0]["index"] == 0  # The provider response remains intact for its owner.

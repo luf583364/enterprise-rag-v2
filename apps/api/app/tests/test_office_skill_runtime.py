@@ -464,20 +464,26 @@ def test_current_material_report_does_not_bypass_historical_analysis_contract():
 
 
 def test_policy_diff_does_not_compare_attachment_with_current_instruction():
-    invocation = request(kind="policy_comparison", sources=(
-        source("第一条：原制度。", source_id="old", kind="owned_attachment"),
-        source("请比较两份制度。"),
-    )).invocation
+    invocation = request(
+        kind="policy_comparison",
+        sources=(
+            source("第一条：原制度。", source_id="old", kind="owned_attachment"),
+            source("请比较两份制度。"),
+        ),
+    ).invocation
     with pytest.raises(OfficeSkillError, match="OFFICE_COMPARISON_SOURCE_SELECTION_REQUIRED"):
         expected_office_policy_diffs(invocation)
 
 
 def test_policy_diff_preserves_two_attachment_order_with_current_instruction():
-    invocation = request(kind="policy_comparison", sources=(
-        source("第一条：原制度。", source_id="old", kind="owned_attachment"),
-        source("第一条：新制度。", source_id="new", kind="owned_attachment"),
-        source("请比较两份制度。"),
-    )).invocation
+    invocation = request(
+        kind="policy_comparison",
+        sources=(
+            source("第一条：原制度。", source_id="old", kind="owned_attachment"),
+            source("第一条：新制度。", source_id="new", kind="owned_attachment"),
+            source("请比较两份制度。"),
+        ),
+    ).invocation
     changes = expected_office_policy_diffs(invocation)
     assert len(changes) == 1 and changes[0].change_kind == "modified"
     assert changes[0].before[0].source_id == "old"

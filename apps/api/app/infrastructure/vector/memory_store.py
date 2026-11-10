@@ -190,8 +190,11 @@ class InMemoryVectorStore(VectorStore):
         )
 
     def query_terms(self, collection, query, terms, *, top_k, where):
-        records = (record for record in self._collections.get(collection, {}).values()
-                   if _matches(record.metadata, where))
+        records = (
+            record
+            for record in self._collections.get(collection, {}).values()
+            if _matches(record.metadata, where)
+        )
         return term_candidates(records, query, terms, top_k)
 
     def query_identifiers(

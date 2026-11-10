@@ -24,7 +24,10 @@ from app.application.orchestration.artifact_resolver import (
 from app.application.orchestration.current_five_layer_runtime import CurrentFiveLayerRuntime
 from app.application.orchestration.current_orchestration_runtime import CurrentOrchestrationRuntime
 from app.application.execution.execution_control_context import build_execution_control_context
-from app.application.orchestration.five_layer_runtime import FiveLayerRunOptions, is_owner_run_cancellation_reason
+from app.application.orchestration.five_layer_runtime import (
+    FiveLayerRunOptions,
+    is_owner_run_cancellation_reason,
+)
 from app.application.orchestration.office_skill_primary import (
     OfficeAccessRevalidator,
     OfficePrimaryResultV1,
@@ -65,7 +68,9 @@ from app.domain.skill_runtime.office import (
 from app.domain.skill_runtime.workbook import OfficeWorkbookSummaryV1
 from app.domain.skill_runtime.workbook_copy import CopyRequirementV1
 from app.domain.skill_runtime.workbook_preparation import (
-    OfficeWorkbookPreparationV1, OfficeWorkbookProposalV1, OfficeWorkbookStructurePayloadV1,
+    OfficeWorkbookPreparationV1,
+    OfficeWorkbookProposalV1,
+    OfficeWorkbookStructurePayloadV1,
     OfficeWorkbookPreparationAnalysisV1,
 )
 
@@ -76,9 +81,15 @@ class OfficeExecutionBudget(AgentExecutionBudget):
 
 
 class OfficeExecutor(Protocol):
-    async def execute_copy(self, invocation: OfficeSkillInvocationV1, requirement: CopyRequirementV1,
-                           selected: OfficeWorkbookCandidatePayloadV1, *, binding: OfficeExecutionBindingV1,
-                           cancellation: ExecutionCancellation) -> OfficeWorkbookCandidatePayloadV1:
+    async def execute_copy(
+        self,
+        invocation: OfficeSkillInvocationV1,
+        requirement: CopyRequirementV1,
+        selected: OfficeWorkbookCandidatePayloadV1,
+        *,
+        binding: OfficeExecutionBindingV1,
+        cancellation: ExecutionCancellation,
+    ) -> OfficeWorkbookCandidatePayloadV1:
         """Apply an Analysis-approved change set inside controlled Execution."""
         ...
 
@@ -107,7 +118,12 @@ class OfficeAnalysisV1(ContractModel):
     invocation_hash: str
     verified_artifacts: tuple[OfficeVerifiedArtifactV1, ...]
     evidence_ids: tuple[str, ...]
-    verification: Literal["verified_extracts", "verified_text_diff", "verified_workbook_operations", "verified_structured_meeting"] = "verified_extracts"
+    verification: Literal[
+        "verified_extracts",
+        "verified_text_diff",
+        "verified_workbook_operations",
+        "verified_structured_meeting",
+    ] = "verified_extracts"
     workbook_summary: OfficeWorkbookSummaryV1 | None = None
 
 
@@ -121,10 +137,15 @@ def admit_office_candidate(
     candidate: OfficeCandidatePayloadV1,
 ) -> OfficeEvidenceV1:
     """Evidence owns exact source/version/locator admission, never executes a tool."""
-    candidate_type = OfficeWorkbookCandidatePayloadV1 if invocation.kind == "table_processing" else OfficeCandidatePayloadV1
+    candidate_type = (
+        OfficeWorkbookCandidatePayloadV1
+        if invocation.kind == "table_processing"
+        else OfficeCandidatePayloadV1
+    )
     candidate = candidate_type.model_validate(candidate.model_dump())
-    if (invocation.parameters.get("verification") == "structured_meeting.v1"
-            and (not isinstance(candidate, OfficeCandidatePayloadV1) or candidate.meeting is None)):
+    if invocation.parameters.get("verification") == "structured_meeting.v1" and (
+        not isinstance(candidate, OfficeCandidatePayloadV1) or candidate.meeting is None
+    ):
         raise OfficeSkillError("OFFICE_MEETING_CHECK_REQUIRED")
     expected_refs = tuple(
         OfficeCandidateSourceRefV1(
@@ -157,19 +178,34 @@ def admit_office_candidate(
             raise OfficeSkillError("OFFICE_WORKBOOK_OUTPUT_CHANGED")
         if candidate.copy_check is not None:
             from app.application.analysis.office_workbook_copy_verification import verify_copy
+
             verify_copy(invocation, candidate)
-        return OfficeEvidenceV1(invocation_hash=invocation.content_hash, candidate=candidate,
-            evidence_ids=tuple(f"office-evidence-{canonical_sha256(s)[:32]}" for s in expected_refs),
-            source_refs=expected_refs)
+        return OfficeEvidenceV1(
+            invocation_hash=invocation.content_hash,
+            candidate=candidate,
+            evidence_ids=tuple(
+                f"office-evidence-{canonical_sha256(s)[:32]}" for s in expected_refs
+            ),
+            source_refs=expected_refs,
+        )
     sources = {source.source_id: source for source in invocation.sources}
     if candidate.meeting is not None:
-        if invocation.kind != "meeting_minutes" or invocation.parameters.get("verification") != "structured_meeting.v1":
+        if (
+            invocation.kind != "meeting_minutes"
+            or invocation.parameters.get("verification") != "structured_meeting.v1"
+        ):
             raise OfficeSkillError("OFFICE_MEETING_NOT_REQUESTED")
         from app.application.analysis.office_meeting_verification import verify_meeting
+
         verify_meeting(candidate.meeting, candidate.meeting_check, invocation.sources)
-        return OfficeEvidenceV1(invocation_hash=invocation.content_hash, candidate=candidate,
-            evidence_ids=tuple(f"office-evidence-{canonical_sha256(s)[:32]}" for s in expected_refs),
-            source_refs=expected_refs)
+        return OfficeEvidenceV1(
+            invocation_hash=invocation.content_hash,
+            candidate=candidate,
+            evidence_ids=tuple(
+                f"office-evidence-{canonical_sha256(s)[:32]}" for s in expected_refs
+            ),
+            source_refs=expected_refs,
+        )
     evidence_ids: list[str] = []
     for block in candidate.blocks:
         if block.kind == "fact" and not block.supports:
@@ -216,9 +252,12 @@ def expected_office_policy_diffs(
         selected = (sources[before_id], sources[after_id])
     else:
         # Current chat instructions are not a second policy document.
-        selected = tuple(
-            source for source in invocation.sources if source.source_kind == "owned_attachment"
-        ) or invocation.sources
+        selected = (
+            tuple(
+                source for source in invocation.sources if source.source_kind == "owned_attachment"
+            )
+            or invocation.sources
+        )
         if len(selected) != 2:
             raise OfficeSkillError("OFFICE_COMPARISON_SOURCE_SELECTION_REQUIRED")
 
@@ -279,40 +318,79 @@ def verify_office_evidence(
         raise OfficeSkillError("OFFICE_EVIDENCE_BINDING_MISMATCH")
     candidate = evidence.candidate
     if isinstance(candidate, OfficeWorkbookCandidatePayloadV1):
-        from app.application.analysis.office_workbook_verification import verify_workbook, WorkbookVerificationError
+        from app.application.analysis.office_workbook_verification import (
+            verify_workbook,
+            WorkbookVerificationError,
+        )
         from app.domain.skill_runtime.workbook import WorkbookProjectionV1, WorkbookTableV1
-        projections = tuple(WorkbookProjectionV1(source_id=s.source_id, source_ref=s.attachment_ref,
-            source_version=s.source_version, content_sha256=s.content_sha256,
-            selection_sha256=json.loads(s.text)["selection_sha256"],
-            table=WorkbookTableV1.model_validate(json.loads(s.text)["table"]))
-            for s in invocation.sources if s.source_kind == "owned_attachment")
+
+        projections = tuple(
+            WorkbookProjectionV1(
+                source_id=s.source_id,
+                source_ref=s.attachment_ref,
+                source_version=s.source_version,
+                content_sha256=s.content_sha256,
+                selection_sha256=json.loads(s.text)["selection_sha256"],
+                table=WorkbookTableV1.model_validate(json.loads(s.text)["table"]),
+            )
+            for s in invocation.sources
+            if s.source_kind == "owned_attachment"
+        )
         try:
-            result = verify_workbook(invocation.workbook_plan, invocation.workbook_binding, projections,
-                candidate.inspection, output_sha256=(candidate.selected_artifact or candidate.artifacts[0]).sha256)
+            result = verify_workbook(
+                invocation.workbook_plan,
+                invocation.workbook_binding,
+                projections,
+                candidate.inspection,
+                output_sha256=(candidate.selected_artifact or candidate.artifacts[0]).sha256,
+            )
             if candidate.copy_check is not None:
                 from app.application.analysis.office_workbook_copy_verification import verify_copy
+
                 verify_copy(invocation, candidate)
         except WorkbookVerificationError as exc:
             raise OfficeSkillError(str(exc)) from exc
-        return OfficeAnalysisV1(invocation_hash=invocation.content_hash, evidence_ids=evidence.evidence_ids,
-            verified_artifacts=tuple(OfficeVerifiedArtifactV1(**a.model_dump(
-                exclude={"extracted_text", "inspection_version"})) for a in candidate.artifacts),
-            verification="verified_workbook_operations", workbook_summary={
-                "input_rows": candidate.inspection.input_rows, "output_rows": result.output_rows,
-                "matched_count": result.matched_count, "changed_count": result.changed_count,
-                "unresolved_count": result.unresolved_count})
+        return OfficeAnalysisV1(
+            invocation_hash=invocation.content_hash,
+            evidence_ids=evidence.evidence_ids,
+            verified_artifacts=tuple(
+                OfficeVerifiedArtifactV1(
+                    **a.model_dump(exclude={"extracted_text", "inspection_version"})
+                )
+                for a in candidate.artifacts
+            ),
+            verification="verified_workbook_operations",
+            workbook_summary={
+                "input_rows": candidate.inspection.input_rows,
+                "output_rows": result.output_rows,
+                "matched_count": result.matched_count,
+                "changed_count": result.changed_count,
+                "unresolved_count": result.unresolved_count,
+            },
+        )
     if candidate.meeting is not None:
-        from app.application.analysis.office_meeting_verification import verify_meeting, meeting_delivery_text
+        from app.application.analysis.office_meeting_verification import (
+            verify_meeting,
+            meeting_delivery_text,
+        )
+
         result = verify_meeting(candidate.meeting, candidate.meeting_check, invocation.sources)
         if not result["verified"] and not result["no_items"]:
             raise OfficeSkillError("OFFICE_MEETING_REVIEW_REQUIRED")
         expected = _text(meeting_delivery_text(candidate.meeting, result))
         if any(_text(a.extracted_text) != expected for a in candidate.artifacts):
             raise OfficeSkillError("OFFICE_DOCUMENT_CONTENT_UNCOVERED")
-        return OfficeAnalysisV1(invocation_hash=invocation.content_hash, evidence_ids=evidence.evidence_ids,
-            verified_artifacts=tuple(OfficeVerifiedArtifactV1(**a.model_dump(
-                exclude={"extracted_text", "inspection_version"})) for a in candidate.artifacts),
-            verification="verified_structured_meeting")
+        return OfficeAnalysisV1(
+            invocation_hash=invocation.content_hash,
+            evidence_ids=evidence.evidence_ids,
+            verified_artifacts=tuple(
+                OfficeVerifiedArtifactV1(
+                    **a.model_dump(exclude={"extracted_text", "inspection_version"})
+                )
+                for a in candidate.artifacts
+            ),
+            verification="verified_structured_meeting",
+        )
     changes = tuple(
         block.policy_diff for block in candidate.blocks if block.policy_diff is not None
     )
@@ -365,7 +443,18 @@ def verify_office_evidence(
 class _OfficeTool:
     tool_name = "office_skill_execute"
 
-    def __init__(self, executor, packet, cancellation, require_access, enabled, clock, *, copy_request=None, selected=None):
+    def __init__(
+        self,
+        executor,
+        packet,
+        cancellation,
+        require_access,
+        enabled,
+        clock,
+        *,
+        copy_request=None,
+        selected=None,
+    ):
         self.executor, self.packet, self.cancellation = executor, packet, cancellation
         self.require_access, self.enabled, self.clock = require_access, enabled, clock
         self.copy_request, self.selected = copy_request, selected
@@ -391,13 +480,23 @@ class _OfficeTool:
         self.require_access(packet.invocation, packet.binding, packet.grant)
         try:
             if self.copy_request is not None:
-                candidate = await self.executor.execute_copy(packet.invocation, self.copy_request,
-                    self.selected, binding=packet.binding, cancellation=self.cancellation)
+                candidate = await self.executor.execute_copy(
+                    packet.invocation,
+                    self.copy_request,
+                    self.selected,
+                    binding=packet.binding,
+                    cancellation=self.cancellation,
+                )
             else:
                 candidate = await self.executor.execute(
-                    packet.invocation, binding=packet.binding, cancellation=self.cancellation)
+                    packet.invocation, binding=packet.binding, cancellation=self.cancellation
+                )
         except OfficeSkillError as exc:
-            if exc.code not in {"OFFICE_MODEL_CALL_BUDGET_EXCEEDED", "OFFICE_MODEL_PROVIDER_TIMEOUT", "OFFICE_MEETING_REVIEW_REQUIRED"}:
+            if exc.code not in {
+                "OFFICE_MODEL_CALL_BUDGET_EXCEEDED",
+                "OFFICE_MODEL_PROVIDER_TIMEOUT",
+                "OFFICE_MEETING_REVIEW_REQUIRED",
+            }:
                 raise
             return ToolResultEnvelope(
                 agent_run_id=context.agent_run_id,
@@ -409,7 +508,11 @@ class _OfficeTool:
                 error_code=exc.code,
             )
         self.require_access(packet.invocation, packet.binding, packet.grant)
-        candidate_type = OfficeWorkbookCandidatePayloadV1 if packet.invocation.kind == "table_processing" else OfficeCandidatePayloadV1
+        candidate_type = (
+            OfficeWorkbookCandidatePayloadV1
+            if packet.invocation.kind == "table_processing"
+            else OfficeCandidatePayloadV1
+        )
         candidate = candidate_type.model_validate(candidate.model_dump())
         return ToolResultEnvelope(
             agent_run_id=context.agent_run_id,
@@ -459,7 +562,9 @@ def _patch(state, stage, lifecycle, action, code, clock, **changes):
 class _OfficeStage:
     """A registered owning-layer node; CurrentFiveLayerRuntime owns all transitions."""
 
-    def __init__(self, node_id, *, runtime, cancellation, require_access, enabled, clock, executor=None):
+    def __init__(
+        self, node_id, *, runtime, cancellation, require_access, enabled, clock, executor=None
+    ):
         self.node_id, self.runtime, self.cancellation = node_id, runtime, cancellation
         self.require_access, self.enabled, self.clock = require_access, enabled, clock
         self.executor = executor
@@ -532,36 +637,101 @@ class _OfficeStage:
             self.require_access(packet.invocation, packet.binding, packet.grant)
             if self.node_id == "execution":
                 if state.lifecycle == "delta_required":
-                    from app.application.execution.execution_control_context import bind_execution_plan
-                    requirement = _resolve(artifacts, state, self.node_id, "office-copy-requirement",
-                        CopyRequirementV1, state.delta_requirement_ref)
+                    from app.application.execution.execution_control_context import (
+                        bind_execution_plan,
+                    )
+
+                    requirement = _resolve(
+                        artifacts,
+                        state,
+                        self.node_id,
+                        "office-copy-requirement",
+                        CopyRequirementV1,
+                        state.delta_requirement_ref,
+                    )
                     if requirement.invocation_sha256 != packet.invocation.content_hash:
                         raise OfficeSkillError("OFFICE_COPY_REQUIREMENT_CHANGED")
-                    remaining = packet.max_elapsed_ms - int((self.clock() - state.created_at).total_seconds() * 1000)
+                    remaining = packet.max_elapsed_ms - int(
+                        (self.clock() - state.created_at).total_seconds() * 1000
+                    )
                     if remaining < 100:
                         raise OfficeSkillError("TOOL_TIMEOUT")
-                    plan = packet.plan.model_copy(update={"revision": packet.plan.revision + 1,
-                        "max_elapsed_ms": remaining, "scope_binding": None})
-                    plan = bind_execution_plan(plan, grant=packet.grant, request_ref=packet.request_ref,
-                        runtime_ref=packet.runtime_ref, route_plan_id=packet.route_plan.route_plan_id,
+                    plan = packet.plan.model_copy(
+                        update={
+                            "revision": packet.plan.revision + 1,
+                            "max_elapsed_ms": remaining,
+                            "scope_binding": None,
+                        }
+                    )
+                    plan = bind_execution_plan(
+                        plan,
+                        grant=packet.grant,
+                        request_ref=packet.request_ref,
+                        runtime_ref=packet.runtime_ref,
+                        route_plan_id=packet.route_plan.route_plan_id,
                         route_plan_revision=packet.route_plan.revision,
-                        route_plan_hash=canonical_sha256(packet.route_plan))
+                        route_plan_hash=canonical_sha256(packet.route_plan),
+                    )
                     ref = artifacts.put("office-plan", plan, access=_access(state, self.node_id))
-                    return _patch(state, self.node_id, "executing", "execute_plan", "OFFICE_COPY_APPLY_READY", self.clock,
-                        execution_plan_ref=ref, control_state=state.control_state.model_copy(update={
-                            "execution_round": 2, "bounded_replans_used": 1}))
-                plan = _resolve(artifacts, state, self.node_id, "office-plan", ExecutionPlan, state.execution_plan_ref)
+                    return _patch(
+                        state,
+                        self.node_id,
+                        "executing",
+                        "execute_plan",
+                        "OFFICE_COPY_APPLY_READY",
+                        self.clock,
+                        execution_plan_ref=ref,
+                        control_state=state.control_state.model_copy(
+                            update={"execution_round": 2, "bounded_replans_used": 1}
+                        ),
+                    )
+                plan = _resolve(
+                    artifacts,
+                    state,
+                    self.node_id,
+                    "office-plan",
+                    ExecutionPlan,
+                    state.execution_plan_ref,
+                )
                 runtime = self.runtime
                 if state.control_state.execution_round == 2:
-                    requirement = _resolve(artifacts, state, self.node_id, "office-copy-requirement",
-                        CopyRequirementV1, state.delta_requirement_ref)
-                    selected = _resolve(artifacts, state, self.node_id, "office-evidence", OfficeEvidenceV1,
-                                        state.evidence_bundle_ref).candidate
-                    current_packet = packet.model_copy(update={"plan": plan, "binding": packet.binding.model_copy(
-                        update={"execution_plan_hash": canonical_sha256(plan)})})
-                    tool = _OfficeTool(self.executor, current_packet, self.cancellation, self.require_access,
-                        self.enabled, self.clock, copy_request=requirement, selected=selected)
-                    runtime = CurrentOrchestrationRuntime(PlanExecutor([tool], clock=self.clock, budget_type=OfficeExecutionBudget))
+                    requirement = _resolve(
+                        artifacts,
+                        state,
+                        self.node_id,
+                        "office-copy-requirement",
+                        CopyRequirementV1,
+                        state.delta_requirement_ref,
+                    )
+                    selected = _resolve(
+                        artifacts,
+                        state,
+                        self.node_id,
+                        "office-evidence",
+                        OfficeEvidenceV1,
+                        state.evidence_bundle_ref,
+                    ).candidate
+                    current_packet = packet.model_copy(
+                        update={
+                            "plan": plan,
+                            "binding": packet.binding.model_copy(
+                                update={"execution_plan_hash": canonical_sha256(plan)}
+                            ),
+                        }
+                    )
+                    tool = _OfficeTool(
+                        self.executor,
+                        current_packet,
+                        self.cancellation,
+                        self.require_access,
+                        self.enabled,
+                        self.clock,
+                        copy_request=requirement,
+                        selected=selected,
+                    )
+                    runtime = CurrentOrchestrationRuntime(
+                        PlanExecutor([tool], clock=self.clock, budget_type=OfficeExecutionBudget)
+                    )
                 control = build_execution_control_context(plan, validated_at=self.clock())
                 try:
                     batch = await runtime.execute(
@@ -607,7 +777,10 @@ class _OfficeStage:
                         max_calls=state.budget_state.max_calls,
                         used_calls=state.budget_state.used_calls + batch.budget_usage.used_calls,
                         max_elapsed_ms=state.budget_state.max_elapsed_ms,
-                        elapsed_ms=max(state.budget_state.elapsed_ms, int((self.clock() - state.created_at).total_seconds() * 1000)),
+                        elapsed_ms=max(
+                            state.budget_state.elapsed_ms,
+                            int((self.clock() - state.created_at).total_seconds() * 1000),
+                        ),
                     ),
                 )
             if self.node_id == "evidence":
@@ -626,16 +799,25 @@ class _OfficeStage:
                 ):
                     raise OfficeSkillError("OFFICE_EXECUTION_BATCH_MISMATCH")
                 candidate = batch.results[0].payload
-                if not isinstance(candidate, (OfficeCandidatePayloadV1, OfficeWorkbookCandidatePayloadV1)):
+                if not isinstance(
+                    candidate, (OfficeCandidatePayloadV1, OfficeWorkbookCandidatePayloadV1)
+                ):
                     raise OfficeSkillError("OFFICE_CANDIDATE_REQUIRED")
-                if isinstance(candidate, OfficeWorkbookCandidatePayloadV1) and candidate.copy_delivery_binding is not None:
+                if (
+                    isinstance(candidate, OfficeWorkbookCandidatePayloadV1)
+                    and candidate.copy_delivery_binding is not None
+                ):
                     authority = candidate.copy_delivery_binding
-                    if (authority.scope_grant_hash != packet.grant.grant_hash
+                    if (
+                        authority.scope_grant_hash != packet.grant.grant_hash
                         or authority.workspace_id != packet.workspace_id
-                        or not authority.checked_at <= self.clock() < authority.expires_at):
+                        or not authority.checked_at <= self.clock() < authority.expires_at
+                    ):
                         raise OfficeSkillError("OFFICE_COPY_AUTHORITY_CHANGED")
                 evidence = admit_office_candidate(packet.invocation, candidate)
-                evidence = evidence.model_copy(update={"revision": state.control_state.execution_round})
+                evidence = evidence.model_copy(
+                    update={"revision": state.control_state.execution_round}
+                )
                 ref = artifacts.put(
                     "office-evidence", evidence, access=_access(state, self.node_id)
                 )
@@ -647,8 +829,10 @@ class _OfficeStage:
                     "OFFICE_EVIDENCE_READY",
                     self.clock,
                     evidence_bundle_ref=ref,
-                    analysis_input_ref=state.context_packet_ref if packet.invocation.workbook_plan is not None
-                        and packet.invocation.workbook_plan.output_mode == "baseline_copy" else ref,
+                    analysis_input_ref=state.context_packet_ref
+                    if packet.invocation.workbook_plan is not None
+                    and packet.invocation.workbook_plan.output_mode == "baseline_copy"
+                    else ref,
                 )
             if self.node_id == "analysis":
                 evidence = _resolve(
@@ -660,14 +844,28 @@ class _OfficeStage:
                     state.evidence_bundle_ref,
                 )
                 analysis = verify_office_evidence(packet.invocation, evidence)
-                if (packet.invocation.workbook_plan is not None
-                        and packet.invocation.workbook_plan.output_mode == "baseline_copy"
-                        and evidence.candidate.copy_check is None):
-                    from app.application.analysis.office_workbook_copy_verification import copy_requirement
+                if (
+                    packet.invocation.workbook_plan is not None
+                    and packet.invocation.workbook_plan.output_mode == "baseline_copy"
+                    and evidence.candidate.copy_check is None
+                ):
+                    from app.application.analysis.office_workbook_copy_verification import (
+                        copy_requirement,
+                    )
+
                     requirement = copy_requirement(packet.invocation, evidence.candidate)
-                    ref = artifacts.put("office-copy-requirement", requirement, access=_access(state, self.node_id))
-                    return _patch(state, self.node_id, "delta_required", "request_bounded_delta",
-                                  "OFFICE_COPY_APPLY_REQUIRED", self.clock, delta_requirement_ref=ref)
+                    ref = artifacts.put(
+                        "office-copy-requirement", requirement, access=_access(state, self.node_id)
+                    )
+                    return _patch(
+                        state,
+                        self.node_id,
+                        "delta_required",
+                        "request_bounded_delta",
+                        "OFFICE_COPY_APPLY_REQUIRED",
+                        self.clock,
+                        delta_requirement_ref=ref,
+                    )
                 ref = artifacts.put(
                     "office-analysis", analysis, access=_access(state, self.node_id)
                 )
@@ -700,12 +898,22 @@ class _OfficeStage:
                 source_ids=tuple(source.source_id for source in packet.invocation.sources),
                 verification=analysis.verification,
                 workbook_summary=analysis.workbook_summary,
-                limitation_codes=(("OFFICE_WORKBOOK_COPY_UNRECALCULATED",) if packet.invocation.workbook_plan is not None
-                    and packet.invocation.workbook_plan.output_mode == "baseline_copy" else ("OFFICE_WORKBOOK_VALUES_ONLY",))
-                + (("OFFICE_WORKBOOK_UNRESOLVED_ISSUES",) if analysis.workbook_summary.unresolved_count else ())
-                if analysis.workbook_summary is not None else ("OFFICE_TEXT_DIFF_ONLY",)
+                limitation_codes=(
+                    ("OFFICE_WORKBOOK_COPY_UNRECALCULATED",)
+                    if packet.invocation.workbook_plan is not None
+                    and packet.invocation.workbook_plan.output_mode == "baseline_copy"
+                    else ("OFFICE_WORKBOOK_VALUES_ONLY",)
+                )
+                + (
+                    ("OFFICE_WORKBOOK_UNRESOLVED_ISSUES",)
+                    if analysis.workbook_summary.unresolved_count
+                    else ()
+                )
+                if analysis.workbook_summary is not None
+                else ("OFFICE_TEXT_DIFF_ONLY",)
                 if analysis.verification == "verified_text_diff"
-                else ("OFFICE_STRUCTURED_MEETING_BOUNDED",) if analysis.verification == "verified_structured_meeting"
+                else ("OFFICE_STRUCTURED_MEETING_BOUNDED",)
+                if analysis.verification == "verified_structured_meeting"
                 else ("OFFICE_EXTRACTIVE_VERIFICATION_ONLY",),
             )
             ref = artifacts.put("office-delivery", delivery, access=_access(state, self.node_id))
@@ -771,7 +979,10 @@ class OfficeSkillRuntime:
     async def run(self, packet: OfficeRunPacketV1, *, cancellation: ExecutionCancellation):
         preparing = isinstance(packet.invocation, OfficeWorkbookPreparationV1)
         if preparing:
-            from app.application.execution.office_workbook_preparation_runtime import PreparationTool, PreparationStage
+            from app.application.execution.office_workbook_preparation_runtime import (
+                PreparationTool,
+                PreparationStage,
+            )
         evidence_model = OfficeWorkbookStructurePayloadV1 if preparing else OfficeEvidenceV1
         analysis_model = OfficeWorkbookPreparationAnalysisV1 if preparing else OfficeAnalysisV1
         delivery_model = OfficeWorkbookProposalV1 if preparing else OfficeDeliveryV1
@@ -788,13 +999,31 @@ class OfficeSkillRuntime:
                 ),
             ),
             _codec("office-route", RoutePlan, "query_routing", ("execution",)),
-            _codec("office-plan", ExecutionPlan, "execution", ("execution",),
-                lambda value: ArtifactRef(artifact_id=value.execution_id, revision=value.revision,
-                                          artifact_hash=canonical_sha256(value))),
+            _codec(
+                "office-plan",
+                ExecutionPlan,
+                "execution",
+                ("execution",),
+                lambda value: ArtifactRef(
+                    artifact_id=value.execution_id,
+                    revision=value.revision,
+                    artifact_hash=canonical_sha256(value),
+                ),
+            ),
             _codec("office-execution", ExecutionResultBatch, "execution", ("evidence",)),
-            _codec("office-evidence", evidence_model, "evidence", ("analysis", "execution"),
-                None if preparing else lambda value: ArtifactRef(artifact_id=f"office-evidence-{value.invocation_hash}",
-                                          revision=value.revision, artifact_hash=canonical_sha256(value))),
+            _codec(
+                "office-evidence",
+                evidence_model,
+                "evidence",
+                ("analysis", "execution"),
+                None
+                if preparing
+                else lambda value: ArtifactRef(
+                    artifact_id=f"office-evidence-{value.invocation_hash}",
+                    revision=value.revision,
+                    artifact_hash=canonical_sha256(value),
+                ),
+            ),
             _codec("office-copy-requirement", CopyRequirementV1, "analysis", ("execution",)),
             _codec("office-analysis", analysis_model, "analysis", ("delivery",)),
             _codec("office-delivery", delivery_model, "delivery", ("delivery",)),
@@ -847,8 +1076,13 @@ class OfficeSkillRuntime:
             scope_grant_ref=packet.grant.to_execution_ref(),
             runtime_ref=packet.runtime_ref,
             budget_state=ExecutionBudgetState(
-                max_calls=2 if packet.invocation.workbook_plan is not None and packet.invocation.workbook_plan.output_mode == "baseline_copy" else 1,
-                used_calls=0, max_elapsed_ms=packet.max_elapsed_ms, elapsed_ms=0
+                max_calls=2
+                if packet.invocation.workbook_plan is not None
+                and packet.invocation.workbook_plan.output_mode == "baseline_copy"
+                else 1,
+                used_calls=0,
+                max_elapsed_ms=packet.max_elapsed_ms,
+                elapsed_ms=0,
             ),
             next_action=AgentRunNextActionV2(
                 action="execute_plan", reason_code="OFFICE_ROUTE_READY"

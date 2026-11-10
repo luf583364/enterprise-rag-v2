@@ -31,7 +31,9 @@ from app.application.knowledge_base.knowledge_base_operations_service import (
     KnowledgeBaseReleaseValidationResult,
 )
 from app.application.ingestion.index_rebuild_service import KnowledgeBaseCandidateIndexBuildResult
-from app.application.knowledge_base.knowledge_base_profile_suggester import KnowledgeBaseProfileSuggestion
+from app.application.knowledge_base.knowledge_base_profile_suggester import (
+    KnowledgeBaseProfileSuggestion,
+)
 from app.domain.identity.models import IdentityPrincipal
 from app.domain.knowledge_base.errors import KnowledgeBaseOperationsError
 from app.domain.knowledge_base.releases import (

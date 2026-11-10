@@ -266,7 +266,9 @@ def test_complete_multi_document_goal_uses_existing_v2_authorization(tmp_path) -
 
 
 def _ordinary_synthesis(tmp_path, intent, *, enabled=True, kb_wide=False):
-    from app.application.query_routing.query_envelope_service import _ordinary_chat_requested_resources
+    from app.application.query_routing.query_envelope_service import (
+        _ordinary_chat_requested_resources,
+    )
     from app.schemas.chat_ingress import ChatIngressRequest
     from app.tests.test_multi_goal_document_identity import _with_document_subjects
 

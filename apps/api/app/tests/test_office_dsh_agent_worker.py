@@ -145,12 +145,19 @@ def test_health_rejects_manifest_budget_mismatch(monkeypatch, tmp_path):
         worker.health()
 
 
-@pytest.mark.parametrize("changed", [None, "skills_v1_office_operations.py", "office_workbook_copy_core.py"])
+@pytest.mark.parametrize(
+    "changed", [None, "skills_v1_office_operations.py", "office_workbook_copy_core.py"]
+)
 def test_health_checks_actual_office_and_copy_resources(monkeypatch, tmp_path, changed):
-    value = {"max_task_seconds": worker.MAX_TASK_SECONDS,
-        "max_task_file_bytes": worker.MAX_TASK_FILE_BYTES, "skill_files": [],
-        "resource_hashes": {name: "a" * 64 for name in
-                            ("agent-worker.py", "office-worker.py", "office-copy-core.py")}}
+    value = {
+        "max_task_seconds": worker.MAX_TASK_SECONDS,
+        "max_task_file_bytes": worker.MAX_TASK_FILE_BYTES,
+        "skill_files": [],
+        "resource_hashes": {
+            name: "a" * 64
+            for name in ("agent-worker.py", "office-worker.py", "office-copy-core.py")
+        },
+    }
     manifest = tmp_path / "manifest.json"
     manifest.write_text(json.dumps(value), encoding="utf-8")
     monkeypatch.setattr(worker, "IMAGE_MANIFEST", manifest)
@@ -187,7 +194,10 @@ def test_task_individual_file_limit_and_count_remain_bounded():
     with pytest.raises(ValueError, match="office_agent_skill_files_invalid"):
         worker.validate_task(value)
     value["skill_files"] = [
-        {"path": "material/too-large.txt", "data": base64.b64encode(b"x" * (256 * 1024 + 1)).decode()}
+        {
+            "path": "material/too-large.txt",
+            "data": base64.b64encode(b"x" * (256 * 1024 + 1)).decode(),
+        }
     ]
     with pytest.raises(ValueError, match="office_agent_skill_budget_exceeded"):
         worker.validate_task(value)
@@ -195,10 +205,15 @@ def test_task_individual_file_limit_and_count_remain_bounded():
 
 def test_health_rejects_manifest_file_budget_mismatch(monkeypatch, tmp_path):
     manifest = tmp_path / "manifest.json"
-    manifest.write_text(json.dumps({
-        "max_task_seconds": worker.MAX_TASK_SECONDS,
-        "max_task_file_bytes": 2 * 1024 * 1024,
-    }), encoding="utf-8")
+    manifest.write_text(
+        json.dumps(
+            {
+                "max_task_seconds": worker.MAX_TASK_SECONDS,
+                "max_task_file_bytes": 2 * 1024 * 1024,
+            }
+        ),
+        encoding="utf-8",
+    )
     monkeypatch.setattr(worker, "IMAGE_MANIFEST", manifest)
     monkeypatch.setattr(worker, "require_container", lambda: None)
     monkeypatch.setattr(worker, "runtime_resources", lambda: None)

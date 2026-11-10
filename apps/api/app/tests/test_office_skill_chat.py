@@ -30,14 +30,19 @@ from app.application.access.network_source_service import NetworkSourceService
 from app.application.conversation.server_memory_service import PreparedServerMemory
 from app.api.office_trial_runtime import OfficeTrialContext
 from app.application.orchestration.office_skill_primary import OfficeSkillPrimary
-from app.application.query_routing.office_skill_routing import register_office_capability, register_office_goal
+from app.application.query_routing.office_skill_routing import (
+    register_office_capability,
+    register_office_goal,
+)
 from app.application.query_routing.query_envelope_service import QueryEnvelopeService
 from app.application.access.resource_authorization_runtime_service import (
     ResourceAuthorizationRuntimeService,
 )
 from app.application.observability.runtime_snapshot_provider import RuntimeSnapshotProvider
 from app.application.conversation.session_message_service import SessionMessageService
-from app.application.query_routing.temporary_attachment_scope_resolver import TemporaryAttachmentScopeResolver
+from app.application.query_routing.temporary_attachment_scope_resolver import (
+    TemporaryAttachmentScopeResolver,
+)
 from app.core.app_config import AppConfig
 from app.domain.agent_run.models import AgentRunEnvelope
 from app.domain.agent_run.registry import AgentRunRegistry, RolePolicy, SourceRegistration
@@ -47,7 +52,9 @@ from app.domain.identity.models import UserRole
 from app.domain.query_routing.goal_registry import GoalDefinition, GoalRegistry
 from app.domain.skill_runtime.managed import ManagedSkillError
 from app.infrastructure.office_document_executor import (
-    OfficeOperationFile, OfficeOperationResult, OfficeDocumentExecutor,
+    OfficeOperationFile,
+    OfficeOperationResult,
+    OfficeDocumentExecutor,
 )
 from app.infrastructure.persistence.db import init_db, make_engine, make_session_factory
 from app.infrastructure.persistence.identity_store import IdentityStore
@@ -102,8 +109,10 @@ def rig(tmp_path, monkeypatch, reuse_synthetic=False):
         principals[name] = identity.store.get_principal_by_token_hash(token_hash)
     chat_store = SqliteSessionMessageStore(sessions)
     for name, principal in principals.items():
-        if reuse_synthetic and any(item.session_id == f"chat-{name}" for item in
-                                   chat_store.list_sessions(actor_id=principal.user_id)):
+        if reuse_synthetic and any(
+            item.session_id == f"chat-{name}"
+            for item in chat_store.list_sessions(actor_id=principal.user_id)
+        ):
             continue
         SessionMessageService(
             chat_store, owned_mode=True, actor_id=principal.user_id
@@ -217,7 +226,9 @@ def rig(tmp_path, monkeypatch, reuse_synthetic=False):
             self.model_factory(invocation)
             return await super().execute(invocation, binding=binding, cancellation=cancellation)
 
-    monkeypatch.setattr("app.infrastructure.office_dsh_executor.DshOfficeExecutor", FakeAgentExecutor)
+    monkeypatch.setattr(
+        "app.infrastructure.office_dsh_executor.DshOfficeExecutor", FakeAgentExecutor
+    )
     monkeypatch.setattr(setup, "get_settings", lambda: settings)
     setup.configure_managed_skills(container, settings, app_config)
     operations.errors = []
@@ -301,17 +312,30 @@ async def model_context(rig, request, name):
     current = actor(rig, name)
     runtime = rig.container.runtime_snapshot_provider.freeze()
     request_id = str(uuid4())
-    request = request.model_copy(update={"network_contract_version": "network-policy.v1",
-        "answer_method": "cloud", "expected_network_binding_revision": 1})
+    request = request.model_copy(
+        update={
+            "network_contract_version": "network-policy.v1",
+            "answer_method": "cloud",
+            "expected_network_binding_revision": 1,
+        }
+    )
     network = ResolvedNetworkContextV1(
-        schema_version="resolved-network-context.v1", request_id=request_id, trace_id=request_id,
-        actor_id=current.actor_id, auth_session_id=rig.principals[name].session_id,
+        schema_version="resolved-network-context.v1",
+        request_id=request_id,
+        trace_id=request_id,
+        actor_id=current.actor_id,
+        auth_session_id=rig.principals[name].session_id,
         workspace_id=rig.settings.canonical_organization_id,
-        conversation_session_id=request.session_id, network_binding_revision=1,
-        answer_method="cloud", recipient_set_hash="a" * 64,
-        release_id=runtime.release_id, data_profile_version=runtime.data_profile_version,
-        source_binding_version=runtime.source_binding_version, model_access_release_id="model-test",
-        authorization_revision=current.authorization_revision, network_policy_revision=1,
+        conversation_session_id=request.session_id,
+        network_binding_revision=1,
+        answer_method="cloud",
+        recipient_set_hash="a" * 64,
+        release_id=runtime.release_id,
+        data_profile_version=runtime.data_profile_version,
+        source_binding_version=runtime.source_binding_version,
+        model_access_release_id="model-test",
+        authorization_revision=current.authorization_revision,
+        network_policy_revision=1,
     )
     envelope = rig.container.query_envelope_service.build(
         rig.container.legacy_chat_ingress_adapter.to_ingress(request),
@@ -326,43 +350,93 @@ async def model_context(rig, request, name):
     )
     sessions = rig.bridge.sessions(current.actor_id)
     correlation = uuid4().hex
-    started = sessions.begin_turn(request.session_id, correlation_id=correlation,
-        role="user", content=request.message, expected_revision=sessions.current_revision(request.session_id),
-        lease_seconds=60)
-    prepared = PreparedServerMemory(mode="primary", request=request, correlation_id=correlation,
-        user_revision=started.session_revision, user_message=started.user_message,
-        history_messages=started.history_messages)
-    source_service = NetworkSourceService(None, None,
+    started = sessions.begin_turn(
+        request.session_id,
+        correlation_id=correlation,
+        role="user",
+        content=request.message,
+        expected_revision=sessions.current_revision(request.session_id),
+        lease_seconds=60,
+    )
+    prepared = PreparedServerMemory(
+        mode="primary",
+        request=request,
+        correlation_id=correlation,
+        user_revision=started.session_revision,
+        user_message=started.user_message,
+        history_messages=started.history_messages,
+    )
+    source_service = NetworkSourceService(
+        None,
+        None,
         rig.container.temporary_attachment_scope_resolver,
         current_actor=rig.identity.authorization.resolve_actor,
-        readable_kb_ids=lambda _: (), document_readable=lambda *_: False,
-        original_scope_contains=lambda *_: True, current_destination_bindings=lambda: (),
+        readable_kb_ids=lambda _: (),
+        document_readable=lambda *_: False,
+        original_scope_contains=lambda *_: True,
+        current_destination_bindings=lambda: (),
         read_attachment_original=lambda ref, owner, session: rig.attachments.read_owned_original(
-            ref, actor_id=owner, session_id=session))
-    bindings = (rig.container.temporary_attachment_scope_resolver.resolve(
-        actor_id=current.actor_id, session_id=request.session_id,
-        attachment_refs=request.attachment_refs).manifest_bindings if request.attachment_refs else ())
-    sources = ChatModelSources(network, prepared, source_service,
-        require_owned=lambda: sessions.current_revision(request.session_id), attachments=bindings)
-    context = OfficeTrialContext(request, envelope,
-        SimpleNamespace(context=network, resolve=lambda *_: SimpleNamespace(
-            office_binding_metadata=lambda: {"model": "synthetic", "context_tokens": 32768,
-                                            "max_output_tokens": 4096})), sources)
+            ref, actor_id=owner, session_id=session
+        ),
+    )
+    bindings = (
+        rig.container.temporary_attachment_scope_resolver.resolve(
+            actor_id=current.actor_id,
+            session_id=request.session_id,
+            attachment_refs=request.attachment_refs,
+        ).manifest_bindings
+        if request.attachment_refs
+        else ()
+    )
+    sources = ChatModelSources(
+        network,
+        prepared,
+        source_service,
+        require_owned=lambda: sessions.current_revision(request.session_id),
+        attachments=bindings,
+    )
+    context = OfficeTrialContext(
+        request,
+        envelope,
+        SimpleNamespace(
+            context=network,
+            resolve=lambda *_: SimpleNamespace(
+                office_binding_metadata=lambda: {
+                    "model": "synthetic",
+                    "context_tokens": 32768,
+                    "max_output_tokens": 4096,
+                }
+            ),
+        ),
+        sources,
+    )
     try:
         yield context
     finally:
         if context.run is not None:
-            sessions.complete_turn(request.session_id, correlation_id=correlation, content="queued",
-                citations=None, request_id=request_id, expected_revision=prepared.user_revision)
+            sessions.complete_turn(
+                request.session_id,
+                correlation_id=correlation,
+                content="queued",
+                citations=None,
+                request_id=request_id,
+                expected_revision=prepared.user_revision,
+            )
         else:
-            sessions.fail_turn(request.session_id, correlation_id=correlation, error_code="test-denied")
+            sessions.fail_turn(
+                request.session_id, correlation_id=correlation, error_code="test-denied"
+            )
 
 
 async def start(rig, version, *, name="employee", attachment=False):
     request = ChatRequest(
-        message="会议决定：本周完成验收。", session_id=f"chat-{name}", workspace_mode="auto",
+        message="会议决定：本周完成验收。",
+        session_id=f"chat-{name}",
+        workspace_mode="auto",
         attachment_refs=[ATTACHMENT_REF] if attachment else [],
-        skill_selection=OfficeSkillSelectionV1(pin=version.skill_pin, output_format="docx", title="会议纪要"),
+        skill_selection=OfficeSkillSelectionV1(
+            pin=version.skill_pin, output_format="docx", title="会议纪要"
+        ),
     )
     async with model_context(rig, request, name) as context:
         context.run = await start_context(rig, context)
@@ -382,24 +456,38 @@ async def start_context(rig, context):
         full_history=[],
         query_plan=office_query_plan(request.message),
     )
-    return await rig.bridge.start(request, envelope, packet,
-        model_runtime=context.model_runtime, model_sources=context.model_sources)
+    return await rig.bridge.start(
+        request,
+        envelope,
+        packet,
+        model_runtime=context.model_runtime,
+        model_sources=context.model_sources,
+    )
 
 
 @pytest.mark.anyio
-@pytest.mark.parametrize("enabled,code", [(False, "skill_table_processing_disabled"),
-                                         (True, "skill_workbook_plan_required")])
+@pytest.mark.parametrize(
+    "enabled,code",
+    [(False, "skill_table_processing_disabled"), (True, "skill_workbook_plan_required")],
+)
 async def test_workbook_trial_gate_runs_before_task_or_model(rig, enabled, code):
     admin = actor(rig, "admin")
     version = rig.catalog.register_official(admin, "table_processing")
     rig.catalog.check(admin, version.skill_pin, expected_revision=1)
     rig.settings.flags.office_table_processing_v1 = enabled
     with pytest.raises(ManagedSkillError, match=code):
-        await rig.catalog.trial(admin, version.skill_pin, {
-            "_request_context": lambda request: model_context(rig, request, "admin"),
-            "output_formats": ["xlsx"], "message": "按明确字段补列", "session_id": "chat-admin",
-            "attachment_refs": [], "idempotency_key": "table-preflight",
-        })
+        await rig.catalog.trial(
+            admin,
+            version.skill_pin,
+            {
+                "_request_context": lambda request: model_context(rig, request, "admin"),
+                "output_formats": ["xlsx"],
+                "message": "按明确字段补列",
+                "session_id": "chat-admin",
+                "attachment_refs": [],
+                "idempotency_key": "table-preflight",
+            },
+        )
     assert rig.operations.calls == 0
 
 
@@ -476,7 +564,9 @@ async def test_owned_attachment_hash_change_blocks_download_and_disabling_blocks
     )
     record = replace(record, size_bytes=len(raw))
     manifest = json.loads(manifest)
-    manifest["segments"] = [{"segment_id": "s1", "kind": "text", "text": raw.decode(), "locator": {}}]
+    manifest["segments"] = [
+        {"segment_id": "s1", "kind": "text", "text": raw.decode(), "locator": {}}
+    ]
     manifest = json.dumps(manifest)
     rig.attachments.save(
         record,
@@ -485,17 +575,27 @@ async def test_owned_attachment_hash_change_blocks_download_and_disabling_blocks
         extracted_text=raw.decode(),
         analysis_manifest_json=manifest,
     )
-    request = ChatRequest(message="只保留设备采购行动项。", session_id="chat-employee",
-                          attachment_refs=[ATTACHMENT_REF])
+    request = ChatRequest(
+        message="只保留设备采购行动项。",
+        session_id="chat-employee",
+        attachment_refs=[ATTACHMENT_REF],
+    )
     sources = rig.bridge.materialize(actor(rig, "employee"), request)
     assert [source.source_kind for source in sources] == ["owned_attachment", "owned_text"]
     assert sources[-1].text == request.message
     # Legacy persisted tasks retain their original source set for authorized downloads.
     from app.domain.skill_runtime.office import OfficeSkillInvocationV1
-    legacy = OfficeSkillInvocationV1(pin=version.skill_pin, publication_revision=1,
-        kind="meeting_minutes", title="会议纪要", sources=(sources[0],))
-    rig.bridge.require_inputs(actor(rig, "employee"), {
-        "request": request.model_dump(), "invocation": legacy.model_dump()})
+
+    legacy = OfficeSkillInvocationV1(
+        pin=version.skill_pin,
+        publication_revision=1,
+        kind="meeting_minutes",
+        title="会议纪要",
+        sources=(sources[0],),
+    )
+    rig.bridge.require_inputs(
+        actor(rig, "employee"), {"request": request.model_dump(), "invocation": legacy.model_dump()}
+    )
     pending = await start(rig, version, attachment=True)
     result = await rig.runs.wait(pending.run_id)
     assert result.status == "succeeded", result.model_dump()
@@ -517,15 +617,20 @@ async def test_owned_attachment_hash_change_blocks_download_and_disabling_blocks
 def test_missing_or_changed_owned_input_is_non_disclosing_refusal(rig, monkeypatch, method):
     from app.domain.context.chat_attachment import ChatAttachmentNotFound
 
-    record, manifest = _entry(ATTACHMENT_REF, actor_id=rig.principals["employee"].user_id,
-                              session_id="chat-employee")
-    monkeypatch.setattr(rig.attachments, "read_owned_analysis_manifest", lambda *a, **k: (record, manifest))
+    record, manifest = _entry(
+        ATTACHMENT_REF, actor_id=rig.principals["employee"].user_id, session_id="chat-employee"
+    )
+    monkeypatch.setattr(
+        rig.attachments, "read_owned_analysis_manifest", lambda *a, **k: (record, manifest)
+    )
 
     def unavailable(*args, **kwargs):
         raise ChatAttachmentNotFound(ATTACHMENT_REF)
 
     monkeypatch.setattr(rig.attachments, method, unavailable)
-    request = ChatRequest(message="synthetic", session_id="chat-employee", attachment_refs=[ATTACHMENT_REF])
+    request = ChatRequest(
+        message="synthetic", session_id="chat-employee", attachment_refs=[ATTACHMENT_REF]
+    )
     with pytest.raises(ManagedSkillError, match="skill_input_unavailable") as error:
         rig.bridge.materialize(actor(rig, "employee"), request)
     assert error.value.status_code == 404
@@ -549,13 +654,20 @@ async def test_model_without_tool_support_is_rejected_before_run_creation(rig):
     from app.infrastructure.llm.generator import LLMGenerationError
 
     version = await publish(rig)
-    request = ChatRequest(message="synthetic", session_id="chat-employee",
-        skill_selection=OfficeSkillSelectionV1(pin=version.skill_pin))
+    request = ChatRequest(
+        message="synthetic",
+        session_id="chat-employee",
+        skill_selection=OfficeSkillSelectionV1(pin=version.skill_pin),
+    )
     before = rig.catalog.store.list_runs()
     async with model_context(rig, request, "employee") as context:
+
         def unsupported():
             raise LLMGenerationError("MODEL_CAPABILITY_MISSING")
-        context.model_runtime.resolve = lambda *_: SimpleNamespace(office_binding_metadata=unsupported)
+
+        context.model_runtime.resolve = lambda *_: SimpleNamespace(
+            office_binding_metadata=unsupported
+        )
         with pytest.raises(ManagedSkillError, match="skill_model_unavailable"):
             await start_context(rig, context)
     assert rig.catalog.store.list_runs() == before
@@ -565,9 +677,14 @@ async def test_model_without_tool_support_is_rejected_before_run_creation(rig):
 async def test_trial_repeat_key_returns_same_run_without_another_worker(rig):
     version = rig.catalog.register_official(actor(rig, "admin"), "meeting_minutes")
     rig.catalog.check(actor(rig, "admin"), version.skill_pin, expected_revision=1)
-    values = {"_request_context": lambda request: model_context(rig, request, "admin"),
-        "output_formats": ["docx"], "message": "synthetic", "session_id": "chat-admin",
-        "attachment_refs": [], "idempotency_key": "repeat"}
+    values = {
+        "_request_context": lambda request: model_context(rig, request, "admin"),
+        "output_formats": ["docx"],
+        "message": "synthetic",
+        "session_id": "chat-admin",
+        "attachment_refs": [],
+        "idempotency_key": "repeat",
+    }
     first = await rig.catalog.trial(actor(rig, "admin"), version.skill_pin, values)
     await rig.runs.wait(first.run_id)
     second = await rig.catalog.trial(actor(rig, "admin"), version.skill_pin, values)
@@ -616,10 +733,14 @@ def test_real_historical_analysis_materialization_preserves_values_units_and_cit
         rig.bridge.materialize(current, request)
 
 
-@pytest.mark.parametrize("message,refs", [
-    ("Process files", [f"att_{index:032x}" for index in range(16)]),
-    ("x" * 500_001, []),
-], ids=["too-many-sources", "text-too-long"])
+@pytest.mark.parametrize(
+    "message,refs",
+    [
+        ("Process files", [f"att_{index:032x}" for index in range(16)]),
+        ("x" * 500_001, []),
+    ],
+    ids=["too-many-sources", "text-too-long"],
+)
 def test_office_input_limit_fails_before_file_access_or_task_creation(rig, message, refs):
     request = ChatRequest(message=message, session_id="chat-employee", attachment_refs=refs)
     before = rig.catalog.store.list_runs()
@@ -628,11 +749,15 @@ def test_office_input_limit_fails_before_file_access_or_task_creation(rig, messa
     assert rig.catalog.store.list_runs() == before
 
 
-def test_setup_does_not_require_host_office_python_and_missing_image_blocks_execution(rig, monkeypatch):
+def test_setup_does_not_require_host_office_python_and_missing_image_blocks_execution(
+    rig, monkeypatch
+):
     def unavailable(**_):
         raise FileNotFoundError("synthetic unavailable interpreter")
 
-    monkeypatch.setattr("app.infrastructure.office_document_executor.OfficeDocumentOperations", unavailable)
+    monkeypatch.setattr(
+        "app.infrastructure.office_document_executor.OfficeDocumentOperations", unavailable
+    )
     setup.configure_managed_skills(
         rig.container, rig.settings, AppConfig(analytics={"source_profile": "office-fixture"})
     )
@@ -659,7 +784,9 @@ async def test_recovery_failure_disables_office_but_keeps_catalog(rig):
 
 
 @pytest.mark.anyio
-@pytest.mark.skip(reason="fixed renderer retained only as Delivery; real Agent acceptance is separate")
+@pytest.mark.skip(
+    reason="fixed renderer retained only as Delivery; real Agent acceptance is separate"
+)
 async def test_real_worker_full_flow_and_http_pdf_png(rig, real_operations):  # noqa: F811
     rig.bridge.operations = real_operations
     rig.catalog._official_resources = real_operations.health

@@ -185,11 +185,15 @@ def package_instruction_reasons(package: InspectedSkillPackage) -> tuple[str, ..
         except UnicodeError:
             return ("skill_instruction_encoding_invalid",)
     header = _frontmatter(dict(package.files)["SKILL.md"])
-    if any(header.get(name) for name in ("allowed-tools", "compatibility", "dependencies", "requires", "tools", "mcp")):
+    if any(
+        header.get(name)
+        for name in ("allowed-tools", "compatibility", "dependencies", "requires", "tools", "mcp")
+    ):
         return ("skill_instruction_dependencies_unsupported",)
-    if any(name in header and type(header[name]) is not bool for name in (
-        "disable-model-invocation", "user-invocable"
-    )):
+    if any(
+        name in header and type(header[name]) is not bool
+        for name in ("disable-model-invocation", "user-invocable")
+    ):
         return ("skill_instruction_invocation_invalid",)
     return ()
 
@@ -197,7 +201,9 @@ def package_instruction_reasons(package: InspectedSkillPackage) -> tuple[str, ..
 def instruction_invocation_policy(package: InspectedSkillPackage) -> tuple[bool, bool]:
     """Return (user-invocable, model-invocable) from the sealed package declaration."""
     header = _frontmatter(dict(package.files)["SKILL.md"])
-    return header.get("user-invocable", True) is True, header.get("disable-model-invocation", False) is False
+    return header.get("user-invocable", True) is True, header.get(
+        "disable-model-invocation", False
+    ) is False
 
 
 async def import_github_skill(

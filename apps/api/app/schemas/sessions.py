@@ -129,7 +129,9 @@ class MessageDTO(BaseModel):
     session_id: str
     role: Literal["user", "assistant"]
     content: str
-    citations: list[dict[str, Any]] | None = None  # Preserve canonical legacy or versioned citation objects.
+    citations: list[dict[str, Any]] | None = (
+        None  # Preserve canonical legacy or versioned citation objects.
+    )
     structured_result: MessageStructuredResultDTO | None = None
     request_id: str | None = None  # joins a message to its observability trace
     ordinal: int | None = None

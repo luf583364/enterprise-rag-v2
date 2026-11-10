@@ -7,7 +7,10 @@ from types import SimpleNamespace
 import pytest
 
 from app.application.analysis.analytics_explanation import AnalyticsExplanationService
-from app.application.model_access.model_evidence_scope import current_model_evidence, model_evidence_scope
+from app.application.model_access.model_evidence_scope import (
+    current_model_evidence,
+    model_evidence_scope,
+)
 from app.application.analysis.analytics_summary_scope import current_analytics_summary
 from app.application.access.network_policy_service import NetworkPolicyError
 from app.domain.agent_run.analysis_output_v2 import AnalysisOutputEnvelopeV2
@@ -34,7 +37,11 @@ def monthly(monkeypatch, request):
 
         def with_query(*args):
             values = list(original(*args))
-            update = dict(request.param) if isinstance(request.param, dict) else {"resolved_query": request.param}
+            update = (
+                dict(request.param)
+                if isinstance(request.param, dict)
+                else {"resolved_query": request.param}
+            )
             update.pop("adaptive_delivery", None)
             values[3] = values[3].model_copy(update=update)
             return tuple(values)
@@ -47,8 +54,10 @@ def monthly(monkeypatch, request):
         evidence.analysis_input,
         produced_at=evidence.analysis_input.handoff_at,
         monthly_summary=True,
-        adaptive_delivery=bool(isinstance(getattr(request, "param", None), dict)
-                               and request.param.get("adaptive_delivery")),
+        adaptive_delivery=bool(
+            isinstance(getattr(request, "param", None), dict)
+            and request.param.get("adaptive_delivery")
+        ),
     )
     return output, evidence.citation_catalog
 
@@ -168,16 +177,24 @@ def test_mixed_verdict_preserves_verified_paragraph_and_removes_unsupported_caus
         def complete(self, request):
             reply = json.loads(super().complete(request))
             if request.operation.endswith("propose"):
-                reply["paragraphs"].append({
-                    "kind": "interpretation", "text": "增长来自客户需求旺盛。", "fact_ids": ["f0"],
-                })
+                reply["paragraphs"].append(
+                    {
+                        "kind": "interpretation",
+                        "text": "增长来自客户需求旺盛。",
+                        "fact_ids": ["f0"],
+                    }
+                )
             else:
-                reply.update(supported=[True, False], reason_codes=["SUPPORTED", "UNGROUNDED_CAUSE"])
+                reply.update(
+                    supported=[True, False], reason_codes=["SUPPORTED", "UNGROUNDED_CAUSE"]
+                )
             return json.dumps(reply, ensure_ascii=False)
 
     result = asyncio.run(AnalyticsExplanationService(Mixed()).enrich(output))
     assert result.explanation.outcome == "partially_verified"
-    assert result.explanation.verification.candidate_hash == canonical_sha256(result.explanation.candidate)
+    assert result.explanation.verification.candidate_hash == canonical_sha256(
+        result.explanation.candidate
+    )
     assert result.verified_data_views == output.verified_data_views
     delivery, answer, _ = _deliver(result, catalog=catalog)
     body = next(block.body for block in answer.blocks if block.kind == "summary")
@@ -347,16 +364,23 @@ def test_fallback_does_not_overstate_single_month_ties_negative_or_unknown_unit(
     ]
     snapshot = SimpleNamespace(
         calculations=calculations,
-        analysis_input=SimpleNamespace(evidence=SimpleNamespace(items=items),
-                                       directive=SimpleNamespace(period_comparison=None)),
+        analysis_input=SimpleNamespace(
+            evidence=SimpleNamespace(items=items), directive=SimpleNamespace(period_comparison=None)
+        ),
     )
     text = monthly_delivery_narrative(snapshot)
     assert all(word in text for word in required)
     assert all(word not in text for word in absent)
     assert "同比增长" not in text or "不代表同比增长" in text
-    sections = dict(output_narrative_sections(SimpleNamespace(
-        verified_snapshot=snapshot, explanation=None, findings=(),
-    )))
+    sections = dict(
+        output_narrative_sections(
+            SimpleNamespace(
+                verified_snapshot=snapshot,
+                explanation=None,
+                findings=(),
+            )
+        )
+    )
     if len(values) == 6:
         assert "基数为零或负数，不作增长率解读" in sections["季度对照说明"]
         assert "增加" not in sections["季度对照说明"]
@@ -374,7 +398,9 @@ def test_no_chart_promise_when_delivery_row_budget_omits_chart(monthly):
 
 def test_owner_stop_interrupts_analysis_wait_without_persisting_candidate(monthly, monkeypatch):
     from app.application.orchestration import governed_analytics_five_layer_nodes_v4 as nodes
-    from app.application.orchestration.current_five_layer_runtime import FiveLayerCancellationRequested
+    from app.application.orchestration.current_five_layer_runtime import (
+        FiveLayerCancellationRequested,
+    )
     from app.domain.agent_run.budget import ExecutionCancellation
 
     output, _ = monthly
@@ -410,29 +436,36 @@ def test_owner_stop_interrupts_analysis_wait_without_persisting_candidate(monthl
     asyncio.run(scenario())
 
 
-@pytest.mark.parametrize("query,shapes", [
-    ("2025年销售总额是多少？", ("answer",)),
-    ("2025年销售额情况怎么样？", ("answer", "table", "chart")),
-    ("分析物流运单数的月度趋势", ("answer", "table", "chart")),
-    ("统计2025年销售额，给我表格", ("answer", "table")),
-    ("分析2025年销售额，但不要图表", ("answer", "table")),
-    ("分析全年销售额，只要一句话", ("answer",)),
-    ("查询2025年每个月的实际应付金额，并说明金额单位及数据局限。", ("answer", "table")),
-    ("查询2025年每个月的实际出库运单数量。", ("answer", "table")),
-    ("请逐月列出销售订单数", ("answer", "table")),
-    ("给出2025年各月配送吨数，不要图", ("answer", "table")),
-])
+@pytest.mark.parametrize(
+    "query,shapes",
+    [
+        ("2025年销售总额是多少？", ("answer",)),
+        ("2025年销售额情况怎么样？", ("answer", "table", "chart")),
+        ("分析物流运单数的月度趋势", ("answer", "table", "chart")),
+        ("统计2025年销售额，给我表格", ("answer", "table")),
+        ("分析2025年销售额，但不要图表", ("answer", "table")),
+        ("分析全年销售额，只要一句话", ("answer",)),
+        ("查询2025年每个月的实际应付金额，并说明金额单位及数据局限。", ("answer", "table")),
+        ("查询2025年每个月的实际出库运单数量。", ("answer", "table")),
+        ("请逐月列出销售订单数", ("answer", "table")),
+        ("给出2025年各月配送吨数，不要图", ("answer", "table")),
+    ],
+)
 def test_chat_presentation_intent_selects_existing_shapes(query, shapes):
     from app.domain.query_routing.lf_metric_intent import lf_chat_output_shapes
 
     assert lf_chat_output_shapes(query) == shapes
 
 
-@pytest.mark.parametrize("monthly", [
-    {"requested_output_shapes": ("answer",)},
-    {"requested_output_shapes": ("answer", "table")},
-    {"requested_output_shapes": ("answer", "table", "chart")},
-], indirect=True)
+@pytest.mark.parametrize(
+    "monthly",
+    [
+        {"requested_output_shapes": ("answer",)},
+        {"requested_output_shapes": ("answer", "table")},
+        {"requested_output_shapes": ("answer", "table", "chart")},
+    ],
+    indirect=True,
+)
 def test_chat_composition_selects_verified_content_and_disabled_mode_restores_old_output(monthly):
     from app.application.delivery.governed_sales_delivery import GovernedSalesDeliveryCoordinator
     from app.tests.test_governed_sales_delivery import _request
@@ -443,7 +476,9 @@ def test_chat_composition_selects_verified_content_and_disabled_mode_restores_ol
 
     def deliver(enabled):
         return GovernedSalesDeliveryCoordinator(compose_chat=enabled).deliver(
-            output, delivery_request=request, citation_catalog=catalog,
+            output,
+            delivery_request=request,
+            citation_catalog=catalog,
             analysis_directive=output.verified_snapshot.analysis_input.directive,
             frozen_at=output.produced_at,
         )
@@ -461,10 +496,14 @@ def test_chat_composition_selects_verified_content_and_disabled_mode_restores_ol
         assert len(next(block for block in answer.blocks if block.kind == "metric_grid").items) == 1
     else:
         assert any(block.headline == "核心发现" for block in summaries)
-        assert all(block.visibility == "details" for block in answer.blocks if block.kind == "data_table")
+        assert all(
+            block.visibility == "details" for block in answer.blocks if block.kind == "data_table"
+        )
         assert "不能判断变化的业务原因" in "".join(block.body for block in summaries)
     _, old, _ = deliver(False)
-    assert next(block.body for block in old.blocks if block.kind == "summary") == output_narrative(output)
+    assert next(block.body for block in old.blocks if block.kind == "summary") == output_narrative(
+        output
+    )
     assert any(block.kind == "chart" for block in old.blocks)
     assert output.model_dump_json() == before
     assert answer.citations == old.citations
@@ -475,10 +514,15 @@ def test_chat_composition_selects_verified_content_and_disabled_mode_restores_ol
     forged[0] = summaries[0].model_copy(update={"body": "销售增长来自客户需求旺盛。"})
     with pytest.raises(ValueError):
         AnswerViewModelV2.create_from_plan(
-            view_model_id="forged-composition", delivery_plan=result.plan,
-            content_inventory=result.plan.content_inventory, analysis_output=output,
-            verified_snapshot=output.verified_snapshot, citation_catalog=catalog,
-            status=answer.status, blocks=tuple(forged), reason_codes=answer.reason_codes,
+            view_model_id="forged-composition",
+            delivery_plan=result.plan,
+            content_inventory=result.plan.content_inventory,
+            analysis_output=output,
+            verified_snapshot=output.verified_snapshot,
+            citation_catalog=catalog,
+            status=answer.status,
+            blocks=tuple(forged),
+            reason_codes=answer.reason_codes,
             created_at=output.produced_at,
         )
 
@@ -491,17 +535,23 @@ def test_chat_composition_default_is_off_and_runtime_flag_is_required():
         FeatureFlags(analysis_delivery_composition_v1=True)
 
 
-@pytest.mark.parametrize("monthly", [
-    {"requested_output_shapes": ("answer", "table", "chart"), "adaptive_delivery": True},
-], indirect=True)
+@pytest.mark.parametrize(
+    "monthly",
+    [
+        {"requested_output_shapes": ("answer", "table", "chart"), "adaptive_delivery": True},
+    ],
+    indirect=True,
+)
 def test_adaptive_overview_selects_four_primary_metrics_and_folds_the_rest(monthly, tmp_path):
     from app.application.delivery.governed_sales_delivery import GovernedSalesDeliveryCoordinator
     from app.tests.test_governed_sales_delivery import _request
 
     output, catalog = monthly
     _, answer, _ = GovernedSalesDeliveryCoordinator(compose_chat=True).deliver(
-        output, delivery_request=_request(output).model_copy(update={"surface": "chat"}),
-        citation_catalog=catalog, analysis_directive=output.verified_snapshot.analysis_input.directive,
+        output,
+        delivery_request=_request(output).model_copy(update={"surface": "chat"}),
+        citation_catalog=catalog,
+        analysis_directive=output.verified_snapshot.analysis_input.directive,
         frozen_at=output.produced_at,
     )
     grids = [block for block in answer.blocks if block.kind == "metric_grid"]
@@ -515,20 +565,33 @@ def test_adaptive_overview_selects_four_primary_metrics_and_folds_the_rest(month
     assert next(block for block in answer.blocks if block.kind == "key_findings").binding.claim_ids
     enriched = asyncio.run(AnalyticsExplanationService(Completion()).enrich(output))
     assert enriched.verified_snapshot == output.verified_snapshot
-    assert any(item.verification_reason_code == "ANALYSIS_GOVERNED_EXPLANATION_VERIFIED" for item in enriched.findings)
+    assert any(
+        item.verification_reason_code == "ANALYSIS_GOVERNED_EXPLANATION_VERIFIED"
+        for item in enriched.findings
+    )
     assert enriched.explanation.snapshot_hash == output.verified_snapshot_hash
     from app.tests import test_historical_analysis_artifacts as history
-    from app.domain.reporting.historical_analysis import HistoricalAnalysisArtifactV1, FrozenHistoricalAnalysisScopeV1
+    from app.domain.reporting.historical_analysis import (
+        HistoricalAnalysisArtifactV1,
+        FrozenHistoricalAnalysisScopeV1,
+    )
 
     enriched_result, _, _ = GovernedSalesDeliveryCoordinator(compose_chat=True).deliver(
-        enriched, delivery_request=_request(enriched).model_copy(update={"surface": "chat"}),
-        citation_catalog=catalog, analysis_directive=enriched.verified_snapshot.analysis_input.directive,
+        enriched,
+        delivery_request=_request(enriched).model_copy(update={"surface": "chat"}),
+        citation_catalog=catalog,
+        analysis_directive=enriched.verified_snapshot.analysis_input.directive,
         frozen_at=enriched.produced_at,
     )
     artifact = HistoricalAnalysisArtifactV1.create(
-        organization_id="org-1", owner_actor_id=enriched.request_ref.actor_id,
-        analysis_output=enriched, citation_catalog=catalog, delivery_plan=enriched_result.plan,
-        frozen_scope=FrozenHistoricalAnalysisScopeV1.from_output(enriched, primary_department_id="dept-sales"),
+        organization_id="org-1",
+        owner_actor_id=enriched.request_ref.actor_id,
+        analysis_output=enriched,
+        citation_catalog=catalog,
+        delivery_plan=enriched_result.plan,
+        frozen_scope=FrozenHistoricalAnalysisScopeV1.from_output(
+            enriched, primary_department_id="dept-sales"
+        ),
         stored_at=enriched.produced_at,
     )
     report = history._generate_ad_hoc_report(artifact, tmp_path).report_snapshot
@@ -537,35 +600,57 @@ def test_adaptive_overview_selects_four_primary_metrics_and_folds_the_rest(month
     }
 
 
-@pytest.mark.parametrize("monthly", [{
-    "requested_output_shapes": ("answer", "table", "chart"), "adaptive_delivery": True,
-    "resolved_query": "比较2024年上半年和下半年的销售订单数", "period_comparison": "calendar_halves",
-    "time_scope": "2024-01-01/2024-12-31",
-}], indirect=True)
+@pytest.mark.parametrize(
+    "monthly",
+    [
+        {
+            "requested_output_shapes": ("answer", "table", "chart"),
+            "adaptive_delivery": True,
+            "resolved_query": "比较2024年上半年和下半年的销售订单数",
+            "period_comparison": "calendar_halves",
+            "time_scope": "2024-01-01/2024-12-31",
+        }
+    ],
+    indirect=True,
+)
 def test_calendar_half_analysis_findings_and_report_reuse_the_same_output(monthly, tmp_path):
     from app.application.delivery.governed_sales_delivery import GovernedSalesDeliveryCoordinator
-    from app.domain.reporting.historical_analysis import HistoricalAnalysisArtifactV1, FrozenHistoricalAnalysisScopeV1
+    from app.domain.reporting.historical_analysis import (
+        HistoricalAnalysisArtifactV1,
+        FrozenHistoricalAnalysisScopeV1,
+    )
     from app.tests.test_governed_sales_delivery import _request
     from app.tests import test_historical_analysis_artifacts as history
 
     output, catalog = monthly
     before = output.model_dump_json()
     result, answer, _ = GovernedSalesDeliveryCoordinator(compose_chat=True).deliver(
-        output, delivery_request=_request(output).model_copy(update={"surface": "chat"}),
-        citation_catalog=catalog, analysis_directive=output.verified_snapshot.analysis_input.directive,
+        output,
+        delivery_request=_request(output).model_copy(update={"surface": "chat"}),
+        citation_catalog=catalog,
+        analysis_directive=output.verified_snapshot.analysis_input.directive,
         frozen_at=output.produced_at,
     )
     primary = next(block for block in answer.blocks if block.label == "delivery.metrics.primary")
     assert {item.metric_id: item.value for item in primary.items} == {
-        "calendar_half.baseline": 21, "calendar_half.current": 57,
-        "calendar_half.difference": 36, "calendar_half.rate": __import__("decimal").Decimal("171.4286"),
+        "calendar_half.baseline": 21,
+        "calendar_half.current": 57,
+        "calendar_half.difference": 36,
+        "calendar_half.rate": __import__("decimal").Decimal("171.4286"),
     }
     findings = next(block for block in answer.blocks if block.kind == "key_findings")
-    assert tuple(item.claim_id for item in findings.items) == tuple(item.claim_id for item in output.findings)
+    assert tuple(item.claim_id for item in findings.items) == tuple(
+        item.claim_id for item in output.findings
+    )
     artifact = HistoricalAnalysisArtifactV1.create(
-        organization_id="org-1", owner_actor_id=output.request_ref.actor_id,
-        analysis_output=output, citation_catalog=catalog, delivery_plan=result.plan,
-        frozen_scope=FrozenHistoricalAnalysisScopeV1.from_output(output, primary_department_id="dept-sales"),
+        organization_id="org-1",
+        owner_actor_id=output.request_ref.actor_id,
+        analysis_output=output,
+        citation_catalog=catalog,
+        delivery_plan=result.plan,
+        frozen_scope=FrozenHistoricalAnalysisScopeV1.from_output(
+            output, primary_department_id="dept-sales"
+        ),
         stored_at=output.produced_at,
     )
     generated = history._generate_ad_hoc_report(artifact, tmp_path)
@@ -576,11 +661,18 @@ def test_calendar_half_analysis_findings_and_report_reuse_the_same_output(monthl
     }
     assert generated.answer_view.blocks == answer.blocks
     from app.application.delivery.delivery_incremental_stream_v1 import delivery_chunks
+
     chunks = list(delivery_chunks(answer))
     assert [item.sequence for item in chunks] == list(range(1, len(chunks) + 1))
-    assert any(item.payload.operation == "block" and item.payload.block.kind == "key_findings" for item in chunks)
+    assert any(
+        item.payload.operation == "block" and item.payload.block.kind == "key_findings"
+        for item in chunks
+    )
     assert output.model_dump_json() == before
     payload = output.model_dump(exclude={"schema_version", "content_hash"})
-    payload["findings"] = (output.findings[0].model_copy(update={"text": "由客户需求下降导致"}), *output.findings[1:])
+    payload["findings"] = (
+        output.findings[0].model_copy(update={"text": "由客户需求下降导致"}),
+        *output.findings[1:],
+    )
     with pytest.raises(ValueError, match="findings"):
         AnalysisOutputEnvelopeV2.create(**payload)

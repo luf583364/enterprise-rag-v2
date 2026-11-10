@@ -439,6 +439,7 @@ class MultiGoalRoutePlanValidator(RoutePlanValidator):
         plan = plan_type.model_validate(raw)
         self._validate_registry_version(plan)
         from app.domain.agent_run.understanding import resolved_candidate_delivery
+
         if (
             plan.request_ref.request_id != envelope.request_context.request_id
             or plan.request_ref.trace_id != envelope.request_context.trace_id
@@ -450,7 +451,10 @@ class MultiGoalRoutePlanValidator(RoutePlanValidator):
             or packet.envelope.release_id != envelope.runtime_snapshot.release_id
             or plan.query_resolution.effective_query != packet.effective_query
             or plan.scope.scope_intent.requested_resource_refs != envelope.requested_resources
-            or plan.delivery_intent != resolved_candidate_delivery(resolved.candidate, envelope.delivery_preference, packet.effective_query)
+            or plan.delivery_intent
+            != resolved_candidate_delivery(
+                resolved.candidate, envelope.delivery_preference, packet.effective_query
+            )
             or plan.policy_summary.policy_snapshot_version
             != envelope.runtime_snapshot.configuration_version
         ):
@@ -520,7 +524,9 @@ class MultiGoalRoutePlanValidator(RoutePlanValidator):
             transition.subject_selection.require(
                 state=previous_pending_state, resolved=resolved, packet=packet, grant=grant
             )
-            from app.application.query_routing.route_clarification_service import _require_goal_scope_ceiling
+            from app.application.query_routing.route_clarification_service import (
+                _require_goal_scope_ceiling,
+            )
 
             _require_goal_scope_ceiling(transition.subject_selection.context, grant)
         if transition is not None and (

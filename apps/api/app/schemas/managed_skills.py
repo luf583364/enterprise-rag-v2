@@ -66,7 +66,12 @@ class ReviewSkillTrialRequest(SkillPinRequest):
     def accepted_checks(self):
         if not self.case_id.strip() or not self.expected_result.strip():
             raise ValueError("case and expected result cannot be blank")
-        if self.decision == "accepted" and set(self.checks) != {"goal", "values", "exceptions", "readability"}:
+        if self.decision == "accepted" and set(self.checks) != {
+            "goal",
+            "values",
+            "exceptions",
+            "readability",
+        }:
             raise ValueError("acceptance requires all four explicit checks")
         return self
 

@@ -1,4 +1,5 @@
 """Evidence-bound small tables: values are excerpts or explicit unknowns."""
+
 import re
 from typing import Annotated
 
@@ -30,7 +31,19 @@ class ExtractedTable(BaseModel):
                 raise ValueError("each row must quote text from a previously read source")
             if len(row.values) != len(self.columns):
                 raise ValueError("row width must equal columns")
-            if any(value is not None and value not in OFFICE_UNKNOWN_VALUES and (not value.strip() or value not in row.quote) for value in row.values):
-                raise ValueError("values must be exact excerpts of the row quote, or null for unknown")
-            result.append(["待确认" if value is None or value in OFFICE_UNKNOWN_VALUES else value for value in row.values])
+            if any(
+                value is not None
+                and value not in OFFICE_UNKNOWN_VALUES
+                and (not value.strip() or value not in row.quote)
+                for value in row.values
+            ):
+                raise ValueError(
+                    "values must be exact excerpts of the row quote, or null for unknown"
+                )
+            result.append(
+                [
+                    "待确认" if value is None or value in OFFICE_UNKNOWN_VALUES else value
+                    for value in row.values
+                ]
+            )
         return result

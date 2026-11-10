@@ -15,7 +15,9 @@ from app.domain.query_routing.query_envelope import ContractModel
 
 ATTACHMENT_TEMPLATE_VERSION = "attachment-document.v2"
 ATTACHMENT_OUTPUT_POLICY_VERSION = "attachment-demand-output.v1"
-ATTACHMENT_OUTPUT_POLICY_REVISION = 8  # Prefer a concise lead and scan-friendly sections for document summaries.
+ATTACHMENT_OUTPUT_POLICY_REVISION = (
+    8  # Prefer a concise lead and scan-friendly sections for document summaries.
+)
 DSH_ANSWER_GUIDANCE = (
     "先判断读者拿到回答要做什么，用户指定的字段、顺序、篇幅或格式优先。文件格式决定怎样读取；"
     "材料的实际结构和提问目的共同决定怎样回答。只问一个数值时，用无标题的短答给对象、值、单位；"
@@ -61,8 +63,11 @@ class AttachmentDocumentContentV2(ContractModel):
     body: str = Field(default="", max_length=1200)
     items: tuple[AttachmentOutlineItemV2, ...] = Field(default=(), max_length=16)
     note: str = Field(default="", max_length=1200)
-    audience: str = Field(default="", max_length=40,
-        description='Only for slot=recommendation. For conclusion, overview and finding omit this field or use an empty string; do not add a reader/audience to those slots.')
+    audience: str = Field(
+        default="",
+        max_length=40,
+        description="Only for slot=recommendation. For conclusion, overview and finding omit this field or use an empty string; do not add a reader/audience to those slots.",
+    )
 
     @field_validator("items", mode="before")
     @classmethod

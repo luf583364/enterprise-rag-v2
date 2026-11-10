@@ -180,7 +180,8 @@ def _latest_user_edit_chain(rounds: list[_MemoryRound]) -> list[_MemoryRound]:
     while start > 0:
         previous = rounds[start].turns[0].content
         if not (
-            _condition_edit(previous, None)[0] or _replacement_query(previous, None)[0]
+            _condition_edit(previous, None)[0]
+            or _replacement_query(previous, None)[0]
             or is_metric_only_reply(previous)
         ):
             break

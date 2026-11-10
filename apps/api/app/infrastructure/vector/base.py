@@ -31,9 +31,11 @@ class ScoredRecord(BaseModel):
     score: float
 
 
-def term_candidates(records: Iterable[VectorRecord], query: str, terms: tuple[str, ...], top_k: int) -> list[ScoredRecord]:
+def term_candidates(
+    records: Iterable[VectorRecord], query: str, terms: tuple[str, ...], top_k: int
+) -> list[ScoredRecord]:
     qualifiers = query_qualifiers(query, terms).casefold()
-    pairs = {pair for a, b in zip(qualifiers, qualifiers[1:]) if (pair := a+b).isalnum()}
+    pairs = {pair for a, b in zip(qualifiers, qualifiers[1:]) if (pair := a + b).isalnum()}
     scored = []
     for record in records:
         text = mask_distinct_terms(record.text, record.metadata.get("kb_id", "")).casefold()
@@ -180,8 +182,15 @@ class VectorStore(ABC):
     ) -> list[ScoredRecord]:
         """Return exact generic identifier matches without provider semantics."""
 
-    def query_terms(self, collection: str, query: str, terms: tuple[str, ...], *, top_k: int,
-                    where: dict[str, Any]) -> list[ScoredRecord]:
+    def query_terms(
+        self,
+        collection: str,
+        query: str,
+        terms: tuple[str, ...],
+        *,
+        top_k: int,
+        where: dict[str, Any],
+    ) -> list[ScoredRecord]:
         """Legacy stores without term lookup keep their existing dense recall."""
         return []
 

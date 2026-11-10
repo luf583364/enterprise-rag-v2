@@ -8,20 +8,27 @@ from types import SimpleNamespace
 
 import pytest
 
-from app.application.orchestration.artifact_resolver import ArtifactAccessContextV3, RequestScopedArtifactResolver
+from app.application.orchestration.artifact_resolver import (
+    ArtifactAccessContextV3,
+    RequestScopedArtifactResolver,
+)
 from app.application.orchestration.current_orchestration_runtime import CurrentOrchestrationRuntime
 from app.application.orchestration.dynamic_analysis_execution_loop import (
     DynamicAnalysisExecutionLoopV1,
 )
 from app.application.execution.governed_analytics_execution_v2 import (
-    prepare_governed_analysis_step_v1, require_governed_analysis_step_v1,
+    prepare_governed_analysis_step_v1,
+    require_governed_analysis_step_v1,
 )
 from app.application.execution.execution_loop_budget import ExecutionLoopBudgetV1
 from app.application.execution.execution_planning_model_sources import ExecutionPlanningModelScope
-from app.application.orchestration.governed_sales_artifact_codecs import governed_analytics_artifact_codecs
+from app.application.orchestration.governed_sales_artifact_codecs import (
+    governed_analytics_artifact_codecs,
+)
 from app.application.execution.plan_executor import PlanExecutor
 from app.application.execution.synthetic_planning_producer import (
-    BuiltinSyntheticSalesProducer, synthetic_planning_artifact_codecs,
+    BuiltinSyntheticSalesProducer,
+    synthetic_planning_artifact_codecs,
 )
 from app.domain.agent_run.execution_loop import ExecutionStepProposalV1, GovernedQueryCandidateV1
 from app.domain.query_routing.hashing import canonical_sha256
@@ -59,14 +66,21 @@ class ResultDrivenFakeClient(FakeClient):
             month = 9 if amount < 100 else 11
         queries = ()
         if step < 3:
-            queries = (GovernedQueryCandidateV1(
-                candidate_id=f"fake-provider-query:{step}", operation="timeseries",
-                metric_ref=value["metric_ref"], dimension_ref=value["dimension_ref"],
-                period_start=date(2025, month, 1), period_end_exclusive=date(2025, month + 1, 1),
-            ),)
+            queries = (
+                GovernedQueryCandidateV1(
+                    candidate_id=f"fake-provider-query:{step}",
+                    operation="timeseries",
+                    metric_ref=value["metric_ref"],
+                    dimension_ref=value["dimension_ref"],
+                    period_start=date(2025, month, 1),
+                    period_end_exclusive=date(2025, month + 1, 1),
+                ),
+            )
         proposal = ExecutionStepProposalV1(
-            artifact_id=f"fake-provider-proposal:{step}", step_index=step,
-            action="execute" if queries else "finish", queries=queries,
+            artifact_id=f"fake-provider-proposal:{step}",
+            step_index=step,
+            action="execute" if queries else "finish",
+            queries=queries,
             observation_refs=tuple(item["observation_ref"] for item in value["observations"]),
         )
         self.responses = full_reply(text=proposal.model_dump_json())
@@ -85,24 +99,39 @@ def _compose(configured, monkeypatch, scenario):
         (*governed_analytics_artifact_codecs(), *synthetic_planning_artifact_codecs()),
         clock=h.clock,
     )
-    h.artifacts = h.resolver.bind_v3(ArtifactAccessContextV3(
-        request_ref=h.anchor.request_ref, scope_grant_ref=h.anchor.scope_grant_ref,
-        runtime_lineage_ref=h.anchor.runtime_lineage_ref, stage="execution",
-    ))
+    h.artifacts = h.resolver.bind_v3(
+        ArtifactAccessContextV3(
+            request_ref=h.anchor.request_ref,
+            scope_grant_ref=h.anchor.scope_grant_ref,
+            runtime_lineage_ref=h.anchor.runtime_lineage_ref,
+            stage="execution",
+        )
+    )
     h.producer = BuiltinSyntheticSalesProducer(
-        h.artifacts, h.anchor, scenario=scenario, clock=h.clock,
+        h.artifacts,
+        h.anchor,
+        scenario=scenario,
+        clock=h.clock,
     )
     model.scope = ExecutionPlanningModelScope(
-        producer=h.producer, root_input=h.root_input, context=model.runtime.context,
-        max_call_seconds=30, now=h.clock,
+        producer=h.producer,
+        root_input=h.root_input,
+        context=model.runtime.context,
+        max_call_seconds=30,
+        now=h.clock,
     )
     ticks, events = [100000], []
     budget = ExecutionLoopBudgetV1(
-        h.anchor, cancellation=h.cancellation, clock=h.clock, monotonic_ms=lambda: ticks[0],
+        h.anchor,
+        cancellation=h.cancellation,
+        clock=h.clock,
+        monotonic_ms=lambda: ticks[0],
     )
     planner = DynamicAnalysisStepPlannerV1(
-        budget=budget, prompt_builder=model.scope.build_prompt,
-        source_scope=model.scope.model_sources, max_output_tokens=512,
+        budget=budget,
+        prompt_builder=model.scope.build_prompt,
+        source_scope=model.scope.model_sources,
+        max_output_tokens=512,
     )
     tool = _RecordingProducer(h.producer, ticks, events)
     executor = PlanExecutor([], tools_v2=[tool], clock=h.clock, monotonic_ms=lambda: ticks[0])
@@ -111,8 +140,12 @@ def _compose(configured, monkeypatch, scenario):
 
     def compile_step(proposal):
         step = prepare_governed_analysis_step_v1(
-            proposal, root_input=h.root_input, anchor=h.anchor,
-            catalog=catalog, closure=closure, now=h.clock(),
+            proposal,
+            root_input=h.root_input,
+            anchor=h.anchor,
+            catalog=catalog,
+            closure=closure,
+            now=h.clock(),
         )
         prepared.append(step)
         return step
@@ -127,9 +160,13 @@ def _compose(configured, monkeypatch, scenario):
         model.timeline.append("context_recheck_begin")
         try:
             configured.network.resolve_context(
-                configured.current, configured.auth.session_id, configured.runtime,
-                session_id=context.conversation_session_id, request_id=context.request_id,
-                trace_id=context.trace_id, contract_version="network-policy.v1",
+                configured.current,
+                configured.auth.session_id,
+                configured.runtime,
+                session_id=context.conversation_session_id,
+                request_id=context.request_id,
+                trace_id=context.trace_id,
+                contract_version="network-policy.v1",
                 answer_method=context.answer_method,
                 expected_binding_revision=context.network_binding_revision,
             )
@@ -137,9 +174,17 @@ def _compose(configured, monkeypatch, scenario):
             model.timeline.append("context_recheck_end")
 
     loop = DynamicAnalysisExecutionLoopV1(
-        anchor=h.anchor, artifacts=h.artifacts, planner=planner, budget=budget,
-        runtime=runtime, compile_step=compile_step, observe=observe, authorize=authorize,
-        validate_step=lambda step, proposal: require_governed_analysis_step_v1(step, proposal, anchor=h.anchor),
+        anchor=h.anchor,
+        artifacts=h.artifacts,
+        planner=planner,
+        budget=budget,
+        runtime=runtime,
+        compile_step=compile_step,
+        observe=observe,
+        authorize=authorize,
+        validate_step=lambda step, proposal: require_governed_analysis_step_v1(
+            step, proposal, anchor=h.anchor
+        ),
         catalog_entry_refs=(h.root_input.query_spec.query_catalog_ref,),
     )
     purposes = []
@@ -150,14 +195,25 @@ def _compose(configured, monkeypatch, scenario):
         return model.runtime.resolve(purpose, evidence)
 
     return SimpleNamespace(
-        model=model, synthetic=h, client=client, budget=budget, tool=tool,
-        observations=observations, prepared=prepared, loop=loop, resolve=resolve, purposes=purposes,
+        model=model,
+        synthetic=h,
+        client=client,
+        budget=budget,
+        tool=tool,
+        observations=observations,
+        prepared=prepared,
+        loop=loop,
+        resolve=resolve,
+        purposes=purposes,
     )
 
 
 @pytest.mark.parametrize("scenario,second_month", [("steady", 11), ("drop", 9)])
 def test_actual_model_planner_network_audit_and_scheduler_close_one_loop_with_fake_provider(
-    configured, monkeypatch, scenario, second_month,
+    configured,
+    monkeypatch,
+    scenario,
+    second_month,
 ):
     env = _compose(configured, monkeypatch, scenario)
     captured = _capture(configured, monkeypatch)
@@ -172,9 +228,10 @@ def test_actual_model_planner_network_audit_and_scheduler_close_one_loop_with_fa
     assert env.budget.execution is controller
     # Context admission checks credential availability for both published purposes.
     recheck = ["context_recheck_begin", "secret", "secret", "context_recheck_end"]
-    assert env.model.timeline == (
-        recheck + ["policy_allowed", "secret", "policy_allowed"] + recheck
-    ) * 3
+    assert (
+        env.model.timeline
+        == (recheck + ["policy_allowed", "secret", "policy_allowed"] + recheck) * 3
+    )
     assert configured.network.source_authorizations is original_source_callback
     assert configured.source_reads == 0
     assert [value.query_spec.period_start.month for value in env.tool.calls] == [10, second_month]
@@ -185,8 +242,13 @@ def test_actual_model_planner_network_audit_and_scheduler_close_one_loop_with_fa
         assert [row["observation_ref"] for row in value["observations"]] == [
             row.to_ref().model_dump(mode="json") for row in env.observations[:index]
         ]
-        assert "resolved_query" not in value and "request_id" not in value and "actor_id" not in value
-        assert env.synthetic.root_input.analysis_directive.resolved_query not in env.client.prompts[index]
+        assert (
+            "resolved_query" not in value and "request_id" not in value and "actor_id" not in value
+        )
+        assert (
+            env.synthetic.root_input.analysis_directive.resolved_query
+            not in env.client.prompts[index]
+        )
     assert len(captured) == 6 and all(decision.outcome == "allow" for _, decision in captured)
     for index, (call, _decision) in enumerate(captured):
         count = index // 2

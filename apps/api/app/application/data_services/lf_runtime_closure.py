@@ -451,9 +451,12 @@ class ExactLfRuntimeClosureProvider:
             raise ValueError("LF_DETAIL_SOURCE_UNAVAILABLE")
         policy = _policy_for_query(source_queries[source_id])
         profile, binding, gate = self._load_published_artifacts(policy)
-        return {"profile": profile.content_hash, "binding": binding.content_hash,
-                "quality_gate": gate.content_hash, "schema": self._preflight.verify(
-                    request_id=request_id, source_id=source_id)}
+        return {
+            "profile": profile.content_hash,
+            "binding": binding.content_hash,
+            "quality_gate": gate.content_hash,
+            "schema": self._preflight.verify(request_id=request_id, source_id=source_id),
+        }
 
     def _load_published_artifacts(
         self,

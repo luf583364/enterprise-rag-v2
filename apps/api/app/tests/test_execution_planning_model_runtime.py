@@ -84,15 +84,35 @@ def _runtime(h, monkeypatch, *, observed=True, planning=True, client=None, metho
     if method == "intranet":
         # Test-only retained release and destination; FakeClient performs no I/O.
         url = "http://127.0.0.1:12345/v1"
-        snapshot = replace(snapshot, release=ModelAccessReleaseV1.model_validate(
-            snapshot.release.model_dump() | {
-                "connections": tuple(c.model_copy(update={"base_url": url}) for c in snapshot.release.connections),
-                "purpose_bindings": tuple(b.model_copy(update={"network_mode": "intranet"}) for b in snapshot.release.purpose_bindings),
-            },
-        ))
-        monkeypatch.setattr(h.models, "destinations", tuple(d.model_copy(update={
-            "base_url": url, "network_mode": "intranet", "allowed_ip_ranges": ("127.0.0.1/32",),
-        }) for d in h.models.destinations))
+        snapshot = replace(
+            snapshot,
+            release=ModelAccessReleaseV1.model_validate(
+                snapshot.release.model_dump()
+                | {
+                    "connections": tuple(
+                        c.model_copy(update={"base_url": url}) for c in snapshot.release.connections
+                    ),
+                    "purpose_bindings": tuple(
+                        b.model_copy(update={"network_mode": "intranet"})
+                        for b in snapshot.release.purpose_bindings
+                    ),
+                },
+            ),
+        )
+        monkeypatch.setattr(
+            h.models,
+            "destinations",
+            tuple(
+                d.model_copy(
+                    update={
+                        "base_url": url,
+                        "network_mode": "intranet",
+                        "allowed_ip_ranges": ("127.0.0.1/32",),
+                    }
+                )
+                for d in h.models.destinations
+            ),
+        )
     monkeypatch.setattr(h.models, "load", lambda release_id, **_revisions: snapshot)
     availability = h.network.availability(h.actor, h.auth.session_id, h.runtime)
     session, binding = h.network.create_session(

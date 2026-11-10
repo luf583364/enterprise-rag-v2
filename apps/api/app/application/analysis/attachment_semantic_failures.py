@@ -16,14 +16,31 @@ def attachment_failure_reason_codes(error: Exception) -> tuple[str, ...]:
     while current is not None and id(current) not in seen and len(seen) < 8:
         seen.add(id(current))
         nested = getattr(current, "reason_codes", ())
-        candidates = (getattr(current, "code", None), *(nested if isinstance(nested, (list, tuple)) else ()))
-        codes.extend(code for code in candidates if isinstance(code, str)
-                     and re.fullmatch(r"[A-Za-z][A-Za-z0-9_]{0,127}", code))
+        candidates = (
+            getattr(current, "code", None),
+            *(nested if isinstance(nested, (list, tuple)) else ()),
+        )
+        codes.extend(
+            code
+            for code in candidates
+            if isinstance(code, str) and re.fullmatch(r"[A-Za-z][A-Za-z0-9_]{0,127}", code)
+        )
         if isinstance(current, ValidationError):
-            fields = {"attachment_bindings", "input_sources", "document_lineages", "conversation_sources"}
+            fields = {
+                "attachment_bindings",
+                "input_sources",
+                "document_lineages",
+                "conversation_sources",
+            }
             if current.title == "ModelCallSources":
-                for issue in current.errors(include_input=False, include_context=False, include_url=False):
-                    if issue["type"] == "too_long" and len(issue["loc"]) == 1 and issue["loc"][0] in fields:
+                for issue in current.errors(
+                    include_input=False, include_context=False, include_url=False
+                ):
+                    if (
+                        issue["type"] == "too_long"
+                        and len(issue["loc"]) == 1
+                        and issue["loc"][0] in fields
+                    ):
                         codes.append(f"MODEL_SOURCE_{issue['loc'][0].upper()}_LIMIT_EXCEEDED")
                 codes.append("MODEL_SOURCE_CONTRACT_INVALID")
             else:
@@ -71,7 +88,9 @@ def attachment_failure_message(reason_codes: tuple[str, ...]) -> str:
     if any(f"ATTACHMENT_SEMANTIC_{op}_RESPONSE_INCOMPLETE" in reason_codes for op in operations):
         return "附件分析模型未返回完整正文，本次未生成可交付的分析结果。请重试；若仍失败，请查看处理详情。"
     if any(f"ATTACHMENT_SEMANTIC_{op}_OUTPUT_BUDGET_EXCEEDED" in reason_codes for op in operations):
-        return "附件分析模型达到输出长度上限，结果未完成。本次未生成可交付的分析结果，请查看处理详情。"
+        return (
+            "附件分析模型达到输出长度上限，结果未完成。本次未生成可交付的分析结果，请查看处理详情。"
+        )
     if any(f"ATTACHMENT_SEMANTIC_{op}_TIMEOUT" in reason_codes for op in operations):
         return "附件分析模型响应超时，本次未生成可交付的分析结果。请稍后重试。"
     if any(f"ATTACHMENT_SEMANTIC_{op}_PROVIDER_REJECTED" in reason_codes for op in operations):

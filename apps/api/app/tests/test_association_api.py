@@ -79,7 +79,9 @@ def test_legacy_key_cannot_publish_or_activate_association_through_entity_endpoi
 
 def test_document_access_is_rechecked_before_validation_and_publication():
     from app.tests.test_document_associations import fixture
-    from app.application.knowledge_base.knowledge_base_operations_service import KnowledgeBaseOperationsError
+    from app.application.knowledge_base.knowledge_base_operations_service import (
+        KnowledgeBaseOperationsError,
+    )
 
     http, registry = client(knowledge=True)
     _, documents, scope, _ = fixture()

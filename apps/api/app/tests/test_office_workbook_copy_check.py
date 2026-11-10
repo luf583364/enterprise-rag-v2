@@ -7,7 +7,12 @@ import pytest
 from openpyxl import Workbook, load_workbook
 from openpyxl.styles import Font
 
-from app.infrastructure.office_workbook_copy_check import CopyCellChange, CopyCacheClear, check_workbook_copy, apply_workbook_copy
+from app.infrastructure.office_workbook_copy_check import (
+    CopyCellChange,
+    CopyCacheClear,
+    check_workbook_copy,
+    apply_workbook_copy,
+)
 
 
 def saved(book):
@@ -35,14 +40,18 @@ def test_copy_checks_actual_bytes_and_preserves_hidden_formula_and_style():
     book = load_workbook(BytesIO(original))
     book["台账"]["B2"] = 12
     candidate = saved(book)
-    result = check_workbook_copy(original, candidate, original_sha256=sha256(original).hexdigest(), changes=changes)
+    result = check_workbook_copy(
+        original, candidate, original_sha256=sha256(original).hexdigest(), changes=changes
+    )
     assert result["changed_cells"] == 1
     assert result["formula_count"] == 1
     assert result["cache_state"] == "invalidated"
     assert result["recalculated"] is False
 
 
-@pytest.mark.parametrize("mutation", ["hidden", "formula", "style", "wrong_value", "type", "version"])
+@pytest.mark.parametrize(
+    "mutation", ["hidden", "formula", "style", "wrong_value", "type", "version"]
+)
 def test_copy_rejects_drift_and_unapproved_changes(mutation):
     original, changes = sample()
     book = load_workbook(BytesIO(original))
@@ -58,8 +67,12 @@ def test_copy_rejects_drift_and_unapproved_changes(mutation):
     elif mutation == "type":
         book["台账"]["B2"] = "12"
     with pytest.raises(ValueError, match="copy_"):
-        check_workbook_copy(original, saved(book), changes=changes,
-                            original_sha256="0" * 64 if mutation == "version" else sha256(original).hexdigest())
+        check_workbook_copy(
+            original,
+            saved(book),
+            changes=changes,
+            original_sha256="0" * 64 if mutation == "version" else sha256(original).hexdigest(),
+        )
 
 
 def test_old_cached_value_is_not_misreported_as_recalculated():
@@ -80,13 +93,19 @@ def test_old_cached_value_is_not_misreported_as_recalculated():
                 data = ET.tostring(root)
             target.writestr(info, data)
     with pytest.raises(ValueError, match="copy_unmodified_region_changed"):
-        check_workbook_copy(original, output.getvalue(), changes=changes,
-                            original_sha256=sha256(original).hexdigest())
+        check_workbook_copy(
+            original,
+            output.getvalue(),
+            changes=changes,
+            original_sha256=sha256(original).hexdigest(),
+        )
 
 
 def test_no_changes_preserves_exact_bytes():
     original, _ = sample()
-    result = check_workbook_copy(original, original, original_sha256=sha256(original).hexdigest(), changes=())
+    result = check_workbook_copy(
+        original, original, original_sha256=sha256(original).hexdigest(), changes=()
+    )
     assert result["status"] == "no_changes"
     assert result["cache_state"] == "preserved_unaffected"
     assert result["cache_changes"] == []
@@ -97,13 +116,19 @@ def test_existing_but_unmaterialized_blank_cell_is_explicitly_unsupported():
     book = load_workbook(BytesIO(original))
     book["台账"]["D2"] = 1
     with pytest.raises(ValueError, match="copy_new_cell_unsupported"):
-        check_workbook_copy(original, saved(book), original_sha256=sha256(original).hexdigest(),
-                            changes=(CopyCellChange("台账", "D2", None, 1),))
+        check_workbook_copy(
+            original,
+            saved(book),
+            original_sha256=sha256(original).hexdigest(),
+            changes=(CopyCellChange("台账", "D2", None, 1),),
+        )
 
 
 def test_fixed_apply_writes_only_explicit_cells_and_preserves_package():
     original, changes = sample()
-    candidate, check = apply_workbook_copy(original, original_sha256=sha256(original).hexdigest(), changes=changes)
+    candidate, check = apply_workbook_copy(
+        original, original_sha256=sha256(original).hexdigest(), changes=changes
+    )
     assert check["status"] == "checked"
     assert check["cache_changes"] == []
     book = load_workbook(BytesIO(candidate))
@@ -115,7 +140,9 @@ def test_fixed_apply_writes_only_explicit_cells_and_preserves_package():
 def test_fixed_apply_dispersed_writes_keep_literal_formula_text_as_text():
     original, changes = sample()
     writes = changes + (CopyCellChange("台账", "A2", "001", "=SUM(1,2)"),)
-    candidate, check = apply_workbook_copy(original, original_sha256=sha256(original).hexdigest(), changes=writes)
+    candidate, check = apply_workbook_copy(
+        original, original_sha256=sha256(original).hexdigest(), changes=writes
+    )
     assert check["changed_cells"] == 2
     book = load_workbook(BytesIO(candidate))
     assert book["台账"]["A2"].data_type == "s"
@@ -140,11 +167,12 @@ def test_cache_invalidation_and_actual_clear_are_separate(clear):
             target.writestr(info, data)
     original = output.getvalue()
     clears = (CopyCacheClear("台账", "C2", cached),) if clear else ()
-    candidate, check = apply_workbook_copy(original, original_sha256=sha256(original).hexdigest(),
-                                           changes=changes, cache_clears=clears)
+    candidate, check = apply_workbook_copy(
+        original, original_sha256=sha256(original).hexdigest(), changes=changes, cache_clears=clears
+    )
     assert check["cache_state"] == "invalidated"
     assert len(check["cache_changes"]) == int(clear)
-    assert check["regions"][0]["excluded_writes"] == [{"sheet":"台账","row":2,"column":2}]
+    assert check["regions"][0]["excluded_writes"] == [{"sheet": "台账", "row": 2, "column": 2}]
     assert check["regions"][0]["materialized_cell_count"] == 6
     book = load_workbook(BytesIO(candidate), data_only=True)
     assert book["台账"]["C2"].value == (None if clear else 0)

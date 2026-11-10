@@ -16,9 +16,16 @@ from app.domain.query_routing.query_envelope import ContractId, ContractModel, N
 from app.domain.skill_runtime.manifest import SkillPinV1
 from app.domain.skill_runtime.meeting import MeetingCandidateV1, MeetingSemanticCheckV1
 from app.domain.skill_runtime.workbook_copy import CopyCheckV1, CopyDeliveryBindingV1
-from app.domain.skill_runtime.workbook import OfficeWorkbookPlanV1, OfficeWorkbookBindingV1, OfficeWorkbookInspectionV1, OfficeWorkbookSummaryV1
+from app.domain.skill_runtime.workbook import (
+    OfficeWorkbookPlanV1,
+    OfficeWorkbookBindingV1,
+    OfficeWorkbookInspectionV1,
+    OfficeWorkbookSummaryV1,
+)
 
-OfficeSkillKind = Literal["meeting_minutes", "policy_comparison", "verified_report", "source_report", "table_processing"]
+OfficeSkillKind = Literal[
+    "meeting_minutes", "policy_comparison", "verified_report", "source_report", "table_processing"
+]
 OfficeFormat = Literal["docx", "pptx", "xlsx"]
 OFFICE_GOAL_TYPE = "office.document.create"
 OFFICE_CAPABILITY_ID = "office_skill_execute"
@@ -64,8 +71,19 @@ OFFICE_HEADINGS = frozenset(
         "原始材料摘录",
     }
 )
-OFFICE_UNKNOWN_VALUES = frozenset({"待确认", "负责人：待确认", "完成时间：待确认", "日期：待确认", "预算：待确认",
-    "负责人：未提供", "完成时间：未提供", "日期：未提供", "预算：未提供"})
+OFFICE_UNKNOWN_VALUES = frozenset(
+    {
+        "待确认",
+        "负责人：待确认",
+        "完成时间：待确认",
+        "日期：待确认",
+        "预算：待确认",
+        "负责人：未提供",
+        "完成时间：未提供",
+        "日期：未提供",
+        "预算：未提供",
+    }
+)
 OFFICE_MEDIA_TYPES = {
     "docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
     "pptx": "application/vnd.openxmlformats-officedocument.presentationml.presentation",
@@ -114,7 +132,11 @@ class OfficeSkillInvocationV1(ContractModel):
     @model_validator(mode="after")
     def _invocation_is_closed(self) -> "OfficeSkillInvocationV1":
         if self.kind == "table_processing":
-            if self.workbook_plan is None or self.workbook_binding is None or self.output_format != "xlsx":
+            if (
+                self.workbook_plan is None
+                or self.workbook_binding is None
+                or self.output_format != "xlsx"
+            ):
                 raise ValueError("OFFICE_WORKBOOK_PLAN_REQUIRED")
             if self.workbook_binding.plan_sha256 != self.workbook_plan.content_hash:
                 raise ValueError("OFFICE_WORKBOOK_PLAN_CHANGED")
@@ -144,8 +166,11 @@ class OfficeSkillInvocationV1(ContractModel):
     @property
     def content_hash(self) -> str:
         # Preserve persisted pre-workbook invocations and their exact pinned hashes.
-        return canonical_sha256(self.model_dump(exclude={"workbook_plan", "workbook_binding"})
-                                if self.workbook_plan is None else self)
+        return canonical_sha256(
+            self.model_dump(exclude={"workbook_plan", "workbook_binding"})
+            if self.workbook_plan is None
+            else self
+        )
 
 
 class OfficeExecutionBindingV1(ContractModel):
@@ -258,11 +283,14 @@ class OfficeWorkbookCandidatePayloadV1(ContractModel):
         fields = (self.copy_check, self.copy_delivery_binding, self.selected_artifact)
         if any(x is not None for x in fields) and not all(x is not None for x in fields):
             raise ValueError("OFFICE_COPY_PROOF_INCOMPLETE")
-        if self.copy_check is not None and (len(self.artifacts) != 2 or self.artifacts[1] != self.selected_artifact):
+        if self.copy_check is not None and (
+            len(self.artifacts) != 2 or self.artifacts[1] != self.selected_artifact
+        ):
             raise ValueError("OFFICE_COPY_SELECTION_ARTIFACT_REQUIRED")
         if self.copy_check is None and len(self.artifacts) != 1:
             raise ValueError("OFFICE_WORKBOOK_ARTIFACT_SET_INVALID")
         return self
+
     invocation_hash: str = Field(pattern=r"^[0-9a-f]{64}$")
     plan_sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
     pin: SkillPinV1
@@ -291,6 +319,11 @@ class OfficeDeliveryV1(ContractModel):
     publication_revision: int = Field(ge=1)
     artifacts: tuple[OfficeVerifiedArtifactV1, ...] = Field(min_length=1, max_length=3)
     source_ids: tuple[ContractId, ...]
-    verification: Literal["verified_extracts", "verified_text_diff", "verified_workbook_operations", "verified_structured_meeting"] = "verified_extracts"
+    verification: Literal[
+        "verified_extracts",
+        "verified_text_diff",
+        "verified_workbook_operations",
+        "verified_structured_meeting",
+    ] = "verified_extracts"
     workbook_summary: OfficeWorkbookSummaryV1 | None = None
     limitation_codes: tuple[str, ...] = ("OFFICE_EXTRACTIVE_VERIFICATION_ONLY",)

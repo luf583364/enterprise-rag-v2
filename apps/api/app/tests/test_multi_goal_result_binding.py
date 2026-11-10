@@ -19,7 +19,9 @@ from app.application.execution.multi_goal_execution_context import GoalToolExecu
 from app.application.execution.multi_goal_execution_plan_compiler import (
     MultiGoalExecutionPlanCompiler,
 )
-from app.application.query_routing.multi_goal_route_plan_validator import MultiGoalRoutePlanValidator
+from app.application.query_routing.multi_goal_route_plan_validator import (
+    MultiGoalRoutePlanValidator,
+)
 from app.application.execution.plan_executor import PlanExecutor, _GoalExecutionMode
 from app.domain.agent_run.budget import ExecutionCancellation
 from app.domain.agent_run.execution_result import (
@@ -338,18 +340,33 @@ async def test_empty_predecessor_has_no_inputs_and_does_not_dispatch_consumer(tm
         async def execute_goal(self, invocation, dependencies, cancellation):
             self.calls.append(invocation.goal_id)
             assert not dependencies
-            return GoalToolResponseV1(status="empty", source_versions={"fake": "release-1"} if versioned else {})
+            return GoalToolResponseV1(
+                status="empty", source_versions={"fake": "release-1"} if versioned else {}
+            )
 
     tool = EmptySelection()
-    batch = await PlanExecutor(tools=(), goal_tools=(tool,), goal_execution_enabled=True,
-        clock=lambda: CLARIFICATION_NOW + timedelta(seconds=2)).execute_goals(context)
+    batch = await PlanExecutor(
+        tools=(),
+        goal_tools=(tool,),
+        goal_execution_enabled=True,
+        clock=lambda: CLARIFICATION_NOW + timedelta(seconds=2),
+    ).execute_goals(context)
     assert tool.calls == ["goal-1"]
     assert [item.status for item in batch.results] == ["empty", "blocked"]
-    assert batch.results[1].error_code == ("DEPENDENCY_INPUT_EMPTY" if versioned else "DEPENDENCY_RESULT_INVALID")
+    assert batch.results[1].error_code == (
+        "DEPENDENCY_INPUT_EMPTY" if versioned else "DEPENDENCY_RESULT_INVALID"
+    )
     assert batch.used_calls == 1
-    evidence = build_goal_evidence_status_batch(context.route, context.compilation, batch, context.grant,
-        assessed_at=CLARIFICATION_NOW + timedelta(seconds=3))
-    assert evidence.entries[1].reason_code == ("GOAL_DEPENDENCY_INPUT_EMPTY" if versioned else "GOAL_DEPENDENCY_BLOCKED")
+    evidence = build_goal_evidence_status_batch(
+        context.route,
+        context.compilation,
+        batch,
+        context.grant,
+        assessed_at=CLARIFICATION_NOW + timedelta(seconds=3),
+    )
+    assert evidence.entries[1].reason_code == (
+        "GOAL_DEPENDENCY_INPUT_EMPTY" if versioned else "GOAL_DEPENDENCY_BLOCKED"
+    )
 
 
 @pytest.mark.anyio

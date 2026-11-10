@@ -86,7 +86,9 @@ from app.domain.query_routing.scope_registry_provider import (
     ScopeRegistryProvider,
     SourceBindingVersionedScopeRegistryProvider,
 )
-from app.application.knowledge_base.knowledge_scope_registry_provider import StaticScopeRegistryProvider
+from app.application.knowledge_base.knowledge_scope_registry_provider import (
+    StaticScopeRegistryProvider,
+)
 from app.domain.db.catalog import LF_LOGISTICS_SOURCE_ID, LF_SALES_SOURCE_ID
 from app.domain.db.slots import DbQueryType
 from app.domain.skill_runtime.office import (
@@ -677,7 +679,9 @@ class AuthorizedScopeService:
         _registry_snapshot: AgentRunRegistry | None = None,
     ) -> AuthorizedScopeGrant:
         if lf_subject_ref is not None:
-            from app.application.data_services.lf_runtime_closure import lf_runtime_versions_for_source
+            from app.application.data_services.lf_runtime_closure import (
+                lf_runtime_versions_for_source,
+            )
 
             source_id = lf_authorization_source(lf_subject_ref)
             assert source_id is not None
@@ -701,7 +705,13 @@ class AuthorizedScopeService:
         authorized_entities: set[str] = set()
         entity_limited = False
         uses_policy_refs = False
-        from app.domain.db.lf_order_detail import DETAIL_GOAL_RULES, DETAIL_SOURCES, DETAIL_ROW_POLICY, detail_field_policy
+        from app.domain.db.lf_order_detail import (
+            DETAIL_GOAL_RULES,
+            DETAIL_SOURCES,
+            DETAIL_ROW_POLICY,
+            detail_field_policy,
+        )
+
         detail_fields = set()
         structured_file_lookup_authorized = False
         temporary_attachment_scope = None
@@ -827,9 +837,18 @@ class AuthorizedScopeService:
 
                     authorized_capabilities.add(ORDER_RANGE_CAPABILITY)
             elif goal_type in DETAIL_GOAL_RULES:
-                if (not self._lf_detail_rule_access or requested_resource_scope
-                        or not set(requested_goals).issubset(set(DETAIL_GOAL_RULES) | (
-                            {"knowledge.question_answer"} if self._product_linkage_enabled else set()))):
+                if (
+                    not self._lf_detail_rule_access
+                    or requested_resource_scope
+                    or not set(requested_goals).issubset(
+                        set(DETAIL_GOAL_RULES)
+                        | (
+                            {"knowledge.question_answer"}
+                            if self._product_linkage_enabled
+                            else set()
+                        )
+                    )
+                ):
                     continue
                 rule_id = DETAIL_GOAL_RULES[goal_type]
                 try:
@@ -919,7 +938,10 @@ class AuthorizedScopeService:
                 else ()
             )
             if detail_fields:
-                row_policy_refs, field_policy_refs = (DETAIL_ROW_POLICY,), tuple(sorted(detail_fields))
+                row_policy_refs, field_policy_refs = (
+                    (DETAIL_ROW_POLICY,),
+                    tuple(sorted(detail_fields)),
+                )
             limitation_codes = tuple(sorted(limitations))
             denied_reason_codes = ()
 
@@ -974,10 +996,16 @@ class AuthorizedScopeService:
             capability_registry_version,
             source_binding_version,
         )
+
         if not enabled:
             raise OfficeSkillError("OFFICE_SKILL_DISABLED")
         from app.domain.skill_runtime.workbook_preparation import OfficeWorkbookPreparationV1
-        invocation_type = OfficeWorkbookPreparationV1 if isinstance(invocation, OfficeWorkbookPreparationV1) else OfficeSkillInvocationV1
+
+        invocation_type = (
+            OfficeWorkbookPreparationV1
+            if isinstance(invocation, OfficeWorkbookPreparationV1)
+            else OfficeSkillInvocationV1
+        )
         invocation = invocation_type.model_validate(invocation.model_dump())
         requested = envelope.requested_resources
         if requested.knowledge_base_ids or requested.document_ids:
@@ -1003,9 +1031,9 @@ class AuthorizedScopeService:
             for source in invocation.sources
         ):
             raise OfficeSkillError("OFFICE_SOURCE_OWNER_MISMATCH")
-        attachments = tuple(sorted(
-            source.attachment_ref for source in invocation.sources if source.attachment_ref
-        ))
+        attachments = tuple(
+            sorted(source.attachment_ref for source in invocation.sources if source.attachment_ref)
+        )
         if attachments != tuple(sorted(set(requested.attachment_refs))):
             raise OfficeSkillError("OFFICE_ATTACHMENT_SCOPE_MISMATCH")
         if attachments:
@@ -1018,16 +1046,20 @@ class AuthorizedScopeService:
             )
             by_ref = {item.attachment_ref: item for item in scope.manifest_bindings}
             if set(by_ref) != set(attachments) or any(
-                (invocation.workbook_plan is None
-                 and by_ref[source.attachment_ref].content_hash != source.text_sha256)
+                (
+                    invocation.workbook_plan is None
+                    and by_ref[source.attachment_ref].content_hash != source.text_sha256
+                )
                 or by_ref[source.attachment_ref].source_truncated
-                for source in invocation.sources if source.attachment_ref
+                for source in invocation.sources
+                if source.attachment_ref
             ):
                 raise OfficeSkillError("OFFICE_ATTACHMENT_VERSION_MISMATCH")
         if invocation.workbook_plan is not None:
             import json
             from app.domain.skill_runtime.workbook import (
-                OfficeWorkbookInputBindingV1, WorkbookProjectionV1,
+                OfficeWorkbookInputBindingV1,
+                WorkbookProjectionV1,
             )
 
             # A selected table JSON is not the full attachment manifest. Retain
@@ -1035,8 +1067,11 @@ class AuthorizedScopeService:
             # the mandatory callback below rereads authorized original bytes.
             plan_inputs = {item.source_id: item for item in invocation.workbook_plan.inputs}
             bound_inputs = {item.source_id: item for item in invocation.workbook_binding.inputs}
-            if (set(plan_inputs) != set(attachments) or set(bound_inputs) != set(attachments)
-                    or len(bound_inputs) != len(invocation.workbook_binding.inputs)):
+            if (
+                set(plan_inputs) != set(attachments)
+                or set(bound_inputs) != set(attachments)
+                or len(bound_inputs) != len(invocation.workbook_binding.inputs)
+            ):
                 raise OfficeSkillError("OFFICE_ATTACHMENT_SCOPE_MISMATCH")
             for source in invocation.sources:
                 if source.attachment_ref is None:
@@ -1044,16 +1079,24 @@ class AuthorizedScopeService:
                 try:
                     selection = plan_inputs[source.source_id]
                     projection_data = json.loads(source.text)
-                    if (source.source_id != source.attachment_ref
-                            or set(projection_data) != {"selection_sha256", "table"}
-                            or projection_data["selection_sha256"] != selection.selection_sha256):
+                    if (
+                        source.source_id != source.attachment_ref
+                        or set(projection_data) != {"selection_sha256", "table"}
+                        or projection_data["selection_sha256"] != selection.selection_sha256
+                    ):
                         raise ValueError("projection_binding_changed")
-                    projection = WorkbookProjectionV1(source_id=source.source_id,
-                        source_ref=source.attachment_ref, source_version=source.source_version,
-                        content_sha256=source.content_sha256, selection_sha256=selection.selection_sha256,
-                        table=projection_data["table"])
-                    expected = OfficeWorkbookInputBindingV1(**projection.model_dump(exclude={"table"}),
-                        projection_sha256=projection.projection_sha256)
+                    projection = WorkbookProjectionV1(
+                        source_id=source.source_id,
+                        source_ref=source.attachment_ref,
+                        source_version=source.source_version,
+                        content_sha256=source.content_sha256,
+                        selection_sha256=selection.selection_sha256,
+                        table=projection_data["table"],
+                    )
+                    expected = OfficeWorkbookInputBindingV1(
+                        **projection.model_dump(exclude={"table"}),
+                        projection_sha256=projection.projection_sha256,
+                    )
                     if expected != bound_inputs[source.source_id]:
                         raise ValueError("projection_binding_changed")
                 except (ValueError, TypeError, KeyError) as exc:
@@ -1869,11 +1912,18 @@ class AuthorizedScopeService:
             if item.source_binding is not None
         }
         from app.domain.db.lf_order_detail import DETAIL_GOAL_RULES, DETAIL_SOURCES
+
         detail_pair = bool(self._lf_detail_rule_access) and all(
-            (self._product_linkage_enabled and goal.goal_type == "knowledge.question_answer"
-             and by_id[goal.candidate_id].source_binding is None) or
-            (goal.goal_type in DETAIL_GOAL_RULES and by_id[goal.candidate_id].source_binding is not None
-            and by_id[goal.candidate_id].source_binding.binding_id == DETAIL_SOURCES[DETAIL_GOAL_RULES[goal.goal_type]]
+            (
+                self._product_linkage_enabled
+                and goal.goal_type == "knowledge.question_answer"
+                and by_id[goal.candidate_id].source_binding is None
+            )
+            or (
+                goal.goal_type in DETAIL_GOAL_RULES
+                and by_id[goal.candidate_id].source_binding is not None
+                and by_id[goal.candidate_id].source_binding.binding_id
+                == DETAIL_SOURCES[DETAIL_GOAL_RULES[goal.goal_type]]
             )
             for goal in goals
         )

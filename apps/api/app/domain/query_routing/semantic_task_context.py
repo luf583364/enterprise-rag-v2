@@ -151,7 +151,9 @@ def semantic_catalog(goal_types: tuple[str, ...]) -> str:
     )
 
 
-def task_prompt(query: str, history: str, goal_types: tuple[str, ...], *, attachment_context: bool = False) -> str:
+def task_prompt(
+    query: str, history: str, goal_types: tuple[str, ...], *, attachment_context: bool = False
+) -> str:
     schema = SemanticTaskCandidateV1.model_json_schema()
     schema["$defs"]["TaskRequirementV1"]["properties"]["goal_type"] = {
         "enum": [*(name for name in goal_types if name in GOAL_DESCRIPTIONS), None]
@@ -187,7 +189,7 @@ def task_prompt(query: str, history: str, goal_types: tuple[str, ...], *, attach
         "desired_output是整体answer/analysis/report；analysis只属于整体desired_output，绝不能填写到requirement.output_intent。"
         "每个output_intent严格使用schema中TaskRequirementV1.output_intent的枚举；分析目标通常用answer/summary，比较目标用comparison。"
         '例如分析原因：desired_output="analysis"，requirements[0].output_intent="summary"；两者不是同一个枚举。'
-        'deliverable_spec.inline_components是展示组件枚举，不是操作或意图；比较表使用table_preview，不能把comparison填入inline_components。'
+        "deliverable_spec.inline_components是展示组件枚举，不是操作或意图；比较表使用table_preview，不能把comparison填入inline_components。"
         "企业资料/业务目标用output_intent表达列表或汇总，"
         "只要求导出Excel等格式时，保留在deliverable_spec.export_formats，不为格式单独创建报告或分析目标；"
         "只有独立报告才用delivery.report_request。比较和客户拆分可属于同一分析结果，适用的时间条件和客户维度不可遗漏。"
@@ -201,7 +203,8 @@ def task_prompt(query: str, history: str, goal_types: tuple[str, ...], *, attach
         + (
             "\n服务器上下文已选择本会话临时附件。对所选文件的整体总结用knowledge.attachment_full_text_analysis，具体条款用knowledge.attachment_targeted_question。"
             "附件目标的subjects和constraints留空，文件名保留在原文；独立的业务要求保留为另一个目标。"
-            if attachment_context else ""
+            if attachment_context
+            else ""
         )
         + "\n输出schema："
         + json.dumps(schema, ensure_ascii=False)
@@ -209,7 +212,7 @@ def task_prompt(query: str, history: str, goal_types: tuple[str, ...], *, attach
         + history
         + "\n当前输入："
         + json.dumps(query, ensure_ascii=False)
-        + f'\n当前输入Unicode字符数：{len(query)}；仅一个需求时完整span为[0,{len(query)})，end是末字符位置加1。'
+        + f"\n当前输入Unicode字符数：{len(query)}；仅一个需求时完整span为[0,{len(query)})，end是末字符位置加1。"
         + (
             "\n字符位置：" + json.dumps(list(enumerate(query)), ensure_ascii=False)
             if len(query) <= 512
@@ -235,12 +238,19 @@ def adapt_task_candidate(
             for named in NAMED_FILE_REFERENCE_RE.finditer(text):
                 start = item.span.start + named.start("name")
                 end = item.span.start + named.end("name")
-                if not any(subject.label == named.group("name") and subject.span is not None
-                           and subject.span.start == start and subject.span.end == end
-                           for subject in item.subjects):
+                if not any(
+                    subject.label == named.group("name")
+                    and subject.span is not None
+                    and subject.span.start == start
+                    and subject.span.end == end
+                    for subject in item.subjects
+                ):
                     raise MultiGoalUnderstandingError("NAMED_DOCUMENT_IDENTITY_REQUIRED")
-        if any(c.span is not None and not (item.span.start <= c.span.start < c.span.end <= item.span.end)
-               for c in item.constraints):
+        if any(
+            c.span is not None
+            and not (item.span.start <= c.span.start < c.span.end <= item.span.end)
+            for c in item.constraints
+        ):
             raise MultiGoalUnderstandingError("SHARED_CONDITION_SCOPE_AMBIGUOUS")
         if (
             len(proposal.requirements) == 1
@@ -317,6 +327,7 @@ def adapt_task_candidate(
         json.dumps(candidate, ensure_ascii=False), effective_query=query
     )
     from app.domain.agent_run.resolver import validate_requirement_spans
+
     validate_requirement_spans(result, query)
     return result
 

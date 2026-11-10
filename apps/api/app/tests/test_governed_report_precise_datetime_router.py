@@ -12,7 +12,9 @@ from app.application.execution.execution_control_context import (
     bind_execution_plan_v2,
     build_execution_control_context_v2,
 )
-from app.application.orchestration.governed_analytics_chat_primary import request_catalog_for_execution_input
+from app.application.orchestration.governed_analytics_chat_primary import (
+    request_catalog_for_execution_input,
+)
 from app.application.execution.governed_analytics_tool_v2 import GovernedAnalyticsToolV2
 from app.application.data_services.lf_runtime_closure import ResolvedLfRuntimeClosure
 from app.application.execution.plan_executor import PlanExecutor

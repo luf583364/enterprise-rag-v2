@@ -218,13 +218,18 @@ class SqliteVectorStore(VectorStore):
             raise RetrievalOperationalError("RETRIEVAL_READ_FAILURE") from exc
 
     def query_terms(self, collection, query, terms, *, top_k, where):
-        statement = select(VectorRecordRow).where(VectorRecordRow.collection == collection,
-            or_(*(VectorRecordRow.text.contains(term, autoescape=True) for term in terms)))
+        statement = select(VectorRecordRow).where(
+            VectorRecordRow.collection == collection,
+            or_(*(VectorRecordRow.text.contains(term, autoescape=True) for term in terms)),
+        )
         statement = _scope_statement(statement, _where_kb_id(where))
         try:
             with self._sessions() as session:
-                records = (_to_record(row) for row in session.scalars(statement)
-                           if _matches(row.metadata_json or {}, where))
+                records = (
+                    _to_record(row)
+                    for row in session.scalars(statement)
+                    if _matches(row.metadata_json or {}, where)
+                )
                 return term_candidates(records, query, terms, top_k)
         except OperationalError as exc:
             raise RetrievalOperationalError("RETRIEVAL_READ_FAILURE") from exc

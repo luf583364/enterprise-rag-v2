@@ -434,7 +434,9 @@ def _validate_blocks_against_plan(
     artifact_ids = {item.artifact_id for item in artifacts}
     table_block_ids = {item.block_id for item in blocks if isinstance(item, DataTableBlockV1)}
     table_blocks = {item.block_id: item for item in blocks if isinstance(item, DataTableBlockV1)}
-    claims = {item.claim_id: item for item in (*snapshot.verified_claims, *analysis_output.findings)}
+    claims = {
+        item.claim_id: item for item in (*snapshot.verified_claims, *analysis_output.findings)
+    }
     calculations = {item.calculation_id: item for item in snapshot.calculations}
     data_views = {item.data_view_id: item for item in analysis_output.verified_data_views}
     limitations = {item.limitation_id: item for item in analysis_output.limitations}
@@ -446,7 +448,10 @@ def _validate_blocks_against_plan(
         | {item.message for item in analysis_output.limitations}
         | set(_CONTROLLED_NARRATIVE_TEMPLATES)
     )
-    from app.domain.agent_run.analytics_explanation import output_narrative, output_narrative_sections
+    from app.domain.agent_run.analytics_explanation import (
+        output_narrative,
+        output_narrative_sections,
+    )
 
     monthly_narrative = output_narrative(analysis_output)
     monthly_sections = {
@@ -622,8 +627,12 @@ def _validate_metric_item(
             if len(sources) != 1:
                 raise ValueError("calculated metric must resolve to one bound DataView cell")
             cell, column = sources[0]
-            if (cell.status != "supported" or not _strict_value_equal(item.value, cell.value)
-                    or cell.evidence_ids != evidence_ids or column.unit != item.unit):
+            if (
+                cell.status != "supported"
+                or not _strict_value_equal(item.value, cell.value)
+                or cell.evidence_ids != evidence_ids
+                or column.unit != item.unit
+            ):
                 raise ValueError("calculated metric must preserve its DataView value and lineage")
     else:
         matches: list[tuple[object, DataValueType, str | None, tuple[str, ...]]] = []

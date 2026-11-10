@@ -15,8 +15,13 @@ def _xlsx_pdf_text(data):
     workbook = load_workbook(BytesIO(data), read_only=True, data_only=True, keep_links=False)
     try:
         return "\n".join(
-            str(cell.value).upper() if cell.data_type == "b" and type(cell.value) is bool else str(cell.value)
-            for sheet in workbook for row in sheet for cell in row if cell.value is not None
+            str(cell.value).upper()
+            if cell.data_type == "b" and type(cell.value) is bool
+            else str(cell.value)
+            for sheet in workbook
+            for row in sheet
+            for cell in row
+            if cell.value is not None
         )
     finally:
         workbook.close()
@@ -40,14 +45,18 @@ def _xlsx_pdf_cells_match(data, document):
     grids = [page.find_tables(strategy="lines_strict").tables for page in document]
     if not any(grids):
         return "".join(_xlsx_pdf_text(data).split()) == "".join(
-            "".join(page.get_text() for page in document).split())
+            "".join(page.get_text() for page in document).split()
+        )
     if any(len(tables) != 1 for tables in grids):
         return False
     book = load_workbook(BytesIO(data), data_only=False, keep_links=True)
     try:
-        if (book._external_links or any(s.sheet_state != "visible" or s.merged_cells.ranges for s in book)
+        if (
+            book._external_links
+            or any(s.sheet_state != "visible" or s.merged_cells.ranges for s in book)
             or any(s.max_row > 10000 or s.max_column > 128 for s in book)
-            or sum(s.max_row * s.max_column for s in book) > 100000):
+            or sum(s.max_row * s.max_column for s in book) > 100000
+        ):
             return False
 
         def displayed(cell):
@@ -107,7 +116,7 @@ def _xlsx_pdf_cells_match(data, document):
         # produce spurious partial glyphs at a clip boundary in the native PDF.
         offset = 0
         for width in widths:
-            actual.append(tuple("".join(chars) for chars in content[offset:offset + width]))
+            actual.append(tuple("".join(chars) for chars in content[offset : offset + width]))
             offset += width
     return actual == expected
 
@@ -122,17 +131,23 @@ async def derive_office_artifact(bridge, actor, run_id, session_id, artifact_id,
     operations = bridge.operations
     if getattr(bridge, "agent_runtime", None) is not None:
         run = bridge.catalog.owned_run(actor, run_id, session_id=session_id)
-        version, _ = bridge.catalog.store.get_version(run.skill_pin.skill_id, run.skill_pin.revision)
+        version, _ = bridge.catalog.store.get_version(
+            run.skill_pin.skill_id, run.skill_pin.revision
+        )
         operations = bridge.agent_runtime.operations(version)
     if output == "pdf":
         result = await operations.convert(data, kind, cancellation=cancellation)
         if len(result.files) != 1 or result.files[0].media_type != "application/pdf":
             raise ManagedSkillError("skill_conversion_unverifiable", status_code=409)
         import fitz
+
         with fitz.open(stream=result.files[0].data, filetype="pdf") as document:
             text = "\n".join(page.get_text() for page in document)
-            matches = _xlsx_pdf_cells_match(data, document) if kind == "xlsx" else (
-                "".join(text.split()) == "".join(source_text.split()))
+            matches = (
+                _xlsx_pdf_cells_match(data, document)
+                if kind == "xlsx"
+                else ("".join(text.split()) == "".join(source_text.split()))
+            )
             if not matches:
                 raise ManagedSkillError("skill_conversion_content_changed", status_code=409)
     elif output == "png":
@@ -141,6 +156,7 @@ async def derive_office_artifact(bridge, actor, run_id, session_id, artifact_id,
             raise ManagedSkillError("skill_preview_unverifiable", status_code=409)
         import io
         from PIL import Image
+
         with Image.open(io.BytesIO(result.files[0].data)) as image:
             if image.format != "PNG" or image.width * image.height > 24_000_000:
                 raise ManagedSkillError("skill_preview_unverifiable", status_code=409)
@@ -150,7 +166,9 @@ async def derive_office_artifact(bridge, actor, run_id, session_id, artifact_id,
     if result.source_sha256 != metadata.sha256:
         raise ManagedSkillError("skill_conversion_source_changed", status_code=409)
     # Recheck grants and exact source bytes after the native operation completes.
-    current, current_data = bridge.runs.download(actor, run_id, session_id, artifact_id, derivative=True)
+    current, current_data = bridge.runs.download(
+        actor, run_id, session_id, artifact_id, derivative=True
+    )
     if current != metadata or current_data != data:
         raise ManagedSkillError("skill_verified_artifact_changed", status_code=409)
     return result.files[0]

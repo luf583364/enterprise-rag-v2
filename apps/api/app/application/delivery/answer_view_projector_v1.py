@@ -115,7 +115,9 @@ class DeterministicAnswerViewProjectorV1:
             )
             common = {
                 "block_id": block_id,
-                "label": None if section.label_key == "delivery.answer" else _label(section.label_key, plan.locale),
+                "label": None
+                if section.label_key == "delivery.answer"
+                else _label(section.label_key, plan.locale),
                 "order": section.order,
                 "binding": section.binding,
                 "citation_ids": section_citations,
@@ -177,20 +179,28 @@ class DeterministicAnswerViewProjectorV1:
                     and all(claim.statement_kind == "recommendation" for claim in selected)
                     and all(
                         (content := document_content(claim.text)) is not None
-                        and content.slot == "recommendation" and claim.evidence_refs
+                        and content.slot == "recommendation"
+                        and claim.evidence_refs
                         for claim in selected
                     )
                     and all(
-                        catalog_by_evidence[reference.evidence_id].source_type == "temporary_attachment"
-                        for claim in selected for reference in claim.evidence_refs
+                        catalog_by_evidence[reference.evidence_id].source_type
+                        == "temporary_attachment"
+                        for claim in selected
+                        for reference in claim.evidence_refs
                     )
                 ):
                     # Preserve the verified source category in both typed UI and
                     # text-only history, independently of the candidate wording.
-                    category = "补充建议" if plan.locale.startswith("zh") else "Supplementary recommendations"
+                    category = (
+                        "补充建议"
+                        if plan.locale.startswith("zh")
+                        else "Supplementary recommendations"
+                    )
                     audience = common["label"]
                     common["label"] = (
-                        category if audience == _label("delivery.attachment_actions", plan.locale)
+                        category
+                        if audience == _label("delivery.attachment_actions", plan.locale)
                         else f"{category} · {audience}"
                     )
                 blocks.append(
@@ -284,7 +294,8 @@ class DeterministicAnswerViewProjectorV1:
                             for item in selected
                         ),
                         visibility=(
-                            "primary" if len(selected) == 1
+                            "primary"
+                            if len(selected) == 1
                             and selected[0].code == ATTACHMENT_SEMANTIC_ANSWER_UNAVAILABLE
                             else "secondary"
                         ),
@@ -359,7 +370,9 @@ class DeterministicAnswerViewProjectorV1:
             any(document_content(claim.text) for claim in claims.values())
             or any(attachment_record_from_view(view) for view in views.values())
         ):
-            capabilities.append(DeliveryCapabilityV1(capability_id=ATTACHMENT_OUTPUT_POLICY_VERSION, enabled=True))
+            capabilities.append(
+                DeliveryCapabilityV1(capability_id=ATTACHMENT_OUTPUT_POLICY_VERSION, enabled=True)
+            )
         if self._attachment_document_template_enabled and any(
             document_content(claim.text) for claim in claims.values()
         ):
@@ -456,10 +469,16 @@ def attachment_compatibility_text(view: AnswerViewModelV1) -> str:
     sections: list[str] = []
     finding_index = 0
     actions_started = False
-    demand_output = any(capability.capability_id == ATTACHMENT_OUTPUT_POLICY_VERSION and capability.enabled
-                        for capability in view.capabilities)
+    demand_output = any(
+        capability.capability_id == ATTACHMENT_OUTPUT_POLICY_VERSION and capability.enabled
+        for capability in view.capabilities
+    )
     blocks = sorted(
-        view.blocks, key=lambda block: (False if demand_output else block.kind in {"limitations", "refusal"}, block.order)
+        view.blocks,
+        key=lambda block: (
+            False if demand_output else block.kind in {"limitations", "refusal"},
+            block.order,
+        ),
     )
     for block in blocks:
         if block.kind == "summary":
@@ -471,10 +490,16 @@ def attachment_compatibility_text(view: AnswerViewModelV1) -> str:
             sections.append(f"## {title}\n\n{body}" if body else f"## {title}")
         elif block.kind == "key_findings":
             if demand_output:
-                sections.append("\n\n".join(part for part in (
-                    f"## {block.label}" if block.label else "",
-                    *(item.text.strip() for item in block.items),
-                ) if part))
+                sections.append(
+                    "\n\n".join(
+                        part
+                        for part in (
+                            f"## {block.label}" if block.label else "",
+                            *(item.text.strip() for item in block.items),
+                        )
+                        if part
+                    )
+                )
                 continue
             title = (block.label or "").strip() or "核心发现"
             lines = []

@@ -351,7 +351,9 @@ async def test_upload_real_api_auth_and_idempotent_replay(writable, monkeypatch)
     )
     from app.application.bootstrap.container import get_container
     from app.application.access.effective_capability_service import AuthorizationContext
-    from app.application.knowledge_base.knowledge_base_operations_service import KnowledgeBaseDocumentCatalog
+    from app.application.knowledge_base.knowledge_base_operations_service import (
+        KnowledgeBaseDocumentCatalog,
+    )
     from app.core.config import get_settings
     from app.domain.identity.models import UserStatus
     from app.domain.knowledge_base.change_jobs import AddDocumentChange, KnowledgeBaseChangeJob

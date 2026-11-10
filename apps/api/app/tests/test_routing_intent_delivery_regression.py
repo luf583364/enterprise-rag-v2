@@ -1,4 +1,5 @@
 """Semantic candidate -> verified route -> compiler, using synthetic capabilities only."""
+
 import pytest
 
 from app.tests.test_semantic_task_context import runtime, proposal, decision
@@ -11,28 +12,54 @@ def comparison_proposal(query):
     value["deliverable_spec"] = {"response_mode": "inline_analysis", "export_formats": ["xlsx"]}
     item = value["requirements"][0]
     item["constraints"] = [
-        dict(kind=kind, value_candidate=text, span=dict(start=query.index(text), end=query.index(text)+len(text)))
-        for kind, text in [("time", "2025年第二季度"), ("time", "第一季度"),
-                           ("comparison_basis", "比较"), ("entity", "客户")]
+        dict(
+            kind=kind,
+            value_candidate=text,
+            span=dict(start=query.index(text), end=query.index(text) + len(text)),
+        )
+        for kind, text in [
+            ("time", "2025年第二季度"),
+            ("time", "第一季度"),
+            ("comparison_basis", "比较"),
+            ("entity", "客户"),
+        ]
     ]
     return value
 
 
 def compile_handoff(service, handoff, available):
     from app.application.execution.goal_execution_resolver import GoalExecutionResolver
-    from app.application.query_routing.multi_goal_route_plan_validator import MultiGoalRoutePlanValidator
-    from app.application.execution.multi_goal_execution_plan_compiler import MultiGoalExecutionPlanCompiler
+    from app.application.query_routing.multi_goal_route_plan_validator import (
+        MultiGoalRoutePlanValidator,
+    )
+    from app.application.execution.multi_goal_execution_plan_compiler import (
+        MultiGoalExecutionPlanCompiler,
+    )
     from app.tests.test_multi_goal_execution_plan_compiler import _PublishedTestTool
 
     compiler = MultiGoalExecutionPlanCompiler(
         resolver=GoalExecutionResolver(service._validator, clock=service._clock),
         validator=MultiGoalRoutePlanValidator(service._goal_routing._goal_registry),
-        goal_tools=(_PublishedTestTool("descriptive_analytics", "descriptive_analytics", "aggregate_metrics.v1"),) if available else (),
+        goal_tools=(
+            _PublishedTestTool(
+                "descriptive_analytics", "descriptive_analytics", "aggregate_metrics.v1"
+            ),
+        )
+        if available
+        else (),
     )
-    return compiler.compile(route=handoff.route, grant=handoff.grant, envelope=handoff.envelope,
-        packet=handoff.packet, resolved=handoff.resolved, goal_ids=handoff.goal_ids,
-        document_decision=handoff.document_decision, pending_state=handoff.pending_state,
-        max_calls=4, max_elapsed_ms=20000)
+    return compiler.compile(
+        route=handoff.route,
+        grant=handoff.grant,
+        envelope=handoff.envelope,
+        packet=handoff.packet,
+        resolved=handoff.resolved,
+        goal_ids=handoff.goal_ids,
+        document_decision=handoff.document_decision,
+        pending_state=handoff.pending_state,
+        max_calls=4,
+        max_elapsed_ms=20000,
+    )
 
 
 @pytest.mark.parametrize("metric", ["PP销量", "销售额"])
@@ -40,25 +67,44 @@ def compile_handoff(service, handoff, available):
 def test_comparison_and_excel_survive_all_handoffs_without_granting_export(metric, available):
     query = f"查询2025年第二季度{metric}，与第一季度比较，按客户拆分，并导出Excel。"
     service, model, _, _, envelope, packet = runtime(query, tasks=[comparison_proposal(query)])
-    envelope = envelope.model_copy(update={"delivery_preference": envelope.delivery_preference.model_copy(update={"mode": "answer"})})
+    envelope = envelope.model_copy(
+        update={
+            "delivery_preference": envelope.delivery_preference.model_copy(
+                update={"mode": "answer"}
+            )
+        }
+    )
     service._multi_goal_execution_enabled = True
     result = service.plan(packet=packet, envelope=envelope)
     handoff = result.multi_goal_handoff
     assert handoff is not None, result
     assert handoff.route.disposition == "proceed"
-    assert envelope.delivery_preference.mode == "answer" and not envelope.delivery_preference.export_formats
+    assert (
+        envelope.delivery_preference.mode == "answer"
+        and not envelope.delivery_preference.export_formats
+    )
     assert handoff.route.delivery_intent.mode == "analysis"
     assert handoff.route.delivery_intent.export_formats == ("xlsx",)
     assert handoff.route.goals[0].standalone_query == query
     assert handoff.route.goals[0].output_intent == "comparison"
     local = handoff.resolved.goal_resolutions[0]
-    assert (local.time_scope.start.isoformat(), local.time_scope.end.isoformat()) == ("2025-04-01", "2025-06-30")
+    assert (local.time_scope.start.isoformat(), local.time_scope.end.isoformat()) == (
+        "2025-04-01",
+        "2025-06-30",
+    )
     assert any(ref.startswith("slot:comparison_basis:") for ref in local.resolved_slot_refs)
-    assert {c.kind for c in handoff.resolved.candidate.goal_candidates[0].per_goal_constraints} == {"time", "comparison_basis", "entity"}
+    assert {c.kind for c in handoff.resolved.candidate.goal_candidates[0].per_goal_constraints} == {
+        "time",
+        "comparison_basis",
+        "entity",
+    }
     compiled = compile_handoff(service, handoff, available)
-    assert [d.disposition for d in compiled.decisions] == ["scheduled" if available and metric == "销售额" else "unavailable"]
+    assert [d.disposition for d in compiled.decisions] == [
+        "scheduled" if available and metric == "销售额" else "unavailable"
+    ]
     if compiled.plan is None:
         from app.application.conversation.chat_service import _goal_unexecuted_status_message
+
         message = _goal_unexecuted_status_message(compiled, handoff.route, handoff.grant)
         assert "xlsx" in message and "未生成文件" in message
         assert ("业务口径尚未批准" in message) == (metric == "PP销量")
@@ -68,11 +114,14 @@ def test_comparison_and_excel_survive_all_handoffs_without_granting_export(metri
 def test_unconfirmed_metric_remains_a_question_after_customer_followup():
     from app.domain.context.agent import ConversationQueryAgent
     from app.schemas.chat import ChatTurn
+
     original = "我的产品是PP，时间是2025年第二季度，指标尚未确认，请不要替我决定指标。"
     history = [ChatTurn(role="user", content=original)]
     plan = ConversationQueryAgent().plan("再按客户拆一下。", history, history)
     query = plan.effective_query
-    service, _, _, _, envelope, packet = runtime(query, tasks=[proposal(query, "business.descriptive_analysis")])
+    service, _, _, _, envelope, packet = runtime(
+        query, tasks=[proposal(query, "business.descriptive_analysis")]
+    )
     result = service.plan(packet=packet, envelope=envelope)
     assert result.status == "clarify", result
     assert "objective" in result.clarification.missing_requirements
@@ -81,8 +130,9 @@ def test_unconfirmed_metric_remains_a_question_after_customer_followup():
 
 def test_metric_clarification_can_resume_without_losing_time():
     query = "分析2025年第二季度数据，指标尚未确认。"
-    service, model, _, _, envelope, packet = runtime(query,
-        tasks=[proposal(query, "business.descriptive_analysis")], replies=[decision()])
+    service, model, _, _, envelope, packet = runtime(
+        query, tasks=[proposal(query, "business.descriptive_analysis")], replies=[decision()]
+    )
     first = service.plan(packet=packet, envelope=envelope)
     assert first.status == "clarify", first
     final = _reply(service, envelope, packet, first, request_id="metric-reply", text="销售额")
@@ -94,6 +144,7 @@ def test_report_format_cannot_be_injected_without_a_request_source():
     import json
     from app.domain.agent_run.understanding import MultiGoalUnderstandingError
     from app.domain.query_routing.semantic_task_context import adapt_task_candidate
+
     query = "生成报告。"
     candidate = proposal(query, "delivery.report_request", output="report")
     candidate["deliverable_spec"]["export_formats"] = ["pdf"]
@@ -108,15 +159,22 @@ def test_added_metric_cannot_lose_time_through_cross_goal_local_constraint():
     from app.domain.agent_run.understanding import MultiGoalUnderstandingError
     from app.domain.query_routing.semantic_task_context import adapt_task_candidate
     from app.tests.test_semantic_task_context import Generator
+
     query = "查询2025年第二季度PP销量，与第一季度环比；销售额也一起看。"
-    raw = (Path(__file__).parent / "fixtures/routing_intent_audit_20261024/add-metric-cross-goal.json").read_text(encoding="utf-8")
+    raw = (
+        Path(__file__).parent / "fixtures/routing_intent_audit_20261024/add-metric-cross-goal.json"
+    ).read_text(encoding="utf-8")
     goals = ("business.comparison", "business.descriptive_analysis")
     with pytest.raises(MultiGoalUnderstandingError, match="SHARED_CONDITION_SCOPE_AMBIGUOUS"):
         adapt_task_candidate(raw, query, goals)
     repaired = proposal(query, "business.comparison", output="comparison")
     repaired["desired_output"] = "analysis"
     generator = Generator([raw, repaired])
-    candidate = json.loads(LlmSemanticUnderstander(generator, contract_version="v2").generate(query, [], semantic_goals=goals))
+    candidate = json.loads(
+        LlmSemanticUnderstander(generator, contract_version="v2").generate(
+            query, [], semantic_goals=goals
+        )
+    )
     assert len(generator.calls) == 2
     assert candidate["goal_candidates"][0]["standalone_query"] == query
     service, _, _, _, envelope, packet = runtime(query, tasks=[repaired])

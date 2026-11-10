@@ -14,7 +14,12 @@ from app.domain.db.catalog import (
 )
 from app.domain.query_routing.hashing import canonical_sha256
 from app.domain.db.lf_order_detail import (
-    GRADE_DETAIL, PROTECTED_DETAIL_RULES, SALES_DETAIL, SHIPMENT_DETAIL, detail_catalog, enabled_detail_rules,
+    GRADE_DETAIL,
+    PROTECTED_DETAIL_RULES,
+    SALES_DETAIL,
+    SHIPMENT_DETAIL,
+    detail_catalog,
+    enabled_detail_rules,
 )
 from app.schemas.data_query_rules import DataQueryRuleDefinition
 
@@ -131,7 +136,9 @@ class CurrentDataQueryRuleAccess:
                 or current.authorization_revision != actor.authorization_revision
             ):
                 raise PermissionError("data_query_authority_changed")
-            rules = tuple(self._rules.require_query(actor=current, rule_id=rule_id) for rule_id in rule_ids)
+            rules = tuple(
+                self._rules.require_query(actor=current, rule_id=rule_id) for rule_id in rule_ids
+            )
             outcome = "allowed"
             return rules
         finally:
@@ -214,7 +221,9 @@ class CurrentDataQueryRuleAccess:
 
 def configure_data_platform(container, settings, app_config) -> None:
     from app.application.access.authorized_scope_service import AuthorizedScopeService
-    from app.application.query_routing.controlled_data_query_service import ControlledDataQueryService
+    from app.application.query_routing.controlled_data_query_service import (
+        ControlledDataQueryService,
+    )
     from app.application.data_services.data_query_rule_service import DataQueryRuleService
     from app.application.access.effective_capability_service import EffectiveCapabilityService
     from app.domain.db.access import supports_governed_database_execution
@@ -269,6 +278,7 @@ def configure_data_platform(container, settings, app_config) -> None:
     container.lf_detail_catalog = detail_catalog() if detail_enabled else None
     if detail_enabled:
         from app.domain.db.lf_order_detail import PRODUCT_TREND
+
         for rule_id, source, title in (
             (SALES_DETAIL, LF_SALES_SOURCE_ID, "按买方和订单日期查销售订单"),
             (SHIPMENT_DETAIL, LF_LOGISTICS_SOURCE_ID, "按订单集合查关联运单"),
@@ -279,30 +289,57 @@ def configure_data_platform(container, settings, app_config) -> None:
                 continue
             item = container.lf_detail_catalog.resolve(rule_id)
             profile = profiles[source]
-            rules += (DataQueryRuleDefinition(
-                rule_id=rule_id, source_id=source, display_name=title, metric_id="", query_id=rule_id,
-                source_version=profile.profile_version if profile else "",
-                data_as_of=profile.data_as_of.isoformat() if profile else None,
-                definition_version_hash=canonical_sha256({"sql": item.sql, "columns": item.result_fields,
-                    "slot": item.db_slot, "profile": profile.content_hash if profile else None,
-                    "access": "protected-super-admin.v1"}),
-            ),)
+            rules += (
+                DataQueryRuleDefinition(
+                    rule_id=rule_id,
+                    source_id=source,
+                    display_name=title,
+                    metric_id="",
+                    query_id=rule_id,
+                    source_version=profile.profile_version if profile else "",
+                    data_as_of=profile.data_as_of.isoformat() if profile else None,
+                    definition_version_hash=canonical_sha256(
+                        {
+                            "sql": item.sql,
+                            "columns": item.result_fields,
+                            "slot": item.db_slot,
+                            "profile": profile.content_hash if profile else None,
+                            "access": "protected-super-admin.v1",
+                        }
+                    ),
+                ),
+            )
     container.driver_contact_executor = None
     container.driver_contact_closure = None
     if settings.flags.product_linkage_v1:
         from app.domain.db.driver_contact import DRIVER_CONTACT, driver_contact_catalog
         from app.infrastructure.db.factory import build_sql_executor
+
         contact_catalog = driver_contact_catalog()
         item = contact_catalog.resolve(DRIVER_CONTACT)
         profile = profiles[LF_LOGISTICS_SOURCE_ID]
-        rules += (DataQueryRuleDefinition(
-            rule_id=DRIVER_CONTACT, source_id=LF_LOGISTICS_SOURCE_ID, display_name="受控查看运单司机联系方式",
-            metric_id="", query_id=DRIVER_CONTACT, source_version=profile.profile_version if profile else "",
-            data_as_of=profile.data_as_of.isoformat() if profile else None,
-            definition_version_hash=canonical_sha256({"sql": item.sql, "columns": item.result_fields,
-                "profile": profile.content_hash if profile else None, "access": "protected-super-admin.contact.v1"}),
-        ),)
-        container.driver_contact_executor = build_sql_executor(settings, app_config, query_catalog=contact_catalog)
+        rules += (
+            DataQueryRuleDefinition(
+                rule_id=DRIVER_CONTACT,
+                source_id=LF_LOGISTICS_SOURCE_ID,
+                display_name="受控查看运单司机联系方式",
+                metric_id="",
+                query_id=DRIVER_CONTACT,
+                source_version=profile.profile_version if profile else "",
+                data_as_of=profile.data_as_of.isoformat() if profile else None,
+                definition_version_hash=canonical_sha256(
+                    {
+                        "sql": item.sql,
+                        "columns": item.result_fields,
+                        "profile": profile.content_hash if profile else None,
+                        "access": "protected-super-admin.contact.v1",
+                    }
+                ),
+            ),
+        )
+        container.driver_contact_executor = build_sql_executor(
+            settings, app_config, query_catalog=contact_catalog
+        )
         container.driver_contact_closure = closure
     rule_ids = tuple(rule.rule_id for rule in rules)
     source_ids = tuple(
@@ -369,16 +406,23 @@ def configure_data_platform(container, settings, app_config) -> None:
         from app.infrastructure.db.factory import build_sql_executor
 
         container.lf_order_detail_execution = LfOrderDetailExecution(
-            container.lf_detail_catalog, build_sql_executor(settings, app_config, query_catalog=container.lf_detail_catalog),
-            access, closure,
+            container.lf_detail_catalog,
+            build_sql_executor(settings, app_config, query_catalog=container.lf_detail_catalog),
+            access,
+            closure,
             relation_provider=container.association_runtime.result_relations
-            if getattr(container, "association_runtime", None) else None,
+            if getattr(container, "association_runtime", None)
+            else None,
         )
         container.goal_routing_service.lf_detail_rule_access = access.require_detail
         container.goal_routing_service.product_linkage_enabled = settings.flags.product_linkage_v1
-        container.goal_routing_service.attachment_shipment_continuation_enabled = settings.flags.attachment_shipment_continuation_v1
+        container.goal_routing_service.attachment_shipment_continuation_enabled = (
+            settings.flags.attachment_shipment_continuation_v1
+        )
         if settings.flags.attachment_shipment_continuation_v1:
-            container.route_clarification_service.shipment_pending_access = container.route_plan_service.revalidate_pending_shipment
+            container.route_clarification_service.shipment_pending_access = (
+                container.route_plan_service.revalidate_pending_shipment
+            )
     # Persisted restrictions survive a rollout switch being turned off.
     if container.governed_analytics_chat_primary is not None and (
         settings.flags.data_query_rule_access_v1 or history

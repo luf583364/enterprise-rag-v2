@@ -109,7 +109,10 @@ def test_kimi_probe_preserves_small_budget_for_answer_instead_of_reasoning(purpo
 
     def reply_for_protocol(*args, **kwargs):
         payload = kwargs["payload"]
-        transport.reply = reply_with_content("openai_compatible", '{"ok":true}' if payload.get("thinking") == {"type": "disabled"} else "")
+        transport.reply = reply_with_content(
+            "openai_compatible",
+            '{"ok":true}' if payload.get("thinking") == {"type": "disabled"} else "",
+        )
         assert "temperature" not in payload
         return original_request(*args, **kwargs)
 
@@ -119,7 +122,15 @@ def test_kimi_probe_preserves_small_budget_for_answer_instead_of_reasoning(purpo
     assert transport.calls[0][1]["payload"]["max_tokens"] == 64
 
 
-@pytest.mark.parametrize("provider,model", [("openai", "kimi-k2.6"), ("moonshot", "unknown"), ("moonshot", "kimi-k2.7-code"), ("moonshot", "kimi-k3")])
+@pytest.mark.parametrize(
+    "provider,model",
+    [
+        ("openai", "kimi-k2.6"),
+        ("moonshot", "unknown"),
+        ("moonshot", "kimi-k2.7-code"),
+        ("moonshot", "kimi-k3"),
+    ],
+)
 def test_kimi_protocol_does_not_infer_options_for_other_models(provider, model):
     payload = {"model": model, "max_tokens": 64, "temperature": 0}
     original = dict(payload)
@@ -267,11 +278,15 @@ def test_unsupported_discovery_does_not_guess_endpoint():
 
 
 def test_deepseek_discovery_reuses_the_governed_authenticated_models_endpoint():
-    probe, connection, policy, transport = setup_probe("openai_compatible", {"data": [{"id": "deepseek-chat"}]})
+    probe, connection, policy, transport = setup_probe(
+        "openai_compatible", {"data": [{"id": "deepseek-chat"}]}
+    )
     connection["provider_key"] = "deepseek"
     authorized = []
     entries = probe.discover(connection, policy, "synthetic-key", lambda: authorized.append(True))
-    assert [(entry.model_id, entry.display_name) for entry in entries] == [("deepseek-chat", "deepseek-chat")]
+    assert [(entry.model_id, entry.display_name) for entry in entries] == [
+        ("deepseek-chat", "deepseek-chat")
+    ]
     assert authorized == [True]
     url, request = transport.calls[0]
     assert url == connection["base_url"] + "/models"
@@ -281,7 +296,9 @@ def test_deepseek_discovery_reuses_the_governed_authenticated_models_endpoint():
 
 @pytest.mark.parametrize("label", [None, "", "  ", "DeepSeek-V4.1-Flash-1103"])
 def test_discovery_keeps_provider_name_separate_from_callable_id(label):
-    probe, connection, policy, _ = setup_probe("openai_compatible", {"data": [{"id": "deepseek-flash", "name": label}]})
+    probe, connection, policy, _ = setup_probe(
+        "openai_compatible", {"data": [{"id": "deepseek-flash", "name": label}]}
+    )
     connection["provider_key"] = "deepseek"
     entry = probe.discover(connection, policy, "synthetic-key", lambda: None)[0]
     assert entry.model_id == "deepseek-flash"
@@ -291,7 +308,12 @@ def test_discovery_keeps_provider_name_separate_from_callable_id(label):
 
 def test_deepseek_discovery_prefers_live_declared_capacity_and_keeps_unknown_models_unknown():
     rows = [
-        {"id": "deepseek-flash", "context_window": 800000, "max_output_tokens": 32000, "input_modalities": ["text"]},
+        {
+            "id": "deepseek-flash",
+            "context_window": 800000,
+            "max_output_tokens": 32000,
+            "input_modalities": ["text"],
+        },
         {"id": "deepseek-v4-pro"},
         {"id": "future-model"},
     ]
@@ -301,19 +323,36 @@ def test_deepseek_discovery_prefers_live_declared_capacity_and_keeps_unknown_mod
     assert flash.model_kind == pro.model_kind == "chat"
     assert flash.metadata.context_tokens == 800000 and flash.metadata.max_output_tokens == 32000
     assert flash.metadata.vision is False and pro.metadata.vision is False
-    assert flash.metadata.streaming is True and flash.metadata.structured_output is True and flash.metadata.tool_calls is True
-    assert "/models" in flash.metadata_source_ref and "checked 2026-10-25" in flash.metadata_source_ref
+    assert (
+        flash.metadata.streaming is True
+        and flash.metadata.structured_output is True
+        and flash.metadata.tool_calls is True
+    )
+    assert (
+        "/models" in flash.metadata_source_ref and "checked 2026-10-25" in flash.metadata_source_ref
+    )
     assert unknown.metadata is None and unknown.model_kind is None
 
 
-@pytest.mark.parametrize("fields", [
-    {"context_window": True}, {"max_output_tokens": 0}, {"max_output_tokens": -1},
-    {"context_window": "1000000"}, {"context_window": 1.5}, {"context_window": 2**53},
-    {"context_window": 100, "max_output_tokens": 200}, {"input_modalities": "image"},
-    {"input_modalities": []}, {"input_modalities": ["unknown"]},
-])
+@pytest.mark.parametrize(
+    "fields",
+    [
+        {"context_window": True},
+        {"max_output_tokens": 0},
+        {"max_output_tokens": -1},
+        {"context_window": "1000000"},
+        {"context_window": 1.5},
+        {"context_window": 2**53},
+        {"context_window": 100, "max_output_tokens": 200},
+        {"input_modalities": "image"},
+        {"input_modalities": []},
+        {"input_modalities": ["unknown"]},
+    ],
+)
 def test_deepseek_discovery_rejects_invalid_capability_metadata(fields):
-    probe, connection, policy, _ = setup_probe("openai_compatible", {"data": [{"id": "deepseek-flash", **fields}]})
+    probe, connection, policy, _ = setup_probe(
+        "openai_compatible", {"data": [{"id": "deepseek-flash", **fields}]}
+    )
     connection["provider_key"] = "deepseek"
     with pytest.raises(ProviderRequestFailed):
         probe.discover(connection, policy, "synthetic-key", lambda: None)
@@ -322,17 +361,23 @@ def test_deepseek_discovery_rejects_invalid_capability_metadata(fields):
 def test_documented_defaults_are_typed_candidates_not_verified_account_entitlements():
     from app.domain.model_access.catalog import builtin_catalog
     from app.domain.model_access.contracts import CatalogSnapshotV1
+
     snapshot = CatalogSnapshotV1.model_validate(builtin_catalog("deepseek"))
     flash, pro = snapshot.entries
     assert flash.metadata.vision is True and pro.metadata.vision is False
     assert flash.metadata.context_tokens == 1048576 and flash.metadata.max_output_tokens == 393216
-    assert all(not entry.account_listed and entry.needs_review and entry.model_kind == "chat" for entry in snapshot.entries)
+    assert all(
+        not entry.account_listed and entry.needs_review and entry.model_kind == "chat"
+        for entry in snapshot.entries
+    )
     assert "quick_start/pricing" in flash.metadata_source_ref
 
 
 @pytest.mark.parametrize("label", [42, ["name"], "x" * 121, "name\nsecret", "name\x7f"])
 def test_discovery_rejects_invalid_provider_names(label):
-    probe, connection, policy, _ = setup_probe("openai_compatible", {"data": [{"id": "deepseek-flash", "name": label}]})
+    probe, connection, policy, _ = setup_probe(
+        "openai_compatible", {"data": [{"id": "deepseek-flash", "name": label}]}
+    )
     with pytest.raises(ProviderRequestFailed):
         probe.discover(connection, policy, "synthetic-key", lambda: None)
 
@@ -380,7 +425,9 @@ def test_ocr_probe_requires_fixed_image_text_not_merely_http_success(reply):
 
 
 def test_ocr_probe_timeout_still_fails_without_retry():
-    probe, connection, policy, transport = setup_probe("glm", ProviderRequestFailed("MODEL_PROVIDER_TIMEOUT"))
+    probe, connection, policy, transport = setup_probe(
+        "glm", ProviderRequestFailed("MODEL_PROVIDER_TIMEOUT")
+    )
     with pytest.raises(ProviderRequestFailed, match="MODEL_PROVIDER_TIMEOUT"):
         probe.test(connection, policy, "synthetic-secret", "ocr", "ocr", lambda: None)
     assert len(transport.calls) == 1

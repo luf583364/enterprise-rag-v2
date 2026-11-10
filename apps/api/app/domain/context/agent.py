@@ -130,7 +130,9 @@ class ConversationQueryAgent:
                 rule_hit="resolver_context",
                 reason_tags=[resolution.dialogue_act],
             )
-        if resolution.dialogue_act == "new_question" and has_independent_subject_after_cue(raw_query):
+        if resolution.dialogue_act == "new_question" and has_independent_subject_after_cue(
+            raw_query
+        ):
             return self._pass_through(raw_query, rule_hit="explicit_new_subject")
         if (
             resolution.dialogue_act == "new_question"

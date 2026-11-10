@@ -44,7 +44,9 @@ from app.domain.skill_runtime.office import (
     OfficeSourceSupportV1,
 )
 from app.infrastructure.storage.office_artifacts import (
-    OfficeArtifactRejected, OfficeArtifactStore, inspect_office_bytes,
+    OfficeArtifactRejected,
+    OfficeArtifactStore,
+    inspect_office_bytes,
 )
 
 MAX_BYTES = 50 * 1024 * 1024
