@@ -88,7 +88,6 @@ describe("管理员只读 Catalog", () => {
     expect(presentCatalog(data).services[0].verification).toBe("not_verified");
   });
   it("映射仅显示已发布绑定摘要，不生成实体或关联边", async () => {
-    const data = fixture();
     const html = await renderToString(createSSRApp(DataServiceMappings, { items: [{ resource_key: "sales", source_id: "sales-source", reviewed_binding_count: 2,
       registry_release_ref: { kind: "entity_registry_release", id: "active-release", version: "v1", definition_hash: null }, metric_ids: [] }], status: "ready" }));
     expect(html).toContain("绑定已发布不代表销售与物流已经打通"); expect(html).toContain("active-release");
@@ -108,9 +107,15 @@ describe("管理员只读 Catalog", () => {
   });
   it("未知版本、禁止分区夹带数据和畸形条目均拒绝", async () => {
     useAuthStore(createPinia());
-    for (const mutate of [(data: any) => data.schema_version = "v9", (data: any) => data.resources.status = "forbidden", (data: any) => data.services.items[0].input_summary = 123]) {
-      const data = fixture(); mutate(data);
-      vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(JSON.stringify(data), { status: 200 })));
+    const data = fixture();
+    const service = data.services.items[0];
+    for (const response of [
+      { ...data, schema_version: "v9" },
+      { ...data, resources: { ...data.resources, status: "forbidden" } },
+      { ...data, services: { ...data.services, items: [{ ...service, input_summary: 123 }] } },
+      { ...data, services: { ...data.services, items: [{ ...service, authority_ref: { ...service.authority_ref, definition_hash: ["a".repeat(64)] } }] } },
+    ]) {
+      vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(JSON.stringify(response), { status: 200 })));
       await expect(fetchDataServiceCatalog(new AbortController().signal)).rejects.toThrow("catalog_contract_mismatch");
     }
   });
