@@ -20,7 +20,7 @@ from app.tests.test_attachment_semantic_entailment_verifier import (
 )
 from app.tests.test_attachment_draft_strategy import draft, record
 from app.tests.test_attachment_draft_review import reviewed
-from app.tests.test_attachment_full_text_analysis import _request, NOW
+from app.tests.test_attachment_full_text_analysis import _CoverageQueueCompletion, _covered_response, _request, NOW
 from app.tests.test_claim_verifier_v2 import _semantic_claim, _candidate_set
 from app.tests.test_verified_analysis_snapshot_v3 import _snapshot_values
 
@@ -43,7 +43,7 @@ def test_single_existing_verifier_response_retains_optional_summary(summary):
     assert completion.requests[0].max_output_tokens == 512
     assert 'never hidden reasoning' in completion.requests[0].prompt
     assert 'specific missing support or difference in gap' in completion.requests[0].prompt
-    assert result.verifier_version == 'v4'
+    assert result.verifier_version == AttachmentSemanticEntailmentVerifier.verifier_version
 
 
 @pytest.mark.parametrize('response', [
@@ -101,6 +101,8 @@ def test_coordinator_snapshot_and_review_keep_same_public_diagnostic_without_adm
     class Completion:
         def complete(self, request):
             data = json.loads(request.prompt.split('VERIFICATION_DATA_START\n')[1].split('\nVERIFICATION_DATA_END')[0])
+            if data.get('task') == 'request_coverage':
+                return _covered_response(data)
             document = data['claim']['content']
             if document.get('slot') == 'overview':
                 response = {'outcome': 'unsupported', 'evidence_ids': [], 'unsupported_summary': summary}
@@ -123,9 +125,9 @@ def test_coordinator_snapshot_and_review_keep_same_public_diagnostic_without_adm
 def test_record_rejection_keeps_diagnostic_in_existing_typed_review():
     candidate = AttachmentAnalysisDraftV1.model_validate({'claims': [record('recommendation', 'a proposal')]})
     request = _request()
-    completion = ChecklistCompletion(json.dumps({'outcome': 'unsupported', 'evidence_ids': [], 'unsupported_summary': SUMMARY}))
+    completion = _CoverageQueueCompletion(json.dumps({'outcome': 'unsupported', 'evidence_ids': [], 'unsupported_summary': SUMMARY}))
     result = AttachmentFullTextAnalysisCoordinator(verifier=ClaimVerifierV2(
-        semantic_verifier=AttachmentSemanticEntailmentVerifier(completion))).analyze(
+        semantic_verifier=AttachmentSemanticEntailmentVerifier(completion, max_output_tokens=4096))).analyze(
             request, produced_at=NOW + timedelta(seconds=3), strategy=AttachmentDraftStrategy(candidate))
     assert result.artifact.snapshot_result.snapshot.rejected_claims[0].unsupported_summary == SUMMARY
     review = attachment_draft_review(candidate, result.artifact, request.evidence)

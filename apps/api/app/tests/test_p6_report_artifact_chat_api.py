@@ -90,8 +90,8 @@ def test_formal_chat_report_ready_requires_persisted_artifact(monkeypatch, tmp_p
         db_service=_ForbiddenTool(),
     )
     answer = _answer_text(events)
-    assert answer.count("| RD0792504250068 |") == 1
-    assert answer.count("| RD87654321 |") == 1
+    assert answer.count("- ORDERNUM：RD0792504250068") == 1
+    assert answer.count("- ORDERNUM：RD87654321") == 1
     assert len(next(event for event in events if isinstance(event, CitationsEvent)).items) == 2
     assert len(query_sink.queries) == 1
     assert query_sink.queries[0].standalone_query == query_sink.queries[0].answer_preview == ""
@@ -206,5 +206,5 @@ def test_chat_exhausted_report_budget_preserves_each_remaining_report(monkeypatc
     assert [answer.index(f"### {ordinal}.") for ordinal in range(1, 5)] == sorted(
         answer.index(f"### {ordinal}.") for ordinal in range(1, 5)
     )
-    assert answer.count("| RD0792504250068 |") == 1 and answer.count("| RD87654321 |") == 1
+    assert answer.count("- ORDERNUM：RD0792504250068") == 1 and answer.count("- ORDERNUM：RD87654321") == 1
     assert len(next(event for event in events if isinstance(event, CitationsEvent)).items) == 2

@@ -3,6 +3,7 @@ from types import SimpleNamespace
 
 import pytest
 
+from app.core.config import Settings
 from app.tests.test_bounded_chat_agent import request, setup
 from app.tests.test_bounded_query_delivery import changed_view, governed_view
 
@@ -22,7 +23,7 @@ async def test_production_query_adapter_keeps_full_view_and_rule_pin(tmp_path,mo
                 if block['kind']=='data_table' else block for block in view.model_dump()['blocks']
                 if block['kind'] in {'data_table','limitations'}]
         view=changed_view(view,blocks=blocks)
-    rule=SimpleNamespace(rule_id='sales_order_count',rule_version='1',definition_hash='a'*64,
+    rule=SimpleNamespace(rule_id='sales_order_count',metric_id='sales_order_count',rule_version='1',definition_hash='a'*64,
                          source_id='sales_order_analytics',display_name='订单数',can_execute=True)
     actor=SimpleNamespace(has_capability=lambda capability:True)
     identities=SimpleNamespace(authorization=SimpleNamespace(resolve=lambda principal:actor))
@@ -34,7 +35,7 @@ async def test_production_query_adapter_keeps_full_view_and_rule_pin(tmp_path,mo
     monkeypatch.setattr(data,'_query',query)
     store,run=setup(tmp_path)
     agent=api.build_agent((store,run),request(),object(),SimpleNamespace(data_query_rule_service=rules),
-                          object(),SimpleNamespace(bind_agent_attachment=lambda ref:None))
+                          Settings(_env_file=None),SimpleNamespace(bind_agent_attachment=lambda ref:None))
     result=await agent.query('sales_order_count','2024-06-01','2024-08-01')
     assert result['answer_view']==view.model_dump(mode='json')
     assert store.read(run)['rules']=={'sales_order_count':'a'*64}
@@ -55,7 +56,7 @@ def test_only_knowledge_citations_bind_kb_documents_and_empty_events_keep_pins(t
     looked_up=[]
     def document(kb,ref):looked_up.append(ref);return object() if ref=='document' else None
     agent=api.build_agent((store,run),request(),object(),SimpleNamespace(
-        knowledge_base_change_store=SimpleNamespace(get_document=document)),object(),
+        knowledge_base_change_store=SimpleNamespace(get_document=document)),Settings(_env_file=None),
         SimpleNamespace(bind_agent_attachment=lambda ref:None))
     agent.pin_citations([CitationItem(citation_id='knowledge',file_id='document')])
     agent.pin_citations([CitationItemV2(citation_id='attachment-citation',evidence_id='attachment-evidence',

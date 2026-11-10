@@ -36,6 +36,7 @@ _CITATION_KEYS = {
     "score",
     "source_span",
     "preview_text",
+    "shipment_number",
 }
 
 

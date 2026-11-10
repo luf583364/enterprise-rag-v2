@@ -6,6 +6,7 @@ from types import SimpleNamespace as NS
 import pytest
 
 from app.application.orchestration.bounded_chat_agent import BoundedChatAgent
+from app.schemas.events import AnswerDeltaEvent, DoneEvent
 from app.tests.test_bounded_chat_agent import Adapter, request, setup
 from app.tests.test_query_envelope_contract import _envelope
 
@@ -24,7 +25,12 @@ def make_agent(tmp_path, chat_request=None):
         read_sources=lambda: (), bind_sources=lambda ref: None)
 
 
-async def execute(agent, adapter, time_context=None, *, chat_request=None, legacy=None):
+async def governed_answer(_request, *, request_id_override, **_):
+    yield AnswerDeltaEvent(content="Governed fallback answer")
+    yield DoneEvent(request_id=request_id_override, latency_ms=1)
+
+
+async def execute(agent, adapter, time_context=None, *, chat_request=None, legacy=governed_answer):
     return [event async for event in agent.stream(chat_request or request(),
         runtime=NS(resolve=lambda *args: adapter), sources=None, legacy=legacy,
         request_id_override='test-request', query_envelope=time_context)]

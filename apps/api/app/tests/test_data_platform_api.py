@@ -450,12 +450,11 @@ def test_missing_optional_profile_preserves_rag_startup_and_persisted_restrictio
         ),
     )
     settings = SimpleNamespace(
-        flags=SimpleNamespace(
-            controlled_data_api_v1=False,
-            data_query_rule_access_v1=rule_access_enabled,
-            sales_logistics_analytics_v1=lf_enabled,
-            enterprise_resource_authorization_v1=True,
-        ),
+        flags=FeatureFlags(_env_file=None).model_copy(update={
+            "data_query_rule_access_v1": rule_access_enabled,
+            "sales_logistics_analytics_v1": lf_enabled,
+            "enterprise_resource_authorization_v1": True,
+        }),
         canonical_organization_id="org",
     )
     configure_data_platform(container, settings, SimpleNamespace(databases={}))
@@ -496,13 +495,12 @@ def test_logistics_uses_independent_source_readiness_and_retains_history_when_di
         governed_analytics_chat_primary=SimpleNamespace(attach_query_access_guard=lambda _: None),
         governed_analytics_tool=SimpleNamespace(attach_query_access_guard=lambda _: None),
     )
-    flags = SimpleNamespace(
-        controlled_data_api_v1=False,
-        data_query_rule_access_v1=True,
-        sales_logistics_analytics_v1=True,
-        enterprise_resource_authorization_v1=True,
-        controlled_logistics_data_v1=True,
-    )
+    flags = FeatureFlags(_env_file=None).model_copy(update={
+        "data_query_rule_access_v1": True,
+        "sales_logistics_analytics_v1": True,
+        "enterprise_resource_authorization_v1": True,
+        "controlled_logistics_data_v1": True,
+    })
     settings = SimpleNamespace(flags=flags, canonical_organization_id="org")
     config = SimpleNamespace(databases={"sales_db": slot, "express_db": slot})
 

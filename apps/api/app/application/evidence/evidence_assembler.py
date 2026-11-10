@@ -50,6 +50,7 @@ from app.application.evidence.evidence_citation_catalog_v1 import document_citat
 from app.domain.query_routing.route_plan import RoutePlanV3
 from app.domain.agent_run.goal_execution_plan import GoalExecutionPlanCompilationV1
 from app.domain.agent_run.goal_execution_result import GoalExecutionBatchV1
+from app.domain.entity_registry.relations import ResultRelationV1, select_result_relation
 from app.domain.agent_run.goal_selection import SelectionCoverageContextV1, GoalExecutionSelectionBatchV1
 from app.domain.agent_run.goal_continuation import (
     GoalContinuationCheckpointV1,
@@ -449,7 +450,7 @@ class EvidenceAssembler:
         product_evidence: GoalBusinessEvidenceBatchV1,
         *,
         built_at: datetime,
-        result_relations=None,
+        result_relations: tuple[ResultRelationV1, ...],
     ) -> GoalDocumentEvidenceViewV7:
         from app.application.evidence.goal_evidence_status import build_goal_evidence_status_batch
 
@@ -497,9 +498,6 @@ class EvidenceAssembler:
             eligible_goal_ids=eligible,
             view_type=GoalDocumentEvidenceViewV3,
         )
-        from app.domain.db.result_relations import APPROVED_RESULT_RELATIONS
-        from app.domain.entity_registry.relations import select_result_relation
-        approved_relations = APPROVED_RESULT_RELATIONS if result_relations is None else result_relations
         by_goal = {scope.goal_id: scope.node_id for scope in compilation.node_scopes}
         nodes = {node.node_id: node for node in compilation.plan.nodes}
         relations = {}
@@ -510,7 +508,7 @@ class EvidenceAssembler:
                 raise EvidenceIngressError("GOAL_PRODUCT_DEPENDENCY_CARDINALITY_UNSUPPORTED")
             parent = nodes[by_goal[goal.depends_on_goal_ids[0]]]
             consumer = nodes[by_goal[goal.goal_id]]
-            relation = select_result_relation(approved_relations, parent.capability_id, consumer.capability_id)
+            relation = select_result_relation(result_relations, parent.capability_id, consumer.capability_id)
             if consumer.inputs.get(f"relation:{parent.node_id}") != relation.content_hash:
                 raise EvidenceIngressError("RELATION_VERSION_CHANGED")
             relations[goal.goal_id] = relation

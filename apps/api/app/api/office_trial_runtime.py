@@ -161,8 +161,9 @@ async def prepare_office_trial_context(
     except DiagnosticPersistenceError:
         raise NetworkPolicyError(DiagnosticPersistenceError.code, 503) from None
     except Exception as exc:
+        error_code = getattr(exc, "code", "skill_trial_unavailable")
         async def failed():
-            yield ErrorEvent(code=getattr(exc, "code", "skill_trial_unavailable"),
+            yield ErrorEvent(code=error_code,
                              message="办公技能试跑未能受理。")
 
         async for event in diagnostic.wrap_stream(failed(), progress_text=""):

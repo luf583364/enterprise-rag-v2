@@ -5,6 +5,7 @@ import pytest
 
 from app.application.orchestration.bounded_chat_agent import BoundedChatAgent
 from app.tests.test_bounded_chat_agent import Adapter, request, setup
+from app.tests.test_bounded_request_time import governed_answer
 
 
 @pytest.mark.anyio
@@ -26,7 +27,7 @@ async def test_recommendation_excerpts_are_task_data_not_system_instructions(
     adapter=Adapter([(None,{'content':'说明方案。'})])
     events=[event async for event in agent.stream(chat_request,runtime=NS(resolve=lambda *args:adapter),
         sources=NS(transformation_recommendations=excerpts if has_projection else ()),
-        legacy=None,request_id_override='context-test')]
+        legacy=governed_answer,request_id_override='context-test')]
     messages=adapter.inputs[0]['messages']
     contexts=[]
     for index,message in enumerate(messages):

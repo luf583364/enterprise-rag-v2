@@ -80,8 +80,8 @@ def _resolve(query: str, candidate):
 
 
 def test_verified_shared_time_is_inherited_by_two_goals_with_one_origin() -> None:
-    query = "2024年分别；分析东丽销售；分析其他公司销售"
-    candidate = _candidate(query, ("分析东丽销售", "分析其他公司销售"))
+    query = "2024年分别；分析东丽销售订单数；分析其他公司销售订单数"
+    candidate = _candidate(query, ("分析东丽销售订单数", "分析其他公司销售订单数"))
     resolved = _resolve(query, candidate).goal_resolutions
 
     assert len(resolved) == 2

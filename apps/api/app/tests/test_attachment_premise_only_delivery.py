@@ -12,13 +12,14 @@ from app.application.delivery.answer_view_projector_v1 import (
 from app.application.analysis.attachment_draft_review import attachment_draft_review
 from app.application.analysis.attachment_draft_strategy import AttachmentDraftStrategy
 from app.application.analysis.attachment_full_text_analysis import AttachmentFullTextAnalysisCoordinator
+from app.application.analysis.attachment_semantic_entailment_verifier import AttachmentSemanticEntailmentVerifier
 from app.application.delivery.attachment_full_text_delivery import AttachmentFullTextDeliveryCoordinator
 from app.application.analysis.claim_verifier_v2 import ClaimVerifierV2
 from app.domain.agent_run.analysis_candidates import ATTACHMENT_SEMANTIC_ANSWER_UNAVAILABLE
 from app.domain.agent_run.analysis_verification import SemanticVerificationDecisionV1
 from app.domain.agent_run.attachment_analysis_draft import AttachmentAnalysisDraftV1
 from app.tests.test_attachment_execution_evidence_contract import _payload
-from app.tests.test_attachment_full_text_analysis import _request, NOW
+from app.tests.test_attachment_full_text_analysis import _CoverageQueueCompletion, _request, NOW
 
 
 FIXTURE = json.loads((Path(__file__).parent / 'fixtures' /
@@ -48,6 +49,11 @@ class ReplayVerdict:
     def __init__(self, supported=False):
         self.supported = supported
         self.calls = 0
+
+    def review_request_coverage(self, analysis_input, candidates, *, timeout_ms=None):
+        return AttachmentSemanticEntailmentVerifier(_CoverageQueueCompletion()).review_request_coverage(
+            analysis_input, candidates, timeout_ms=timeout_ms,
+        )
 
     def verify(self, claim, evidence, *, timeout_ms=None):
         self.calls += 1

@@ -59,7 +59,7 @@ def test_stream_answer_is_chunked_before_citations():
 
 
 def test_clarify_route_skips_citations():
-    events = _collect(ChatRequest(message="x", stream=True))
+    events = _collect(ChatRequest(message="这个呢？", stream=True))
 
     route_event = next(e for e in events if isinstance(e, RouteEvent))
     assert route_event.route == "clarify"

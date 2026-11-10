@@ -6,7 +6,9 @@ import pytest
 
 from app.api import chat_model_runtime as api
 from app.application.access.network_policy_service import NetworkPolicyError
+from app.core.config import FeatureFlags
 from app.domain.context.session_store import SessionNotFound
+from app.schemas.chat import ChatRequest
 from app.tests.test_execution_planning_model_sources import _call, _scope
 from app.tests.test_synthetic_planning_producer import _harness, _request
 
@@ -16,7 +18,7 @@ def _prepare(monkeypatch, *, enabled):
     scope = _scope(h)
     context = scope.context
     holder, guard_calls = {}, []
-    flags = SimpleNamespace(dynamic_analysis_execution_v1=enabled, analytics_summary_egress_v1=False)
+    flags = FeatureFlags(_env_file=None).model_copy(update={"dynamic_analysis_execution_v1": enabled})
     registry = SimpleNamespace(sources=(), binding_version=context.source_binding_version)
     container = SimpleNamespace(
         scope_registry_provider=SimpleNamespace(snapshot=lambda _: registry),
@@ -51,10 +53,11 @@ def _prepare(monkeypatch, *, enabled):
         if api.current_execution_planning_scope() else _public_source(),
         for_model=lambda *_: original_model_sources,
     ))
-    monkeypatch.setattr(api, "ModelRequestRuntime", lambda *_args: SimpleNamespace(trusted_sources=_args[4]))
+    monkeypatch.setattr(api, "ModelRequestRuntime", lambda *args, **_: SimpleNamespace(trusted_sources=args[4]))
     sessions = SimpleNamespace(current_revision=lambda _: 1)
     runtime, _ = api.prepare_chat_models(
-        container, SimpleNamespace(flags=flags), envelope, SimpleNamespace(), network, sessions,
+        container, SimpleNamespace(flags=flags), envelope,
+        SimpleNamespace(request=ChatRequest(message="synthetic")), network, sessions,
     )
     return SimpleNamespace(
         h=h, scope=scope, request=_request(h), runtime=runtime, contains=holder["contains"],

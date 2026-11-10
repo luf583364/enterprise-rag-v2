@@ -95,12 +95,12 @@ def _resolve(query: str, candidate):
 
 
 def test_order_and_time_are_isolated_from_other_goals_and_model_rewrites() -> None:
-    query = "查订单 RD12345678；分析 2024年 销售；查订单 RD87654321"
+    query = "查订单 RD12345678；分析 2024年 销售订单数；查订单 RD87654321"
     candidate = _candidate(
         query,
         [
             _goal(query, "查订单 RD12345678", 1),
-            _goal(query, "分析 2024年 销售", 2, "business.descriptive_analysis"),
+            _goal(query, "分析 2024年 销售订单数", 2, "business.descriptive_analysis"),
             _goal(query, "查订单 RD87654321", 3),
         ],
     )

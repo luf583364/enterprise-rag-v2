@@ -14,7 +14,7 @@ from app.application.analysis.attachment_semantic_entailment_verifier import Att
 from app.application.analysis.claim_verifier_v2 import ClaimVerifierV2
 from app.domain.agent_run.attachment_document_template import AttachmentDocumentContentV2
 from app.tests._evidence_ingress_fixtures import NOW
-from app.tests.test_attachment_full_text_analysis import _request
+from app.tests.test_attachment_full_text_analysis import _covered_response, _request
 from app.tests.test_attachment_execution_evidence_contract import _payload
 from app.tests.test_attachment_semantic_analysis_strategy import QueueCompletion
 
@@ -46,6 +46,8 @@ class VerificationCompletion:
     def complete(self, request):
         raw = request.prompt.split("VERIFICATION_DATA_START\n", 1)[1].split("\nVERIFICATION_DATA_END", 1)[0]
         payload = json.loads(raw)
+        if payload.get("task") == "request_coverage":
+            return _covered_response(payload)
         self.payloads.append(payload)
         rejected = self.reject_summary and payload["claim"]["statement_kind"] == "inference"
         rejected |= self.reject_action and payload["claim"]["statement_kind"] == "recommendation"
@@ -104,7 +106,8 @@ def _run(*, intro=INTRO, summary_source="intro", action=False, reject_summary=Fa
         reject_action=reject_action, reject_broad_finding=reject_broad_finding)
     result = AttachmentFullTextAnalysisCoordinator(
         strategy=strategy,
-        verifier=ClaimVerifierV2(semantic_verifier=AttachmentSemanticEntailmentVerifier(verification)),
+        verifier=ClaimVerifierV2(semantic_verifier=AttachmentSemanticEntailmentVerifier(
+            verification, max_output_tokens=4096)),
     ).analyze(request, produced_at=NOW + timedelta(seconds=3))
     assert result.artifact is not None, result.reason_codes
     strategy.verified_snapshot = result.artifact.snapshot_result.snapshot
@@ -139,7 +142,7 @@ def test_truncated_sentinel_does_not_authorize_the_rest_of_a_long_paragraph():
     strategy, verifier, view, _, _ = _run(intro=INTRO + "不得把截断内容当成全文。" * 40)
     assert "ATTACHMENT_SEMANTIC_INTERPRETATION_WITHOUT_PREMISE" in strategy.candidates.limitations
     assert not any(item["claim"]["statement_kind"] == "inference" for item in verifier.payloads)
-    assert [b.body for b in view.blocks if b.kind == "summary"][:2] == ["—", "—"]
+    assert not any(block.kind == "summary" for block in view.blocks)
 
 
 def test_complete_source_facts_do_not_depend_on_displayed_finding_support():
@@ -200,7 +203,7 @@ def test_truncated_source_does_not_authorize_action_when_finding_cannot_cover_it
 def test_complete_fact_premise_does_not_override_independent_summary_rejection():
     _, verifier, view, _, _ = _run(reject_summary=True)
     assert sum(item["claim"]["statement_kind"] == "inference" for item in verifier.payloads) == 2
-    assert [b.body for b in view.blocks if b.kind == "summary"][:2] == ["—", "—"]
+    assert not any(block.kind == "summary" for block in view.blocks)
 
 
 def test_private_quote_narrowing_preserves_selected_group_and_independent_intro_summary():

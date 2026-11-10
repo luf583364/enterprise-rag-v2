@@ -90,14 +90,14 @@ def _assert_requirements_and_rows(text, total, order_ids):
     for ordinal, number in enumerate(order_ids, start=2):
         next_section = text.index(f"### {ordinal + 1}.")
         own = text[text.index(f"### {ordinal}.") : next_section]
-        assert f"| {number} |" in own
+        assert f"- ORDERNUM：{number}" in own
         assert f"【{ordinal - 1}】" in own
-        assert all(f"| {other} |" not in own for other in order_ids if other != number)
-        assert text.count(f"| {number} |") == 1
+        assert all(f"- ORDERNUM：{other}" not in own for other in order_ids if other != number)
+        assert text.count(f"- ORDERNUM：{number}") == 1
     unknown = text[: text.index("### 2.")]
-    assert "| RD" not in unknown and "【" not in unknown
+    assert "- ORDERNUM：" not in unknown and "【" not in unknown
     report = text[text.index(f"### {total}.") :]
-    assert "能力尚未就绪" in report and "| RD" not in report and "【" not in report
+    assert "能力尚未就绪" in report and "- ORDERNUM：" not in report and "【" not in report
 
 
 @pytest.mark.anyio

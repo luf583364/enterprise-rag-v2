@@ -91,9 +91,9 @@ def test_chat_preserves_cancelled_and_uncertain_unmapped_reasons(monkeypatch, en
     ]
     assert len(citations) == int(enabled)
     if enabled:
-        assert answer.count("| RD0792504250068 |") == 1
+        assert answer.count("- ORDERNUM：RD0792504250068") == 1
         first = answer[: answer.index("### 3.")]
-        assert "能力尚未就绪" not in first and "【" not in first and "| RD" not in first
+        assert "能力尚未就绪" not in first and "【" not in first and "- ORDERNUM：" not in first
     else:
         assert all(f"{ordinal}. " in answer for ordinal in (1, 2, 3))
-        assert "| RD" not in answer
+        assert "- ORDERNUM：" not in answer

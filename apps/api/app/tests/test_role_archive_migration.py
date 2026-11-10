@@ -6,7 +6,7 @@ from alembic import command
 from sqlalchemy import inspect, text
 
 from app.core.config import FeatureFlags
-from app.infrastructure.persistence.db import init_db, make_engine
+from app.infrastructure.persistence.db import make_engine
 from app.tests._configuration_surface_fixtures import (
     local_application_config,
     local_environment_text,
@@ -37,8 +37,8 @@ def test_role_archive_migration_preserves_roles_and_clean_downgrade(tmp_path):
             dict(row)
             for row in connection.execute(text("SELECT * FROM roles ORDER BY role_id")).mappings()
         ]
-    command.upgrade(config, "head")
-    init_db(engine)
+    # Isolate the archive revision from later revisions that change role grants.
+    command.upgrade(config, "20261019_0056")
     with engine.connect() as connection:
         after = [
             dict(row)

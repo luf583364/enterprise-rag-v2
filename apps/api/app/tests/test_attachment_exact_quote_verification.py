@@ -25,7 +25,7 @@ class Completion:
         self.limit_calls += 1
         if not self.limits_available:
             raise ValueError('not configured')
-        return (8000, 512, 30000)
+        return (8000, 4096, 30000)
 
     def complete(self, request):
         self.model_calls += 1
@@ -91,7 +91,7 @@ def test_literal_markers_reject_changes_and_unmarked_content_still_requires_mode
         assert result.unsupported_summary
     else:
         assert completion.limit_calls == 1 and completion.model_calls == 1
-        assert result.reason_code == 'ATTACHMENT_SEMANTIC_VERIFIER_RESPONSE_INVALID'
+        assert result.reason_code == 'ATTACHMENT_SEMANTIC_VERIFIER_PROVIDER_REJECTED'
 
 
 @pytest.mark.parametrize('cls', [AttachmentSemanticEntailmentVerifier, BatchAttachmentSemanticEntailmentVerifier])

@@ -141,7 +141,13 @@ def test_semantic_purpose_is_typed_preserved_and_source_bound(query, purpose):
     import json
 
     payload = proposal(query, "knowledge.question_answer", output="summary")
-    payload["requirements"][0]["document_answer_purpose"] = purpose
+    requirement = payload["requirements"][0]
+    requirement["document_answer_purpose"] = purpose
+    if "《" in query:
+        start, end = query.index("《") + 1, query.index("》")
+        requirement["subjects"] = [
+            {"subject_id": "source", "label": query[start:end], "span": {"start": start, "end": end}}
+        ]
     candidate = adapt_task_candidate(json.dumps(payload), query, ("knowledge.question_answer",))
     goal = candidate.goal_candidates[0]
     assert goal.document_answer_purpose == purpose

@@ -10,6 +10,7 @@ from app.application.execution.plan_executor import PlanExecutor
 from app.domain.agent_run.execution_result import BusinessRecord, BusinessRecordsPayload
 from app.domain.agent_run.goal_execution_result import GoalToolResponseV1
 from app.tests.test_multi_goal_result_binding import _dependent_context, CLARIFICATION_NOW
+from app.tests.test_result_relations import relation
 
 
 @pytest.fixture
@@ -46,6 +47,12 @@ async def test_only_predecessor_order_ids_enter_synthetic_logistics_adapter(
         output_type = "business_records.v1"
         supports_goal_dependencies = True
         dependency_input_types = ("business_records.v1",)
+        result_relations = (relation(
+            relation_id="test.sales.shipments", entity_namespace="test.sales.order",
+            source_capability=capability_id, target_capability=capability_id,
+            source_fields=("id",), target_fields=("id",), source_grain=("id",),
+            target_grain=("waybill",),
+        ),)
 
         async def execute_goal(self, invocation, dependencies, cancellation):
             versions = {"fixture": "fixture-v1"}

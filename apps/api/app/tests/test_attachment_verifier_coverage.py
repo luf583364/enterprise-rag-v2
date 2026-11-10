@@ -117,5 +117,5 @@ def test_coverage_metadata_still_counts_against_original_input_budget():
     completion = QueueCompletion()
     result = AttachmentSemanticEntailmentVerifier(completion, max_input_tokens=256).verify(claim, source.evidence)
     assert result.outcome == 'unsupported'
-    assert result.reason_code == 'ATTACHMENT_SEMANTIC_VERIFICATION_BUDGET_EXCEEDED'
+    assert result.reason_code == 'ATTACHMENT_SEMANTIC_VERIFIER_INPUT_BUDGET_EXCEEDED'
     assert completion.requests == []

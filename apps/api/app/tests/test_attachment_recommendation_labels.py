@@ -42,7 +42,7 @@ def test_typed_recommendation_label_survives_history_without_body_keyword(monkey
     assert restored == current
     assert AnswerViewModelV1.create(**restored.model_dump()).content_hash == current.content_hash
     text = attachment_compatibility_text(restored)
-    assert '## 行动建议' in text and f'**{expected}**' in text
+    assert f'## {expected}\n' in text
     for block in actions:
         assert all(item.text in text for item in block.items)
     legacy = AnswerViewModelV1.model_validate_json(old.model_dump_json())

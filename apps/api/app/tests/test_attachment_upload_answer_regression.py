@@ -2,7 +2,6 @@
 
 import asyncio
 import json
-from app.tests.test_attachment_semantic_entailment_verifier import ChecklistCompletion
 from types import SimpleNamespace
 
 from app.application.analysis.attachment_full_text_analysis import AttachmentFullTextAnalysisCoordinator
@@ -25,7 +24,7 @@ from app.domain.ingestion.parsers.router import ParserRouter
 from app.infrastructure.storage.chat_attachment_store import FileChatAttachmentStore
 from app.schemas.chat import ChatRequest
 from app.schemas.events import AnswerDeltaEvent, AnswerViewEvent, CitationsEvent, DoneEvent
-from app.tests.test_attachment_full_text_analysis import _QueueCompletion
+from app.tests.test_attachment_full_text_analysis import _CoverageQueueCompletion, _QueueCompletion
 from app.tests.test_attachment_full_text_primary_runtime import (
     ATTACHMENT_REF,
     _envelope,
@@ -55,7 +54,7 @@ class _SemanticAnalysis:
             ),
             verifier=ClaimVerifierV2(
                 semantic_verifier=AttachmentSemanticEntailmentVerifier(
-                    ChecklistCompletion(support, support, support)
+                    _CoverageQueueCompletion(support, support, support), max_output_tokens=4096,
                 )
             ),
         ).analyze(handoff, produced_at=produced_at)

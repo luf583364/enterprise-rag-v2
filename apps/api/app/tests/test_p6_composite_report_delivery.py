@@ -210,11 +210,11 @@ def test_two_orders_and_dependent_report_chat_sse(monkeypatch, report_enabled, f
     citations = next(event for event in events if isinstance(event, CitationsEvent))
     assert len(sink.records) == 2 and len(citations.items) == (1 if failed_dependency else 2)
     assert all(item.source_type == "db_row" for item in citations.items)
-    assert "| RD0792504250068 |" in answer
+    assert "- ORDERNUM：RD0792504250068" in answer
     assert answer.count("【1】") == 1
     assert answer.count("【2】") == (0 if failed_dependency else 1)
     assert ("依赖目标未完成" if failed_dependency else "能力尚未就绪") in answer
     assert answer.index("### 1.") < answer.index("### 2.") < answer.index("### 3.")
     if failed_dependency:
         assert "依赖目标未完成" in answer
-        assert "| RD87654321 |" not in answer
+        assert "- ORDERNUM：RD87654321" not in answer

@@ -93,7 +93,7 @@ def public_office_original(request):
         workbook.save(stream)
         workbook.close()
         content_type = XLSX_TYPE
-        expected_text = ["Item | Units | Uncached formula", "Public Alpha | 7", "Public Beta | 11"]
+        expected_text = ["Item | Units | Uncached formula", "Public Alpha | 7 | ", "Public Beta | 11 | "]
     return extension, content_type, stream.getvalue(), expected_text
 
 
